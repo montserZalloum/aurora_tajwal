@@ -60,7 +60,7 @@ export type ReplayOutcome = {
 function describeFailure(error: unknown): string {
   if (error instanceof ApiError) {
     const message = messageOf(error) || `status ${error.status}`
-    return `${message} (${error.code})`
+    return message
   }
   if (error instanceof Error) return error.message
   return String(error)

@@ -368,6 +368,14 @@ async function runCheck() {
   renderScreen()
   fireEvent.click(await screen.findByRole('button', { name: /فحص/ }))
   await waitFor(() => expect(findingRows()).toHaveLength(ROWS.length))
+  // The cohort markers are catalogue NAMES resolved by a second read after the report
+  // lands; a row can exist before its site name does, so wait for the names too.
+  await waitFor(() => {
+    gapRow()
+    ambiguousRow()
+    missingDefaultRow()
+    warningRow()
+  })
 }
 
 // ── the run itself ──────────────────────────────────────────────────────────

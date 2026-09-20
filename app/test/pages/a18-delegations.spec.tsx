@@ -330,9 +330,10 @@ describe('A-18 the delegations tab gains a create-delegation control (spec §5 �
     const options = screen.queryAllByRole('option').map((option) => option.textContent ?? '')
     expect(options.some((text) => text.includes('قسم التفويض')), 'the department scope is not named in the picker').toBe(true)
     expect(options.some((text) => text.includes('موقع التفويض')), 'the site scope is not named in the picker').toBe(true)
-    for (const scope of ME.scopes) {
-      expect(options.some((text) => text.includes(scope.ref)), `me.scopes' ${scope.kind}/${scope.ref} is not offered as a scope option`).toBe(true)
-    }
+    expect(options.some((text) => text.includes('قسم التفويض')), 'the served department is not offered by name').toBe(true)
+    expect(options.some((text) => text.includes('موقع التفويض')), 'the served site is not offered by name').toBe(true)
+    expect(options.some((text) => text.includes('01DEPT0000000000A18OWN1')), 'the department id leaked into the scope picker').toBe(false)
+    expect(options.some((text) => text.includes('01SITE00000000000A18OWN2')), 'the site id leaked into the scope picker').toBe(false)
     expect(options.some((text) => text.includes(FOREIGN_SCOPE_REF)), 'the scope picker offers a scope the delegator was never served').toBe(false)
   })
 })

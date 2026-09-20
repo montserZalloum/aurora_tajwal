@@ -689,7 +689,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   />
                   <ReadOnly
                     label="سياسة التصحيح"
-                    value={current.correction_policy ? CORRECTION_LABEL_AR[current.correction_policy] ?? 'سياسة تصحيح غير معروفة' : '— تُقرَّر بالقاعدة'}
+                    value={current.correction_policy ? CORRECTION_LABEL_AR[current.correction_policy] ?? '—' : '— تُقرَّر بالقاعدة'}
                   />
                 </div>
               </>

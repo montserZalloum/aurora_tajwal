@@ -81,7 +81,11 @@ const UNAUTH_REASON_AR: Record<OtUnauthorisedReason, string> = {
 const PERIOD = `${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')}`
 
 const DEPT_OPTIONS = SITES.flatMap((s) => s.departments.map((d) => ({ site: s.id, dept: d, label: `${d} — ${s.name}` })))
-const CONTRACT_OPTIONS = EMPLOYEES.flatMap((e) => e.contracts.map((c) => ({ id: c.id, site: c.siteId, label: `${e.name} — ${e.jobTitle} · ${c.id}` }))).slice(0, 80)
+const CONTRACT_OPTIONS = EMPLOYEES.flatMap((e) => e.contracts.map((c) => ({
+  id: c.id,
+  site: c.siteId,
+  label: `${e.name} — ${e.jobTitle} · ${siteById(c.siteId)?.name ?? '—'}`,
+}))).slice(0, 80)
 
 const firstEmpOfSite = (siteId: string) => EMPLOYEES.find((e) => e.siteId === siteId)?.jobNo ?? ''
 const firstDeptOfSite = (siteId: string) => DEPT_OPTIONS.find((o) => o.site === siteId)?.label ?? ''
@@ -180,10 +184,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function scopeText(row: Pick<OvertimeAuthorizationRow, 'scope_kind' | 'scope_ref'>): string {
     if (row.scope_kind === 'person_day' || row.scope_kind === 'person_period') {
-      return personNames.byId.get(row.scope_ref) ?? 'موظف غير معروف'
+      return personNames.byId.get(row.scope_ref) ?? '—'
     }
-    if (row.scope_kind === 'department_period') return departmentNames.byId.get(row.scope_ref) ?? 'قسم غير معروف'
-    if (row.scope_kind === 'work_package') return workPackageNames.byId.get(row.scope_ref) ?? 'حزمة عمل غير معروفة'
+    if (row.scope_kind === 'department_period') return departmentNames.byId.get(row.scope_ref) ?? '—'
+    if (row.scope_kind === 'work_package') return workPackageNames.byId.get(row.scope_ref) ?? '—'
     return 'عقد'
   }
 
@@ -503,7 +507,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {draft.scope === 'work_package' && (
             <Field label="حزمة العمل" required>
               <Select value={draft.targetPkg} onChange={(e) => setDraft((d) => ({ ...d, targetPkg: e.target.value }))}>
-                {WORK_PACKAGES.map((p) => <option key={p.id} value={p.id}>{p.title} — {p.id}</option>)}
+                {WORK_PACKAGES.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
               </Select>
             </Field>
           )}

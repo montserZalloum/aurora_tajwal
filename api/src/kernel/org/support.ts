@@ -5,6 +5,13 @@ import type { HttpRequest } from '../../platform/http/http-request.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 
+type OverlapEntity = 'department' | 'commercial_contract'
+
+const OVERLAP_ENTITY_LABEL_AR = {
+  department: 'القسم',
+  commercial_contract: 'العقد التجاري',
+} satisfies Record<OverlapEntity, string>
+
 /**
  * Small helpers shared by the five entities in this module — kept here rather than
  * copied five times, and kept OUT of `index.ts` because none of it is part of the
@@ -95,7 +102,7 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean {
  * already spoken for" — as the in-place edit of a row that has already begun.
  */
 export async function withOverlapMapped<T>(
-  entity: string,
+  entity: OverlapEntity,
   write: () => Promise<T>,
   findOverlap: () => Promise<string | undefined>,
 ): Promise<T> {
@@ -107,7 +114,7 @@ export async function withOverlapMapped<T>(
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.DatedRowStarted,
       status: 409,
-      messageAr: `الفترة الزمنية المطلوبة لـ ${entity} تتعارض مع سجل موجود`,
+      messageAr: `الفترة الزمنية المطلوبة لـ ${OVERLAP_ENTITY_LABEL_AR[entity]} تتعارض مع سجل موجود`,
       messageEn: `the requested period for ${entity} overlaps a row already on file`,
       details: overlappingId ? { overlapping_id: overlappingId } : {},
     })

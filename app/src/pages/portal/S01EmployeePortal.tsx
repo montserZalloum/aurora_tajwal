@@ -244,8 +244,8 @@ function IdentityTab({ me }: { me: MeResponse }) {
                 ].filter(Boolean).join(' · ')}
               />
               <Stat label="نوع الدوام" value={<Badge tone="slate">{c.attendance_type}</Badge>} />
-              <Stat label="الموقع" value={siteNames.byId.get(c.site_id) ?? 'غير معروف'} />
-              <Stat label="القسم" value={c.department_id ? (departmentNames.byId.get(c.department_id) ?? 'غير معروف') : '—'} />
+              <Stat label="الموقع" value={siteNames.byId.get(c.site_id) ?? '—'} />
+              <Stat label="القسم" value={c.department_id ? (departmentNames.byId.get(c.department_id) ?? '—') : '—'} />
               <Stat label="بداية العقد" value={<span className="num">{fmtDate(c.valid_from)}</span>} />
               <Stat
                 label="نهاية العقد"
@@ -285,7 +285,7 @@ function AttendanceTab({ period, onPeriod }: { period: string; onPeriod: (p: str
     },
     {
       key: 'status', header: 'الحالة',
-      render: (r) => <Badge tone={ATTENDANCE_STATUS_TONE[r.status] ?? 'slate'}>{ATTENDANCE_STATUS_LABEL[r.status] ?? 'حالة غير معروفة'}</Badge>,
+      render: (r) => <Badge tone={ATTENDANCE_STATUS_TONE[r.status] ?? 'slate'}>{ATTENDANCE_STATUS_LABEL[r.status] ?? '—'}</Badge>,
     },
   ]
 
@@ -379,7 +379,7 @@ function SlipTab({ period, onPeriod }: { period: string; onPeriod: (p: string) =
           {slips.map((s) => (
             <div key={s.id} className="flex items-center justify-between gap-3 text-xs border-b border-slate-100 py-1.5">
               <span className="text-slate-500 flex items-center gap-1.5 min-w-0">
-                {s.is_person_primary ? 'العقد الرئيسي' : 'عقد شقيق'} · {[s.person_name_ar ?? assembled.person_name_ar, s.job_title_ar, s.site_name_ar, s.department_name_ar, s.period_ref].filter(Boolean).join(' · ') || 'عقد غير معروف'}
+                {s.is_person_primary ? 'العقد الرئيسي' : 'عقد شقيق'} · {[s.person_name_ar ?? assembled.person_name_ar, s.job_title_ar, s.site_name_ar, s.department_name_ar, s.period_ref].filter(Boolean).join(' · ') || '—'}
               </span>
               <span className="flex items-center gap-3 shrink-0">
                 <Num value={s.gross} kind="money" />
@@ -548,7 +548,7 @@ function LeaveTab({ contractId }: { contractId: string | null }) {
             {rows.map((b) => (
               <Stat
                 key={b.id}
-                label={<span className="text-[10px]">{leaveTypeNames.byId.get(b.leave_type_id) ?? 'نوع إجازة غير معروف'}</span>}
+                label={<span className="text-[10px]">{leaveTypeNames.byId.get(b.leave_type_id) ?? '—'}</span>}
                 value={<Num value={b.available} kind="hours" suffix=" يوم" tone={Number(b.available) <= 0 ? 'bad' : 'good'} />}
               />
             ))}
@@ -617,7 +617,7 @@ function LeaveRequestForm({
           <Select className={TOUCH_FLD} {...register('leave_type_id')}>
             {balances.map((b) => (
               <option key={b.leave_type_id} value={b.leave_type_id}>
-                {leaveTypeNames.get(b.leave_type_id) ?? 'نوع إجازة غير معروف'} — متاح {b.available} يوم
+                {leaveTypeNames.get(b.leave_type_id) ?? '—'} — متاح {b.available} يوم
               </option>
             ))}
           </Select>

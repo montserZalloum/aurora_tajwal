@@ -59,7 +59,7 @@ const OPEN_LABEL = 'مفتوح'
 
 /** Every bar's accessible name: pattern code, `valid_from`, then `valid_to` or «مفتوح». */
 function segmentLabel(seg: AssignmentRow, patternNames: Map<string, string>) {
-  const patternName = seg.pattern_name_ar ?? patternNames.get(seg.roster_pattern_id) ?? 'نمط غير معروف'
+  const patternName = seg.pattern_name_ar ?? patternNames.get(seg.roster_pattern_id) ?? '—'
   return `${patternName} · ${seg.pattern_code} — ${fmtDate(seg.valid_from)} → ${seg.valid_to ? fmtDate(seg.valid_to) : OPEN_LABEL}`
 }
 
@@ -283,7 +283,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="النمط">
             <ControlSelect value={filterPattern} onChange={(e) => setFilterPattern(e.target.value)}>
               <option value="all">كل الأنماط</option>
-              {patternOptions.map((code) => <option key={code} value={code}>{patternNameByCode.get(code) ?? 'نمط غير معروف'} — {code}</option>)}
+              {patternOptions.map((code) => <option key={code} value={code}>{patternNameByCode.get(code) ?? '—'} — {code}</option>)}
             </ControlSelect>
           </Control>
           <Control label="التكبير الشهري">
@@ -317,7 +317,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {patternOptions.map((code) => (
             <span key={code} className="flex items-center gap-1">
               <span className={cn('w-2.5 h-2.5 rounded-sm inline-block', barToneFor(code))} />
-              {patternNameByCode.get(code) ?? 'نمط غير معروف'} <Code>{code}</Code>
+              {patternNameByCode.get(code) ?? '—'} <Code>{code}</Code>
             </span>
           ))}
           <span className="text-slate-400 mr-auto">محور الأيام من اليسار إلى اليمين (كانون الثاني يساراً) وعمود الأسماء يميناً — §6.0(3)</span>
@@ -340,7 +340,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div key={group.contractId} className="flex items-stretch gap-2 border-b border-slate-100 py-1">
                 <div className="w-40 shrink-0">
                   <div className="text-[11px] font-bold text-slate-800 truncate text-right">
-                    {person?.name_ar ?? 'موظف غير معروف'}
+                    {person?.name_ar ?? '—'}
                   </div>
                   <div className="flex items-center gap-1 justify-end mt-0.5">
                     {site && <Badge tone={badgeTone(site.tone)}>{site.name_ar}</Badge>}
@@ -371,7 +371,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         )}
                         style={{ left: `${leftPct}%`, width: `${widthPct}%`, top: `${lane * 22 + 2}px`, height: '18px' }}
                       >
-                        <span className="truncate">{seg.pattern_name_ar ?? patternNames.byId.get(seg.roster_pattern_id) ?? 'نمط غير معروف'} <Code>{seg.pattern_code}</Code></span>
+                        <span className="truncate">{seg.pattern_name_ar ?? patternNames.byId.get(seg.roster_pattern_id) ?? '—'} <Code>{seg.pattern_code}</Code></span>
                       </button>
                     )
                   })}
@@ -393,10 +393,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {selectedSeg && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              <Stat label="الموظف" value={<>{selectedPerson?.name_ar ?? 'موظف غير معروف'} {selectedPerson?.master_job_number && <Code className="text-slate-400">{selectedPerson.master_job_number}</Code>}</>} />
+              <Stat label="الموظف" value={<>{selectedPerson?.name_ar ?? '—'} {selectedPerson?.master_job_number && <Code className="text-slate-400">{selectedPerson.master_job_number}</Code>}</>} />
               <Stat label="الموقع" value={selectedSite ? <Badge tone={badgeTone(selectedSite.tone)}>{selectedSite.name_ar}</Badge> : '—'} />
-              <Stat label="النمط" value={<span className="font-bold">{selectedSeg.pattern_name_ar ?? patternNames.byId.get(selectedSeg.roster_pattern_id) ?? 'نمط غير معروف'} <Code>{selectedSeg.pattern_code}</Code></span>} />
-              <Stat label="القسم" value={selectedSeg.department_id ? departmentNames.byId.get(selectedSeg.department_id) ?? 'قسم غير معروف' : '—'} />
+              <Stat label="النمط" value={<span className="font-bold">{selectedSeg.pattern_name_ar ?? patternNames.byId.get(selectedSeg.roster_pattern_id) ?? '—'} <Code>{selectedSeg.pattern_code}</Code></span>} />
+              <Stat label="القسم" value={selectedSeg.department_id ? departmentNames.byId.get(selectedSeg.department_id) ?? '—' : '—'} />
               <Stat label="من" value={<Code>{fmtDate(selectedSeg.valid_from)}</Code>} />
               <Stat label="إلى" value={selectedSeg.valid_to ? <Code>{fmtDate(selectedSeg.valid_to)}</Code> : <Badge tone="emerald">مفتوح</Badge>} />
               <Stat className="col-span-2" label="سبب الإسناد" value={selectedSeg.reason ?? '—'} />

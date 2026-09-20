@@ -140,7 +140,7 @@ function ContractBlock({ row, period, patternNameByCode }: { row: RosterVsActual
         </div>
         <div className="text-[9px] text-slate-400 truncate">
           <span>{row.department_name_ar ?? '—'} · {period}</span>
-          {row.pattern_code && <> · <span>{patternName ?? 'غير معروف'}</span> <Code>{row.pattern_code}</Code></>}
+          {row.pattern_code && <> · <span>{patternName ?? '—'}</span> <Code>{row.pattern_code}</Code></>}
         </div>
         <div className="flex items-center gap-2 text-[9px] text-slate-500">
           <Badge tone="slate">{row.attendance_type}</Badge>

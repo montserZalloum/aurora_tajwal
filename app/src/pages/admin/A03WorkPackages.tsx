@@ -160,7 +160,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         const contract = contracts.byId.get(pkg.commercial_contract_id)
         return contract
           ? <span className="text-[11px]">{clientName(pkg.client_id)} · عقد <Code>{contract.code}</Code></span>
-          : <span className="text-[11px] text-slate-400">عقد تجاري غير معروف</span>
+          : <span className="text-[11px] text-slate-400">—</span>
       },
     },
     {
@@ -361,7 +361,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 value={drawerPkg.commercial_contract_id
                   ? contracts.byId.get(drawerPkg.commercial_contract_id)
                     ? <span>{clientName(drawerPkg.client_id)} · عقد <Code>{contracts.byId.get(drawerPkg.commercial_contract_id)?.code}</Code></span>
-                    : <span>عقد تجاري غير معروف</span>
+                    : <span>—</span>
                   : <span className="text-slate-500">بدون عقد — تسوية تتجاوز كياناً واحداً</span>}
               />
               <ReadOnly

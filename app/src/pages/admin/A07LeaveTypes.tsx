@@ -503,7 +503,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                                 </Select>
                                 {r.conditionKind !== 'none' && (
                                   <Badge tone="purple" className="mt-1">
-                                    {CONDITION_LABEL[r.conditionKind] ?? 'شرط غير معروف'}
+                                    {CONDITION_LABEL[r.conditionKind] ?? '—'}
                                   </Badge>
                                 )}
                               </td>
@@ -536,7 +536,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         <span>
                           <span className="font-bold">{finding.message_ar}</span>
                           <span className="num block text-[10px] text-red-600 mt-0.5">
-                            {CONDITION_LABEL[finding.condition_kind] ?? 'شرط غير معروف'} · {finding.gap_from_day ?? '—'}–{finding.gap_to_day ?? '—'}
+                            {CONDITION_LABEL[finding.condition_kind] ?? '—'} · {finding.gap_from_day ?? '—'}–{finding.gap_to_day ?? '—'}
                           </span>
                         </span>
                       </div>

@@ -148,6 +148,14 @@ export const PAYROLL_RUN_STATUSES = [
   'frozen',
 ] as const
 export type PayrollRunStatus = (typeof PAYROLL_RUN_STATUSES)[number]
+export const PAYROLL_RUN_STATUS_LABEL_AR = {
+  queued: 'بالانتظار',
+  running: 'جارٍ',
+  halted: 'محجوب',
+  completed: 'مكتمل',
+  failed: 'فشل',
+  frozen: 'مجمَّد',
+} as const satisfies Record<PayrollRunStatus, string>
 
 /** Spec §1.1 — `payroll_run.version_kind`: audit → post_audit → payment (FR-PAY-9). */
 export const PAYROLL_VERSION_KINDS = ['audit', 'post_audit', 'payment'] as const
@@ -172,6 +180,10 @@ export type PayCycleKind = (typeof PAY_CYCLE_KINDS)[number]
 /** Spec §1.1 — `pay_cycle.end_mode` (FR-PAY-16). */
 export const PAY_CYCLE_END_MODES = ['planned_editable', 'open_closed_by_decision'] as const
 export type PayCycleEndMode = (typeof PAY_CYCLE_END_MODES)[number]
+export const PAY_CYCLE_END_MODE_LABEL_AR = {
+  planned_editable: 'بتاريخ محدد',
+  open_closed_by_decision: 'بانتهاء العمل',
+} as const satisfies Record<PayCycleEndMode, string>
 
 /** Spec §1.1 — `pay_cycle.status`. */
 export const PAY_CYCLE_STATUSES = ['draft', 'open', 'closed'] as const

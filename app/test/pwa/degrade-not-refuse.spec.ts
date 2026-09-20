@@ -310,8 +310,8 @@ describe('buildCaptureCommands(): the outbox payload PD-140 shaped, and the stal
   })
 
   it('refuses to build a command the contract refuses — a text over 24 h or negative throws rather than poisoning the outbox', () => {
-    expect(() => build([{ employment_contract_id: CONTRACT_A, hours_text: '25', suggested_seconds: null }], false)).toThrow(/syncCommandSchema/)
-    expect(() => build([{ employment_contract_id: CONTRACT_A, hours_text: '-3', suggested_seconds: null }], false)).toThrow(/syncCommandSchema/)
+    expect(() => build([{ employment_contract_id: CONTRACT_A, hours_text: '25', suggested_seconds: null }], false)).toThrow('تعذّر تجهيز أمر المزامنة')
+    expect(() => build([{ employment_contract_id: CONTRACT_A, hours_text: '-3', suggested_seconds: null }], false)).toThrow('تعذّر تجهيز أمر المزامنة')
     expect(build([{ employment_contract_id: CONTRACT_A, hours_text: '24', suggested_seconds: null }], false)).toHaveLength(2)
   })
 

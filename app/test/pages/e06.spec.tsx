@@ -873,9 +873,9 @@ describe('loading, empty and failed are three different answers', () => {
       'a failed request is being rendered as an empty account with a phase-5 note',
     ).not.toMatch(PHASE_FIVE_NOTE)
 
-    // And the failure replaces nothing: the page frame, its id badge and the person
+    // And the failure replaces nothing: the page frame, its human title and the person
     // stay, so the reader can see whose account failed and go somewhere else.
-    expect(screen.getAllByText('E-6').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('الحساب المالي للموظف').length).toBeGreaterThan(0)
   })
 
   it('does not fall back to the prototype numbers when the request fails', async () => {

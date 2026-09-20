@@ -17,7 +17,7 @@ import { useCreateDelegation, useDelegations, useRevokeDelegation, useSessionSco
 import { useUsers } from '../../../api/users'
 import { useClientNames, useDepartmentNames, useSiteNames, useWorkPackageNames } from '../../../api/name-resolvers'
 import type { DelegationRow } from '@tajwal/contracts'
-import { SCOPE_KIND_LABEL } from '../A13/grants'
+import { DEFAULT_LEGAL_ENTITY, SCOPE_KIND_LABEL } from '../A13/grants'
 
 // Sibling of A18ExternalUsers.tsx; lives in A18/ so the screen glob in
 // test/render.test.tsx (depth 2) and the screen registry's `p('admin', 'A18ExternalUsers')` see exactly one A-18 file.
@@ -83,10 +83,10 @@ type ScopeNameMaps = {
 }
 
 function sessionScopeName(scope: SessionScope, names: ScopeNameMaps): string {
-  if (scope.kind === 'client') return names.client.get(scope.ref) ?? SCOPE_KIND_LABEL[scope.kind]
-  if (scope.kind === 'site') return names.site.get(scope.ref) ?? SCOPE_KIND_LABEL[scope.kind]
-  if (scope.kind === 'department') return names.department.get(scope.ref) ?? SCOPE_KIND_LABEL[scope.kind]
-  if (scope.kind === 'work_package') return names.work_package.get(scope.ref) ?? SCOPE_KIND_LABEL[scope.kind]
+  if (scope.kind === 'client') return names.client.get(scope.ref) ?? '—'
+  if (scope.kind === 'site') return names.site.get(scope.ref) ?? '—'
+  if (scope.kind === 'department') return names.department.get(scope.ref) ?? '—'
+  if (scope.kind === 'work_package') return names.work_package.get(scope.ref) ?? '—'
   return SCOPE_KIND_LABEL[scope.kind]
 }
 
@@ -132,22 +132,20 @@ export function A18Delegations({ active }: { active: boolean }) {
     [usersQuery.data],
   )
   const scopeOptions = useMemo<SearchSelectOption[]>(
-    () => mySelfServiceScopes.map((scope) => ({
-      value: scope.ref,
-      label: sessionScopeName(scope, {
+    () => mySelfServiceScopes.map((scope) => {
+      const label = sessionScopeName(scope, {
         client: clientNameById,
         site: siteNameById,
         department: departmentNameById,
         work_package: workPackageNameById,
-      }),
-      hint: sessionScopeName(scope, {
-        client: clientNameById,
-        site: siteNameById,
-        department: departmentNameById,
-        work_package: workPackageNameById,
-      }) === SCOPE_KIND_LABEL[scope.kind] ? `معرّف النطاق: ${scope.ref}` : scope.ref,
-      keywords: `${SCOPE_KIND_LABEL[scope.kind]} ${scope.ref}`,
-    })),
+      })
+      return {
+        value: scope.ref,
+        label,
+        hint: scope.kind === 'legal_entity' ? DEFAULT_LEGAL_ENTITY.hint : undefined,
+        keywords: `${SCOPE_KIND_LABEL[scope.kind]} ${scope.ref}`,
+      }
+    }),
     [mySelfServiceScopes, clientNameById, siteNameById, departmentNameById, workPackageNameById],
   )
 
@@ -239,7 +237,7 @@ export function A18Delegations({ active }: { active: boolean }) {
       // a delegation whose scope is invisible is one nobody can audit.
       render: (row) => (
         <div className="min-w-0">
-          <span className="text-[11px] font-semibold">{row.scope_label ?? 'نطاق غير معروف'}</span>
+                    <span className="text-[11px] font-semibold">{row.scope_label ?? '—'}</span>
           {row.station_id && <div className="mt-0.5"><Badge tone="purple">{row.station_name_ar ?? 'محطة اعتماد'}</Badge></div>}
         </div>
       ),

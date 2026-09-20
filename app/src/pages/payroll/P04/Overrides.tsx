@@ -192,7 +192,7 @@ function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose:
       <p className="text-[11px] text-slate-500">
         الإلغاء كتابة عكسية في سجل الاستثناءات، ويلزمه رمز سبب (§2.18).
       </p>
-      <Field label="سبب الإلغاء" required refId="reason_code_id">
+      <Field label="سبب الإلغاء" required>
         <Select value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
           <option value="">اختر السبب…</option>
           {(reasonCodes.data?.rows ?? []).map((r) => (
@@ -203,7 +203,7 @@ function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose:
       {reasonCodes.isError && (
         <p className="text-[10px] text-red-600">{reasonCodes.error.messageAr || reasonCodes.error.messageEn}</p>
       )}
-      <Field label="ملاحظة" refId="note">
+            <Field label="ملاحظة">
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" />
       </Field>
       {voidOverride.error && (
@@ -272,7 +272,7 @@ export function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClos
         </div>
       </div>
 
-      <Field label="القيمة المطبَّقة" required refId="applied_value">
+          <Field label="القيمة المطبَّقة" required>
         <Input
           numeric
           value={appliedValue}
@@ -304,7 +304,7 @@ export function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClos
         )}
       </div>
 
-      <Field label="سبب التجاوز" required refId="reason_code_id">
+          <Field label="سبب التجاوز" required>
         <Select value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
           <option value="">اختر السبب…</option>
           {(reasonCodes.data?.rows ?? []).map((r) => (
@@ -316,7 +316,7 @@ export function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClos
         <p className="text-[10px] text-red-600">{reasonCodes.error.messageAr || reasonCodes.error.messageEn}</p>
       )}
 
-      <Field label="ملاحظة" refId="note">
+              <Field label="ملاحظة">
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" />
       </Field>
 

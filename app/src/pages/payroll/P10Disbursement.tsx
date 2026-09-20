@@ -211,7 +211,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="min-w-0">
           <div className="text-[11px] font-bold text-slate-800">{r.instruction.person_name_ar ?? '—'}</div>
           {r.instruction.master_job_number && <Code className="text-[10px] text-slate-500">{r.instruction.master_job_number}</Code>}
-          <div className="text-[10px] text-slate-400">التسوية · {r.instruction.settlement_period_ref ?? 'فترة غير محددة'}</div>
+          <div className="text-[10px] text-slate-400">التسوية · {r.instruction.settlement_period_ref ?? '—'}</div>
         </div>
       ),
     },
@@ -261,7 +261,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="min-w-0">
           <div className="text-[11px] font-bold text-slate-800">{row.person_name_ar ?? '—'}</div>
           {row.master_job_number && <Code className="text-[10px] text-slate-500">{row.master_job_number}</Code>}
-          <div className="text-[10px] text-slate-400">التسوية · {row.settlement_period_ref ?? 'فترة غير محددة'}</div>
+          <div className="text-[10px] text-slate-400">التسوية · {row.settlement_period_ref ?? '—'}</div>
         </div>
       ),
     },

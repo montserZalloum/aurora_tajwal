@@ -2,6 +2,7 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  PAY_CYCLE_END_MODE_LABEL_AR,
   type AddPayCycleParticipantInput,
   type ClosePayCycleByDecisionInput,
   type CreatePayCycleInput,
@@ -18,7 +19,7 @@ import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
-import { toBusinessDate, today } from '../../../platform/time.js'
+import { humanDate, toBusinessDate, today } from '../../../platform/time.js'
 import type { PayCycleService } from '../index.js'
 
 /**
@@ -256,7 +257,7 @@ async function assertCyclePayModelRule(tx: Tx, ruleId: string): Promise<{ code: 
   const rule = rows[0]
   if (!rule || !(CYCLE_PAY_MODEL_CODES as readonly string[]).includes(rule.code)) {
     throw validationError(
-      `مرجع نموذج الأجر ${ruleId} ليس قاعدة pay_model من نوع flat_cycle أو lump_sum`,
+      `مرجع نموذج الأجر المحدد ليس من نماذج الأجر المسموحة لهذه الدورة`,
       `pay_model_rule_id ${ruleId} is not a pay_model rule of code flat_cycle or lump_sum`,
       { pay_model_rule_id: ruleId, allowed_codes: [...CYCLE_PAY_MODEL_CODES] },
     )
@@ -275,7 +276,7 @@ async function assertWorkPackages(tx: Tx, ids: readonly string[]): Promise<void>
   const missing = [...ids].filter((id) => !found.has(id))
   if (missing.length > 0) {
     throw validationError(
-      `حزم العمل التالية غير موجودة: ${missing.join(', ')}`,
+      `حزم العمل المحددة (المراجع: ${missing.join('، ')}) غير موجودة`,
       `work_package_ids name unknown packages: ${missing.join(', ')}`,
       { missing_work_package_ids: missing },
     )
@@ -290,7 +291,7 @@ async function assertAdvanceBatch(tx: Tx, id: string): Promise<void> {
   )
   if (!rows[0]) {
     throw validationError(
-      `دفعة السلف ${id} غير موجودة`,
+      `دفعة السلف المحددة (مرجع الدفعة ${id}) غير موجودة`,
       `advance_batch_id ${id} names no advance_request_window`,
       { advance_batch_id: id },
     )
@@ -307,7 +308,7 @@ function assertPeriodOrder(periodStart: string, periodEnd: string | null): void 
   }
   if (periodEnd === null) {
     throw validationError(
-      'دورة مفتوحة يجب أن يكون end_mode = open_closed_by_decision',
+      `الدورة المفتوحة يجب أن يكون نمط انتهائها «${PAY_CYCLE_END_MODE_LABEL_AR.open_closed_by_decision}»`,
       'a cycle with no period_end must be end_mode open_closed_by_decision',
       { period_end: null },
     )
@@ -316,6 +317,10 @@ function assertPeriodOrder(periodStart: string, periodEnd: string | null): void 
 
 function monthOf(date: string): string {
   return date.slice(0, 7)
+}
+
+function cycleSummary(cycle: Pick<PayCycleRow, 'period_start' | 'period_end'>): string {
+  return `دورة ${humanDate(cycle.period_start)}–${cycle.period_end ? humanDate(cycle.period_end) : 'مفتوحة'}`
 }
 
 /** Every `yyyy-MM` from `from` to `to` inclusive. */
@@ -399,7 +404,7 @@ export function createPayCycleService(): PayCycleService {
         const before = mapCycleRow(row)
         if (before.status === 'closed') {
           throw conflictError(
-            `الدورة ${id} مقفلة — لا تقبل التعديل`,
+            `${cycleSummary(before)} (مرجع الدورة ${id}) مقفلة — لا تقبل التعديل`,
             `pay cycle ${id} is closed and immutable`,
             { pay_cycle_id: id, status: before.status },
           )
@@ -468,24 +473,31 @@ export function createPayCycleService(): PayCycleService {
       return inTransaction(async (tx) => {
         const row = await loadCycleScoped(tx, id, scope)
         if (!row) throw notFound(id)
-        if (row['status'] === 'closed') {
+        const before = mapCycleRow(row)
+        if (before.status === 'closed') {
           throw conflictError(
-            `الدورة ${id} مقفلة — لا تقبل مشاركين`,
+            `${cycleSummary(before)} (مرجع الدورة ${id}) مقفلة — لا تقبل مشاركين`,
             `pay cycle ${id} is closed; participants cannot be added`,
             { pay_cycle_id: id },
           )
         }
 
         const contractQuery = scoped(
-          { text: `SELECT id, person_id FROM employment_contract WHERE id = $1`, values: [input.employment_contract_id] },
+          {
+            text: `SELECT ec.id, ec.person_id, p.name_ar AS person_name_ar
+                     FROM employment_contract ec JOIN person p ON p.id = ec.person_id
+                    WHERE ec.id = $1`,
+            values: [input.employment_contract_id],
+          },
           scope,
-          { legal_entity: 'legal_entity_id' },
+          // The person join carries its own legal_entity_id; the scope predicate is the contract's.
+          { legal_entity: 'ec.legal_entity_id' },
         )
         const { rows: contracts } = await tx.query(contractQuery.text, contractQuery.values)
-        const contract = contracts[0] as { id: string; person_id: string } | undefined
+        const contract = contracts[0] as { id: string; person_id: string; person_name_ar: string } | undefined
         if (!contract) {
           throw validationError(
-            `عقد العمل ${input.employment_contract_id} غير موجود`,
+            `عقد العمل (مرجع العقد ${input.employment_contract_id}) غير موجود`,
             `employment_contract_id ${input.employment_contract_id} does not exist`,
             { employment_contract_id: input.employment_contract_id },
           )
@@ -498,7 +510,7 @@ export function createPayCycleService(): PayCycleService {
         const { rows: persons } = await tx.query(personQuery.text, personQuery.values)
         if (!persons[0]) {
           throw validationError(
-            `الموظف ${input.person_id} غير موجود`,
+            `الموظف (مرجع الموظف ${input.person_id}) غير موجود`,
             `person_id ${input.person_id} does not exist`,
             { person_id: input.person_id },
           )
@@ -510,7 +522,7 @@ export function createPayCycleService(): PayCycleService {
           )
           if (!docs[0]) {
             throw validationError(
-              `مستند المصدر ${input.rate_source_document_key} غير موجود`,
+              'مستند المصدر المحدد غير موجود',
               `rate_source_document_key ${input.rate_source_document_key} names no stored_object`,
               { rate_source_document_key: input.rate_source_document_key },
             )
@@ -523,8 +535,9 @@ export function createPayCycleService(): PayCycleService {
           [id, input.employment_contract_id],
         )
         if (existing[0]) {
+          const participantSubject = `عقد ${contract.person_name_ar} (مرجع العقد ${input.employment_contract_id})`
           throw conflictError(
-            `العقد ${input.employment_contract_id} مشارك في الدورة ${id} مسبقاً`,
+            `${participantSubject} مشارك في ${cycleSummary(before)} مسبقاً`,
             `employment_contract_id ${input.employment_contract_id} already participates in cycle ${id}`,
             { pay_cycle_id: id, employment_contract_id: input.employment_contract_id },
           )
@@ -558,7 +571,7 @@ export function createPayCycleService(): PayCycleService {
         } catch (error) {
           if ((error as { code?: string }).code === '23505') {
             throw conflictError(
-              `العقد ${input.employment_contract_id} مشارك في الدورة ${id} مسبقاً`,
+              `عقد ${contract.person_name_ar} (مرجع العقد ${input.employment_contract_id}) مشارك في ${cycleSummary(before)} مسبقاً`,
               `employment_contract_id ${input.employment_contract_id} already participates in cycle ${id}`,
               { pay_cycle_id: id, employment_contract_id: input.employment_contract_id },
             )
@@ -629,7 +642,7 @@ export function createPayCycleService(): PayCycleService {
         const before = mapCycleRow(row)
         if (before.end_mode !== 'open_closed_by_decision') {
           throw conflictError(
-            `الدورة ${id} ليست open_closed_by_decision — إقفالها بقرار غير متاح`,
+            `${cycleSummary(before)} (مرجع الدورة ${id}) ليست من نوع «${PAY_CYCLE_END_MODE_LABEL_AR.open_closed_by_decision}» — إقفالها بقرار غير متاح`,
             `pay cycle ${id} is ${before.end_mode}; close-by-decision is only for open_closed_by_decision`,
             { pay_cycle_id: id, end_mode: before.end_mode },
           )

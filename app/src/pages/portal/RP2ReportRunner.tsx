@@ -65,7 +65,7 @@ function buildRun(
 
   if (t.dataset === 'profitability') {
     const rows = PROFITABILITY.filter((r) => (p.clientId === 'الكل' || r.clientId === p.clientId) && periodOK(r.period))
-      .map((r) => ({ _id: `${r.clientId}-${r.packageId}-${r.period}`, العميل: r.clientName, الحزمة: workPackageNames.get(r.packageId) ?? 'حزمة غير معروفة', الفترة: r.period, الإيراد: r.revenue, التكلفة: r.cost, الهامش: r.margin, 'نسبة الهامش%': r.marginPct, عدد_الموظفين: r.headcount }))
+      .map((r) => ({ _id: `${r.clientId}-${r.packageId}-${r.period}`, العميل: r.clientName, الحزمة: workPackageNames.get(r.packageId) ?? '—', الفترة: r.period, الإيراد: r.revenue, التكلفة: r.cost, الهامش: r.margin, 'نسبة الهامش%': r.marginPct, عدد_الموظفين: r.headcount }))
     return { rows, columns: [{ key: 'العميل', label: 'العميل' }, { key: 'الحزمة', label: 'الحزمة' }, { key: 'الفترة', label: 'الفترة' }, { key: 'الإيراد', label: 'الإيراد', numeric: true, kind: 'money' }, { key: 'التكلفة', label: 'التكلفة', numeric: true, kind: 'money' }, { key: 'الهامش', label: 'الهامش', numeric: true, kind: 'money' }, { key: 'نسبة الهامش%', label: 'الهامش %', numeric: true, kind: 'num', ratio: true }, { key: 'عدد_الموظفين', label: 'عدد الموظفين', numeric: true, kind: 'int' }] }
   }
   if (t.dataset === 'rosterVariance') {
@@ -75,7 +75,7 @@ function buildRun(
   }
   if (t.dataset === 'specialMonths') {
     const rows = SPECIAL_MONTHS.filter((r) => siteOK(r.siteId))
-      .map((r) => ({ _id: r.id, الشهر: r.month, الموقع: siteById(r.siteId).name, النمط: patternNames.get(r.patternCode) ?? 'نمط غير معروف', وجه_الرواتب: r.payrollFace, وجه_الفوترة: r.billingFace, الفارق: +(r.billingFace - r.payrollFace).toFixed(1), ملاحظة: r.note }))
+      .map((r) => ({ _id: r.id, الشهر: r.month, الموقع: siteById(r.siteId).name, النمط: patternNames.get(r.patternCode) ?? '—', وجه_الرواتب: r.payrollFace, وجه_الفوترة: r.billingFace, الفارق: +(r.billingFace - r.payrollFace).toFixed(1), ملاحظة: r.note }))
     return { rows, columns: [{ key: 'الشهر', label: 'الشهر' }, { key: 'الموقع', label: 'الموقع' }, { key: 'النمط', label: 'نمط الروستر' }, { key: 'وجه_الرواتب', label: 'وجه الرواتب', numeric: true, kind: 'hours' }, { key: 'وجه_الفوترة', label: 'وجه الفوترة', numeric: true, kind: 'hours' }, { key: 'الفارق', label: 'الفارق', numeric: true, kind: 'hours' }, { key: 'ملاحظة', label: 'ملاحظة' }] }
   }
   if (t.dataset === 'ssAssessments') {

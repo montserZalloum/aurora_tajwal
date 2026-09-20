@@ -644,6 +644,8 @@ export type CleaningRuleGroup = {
 export type QuarantinedPunch = {
   punch: PunchEventRow
   review_item_id: string | null
+  /** The linked queue subject; the opaque id remains only in the action link. */
+  review_item_subject?: string | null
   /** Phase 1's `unresolved_badge_sighting`, when the badge produced one (screen E-4). */
   sighting_id: string | null
   /**

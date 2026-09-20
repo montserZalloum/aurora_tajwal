@@ -418,6 +418,16 @@ export type ResolutionRef = {
   overtime_authorization_id?: string
 }
 
+/** Arabic labels for the technical reference fields shown when a resolution needs one. */
+export const RESOLUTION_REF_FIELD_LABEL_AR = {
+  punch_pair_id: 'معرّف الاقتران',
+  person_identifier_id: 'معرّف ربط البطاقة',
+  employment_contract_id: 'معرّف عقد العمل',
+  attendance_adjustment_id: 'معرّف تعديل الدوام',
+  candidate_key: 'مرجع المرشّح',
+  overtime_authorization_id: 'معرّف تفويض العمل الإضافي',
+} as const satisfies Record<keyof ResolutionRef, string>
+
 /**
  * Which `ResolutionRef` key each resolution MUST carry, or `null` when the resolution is a
  * judgement with no object.

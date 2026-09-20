@@ -3,7 +3,12 @@ import {
   ListChecks, ShieldAlert, Clock3, CheckCircle2, PauseCircle, ArrowUpRight,
   ChevronRight, Scale, Users, AlertTriangle,
 } from 'lucide-react'
-import { Hours, QUEUE_KINDS, type MidnightSplitSource } from '@tajwal/contracts'
+import {
+  Hours,
+  QUEUE_KINDS,
+  RESOLUTION_REF_FIELD_LABEL_AR,
+  type MidnightSplitSource,
+} from '@tajwal/contracts'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
@@ -313,9 +318,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'person', header: 'الموظف', render: (i) => (
         <div>
-          {/* `person_name_ar: null` is «this caller may not see it» (queue.ts:274-277), never
-              «this person has no name» — it renders «غير متاح», not a dash. */}
-          <div className="font-bold text-slate-800">{i.person_name_ar ?? 'غير متاح'}</div>
+          <div className="font-bold text-slate-800">{i.person_name_ar ?? '—'}</div>
           {i.job_no ? <Code className="text-[10px] text-slate-400">{i.job_no}</Code> : <span className="text-[10px] text-slate-300">—</span>}
         </div>
       ),
@@ -522,7 +525,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     )}
                     <div className="grid grid-cols-2 gap-2 mt-2">
                       <Stat label="الرقم الوظيفي" value={detail.job_no ? <Code>{detail.job_no}</Code> : '—'} />
-                      <Stat label="الاسم" value={detail.person_name_ar ?? 'غير متاح'} />
+                      <Stat label="الاسم" value={detail.person_name_ar ?? '—'} />
                       <Stat label="الموقع" value={detail.site_name_ar ?? '—'} />
                       <Stat label="القسم" value={detail.department_name_ar ?? '—'} />
                       <Stat label="التاريخ" value={<Code>{fmtDate(detail.detected_at)}</Code>} />
@@ -633,7 +636,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
                     {resolvingWith !== null && detail.resolution_ref_field[resolvingWith] && detail.resolution_ref_field[resolvingWith] !== 'candidate_key' && (
                       <div className="flex flex-wrap items-end gap-2 mt-2 border-t border-slate-100 pt-2">
-                        <Field label={<span>مرجع الحل — <Code>{detail.resolution_ref_field[resolvingWith]}</Code></span>} className="flex-1 min-w-[180px]">
+                        <Field label={<span>مرجع الحل — {RESOLUTION_REF_FIELD_LABEL_AR[detail.resolution_ref_field[resolvingWith] as keyof typeof RESOLUTION_REF_FIELD_LABEL_AR]}</span>} className="flex-1 min-w-[180px]">
                           <Input value={refText} onChange={(e) => setRefText(e.target.value)} placeholder="أدخل المعرّف…" />
                         </Field>
                         <Button variant="primary" disabled={refText.trim() === '' || resolveMutation.isPending} onClick={() => confirmResolveRef(detail)}>تأكيد</Button>
@@ -645,7 +648,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <Callout tone="red" title="تعذّر تنفيذ الإجراء" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="mt-2">
                         {actionError.messageAr || actionError.messageEn || 'تعذّر الاتصال بالخادم'}
                         {admissibleInError.length > 0 && (
-                          <span className="block mt-1">القرارات المقبولة لهذا النوع: {admissibleInError.map((k) => RESOLUTION_LABEL_AR[k as ResolutionKind] ?? 'قرار غير معروف').join('، ')}</span>
+                          <span className="block mt-1">القرارات المقبولة لهذا النوع: {admissibleInError.map((k) => RESOLUTION_LABEL_AR[k as ResolutionKind] ?? '—').join('، ')}</span>
                         )}
                         {actionError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {actionError.traceId}</span>}
                       </Callout>

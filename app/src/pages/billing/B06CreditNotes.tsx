@@ -16,7 +16,7 @@ const ELIGIBLE_INVOICES = INVOICES.filter((inv) => inv.status !== 'مسوّدة'
 const BILLING_REASONS = REASON_CODES.filter((r) => r.applies === 'فوترة' || r.applies === 'تسوية')
 const PREPARER = USERS.find((u) => u.id === 'U-140')!.name
 const APPROVER_POOL = USERS.filter((u) => u.id !== 'U-140' && u.status === 'نشط')
-const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? 'عميل غير معروف'
+const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? '—'
 const reasonOf = (code: string) => REASON_CODES.find((r) => r.code === code)!
 const invoiceOf = (id: string) => INVOICES.find((inv) => inv.id === id)
 const invoiceSummary = (invoice: (typeof INVOICES)[number]) => `${clientName(invoice.clientId)} · ${invoice.period}`
@@ -78,7 +78,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const cols: Col<CreditNote>[] = [
     { key: 'id', header: 'الإشعار الدائن', sticky: true, render: (n) => { const invoice = invoiceOf(n.sourceInvoiceId); return <span>{invoice ? invoiceSummary(invoice) : 'إشعار دائن'} <Code className="font-bold">{n.id}</Code></span> } },
-    { key: 'inv', header: 'الفاتورة المصدر', render: (n) => { const invoice = invoiceOf(n.sourceInvoiceId); return invoice ? <span>{invoiceSummary(invoice)} <Code className="text-slate-500">{invoice.id}</Code></span> : 'فاتورة غير متاحة' } },
+    { key: 'inv', header: 'الفاتورة المصدر', render: (n) => { const invoice = invoiceOf(n.sourceInvoiceId); return invoice ? <span>{invoiceSummary(invoice)} <Code className="text-slate-500">{invoice.id}</Code></span> : '—' } },
     { key: 'client', header: 'العميل', render: (n) => clientName(n.clientId) },
     { key: 'reason', header: 'رمز السبب', render: (n) => <Badge tone="purple">{reasonOf(n.reasonCode).code} — {reasonOf(n.reasonCode).label}</Badge> },
     { key: 'amount', header: 'مبلغ التعديل', numeric: true, render: (n) => <Num value={n.amount} kind="money" bold />, total: (rows) => <Num value={rows.reduce((s, n) => s + n.amount, 0)} kind="money" tone="total" bold /> },

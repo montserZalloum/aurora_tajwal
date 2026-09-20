@@ -184,7 +184,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const assembledSlips = assembled?.slips ?? []
   const summedNet = assembled?.summed_net ?? null
-  const assembledPersonName = assembled?.person_name_ar ?? persons.find((person) => person.id === effectivePerson)?.name_ar ?? 'الموظف المحدد'
+  const assembledPersonName = assembled?.person_name_ar ?? persons.find((person) => person.id === effectivePerson)?.name_ar ?? '—'
   const settlementLabel = settlement ? `${settlement.person_name_ar ?? assembledPersonName} · ${settlement.period_ref}` : 'تسوية واحدة لكل شخص'
 
   return (

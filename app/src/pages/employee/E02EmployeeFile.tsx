@@ -251,7 +251,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {c.pay_rate === undefined
             ? <span className="text-slate-300">—</span>
             : <Num value={c.pay_rate} bold />}
-          <div className="text-[10px] text-slate-400">لكل {PAY_RATE_KIND_AR[c.pay_rate_kind] ?? 'نوع أجر غير معروف'}</div>
+          <div className="text-[10px] text-slate-400">لكل {PAY_RATE_KIND_AR[c.pay_rate_kind] ?? '—'}</div>
         </div>
       ),
     },
@@ -270,7 +270,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {c.tags.length === 0 && <span className="text-slate-300">—</span>}
           {c.tags.map((t) => (
             <Badge key={t} tone="slate">
-              <span>{tagNames.get(t) ?? 'تاغ غير معروف'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+              <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
             </Badge>
           ))}
         </span>
@@ -281,7 +281,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const identifierCols: Col<PersonIdentifierRow>[] = [
     {
       key: 'kind', header: 'نوع المعرّف', width: '30%',
-      render: (r) => <span className="font-semibold text-slate-700">{IDENTIFIER_KIND_AR[r.kind] ?? 'نوع معرّف غير معروف'}</span>,
+      render: (r) => <span className="font-semibold text-slate-700">{IDENTIFIER_KIND_AR[r.kind] ?? '—'}</span>,
     },
     { key: 'value', header: 'القيمة', render: (r) => <Code className="font-bold">{r.value}</Code> },
     {
@@ -307,7 +307,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   ]
 
   const documentCols: Col<PersonDocument>[] = [
-    { key: 'kind', header: 'نوع الوثيقة', render: (d) => <span className="font-semibold text-slate-700">{DOCUMENT_KIND_AR[d.kind] ?? 'نوع وثيقة غير معروف'}</span> },
+    { key: 'kind', header: 'نوع الوثيقة', render: (d) => <span className="font-semibold text-slate-700">{DOCUMENT_KIND_AR[d.kind] ?? '—'}</span> },
     { key: 'at', header: 'تاريخ الرفع', render: (d) => <Code>{fmtDate(d.uploaded_at)}</Code> },
     {
       key: 'expires', header: 'تنتهي في',

@@ -17,7 +17,11 @@ import type {
   PayCycleParticipationRow,
   PayCycleRow,
 } from '@tajwal/contracts'
-import { PAY_CYCLE_STATUS_LABEL_AR, PARTICIPATION_ROUTING_LABEL_AR } from '@tajwal/contracts'
+import {
+  PAY_CYCLE_END_MODE_LABEL_AR,
+  PAY_CYCLE_STATUS_LABEL_AR,
+  PARTICIPATION_ROUTING_LABEL_AR,
+} from '@tajwal/contracts'
 import {
   useAddPayCycleParticipant,
   useClosePayCycleByDecision,
@@ -48,11 +52,6 @@ const START_DEFAULT = '2026-04-13'
 const END_DEFAULT = '2026-05-17'
 const DAY_HOURS_DEFAULT = '12'
 
-const END_MODE_LABEL: Record<PayCycleEndMode, string> = {
-  planned_editable: 'بتاريخ محدد',
-  open_closed_by_decision: 'بانتهاء العمل',
-}
-
 /** PD-421: the entity's cycles, listed above the create form. */
 const cycleCols: Col<PayCycleRow>[] = [
   { key: 'id', header: 'الدورة', render: (c) => <span className="font-bold">دورة {fmtDate(c.period_start)}–{c.period_end ? fmtDate(c.period_end) : 'مفتوحة'} · {PAY_CYCLE_STATUS_LABEL_AR[c.status]}</span> },
@@ -62,7 +61,7 @@ const cycleCols: Col<PayCycleRow>[] = [
     header: 'إلى',
     render: (c) => (c.period_end ? <Code>{fmtDate(c.period_end)}</Code> : <Badge tone="amber">مفتوحة</Badge>),
   },
-  { key: 'mode', header: 'نمط الانتهاء', render: (c) => END_MODE_LABEL[c.end_mode] },
+  { key: 'mode', header: 'نمط الانتهاء', render: (c) => PAY_CYCLE_END_MODE_LABEL_AR[c.end_mode] },
   {
     key: 'status',
     header: 'الحالة',
@@ -146,7 +145,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const breachesQuery = useReviewQueue({ kind: 'cycle_window_breach' })
   const breachRows = (breachesQuery.data?.rows ?? []).map((row) => ({
     id: row.id,
-    subject: row.subject ?? ([row.person_name_ar, row.site_name_ar].filter(Boolean).join(' · ') || 'بند مراجعة'),
+    subject: row.subject ?? ([row.person_name_ar, row.site_name_ar].filter(Boolean).join(' · ') || '—'),
     note: String(row.evidence['note'] ?? ''),
     person: row.person_name_ar,
     site: row.site_name_ar,
@@ -171,7 +170,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'pkg',
       header: 'حزمة العمل',
-      render: (p) => p.work_package_id ? packageNames.byId.get(p.work_package_id) ?? 'حزمة عمل' : <span className="text-slate-400">—</span>,
+      render: (p) => p.work_package_id ? packageNames.byId.get(p.work_package_id) ?? <span className="text-slate-400">—</span> : <span className="text-slate-400">—</span>,
     },
     {
       key: 'routing',
@@ -325,8 +324,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               value={endMode}
               onChange={setEndMode}
               options={[
-                { value: 'planned_editable', label: 'بتاريخ محدد' },
-                { value: 'open_closed_by_decision', label: 'بانتهاء العمل' },
+                { value: 'planned_editable', label: PAY_CYCLE_END_MODE_LABEL_AR.planned_editable },
+                { value: 'open_closed_by_decision', label: PAY_CYCLE_END_MODE_LABEL_AR.open_closed_by_decision },
               ]}
             />
           </div>
@@ -358,7 +357,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="flex items-center gap-2 flex-wrap mt-3 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
             <span className="font-bold">دورة {fmtDate(cycle.period_start)}–{cycle.period_end ? fmtDate(cycle.period_end) : 'مفتوحة'}</span>
             <Badge tone={cycle.status === 'closed' ? 'slate' : 'emerald'}>{PAY_CYCLE_STATUS_LABEL_AR[cycle.status]}</Badge>
-            <span>{END_MODE_LABEL[cycle.end_mode]}</span>
+            <span>{PAY_CYCLE_END_MODE_LABEL_AR[cycle.end_mode]}</span>
             <span>·</span>
             <Code>{fmtDate(cycle.period_start)}</Code>
             {cycle.period_end && <Code>{fmtDate(cycle.period_end)}</Code>}
@@ -408,7 +407,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 onChange={(e) =>
                   setPkgIds((ids) => (e.target.checked ? [...ids, wp.id] : ids.filter((id) => id !== wp.id)))
                 }
-                label={<span className="flex items-center gap-1.5"><span>{packageNames.byId.get(wp.id) ?? wp.name ?? 'حزمة عمل'}</span>{wp.po_number && <Code className="text-[10px]">{wp.po_number}</Code>}</span>}
+                label={<span className="flex items-center gap-1.5"><span>{packageNames.byId.get(wp.id) ?? wp.name ?? '—'}</span>{wp.po_number && <Code className="text-[10px]">{wp.po_number}</Code>}</span>}
               />
             ))}
             {packages.length === 0 && <span className="text-[11px] text-slate-400">لا توجد حزم معلنة لهذه الجهة.</span>}
@@ -492,7 +491,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Select value={pPackage} onChange={(e) => setPPackage(e.target.value)}>
             <option value="">— بلا حزمة —</option>
             {packages.map((wp) => (
-              <option key={wp.id} value={wp.id}>{packageNames.byId.get(wp.id) ?? wp.name ?? 'حزمة عمل'}{wp.po_number ? ` — ${wp.po_number}` : ''}</option>
+              <option key={wp.id} value={wp.id}>{packageNames.byId.get(wp.id) ?? wp.name ?? '—'}{wp.po_number ? ` — ${wp.po_number}` : ''}</option>
             ))}
           </Select>
         </Field>

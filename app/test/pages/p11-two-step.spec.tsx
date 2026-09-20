@@ -104,7 +104,13 @@ const ME_HR = meFor('hr', ['payroll.period.approve_close'])
 const ME_PAYROLL_WITH_OVERRIDE = meFor('payroll_accountant', ['payroll.period.propose_close', 'payroll.period.override_blocker'])
 
 const CLOSE_BLOCKERS_RESPONSE = {
-  items: [{ kind: 'unauthorised_overtime', owner_role: OWNER_ROLE_CODE, queue_item_id: BLOCKER_QUEUE_ITEM_ID }],
+  items: [{
+    kind: 'unauthorised_overtime',
+    owner_role: OWNER_ROLE_CODE,
+    owner_role_name_ar: OWNER_ROLE_NAME,
+    queue_item_id: BLOCKER_QUEUE_ITEM_ID,
+    subject: 'عمل إضافي غير مفوَّض — اختبار بند P11',
+  }],
 }
 
 const SNAPSHOT_RUN: PayrollRunRow = {

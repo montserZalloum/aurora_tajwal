@@ -83,7 +83,7 @@ type DryRunSubjectDisplay = Partial<TargetingSubject> & {
 }
 
 function ruleKindLabel(kind: string): string {
-  return RULE_KIND_LABEL_AR[kind as keyof typeof RULE_KIND_LABEL_AR] ?? 'نوع قاعدة غير معروف'
+  return RULE_KIND_LABEL_AR[kind as keyof typeof RULE_KIND_LABEL_AR] ?? '—'
 }
 
 
@@ -183,7 +183,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const template = templates.find((row) => row.id === id)
     return template
       ? <span>{template.code} · <Code>v{template.templateVersion}</Code></span>
-      : <span>قالب غير معروف <Code>معرّف القالب: {id}</Code></span>
+      : <span>— <Code>معرّف القالب: {id}</Code></span>
   }
 
   function userLabel(id: string | null | undefined, projected?: string | null) {
@@ -410,7 +410,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   value={detail.forkedFromId
                     ? rows.find((row) => row.id === detail.forkedFromId)
                       ? <span>{rows.find((row) => row.id === detail.forkedFromId)?.name} <Code>v{rows.find((row) => row.id === detail.forkedFromId)?.version}</Code></span>
-                      : <span>مجموعة قواعد سابقة <Code>{detail.forkedFromId}</Code></span>
+                      : <span>مجموعة قواعد سابقة <Code>معرّف المجموعة: {detail.forkedFromId}</Code></span>
                     : '— إصدار تأسيسي'}
                 />
               </div>

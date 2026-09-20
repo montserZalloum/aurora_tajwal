@@ -105,10 +105,7 @@ export function buildCaptureCommands(input: BuildCaptureInput): SyncCommandInput
   return commands.map((command) => {
     const parsed = syncCommandSchema.safeParse(command)
     if (!parsed.success) {
-      throw new Error(
-        `buildCaptureCommands: ${command.kind} refused by syncCommandSchema — ` +
-          parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '),
-      )
+      throw new Error('تعذّر تجهيز أمر المزامنة — أعد المحاولة')
     }
     return parsed.data
   })

@@ -181,7 +181,13 @@ describe('gates/p6 · close-hooks — before_propose refusal and GET close-block
     const listed = await staff.agent.get(`/api/payroll/periods/${period.id}/close-blockers`)
     expect(listed.status, `GET close-blockers — got ${listed.status} (${listed.text})`).toBe(200)
     const items = (listed.body as {
-      items: Array<{ kind: string; owner_role: string; owner_role_name_ar: string | null; queue_item_id: string }>
+      items: Array<{
+        kind: string
+        owner_role: string
+        owner_role_name_ar: string | null
+        subject: string | null
+        queue_item_id: string
+      }>
     })
       .items
     const item = items.find((entry) => entry.queue_item_id === blocking.id)
@@ -189,6 +195,8 @@ describe('gates/p6 · close-hooks — before_propose refusal and GET close-block
     expect(item?.kind).toBe('unauthorised_overtime')
     expect(item?.owner_role, 'listed WITH its owner (A-19)').toBe('payroll_accountant')
     expect(item?.owner_role_name_ar).toBe('payroll_accountant')
+    expect(item?.subject).toContain(person.nameAr)
+    expect(item?.subject).not.toContain(blocking.id)
 
     const { agent } = await app.asStaffOf(second.id)
     const foreign = await agent.get(`/api/payroll/periods/${period.id}/close-blockers`)

@@ -30,6 +30,7 @@ import { useSites } from '../../api/org'
 import { ApiError } from '../../api/client'
 import { fmtDateTime } from '../../lib/format'
 import { useFlash } from '../../lib/use-flash'
+import { Name } from '../../ui/Name'
 
 /**
  * T-5 — وحدة استيراد البصمة (spec.md §2.2, §2.3, §5; screens.md:103). WIRED (P3-T16):
@@ -294,7 +295,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'device', header: 'الجهاز', render: (q) => (
         <span className="flex items-center gap-1.5">
-          <span>{deviceNameBySerial.get(q.punch.device_serial) ?? 'جهاز غير معروف'}</span>
+          <Name byId={deviceNameBySerial} id={q.punch.device_serial} isPending={devicesQuery.isPending} />
           <Code className="text-[9px] text-slate-400">{q.punch.device_serial}</Code>
         </span>
       ),
@@ -303,7 +304,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'status', header: 'الحالة', render: (q) => <Badge tone="red">{RESOLUTION_STATUS_LABEL[q.punch.resolution_status]}</Badge> },
     { key: 'dept', header: 'القسم (دليل خارجي)', render: (q) => { const d = foreignDepartment(q.punch.foreign_evidence); return d ? <span className="text-[10px] text-slate-600">{d}</span> : <span className="text-slate-300">—</span> } },
     { key: 'candidates', header: 'المرشّحون', numeric: true, render: (q) => <Num value={q.candidate_person_ids.length} kind="int" /> },
-    { key: 'review', header: 'عنصر المراجعة', render: (q) => q.review_item_id ? <span className="text-[10px] text-slate-500">مراجعة مرتبطة</span> : <span className="text-slate-300">—</span> },
+    {
+      key: 'review',
+      header: 'عنصر المراجعة',
+      render: (q) => q.review_item_id ? (
+        <a
+          href={'/attendance/review-queues?item=' + encodeURIComponent(q.review_item_id)}
+          className="text-[10px] text-blue-700 font-bold hover:underline"
+        >
+          {q.review_item_subject ?? '—'}
+        </a>
+      ) : <span className="text-slate-300">—</span>,
+    },
   ]
 
   const rCols: Col<CleaningRuleGroup>[] = [

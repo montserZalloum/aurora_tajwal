@@ -230,7 +230,7 @@ export function buildMidnightPhDecisionService(
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.DatedRowStarted,
             status: 409,
-            messageAr: `عنصر المراجعة ${queueItemSubject(item)} من النوع "${QUEUE_KIND_LABEL_AR[item.kind as QueueKind] ?? 'نوع آخر'}" وليس ${QUEUE_KIND_LABEL_AR.midnight_ph_choice}`,
+            messageAr: `عنصر المراجعة ${queueItemSubject(item)} من النوع "${QUEUE_KIND_LABEL_AR[item.kind as QueueKind]}" وليس ${QUEUE_KIND_LABEL_AR.midnight_ph_choice}`,
             messageEn:
               `the review item ${queueItemSubject(item)} has kind '${item.kind}', not 'midnight_ph_choice' ` +
               '— it does not carry a decision this route can settle',
@@ -266,7 +266,7 @@ export function buildMidnightPhDecisionService(
             code: DOMAIN_ERROR_CODES.DatedRowStarted,
             status: 409,
             messageAr:
-              `الفترة المحاسبية للعقد ${day.employment_contract_id} في ${day.entry_date} مقفلة ` +
+              `الفترة المحاسبية لسجل الدوام المحدد في ${day.entry_date} مقفلة ` +
               '— لا يمكن تطبيق قرار الانقسام',
             messageEn:
               `the accounting period covering contract ${day.employment_contract_id} on ` +

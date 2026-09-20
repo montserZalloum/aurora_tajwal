@@ -15,6 +15,7 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Select, Textarea, Stat } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
+import { Name } from '../../ui/Name'
 import { fmtDate, dayOfWeekAr, MONTHS_AR } from '../../lib/format'
 import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
@@ -27,7 +28,7 @@ import {
   type TransitionDayRule, type ListResponse,
 } from '../../api/rostering'
 import { useSites, useDepartments } from '../../api/org'
-import { usePatternNames, useRoleNames } from '../../api/name-resolvers'
+import { usePatternNames } from '../../api/name-resolvers'
 import { STATION_KIND_AR } from '../../api/workflow'
 import { usePersons, type PersonListRow, type EmploymentContractRow } from '../../api/identity'
 import type { ScreenDef } from '../../nav/screens'
@@ -109,9 +110,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return m
   }, [contractsQuery.data])
 
+  const personNameById = new Map([...personById.values()].map((person) => [person.id, person.name_ar]))
   const nameOfContract = (id: string) => {
-    const person = contractById.get(id)?.person_id
-    return (person && personById.get(person)?.name_ar) || 'عقد متأثر'
+    const personId = contractById.get(id)?.person_id
+    return personId ? personNameById.get(personId) ?? '—' : '—'
   }
 
   const scopeKind: FlipScopeKind = scopeType === 'site' ? 'site' : scopeType === 'dept' ? 'department' : 'contract'
@@ -164,8 +166,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const report = step === 'preview' ? previewMutation.data : undefined
-  const roleIds = useMemo(() => Array.from(new Set((flipsQuery.data?.rows ?? []).map((flip) => flip.authorised_role))), [flipsQuery.data])
-  const roleNames = useRoleNames(roleIds)
   const patternIds = useMemo(() => {
     const ids = new Set<string>()
     for (const flip of flipsQuery.data?.rows ?? []) {
@@ -188,10 +188,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const patternNames = usePatternNames(patternIds)
   // The reopen source may already carry the station's display name; map only the
   // station-kind values that are part of the workflow vocabulary.
-  const stationLabel = (station: string) =>
-    STATION_KIND_AR[station as keyof typeof STATION_KIND_AR] ?? (station.trim() || 'نوع محطة غير معروف')
+  const stationLabel = (station: string) => {
+    const stationKindLabel = STATION_KIND_AR[station as keyof typeof STATION_KIND_AR]
+    return stationKindLabel !== undefined ? stationKindLabel : station || '—'
+  }
   const patternLabel = (name: string | null | undefined, id: string | null | undefined, code: string | null | undefined) =>
-    `${name ?? (id ? patternNames.byId.get(id) : undefined) ?? 'نمط غير معروف'}${code ? ` · ${code}` : ''}`
+    `${name ?? (id ? patternNames.byId.get(id) : undefined) ?? '—'}${code ? ` · ${code}` : ''}`
   const flipSummary = (flip: FlipEventRow) =>
     <>
       {flip.scope_name_ar ?? FLIP_SCOPE_KIND_LABEL_AR[flip.scope_kind]} · {patternLabel(flip.new_pattern_name_ar, flip.new_pattern_id, flip.preview_report.new_pattern_code)} · {fmtDate(flip.effective_from)}{' '}
@@ -201,7 +203,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const flipCols: Col<FlipEventRow>[] = [
     { key: 'date', header: 'ساري من', render: (f) => <Code className="font-bold">{fmtDate(f.effective_from)}</Code> },
     { key: 'scope', header: 'النطاق', render: (f) => <Badge tone="slate">{f.scope_name_ar ?? FLIP_SCOPE_KIND_LABEL_AR[f.scope_kind]}</Badge> },
-    { key: 'role', header: 'اعتُمد بصفة', render: (f) => <span className="text-slate-600">{roleNames.byId.get(f.authorised_role) ?? 'دور غير معروف'}</span> },
+    { key: 'role', header: 'اعتُمد بصفة', render: (f) => <span className="text-slate-600">{f.authorised_role_name_ar ?? '—'}</span> },
     { key: 'reason', header: 'السبب', render: (f) => <span className="text-slate-700">{f.reason}</span> },
     { key: 'id', header: 'المرجع', render: (f) => <span className="text-slate-600">{flipSummary(f)}</span> },
   ]
@@ -246,7 +248,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <Field label="الموظف" required>
                   <Select value={effectiveContractId} onChange={(e) => setContractId(e.target.value)} className="min-h-[44px]">
                     {(contractsQuery.data?.rows ?? []).map((c) => (
-                      <option key={c.id} value={c.id}>{personById.get(c.person_id)?.name_ar ?? 'موظف غير معروف'}</option>
+                      <option key={c.id} value={c.id}><Name byId={personNameById} id={c.person_id} isPending={personsQuery.isPending} /></option>
                     ))}
                   </Select>
                 </Field>
@@ -356,7 +358,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {report.transition_days.map((td, i) => (
                   <div key={`${td.employment_contract_id}-${i}`} className="border border-slate-200 rounded p-2.5">
                     <div className="text-xs font-bold text-slate-800 mb-1.5">
-                      {personById.get(td.person_id)?.name_ar ?? 'موظف غير معروف'}
+                      <Name byId={personNameById} id={td.person_id} isPending={personsQuery.isPending} />
                       <span className="text-[10px] font-normal text-slate-400"> — {fmtDate(td.date)}</span>
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
@@ -383,7 +385,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Card title="الأيام المعتمدة التي ستُعاد فتحها" icon={<History className="w-4 h-4" />} refId="§5.2.2" dense footer={<RowCount n={report.reopen_days.length} label="يوم معتمد" />}>
               {report.reopen_days.length === 0 ? (
                 <div className="p-4 text-[11px] text-slate-500 leading-relaxed">
-                  لا توجد أيام ستُعاد فتحها بحسب مصدر إعادة الفتح الحالي: <span className="font-bold">{FLIP_REOPEN_SOURCE_LABEL_AR[report.reopen_source as keyof typeof FLIP_REOPEN_SOURCE_LABEL_AR] ?? 'مصدر إعادة الفتح غير معروف'}</span>.
+                  لا توجد أيام ستُعاد فتحها بحسب مصدر إعادة الفتح الحالي: <span className="font-bold">{FLIP_REOPEN_SOURCE_LABEL_AR[report.reopen_source as keyof typeof FLIP_REOPEN_SOURCE_LABEL_AR] ?? '—'}</span>.
                   محطات الاعتماد تُفعَّل في <b>المرحلة الثالثة</b> (مهندس القسم/مشرف الموقع) وفي <b>المرحلة السادسة</b> (اعتماد العميل) —
                   حتى ذلك الحين فقائمة فارغة من هذا المصدر تعني «لا يمكن معرفة ما سيُعاد فتحه بعد» لا «لن يُعاد فتح شيء».
                 </div>
@@ -394,7 +396,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <span className="font-bold text-slate-800">{nameOfContract(d.employment_contract_id)}</span>
                       <Code>{fmtDate(d.date)}</Code>
                       <Badge tone="emerald" dot>{stationLabel(d.station)}</Badge>
-                      <span className="text-slate-400">مصدر: <span className="font-bold">{FLIP_REOPEN_SOURCE_LABEL_AR[report.reopen_source as keyof typeof FLIP_REOPEN_SOURCE_LABEL_AR] ?? 'مصدر إعادة الفتح غير معروف'}</span></span>
+                      <span className="text-slate-400">مصدر: <span className="font-bold">{FLIP_REOPEN_SOURCE_LABEL_AR[report.reopen_source as keyof typeof FLIP_REOPEN_SOURCE_LABEL_AR] ?? '—'}</span></span>
                     </li>
                   ))}
                 </ul>

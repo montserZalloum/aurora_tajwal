@@ -66,8 +66,8 @@ const BLOCKING_ITEMS = {
   message_en: 'the period has open blocking items',
   details: {
     items: [
-      { kind: 'unauthorised_overtime', owner_role: OWNER_ROLE_CODE, queue_item_id: 'RQ-OT-1' },
-      { kind: 'negative_rest_gap', owner_role: 'محاسب الرواتب', queue_item_id: 'RQ-GAP-1' },
+      { kind: 'unauthorised_overtime', owner_role: OWNER_ROLE_CODE, owner_role_name_ar: OWNER_ROLE_NAME, subject: 'عامل إضافي · 14/05/2026', queue_item_id: 'RQ-OT-1' },
+      { kind: 'negative_rest_gap', owner_role: 'محاسب الرواتب', owner_role_name_ar: 'محاسب الرواتب', subject: 'عامل الرواتب · 2026-09', queue_item_id: 'RQ-GAP-1' },
     ],
   },
   trace_id: '01TRACE0000000000000000131',
@@ -107,8 +107,8 @@ const SNAPSHOT_RUN: PayrollRunRow = {
 }
 
 const AUDIT_ROWS = [
-  { id: 'AUD-1', entity_type: 'accounting_period', entity_id: PERIOD_ID, action: 'propose_close', actor_id: 'USER-1', at: '2026-09-01T06:10:00+03:00', before: null, after: { status: 'proposed' }, reason_code_id: null },
-  { id: 'AUD-2', entity_type: 'accounting_period', entity_id: PERIOD_ID, action: 'approve_close', actor_id: 'USER-2', at: '2026-09-01T07:20:00+03:00', before: { status: 'proposed' }, after: { status: 'closed' }, reason_code_id: null },
+  { id: 'AUD-1', entity_type: 'accounting_period', entity_id: PERIOD_ID, action: 'update', actor_id: 'USER-1', actor_display_name: 'مستخدم الاقتراح', at: '2026-09-01T06:10:00+03:00', before: null, after: { status: 'proposed' }, reason_code_id: null },
+  { id: 'AUD-2', entity_type: 'accounting_period', entity_id: PERIOD_ID, action: 'approve', actor_id: 'USER-2', actor_display_name: AUDIT_ACTOR_NAME, at: '2026-09-01T07:20:00+03:00', before: { status: 'proposed' }, after: { status: 'closed' }, reason_code_id: null },
 ]
 
 // ── the fetch stub ──────────────────────────────────────────────────────────
@@ -170,7 +170,7 @@ function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown
 function serveBase() {
   serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
     body: {
-      rows: [{ department_id: DEPARTMENT_ID, year_month: PERIOD_ID, status: 'open', blocking: [{ kind: 'unauthorised_overtime', owner_role: OWNER_ROLE_CODE, count: 1 }], target_day: 5, days_late: 2, alert: true }],
+      rows: [{ department_id: DEPARTMENT_ID, year_month: PERIOD_ID, status: 'open', blocking: [{ kind: 'unauthorised_overtime', owner_role: OWNER_ROLE_CODE, owner_role_name_ar: OWNER_ROLE_NAME, subject: 'عامل إضافي · 14/05/2026', count: 1 }], target_day: 5, days_late: 2, alert: true }],
       total_row_count: 1,
     },
   })
@@ -320,11 +320,11 @@ describe('P-11 the snapshot run and the audit timeline (spec §6.5 P-11)', () =>
     }
     const url = new URL(reads[0].url, 'http://p11.test')
     expect(url.searchParams.get('entity_type'), 'the audit read names no entity_type').toBeTruthy()
-    await waitFor(() => expect(document.body.textContent ?? '', 'the served propose_close label is absent').toContain('اقتراح الإقفال'))
-    expect(document.body.textContent ?? '', 'the served approve_close label is absent').toContain('اعتماد الإقفال')
+    await waitFor(() => expect(document.body.textContent ?? '', 'the shared audit update label is absent').toContain('تعديل'))
+    expect(document.body.textContent ?? '', 'the shared audit approve label is absent').toContain('اعتماد')
     expect(document.body.textContent ?? '', 'the serving actor name is absent').toContain(AUDIT_ACTOR_NAME)
-    expect(document.body.textContent).not.toContain('propose_close')
-    expect(document.body.textContent).not.toContain('approve_close')
+    expect(document.body.textContent).not.toContain('update')
+    expect(document.body.textContent).not.toContain('approve')
     expect(document.body.textContent).not.toContain('USER-2')
   })
 })

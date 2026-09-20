@@ -58,7 +58,7 @@ const pad2 = (n: number) => String(n).padStart(2, '0')
  *  so no cell boundary can ever glue two figures into one unreadable run of digits. */
 function dayFacts(entry: BreakdownEntry, transition: TransitionDayRow | undefined): string {
   const patternText = (name: string | null | undefined, code: string | null | undefined) =>
-    name ? `${name}${code ? ` · ${code}` : ''}` : code ? `نمط غير معروف · ${code}` : 'نمط غير معروف'
+    name ? `${name}${code ? ` · ${code}` : ''}` : code ? `— · ${code}` : '—'
   if (entry.source === 'override') {
     if (!transition) return 'يوم انتقال — جارٍ التحميل…'
     const outgoing = transition.outgoing_seconds
@@ -142,7 +142,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       return {
         contractId: row.employment_contract_id,
         personId: row.person_id,
-        name: person?.name ?? 'موظف غير معروف',
+        name: person?.name ?? '—',
         jobNumber: person?.jobNumber,
         requiredSeconds: row.required.seconds,
         rosterSeconds: rosterByContract.get(row.employment_contract_id),

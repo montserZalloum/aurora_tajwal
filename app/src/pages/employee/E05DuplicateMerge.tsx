@@ -183,7 +183,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (r) => (
         <div className="flex flex-wrap gap-1">
           {r.matched_on.map((signal) => (
-            <Badge key={signal} tone="blue">{MERGE_SIGNAL_AR[signal] ?? 'إشارة تطابق غير معروفة'}</Badge>
+            <Badge key={signal} tone="blue">{MERGE_SIGNAL_AR[signal] ?? '—'}</Badge>
           ))}
         </div>
       ),
@@ -274,7 +274,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="flex flex-wrap gap-2">
               {Object.entries(result.moved).map(([entity, count]) => (
                 <span key={entity} className="border border-emerald-200 bg-white/70 rounded px-2 py-1">
-                  <span className="micro">{MERGE_ENTITY_AR[entity] ?? 'كيان غير معروف'}</span>
+                  <span className="micro">{MERGE_ENTITY_AR[entity] ?? '—'}</span>
                   <span className="block text-sm font-bold"><Num value={count} kind="int" /></span>
                 </span>
               ))}
@@ -408,7 +408,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                     {previewData.movers.map((mover) => (
                       <div key={mover.entity} className="border border-slate-200 rounded p-2">
-                        <div className="micro">{MERGE_ENTITY_AR[mover.entity] ?? 'كيان غير معروف'}</div>
+                        <div className="micro">{MERGE_ENTITY_AR[mover.entity] ?? '—'}</div>
                         <div className="text-lg font-bold"><Num value={mover.count} kind="int" /></div>
                       </div>
                     ))}
@@ -418,7 +418,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <div className="space-y-1">
                         {previewData.conflicts.map((conflict, index) => (
                           <div key={`${conflict.entity}-${index}`}>
-                            <span className="font-bold">{MERGE_ENTITY_AR[conflict.entity] ?? 'كيان غير معروف'}</span>
+                            <span className="font-bold">{MERGE_ENTITY_AR[conflict.entity] ?? '—'}</span>
                             {' — '}
                             <span>{conflict.reason}</span>
                           </div>

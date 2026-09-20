@@ -75,7 +75,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const cols: Col<MismatchRow>[] = [
     { key: 'person', header: 'الموظف', render: (r) => <div><div className="font-bold text-slate-800">{r.name_ar}</div><Code className="text-[10px] text-slate-400">{r.job_no}</Code></div> },
-    { key: 'site', header: 'الموقع', render: (r) => siteNameById.get(r.site_id) ?? 'غير معروف' },
+    { key: 'site', header: 'الموقع', render: (r) => siteNameById.get(r.site_id) ?? '—' },
     { key: 'department', header: 'القسم', render: (r) => r.department_name_ar ?? <span className="text-slate-300">—</span> },
     {
       key: 'pattern', header: 'النمط المُسنَد', render: (r) => (
@@ -85,7 +85,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         r.pattern_name_ar ?? r.pattern_label_ar ?? (r.pattern_code ? patternNames.byId.get(r.pattern_code) : null)
           ? <span className="flex items-center gap-1.5"><Badge tone="blue">{r.pattern_name_ar ?? r.pattern_label_ar ?? (r.pattern_code ? patternNames.byId.get(r.pattern_code) : null)}</Badge>{r.pattern_code && <Code className="text-[9px] text-slate-400">{r.pattern_code}</Code>}</span>
           : r.pattern_code
-            ? <span className="flex items-center gap-1.5"><span className="text-[10px] text-slate-500">غير معروف</span><Code className="text-[9px] text-slate-400">{r.pattern_code}</Code></span>
+            ? <span className="flex items-center gap-1.5"><span className="text-[10px] text-slate-500">—</span><Code className="text-[9px] text-slate-400">{r.pattern_code}</Code></span>
             : <span className="text-slate-300">—</span>
       ),
     },

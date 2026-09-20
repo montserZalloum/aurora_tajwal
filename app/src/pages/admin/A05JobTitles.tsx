@@ -109,10 +109,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     matrixRates.find((r) => r.grade_id === gradeId)
   const gradeLabelOf = (gradeId: string) => {
     const grade = grades.find((g) => g.id === gradeId)
-    if (!grade) return <span>درجة غير معروفة</span>
+    if (!grade) return <span>—</span>
     return (
       <span className="flex items-center gap-1.5">
-        <span>{grade.name_ar ?? 'درجة بلا اسم'}</span>
+        <span>{grade.name_ar ?? '—'}</span>
         <Code className="text-slate-500">{grade.code}</Code>
       </span>
     )
@@ -596,7 +596,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               onChange={(e) => { if (e.target.value) setRateForm({ ...rateForm, grade_id: e.target.value }) }}
             >
               {grades.map((g) => (
-                <option key={g.id} value={g.id}>{g.name_ar ?? 'درجة بلا اسم'} — {g.code}</option>
+                <option key={g.id} value={g.id}>{g.name_ar ?? '—'} — {g.code}</option>
               ))}
             </Select>
           </Field>

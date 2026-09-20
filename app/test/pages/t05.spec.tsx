@@ -365,6 +365,7 @@ const QUARANTINED_PUNCH: QuarantinedPunch = {
     created_at: '2026-08-15T10:10:13+03:00',
   } satisfies PunchEventRow,
   review_item_id: '01REVIEWITEM0000000000001',
+  review_item_subject: '2026-08 · Contractors - Tejwal Housekeeping',
   sighting_id: null,
   candidate_person_ids: [],
 }
@@ -913,6 +914,10 @@ describe('the cleaning report (PD-128, gate.md:156)', () => {
         )
       }
     })
+    expect(screen.getByText('2026-08 · Contractors - Tejwal Housekeeping')).toBeTruthy()
+    expect(
+      document.querySelector('a[href="/attendance/review-queues?item=01REVIEWITEM0000000000001"]'),
+    ).toBeTruthy()
   })
 })
 

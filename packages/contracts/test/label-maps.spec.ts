@@ -22,6 +22,7 @@ const labelMapValues: Record<string, readonly string[]> = {
   PERSON_MONTH_DEDUCTION_TYPE_LABEL_AR: contracts.PERSON_MONTH_DEDUCTION_TYPES,
   DEDUCTION_STATUS_LABEL_AR: contracts.DEDUCTION_STATUSES,
   REST_PRORATION_KIND_LABEL_AR: contracts.REST_PRORATION_KINDS,
+  PAY_CYCLE_END_MODE_LABEL_AR: contracts.PAY_CYCLE_END_MODES,
   PAY_CYCLE_STATUS_LABEL_AR: contracts.PAY_CYCLE_STATUSES,
   PARTICIPATION_ROUTING_LABEL_AR: contracts.PARTICIPATION_ROUTINGS,
   LEAVE_BALANCE_SOURCE_LABEL_AR: contracts.LEAVE_BALANCE_SOURCES,
@@ -37,6 +38,7 @@ const labelMapValues: Record<string, readonly string[]> = {
   WALLET_PROVIDER_LABEL_AR: contracts.WALLET_PROVIDERS,
   NEGATIVE_NET_POLICY_LABEL_AR: contracts.NEGATIVE_NET_POLICIES,
   ACCOUNTING_PERIOD_STATUS_LABEL_AR: contracts.ACCOUNTING_PERIOD_STATUSES,
+  PAYROLL_RUN_STATUS_LABEL_AR: contracts.PAYROLL_RUN_STATUSES,
   LEAVE_CONDITION_KIND_LABEL_AR: contracts.LEAVE_CONDITION_KINDS,
   TRANSITION_DAY_RULE_LABEL_AR: contracts.TRANSITION_DAY_RULES,
   FLIP_SCOPE_KIND_LABEL_AR: contracts.FLIP_SCOPE_KINDS,
@@ -47,6 +49,7 @@ const labelMapValues: Record<string, readonly string[]> = {
   STATION_GATE_LABEL_AR: contracts.STATION_GATES,
   APPROVAL_SUBJECT_KIND_LABEL_AR: contracts.APPROVAL_SUBJECT_KINDS,
   APPROVAL_DECISION_LABEL_AR: contracts.APPROVAL_DECISIONS,
+  NOTIFICATION_ENTITY_TYPE_LABEL_AR: contracts.NOTIFICATION_ENTITY_TYPES,
   OFFBOARDED_SIDE_LABEL_AR: contracts.OFFBOARDED_SIDES,
   EOS_WAGE_BASE_LABEL_AR: contracts.EOS_WAGE_BASES,
   RULE_KIND_LABEL_AR: contracts.RULE_KINDS,
@@ -61,6 +64,14 @@ const labelMapValues: Record<string, readonly string[]> = {
   ONBOARDING_ACTION_LABEL_AR: contracts.ONBOARDING_ACTIONS,
   ONBOARDING_ENTITY_LABEL_AR: contracts.ONBOARDING_ENTITY_TYPES,
   SIGHTING_STATUS_LABEL_AR: contracts.SIGHTING_STATUSES,
+  RESOLUTION_REF_FIELD_LABEL_AR: [
+    'punch_pair_id',
+    'person_identifier_id',
+    'employment_contract_id',
+    'attendance_adjustment_id',
+    'candidate_key',
+    'overtime_authorization_id',
+  ],
 }
 
 const exportedLabelMaps = Object.fromEntries(

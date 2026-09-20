@@ -20,7 +20,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { fmtDate } from '../../lib/format'
 import { api, type ApiError } from '../../api/client'
 import { useAmbientClient } from '../../api/query-plumbing'
-import { useRuleSet, useRuleTemplates } from '../../api/rules'
+import { useRuleSet, useRuleSets, useRuleTemplates } from '../../api/rules'
 import type { RuleRow, TemplateRow } from '../../api/rules'
 import { SITE_PROFILES_KEY, useSiteProfiles, type SiteProfileRow } from '../../api/site-profiles'
 import { ParamsForm } from './rule-editor/ParamsForm'
@@ -94,7 +94,7 @@ function ProfileRuleParams({ rule, template }: { rule: RuleRow; template: Templa
         <span className="text-slate-400 font-normal">
           {template
             ? <><Code>{template.code}</Code> · v{template.templateVersion}</>
-            : <span>قالب غير معروف <Code>معرّف القالب: {rule.templateId}</Code></span>}
+            : <span>— <Code>معرّف القالب: {rule.templateId}</Code></span>}
         </span>
       </div>
       <ParamsForm
@@ -114,6 +114,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const profilesQuery = useSiteProfiles()
   const rows = useMemo(() => profilesQuery.data?.rows ?? [], [profilesQuery.data])
   const profileNameById = useMemo(() => new Map(rows.map((profile) => [profile.id, profile.name_ar] as const)), [rows])
+  const ruleSetsQuery = useRuleSets({ kind: 'site_profile' })
+  const ruleSetNameById = useMemo(
+    () => new Map((ruleSetsQuery.data?.rows ?? []).map((ruleSet) => [ruleSet.id, ruleSet.name] as const)),
+    [ruleSetsQuery.data],
+  )
   const totalRowCount = profilesQuery.data?.total_row_count ?? rows.length
   const originalCount = rows.filter((p) => !p.cloned_from_id).length
   const clonedCount = rows.filter((p) => p.cloned_from_id).length
@@ -222,7 +227,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Badge tone="amber">لم يُفعَّل</Badge>
                   {p.cloned_from_id ? (
                     <span className="text-[10px] text-slate-500">
-                      مستنسخ من {profileNameById.get(p.cloned_from_id) ?? 'بروفايل غير معروف'}
+                      مستنسخ من {profileNameById.get(p.cloned_from_id) ?? '—'}
                       {!profileNameById.has(p.cloned_from_id) && <Code>معرّف البروفايل: {p.cloned_from_id}</Code>}
                     </span>
                   ) : (
@@ -236,7 +241,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <p className="text-slate-600 leading-relaxed">{p.description || <span className="text-slate-300">بلا وصف</span>}</p>
                 <Stat
                   label="مجموعة القواعد"
-                  value={<span>مجموعة قواعد البروفايل <Code>معرّف المجموعة: {p.rule_set_id}</Code></span>}
+                  value={ruleSetNameById.has(p.rule_set_id)
+                    ? <span>{ruleSetNameById.get(p.rule_set_id)}</span>
+                    : <span>مجموعة قواعد <Code>معرّف المجموعة: {p.rule_set_id}</Code></span>}
                 />
               </div>
             </Card>

@@ -103,7 +103,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const shiftTypesQuery = useShiftTypes()
   const shiftTypes = shiftTypesQuery.data?.rows ?? []
   const shiftById = useMemo(() => new Map(shiftTypes.map((s) => [s.id, s])), [shiftTypes])
-  const shiftLabel = (id: string | null) => (id ? shiftById.get(id)?.name_ar ?? 'نوع شفت غير معروف' : 'راحة')
+  const shiftLabel = (id: string | null) => (id ? shiftById.get(id)?.name_ar ?? '—' : 'راحة')
   const flippingOf = (c: CycleRow) =>
     new Set(c.shift_sequence.filter((seg) => seg.shift_type_id !== null).map((seg) => seg.shift_type_id)).size > 1
 
@@ -374,7 +374,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         ? '·'
                         : d.name
                           ? <>{d.name}{d.code && <Code className="mr-1 text-[8px]">{d.code}</Code>}</>
-                          : 'نوع شفت غير معروف'}
+                          : '—'}
                     </div>
                     <div className="num text-[8px] font-semibold">{d.rest ? '—' : <Num value={d.hours} kind="hours" dp={0} />}</div>
                   </div>

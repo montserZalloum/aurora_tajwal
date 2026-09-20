@@ -103,7 +103,6 @@ export default function Home() {
                       </span>
                       <span className="flex items-center gap-1 shrink-0">
                         {s.device !== 'desktop' && <Badge tone={s.device === 'touch' ? 'purple' : 'cyan'}>{s.device === 'touch' ? 'لمس' : 'مزدوجة'}</Badge>}
-                        <span className="num text-[9px] font-bold text-blue-600">{s.id}</span>
                       </span>
                     </div>
                     <p className={cn('text-[10px] text-slate-500 leading-snug line-clamp-2')}>{s.summary}</p>

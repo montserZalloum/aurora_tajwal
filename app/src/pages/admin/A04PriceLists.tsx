@@ -180,7 +180,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     edits[cellKey(row, hourClass)] ?? itemAt(row, hourClass)?.unit_rate ?? ''
 
   const titleName = (id: string) => jobTitles.find((t) => t.id === id)?.name_ar ?? '—'
-  const gradeName = (id: string) => grades.byId.get(id)?.name_ar ?? grades.byId.get(id)?.code ?? ''
+  const gradeName = (id: string) => grades.byId.get(id)?.name_ar ?? ''
   const gradeCode = (id: string) => grades.byId.get(id)?.code
 
   /** BR-3 — decimal comparison, never lexicographic. */
@@ -404,10 +404,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="font-bold text-slate-800">{titleName(row.billingTitleId)}</span>
-            {gradeName(row.gradeId) && <span className="flex items-center gap-1.5">
-              <span>{gradeName(row.gradeId)}</span>
-              {gradeCode(row.gradeId) && gradeName(row.gradeId) !== gradeCode(row.gradeId) && <Badge tone="slate" mono>{gradeCode(row.gradeId)}</Badge>}
-            </span>}
+            <span className="flex items-center gap-1.5">
+              <span>{gradeName(row.gradeId) || '—'}</span>
+              {gradeName(row.gradeId) && gradeCode(row.gradeId) && gradeName(row.gradeId) !== gradeCode(row.gradeId) && <Badge tone="slate" mono>{gradeCode(row.gradeId)}</Badge>}
+            </span>
             {inversionsOf(row).length > 0 && <AlertTriangle className="w-3 h-3 text-red-500" />}
           </div>
         </div>
@@ -613,7 +613,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     onChange={(e) => setAdderGradeId(e.target.value)}
                   >
                     <option value="">{!adderTitleId ? '—' : grades.isPending ? 'جارٍ التحميل…' : adderGrades.length === 0 ? 'لا درجات لهذا المسمى' : '— اختر درجة —'}</option>
-                    {adderGrades.map((g) => <option key={g.id} value={g.id}>{g.name_ar ? `${g.name_ar} — ${g.code}` : g.code}</option>)}
+                    {adderGrades.map((g) => <option key={g.id} value={g.id}>{g.name_ar ? `${g.name_ar} — ${g.code}` : '—'}</option>)}
                   </Select>
                 </Field>
                 <Button

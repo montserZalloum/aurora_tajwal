@@ -65,7 +65,7 @@ function fieldLabelOf(path: string): string {
     declared_headcount: 'الرؤوس المعلنة',
     rows: 'صفوف الإعلان',
   }
-  return labels[path.split('.').at(-1) ?? ''] ?? 'حقل غير معروف'
+  return labels[path.split('.').at(-1) ?? ''] ?? '—'
 }
 
 function EntryFacts({ entry }: { entry: UnmappedEntry | DiffEntry }) {
@@ -79,7 +79,7 @@ function EntryFacts({ entry }: { entry: UnmappedEntry | DiffEntry }) {
       {'mapped_pattern_code' in entry && entry.mapped_pattern_code && (
         <Badge tone="emerald" dot>
           <Link2 className="w-2.5 h-2.5" />
-          {'mapped_pattern_name_ar' in entry && entry.mapped_pattern_name_ar ? entry.mapped_pattern_name_ar : 'نمط غير معروف'}
+          {'mapped_pattern_name_ar' in entry && entry.mapped_pattern_name_ar ? entry.mapped_pattern_name_ar : '—'}
           <Code>{entry.mapped_pattern_code}</Code>
         </Badge>
       )}
@@ -225,7 +225,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         return (
           <Select value={r.mapped_pattern_id ?? ''} onChange={(e) => setMapping(r, e.target.value)} className="max-w-[220px]">
             <option value="">— غير مربوط —</option>
-            {ownOptionNeeded && <option value={r.mapped_pattern_id!}>{r.mapped_pattern_name_ar ?? 'نمط غير معروف'}{r.mapped_pattern_code && ` — ${r.mapped_pattern_code}`}</option>}
+            {ownOptionNeeded && <option value={r.mapped_pattern_id!}>{r.mapped_pattern_name_ar ?? '—'}{r.mapped_pattern_code && ` — ${r.mapped_pattern_code}`}</option>}
             {options.map((p) => <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>)}
           </Select>
         )
@@ -234,7 +234,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'status', header: 'الحالة',
       render: (r) => r.mapped_pattern_id
-        ? <Badge tone="emerald" dot><Link2 className="w-2.5 h-2.5" />مربوط — {r.mapped_pattern_name_ar ?? 'نمط غير معروف'} <Code className="mx-0.5">{r.mapped_pattern_code}</Code></Badge>
+        ? <Badge tone="emerald" dot><Link2 className="w-2.5 h-2.5" />مربوط — {r.mapped_pattern_name_ar ?? '—'} <Code className="mx-0.5">{r.mapped_pattern_code}</Code></Badge>
         : <Badge tone="red" dot><Unlink className="w-2.5 h-2.5" />غير مربوط</Badge>,
     },
   ]

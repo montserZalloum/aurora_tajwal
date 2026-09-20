@@ -183,7 +183,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       out.push({
         contractId: contract.employment_contract_id,
         personId: contract.person_id,
-        name: employee?.name_ar ?? 'غير معروف',
+        name: employee?.name_ar ?? '—',
         jobNo: employee?.job_no ?? '—',
         jobTitle: employee?.job_title_ar ?? null,
         patternCode: contract.pattern_code,
@@ -355,7 +355,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {r.jobTitle ?? '—'} — <Code>{r.jobNo}</Code>
             {/* sync.ts:227-229 — the pattern the suggestion came from, so «why does it say
                 9.5» is answerable with no network. */}
-            {r.patternCode !== null && <> · <span className="font-semibold text-slate-700">{r.patternName ?? 'غير معروف'}</span> <Code>{r.patternCode}</Code></>}
+            {r.patternCode !== null && <> · <span className="font-semibold text-slate-700">{r.patternName ?? '—'}</span> <Code>{r.patternCode}</Code></>}
           </div>
         </div>
       ),
@@ -606,7 +606,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <div key={key} className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded px-2.5 py-1.5 text-[11px]">
                   <Badge tone="slate" dot>معلَّق</Badge>
                   <span className="font-bold text-slate-700">
-                    {slice?.contracts.find((c) => c.department_id === command.department_id)?.department_name_ar ?? 'قسم غير معروف'}
+                    {slice?.contracts.find((c) => c.department_id === command.department_id)?.department_name_ar ?? '—'}
                   </span>
                   <span className="num text-slate-500">{fmtDate(command.sheet_date)}</span>
                   <span className="text-slate-400">|</span>

@@ -1,11 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
 import { payrollMonthsBack } from '../../api/payroll'
 import {
   Lock, LockOpen, ShieldAlert, CheckCircle2, Send, History, Archive,
   AlertTriangle, ListChecks,
 } from 'lucide-react'
-import type { AccountingPeriodStatus, PayrollPeriodRow, PayrollRunStatus, QueueKind } from '@tajwal/contracts'
+import {
+  AUDIT_ACTION_LABEL_AR,
+  PAYROLL_RUN_STATUS_LABEL_AR,
+  type AccountingPeriodStatus,
+  type AuditAction,
+  type PayrollPeriodRow,
+  type QueueKind,
+} from '@tajwal/contracts'
 import { Page, Control, ControlSelect, EmptyState, Timeline } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -14,7 +21,6 @@ import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
-import { Name } from '../../ui/Name'
 import type { ScreenDef } from '../../nav/screens'
 import { useReasonCodes } from '../../api/identity'
 import {
@@ -26,10 +32,10 @@ import {
   type PayrollBlockingItems,
 } from '../../api/periods'
 import { usePayrollRuns, PAYROLL_VERSION_KIND_AR } from '../../api/payroll'
-import { useRoles, useUsers } from '../../api/users'
+import { useRoles } from '../../api/users'
 import { useClosePolicies, useCloseBlockers, useOverrideBlocker, useSessionMe } from '../../api/close'
-import { useRoleNames } from '../../api/name-resolvers'
 import { QUEUE_KIND_AR } from '../../api/queues'
+import { Name } from '../../ui/Name'
 import { fmtDate, fmtDateTime } from '../../lib/format'
 
 /**
@@ -78,25 +84,10 @@ const STATE_TONE: Record<AccountingPeriodStatus, Tone> = {
   reopened: 'purple',
 }
 
-const AUDIT_ACTION_TONE: Record<string, 'blue' | 'emerald' | 'red' | 'amber' | 'slate'> = {
-  propose_close: 'amber',
-  approve_close: 'emerald',
-  reopen: 'red',
-}
-
-const RUN_STATUS_LABEL: Record<PayrollRunStatus, string> = {
-  queued: 'بالانتظار',
-  running: 'جارٍ',
-  halted: 'محجوب',
-  completed: 'مكتمل',
-  failed: 'فشل',
-  frozen: 'مجمَّد',
-}
-
-const AUDIT_ACTION_LABEL: Record<string, string> = {
-  propose_close: 'اقتراح الإقفال',
-  approve_close: 'اعتماد الإقفال',
-  reopen: 'إعادة فتح الفترة',
+const AUDIT_ACTION_TONE: Partial<Record<AuditAction, 'blue' | 'emerald' | 'red' | 'amber' | 'slate'>> = {
+  update: 'blue',
+  approve: 'emerald',
+  archive: 'red',
 }
 
 function periodKey(row: PayrollPeriodRow): string {
@@ -146,7 +137,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // to the policy's role IDS — the same catalogue A-18 already reads.
   const meQuery = useSessionMe()
   const rolesQuery = useRoles()
-  const usersQuery = useUsers()
   const policiesQuery = useClosePolicies(departmentId, { enabled: !!departmentId })
   const blockersQuery = useCloseBlockers(periodId)
   const overrideBlocker = useOverrideBlocker(periodId)
@@ -190,16 +180,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const blocked = propose.error?.code === 'BlockingItems'
   const blockingItems = ((propose.error?.details.items ?? []) as PayrollBlockingItems)
   const sameActor = approve.error?.code === 'SameActor'
-  const ownerRoleIds = useMemo(
-    () => [...new Set([
-      ...(selectedRow?.blocking ?? []).map((item) => item.owner_role),
-      ...((propose.error?.details.items ?? []) as PayrollBlockingItems).map((item) => item.owner_role),
-      ...(blockersQuery.data?.items ?? []).map((item) => item.owner_role),
-    ])],
-    [selectedRow?.blocking, propose.error?.details.items, blockersQuery.data?.items],
-  )
-  const roleNames = useRoleNames(ownerRoleIds)
-  const userNames = new Map((usersQuery.data?.rows ?? []).map((user) => [user.id, user.display_name]))
 
   function submitPropose() {
     if (!periodId) return
@@ -236,8 +216,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const blockingCols: Col<PayrollBlockingItems[number]>[] = [
     { key: 'kind', header: 'نوع الطابور', render: (item) => <span className="font-bold text-slate-800">{QUEUE_KIND_AR[item.kind as QueueKind]}</span> },
-    { key: 'owner', header: 'المالك (الدور)', render: (item) => <Name byId={roleNames.byId} id={item.owner_role} isPending={roleNames.isPending} /> },
-    { key: 'queue', header: 'بند الطابور', render: () => <span className="text-[10px] text-slate-500">بند مراجعة</span> },
+    { key: 'owner', header: 'المالك (الدور)', render: (item) => <span>{item.owner_role_name_ar ?? '—'}</span> },
+    { key: 'queue', header: 'بند الطابور', render: (item) => <span className="text-[10px] text-slate-500">{item.subject ?? '—'}</span> },
     {
       key: 'resolve',
       header: 'الحل',
@@ -260,9 +240,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departments = useDepartmentsOfSites((sitesQuery.data?.rows ?? []).map((site) => site.id))
   // «site / department» — a department name repeats across sites (FIX-11).
   const siteName = new Map((sitesQuery.data?.rows ?? []).map((site) => [site.id, site.name_ar]))
-  const departmentName = new Map(
-    [...departments.byId.values()].map((d) => [d.id, `${siteName.get(d.site_id) ?? 'موقع غير مسمّى'} / ${d.name_ar}`]),
-  )
+  const departmentName = new Map([...departments.byId.values()].map((d) => [d.id, d.name_ar]))
+  const departmentLabel = (departmentId: string) => {
+    const department = departments.byId.get(departmentId)
+    return (
+      <>
+        <Name byId={departmentName} id={departmentId} isPending={departments.isPending} />
+        {department?.site_id && (
+          <> / <Name byId={siteName} id={department.site_id} isPending={sitesQuery.isPending} /></>
+        )}
+      </>
+    )
+  }
 
   return (
     <Page
@@ -276,7 +265,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           >
             {periods.map((row) => (
               <option key={periodKey(row)} value={periodKey(row)}>
-                {departmentName.get(row.department_id) ?? 'قسم غير مسمّى'} — {row.year_month}
+                {departmentLabel(row.department_id)} — {row.year_month}
               </option>
             ))}
           </ControlSelect>
@@ -361,7 +350,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {status === 'closed' ? (
             <div className="bg-slate-800 text-white rounded border border-slate-700 px-3 py-2 flex items-center justify-between gap-2 shrink-0">
               <span className="flex items-center gap-2 text-xs font-bold">
-                <Lock className="w-4 h-4" /> {selectedRow.year_month} — {departmentName.get(selectedRow.department_id) ?? 'قسم غير مسمّى'} — مقفل. لا تعديل مباشر — أي تصحيح يمر عبر فروقات أو إعادة فتح مسبَّبة.
+                <Lock className="w-4 h-4" /> {selectedRow.year_month} — {departmentLabel(selectedRow.department_id)} — مقفل. لا تعديل مباشر — أي تصحيح يمر عبر فروقات أو إعادة فتح مسبَّبة.
               </span>
               <Badge tone="slate">مقفل</Badge>
             </div>
@@ -423,7 +412,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <div key={`${item.kind}-${item.owner_role}`} className="p-2.5 flex items-center justify-between gap-2 text-[11px]">
                     <span className="flex items-center gap-2">
                       <span className="font-bold text-slate-800">{QUEUE_KIND_AR[item.kind]}</span>
-                      <span className="text-slate-500">— المالك: <Name byId={roleNames.byId} id={item.owner_role} isPending={roleNames.isPending} /></span>
+                      <span className="text-slate-500">— المالك: {item.owner_role_name_ar ?? '—'}</span>
+                      <span className="text-slate-500">— {item.subject ?? '—'}</span>
                     </span>
                     <span className="flex items-center gap-2">
                       <Num value={item.count} kind="int" tone={item.count ? 'bad' : 'good'} bold />
@@ -458,7 +448,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <div key={item.queue_item_id} className="p-2.5 flex items-center justify-between gap-2 text-[11px]">
                     <span className="flex items-center gap-2">
                       <span className="font-bold text-slate-800">{QUEUE_KIND_AR[item.kind]}</span>
-                      <span className="text-slate-500">— المالك: <Name byId={roleNames.byId} id={item.owner_role} isPending={roleNames.isPending} /></span>
+                      <span className="text-slate-500">— المالك: {item.owner_role_name_ar ?? '—'}</span>
+                      <span className="text-slate-500">— {item.subject ?? '—'}</span>
                     </span>
                     <span className="flex items-center gap-2">
                       {!canOverride && <Badge tone="slate" dot><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
@@ -495,7 +486,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Card className="shrink-0" title="النسخة المجمَّدة عند الإقفال" icon={<Archive className="w-3.5 h-3.5" />} refId="§5.5.9" bodyClass="p-3">
             {paymentRun ? (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-[11px]">
-                <div><div className="micro">نسخة الصرف المجمَّدة</div><span className="text-xs font-bold">{paymentRunPeriod} · {RUN_STATUS_LABEL[paymentRun.status]}</span></div>
+                <div><div className="micro">نسخة الصرف المجمَّدة</div><span className="text-xs font-bold">{paymentRunPeriod} · {PAYROLL_RUN_STATUS_LABEL_AR[paymentRun.status]}</span></div>
                 <div><div className="micro">نوع النسخة</div><span className="text-xs font-bold">{PAYROLL_VERSION_KIND_AR[paymentRun.version_kind]}</span></div>
                 <div><div className="micro">التسلسل</div><Num value={paymentRun.sequence} kind="int" bold className="text-sm" /></div>
                 <div><div className="micro">إصدار مجموعة القواعد</div><Num value={paymentRun.rule_set_version} kind="int" bold className="text-sm" /></div>
@@ -513,8 +504,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Timeline
                 items={auditRows.map((event) => ({
                   time: <Code>{event.at ? fmtDateTime(event.at) : '—'}</Code>,
-                  title: <span className="font-bold">{AUDIT_ACTION_LABEL[event.action] ?? 'تحديث حالة الإقفال'}</span>,
-                  actor: event.actorId ? <span>{userNames.get(event.actorId) ?? 'فاعل غير معروف'}</span> : undefined,
+                  title: <span className="font-bold">{AUDIT_ACTION_LABEL_AR[event.action]}</span>,
+                  actor: event.actorId ? <span>{event.actorDisplayName ?? '—'}</span> : undefined,
                   tone: AUDIT_ACTION_TONE[event.action] ?? 'slate',
                 }))}
               />

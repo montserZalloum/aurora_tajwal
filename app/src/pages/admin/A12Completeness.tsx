@@ -15,7 +15,13 @@ import type { Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Toggle } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
-import { useAcknowledgeCompletenessWarnings, useCompleteness, useRuleSets } from '../../api/rules'
+import {
+  useAcknowledgeCompletenessWarnings,
+  useCompleteness,
+  useRuleSet,
+  useRuleSets,
+  useRuleTemplates,
+} from '../../api/rules'
 import type { CompletenessCode, CompletenessReport, CompletenessRow, CompletenessSeverity } from '../../api/rules'
 import {
   useClientNames, useDepartmentNames, useJobTitleNames, usePersonNames, useSiteNames,
@@ -124,6 +130,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     ?? rows.find((r) => r.status === 'active')?.id
   const ruleSetId = setParam ?? fallbackId
   const draft = rows.find((r) => r.id === ruleSetId)
+  const ruleSetQuery = useRuleSet(ruleSetId)
+  const templatesQuery = useRuleTemplates()
+  const templateCodeById = useMemo(
+    () => new Map((templatesQuery.data?.rows ?? []).map((template) => [template.id, template.code] as const)),
+    [templatesQuery.data],
+  )
+  const ruleLabelById = useMemo(
+    () => new Map((ruleSetQuery.data?.rules ?? []).map((rule) => {
+      const templateCode = templateCodeById.get(rule.templateId)
+      return [rule.id, templateCode ? `${KIND_LABEL_AR[rule.kind]} · ${templateCode}` : KIND_LABEL_AR[rule.kind]] as const
+    })),
+    [ruleSetQuery.data, templateCodeById],
+  )
 
   const [report, setReport] = useState<CompletenessReport>()
   // Reset the report the instant `ruleSetId` changes (a different `?set=`
@@ -192,7 +211,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'rules', header: 'القواعد المتأثرة',
       render: (r) => r.rules.length > 0
-        ? <span className="flex flex-wrap gap-1">{r.rules.map((id) => <RefTag key={id}>قاعدة <Code>{id}</Code></RefTag>)}</span>
+        ? <span className="flex flex-wrap gap-1">{r.rules.map((id) => {
+          const label = ruleLabelById.get(id)
+          return label
+            ? <RefTag key={id}>قاعدة {label}</RefTag>
+            : <RefTag key={id}>قاعدة <Code>معرّف القاعدة: {id}</Code></RefTag>
+        })}</span>
         : <span className="text-slate-300">—</span>,
     },
     {
@@ -232,7 +256,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="المسودة قيد الفحص">
             <span className="text-xs font-bold">
-              {draft ? <>{draft.name} — <Code>v{draft.version}</Code></> : ruleSetId ? <span>مجموعة قواعد <Code>{ruleSetId}</Code></span> : '—'}
+              {draft ? <>{draft.name} — <Code>v{draft.version}</Code></> : ruleSetQuery.data ? <>{ruleSetQuery.data.name} — <Code>v{ruleSetQuery.data.version}</Code></> : ruleSetId ? <span>مجموعة قواعد <Code>معرّف المجموعة: {ruleSetId}</Code></span> : '—'}
             </span>
           </Control>
           <Control label="التصنيف">

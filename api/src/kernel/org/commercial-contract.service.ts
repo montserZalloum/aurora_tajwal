@@ -291,7 +291,7 @@ export class PgCommercialContractService implements CommercialContractService {
         code: DOMAIN_ERROR_CODES.DatedRowStarted,
         status: 409,
         messageAr:
-          `العقد التجاري «${before.code}» (مرجع ${id}) بدأ سريانه بالفعل — ` +
+          `العقد التجاري «${before.code}» بدأ سريانه بالفعل — ` +
           'أنشئ إصداراً جديداً للعقد بدلاً من التعديل المباشر',
         messageEn: `commercial contract "${before.code}" (reference ${id}) has already started ` +
           `(valid_from ${before.valid_from}); ` +

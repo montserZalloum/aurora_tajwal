@@ -3,7 +3,6 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { navTree, MODULES, type ModuleKey } from '../nav/screens'
 import { useMe, REALM_LABEL_AR } from '../api/auth'
-import { useRoleNames } from '../api/name-resolvers'
 import { icon } from './icons'
 import { cn } from '../lib/utils'
 
@@ -54,7 +53,6 @@ function filterTree(tree: NavTree, permissions: readonly string[] | null): NavTr
 export function Sidebar() {
   const loc = useLocation()
   const { data: me } = useMe()
-  const roleNames = useRoleNames(me?.roles[0] ? [me.roles[0]] : [])
   const tree = filterTree(navTree(), me?.permissions ?? null)
   const screenCount = tree.reduce((a, m) => a + m.groups.reduce((b, g) => b + g.screens.length, 0), 0)
   const activeModule = tree.find((m) => m.groups.some((g) => g.screens.some((s) => s.path === loc.pathname)))?.module
@@ -163,7 +161,7 @@ export function Sidebar() {
           <div className="text-[10px] text-slate-400 truncate flex items-center gap-1.5">
             {me ? (
               <>
-                <span className="text-slate-300">{roleNames.byId.get(me.roles[0] ?? '') ?? REALM_LABEL_AR[me.realm]}</span>
+                <span className="text-slate-300">{me.role_names_ar?.[0] ?? REALM_LABEL_AR[me.realm]}</span>
                 <span>— {REALM_LABEL_AR[me.realm]}</span>
               </>
             ) : '—'}

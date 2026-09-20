@@ -97,8 +97,11 @@ const SUPERVISOR = '01JOBTITLE000000000SUPER1'
 const SUPERVISOR_A = '01GRADE0000000000SUPER_A1'
 
 const MECH_NAME = 'فني ميكانيك'
+const MECH_GRADE_NAME = 'درجة ب'
 const GENERAL_NAME = 'عامل عام'
+const GENERAL_GRADE_NAME = 'درجة د'
 const SUPERVISOR_NAME = 'مشرف موقع'
+const SUPERVISOR_GRADE_NAME = 'درجة أ'
 
 /** The code both versions share. A clone keeps its source's code by design. */
 const CODE = 'PL-CL-01'
@@ -332,9 +335,9 @@ const jobTitles: JobTitleRow[] = [
 ]
 
 const grades: Record<string, GradeRow[]> = {
-  [MECH]: [{ id: MECH_B, job_title_id: MECH, code: 'B', name_ar: null, sort_order: 2, archived_at: null, headcount: 34 }],
-  [GENERAL]: [{ id: GENERAL_D, job_title_id: GENERAL, code: 'D', name_ar: null, sort_order: 4, archived_at: null, headcount: 212 }],
-  [SUPERVISOR]: [{ id: SUPERVISOR_A, job_title_id: SUPERVISOR, code: 'A', name_ar: null, sort_order: 1, archived_at: null, headcount: 11 }],
+  [MECH]: [{ id: MECH_B, job_title_id: MECH, code: 'B', name_ar: MECH_GRADE_NAME, sort_order: 2, archived_at: null, headcount: 34 }],
+  [GENERAL]: [{ id: GENERAL_D, job_title_id: GENERAL, code: 'D', name_ar: GENERAL_GRADE_NAME, sort_order: 4, archived_at: null, headcount: 212 }],
+  [SUPERVISOR]: [{ id: SUPERVISOR_A, job_title_id: SUPERVISOR, code: 'A', name_ar: SUPERVISOR_GRADE_NAME, sort_order: 1, archived_at: null, headcount: 11 }],
 }
 
 const cementra: ClientRow = {
@@ -1382,7 +1385,7 @@ describe('a draft matrix grows rows through the (title × grade) adder', () => {
     // Grades are read per title (`GET /job-titles/{id}/grades`), so the grade list
     // fills after the title is chosen.
     const gradeSelect = screen.getByLabelText('درجة الصف الجديد') as HTMLSelectElement
-    await waitFor(() => expect(within(gradeSelect).queryAllByText(/^B/).length).toBeGreaterThan(0))
+    await waitFor(() => expect(within(gradeSelect).queryAllByRole('option', { name: new RegExp(MECH_GRADE_NAME) }).length).toBeGreaterThan(0))
     fireEvent.change(gradeSelect, { target: { value: MECH_B } })
     fireEvent.click(addRowControl()!)
 
@@ -1423,7 +1426,7 @@ describe('a draft matrix grows rows through the (title × grade) adder', () => {
 
     fireEvent.change(screen.getByLabelText('المسمى الفوتري للصف الجديد'), { target: { value: MECH } })
     const gradeSelect = screen.getByLabelText('درجة الصف الجديد')
-    await waitFor(() => expect(within(gradeSelect).queryAllByText(/^B/).length).toBeGreaterThan(0))
+    await waitFor(() => expect(within(gradeSelect).queryAllByRole('option', { name: new RegExp(MECH_GRADE_NAME) }).length).toBeGreaterThan(0))
     fireEvent.change(gradeSelect, { target: { value: MECH_B } })
     fireEvent.click(addRowControl()!)
     await waitFor(() => expect(matrixInputs()).toHaveLength(6))
@@ -1454,7 +1457,7 @@ describe('a draft matrix grows rows through the (title × grade) adder', () => {
 
     fireEvent.change(screen.getByLabelText('المسمى الفوتري للصف الجديد'), { target: { value: MECH } })
     const gradeSelect = screen.getByLabelText('درجة الصف الجديد')
-    await waitFor(() => expect(within(gradeSelect).queryAllByText(/^B/).length).toBeGreaterThan(0))
+    await waitFor(() => expect(within(gradeSelect).queryAllByRole('option', { name: new RegExp(MECH_GRADE_NAME) }).length).toBeGreaterThan(0))
     fireEvent.change(gradeSelect, { target: { value: MECH_B } })
     fireEvent.click(addRowControl()!)
     await waitFor(() => expect(matrixInputs()).toHaveLength(6))

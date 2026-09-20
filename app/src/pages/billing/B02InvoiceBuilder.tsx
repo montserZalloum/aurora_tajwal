@@ -70,7 +70,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const workPackageNames = useWorkPackageNames(packageIds)
   const packageLabel = (value: string) => value === 'كل الحزم'
     ? value
-    : workPackageNames.byId.get(value) ?? (workPackageNames.isPending ? 'جارٍ تحميل الحزمة…' : 'حزمة عمل')
+    : workPackageNames.byId.get(value) ?? (workPackageNames.isPending ? 'جارٍ تحميل الحزمة…' : '—')
   const clientItems = NON_LABOR.filter((i) => i.clientId === clientId).filter((i) => !lines.some((l) => l.id === `NL-${i.code}`))
 
   const recalc = () => { setLines([...laborLines(clientId, period, pkg), ...nonLaborLines(clientId, period)]); setIssuedNote('') }

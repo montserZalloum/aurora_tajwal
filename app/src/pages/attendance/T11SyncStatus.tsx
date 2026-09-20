@@ -113,31 +113,37 @@ function commandSubject(command: SyncCommandInput, slice: SyncReferenceSliceResp
 }
 
 /** `evidence` is detector-written and deliberately open (queue.ts:231-241) — it is never
- *  summed or filtered on; known reference keys become names, and unknown values stay muted. */
+ *  summed or filtered on; known reference keys become names, and unknown technical values
+ *  stay labelled without leaking an opaque identifier into the operator surface. */
+function looksOpaqueIdentifier(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+    || /^[0-9A-HJKMNP-TV-Z]{26}$/.test(value)
+}
+
 function evidenceText(value: unknown): string {
   if (value === null || value === undefined) return '—'
-  if (typeof value === 'string') return value
+  if (typeof value === 'string') return looksOpaqueIdentifier(value) ? 'معرّف فني' : value
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
-  return JSON.stringify(value)
+  return 'بيانات فنية'
 }
 
 /** One side of a sync_conflict's evidence: whatever keys the detector wrote, as text pairs —
  *  no `value`/`actor` shape is assumed (queue.ts:231-241). */
 function evidenceValue(key: string, value: unknown, slice: SyncReferenceSliceResponse | null): string {
   if (key === 'contract_id' || key === 'employment_contract_id') {
-    return contractSubject(slice, typeof value === 'string' ? value : '') ?? 'عقد دوام غير متاح'
+    return contractSubject(slice, typeof value === 'string' ? value : '') ?? '—'
   }
   if (key === 'attendance_record_id') {
-    return recordSubject(slice, typeof value === 'string' ? value : '') ?? 'سجل دوام غير متاح'
+    return recordSubject(slice, typeof value === 'string' ? value : '') ?? '—'
   }
   if (key === 'department_id') {
-    return departmentSubject(slice, typeof value === 'string' ? value : '') ?? 'قسم غير متاح'
+    return departmentSubject(slice, typeof value === 'string' ? value : '') ?? '—'
   }
   if (key === 'entry_date' || key === 'sheet_date') {
     return typeof value === 'string' ? fmtDate(value) : evidenceText(value)
   }
   if (key === 'reference_slice_id') return 'الشريحة المرجعية المخزَّنة'
-  if (key === 'device_client_id') return 'هذا الجهاز'
+  if (key === 'device_client_id') return 'جهاز'
   return evidenceText(value)
 }
 

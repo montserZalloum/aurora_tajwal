@@ -195,7 +195,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {p.tags.length === 0 && <span className="text-slate-300">—</span>}
           {p.tags.slice(0, 2).map((t) => (
             <Badge key={t} tone="slate">
-              <span>{tagNames.get(t) ?? 'تاغ غير معروف'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+              <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
             </Badge>
           ))}
           {p.tags.length > 2 && <span className="num text-[9px] text-slate-400">+{p.tags.length - 2}</span>}
@@ -382,7 +382,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {selected.tags.length === 0 && <span className="text-slate-300">—</span>}
                 {selected.tags.map((t) => (
                   <Badge key={t} tone="slate">
-                    <span>{tagNames.get(t) ?? 'تاغ غير معروف'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+                    <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
                   </Badge>
                 ))}
               </div>

@@ -206,10 +206,10 @@ export function scopeRefLabel(
   if (scope.scope_label) return scope.scope_label
   switch (scope.scope_kind) {
     case 'legal_entity': return DEFAULT_LEGAL_ENTITY.label
-    case 'client': return names.clientNameById.get(scope.scope_ref) ?? 'عميل غير معروف'
-    case 'site': return names.siteNameById.get(scope.scope_ref) ?? 'موقع غير معروف'
-    case 'department': return names.departmentNameById.get(scope.scope_ref) ?? 'قسم غير معروف'
-    case 'work_package': return names.workPackageNameById.get(scope.scope_ref) ?? 'حزمة عمل غير معروفة'
-    default: return 'نطاق غير معروف'
+    case 'client': return names.clientNameById.get(scope.scope_ref) ?? '—'
+    case 'site': return names.siteNameById.get(scope.scope_ref) ?? '—'
+    case 'department': return names.departmentNameById.get(scope.scope_ref) ?? '—'
+    case 'work_package': return names.workPackageNameById.get(scope.scope_ref) ?? '—'
+    default: return '—'
   }
 }

@@ -42,7 +42,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const markDuplicate = useMarkPatternDuplicate()
   const patternNameOf = (id: string, projected?: string | null) =>
-    projected ?? patternOf(id)?.name_ar ?? 'نمط غير معروف'
+    projected ?? patternOf(id)?.name_ar ?? '—'
 
   const generatedCount = patterns.filter((p) => !p.authored).length
   const personalCount = patterns.filter((p) => p.person_id !== null).length

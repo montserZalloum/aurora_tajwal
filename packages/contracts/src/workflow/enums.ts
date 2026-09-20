@@ -119,6 +119,37 @@ export const NOTIFICATION_KINDS = [
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
+/** The closed entity vocabulary carried by a notification row. */
+export const NOTIFICATION_ENTITY_TYPES = [
+  'approval_station',
+  'attendance_record',
+  'accounting_period',
+  'device',
+  'user_account',
+  'delegation',
+  'client_approval',
+  'approval_batch',
+  'commercial_contract',
+  'review_queue_item',
+  'leave_request',
+  'advance',
+] as const
+export type NotificationEntityType = (typeof NOTIFICATION_ENTITY_TYPES)[number]
+export const NOTIFICATION_ENTITY_TYPE_LABEL_AR = {
+  approval_station: 'محطة الاعتماد',
+  attendance_record: 'سجل الدوام',
+  accounting_period: 'الفترة المحاسبية',
+  device: 'الجهاز',
+  user_account: 'حساب المستخدم',
+  delegation: 'التفويض',
+  client_approval: 'اعتماد العميل',
+  approval_batch: 'دفعة الاعتماد',
+  commercial_contract: 'العقد التجاري',
+  review_queue_item: 'بند طابور المراجعة',
+  leave_request: 'طلب الإجازة',
+  advance: 'السلفة',
+} as const satisfies Record<NotificationEntityType, string>
+
 /** `notification.severity` (0606). */
 export const NOTIFICATION_SEVERITIES = ['info', 'warning', 'critical'] as const
 export type NotificationSeverity = (typeof NOTIFICATION_SEVERITIES)[number]
@@ -175,6 +206,7 @@ export const approvalSubjectKind = z.enum(APPROVAL_SUBJECT_KINDS)
 export const approvalDecision = z.enum(APPROVAL_DECISIONS)
 export const clientApprovalState = z.enum(CLIENT_APPROVAL_STATES)
 export const notificationKind = z.enum(NOTIFICATION_KINDS)
+export const notificationEntityType = z.enum(NOTIFICATION_ENTITY_TYPES)
 export const notificationSeverity = z.enum(NOTIFICATION_SEVERITIES)
 export const subjectFlag = z.enum(SUBJECT_FLAGS)
 export const offboardedSide = z.enum(OFFBOARDED_SIDES)

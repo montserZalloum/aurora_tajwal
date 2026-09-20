@@ -172,7 +172,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="grid grid-cols-4 gap-3">
           <Stat label="الاسم" value={selectedRef?.name_ar ?? '—'} />
           <Stat label="الرقم الوظيفي" value={<Code>{selectedRef?.master_job_number}</Code>} />
-          <Stat label="المواقع" value={person?.sites.map((id) => siteNames.byId.get(id) ?? 'غير معروف').join(' · ') || '—'} />
+          <Stat label="المواقع" value={person?.sites.map((id) => siteNames.byId.get(id) ?? '—').join(' · ') || '—'} />
           <Stat
             label="الحالة"
             value={<Badge tone={person?.status === 'active' ? 'emerald' : 'amber'} dot>{person ? PERSON_STATUS_AR[person.status] : '—'}</Badge>}
@@ -226,7 +226,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Stat label="حصة الخدمة المشمولة" value={<Num value={eos.template_parameters.enrolled_service_share} />} />
               <Stat
                 label="وعاء الأجر"
-                value={<span>{EOS_WAGE_BASE_LABEL_AR[eos.template_parameters.wage_base as keyof typeof EOS_WAGE_BASE_LABEL_AR] ?? 'وعاء أجر غير معروف'}</span>}
+                value={<span>{EOS_WAGE_BASE_LABEL_AR[eos.template_parameters.wage_base as keyof typeof EOS_WAGE_BASE_LABEL_AR] ?? '—'}</span>}
               />
               <Stat
                 label="يستحق بعد التسجيل بالضمان"

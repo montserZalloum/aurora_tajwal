@@ -643,7 +643,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <td className="px-3 py-3 align-middle text-center">
                         {row.pattern_code !== null
                           ? <span className="flex items-center justify-center gap-1.5">
-                            <Badge tone="blue">{row.pattern_name_ar ?? patternNames.byId.get(row.pattern_code) ?? 'غير معروف'}</Badge>
+                            <Badge tone="blue">{row.pattern_name_ar ?? patternNames.byId.get(row.pattern_code) ?? '—'}</Badge>
                             <Code className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">{row.pattern_code}</Code>
                           </span>
                           : <span className="text-slate-300">—</span>}

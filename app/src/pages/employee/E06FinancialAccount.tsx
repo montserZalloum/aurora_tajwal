@@ -86,7 +86,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <span className="num">{a.posted_installment_count}<span className="text-slate-400">/</span>{a.installment_count}</span>
       ),
     },
-    { key: 'status', header: 'الحالة', align: 'center', render: (a) => <Badge tone="emerald">{ADVANCE_STATUS_AR[a.status] ?? a.status}</Badge> },
+    { key: 'status', header: 'الحالة', align: 'center', render: (a) => <Badge tone="emerald">{ADVANCE_STATUS_AR[a.status] ?? '—'}</Badge> },
   ]
 
   const schedCols: Col<InstallmentRow>[] = [

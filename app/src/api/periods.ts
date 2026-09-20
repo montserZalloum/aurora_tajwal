@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query'
 import type {
   ApproveClosePeriodInput,
+  AuditAction,
   ClosePeriodResponse,
   PayrollSettings,
   ProposeClosePeriodInput,
@@ -78,8 +79,9 @@ export type PayrollBlockingItems = ConstructorParameters<typeof BlockingItemsErr
 export type AccountingPeriodAuditRow = {
   id: string
   at: string
-  action: string
+  action: AuditAction
   actorId: string | null
+  actorDisplayName: string | null
   entityType: string
   entityId: string | null
   before: Record<string, unknown> | null
@@ -121,8 +123,9 @@ function normalizeAuditRow(raw: unknown): AccountingPeriodAuditRow {
   return {
     id: firstString(row, 'id') ?? '',
     at: firstString(row, 'at') ?? '',
-    action: firstString(row, 'action') ?? '',
+    action: (firstString(row, 'action') ?? 'update') as AuditAction,
     actorId: nullableString(row, 'actor_id', 'actorId'),
+    actorDisplayName: nullableString(row, 'actor_display_name', 'actorDisplayName'),
     entityType: firstString(row, 'entity_type', 'entityType') ?? '',
     entityId: nullableString(row, 'entity_id', 'entityId'),
     before: objectOrNull(row, 'before'),

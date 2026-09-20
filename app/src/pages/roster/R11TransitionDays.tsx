@@ -81,7 +81,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const selected = filteredRows.find((t) => t.id === selectedId) ?? null
   const patternLabel = (name: string | null | undefined, code: string | null | undefined) =>
-    name ? `${name}${code ? ` · ${code}` : ''}` : code ? `نمط غير معروف · ${code}` : '—'
+    name ? `${name}${code ? ` · ${code}` : ''}` : code ? `— · ${code}` : '—'
   const flipLabel = (t: TransitionDayRow) => {
     const scope = t.flip_scope_kind ? FLIP_SCOPE_KIND_LABEL_AR[t.flip_scope_kind] : 'قلب'
     const pattern = t.flip_pattern_name_ar ?? patternLabel(t.incoming_pattern_name_ar, t.incoming_pattern_code)
@@ -109,7 +109,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         const person = nameById.get(t.person_id)
         return (
           <span className="flex items-center gap-1">
-            {t.person_name_ar ?? person?.name ?? 'موظف غير معروف'}
+            {t.person_name_ar ?? person?.name ?? '—'}
             {person?.jobNumber && <Code className="text-slate-400 text-[9px]">{person.jobNumber}</Code>}
           </span>
         )
@@ -207,7 +207,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
             <Stat label="التاريخ" value={<span className="flex items-center gap-1"><Code>{fmtDate(selected.date)}</Code><span className="text-[10px] text-slate-400">({dayOfWeekAr(selected.date)})</span></span>} />
-            <Stat label="الموظف" value={selected.person_name_ar ?? nameById.get(selected.person_id)?.name ?? 'موظف غير معروف'} />
+            <Stat label="الموظف" value={selected.person_name_ar ?? nameById.get(selected.person_id)?.name ?? '—'} />
             <Stat label="النمط الخارج → الداخل" value={<span className="flex items-center gap-1"><span>{patternLabel(selected.outgoing_pattern_name_ar, selected.outgoing_pattern_code)}</span><span className="text-slate-300">→</span><span>{patternLabel(selected.incoming_pattern_name_ar, selected.incoming_pattern_code)}</span></span>} />
             <Stat label="الانقسام" value={halvesCell(selected)} />
             <Stat label="القاعدة المطبّقة" value={RULE_LABEL[selected.rule_applied]} />

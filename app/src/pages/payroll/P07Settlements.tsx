@@ -326,7 +326,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           label="قسيمة الراتب"
           refId="FR-PAY-7"
           value={payslipId
-            ? `${assembledQuery.data?.person_name_ar ?? personName.get(effectivePerson) ?? 'الموظف المحدد'} · ${assembledQuery.data?.period ?? fPeriod}`
+            ? `${assembledQuery.data?.person_name_ar ?? personName.get(effectivePerson) ?? '—'} · ${assembledQuery.data?.period ?? fPeriod}`
             : <span className="text-[11px] text-amber-700">لا قسيمة مُجمَّعة لهذه الفترة — تُحلّ عند الإنشاء</span>}
         />
         <Field label="السبب" required>

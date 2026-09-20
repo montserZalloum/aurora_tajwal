@@ -134,8 +134,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const siteNames = useSiteNames(scopeIds.sites)
   const patternNames = usePatternNames(scopeIds.patterns)
   const scopeNameOf = (row: SpecialPeriodRow) => {
-    if (row.scope_kind === 'client') return clientNames.byId.get(row.scope_ref) ?? 'عميل غير معروف'
-    if (row.scope_kind === 'department') return departmentNames.byId.get(row.scope_ref) ?? 'قسم غير معروف'
+    if (row.scope_kind === 'client') return clientNames.byId.get(row.scope_ref) ?? '—'
+    if (row.scope_kind === 'department') return departmentNames.byId.get(row.scope_ref) ?? '—'
     if (row.scope_kind === 'site') return siteNames.byId.get(row.scope_ref) ?? siteNameOf(row.scope_ref)
     return SPECIAL_PERIOD_SCOPE_KIND_LABEL_AR[row.scope_kind]
   }
@@ -246,7 +246,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'pattern', header: 'النمط', width: '90px',
       render: (w) => w.roster_pattern_id === null
         ? <Badge tone="slate">كل الأنماط</Badge>
-        : <span className="font-bold">{w.roster_pattern_name_ar ?? patternNames.byId.get(w.roster_pattern_id) ?? 'نمط غير معروف'}{w.roster_pattern_code && <Code className="mr-1">{w.roster_pattern_code}</Code>}</span>,
+        : <span className="font-bold">{w.roster_pattern_name_ar ?? patternNames.byId.get(w.roster_pattern_id) ?? '—'}{w.roster_pattern_code && <Code className="mr-1">{w.roster_pattern_code}</Code>}</span>,
     },
     {
       key: 'payroll', header: 'وجه الرواتب', width: '140px',

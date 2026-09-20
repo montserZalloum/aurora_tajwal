@@ -131,7 +131,7 @@ function labelsFromRows(id: keyof ReportRow): Record<string, string> {
 }
 
 function formatterFromLabels(labels: Readonly<Record<string, string>>): FieldFormatter {
-  return { labels, format: (value) => labels[String(value)] ?? 'غير معروف' }
+  return { labels, format: (value) => labels[String(value)] ?? '—' }
 }
 
 const fieldFormatters: Partial<Record<keyof ReportRow, FieldFormatter>> = {
@@ -229,7 +229,7 @@ function renderCell(row: ReportRow, f: SemanticField) {
   if (f.type === 'num') return <Num value={Number(raw)} kind={f.numKind ?? 'num'} />
   if (f.type === 'bool') return <Badge tone={raw ? 'emerald' : 'slate'}>{raw ? 'نعم' : 'لا'}</Badge>
   if (f.type === 'date') return fmtDate(String(raw))
-  if (f.type === 'enum') return fieldFormatters[f.id]?.format(raw) ?? 'غير معروف'
+  if (f.type === 'enum') return fieldFormatters[f.id]?.format(raw) ?? '—'
   return String(raw)
 }
 
@@ -240,7 +240,7 @@ function renderValueInput(f: SemanticField, value: string, onChange: (v: string)
     return (
       <select value={value} onChange={(e) => onChange(e.target.value)} className="text-[10px] bg-slate-50 border border-slate-200 rounded px-1 py-0.5 min-w-[90px]">
         <option value="">اختر…</option>
-        {enumOptions(f.id).map((o) => <option key={o} value={o}>{formatter?.labels[o] ?? 'غير معروف'}</option>)}
+        {enumOptions(f.id).map((o) => <option key={o} value={o}>{formatter?.labels[o] ?? '—'}</option>)}
       </select>
     )
   }

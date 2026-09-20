@@ -43,7 +43,7 @@ const APPLIES_TONE: Record<TagAppliesTo, Tone> = {
 const APPLIES_OPTIONS: TagAppliesTo[] = ['person', 'contract', 'department', 'record']
 
 function subjectKindLabel(kind: string): string {
-  return APPLIES_LABEL[kind as TagAppliesTo] ?? 'نوع مرجع غير معروف'
+  return APPLIES_LABEL[kind as TagAppliesTo] ?? '—'
 }
 
 type AddTagForm = { name: string; appliesTo: TagAppliesTo; description: string }
@@ -153,20 +153,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       case 'department':
         return <Name byId={departmentNames.byId} id={member.subject_ref} isPending={departmentNames.isPending} />
       case 'contract':
-        return 'عقد بلا اسم متاح'
+        return <span>عقد <Code className="text-[9px] text-slate-400">معرّف العقد: {member.subject_ref}</Code></span>
       case 'record':
-        return 'سجل بلا اسم متاح'
+        return <span>سجل <Code className="text-[9px] text-slate-400">معرّف السجل: {member.subject_ref}</Code></span>
       default:
-        return 'مرجع غير معروف'
+        return '—'
     }
-  }
-
-  function memberSubjectText(member: TagMembershipRow): string {
-    if (member.subject_kind === 'person') return personNames.byId.get(member.subject_ref) ?? 'موظف'
-    if (member.subject_kind === 'department') return departmentNames.byId.get(member.subject_ref) ?? 'قسم'
-    if (member.subject_kind === 'contract') return 'عقد'
-    if (member.subject_kind === 'record') return 'سجل'
-    return 'مرجع'
   }
 
   const catalogCols: Col<TagRow>[] = [
@@ -324,7 +316,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={!!membershipModal}
         onClose={() => setMembershipModal(null)}
-        title={membershipModal?.mode === 'end' ? `إنهاء عضوية — ${memberSubjectText(membershipModal.member)}` : `إضافة عضوية — ${selectedTag?.name_ar ?? ''}`}
+        title={membershipModal?.mode === 'end'
+          ? <span>إنهاء عضوية — {memberSubjectLabel(membershipModal.member)}</span>
+          : `إضافة عضوية — ${selectedTag?.name_ar ?? ''}`}
         icon={membershipModal?.mode === 'end' ? <UserMinus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
         refId="spec §2.7"
         footer={

@@ -300,7 +300,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {c.pay_rate === undefined
             ? <span className="text-slate-300">—</span>
             : <Num value={c.pay_rate} bold />}
-          <div className="text-[10px] text-slate-400">أجر لكل {PAY_RATE_KIND_AR[c.pay_rate_kind] ?? 'نوع أجر غير معروف'}</div>
+          <div className="text-[10px] text-slate-400">أجر لكل {PAY_RATE_KIND_AR[c.pay_rate_kind] ?? '—'}</div>
         </div>
       ),
     },
@@ -334,7 +334,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {c.tags.length === 0 && <span className="text-slate-300">—</span>}
           {c.tags.map((t) => (
             <Badge key={t} tone="slate">
-              <span>{tagNames.get(t) ?? 'تاغ غير معروف'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+              <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
             </Badge>
           ))}
         </span>
@@ -574,7 +574,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   </Select>
                 </Field>
                 <Field
-                  label={`ريت أجر الموظف (JOD/${PAY_RATE_KIND_AR[RATE_KIND_OF[addForm.attendance_type] ?? 'hourly'] ?? 'نوع أجر غير معروف'})`}
+                  label={`ريت أجر الموظف (JOD/${PAY_RATE_KIND_AR[RATE_KIND_OF[addForm.attendance_type] ?? 'hourly'] ?? '—'})`}
                   required
                   hint="نصّ عشري كما يخزّنه العمود — لا يُحوَّل إلى رقم في المتصفح"
                 >

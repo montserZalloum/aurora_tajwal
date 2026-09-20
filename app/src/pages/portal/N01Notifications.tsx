@@ -12,6 +12,10 @@ import { Segmented } from '../../ui/Tabs'
 import { Num } from '../../ui/Num'
 import { RowCount } from '../../ui/DataTable'
 import {
+  NOTIFICATION_ENTITY_TYPE_LABEL_AR,
+  type NotificationEntityType,
+} from '@tajwal/contracts'
+import {
   useNotifications, useMarkRead, useMarkAllRead, NOTIFICATION_KINDS,
   type NotificationKind, type NotificationRow,
 } from '../../api/notifications'
@@ -61,6 +65,11 @@ function withNums(text: string): React.ReactNode {
   return text.split(/(\d+(?:[.,:/]\d+)*)/g).map((part, i) =>
     /^\d/.test(part) ? <span key={i} className="num">{part}</span> : <span key={i}>{part}</span>,
   )
+}
+
+function notificationEntityLabel(entityType: string | null): string {
+  if (!entityType || !Object.prototype.hasOwnProperty.call(NOTIFICATION_ENTITY_TYPE_LABEL_AR, entityType)) return '—'
+  return NOTIFICATION_ENTITY_TYPE_LABEL_AR[entityType as NotificationEntityType]
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
@@ -203,6 +212,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <span className="num text-[10px] text-slate-400">{fmtDateTime(selected.created_at)}</span>
               {selected.read_at && <Badge tone="slate">مقروء</Badge>}
             </div>
+            {selected.entity_type && (
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                <span>الكيان</span>
+                <span className="font-semibold text-slate-700">{notificationEntityLabel(selected.entity_type)}</span>
+              </div>
+            )}
             <p className="text-xs text-slate-700 leading-relaxed">{withNums(selected.body_ar)}</p>
           </>
         )}

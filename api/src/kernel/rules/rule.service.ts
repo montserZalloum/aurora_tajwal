@@ -18,6 +18,17 @@ import {
 } from '@tajwal/contracts'
 import type { RuleRow, RuleSetRow, TemplateRow } from './index.js'
 
+type JsonSchemaType = 'string' | 'boolean' | 'integer' | 'number' | 'array' | 'object'
+
+const JSON_SCHEMA_TYPE_LABEL_AR = {
+  string: 'نص',
+  boolean: 'منطقي',
+  integer: 'عدد صحيح',
+  number: 'عدد',
+  array: 'قائمة',
+  object: 'كائن',
+} satisfies Record<JsonSchemaType, string>
+
 /**
  * Save-time validation for rules (spec §2.1, §4) — the checks that keep a rule
  * that reached the table well formed, so the resolver, the completeness check and
@@ -234,7 +245,7 @@ export function assertParametersValid(template: TemplateRow, parameters: unknown
         path: `parameters.${key}`,
         code: 'invalid_type',
         message_en: `parameter "${key}" must be of type ${property.type} (${templateName})`,
-        message_ar: `المعامل «${COMPLETENESS_PARAMETER_LABEL_AR[key as keyof typeof COMPLETENESS_PARAMETER_LABEL_AR] ?? 'المعامل'}» يجب أن يكون من نوع ${property.type}`,
+        message_ar: `المعامل «${COMPLETENESS_PARAMETER_LABEL_AR[key as keyof typeof COMPLETENESS_PARAMETER_LABEL_AR] ?? 'المعامل'}» يجب أن يكون من نوع ${JSON_SCHEMA_TYPE_LABEL_AR[property.type as JsonSchemaType] ?? 'بيانات صالحة'}`,
       })
     }
   }

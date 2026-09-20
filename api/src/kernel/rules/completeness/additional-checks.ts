@@ -331,7 +331,7 @@ export function vacuousFindings(
     if (contract === undefined || covered.has(contract) || representatives.has(contract)) continue
     representatives.set(contract, cohort)
   }
-  for (const [contract, representative] of [...representatives].toSorted(([a], [b]) =>
+  for (const [, representative] of [...representatives].toSorted(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
   )) {
     rows.push({
@@ -342,7 +342,7 @@ export function vacuousFindings(
       rules: [],
       message_ar:
         `لا توجد قاعدة «${RULE_KIND_LABEL_AR.correction_policy}» تنطبق على العقد التجاري ` +
-        `«${contract}» — تصحيح فاتورة صادرة عنه بلا سياسة تحكمه`,
+        'المحدد — تصحيح فاتورة صادرة عنه بلا سياسة تحكمه',
       fix_link: fixLink(setId),
     })
   }

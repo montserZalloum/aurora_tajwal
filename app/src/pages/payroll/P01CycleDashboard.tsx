@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LayoutDashboard, AlertTriangle, Building2, Filter, Users2, CalendarClock } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
@@ -8,9 +8,7 @@ import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Drawer } from '../../ui/Modal'
 import { Checkbox } from '../../ui/Field'
-import { Name } from '../../ui/Name'
 import { useSites, useDepartmentsOfSites } from '../../api/org'
-import { useRoleNames } from '../../api/name-resolvers'
 import { usePayrollPeriods, type PayrollPeriodRow } from '../../api/payroll'
 import { useApprovalStats } from '../../api/close'
 import { QUEUE_KIND_AR } from '../../api/queues'
@@ -110,11 +108,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   )
 
   const cells = periodsQuery.data?.rows ?? []
-  const ownerRoleIds = useMemo(
-    () => [...new Set((periodsQuery.data?.rows ?? []).flatMap((cell) => cell.blocking.map((blocking) => blocking.owner_role)))],
-    [periodsQuery.data?.rows],
-  )
-  const roleNames = useRoleNames(ownerRoleIds)
   const joined: MatrixRow[] = cells.map((cell) => {
     const department = departmentIndex.get(cell.department_id)
     const site = department ? siteIndex.get(department.site_id) : undefined
@@ -217,7 +210,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               <Badge tone="red">{QUEUE_KIND_AR[b.kind]}</Badge>
               <Num value={b.count} kind="int" bold />
-              <Name byId={roleNames.byId} id={b.owner_role} isPending={roleNames.isPending} />
+              <span>{b.owner_role_name_ar ?? '—'}</span>
+              <span className="text-slate-500">{b.subject ?? '—'}</span>
             </Link>
           ))}
         </div>
@@ -374,6 +368,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Link key={b.kind} to={queuesHref(b.kind)} className="inline-flex items-center gap-1">
                     <Badge tone="red">{QUEUE_KIND_AR[b.kind]}</Badge>
                     <Num value={b.count} kind="int" />
+                    <span className="flex min-w-0 flex-col text-right">
+                      <span className="font-semibold">{b.owner_role_name_ar ?? '—'}</span>
+                      <span className="max-w-[10rem] truncate text-slate-500">{b.subject ?? '—'}</span>
+                    </span>
                   </Link>
                 ))}
               </span>
@@ -464,7 +462,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {
                       key: 'owner',
                       header: 'المالك',
-                      render: (b) => <Name byId={roleNames.byId} id={b.owner_role} isPending={roleNames.isPending} />,
+                      render: (b) => <span>{b.owner_role_name_ar ?? '—'}</span>,
+                    },
+                    {
+                      key: 'subject',
+                      header: 'البند',
+                      render: (b) => <span>{b.subject ?? '—'}</span>,
                     },
                     {
                       key: 'count',

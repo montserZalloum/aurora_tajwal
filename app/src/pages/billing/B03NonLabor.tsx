@@ -13,7 +13,7 @@ import type { ScreenDef } from '../../nav/screens'
 
 const KIND_OPTIONS = ['مواد', 'عدد وأدوات', 'آليات', 'سقالات', 'حراريات'] as const
 const KIND_TONE: Record<string, Tone> = { 'مواد': 'slate', 'عدد وأدوات': 'blue', 'آليات': 'purple', 'سقالات': 'amber', 'حراريات': 'red' }
-const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? 'عميل غير معروف'
+const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? '—'
 
 type Override = { clientId: string; price: number }
 /** §5.7.3 — the same catalog item can be contracted at a different price per client. */

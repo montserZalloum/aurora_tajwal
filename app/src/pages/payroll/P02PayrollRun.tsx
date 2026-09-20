@@ -10,9 +10,9 @@ import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASONS } from '@tajwal/contracts'
+import { PAYROLL_RUN_STATUS_LABEL_AR, PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASONS } from '@tajwal/contracts'
 import { PAY_CYCLE_STATUS_LABEL_AR } from '@tajwal/contracts'
-import type { PayCycleHalf, PayCycleRow, PayrollRunStatus, PayrollVersionKind, PayslipHaltReason, PayslipRow, PayslipStatus } from '@tajwal/contracts'
+import type { PayCycleHalf, PayCycleRow, PayrollVersionKind, PayslipHaltReason, PayslipRow, PayslipStatus } from '@tajwal/contracts'
 import {
   usePayrollPeriods,
   usePayrollRun,
@@ -23,6 +23,7 @@ import {
 } from '../../api/payroll'
 import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
+import { Name } from '../../ui/Name'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -47,15 +48,6 @@ import type { ScreenDef } from '../../nav/screens'
  * year_month}` — the first run creates the row, so P-1's «open with no row» and this
  * start agree.
  */
-
-const RUN_STATUS_LABEL: Record<PayrollRunStatus, string> = {
-  queued: 'بالانتظار',
-  running: 'جارٍ',
-  halted: 'محجوب',
-  completed: 'مكتمل',
-  failed: 'فشل',
-  frozen: 'مجمَّد',
-}
 
 /** The five slip statuses (`PAYSLIP_STATUSES`) in Arabic — never the raw enum. */
 const SLIP_STATUS_LABEL: Record<PayslipStatus, string> = {
@@ -182,7 +174,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // carries the site too — the gate walk ran the wrong «الإنتاج» (FIX-11).
   const siteName = new Map((sitesQuery.data?.rows ?? []).map((s) => [s.id, s.name_ar]))
   const departmentName = new Map(
-    [...departments.byId.values()].map((d) => [d.id, `${siteName.get(d.site_id) ?? 'موقع غير مسمّى'} / ${d.name_ar}`]),
+    [...departments.byId.values()].map((d) => [d.id, `${siteName.get(d.site_id) ?? '—'} / ${d.name_ar}`]),
   )
   const cells = periodsQuery.data?.rows ?? []
   // PD-421: the free-date cycles sit BESIDE the department × month cells in the same
@@ -342,7 +334,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <option value="">— اختر —</option>
               {cells.map((cell) => (
                 <option key={`${cell.department_id}|${cell.year_month}`} value={`${cell.department_id}|${cell.year_month}`}>
-                  {departmentName.get(cell.department_id) ?? 'قسم غير مسمّى'} · {cell.year_month}
+                  <Name byId={departmentName} id={cell.department_id} isPending={departments.isPending} /> · {cell.year_month}
                 </option>
               ))}
               {cycles.length > 0 && (
@@ -368,7 +360,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
       actions={
         <>
-          {run && <Badge tone={run.status === 'halted' ? 'red' : run.status === 'completed' ? 'emerald' : 'blue'} dot>{RUN_STATUS_LABEL[run.status]}</Badge>}
+          {run && <Badge tone={run.status === 'halted' ? 'red' : run.status === 'completed' ? 'emerald' : 'blue'} dot>{PAYROLL_RUN_STATUS_LABEL_AR[run.status]}</Badge>}
           <Button
             variant="primary"
             icon={start.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
@@ -402,7 +394,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Callout
           tone="blue"
           icon={<Loader2 className="w-3.5 h-3.5 animate-spin" />}
-          title={run ? `جارٍ الاحتساب — ${RUN_STATUS_LABEL[run.status]}` : 'جارٍ بدء التشغيل…'}
+          title={run ? `جارٍ الاحتساب — ${PAYROLL_RUN_STATUS_LABEL_AR[run.status]}` : 'جارٍ بدء التشغيل…'}
         >
           {run && (
             <>

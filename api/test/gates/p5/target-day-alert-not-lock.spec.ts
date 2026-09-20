@@ -2,7 +2,8 @@ import { payrollPeriodsResponseSchema } from '@tajwal/contracts'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
-import { seedOrgFixture } from '../../fixtures/p1/index.js'
+import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
+import { seedReviewQueueItemFixture } from '../../fixtures/p3/index.js'
 import {
   resetPayrollSettingsFixture,
   seedAccountingPeriodFixture,
@@ -71,12 +72,30 @@ describe('p5 gate · the close target day alerts; it never locks the run', () =>
     await seedPayrollRuleLayer()
     await seedPayrollSettingsFixture({ closeTargetDay: 5 })
     const org = await seedOrgFixture()
+    const person = await seedPersonFixture({ n: 9511 })
+    const contract = await seedContractFixture({
+      n: 9511,
+      personId: person.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+    })
     // Today (the session clock) is well past the 5th, so the row is late. The exact
     // `days_late` moves with the calendar; alert-not-lock (`spec.md:605`) is the pin.
     await seedAccountingPeriodFixture({
       departmentId: org.openDepartmentId,
       yearMonth: '2026-05',
       targetDay: 5,
+    })
+    await seedReviewQueueItemFixture({
+      kind: 'unauthorised_overtime',
+      subjectRef: { employment_contract_id: contract.id, entry_date: '2026-05-14' },
+      status: 'open',
+      departmentId: org.openDepartmentId,
+      siteId: org.siteId,
+      personId: person.id,
+      period: '2026-05',
+      blocksClose: true,
+      escalatesToRole: 'payroll_accountant',
     })
 
     const { agent } = await app.asStaff()
@@ -91,6 +110,7 @@ describe('p5 gate · the close target day alerts; it never locks the run', () =>
     expect(row?.target_day, 'the target day is stated (0500:35)').toBe(5)
     expect(row?.alert, 'a late period raises an ALERT (spec.md:605)').toBe(true)
     expect(Number(row?.days_late ?? 0), 'days_late is a non-negative count').toBeGreaterThan(0)
+    expect(row?.blocking[0]?.subject).toContain(person.nameAr)
   })
 
   it('a run still starts on a late department — the alert is not a lock (RED: PayrollRunService is T05)', async () => {

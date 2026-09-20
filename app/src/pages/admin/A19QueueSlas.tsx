@@ -167,7 +167,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'who', header: 'الموظف', sticky: true,
       render: (it) => (
         <div className="min-w-0">
-          <div className="font-bold truncate">{it.person_name_ar ?? 'غير متاح'}</div>
+          <div className="font-bold truncate">{it.person_name_ar ?? '—'}</div>
           <div className="text-[10px] text-slate-400">
             {it.job_no ? <Code>{it.job_no}</Code> : '—'} · {it.department_name_ar ?? '—'}
           </div>

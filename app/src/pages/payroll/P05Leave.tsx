@@ -411,7 +411,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'type',
       header: 'نوع الإجازة',
       sticky: true,
-      render: (b) => <span className="font-bold text-slate-800">{typeById.get(b.leave_type_id)?.name_ar ?? 'نوع إجازة'}</span>,
+      render: (b) => <span className="font-bold text-slate-800">{typeById.get(b.leave_type_id)?.name_ar ?? '—'}</span>,
     },
     { key: 'asOf', header: 'كما في', render: (b) => <Code className="text-slate-500">{fmtDate(b.as_of)}</Code> },
     { key: 'anchor', header: 'مرسى السنة التعاقدية', render: (b) => <Code className="text-slate-500">{fmtDate(b.contract_year_anchor)}</Code> },
