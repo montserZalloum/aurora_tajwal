@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Fingerprint, Clock3, ArrowLeftRight, HelpCircle, Wrench, History as HistoryIcon, CheckCircle2, AlertTriangle, MoonStar } from 'lucide-react'
 import { Page, Control, Timeline } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
@@ -16,6 +16,7 @@ import { usePersons } from '../../api/identity'
 import { ApiError } from '../../api/client'
 import type { ScreenDef } from '../../nav/screens'
 import { useReasonCatalogue } from './useReasonCatalogue'
+import { useFlash } from '../../lib/use-flash'
 
 /**
  * T-6 — فاحص البصمات (`docs/screens.md:104`). WIRED (P3-T16): `GET /api/punches` (a
@@ -98,14 +99,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [manualNote, setManualNote] = useState('')
   const [manualError, setManualError] = useState<string | null>(null)
 
-  const [toast, setToast] = useState<string | null>(null)
-  const toastTimer = useRef<number | null>(null)
-  function flash(msg: string) {
-    setToast(msg)
-    if (toastTimer.current) window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), 2600)
-  }
-  useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current) }, [])
+  const { message: toast, flash } = useFlash()
 
   // ── the wired toolbar catalogues ─────────────────────────────────────────
   const personsQuery = usePersons({ q: search || undefined })

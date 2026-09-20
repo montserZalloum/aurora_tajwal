@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CalendarRange, ChevronRight, ChevronLeft, AlertTriangle, MoonStar, Sliders, Check } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -26,6 +26,7 @@ import { parseHoursDraft } from './hours-draft'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
+import { useFlash } from '../../lib/use-flash'
 import { useSiteDepartmentScope } from './site-department-scope'
 
 /**
@@ -118,8 +119,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [departmentId, setDepartmentId] = useState('')
   const [weekStart, setWeekStart] = useState('2026-08-16') // Sunday
   const [exceptionsOnly, setExceptionsOnly] = useState(false)
-  const [toast, setToast] = useState('')
-  const toastTimer = useRef<number | null>(null)
+  const { message: toast, flash } = useFlash()
 
   const [editing, setEditing] = useState<EditingCell | null>(null)
   const [editHours, setEditHours] = useState('')
@@ -211,13 +211,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const adjust = useAdjust()
   const writePending = manualEntry.isPending || adjust.isPending
 
-  function flash(msg: string) {
-    setToast(msg)
-    if (toastTimer.current) window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(''), 2600)
-  }
-  // The toast timer must not outlive the screen — a setState after unmount is a leak.
-  useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current) }, [])
   function changeWeek(delta: number) { setWeekStart((w) => addDaysIso(w, delta * 7)) }
 
   // ── the per-cell editor (minimal; the write invalidates and refetches) ────

@@ -17,6 +17,7 @@ import {
 } from '../../api/workflow'
 import { useRoles } from '../../api/users'
 import { businessToday } from '../../lib/business-date'
+import { useFlash } from '../../lib/use-flash'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -111,8 +112,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     [selectedChain],
   )
 
-  const [flash, setFlash] = useState<string | null>(null)
-  const notify = (msg: string) => { setFlash(msg); window.setTimeout(() => setFlash((cur) => (cur === msg ? null : cur)), 2600) }
+  const { message: flash, flash: notify } = useFlash()
 
   // ── editing a station — PUT /approval-chains/{id}/stations/{sid} ───────────
   const [editMode, setEditMode] = useState(false)

@@ -19,6 +19,7 @@ import {
 } from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
 import { refusalOf } from '../../lib/api-errors'
+import { useFlash } from '../../lib/use-flash'
 import {
   useCreateAuthorization,
   useOvertimeAuthorizations,
@@ -130,7 +131,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [revokeId, setRevokeId] = useState<string | null>(null)
   const [revokeReasonCodeId, setRevokeReasonCodeId] = useState('')
   const [revokeNote, setRevokeNote] = useState('')
-  const [toast, setToast] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   const authsQuery = useOvertimeAuthorizations(
@@ -154,7 +154,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // never leave this screen.
   const effectiveReasonCodeId = draft.reasonCodeId || reasonCodes[0]?.id || ''
 
-  const flash = (msg: string) => { setToast(msg); window.setTimeout(() => setToast(null), 2600) }
+  const { message: toast, flash } = useFlash()
 
   function scopeRefFor(d: Draft): string {
     if (d.scope === 'person_day' || d.scope === 'person_period') return d.targetJobNo

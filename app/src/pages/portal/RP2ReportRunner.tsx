@@ -18,6 +18,7 @@ import {
 } from '@tajwal/seed-data'
 import { fmtDateTime, fmtDate } from '../../lib/format'
 import { cn } from '../../lib/utils'
+import { useFlash } from '../../lib/use-flash'
 import type { ScreenDef } from '../../nav/screens'
 
 // ── The report catalog — fixed system reports + templates authored in RP-1 ─
@@ -134,9 +135,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [history, setHistory] = useState<RunHistoryItem[]>(SEED_HISTORY)
   const [schedules, setSchedules] = useState<Schedule[]>(SEED_SCHEDULES)
   const [newSchedOpen, setNewSchedOpen] = useState(false)
-  const [flash, setFlash] = useState<string | null>(null)
-
-  const notify = (msg: string) => { setFlash(msg); window.setTimeout(() => setFlash((cur) => (cur === msg ? null : cur)), 2600) }
+  const { message: flash, flash: notify } = useFlash()
 
   const selected = templateById(selectedId)
   const filteredCatalog = CATALOG.filter((t) => !search.trim() || t.name.includes(search.trim()) || t.subject.includes(search.trim()))

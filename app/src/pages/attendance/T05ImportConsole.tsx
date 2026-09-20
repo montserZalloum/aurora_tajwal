@@ -29,6 +29,7 @@ import { useDevices } from '../../api/devices'
 import { useSites } from '../../api/org'
 import { ApiError } from '../../api/client'
 import { fmtDateTime } from '../../lib/format'
+import { useFlash } from '../../lib/use-flash'
 
 /**
  * T-5 — وحدة استيراد البصمة (spec.md §2.2, §2.3, §5; screens.md:103). WIRED (P3-T16):
@@ -131,8 +132,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tab, setTab] = useState('quarantine')
-  const [toast, setToast] = useState<string | null>(null)
-  const toastTimer = useRef<number | null>(null)
+  const { message: toast, flash: showToast } = useFlash(2800)
 
   const [uploadOpen, setUploadOpen] = useState(false)
   const [uploadFile, setUploadFile] = useState<File | null>(null)
@@ -148,13 +148,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [rerunOpen, setRerunOpen] = useState(false)
   const [rerunReason, setRerunReason] = useState('')
   const [rerunError, setRerunError] = useState<string | null>(null)
-
-  function showToast(msg: string) {
-    setToast(msg)
-    if (toastTimer.current) window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), 2800)
-  }
-  useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current) }, [])
 
   // ── the batch list ────────────────────────────────────────────────────────
   const importsQuery = useImports({})

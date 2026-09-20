@@ -15,6 +15,7 @@ import { Modal } from '../../ui/Modal'
 import { cn } from '../../lib/utils'
 import { fmtDate, fmtDateTime } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'
+import { useFlash } from '../../lib/use-flash'
 import {
   useAssignQueueItem,
   useDeferQueueItem,
@@ -133,7 +134,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [overdueOnly, setOverdueOnly] = useState(false)
 
   const [choice, setChoice] = useState<Record<string, string>>({})
-  const [flash, setFlash] = useState<string | null>(null)
+  const { message: flash, flash: notify } = useFlash()
 
   const [deferItemId, setDeferItemId] = useState<string | null>(null)
   const [deferUntil, setDeferUntil] = useState('')
@@ -145,12 +146,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [refText, setRefText] = useState('')
 
   const isTouch = useNarrowViewport(TOUCH_BREAKPOINT)
-
-  useEffect(() => {
-    if (!flash) return
-    const t = setTimeout(() => setFlash(null), 2600)
-    return () => clearTimeout(t)
-  }, [flash])
 
   // ── the toolbar/detail catalogues (PD-286: sites, users, reason codes are reads) ──
   const usersQuery = useUsers()
@@ -220,14 +215,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function assignItem(item: ReviewQueueItemDetail, assignee: string) {
     assignMutation.mutate(
       { id: item.id, body: { assignee } },
-      { onSuccess: (result) => setFlash(`تم تعيين البند إلى ${result.item.assigned_to_name_ar ?? assignee}`) },
+      { onSuccess: (result) => notify(`تم تعيين البند إلى ${result.item.assigned_to_name_ar ?? assignee}`) },
     )
   }
 
   function escalateItem(item: ReviewQueueItemDetail) {
     escalateMutation.mutate(
       { id: item.id, body: {} },
-      { onSuccess: (result) => setFlash(`تم تصعيد البند إلى ${result.item.escalates_to_role_name_ar ?? '—'}`) },
+      { onSuccess: (result) => notify(`تم تصعيد البند إلى ${result.item.escalates_to_role_name_ar ?? '—'}`) },
     )
   }
 
@@ -248,7 +243,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       { id: deferItemId, body: { until, reason_code_id: reason } },
       {
         onSuccess: () => {
-          setFlash('تم تأجيل البند مع تسجيل السبب')
+          notify('تم تأجيل البند مع تسجيل السبب')
           setDeferItemId(null)
         },
       },
@@ -260,7 +255,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       { id: item.id, body: { resolution_kind: rk, resolution_ref: ref } },
       {
         onSuccess: () => {
-          setFlash(`تم حل البند ${item.id}${rk === 'candidate_chosen' ? ' — وفق الاحتساب المختار' : ''}`)
+          notify(`تم حل البند ${item.id}${rk === 'candidate_chosen' ? ' — وفق الاحتساب المختار' : ''}`)
           setSelectedItemId(null)
           setResolvingWith(null)
         },
@@ -278,7 +273,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         postResolve(item, rk, action.ref)
         return
       case 'need-choice':
-        setFlash(action.message)
+        notify(action.message)
         return
       case 'ask-ref':
         setResolvingWith(rk)
@@ -298,7 +293,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   /** P4-T11 — a midnight decision closes its own item; `useDecideMidnightPh` invalidates
    *  the queue prefix, so the list refetch drops the row and the pane returns to empty. */
   function handleMidnightDecided(chosen: MidnightSplitSource) {
-    setFlash(`تم اعتماد اختيار الاحتساب (${chosen}) مع تسجيل السبب`)
+    notify(`تم اعتماد اختيار الاحتساب (${chosen}) مع تسجيل السبب`)
     setSelectedItemId(null)
   }
 

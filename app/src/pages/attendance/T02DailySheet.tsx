@@ -33,6 +33,7 @@ import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
 import { useSiteDepartmentScope } from './site-department-scope'
+import { useFlash } from '../../lib/use-flash'
 
 /**
  * T-2 — كشف الدوام اليومي للقسم (`docs/screens.md:100`): one department, one day, on a
@@ -111,8 +112,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [siteId, setSiteId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
   const [date, setDate] = useState('2026-08-18') // inside the seeded SEED_PERIOD (آب 2026, PD-125), as T-3
-  const [toast, setToast] = useState('')
-  const toastTimer = useRef<number | null>(null)
+  const { message: toast, flash } = useFlash()
 
   /** Per-contract input text: the suggest prefill lands here, and so do edits. A
    *  successful write clears the entry — the refetched cell's own `hours` takes over. */
@@ -183,13 +183,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const suggest = useSuggest()
   const signSheet = useSignSheet()
   const writePending = manualEntry.isPending || adjust.isPending || acceptOutOfRoster.isPending
-
-  function flash(msg: string) {
-    setToast(msg)
-    if (toastTimer.current) window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(''), 2600)
-  }
-  useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current) }, [])
 
   // A new (department, day) discards every day-scoped local fact: the suggestion
   // prefill, the edits, and the just-signed flag all belong to the day they name.

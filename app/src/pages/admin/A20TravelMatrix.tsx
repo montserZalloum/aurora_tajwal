@@ -10,6 +10,7 @@ import { cn } from '../../lib/utils'
 import { SITES, siteById, type Site, type Tone } from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
 import { refusalOf } from '../../lib/api-errors'
+import { useFlash } from '../../lib/use-flash'
 import { useSaveTravelMatrix, useTravelMatrix } from '../../api/devices'
 
 /**
@@ -54,10 +55,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const saveMatrix = useSaveTravelMatrix()
   // One entry per EDITED unordered pair — editing either mirrored cell lands here.
   const [edits, setEdits] = useState<Record<string, number>>({})
-  const [toast, setToast] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const flash = (msg: string) => { setToast(msg); window.setTimeout(() => setToast(null), 2400) }
+  const { message: toast, flash } = useFlash(2400)
 
   // Derived during render: the server's rows keyed by unordered pair. Small (≤ 28
   // rows over the eight live sites), so no memo is warranted.

@@ -12,6 +12,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { SITES, siteById, EMPLOYEES, employeesBySite } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
 import { refusalOf } from '../../lib/api-errors'
+import { useFlash } from '../../lib/use-flash'
 import { useCreateDevice, useDevices, useRetireDevice, type DeviceRow } from '../../api/devices'
 import { useUnresolvedBadges } from '../../api/identity'
 import type { BadgeSource, DeviceConnection } from '@tajwal/contracts'
@@ -70,7 +71,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [retireOpen, setRetireOpen] = useState(false)
   const [retireReason, setRetireReason] = useState('')
-  const [confirm, setConfirm] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [candidates, setCandidates] = useState<Record<string, string>>({})
 
@@ -85,7 +85,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const selected = rows.find((r) => r.serial === selectedSerial) ?? rows[0]
   const badgesOfSelected = selected ? ALL_BADGES.filter((b) => b.device === selected.serial) : []
 
-  const flash = (msg: string) => { setConfirm(msg); setTimeout(() => setConfirm(null), 2600) }
+  const { message: confirm, flash } = useFlash()
 
   function submitDevice() {
     if (!form.serial.trim() || !form.model.trim() || !form.location.trim()) return
