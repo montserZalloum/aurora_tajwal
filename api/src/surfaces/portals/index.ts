@@ -4,12 +4,15 @@ import type {
   ClientSheetDailyQuery,
   ClientSheetMonthlyQuery,
   ClientDepartmentsResponse,
+  ClientDepartmentsQuery,
   ClientSheetResponse,
   LeaveRequestRow,
   MeResponse,
   MyAdvancesResponse,
+  MyAdvancesQuery,
   MyAttendanceResponse,
   MyLeaveBalancesResponse,
+  MyLeaveBalancesQuery,
   SubmitAdvanceRequestInput,
   SubmitLeaveRequestInput,
 } from '@tajwal/contracts'
@@ -51,7 +54,7 @@ export interface ClientPortalService {
   monthlySheet(query: ClientSheetMonthlyQuery, actor: ActorContext): Promise<ClientSheetResponse>
 
   /** `GET /portal/client/departments` (PD-473): the departments this session may open a sheet for. */
-  departments(actor: ActorContext): Promise<ClientDepartmentsResponse>
+  departments(actor: ActorContext, query: ClientDepartmentsQuery): Promise<ClientDepartmentsResponse>
 }
 
 /**
@@ -74,10 +77,10 @@ export interface EmployeePortalService {
   payslip(period: string, actor: ActorContext): Promise<AssembledPayslipResponse>
 
   /** `GET /portal/me/advances`. Reuses phase 5's `advanceRowSchema` unchanged. */
-  advances(actor: ActorContext): Promise<MyAdvancesResponse>
+  advances(actor: ActorContext, query: MyAdvancesQuery): Promise<MyAdvancesResponse>
 
   /** `GET /portal/me/leave-balances`. Reuses phase 5's `leaveBalanceRowSchema` unchanged. */
-  leaveBalances(actor: ActorContext): Promise<MyLeaveBalancesResponse>
+  leaveBalances(actor: ActorContext, query: MyLeaveBalancesQuery): Promise<MyLeaveBalancesResponse>
 
   /** `POST /portal/me/leave-requests`. `person_id` is set from `actor`, never accepted in `input` (`submitLeaveRequestSchema` omits it). */
   submitLeaveRequest(input: SubmitLeaveRequestInput, actor: ActorContext): Promise<LeaveRequestRow>

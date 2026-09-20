@@ -10,6 +10,7 @@ import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedSsAssessmentFixture } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gates/p5/ss-pot-warning-requires-reason.spec.ts` — `gate.md:101` (§2.3):
@@ -136,6 +137,12 @@ describe('gate p5 · ss-pot-warning-requires-reason: acknowledging a pot warning
     const response = await staff.agent.get('/api/ss-assessments?period=2026-06')
     expect(response.status, `expected 200, never 403 — got ${response.status} (${response.text})`).toBe(200)
     const body = response.body as SsAssessmentsResponse
+    await expectPagedList(staff.agent, '/api/ss-assessments', {
+      query: { period: '2026-06' },
+      limit: 1,
+      orderKey: 'person_id',
+      totalsKeys: ['assessed_count', 'warning_count', 'covered_count', 'unenrolled_count', 'overridden_count'],
+    })
     const row = body.rows.find((entry) => entry.person_id === person.id)
     expect(row, 'the served ss_assessment row is absent').toBeTruthy()
     expect(row?.person_name_ar, 'the list row must name the person it belongs to').toBe('شخص جدول الضمان 8801')

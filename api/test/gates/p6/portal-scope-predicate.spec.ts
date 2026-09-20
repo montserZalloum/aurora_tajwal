@@ -3,6 +3,7 @@ import { clientDepartmentsResponseSchema } from '@tajwal/contracts'
 import { seedOrgFixture, type OrgFixture } from '../../fixtures/p1/index.js'
 import { seedChainFixture, seedExternalRepOf } from '../../fixtures/p6/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gates/p6/portal-scope-predicate.spec.ts` — P6-T10's own gate (the brief's "Change"
@@ -86,6 +87,11 @@ describe('portal-scope-predicate (gates/p6, authored) — the hard client_id/per
     expect(body.rows.map((r) => r.id)).toContain(clientA.openDepartmentId)
     expect(body.rows.map((r) => r.id), "client B's department never appears").not.toContain(clientB.openDepartmentId)
     expect(body.total_row_count).toBe(body.rows.length)
+    await expectPagedList(rep.agent, '/api/portal/client/departments', {
+      limit: 1,
+      orderKey: 'id',
+      totalsKeys: [],
+    })
 
     // A staff session cannot read it (realm first).
     const { agent: staff } = await app.asStaff()

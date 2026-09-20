@@ -16,19 +16,20 @@ import {
   overrideSsAssessmentSchema,
   putSsWageBoundSchema,
   ssAssessmentsQuerySchema,
+  ssWageBoundsQuerySchema,
   type AcknowledgeSsWarningInput,
   type OverrideSsAssessmentInput,
   type PutSsWageBoundInput,
   type SsAssessmentsQuery,
   type SsAssessmentsResponse,
   type SsWageBoundsResponse,
+  type SsWageBoundsQuery,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import type { WriteContext } from '../../platform/db/repository.js'
-import { today } from '../../platform/time.js'
 import { createSsAssessmentService, createSsWageBoundService } from './index.js'
 
 /**
@@ -90,10 +91,10 @@ export class PayrollSsController {
   @RequirePermission('payroll.ss.manage_bounds')
   @Get('ss-wage-bounds')
   async listWageBounds(
-    @Query('as_of') asOf: string | undefined,
+    @Query(zodBody(ssWageBoundsQuerySchema)) query: SsWageBoundsQuery,
     @Req() request: HttpRequest,
   ): Promise<SsWageBoundsResponse> {
-    return createSsWageBoundService().list(requestScope(request), asOf ?? today())
+    return createSsWageBoundService().list(requestScope(request), query)
   }
 
   @RequirePermission('payroll.ss.manage_bounds')

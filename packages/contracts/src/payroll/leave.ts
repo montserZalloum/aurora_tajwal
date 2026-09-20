@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { code, dateString, id, reasonText } from '../common.js'
+import { leaveRequestListTotalsSchema } from '../list-totals.js'
+import { pageQuerySchema } from '../pagination.js'
 import { leaveAccrualRule, leaveAccrualWindow } from './enums.js'
 import {
   daysString,
@@ -77,19 +79,28 @@ export type LeaveTypeResponse = z.infer<typeof leaveTypeResponseSchema>
 export const leaveTypesResponseSchema = z.strictObject({
   rows: z.array(leaveTypeRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({}),
 })
 export type LeaveTypesResponse = z.infer<typeof leaveTypesResponseSchema>
+
+/** `GET /leave-types` (spec §4). */
+export const leaveTypesQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type LeaveTypesQuery = z.infer<typeof leaveTypesQuerySchema>
 
 /** `GET /leave-balances?person=&as_of=`. */
 export const leaveBalancesQuerySchema = z.strictObject({
   person: id,
   as_of: dateString,
+  ...pageQuerySchema.shape,
 })
 export type LeaveBalancesQuery = z.infer<typeof leaveBalancesQuerySchema>
 
 export const leaveBalancesResponseSchema = z.strictObject({
   rows: z.array(leaveBalanceRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({}),
 })
 export type LeaveBalancesResponse = z.infer<typeof leaveBalancesResponseSchema>
 
@@ -181,12 +192,14 @@ export type LeaveRequestResponse = z.infer<typeof leaveRequestResponseSchema>
 export const leaveRequestsQuerySchema = z.strictObject({
   person: id.optional(),
   as_of: dateString.optional(),
+  ...pageQuerySchema.shape,
 })
 export type LeaveRequestsQuery = z.infer<typeof leaveRequestsQuerySchema>
 
 export const leaveRequestsResponseSchema = z.strictObject({
   rows: z.array(leaveRequestRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: leaveRequestListTotalsSchema,
 })
 export type LeaveRequestsResponse = z.infer<typeof leaveRequestsResponseSchema>
 

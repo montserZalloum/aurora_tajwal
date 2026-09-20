@@ -1,5 +1,6 @@
 import type {
   PayrollPeriodBlocking,
+  PayrollPeriodListTotals,
   PayrollPeriodRow,
   PayrollPeriodsQuery,
   PayrollPeriodsResponse,
@@ -7,6 +8,7 @@ import type {
 } from '@tajwal/contracts'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { pageOf } from '../../../platform/http/pagination.js'
 import type { PeriodMatrixQuery } from '../index.js'
 import { daysLate, monthRange, QueueSlaResolver } from './support.js'
 
@@ -123,6 +125,7 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
             const entry = blocking.get(`${departmentId}|${month}|${kind}`)
             if (entry) blockingRows.push({ kind, owner_role: entry.owner, count: entry.count })
           }
+          blockingRows.sort((left, right) => left.kind.localeCompare(right.kind))
           rows.push({
             accounting_period_id: period?.id ?? null,
             department_id: departmentId,
@@ -136,7 +139,18 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
         }
       }
 
-      return { rows, total_row_count: rows.length }
+      const totals: PayrollPeriodListTotals = {
+        closed_count: rows.filter((row) => row.status === 'closed').length,
+        proposed_count: rows.filter((row) => row.status === 'proposed').length,
+        open_count: rows.filter((row) => row.status === 'open').length,
+        late_count: rows.filter((row) => row.alert).length,
+      }
+      const page = pageOf(query)
+      return {
+        rows: rows.slice(page.offset, page.offset + page.limit),
+        total_row_count: rows.length,
+        totals,
+      }
     },
   }
 }

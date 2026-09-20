@@ -19,6 +19,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gates/p5/overrides-list.spec.ts` — PD-425 (P5-FIX-18).
@@ -146,6 +147,17 @@ describe('gate p5 · overrides-list: GET /overrides is scoped, filtered and coun
       .query({ subject: `payslip_line:${seeded.lines[0]}` })
     expect(compact.status, compact.text).toBe(200)
     expect(overrideListResponseSchema.parse(compact.body).total_row_count).toBe(1)
+  })
+
+  it('accepts canonical paging for the override list (CONVENTIONS §4)', async () => {
+    await seedLineOverrides()
+
+    const { agent } = await app.asStaff()
+    await expectPagedList(agent, '/api/overrides', {
+      orderKey: 'id',
+      totalsKeys: [],
+      limit: 1,
+    })
   })
 
   it('carries the approver and the status once approved, and filters by status', async () => {

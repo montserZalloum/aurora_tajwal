@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { id } from '../common.js'
+import { notificationListTotalsSchema } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import { instantString } from '../attendance/enums.js'
 import { notificationKind, notificationSeverity } from './enums.js'
@@ -51,7 +52,7 @@ export const notificationsResponseSchema = z.strictObject({
   rows: z.array(notificationRowSchema),
   total_row_count: nonNegativeInt,
   /** The status bar's bell count — always over the WHOLE set, never the page (INV-9). */
-  unread_count: nonNegativeInt,
+  totals: notificationListTotalsSchema,
 })
 export type NotificationsResponse = z.infer<typeof notificationsResponseSchema>
 

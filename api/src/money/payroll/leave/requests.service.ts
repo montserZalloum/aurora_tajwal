@@ -8,6 +8,7 @@ import {
   type DecideLeaveRequestInput,
   type DecimalValue,
   type LeaveRequestApproveResponse,
+  type LeaveRequestListTotals,
   type LeaveRequestResponse,
   type LeaveRequestsQuery,
   type LeaveRequestsResponse,
@@ -15,6 +16,7 @@ import {
 import { createResolver } from '../../../kernel/rules/index.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { today } from '../../../platform/time.js'
 import { loadContract } from '../allowances/support.js'
 import { Repository, type WriteContext } from '../../../platform/db/repository.js'
@@ -376,11 +378,27 @@ export function createLeaveRequestService(): LeaveRequestService {
         ctx,
         { legal_entity: 'legal_entity_id' },
       )
-      const { rows } = await appPool().query<LeaveRequestDbRow>(
-        `${scopedQuery.text} ORDER BY requested_at DESC, id`,
-        scopedQuery.values,
-      )
-      return { rows: rows.map(mapLeaveRequestRow), total_row_count: rows.length }
+      const result = await pagedList<LeaveRequestsResponse['rows'][number], LeaveRequestListTotals>(appPool(), {
+        select: 'requests.*',
+        from: '(' + scopedQuery.text + ') AS requests',
+        values: scopedQuery.values,
+        orderBy: ['requested_at DESC', 'id ASC'],
+        aggregates: {
+          requested_count: "count(*) FILTER (WHERE status = 'requested')::int",
+          approved_count: "count(*) FILTER (WHERE status = 'approved')::int",
+          rejected_count: "count(*) FILTER (WHERE status = 'rejected')::int",
+          capped_count: 'count(*) FILTER (WHERE capped_at_balance)::int',
+        },
+        mapRow: (raw) => mapLeaveRequestRow(raw as LeaveRequestDbRow),
+        mapTotals: (raw) => ({
+          requested_count: Number(raw.requested_count ?? 0),
+          approved_count: Number(raw.approved_count ?? 0),
+          rejected_count: Number(raw.rejected_count ?? 0),
+          capped_count: Number(raw.capped_count ?? 0),
+        }),
+        page: pageOf(query),
+      })
+      return result
     },
 
     async create(input: CreateLeaveRequestInput, ctx: WriteContext): Promise<LeaveRequestResponse> {

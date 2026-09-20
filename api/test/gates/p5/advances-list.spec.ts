@@ -8,6 +8,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gates/p5/advances-list.spec.ts` — P5-FIX-01.
@@ -67,6 +68,20 @@ describe('gate p5 · advances-list: GET /advances is scoped, filtered and counte
 
     const times = envelope.rows.map((row) => Date.parse(row.created_at))
     expect(times, 'rows are not ordered created_at DESC').toEqual([...times].toSorted((a, b) => b - a))
+  })
+
+  it('accepts canonical paging and keeps advance totals over the full set (CONVENTIONS §4)', async () => {
+    const person = await seedPersonFixture({ n: 9005 })
+    await seedAdvanceFixture({ personId: person.id, requestedAmount: '50.0000', status: 'requested' })
+    await seedAdvanceFixture({ personId: person.id, requestedAmount: '75.0000', status: 'requested' })
+    await seedAdvanceFixture({ personId: person.id, requestedAmount: '100.0000', status: 'requested' })
+
+    const { agent } = await app.asStaff()
+    await expectPagedList(agent, '/api/advances', {
+      orderKey: 'id',
+      totalsKeys: ['by_status', 'outstanding_total'],
+      limit: 1,
+    })
   })
 
   it('filters by person', async () => {

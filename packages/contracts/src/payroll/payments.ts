@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { id } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
+import { paymentListTotalsSchema } from '../list-totals.js'
 import { validateChannelData } from './channels.js'
 import { paymentChannel, paymentInstructionStatus } from './enums.js'
 import {
@@ -69,6 +71,7 @@ export type PutPaymentChannelDataInput = z.infer<typeof putPaymentChannelDataSch
 export const heldPaymentsQuerySchema = z.strictObject({
   scope: z.string().optional(),
   channel: paymentChannel.optional(),
+  ...pageQuerySchema.shape,
 })
 export type HeldPaymentsQuery = z.infer<typeof heldPaymentsQuerySchema>
 
@@ -81,6 +84,7 @@ export type HeldPaymentRow = z.infer<typeof heldPaymentRowSchema>
 export const heldPaymentsResponseSchema = z.strictObject({
   rows: z.array(heldPaymentRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({}),
 })
 export type HeldPaymentsResponse = z.infer<typeof heldPaymentsResponseSchema>
 
@@ -93,11 +97,13 @@ export const paymentsQuerySchema = z.strictObject({
   scope: z.string().optional(),
   channel: paymentChannel.optional(),
   status: paymentInstructionStatus.optional(),
+  ...pageQuerySchema.shape,
 })
 export type PaymentsQuery = z.infer<typeof paymentsQuerySchema>
 
 export const paymentsResponseSchema = z.strictObject({
   rows: z.array(paymentInstructionRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: paymentListTotalsSchema,
 })
 export type PaymentsResponse = z.infer<typeof paymentsResponseSchema>

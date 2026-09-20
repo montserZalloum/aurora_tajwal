@@ -22,6 +22,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gate.md` §2 (`docs/phases/phase-6-workflow-portals/gate.md:41`), row
@@ -129,6 +130,12 @@ describe('M11 (authored) — chain shape and dating (spec §1.1, §2.1; PD-39, P
       clientApprovalEnabled: false,
     })
     const { agent } = await app.asStaff()
+    const paged = await expectPagedList(agent, '/api/approval-chains', {
+      limit: 2,
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    expect(paged.all.total_row_count, 'the four seeded chains are counted outside the page').toBe(4)
     const date = '2026-05-15'
     const resolveUrl = `/api/approval-chains/resolve?department_id=${org.openDepartmentId}&date=${date}`
 

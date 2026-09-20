@@ -5,8 +5,10 @@ import type {
   LeaveRequestRow,
   MeResponse,
   MyAdvancesResponse,
+  MyAdvancesQuery,
   MyAttendanceResponse,
   MyLeaveBalancesResponse,
+  MyLeaveBalancesQuery,
   SubmitAdvanceRequestInput,
   SubmitLeaveRequestInput,
 } from '@tajwal/contracts'
@@ -235,16 +237,23 @@ export function createPgEmployeePortalService(): EmployeePortalService {
       return createPayrollSlipReadService().assembled(legalEntityScopeContext(actor), personId, period)
     },
 
-    async advances(actor: ActorContext): Promise<MyAdvancesResponse> {
+    async advances(actor: ActorContext, query: MyAdvancesQuery): Promise<MyAdvancesResponse> {
       const personId = await employeePersonOf(actor.actorId, appPool())
-      return createAdvanceService().list(legalEntityScopeContext(actor), { person: personId })
+      const result = await createAdvanceService().list(legalEntityScopeContext(actor), {
+        person: personId,
+        page: query.page,
+        limit: query.limit,
+      })
+      return { rows: result.rows, total_row_count: result.total_row_count, totals: {} }
     },
 
-    async leaveBalances(actor: ActorContext): Promise<MyLeaveBalancesResponse> {
+    async leaveBalances(actor: ActorContext, query: MyLeaveBalancesQuery): Promise<MyLeaveBalancesResponse> {
       const personId = await employeePersonOf(actor.actorId, appPool())
       return createLeaveBalanceService().list(legalEntityScopeContext(actor), {
         person: personId,
         as_of: today(),
+        page: query.page,
+        limit: query.limit,
       })
     },
 

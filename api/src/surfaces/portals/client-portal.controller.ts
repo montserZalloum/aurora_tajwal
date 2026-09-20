@@ -1,6 +1,8 @@
 import { Controller, Get, Query, Req } from '@nestjs/common'
 import {
   type ClientDepartmentsResponse,
+  clientDepartmentsQuerySchema,
+  type ClientDepartmentsQuery,
   clientSheetDailyQuerySchema,
   clientSheetMonthlyQuerySchema,
   type ClientSheetDailyQuery,
@@ -42,8 +44,11 @@ export class ClientPortalController {
   /** `GET /portal/client/departments` — the session's own departments (PD-473). */
   @RequirePermission('portals.client.view')
   @Get('departments')
-  async departments(@Req() req: HttpRequest): Promise<ClientDepartmentsResponse> {
-    return createClientPortalService().departments(actorContextFrom(req))
+  async departments(
+    @Query(zodBody(clientDepartmentsQuerySchema)) query: ClientDepartmentsQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ClientDepartmentsResponse> {
+    return createClientPortalService().departments(actorContextFrom(req), query)
   }
 
   // A FRESH service per request (`notifications.controller.ts`'s own precedent) —

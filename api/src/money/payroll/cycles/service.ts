@@ -16,6 +16,7 @@ import {
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { toBusinessDate, today } from '../../../platform/time.js'
@@ -615,8 +616,8 @@ export function createPayCycleService(): PayCycleService {
     /**
      * PD-421 — `GET /pay-cycles?status=&from=&to=` (PD-94): the entity's cycles, the
      * read spec §4 never named. `scoped()` appends its predicate at the END of the text,
-     * so the window/status predicates are the caller's own WHERE and the order is applied
-     * in memory (`period_start` DESC, id as the tie-break) — FIX-04/FIX-10's rule.
+     * so the window/status predicates are the caller's own WHERE and the outer paged query
+     * applies `period_start DESC, id ASC` after the scope predicate — FIX-04/FIX-10's rule.
      */
     async list(ctx: ScopeContext, query: PayCyclesQuery): Promise<PayCyclesResponse> {
       return inTransaction(async (tx) => {
@@ -646,13 +647,16 @@ export function createPayCycleService(): PayCycleService {
           ctx,
           { legal_entity: 'legal_entity_id' },
         )
-        const { rows } = await tx.query(scopedQuery.text, scopedQuery.values)
-        const mapped = (rows as Array<Record<string, unknown>>)
-          .map(mapCycleRow)
-          .toSorted(
-            (a, b) => b.period_start.localeCompare(a.period_start) || a.id.localeCompare(b.id),
-          )
-        return { rows: mapped, total_row_count: mapped.length }
+        const result = await pagedList<PayCycleRow, Record<string, never>>(tx, {
+          select: 'cycles.*',
+          from: '(' + scopedQuery.text + ') AS cycles',
+          values: scopedQuery.values,
+          orderBy: ['period_start DESC', 'id ASC'],
+          mapRow: (raw) => mapCycleRow(raw),
+          mapTotals: () => ({}),
+          page: pageOf(query),
+        })
+        return result
       })
     },
 

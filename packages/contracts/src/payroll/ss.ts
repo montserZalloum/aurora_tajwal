@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { dateString, id, moneyString, periodString } from '../common.js'
+import { ssAssessmentListTotalsSchema } from '../list-totals.js'
+import { pageQuerySchema } from '../pagination.js'
 import { ssCoverageBasis, ssPotWarning } from './enums.js'
 import { incomeTaxBracketRowSchema, ratioString, ssAssessmentRowSchema, ssWageBoundRowSchema } from './rows.js'
 
@@ -14,12 +16,14 @@ export const ssAssessmentsQuerySchema = z.strictObject({
   period: periodString,
   site: id.optional(),
   warning: ssPotWarning.optional(),
+  ...pageQuerySchema.shape,
 })
 export type SsAssessmentsQuery = z.infer<typeof ssAssessmentsQuerySchema>
 
 export const ssAssessmentsResponseSchema = z.strictObject({
   rows: z.array(ssAssessmentRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: ssAssessmentListTotalsSchema,
 })
 export type SsAssessmentsResponse = z.infer<typeof ssAssessmentsResponseSchema>
 
@@ -40,9 +44,16 @@ export const acknowledgeSsWarningSchema = z.strictObject({
 export type AcknowledgeSsWarningInput = z.infer<typeof acknowledgeSsWarningSchema>
 
 /** `GET /ss-wage-bounds`. */
+export const ssWageBoundsQuerySchema = z.strictObject({
+  as_of: dateString.optional(),
+  ...pageQuerySchema.shape,
+})
+export type SsWageBoundsQuery = z.infer<typeof ssWageBoundsQuerySchema>
+
 export const ssWageBoundsResponseSchema = z.strictObject({
   rows: z.array(ssWageBoundRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({}),
 })
 export type SsWageBoundsResponse = z.infer<typeof ssWageBoundsResponseSchema>
 
@@ -60,13 +71,17 @@ export const putSsWageBoundSchema = z.strictObject({
 export type PutSsWageBoundInput = z.infer<typeof putSsWageBoundSchema>
 
 /** `GET /tax-brackets?as_of=`. */
-export const taxBracketsQuerySchema = z.strictObject({ as_of: dateString })
+export const taxBracketsQuerySchema = z.strictObject({
+  as_of: dateString,
+  ...pageQuerySchema.shape,
+})
 export type TaxBracketsQuery = z.infer<typeof taxBracketsQuerySchema>
 
 export const taxBracketsResponseSchema = z.strictObject({
   rows: z.array(incomeTaxBracketRowSchema),
   total_row_count: z.int().nonnegative(),
   confirmed: z.boolean(),
+  totals: z.strictObject({}),
 })
 export type TaxBracketsResponse = z.infer<typeof taxBracketsResponseSchema>
 

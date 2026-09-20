@@ -141,6 +141,9 @@ export const paymentListTotalsSchema = z.strictObject({
 })
 export type PaymentListTotals = z.infer<typeof paymentListTotalsSchema>
 
+export const notificationListTotalsSchema = z.strictObject({ unread_count: count })
+export type NotificationListTotals = z.infer<typeof notificationListTotalsSchema>
+
 export const patternListTotalsSchema = z.strictObject({
   generated_count: count,
   personal_count: count,

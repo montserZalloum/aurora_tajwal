@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id, moneyString, periodString } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import { instantString } from '../attendance/enums.js'
 import { payCycleEndMode, payCycleKind, payCycleStatus, participationRouting } from './enums.js'
 import { payCycleParticipationRowSchema, payCycleRowSchema } from './rows.js'
@@ -72,12 +73,14 @@ export const payCyclesQuerySchema = z.strictObject({
   status: payCycleStatus.optional(),
   from: dateString.optional(),
   to: dateString.optional(),
+  ...pageQuerySchema.shape,
 })
 export type PayCyclesQuery = z.infer<typeof payCyclesQuerySchema>
 
 export const payCyclesResponseSchema = z.strictObject({
   rows: z.array(payCycleRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({}),
 })
 export type PayCyclesResponse = z.infer<typeof payCyclesResponseSchema>
 

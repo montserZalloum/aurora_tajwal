@@ -5,6 +5,7 @@ import {
   batchSchema,
   chainsQuerySchema,
   clientPendingQuerySchema,
+  historyQuerySchema,
   createApprovalChainSchema,
   resolveChainQuerySchema,
   rejectSchema,
@@ -26,6 +27,7 @@ import {
   type ClientPendingResponse,
   type CreateApprovalChainInput,
   type HistoryResponse,
+  type HistoryQuery,
   type RejectInput,
   type RejectResponse,
   type ResolveChainQuery,
@@ -303,6 +305,7 @@ export class ApprovalController {
   async history(
     @Param('subjectKind') subjectKind: ApprovalSubjectKind,
     @Param('subjectRef') subjectRef: string,
+    @Query(zodBody(historyQuerySchema)) query: HistoryQuery,
     @Req() req: HttpRequest,
   ): Promise<HistoryResponse> {
     const { principal } = requestScope(req)
@@ -310,6 +313,6 @@ export class ApprovalController {
     if (legalEntityId === undefined || legalEntityId !== principal.legalEntityId) {
       throw new NotFoundException(`${subjectKind} ${subjectRef} does not exist`)
     }
-    return createApprovalService().history(subjectKind, subjectRef)
+    return createApprovalService().history(subjectKind, subjectRef, query)
   }
 }

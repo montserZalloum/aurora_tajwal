@@ -22,6 +22,7 @@ import { createAuditWriter, createOverrideService } from '../../../kernel/audit/
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { scoped } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { inTransaction, withTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { PayrollOverrideService } from '../index.js'
@@ -574,9 +575,8 @@ export function createPayrollOverrideService(): PayrollOverrideService {
      * `GET /overrides?subject=&status=` — PD-425's scoped list read: a line's
      * overrides (the subject ref is the natural key) with status, proposer, approver,
      * `applied_value` and `money_effect`. Scoped by the caller's legal entity (PD-191,
-     * CONVENTIONS §5) and SORTED IN MEMORY: `scoped()` appends its predicate at the end
-     * of the statement text, so an `ORDER BY` in the text would swallow it (FIX-04,
-     * FIX-10 / PD-420) — the statement is a bare WHERE and the sort runs in JS.
+     * CONVENTIONS §5). The outer paged query applies the deterministic
+     * `proposed_at DESC, id ASC` order after the scope predicate.
      * An unknown query key is refused 422 by the contract's `strictObject` (PD-178).
      */
     async list(ctx: ScopeContext, query: OverrideListQuery): Promise<OverrideListResponse> {
@@ -601,17 +601,16 @@ export function createPayrollOverrideService(): PayrollOverrideService {
         ctx,
         { legal_entity: 'legal_entity_id' },
       )
-      const { rows } = await appPool().query<OverrideListDbRow>(scopedQuery.text, scopedQuery.values)
-      const ordered = [...rows].toSorted((left, right) => {
-        const at = new Date(right.proposed_at).getTime() - new Date(left.proposed_at).getTime()
-        if (at !== 0) return at
-        return left.id < right.id ? -1 : left.id > right.id ? 1 : 0
+      const result = await pagedList<PayrollOverrideRow, Record<string, never>>(appPool(), {
+        select: 'overrides.*',
+        from: '(' + scopedQuery.text + ') AS overrides',
+        values: scopedQuery.values,
+        orderBy: ['proposed_at DESC', 'id ASC'],
+        mapRow: (raw) => mapOverrideListRow(raw as OverrideListDbRow),
+        mapTotals: () => ({}),
+        page: pageOf(query),
       })
-      return {
-        rows: ordered.map(mapOverrideListRow),
-        total_row_count: ordered.length,
-        totals: {},
-      }
+      return result
     },
 
     /**
