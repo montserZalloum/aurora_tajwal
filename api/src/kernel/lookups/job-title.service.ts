@@ -3,6 +3,7 @@ import type { ArchiveLookupInput, CreateGradeInput, CreateJobTitleInput, GradeRo
 import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction } from '../../platform/db/tx.js'
+import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import type { JobTitleListQuery, JobTitleService } from './index.js'
 import { dateOrNull, RowRepository } from './repository.js'
 import type { LookupListQuery } from './index.js'
@@ -100,6 +101,35 @@ export class PgJobTitleService implements JobTitleService {
     return results
   }
 
+  async listPage(
+    query: JobTitleListQuery,
+    page: PageWindow,
+  ): Promise<{
+    rows: JobTitleRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }> {
+    const extra = query.billingOnly ? ['jt.is_billing_title = true'] : []
+    const { where, values } = whereFor(query, extra)
+    const response = await pagedList<JobTitleRow>(appPool(), {
+      select: `jt.*,
+        (SELECT count(*)::int FROM employment_contract ec
+          WHERE ec.job_title_id = jt.id AND ec.status = 'active') AS headcount,
+        (SELECT count(*)::int FROM grade g
+          WHERE g.job_title_id = jt.id AND g.archived_at IS NULL) AS grade_count`,
+      from: 'job_title jt',
+      where: where
+        .replace(/\barchived_at\b/g, 'jt.archived_at')
+        .replace(/\bcode ILIKE/g, 'jt.code ILIKE')
+        .replace(/\bname_ar ILIKE/g, 'jt.name_ar ILIKE'),
+      values,
+      orderBy: ['code ASC', 'id ASC'],
+      mapRow: (raw) => toJobTitleRow(raw, Number(raw['headcount'] ?? 0), Number(raw['grade_count'] ?? 0)),
+      page,
+    })
+    return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
+  }
+
   async get(id: string): Promise<JobTitleRow> {
     const { rows } = await appPool().query<Record<string, unknown>>('SELECT * FROM job_title WHERE id = $1', [id])
     const row = rows[0]
@@ -146,6 +176,32 @@ export class PgJobTitleService implements JobTitleService {
       results.push(toGradeRow(row, await headcountFor('grade_id', row['id'] as string)))
     }
     return results
+  }
+
+  async gradesPage(
+    jobTitleId: string,
+    query: LookupListQuery,
+    page: PageWindow,
+  ): Promise<{
+    rows: GradeRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }> {
+    const { where, values } = whereFor(query, ['job_title_id = $1'], 1)
+    const response = await pagedList<GradeRow>(appPool(), {
+      select: `g.*,
+        (SELECT count(*)::int FROM employment_contract ec
+          WHERE ec.grade_id = g.id AND ec.status = 'active') AS headcount`,
+      from: 'grade g',
+      where: where
+        .replace(/\barchived_at\b/g, 'g.archived_at')
+        .replace(/\bjob_title_id\b/g, 'g.job_title_id'),
+      values: [jobTitleId, ...values],
+      orderBy: ['sort_order ASC', 'code ASC', 'id ASC'],
+      mapRow: (raw) => toGradeRow(raw, Number(raw['headcount'] ?? 0)),
+      page,
+    })
+    return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
   }
 
   async createGrade(jobTitleId: string, input: CreateGradeInput, ctx: WriteContext): Promise<GradeRow> {

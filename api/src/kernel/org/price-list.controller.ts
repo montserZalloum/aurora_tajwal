@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
-  DOMAIN_ERROR_CODES,
-  DomainError,
   clonePriceListSchema,
   createPriceListSchema,
+  priceListItemListQuerySchema,
+  priceListListQuerySchema,
   priceListItemsSchema,
   updatePriceListSchema,
   type ClonePriceListInput,
@@ -15,7 +15,7 @@ import {
   type UpdatePriceListInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import { stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createPriceListService, type PriceListWriteMode } from './index.js'
@@ -60,24 +60,11 @@ export class PriceListController {
   @RequirePermission('org.price_list.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<PriceListRow>> {
-    const commercialContractId = stringParam(query, 'contract')
-    if (commercialContractId === undefined) {
-      throw new DomainError({
-        code: DOMAIN_ERROR_CODES.ValidationFailed,
-        status: 422,
-        messageAr: 'يجب تحديد العقد التجاري لعرض قوائم الأسعار',
-        messageEn: 'GET /price-lists requires ?contract=<commercial_contract_id>',
-        details: { fields: [{ path: 'contract', code: 'required', message_en: 'required', message_ar: 'مطلوب' }] },
-      })
-    }
-
-    const rows = await createPriceListService().list({
-      commercialContractId,
-      asOf: stringParam(query, 'as_of'),
-    })
-    // The whole filtered set, never a page (INV-9) — a contract has versions in the
-    // dozens, and §4 gives this list no `page` parameter.
-    return { rows, total_row_count: rows.length, totals: {} }
+    const parsed = zodBody(priceListListQuerySchema).transform(query, { type: 'query' })
+    return createPriceListService().listPage(
+      { commercialContractId: parsed.contract, asOf: parsed.as_of },
+      pageOf(parsed),
+    )
   }
 
   @RequirePermission('org.price_list.read')
@@ -89,9 +76,12 @@ export class PriceListController {
   /** The A-4 matrix: billing title × grade × hour class → rate. Archived cells are gone from it. */
   @RequirePermission('org.price_list.read')
   @Get(':id/items')
-  async items(@Param('id') id: string): Promise<ListResponse<PriceListItemRow>> {
-    const rows = await notFoundOn404(() => createPriceListService().items(id))
-    return { rows, total_row_count: rows.length, totals: {} }
+  async items(
+    @Param('id') id: string,
+    @Query() query: Record<string, string>,
+  ): Promise<ListResponse<PriceListItemRow>> {
+    const parsed = zodBody(priceListItemListQuerySchema).transform(query, { type: 'query' })
+    return await notFoundOn404(() => createPriceListService().itemsPage(id, pageOf(parsed)))
   }
 
   @RequirePermission('org.price_list.create')

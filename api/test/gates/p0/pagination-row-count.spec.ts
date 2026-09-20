@@ -61,8 +61,8 @@ const PAGES = [
 ]
 
 /** Every P0 list endpoint (spec §4). "Every" is the word the gate row uses. */
-// lane 2: these endpoints still need their strict canonical list-query schemas; the
-// page/limit conversion here keeps this shared gate compiling against pageOf.
+// The lane-specific controllers own strict canonical list-query schemas; this shared
+// gate keeps their page/limit response contract in one place.
 const LIST_ENDPOINTS = [
   '/api/rule-sets',
   '/api/rule-templates',

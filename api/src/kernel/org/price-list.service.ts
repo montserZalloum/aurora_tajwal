@@ -3,6 +3,7 @@ import type {
   ClonePriceListInput,
   CreatePriceListInput,
   PriceListItemDiffRow,
+  PriceListItemListTotals,
   PriceListItemRow,
   PriceListItemsInput,
   PriceListRow,
@@ -12,6 +13,7 @@ import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import { createAuditWriter } from '../audit/index.js'
 import { onlyRow } from './support.js'
 import type { PriceListItemsDiff, PriceListListQuery, PriceListService, PriceListWriteMode } from './index.js'
@@ -194,6 +196,31 @@ export class PgPriceListService implements PriceListService {
     return rows
   }
 
+  async listPage(
+    query: PriceListListQuery,
+    page: PageWindow,
+  ): Promise<{
+    rows: PriceListRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }> {
+    const conditions = ['p.commercial_contract_id = $1']
+    const values: unknown[] = [query.commercialContractId]
+    if (query.asOf) {
+      values.push(query.asOf)
+      conditions.push('p.valid_from <= $2::date AND (p.valid_to IS NULL OR $2::date < p.valid_to)')
+    }
+    const response = await pagedList<PriceListRow>(appPool(), {
+      select: PRICE_LIST_COLUMNS,
+      from: 'price_list p',
+      where: conditions.join(' AND '),
+      values,
+      orderBy: ['valid_from DESC', 'id DESC'],
+      page,
+    })
+    return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
+  }
+
   async get(id: string): Promise<PriceListRow> {
     const { rows } = await appPool().query<PriceListRow>(
       `SELECT ${PRICE_LIST_COLUMNS} FROM price_list WHERE id = $1`,
@@ -212,6 +239,46 @@ export class PgPriceListService implements PriceListService {
       [id],
     )
     return rows
+  }
+
+  async itemsPage(
+    id: string,
+    page: PageWindow,
+  ): Promise<{
+    rows: PriceListItemRow[]
+    total_row_count: number
+    totals: PriceListItemListTotals
+  }> {
+    const response = await pagedList<PriceListItemRow, PriceListItemListTotals>(appPool(), {
+      select: `i.id, i.price_list_id, i.billing_title_id, i.grade_id, i.hour_class,
+        i.unit_rate::text AS unit_rate, i.uom`,
+      from: 'price_list_item i',
+      where: 'i.price_list_id = $1 AND i.archived_at IS NULL',
+      values: [id],
+      orderBy: ['billing_title_id ASC', 'grade_id ASC', 'hour_class ASC', 'id ASC'],
+      aggregates: {
+        inversion_count: `(SELECT count(*)::int FROM (
+          SELECT basic.billing_title_id, basic.grade_id
+          FROM filtered basic
+          WHERE basic.hour_class = 'regular'
+            AND EXISTS (
+              SELECT 1
+              FROM filtered premium
+              WHERE premium.billing_title_id = basic.billing_title_id
+                AND premium.grade_id = basic.grade_id
+                AND premium.hour_class IN ('overtime', 'overtime_holiday', 'rest_pay', 'holiday_unworked')
+                AND premium.unit_rate::numeric < basic.unit_rate::numeric
+            )
+        ) AS inverted_rows)`,
+      },
+      mapRow: (raw) => {
+        const { id: _id, ...row } = raw
+        return row as PriceListItemRow
+      },
+      mapTotals: (raw) => ({ inversion_count: Number(raw['inversion_count'] ?? 0) }),
+      page,
+    })
+    return response
   }
 
   async create(input: CreatePriceListInput, ctx: WriteContext): Promise<PriceListRow> {

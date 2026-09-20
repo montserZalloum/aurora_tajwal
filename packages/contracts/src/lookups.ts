@@ -30,6 +30,7 @@
 
 import { z } from 'zod'
 import type { ZodTypeAny } from 'zod'
+import { pageQuerySchema } from './pagination.js'
 import {
   PAY_RATE_KINDS,
   code,
@@ -250,6 +251,36 @@ export const LOOKUP_KINDS = [
   'non-labor-kinds',
 ] as const
 export type LookupKind = (typeof LOOKUP_KINDS)[number]
+
+/** `GET /lookups/{kind}?include_archived=&q=`. */
+export const lookupListQuerySchema = z.strictObject({
+  include_archived: z.enum(['true', 'false']).optional(),
+  q: z.string().trim().min(1).max(200).optional(),
+  ...pageQuerySchema.shape,
+})
+export type LookupListQueryInput = z.infer<typeof lookupListQuerySchema>
+
+/** A-5 list filters; all three routes share the same strict paging contract. */
+export const jobTitleListQuerySchema = z.strictObject({
+  include_archived: z.enum(['true', 'false']).optional(),
+  billing_only: z.enum(['true', 'false']).optional(),
+  q: z.string().trim().min(1).max(200).optional(),
+  ...pageQuerySchema.shape,
+})
+export type JobTitleListQueryInput = z.infer<typeof jobTitleListQuerySchema>
+
+export const gradeListQuerySchema = z.strictObject({
+  include_archived: z.enum(['true', 'false']).optional(),
+  q: z.string().trim().min(1).max(200).optional(),
+  ...pageQuerySchema.shape,
+})
+export type GradeListQueryInput = z.infer<typeof gradeListQuerySchema>
+
+export const rateListQuerySchema = z.strictObject({
+  as_of: dateString.optional(),
+  ...pageQuerySchema.shape,
+})
+export type RateListQueryInput = z.infer<typeof rateListQuerySchema>
 
 /**
  * Segment → table, which is also the audit `entity_type`. The controller needs the

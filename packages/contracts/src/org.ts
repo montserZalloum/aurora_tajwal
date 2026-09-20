@@ -179,6 +179,14 @@ export type ClientRow = {
   created_at: string
 }
 
+export const clientListQuerySchema = z.strictObject({
+  status: z.enum(CLIENT_STATUSES).optional(),
+  q: z.string().trim().min(1).max(200).optional(),
+  include_archived: z.enum(['true', 'false']).optional(),
+  ...pageQuerySchema.shape,
+})
+export type ClientListQuery = z.infer<typeof clientListQuerySchema>
+
 // ------------------------------------------------------------ commercial contract
 
 export const createCommercialContractSchema = z
@@ -284,6 +292,17 @@ export type CommercialContractRow = {
   created_by: string | null
   created_at: string
 }
+
+export const commercialContractListQuerySchema = z.strictObject({
+  as_of: dateString.optional(),
+  ...pageQuerySchema.shape,
+})
+export type CommercialContractListQuery = z.infer<typeof commercialContractListQuerySchema>
+
+export const commercialContractVersionListQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type CommercialContractVersionListQuery = z.infer<typeof commercialContractVersionListQuerySchema>
 
 // -------------------------------------------------------------------------- site
 
@@ -405,6 +424,14 @@ export type DepartmentRow = {
   created_at: string
 }
 
+export const departmentListQuerySchema = z.strictObject({
+  site: id.optional(),
+  as_of: dateString.optional(),
+  include_closed: z.enum(['true', 'false']).optional(),
+  ...pageQuerySchema.shape,
+})
+export type DepartmentListQuery = z.infer<typeof departmentListQuerySchema>
+
 // ------------------------------------------------------------------ work package
 
 export const createWorkPackageSchema = z
@@ -495,6 +522,25 @@ export type PriceListRow = {
   created_by: string | null
   created_at: string
 }
+
+export const priceListListQuerySchema = z.strictObject({
+  contract: id,
+  as_of: dateString.optional(),
+  ...pageQuerySchema.shape,
+})
+export type PriceListListQuery = z.infer<typeof priceListListQuerySchema>
+
+export const priceListItemListQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type PriceListItemListQuery = z.infer<typeof priceListItemListQuerySchema>
+
+export const siteListQuerySchema = z.strictObject({
+  client: id.optional(),
+  include_archived: z.enum(['true', 'false']).optional(),
+  ...pageQuerySchema.shape,
+})
+export type SiteListQuery = z.infer<typeof siteListQuerySchema>
 
 // --------------------------------------------------------------- price list items
 

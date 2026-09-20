@@ -297,19 +297,36 @@ export async function listCandidates(
   const limitIdx = values.length - 1
   const offsetIdx = values.length
 
-  const { rows } = await appPool().query<MergeCandidateDbRow & { total_row_count: string }>(
-    `WITH visible AS (${visible.text})
-     SELECT ${CANDIDATE_COLUMNS}, count(*) OVER () AS total_row_count
-       FROM merge_candidate mc
-      WHERE ${conditions.join(' AND ')}
-      ORDER BY mc.score DESC, mc.detected_at DESC, mc.id
-      LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+  const { rows } = await appPool().query<
+    MergeCandidateDbRow & { total_row_count: number; __paged_list_row_present: boolean }
+  >(
+    `WITH visible AS (${visible.text}),
+     filtered AS MATERIALIZED (
+       SELECT ${CANDIDATE_COLUMNS}
+         FROM merge_candidate mc
+        WHERE ${conditions.join(' AND ')}
+     ),
+     aggregate AS (
+       SELECT count(*)::int AS total_row_count FROM filtered
+     ),
+     page AS (
+       SELECT filtered.*, true AS __paged_list_row_present
+         FROM filtered
+        ORDER BY score DESC, detected_at DESC, id ASC
+        LIMIT $${limitIdx} OFFSET $${offsetIdx}
+     )
+     SELECT page.*, aggregate.total_row_count
+       FROM aggregate
+       LEFT JOIN page ON true
+      ORDER BY page.score DESC NULLS LAST, page.detected_at DESC NULLS LAST, page.id ASC NULLS LAST`,
     values,
   )
 
-  // INV-9: the count spans the whole filtered set within the caller's scope, never the
-  // page — `count(*) OVER ()` is computed before LIMIT.
-  return { rows, total_row_count: rows.length > 0 ? Number(rows[0]?.total_row_count ?? '0') : 0 }
+  const pageRows = rows.filter((row) => row.__paged_list_row_present)
+  return {
+    rows: pageRows.map(({ total_row_count: _total, __paged_list_row_present: _present, ...row }) => row),
+    total_row_count: Number(rows[0]?.total_row_count ?? 0),
+  }
 }
 
 export async function readCandidateOrThrow(

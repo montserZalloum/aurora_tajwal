@@ -1,9 +1,10 @@
 import { Controller, Get, Query, Req } from '@nestjs/common'
-import { pageQuerySchema, type UserRow } from '@tajwal/contracts'
+import { usersQuerySchema, type UserRow } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
+import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createExternalUserService, createUserAdminService, type Clock } from './phase1.js'
 
 /**
@@ -23,10 +24,10 @@ import { createExternalUserService, createUserAdminService, type Clock } from '.
  * that cannot be submitted.
  *
  * So the body is now `UserAdminService.list`, which produces exactly that row. The PAGE
- * WINDOW stays here rather than moving into the service: `total_row_count` is a promise
- * about the whole filtered set (INV-9, PD-30) and `gates/p0/pagination-row-count.spec.ts`
- * asserts this endpoint keeps it across four offsets, so the count is the service's
- * full-set number and the slice is the controller's.
+ * WINDOW is owned by that service: `total_row_count` is a promise about the whole
+ * filtered set (INV-9, PD-30), and `gates/p0/pagination-row-count.spec.ts` asserts this
+ * endpoint keeps it across four page windows. The controller only validates the canonical
+ * query and passes the resulting window through.
  *
  * Still carries no `password_hash`, `failed_login_count` or `locked_until` (PD-27): those
  * are login-protocol internals, not directory fields, and no role's `field_visibility` row
@@ -43,21 +44,16 @@ export class UserController {
     @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<UserRow>> {
-    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
-    const realm = stringParam(query, 'realm')
-    const status = stringParam(query, 'status')
+    const parsed = zodBody(usersQuerySchema).transform(query, { type: 'query' })
 
     const admin = createUserAdminService({
       external: createExternalUserService({ clock: systemClock }),
     })
-    const { rows, total_row_count } = await admin.list(
-      {
-        ...(realm === undefined ? {} : { realm }),
-        ...(status === undefined ? {} : { status }),
-      } as Parameters<typeof admin.list>[0],
+    const { rows, total_row_count, totals } = await admin.list(
+      parsed,
       requestScope(request).principal.userAccountId,
     )
 
-    return { rows: rows.slice(offset, offset + limit), total_row_count, totals: {} }
+    return { rows, total_row_count, totals }
   }
 }

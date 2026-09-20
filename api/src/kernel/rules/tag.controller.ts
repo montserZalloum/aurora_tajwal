@@ -3,16 +3,18 @@ import {
   closeTagMembershipSchema,
   createTagMembershipSchema,
   createTagSchema,
-  pageQuerySchema,
+  tagListQuerySchema,
+  tagMemberListQuerySchema,
   type CloseTagMembershipInput,
   type CreateTagInput,
   type CreateTagMembershipInput,
+  type TagListTotals,
   type ResolutionTrace,
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { pagedList, pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { today } from '../../platform/time.js'
@@ -68,18 +70,21 @@ export class TagController {
   @RequirePermission('tags.tag.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<TagRow>> {
-    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
-    const [{ rows: countRows }, { rows }] = await Promise.all([
-      appPool().query<{ count: string }>('SELECT count(*)::text AS count FROM tag'),
-      appPool().query<TagRow>(
-        `SELECT id, code, name_ar, description, applies_to, created_at, retired_at
-           FROM tag
-          ORDER BY code
-          LIMIT $1 OFFSET $2`,
-        [limit, offset],
-      ),
-    ])
-    return { rows, total_row_count: Number(countRows[0]?.count ?? 0), totals: {} }
+    const parsed = zodBody(tagListQuerySchema).transform(query, { type: 'query' })
+    return pagedList<TagRow, TagListTotals>(appPool(), {
+      select: `t.id, t.code, t.name_ar, t.description, t.applies_to, t.created_at, t.retired_at`,
+      from: 'tag t',
+      orderBy: ['code ASC', 'id ASC'],
+      aggregates: {
+        contract_tag_count: "count(*) FILTER (WHERE 'contract' = ANY(applies_to))::int",
+        person_tag_count: "count(*) FILTER (WHERE 'person' = ANY(applies_to))::int",
+      },
+      mapTotals: (raw) => ({
+        contract_tag_count: Number(raw['contract_tag_count'] ?? 0),
+        person_tag_count: Number(raw['person_tag_count'] ?? 0),
+      }),
+      page: pageOf(parsed),
+    })
   }
 
   /**
@@ -97,25 +102,17 @@ export class TagController {
     @Param('id') tagId: string,
     @Query() query: Record<string, string>,
   ): Promise<ListResponse<TagMemberRow>> {
-    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
-    const asOf = stringParam(query, 'as_of') ?? today()
-    const { rows } = await appPool().query<TagMemberRow & { total_row_count: string }>(
-      `SELECT tm.id, tm.tag_id, tm.subject_kind, tm.subject_ref,
-              tm.valid_from::text AS valid_from, tm.valid_to::text AS valid_to,
-              count(*) OVER () AS total_row_count
-         FROM tag_membership tm
-        WHERE tm.tag_id = $1
-          AND tm.valid_from <= $2::date
-          AND (tm.valid_to IS NULL OR $2::date < tm.valid_to)
-        ORDER BY tm.subject_kind, tm.subject_ref
-        LIMIT $3 OFFSET $4`,
-      [tagId, asOf, limit, offset],
-    )
-    return {
-      rows: rows.map(({ total_row_count: _count, ...row }) => row),
-      total_row_count: rows.length > 0 ? Number(rows[0]?.total_row_count ?? '0') : 0,
-      totals: {},
-    }
+    const parsed = zodBody(tagMemberListQuerySchema).transform(query, { type: 'query' })
+    const asOf = parsed.as_of ?? today()
+    return pagedList<TagMemberRow>(appPool(), {
+      select: `tm.id, tm.tag_id, tm.subject_kind, tm.subject_ref,
+        tm.valid_from::text AS valid_from, tm.valid_to::text AS valid_to`,
+      from: 'tag_membership tm',
+      where: 'tm.tag_id = $1 AND tm.valid_from <= $2::date AND (tm.valid_to IS NULL OR $2::date < tm.valid_to)',
+      values: [tagId, asOf],
+      orderBy: ['subject_kind ASC', 'subject_ref ASC', 'id ASC'],
+      page: pageOf(parsed),
+    })
   }
 
   /**

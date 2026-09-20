@@ -1,9 +1,10 @@
 import { Controller, Get, NotFoundException, Param, Query, Req } from '@nestjs/common'
-import { Money, pageQuerySchema } from '@tajwal/contracts'
+import { dryRunReportQuerySchema, Money } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { zodBody } from '../../platform/http/validation.pipe.js'
 
 /**
  * `GET /api/dry-run-reports/{id}` — not named in spec §4's table (the dry-run
@@ -58,7 +59,9 @@ export class DryRunReportController {
     const report = rows[0]
     if (!report) throw new NotFoundException(`dry-run report ${id} does not exist`)
 
-    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
+    const { limit, offset } = pageOf(
+      zodBody(dryRunReportQuerySchema).transform(query, { type: 'query' }),
+    )
     const allRows = report.rows ?? []
     const page = allRows.slice(offset, offset + limit)
 

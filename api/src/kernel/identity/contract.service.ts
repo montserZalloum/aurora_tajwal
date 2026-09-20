@@ -30,6 +30,7 @@ import {
   insertContract,
   listContracts,
   listContractsForPerson,
+  listContractsForPersonPage,
   mapContractRow,
   markPrimary,
   readContractRowOrThrow,
@@ -282,6 +283,22 @@ export class PgContractService implements ContractService {
     const rows = await listContractsForPerson(appPool(), personId, on, ctx)
     await auditContractRead(ctx, personId, rows.map((row) => row.id))
     return rows.map((row) => projected(row, ctx))
+  }
+
+  async forPersonPage(
+    personId: string,
+    asOf: string | undefined,
+    ctx: ScopeContext,
+    page: { page: number; limit: number; offset: number },
+  ): Promise<{ rows: EmploymentContractRow[]; total_row_count: number; totals: { active_count: number } }> {
+    const on = asOf ?? today()
+    const result = await listContractsForPersonPage(appPool(), personId, on, ctx, page)
+    await auditContractRead(ctx, personId, result.rows.map((row) => row.id))
+    return {
+      rows: result.rows.map((row) => projected(row, ctx)),
+      total_row_count: result.totalRowCount,
+      totals: { active_count: result.activeCount },
+    }
   }
 
   async list(

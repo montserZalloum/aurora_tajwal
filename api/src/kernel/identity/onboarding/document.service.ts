@@ -12,6 +12,7 @@ import {
   archiveDocument,
   insertDocument,
   listDocumentRows,
+  listDocumentRowsPage,
   mapPersonDocument,
   readDocumentRowOrThrow,
   verifyDocument,
@@ -143,6 +144,30 @@ export class PgDocumentService implements DocumentService {
       after: { documents: rows.map((row) => row.id) },
     })
     return rows.map(mapPersonDocument)
+  }
+
+  async listPage(
+    personId: string,
+    by: string,
+    page: { page: number; limit: number; offset: number },
+  ): Promise<{
+    rows: PersonDocument[]
+    total_row_count: number
+    totals: Record<string, never>
+  }> {
+    const result = await listDocumentRowsPage(appPool(), personId, page)
+    await auditAs(appPool(), by, {
+      entityType: 'person',
+      entityId: personId,
+      action: 'read',
+      before: null,
+      after: { documents: result.rows.map((row) => row.id) },
+    })
+    return {
+      rows: result.rows.map(mapPersonDocument),
+      total_row_count: result.total_row_count,
+      totals: {},
+    }
   }
 
   async upload(

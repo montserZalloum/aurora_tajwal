@@ -10,6 +10,7 @@ import {
 } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import { type Tx, withTransaction } from '../../platform/db/tx.js'
+import { pagedList } from '../../platform/http/pagination.js'
 import { today } from '../../platform/time.js'
 import type { DelegationService } from './phase1.js'
 import { isoRequired, iso, requireReason, writeAudit, writeNotification } from './external.service.js'
@@ -267,25 +268,30 @@ async function assertSelfServiceGrants(tx: Tx, input: CreateDelegationInput): Pr
 }
 
 class PgDelegationService implements DelegationService {
-  async list(query: DelegationsQuery): Promise<{ rows: DelegationRow[]; total_row_count: number }> {
+  async list(query: DelegationsQuery): Promise<{
+    rows: DelegationRow[]
+    total_row_count: number
+    totals: { open_count: number }
+  }> {
     const values: unknown[] = []
-    let where = ''
+    let where: string | undefined
     if (query.scope) {
       values.push(query.scope)
-      where = `WHERE d.scope_ref = $${values.length}`
+      where = `d.scope_ref = $${values.length}`
     }
-    const pool = appPool()
-    const [{ rows: countRows }, { rows }] = await Promise.all([
-      pool.query<{ count: string }>(`SELECT count(*)::text AS count ${FROM} ${where}`, values),
-      pool.query<DelegationDbRow>(
-        `SELECT ${COLUMNS} ${FROM} ${where} ORDER BY d.from_date DESC, d.id`,
-        values,
-      ),
-    ])
-    return {
-      rows: rows.map(mapRow),
-      total_row_count: Number(countRows[0]?.count ?? '0'),
-    }
+    return pagedList<DelegationRow, { open_count: number }>(appPool(), {
+      select: COLUMNS,
+      from: FROM.replace(/^FROM\s+/, ''),
+      where,
+      values,
+      orderBy: ['from_date DESC', 'id DESC'],
+      aggregates: {
+        open_count: 'count(*) FILTER (WHERE revoked_at IS NULL AND CURRENT_DATE BETWEEN from_date::date AND to_date::date)::int',
+      },
+      mapRow: (row) => mapRow(row as unknown as DelegationDbRow),
+      mapTotals: (row) => ({ open_count: Number(row.open_count ?? 0) }),
+      page: { page: query.page, limit: query.limit, offset: (query.page - 1) * query.limit },
+    })
   }
 
   async create(input: CreateDelegationInput, by: string): Promise<DelegationRow> {

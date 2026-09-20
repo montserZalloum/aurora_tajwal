@@ -1,5 +1,6 @@
 import type { SightingStatus, UnresolvedBadgeListQuery, UnresolvedBadgeSighting } from '@tajwal/contracts'
 import type { Tx } from '../../../platform/db/tx.js'
+import { pagedList } from '../../../platform/http/pagination.js'
 import type { Queryable } from '../person.repository.js'
 
 /**
@@ -94,22 +95,19 @@ export async function listSightingRows(
     values.push(query.status)
     conditions.push(`ub.status = $${values.length}`)
   }
-  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-
-  // INV-9: over the whole filtered set, never the page.
-  const counted = await queryable.query<{ count: string }>(
-    `SELECT count(*)::text AS count FROM unresolved_badge_sighting ub ${where}`,
+  const response = await pagedList<UnresolvedBadgeSightingDbRow>(queryable, {
+    select: SIGHTING_COLUMNS,
+    from: 'unresolved_badge_sighting ub',
+    where: conditions.join(' AND '),
     values,
-  )
-  const { rows } = await queryable.query<UnresolvedBadgeSightingDbRow>(
-    `SELECT ${SIGHTING_COLUMNS}
-       FROM unresolved_badge_sighting ub
-       ${where}
-      ORDER BY ub.punch_count DESC, ub.last_seen_at DESC, ub.id ASC
-      LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
-    [...values, page.limit, page.offset],
-  )
-  return { rows, total: Number(counted.rows[0]?.count ?? '0') }
+    orderBy: ['punch_count DESC', 'last_seen_at DESC', 'id ASC'],
+    page: {
+      page: Math.floor(page.offset / page.limit) + 1,
+      limit: page.limit,
+      offset: page.offset,
+    },
+  })
+  return { rows: response.rows, total: response.total_row_count }
 }
 
 /**

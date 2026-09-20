@@ -1,5 +1,6 @@
 import type { DisbursementChannel, DisbursementProfile } from '@tajwal/contracts'
 import type { Tx } from '../../../platform/db/tx.js'
+import { pagedList } from '../../../platform/http/pagination.js'
 import type { Queryable } from '../person.repository.js'
 
 /**
@@ -88,6 +89,22 @@ export async function listProfileRows(
     [personId],
   )
   return rows
+}
+
+export async function listProfileRowsPage(
+  queryable: Queryable,
+  personId: string,
+  page: { page: number; limit: number; offset: number },
+): Promise<{ rows: DisbursementProfileDbRow[]; total_row_count: number }> {
+  const response = await pagedList<DisbursementProfileDbRow>(queryable, {
+    select: PROFILE_COLUMNS,
+    from: 'person_disbursement_profile dp',
+    where: 'dp.person_id = $1',
+    values: [personId],
+    orderBy: ['valid_from DESC', 'id DESC'],
+    page,
+  })
+  return { rows: response.rows, total_row_count: response.total_row_count }
 }
 
 /** The row that starts on exactly this day, if there is one. Locked: a successor is next. */

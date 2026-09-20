@@ -303,6 +303,17 @@ export interface MobilizationService {
 export interface DocumentService {
   list(personId: string, by: string): Promise<PersonDocument[]>
 
+  /** The paged document envelope used by `GET /persons/{id}/documents`. */
+  listPage(
+    personId: string,
+    by: string,
+    page: { page: number; limit: number; offset: number },
+  ): Promise<{
+    rows: PersonDocument[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
+
   /** `POST /persons/{id}/documents` (multipart) — the same ObjectStore path E-7 uses. */
   upload(
     personId: string,
@@ -343,6 +354,16 @@ export interface DisbursementService {
 
   /** Every version, newest first. E-2's disbursement tab shows the change as history. */
   history(personId: string): Promise<DisbursementProfile[]>
+
+  /** The paged history envelope used by `GET /persons/{id}/disbursement/history`. */
+  historyPage(
+    personId: string,
+    page: { page: number; limit: number; offset: number },
+  ): Promise<{
+    rows: DisbursementProfile[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
 
   /**
    * `PUT /persons/{id}/disbursement` — a SUCCESSOR from `valid_from`, closing the

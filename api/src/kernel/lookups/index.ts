@@ -15,6 +15,7 @@ import type {
   GradeRow,
   JobTitleGradeRateRow,
   JobTitleRow,
+  LookupListTotals,
   LookupKind,
   NationalityRow,
   NonLaborKindRow,
@@ -29,6 +30,7 @@ import type {
   UpdateSettlementCategoryInput,
 } from '@tajwal/contracts'
 import type { WriteContext } from '../../platform/db/repository.js'
+import type { PageWindow } from '../../platform/http/pagination.js'
 
 /**
  * kernel/lookups — the six A-6 lookups, the job titles and grades under them, and the
@@ -163,6 +165,15 @@ export interface LookupReferenceRegistry {
 export interface LookupService {
   /** Rows carry `usage_count` (spec §4) — the archive decision is taken on this list. */
   list<K extends LookupKind>(kind: K, query?: LookupListQuery): Promise<LookupRowByKind[K][]>
+  listPage<K extends LookupKind>(
+    kind: K,
+    query: LookupListQuery,
+    page: PageWindow,
+  ): Promise<{
+    rows: LookupRowByKind[K][]
+    total_row_count: number
+    totals: LookupListTotals
+  }>
   get<K extends LookupKind>(kind: K, id: string): Promise<LookupRowByKind[K]>
   create<K extends LookupKind>(
     kind: K,
@@ -219,12 +230,22 @@ export type JobTitleListQuery = {
  */
 export interface JobTitleService {
   list(query?: JobTitleListQuery): Promise<JobTitleRow[]>
+  listPage(query: JobTitleListQuery, page: PageWindow): Promise<{
+    rows: JobTitleRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   get(id: string): Promise<JobTitleRow>
   create(input: CreateJobTitleInput, ctx: WriteContext): Promise<JobTitleRow>
   update(id: string, input: UpdateJobTitleInput, ctx: WriteContext): Promise<JobTitleRow>
   /** Archive, not delete (INV-10) — «تدريب التعبئة» is a job title and stays one (A7). */
   archive(id: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<JobTitleRow>
   grades(jobTitleId: string, query?: LookupListQuery): Promise<GradeRow[]>
+  gradesPage(jobTitleId: string, query: LookupListQuery, page: PageWindow): Promise<{
+    rows: GradeRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   createGrade(jobTitleId: string, input: CreateGradeInput, ctx: WriteContext): Promise<GradeRow>
   updateGrade(gradeId: string, input: UpdateGradeInput, ctx: WriteContext): Promise<GradeRow>
   archiveGrade(gradeId: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<GradeRow>
@@ -271,6 +292,11 @@ export type DefaultRateSuccession = {
 export interface DefaultRateService {
   /** `GET /job-titles/{id}/rates?as_of=` — the A-5 matrix, one row per (grade, period). */
   list(query: DefaultRateListQuery): Promise<JobTitleGradeRateRow[]>
+  listPage?(query: DefaultRateListQuery, page: PageWindow): Promise<{
+    rows: JobTitleGradeRateRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   create(
     jobTitleId: string,
     input: CreateJobTitleGradeRateInput,

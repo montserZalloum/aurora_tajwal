@@ -6,17 +6,20 @@ import {
   DomainError,
   type AcceptInvitationInput,
   type ExternalRepRow,
+  type ExternalUserListTotals,
   type InviteUserInput,
   type NotificationKind,
   type NotificationSeverity,
   type OffboardUserInput,
   type ReverifyUserInput,
   type UserRow,
+  type UserListTotals,
 } from '@tajwal/contracts'
 import { createAuditWriter, type AuditAction } from '../audit/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { currentTx, withTransaction, type Tx } from '../../platform/db/tx.js'
 import { toBusinessDate, type BusinessDate } from '../../platform/time.js'
+import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import type { Principal, Realm } from './index.js'
 import type {
   Clock,
@@ -439,28 +442,38 @@ class PgExternalUserService implements ExternalUserService {
 
   async list(filter: {
     clientId?: string
-  }): Promise<{ rows: ExternalRepRow[]; total_row_count: number }> {
-    const values: unknown[] = []
+    page?: PageWindow
+  }): Promise<{ rows: ExternalRepRow[]; total_row_count: number; totals: ExternalUserListTotals }> {
+    const asOf = this.asOf()
+    const values: unknown[] = [asOf]
     let where = ''
     if (filter.clientId) {
       values.push(filter.clientId)
-      where = `WHERE l.client_id = $${values.length}`
+      where = `l.client_id = $${values.length}`
     }
-    const pool = appPool()
-    // `total_row_count` spans the whole filtered set (INV-9); the count is a separate
-    // query over the same predicate rather than the length of whatever came back.
-    const [{ rows: countRows }, { rows }] = await Promise.all([
-      pool.query<{ count: string }>(`SELECT count(*)::text AS count ${REP_FROM} ${where}`, values),
-      pool.query<RepDbRow>(
-        `SELECT ${REP_COLUMNS} ${REP_FROM} ${where} ORDER BY l.invited_at DESC, ua.login`,
-        values,
-      ),
-    ])
-    const asOf = this.asOf()
-    return {
-      rows: rows.map((row) => mapRep(row, asOf)),
-      total_row_count: Number(countRows[0]?.count ?? '0'),
-    }
+    const page = filter.page ?? { page: 1, limit: 50, offset: 0 }
+    const result = await pagedList<ExternalRepRow, ExternalUserListTotals>(appPool(), {
+      select: `${REP_COLUMNS}, (l.reverify_due_at::date - $1::date)::int AS days_to_due`,
+      from: REP_FROM.replace(/^FROM\s+/, ''),
+      where: where || undefined,
+      values,
+      orderBy: ['invited_at DESC', 'login ASC', 'user_account_id ASC'],
+      aggregates: {
+        active_count: "count(*) FILTER (WHERE status = 'active')::int",
+        suspended_count: "count(*) FILTER (WHERE status = 'suspended')::int",
+        invited_count: "count(*) FILTER (WHERE status = 'invited')::int",
+        due_soon_count: 'count(*) FILTER (WHERE days_to_due BETWEEN 0 AND 30)::int',
+      },
+      mapRow: (row) => mapRep(row as unknown as RepDbRow, asOf),
+      mapTotals: (row) => ({
+        active_count: Number(row.active_count ?? 0),
+        suspended_count: Number(row.suspended_count ?? 0),
+        invited_count: Number(row.invited_count ?? 0),
+        due_soon_count: Number(row.due_soon_count ?? 0),
+      }),
+      page,
+    })
+    return result
   }
 
   /**
@@ -1154,6 +1167,14 @@ export async function loadUserRows(
       ORDER BY created_at DESC, id`,
     values,
   )
+  return decorateUserRows(pool, rows, viewerId)
+}
+
+async function decorateUserRows(
+  pool: ReturnType<typeof appPool>,
+  rows: UserDbRow[],
+  viewerId: string,
+): Promise<UserRow[]> {
   if (rows.length === 0) return []
 
   const ids = rows.map((row) => row.id)
@@ -1215,6 +1236,46 @@ export async function loadUserRows(
         withdrawn_at: iso(scope.withdrawn_at),
       })),
   }))
+}
+
+export async function loadUserRowsPage(
+  filter: { realm?: string; status?: string },
+  viewerId: string,
+  page: PageWindow,
+): Promise<{ rows: UserRow[]; total_row_count: number; totals: UserListTotals }> {
+  const values: unknown[] = []
+  const conditions: string[] = []
+  if (filter.realm) {
+    values.push(filter.realm)
+    conditions.push(`realm = $${values.length}`)
+  }
+  if (filter.status) {
+    values.push(filter.status)
+    conditions.push(`status = $${values.length}`)
+  }
+  const result = await pagedList<UserDbRow, UserListTotals>(appPool(), {
+    select: 'id, realm, login, display_name, status, legal_entity_id, person_id, client_id, last_login_at, created_at',
+    from: 'user_account',
+    where: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : undefined,
+    values,
+    orderBy: ['created_at DESC', 'id ASC'],
+    aggregates: {
+      active_count: "count(*) FILTER (WHERE status = 'active')::int",
+      suspended_count: "count(*) FILTER (WHERE status = 'suspended')::int",
+      external_count: "count(*) FILTER (WHERE realm = 'external')::int",
+    },
+    mapTotals: (row) => ({
+      active_count: Number(row.active_count ?? 0),
+      suspended_count: Number(row.suspended_count ?? 0),
+      external_count: Number(row.external_count ?? 0),
+    }),
+    page,
+  })
+  return {
+    rows: await decorateUserRows(appPool(), result.rows, viewerId),
+    total_row_count: result.total_row_count,
+    totals: result.totals,
+  }
 }
 
 // ------------------------------------------------------------------ factory

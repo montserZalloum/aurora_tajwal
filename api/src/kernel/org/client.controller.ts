@@ -1,40 +1,43 @@
 import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   createClientSchema,
+  clientListQuerySchema,
+  commercialContractListQuerySchema,
   updateClientSchema,
   type ClientRow,
-  type ClientStatus,
   type CommercialContractRow,
   type CreateClientInput,
   type UpdateClientInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import type { ListResponse } from '../../platform/http/pagination.js'
+import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createClientService, createCommercialContractService } from './index.js'
-import { boolParam, notFoundOn404, writeContextFrom } from './support.js'
+import { notFoundOn404, writeContextFrom } from './support.js'
 
 /**
  * `GET /clients?status=&q=` · `POST /clients` · `PUT /clients/{id}` ·
  * `POST /clients/{id}/archive` · `GET /clients/{id}/commercial-contracts` (spec §4).
  *
- * None of §4's org lists takes a `page` — clients are counted in dozens — so `list()`
- * returns the whole filtered set and `total_row_count` is the length of it (index.ts).
- * A 404 is thrown from the "does not exist" message the service raises rather than a
- * bare 500, the same translation `RuleSetController.get` performs.
+ * The server owns the page window and full-set count for both org lists. A 404 is thrown
+ * from the "does not exist" message the service raises rather than a bare 500, the same
+ * translation `RuleSetController.get` performs.
  */
 @Controller('clients')
 export class ClientController {
   @RequirePermission('org.client.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<ClientRow>> {
-    const rows = await createClientService().list({
-      status: query['status'] as ClientStatus | undefined,
-      q: query['q'],
-      includeArchived: boolParam(query, 'include_archived'),
-    })
-    return { rows, total_row_count: rows.length, totals: {} }
+    const parsed = zodBody(clientListQuerySchema).transform(query, { type: 'query' })
+    return createClientService().listPage(
+      {
+        status: parsed.status,
+        q: parsed.q,
+        includeArchived: parsed.include_archived === 'true',
+      },
+      pageOf(parsed),
+    )
   }
 
   @RequirePermission('org.client.read')
@@ -49,8 +52,11 @@ export class ClientController {
     @Param('id') id: string,
     @Query() query: Record<string, string>,
   ): Promise<ListResponse<CommercialContractRow>> {
-    const rows = await createCommercialContractService().list({ clientId: id, asOf: query['as_of'] })
-    return { rows, total_row_count: rows.length, totals: {} }
+    const parsed = zodBody(commercialContractListQuerySchema).transform(query, { type: 'query' })
+    return createCommercialContractService().listPage(
+      { clientId: id, asOf: parsed.as_of },
+      pageOf(parsed),
+    )
   }
 
   @RequirePermission('org.client.create')

@@ -10,6 +10,7 @@ import {
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import { today } from '../../platform/time.js'
 import { createExternalUserService } from '../iam/phase1.js'
 import type {
@@ -256,6 +257,31 @@ export class PgCommercialContractService implements CommercialContractService {
     return rows
   }
 
+  async listPage(
+    query: CommercialContractListQuery,
+    page: PageWindow,
+  ): Promise<{
+    rows: CommercialContractRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }> {
+    const conditions = ['c.client_id = $1']
+    const values: unknown[] = [query.clientId]
+    if (query.asOf) {
+      values.push(query.asOf)
+      conditions.push('c.valid_from <= $2::date AND (c.valid_to IS NULL OR $2::date < c.valid_to)')
+    }
+    const response = await pagedList<CommercialContractRow>(appPool(), {
+      select: COLUMNS,
+      from: 'commercial_contract c',
+      where: conditions.join(' AND '),
+      values,
+      orderBy: ['code ASC', 'valid_from ASC', 'id ASC'],
+      page,
+    })
+    return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
+  }
+
   async get(id: string): Promise<CommercialContractRow> {
     const { rows } = await appPool().query<CommercialContractRow>(
       `SELECT ${COLUMNS} FROM commercial_contract WHERE id = $1`,
@@ -274,6 +300,26 @@ export class PgCommercialContractService implements CommercialContractService {
       [anchor.client_id, anchor.code],
     )
     return rows
+  }
+
+  async versionsPage(
+    id: string,
+    page: PageWindow,
+  ): Promise<{
+    rows: CommercialContractRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }> {
+    const anchor = await this.get(id)
+    const response = await pagedList<CommercialContractRow>(appPool(), {
+      select: COLUMNS,
+      from: 'commercial_contract c',
+      where: 'c.client_id = $1 AND c.code = $2',
+      values: [anchor.client_id, anchor.code],
+      orderBy: ['valid_from ASC', 'id ASC'],
+      page,
+    })
+    return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
   }
 
   async create(input: CreateCommercialContractInput, ctx: WriteContext): Promise<CommercialContractRow> {

@@ -12,8 +12,10 @@ import type {
   CreateSiteInput,
   CreateWorkPackageInput,
   DepartmentRow,
+  DepartmentListTotals,
   PriceListItemDiffRow,
   PriceListItemRow,
+  PriceListItemListTotals,
   PriceListItemsInput,
   PriceListRow,
   SiteRow,
@@ -143,6 +145,11 @@ export type PriceListListQuery = AsOfQuery & {
 
 export interface ClientService {
   list(query: ClientListQuery): Promise<ClientRow[]>
+  listPage(query: ClientListQuery, page: PageWindow): Promise<{
+    rows: ClientRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   get(id: string): Promise<ClientRow>
   create(input: CreateClientInput, ctx: WriteContext): Promise<ClientRow>
   /** A full-body replacement, not a patch — see the note on `PUT` in contracts/org.ts. */
@@ -170,12 +177,22 @@ export type ContractSuccession = {
 
 export interface CommercialContractService {
   list(query: CommercialContractListQuery): Promise<CommercialContractRow[]>
+  listPage(query: CommercialContractListQuery, page: PageWindow): Promise<{
+    rows: CommercialContractRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   get(id: string): Promise<CommercialContractRow>
   /**
    * A-1's version timeline: every row sharing this row's `(client_id, code)`, oldest
    * first, walked through `supersedes_commercial_contract_id`.
    */
   versions(id: string): Promise<CommercialContractRow[]>
+  versionsPage(id: string, page: PageWindow): Promise<{
+    rows: CommercialContractRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   create(input: CreateCommercialContractInput, ctx: WriteContext): Promise<CommercialContractRow>
   /**
    * In-place `PUT`, legal ONLY while `valid_from` is still in the future. A contract
@@ -204,6 +221,11 @@ export interface CommercialContractService {
 
 export interface SiteService {
   list(query: SiteListQuery): Promise<SiteRow[]>
+  listPage(query: SiteListQuery, page: PageWindow): Promise<{
+    rows: SiteRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   get(id: string): Promise<SiteRow>
   create(input: CreateSiteInput, ctx: WriteContext): Promise<SiteRow>
   update(id: string, input: UpdateSiteInput, ctx: WriteContext): Promise<SiteRow>
@@ -220,6 +242,11 @@ export interface SiteService {
 export interface DepartmentService {
   /** Rows carry the as-of `headcount` A-2 shows; it is computed, never stored. */
   list(query: DepartmentListQuery): Promise<DepartmentRow[]>
+  listPage(query: DepartmentListQuery, page: PageWindow): Promise<{
+    rows: DepartmentRow[]
+    total_row_count: number
+    totals: DepartmentListTotals
+  }>
   get(id: string): Promise<DepartmentRow>
   /**
    * Also the way a department REOPENS: same `site_id` and `code`, a later `opened_on`.
@@ -284,9 +311,19 @@ export type PriceListItemsDiff = {
 
 export interface PriceListService {
   list(query: PriceListListQuery): Promise<PriceListRow[]>
+  listPage(query: PriceListListQuery, page: PageWindow): Promise<{
+    rows: PriceListRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   get(id: string): Promise<PriceListRow>
   /** The A-4 matrix as rows: billing title × grade × hour class → rate. */
   items(id: string): Promise<PriceListItemRow[]>
+  itemsPage(id: string, page: PageWindow): Promise<{
+    rows: PriceListItemRow[]
+    total_row_count: number
+    totals: PriceListItemListTotals
+  }>
   create(input: CreatePriceListInput, ctx: WriteContext): Promise<PriceListRow>
   /**
    * Draft lists only. There is no separate `activate`: `status` is a field on the update

@@ -2,6 +2,7 @@ import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 
 /**
  * kernel/audit — the audit spine, reason codes, and the override / exceptions-ledger
@@ -83,6 +84,8 @@ export interface AuditWriter {
     to?: string
     limit?: number
     offset?: number
+    /** HTTP callers pass the canonical page window; limit/offset remain for internal callers. */
+    page?: PageWindow
   }): Promise<{ rows: AuditEvent[]; total_row_count: number }>
 }
 
@@ -333,29 +336,21 @@ export function createAuditWriter(): AuditWriter {
 
     async query(filter) {
       const { where, values } = buildAuditFilter(filter)
-      const limit = filter.limit ?? 50
-      const offset = filter.offset ?? 0
-      const pool = appPool()
-
-      // total_row_count is computed over the whole filtered set, not the page
-      // (CONVENTIONS §4 / INV-9) — a separate COUNT(*), run alongside the page.
-      const [{ rows: countRows }, { rows }] = await Promise.all([
-        pool.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM audit_event ${where}`, values),
-        pool.query<AuditRow>(
-          `SELECT id, at, actor_id, actor_role, realm, entity_type, entity_id, action,
-                  before, after, reason, reason_code_id, host(ip) AS ip, station, request_id
-             FROM audit_event
-             ${where}
-            ORDER BY at DESC, id DESC
-            LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
-          [...values, limit, offset],
-        ),
-      ])
-
-      return {
-        rows: rows.map(mapAuditRow),
-        total_row_count: Number(countRows[0]?.count ?? 0),
+      const page = filter.page ?? {
+        page: 1,
+        limit: filter.limit ?? 50,
+        offset: filter.offset ?? 0,
       }
+      const result = await pagedList<AuditEvent>(appPool(), {
+        select: 'id, at, actor_id, actor_role, realm, entity_type, entity_id, action, before, after, reason, reason_code_id, host(ip) AS ip, station, request_id',
+        from: 'audit_event',
+        where: where || undefined,
+        values,
+        orderBy: ['at DESC', 'id DESC'],
+        mapRow: (raw) => mapAuditRow(raw as unknown as AuditRow),
+        page,
+      })
+      return { rows: result.rows, total_row_count: result.total_row_count }
     },
   }
 }

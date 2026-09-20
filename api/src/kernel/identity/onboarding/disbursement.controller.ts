@@ -1,10 +1,12 @@
 import { Body, Controller, Get, NotFoundException, Param, Put, Query, Req } from '@nestjs/common'
 import {
+  disbursementHistoryQuerySchema,
   upsertDisbursementProfileSchema,
   type UpsertDisbursementProfileInput,
 } from '@tajwal/contracts'
 import { appPool } from '../../../platform/db/pool.js'
 import type { HttpRequest } from '../../../platform/http/http-request.js'
+import { pageOf, type ListResponse } from '../../../platform/http/pagination.js'
 import { RequirePermission } from '../../../platform/http/permission.guard.js'
 import { requestScope } from '../../../platform/http/session.guard.js'
 import { zodBody } from '../../../platform/http/validation.pipe.js'
@@ -60,13 +62,19 @@ export class DisbursementController {
   @Get(':id/disbursement/history')
   async history(
     @Param('id') personId: string,
+    @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
-  ): Promise<Array<Record<string, unknown>>> {
+  ): Promise<ListResponse<Record<string, unknown>>> {
     const ctx = requestScope(request)
     try {
       await readScopedPersonRowOrThrow(appPool(), personId, ctx)
-      const rows = await createDisbursementService().history(personId)
-      return rows.map((row) => project(ENTITY, row, ctx))
+      const parsed = zodBody(disbursementHistoryQuerySchema).transform(query, { type: 'query' })
+      const result = await createDisbursementService().historyPage(personId, pageOf(parsed))
+      return {
+        rows: result.rows.map((row) => project(ENTITY, row, ctx)),
+        total_row_count: result.total_row_count,
+        totals: result.totals,
+      }
     } catch (error) {
       notFound(error)
     }

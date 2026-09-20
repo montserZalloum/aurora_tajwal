@@ -1,0 +1,226 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { fixtureId, seedDraftRuleSet, seedReasonCode, seedTemplates } from '../../fixtures/p0/index.js'
+import {
+  seedContractFixture,
+  seedDisbursementFixture,
+  seedDocumentFixture,
+  seedIdentifierFixture,
+  seedLookupsFixture,
+  seedOrgFixture,
+  seedPersonFixture,
+  seedTagFixture,
+} from '../../fixtures/p1/index.js'
+import { ownerPool } from '../../setup.js'
+import { createTestApp, type TestApp } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
+
+/**
+ * Lane 2 HTTP gate — pagination-contract.md §1–§3 and §8 for the API-kernel rows in
+ * pagination-inventory.md Part 1. The fixtures create the rows being listed; the route
+ * under test owns the page union, deterministic order, full count, totals, and 422 edges.
+ */
+describe('lane 2 · API kernel paged lists', () => {
+  let app!: TestApp
+  let agent!: Awaited<ReturnType<TestApp['asStaff']>>['agent']
+
+  beforeEach(async () => {
+    app = await createTestApp()
+    agent = (await app.asStaff()).agent
+  })
+
+  afterEach(async () => {
+    await app?.close()
+  })
+
+  it('pages audit, IAM, identity, onboarding, and rules lists', async () => {
+    const org = await seedOrgFixture()
+    const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+    const person = await seedPersonFixture({ n: 1 })
+    const contract = await seedContractFixture({
+      id: fixtureId('EMPGATE', 1),
+      personId: person.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[0],
+      gradeId: lookups.gradeIds[0],
+    })
+    await seedIdentifierFixture({ personId: person.id, id: fixtureId('IDGATE', 1), n: 7 })
+    await seedDisbursementFixture({ personId: person.id, id: fixtureId('DSBGATE', 1), bankId: lookups.bankIds[0] })
+    await seedDocumentFixture({ personId: person.id, id: fixtureId('DOCGATE', 1) })
+    const tag = await seedTagFixture({ subjectRef: contract.id, subjectKind: 'contract' })
+    const mergeStatus = await seedReasonCode({ domain: 'merge', code: 'GATE' })
+    expect(mergeStatus).toBeTypeOf('string')
+    await seedTemplates()
+    const ruleSet = await seedDraftRuleSet({ id: fixtureId('SETGATE', 1), name: 'gate set' })
+
+    await expectPagedList(agent, '/api/audit', {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, '/api/overrides/audit', {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, '/api/reason-codes', {
+      query: { domain: 'merge' },
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, '/api/delegations', {
+      orderKey: 'id',
+      totalsKeys: ['open_count'],
+    })
+    await expectPagedList(agent, '/api/users', {
+      orderKey: 'id',
+      totalsKeys: ['active_count', 'suspended_count', 'external_count'],
+    })
+    await expectPagedList(agent, '/api/users/external', {
+      orderKey: 'user_account_id',
+      totalsKeys: ['active_count', 'suspended_count', 'invited_count', 'due_soon_count'],
+    })
+    await expectPagedList(agent, '/api/roles', {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, `/api/roles/${fixtureId('ROLEGATE', 1)}/field-visibility`, {
+      orderKey: 'field',
+      totalsKeys: [],
+    })
+
+    await expectPagedList(agent, `/api/persons/${person.id}/contracts`, {
+      orderKey: 'id',
+      totalsKeys: ['active_count'],
+    })
+    await expectPagedList(
+      agent,
+      `/api/sites/${org.siteId}/departments/${org.openDepartmentId}/contracts`,
+      { orderKey: 'id', totalsKeys: [] },
+    )
+    await expectPagedList(agent, '/api/identity/merge-candidates', {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, `/api/persons/${person.id}/disbursement/history`, {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, `/api/persons/${person.id}/documents`, {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, '/api/onboarding', {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, '/api/identity/unresolved-badges', {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, '/api/persons', {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, `/api/persons/${person.id}/identifiers`, {
+      orderKey: 'id',
+      totalsKeys: ['live_count'],
+    })
+
+    await expectPagedList(agent, '/api/rule-sets', {
+      orderKey: 'id',
+      totalsKeys: ['pending_count'],
+    })
+    await expectPagedList(agent, '/api/rule-templates', {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, '/api/site-profiles', {
+      orderKey: 'id',
+      totalsKeys: ['original_count', 'cloned_count'],
+    })
+    await expectPagedList(agent, '/api/tags', {
+      orderKey: 'id',
+      totalsKeys: ['contract_tag_count', 'person_tag_count'],
+    })
+    await expectPagedList(agent, `/api/tags/${tag.tagId}/members`, {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+
+    const reportId = fixtureId('DRYGATE', 1)
+    await ownerPool().query(
+      `INSERT INTO dry_run_report
+         (id, rule_set_id, version_hash, period, ran_by, status, row_count, rows)
+       VALUES ($1, $2, 'hash-gate', '2026-05', 'gate', 'complete', 3, $3::jsonb)`,
+      [
+        reportId,
+        ruleSet.id,
+        JSON.stringify([
+          { subject: { person_id: fixtureId('SUBJ', 1) }, before: '1.0000', after: '2.0000', delta: '1.0000' },
+          { subject: { person_id: fixtureId('SUBJ', 2) }, before: '2.0000', after: '4.0000', delta: '2.0000' },
+          { subject: { person_id: fixtureId('SUBJ', 3) }, before: '3.0000', after: '6.0000', delta: '3.0000' },
+        ]),
+      ],
+    )
+    await expectPagedList(agent, `/api/dry-run-reports/${reportId}`, {
+      orderKey: 'subject.person_id',
+      totalsKeys: ['delta'],
+    })
+  })
+
+  it('pages lookup and org lists with their registered totals', async () => {
+    const org = await seedOrgFixture()
+    const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+
+    await expectPagedList(agent, '/api/lookups/banks', {
+      orderKey: 'id',
+      totalsKeys: ['archived_count', 'unreferenced_count'],
+    })
+    await expectPagedList(agent, '/api/job-titles', {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, `/api/job-titles/${lookups.jobTitleIds[0]}/grades`, {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, `/api/job-titles/${lookups.jobTitleIds[0]}/rates`, {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, '/api/clients', {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, `/api/clients/${org.clientId}/commercial-contracts`, {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, `/api/commercial-contracts/${org.commercialContractId}/versions`, {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, '/api/departments', {
+      orderKey: 'id',
+      totalsKeys: ['outside_base_contract_count'],
+    })
+    await expectPagedList(agent, `/api/sites/${org.siteId}/departments`, {
+      orderKey: 'id',
+      totalsKeys: ['outside_base_contract_count'],
+    })
+    await expectPagedList(agent, '/api/price-lists', {
+      query: { contract: org.commercialContractId },
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    await expectPagedList(agent, `/api/price-lists/${lookups.priceListId}/items`, {
+      // PriceListItemRow keeps the business matrix shape and does not expose its
+      // surrogate row id; the fixture has one row per hour class for this assertion.
+      orderKey: 'hour_class',
+      totalsKeys: ['inversion_count'],
+    })
+    await expectPagedList(agent, '/api/sites', {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+  })
+})

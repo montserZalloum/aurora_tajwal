@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Post, Query, Req } from '@nestjs/common'
 import { ulid } from 'ulid'
-import { pageQuerySchema } from '@tajwal/contracts'
+import { reasonCodeListQuerySchema } from '@tajwal/contracts'
 import { z } from 'zod'
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { pageOf, pagedList, type ListResponse } from '../../platform/http/pagination.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
@@ -61,10 +61,10 @@ export class ReasonCodeController {
   @RequirePermission('audit.reason_code.read', 'portals.client.act')
   @Get()
   async list(@Query() query: Record<string, string>, @Req() req: HttpRequest): Promise<ListResponse<ReasonCodeRow>> {
-    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
+    const parsed = zodBody(reasonCodeListQuerySchema).transform(query, { type: 'query' })
     const { principal } = requestScope(req)
     const isExternal = principal.realm === 'external'
-    const domain = isExternal ? 'workflow' : stringParam(query, 'domain')
+    const domain = isExternal ? 'workflow' : parsed.domain
 
     const conditions: string[] = []
     const values: string[] = []
@@ -77,17 +77,15 @@ export class ReasonCodeController {
     }
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
-    const [{ rows: countRows }, { rows }] = await Promise.all([
-      appPool().query<{ count: string }>(`SELECT count(*)::text AS count FROM reason_code ${where}`, values),
-      appPool().query<ReasonCodeRow>(
-        `SELECT ${COLUMNS} FROM reason_code ${where}
-          ORDER BY domain, code
-          LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
-        [...values, limit, offset],
-      ),
-    ])
-
-    return { rows, total_row_count: Number(countRows[0]?.count ?? 0), totals: {} }
+    const result = await pagedList<ReasonCodeRow>(appPool(), {
+      select: COLUMNS,
+      from: 'reason_code',
+      where: where || undefined,
+      values,
+      orderBy: ['domain ASC', 'code ASC', 'id ASC'],
+      page: pageOf(parsed),
+    })
+    return result
   }
 
   @RequirePermission('audit.reason_code.create')

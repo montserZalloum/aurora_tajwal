@@ -1,5 +1,6 @@
 import type { OcrSuggestions, OnboardingDraft, OnboardingListQuery, OnboardingStatus } from '@tajwal/contracts'
 import type { Tx } from '../../../platform/db/tx.js'
+import { pagedList } from '../../../platform/http/pagination.js'
 import type { Queryable } from '../person.repository.js'
 
 /**
@@ -32,11 +33,12 @@ export type OnboardingDraftDbRow = {
   reviewed_at: Date | string | null
   rejection_reason: string | null
   ocr_suggestions: OcrSuggestions | null
+  created_at: Date | string
 }
 
 const DRAFT_COLUMNS = `
   od.id, od.person_id, od.site_id, od.submitted_by, od.submitted_at, od.status,
-  od.reviewed_by, od.reviewed_at, od.rejection_reason, od.ocr_suggestions
+  od.reviewed_by, od.reviewed_at, od.rejection_reason, od.ocr_suggestions, od.created_at
 `
 
 function toIso(value: Date | string | null): string | null {
@@ -226,22 +228,17 @@ export async function listDraftRows(
     values.push(query.site_id)
     conditions.push(`od.site_id = $${values.length}`)
   }
-  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-
-  // INV-9: the count spans the whole filtered SET, never the page the caller asked for.
-  const counted = await queryable.query<{ count: string }>(
-    `SELECT count(*)::text AS count FROM onboarding_draft od ${where}`,
+  const response = await pagedList<OnboardingDraftDbRow>(queryable, {
+    select: DRAFT_COLUMNS,
+    from: 'onboarding_draft od',
+    where: conditions.join(' AND '),
     values,
-  )
-
-  const paged = [...values, page.limit, page.offset]
-  const { rows } = await queryable.query<OnboardingDraftDbRow>(
-    `SELECT ${DRAFT_COLUMNS}
-       FROM onboarding_draft od
-       ${where}
-      ORDER BY od.created_at ASC, od.id ASC
-      LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
-    paged,
-  )
-  return { rows, total: Number(counted.rows[0]?.count ?? '0') }
+    orderBy: ['created_at ASC', 'id ASC'],
+    page: {
+      page: Math.floor(page.offset / page.limit) + 1,
+      limit: page.limit,
+      offset: page.offset,
+    },
+  })
+  return { rows: response.rows, total: response.total_row_count }
 }

@@ -1,10 +1,11 @@
 import { Body, Controller, Get, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
-import { pageQuerySchema } from '@tajwal/contracts'
+import { siteProfileListQuerySchema, type SiteProfileListTotals } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
+import { pagedList, pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
+import { zodBody } from '../../platform/http/validation.pipe.js'
 import { siteProfileApply } from './site-profile.apply.js'
 
 /**
@@ -28,18 +29,22 @@ export class SiteProfileController {
   @RequirePermission('rules.site_profile.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<SiteProfileRow>> {
-    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
-    const [{ rows: countRows }, { rows }] = await Promise.all([
-      appPool().query<{ count: string }>('SELECT count(*)::text AS count FROM site_profile'),
-      appPool().query<SiteProfileRow>(
-        `SELECT id, code, name_ar, description, rule_set_id, cloned_from_id, created_at
-           FROM site_profile
-          ORDER BY code
-          LIMIT $1 OFFSET $2`,
-        [limit, offset],
-      ),
-    ])
-    return { rows, total_row_count: Number(countRows[0]?.count ?? 0), totals: {} }
+    const parsed = zodBody(siteProfileListQuerySchema).transform(query, { type: 'query' })
+    return pagedList<SiteProfileRow, SiteProfileListTotals>(appPool(), {
+      select: `sp.id, sp.code, sp.name_ar, sp.description, sp.rule_set_id,
+        sp.cloned_from_id, sp.created_at`,
+      from: 'site_profile sp',
+      orderBy: ['code ASC', 'id ASC'],
+      aggregates: {
+        original_count: 'count(*) FILTER (WHERE cloned_from_id IS NULL)::int',
+        cloned_count: 'count(*) FILTER (WHERE cloned_from_id IS NOT NULL)::int',
+      },
+      mapTotals: (raw) => ({
+        original_count: Number(raw['original_count'] ?? 0),
+        cloned_count: Number(raw['cloned_count'] ?? 0),
+      }),
+      page: pageOf(parsed),
+    })
   }
 
   /**

@@ -4,14 +4,15 @@ import {
   LOOKUP_KINDS,
   LOOKUP_UPDATE_SCHEMAS,
   archiveLookupSchema,
+  lookupListQuerySchema,
   type ArchiveLookupInput,
   type LookupKind,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import type { ListResponse } from '../../platform/http/pagination.js'
+import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
-import { boolParam, notFoundOn404, writeContextFrom } from '../org/support.js'
+import { notFoundOn404, writeContextFrom } from '../org/support.js'
 import { createLookupService } from './index.js'
 
 /**
@@ -55,12 +56,16 @@ export class LookupsController {
     @Param('kind') kind: string,
     @Query() query: Record<string, string>,
   ): Promise<ListResponse<Record<string, unknown>>> {
-    const includeArchived = boolParam(query, 'include_archived')
-    const rows = await createLookupService().list(
+    const parsed = zodBody(lookupListQuerySchema).transform(query, { type: 'query' })
+    const result = await createLookupService().listPage(
       assertKind(kind),
-      includeArchived === undefined ? {} : { includeArchived },
+      {
+        includeArchived: parsed.include_archived === 'true',
+        q: parsed.q,
+      },
+      pageOf(parsed),
     )
-    return { rows: rows as Record<string, unknown>[], total_row_count: rows.length, totals: {} }
+    return result as ListResponse<Record<string, unknown>>
   }
 
   @RequirePermission('lookups.lookup.read')

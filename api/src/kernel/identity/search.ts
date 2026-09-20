@@ -34,7 +34,8 @@ type PersonListDbRow = {
   sites: string[]
   attendance_types: AttendanceType[]
   tags: string[]
-  total_row_count: string
+  total_row_count?: number
+  __paged_list_row_present?: boolean
 }
 
 function parseScopeRow(
@@ -168,10 +169,10 @@ export async function searchPersons(
 
   // §2.7's own sentence: a `data_scope` row of kind client/site/department/work_package
   // is a predicate over `employment_contract`, and the person is visible when ANY of his
-  // live contracts is in scope. It sits in the WHERE and not in a join, so the window
-  // `count(*) OVER ()` below counts exactly the people this caller may see — INV-9's
-  // «the whole set» is the whole SCOPED set, and a rep must never learn the estate's
-  // headcount from a number at the bottom of his own list.
+  // live contracts is in scope. It sits in the WHERE and not in a join, so the aggregate
+  // CTE below counts exactly the people this caller may see — INV-9's «the whole set» is
+  // the whole SCOPED set, and a rep must never learn the estate's headcount from a number
+  // at the bottom of his own list.
   const personInScope = personInScopeClause(ctx, values, asOfIdx)
   if (personInScope) conditions.push(personInScope)
 
@@ -187,8 +188,7 @@ export async function searchPersons(
     SELECT p.id, p.master_job_number, p.name_ar, p.status, p.merged_into_person_id,
            COALESCE(array_agg(DISTINCT ec.site_id) FILTER (WHERE ec.id IS NOT NULL), ARRAY[]::text[]) AS sites,
            COALESCE(array_agg(DISTINCT ec.attendance_type) FILTER (WHERE ec.id IS NOT NULL), ARRAY[]::text[]) AS attendance_types,
-           COALESCE(array_agg(DISTINCT t.code) FILTER (WHERE t.id IS NOT NULL), ARRAY[]::text[]) AS tags,
-           count(*) OVER () AS total_row_count
+           COALESCE(array_agg(DISTINCT t.code) FILTER (WHERE t.id IS NOT NULL), ARRAY[]::text[]) AS tags
       FROM person p
       LEFT JOIN employment_contract ec
         ON ec.person_id = p.id
@@ -208,15 +208,31 @@ export async function searchPersons(
 
   const limitIdx = scopedQuery.values.length + 1
   const offsetIdx = scopedQuery.values.length + 2
-  const finalText = `${scopedQuery.text}
-      GROUP BY p.id, p.master_job_number, p.name_ar, p.status, p.merged_into_person_id
-      ORDER BY p.master_job_number NULLS LAST, p.id
-      LIMIT $${limitIdx} OFFSET $${offsetIdx}`
+  const filteredText = `${scopedQuery.text}
+      GROUP BY p.id, p.master_job_number, p.name_ar, p.status, p.merged_into_person_id`
+  const finalText = `
+    WITH filtered AS MATERIALIZED (
+      ${filteredText}
+    ),
+    aggregate AS (
+      SELECT count(*)::int AS total_row_count
+      FROM filtered
+    ),
+    page AS (
+      SELECT filtered.*, TRUE AS __paged_list_row_present
+      FROM filtered
+      ORDER BY master_job_number NULLS LAST, id
+      LIMIT $${limitIdx} OFFSET $${offsetIdx}
+    )
+    SELECT page.*, aggregate.total_row_count
+      FROM aggregate
+      LEFT JOIN page ON true
+     ORDER BY page.master_job_number NULLS LAST, page.id`
   const finalValues = [...scopedQuery.values, query.limit, query.offset]
 
   const { rows } = await appPool().query<PersonListDbRow>(finalText, finalValues)
 
-  const listRows: PersonListRow[] = rows.map((row) => ({
+  const listRows: PersonListRow[] = rows.filter((row) => row.__paged_list_row_present === true).map((row) => ({
     id: row.id,
     master_job_number: row.master_job_number,
     name_ar: row.name_ar,
@@ -226,7 +242,7 @@ export async function searchPersons(
     tags: row.tags,
     merged: row.merged_into_person_id !== null,
   }))
-  const totalRowCount = rows.length > 0 ? Number(rows[0]?.total_row_count ?? '0') : 0
+  const totalRowCount = Number(rows[0]?.total_row_count ?? 0)
 
   // §2.7: ONE event per REQUEST with the returned ids in `after`, never one per row —
   // a list of 240 people is still a single read. `super_admin` is exempt, the same as

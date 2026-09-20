@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   createSiteSchema,
+  departmentListQuerySchema,
+  siteListQuerySchema,
   updateSiteSchema,
   type CreateSiteInput,
   type DepartmentRow,
@@ -8,11 +10,11 @@ import {
   type UpdateSiteInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import type { ListResponse } from '../../platform/http/pagination.js'
+import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createDepartmentService, createSiteService } from './index.js'
-import { boolParam, notFoundOn404, writeContextFrom } from './support.js'
+import { notFoundOn404, writeContextFrom } from './support.js'
 
 /**
  * `GET /sites?client=` · `POST /sites` · `PUT /sites/{id}` ·
@@ -28,11 +30,11 @@ export class SiteController {
   @RequirePermission('org.site.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<SiteRow>> {
-    const rows = await createSiteService().list({
-      clientId: query['client'],
-      includeArchived: boolParam(query, 'include_archived'),
-    })
-    return { rows, total_row_count: rows.length, totals: {} }
+    const parsed = zodBody(siteListQuerySchema).transform(query, { type: 'query' })
+    return createSiteService().listPage(
+      { clientId: parsed.client, includeArchived: parsed.include_archived === 'true' },
+      pageOf(parsed),
+    )
   }
 
   @RequirePermission('org.site.read')
@@ -47,12 +49,15 @@ export class SiteController {
     @Param('id') id: string,
     @Query() query: Record<string, string>,
   ): Promise<ListResponse<DepartmentRow>> {
-    const rows = await createDepartmentService().list({
-      siteId: id,
-      asOf: query['as_of'],
-      includeClosed: boolParam(query, 'include_closed'),
-    })
-    return { rows, total_row_count: rows.length, totals: {} }
+    const parsed = zodBody(departmentListQuerySchema).transform(query, { type: 'query' })
+    return createDepartmentService().listPage(
+      {
+        siteId: id,
+        asOf: parsed.as_of,
+        includeClosed: parsed.include_closed === 'true',
+      },
+      pageOf(parsed),
+    )
   }
 
   @RequirePermission('org.site.create')

@@ -8,7 +8,7 @@ import {
   type RevokeDelegationInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import { stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
@@ -28,10 +28,9 @@ export class DelegationController {
   @RequirePermission('iam.delegation.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<DelegationRow>> {
-    const scope = stringParam(query, 'scope')
-    const parsed = delegationsQuerySchema.parse(scope === undefined ? {} : { scope })
-    const { rows, total_row_count } = await createDelegationService().list(parsed)
-    return { rows, total_row_count, totals: {} }
+    const parsed = zodBody(delegationsQuerySchema).transform(query, { type: 'query' })
+    const { rows, total_row_count, totals } = await createDelegationService().list(parsed)
+    return { rows, total_row_count, totals }
   }
 
   /**

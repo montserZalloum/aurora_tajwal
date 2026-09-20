@@ -1,8 +1,15 @@
-import { DOMAIN_ERROR_CODES, DomainError, LOOKUP_ENTITY_BY_KIND, type LookupKind } from '@tajwal/contracts'
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  LOOKUP_ENTITY_BY_KIND,
+  type LookupKind,
+  type LookupListTotals,
+} from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction } from '../../platform/db/tx.js'
+import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import type {
   LookupCreateByKind,
   LookupListQuery,
@@ -149,6 +156,55 @@ export class PgLookupService implements LookupService {
     const ids = rows.map((row) => row['id'] as string)
     const counts = await usageCountsFor(kind, ids)
     return rows.map((row) => toRow(kind, row, counts.get(row['id'] as string) ?? 0))
+  }
+
+  async listPage<K extends LookupKind>(
+    kind: K,
+    query: LookupListQuery,
+    page: PageWindow,
+  ): Promise<{
+    rows: LookupRowByKind[K][]
+    total_row_count: number
+    totals: LookupListTotals
+  }> {
+    const { table } = LOOKUP_CONFIG[kind]
+    const conditions: string[] = []
+    const values: unknown[] = []
+    if (!query.includeArchived) conditions.push('l.archived_at IS NULL')
+    if (query.q) {
+      values.push(`%${query.q}%`)
+      conditions.push(`(l.code ILIKE $${values.length} OR l.name_ar ILIKE $${values.length})`)
+    }
+    const references = new PgLookupReferenceRegistry().forKind(kind)
+    const usageExpressions = references.map((reference, index) => {
+      const alias = `ref_${index}`
+      return `(SELECT count(*) FROM ${reference.table} ${alias} WHERE ${alias}.${reference.column} = l.id${
+        reference.liveWhere ? ` AND ${reference.liveWhere}` : ''
+      })`
+    })
+    const usageCount = usageExpressions.length > 0 ? `(${usageExpressions.join(' + ')})::int` : '0::int'
+    const response = await pagedList<Record<string, unknown>, LookupListTotals>(appPool(), {
+      select: `l.*, ${usageCount} AS usage_count`,
+      from: `${table} l`,
+      where: conditions.join(' AND '),
+      values,
+      orderBy: ['code ASC', 'id ASC'],
+      aggregates: {
+        archived_count: 'count(*) FILTER (WHERE archived_at IS NOT NULL)::int',
+        unreferenced_count: 'count(*) FILTER (WHERE usage_count = 0)::int',
+      },
+      mapRow: (raw) => toRow(kind, raw, Number(raw['usage_count'] ?? 0)),
+      mapTotals: (raw) => ({
+        archived_count: Number(raw['archived_count'] ?? 0),
+        unreferenced_count: Number(raw['unreferenced_count'] ?? 0),
+      }),
+      page,
+    })
+    return response as {
+      rows: LookupRowByKind[K][]
+      total_row_count: number
+      totals: LookupListTotals
+    }
   }
 
   async get<K extends LookupKind>(kind: K, id: string): Promise<LookupRowByKind[K]> {

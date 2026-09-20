@@ -1,5 +1,6 @@
 import type { DocumentKind, OcrSuggestions, PersonDocument } from '@tajwal/contracts'
 import type { Tx } from '../../../platform/db/tx.js'
+import { pagedList } from '../../../platform/http/pagination.js'
 import type { Queryable } from '../person.repository.js'
 
 /**
@@ -120,6 +121,22 @@ export async function listDocumentRows(
     [personId],
   )
   return rows
+}
+
+export async function listDocumentRowsPage(
+  queryable: Queryable,
+  personId: string,
+  page: { page: number; limit: number; offset: number },
+): Promise<{ rows: PersonDocumentDbRow[]; total_row_count: number }> {
+  const response = await pagedList<PersonDocumentDbRow>(queryable, {
+    select: DOCUMENT_COLUMNS,
+    from: 'person_document pd',
+    where: 'pd.person_id = $1',
+    values: [personId],
+    orderBy: ['uploaded_at DESC', 'id DESC'],
+    page,
+  })
+  return { rows: response.rows, total_row_count: response.total_row_count }
 }
 
 export async function setDocumentOcrFields(

@@ -125,6 +125,12 @@ export const disbursementProfileSchema = z.object({
 })
 export type DisbursementProfile = z.infer<typeof disbursementProfileSchema>
 
+/** `GET /persons/{id}/disbursement/history`. */
+export const disbursementHistoryQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type DisbursementHistoryQuery = z.infer<typeof disbursementHistoryQuerySchema>
+
 /**
  * `PUT /persons/{id}/disbursement` — creates a successor from `valid_from`, closing the
  * predecessor at the same date (`[from, to)`, so zero overlapping days). There is no
@@ -225,6 +231,12 @@ export const personDocumentSchema = z.object({
   archived_at: timestampString.nullable().default(null),
 })
 export type PersonDocument = z.infer<typeof personDocumentSchema>
+
+/** `GET /persons/{id}/documents`. */
+export const personDocumentsQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type PersonDocumentsQuery = z.infer<typeof personDocumentsQuerySchema>
 
 /**
  * The metadata half of `POST /persons/{id}/documents` and `POST /onboarding/{id}/documents`,

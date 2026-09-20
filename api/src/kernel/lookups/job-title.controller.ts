@@ -4,6 +4,9 @@ import {
   createGradeSchema,
   createJobTitleGradeRateSchema,
   createJobTitleSchema,
+  gradeListQuerySchema,
+  jobTitleListQuerySchema,
+  rateListQuerySchema,
   updateJobTitleSchema,
   type ArchiveLookupInput,
   type CreateGradeInput,
@@ -15,10 +18,10 @@ import {
   type UpdateJobTitleInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import { stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
-import { boolParam, notFoundOn404, writeContextFrom } from '../org/support.js'
+import { notFoundOn404, writeContextFrom } from '../org/support.js'
 import { createDefaultRateService, createJobTitleService, type DefaultRateSuccession } from './index.js'
 
 /**
@@ -40,11 +43,15 @@ export class JobTitleController {
   @RequirePermission('lookups.job_title.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<JobTitleRow>> {
-    const includeArchived = boolParam(query, 'include_archived')
-    const rows = await createJobTitleService().list(
-      includeArchived === undefined ? {} : { includeArchived },
+    const parsed = zodBody(jobTitleListQuerySchema).transform(query, { type: 'query' })
+    return createJobTitleService().listPage(
+      {
+        includeArchived: parsed.include_archived === 'true',
+        billingOnly: parsed.billing_only === 'true',
+        q: parsed.q,
+      },
+      pageOf(parsed),
     )
-    return { rows, total_row_count: rows.length, totals: {} }
   }
 
   @RequirePermission('lookups.job_title.read')
@@ -97,12 +104,12 @@ export class JobTitleController {
     @Param('id') id: string,
     @Query() query: Record<string, string>,
   ): Promise<ListResponse<GradeRow>> {
-    const includeArchived = boolParam(query, 'include_archived')
-    const rows = await createJobTitleService().grades(
+    const parsed = zodBody(gradeListQuerySchema).transform(query, { type: 'query' })
+    return createJobTitleService().gradesPage(
       id,
-      includeArchived === undefined ? {} : { includeArchived },
+      { includeArchived: parsed.include_archived === 'true', q: parsed.q },
+      pageOf(parsed),
     )
-    return { rows, total_row_count: rows.length, totals: {} }
   }
 
   /** A grade belongs to a TITLE (0102): «A» under two titles is two rows, not one shared. */
@@ -125,12 +132,13 @@ export class JobTitleController {
     @Param('id') id: string,
     @Query() query: Record<string, string>,
   ): Promise<ListResponse<JobTitleGradeRateRow>> {
-    const asOf = stringParam(query, 'as_of')
-    const rows = await createDefaultRateService().list({
+    const parsed = zodBody(rateListQuerySchema).transform(query, { type: 'query' })
+    const service = createDefaultRateService()
+    if (!service.listPage) throw new Error('default-rate list paging is not available')
+    return service.listPage({
       jobTitleId: id,
-      ...(asOf === undefined ? {} : { asOf }),
-    })
-    return { rows, total_row_count: rows.length, totals: {} }
+      ...(parsed.as_of === undefined ? {} : { asOf: parsed.as_of }),
+    }, pageOf(parsed))
   }
 
   /**
