@@ -61,10 +61,12 @@ export async function notFoundOn404<T>(attempt: () => Promise<T>): Promise<T> {
 }
 
 /** A single-boolean query param (`?include_retired=true`), tolerant of the `?a=1&a=2` form. */
-export function boolParam(query: Record<string, string> | undefined, key: string): boolean | undefined {
+export function boolParam(query: Record<string, string> | undefined, key: string): boolean | string | undefined {
   const value = query?.[key]
   if (value === undefined) return undefined
-  return value === 'true' || value === '1'
+  if (value === 'true' || value === '1') return true
+  if (value === 'false' || value === '0') return false
+  return value
 }
 
 /**
@@ -165,12 +167,17 @@ export function monthWindow(period: string): { start: string; end: string } {
  * nothing downstream can tell which.
  */
 export function parseListPatternsQuery(raw: Record<string, string>): ListPatternsQuery {
+  // Keep unknown keys in the candidate so the contract's strict object can reject them.
+  // Selecting only known keys here would silently turn a typo into an unfiltered list.
   const candidate = {
+    ...raw,
     site: raw['site'],
     department: raw['department'],
     period: raw['period'],
     person: raw['person'],
     include_retired: boolParam(raw, 'include_retired'),
+    page: raw['page'],
+    limit: raw['limit'],
   }
   const parsed = listPatternsQuerySchema.safeParse(candidate)
   if (parsed.success) return parsed.data

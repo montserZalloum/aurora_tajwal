@@ -13,6 +13,7 @@ import {
 import {
   confirmFlipSchema,
   flipPreviewSchema,
+  listFlipsQuerySchema,
   DOMAIN_ERROR_CODES,
   DomainError,
   type ConfirmFlipInput,
@@ -20,6 +21,7 @@ import {
   type FlipEventRow,
   type FlipPreviewInput,
   type FlipPreviewReport,
+  type ListFlipsQuery,
 } from '@tajwal/contracts'
 import { createAuthService, type ScopeContext } from '../../kernel/iam/index.js'
 import type { HttpRequest, HttpResponse } from '../../platform/http/http-request.js'
@@ -185,7 +187,7 @@ export class FlipController {
   @RequirePermission('rostering.flip.read')
   @Get()
   async list(
-    @Query() query: Record<string, string>,
+    @Query(zodBody(listFlipsQuerySchema)) query: ListFlipsQuery,
     @Req() req: HttpRequest,
   ): Promise<ListResponse<FlipEventRow>> {
     const result = await createFlipService().list(requestScope(req), query)

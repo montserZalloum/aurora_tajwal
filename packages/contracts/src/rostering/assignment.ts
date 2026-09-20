@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id, periodString, reasonText } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 
 /**
  * Assignment segments (FR-ROS-3c, PRD-INV-3, phase-2 spec §1.3 and §2.2).
@@ -48,11 +49,12 @@ export const closeAssignmentSchema = z.object({
 })
 export type CloseAssignmentInput = z.infer<typeof closeAssignmentSchema>
 
-export const listAssignmentsQuerySchema = z.object({
+export const listAssignmentsQuerySchema = z.strictObject({
   contract: id.optional(),
   person: id.optional(),
   department: id.optional(),
   period: periodString.optional(),
+  ...pageQuerySchema.shape,
 })
 export type ListAssignmentsQuery = z.infer<typeof listAssignmentsQuerySchema>
 

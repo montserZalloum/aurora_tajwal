@@ -1,9 +1,10 @@
 import { ulid } from 'ulid'
-import { offsetSeconds, type CreateShiftTypeInput, type ShiftTypeRow } from '@tajwal/contracts'
+import { offsetSeconds, type CreateShiftTypeInput, type ListShiftTypesQuery, type ShiftTypeRow } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction } from '../../platform/db/tx.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { onlyRow, scopedByLegalEntity } from './generator-support.js'
 import type { ListResult, ShiftTypeService } from './index.js'
 
@@ -122,7 +123,7 @@ export class PgShiftTypeService implements ShiftTypeService {
 
   async list(
     ctx: ScopeContext,
-    query: { site?: string; include_retired?: boolean },
+    query: ListShiftTypesQuery,
   ): Promise<ListResult<ShiftTypeRow>> {
     const conditions: string[] = []
     const values: unknown[] = []
@@ -134,21 +135,20 @@ export class PgShiftTypeService implements ShiftTypeService {
       conditions.push('retired_at IS NULL')
     }
     const base = {
-      text: `SELECT ${SHIFT_TYPE_COLUMNS}, ${USAGE_COUNT_SUBQUERY}, count(*) OVER ()::int AS total_row_count
+      text: `SELECT ${SHIFT_TYPE_COLUMNS}, ${USAGE_COUNT_SUBQUERY}
                FROM shift_type
                ${conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''}`,
       values,
     }
     const scopedQuery = scopedByLegalEntity(base, ctx)
-    const { rows } = await appPool().query<ShiftTypeRow & { total_row_count: number }>(
-      `${scopedQuery.text} ORDER BY code`,
-      scopedQuery.values,
-    )
-    return {
-      rows: rows.map(({ total_row_count: _total_row_count, ...row }) => row),
-      total_row_count: rows[0]?.total_row_count ?? 0,
-      totals: {},
-    }
+    return await pagedList<ShiftTypeRow>(appPool(), {
+      select: 'shift_types.*',
+      from: `(${scopedQuery.text}) AS shift_types`,
+      values: scopedQuery.values,
+      orderBy: ['code ASC', 'id'],
+      mapRow: (raw) => raw as unknown as ShiftTypeRow,
+      page: pageOf(query),
+    })
   }
 
   async get(id: string, ctx: ScopeContext): Promise<ShiftTypeRow> {

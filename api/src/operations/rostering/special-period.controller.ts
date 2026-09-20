@@ -1,8 +1,10 @@
 import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   createSpecialPeriodSchema,
+  listSpecialPeriodsQuerySchema,
   updateSpecialPeriodSchema,
   type CreateSpecialPeriodInput,
+  type ListSpecialPeriodsQuery,
   type SpecialPeriodRow,
   type UpdateSpecialPeriodInput,
 } from '@tajwal/contracts'
@@ -26,7 +28,7 @@ export class SpecialPeriodController {
   @RequirePermission('rostering.special_period.read')
   @Get()
   async list(
-    @Query() query: Record<string, string | undefined>,
+    @Query(zodBody(listSpecialPeriodsQuerySchema)) query: ListSpecialPeriodsQuery,
     @Req() req: HttpRequest,
   ): Promise<ListResponse<SpecialPeriodRow>> {
     return await createSpecialPeriodService().list(requestScope(req), query)
@@ -37,7 +39,10 @@ export class SpecialPeriodController {
   @Get(':id')
   async get(@Param('id') id: string, @Req() req: HttpRequest): Promise<SpecialPeriodRow> {
     return await notFoundOn404(async () => {
-      const { rows } = await createSpecialPeriodService().list(requestScope(req), { id })
+      const { rows } = await createSpecialPeriodService().list(
+        requestScope(req),
+        listSpecialPeriodsQuerySchema.parse({ id }),
+      )
       const row = rows[0]
       if (!row) throw new Error(`special period ${id} does not exist`)
       return row

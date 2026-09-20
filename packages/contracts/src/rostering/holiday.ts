@@ -1,5 +1,25 @@
 import { z } from 'zod'
 import { dateString, id, nameAr } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
+
+const yearQuery = z.preprocess(
+  (value) => (typeof value === 'string' && /^\d{4}$/.test(value) ? Number(value) : value),
+  z.int().min(2000).max(2100),
+)
+
+export const listHolidayCalendarsQuerySchema = z.strictObject({
+  year: yearQuery.optional(),
+  ...pageQuerySchema.shape,
+})
+export type ListHolidayCalendarsQuery = z.infer<typeof listHolidayCalendarsQuerySchema>
+
+export const listHolidaysQuerySchema = z.strictObject({
+  id: id.optional(),
+  calendar_id: id.optional(),
+  year: yearQuery.optional(),
+  ...pageQuerySchema.shape,
+})
+export type ListHolidaysQuery = z.infer<typeof listHolidaysQuerySchema>
 
 /**
  * Holidays (BR-22, FR-FRI-11; phase-2 spec §1.4 and §2.6; case B7).

@@ -4,10 +4,13 @@ import type {
   RequiredHoursResponse,
   RosterHoursQuery,
   RosterHoursResponse,
+  ListTransitionDaysQuery,
+  TransitionDayListTotals,
   TransitionDayRow,
 } from '@tajwal/contracts'
 import { appPool } from '../../../platform/db/pool.js'
 import { withTransaction } from '../../../platform/db/tx.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import type { ListResult, RefreshScope } from '../index.js'
 import { absenceReductionKey, absenceReductionsFor, NoAbsences } from './absence-source.js'
@@ -176,7 +179,7 @@ export async function rosterHours(
 
 export async function transitionDays(
   ctx: ScopeContext,
-  query: Record<string, string | undefined>,
+  query: ListTransitionDaysQuery,
 ): Promise<ListResult<TransitionDayRow>> {
   const clauses: string[] = []
   const values: unknown[] = []
@@ -215,9 +218,20 @@ export async function transitionDays(
     values,
   }
   const scopedQuery = scoped(base, ctx, TRANSITION_SCOPE_COLUMNS)
-  const { rows } = await appPool().query<TransitionDayRow>(
-    `${scopedQuery.text} ORDER BY t.date`,
-    scopedQuery.values,
-  )
-  return { rows, total_row_count: rows.length, totals: {} }
+  return await pagedList<TransitionDayRow, TransitionDayListTotals>(appPool(), {
+    select: 'transition_days.*',
+    from: `(${scopedQuery.text}) AS transition_days`,
+    values: scopedQuery.values,
+    orderBy: ['date ASC', 'id'],
+    aggregates: {
+      affected_people_count: 'COUNT(DISTINCT person_id)',
+      flip_count: 'COUNT(DISTINCT flip_event_id)',
+    },
+    mapRow: (raw) => raw as unknown as TransitionDayRow,
+    mapTotals: (raw) => ({
+      affected_people_count: Number(raw.affected_people_count ?? 0),
+      flip_count: Number(raw.flip_count ?? 0),
+    }),
+    page: pageOf(query),
+  })
 }

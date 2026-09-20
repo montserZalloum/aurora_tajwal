@@ -19,6 +19,7 @@ import { rosterDays } from '../../operations/rostering/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { BUSINESS_TIMEZONE, toBusinessDate } from '../../platform/time.js'
 import type { DailySheetService } from './index.js'
 import { dailySheetSignedHooks } from './sign-hooks.js'
@@ -187,7 +188,9 @@ export async function signDailySheetRow(
  *  edit lagging the schema's. */
 function isCreatingShape(query: ListDailySheetsQuery): query is ListDailySheetsQuery & { department: string; date: string } {
   if (query.department === undefined || query.date === undefined) return false
-  const definedKeys = (Object.keys(query) as (keyof ListDailySheetsQuery)[]).filter((key) => query[key] !== undefined)
+  const definedKeys = (Object.keys(query) as (keyof ListDailySheetsQuery)[]).filter(
+    (key) => key !== 'page' && key !== 'limit' && query[key] !== undefined,
+  )
   return definedKeys.length === 2
 }
 
@@ -247,13 +250,6 @@ function mapListRow(row: DailySheetListDbRow): DailySheetListRow {
   }
 }
 
-const ZERO_BY_STATUS: Record<DailySheetStatus, number> = {
-  open: 0,
-  supervisor_signed: 0,
-  client_signed: 0,
-  locked: 0,
-}
-
 /**
  * PD-324's list. Filters are predicates over `ds.legal_entity_id`; the four read-time
  * numbers are correlated scalar subqueries so one department-day sheet stays one output
@@ -262,9 +258,9 @@ const ZERO_BY_STATUS: Record<DailySheetStatus, number> = {
  * carries the `scoped()`+ORDER BY trap the outer wrapping avoids (see below). `headcount`'s
  * population is the grid's own (`effective_from <= d AND (effective_to IS NULL OR
  * effective_to > d)` on the CONTRACT's `department_id`, never `attendance_record.
- * department_id` — F5). `totals` are summed in JS over the same rows this query already
- * answers with: the schema carries no page (`limit`/`offset`), so the full filtered set IS
- * the page and a second SQL aggregate would only re-read it.
+ * department_id` — F5). `pagedList` computes `totals` over the full filtered set in its
+ * aggregate CTE while returning only the requested page, so read-time numbers do not
+ * change when the UI pages.
  *
  * EVERY SUBQUERY ALSO PINS `legal_entity_id = ds.legal_entity_id` ON EACH TABLE IT TOUCHES
  * (review round): `ds` is already scoped by the outer `scoped()` call, but
@@ -348,29 +344,39 @@ async function queryDailySheetList(ctx: ScopeContext, query: ListDailySheetsQuer
     ctx,
     'ds.legal_entity_id',
   )
-  const listQuery = {
-    text: `SELECT * FROM (${inner.text}) sheets ORDER BY sheet_date DESC, site_name_ar, department_name_ar, id`,
+  const result = await pagedList<ListDailySheetsResponse['rows'][number], ListDailySheetsResponse['totals']>(appPool(), {
+    select: 'sheets.*',
+    from: `(${inner.text}) AS sheets`,
     values: inner.values,
-  }
-
-  const { rows } = await appPool().query<DailySheetListDbRow>(listQuery.text, listQuery.values)
-  const mapped = rows.map(mapListRow)
-
-  const byStatus: Record<DailySheetStatus, number> = { ...ZERO_BY_STATUS }
-  let headcount = 0
-  let actualSeconds = 0
-  let exceptionCount = 0
-  for (const row of mapped) {
-    byStatus[row.status] += 1
-    headcount += row.headcount
-    actualSeconds += row.actual.seconds
-    exceptionCount += row.exception_count
-  }
+    orderBy: ['sheet_date DESC', 'site_name_ar', 'department_name_ar', 'id'],
+    aggregates: {
+      open_count: "count(*) FILTER (WHERE status = 'open')",
+      supervisor_signed_count: "count(*) FILTER (WHERE status = 'supervisor_signed')",
+      client_signed_count: "count(*) FILTER (WHERE status = 'client_signed')",
+      locked_count: "count(*) FILTER (WHERE status = 'locked')",
+      headcount_total: 'COALESCE(SUM(headcount), 0)',
+      actual_seconds_total: 'COALESCE(SUM(actual_seconds), 0)',
+      exception_count_total: 'COALESCE(SUM(exception_count), 0)',
+    },
+    mapRow: (raw) => mapListRow(raw as unknown as DailySheetListDbRow),
+    mapTotals: (raw) => ({
+      by_status: {
+        open: Number(raw.open_count ?? 0),
+        supervisor_signed: Number(raw.supervisor_signed_count ?? 0),
+        client_signed: Number(raw.client_signed_count ?? 0),
+        locked: Number(raw.locked_count ?? 0),
+      },
+      headcount: Number(raw.headcount_total ?? 0),
+      actual: { seconds: Number(raw.actual_seconds_total ?? 0) },
+      exception_count: Number(raw.exception_count_total ?? 0),
+    }),
+    page: pageOf(query),
+  })
 
   return {
-    rows: mapped,
-    total_row_count: mapped.length,
-    totals: { by_status: byStatus, headcount, actual: { seconds: actualSeconds }, exception_count: exceptionCount },
+    rows: result.rows,
+    total_row_count: result.total_row_count,
+    totals: result.totals,
     trace_id: ulid(),
   }
 }

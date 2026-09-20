@@ -1,18 +1,21 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   createPatternSchema,
+  listPatternDuplicatesQuerySchema,
   markDuplicateSchema,
   putPatternDaysSchema,
   updatePatternSchema,
   type CreatePatternInput,
   type DuplicateCandidate,
   type MarkDuplicateInput,
+  type ListPatternDuplicatesQuery,
   type PatternDayRow,
   type PatternRow,
   type PutPatternDaysInput,
   type UpdatePatternInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
+import { pageOf } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
@@ -46,14 +49,12 @@ export class PatternController {
   @RequirePermission('rostering.pattern.read')
   @Get('duplicates')
   async duplicates(
-    @Query() query: Record<string, string>,
+    @Query(zodBody(listPatternDuplicatesQuerySchema)) query: ListPatternDuplicatesQuery,
     @Req() req: HttpRequest,
   ): Promise<ListResponse<DuplicateCandidate>> {
-    const rows = await createPatternService().duplicates(requestScope(req), {
-      site: query['site'],
-      period: query['period'] ?? '',
-    })
-    return { rows, total_row_count: rows.length, totals: {} }
+    const rows = await createPatternService().duplicates(requestScope(req), query)
+    const page = pageOf(query)
+    return { rows: rows.slice(page.offset, page.offset + page.limit), total_row_count: rows.length, totals: {} }
   }
 
   @RequirePermission('rostering.pattern.read')

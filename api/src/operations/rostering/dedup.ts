@@ -114,5 +114,9 @@ export async function findDuplicateCandidates(
       })
     }
   }
-  return results
+  return results.toSorted(
+    (a, b) =>
+      a.roster_pattern_id.localeCompare(b.roster_pattern_id) ||
+      a.duplicate_of_pattern_id.localeCompare(b.duplicate_of_pattern_id),
+  )
 }

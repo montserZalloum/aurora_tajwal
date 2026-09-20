@@ -2,14 +2,18 @@ import { ulid } from 'ulid'
 import type {
   CreateHolidayCalendarInput,
   CreateHolidayInput,
+  HolidayListTotals,
   HolidayCalendarRow,
   HolidayRow,
+  ListHolidayCalendarsQuery,
+  ListHolidaysQuery,
   PutHolidayRecognitionInput,
 } from '@tajwal/contracts'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction } from '../../platform/db/tx.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import {
   convertPatternDaysToHoliday,
   onlyRow,
@@ -367,21 +371,24 @@ export class PgHolidayService implements HolidayService {
   private readonly calendarRepo = new HolidayCalendarRepository()
   private readonly holidays = new HolidayRepository()
 
-  async calendars(ctx: ScopeContext, year?: number): Promise<ListResult<HolidayCalendarRow>> {
+  async calendars(ctx: ScopeContext, query: ListHolidayCalendarsQuery): Promise<ListResult<HolidayCalendarRow>> {
     const base = {
       text: `SELECT id, legal_entity_id, year, unconfirmed, created_by, created_at::text AS created_at,
                     (SELECT count(*)::int FROM holiday h
                        WHERE h.calendar_id = holiday_calendar.id AND h.archived_at IS NULL) AS holiday_count
                FROM holiday_calendar
               WHERE ($1::int IS NULL OR year = $1)`,
-      values: [year ?? null],
+      values: [query.year ?? null],
     }
-    const query = scoped(base, ctx, { legal_entity: 'legal_entity_id' })
-    const { rows } = await appPool().query<HolidayCalendarRow>(
-      `${query.text} ORDER BY year DESC`,
-      query.values,
-    )
-    return { rows, total_row_count: rows.length, totals: {} }
+    const scopedQuery = scoped(base, ctx, { legal_entity: 'legal_entity_id' })
+    return await pagedList<HolidayCalendarRow>(appPool(), {
+      select: 'calendars.*',
+      from: `(${scopedQuery.text}) AS calendars`,
+      values: scopedQuery.values,
+      orderBy: ['year DESC', 'id'],
+      mapRow: (raw) => raw as unknown as HolidayCalendarRow,
+      page: pageOf(query),
+    })
   }
 
   async createCalendar(input: CreateHolidayCalendarInput, ctx: WriteContext): Promise<HolidayCalendarRow> {
@@ -390,9 +397,9 @@ export class PgHolidayService implements HolidayService {
 
   async list(
     ctx: ScopeContext,
-    query: Record<string, string | undefined>,
+    query: ListHolidaysQuery,
   ): Promise<ListResult<HolidayRow> & { warnings: RecognitionWarning[] }> {
-    const year = query['year'] !== undefined ? Number(query['year']) : null
+    const year = query.year ?? null
     const base = {
       text: `SELECT ${HOLIDAY_COLUMNS}
                FROM holiday h
@@ -400,18 +407,38 @@ export class PgHolidayService implements HolidayService {
               WHERE ($1::text IS NULL OR h.id = $1)
                 AND ($2::int IS NULL OR hc.year = $2)
                 AND ($3::text IS NULL OR h.calendar_id = $3)`,
-      values: [query['id'] ?? null, year, query['calendar_id'] ?? null],
+      values: [query.id ?? null, year, query.calendar_id ?? null],
     }
     const scopedQuery = scoped(base, ctx, { legal_entity: 'hc.legal_entity_id' })
-    const { rows } = await appPool().query<HolidayRow>(
-      `${scopedQuery.text} ORDER BY h.date, h.day_index`,
+    const { rows: holidayIds } = await appPool().query<{ id: string }>(
+      `SELECT id FROM (${scopedQuery.text}) AS filtered_holidays`,
       scopedQuery.values,
     )
     const warnings = await missingRecognitionWarnings(
       appPool(),
-      rows.map((row) => row.id),
+      holidayIds.map((row) => row.id),
     )
-    return { rows, total_row_count: rows.length, totals: {}, warnings }
+    const result = await pagedList<HolidayRow, HolidayListTotals>(appPool(), {
+      select: 'holidays.*',
+      from: `(${scopedQuery.text}) AS holidays`,
+      values: scopedQuery.values,
+      orderBy: ['date ASC', 'day_index ASC', 'id'],
+      aggregates: {
+        active_count: 'count(*) FILTER (WHERE archived_at IS NULL)',
+        warning_pair_count: '0',
+        // The row itself exposes affected_pattern_count; use a distinct aggregate alias so
+        // pagedList does not strip that row field before mapRow runs.
+        affected_pattern_count_total: 'COALESCE(SUM(affected_pattern_count), 0)',
+      },
+      mapRow: (raw) => raw as unknown as HolidayRow,
+      mapTotals: (raw) => ({
+        active_count: Number(raw.active_count ?? 0),
+        warning_pair_count: warnings.length,
+        affected_pattern_count: Number(raw.affected_pattern_count_total ?? 0),
+      }),
+      page: pageOf(query),
+    })
+    return { ...result, warnings }
   }
 
   async create(input: CreateHolidayInput, ctx: WriteContext): Promise<HolidayRow> {

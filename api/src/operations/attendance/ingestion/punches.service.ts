@@ -14,6 +14,7 @@ import type { ScopeContext } from '../../../kernel/iam/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { scopedByLegalEntity } from './import-support.js'
 
 /**
@@ -25,8 +26,6 @@ import { scopedByLegalEntity } from './import-support.js'
  * `createResolutionService` / `createCleaningEngine` / `createPairingService` / `createQueueService`
  * throws at `nest.init()` and kills every app-booting spec in the repository.
  */
-
-const PAGE_SIZE = 50
 
 type SqlQuery = { text: string; values: unknown[] }
 
@@ -81,53 +80,41 @@ export async function unresolvedPunches(
   if (query.site) base = appendClause(base, 'ib.site_id = $$', query.site)
   base = scopedByLegalEntity(base, ctx, 'pe.legal_entity_id')
 
-  const { rows: totalsRows } = await pool.query<{
-    quarantined: string
-    foreign_candidate: string
-    distinct_badges: string
-    distinct_devices: string
-    earliest_punched_at: string | null
-    latest_punched_at: string | null
-    total_row_count: string
-  }>(
-    `SELECT
-       count(*) FILTER (WHERE pe.resolution_status = 'quarantined')::text AS quarantined,
-       count(*) FILTER (WHERE pe.resolution_status = 'foreign_candidate')::text AS foreign_candidate,
-       count(DISTINCT pe.raw_badge)::text AS distinct_badges,
-       count(DISTINCT pe.device_serial)::text AS distinct_devices,
-       min(pe.punched_at)::text AS earliest_punched_at,
-       max(pe.punched_at)::text AS latest_punched_at,
-       count(*)::text AS total_row_count
-     ${base.text}`,
-    base.values,
-  )
-  const totalsRow = totalsRows[0]
-
-  const offset = (Math.max(query.page, 1) - 1) * PAGE_SIZE
-  const { rows } = await pool.query<PunchEventRow>(
-    `SELECT pe.id, pe.punched_at::text AS punched_at, pe.legal_entity_id, pe.import_batch_id,
+  const rowColumns = `pe.id, pe.punched_at::text AS punched_at, pe.legal_entity_id, pe.import_batch_id,
             pe.source_row_no, pe.device_serial, pe.device_name, pe.raw_badge, pe.punch_state,
             pe.work_code, pe.work_code_alias, pe.temperature, pe.mask, pe.data_source,
             pe.person_id, pe.resolution_status, pe.resolution_reason, pe.foreign_evidence,
             pe.entry_date_provisional::text AS entry_date_provisional, pe.cleaning_state,
-            pe.created_at::text AS created_at
-       ${base.text}
-      ORDER BY pe.punched_at
-      LIMIT $${base.values.length + 1} OFFSET $${base.values.length + 2}`,
-    [...base.values, PAGE_SIZE, offset],
-  )
+            pe.created_at::text AS created_at`
+  const result = await pagedList<PunchEventRow, UnresolvedPunchListResponse['totals']>(pool, {
+    select: 'punches.*',
+    from: `(SELECT ${rowColumns} ${base.text}) AS punches`,
+    orderBy: ['punched_at ASC', 'id ASC'],
+    aggregates: {
+      quarantined: "count(*) FILTER (WHERE resolution_status = 'quarantined')",
+      foreign_candidate: "count(*) FILTER (WHERE resolution_status = 'foreign_candidate')",
+      distinct_badges: 'count(DISTINCT raw_badge)',
+      distinct_devices: 'count(DISTINCT device_serial)',
+      earliest_punched_at: 'min(punched_at)',
+      latest_punched_at: 'max(punched_at)',
+    },
+    values: base.values,
+    mapRow: (raw) => raw as unknown as PunchEventRow,
+    mapTotals: (raw) => ({
+      quarantined: Number(raw.quarantined ?? 0),
+      foreign_candidate: Number(raw.foreign_candidate ?? 0),
+      distinct_badges: Number(raw.distinct_badges ?? 0),
+      distinct_devices: Number(raw.distinct_devices ?? 0),
+      earliest_punched_at: (raw.earliest_punched_at as string | null | undefined) ?? null,
+      latest_punched_at: (raw.latest_punched_at as string | null | undefined) ?? null,
+    }),
+    page: pageOf(query),
+  })
 
   return {
-    rows,
-    total_row_count: Number(totalsRow?.total_row_count ?? '0'),
-    totals: {
-      quarantined: Number(totalsRow?.quarantined ?? '0'),
-      foreign_candidate: Number(totalsRow?.foreign_candidate ?? '0'),
-      distinct_badges: Number(totalsRow?.distinct_badges ?? '0'),
-      distinct_devices: Number(totalsRow?.distinct_devices ?? '0'),
-      earliest_punched_at: totalsRow?.earliest_punched_at ?? null,
-      latest_punched_at: totalsRow?.latest_punched_at ?? null,
-    },
+    rows: result.rows,
+    total_row_count: result.total_row_count,
+    totals: result.totals,
   }
 }
 

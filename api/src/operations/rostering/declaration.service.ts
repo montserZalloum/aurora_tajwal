@@ -2,17 +2,17 @@ import type {
   DeclarationImportPreview,
   DeclarationRow,
   ImportDeclarationInput,
+  ListDeclarationsQuery,
   VarianceQuery,
   VarianceRow,
 } from '@tajwal/contracts'
-import { pageQuerySchema } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
-import { pageOf } from '../../platform/http/pagination.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import {
   DECLARATION_SCOPE_COLUMNS,
   onlyRow,
@@ -277,7 +277,7 @@ export class PgDeclarationService implements DeclarationService {
 
   async list(
     ctx: ScopeContext,
-    query: Record<string, string | undefined>,
+    query: ListDeclarationsQuery,
   ): Promise<ListResult<DeclarationRow>> {
     const conditions: string[] = []
     const values: unknown[] = []
@@ -298,55 +298,39 @@ export class PgDeclarationService implements DeclarationService {
       text: `SELECT cd.id, cd.legal_entity_id, cd.commercial_contract_id, cd.department_id,
                     cd.period, cd.declared_shift_code, cd.duty_string, cd.declared_headcount,
                     cd.mapped_pattern_id, rp.code AS mapped_pattern_code, cd.import_batch_ref,
-                    cd.imported_at::text AS imported_at, cd.imported_by,
-                    count(*) OVER ()::text AS total_row_count
+                    cd.imported_at::text AS imported_at, cd.imported_by
                FROM client_roster_declaration cd
                LEFT JOIN roster_pattern rp ON rp.id = cd.mapped_pattern_id
               ${conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''}`,
       values,
     }
     const scopedQuery = scoped(base, ctx, DECLARATION_SCOPE_COLUMNS)
-    // lane 3: this service still receives the legacy offset-shaped internal query;
-    // the controller above now supplies the canonical page window at the HTTP edge.
-    const legacyLimit = query['limit'] ?? '50'
-    const legacyOffset = query['offset'] ?? '0'
-    const { limit, offset } = pageOf(pageQuerySchema.parse({
-      page: Math.floor(Number(legacyOffset) / Number(legacyLimit)) + 1,
-      limit: legacyLimit,
-    }))
-    const limitIdx = scopedQuery.values.length + 1
-    const offsetIdx = scopedQuery.values.length + 2
-
-    type ListedRow = DeclarationDbRow & { mapped_pattern_code: string | null; total_row_count: string }
-    const { rows } = await appPool().query<ListedRow>(
-      `${scopedQuery.text}
-        ORDER BY cd.declared_shift_code
-        LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
-      [...scopedQuery.values, limit, offset],
-    )
-
-    return {
-      // Named field by field, never a spread of the raw row — `total_row_count` rides
-      // along in the SQL result (the `count(*) OVER ()` window column) and must not leak
-      // into each row's own JSON (INV-9: it is the envelope's field, not the row's).
-      rows: rows.map((row) => ({
-        id: row.id,
-        legal_entity_id: row.legal_entity_id,
-        commercial_contract_id: row.commercial_contract_id,
-        department_id: row.department_id,
-        period: row.period,
-        declared_shift_code: row.declared_shift_code,
-        duty_string: row.duty_string,
-        declared_headcount: row.declared_headcount,
-        mapped_pattern_id: row.mapped_pattern_id,
-        mapped_pattern_code: row.mapped_pattern_code,
-        import_batch_ref: row.import_batch_ref,
-        imported_at: row.imported_at,
-        imported_by: row.imported_by,
-      })),
-      total_row_count: rows.length > 0 ? Number(rows[0]?.total_row_count ?? '0') : 0,
-      totals: {},
-    }
+    type ListedRow = DeclarationDbRow & { mapped_pattern_code: string | null }
+    return await pagedList<DeclarationRow>(appPool(), {
+      select: 'declarations.*',
+      from: `(${scopedQuery.text}) AS declarations`,
+      values: scopedQuery.values,
+      orderBy: ['declared_shift_code ASC', 'id'],
+      mapRow: (raw) => {
+        const row = raw as unknown as ListedRow
+        return {
+          id: row.id,
+          legal_entity_id: row.legal_entity_id,
+          commercial_contract_id: row.commercial_contract_id,
+          department_id: row.department_id,
+          period: row.period,
+          declared_shift_code: row.declared_shift_code,
+          duty_string: row.duty_string,
+          declared_headcount: row.declared_headcount,
+          mapped_pattern_id: row.mapped_pattern_id,
+          mapped_pattern_code: row.mapped_pattern_code,
+          import_batch_ref: row.import_batch_ref,
+          imported_at: row.imported_at,
+          imported_by: row.imported_by,
+        }
+      },
+      page: pageOf(query),
+    })
   }
 
   async setMapping(

@@ -15,6 +15,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * P3-T32 — `GET /api/imports` (T-5's console list) and `GET /api/imports/{id}` (the bare
@@ -362,6 +363,12 @@ describe('GET /api/imports and /{id} — P3-T32 (PD-179; PD-316, PD-317; punch.t
       const seen = new Set([...one.rows, ...two.rows].map((row) => row.id))
       expect(seen.size, 'the two pages partition the set — no row on both, none missing').toBe(PAGE_SIZE + 2)
       for (const id of ids) expect(seen.has(id), id).toBe(true)
+
+      await expectPagedList(agent, list(), {
+        limit: 2,
+        orderKey: 'id',
+        totalsKeys: Object.keys(expectedTotals),
+      })
     })
 
     it('`?site=` narrows the rows AND the totals to that site (INV-9 over the filtered set, not the page)', async () => {

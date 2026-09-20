@@ -1,9 +1,15 @@
 import { ulid } from 'ulid'
-import type { CreateSpecialPeriodInput, SpecialPeriodRow } from '@tajwal/contracts'
+import type {
+  CreateSpecialPeriodInput,
+  ListSpecialPeriodsQuery,
+  SpecialPeriodListTotals,
+  SpecialPeriodRow,
+} from '@tajwal/contracts'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction } from '../../platform/db/tx.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { onlyRow, withSpecialPeriodOverlapMapped, type Queryable } from './calendar-support.js'
 import type { ListResult, SpecialPeriodService } from './index.js'
 import { drainRefreshQueue } from './projections/drain.js'
@@ -161,7 +167,7 @@ export class PgSpecialPeriodService implements SpecialPeriodService {
 
   async list(
     ctx: ScopeContext,
-    query: Record<string, string | undefined>,
+    query: ListSpecialPeriodsQuery,
   ): Promise<ListResult<SpecialPeriodRow>> {
     const base = {
       text: `SELECT ${SPECIAL_PERIOD_COLUMNS}
@@ -169,14 +175,25 @@ export class PgSpecialPeriodService implements SpecialPeriodService {
                LEFT JOIN roster_pattern rp ON rp.id = spa.roster_pattern_id
               WHERE ($1::text IS NULL OR spa.id = $1)
                 AND ($2::text IS NULL OR spa.scope_ref = $2)`,
-      values: [query['id'] ?? null, query['scope_ref'] ?? null],
+      values: [query.id ?? null, query.scope_ref ?? null],
     }
     const scopedQuery = scoped(base, ctx, { legal_entity: 'spa.legal_entity_id' })
-    const { rows } = await appPool().query<SpecialPeriodRow>(
-      `${scopedQuery.text} ORDER BY spa.valid_from DESC, spa.id`,
-      scopedQuery.values,
-    )
-    return { rows, total_row_count: rows.length, totals: {} }
+    return await pagedList<SpecialPeriodRow, SpecialPeriodListTotals>(appPool(), {
+      select: 'special_periods.*',
+      from: `(${scopedQuery.text}) AS special_periods`,
+      values: scopedQuery.values,
+      orderBy: ['valid_from DESC', 'id'],
+      aggregates: {
+        unconfirmed_count: 'COUNT(*) FILTER (WHERE unconfirmed)',
+        override_count: 'COUNT(*) FILTER (WHERE billing_adjust_kind IS NOT NULL)',
+      },
+      mapRow: (raw) => raw as unknown as SpecialPeriodRow,
+      mapTotals: (raw) => ({
+        unconfirmed_count: Number(raw.unconfirmed_count ?? 0),
+        override_count: Number(raw.override_count ?? 0),
+      }),
+      page: pageOf(query),
+    })
   }
 
   async create(input: CreateSpecialPeriodInput, ctx: WriteContext): Promise<SpecialPeriodRow> {

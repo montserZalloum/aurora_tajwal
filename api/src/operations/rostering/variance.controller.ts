@@ -1,9 +1,10 @@
 import { Controller, Get, Query, Req } from '@nestjs/common'
-import { pageQuerySchema, varianceQuerySchema, type VarianceRow } from '@tajwal/contracts'
+import { varianceQuerySchema, type VarianceQuery, type VarianceRow } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
+import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createDeclarationService } from './index.js'
 
 /**
@@ -21,16 +22,11 @@ export class VarianceController {
   @RequirePermission('rostering.variance.read')
   @Get()
   async list(
-    @Query() query: Record<string, string>,
+    @Query(zodBody(varianceQuerySchema)) query: VarianceQuery,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<VarianceRow>> {
-    const parsed = varianceQuerySchema.parse({
-      ...(query['contract'] ? { contract: query['contract'] } : {}),
-      ...(query['department'] ? { department: query['department'] } : {}),
-      period: query['period'],
-    })
-    const result = await createDeclarationService().variance(requestScope(request), parsed)
-    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
+    const result = await createDeclarationService().variance(requestScope(request), query)
+    const { limit, offset } = pageOf(query)
     return {
       rows: result.rows.slice(offset, offset + limit),
       total_row_count: result.total_row_count,

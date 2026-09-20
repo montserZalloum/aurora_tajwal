@@ -1,8 +1,10 @@
 import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   createShiftTypeSchema,
+  listShiftTypesQuerySchema,
   updateShiftTypeSchema,
   type CreateShiftTypeInput,
+  type ListShiftTypesQuery,
   type ShiftTypeRow,
   type UpdateShiftTypeInput,
 } from '@tajwal/contracts'
@@ -24,11 +26,8 @@ import { createShiftTypeService } from './index.js'
 export class ShiftTypeController {
   @RequirePermission('rostering.shift_type.read')
   @Get()
-  async list(@Query() query: Record<string, string>, @Req() req: HttpRequest): Promise<ListResponse<ShiftTypeRow>> {
-    return createShiftTypeService().list(requestScope(req), {
-      site: query['site'],
-      include_retired: query['include_retired'] === 'true',
-    })
+  async list(@Query(zodBody(listShiftTypesQuerySchema)) query: ListShiftTypesQuery, @Req() req: HttpRequest): Promise<ListResponse<ShiftTypeRow>> {
+    return createShiftTypeService().list(requestScope(req), query)
   }
 
   @RequirePermission('rostering.shift_type.read')

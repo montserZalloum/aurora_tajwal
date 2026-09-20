@@ -510,6 +510,11 @@ export const queueQuerySchema = z.strictObject({
     (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
     z.boolean().optional(),
   ),
+  /** True/false filter for the close-blocking rail, kept server-side with the other filters. */
+  blocks_close: z.preprocess(
+    (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+    z.boolean().optional(),
+  ),
   /** The assignee's user id. NOTE: there is no way to ask for UNASSIGNED items — see the
    *  phase report; that is a gap in §4's parameter list, not something to invent here. */
   assigned: id.optional(),

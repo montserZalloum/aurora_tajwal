@@ -23,6 +23,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * P3-T27 — `GET /api/daily-sheets?department=&site=&date=|from_date=&to_date=&status=` (T-2's
@@ -100,7 +101,8 @@ import {
  *
  *   · `200` — a GET with no `@HttpCode()`. `422 ValidationFailed` — `validation.pipe.ts:33`;
  *     `date` + a range and `from_date > to_date` are the schema's own `superRefine`
- *     (`sync.ts:738-767`); `strictObject` refuses `?page=`; `status` is `dailySheetStatus`.
+ *     (`sync.ts:738-767`); `page`/`limit` use the canonical paging contract; `status` is
+ *     `dailySheetStatus`.
  *   · `404` for the foreign department on the creating read — `NotFoundException` through the
  *     envelope, `tenancy-probe.spec.ts:112-130`'s shape (PD-305: a write that names a row the
  *     caller cannot see is 404 and writes nothing).
@@ -586,6 +588,19 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
       expect(dayBody.total_row_count).toBe(4)
       expect(dayBody.totals.by_status).toEqual({ open: 3, supervisor_signed: 1, client_signed: 0, locked: 0 })
 
+      await expectPagedList(agent, '/api/daily-sheets', {
+        query: { date: DAY },
+        limit: 2,
+        orderKey: 'id',
+        totalsKeys: ['by_status', 'headcount', 'actual', 'exception_count'],
+      })
+
+      const firstPage = await agent.get(`/api/daily-sheets?date=${DAY}&page=1&limit=2`)
+      assertSanity(firstPage, [200])
+      expect((firstPage.body as ListDailySheetsResponse).rows).toHaveLength(2)
+      expect((firstPage.body as ListDailySheetsResponse).total_row_count).toBe(4)
+      expect((firstPage.body as ListDailySheetsResponse).totals.by_status).toEqual(dayBody.totals.by_status)
+
       const open = await agent.get(`/api/daily-sheets?date=${DAY}&status=open`)
       assertSanity(open, [200])
       const openBody = open.body as ListDailySheetsResponse
@@ -604,7 +619,7 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
       expect((deptA.body as ListDailySheetsResponse).totals.by_status).toEqual({ open: 2, supervisor_signed: 0, client_signed: 0, locked: 1 })
     })
 
-    it('`date` + a range, an inverted range, `?page=1` and `?status=bogus` are 422 ValidationFailed (sync.ts:738-767; strictObject; dailySheetStatus)', async () => {
+    it('bad date/range/status filters are 422 ValidationFailed (sync.ts:738-767; strictObject; dailySheetStatus)', async () => {
       const world = await seedOrderWorld()
       await seedOrderSheets(world)
       const { agent } = await app.asStaff()
@@ -612,7 +627,6 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
         `department=${DEPT_A_ID}&date=${DAY}&from_date=${DAY_BEFORE}`,
         `date=${DAY}&to_date=${DAY}`,
         `from_date=${DAY}&to_date=${DAY_BEFORE}`,
-        `date=${DAY}&page=1`,
         `date=${DAY}&status=bogus`,
         `date=2026-13-45`,
         `department=&date=${DAY}`,

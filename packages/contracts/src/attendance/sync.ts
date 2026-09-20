@@ -747,6 +747,7 @@ export const listDailySheetsQuerySchema = z
     from_date: dateString.optional(),
     to_date: dateString.optional(),
     status: dailySheetStatus.optional(),
+    ...pageQuerySchema.shape,
   })
   .superRefine((query, ctx) => {
     // The same discipline `adjustRecordSchema` applies to `to_seconds` versus `in_at`/

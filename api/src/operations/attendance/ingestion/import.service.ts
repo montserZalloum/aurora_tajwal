@@ -32,6 +32,7 @@ import type { ObjectStore, UploadedFile } from '../../../kernel/identity/onboard
 import { createLocalVolumeObjectStore } from '../../../platform/object-store/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { toBusinessDate } from '../../../platform/time.js'
 import { createCleaningEngine, createPairingService, createResolutionService } from '../cleaning.factories.js'
@@ -538,7 +539,6 @@ async function upsertBatchRow(tx: Tx, p: UpsertBatchParams): Promise<BatchWriteO
 const PIPELINE_PAIRING_RULE: PairingRule = 'oldest_plausible'
 
 /** `GET /imports`'s page size (PD-317) — `punches.service.ts`'s and the queue's. */
-const PAGE_SIZE = 50
 
 /** Every column `ResolutionService.resolve()` needs, for one batch, in the same order
  *  `cleaning/streams.ts` reads punches in — reused here rather than through
@@ -1856,44 +1856,33 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     }
     base = scopedByLegalEntity(base, ctx)
 
-    const { rows: totalsRows } = await appPool().query<{
-      total_row_count: string
-      parsed_rows: string
-      quarantined_punches: string
-      batches_with_warnings: string
-      failed_batches: string
-      superseded_batches: string
-    }>(
-      `SELECT count(*)::text AS total_row_count,
-              coalesce(sum(row_count), 0)::text AS parsed_rows,
-              coalesce(sum(quarantined_count), 0)::text AS quarantined_punches,
-              count(*) FILTER (WHERE jsonb_typeof(warnings) = 'array' AND jsonb_array_length(warnings) > 0)::text
-                AS batches_with_warnings,
-              count(*) FILTER (WHERE status = 'failed')::text AS failed_batches,
-              count(*) FILTER (WHERE status = 'superseded')::text AS superseded_batches
-         FROM (${base.text}) AS b`,
-      base.values,
-    )
-    const totalsRow = totalsRows[0]
-
-    const offset = (query.page - 1) * PAGE_SIZE
-    const { rows } = await appPool().query<ImportBatchDbRow>(
-      `SELECT ${BATCH_COLUMNS} FROM (${base.text}) AS b
-        ORDER BY b.imported_at DESC, b.id DESC
-        LIMIT $${base.values.length + 1} OFFSET $${base.values.length + 2}`,
-      [...base.values, PAGE_SIZE, offset],
-    )
+    const result = await pagedList<ImportBatchRow, ImportBatchListResponse['totals']>(appPool(), {
+      select: BATCH_COLUMNS,
+      from: `(${base.text}) AS b`,
+      values: base.values,
+      orderBy: ['imported_at DESC', 'id DESC'],
+      aggregates: {
+        parsed_rows: 'COALESCE(SUM(row_count), 0)',
+        quarantined_punches: 'COALESCE(SUM(quarantined_count), 0)',
+        batches_with_warnings: "count(*) FILTER (WHERE jsonb_typeof(warnings) = 'array' AND jsonb_array_length(warnings) > 0)",
+        failed_batches: "count(*) FILTER (WHERE status = 'failed')",
+        superseded_batches: "count(*) FILTER (WHERE status = 'superseded')",
+      },
+      mapRow: (raw) => mapBatchRow(raw as ImportBatchDbRow),
+      mapTotals: (raw) => ({
+        parsed_rows: Number(raw.parsed_rows ?? 0),
+        quarantined_punches: Number(raw.quarantined_punches ?? 0),
+        batches_with_warnings: Number(raw.batches_with_warnings ?? 0),
+        failed_batches: Number(raw.failed_batches ?? 0),
+        superseded_batches: Number(raw.superseded_batches ?? 0),
+      }),
+      page: pageOf(query),
+    })
 
     return {
-      rows: rows.map(mapBatchRow),
-      total_row_count: Number(totalsRow?.total_row_count ?? '0'),
-      totals: {
-        parsed_rows: Number(totalsRow?.parsed_rows ?? '0'),
-        quarantined_punches: Number(totalsRow?.quarantined_punches ?? '0'),
-        batches_with_warnings: Number(totalsRow?.batches_with_warnings ?? '0'),
-        failed_batches: Number(totalsRow?.failed_batches ?? '0'),
-        superseded_batches: Number(totalsRow?.superseded_batches ?? '0'),
-      },
+      rows: result.rows,
+      total_row_count: result.total_row_count,
+      totals: result.totals,
     }
   }
 

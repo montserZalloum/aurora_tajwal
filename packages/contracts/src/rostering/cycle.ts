@@ -1,5 +1,13 @@
 import { z } from 'zod'
 import { code, dateString, id, nameAr, nameEn } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
+
+export const listCyclesQuerySchema = z.strictObject({
+  site: id.optional(),
+  department: id.optional(),
+  ...pageQuerySchema.shape,
+})
+export type ListCyclesQuery = z.infer<typeof listCyclesQuerySchema>
 
 /**
  * Cycle definitions and the generator (FR-ROS-3a, phase-2 spec §1.1 and §2.1).

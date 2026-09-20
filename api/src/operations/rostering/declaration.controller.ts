@@ -1,15 +1,16 @@
 import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   importDeclarationSchema,
+  listDeclarationsQuerySchema,
   putDeclarationMappingSchema,
-  pageQuerySchema,
   type DeclarationImportPreview,
   type DeclarationRow,
   type ImportDeclarationInput,
+  type ListDeclarationsQuery,
   type PutDeclarationMappingInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
+import type { ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
@@ -40,17 +41,10 @@ export class DeclarationController {
   @RequirePermission('rostering.declaration.read')
   @Get()
   async list(
-    @Query() query: Record<string, string>,
+    @Query(zodBody(listDeclarationsQuerySchema)) query: ListDeclarationsQuery,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<DeclarationRow>> {
-    const { limit, offset } = pageOf(pageQuerySchema.parse(query))
-    const result = await createDeclarationService().list(requestScope(request), {
-      department: query['department'],
-      period: query['period'],
-      contract: query['contract'],
-      limit: String(limit),
-      offset: String(offset),
-    })
+    const result = await createDeclarationService().list(requestScope(request), query)
     return { rows: result.rows, total_row_count: result.total_row_count, totals: result.totals }
   }
 
