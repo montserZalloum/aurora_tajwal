@@ -1,6 +1,6 @@
 # Tajwal — Business System Map
 
-> A BUSINESS map, not a software map. It answers: what does the company do, which business areas exist in the system, how do they connect, and in what order must things be done. Updated as the guide grows. Last updated: 2026-09-20 (Phase 2).
+> A BUSINESS map, not a software map. It answers: what does the company do, which business areas exist in the system, how do they connect, and in what order must things be done. Updated as the guide grows. Last updated: 2026-09-21 (Phase 3).
 
 ## 1. What the business does
 
@@ -71,9 +71,18 @@ PEOPLE (per hire)                                  ◄── Phase 2 of this gui
     until payroll)
         │
         ▼
-ROSTERS (per site/department/month)
-  shift types → cycles → patterns → assignment segments per employee
-  → المطلوب (required hours, derived, never typed) → flips when the plan changes
+ROSTERS (per site/department/month)                ◄── Phase 3 of this guide
+  shift types (window, midnight, handover) → cycle (length, anchor, pieces;
+  only its first piece is authorable on screen) → generated patterns (one per
+  crew offset; identity = code + scope + period) → assignment segments per
+  CONTRACT ([from, to), department = the contract's, never overlapping; the
+  FIRST segment of a worker is not on screen) → المطلوب and ساعات الروستر
+  (derived, never typed; refreshed in the same transaction as every change)
+  → flip (preview → confirm, forward-only) writes the transition day (6 + 6 /
+  double / rest) → holidays turn work days into PH on save (confirmation is
+  governance; recognition is billing) → special periods (Ramadan) scale hours
+  → the client's declaration (D/N/OFF, «12*2», heads; loaded by the system team)
+  mapped to patterns → variance declared − employed (unpriced)
         │
         ▼
 ATTENDANCE (every day)
@@ -111,14 +120,19 @@ BILLING (not built)  →  REPORTING (not built)
 
 | To do this … | … this must already exist |
 |---|---|
-| Create a site or department | The client (and its commercial contract) |
-| Create an employment contract for a person | An **approved** person (not a draft — a draft is refused), a job title, and the site (department optional). The screen expects the *internal identifiers* of site/department/title; only مدير المشروع and الموارد البشرية may create/amend/close, HR alone sets the primary |
+| Create a site or department | The client (a commercial contract is a business prerequisite for rostering and billing, not a validation of the site form) |
+| Create a work package (A-3, since 2026-09-21) | The client; an optional commercial contract that belongs to that client; a name and a start date; super_admin / project_manager |
+| Create an employment contract for a person | An **approved** person (not a draft — a draft is refused), a job title, and the site (department optional) — chosen by name from searchable pickers («الموقع», «القسم», «المسمى الوظيفي», code shown as a hint; since 2026-09-21); only مدير المشروع and الموارد البشرية may create/amend/close, HR alone sets the primary. Grade / contract type / work package are not fields on the form (Q-17) |
 | Map a fingerprint badge to a person | A registered device on the person's site (A-15), an approved person, and — in the inspected version — a badge that already appears in E-4's unresolved-badge queue (there is no «add badge» form) |
-| Put a person on a roster | A shift pattern (which needs shift types and a cycle) and the person's contract; the roster segment's department must equal the contract's department (a contract created by E-8 carries no department in the inspected version) |
+| Put a person on a roster | A pattern generated for the period (needs shift types and a cycle) and the person's employment contract; the segment's department must equal the contract's *exactly* (empty for empty — E-8 crew contracts take department-less segments; NUR-CLN is refused); the contract's dates are NOT checked (Q-23). The first segment has no screen (Q-29) — R-5 splits and closes existing segments only |
+| Generate a pattern | A cycle whose pieces add up to its length (R-2 authors one piece; the rest is a hand-off, Q-28) and the shift types it names; a rerun with the same inputs changes nothing |
+| Flip a roster | Segments covering the effective date in the scope (otherwise the preview is empty), a pattern for the same site/department/year, an effective date ≥ today, a reason ≥ 3 characters; only super_admin / project_manager confirm (the configured authority); the preview must be the confirmer's own and younger than 30 minutes |
+| Declare a special period | A site (the screen always writes site scope), optionally one pattern, a window that does not overlap another window of the same scope/pattern; ratio > 0 or whole-second hours |
+| See a roster variance | The client's declaration rows for that contract × department × month (loaded by the system team, Q-30) mapped or not, and segments WITH a department |
 | Approve a field registration (E-7) | The draft was «أُرسل للاعتماد» in the same session; only الموارد البشرية may approve/reject; no queue exists to come back to |
 | Commit a mobilisation sheet (E-8) | A preview whose fingerprint still matches; every row has a national ID or passport, a known job title, a daily wage and a start date not older than 60 days; only الموارد البشرية may commit |
 | Merge two employee records (E-5) | A candidate pair produced by the duplicate scan (same national ID / passport / birth date + phone / badge — never a name alone), a fresh preview, a reason code and a note; HR only; irreversible |
-| See المطلوب (required hours) for a month | An assignment segment — it is derived, never entered |
+| See المطلوب (required hours) for a month | An assignment segment inside the contract's dates — it is derived, never entered; R-7 shows only 2026 (Q-36) |
 | Get a suggested fill on the daily sheet | The person's roster assignment for that day |
 | Submit attendance into approval | An approval chain configured for the department (or its site / client). With no chain the record is **skipped**, not blocked |
 | Have a client representative approve on the portal | An invitation (external user) tied to that client, and a client station in the chain |
@@ -128,8 +142,8 @@ BILLING (not built)  →  REPORTING (not built)
 
 ## 5. Who does what (roles at a glance)
 
-Detailed in Phase 1, lesson 3. In short: a **Super Admin** configures everything; **project / site managers** and **site supervisors** capture and sign attendance for their scope; **department heads** and **HR** approve stations; the **payroll accountant** runs, closes and disburses; **external client representatives** approve or reject on the portal only; **employees** see their own data on the employee portal. In the people area (Phase 2) **HR (الموارد البشرية)** is the gatekeeper: it approves field registrations, commits mobilisation sheets, creates/amends/closes employment contracts (shared with the project manager), sets the primary contract, maps badges and merges duplicates; site managers and supervisors register people in the field and read; the super admin only reads here (and registers devices).
+Detailed in Phase 1, lesson 3. In short: a **Super Admin** configures everything; **project / site managers** and **site supervisors** capture and sign attendance for their scope; **department heads** and **HR** approve stations; the **payroll accountant** runs, closes and disburses; **external client representatives** approve or reject on the portal only; **employees** see their own data on the employee portal. In the roster area (Phase 3) the **site manager (مدير الموقع)** builds the roster — shift types, cycles, generation, special periods, declaration import and mapping, splits and closes — and the **site supervisor** may split/close segments and preview flips; only the **project manager** (and super admin) confirms a flip and sets holiday recognition; HR shares holiday writing with them and reads the rest; the payroll accountant reads. In the people area (Phase 2) **HR (الموارد البشرية)** is the gatekeeper: it approves field registrations, commits mobilisation sheets, creates/amends/closes employment contracts (shared with the project manager), sets the primary contract, maps badges and merges duplicates; site managers and supervisors register people in the field and read; the super admin only reads here (and registers devices).
 
 ## 6. Where the guide goes next
 
-Recommended training order (dependency order): Orientation & commercial setup (Phase 1) → People: employees, contracts, badges (Phase 2) → Rosters & required hours (Phase 3) → Attendance capture & the daily sheet (Phase 4) → Cleaning, review queues, adjustments & overtime authorisation (Phase 5) → Approval chains & the client portal (Phase 6) → Payroll cycle (Phase 7) → Month close & reopen (Phase 8) → Shutdown / free-date cycles (Phase 9) → Employee portal, delegations & notifications (Phase 10) → Billing & reporting (when built).
+Recommended training order (dependency order): Orientation & commercial setup (Phase 1, done) → People: employees, contracts, badges (Phase 2, done) → Rosters & required hours (Phase 3, done) → Attendance capture & the daily sheet (Phase 4, next) → Cleaning, review queues, adjustments & overtime authorisation (Phase 5) → Approval chains & the client portal (Phase 6) → Payroll cycle (Phase 7) → Month close & reopen (Phase 8) → Shutdown / free-date cycles (Phase 9) → Employee portal, delegations & notifications (Phase 10) → Billing & reporting (when built).

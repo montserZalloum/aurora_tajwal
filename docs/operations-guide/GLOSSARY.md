@@ -13,7 +13,7 @@ Plain-language meanings of the terms the system and the company use. Arabic firs
 | **Department (قسم)** | A unit inside a site with an open date and, later, a close date. Never deleted; a department that returns is a new record under the same code. Rosters, daily sheets, approval chains and cost centres attach to it. | Ph1 L5, A-2 | Outside the base contract |
 | **Outside the base contract (خارج العقد الأساسي)** | Department flag: its work is billed against a work package / alternative price list instead of the client's standard contract rates. | Ph1 L5, L8 | Price-list override |
 | **Price-list override (تجاوز قائمة الأسعار)** | The alternative price list referenced by an outside-base-contract department. «قائمة العقد» = no override. | Ph1 L5 | Price list |
-| **Work package (حزمة عمل)** | A discrete scope of billable work for a client, with the client's PO number, a validity period, an optional contract link and an optional budget ceiling. Invoices key on the package. Statuses: نشطة · معلّقة · مكتملة. | Ph1 L8, A-3 | Purchase order |
+| **Work package (حزمة عمل)** | (Created on A-3 with «حزمة عمل جديدة» since 2026-09-21 — super_admin / project_manager.) A discrete scope of billable work for a client, with the client's PO number, a validity period, an optional contract link and an optional budget ceiling. Invoices key on the package. Statuses: نشطة · معلّقة · مكتملة. | Ph1 L8, A-3 | Purchase order |
 | **Purchase order / PO (أمر شراء)** | The client's own reference number for a work package. | Ph1 L8 | Work package |
 | **Legal entity (كيان قانوني)** | Tajwal itself as a scope level — "everything". | Ph1 L3 | Data scope |
 | **Site profile (بروفايل الموقع)** | A ready-made bundle of pay rules named after a known site pattern (الفوسفات shifts · الصيانة daily-wage · المثلث الذهبي daily-wage · الشت داون flat cycle). A new site starts from the nearest profile and adjusts. | Ph1 L1, L5, A-11 | Rule set |
@@ -52,9 +52,9 @@ Plain-language meanings of the terms the system and the company use. Arabic firs
 | **Sponsor (الكفيل)** | The Tajwal-side person who vouches for and re-verifies a representative. | Ph1 L3 | — |
 | **Offboarding (إنهاء الخدمة)** | Ending a representative's access, with a reason. | Ph1 L3 | — |
 | **Delegation (تفويض)** | A dated, scoped stand-in so approval history reads «نيابةً عن» (on behalf of). Never a shared login. | Ph1 L3, later | Station |
-| **Reason (سبب)** | The mandatory justification (≥ 3 characters) on every sensitive action, written to the audit trail. | everywhere | Audit |
+| **Reason (سبب)** | The justification (≥ 3 characters) required on sensitive actions (department close, user deactivation, role/scope grants, contract amendment/close, merge, flip confirmation …), written to the audit trail. Archive/unarchive is the exception: A-1 asks for none, A-5/A-6 make it optional, A-8 uses the impact dialog instead (Q-40). | everywhere | Audit |
 | **Locked (مقفل)** | A screen outside your permissions, or a record whose period has started / status makes it read-only. | Ph1 L2, L4, L8 | — |
-| **Archive (أرشفة)** | The universal soft-delete: keeps the row, removes it from future pick-lists. Nothing is ever hard-deleted. | everywhere | Close |
+| **Archive (أرشفة)** | The universal soft-delete: keeps the row, removes it from future pick-lists; the list shows it again with «إظهار المؤرشفين/المؤرشفة». Nothing is ever hard-deleted. Since 2026-09-21 clients (A-1), job titles and grades (A-5), lookup values (A-6) and holidays (A-8) have «إلغاء الأرشفة» — the row comes back with its history; a holiday's archive/unarchive is refused for months already in paid payroll. | everywhere | Close, Unarchive |
 | **Close (إغلاق)** for a department | Dated equivalent of archiving: sets the close date, keeps the row, needs a reason. | Ph1 L5 | Archive |
 | **Master job number (الرقم الوظيفي الموحد / Master ID)** | The one identifier of an employee across all contracts, badges and payslips. Assigned by the system when a person is approved (E-7) or committed (E-8); never typed, never edited, never reused. A draft person has none yet («بلا رقم وظيفي بعد»). | Ph2 L1, L2, E-1, E-2 | Draft person, Identifier chain |
 
@@ -99,18 +99,44 @@ Plain-language meanings of the terms the system and the company use. Arabic firs
 | **Settlement category (فئة التسوية)** | A class of manual payroll correction with a direction (يُضاف + / يُخصم −). | Ph1 L7 |
 | **Non-labour kind (نوع البند غير العمالي)** | Materials, tools, equipment, scaffolding, refractories billed independently of hours. | Ph1 L7 |
 | **Reason code (رمز السبب)** | A short coded reason for adjustments, rejections, closures — its own catalogue, not part of the lookups screen. | later |
-| **Holiday block (بلوك العطلة)** | A multi-day holiday stored as N day-rows sharing one block. | Ph1 L9 |
+| **Holiday block (بلوك العطلة)** | A multi-day holiday stored as N day-rows sharing one block. Since 2026-09-21 a block is «غير مؤكدة» when created and becomes «مؤكدة» with «تأكيد العطلة» (block-level; a calendar with a mix is «تقويم مؤكد جزئياً»); confirmation is governance — the roster effect (work days → PH) happens on save regardless. | Ph1 L9; Ph3 L6 |
+| **Impact dialog / paid-payroll lock (تنبيه أثر / مقفلة برواتب مدفوعة)** | Before confirming, unconfirming, archiving or unarchiving a holiday, A-8 previews which patterns, contracts and months it touches; when a touched month is already in paid payroll the action is refused («العطلة دخلت في رواتب مدفوعة للأشهر … — بعد الدفع المسار هو الفروقات أو إعادة فتح الفترة، لا تعديل التقويم»). | Ph1 L9 |
 | **Holiday recognition (الاعتراف بالعطلة)** | Per contract: whether and how a holiday is billed (تحتسب كيوم عمل / تحتسب كعطلة / لا تفوتر). Pay effect is company-wide regardless. | Ph1 L9 |
 | **PH** | A public-holiday mark on a roster day: work on it pays the holiday premium; the day leaves المطلوب. | Ph1 L9; Ph3 |
+
+## Rosters and required hours (Phase 3)
+
+| Term | Plain meaning | Where | Related |
+|---|---|---|---|
+| **Shift type (نوع الشفت)** | A daily time window (from, to), whether it crosses midnight (end before start), and an optional **handover moment**; nominal hours are derived from the window. Equal start and end (24 h) is refused. Scoped to a site or global. | R-1 | Handover, Cycle |
+| **Handover moment (لحظة التسليم)** | The time inside the window at which one crew hands over to the next. Strictly inside → the boundary day splits (06:00–18:00 handed over at 12:00 = 6 + 6); on the window edge → the whole day transfers («تحويل كامل»). | R-1, R-2, R-11 | Boundary split, Transition day |
+| **Cycle (دورة)** | Length in days + an **anchor date** (the phase from which the cycle is counted) + an ordered sequence of pieces (shift × N days or rest × N days) whose days add up to the length; optional **boundary day** (a weekday, requires whole-week cycles). "Alternating" (متبادلة) is simply a sequence with more than one shift, e.g. 7 D / 7 rest / 7 N / 7 rest. The screen can author only one piece (Q-28). | R-2 | Pattern, Generate |
+| **Generate (توليد)** | Producing a pattern (one per crew offset) from a cycle over a date range: every day gets a kind (work / rest / public holiday) and seconds; boundary days are split by the handover. Re-running with the same inputs changes nothing («لم يتغيّر شيء — الخطة موجودة مسبقاً بهذه المعطيات»). | R-2, R-4 | Pattern, Crew offset |
+| **Crew offset (إزاحة الطاقم)** | Which day of the cycle a crew starts on; crews A and B are the same cycle read at different offsets. R-2 sends offset 0 only. | R-2 | Cycle |
+| **Pattern (نمط)** | The generated (or authored) calendar of days for a scope and period; identity = code + site/department + period (BR-14 — R-3 needs «الفترة» to list anything). **Yearly plan** (403-day plan), **monthly slice** (a copy of one month), **date range**. A **personal pattern** («شخصي») belongs to one person. | R-3, R-4 | Pattern day |
+| **Pattern day (يوم النمط)** | One date of a pattern: day kind (work / rest / public holiday), seconds, shift, boundary role. Generated days are read-only («النمط … مولَّد من دورة ولا يمكن تعديل أيامه مباشرة»). | R-4, R-7 | PH |
+| **Duplicate mark (تعليم كتكرار)** | A human note that pattern X is a cell-for-cell copy of pattern Y (same date, kind and seconds). Moves no assignment, merges nothing, cannot be undone from the screen (Q-31). | R-3 | Pattern |
+| **Assignment segment (مقطع الإسناد)** | A contract placed on a pattern for a half-open period [from, to); «مفتوح» = open-ended; the segment's department must equal the contract's (empty for empty). Two segments of one contract never overlap — the system refuses («المقطع المطلوب يتعارض مع …»). | R-5 | Split, Close |
+| **Split (تقسيم المقطع)** | Cutting a segment at a date: the first part ends the day before, the second (possibly another pattern) starts on that date. A split on the segment's first day is refused as an overlap. | R-5 | Segment |
+| **Close (إغلاق المقطع)** | Setting a segment's exclusive end («حصري — آخر يوم مغطّى هو اليوم السابق لهذا التاريخ.»); the row stays, nothing is deleted. | R-5 | Segment |
+| **Flip preview (معاينة الأثر)** | The server's simulation of a flip: cut-over moment, المطلوب and roster hours before/after, indicative pay («تقديري» or «غير محتسب»), transition days, approved days to re-open. It belongs to its maker, expires after 30 minutes, and is refused as stale («المعاينة … لم تعد تعكس حالة النظام الحالية») when anything it depends on changed. | R-6 | Flip |
+| **Forward-only (للأمام فقط)** | A flip's effective date may not be earlier than today (Asia/Amman): «تاريخ التطبيق … أقدم من اليوم … — القلب يسري للأمام فقط». Assignments on R-5 are not forward-only (Q-23). | R-6 | Flip |
+| **Transition day rule (قاعدة يوم الانتقال)** | What happens on the day the roster flips: «تقسيم عند لحظة التسليم» (outgoing hours before the handover + incoming after, e.g. 6 + 6), «شفت مزدوج» (both shifts' hours, e.g. 18 h — «يتجاوز 16 ساعة — تنبيه لا يمنع»), «راحة إجبارية» (0 h rest). The rule chosen on R-6 wins; the cycle's rule is only the default. Labels differ per screen (Q-33). | R-2, R-6, R-11 | Transition day |
+| **Transition day (يوم الانتقال)** | The generated, read-only row a confirmed flip writes for the effective date: outgoing/incoming pattern, the two halves, total, rule. Read first by المطلوب. Corrected only by a later flip. | R-11 | Flip |
+| **ساعات الروستر (roster hours)** | The same month walk as المطلوب but *including* public-holiday days. Shown beside المطلوب on R-7. | R-7 | المطلوب |
+| **Face (وجه)** | «الرواتب» or «الفوترة» on R-7/R-8: which special-period arithmetic المطلوب uses. Holiday recognition does not change the face. | R-7, R-8 | Special period |
+| **Special period (فترة خاصة / شهر خاص)** | A dated window (may cross months, e.g. Ramadan) for a site and optionally one pattern that scales the day's hours by a ratio (0.75 = 12 → 9) or sets explicit hours, with a payroll face and — unless overridden — a billing face that follows the client's contract. Overlapping windows for the same scope/pattern are refused; no archive on screen (Q-36). | R-8 | Face |
+| **Client roster declaration (إعلان روستر العميل)** | The client's coverage commitment per commercial contract × department × month: a **declared shift code** (D / N / OFF), a **duty string** («12*2» = 12 hours × two shifts; the first number is the hours), heads. Loaded by the system team (Q-30); on screen: preview → «تأكيد الاستيراد», and **mapping** «يقابله النمط الداخلي» to an internal pattern. | R-9 | Variance |
+| **Roster variance (فروقات الروستر)** | Declared − employed, in heads (distinct contracts) and hours, per department and month; positive = the client asked for more than the roster staffs. «الأثر المسعّر» stays «—» until billing is built. Department-less segments are not counted. | R-10 | Declaration |
 
 ## Operations (introduced in Lesson 1; taught in later phases)
 
 | Term | Plain meaning |
 |---|---|
-| **المطلوب (required hours)** | The month's target hours = sum of the roster pattern's days, PH days excluded. Derived, never typed. |
+| **المطلوب (required hours)** | The month's target hours: the segment's pattern days inside the contract's dates, transition-day overrides read first, public-holiday days excluded, special-period arithmetic applied. Derived, never typed (R-7 says «مشتق — غير مخزَّن»). See the Phase 3 section. |
 | **المقترح (suggested fill)** | Auto-filled attendance from the roster (a 12-hour-shift worker gets 12); the supervisor edits exceptions only. |
-| **Roster / pattern (روستر / نمط)** | A named schedule of daily hours scoped to a site/department and month. |
-| **Flip (قلب الروستر)** | Changing a pattern from a date; re-opens approved days it touches. |
+| **Roster / pattern (روستر / نمط)** | A named schedule of daily hours identified by code + site/department + period (yearly plan, monthly slice or date range); «مولَّد» from a cycle or «مؤلَّف». See the Phase 3 section. |
+| **Flip (قلب الروستر)** | Changing the pattern of a site / department / one contract from an effective date (forward-only): preview → confirm; closes the old segments, opens new ones, writes the transition day; re-opens approved days it touches once approval chains exist. See the Phase 3 section. |
 | **Review queue (طابور المراجعة)** | An item of doubt about attendance (unpaired punch, unknown badge, >16 h day …) with an owner, a deadline and escalation. |
 | **Adjustment / override (تعديل / تجاوز)** | A reasoned, logged deviation from a computed value. |
 | **Approval chain / station (سلسلة الاعتماد / محطة)** | The ordered stops a record passes (supervisor → HR → payroll intake, optionally a client station). |
