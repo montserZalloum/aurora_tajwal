@@ -92,6 +92,7 @@ function clientDepartmentRow(id: string, name: string, siteId = SITE_ID): Client
 const CLIENT_DEPARTMENTS_RESPONSE: ClientDepartmentsResponse = {
   rows: [clientDepartmentRow(DEPT_A, DEPT_A_NAME)],
   total_row_count: 1,
+  totals: {},
 }
 
 function dayRow(over: Partial<ClientSheetRow>): ClientSheetRow {

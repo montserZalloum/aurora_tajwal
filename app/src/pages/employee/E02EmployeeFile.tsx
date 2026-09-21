@@ -95,13 +95,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personId = params.id ?? search.get('id') ?? search.get('person') ?? undefined
 
   const asOf = useMemo(() => todayIso(), [])
-  const { page, limit, setPage, resetPage } = usePage()
+  const contractsPage = usePage('contracts')
+  const identifiersPage = usePage('identifiers')
+  const documentsPage = usePage('documents')
 
   const person = usePerson(personId)
-  const contracts = useContracts(personId, asOf, { page, limit })
-  const identifiers = useIdentifiers(personId, { page, limit })
+  const contracts = useContracts(personId, asOf, contractsPage)
+  const identifiers = useIdentifiers(personId, identifiersPage)
   const disbursement = useDisbursement(personId)
-  const documents = useDocuments(personId, { page, limit })
+  const documents = useDocuments(personId, documentsPage)
   const sites = useSiteCatalogue()
 
   const updatePerson = useUpdatePerson(personId)
@@ -214,7 +216,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const documentRows = documents.data?.rows ?? []
 
   function changeTab(tab: string) {
-    resetPage()
+    contractsPage.resetPage()
+    identifiersPage.resetPage()
+    documentsPage.resetPage()
     setActiveTab(tab)
   }
 
@@ -482,7 +486,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     footer={
                       <span className="flex items-center justify-between gap-2">
                         <RowCount n={contracts.data?.total_row_count ?? 0} label="عقد" />
-                        <Pager page={page} limit={limit} totalRowCount={contracts.data?.total_row_count ?? 0} onPage={setPage} />
+                        <Pager page={contractsPage.page} limit={contractsPage.limit} totalRowCount={contracts.data?.total_row_count ?? 0} onPage={contractsPage.setPage} />
                         <span className="text-[10px] text-slate-500">التاغات لكل عقد على حدة — لا على الشخص (PD-10)</span>
                       </span>
                     }
@@ -627,7 +631,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   footer={
                     <span className="flex items-center justify-between gap-2">
                       <RowCount n={identifiers.data?.total_row_count ?? 0} label="معرّف" />
-                      <Pager page={page} limit={limit} totalRowCount={identifiers.data?.total_row_count ?? 0} onPage={setPage} />
+                      <Pager page={identifiersPage.page} limit={identifiersPage.limit} totalRowCount={identifiers.data?.total_row_count ?? 0} onPage={identifiersPage.setPage} />
                       <span className="text-[10px] text-slate-500">صفّ لكل سلسلة لكل فترة — يُحرَّر مداها من شاشة E-4</span>
                     </span>
                   }
@@ -673,7 +677,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     footer={(
                       <span className="flex items-center justify-between gap-2">
                         <RowCount n={documents.data?.total_row_count ?? 0} label="وثيقة" />
-                        <Pager page={page} limit={limit} totalRowCount={documents.data?.total_row_count ?? 0} onPage={setPage} />
+                        <Pager page={documentsPage.page} limit={documentsPage.limit} totalRowCount={documents.data?.total_row_count ?? 0} onPage={documentsPage.setPage} />
                       </span>
                     )}
                   >

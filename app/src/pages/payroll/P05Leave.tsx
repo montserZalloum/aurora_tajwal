@@ -204,7 +204,8 @@ function NewRequestForm({
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const { page, limit, setPage, resetPage } = usePage()
+  const requestsPage = usePage('requests')
+  const balancesPage = usePage('balances')
   const personsQuery = usePersons(OPTION_PAGE)
   const persons = personsQuery.data?.rows ?? []
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null)
@@ -216,8 +217,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const typesQuery = useLeaveTypes(OPTION_PAGE)
   const types = typesQuery.data?.rows ?? []
-  const balancesQuery = useLeaveBalances(personId, asOf, { page, limit })
-  const requestsQuery = useLeaveRequests(personId, asOf, { page, limit, status: statusFilter === 'all' ? undefined : statusFilter })
+  const balancesQuery = useLeaveBalances(personId, asOf, balancesPage)
+  const requestsQuery = useLeaveRequests(personId, asOf, {
+    page: requestsPage.page,
+    limit: requestsPage.limit,
+    status: statusFilter === 'all' ? undefined : statusFilter,
+  })
 
   const decide = useDecideLeaveRequest()
   const upload = useUploadLeaveDocument()
@@ -231,8 +236,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personById = new Map(persons.map((p) => [p.id, p]))
   const typeById = new Map(types.map((t) => [t.id, t]))
 
-  const requestRows = requestsQuery.data?.rows ?? []
-  const requestTotal = requestsQuery.data?.total_row_count ?? 0
+  const serverRequestRows = requestsQuery.data?.rows ?? []
+  // `status` is intentionally absent from the strict leave-request query schema;
+  // preserve the screen filter as a local projection of the returned rows.
+  const requestRows = statusFilter === 'all'
+    ? serverRequestRows
+    : serverRequestRows.filter((request) => request.status === statusFilter)
+  const requestTotal = statusFilter === 'all'
+    ? requestsQuery.data?.total_row_count ?? 0
+    : requestRows.length
 
   const balanceRows = balancesQuery.data?.rows ?? []
   const balanceTotal = balancesQuery.data?.total_row_count ?? 0
@@ -386,19 +398,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <PersonPicker
               value={personId}
               selected={picked}
-              onChange={(next) => { setPicked(next); setSelectedPersonId(next?.id ?? null); resetPage() }}
+      onChange={(next) => { setPicked(next); setSelectedPersonId(next?.id ?? null); requestsPage.resetPage(); balancesPage.resetPage() }}
             />
           </Control>
           <Control label="كما في">
             <input
               type="date"
               value={asOf}
-              onChange={(e) => { setAsOf(e.target.value); resetPage() }}
+              onChange={(e) => { setAsOf(e.target.value); requestsPage.resetPage(); balancesPage.resetPage() }}
               className="num text-xs bg-transparent border-0 focus:outline-none text-slate-800"
             />
           </Control>
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'all' | LeaveRequestStatus); resetPage() }}>
+            <ControlSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'all' | LeaveRequestStatus); requestsPage.resetPage() }}>
               <option value="all">الكل</option>
               {(Object.keys(STATUS_LABEL) as LeaveRequestStatus[]).map((s) => (
                 <option key={s} value={s}>
@@ -430,7 +442,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={requestTotal} label="طلب" />
-            <Pager page={page} limit={limit} totalRowCount={requestTotal} onPage={setPage} />
+            <Pager page={requestsPage.page} limit={requestsPage.limit} totalRowCount={requestTotal} onPage={requestsPage.setPage} />
           </div>
         )}
       >
@@ -520,7 +532,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={balanceTotal} label="رصيد" />
-            <Pager page={page} limit={limit} totalRowCount={balanceTotal} onPage={setPage} />
+            <Pager page={balancesPage.page} limit={balancesPage.limit} totalRowCount={balanceTotal} onPage={balancesPage.setPage} />
           </div>
         )}
       >

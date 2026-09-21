@@ -9,13 +9,14 @@ import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Pager } from '../../ui/Pager'
 import { Badge } from '../../ui/Badge'
 import { Stat } from '../../ui/Field'
-import { EMPLOYEES, siteById, PAYSLIPS, INVOICES, USERS, REASON_CODES, seeded, pick } from '@tajwal/seed-data'
+import { EMPLOYEES, siteById, PAYSLIPS, INVOICES, USERS } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import type { ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
+import { useAudit, type AuditEventRow } from '../../api/audit'
 
-// ── Entity picker & synthetic change history — §7.4 audit explorer ────────
+// ── Entity picker & paged audit history — §7.4 audit explorer ─────────────
 
 type EntityType = 'موظف' | 'عقد' | 'يوم دوام' | 'قسيمة' | 'فاتورة' | 'قاعدة'
 const ENTITY_TYPES: { type: EntityType; icon: React.ReactNode }[] = [
@@ -52,22 +53,6 @@ function buildInstances(type: EntityType): EntityInstance[] {
 type Action = 'إنشاء' | 'تعديل' | 'اعتماد' | 'رفض' | 'إقفال' | 'إعادة فتح' | 'تجاوز يدوي' | 'إصدار' | 'تفعيل'
 const ALL_ACTIONS: Action[] = ['إنشاء', 'تعديل', 'اعتماد', 'رفض', 'إقفال', 'إعادة فتح', 'تجاوز يدوي', 'إصدار', 'تفعيل']
 
-const ACTIONS_BY_TYPE: Record<EntityType, Action[]> = {
-  'موظف': ['تعديل', 'تعديل', 'اعتماد'],
-  'عقد': ['تعديل', 'تعديل', 'إقفال'],
-  'يوم دوام': ['تعديل', 'اعتماد', 'رفض', 'تعديل'],
-  'قسيمة': ['تعديل', 'اعتماد', 'إقفال', 'إعادة فتح'],
-  'فاتورة': ['تعديل', 'إصدار', 'تعديل'],
-  'قاعدة': ['تعديل', 'تعديل', 'تفعيل'],
-}
-const FIELDS_BY_TYPE: Record<EntityType, string[]> = {
-  'موظف': ['الحالة', 'القسم', 'رقم الآيبان', 'الجنسية', 'التاغات'],
-  'عقد': ['سعر العقد', 'سعر الفوترة', 'مؤهل للإضافي', 'حالة العقد'],
-  'يوم دوام': ['الساعات', 'نوع اليوم', 'المصدر', 'ملاحظة'],
-  'قسيمة': ['الإجمالي', 'الاستقطاعات', 'الصافي', 'الحالة'],
-  'فاتورة': ['الإجمالي', 'حالة الفاتورة', 'تاريخ الاستحقاق'],
-  'قاعدة': ['المعامل', 'الأولوية', 'النطاق'],
-}
 const TONE_BY_ACTION: Record<Action, 'blue' | 'emerald' | 'red' | 'amber' | 'slate'> = {
   'إنشاء': 'blue', 'تعديل': 'amber', 'اعتماد': 'emerald', 'رفض': 'red', 'إقفال': 'slate',
   'إعادة فتح': 'blue', 'تجاوز يدوي': 'red', 'إصدار': 'blue', 'تفعيل': 'emerald',
@@ -76,60 +61,60 @@ const TONE_BY_ACTION: Record<Action, 'blue' | 'emerald' | 'red' | 'amber' | 'sla
 type FieldDiff = { field: string; before: string; after: string }
 type AuditEvent = { id: string; at: string; actor: string; action: Action; fields: FieldDiff[]; reason: string | null; reasonCode: string | null }
 
-function hashStr(s: string) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h }
-
 /** DS-11 / DS-51 — an audit diff carries amounts, hours, dates and IBANs as raw
  *  strings. Anything containing Latin digits renders monospace + LTR-isolated. */
 const isNumericValue = (v: string) => /\d/.test(v)
 
-function fakeValue(rnd: () => number, field: string): string {
-  if (field.includes('سعر') || field.includes('الإجمالي') || field.includes('الصافي') || field.includes('الاستقطاعات')) return (10 + rnd() * 400).toFixed(3)
-  if (field.includes('ساعات')) return (rnd() * 12).toFixed(1)
-  if (field.includes('حالة') || field === 'الحالة') return pick(rnd, ['نشط', 'معلّق', 'مقفل', 'مسوّدة', 'معتمد'])
-  if (field.includes('القسم')) return pick(rnd, ['الإنتاج', 'الصيانة الميكانيكية', 'المستودعات'])
-  if (field.includes('مؤهل')) return pick(rnd, ['نعم', 'لا'])
-  if (field.includes('الأولوية')) return String(1 + Math.floor(rnd() * 5))
-  if (field.includes('تاريخ')) return `2026-0${1 + Math.floor(rnd() * 8)}-1${Math.floor(rnd() * 9)}`
-  if (field.includes('آيبان')) return `JO${10 + Math.floor(rnd() * 89)}AHLI${1000000000 + Math.floor(rnd() * 899999999)}`
-  return pick(rnd, ['قيمة سابقة', 'قيمة معدَّلة'])
+const ACTION_LABELS: Record<string, Action> = {
+  create: 'إنشاء', created: 'إنشاء', update: 'تعديل', updated: 'تعديل', edit: 'تعديل',
+  approve: 'اعتماد', approved: 'اعتماد', reject: 'رفض', rejected: 'رفض',
+  close: 'إقفال', closed: 'إقفال', reopen: 'إعادة فتح', reopened: 'إعادة فتح',
+  override: 'تجاوز يدوي', apply: 'تفعيل', applied: 'تفعيل', issue: 'إصدار', issued: 'إصدار',
 }
 
-function buildEvents(entity: EntityInstance): AuditEvent[] {
-  const rnd = seeded(hashStr(entity.key) || 1)
-  const actions = ACTIONS_BY_TYPE[entity.type]
-  const fields = FIELDS_BY_TYPE[entity.type]
-  const n = 4 + Math.floor(rnd() * 5)
-  const out: AuditEvent[] = []
-  let month = 1 + Math.floor(rnd() * 5)
-  let day = 1 + Math.floor(rnd() * 20)
-  for (let i = 0; i < n; i++) {
-    month = Math.min(8, month + (rnd() < 0.4 ? 1 : 0))
-    day = day + 1 + Math.floor(rnd() * 5)
-    if (day > 27) day = 1 + Math.floor(rnd() * 10)
-    const action: Action = i === 0 ? 'إنشاء' : pick(rnd, actions)
-    const fCount = action === 'إنشاء' ? 0 : 1 + Math.floor(rnd() * 2)
-    const diffFields: FieldDiff[] = Array.from({ length: fCount }, () => {
-      const f = pick(rnd, fields)
-      return { field: f, before: fakeValue(rnd, f), after: fakeValue(rnd, f) }
-    })
-    const hasReason = action === 'رفض' || action === 'إعادة فتح' || action === 'تجاوز يدوي' || (action === 'تعديل' && rnd() < 0.7) || (action === 'اعتماد' && rnd() < 0.4)
-    const rc = hasReason ? pick(rnd, REASON_CODES) : null
-    out.push({
-      id: `EVT-${entity.key}-${i}`,
-      at: `2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} ${String(6 + Math.floor(rnd() * 12)).padStart(2, '0')}:${String(Math.floor(rnd() * 60)).padStart(2, '0')}`,
-      actor: pick(rnd, USERS).name,
-      action, fields: diffFields,
-      reason: hasReason ? (rc?.label ?? 'سبب موثَّق يدوياً') : null,
-      reasonCode: rc?.code ?? null,
-    })
+const ENTITY_API_TYPES: Record<EntityType, string> = {
+  'موظف': 'person',
+  'عقد': 'employment_contract',
+  'يوم دوام': 'attendance_day',
+  'قسيمة': 'payslip',
+  'فاتورة': 'invoice',
+  'قاعدة': 'rule_set',
+}
+
+function actionLabel(action: string): Action {
+  return ACTION_LABELS[action.toLowerCase()] ?? 'تعديل'
+}
+
+function displayValue(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return '—'
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return JSON.stringify(value)
+}
+
+function fieldDiffs(before: Record<string, unknown> | null, after: Record<string, unknown> | null): FieldDiff[] {
+  const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])
+  return [...keys]
+    .filter((key) => JSON.stringify(before?.[key]) !== JSON.stringify(after?.[key]))
+    .map((field) => ({ field, before: displayValue(before?.[field]), after: displayValue(after?.[field]) }))
+}
+
+function auditEvent(row: AuditEventRow): AuditEvent {
+  return {
+    id: row.id,
+    at: row.at,
+    actor: row.actor_id ?? '—',
+    action: actionLabel(row.action),
+    fields: fieldDiffs(row.before, row.after),
+    reason: row.reason,
+    reasonCode: row.reason_code_id,
   }
-  return out.sort((a, b) => a.at.localeCompare(b.at))
 }
 
 const ALL = 'الكل'
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const { page, limit, setPage, resetPage } = usePage()
+  const auditPage = usePage('audit')
   const [entityType, setEntityType] = useState<EntityType>('موظف')
   const [search, setSearch] = useState('')
   const [selectedKey, setSelectedKey] = useState<string>(EMPLOYEES[0].jobNo)
@@ -143,20 +128,28 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const filteredInstances = instances.filter((i) => !search.trim() || i.label.includes(search.trim()) || i.sub.includes(search.trim()))
   const selectedInstance = instances.find((i) => i.key === selectedKey) ?? instances[0]
 
+  const auditQuery = useAudit({
+    entity_type: ENTITY_API_TYPES[entityType],
+    entity_id: selectedInstance?.key,
+    actor_id: actorFilter === ALL ? undefined : actorFilter,
+    from: dateFrom || undefined,
+    to: dateTo || undefined,
+    page: auditPage.page,
+    limit: auditPage.limit,
+  })
+
   const changeType = (t: EntityType) => {
     setEntityType(t)
     const first = buildInstances(t)[0]
     setSelectedKey(first?.key ?? '')
     setSelectedEventId(null)
-    resetPage()
+    auditPage.resetPage()
   }
-  const selectInstance = (key: string) => { setSelectedKey(key); setSelectedEventId(null); resetPage() }
+  const selectInstance = (key: string) => { setSelectedKey(key); setSelectedEventId(null); auditPage.resetPage() }
 
-  const pagedInstances = filteredInstances.slice((page - 1) * limit, page * limit)
+  const events = (auditQuery.data?.rows ?? []).map(auditEvent)
 
-  const events = selectedInstance ? buildEvents(selectedInstance) : []
   const filteredEvents = events.filter((e) =>
-    (actorFilter === ALL || e.actor === actorFilter) &&
     (actionFilter === ALL || e.action === actionFilter) &&
     (!dateFrom || e.at.slice(0, 10) >= dateFrom) &&
     (!dateTo || e.at.slice(0, 10) <= dateTo),
@@ -190,10 +183,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<History className="w-4 h-4" />}
       toolbar={
         <>
-          <Control label="الفاعل"><ControlSelect value={actorFilter} onChange={(e) => { setActorFilter(e.target.value); resetPage() }}><option value={ALL}>الكل</option>{USERS.map((u) => <option key={u.id} value={u.name}>{u.name}</option>)}</ControlSelect></Control>
-          <Control label="نوع الإجراء"><ControlSelect value={actionFilter} onChange={(e) => { setActionFilter(e.target.value); resetPage() }}><option value={ALL}>كل الإجراءات</option>{ALL_ACTIONS.map((a) => <option key={a}>{a}</option>)}</ControlSelect></Control>
-          <Control label="من"><input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); resetPage() }} className="text-xs bg-transparent border-0 focus:ring-0 p-0" /></Control>
-          <Control label="إلى"><input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); resetPage() }} className="text-xs bg-transparent border-0 focus:ring-0 p-0" /></Control>
+          <Control label="الفاعل"><ControlSelect value={actorFilter} onChange={(e) => { setActorFilter(e.target.value); auditPage.resetPage() }}><option value={ALL}>الكل</option>{USERS.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</ControlSelect></Control>
+          <Control label="نوع الإجراء"><ControlSelect value={actionFilter} onChange={(e) => { setActionFilter(e.target.value); auditPage.resetPage() }}><option value={ALL}>كل الإجراءات</option>{ALL_ACTIONS.map((a) => <option key={a}>{a}</option>)}</ControlSelect></Control>
+          <Control label="من"><input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); auditPage.resetPage() }} className="text-xs bg-transparent border-0 focus:ring-0 p-0" /></Control>
+          <Control label="إلى"><input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); auditPage.resetPage() }} className="text-xs bg-transparent border-0 focus:ring-0 p-0" /></Control>
         </>
       }
     >
@@ -213,11 +206,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
           <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded px-2 py-1.5 shrink-0">
             <Search className="w-3.5 h-3.5 text-slate-400" />
-            <input value={search} onChange={(e) => { setSearch(e.target.value); resetPage() }} placeholder="بحث بالاسم أو الرقم…" className="text-xs flex-1 outline-none" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="بحث بالاسم أو الرقم…" className="text-xs flex-1 outline-none" />
           </div>
-          <Card title={`سجلات — ${entityType}`} bodyClass="p-0 flex-1 min-h-0" className="flex-1 min-h-0 flex flex-col" footer={<div className="flex items-center justify-between gap-2"><RowCount n={filteredInstances.length} label="سجل" /><Pager page={page} limit={limit} totalRowCount={filteredInstances.length} onPage={setPage} /></div>}>
+          <Card title={`سجلات — ${entityType}`} bodyClass="p-0 flex-1 min-h-0" className="flex-1 min-h-0 flex flex-col" footer={<RowCount n={filteredInstances.length} label="سجل" />}>
             <div className="overflow-y-auto h-full divide-y divide-slate-100">
-              {pagedInstances.map((i) => (
+              {filteredInstances.map((i) => (
                 <button key={i.key} onClick={() => selectInstance(i.key)} className={cn('w-full text-right px-2.5 py-2 hover:bg-slate-50 transition', selectedKey === i.key && 'bg-blue-50')}>
                   <div className="text-[11px] font-bold text-slate-800 truncate">{i.label}</div>
                   <div className="text-[10px] text-slate-400 truncate">{i.sub}</div>
@@ -233,7 +226,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             title={selectedInstance ? `الخط الزمني — ${selectedInstance.label}` : 'الخط الزمني'}
             icon={<History className="w-3.5 h-3.5" />} refId="§7.4 · AD-3"
             className="flex-1 min-h-0 flex flex-col" bodyClass="flex-1 min-h-0 overflow-y-auto"
-            footer={<RowCount n={filteredEvents.length} label="حدث ضمن نطاق التصفية" />}
+            footer={(
+              <div className="flex items-center justify-between gap-2">
+                <RowCount n={auditQuery.data?.total_row_count ?? 0} label="حدث ضمن نطاق التصفية" />
+                <Pager
+                  page={auditPage.page}
+                  limit={auditPage.limit}
+                  totalRowCount={auditQuery.data?.total_row_count ?? 0}
+                  onPage={auditPage.setPage}
+                />
+              </div>
+            )}
           >
             {filteredEvents.length === 0 ? (
               <div className="text-[11px] text-slate-400 text-center py-8">لا أحداث ضمن نطاق التصفية الحالي</div>

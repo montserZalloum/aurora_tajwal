@@ -48,8 +48,9 @@ const emptyAddTag = (): AddTagForm => ({ name: '', appliesTo: 'person', descript
 type MembershipModal = { mode: 'add' } | { mode: 'end'; member: TagMembershipRow } | null
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const { page, limit, setPage, resetPage } = usePage()
-  const tagsQuery = useTags({ page, limit })
+  const tagsPage = usePage('tags')
+  const membersPage = usePage('members')
+  const tagsQuery = useTags({ page: tagsPage.page, limit: tagsPage.limit })
   const tags = useMemo(() => tagsQuery.data?.rows ?? [], [tagsQuery.data])
 
   const [selectedId, setSelectedId] = useState<string>()
@@ -57,7 +58,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const selectedTag: TagRow | undefined = tags.find((t) => t.id === effectiveId)
 
   const [asOf, setAsOf] = useState(() => todayIso())
-  const membersQuery = useTagMembers(effectiveId, asOf, { page, limit })
+  const membersQuery = useTagMembers(effectiveId, asOf, { page: membersPage.page, limit: membersPage.limit })
   const members = useMemo(() => membersQuery.data?.rows ?? [], [membersQuery.data])
 
   const createTag = useCreateTag()
@@ -215,7 +216,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             rows={tags}
             rowKey={(t) => t.id}
             selectedKey={effectiveId}
-            onRowClick={(t) => { setSelectedId(t.id); resetPage() }}
+            onRowClick={(t) => { setSelectedId(t.id); membersPage.resetPage() }}
             totals={tagsQuery.data?.totals}
             totalRowCount={tagsQuery.data?.total_row_count}
             countLabel="تاغ"
@@ -224,7 +225,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           />
           <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-2.5 py-2">
             <RowCount n={tagsQuery.data?.total_row_count ?? 0} label="تاغ" />
-            <Pager page={page} limit={limit} totalRowCount={tagsQuery.data?.total_row_count ?? 0} onPage={setPage} />
+            <Pager page={tagsPage.page} limit={tagsPage.limit} totalRowCount={tagsQuery.data?.total_row_count ?? 0} onPage={tagsPage.setPage} />
           </div>
         </Card>
 
@@ -237,7 +238,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           actions={
             <div className="flex items-center gap-2">
               <Field label="كما في تاريخ" className="mb-0">
-                <Input aria-label="كما في تاريخ" type="date" value={asOf} onChange={(e) => { setAsOf(e.target.value); resetPage() }} className="w-36" />
+                <Input aria-label="كما في تاريخ" type="date" value={asOf} onChange={(e) => { setAsOf(e.target.value); membersPage.resetPage() }} className="w-36" />
               </Field>
               <Button variant="secondary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openAddMembership} disabled={!selectedTag}>إضافة عضوية</Button>
             </div>
@@ -251,10 +252,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <span className="flex items-center gap-2">
                 <RowCount n={membersQuery.data?.total_row_count ?? 0} label="عضو" />
                 <Pager
-                  page={page}
-                  limit={limit}
+                  page={membersPage.page}
+                  limit={membersPage.limit}
                   totalRowCount={membersQuery.data?.total_row_count ?? 0}
-                  onPage={setPage}
+                  onPage={membersPage.setPage}
                 />
               </span>
             </div>

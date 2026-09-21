@@ -23,10 +23,10 @@ export type SiteProfileRow = {
 export const SITE_PROFILES_KEY = ['site-profiles', 'list'] as const
 
 export function useSiteProfiles(
-  params: PageParams = { page: 1, limit: 50 },
+  params: PageParams = OPTION_PAGE,
 ): UseQueryResult<ListResponse<SiteProfileRow, SiteProfileListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const request = params === undefined ? OPTION_PAGE : params
+  const request = params
   const result = useQuery(
     {
       queryKey: [...SITE_PROFILES_KEY, request],

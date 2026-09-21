@@ -1,15 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { fixtureId, seedDraftRuleSet, seedReasonCode, seedTemplates } from '../../fixtures/p0/index.js'
+import { fixtureId, seedDraftRuleSet, seedReasonCode, seedTemplates, seedUser } from '../../fixtures/p0/index.js'
 import {
   seedContractFixture,
   seedDisbursementFixture,
   seedDocumentFixture,
+  seedExternalRepFixture,
   seedIdentifierFixture,
   seedLookupsFixture,
   seedOrgFixture,
   seedPersonFixture,
   seedTagFixture,
 } from '../../fixtures/p1/index.js'
+import { seedDelegationFixture } from '../../fixtures/p6/delegations.js'
+import { seedDepartmentFixture } from '../../fixtures/p2/index.js'
+import { seedSiteProfiles } from '../../../db/seed/site-profiles.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { expectPagedList } from '../../support/paging.js'
@@ -18,14 +22,23 @@ import { expectPagedList } from '../../support/paging.js'
  * Lane 2 HTTP gate — pagination-contract.md §1–§3 and §8 for the API-kernel rows in
  * pagination-inventory.md Part 1. The fixtures create the rows being listed; the route
  * under test owns the page union, deterministic order, full count, totals, and 422 edges.
+ * Totals are value-pinned from this test's fixture: `seedUser`/`seedExternalRepFixture`
+ * create the IAM state mix, `seedDelegationFixture` creates two open plus one revoked
+ * delegation, `seedLookupsFixture` plus the archived `BANKGATE/3` row create one used,
+ * one live-unused and one archived bank, `EMPGATE/1..3` and `IDGATE/1..3` create the
+ * contract/identifier mixes, `SETGATE/1..3` create three pending rule sets, the seeded
+ * site profiles create four originals, and `TAGG/1..3` create the contract/person mix.
  */
 describe('lane 2 · API kernel paged lists', () => {
   let app!: TestApp
   let agent!: Awaited<ReturnType<TestApp['asStaff']>>['agent']
+  let staffId!: string
 
   beforeEach(async () => {
     app = await createTestApp()
-    agent = (await app.asStaff()).agent
+    const staff = await app.asStaff()
+    agent = staff.agent
+    staffId = staff.userAccountId
   })
 
   afterEach(async () => {
@@ -45,13 +58,104 @@ describe('lane 2 · API kernel paged lists', () => {
       gradeId: lookups.gradeIds[0],
     })
     await seedIdentifierFixture({ personId: person.id, id: fixtureId('IDGATE', 1), n: 7 })
+    await seedIdentifierFixture({
+      personId: person.id,
+      id: fixtureId('IDGATE', 2),
+      kind: 'biotime_id',
+      value: 'BT-GATE-2',
+      scopeDeviceSerial: null,
+    })
+    await seedIdentifierFixture({
+      personId: person.id,
+      id: fixtureId('IDGATE', 3),
+      kind: 'national_id',
+      value: 'NID-GATE-3',
+      scopeDeviceSerial: null,
+      validTo: '2026-01-01',
+    })
     await seedDisbursementFixture({ personId: person.id, id: fixtureId('DSBGATE', 1), bankId: lookups.bankIds[0] })
     await seedDocumentFixture({ personId: person.id, id: fixtureId('DOCGATE', 1) })
     const tag = await seedTagFixture({ subjectRef: contract.id, subjectKind: 'contract' })
+    await seedTagFixture({ n: 2, code: 'TAG-GATE-PERSON', appliesTo: ['person'] })
+    await seedTagFixture({ n: 3, code: 'TAG-GATE-BOTH', appliesTo: ['contract', 'person'] })
     const mergeStatus = await seedReasonCode({ domain: 'merge', code: 'GATE' })
     expect(mergeStatus).toBeTypeOf('string')
     await seedTemplates()
     const ruleSet = await seedDraftRuleSet({ id: fixtureId('SETGATE', 1), name: 'gate set' })
+    await seedDraftRuleSet({ id: fixtureId('SETGATE', 2), name: 'gate set 2' })
+    const thirdRuleSet = await seedDraftRuleSet({ id: fixtureId('SETGATE', 3), name: 'gate set 3' })
+    await ownerPool().query(`UPDATE rule_set SET status = 'dry_run_ready' WHERE id = $1`, [thirdRuleSet.id])
+
+    await seedContractFixture({
+      id: fixtureId('EMPGATE', 2),
+      personId: person.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[0],
+      gradeId: lookups.gradeIds[0],
+      status: 'suspended',
+    })
+    await seedContractFixture({
+      id: fixtureId('EMPGATE', 3),
+      personId: person.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[0],
+      gradeId: lookups.gradeIds[0],
+      status: 'ended',
+    })
+
+    await ownerPool().query(
+      `INSERT INTO bank (id, code, name_ar, name_en, swift)
+       VALUES ($1, 'GATE-ARCHIVED', 'بنك مؤرشف', 'Archived bank', 'GATEJOAX')`,
+      [fixtureId('BANKGATE', 3)],
+    )
+    await ownerPool().query(`UPDATE bank SET archived_at = now() WHERE id = $1`, [fixtureId('BANKGATE', 3)])
+
+    const staffActive = await seedUser({
+      id: fixtureId('USERGATE', 2),
+      login: 'gate-active-staff',
+      realm: 'staff',
+      status: 'active',
+    })
+    const staffSuspended = await seedUser({
+      id: fixtureId('USERGATE', 3),
+      login: 'gate-suspended-staff',
+      realm: 'staff',
+      status: 'suspended',
+    })
+    await seedDelegationFixture({
+      n: 1,
+      from: staffId,
+      to: staffActive.id,
+      scopeRef: org.siteId,
+      fromDate: '2020-01-01',
+      toDate: '2030-12-31',
+    })
+    await seedDelegationFixture({
+      n: 2,
+      from: staffActive.id,
+      to: staffId,
+      scopeRef: org.siteId,
+      fromDate: '2020-01-01',
+      toDate: '2030-12-31',
+    })
+    await seedDelegationFixture({
+      n: 3,
+      from: staffId,
+      to: staffSuspended.id,
+      scopeRef: org.siteId,
+      fromDate: '2020-01-01',
+      toDate: '2030-12-31',
+      revokedAt: '2026-01-01T00:00:00Z',
+      revokedBy: staffId,
+      revokedReason: 'gate fixture revoked delegation',
+    })
+    await seedExternalRepFixture({ n: 1, clientId: org.clientId, reverifyIntervalDays: 10 })
+    await seedExternalRepFixture({ n: 2, clientId: org.clientId, verified: false })
+    const repSuspended = await seedExternalRepFixture({ n: 3, clientId: org.clientId })
+    await ownerPool().query(`UPDATE user_account SET status = 'suspended' WHERE id = $1`, [repSuspended.userAccountId])
+    await seedSiteProfiles()
 
     await expectPagedList(agent, '/api/audit', {
       orderKey: 'id',
@@ -69,14 +173,17 @@ describe('lane 2 · API kernel paged lists', () => {
     await expectPagedList(agent, '/api/delegations', {
       orderKey: 'id',
       totalsKeys: ['open_count'],
+      totalsValues: { open_count: 2 },
     })
     await expectPagedList(agent, '/api/users', {
       orderKey: 'id',
       totalsKeys: ['active_count', 'suspended_count', 'external_count'],
+      totalsValues: { active_count: 3, suspended_count: 2, external_count: 3 },
     })
     await expectPagedList(agent, '/api/users/external', {
       orderKey: 'user_account_id',
       totalsKeys: ['active_count', 'suspended_count', 'invited_count', 'due_soon_count'],
+      totalsValues: { active_count: 1, suspended_count: 1, invited_count: 1, due_soon_count: 1 },
     })
     await expectPagedList(agent, '/api/roles', {
       orderKey: 'id',
@@ -90,6 +197,7 @@ describe('lane 2 · API kernel paged lists', () => {
     await expectPagedList(agent, `/api/persons/${person.id}/contracts`, {
       orderKey: 'id',
       totalsKeys: ['active_count'],
+      totalsValues: { active_count: 1 },
     })
     await expectPagedList(
       agent,
@@ -123,11 +231,13 @@ describe('lane 2 · API kernel paged lists', () => {
     await expectPagedList(agent, `/api/persons/${person.id}/identifiers`, {
       orderKey: 'id',
       totalsKeys: ['live_count'],
+      totalsValues: { live_count: 3 },
     })
 
     await expectPagedList(agent, '/api/rule-sets', {
       orderKey: 'id',
       totalsKeys: ['pending_count'],
+      totalsValues: { pending_count: 3 },
     })
     await expectPagedList(agent, '/api/rule-templates', {
       orderKey: 'id',
@@ -136,10 +246,12 @@ describe('lane 2 · API kernel paged lists', () => {
     await expectPagedList(agent, '/api/site-profiles', {
       orderKey: 'id',
       totalsKeys: ['original_count', 'cloned_count'],
+      totalsValues: { original_count: 4, cloned_count: 0 },
     })
     await expectPagedList(agent, '/api/tags', {
       orderKey: 'id',
       totalsKeys: ['contract_tag_count', 'person_tag_count'],
+      totalsValues: { contract_tag_count: 2, person_tag_count: 2 },
     })
     await expectPagedList(agent, `/api/tags/${tag.tagId}/members`, {
       orderKey: 'id',
@@ -170,10 +282,14 @@ describe('lane 2 · API kernel paged lists', () => {
   it('pages lookup and org lists with their registered totals', async () => {
     const org = await seedOrgFixture()
     const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+    const extraDepartment = await seedDepartmentFixture({ n: 3, siteId: org.siteId })
+    await ownerPool().query('UPDATE department SET outside_base_contract = true WHERE id = $1', [extraDepartment.id])
 
     await expectPagedList(agent, '/api/lookups/banks', {
+      query: { include_archived: 'true' },
       orderKey: 'id',
       totalsKeys: ['archived_count', 'unreferenced_count'],
+      totalsValues: { archived_count: 1, unreferenced_count: 2 },
     })
     await expectPagedList(agent, '/api/job-titles', {
       orderKey: 'id',
@@ -202,10 +318,12 @@ describe('lane 2 · API kernel paged lists', () => {
     await expectPagedList(agent, '/api/departments', {
       orderKey: 'id',
       totalsKeys: ['outside_base_contract_count'],
+      totalsValues: { outside_base_contract_count: 1 },
     })
     await expectPagedList(agent, `/api/sites/${org.siteId}/departments`, {
       orderKey: 'id',
       totalsKeys: ['outside_base_contract_count'],
+      totalsValues: { outside_base_contract_count: 1 },
     })
     await expectPagedList(agent, '/api/price-lists', {
       query: { contract: org.commercialContractId },
@@ -217,6 +335,7 @@ describe('lane 2 · API kernel paged lists', () => {
       // surrogate row id; the fixture has one row per hour class for this assertion.
       orderKey: 'hour_class',
       totalsKeys: ['inversion_count'],
+      totalsValues: { inversion_count: 0 },
     })
     await expectPagedList(agent, '/api/sites', {
       orderKey: 'id',

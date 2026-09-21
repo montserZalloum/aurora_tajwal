@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -16,7 +17,7 @@ import type {
   RejectResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
 
 /**
  * Hooks over the client portal's departments/sheet reads (C-1/C-2, spec §2.10) and the
@@ -52,8 +53,8 @@ const KEYS = {
   departments: () => ['portal', 'client-departments', OPTION_PAGE.page, OPTION_PAGE.limit] as const,
   sheet: (kind: ClientSheetKind, departmentId: string | undefined, dateOrPeriod: string | undefined) =>
     ['portal', 'client-sheet', kind, departmentId ?? null, dateOrPeriod ?? null] as const,
-  history: (subjectKind: string, subjectRef: string | undefined) =>
-    ['portal', 'history', subjectKind, subjectRef ?? null] as const,
+  history: (subjectKind: string, subjectRef: string | undefined, page: PageParams) =>
+    ['portal', 'history', subjectKind, subjectRef ?? null, page.page, page.limit] as const,
   /** The prefix every read in this module shares — a write invalidates them together,
    *  which is what makes a batch/act/reject re-read the sheet it just changed. */
   all: () => ['portal'] as const,
@@ -177,14 +178,17 @@ export function useReject(): UseMutationResult<
 export function useHistory(
   subjectKind: string,
   subjectRef: string | undefined,
-): UseQueryResult<HistoryResponse, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<HistoryResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<HistoryResponse, ApiError>(
     {
-      queryKey: KEYS.history(subjectKind, subjectRef),
-      queryFn: () => api.get<HistoryResponse>(`/approvals/${subjectKind}/${subjectRef}/history`),
+      queryKey: KEYS.history(subjectKind, subjectRef, page),
+      queryFn: () => api.get<HistoryResponse>(`/approvals/${subjectKind}/${subjectRef}/history${qs({}, page)}`),
       enabled: hasProvider && !!subjectRef,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }

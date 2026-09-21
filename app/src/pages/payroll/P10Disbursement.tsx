@@ -104,7 +104,8 @@ function baseChannelData(row: PaymentInstructionRow): Record<string, string> {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const { page, limit, setPage, resetPage } = usePage()
+  const instructionsPage = usePage('instructions')
+  const heldPage = usePage('held')
   const [active, setActive] = useState<PaymentChannel>(PAYMENT_CHANNELS[0])
   const [scope, setScope] = useState(SCOPE_OPTIONS[0])
   const [editorOpen, setEditorOpen] = useState(false)
@@ -118,9 +119,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [generated, setGenerated] = useState<CreatePaymentFileResponse | null>(null)
 
   const activeChannel = active
-  const instructionsQuery = usePaymentInstructions({ scope, channel: activeChannel, page, limit })
+  const instructionsQuery = usePaymentInstructions({ scope, channel: activeChannel, page: instructionsPage.page, limit: instructionsPage.limit })
   const channelTotalsQuery = usePaymentInstructions({ scope, page: 1, limit: 1 })
-  const heldQuery = useHeldPayments({ scope, channel: activeChannel, page, limit })
+  const heldQuery = useHeldPayments({ scope, channel: activeChannel, page: heldPage.page, limit: heldPage.limit })
   // P5-FIX-17: the hold/recall reasons are the payroll domain's RC-P01/RC-P06 (the seed
   // registers no `disbursement` domain, so the dialog listed nothing and every hold was 422).
   const reasonCodesQuery = useReasonCodes('payroll')
@@ -326,7 +327,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="نطاق الملف">
-            <ControlSelect value={scope} onChange={(e) => { setScope(e.target.value); resetPage() }}>
+            <ControlSelect value={scope} onChange={(e) => { setScope(e.target.value); instructionsPage.resetPage(); heldPage.resetPage() }}>
               {SCOPE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
             </ControlSelect>
           </Control>
@@ -487,7 +488,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={heldRowCount} label="تعليمة موقوفة" />
-            <Pager page={page} limit={limit} totalRowCount={heldRowCount} onPage={setPage} />
+            <Pager page={heldPage.page} limit={heldPage.limit} totalRowCount={heldRowCount} onPage={heldPage.setPage} />
           </div>
         )}
       >
@@ -503,7 +504,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       </Card>
 
-      <Tabs className="shrink-0" tabs={tabs} active={activeChannel} onChange={(id) => { setActive(id as PaymentChannel); resetPage() }} />
+      <Tabs className="shrink-0" tabs={tabs} active={activeChannel} onChange={(id) => { setActive(id as PaymentChannel); instructionsPage.resetPage(); heldPage.resetPage() }} />
 
       <Card
         className="shrink-0"
@@ -573,7 +574,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
         <div className="flex items-center justify-between gap-3 mt-1">
           <RowCount n={totalRowCount} label="تعليمة في النطاق" />
-          <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+          <Pager page={instructionsPage.page} limit={instructionsPage.limit} totalRowCount={totalRowCount} onPage={instructionsPage.setPage} />
         </div>
       </Card>
     </Page>

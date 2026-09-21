@@ -111,17 +111,21 @@ const KEYS = {
  */
 export function useUsers(
   params?: UsersQueryParams,
-): UseQueryResult<ListResponse<UserRow, UserListTotals>, ApiError> {
+): UseQueryResult<ListResponse<UserRow, UserListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = params?.page !== undefined || params?.limit !== undefined
   const request = {
-    page: params?.page ?? 1,
-    limit: params?.limit ?? 50,
+    page: paged ? params?.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params?.limit ?? 50 : OPTION_PAGE.limit,
     realm: params?.realm,
     status: params?.status,
     q: params?.q,
   }
-  const query = qs({ realm: request.realm, status: request.status, q: request.q }, request)
-  return useQuery(
+  // `q` is a page-local search field. `usersQuerySchema` accepts only realm/status;
+  // keeping it in the query key lets A-13 invalidate its local projection without
+  // turning it into a strict-schema 422.
+  const query = qs({ realm: request.realm, status: request.status }, request)
+  const result = useQuery<ListResponse<UserRow, UserListTotals>, ApiError>(
     {
       queryKey: KEYS.usersList(request),
       queryFn: () => api.get<ListResponse<UserRow, UserListTotals>>(`/users${query}`),
@@ -130,6 +134,7 @@ export function useUsers(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -164,10 +169,10 @@ export function useRoles(
  */
 export function useFieldVisibility(
   roleId: string | undefined,
-  params: PageParams = { page: 1, limit: 50 },
-): UseQueryResult<ListResponse<FieldVisibilityRow>, ApiError> {
+  params: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<FieldVisibilityRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<FieldVisibilityRow>, ApiError>(
     {
       queryKey: KEYS.fieldVisibility(roleId, params),
       queryFn: () =>
@@ -177,6 +182,7 @@ export function useFieldVisibility(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -186,29 +192,32 @@ export function useFieldVisibility(
  */
 export function useExternalUsers(
   clientIdOrParams?: string | ExternalUsersQueryParams,
-): UseQueryResult<ListResponse<ExternalRepRow, ExternalUserListTotals>, ApiError> {
+): UseQueryResult<ListResponse<ExternalRepRow, ExternalUserListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const params: ExternalUsersQueryParams =
     typeof clientIdOrParams === 'string' ? { client: clientIdOrParams } : clientIdOrParams ?? {}
+  const paged = params.page !== undefined || params.limit !== undefined
   const request = {
-    page: params.page ?? 1,
-    limit: params.limit ?? 50,
+    page: paged ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params.limit ?? 50 : OPTION_PAGE.limit,
     client: params.client,
     status: params.status,
     q: params.q,
   }
-  return useQuery(
+  const result = useQuery<ListResponse<ExternalRepRow, ExternalUserListTotals>, ApiError>(
     {
       queryKey: KEYS.external(request),
       queryFn: () =>
         api.get<ListResponse<ExternalRepRow, ExternalUserListTotals>>(
-          `/users/external${qs({ client: request.client, status: request.status, q: request.q }, request)}`,
+          // `/users/external` is strict on `client` only; status/q stay local to A-18.
+          `/users/external${qs({ client: request.client }, request)}`,
         ),
       enabled: hasProvider,
       placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -222,10 +231,15 @@ export function useDelegations(opts?: {
   enabled?: boolean
   page?: number
   limit?: number
-}): UseQueryResult<ListResponse<DelegationRow, DelegationListTotals>, ApiError> {
+}): UseQueryResult<ListResponse<DelegationRow, DelegationListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const request = { scope: opts?.scope, page: opts?.page ?? 1, limit: opts?.limit ?? 50 }
-  return useQuery(
+  const paged = opts?.page !== undefined || opts?.limit !== undefined
+  const request = {
+    scope: opts?.scope,
+    page: paged ? opts?.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? opts?.limit ?? 50 : OPTION_PAGE.limit,
+  }
+  const result = useQuery<ListResponse<DelegationRow, DelegationListTotals>, ApiError>(
     {
       queryKey: KEYS.delegations(request),
       queryFn: () =>
@@ -237,6 +251,7 @@ export function useDelegations(opts?: {
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**

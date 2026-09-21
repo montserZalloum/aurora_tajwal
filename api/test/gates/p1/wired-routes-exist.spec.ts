@@ -62,7 +62,18 @@ type Call = { method: string; path: string; file: string }
  * segment (a query string, say) keeps the rest and is cut at the first `?`.
  */
 function normalise(raw: string): string {
-  const withoutQuery = raw.split('?')[0] ?? raw
+  let withoutQuery = raw.split('?')[0] ?? raw
+
+  // API hooks append query strings through these template interpolations. The
+  // call matcher intentionally stops at nested template literals, so remove
+  // the query interpolation before converting path parameters to :x. This
+  // keeps `/people/${id}${qs({...}, page)}` as `/people/:x` rather than
+  // inventing a route segment from the query builder's source.
+  const queryInterpolation = withoutQuery.search(/\$\{\s*(?:qs|pageParams|query|queryString|search)\b/)
+  if (queryInterpolation >= 0) {
+    withoutQuery = withoutQuery.slice(0, queryInterpolation)
+  }
+
   return withoutQuery
     // An interpolation the CALL regex cut open at a NESTED backtick — `/devices${query ?
     // `?${query}` : ''}` reaches here as `/devices${query ` — is a query-string tail, not a

@@ -136,6 +136,7 @@ const SICK_TIERS_BASE: LeaveTierRow[] = [
 const TYPES_RESPONSE: LeaveTypesResponse = {
   rows: [ANNUAL, SICK],
   total_row_count: 2,
+  totals: {},
 }
 
 function typeResponse(rows: LeaveTypeRow[] = [ANNUAL, SICK], tiers = SICK_TIERS_BASE): LeaveTypeResponse {
@@ -274,7 +275,7 @@ async function awaitTypes() {
     await waitFor(
       () =>
         expect(
-          callsTo('GET', /^\/api\/leave-types(?:\?q=[^&]*&|\?)page=1&limit=50$/).length,
+          callsTo('GET', /^\/api\/leave-types\?page=1&limit=500$/).length,
           'A-7 sent no paged request to GET /api/leave-types — the table is still `LEAVE_TYPES` from app/src/data',
         ).toBeGreaterThan(0),
       { timeout: 1200 },
@@ -331,11 +332,11 @@ describe('A-7 renders the served leave types, not the prototype catalogue', () =
 
     await waitFor(() =>
       expect(
-        callsTo('GET', /^\/api\/leave-types(?:\?q=[^&]*&|\?)page=1&limit=50$/).length,
+        callsTo('GET', /^\/api\/leave-types\?page=1&limit=500$/).length,
         'A-7 sent no paged request to GET /api/leave-types — the table is still `LEAVE_TYPES` from app/src/data',
       ).toBeGreaterThan(0),
     )
-    expect(callsTo('GET', /^\/api\/leave-types(?:\?q=[^&]*&|\?)page=1&limit=50$/)[0]?.url).toBe('/api/leave-types?page=1&limit=50')
+    expect(callsTo('GET', /^\/api\/leave-types\?page=1&limit=500$/)[0]?.url).toBe('/api/leave-types?page=1&limit=500')
     await waitFor(() =>
       expect(screen.getAllByText(ANNUAL_NAME).length, 'the served annual type is not drawn').toBeGreaterThan(0),
     )

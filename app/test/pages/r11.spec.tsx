@@ -1092,7 +1092,7 @@ describe('the row names both sides and the flip that wrote it', () => {
     ).not.toContain(PROTOTYPE_FOURTH_RULE)
   })
 
-  it('filters by rule on the server and resets the page', async () => {
+  it('filters by rule locally because the strict endpoint schema has no rule key', async () => {
     serveSeededState()
     mount()
     await awaitRead()
@@ -1109,7 +1109,8 @@ describe('the row names both sides and the flip that wrote it', () => {
     expect(rowText(rowFor(DOUBLE_SHIFT))).toMatch(/مضاعفة/)
 
     const filteredCall = callsTo('GET', /^\/api\/transition-days$/).at(-1)
-    expect(filteredCall?.query.get('rule')).toBe('double_shift')
+    expect(filteredCall?.query.get('rule')).toBeNull()
+    expect(filteredCall?.query.get('period')).toBe('2026-06')
     expect(filteredCall?.query.get('page')).toBe('1')
     expect(filteredCall?.query.get('limit')).toBe('50')
   })

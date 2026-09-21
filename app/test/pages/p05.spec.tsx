@@ -103,7 +103,7 @@ const SICK_TYPE: LeaveTypeRow = {
   created_at: LEDGER,
 }
 
-const TYPES: LeaveTypesResponse = { rows: [SICK_TYPE], total_row_count: 1 }
+const TYPES: LeaveTypesResponse = { rows: [SICK_TYPE], total_row_count: 1, totals: {} }
 
 const BALANCE: LeaveBalanceRow = {
   id: '01LEAVEBALANCE0000P05BAL1',
@@ -122,7 +122,7 @@ const BALANCE: LeaveBalanceRow = {
   created_at: LEDGER,
 }
 
-const BALANCES: LeaveBalancesResponse = { rows: [BALANCE], total_row_count: 1 }
+const BALANCES: LeaveBalancesResponse = { rows: [BALANCE], total_row_count: 1, totals: {} }
 
 /** The 20-day sick request, `requested`, capped at balance — gate §3.4's subject. */
 const REQUEST: LeaveRequestRow = {

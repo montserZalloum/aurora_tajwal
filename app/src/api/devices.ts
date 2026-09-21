@@ -9,6 +9,7 @@ import type {
   CreateDeviceInput,
   DeviceConnection,
   DeviceHealthResponse,
+  DeviceHealthQuery,
   DeviceHealthListTotals,
   DeviceListResponse,
   DevicePullRow,
@@ -47,7 +48,7 @@ export type DeviceHealthParams = {
   page?: number
   limit?: number
   site?: string
-  status?: string
+  status?: DeviceHealthQuery['status']
   breachingOnly?: boolean
 }
 export type DeviceHealthListResponse = Omit<DeviceHealthResponse, 'totals'> & {
@@ -107,11 +108,12 @@ export function useDevices(
  */
 export function useDeviceHealth(
   params: DeviceHealthParams = {},
-): UseQueryResult<DeviceHealthListResponse, ApiError> {
+): UseQueryResult<DeviceHealthListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = params.page !== undefined || params.limit !== undefined
   const request = {
-    page: params.page ?? 1,
-    limit: params.limit ?? 50,
+    page: paged ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params.limit ?? 50 : OPTION_PAGE.limit,
     site: params.site,
     status: params.status,
     breachingOnly: params.breachingOnly,
@@ -124,7 +126,7 @@ export function useDeviceHealth(
     },
     { page: request.page, limit: request.limit },
   )
-  return useQuery<DeviceHealthListResponse, ApiError>(
+  const queryResult = useQuery<DeviceHealthListResponse, ApiError>(
     {
       queryKey: KEYS.health(request),
       queryFn: () => api.get<DeviceHealthListResponse>(`/devices/health${query}`),
@@ -133,6 +135,7 @@ export function useDeviceHealth(
     },
     client,
   )
+  return { ...queryResult, truncated: truncatedOf(queryResult.data) }
 }
 
 /**

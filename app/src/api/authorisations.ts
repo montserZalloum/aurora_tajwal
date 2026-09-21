@@ -16,7 +16,7 @@ import {
   type UnauthorisedOvertimeListResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient, type PageParams } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
 
 /**
  * Hooks over `operations/attendance`'s overtime-authorisation endpoints — A-17
@@ -81,16 +81,16 @@ export type OvertimeAuthorizationParams = PageParams & {
  */
 export function useOvertimeAuthorizations(
   params: Partial<OvertimeAuthorizationParams> = {},
-): UseQueryResult<OvertimeAuthorizationListResponse, ApiError> {
+): UseQueryResult<OvertimeAuthorizationListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const request: OvertimeAuthorizationParams = {
-    page: params.page ?? 1,
-    limit: params.limit ?? 50,
+    page: params.page !== undefined || params.limit !== undefined ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: params.page !== undefined || params.limit !== undefined ? params.limit ?? 50 : OPTION_PAGE.limit,
     site: params.site,
     scopeKind: params.scopeKind,
     status: params.status,
   }
-  return useQuery(
+  const result = useQuery<OvertimeAuthorizationListResponse, ApiError>(
     {
       queryKey: KEYS.list(request),
       queryFn: () =>
@@ -105,6 +105,7 @@ export function useOvertimeAuthorizations(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the outstanding list (phase 3 legitimately answers zero) ─────────────────
@@ -120,10 +121,13 @@ export function useOvertimeAuthorizations(
 export function useUnauthorisedOvertime(
   period: string,
   params: Partial<PageParams> = {},
-): UseQueryResult<UnauthorisedOvertimeListResponse, ApiError> {
+): UseQueryResult<UnauthorisedOvertimeListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const request: PageParams = { page: params.page ?? 1, limit: params.limit ?? 50 }
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const request: PageParams = paged
+    ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<UnauthorisedOvertimeListResponse, ApiError>(
     {
       queryKey: KEYS.unauthorised(period, request),
       queryFn: () => api.get<UnauthorisedOvertimeListResponse>(`/overtime/unauthorised${qs({ period }, request)}`),
@@ -132,6 +136,7 @@ export function useUnauthorisedOvertime(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the writes ───────────────────────────────────────────────────────────────

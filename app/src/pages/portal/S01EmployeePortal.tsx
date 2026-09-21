@@ -401,8 +401,8 @@ function SlipTab({ period, onPeriod }: { period: string; onPeriod: (p: string) =
 
 // ── رصيد سلفتي ───────────────────────────────────────────────────────────────
 function AdvanceTab() {
-  const { page, limit, setPage } = usePage()
-  const advancesQuery = useMyAdvances({ page, limit })
+  const pageState = usePage('advances')
+  const advancesQuery = useMyAdvances({ page: pageState.page, limit: pageState.limit })
   const submitAdvance = useSubmitAdvanceRequest()
   const [requesting, setRequesting] = useState(false)
 
@@ -423,7 +423,7 @@ function AdvanceTab() {
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={data?.total_row_count ?? 0} label="سلفة" />
-            <Pager page={page} limit={limit} totalRowCount={data?.total_row_count ?? 0} onPage={setPage} />
+            <Pager page={pageState.page} limit={pageState.limit} totalRowCount={data?.total_row_count ?? 0} onPage={pageState.setPage} />
           </div>
         )}
       >
@@ -517,8 +517,8 @@ function AdvanceRequestModal({
 
 // ── طلب إجازة ────────────────────────────────────────────────────────────────
 function LeaveTab({ contractId }: { contractId: string | null }) {
-  const { page, limit, setPage } = usePage()
-  const balancesQuery = useMyLeaveBalances({ page, limit })
+  const pageState = usePage('leave_balances')
+  const balancesQuery = useMyLeaveBalances({ page: pageState.page, limit: pageState.limit })
   const submitLeave = useSubmitLeaveRequest()
   const data = balancesQuery.data
   const rows = data?.rows ?? []
@@ -528,7 +528,7 @@ function LeaveTab({ contractId }: { contractId: string | null }) {
       <Card title="أرصدة الإجازات" refId="A-7" footer={(
         <div className="flex items-center justify-between gap-3">
           <RowCount n={data?.total_row_count ?? 0} label="رصيد" />
-          <Pager page={page} limit={limit} totalRowCount={data?.total_row_count ?? 0} onPage={setPage} />
+          <Pager page={pageState.page} limit={pageState.limit} totalRowCount={data?.total_row_count ?? 0} onPage={pageState.setPage} />
         </div>
       )}>
         {balancesQuery.isError ? (

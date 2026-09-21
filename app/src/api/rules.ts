@@ -206,16 +206,17 @@ const KEYS = {
 
 export function useRuleSets(
   params?: RuleSetListParams,
-): UseQueryResult<ListResponse<RuleSetListRow, RuleSetListTotals>, ApiError> {
+): UseQueryResult<ListResponse<RuleSetListRow, RuleSetListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = params?.page !== undefined || params?.limit !== undefined
   const request = {
-    page: params?.page ?? 1,
-    limit: params?.limit ?? 50,
+    page: paged ? params?.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params?.limit ?? 50 : OPTION_PAGE.limit,
     status: params?.status,
     kind: params?.kind,
   }
   const query = qs({ status: request.status, kind: request.kind }, request)
-  return useQuery(
+  const result = useQuery<ListResponse<RuleSetListRow, RuleSetListTotals>, ApiError>(
     {
       queryKey: KEYS.ruleSets(request),
       queryFn: () => api.get<ListResponse<RuleSetListRow, RuleSetListTotals>>(`/rule-sets${query}`),
@@ -224,6 +225,7 @@ export function useRuleSets(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 export function useRuleSet(
@@ -231,11 +233,14 @@ export function useRuleSet(
   params?: RuleSetDetailParams,
 ): UseQueryResult<RuleSetDetail, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ order: params?.order })
+  // `/rule-sets/:id` is an exempt detail route with no query schema. The bounded
+  // sibling ordering belongs to the editor, so an order hint must never cross the
+  // wire and become an unknown-key 422.
+  void params
   return useQuery(
     {
-      queryKey: KEYS.ruleSet(id, params),
-      queryFn: () => api.get<RuleSetDetail>(`/rule-sets/${id}${query}`),
+      queryKey: KEYS.ruleSet(id),
+      queryFn: () => api.get<RuleSetDetail>(`/rule-sets/${id}`),
       enabled: hasProvider && !!id,
     },
     client,

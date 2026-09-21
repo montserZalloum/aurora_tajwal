@@ -17,7 +17,7 @@ import type {
   SubmitLeaveRequestInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
 
 /**
@@ -123,9 +123,9 @@ export function useMyPayslip(
 }
 
 /** `GET /portal/me/advances` — the caller's own advance rows (`advanceRowSchema`, unchanged). */
-export function useMyAdvances(page: PageParams = { page: 1, limit: 50 }): UseQueryResult<MyAdvancesResponse, ApiError> {
+export function useMyAdvances(page: PageParams = OPTION_PAGE): UseQueryResult<MyAdvancesResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<MyAdvancesResponse, ApiError>(
     {
       queryKey: KEYS.advances(page),
       queryFn: () => api.get<MyAdvancesResponse>(`/portal/me/advances${qs({}, page)}`),
@@ -134,13 +134,14 @@ export function useMyAdvances(page: PageParams = { page: 1, limit: 50 }): UseQue
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /** `GET /portal/me/leave-balances` — the caller's own balance rows
  *  (`leaveBalanceRowSchema`, unchanged; one row per `leave_type_id`). */
-export function useMyLeaveBalances(page: PageParams = { page: 1, limit: 50 }): UseQueryResult<MyLeaveBalancesResponse, ApiError> {
+export function useMyLeaveBalances(page: PageParams = OPTION_PAGE): UseQueryResult<MyLeaveBalancesResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<MyLeaveBalancesResponse, ApiError>(
     {
       queryKey: KEYS.leaveBalances(page),
       queryFn: () => api.get<MyLeaveBalancesResponse>(`/portal/me/leave-balances${qs({}, page)}`),
@@ -149,6 +150,7 @@ export function useMyLeaveBalances(page: PageParams = { page: 1, limit: 50 }): U
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the writes ───────────────────────────────────────────────────────────

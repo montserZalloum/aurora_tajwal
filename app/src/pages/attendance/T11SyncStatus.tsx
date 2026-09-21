@@ -165,10 +165,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const cachedSlice = cached?.slice ?? null
 
   // ── the server half (sync.ts:646-651) ──
-  const statusQuery = useSyncStatus({ deviceClientId: device?.device_client_id, page: 1, limit: 50 })
-  // Rejections are a server-side result filter; the local receipt store is for the device's
-  // replay history, not the complete server receipt history shown by this screen.
-  const rejectedQuery = useSyncStatus({ deviceClientId: device?.device_client_id, result: 'rejected', page: 1, limit: 500 })
+  const statusQuery = useSyncStatus({ deviceClientId: device?.device_client_id, page: 1, limit: 500 })
   const status = statusQuery.data ?? null
   /** The one-tap refresh: never fires on its own (`enabled: false`) — `refetch()` on tap,
    *  only while «متصل», then `storeSlice()` rebuilds the disposable cache (§2.15).
@@ -249,7 +246,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const conflictRows = conflictsQuery.data?.rows ?? []
-  const rejectedReceipts = rejectedQuery.data?.rows ?? []
+  const rejectedReceipts = statusQuery.data?.rows.filter((receipt) => receipt.result === 'rejected') ?? []
   const outboxPageRows = outboxRows.slice((page - 1) * limit, page * limit)
   const lastOkAttempt = attempts?.find((attempt) => attempt.outcome === 'ok')
 

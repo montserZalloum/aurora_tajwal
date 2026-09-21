@@ -90,6 +90,7 @@ function runRow(id: string, versionKind: PayrollRunRow['version_kind'], sequence
 const RUNS: PayrollRunsResponse = {
   rows: [runRow(RUN_C, 'payment', 3), runRow(RUN_B, 'post_audit', 2), runRow(RUN_A, 'audit', 1)],
   total_row_count: 3,
+  totals: {},
 }
 
 function diffRow(

@@ -11,7 +11,7 @@ import { Drawer } from '../../ui/Modal'
 import { Field, Input, Select } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
 import { Hours, type DeviceAlertKind, type DevicePullStatus } from '@tajwal/contracts'
-import { useDeviceHealth, usePullDevice, type DeviceHealthRow } from '../../api/devices'
+import { useDeviceHealth, usePullDevice, type DeviceHealthParams, type DeviceHealthRow } from '../../api/devices'
 import { fmtDateTime } from '../../lib/format'
 import { usePage } from '../../api/query-plumbing'
 
@@ -95,11 +95,18 @@ const DEFAULT_RULES: AlertRule[] = [
   { id: 'RULE-3', thresholdHours: 48, role: 'مدير النظام', enabled: true },
 ]
 
-const STATUS_FILTER_OPTIONS: DeviceStatus[] = ['سليم', 'تحذير', 'صامت', 'بانتظار بيانات الدخول', 'لم يُسحب بعد']
+type HealthStatus = NonNullable<DeviceHealthParams['status']>
+const STATUS_FILTER_OPTIONS: readonly { value: HealthStatus; label: DeviceStatus }[] = [
+  { value: 'healthy', label: 'سليم' },
+  { value: 'warning', label: 'تحذير' },
+  { value: 'silent', label: 'صامت' },
+  { value: 'awaiting_credentials', label: 'بانتظار بيانات الدخول' },
+  { value: 'not_polled', label: 'لم يُسحب بعد' },
+]
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [siteFilter, setSiteFilter] = useState('الكل')
-  const [statusFilter, setStatusFilter] = useState('الكل')
+  const [statusFilter, setStatusFilter] = useState<'الكل' | HealthStatus>('الكل')
   const [drawerSerial, setDrawerSerial] = useState<string | null>(null)
   const [rules, setRules] = useState<AlertRule[]>(DEFAULT_RULES)
   const [toast, setToast] = useState<{ msg: string; tone: 'emerald' | 'red' } | null>(null)
@@ -215,9 +222,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </ControlSelect>
           </Control>
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => { resetPage(); setStatusFilter(e.target.value) }}>
+              <ControlSelect value={statusFilter} onChange={(e) => { resetPage(); setStatusFilter(e.target.value as 'الكل' | HealthStatus) }}>
               <option value="الكل">كل الحالات</option>
-              {STATUS_FILTER_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+              {STATUS_FILTER_OPTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </ControlSelect>
           </Control>
         </>

@@ -15,7 +15,7 @@ import type {
   RerunImportInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/imports` — T-5's console (P3-T16). All five `/imports*`
@@ -99,7 +99,7 @@ const KEYS = {
 /** `GET /imports?site=&device=&status=&source_kind=&from=&to=&page=&limit=` — `listImportsQuerySchema`. */
 export function useImports(
   params: ImportListParams = {},
-): UseQueryResult<ImportBatchListResponse, ApiError> {
+): UseQueryResult<ImportBatchListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const request = {
     site: params.site,
@@ -108,8 +108,8 @@ export function useImports(
     source_kind: params.sourceKind,
     from: params.from,
     to: params.to,
-    page: params.page ?? 1,
-    limit: params.limit ?? 50,
+    page: params.page !== undefined || params.limit !== undefined ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: params.page !== undefined || params.limit !== undefined ? params.limit ?? 50 : OPTION_PAGE.limit,
   }
   const query = qs(
     {
@@ -122,7 +122,7 @@ export function useImports(
     },
     { page: request.page, limit: request.limit },
   )
-  return useQuery(
+  const result = useQuery<ImportBatchListResponse, ApiError>(
     {
       queryKey: KEYS.list({ ...params, page: request.page, limit: request.limit }),
       queryFn: () => api.get<ImportBatchListResponse>(`/imports${query}`),
@@ -131,6 +131,7 @@ export function useImports(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the cleaning report (PD-292's poll target) ──────────────────────────────

@@ -11,7 +11,6 @@ import type { DocumentService, ObjectStore, UploadedFile } from './index.js'
 import {
   archiveDocument,
   insertDocument,
-  listDocumentRows,
   listDocumentRowsPage,
   mapPersonDocument,
   readDocumentRowOrThrow,
@@ -134,18 +133,6 @@ export class PgDocumentService implements DocumentService {
    * list of what a man's file CONTAINS is itself information about him, whatever the
    * bytes say.
    */
-  async list(personId: string, by: string): Promise<PersonDocument[]> {
-    const rows = await listDocumentRows(appPool(), personId)
-    await auditAs(appPool(), by, {
-      entityType: 'person',
-      entityId: personId,
-      action: 'read',
-      before: null,
-      after: { documents: rows.map((row) => row.id) },
-    })
-    return rows.map(mapPersonDocument)
-  }
-
   async listPage(
     personId: string,
     by: string,

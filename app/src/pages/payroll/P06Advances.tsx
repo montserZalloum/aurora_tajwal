@@ -120,8 +120,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reasonCodesQuery = useReasonCodes('advance')
 
   const persons = personsQuery.data?.rows ?? []
-  const rows = advancesQuery.data?.rows ?? []
-  const total = advancesQuery.data?.total_row_count ?? 0
+  const serverRows = advancesQuery.data?.rows ?? []
+  // The strict advances list schema accepts cycle/person only; status remains a local
+  // projection of the served row status.
+  const rows = statusFilter === 'all'
+    ? serverRows
+    : serverRows.filter((advance) => advance.status === statusFilter)
+  const total = statusFilter === 'all' ? advancesQuery.data?.total_row_count ?? 0 : rows.length
   const personName = new Map(persons.map((p) => [p.id, p.name_ar]))
 
   const request = useRequestAdvance()

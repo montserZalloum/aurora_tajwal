@@ -40,22 +40,6 @@ function mapRate(row: Record<string, unknown>): JobTitleGradeRateRow {
 }
 
 export class PgDefaultRateService implements DefaultRateService {
-  async list(query: DefaultRateListQuery): Promise<JobTitleGradeRateRow[]> {
-    const conditions = ['job_title_id = $1']
-    const values: unknown[] = [query.jobTitleId]
-    if (query.asOf) {
-      values.push(query.asOf)
-      conditions.push(`valid_from <= $2::date AND (valid_to IS NULL OR $2::date < valid_to)`)
-    }
-    const { rows } = await appPool().query<Record<string, unknown>>(
-      `SELECT ${COLUMNS} FROM job_title_grade_rate
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY grade_id, valid_from`,
-      values,
-    )
-    return rows.map(mapRate)
-  }
-
   async listPage(
     query: DefaultRateListQuery,
     page: PageWindow,

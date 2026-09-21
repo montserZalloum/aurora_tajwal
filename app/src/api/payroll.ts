@@ -22,7 +22,7 @@ import type {
   StartPayrollRunResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { ListResponse, PageParams } from './query-plumbing'
 import type { PayslipListTotals, PayrollPeriodListTotals } from '@tajwal/contracts'
 import { currentPeriod, shiftPeriod } from '../lib/business-date'
@@ -73,13 +73,13 @@ export type {
   StartPayrollRunResponse,
 } from '@tajwal/contracts'
 
-export type PayrollPeriodsQuery = ContractPayrollPeriodsQuery & {
+export type PayrollPeriodsQuery = Omit<ContractPayrollPeriodsQuery, 'page' | 'limit'> & {
   page?: number
   limit?: number
   late?: boolean
 }
 export type PayrollPeriodsResponse = ListResponse<PayrollPeriodRow, PayrollPeriodListTotals>
-export type PayrollRunsQuery = ContractPayrollRunsQuery & { page?: number; limit?: number }
+export type PayrollRunsQuery = Omit<ContractPayrollRunsQuery, 'page' | 'limit'> & { page?: number; limit?: number }
 export type PayrollRunsResponse = ListResponse<PayrollRunRow>
 export type PayrollRunPayslipsResponse = ListResponse<PayslipRow, PayslipListTotals>
 
@@ -147,30 +147,31 @@ export function payrollMonthsBack(count: number): { from: string; to: string } {
 
 export function usePayrollPeriods(
   query: PayrollPeriodsQuery = {},
-): UseQueryResult<PayrollPeriodsResponse, ApiError> {
+): UseQueryResult<PayrollPeriodsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = query.page !== undefined || query.limit !== undefined
   const request = {
-    page: query.page ?? 1,
-    limit: query.limit ?? 50,
+    page: paged ? query.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? query.limit ?? 50 : OPTION_PAGE.limit,
     site: query.site,
     from: query.from,
     to: query.to,
     late: query.late,
   }
-  return useQuery(
+  const result = useQuery<PayrollPeriodsResponse, ApiError>(
     {
       queryKey: KEYS.periods(request),
       queryFn: () => api.get<PayrollPeriodsResponse>(`/payroll/periods${qs({
         site: request.site,
         from: request.from,
         to: request.to,
-        late: request.late,
       }, { page: request.page, limit: request.limit })}`),
       enabled: hasProvider,
       placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the run list, the run and its payslips (P-2/P-3) ─────────────────────────
@@ -179,15 +180,16 @@ export function usePayrollPeriods(
 export function usePayrollRuns(
   query: PayrollRunsQuery = {},
   opts: { enabled?: boolean } = {},
-): UseQueryResult<PayrollRunsResponse, ApiError> {
+): UseQueryResult<PayrollRunsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = query.page !== undefined || query.limit !== undefined
   const request = {
-    page: query.page ?? 1,
-    limit: query.limit ?? 50,
+    page: paged ? query.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? query.limit ?? 50 : OPTION_PAGE.limit,
     period: query.period,
     cycle: query.cycle,
   }
-  return useQuery(
+  const result = useQuery<PayrollRunsResponse, ApiError>(
     {
       queryKey: KEYS.runs(request),
       queryFn: () => api.get<PayrollRunsResponse>(`/payroll/runs${qs({
@@ -199,6 +201,7 @@ export function usePayrollRuns(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -232,10 +235,10 @@ export function usePayrollRun(
 export function usePayrollRunPayslips(
   id: string | null,
   halted = false,
-  page: PageParams = { page: 1, limit: 50 },
-): UseQueryResult<PayrollRunPayslipsResponse, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<PayrollRunPayslipsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<PayrollRunPayslipsResponse, ApiError>(
     {
       queryKey: KEYS.runPayslips(id, halted, page),
       queryFn: () =>
@@ -247,6 +250,7 @@ export function usePayrollRunPayslips(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**

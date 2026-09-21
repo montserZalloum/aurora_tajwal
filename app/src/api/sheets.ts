@@ -13,7 +13,7 @@ import type {
   SignSheetInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over the daily-sheet surface — T-9's signed print view now, T-2's
@@ -100,10 +100,11 @@ const KEYS = {
  */
 export function useDailySheets(
   params: DailySheetListParams,
-): UseQueryResult<ListDailySheetsResponse, ApiError> {
+): UseQueryResult<ListDailySheetsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const page = params.page ?? 1
-  const limit = params.limit ?? 50
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page = paged ? params.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params.limit ?? 50 : OPTION_PAGE.limit
   const query = qs(
     {
       department: params.department,
@@ -115,7 +116,7 @@ export function useDailySheets(
     },
     { page, limit },
   )
-  return useQuery(
+  const result = useQuery<ListDailySheetsResponse, ApiError>(
     {
       queryKey: KEYS.list({ ...params, page, limit }),
       queryFn: () => api.get<ListDailySheetsResponse>(`/daily-sheets${query}`),
@@ -124,6 +125,7 @@ export function useDailySheets(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the print view (T-9) ─────────────────────────────────────────────────────

@@ -85,22 +85,6 @@ function whereFor(
 }
 
 export class PgJobTitleService implements JobTitleService {
-  async list(query: JobTitleListQuery = {}): Promise<JobTitleRow[]> {
-    const extra = query.billingOnly ? ['is_billing_title = true'] : []
-    const { where, values } = whereFor(query, extra)
-    const { rows } = await appPool().query<Record<string, unknown>>(
-      `SELECT * FROM job_title ${where} ORDER BY code`,
-      values,
-    )
-    const results: JobTitleRow[] = []
-    for (const row of rows) {
-      const id = row['id'] as string
-      const [headcount, gradeCount] = await Promise.all([headcountFor('job_title_id', id), gradeCountFor(id)])
-      results.push(toJobTitleRow(row, headcount, gradeCount))
-    }
-    return results
-  }
-
   async listPage(
     query: JobTitleListQuery,
     page: PageWindow,

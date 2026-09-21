@@ -75,7 +75,7 @@ const UNIQUE_VIOLATION = '23505'
 const CHECK_VIOLATION = '23514'
 
 /** A page big enough for the whole population, so a short page cannot hide a row. */
-const WHOLE_SET = { limit: 50, offset: 0 }
+const WHOLE_SET = { page: 1, limit: 50 }
 
 /** The control pair's shared travel document. A real id signal, deliberately weak. */
 const SHARED_PASSPORT = 'P9911223'
@@ -254,7 +254,7 @@ describe('A5 · one name string, two men', () => {
 
     // The same query, one row at a time. The footer the operator reads must not change
     // with the page they happen to be on (CONVENTIONS §4).
-    const page = await agent.get('/api/persons').query({ q: A5_NAME_AR, limit: 1, offset: 0 })
+    const page = await agent.get('/api/persons').query({ q: A5_NAME_AR, page: 1, limit: 1 })
     expect(page.status, page.text).toBe(200)
     const pageBody = page.body as { rows: unknown[]; total_row_count: number }
     expect(pageBody.rows).toHaveLength(1)

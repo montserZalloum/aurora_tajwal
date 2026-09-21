@@ -21,12 +21,12 @@ import { StatusBar } from '../src/shell/StatusBar'
  *     stubbed onto `globalThis.EventSource`).
  *   · spec.md §2.11: the router "pushes `{id, kind, title}` over SSE (`/api/events`) to
  *     connected recipients."
- *   · spec.md §5: "N-1: ... the status bar's bell shows `unread_count` and animates on
+ *   · spec.md §5: "N-1: ... the status bar's bell shows `totals.unread_count` and animates on
  *     SSE arrival."
  *   · gate.md §3 items 9–10: "N-1 for the approver shows it live without a reload" /
  *     "a new escalation ... makes it rise without a reload."
  *   · packages/contracts/src/workflow/notification.ts:56-74 — `notificationsResponseSchema
- *     {rows, total_row_count, unread_count}`; `notificationSseEventSchema {type:
+ *     {rows, total_row_count, totals: { unread_count }}; `notificationSseEventSchema {type:
  *     'notification', id, kind, title_ar, created_at}`.
  *
  * PIN NEEDED / CONTRADICTION (see report): the BRIEF's own line names the pushed SSE
@@ -54,7 +54,7 @@ const ME_RESPONSE = {
 }
 
 function listResponse(unreadCount: number): NotificationsResponse {
-  return { rows: [], total_row_count: unreadCount, unread_count: unreadCount }
+  return { rows: [], total_row_count: unreadCount, totals: { unread_count: unreadCount } }
 }
 
 const PUSHED_NOTIFICATION = {

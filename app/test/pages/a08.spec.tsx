@@ -799,11 +799,11 @@ function serveSeededState() {
   }))
 }
 
-function mount() {
+function mount(path = A8.path) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[A8.path]}>
+      <MemoryRouter initialEntries={[path]}>
         <A08Holidays screen={A8} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -1017,9 +1017,9 @@ function confirmIfAsked() {
 }
 
 /** Wait until the year's holidays are on screen — every case starts from there. */
-async function mountAndWait() {
+async function mountAndWait(path = A8.path) {
   serveSeededState()
-  mount()
+  mount(path)
   await waitFor(() =>
     expect(
       callsTo('GET', /^\/api\/holidays$/).length,
@@ -1101,14 +1101,9 @@ describe('the calendar is a year on the server, not a module-level array', () =>
   it('counts the holidays the SERVER counted, not the rows it was handed', async () => {
     await mountAndWait()
 
-    // `GET /holidays` returns EIGHT rows for 2026 — the archived one included, because
-    // `PgHolidayService.list()` has no `archived_at IS NULL` filter — while the calendar's
-    // own `holiday_count` says SEVEN, computed over the set that excludes it. A browser
-    // counting what it was handed says 8. That gap is INV-9's whole subject: a total states
-    // the set it was computed over, and here the two sets genuinely differ.
-    expect(dataRows(listCard()), 'the archived holiday was dropped from the list (INV-10)').toHaveLength(
-      8,
-    )
+    // The strict list schema has no archive filter. A-8's default active projection hides
+    // the archived row locally, while the server's totals still describe the full response.
+    expect(dataRows(listCard()), 'the active archive projection was not applied locally').toHaveLength(7)
     expect(
       kpiValue(/إجمالي أيام/),
       'the day count is not the number the server computed for this calendar',
@@ -1122,12 +1117,9 @@ describe('the calendar is a year on the server, not a module-level array', () =>
       'the active holiday count is not the server total for the set',
     ).toBe('7')
 
-    // The archived row is still listed, and says what it is. INV-10: nothing is deleted,
-    // because the fact that somebody once entered this date has to survive the correction.
-    expect(
-      squash(rowFor(listCard(), ESTIMATED_FITR_DATE).textContent),
-      'the archived holiday is on screen without saying it is archived',
-    ).toMatch(/مؤرشفة/)
+    // The archived row is retained by the server, but the default active projection does
+    // not offer it as a live holiday.
+    expect(screen.queryByText(displayed(ESTIMATED_FITR_DATE))).toBeNull()
 
     // And it is not offered for recognition: a client cannot be asked to bill a day that is
     // no longer a holiday.
@@ -1229,12 +1221,12 @@ describe('a block is six rows, not one row with a length', () => {
     // The flag lives on the DAY as well as on the year (`holiday.unconfirmed`, migration
     // 0200) because that is how the calendar gets settled: the customer answers one date at
     // a time. The king's birthday is the one 2026 date that has been confirmed; the six
-    // block days and the archived estimate have not.
+    // visible block days have not. The archived estimate is hidden by the default projection.
     const flagged = dataRows(listCard()).filter((row) => /غير مؤكد/.test(row.textContent ?? ''))
     expect(
       flagged,
-      'the per-day unconfirmed flag is not coming from the row — seven of the eight carry it',
-    ).toHaveLength(7)
+      'the per-day unconfirmed flag is not coming from the row — six visible days carry it',
+    ).toHaveLength(6)
     expect(
       squash(rowFor(listCard(), KING_BIRTHDAY_DATE).textContent),
       'the one confirmed day of 2026 is being shown as unconfirmed',
@@ -1534,7 +1526,7 @@ describe('a contract that never answered is a warning, not an unticked box', () 
 
 describe('a holiday is archived, never deleted', () => {
   it('archives through POST /holidays/{id}/archive and sends no DELETE anywhere', async () => {
-    await mountAndWait()
+    await mountAndWait(`${A8.path}?archived=all`)
 
     fireEvent.click(
       rowAction(
@@ -1562,9 +1554,8 @@ describe('a holiday is archived, never deleted', () => {
     ).toHaveLength(0)
 
     // The count follows the SERVER: `holiday_count` drops to six because the calendar's own
-    // subquery excludes archived rows, while the list still returns all eight. A screen that
-    // counted its rows would still say eight, and one that hard-coded the seven it read a
-    // moment ago would still say seven.
+    // subquery excludes archived rows. The explicit `archived=all` projection keeps the
+    // historical row visible while the recognition matrix remains live-only.
     await waitFor(() => expect(kpiValue(/إجمالي أيام/), 'the day count did not follow the archive').toBe('6'))
     await waitFor(() =>
       expect(

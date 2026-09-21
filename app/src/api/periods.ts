@@ -14,7 +14,7 @@ import type {
   UpdatePayrollSettingsInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
 import { BlockingItems as BlockingItemsError } from '@tajwal/contracts'
 
@@ -153,10 +153,10 @@ const KEYS = {
  */
 export function useAccountingPeriodAudit(
   entityId: string | null | undefined,
-  page: PageParams = { page: 1, limit: 50 },
-): UseQueryResult<AccountingPeriodAuditResponse, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<AccountingPeriodAuditResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<AccountingPeriodAuditResponse, ApiError>(
     {
       queryKey: KEYS.periodAudit(entityId, page),
       queryFn: async () => {
@@ -176,6 +176,7 @@ export function useAccountingPeriodAudit(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the payroll settings read/write (admin, sensitive; PD-353) ───────────────

@@ -120,10 +120,10 @@ const KEYS = {
 /** `GET /onboarding?status=` — HR's review queue. `total_row_count` spans the set (INV-9). */
 export function useOnboardingDrafts(
   status?: OnboardingStatus,
-  page: PageParams = { page: 1, limit: 50 },
-): UseQueryResult<ListResponse<OnboardingDraft>, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<OnboardingDraft>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<OnboardingDraft>, ApiError>(
     {
       queryKey: KEYS.drafts(status, page),
       queryFn: () => api.get<ListResponse<OnboardingDraft>>(`/onboarding${qs({ status }, page)}`),
@@ -132,6 +132,7 @@ export function useOnboardingDrafts(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /** `GET /onboarding/{id}` — the draft row. */

@@ -79,8 +79,13 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
   // bare `{}` apply answered 422).
   const [applyReason, setApplyReason] = useState('')
 
-  const rows = overridesQuery.data?.rows ?? []
-  const totalRowCount = overridesQuery.data?.total_row_count ?? 0
+  const serverRows = overridesQuery.data?.rows ?? []
+  // The strict override schema accepts subject/status only. The legacy type selector is
+  // therefore a local projection of the subject discriminator.
+  const rows = serverRows.filter((row) =>
+    typeFilter === 'all' || Object.keys(row.subject_ref)[0] === typeFilter,
+  )
+  const totalRowCount = typeFilter === 'all' ? overridesQuery.data?.total_row_count ?? 0 : rows.length
   if (rows.length === 0 && totalRowCount === 0) return null
   const actionError = approve.error ?? apply.error
 

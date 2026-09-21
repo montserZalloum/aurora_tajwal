@@ -897,7 +897,7 @@ describe('the reps tab comes from GET /api/users/external', () => {
     )
   })
 
-  it('sends the status filter to the server and reads the filtered totals', async () => {
+  it('filters status locally because the strict external-user schema has no status key', async () => {
     serveSeededState()
     mount()
     await waitFor(() => rowFor('رشا المومني'))
@@ -909,7 +909,7 @@ describe('the reps tab comes from GET /api/users/external', () => {
     )
     expect(hasRowFor('هاني الشوبكي')).toBe(true)
     expect(hasRowFor('نسرين الدباس')).toBe(true)
-    expect(callsTo('GET', /^\/api\/users\/external\?status=suspended&page=1&limit=50$/).length).toBeGreaterThan(0)
+    expect(callsTo('GET', /^\/api\/users\/external\?page=1&limit=500$/).length).toBeGreaterThan(0)
 
     expect(
       pageText(),

@@ -105,9 +105,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [overrideTarget, setOverrideTarget] = useState<{ queue_item_id: string; kind: string } | null>(null)
   const [overrideReasonCode, setOverrideReasonCode] = useState('')
   const [overrideNote, setOverrideNote] = useState('')
-  const { page, limit, setPage, resetPage } = usePage()
+  const periodsPage = usePage('periods')
+  const auditPage = usePage('audit')
 
-  const periodsQuery = usePayrollPeriods({ ...pickerWindow, page, limit })
+  const periodsQuery = usePayrollPeriods({ ...pickerWindow, page: periodsPage.page, limit: periodsPage.limit })
   const periods = periodsQuery.data?.rows ?? []
   const selectedRow = periods.find((row) => periodKey(row) === selected) ?? periods[0] ?? null
   const periodId = selectedRow ? periodIdOf(selectedRow) : null
@@ -115,7 +116,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departmentId = selectedRow?.department_id
 
   const runsQuery = usePayrollRuns({ period: periodRef ?? undefined }, { enabled: !!periodRef })
-  const auditQuery = useAccountingPeriodAudit(periodId, { page, limit })
+  const auditQuery = useAccountingPeriodAudit(periodId, { page: auditPage.page, limit: auditPage.limit })
   // P5-FIX-17: the reopen reason is the payroll domain's RC-P02 «إعادة فتح شهر مقفل» (no
   // `period` domain is seeded, so the list was empty and the reopen unreachable). PD-190:
   // spec §3 says a close override's reason is `reason_code(domain = close)`, but no
@@ -247,7 +248,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Control label="القسم × الشهر">
           <ControlSelect
             value={selectedRow ? periodKey(selectedRow) : ''}
-            onChange={(e) => { setSelected(e.target.value); resetPage() }}
+            onChange={(e) => { setSelected(e.target.value); periodsPage.resetPage(); auditPage.resetPage() }}
           >
             {periods.map((row) => (
               <option key={periodKey(row)} value={periodKey(row)}>
@@ -340,7 +341,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={periodsQuery.data?.total_row_count ?? 0} label="فترة" />
-            <Pager page={page} limit={limit} totalRowCount={periodsQuery.data?.total_row_count ?? 0} onPage={setPage} />
+            <Pager page={periodsPage.page} limit={periodsPage.limit} totalRowCount={periodsQuery.data?.total_row_count ?? 0} onPage={periodsPage.setPage} />
           </div>
         )}
       >
@@ -510,7 +511,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Card className="shrink-0" title="سجل الحالة (من سجل التدقيق)" icon={<History className="w-3.5 h-3.5" />} refId="GET /audit" bodyClass="p-3" footer={(
             <div className="flex items-center justify-between gap-3">
               <RowCount n={auditQuery.data?.total_row_count ?? 0} label="حدث تدقيق" />
-              <Pager page={page} limit={limit} totalRowCount={auditQuery.data?.total_row_count ?? 0} onPage={setPage} />
+              <Pager page={auditPage.page} limit={auditPage.limit} totalRowCount={auditQuery.data?.total_row_count ?? 0} onPage={auditPage.setPage} />
             </div>
           )}>
             {auditRows.length === 0 ? (

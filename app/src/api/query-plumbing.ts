@@ -56,10 +56,12 @@ function validPage(value: string | null, fallback: number, maximum?: number): nu
   return parsed
 }
 
-function readPageParams(search: URLSearchParams): PageParams {
+function readPageParams(search: URLSearchParams, namespace?: string): PageParams {
+  const pageKey = namespace ? `${namespace}_page` : 'page'
+  const limitKey = namespace ? `${namespace}_limit` : 'limit'
   return {
-    page: validPage(search.get('page'), 1),
-    limit: validPage(search.get('limit'), PAGE_LIMIT_DEFAULT, PAGE_LIMIT_MAX),
+    page: validPage(search.get(pageKey), 1),
+    limit: validPage(search.get(limitKey), PAGE_LIMIT_DEFAULT, PAGE_LIMIT_MAX),
   }
 }
 
@@ -72,22 +74,25 @@ export function pageParams(search: URLSearchParams | PageParams): URLSearchParam
   return params
 }
 
-export function usePage(): PageParams & {
+export function usePage(namespace?: string): PageParams & {
   setPage: (page: number) => void
   setLimit: (limit: number) => void
   resetPage: () => void
 } {
   const [search, setSearch] = useSearchParams()
-  const current = readPageParams(search)
+  const pageKey = namespace ? `${namespace}_page` : 'page'
+  const limitKey = namespace ? `${namespace}_limit` : 'limit'
+  const current = readPageParams(search, namespace)
 
   const setParam = useCallback((key: 'page' | 'limit', value: number) => {
     setSearch((previous) => {
-      const next = pageParams(previous)
-      next.set(key, String(value))
-      if (key === 'page' && value === 1) next.delete('page')
+      const next = new URLSearchParams(previous)
+      const paramKey = key === 'page' ? pageKey : limitKey
+      next.set(paramKey, String(value))
+      if (key === 'page' && value === 1) next.delete(pageKey)
       return next
     })
-  }, [setSearch])
+  }, [limitKey, pageKey, setSearch])
 
   const setPage = useCallback((page: number) => {
     setParam('page', Number.isInteger(page) && page >= 1 ? page : 1)
@@ -100,15 +105,17 @@ export function usePage(): PageParams & {
   const resetPage = useCallback(() => {
     setSearch((previous) => {
       const next = new URLSearchParams(previous)
-      next.delete('page')
+      next.delete(pageKey)
       return next
     })
-  }, [setSearch])
+  }, [pageKey, setSearch])
 
   return { ...current, setPage, setLimit, resetPage }
 }
 
-export function truncatedOf(list: Pick<ListResponse<unknown>, 'rows' | 'total_row_count'> | undefined): boolean {
+export function truncatedOf(
+  list: { readonly rows: readonly unknown[]; readonly total_row_count: number } | undefined,
+): boolean {
   return list !== undefined && list.total_row_count > list.rows.length
 }
 

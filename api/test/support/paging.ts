@@ -13,6 +13,8 @@ export type ExpectPagedListOptions = {
   /** A unique row key; it is also the identity used for disjoint/union assertions. */
   orderKey: string
   totalsKeys: readonly string[]
+  /** Optional fixture-pinned values for every key in `totalsKeys`. */
+  totalsValues?: Record<string, unknown>
 }
 
 function bodyOf(response: { status: number; text: string; body: unknown }): PagingListBody {
@@ -54,10 +56,17 @@ function expectStableTotals(body: PagingListBody, baseline: PagingListBody, tota
 export async function expectPagedList(
   agent: Agent,
   path: string,
-  { query = {}, limit = 2, orderKey, totalsKeys }: ExpectPagedListOptions,
+  { query = {}, limit = 2, orderKey, totalsKeys, totalsValues }: ExpectPagedListOptions,
 ): Promise<{ first: PagingListBody; second: PagingListBody; all: PagingListBody }> {
   const first = bodyOf(await agent.get(path).query({ ...query, page: 1, limit }))
   const second = bodyOf(await agent.get(path).query({ ...query, page: 2, limit }))
+
+  if (totalsValues !== undefined) {
+    for (const key of totalsKeys) {
+      expect(totalsValues, `the gate must pin a fixture value for totals.${key}`).toHaveProperty(key)
+      expect(first.totals[key], `${path} totals.${key} did not match the fixture`).toEqual(totalsValues[key])
+    }
+  }
 
   expect(first.rows.length).toBeLessThanOrEqual(limit)
   expect(second.rows.length).toBeLessThanOrEqual(limit)

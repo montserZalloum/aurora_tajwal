@@ -24,7 +24,7 @@ import {
   type InvitationIssued,
 } from '../../api/users'
 import { useAllDepartments, useClients, useSites, useWorkPackages } from '../../api/org'
-import { usePage } from '../../api/query-plumbing'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 import type {
   FieldVisibility, FieldVisibilityRow, RoleRow, UserRow, UserStatus,
 } from '@tajwal/contracts'
@@ -110,7 +110,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [statusFilter, setStatusFilter] = useState<UserStatus | ''>('')
   const { page, limit, setPage, resetPage } = usePage()
 
-  const usersQuery = useUsers({ page, limit, q: query.trim() || undefined, status: statusFilter || undefined })
+  const localSearch = query.trim()
+  const usersQuery = useUsers({
+    ...(localSearch ? OPTION_PAGE : { page, limit }),
+    q: localSearch || undefined,
+    status: statusFilter || undefined,
+  })
   const rolesQuery = useRoles({ page: 1, limit: 500 })
 
   // The «نطاق البيانات» column below shows names, not the `scope_ref` ids the API
@@ -142,7 +147,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     || allDepartmentsQuery.truncated
     || ((workPackagesQuery.data?.total_row_count ?? 0) > (workPackagesQuery.data?.rows.length ?? 0))
 
-  const users = usersQuery.data?.rows ?? []
+  const serverUsers = usersQuery.data?.rows ?? []
+  const users = useMemo(
+    () => localSearch === ''
+      ? serverUsers
+      : serverUsers.filter((user) => `${user.display_name} ${user.login}`.toLocaleLowerCase().includes(localSearch.toLocaleLowerCase())),
+    [localSearch, serverUsers],
+  )
   const roles: RoleRow[] = useMemo(() => rolesQuery.data?.rows ?? [], [rolesQuery.data])
   // The grant editor's role picker: the code beside the name (PD-29 — the code is what an
   // audit row names), the English name matched but not shown.
@@ -150,7 +161,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     () => roles.map((r) => ({ value: r.id, label: r.name_ar, hint: `${r.code} · ${r.realm === 'external' ? 'خارجي' : 'داخلي'}`, keywords: r.name_en ?? undefined })),
     [roles],
   )
-  const totalUsers = usersQuery.data?.total_row_count ?? 0
+  const totalUsers = localSearch === '' ? usersQuery.data?.total_row_count ?? 0 : users.length
 
   // ── the dated-grant editor (./A13/GrantsEditor.tsx) ───────────────────────
   const [grantsTargetId, setGrantsTargetId] = useState<string | null>(null)

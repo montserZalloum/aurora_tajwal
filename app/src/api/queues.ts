@@ -17,7 +17,7 @@ import type {
 } from '@tajwal/contracts'
 import type { ReviewQueueListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over the review queue — T-7 «إجراءات تحت التحقق» (P3-T17), against
@@ -166,10 +166,11 @@ const KEYS = {
  */
 export function useReviewQueue(
   params: ReviewQueueParams = {},
-): UseQueryResult<ReviewQueueResponse, ApiError> {
+): UseQueryResult<ReviewQueueResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const page = params.page ?? 1
-  const limit = params.limit ?? 50
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page = paged ? params.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params.limit ?? 50 : OPTION_PAGE.limit
   const query = qs(
     {
       kind: params.kind,
@@ -182,7 +183,7 @@ export function useReviewQueue(
     },
     { page, limit },
   )
-  return useQuery(
+  const result = useQuery<ReviewQueueResponse, ApiError>(
     {
       queryKey: KEYS.list({ ...params, page, limit }),
       // A flat template, not a nested one: `wired-routes-exist.spec.ts`'s extractor reads the
@@ -193,6 +194,7 @@ export function useReviewQueue(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── one item's detail (PD-116's admissible resolutions ride on it) ───────────

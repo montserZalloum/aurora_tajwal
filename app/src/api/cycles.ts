@@ -52,7 +52,7 @@ export type {
   UpdatePayCycleInput,
 } from '@tajwal/contracts'
 
-export type PayCyclesQuery = ContractPayCyclesQuery & { page?: number; limit?: number }
+export type PayCyclesQuery = Omit<ContractPayCyclesQuery, 'page' | 'limit'> & { page?: number; limit?: number }
 export type PayCyclesResponse = ContractPayCyclesResponse
 
 // ── query keys ───────────────────────────────────────────────────────────────
@@ -61,7 +61,6 @@ const KEYS = {
   list: (query: PayCyclesQuery) =>
     ['pay-cycles', 'list', query.status ?? null, query.from ?? null, query.to ?? null, query.page ?? 1, query.limit ?? 50] as const,
   halves: (id: string | null | undefined) => ['pay-cycles', 'halves', id ?? null] as const,
-  participants: (id: string | null | undefined) => ['pay-cycles', 'participants', id ?? null] as const,
   /** The prefix every cycle read shares — a write invalidates them together. */
   all: () => ['pay-cycles'] as const,
 }
@@ -78,7 +77,10 @@ export function usePayCycles(
   query: PayCyclesQuery = {},
 ): UseQueryResult<PayCyclesResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const page: PageParams = { page: query.page ?? 1, limit: query.limit ?? 50 }
+  const paged = query.page !== undefined || query.limit !== undefined
+  const page: PageParams = paged
+    ? { page: query.page ?? 1, limit: query.limit ?? 50 }
+    : OPTION_PAGE
   const result = useQuery<PayCyclesResponse, ApiError>(
     {
       queryKey: KEYS.list(query),
@@ -104,21 +106,6 @@ export function usePayCycleHalves(
     {
       queryKey: KEYS.halves(id),
       queryFn: () => api.get<PayCycleHalvesResponse>(`/pay-cycles/${id}/halves`),
-      enabled: hasProvider && !!id,
-    },
-    client,
-  )
-}
-
-/** `GET /pay-cycles/{id}/participants` — the selected cycle's server population. */
-export function usePayCycleParticipants(
-  id: string | null | undefined,
-): UseQueryResult<PayCycleParticipantsResponse, ApiError> {
-  const { client, hasProvider } = useAmbientClient()
-  return useQuery(
-    {
-      queryKey: KEYS.participants(id),
-      queryFn: () => api.get<PayCycleParticipantsResponse>(`/pay-cycles/${id}/participants${qs({}, OPTION_PAGE)}`),
       enabled: hasProvider && !!id,
     },
     client,

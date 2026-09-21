@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
-import type { SyncReferenceSliceResponse, SyncResult, SyncStatusResponse } from '@tajwal/contracts'
+import type { SyncReferenceSliceResponse, SyncStatusResponse } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `surfaces/sync` — the two GETs T-10 and T-11 read (spec §2.15, §4;
@@ -51,7 +51,6 @@ export type ReferenceSliceParams = {
 export type SyncStatusParams = {
   deviceClientId?: string
   since?: string
-  result?: SyncResult
   page?: number
   limit?: number
 }
@@ -74,7 +73,6 @@ const KEYS = {
       'status',
       params.deviceClientId ?? null,
       params.since ?? null,
-      params.result ?? null,
       params.page ?? null,
       params.limit ?? null,
     ] as const,
@@ -121,7 +119,7 @@ export function useReferenceSlice(
 // ── GET /sync/status ─────────────────────────────────────────────────────────
 
 /**
- * `GET /sync/status?device_client_id=&since=&result=&page=&limit=` — `syncStatusQuerySchema`
+ * `GET /sync/status?device_client_id=&since=&page=&limit=` — `syncStatusQuerySchema`
  * (`sync.ts:653-660`). Disabled until the device id is known (`pwa/device.ts`).
  *
  * `limit`'s `z.preprocess` (PD-300, added by P3-T27 before the route was registered)
@@ -131,19 +129,19 @@ export function useReferenceSlice(
 export function useSyncStatus(
   params: SyncStatusParams,
   options: { enabled?: boolean } = {},
-): UseQueryResult<SyncStatusResponse, ApiError> {
+): UseQueryResult<SyncStatusResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const page = params.page ?? 1
-  const limit = params.limit ?? 50
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page = paged ? params.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params.limit ?? 50 : OPTION_PAGE.limit
   const search = qs(
     {
       device_client_id: params.deviceClientId,
       since: params.since,
-      result: params.result,
     },
     { page, limit },
   )
-  return useQuery(
+  const result = useQuery<SyncStatusResponse, ApiError>(
     {
       queryKey: KEYS.status({ ...params, page, limit }),
       queryFn: () => api.get<SyncStatusResponse>(`/sync/status${search}`),
@@ -152,4 +150,5 @@ export function useSyncStatus(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }

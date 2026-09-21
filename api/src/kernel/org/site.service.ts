@@ -106,19 +106,6 @@ class SiteRepository extends Repository<SiteRow> {
 export class PgSiteService implements SiteService {
   private readonly repo = new SiteRepository()
 
-  async list(query: SiteListQuery): Promise<SiteRow[]> {
-    const conditions: string[] = []
-    const values: unknown[] = []
-    if (query.clientId) {
-      values.push(query.clientId)
-      conditions.push(`client_id = $${values.length}`)
-    }
-    if (!query.includeArchived) conditions.push('archived_at IS NULL')
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-    const { rows } = await appPool().query<SiteRow>(`SELECT ${COLUMNS} FROM site ${where} ORDER BY code`, values)
-    return rows
-  }
-
   async listPage(
     query: SiteListQuery,
     page: PageWindow,

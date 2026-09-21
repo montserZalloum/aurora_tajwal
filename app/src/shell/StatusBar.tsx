@@ -17,7 +17,7 @@ import { useNotificationStream, useUnreadCount } from '../api/notifications'
  * notification bell. `useNotificationStream()` opens the app's first and only
  * `EventSource`, on `/api/events`, for as long as `StatusBar` (the shell) is
  * mounted — closed on unmount, never reopened per navigation; `useUnreadCount()`
- * reads `GET /notifications?unread=true` and the bell shows its `unread_count`
+ * reads `GET /notifications?unread=true` and the bell shows its `totals.unread_count`
  * (never a local count, INV-9). A pushed notification bumps the badge by
  * invalidating that read (`./api/notifications.ts`'s own module comment); the
  * bell briefly animates on the rise, purely a CSS affordance — no assertion
@@ -34,7 +34,7 @@ export function StatusBar() {
 
   useNotificationStream()
   const { data: unreadData } = useUnreadCount()
-  const unreadCount = unreadData?.unread_count ?? 0
+  const unreadCount = unreadData?.totals.unread_count ?? 0
   const [bumped, setBumped] = useState(false)
   const prevUnread = useRef(unreadCount)
   useEffect(() => {

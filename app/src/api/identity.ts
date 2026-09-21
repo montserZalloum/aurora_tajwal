@@ -385,10 +385,10 @@ export function usePersonFiles(ids: readonly string[]): Array<UseQueryResult<Per
  */
 export function useIdentifiers(
   personId: string | undefined,
-  page: PageParams = { page: 1, limit: 50 },
-): UseQueryResult<ListResponse<PersonIdentifierRow, PersonIdentifierListTotals>, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<PersonIdentifierRow, PersonIdentifierListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<PersonIdentifierRow, PersonIdentifierListTotals>, ApiError>(
     {
       queryKey: [...KEYS.identifiers(personId), page.page, page.limit],
       queryFn: () => api.get<ListResponse<PersonIdentifierRow, PersonIdentifierListTotals>>(
@@ -399,6 +399,7 @@ export function useIdentifiers(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -409,10 +410,10 @@ export function useIdentifiers(
 export function useContracts(
   personId: string | undefined,
   asOf: string,
-  page: PageParams = { page: 1, limit: 50 },
-): UseQueryResult<ListResponse<EmploymentContractRow, PersonContractListTotals>, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<EmploymentContractRow, PersonContractListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<EmploymentContractRow, PersonContractListTotals>, ApiError>(
     {
       queryKey: KEYS.contracts(personId, asOf, page),
       queryFn: () =>
@@ -424,6 +425,7 @@ export function useContracts(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -448,10 +450,10 @@ export function useDisbursement(
 /** `GET /persons/{id}/documents` — the employee file's paged document table. */
 export function useDocuments(
   personId: string | undefined,
-  page: PageParams = { page: 1, limit: 50 },
-): UseQueryResult<ListResponse<PersonDocument>, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<PersonDocument>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<PersonDocument>, ApiError>(
     {
       queryKey: KEYS.documents(personId, page),
       queryFn: () => api.get<ListResponse<PersonDocument>>(
@@ -462,6 +464,7 @@ export function useDocuments(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -532,10 +535,10 @@ export function useReasonCodes(domain?: string): UseQueryResult<ListResponse<Rea
 export function useUnresolvedBadges(
   siteId: string | undefined,
   status: 'open' | 'mapped' | 'foreign_candidate' | 'dismissed' = 'open',
-  page: PageParams = { page: 1, limit: 50 },
-): UseQueryResult<ListResponse<UnresolvedBadgeSighting>, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<UnresolvedBadgeSighting>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<UnresolvedBadgeSighting>, ApiError>(
     {
       queryKey: KEYS.unresolvedBadges(siteId, status, page),
       queryFn: () =>
@@ -547,6 +550,7 @@ export function useUnresolvedBadges(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -558,10 +562,10 @@ export function useUnresolvedBadges(
  */
 export function useMergeCandidates(
   status?: MergeCandidateStatus,
-  page: PageParams = { page: 1, limit: 50 },
-): UseQueryResult<ListResponse<MergeCandidateRow>, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<MergeCandidateRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<MergeCandidateRow>, ApiError>(
     {
       queryKey: KEYS.mergeCandidates(status, page),
       queryFn: () =>
@@ -573,6 +577,7 @@ export function useMergeCandidates(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── mutations: contracts (E-3) ──────────────────────────────────────────────

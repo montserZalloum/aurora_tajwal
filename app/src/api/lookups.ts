@@ -331,11 +331,12 @@ export function useJobTitle(id: string | undefined): UseQueryResult<JobTitleRow,
 export function useJobTitleGrades(
   jobTitleId: string | undefined,
   params?: LookupListParams,
-): UseQueryResult<ListResponse<GradeRow>, ApiError> {
+): UseQueryResult<ListResponse<GradeRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = params?.page !== undefined || params?.limit !== undefined
   const request = {
-    page: params?.page ?? 1,
-    limit: params?.limit ?? 50,
+    page: paged ? params?.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params?.limit ?? 50 : OPTION_PAGE.limit,
     includeArchived: params?.includeArchived,
     q: params?.q,
   }
@@ -343,7 +344,7 @@ export function useJobTitleGrades(
     { include_archived: request.includeArchived, q: request.q },
     request,
   )
-  return useQuery(
+  const result = useQuery<ListResponse<GradeRow>, ApiError>(
     {
       queryKey: [...KEYS.grades(jobTitleId), request],
       queryFn: () => api.get<ListResponse<GradeRow>>(`/job-titles/${jobTitleId}/grades${query}`),
@@ -352,6 +353,7 @@ export function useJobTitleGrades(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -368,11 +370,11 @@ export function useTitleRates(
   jobTitleId: string | undefined,
   asOf?: string,
   params?: PageParams,
-): UseQueryResult<ListResponse<JobTitleGradeRateRow>, ApiError> {
+): UseQueryResult<ListResponse<JobTitleGradeRateRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const request = params ?? { page: 1, limit: 50 }
+  const request = params ?? OPTION_PAGE
   const query = qs({ as_of: asOf }, request)
-  return useQuery(
+  const result = useQuery<ListResponse<JobTitleGradeRateRow>, ApiError>(
     {
       queryKey: [...KEYS.rates(jobTitleId, asOf), request],
       queryFn: () =>
@@ -382,6 +384,7 @@ export function useTitleRates(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 export function useCreateJobTitle(): UseMutationResult<JobTitleRow, ApiError, CreateJobTitleInput> {

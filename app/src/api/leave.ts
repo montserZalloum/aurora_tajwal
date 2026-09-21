@@ -147,10 +147,10 @@ export function useLeaveType(
 export function useLeaveBalances(
   person: string | null | undefined,
   asOf: string | null | undefined,
-  page: PageParams = { page: 1, limit: 50 },
-): UseQueryResult<LeaveBalancesResponse, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<LeaveBalancesResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<LeaveBalancesResponse, ApiError>(
     {
       queryKey: KEYS.balances(person, asOf, page),
       queryFn: () =>
@@ -160,6 +160,7 @@ export function useLeaveBalances(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /** `GET /leave-requests?person=&as_of=` — the worklist (P5-FIX-01). */
@@ -167,19 +168,24 @@ export function useLeaveRequests(
   person: string | null | undefined,
   asOf: string | null | undefined,
   params: { status?: string; page?: number; limit?: number } = {},
-): UseQueryResult<LeaveRequestsResponse, ApiError> {
+): UseQueryResult<LeaveRequestsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const page: PageParams = { page: params.page ?? 1, limit: params.limit ?? 50 }
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = {
+    page: paged ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params.limit ?? 50 : OPTION_PAGE.limit,
+  }
+  const result = useQuery<LeaveRequestsResponse, ApiError>(
     {
       queryKey: KEYS.requests(person, asOf, params.status, page),
       queryFn: () =>
-        api.get<LeaveRequestsResponse>(`/leave-requests${qs({ person: person ?? undefined, as_of: asOf ?? undefined, status: params.status }, page)}`),
+        api.get<LeaveRequestsResponse>(`/leave-requests${qs({ person: person ?? undefined, as_of: asOf ?? undefined }, page)}`),
       enabled: hasProvider && !!person && !!asOf,
       placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the writes ───────────────────────────────────────────────────────────────

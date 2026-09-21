@@ -609,11 +609,11 @@ describe('T-12 device health pagination and server filters (§8)', () => {
     ).toBe(true)
 
     const statusSelect = screen.getAllByRole('combobox')[1]!
-    fireEvent.change(statusSelect, { target: { value: 'صامت' } })
+    fireEvent.change(statusSelect, { target: { value: 'silent' } })
     await waitFor(() => {
       const filteredCall = callsTo('GET', /^\/api\/devices\/health/).find((call) => {
         const query = new URL(call.url, 'http://localhost').searchParams
-        return query.get('status') === 'صامت' && query.get('page') === '1' && query.get('limit') === '50'
+        return query.get('status') === 'silent' && query.get('page') === '1' && query.get('limit') === '50'
       })
       expect(filteredCall, 'the status filter did not reach the server with page=1').toBeTruthy()
     })

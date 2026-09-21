@@ -18,7 +18,7 @@ import type {
   UpdateStationInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient, type ListResponse } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type ListResponse } from './query-plumbing'
 
 /**
  * P6-T12 — the approval-chain half of the phase-6 workflow surface (spec §5's
@@ -81,7 +81,7 @@ export type {
   UpdateStationInput,
 } from '@tajwal/contracts'
 
-export type ChainsListParams = ChainsQuery & { page?: number; limit?: number }
+export type ChainsListParams = Omit<ChainsQuery, 'page' | 'limit'> & { page?: number; limit?: number }
 
 /** Approval-station kind → Arabic label — A-14/A-19's one shared map (tones and icons
  *  stay page-local). */
@@ -112,15 +112,15 @@ const KEYS = {
  *  optional; an unfiltered read is admitted. */
 export function useChains(
   params: ChainsListParams = {},
-): UseQueryResult<ListResponse<ApprovalChainWithStations>, ApiError> {
+): UseQueryResult<ListResponse<ApprovalChainWithStations>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const request = {
-    page: params.page ?? 1,
-    limit: params.limit ?? 50,
+    page: params.page !== undefined || params.limit !== undefined ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: params.page !== undefined || params.limit !== undefined ? params.limit ?? 50 : OPTION_PAGE.limit,
     scope_kind: params.scope_kind,
     scope_ref: params.scope_ref,
   }
-  return useQuery(
+  const result = useQuery<ListResponse<ApprovalChainWithStations>, ApiError>(
     {
       queryKey: KEYS.chains(request),
       queryFn: () =>
@@ -132,6 +132,7 @@ export function useChains(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /** `GET /approval-chains/resolve?department_id=&date=` (spec §2.1) — the chain that

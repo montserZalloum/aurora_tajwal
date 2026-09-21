@@ -45,20 +45,16 @@ const DAY_KIND_TONE: Record<DayKind, 'amber' | 'slate' | 'purple'> = {
   work: 'amber', rest: 'slate', public_holiday: 'purple',
 }
 
+function projectionTotal(totals: Record<string, unknown> | undefined, key: string): number {
+  const value = totals?.[key]
+  return typeof value === 'number' ? value : 0
+}
+
 /** The one operating year this phase's corpus and rollout both live in. A year picker is
  *  left to a later pass — no gate item asks for one, and every date this screen resolves
  *  comes back from the server regardless of which one this default reaches for. */
 const YEAR = 2026
 const pad2 = (n: number) => String(n).padStart(2, '0')
-
-/** Projection totals are server-owned; the API lane supplies the concrete aliases. */
-function projectionTotal(totals: Record<string, unknown> | undefined, ...keys: string[]): number {
-  for (const key of keys) {
-    const value = totals?.[key]
-    if (typeof value === 'number') return value
-  }
-  return 0
-}
 
 // ── one line of the per-day breakdown, built entirely from the server's own fields ──
 
@@ -166,9 +162,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const selectedPhDays = selected ? selected.breakdown.filter((d) => d.day_kind === 'public_holiday').length : 0
 
   const totalRowCount = requiredQuery.data?.total_row_count ?? 0
-  const totalRequired = projectionTotal(requiredQuery.data?.totals, 'required_seconds_total', 'required_seconds', 'total_required_seconds')
-  const totalRoster = projectionTotal(rosterQuery.data?.totals, 'roster_seconds_total', 'roster_seconds', 'total_roster_seconds')
-  const affectedByPH = projectionTotal(requiredQuery.data?.totals, 'public_holiday_affected_count', 'affected_by_public_holiday', 'public_holiday_count')
+  const totalRequired = projectionTotal(requiredQuery.data?.totals, 'required_seconds_total')
+  const totalRoster = projectionTotal(rosterQuery.data?.totals, 'roster_seconds_total')
+  const affectedByPH = projectionTotal(requiredQuery.data?.totals, 'public_holiday_affected_count')
   const projectionTotals = { ...(requiredQuery.data?.totals ?? {}), ...(rosterQuery.data?.totals ?? {}) }
 
   const dayRows: DayView[] = selected
@@ -206,12 +202,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'matloub', header: 'المطلوب', sub: 'PH-exclusive', numeric: true,
       render: (p) => <Num kind="hours" value={p.requiredSeconds / 3600} bold suffix=" " />,
-      total: (_rs, totals) => <Num kind="hours" value={projectionTotal(totals, 'required_seconds_total', 'required_seconds', 'total_required_seconds') / 3600} tone="total" suffix=" " />,
+      total: (_rs, totals) => <Num kind="hours" value={projectionTotal(totals, 'required_seconds_total') / 3600} tone="total" suffix=" " />,
     },
     {
       key: 'roster', header: 'roster_hours', sub: 'PH-inclusive', numeric: true,
       render: (p) => (p.rosterSeconds === undefined ? <span className="text-slate-300">—</span> : <Num kind="hours" value={p.rosterSeconds / 3600} suffix=" " />),
-      total: (_rs, totals) => <Num kind="hours" value={projectionTotal(totals, 'roster_seconds_total', 'roster_seconds', 'total_roster_seconds') / 3600} tone="total" suffix=" " />,
+      total: (_rs, totals) => <Num kind="hours" value={projectionTotal(totals, 'roster_seconds_total') / 3600} tone="total" suffix=" " />,
     },
     {
       key: 'diff', header: arSub('الفرق', 'عطل رسمية'), numeric: true,
@@ -225,7 +221,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </span>
         )
       },
-      total: (_rs, totals) => <Num kind="hours" value={(projectionTotal(totals, 'roster_seconds_total', 'roster_seconds', 'total_roster_seconds') - projectionTotal(totals, 'required_seconds_total', 'required_seconds', 'total_required_seconds')) / 3600} tone="total" />,
+      total: (_rs, totals) => <Num kind="hours" value={(projectionTotal(totals, 'roster_seconds_total') - projectionTotal(totals, 'required_seconds_total')) / 3600} tone="total" />,
     },
   ]
 

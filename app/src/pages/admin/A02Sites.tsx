@@ -76,23 +76,44 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [selectedSiteId, setSelectedSiteId] = useState<string>()
   const [deptFilter, setDeptFilter] = useState<DeptFilter>('الكل')
   const [drawerDeptId, setDrawerDeptId] = useState<string>()
-  const { page, limit, setPage, resetPage } = usePage()
+  const sitesPage = usePage('sites')
+  const departmentsPage = usePage('departments')
 
-  const sitesQuery = useSites({ page, limit, q: query })
-  const sites = sitesQuery.data?.rows ?? []
+  const siteRequest = query.trim()
+    ? { page: 1, limit: 500 }
+    : { page: sitesPage.page, limit: sitesPage.limit }
+  const sitesQuery = useSites(siteRequest)
+  const sites = useMemo(() => {
+    const rows = sitesQuery.data?.rows ?? []
+    const needle = query.trim().toLocaleLowerCase()
+    if (!needle) return rows
+    return rows.filter((site) =>
+      [site.code, site.name_ar, site.name_en, site.geo_label]
+        .filter((value): value is string => value !== null)
+        .some((value) => value.toLocaleLowerCase().includes(needle)),
+    )
+  }, [query, sitesQuery.data?.rows])
+  const siteTotalRowCount = query.trim() ? sites.length : sitesQuery.data?.total_row_count ?? 0
   const selectedSite = sites.find((s) => s.id === selectedSiteId) ?? sites[0]
 
   // «الكل» and «مغلقة» need the closed rows, and the closed rows live on the server's
   // side of the as-of predicate — a page that filters what it already has shows nothing.
   const includeClosed = deptFilter !== 'مفتوحة'
   const departmentsQuery = useDepartments(selectedSite?.id, {
-    page,
-    limit,
+    page: departmentsPage.page,
+    limit: departmentsPage.limit,
     asOf,
     includeClosed,
-    status: deptFilter === 'مغلقة' ? 'closed' : deptFilter === 'مفتوحة' ? 'open' : undefined,
   })
-  const departments = departmentsQuery.data?.rows ?? []
+  const departments = useMemo(() => {
+    const rows = departmentsQuery.data?.rows ?? []
+    if (deptFilter === 'مفتوحة') return rows.filter((department) => department.closed_on === null)
+    if (deptFilter === 'مغلقة') return rows.filter((department) => department.closed_on !== null)
+    return rows
+  }, [departmentsQuery.data?.rows, deptFilter])
+  const departmentTotalRowCount = deptFilter === 'الكل'
+    ? departmentsQuery.data?.total_row_count ?? 0
+    : departments.length
 
   const drawerDept = departments.find((d) => d.id === drawerDeptId)
 
@@ -360,7 +381,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="بحث">
             <Search className="w-3 h-3 text-slate-400" />
             <input
-              value={query} onChange={(e) => { setQuery(e.target.value); resetPage() }}
+              value={query} onChange={(e) => { setQuery(e.target.value); sitesPage.resetPage() }}
               placeholder="اسم الموقع، الموقع الجغرافي…"
               className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none w-44"
             />
@@ -376,12 +397,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           className="w-[420px] shrink-0" bodyClass="p-0"
           footer={
             <div className="flex items-center justify-between gap-2">
-              <RowCount n={sitesQuery.data?.total_row_count ?? 0} label="موقع" />
+              <RowCount n={siteTotalRowCount} label="موقع" />
               <Pager
-                page={page}
-                limit={limit}
-                totalRowCount={sitesQuery.data?.total_row_count ?? 0}
-                onPage={setPage}
+                page={sitesPage.page}
+                limit={sitesPage.limit}
+                totalRowCount={siteTotalRowCount}
+                onPage={sitesPage.setPage}
               />
             </div>
           }
@@ -398,10 +419,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           ) : (
             <DataTable
               cols={siteCols} rows={sites} rowKey={(s) => s.id}
-              onRowClick={(s) => { setSelectedSiteId(s.id); setDrawerDeptId(undefined); resetPage() }}
+              onRowClick={(s) => { setSelectedSiteId(s.id); setDrawerDeptId(undefined); departmentsPage.resetPage() }}
               selectedKey={selectedSite?.id}
               totals={sitesQuery.data?.totals}
-              totalRowCount={sitesQuery.data?.total_row_count}
+              totalRowCount={siteTotalRowCount}
             />
           )}
         </Card>
@@ -447,7 +468,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             actions={
               <Segmented
                 value={deptFilter}
-                onChange={(value) => { setDeptFilter(value); setDrawerDeptId(undefined); resetPage() }}
+                onChange={(value) => { setDeptFilter(value); setDrawerDeptId(undefined); departmentsPage.resetPage() }}
                 options={[
                   { value: 'الكل' as DeptFilter, label: 'الكل' },
                   { value: 'مفتوحة' as DeptFilter, label: 'مفتوحة' },
@@ -458,12 +479,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             bodyClass="p-0"
             footer={
               <div className="flex items-center justify-between gap-2">
-                <RowCount n={departmentsQuery.data?.total_row_count ?? 0} label="قسم" />
-                <Pager
-                  page={page}
-                  limit={limit}
-                  totalRowCount={departmentsQuery.data?.total_row_count ?? 0}
-                  onPage={setPage}
+                  <RowCount n={departmentTotalRowCount} label="قسم" />
+                  <Pager
+                    page={departmentsPage.page}
+                    limit={departmentsPage.limit}
+                    totalRowCount={departmentTotalRowCount}
+                  onPage={departmentsPage.setPage}
                 />
               </div>
             }

@@ -14,7 +14,7 @@ import type {
 } from '@tajwal/contracts'
 import type { InternalTransferListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
 
 /**
@@ -80,19 +80,23 @@ const KEYS = {
  */
 export function useInternalTransfers(
   params: InternalTransferListParams = {},
-): UseQueryResult<InternalTransfersResponse, ApiError> {
+): UseQueryResult<InternalTransfersResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const page: PageParams = { page: params.page ?? 1, limit: params.limit ?? 50 }
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = paged
+    ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<InternalTransfersResponse, ApiError>(
     {
       queryKey: KEYS.list(params),
       queryFn: () =>
-        api.get<InternalTransfersResponse>(`/internal-transfers${qs({ person: params.person, period: params.period, kind: params.kind, q: params.q }, page)}`),
+        api.get<InternalTransfersResponse>(`/internal-transfers${qs({ person: params.person, period: params.period }, page)}`),
       enabled: hasProvider,
       placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the writes (all idempotent through client.ts) ────────────────────────────

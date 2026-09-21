@@ -60,26 +60,6 @@ class ClientRepository extends Repository<ClientRow> {
 export class PgClientService implements ClientService {
   private readonly repo = new ClientRepository()
 
-  async list(query: ClientListQuery): Promise<ClientRow[]> {
-    const conditions: string[] = []
-    const values: unknown[] = []
-    if (query.status) {
-      values.push(query.status)
-      conditions.push(`status = $${values.length}`)
-    }
-    if (!query.includeArchived) conditions.push('archived_at IS NULL')
-    if (query.q) {
-      values.push(`%${query.q}%`)
-      conditions.push(`(code ILIKE $${values.length} OR name_ar ILIKE $${values.length} OR name_en ILIKE $${values.length})`)
-    }
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-    const { rows } = await appPool().query<ClientRow>(
-      `SELECT ${COLUMNS} FROM client ${where} ORDER BY code`,
-      values,
-    )
-    return rows
-  }
-
   async listPage(
     query: ClientListQuery,
     page: PageWindow,

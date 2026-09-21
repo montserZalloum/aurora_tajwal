@@ -81,7 +81,7 @@ const POISONED_DEFAULT_B = '8.8800'
  * `prefill()`, and its one legitimate caller is the new-employment-contract form"), so
  * a double in its place records every crossing of that boundary.
  *
- * What this spy CATCHES: any call to `list`, `create` or `prefill` made through the
+ * What this spy CATCHES: any call to `create` or `prefill` made through the
  * lookups module's public factory during a contract read — including one made from
  * inside the Nest graph, since the mock is registered against the resolved module id
  * and every importer of `kernel/lookups/index.js` in this process gets the double.
@@ -106,9 +106,8 @@ vi.mock('../../../src/kernel/lookups/index.js', async (importOriginal) => {
   return {
     ...actual,
     createDefaultRateService: (): DefaultRateService => ({
-      async list() {
-        defaultRateCalls.push('list')
-        return []
+      async listPage() {
+        throw new Error('A2: nothing may read default rates while contracts are read')
       },
       async create() {
         defaultRateCalls.push('create')

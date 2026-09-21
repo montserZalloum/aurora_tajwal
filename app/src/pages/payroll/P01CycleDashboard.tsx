@@ -125,11 +125,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
   })
 
-  // The API owns deterministic ordering for this pageable set; re-sorting a single
-  // page here would make rows move between pages and disagree with total aggregates.
-  const rows = joined
+  // `late` is not an accepted wire key on the strict periods schema. Keep the checkbox
+  // as a local projection of the served alert field; the normal matrix remains paged.
+  const rows = lateOnly ? joined.filter((row) => row.alert) : joined
 
-  const totalCells = periodsQuery.data?.total_row_count ?? 0
+  const totalCells = lateOnly ? rows.length : periodsQuery.data?.total_row_count ?? 0
   const closedN = periodsQuery.data?.totals?.closed_count ?? 0
   const proposedN = periodsQuery.data?.totals?.proposed_count ?? 0
   const openN = periodsQuery.data?.totals?.open_count ?? 0

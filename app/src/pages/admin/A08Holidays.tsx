@@ -72,12 +72,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   )
   const newYear = calendars.length ? Math.max(...calendars.map((c) => c.year)) + 1 : year + 1
 
-  const holidaysQuery = useHolidays({ year })
+  const holidaysQuery = useHolidays({ year, page, limit })
   const calendarProjectionQuery = useHolidays({ year, calendarId: '__calendar_projection__' })
-  const rows = holidaysQuery.data?.rows ?? []
+  const pageRows = holidaysQuery.data?.rows ?? []
   const projectionRows = calendarProjectionQuery.data?.rows ?? []
   const warnings = holidaysQuery.data?.warnings ?? []
   const liveRows = useMemo(() => projectionRows.filter((h) => h.archived_at === null), [projectionRows])
+  // The strict holiday list schema has no archive filter. Keep the archive selector as
+  // a UI projection while the paged read still owns `page`/`limit` on the wire.
+  const rows = useMemo(
+    () => pageRows.filter((holiday) => archiveFilter === 'all' || (archiveFilter === 'active' ? holiday.archived_at === null : holiday.archived_at !== null)),
+    [archiveFilter, pageRows],
+  )
+  const filteredTotalRowCount = archiveFilter === 'all'
+    ? holidaysQuery.data?.total_row_count ?? 0
+    : projectionRows.filter((holiday) => archiveFilter === 'active' ? holiday.archived_at === null : holiday.archived_at !== null).length
   const holidayTotals = holidaysQuery.data?.totals as {
     active_count: number
     warning_pair_count: number
@@ -392,11 +401,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             dense
             footer={
               <div className="flex items-center justify-between gap-2">
-                <RowCount n={holidaysQuery.data?.total_row_count ?? 0} label="عطلة" />
+              <RowCount n={filteredTotalRowCount} label="عطلة" />
                 <Pager
                   page={page}
                   limit={limit}
-                  totalRowCount={holidaysQuery.data?.total_row_count ?? 0}
+                  totalRowCount={filteredTotalRowCount}
                   onPage={setPage}
                 />
               </div>
@@ -407,7 +416,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               rows={rows}
               rowKey={(h) => h.id}
               totals={holidaysQuery.data?.totals}
-              totalRowCount={holidaysQuery.data?.total_row_count}
+              totalRowCount={filteredTotalRowCount}
               footer
               countLabel="عطلة"
             />

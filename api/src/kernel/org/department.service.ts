@@ -154,30 +154,6 @@ class DepartmentRepository extends Repository<DepartmentRow> {
 export class PgDepartmentService implements DepartmentService {
   private readonly repo = new DepartmentRepository()
 
-  async list(query: DepartmentListQuery): Promise<DepartmentRow[]> {
-    const asOf = headcountAsOf(query.asOf)
-    const asOfIdx = query.siteId ? 2 : 1
-    const params = query.siteId ? [query.siteId, asOf] : [asOf]
-    const siteWhere = query.siteId ? 'site_id = $1' : null
-    if (query.includeClosed) {
-      const { rows } = await appPool().query<DepartmentRow>(
-        `SELECT ${columnsWithHeadcount(asOfIdx)} FROM department
-          ${siteWhere ? `WHERE ${siteWhere}` : ''}
-          ORDER BY code, opened_on`,
-        params,
-      )
-      return rows
-    }
-    const dateWhere = `opened_on <= $${asOfIdx}::date AND (closed_on IS NULL OR $${asOfIdx}::date < closed_on)`
-    const { rows } = await appPool().query<DepartmentRow>(
-      `SELECT ${columnsWithHeadcount(asOfIdx)} FROM department
-        WHERE ${siteWhere ? `${siteWhere} AND ` : ''}${dateWhere}
-        ORDER BY code`,
-      params,
-    )
-    return rows
-  }
-
   async listPage(
     query: DepartmentListQuery,
     page: PageWindow,

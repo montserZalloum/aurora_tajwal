@@ -76,8 +76,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }, [personsQuery.data])
 
   const rows = transitionQuery.data?.rows ?? []
-  const filteredRows = rows
-  const totalRowCount = transitionQuery.data?.total_row_count ?? 0
+  const filteredRows = ruleFilter === 'all' ? rows : rows.filter((row) => row.rule_applied === ruleFilter)
+  const totalRowCount = ruleFilter === 'all' ? transitionQuery.data?.total_row_count ?? 0 : filteredRows.length
   const affectedPeople = transitionQuery.data?.totals.affected_people_count ?? 0
   const flipCount = transitionQuery.data?.totals.flip_count ?? 0
 

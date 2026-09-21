@@ -23,7 +23,7 @@ import type {
   SuggestResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/attendance` — T-1's monthly grid and its write paths
@@ -221,10 +221,11 @@ export function usePersonMonth(
  * `deviations_only` all have the `z.preprocess` PD-294 owed (`gridQuerySchema.exceptions_only`'s
  * sibling), so this client keeps sending `'21600'`/`'true'` unchanged.
  */
-export function useMismatch(params: MismatchParams): UseQueryResult<MismatchResponse, ApiError> {
+export function useMismatch(params: MismatchParams): UseQueryResult<MismatchResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const page = params.page ?? 1
-  const limit = params.limit ?? 50
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page = paged ? params.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params.limit ?? 50 : OPTION_PAGE.limit
   const query = qs(
     {
       period: params.period,
@@ -237,7 +238,7 @@ export function useMismatch(params: MismatchParams): UseQueryResult<MismatchResp
     },
     { page, limit },
   )
-  return useQuery(
+  const result = useQuery<MismatchResponse, ApiError>(
     {
       queryKey: KEYS.mismatch({ ...params, page, limit }),
       queryFn: () => api.get<MismatchResponse>(`/attendance/mismatch${query}`),
@@ -246,6 +247,7 @@ export function useMismatch(params: MismatchParams): UseQueryResult<MismatchResp
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── roster vs actual, both levels (T-14) ─────────────────────────────────────

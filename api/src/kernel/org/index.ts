@@ -144,7 +144,6 @@ export type PriceListListQuery = AsOfQuery & {
 // ------------------------------------------------------------------ P1-T03
 
 export interface ClientService {
-  list(query: ClientListQuery): Promise<ClientRow[]>
   listPage(query: ClientListQuery, page: PageWindow): Promise<{
     rows: ClientRow[]
     total_row_count: number
@@ -176,7 +175,6 @@ export type ContractSuccession = {
 }
 
 export interface CommercialContractService {
-  list(query: CommercialContractListQuery): Promise<CommercialContractRow[]>
   listPage(query: CommercialContractListQuery, page: PageWindow): Promise<{
     rows: CommercialContractRow[]
     total_row_count: number
@@ -220,7 +218,6 @@ export interface CommercialContractService {
 }
 
 export interface SiteService {
-  list(query: SiteListQuery): Promise<SiteRow[]>
   listPage(query: SiteListQuery, page: PageWindow): Promise<{
     rows: SiteRow[]
     total_row_count: number
@@ -241,7 +238,6 @@ export interface SiteService {
 
 export interface DepartmentService {
   /** Rows carry the as-of `headcount` A-2 shows; it is computed, never stored. */
-  list(query: DepartmentListQuery): Promise<DepartmentRow[]>
   listPage(query: DepartmentListQuery, page: PageWindow): Promise<{
     rows: DepartmentRow[]
     total_row_count: number
@@ -310,7 +306,6 @@ export type PriceListItemsDiff = {
 }
 
 export interface PriceListService {
-  list(query: PriceListListQuery): Promise<PriceListRow[]>
   listPage(query: PriceListListQuery, page: PageWindow): Promise<{
     rows: PriceListRow[]
     total_row_count: number

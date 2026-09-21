@@ -17,7 +17,7 @@ import type {
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
 import { PAYROLL_QUERY_ROOT } from './payroll'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
 
 /**
@@ -58,7 +58,7 @@ export type {
   VoidOverrideInput,
 } from '@tajwal/contracts'
 
-export type OverrideListQuery = ContractOverrideListQuery & { type?: string; page?: number; limit?: number }
+export type OverrideListQuery = Omit<ContractOverrideListQuery, 'page' | 'limit'> & { type?: string; page?: number; limit?: number }
 
 /** The subject the line list and the preview both address. */
 export function lineSubject(lineId: string): string {
@@ -139,19 +139,24 @@ export function useProposeOverride(): UseMutationResult<
 export function useLineOverrides(
   lineId: string | null | undefined,
   params: OverrideListQuery = {},
-): UseQueryResult<OverrideListResponse, ApiError> {
+): UseQueryResult<OverrideListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const subject = lineId ? lineSubject(lineId) : null
-  const page: PageParams = { page: params.page ?? 1, limit: params.limit ?? 50 }
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = {
+    page: paged ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params.limit ?? 50 : OPTION_PAGE.limit,
+  }
+  const result = useQuery<OverrideListResponse, ApiError>(
     {
       queryKey: KEYS.list(subject, params),
-      queryFn: () => api.get<OverrideListResponse>(`/overrides${qs({ subject: subject ?? undefined, status: params.status, type: params.type }, page)}`),
+      queryFn: () => api.get<OverrideListResponse>(`/overrides${qs({ subject: subject ?? undefined, status: params.status }, page)}`),
       enabled: hasProvider && !!subject,
       placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the three actions ────────────────────────────────────────────────────────

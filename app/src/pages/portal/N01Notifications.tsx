@@ -26,7 +26,7 @@ import { usePage } from '../../api/query-plumbing'
  *
  * `useNotifications` (`../../api/notifications.ts`) binds `unread`/`kind` to the
  * server query string — filters are never a local array `.filter()` any more.
- * `total_row_count`/`unread_count` are always the served, WHOLE-set numbers
+ * `total_row_count`/`totals.unread_count` are always the served, WHOLE-set numbers
  * (INV-9), never `rows.length`. Mark read / read all post to the server; the
  * drawer deep-links to the row's own `link`. The demo `NTF-####` fixture and its
  * seven Arabic-string kinds are gone — the fourteen real `NOTIFICATION_KINDS`
@@ -82,7 +82,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const data = listQuery.data
   const rows = data?.rows ?? []
-  const unreadCount = data?.unread_count ?? 0
+  const unreadCount = data?.totals.unread_count ?? 0
   const totalCount = data?.total_row_count ?? 0
 
   function openItem(row: NotificationRow) {

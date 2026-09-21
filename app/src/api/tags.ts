@@ -93,10 +93,10 @@ export function useTags(
 export function useTagMembers(
   tagId: string | undefined,
   asOf: string | undefined,
-  params: PageParams = { page: 1, limit: 50 },
-): UseQueryResult<ListResponse<TagMembershipRow>, ApiError> {
+  params: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<TagMembershipRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<TagMembershipRow>, ApiError>(
     {
       queryKey: KEYS.members(tagId, asOf, params),
       queryFn: () => api.get<ListResponse<TagMembershipRow>>(`/tags/${tagId}/members${qs({ as_of: asOf }, params)}`),
@@ -105,6 +105,7 @@ export function useTagMembers(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── mutations ─────────────────────────────────────────────────────────────

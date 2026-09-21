@@ -134,16 +134,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [revokeReasonCodeId, setRevokeReasonCodeId] = useState('')
   const [revokeNote, setRevokeNote] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
-  const { page, limit, setPage, resetPage } = usePage()
+  const authorisationsPage = usePage('authorisations')
+  const unauthorisedPage = usePage('unauthorised')
 
   const authsQuery = useOvertimeAuthorizations({
-    page,
-    limit,
+    page: authorisationsPage.page,
+    limit: authorisationsPage.limit,
     site: siteFilter === 'الكل' ? undefined : siteFilter,
     scopeKind: scopeFilter === 'الكل' ? undefined : scopeFilter,
     status: statusFilter === 'الكل' ? undefined : statusFilter,
   })
-  const unauthorisedQuery = useUnauthorisedOvertime(PERIOD, { page, limit })
+  const unauthorisedQuery = useUnauthorisedOvertime(PERIOD, { page: unauthorisedPage.page, limit: unauthorisedPage.limit })
   const reasonCodesQuery = useReasonCodes('overtime_authorization')
   const createAuthorization = useCreateAuthorization()
   const revokeAuthorization = useRevokeAuthorization()
@@ -317,19 +318,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }}>
+            <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); authorisationsPage.resetPage() }}>
               <option value="الكل">الكل</option>
               {SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </ControlSelect>
           </Control>
           <Control label="النطاق">
-            <ControlSelect value={scopeFilter} onChange={(e) => { setScopeFilter(e.target.value as 'الكل' | OtScopeKind); resetPage() }}>
+            <ControlSelect value={scopeFilter} onChange={(e) => { setScopeFilter(e.target.value as 'الكل' | OtScopeKind); authorisationsPage.resetPage() }}>
               <option value="الكل">الكل</option>
               {(Object.keys(SCOPE_AR) as OtScopeKind[]).map((s) => <option key={s} value={s}>{SCOPE_AR[s]}</option>)}
             </ControlSelect>
           </Control>
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'الكل' | OtAuthorizationStatus); resetPage() }}>
+            <ControlSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'الكل' | OtAuthorizationStatus); authorisationsPage.resetPage() }}>
               <option value="الكل">الكل</option>
               {(Object.keys(STATUS_AR) as OtAuthorizationStatus[]).map((s) => <option key={s} value={s}>{STATUS_AR[s]}</option>)}
             </ControlSelect>
@@ -353,7 +354,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <div className="flex items-center justify-between gap-2">
             <RowCount n={authsQuery.data?.total_row_count ?? 0} label="تفويض" />
-            <Pager page={page} limit={limit} totalRowCount={authsQuery.data?.total_row_count ?? 0} onPage={setPage} />
+            <Pager page={authorisationsPage.page} limit={authorisationsPage.limit} totalRowCount={authsQuery.data?.total_row_count ?? 0} onPage={authorisationsPage.setPage} />
           </div>
         }
       >
@@ -390,7 +391,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <div className="flex items-center justify-between gap-2">
             <RowCount n={unauthorisedQuery.data?.total_row_count ?? 0} label="سجل" />
-            <Pager page={page} limit={limit} totalRowCount={unauthorisedQuery.data?.total_row_count ?? 0} onPage={setPage} />
+            <Pager page={unauthorisedPage.page} limit={unauthorisedPage.limit} totalRowCount={unauthorisedQuery.data?.total_row_count ?? 0} onPage={unauthorisedPage.setPage} />
           </div>
         }
       >

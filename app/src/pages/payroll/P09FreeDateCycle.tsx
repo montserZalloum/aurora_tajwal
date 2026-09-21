@@ -23,7 +23,6 @@ import {
   useClosePayCycleByDecision,
   useCreatePayCycle,
   usePayCycleHalves,
-  usePayCycleParticipants,
   usePayCycles,
   useUpdatePayCycle,
 } from '../../api/cycles'
@@ -156,7 +155,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [pMemo, setPMemo] = useState('')
 
   const halvesQuery = usePayCycleHalves(cycle?.id)
-  const participantsQuery = usePayCycleParticipants(cycle?.id)
   const halves = halvesQuery.data?.rows ?? []
   const breachesQuery = useReviewQueue({ kind: 'cycle_window_breach' })
   const breachRows = (breachesQuery.data?.rows ?? []).map((row) => ({
@@ -166,8 +164,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     site: row.site_name_ar,
   }))
 
-  const serverParticipants = participantsQuery.data?.rows ?? participants
-  const serverParticipantCount = participantsQuery.data?.total_row_count ?? participantCount
+  const serverParticipants = participants
+  const serverParticipantCount = participantCount
 
   const create = useCreatePayCycle()
   const update = useUpdatePayCycle()

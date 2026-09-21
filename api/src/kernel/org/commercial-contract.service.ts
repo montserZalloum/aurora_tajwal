@@ -240,23 +240,6 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
 export class PgCommercialContractService implements CommercialContractService {
   private readonly repo = new CommercialContractRepository()
 
-  async list(query: CommercialContractListQuery): Promise<CommercialContractRow[]> {
-    if (query.asOf) {
-      const { rows } = await appPool().query<CommercialContractRow>(
-        `SELECT ${COLUMNS} FROM commercial_contract
-          WHERE client_id = $1 AND valid_from <= $2::date AND (valid_to IS NULL OR $2::date < valid_to)
-          ORDER BY code`,
-        [query.clientId, query.asOf],
-      )
-      return rows
-    }
-    const { rows } = await appPool().query<CommercialContractRow>(
-      `SELECT ${COLUMNS} FROM commercial_contract WHERE client_id = $1 ORDER BY code, valid_from`,
-      [query.clientId],
-    )
-    return rows
-  }
-
   async listPage(
     query: CommercialContractListQuery,
     page: PageWindow,

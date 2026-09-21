@@ -74,7 +74,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const ruleId = searchParams.get('rule') ?? undefined
   const focusParam = searchParams.get('param') ?? undefined
 
-  const ruleSetQuery = useRuleSet(setId, { order: 'scope_priority' })
+  const ruleSetQuery = useRuleSet(setId)
   const detail = ruleSetQuery.data
 
   const existingRule = useMemo(
@@ -164,10 +164,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // writes. DS-59's job is to make that legible before anyone types.
   const isLocked = detail ? detail.status !== 'draft' && detail.status !== 'dry_run_ready' : false
 
-  // The server owns sibling ordering so the editor and conflict resolver show the same
-  // precedence. `order=scope_priority` is deliberately not reimplemented over the page.
+  // The detail route is exempt and accepts no `order` query. This is a bounded sibling
+  // set, so keep the resolver's deterministic precedence local to the editor.
   const siblingRules = useMemo(
-    () => detail?.rules.filter((r) => r.id !== existingRule?.id) ?? [],
+    () => [...(detail?.rules.filter((r) => r.id !== existingRule?.id) ?? [])].sort(
+      (a, b) => b.scopeLevel - a.scopeLevel || b.priority - a.priority || a.id.localeCompare(b.id),
+    ),
     [detail, existingRule],
   )
 

@@ -23,7 +23,7 @@ import type {
 } from '@tajwal/contracts'
 import type { AdvanceListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
 
 
@@ -112,18 +112,23 @@ const KEYS = {
  */
 export function useAdvances(
   params: AdvanceListParams = {},
-): UseQueryResult<AdvanceListResponse, ApiError> {
+): UseQueryResult<AdvanceListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const page: PageParams = { page: params.page ?? 1, limit: params.limit ?? 50 }
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = {
+    page: paged ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params.limit ?? 50 : OPTION_PAGE.limit,
+  }
+  const result = useQuery<AdvanceListResponse, ApiError>(
     {
       queryKey: KEYS.list(params),
-      queryFn: () => api.get<AdvanceListResponse>(`/advances${qs({ cycle: params.cycle, person: params.person, status: params.status }, page)}`),
+      queryFn: () => api.get<AdvanceListResponse>(`/advances${qs({ cycle: params.cycle, person: params.person }, page)}`),
       enabled: hasProvider,
       placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -152,16 +157,22 @@ export function useAdvanceReconciliation(
  */
 export function useAdvanceInstallments(
   id: string | null | undefined,
-): UseQueryResult<AdvanceInstallmentsResponse, ApiError> {
+  params: Partial<PageParams> = {},
+): UseQueryResult<AdvanceInstallmentsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = paged
+    ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<AdvanceInstallmentsResponse, ApiError>(
     {
-      queryKey: KEYS.installments(id),
-      queryFn: () => api.get<AdvanceInstallmentsResponse>(`/advances/${id}/installments`),
+      queryKey: [...KEYS.installments(id), page.page, page.limit],
+      queryFn: () => api.get<AdvanceInstallmentsResponse>(`/advances/${id}/installments${qs({}, page)}`),
       enabled: hasProvider && !!id,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the writes (all idempotent through client.ts) ────────────────────────────

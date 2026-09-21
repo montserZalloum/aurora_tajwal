@@ -133,9 +133,7 @@ export class JobTitleController {
     @Query() query: Record<string, string>,
   ): Promise<ListResponse<JobTitleGradeRateRow>> {
     const parsed = zodBody(rateListQuerySchema).transform(query, { type: 'query' })
-    const service = createDefaultRateService()
-    if (!service.listPage) throw new Error('default-rate list paging is not available')
-    return service.listPage({
+    return createDefaultRateService().listPage({
       jobTitleId: id,
       ...(parsed.as_of === undefined ? {} : { asOf: parsed.as_of }),
     }, pageOf(parsed))

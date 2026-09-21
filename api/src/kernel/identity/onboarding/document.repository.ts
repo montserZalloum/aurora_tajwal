@@ -104,25 +104,6 @@ export async function readDocumentRowOrThrow(
   return row
 }
 
-/**
- * Every document on the man's file, newest first — ARCHIVED ONES INCLUDED. INV-10: a
- * passport scan that was replaced is still the evidence the identity was accepted on, and
- * E-2 shows it struck through rather than pretending it never existed.
- */
-export async function listDocumentRows(
-  queryable: Queryable,
-  personId: string,
-): Promise<PersonDocumentDbRow[]> {
-  const { rows } = await queryable.query<PersonDocumentDbRow>(
-    `SELECT ${DOCUMENT_COLUMNS}
-       FROM person_document pd
-      WHERE pd.person_id = $1
-      ORDER BY pd.uploaded_at DESC, pd.id DESC`,
-    [personId],
-  )
-  return rows
-}
-
 export async function listDocumentRowsPage(
   queryable: Queryable,
   personId: string,

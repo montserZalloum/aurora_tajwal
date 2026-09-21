@@ -301,8 +301,6 @@ export interface MobilizationService {
  * information about him.
  */
 export interface DocumentService {
-  list(personId: string, by: string): Promise<PersonDocument[]>
-
   /** The paged document envelope used by `GET /persons/{id}/documents`. */
   listPage(
     personId: string,

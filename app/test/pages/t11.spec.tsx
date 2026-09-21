@@ -774,24 +774,23 @@ describe('a never-enrolled tablet (P3-T37; PD-445; PD-327)', () => {
 })
 
 describe('T-11 server-side status filters and list windows (§8)', () => {
-  it('asks the server for rejected receipts instead of filtering a local receipt array', async () => {
+  it('filters rejected receipts locally because the strict status schema has no result key', async () => {
     const base = buildStatus({ ageDays: 1, stalenessWindowDays: 30, lastSyncedAt: LAST_SYNCED_AT })
-    serveStatus(base)
-    serve('GET', STATUS_PATTERN, (match) => {
-      const request = new URL(match[0], 'http://localhost')
-      return request.searchParams.get('result') === 'rejected'
-        ? { body: { ...base, rows: [REJECTED_RECEIPT], total_row_count: 1 } }
-        : { body: base }
+    serveStatus({
+      ...base,
+      rows: [REJECTED_RECEIPT],
+      total_row_count: 1,
+      totals: { ...base.totals, rejected: 1 },
     })
     serveConflicts([])
     mount()
 
     await waitFor(() => expect(screen.getByText('رفض اختبار الخادم')).toBeTruthy())
-    const rejectedCall = callsTo('GET', STATUS_PATTERN).find((call) => new URL(call.url, 'http://localhost').searchParams.get('result') === 'rejected')
-    expect(rejectedCall, 'the rejected status query did not reach the server').toBeTruthy()
-    const rejectedQuery = new URL(rejectedCall!.url, 'http://localhost').searchParams
-    expect(rejectedQuery.get('page')).toBe('1')
-    expect(rejectedQuery.get('limit')).toBe('500')
-    expect(rejectedQuery.get('result')).toBe('rejected')
+    const statusCall = callsTo('GET', STATUS_PATTERN).find((call) => {
+      const query = new URL(call.url, 'http://localhost').searchParams
+      return query.get('page') === '1' && query.get('limit') === '500'
+    })
+    expect(statusCall, 'the status list did not use the option-source page window').toBeTruthy()
+    expect(new URL(statusCall!.url, 'http://localhost').searchParams.get('result')).toBeNull()
   })
 })

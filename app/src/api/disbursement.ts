@@ -23,7 +23,7 @@ import type {
 } from '@tajwal/contracts'
 import type { PaymentListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
 
 /**
@@ -70,8 +70,8 @@ export type {
 export type PaymentFileExportResponse = { storageKey: string; sha256: string }
 export type PaymentsResponse = ContractPaymentsResponse & { totals: PaymentListTotals }
 export type HeldPaymentsResponse = ContractHeldPaymentsResponse & { totals: Record<string, unknown> }
-export type PaymentsListParams = PaymentsQuery & { page?: number; limit?: number }
-export type HeldPaymentsListParams = HeldPaymentsQuery & { page?: number; limit?: number }
+export type PaymentsListParams = Omit<PaymentsQuery, 'page' | 'limit'> & { page?: number; limit?: number }
+export type HeldPaymentsListParams = Omit<HeldPaymentsQuery, 'page' | 'limit'> & { page?: number; limit?: number }
 
 // ── query keys ───────────────────────────────────────────────────────────────
 
@@ -160,10 +160,13 @@ export function useSettleSettlement(): UseMutationResult<
  */
 export function usePaymentInstructions(
   params: PaymentsListParams = {},
-): UseQueryResult<PaymentsResponse, ApiError> {
+): UseQueryResult<PaymentsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const page: PageParams = { page: params.page ?? 1, limit: params.limit ?? 50 }
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = paged
+    ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<PaymentsResponse, ApiError>(
     {
       queryKey: KEYS.payments(params),
       queryFn: () => api.get<PaymentsResponse>(`/payments${qs({ scope: params.scope, channel: params.channel, status: params.status }, page)}`),
@@ -172,6 +175,7 @@ export function usePaymentInstructions(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -180,10 +184,13 @@ export function usePaymentInstructions(
  */
 export function useHeldPayments(
   params: HeldPaymentsListParams = {},
-): UseQueryResult<HeldPaymentsResponse, ApiError> {
+): UseQueryResult<HeldPaymentsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const page: PageParams = { page: params.page ?? 1, limit: params.limit ?? 50 }
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = paged
+    ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<HeldPaymentsResponse, ApiError>(
     {
       queryKey: KEYS.held(params),
       queryFn: () => api.get<HeldPaymentsResponse>(`/payments/held${qs({ scope: params.scope, channel: params.channel }, page)}`),
@@ -192,6 +199,7 @@ export function useHeldPayments(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the instruction writes (T23 imports these) ───────────────────────────────

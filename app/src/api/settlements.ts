@@ -12,7 +12,7 @@ import type {
 } from '@tajwal/contracts'
 import type { SettlementComponentListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
 
 // The P-7 spec's `settle()` never waits for the default `setTimeout(0)` query
@@ -75,10 +75,13 @@ const KEYS = {
  */
 export function useSettlementComponents(
   params: SettlementComponentListParams = {},
-): UseQueryResult<SettlementComponentsListResponse, ApiError> {
+): UseQueryResult<SettlementComponentsListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const page: PageParams = { page: params.page ?? 1, limit: params.limit ?? 50 }
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = paged
+    ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<SettlementComponentsListResponse, ApiError>(
     {
       queryKey: KEYS.list(params),
       queryFn: () =>
@@ -90,6 +93,7 @@ export function useSettlementComponents(
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the writes (idempotent through client.ts) ────────────────────────────────

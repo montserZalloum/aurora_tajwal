@@ -169,7 +169,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [versionKind, setVersionKind] = useState<PayrollVersionKind>('audit')
   const [runId, setRunId] = useState<string | null>(null)
   const [runCycleId, setRunCycleId] = useState<string | null>(null)
-  const { page, limit, setPage, resetPage } = usePage()
+  const runsPage = usePage('runs')
+  const payslipsPage = usePage('payslips')
 
   const start = useStartPayrollRun()
   const periodsQuery = usePayrollPeriods({ from: pickerWindow.from, to: pickerWindow.to, ...OPTION_PAGE })
@@ -194,12 +195,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     ? null
     : cells.find((cell) => `${cell.department_id}|${cell.year_month}` === selectedKey) ?? cells[0] ?? null
   const runQuery = usePayrollRun(runId)
-  const runsQuery = usePayrollRuns({ page, limit })
+  const runsQuery = usePayrollRuns({ page: runsPage.page, limit: runsPage.limit })
   // PD-421: a cycle run's two monthly halves are shown beside its progress.
   const cycleHalvesQuery = usePayCycleHalves(runCycleId)
   const run = runQuery.data?.run
   const terminal = run !== undefined && ['completed', 'failed', 'halted', 'frozen'].includes(run.status)
-  const payslipsQuery = usePayrollRunPayslips(terminal ? runId : null, false, { page, limit })
+  const payslipsQuery = usePayrollRunPayslips(terminal ? runId : null, false, { page: payslipsPage.page, limit: payslipsPage.limit })
 
   const halts = runQuery.data?.halts ?? []
   const counts = runQuery.data?.counts
@@ -424,7 +425,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={runsQuery.data?.total_row_count ?? 0} label="تشغيل" />
-            <Pager page={page} limit={limit} totalRowCount={runsQuery.data?.total_row_count ?? 0} onPage={setPage} />
+            <Pager page={runsPage.page} limit={runsPage.limit} totalRowCount={runsQuery.data?.total_row_count ?? 0} onPage={runsPage.setPage} />
           </div>
         )}
       >
@@ -432,7 +433,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           cols={runCols}
           rows={runRows}
           rowKey={(r) => r.id}
-          onRowClick={(r) => { resetPage(); setRunId(r.id); setRunCycleId(r.pay_cycle_id) }}
+            onRowClick={(r) => { runsPage.resetPage(); payslipsPage.resetPage(); setRunId(r.id); setRunCycleId(r.pay_cycle_id) }}
           selectedKey={runId ?? undefined}
           totalRowCount={runsQuery.data?.total_row_count}
           empty={runsQuery.isPending ? 'جارٍ تحميل التشغيلات…' : 'لا توجد تشغيلات'}
@@ -473,7 +474,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <DataTable cols={slipCols} rows={slips} rowKey={(p) => p.id} rowTone={(p) => (p.status === 'halted' ? 'danger' : undefined)} footer totals={totals} totalRowCount={totalRowCount} />
               <div className="flex items-center justify-between gap-3">
                 <EnvelopeFooter n={totalRowCount} label="كشف" />
-                <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+                <Pager page={payslipsPage.page} limit={payslipsPage.limit} totalRowCount={totalRowCount} onPage={payslipsPage.setPage} />
               </div>
               {totals && (
                 <div className="flex flex-wrap gap-4 px-3 py-1.5 text-[10px] text-slate-500">

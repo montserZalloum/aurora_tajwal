@@ -117,8 +117,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personsQuery = usePersons()
   const sitesQuery = useSites()
 
-  const rows = useMemo(() => assignmentsQuery.data?.rows ?? [], [assignmentsQuery.data])
-  const totalRowCount = assignmentsQuery.data?.total_row_count ?? 0
+  const serverRows = assignmentsQuery.data?.rows ?? []
+  const rows = useMemo(
+    () => filterPattern === 'all' ? serverRows : serverRows.filter((row) => row.pattern_code === filterPattern),
+    [filterPattern, serverRows],
+  )
+  const totalRowCount = filterPattern === 'all' ? assignmentsQuery.data?.total_row_count ?? 0 : rows.length
 
   const personById = useMemo(() => {
     const m = new Map<string, PersonListRow>()

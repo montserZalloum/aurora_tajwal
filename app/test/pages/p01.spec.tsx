@@ -142,6 +142,7 @@ const PERIODS: PayrollPeriodsResponse = {
     }),
   ],
   total_row_count: 4,
+  totals: { closed_count: 2, proposed_count: 1, open_count: 1, late_count: 1 },
 }
 
 // ── the fetch stub (PD-164 — no msw) ────────────────────────────────────────

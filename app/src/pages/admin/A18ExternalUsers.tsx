@@ -25,7 +25,7 @@ import type { ExternalRepRow, UserStatus } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 import { A18Delegations } from './A18/Delegations'
 import { reverifyState } from './A18/reverify-state'
-import { usePage } from '../../api/query-plumbing'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 
 /**
  * A-18 «المستخدمون الخارجيون والتفويضات», wired to `kernel/iam`'s external-user
@@ -111,18 +111,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [clientFilter, setClientFilter] = useState('')
   const { page, limit, setPage, resetPage } = usePage()
 
+  const localSearch = query.trim().toLocaleLowerCase()
+  const localStatus = REP_STATUS_VALUE[statusFilter]
+  const localFilter = localSearch !== '' || localStatus !== undefined
   const repsQuery = useExternalUsers({
-    page,
-    limit,
+    ...(localFilter ? OPTION_PAGE : { page, limit }),
     q: query.trim() || undefined,
-    status: REP_STATUS_VALUE[statusFilter],
+    status: localStatus,
     client: clientFilter || undefined,
   })
   const clientsQuery = useClientCatalogue()
   const rolesQuery = useRoles()
 
-  const reps: ExternalRepRow[] = useMemo(() => repsQuery.data?.rows ?? [], [repsQuery.data])
-  const totalReps = repsQuery.data?.total_row_count ?? 0
+  const serverReps = repsQuery.data?.rows ?? []
+  const reps: ExternalRepRow[] = useMemo(
+    () => serverReps.filter((rep) =>
+      (localSearch === '' || `${rep.display_name} ${rep.login} ${rep.client_name_ar}`.toLocaleLowerCase().includes(localSearch))
+      && (localStatus === undefined || rep.status === localStatus),
+    ),
+    [localSearch, localStatus, serverReps],
+  )
+  const totalReps = localFilter ? reps.length : repsQuery.data?.total_row_count ?? 0
   const totals = repsQuery.data?.totals
 
   const [inviteOpen, setInviteOpen] = useState(false)

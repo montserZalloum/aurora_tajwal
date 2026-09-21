@@ -8,7 +8,7 @@ import {
 import type { CreateDelegationInput, DelegationListTotals, DelegationRow, RevokeDelegationInput } from '@tajwal/contracts'
 import { ME_QUERY_KEY, type MeResponse } from './auth'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient, type PageParams } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
 /**
@@ -63,14 +63,14 @@ export function useDelegations(opts?: {
   enabled?: boolean
   page?: number
   limit?: number
-}): UseQueryResult<ListResponse<DelegationRow, DelegationListTotals>, ApiError> {
+}): UseQueryResult<ListResponse<DelegationRow, DelegationListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const request: PageParams & { scope?: string } = {
-    page: opts?.page ?? 1,
-    limit: opts?.limit ?? 50,
+    page: opts?.page !== undefined || opts?.limit !== undefined ? opts?.page ?? 1 : OPTION_PAGE.page,
+    limit: opts?.page !== undefined || opts?.limit !== undefined ? opts?.limit ?? 50 : OPTION_PAGE.limit,
     scope: opts?.scope,
   }
-  return useQuery(
+  const result = useQuery<ListResponse<DelegationRow, DelegationListTotals>, ApiError>(
     {
       queryKey: KEYS.delegations(request),
       queryFn: () =>
@@ -82,6 +82,7 @@ export function useDelegations(opts?: {
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**

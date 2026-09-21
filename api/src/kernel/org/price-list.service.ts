@@ -180,22 +180,6 @@ function computeDiff(
 }
 
 export class PgPriceListService implements PriceListService {
-  async list(query: PriceListListQuery): Promise<PriceListRow[]> {
-    const conditions = ['commercial_contract_id = $1']
-    const values: unknown[] = [query.commercialContractId]
-    if (query.asOf) {
-      values.push(query.asOf)
-      conditions.push(`valid_from <= $2::date AND (valid_to IS NULL OR $2::date < valid_to)`)
-    }
-    const { rows } = await appPool().query<PriceListRow>(
-      `SELECT ${PRICE_LIST_COLUMNS} FROM price_list
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY valid_from DESC`,
-      values,
-    )
-    return rows
-  }
-
   async listPage(
     query: PriceListListQuery,
     page: PageWindow,

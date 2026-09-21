@@ -141,7 +141,17 @@ export async function requiredHours(
     inputs_hash: row.inputs_hash,
   }))
 
-  return { rows: responses, total_row_count: responses.length, totals: {} }
+  return {
+    rows: responses,
+    total_row_count: responses.length,
+    totals: {
+      required_seconds_total: responses.reduce((sum, row) => sum + row.required.seconds, 0),
+      public_holiday_affected_count: responses.reduce(
+        (sum, row) => sum + row.breakdown.filter((entry) => entry.day_kind === 'public_holiday').length,
+        0,
+      ),
+    },
+  }
 }
 
 export async function rosterHours(
@@ -174,7 +184,13 @@ export async function rosterHours(
     inputs_hash: row.inputs_hash,
   }))
 
-  return { rows: responses, total_row_count: responses.length, totals: {} }
+  return {
+    rows: responses,
+    total_row_count: responses.length,
+    totals: {
+      roster_seconds_total: responses.reduce((sum, row) => sum + row.roster.seconds, 0),
+    },
+  }
 }
 
 export async function transitionDays(

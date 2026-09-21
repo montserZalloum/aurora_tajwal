@@ -229,7 +229,6 @@ export type JobTitleListQuery = {
  * none today reads zero and can be archived without an argument.
  */
 export interface JobTitleService {
-  list(query?: JobTitleListQuery): Promise<JobTitleRow[]>
   listPage(query: JobTitleListQuery, page: PageWindow): Promise<{
     rows: JobTitleRow[]
     total_row_count: number
@@ -291,8 +290,7 @@ export type DefaultRateSuccession = {
  */
 export interface DefaultRateService {
   /** `GET /job-titles/{id}/rates?as_of=` — the A-5 matrix, one row per (grade, period). */
-  list(query: DefaultRateListQuery): Promise<JobTitleGradeRateRow[]>
-  listPage?(query: DefaultRateListQuery, page: PageWindow): Promise<{
+  listPage(query: DefaultRateListQuery, page: PageWindow): Promise<{
     rows: JobTitleGradeRateRow[]
     total_row_count: number
     totals: Record<string, never>

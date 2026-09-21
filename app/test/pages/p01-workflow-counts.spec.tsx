@@ -78,6 +78,7 @@ const PERIODS: PayrollPeriodsResponse = {
     periodRow({ department_id: DEP_B_ID, year_month: '2026-08', status: 'open' }),
   ],
   total_row_count: 2,
+  totals: { closed_count: 0, proposed_count: 0, open_count: 2, late_count: 0 },
 }
 
 // Distinctly larger than anything countable from PERIODS.rows[*].blocking (count: 3) or
