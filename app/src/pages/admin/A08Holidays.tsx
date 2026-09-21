@@ -614,15 +614,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
                   title={`${client?.name_ar ?? '—'} — ${entry.recognised ? 'معترف' : 'غير معترف'}`}
                 />
-                <select
-                  value={entry.billing_treatment}
-                  onChange={(e) => changeTreatment(h, contract.id, entry, e.target.value as BillingTreatment)}
-                  className="text-[9px] border border-slate-200 rounded px-0.5 py-0.5 bg-white cursor-pointer"
-                >
-                  {BILLING_TREATMENTS.map((t) => (
-                    <option key={t} value={t}>{TREATMENT_LABELS[t]}</option>
-                  ))}
-                </select>
+                {/* `billing_treatment` is HOW a recognised holiday is billed; a day the client
+                    does not recognise is an ordinary day for that client and has nothing to
+                    choose. The stored value stays (the column is NOT NULL) and comes back the
+                    moment the box is ticked again. */}
+                {entry.recognised ? (
+                  <select
+                    value={entry.billing_treatment}
+                    aria-label={`المعاملة الفوترية — ${client?.name_ar ?? '—'}`}
+                    onChange={(e) => changeTreatment(h, contract.id, entry, e.target.value as BillingTreatment)}
+                    className="text-[9px] border border-slate-200 rounded px-0.5 py-0.5 bg-white cursor-pointer"
+                  >
+                    {BILLING_TREATMENTS.map((t) => (
+                      <option key={t} value={t}>{TREATMENT_LABELS[t]}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="text-[9px] text-slate-400">غير معترف</span>
+                )}
               </div>
             )
           }

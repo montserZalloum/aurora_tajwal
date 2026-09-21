@@ -1526,7 +1526,11 @@ describe('one calendar, two conventions — the matrix is contracts × holidays'
       requiredCheckbox(golden, 'FR-FRI-11 makes recognition a per-contract answer').checked,
       'Golden does not recognise the block and the matrix says otherwise',
     ).toBe(false)
-    expect(selectedLabel(treatmentSelect(golden))).toContain(TREATMENT_LABELS.as_worked)
+    // `billing_treatment` is HOW a RECOGNISED holiday is billed. Golden does not recognise
+    // the block, so there is nothing to choose: the select is not offered, and the cell says
+    // so instead of showing «تحتسب كيوم عمل» as if somebody had picked it.
+    expect(golden.querySelector('select'), 'a treatment select on an unrecognised cell').toBeNull()
+    expect(squash(golden.textContent)).toContain('غير معترف')
 
     // `billing_treatment` is stored in English because it is a database CHECK. Those are
     // three phrases no Arabic-speaking operations manager should ever be shown, and
@@ -1604,10 +1608,37 @@ describe('one calendar, two conventions — the matrix is contracts × holidays'
     ).toHaveLength(0)
   })
 
+  it('offers the treatment select only where the client recognises the day', async () => {
+    await mountAndWait()
+
+    // Maint recognises the block → its select is there; Golden does not → nothing to choose.
+    expect(matrixCell(EID_BLOCK[0], MAINT_CODE).querySelector('select')).not.toBeNull()
+    expect(matrixCell(EID_BLOCK[0], GOLDEN_CODE).querySelector('select')).toBeNull()
+
+    // Ticking Golden posts `recognised: true` with the treatment it already held (the column
+    // is NOT NULL, nothing is invented), and once the server agrees the select appears.
+    fireEvent.click(requiredCheckbox(matrixCell(EID_BLOCK[0], GOLDEN_CODE), 'the matrix is editable'))
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', /\/recognition$/)
+      if (requests.length === 0) throw new Error('ticking recognition sent nothing')
+      return requests
+    })
+    const sent = (put?.body?.['recognitions'] ?? []) as HolidayRow['recognitions']
+    expect(sent[0]?.recognised).toBe(true)
+    expect(sent[0]?.billing_treatment).toBe('as_worked')
+    await waitFor(() =>
+      expect(
+        matrixCell(EID_BLOCK[0], GOLDEN_CODE).querySelector('select'),
+        'the client now recognises the day and still cannot say how it is billed',
+      ).not.toBeNull(),
+    )
+  })
+
   it('sends the billing treatment as the API enum, never as its Arabic label', async () => {
     await mountAndWait()
 
-    chooseOption(treatmentSelect(matrixCell(EID_BLOCK[0], GOLDEN_CODE)), TREATMENT_LABELS.as_holiday)
+    // Maint's cell: the treatment select exists only where the client recognises the day.
+    chooseOption(treatmentSelect(matrixCell(EID_BLOCK[0], MAINT_CODE)), TREATMENT_LABELS.not_billed)
 
     const [put] = await waitFor(() => {
       const requests = callsTo('PUT', /\/recognition$/)
@@ -1620,13 +1651,13 @@ describe('one calendar, two conventions — the matrix is contracts × holidays'
     // constraint allows three English words. A screen that posts the label is answered with
     // a 422 from `putHolidayRecognitionSchema` — or worse, by a database that accepts
     // whatever the schema let through.
-    expect(sent[0]?.billing_treatment, 'the treatment did not reach the server as `as_holiday`').toBe(
-      'as_holiday',
+    expect(sent[0]?.billing_treatment, 'the treatment did not reach the server as `not_billed`').toBe(
+      'not_billed',
     )
     expect(
       sent[0]?.recognised,
-      'changing how a recognised-or-not day is billed silently changed whether it is recognised',
-    ).toBe(false)
+      'changing how a recognised day is billed silently changed whether it is recognised',
+    ).toBe(true)
     for (const label of Object.values(TREATMENT_LABELS)) {
       expect(
         JSON.stringify(put?.body ?? {}),
