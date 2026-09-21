@@ -42,7 +42,19 @@ export type ListHolidaysQuery = z.infer<typeof listHolidaysQuerySchema>
  * calendar built from either would regenerate May with the wrong المطلوب and could never
  * produce the 48 h Eid lump that six eight-hour days add up to. The customer has not
  * delivered the annual calendar («أنا ما حدّدت العطل بالسنة», third meeting §9), so the
- * whole 2026 calendar is seeded `unconfirmed`.
+ * whole 2026 calendar is seeded unconfirmed.
+ *
+ * CONFIRMATION IS PER BLOCK, NEVER PER CALENDAR (A-8 redesign, 21 Sep 2026; migration
+ * 0610). A block — the rows sharing a `block_id`, or the single row whose `block_id` is
+ * NULL — is confirmed or unconfirmed as ONE unit by an explicit act (`POST
+ * /holidays/confirm`, `POST /holidays/unconfirm`, each bulk-native) that stamps
+ * `confirmed_at`/`confirmed_by` on every member in one transaction and writes one
+ * `audit_event` per row with action `confirm`/`unconfirm`. The calendar's status is
+ * DERIVED from its active blocks (`HolidayCalendarRow.confirmation_status`) and stored
+ * nowhere. Confirmation is a governance fact, not a payroll switch: the payroll effect
+ * (`pattern_day.day_kind`) is bound on create and reverted on archive whatever the
+ * confirmation state, and confirmation never locks a holiday — only PAID payroll does
+ * (`HolidayInPaidPayroll`, `HolidayImpact`).
  */
 
 export const BILLING_TREATMENTS = ['as_worked', 'as_holiday', 'not_billed'] as const
@@ -50,7 +62,6 @@ export type BillingTreatment = (typeof BILLING_TREATMENTS)[number]
 
 export const createHolidayCalendarSchema = z.object({
   year: z.int().min(2000).max(2100),
-  unconfirmed: z.boolean().default(false),
 })
 export type CreateHolidayCalendarInput = z.infer<typeof createHolidayCalendarSchema>
 
@@ -63,7 +74,6 @@ export const createHolidaySchema = z
     block_id: z.string().min(1).max(64).nullable().default(null),
     length_days: z.int().min(1).max(31).default(1),
     day_index: z.int().min(1).max(31).default(1),
-    unconfirmed: z.boolean().default(false),
   })
   .superRefine((holiday, ctx) => {
     if (holiday.day_index > holiday.length_days) {
@@ -85,8 +95,73 @@ export const createHolidaySchema = z
   })
 export type CreateHolidayInput = z.infer<typeof createHolidaySchema>
 
+/**
+ * `PUT /holidays/{id}` — the same shape as create. Confirmation is NOT here: an edit
+ * keeps the block's confirmation state as it is (no silent flips), and only the two
+ * explicit actions below move it.
+ */
 export const updateHolidaySchema = createHolidaySchema
 export type UpdateHolidayInput = z.infer<typeof updateHolidaySchema>
+
+/**
+ * `POST /holidays/confirm` and `POST /holidays/unconfirm` — one shape for both. Any
+ * member id selects its WHOLE block; ids of the same block may repeat. All-or-nothing:
+ * one block refused (`HolidayInPaidPayroll` on unconfirm) refuses the request. A block
+ * already in the target state is skipped, without a write and without an audit row.
+ */
+export const holidayConfirmationSchema = z.object({
+  holiday_ids: z.array(id).min(1).max(500),
+})
+export type HolidayConfirmationInput = z.infer<typeof holidayConfirmationSchema>
+
+/** The response of both confirmation routes: every member of every touched block. */
+export type HolidayConfirmationResponse = {
+  rows: HolidayRow[]
+}
+
+/**
+ * How far a change to a holiday block has already travelled — the warning the UI shows
+ * before an edit, an archive or an unconfirm, and the detail payload of
+ * `HolidayInPaidPayroll`. Ordered: each tier includes everything below it.
+ *
+ *   `none`            no live pattern carries a `public_holiday` day on any block date
+ *   `rosters`         `pattern_day` rows were converted (affected_pattern_count > 0)
+ *   `calculations`    `day_classification` rows exist for a block date
+ *   `payroll_unpaid`  a payslip (status ≠ settled) exists in a block month for an affected contract
+ *   `payroll_paid`    a SETTLED payslip exists in a block month for an affected contract → locked
+ */
+export const HOLIDAY_IMPACT_TIERS = [
+  'none',
+  'rosters',
+  'calculations',
+  'payroll_unpaid',
+  'payroll_paid',
+] as const
+export type HolidayImpactTier = (typeof HOLIDAY_IMPACT_TIERS)[number]
+
+/** `GET /holidays/{id}/impact` — computed over the whole block of `{id}`, live, never stored. */
+export type HolidayImpact = {
+  block_id: string | null
+  holiday_ids: string[]
+  dates: string[]
+  tier: HolidayImpactTier
+  /** Live patterns carrying a `public_holiday` day on any block date. */
+  affected_pattern_count: number
+  /** Employment contracts assigned on a block date to a live pattern in the legal entity. */
+  affected_contract_count: number
+  /** `day_classification` rows dated inside the block for affected contracts. */
+  classified_day_count: number
+  /** Payslips of affected contracts whose `period_ref` is a block month, by payment state. */
+  unpaid_payslip_count: number
+  paid_payslip_count: number
+  /** The `YYYY-MM` months with a settled payslip — what the lock is about. */
+  paid_period_refs: string[]
+  /** `tier === 'payroll_paid'`: edits, archival and unconfirmation are refused. */
+  locked: boolean
+}
+
+export const HOLIDAY_CALENDAR_CONFIRMATION_STATUSES = ['unconfirmed', 'partial', 'confirmed'] as const
+export type HolidayCalendarConfirmationStatus = (typeof HOLIDAY_CALENDAR_CONFIRMATION_STATUSES)[number]
 
 /** `PUT /holidays/{id}/recognition` — the A-8 matrix, one row per contract. */
 export const putHolidayRecognitionSchema = z.object({
@@ -111,7 +186,14 @@ export type HolidayRow = {
   block_id: string | null
   length_days: number
   day_index: number
-  unconfirmed: boolean
+  /**
+   * The block's confirmation — identical on every member of a block, written together.
+   * `null` = unconfirmed. `confirmed_by` is the `user_account.id` that confirmed;
+   * `confirmed_by_display_name` its display name at read time (the human-names programme).
+   */
+  confirmed_at: string | null
+  confirmed_by: string | null
+  confirmed_by_display_name: string | null
   /** How many live patterns carry a `public_holiday` day on this date. A-8 shows it. */
   affected_pattern_count: number
   recognitions: readonly {
@@ -128,7 +210,16 @@ export type HolidayCalendarRow = {
   id: string
   legal_entity_id: string
   year: number
-  unconfirmed: boolean
+  /**
+   * DERIVED from the calendar's ACTIVE blocks (archived rows do not count), never stored:
+   * `unconfirmed` when no block is confirmed (including a calendar with no holidays),
+   * `partial` when some are, `confirmed` when every one is.
+   */
+  confirmation_status: HolidayCalendarConfirmationStatus
+  /** Active blocks (a six-day Eid run is ONE), and how many of them are confirmed. */
+  block_count: number
+  confirmed_block_count: number
+  /** Active DAYS (rows) — the old `holiday_count`, unchanged. */
   holiday_count: number
   created_by: string | null
   created_at: string

@@ -467,6 +467,19 @@ export const DOMAIN_ERROR_CODES = {
    * P6-T02a (M11) — the one lane this wave allowed to touch this file.
    */
   ChainOverlap: 'ChainOverlap',
+
+  // ---------------------------------------------------------------- A-8 confirmation
+  /**
+   * `PUT /holidays/{id}`, `POST /holidays/{id}/archive` or `POST /holidays/unconfirm`
+   * against a holiday BLOCK whose date falls in a month already PAID for a contract the
+   * block affects — a `payslip.status = 'settled'` row (PD-374's only writer is
+   * `SettlementService.settle()`) for a contract assigned on that date. 409, `details` =
+   * the block's `HolidayImpact`. The hard lock is paid payroll and nothing softer: rosters,
+   * classification and unpaid payroll are warned about (the impact endpoint) and then
+   * recomputed. After payment the path is فروقات / a reopen — never a rewrite of the
+   * calendar the money was computed from. Confirming is never refused by this code.
+   */
+  HolidayInPaidPayroll: 'HolidayInPaidPayroll',
 } as const
 
 /**

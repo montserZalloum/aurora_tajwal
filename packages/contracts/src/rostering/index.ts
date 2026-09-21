@@ -131,8 +131,11 @@ export type {
 
 export {
   BILLING_TREATMENTS,
+  HOLIDAY_CALENDAR_CONFIRMATION_STATUSES,
+  HOLIDAY_IMPACT_TIERS,
   createHolidayCalendarSchema,
   createHolidaySchema,
+  holidayConfirmationSchema,
   listHolidayCalendarsQuerySchema,
   listHolidaysQuerySchema,
   putHolidayRecognitionSchema,
@@ -142,6 +145,11 @@ export type {
   BillingTreatment,
   CreateHolidayCalendarInput,
   CreateHolidayInput,
+  HolidayCalendarConfirmationStatus,
+  HolidayConfirmationInput,
+  HolidayConfirmationResponse,
+  HolidayImpact,
+  HolidayImpactTier,
   ListHolidayCalendarsQuery,
   ListHolidaysQuery,
   HolidayCalendarRow,
