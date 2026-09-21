@@ -205,6 +205,12 @@ async function takePreview(world: World, agent: Agent = world.agent): Promise<Fl
   const report = response.body as FlipPreviewReport
   expect(report.preview_id, 'a preview with no id cannot be confirmed at all').toBeTruthy()
   expect(typeof report.inputs_hash, 'the hash confirm compares against (spec §4)').toBe('string')
+  expect(report.scope_name_ar).toBe('عامل 01')
+  expect(report.new_pattern_name_ar).toBe('مسائي')
+  expect(report.transition_days[0]).toMatchObject({
+      outgoing_pattern_name_ar: 'صباحي',
+      incoming_pattern_name_ar: 'مسائي',
+    })
   return report
 }
 
@@ -354,6 +360,9 @@ function expectPreviewStale(refusal: Response, preview: FlipPreviewReport): void
     details.current_inputs_hash,
     'a "stale" refusal whose two hashes are equal is refusing for some other reason',
   ).not.toBe(preview.inputs_hash)
+  const formattedEffectiveFrom = EFFECTIVE_FROM.split('-').toReversed().join('/')
+  expect(envelope.message_ar).toContain(formattedEffectiveFrom)
+  expect(envelope.message_ar).not.toContain(EFFECTIVE_FROM)
 }
 
 beforeAll(async () => {

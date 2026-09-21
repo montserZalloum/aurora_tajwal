@@ -41,7 +41,7 @@ describe('gate p5 · leave-requests-list: GET /leave-requests is scoped and coun
     await app?.close()
   })
 
-  async function seedRequest(n: number): Promise<{ id: string; personId: string }> {
+  async function seedRequest(n: number): Promise<{ id: string; personId: string; personNameAr: string }> {
     const types = await seedLeaveTypesFixture()
     const sick = types['SICK']
     if (sick === undefined) throw new Error('seedLeaveTypesFixture returned no SICK type')
@@ -56,7 +56,7 @@ describe('gate p5 · leave-requests-list: GET /leave-requests is scoped and coun
       days: '20.00',
       status: 'requested',
     })
-    return { id, personId: person.id }
+    return { id, personId: person.id, personNameAr: person.nameAr }
   }
 
   it('serves the seeded request in a {rows, total_row_count} envelope', async () => {
@@ -70,6 +70,7 @@ describe('gate p5 · leave-requests-list: GET /leave-requests is scoped and coun
     expect(envelope.rows[0]?.id).toBe(seeded.id)
     expect(envelope.rows[0]?.status).toBe('requested')
     expect(envelope.rows[0]?.person_id).toBe(seeded.personId)
+    expect(envelope.rows[0]?.person_name_ar).toBe(seeded.personNameAr)
   })
 
   it('filters by person and by as_of', async () => {

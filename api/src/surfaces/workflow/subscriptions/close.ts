@@ -99,6 +99,14 @@ async function roleCodeById(tx: Tx, roleId: string): Promise<string | null> {
   return rows[0]?.code ?? null
 }
 
+async function actorDisplayName(tx: Tx, actorId: string): Promise<string> {
+  const { rows } = await tx.query<{ display_name: string }>(
+    'SELECT display_name FROM user_account WHERE id = $1',
+    [actorId],
+  )
+  return rows[0]?.display_name ?? 'الفاعل'
+}
+
 async function requireClosePolicyRole(
   tx: Tx,
   actor: WriteContext,
@@ -198,10 +206,10 @@ async function notifyCloseStateChange(
   }
 }
 
-const CLOSE_STATE_CHANGE_BODY_AR: Record<'propose' | 'approve' | 'reopen', (actorId: string, period: PeriodRow) => string> = {
-  propose: (actorId, period) => `اقترح ${actorId} إقفال فترة ${period.year_month}`,
-  approve: (actorId, period) => `اعتمد ${actorId} إقفال فترة ${period.year_month} وتم تجميدها`,
-  reopen: (actorId, period) => `أعاد ${actorId} فتح فترة ${period.year_month} بعد إقفالها`,
+const CLOSE_STATE_CHANGE_BODY_AR: Record<'propose' | 'approve' | 'reopen', (actorName: string, period: PeriodRow) => string> = {
+  propose: (actorName, period) => `اقترح ${actorName} إقفال فترة ${period.year_month}`,
+  approve: (actorName, period) => `اعتمد ${actorName} إقفال فترة ${period.year_month} وتم تجميدها`,
+  reopen: (actorName, period) => `أعاد ${actorName} فتح فترة ${period.year_month} بعد إقفالها`,
 }
 
 async function afterCloseAction(
@@ -209,10 +217,11 @@ async function afterCloseAction(
   decision: 'propose' | 'approve' | 'reopen',
 ): Promise<void> {
   await writeCloseAction(event.tx, event.period, event.actor, decision)
+  const actorName = await actorDisplayName(event.tx, event.actor.actorId)
   await notifyCloseStateChange(
     event.tx,
     event.period,
-    CLOSE_STATE_CHANGE_BODY_AR[decision](event.actor.actorId, event.period),
+    CLOSE_STATE_CHANGE_BODY_AR[decision](actorName, event.period),
     decision,
   )
 }

@@ -161,12 +161,15 @@ describe('M9 (authored) — SLA escalation (spec §2.6, PRD "Station SLAs and es
     )
     expect(afterRows[0]?.escalated_at?.toISOString(), 'escalated_at = asOf').toBe(asOf.toISOString())
 
-    const { rows: notified } = await ownerPool().query<{ recipient_user_id: string }>(
-      `SELECT recipient_user_id FROM notification WHERE kind = 'sla_breach'`,
+    const { rows: notified } = await ownerPool().query<{ recipient_user_id: string; body_ar: string }>(
+      `SELECT recipient_user_id, body_ar FROM notification WHERE kind = 'sla_breach'`,
     )
     const recipients = new Set(notified.map((r) => r.recipient_user_id))
     expect(recipients.has(inScope.userAccountId), 'an in-scope department_head is notified').toBe(true)
     expect(recipients.has(inScope2.userAccountId), 'BOTH in-scope holders are notified').toBe(true)
+    expect(notified[0]?.body_ar).toContain(person.nameAr)
+    expect(notified[0]?.body_ar).toContain('05/05/2026')
+    expect(notified[0]?.body_ar).not.toContain('2026-05-05')
 
     const secondRun = await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf.toISOString()))
     expect(secondRun, 'escalated_at IS NULL is the guard — a second run finds nothing (PD-456 dedupe)').toBe(0)
@@ -268,12 +271,19 @@ describe('M9 (authored) — SLA escalation (spec §2.6, PRD "Station SLAs and es
       'payroll_accountant',
     )
 
-    const { rows: notifRows } = await ownerPool().query<{ recipient_user_id: string; entity_id: string | null }>(
-      `SELECT recipient_user_id, entity_id FROM notification WHERE kind = 'escalation'`,
+    const { rows: notifRows } = await ownerPool().query<{
+      recipient_user_id: string
+      entity_id: string | null
+      body_ar: string
+    }>(
+      `SELECT recipient_user_id, entity_id, body_ar FROM notification WHERE kind = 'escalation'`,
     )
     expect(notifRows, 'one escalation notification, to the holder of the rule\'s role in scope').toHaveLength(1)
     expect(notifRows[0]?.recipient_user_id).toBe(holder.userAccountId)
     expect(notifRows[0]?.entity_id).toBe(blocking.id)
+    expect(notifRows[0]?.body_ar).toContain(person.nameAr)
+    expect(notifRows[0]?.body_ar).toContain('03/05/2026')
+    expect(notifRows[0]?.body_ar).not.toContain('2026-05-03')
     await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf))
     const { rows: again } = await ownerPool().query<{ n: string }>(
       `SELECT count(*)::text AS n FROM notification WHERE kind = 'escalation'`,
@@ -319,12 +329,14 @@ describe('M9 (authored) — SLA escalation (spec §2.6, PRD "Station SLAs and es
     )
     expect(itemRows[0]?.escalated_at?.toISOString(), 'escalated_at = asOf').toBe(asOf.toISOString())
 
-    const { rows: notified } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM notification
+    const { rows: notified } = await ownerPool().query<{ n: string; body_ar: string }>(
+      `SELECT count(*)::text AS n, min(body_ar) AS body_ar FROM notification
         WHERE kind = 'client_approval_pending' AND recipient_user_id = $1`,
       [commercialOwner.userAccountId],
     )
     expect(Number(notified[0]?.n), 'the commercial owner is notified').toBeGreaterThanOrEqual(1)
+    expect(notified[0]?.body_ar).toContain('01/05/2026')
+    expect(notified[0]?.body_ar).not.toContain('2026-05-01')
 
     const secondRun = await withTransaction((tx) => createEscalationJob().runClientAging(tx, asOf.toISOString()))
     expect(secondRun, 'idempotent — escalated_at guards the second pass').toBe(0)

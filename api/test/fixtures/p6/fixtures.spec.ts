@@ -120,18 +120,22 @@ describe("p6 fixtures · the actors' sessions answer GET /api/auth/me with the r
     expect(supervisorMe.status).toBe(200)
     expect(supervisorMe.body.realm).toBe('staff')
     expect(supervisorMe.body.roles).toContain('site_supervisor')
+    expect(supervisorMe.body.role_names_ar).toContain('site_supervisor')
 
     const hrMe = await world.actors.hr.agent.get('/api/auth/me')
     expect(hrMe.body.realm).toBe('staff')
     expect(hrMe.body.roles).toContain('hr')
+    expect(hrMe.body.role_names_ar).toContain('hr')
 
     const payrollMe = await world.actors.payrollAccountant.agent.get('/api/auth/me')
     expect(payrollMe.body.realm).toBe('staff')
     expect(payrollMe.body.roles).toContain('payroll_accountant')
+    expect(payrollMe.body.role_names_ar).toContain('payroll_accountant')
 
     const employeeMe = await world.actors.employee.agent.get('/api/auth/me')
     expect(employeeMe.body.realm).toBe('staff')
     expect(employeeMe.body.roles).toContain('employee_self_service')
+    expect(employeeMe.body.role_names_ar).toContain('employee_self_service')
   })
 
   it('the client rep is realm external with external_client_rep', async () => {
@@ -143,6 +147,7 @@ describe("p6 fixtures · the actors' sessions answer GET /api/auth/me with the r
     expect(repMe.status).toBe(200)
     expect(repMe.body.realm).toBe('external')
     expect(repMe.body.roles).toContain('external_client_rep')
+    expect(repMe.body.role_names_ar).toContain('external_client_rep')
   })
 })
 

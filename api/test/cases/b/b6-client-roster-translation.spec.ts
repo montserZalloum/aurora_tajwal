@@ -522,6 +522,7 @@ describe('B6 · the client declares 24 of 39 on 12×2 and payroll computes all 3
   let app: TestApp
   let agent: Agent
   let world: World
+  let staffDisplayName: string
 
   beforeAll(async () => {
     app = await createTestApp()
@@ -535,7 +536,13 @@ describe('B6 · the client declares 24 of 39 on 12×2 and payroll computes all 3
     world = await buildWorld()
     // Fully permitted on purpose: `rostering.declaration.*` is not this case's subject, and a
     // 403 arriving in the middle of a variance assertion tells nobody anything useful.
-    ;({ agent } = await app.asStaff())
+    const staff = await app.asStaff()
+    agent = staff.agent
+    const { rows } = await ownerPool().query<{ display_name: string }>(
+      'SELECT display_name FROM user_account WHERE id = $1',
+      [staff.userAccountId],
+    )
+    staffDisplayName = rows[0]?.display_name ?? ''
   })
 
   it('rests on three corpus numbers, and states the formula that turns 24 into 8,928 h', async () => {
@@ -631,18 +638,18 @@ describe('B6 · the client declares 24 of 39 on 12×2 and payroll computes all 3
 
       const mapped = preview.rows.find((row) => row.declared_shift_code === 'D')
       expect(
-        [mapped?.mapped_pattern_id, mapped?.mapped_pattern_code],
+        [mapped?.mapped_pattern_id, mapped?.mapped_pattern_code, mapped?.mapped_pattern_name_ar],
         'the D row carries the pattern the earlier mapping put behind it',
-      ).toEqual([world.twelveByTwoPatternId, TWELVE_BY_TWO_CODE])
+      ).toEqual([world.twelveByTwoPatternId, TWELVE_BY_TWO_CODE, 'MHD1 — ١٢ ساعة × ورديتان'])
       expect(mapped?.change, 'D already stands at 24 heads — this import is not adding it').not.toBe(
         'added',
       )
 
       const unmapped = preview.rows.find((row) => row.declared_shift_code === 'N')
       expect(
-        [unmapped?.mapped_pattern_id, unmapped?.mapped_pattern_code, unmapped?.change],
+        [unmapped?.mapped_pattern_id, unmapped?.mapped_pattern_code, unmapped?.mapped_pattern_name_ar, unmapped?.change],
         '«6*1» has no internal pattern behind it and is new to this period',
-      ).toEqual([null, null, 'added'])
+      ).toEqual([null, null, null, 'added'])
     })
 
     it('writes on confirm=true, and a second confirm on the same batch ref adds nothing', async () => {
@@ -686,6 +693,15 @@ describe('B6 · the client declares 24 of 39 on 12×2 and payroll computes all 3
         afterSecond.map((row) => row.id),
         'the same rows, not new ones beside them',
       ).toEqual(written.map((row) => row.id))
+      const listed = await listDeclarations(agent, world)
+      expect(listed.rows.map((row) => row.import_batch_label)).toEqual([
+        `دفعة استيراد ${BATCH_REF}`,
+        `دفعة استيراد ${BATCH_REF}`,
+      ])
+      expect(listed.rows.map((row) => row.imported_by_display_name)).toEqual([
+        staffDisplayName,
+        staffDisplayName,
+      ])
     })
   })
 
@@ -694,17 +710,22 @@ describe('B6 · the client declares 24 of 39 on 12×2 and payroll computes all 3
       const declarationId = await seedTwelveByTwoDeclaration(world, { mapped: false })
       const before = onlyRow(await listDeclarations(agent, world), 'the unmapped declaration')
       expect(
-        [before.mapped_pattern_id, before.mapped_pattern_code],
+        [before.mapped_pattern_id, before.mapped_pattern_code, before.mapped_pattern_name_ar],
         'nothing is mapped until a human maps it — the translation is a POLICY, not an inference (س62)',
-      ).toEqual([null, null])
+      ).toEqual([null, null, null])
 
       await putMapping(agent, declarationId, world.twelveByTwoPatternId)
 
       const after = onlyRow(await listDeclarations(agent, world), 'the mapped declaration')
       expect(
-        [after.mapped_pattern_id, after.mapped_pattern_code],
+        [after.mapped_pattern_id, after.mapped_pattern_code, after.mapped_pattern_name_ar, after.import_batch_label],
         'R-9 shows the operator WHICH pattern he chose, so the id alone is not enough',
-      ).toEqual([world.twelveByTwoPatternId, TWELVE_BY_TWO_CODE])
+      ).toEqual([
+        world.twelveByTwoPatternId,
+        TWELVE_BY_TWO_CODE,
+        'MHD1 — ١٢ ساعة × ورديتان',
+        `دفعة استيراد ${BATCH_REF}`,
+      ])
       expect(
         [after.declared_shift_code, after.duty_string, after.declared_headcount],
         'mapping records a translation; it does not restate what the client declared',

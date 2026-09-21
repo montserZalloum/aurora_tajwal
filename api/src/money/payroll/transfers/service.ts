@@ -35,8 +35,9 @@ import {
   rederiveTransferTotals,
   resolveRefSlip,
   supersedeSettlements,
-  targetBasicHourly,
-  TRANSFER_COLUMNS,
+ targetBasicHourly,
+ TRANSFER_COLUMNS,
+  TRANSFER_READ_COLUMNS,
   type PayslipRow,
   type TransferDbRow,
 } from './support.js'
@@ -329,7 +330,15 @@ export function createInternalTransferService(): InternalTransferService {
       }
       const scopedQuery = scoped(
         {
-          text: `SELECT ${TRANSFER_COLUMNS} FROM internal_transfer it${
+          text: `SELECT ${TRANSFER_READ_COLUMNS}
+                   FROM internal_transfer it
+                   JOIN person p ON p.id = it.person_id
+                   LEFT JOIN user_account decided ON decided.id = it.decided_by
+                   LEFT JOIN user_account voided ON voided.id = it.voided_by
+                   LEFT JOIN payslip source_p ON source_p.id = it.source_payslip_id
+                   LEFT JOIN person source_person ON source_person.id = source_p.person_id
+                   LEFT JOIN payslip target_p ON target_p.id = it.target_payslip_id
+                   LEFT JOIN person target_person ON target_person.id = target_p.person_id${
             conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
           }`,
           values,
@@ -416,7 +425,7 @@ export function createInternalTransferService(): InternalTransferService {
         }
         await ensureActor(tx, ctx.actorId, ctx.realm)
         const id = ulid()
-        const inserted = await tx.query<TransferDbRow>(
+        await tx.query<TransferDbRow>(
           `INSERT INTO internal_transfer
              (id, legal_entity_id, person_id, from_ref, to_ref, kind, hours_seconds, amount,
               source_attendance_record_ids, decided_by, reason, status)
@@ -452,7 +461,9 @@ export function createInternalTransferService(): InternalTransferService {
           station: ctx.station ?? null,
           requestId: ctx.requestId,
         })
-        return { transfer: mapTransferRow(inserted.rows[0]!) }
+        const insertedRow = await loadTransfer(tx, id, legalEntityId, ctx)
+        if (!insertedRow) throw new Error(`internal_transfer ${id} does not exist`)
+        return { transfer: mapTransferRow(insertedRow) }
       })
     },
 
@@ -577,7 +588,7 @@ export function createInternalTransferService(): InternalTransferService {
 
         // (f) status applied, applied_at, both slip ids, the moved records (0511's CHECK).
         const appliedAt = new Date()
-        const updated = await tx.query<TransferDbRow>(
+        await tx.query<TransferDbRow>(
           `UPDATE internal_transfer
               SET status = 'applied', applied_at = $2::timestamptz,
                   source_attendance_record_ids = $3::text[],
@@ -587,7 +598,9 @@ export function createInternalTransferService(): InternalTransferService {
           [id, appliedAt, [...movedIds], sourcePayslipId, targetPayslipId],
         )
         await auditApply(ctx, id, transfer.reason, sourcePayslipId, targetPayslipId, movedSum)
-        return { transfer: mapTransferRow(updated.rows[0]!) }
+        const appliedRow = await loadTransfer(tx, id, legalEntityId, ctx)
+        if (!appliedRow) throw new Error(`internal_transfer ${id} does not exist`)
+        return { transfer: mapTransferRow(appliedRow) }
       })
     },
 
@@ -608,7 +621,7 @@ export function createInternalTransferService(): InternalTransferService {
         }
 
         const voidedAt = new Date()
-        const updated = await tx.query<TransferDbRow>(
+        await tx.query<TransferDbRow>(
           `UPDATE internal_transfer
               SET status = 'void', voided_by = $2, voided_at = $3::timestamptz, void_reason = $4
             WHERE id = $1
@@ -630,7 +643,9 @@ export function createInternalTransferService(): InternalTransferService {
           station: ctx.station ?? null,
           requestId: ctx.requestId,
         })
-        return { transfer: mapTransferRow(updated.rows[0]!) }
+        const voidedRow = await loadTransfer(tx, id, legalEntityId, ctx)
+        if (!voidedRow) throw new Error(`internal_transfer ${id} does not exist`)
+        return { transfer: mapTransferRow(voidedRow) }
       })
     },
   }

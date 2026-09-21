@@ -6,6 +6,7 @@ import {
   Repeat, Building2, Users, User, CalendarClock, RefreshCw, AlertTriangle,
   CheckCircle2, ArrowRight, History,
 } from 'lucide-react'
+import { FLIP_REOPEN_SOURCE_LABEL_AR, FLIP_SCOPE_KIND_LABEL_AR } from '@tajwal/contracts'
 import { Page } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
@@ -14,6 +15,7 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Select, Textarea, Stat } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
+import { Name } from '../../ui/Name'
 import { fmtDate, dayOfWeekAr, MONTHS_AR } from '../../lib/format'
 import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
@@ -26,6 +28,8 @@ import {
   type TransitionDayRule, type ListResponse,
 } from '../../api/rostering'
 import { useSites, useDepartments } from '../../api/org'
+import { usePatternNames } from '../../api/name-resolvers'
+import { STATION_KIND_AR } from '../../api/workflow'
 import { usePersons, type PersonListRow, type EmploymentContractRow } from '../../api/identity'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -106,9 +110,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return m
   }, [contractsQuery.data])
 
+  const personNameById = new Map([...personById.values()].map((person) => [person.id, person.name_ar]))
   const nameOfContract = (id: string) => {
-    const person = contractById.get(id)?.person_id
-    return (person && personById.get(person)?.name_ar) || id
+    const personId = contractById.get(id)?.person_id
+    return personId ? personNameById.get(personId) ?? '—' : '—'
   }
 
   const scopeKind: FlipScopeKind = scopeType === 'site' ? 'site' : scopeType === 'dept' ? 'department' : 'contract'
@@ -161,13 +166,46 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const report = step === 'preview' ? previewMutation.data : undefined
+  const patternIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const flip of flipsQuery.data?.rows ?? []) {
+      ids.add(flip.new_pattern_id)
+      ids.add(flip.preview_report.new_pattern_id)
+      for (const day of flip.preview_report.transition_days) {
+        if (day.outgoing_pattern_id) ids.add(day.outgoing_pattern_id)
+        ids.add(day.incoming_pattern_id)
+      }
+    }
+    if (report) {
+      ids.add(report.new_pattern_id)
+      for (const day of report.transition_days) {
+        if (day.outgoing_pattern_id) ids.add(day.outgoing_pattern_id)
+        ids.add(day.incoming_pattern_id)
+      }
+    }
+    return Array.from(ids)
+  }, [flipsQuery.data, report])
+  const patternNames = usePatternNames(patternIds)
+  // The reopen source may already carry the station's display name; map only the
+  // station-kind values that are part of the workflow vocabulary.
+  const stationLabel = (station: string) => {
+    const stationKindLabel = STATION_KIND_AR[station as keyof typeof STATION_KIND_AR]
+    return stationKindLabel !== undefined ? stationKindLabel : station || '—'
+  }
+  const patternLabel = (name: string | null | undefined, id: string | null | undefined, code: string | null | undefined) =>
+    `${name ?? (id ? patternNames.byId.get(id) : undefined) ?? '—'}${code ? ` · ${code}` : ''}`
+  const flipSummary = (flip: FlipEventRow) =>
+    <>
+      {flip.scope_name_ar ?? FLIP_SCOPE_KIND_LABEL_AR[flip.scope_kind]} · {patternLabel(flip.new_pattern_name_ar, flip.new_pattern_id, flip.preview_report.new_pattern_code)} · {fmtDate(flip.effective_from)}{' '}
+      <Code>معرّف القلب: {flip.id}</Code>
+    </>
 
   const flipCols: Col<FlipEventRow>[] = [
     { key: 'date', header: 'ساري من', render: (f) => <Code className="font-bold">{fmtDate(f.effective_from)}</Code> },
-    { key: 'scope', header: 'النطاق', render: (f) => <Badge tone="slate">{f.scope_kind}</Badge> },
-    { key: 'role', header: 'اعتُمد بصفة', render: (f) => <span className="text-slate-600">{f.authorised_role}</span> },
+    { key: 'scope', header: 'النطاق', render: (f) => <Badge tone="slate">{f.scope_name_ar ?? FLIP_SCOPE_KIND_LABEL_AR[f.scope_kind]}</Badge> },
+    { key: 'role', header: 'اعتُمد بصفة', render: (f) => <span className="text-slate-600">{f.authorised_role_name_ar ?? '—'}</span> },
     { key: 'reason', header: 'السبب', render: (f) => <span className="text-slate-700">{f.reason}</span> },
-    { key: 'id', header: 'المرجع', render: (f) => <Code className="text-slate-400 text-[9px]">{f.id}</Code> },
+    { key: 'id', header: 'المرجع', render: (f) => <span className="text-slate-600">{flipSummary(f)}</span> },
   ]
 
   return (
@@ -210,7 +248,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <Field label="الموظف" required>
                   <Select value={effectiveContractId} onChange={(e) => setContractId(e.target.value)} className="min-h-[44px]">
                     {(contractsQuery.data?.rows ?? []).map((c) => (
-                      <option key={c.id} value={c.id}>{personById.get(c.person_id)?.name_ar ?? c.person_id}</option>
+                      <option key={c.id} value={c.id}><Name byId={personNameById} id={c.person_id} isPending={personsQuery.isPending} /></option>
                     ))}
                   </Select>
                 </Field>
@@ -236,7 +274,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <Select value={newPatternId} onChange={(e) => setNewPatternId(e.target.value)} className="min-h-[44px]">
                   <option value="">— اختر نمطاً —</option>
                   {(patternsQuery.data?.rows ?? []).map((p) => (
-                    <option key={p.id} value={p.id}>{p.code} — {p.name_ar}</option>
+                    <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>
                   ))}
                 </Select>
               </Field>
@@ -273,7 +311,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {report.cutover_moment && <> — <Code className="font-bold">{report.cutover_moment}</Code></>}
             </span>
             <div className="mt-1 text-[11px]">
-              النمط الجديد <Code className="font-bold">{report.new_pattern_code}</Code> · القاعدة المطبَّقة: {RULE_LABEL_AR[report.transition_day_rule_applied]}
+              النمط الجديد <span className="font-bold">{patternLabel(report.new_pattern_name_ar, report.new_pattern_id, report.new_pattern_code)}</span> · القاعدة المطبَّقة: {RULE_LABEL_AR[report.transition_day_rule_applied]}
             </div>
           </Callout>
 
@@ -285,7 +323,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   return (
                     <div key={hd.employment_contract_id} className="border border-slate-200 rounded p-2.5">
                       <div className="text-xs font-bold text-slate-800 mb-1.5 flex items-center gap-2">
-                        {nameOfContract(hd.employment_contract_id)}
+                        {nameOfContract(hd.employment_contract_id)} <Code>{hd.employment_contract_id}</Code>
                         <span className="text-[10px] font-normal text-slate-400">— {hd.period} · {monthLabel}</span>
                       </div>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -320,12 +358,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {report.transition_days.map((td, i) => (
                   <div key={`${td.employment_contract_id}-${i}`} className="border border-slate-200 rounded p-2.5">
                     <div className="text-xs font-bold text-slate-800 mb-1.5">
-                      {personById.get(td.person_id)?.name_ar ?? td.person_id}
+                      <Name byId={personNameById} id={td.person_id} isPending={personsQuery.isPending} />
                       <span className="text-[10px] font-normal text-slate-400"> — {fmtDate(td.date)}</span>
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-                      <Stat label="النمط الخارج" value={td.outgoing_pattern_code ? <Code className="text-slate-500">{td.outgoing_pattern_code}</Code> : '—'} />
-                      <Stat label="النمط الداخل" value={<Code className="font-bold text-blue-700">{td.incoming_pattern_code}</Code>} />
+                      <Stat label="النمط الخارج" value={td.outgoing_pattern_code ? <span className="text-slate-500">{patternLabel(td.outgoing_pattern_name_ar, td.outgoing_pattern_id, td.outgoing_pattern_code)}</span> : '—'} />
+                      <Stat label="النمط الداخل" value={<span className="font-bold text-blue-700">{patternLabel(td.incoming_pattern_name_ar, td.incoming_pattern_id, td.incoming_pattern_code)}</span>} />
                       <Stat label="الساعات الخارجة" value={<Num value={td.outgoing_seconds / 3600} kind="hours" />} />
                       <Stat label="الساعات الداخلة" value={<Num value={td.incoming_seconds / 3600} kind="hours" />} />
                       <Stat label="إجمالي اليوم" value={<Num value={td.seconds / 3600} kind="hours" bold />} />
@@ -347,7 +385,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Card title="الأيام المعتمدة التي ستُعاد فتحها" icon={<History className="w-4 h-4" />} refId="§5.2.2" dense footer={<RowCount n={report.reopen_days.length} label="يوم معتمد" />}>
               {report.reopen_days.length === 0 ? (
                 <div className="p-4 text-[11px] text-slate-500 leading-relaxed">
-                  لا توجد أيام ستُعاد فتحها بحسب مصدر إعادة الفتح الحالي: <Code className="font-bold">{report.reopen_source}</Code>.
+                  لا توجد أيام ستُعاد فتحها بحسب مصدر إعادة الفتح الحالي: <span className="font-bold">{FLIP_REOPEN_SOURCE_LABEL_AR[report.reopen_source as keyof typeof FLIP_REOPEN_SOURCE_LABEL_AR] ?? '—'}</span>.
                   محطات الاعتماد تُفعَّل في <b>المرحلة الثالثة</b> (مهندس القسم/مشرف الموقع) وفي <b>المرحلة السادسة</b> (اعتماد العميل) —
                   حتى ذلك الحين فقائمة فارغة من هذا المصدر تعني «لا يمكن معرفة ما سيُعاد فتحه بعد» لا «لن يُعاد فتح شيء».
                 </div>
@@ -357,8 +395,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <li key={`${d.employment_contract_id}-${d.date}-${i}`} className="flex items-center justify-between gap-2 px-2 py-1.5 text-[11px]">
                       <span className="font-bold text-slate-800">{nameOfContract(d.employment_contract_id)}</span>
                       <Code>{fmtDate(d.date)}</Code>
-                      <Badge tone="emerald" dot>{d.station}</Badge>
-                      <span className="text-slate-400">مصدر: <Code className="font-bold">{report.reopen_source}</Code></span>
+                      <Badge tone="emerald" dot>{stationLabel(d.station)}</Badge>
+                      <span className="text-slate-400">مصدر: <span className="font-bold">{FLIP_REOPEN_SOURCE_LABEL_AR[report.reopen_source as keyof typeof FLIP_REOPEN_SOURCE_LABEL_AR] ?? '—'}</span></span>
                     </li>
                   ))}
                 </ul>
@@ -379,7 +417,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           )}
 
           {confirmMutation.isSuccess && (
-            <Callout tone="emerald" title="تم تأكيد القلب" icon={<CheckCircle2 className="w-4 h-4" />} right={<Code className="font-bold">{confirmMutation.data.id}</Code>}>
+            <Callout tone="emerald" title="تم تأكيد القلب" icon={<CheckCircle2 className="w-4 h-4" />} right={<span className="font-bold">{confirmMutation.data.scope_name_ar ?? FLIP_SCOPE_KIND_LABEL_AR[confirmMutation.data.scope_kind]} · {fmtDate(confirmMutation.data.effective_from)}</span>}>
               سُجِّل حدث القلب وأُعيد احتساب المطلوب وساعات الروستر للعقود المتأثرة.
             </Callout>
           )}

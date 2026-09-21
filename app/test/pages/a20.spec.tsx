@@ -341,7 +341,9 @@ async function awaitServedMatrix() {
 /** The grid row for a site, found by the Arabic name its own first column renders. */
 function matrixRowEl(siteId: string): HTMLElement {
   const name = siteNameAr(siteId)
-  const row = screen.getAllByRole('row').find((candidate) => (candidate.textContent ?? '').includes(name))
+  const row = screen.getAllByRole('row').find((candidate) =>
+    (candidate.textContent ?? '').includes(name) && candidate.querySelector('input[type="number"]'),
+  )
   if (!row) {
     throw new Error(`A-20 shows no matrix row for ${siteId} («${name}») — is GET /api/travel-matrix wired yet?`)
   }

@@ -54,10 +54,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const rolesQuery = useRoles()
   const roleNameById = useMemo(() => {
     const map = new Map<string, string>()
-    for (const role of rolesQuery.data?.rows ?? []) map.set(role.id, role.name_ar)
+    for (const role of rolesQuery.data?.rows ?? []) {
+      map.set(role.id, role.name_ar)
+      map.set(role.code, role.name_ar)
+    }
     return map
   }, [rolesQuery.data])
-  const roleNameOf = (id: string | null): string | null => (id ? (roleNameById.get(id) ?? id) : null)
+  const roleNameOf = (id: string | null): string | null => (id ? roleNameById.get(id) ?? null : null)
 
   // ── oldest overdue — GET /review-queue?overdue=true (T-7's own route) ───────
   const overdueQuery = useReviewQueue({ overdue: true })
@@ -118,12 +121,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (k) => (
         <div className="min-w-0">
           <div className="font-bold truncate">{QUEUE_KIND_AR[k.kind]}</div>
-          <Code className="text-[9px] text-slate-400">{k.kind}</Code>
         </div>
       ),
     },
     { key: 'due', header: 'المهلة (ساعة)', numeric: true, render: (k) => <Num value={k.due_after_hours} kind="hours" suffix=" س" /> },
-    { key: 'esc', header: 'يتصعّد إلى', render: (k) => <span className="text-slate-600">{k.escalates_to_role}</span> },
+    { key: 'esc', header: 'يتصعّد إلى', render: (k) => <span className="text-slate-600">{roleNameOf(k.escalates_to_role) ?? '—'}</span> },
     {
       key: 'blocks', header: 'يمنع الإقفال', align: 'center',
       render: (k) => k.blocks_close ? <Badge tone="red" dot><Lock className="w-2.5 h-2.5" />حاجب</Badge> : <Badge tone="slate">لا يحجب</Badge>,
@@ -165,7 +167,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'who', header: 'الموظف', sticky: true,
       render: (it) => (
         <div className="min-w-0">
-          <div className="font-bold truncate">{it.person_name_ar ?? 'غير متاح'}</div>
+          <div className="font-bold truncate">{it.person_name_ar ?? '—'}</div>
           <div className="text-[10px] text-slate-400">
             {it.job_no ? <Code>{it.job_no}</Code> : '—'} · {it.department_name_ar ?? '—'}
           </div>

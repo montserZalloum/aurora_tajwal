@@ -101,7 +101,7 @@ function isExclusionViolation(error: unknown): boolean {
  * PD-40's reasoning already gave that code to department and commercial-contract overlaps.
  */
 export async function withUniqueMapped<T>(
-  entity: string,
+  entity: 'holiday calendar' | 'holiday',
   write: () => Promise<T>,
   findExisting: () => Promise<Record<string, unknown> | undefined>,
 ): Promise<T> {
@@ -110,11 +110,15 @@ export async function withUniqueMapped<T>(
   } catch (error) {
     if (!isUniqueViolation(error)) throw error
     const existing = await findExisting().catch(() => undefined)
+    const entityLabelAr = {
+      'holiday calendar': 'تقويم العطل',
+      holiday: 'العطلة',
+    } satisfies Record<'holiday calendar' | 'holiday', string>
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.DatedRowStarted,
       status: 409,
-      messageAr: `سجل ${entity} موجود بالفعل`,
-      messageEn: `${entity} already exists for the given key`,
+      messageAr: `${entityLabelAr[entity]} موجود بالفعل`,
+      messageEn: `${entityLabelAr[entity]} already exists for the given key`,
       details: existing ?? {},
     })
   }

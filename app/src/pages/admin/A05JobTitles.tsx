@@ -126,8 +126,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const rateOf = (gradeId: string): JobTitleGradeRateRow | undefined =>
     matrixRates.find((r) => r.grade_id === gradeId)
-  const gradeCodeOf = (gradeId: string): string =>
-    grades.find((g) => g.id === gradeId)?.code ?? gradeId
+  const gradeLabelOf = (gradeId: string) => {
+    const grade = grades.find((g) => g.id === gradeId)
+    if (!grade) return <span>—</span>
+    return (
+      <span className="flex items-center gap-1.5">
+        <span>{grade.name_ar ?? '—'}</span>
+        <Code className="text-slate-500">{grade.code}</Code>
+      </span>
+    )
+  }
 
   function openCreateTitle() {
     setTitleForm(emptyTitleForm())
@@ -274,7 +282,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   ]
 
   const historyCols: Col<JobTitleGradeRateRow>[] = [
-    { key: 'grade', header: 'الدرجة', width: '110px', sticky: true, render: (r) => <Code>{gradeCodeOf(r.grade_id)}</Code> },
+    { key: 'grade', header: 'الدرجة', width: '110px', sticky: true, render: (r) => gradeLabelOf(r.grade_id) },
     { key: 'from', header: 'من تاريخ', render: (r) => <Code>{fmtDate(r.valid_from)}</Code> },
     {
       key: 'to', header: 'إلى تاريخ',
@@ -359,7 +367,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         />
         <KpiCard
           label="المسمى المختار"
-          value={selected ? <Code className="text-2xl">{selected.code}</Code> : '—'}
+          value={selected ? (
+            <span className="flex items-center gap-1.5">
+              <span>{selected.name_ar}</span>
+              <Code>{selected.code}</Code>
+            </span>
+          ) : '—'}
           icon={<BadgeCheck className="w-4 h-4" />}
           tone="emerald"
           context={selected ? `${selected.name_ar} — ${selected.is_billing_title ? 'مسمى فوتري' : 'مسمى داخلي'}` : 'اختر مسمى من الجدول'}
@@ -643,7 +656,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               onChange={(e) => { if (e.target.value) setRateForm({ ...rateForm, grade_id: e.target.value }) }}
             >
               {grades.map((g) => (
-                <option key={g.id} value={g.id}>{g.code}{g.name_ar ? ` — ${g.name_ar}` : ''}</option>
+                <option key={g.id} value={g.id}>{g.name_ar ?? '—'} — {g.code}</option>
               ))}
             </Select>
           </Field>
@@ -674,7 +687,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 ? <Num kind="money" value={rateOf(rateForm.grade_id)!.default_pay_rate} />
                 : <span className="text-slate-400 text-xs">لا يوجد سعر افتراضي</span>
             } />
-            <Stat label="الدرجة" value={<Code>{gradeCodeOf(rateForm.grade_id)}</Code>} />
+            <Stat label="الدرجة" value={gradeLabelOf(rateForm.grade_id)} />
           </div>
         )}
         {createRate.isError && (

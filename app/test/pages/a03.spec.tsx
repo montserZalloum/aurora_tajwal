@@ -1480,8 +1480,9 @@ describe('creating a package', () => {
     // and the drawer opens on it.
     await waitFor(() => expect(packageRow('أعمال تشغيل وصيانة').className, 'the new row is not marked as the selection').toContain('ring-blue-300'))
     expect(packageRow('إيقاف مصنع سمنترا 2026').className).not.toContain('ring-blue-300')
-    await waitFor(() => expect(screen.getAllByText('رقم الحزمة').length, 'the drawer did not open on the new package').toBeGreaterThan(0))
-    expect(pageText()).toContain(NEW_WP)
+    await waitFor(() => expect(screen.getAllByText('اسم الحزمة').length, 'the drawer did not open on the new package').toBeGreaterThan(0))
+    // The names programme keeps the ULID off the page: the drawer says the package by name.
+    expect(pageText(), 'the raw package id leaked onto the page').not.toContain(NEW_WP)
     // The client summary above the list now counts النور too.
     expect(screen.getAllByText(NOUR_NAME).length).toBeGreaterThan(1)
   })

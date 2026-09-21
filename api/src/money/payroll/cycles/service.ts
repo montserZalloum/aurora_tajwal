@@ -2,6 +2,7 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  PAY_CYCLE_END_MODE_LABEL_AR,
   type AddPayCycleParticipantInput,
   type ClosePayCycleByDecisionInput,
   type CreatePayCycleInput,
@@ -18,7 +19,7 @@ import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
-import { toBusinessDate, today } from '../../../platform/time.js'
+import { humanDate, toBusinessDate, today } from '../../../platform/time.js'
 import type { PayCycleService } from '../index.js'
 
 /**
@@ -54,6 +55,28 @@ const RATE_WITHOUT_DOCUMENT = 'rate_without_document'
 
 /** `pay_model_rule_id` must be one of the two cycle models (spec §1.1, §2.3). */
 const CYCLE_PAY_MODEL_CODES = ['flat_cycle', 'lump_sum'] as const
+
+const CYCLE_READ_COLUMNS = `
+  c.*,
+  (SELECT count(*)::int
+     FROM pay_cycle_participation pp
+    WHERE pp.pay_cycle_id = c.id
+      AND pp.legal_entity_id = c.legal_entity_id) AS participant_count,
+  (SELECT count(*)::int
+     FROM payslip p
+     JOIN payroll_run r ON r.id = p.payroll_run_id
+    WHERE r.pay_cycle_id = c.id
+      AND p.legal_entity_id = c.legal_entity_id
+      AND r.legal_entity_id = c.legal_entity_id) AS payslip_count,
+  opened.display_name AS opened_by_display_name,
+  closed.display_name AS closed_by_display_name,
+  decided.display_name AS close_decided_by_display_name`
+
+const PARTICIPATION_READ_COLUMNS = `
+  pp.*,
+  p.name_ar AS person_name_ar, p.master_job_number,
+  jt.name_ar AS job_title_ar, s.name_ar AS site_name_ar, d.name_ar AS department_name_ar,
+  ec.effective_from::text AS start_date, so.original_name AS rate_source_document_filename`
 
 export const DEFAULT_LEGAL_ENTITY_ID = '00000000000000000000000000'
 
@@ -147,6 +170,15 @@ function mapCycleRow(row: Record<string, unknown>): PayCycleRow {
     closed_at: instant(row['closed_at']),
     close_decided_by: nullableString(row['close_decided_by']),
     created_at: instant(row['created_at']) ?? new Date().toISOString(),
+    participant_count: row['participant_count'] === null || row['participant_count'] === undefined
+      ? undefined
+      : Number(row['participant_count']),
+    payslip_count: row['payslip_count'] === null || row['payslip_count'] === undefined
+      ? undefined
+      : Number(row['payslip_count']),
+    opened_by_display_name: nullableString(row['opened_by_display_name']),
+    closed_by_display_name: nullableString(row['closed_by_display_name']),
+    close_decided_by_display_name: nullableString(row['close_decided_by_display_name']),
   }
 }
 
@@ -162,6 +194,13 @@ function mapParticipationRow(row: Record<string, unknown>): PayCycleParticipatio
     left_at: instant(row['left_at']),
     personal_daily_rate: nullableString(row['personal_daily_rate']),
     rate_source_document_key: nullableString(row['rate_source_document_key']),
+    person_name_ar: nullableString(row['person_name_ar']),
+    master_job_number: nullableString(row['master_job_number']),
+    job_title_ar: nullableString(row['job_title_ar']),
+    site_name_ar: nullableString(row['site_name_ar']),
+    department_name_ar: nullableString(row['department_name_ar']),
+    start_date: nullableString(row['start_date']),
+    rate_source_document_filename: nullableString(row['rate_source_document_filename']),
   }
 }
 
@@ -186,9 +225,17 @@ async function loadCycleScoped(
   scope: ScopeContext,
 ): Promise<Record<string, unknown> | undefined> {
   const query = scoped(
-    { text: `SELECT * FROM pay_cycle WHERE id = $1`, values: [cycleId] },
+    {
+      text: `SELECT ${CYCLE_READ_COLUMNS}
+               FROM pay_cycle c
+               LEFT JOIN user_account opened ON opened.id = c.opened_by
+               LEFT JOIN user_account closed ON closed.id = c.closed_by
+               LEFT JOIN user_account decided ON decided.id = c.close_decided_by
+              WHERE c.id = $1`,
+      values: [cycleId],
+    },
     scope,
-    { legal_entity: 'legal_entity_id' },
+    { legal_entity: 'c.legal_entity_id' },
   )
   const { rows } = await tx.query(query.text, query.values)
   return rows[0] as Record<string, unknown> | undefined
@@ -210,7 +257,7 @@ async function assertCyclePayModelRule(tx: Tx, ruleId: string): Promise<{ code: 
   const rule = rows[0]
   if (!rule || !(CYCLE_PAY_MODEL_CODES as readonly string[]).includes(rule.code)) {
     throw validationError(
-      `مرجع نموذج الأجر ${ruleId} ليس قاعدة pay_model من نوع flat_cycle أو lump_sum`,
+      `مرجع نموذج الأجر المحدد ليس من نماذج الأجر المسموحة لهذه الدورة`,
       `pay_model_rule_id ${ruleId} is not a pay_model rule of code flat_cycle or lump_sum`,
       { pay_model_rule_id: ruleId, allowed_codes: [...CYCLE_PAY_MODEL_CODES] },
     )
@@ -229,7 +276,7 @@ async function assertWorkPackages(tx: Tx, ids: readonly string[]): Promise<void>
   const missing = [...ids].filter((id) => !found.has(id))
   if (missing.length > 0) {
     throw validationError(
-      `حزم العمل التالية غير موجودة: ${missing.join(', ')}`,
+      `حزم العمل المحددة (المراجع: ${missing.join('، ')}) غير موجودة`,
       `work_package_ids name unknown packages: ${missing.join(', ')}`,
       { missing_work_package_ids: missing },
     )
@@ -244,7 +291,7 @@ async function assertAdvanceBatch(tx: Tx, id: string): Promise<void> {
   )
   if (!rows[0]) {
     throw validationError(
-      `دفعة السلف ${id} غير موجودة`,
+      `دفعة السلف المحددة (مرجع الدفعة ${id}) غير موجودة`,
       `advance_batch_id ${id} names no advance_request_window`,
       { advance_batch_id: id },
     )
@@ -261,7 +308,7 @@ function assertPeriodOrder(periodStart: string, periodEnd: string | null): void 
   }
   if (periodEnd === null) {
     throw validationError(
-      'دورة مفتوحة يجب أن يكون end_mode = open_closed_by_decision',
+      `الدورة المفتوحة يجب أن يكون نمط انتهائها «${PAY_CYCLE_END_MODE_LABEL_AR.open_closed_by_decision}»`,
       'a cycle with no period_end must be end_mode open_closed_by_decision',
       { period_end: null },
     )
@@ -270,6 +317,10 @@ function assertPeriodOrder(periodStart: string, periodEnd: string | null): void 
 
 function monthOf(date: string): string {
   return date.slice(0, 7)
+}
+
+function cycleSummary(cycle: Pick<PayCycleRow, 'period_start' | 'period_end'>): string {
+  return `دورة ${humanDate(cycle.period_start)}–${cycle.period_end ? humanDate(cycle.period_end) : 'مفتوحة'}`
 }
 
 /** Every `yyyy-MM` from `from` to `to` inclusive. */
@@ -289,6 +340,7 @@ function monthsBetween(from: string, to: string): string[] {
 export function createPayCycleService(): PayCycleService {
   return {
     async create(input: CreatePayCycleInput, ctx): Promise<PayCycleResponse> {
+      const scope = scopeFor(ctx as CycleWriteContext)
       return inTransaction(async (tx) => {
         if (input.end_mode === 'planned_editable') {
           assertPeriodOrder(input.period_start, input.period_end)
@@ -301,7 +353,7 @@ export function createPayCycleService(): PayCycleService {
         await ensureActor(tx, ctx)
 
         const id = ulid()
-        const { rows } = await tx.query(
+        await tx.query(
           `INSERT INTO pay_cycle
              (id, legal_entity_id, kind, period_start, period_end, end_mode, status, opened_by,
               work_package_ids, pay_model_rule_id, advance_batch_id, declared_standard_day_hours)
@@ -322,7 +374,9 @@ export function createPayCycleService(): PayCycleService {
             input.declared_standard_day_hours,
           ],
         )
-        const cycle = mapCycleRow(rows[0] as Record<string, unknown>)
+        const cycleRow = await loadCycleScoped(tx, id, scope)
+        if (!cycleRow) throw notFound(id)
+        const cycle = mapCycleRow(cycleRow)
         await createAuditWriter().write({
           actorId: ctx.actorId,
           actorRole: ctx.actorRole,
@@ -350,7 +404,7 @@ export function createPayCycleService(): PayCycleService {
         const before = mapCycleRow(row)
         if (before.status === 'closed') {
           throw conflictError(
-            `الدورة ${id} مقفلة — لا تقبل التعديل`,
+            `${cycleSummary(before)} (مرجع الدورة ${id}) مقفلة — لا تقبل التعديل`,
             `pay cycle ${id} is closed and immutable`,
             { pay_cycle_id: id, status: before.status },
           )
@@ -379,7 +433,7 @@ export function createPayCycleService(): PayCycleService {
             ? before.declared_standard_day_hours
             : input.declared_standard_day_hours
 
-        const { rows } = await tx.query(
+        await tx.query(
           `UPDATE pay_cycle
               SET period_start = $2::date, period_end = $3::date, end_mode = $4,
                   work_package_ids = $5::text[], pay_model_rule_id = $6, advance_batch_id = $7,
@@ -388,7 +442,9 @@ export function createPayCycleService(): PayCycleService {
             RETURNING *`,
           [id, periodStart, periodEnd, endMode, [...workPackageIds], payModelRuleId, advanceBatchId, declared],
         )
-        const after = mapCycleRow(rows[0] as Record<string, unknown>)
+        const afterRow = await loadCycleScoped(tx, id, scope)
+        if (!afterRow) throw notFound(id)
+        const after = mapCycleRow(afterRow)
         await createAuditWriter().write({
           actorId: ctx.actorId,
           actorRole: ctx.actorRole,
@@ -417,24 +473,31 @@ export function createPayCycleService(): PayCycleService {
       return inTransaction(async (tx) => {
         const row = await loadCycleScoped(tx, id, scope)
         if (!row) throw notFound(id)
-        if (row['status'] === 'closed') {
+        const before = mapCycleRow(row)
+        if (before.status === 'closed') {
           throw conflictError(
-            `الدورة ${id} مقفلة — لا تقبل مشاركين`,
+            `${cycleSummary(before)} (مرجع الدورة ${id}) مقفلة — لا تقبل مشاركين`,
             `pay cycle ${id} is closed; participants cannot be added`,
             { pay_cycle_id: id },
           )
         }
 
         const contractQuery = scoped(
-          { text: `SELECT id, person_id FROM employment_contract WHERE id = $1`, values: [input.employment_contract_id] },
+          {
+            text: `SELECT ec.id, ec.person_id, p.name_ar AS person_name_ar
+                     FROM employment_contract ec JOIN person p ON p.id = ec.person_id
+                    WHERE ec.id = $1`,
+            values: [input.employment_contract_id],
+          },
           scope,
-          { legal_entity: 'legal_entity_id' },
+          // The person join carries its own legal_entity_id; the scope predicate is the contract's.
+          { legal_entity: 'ec.legal_entity_id' },
         )
         const { rows: contracts } = await tx.query(contractQuery.text, contractQuery.values)
-        const contract = contracts[0] as { id: string; person_id: string } | undefined
+        const contract = contracts[0] as { id: string; person_id: string; person_name_ar: string } | undefined
         if (!contract) {
           throw validationError(
-            `عقد العمل ${input.employment_contract_id} غير موجود`,
+            `عقد العمل (مرجع العقد ${input.employment_contract_id}) غير موجود`,
             `employment_contract_id ${input.employment_contract_id} does not exist`,
             { employment_contract_id: input.employment_contract_id },
           )
@@ -447,7 +510,7 @@ export function createPayCycleService(): PayCycleService {
         const { rows: persons } = await tx.query(personQuery.text, personQuery.values)
         if (!persons[0]) {
           throw validationError(
-            `الموظف ${input.person_id} غير موجود`,
+            `الموظف (مرجع الموظف ${input.person_id}) غير موجود`,
             `person_id ${input.person_id} does not exist`,
             { person_id: input.person_id },
           )
@@ -459,7 +522,7 @@ export function createPayCycleService(): PayCycleService {
           )
           if (!docs[0]) {
             throw validationError(
-              `مستند المصدر ${input.rate_source_document_key} غير موجود`,
+              'مستند المصدر المحدد غير موجود',
               `rate_source_document_key ${input.rate_source_document_key} names no stored_object`,
               { rate_source_document_key: input.rate_source_document_key },
             )
@@ -472,8 +535,9 @@ export function createPayCycleService(): PayCycleService {
           [id, input.employment_contract_id],
         )
         if (existing[0]) {
+          const participantSubject = `عقد ${contract.person_name_ar} (مرجع العقد ${input.employment_contract_id})`
           throw conflictError(
-            `العقد ${input.employment_contract_id} مشارك في الدورة ${id} مسبقاً`,
+            `${participantSubject} مشارك في ${cycleSummary(before)} مسبقاً`,
             `employment_contract_id ${input.employment_contract_id} already participates in cycle ${id}`,
             { pay_cycle_id: id, employment_contract_id: input.employment_contract_id },
           )
@@ -507,7 +571,7 @@ export function createPayCycleService(): PayCycleService {
         } catch (error) {
           if ((error as { code?: string }).code === '23505') {
             throw conflictError(
-              `العقد ${input.employment_contract_id} مشارك في الدورة ${id} مسبقاً`,
+              `عقد ${contract.person_name_ar} (مرجع العقد ${input.employment_contract_id}) مشارك في ${cycleSummary(before)} مسبقاً`,
               `employment_contract_id ${input.employment_contract_id} already participates in cycle ${id}`,
               { pay_cycle_id: id, employment_contract_id: input.employment_contract_id },
             )
@@ -542,9 +606,20 @@ export function createPayCycleService(): PayCycleService {
 
         const participantsQuery = scoped(
           // No ORDER BY in the text: `scoped()` appends its predicate at the end (sorted below).
-          { text: `SELECT * FROM pay_cycle_participation WHERE pay_cycle_id = $1`, values: [id] },
+          {
+            text: `SELECT ${PARTICIPATION_READ_COLUMNS}
+                     FROM pay_cycle_participation pp
+                     JOIN person p ON p.id = pp.person_id
+                     JOIN employment_contract ec ON ec.id = pp.employment_contract_id
+                     JOIN job_title jt ON jt.id = ec.job_title_id
+                     JOIN site s ON s.id = ec.site_id
+                     LEFT JOIN department d ON d.id = ec.department_id
+                     LEFT JOIN stored_object so ON so.key = pp.rate_source_document_key
+                    WHERE pp.pay_cycle_id = $1`,
+            values: [id],
+          },
           scope,
-          { legal_entity: 'legal_entity_id' },
+          { legal_entity: 'pp.legal_entity_id' },
         )
         const { rows: participantRowsUnsorted } = await tx.query(participantsQuery.text, participantsQuery.values)
         const participantRows = (participantRowsUnsorted as Array<Record<string, unknown>>).toSorted((a, b) =>
@@ -567,7 +642,7 @@ export function createPayCycleService(): PayCycleService {
         const before = mapCycleRow(row)
         if (before.end_mode !== 'open_closed_by_decision') {
           throw conflictError(
-            `الدورة ${id} ليست open_closed_by_decision — إقفالها بقرار غير متاح`,
+            `${cycleSummary(before)} (مرجع الدورة ${id}) ليست من نوع «${PAY_CYCLE_END_MODE_LABEL_AR.open_closed_by_decision}» — إقفالها بقرار غير متاح`,
             `pay cycle ${id} is ${before.end_mode}; close-by-decision is only for open_closed_by_decision`,
             { pay_cycle_id: id, end_mode: before.end_mode },
           )
@@ -584,7 +659,7 @@ export function createPayCycleService(): PayCycleService {
         }
 
         await ensureActor(tx, ctx)
-        const { rows } = await tx.query(
+        await tx.query(
           `UPDATE pay_cycle
               SET period_end = $2::date, closed_at = $3::timestamptz, close_decided_by = $4,
                   closed_by = $4, status = 'closed'
@@ -592,7 +667,9 @@ export function createPayCycleService(): PayCycleService {
             RETURNING *`,
           [id, periodEnd, closedAt, ctx.actorId],
         )
-        const after = mapCycleRow(rows[0] as Record<string, unknown>)
+        const afterRow = await loadCycleScoped(tx, id, scope)
+        if (!afterRow) throw notFound(id)
+        const after = mapCycleRow(afterRow)
         await createAuditWriter().write({
           actorId: ctx.actorId,
           actorRole: ctx.actorRole,
@@ -624,27 +701,32 @@ export function createPayCycleService(): PayCycleService {
         const values: unknown[] = []
         if (query.status !== undefined) {
           values.push(query.status)
-          conditions.push(`status = $${values.length}`)
+          conditions.push(`c.status = $${values.length}`)
         }
         if (query.to !== undefined) {
           values.push(query.to)
-          conditions.push(`period_start <= $${values.length}::date`)
+          conditions.push(`c.period_start <= $${values.length}::date`)
         }
         if (query.from !== undefined) {
           values.push(query.from)
           // An OPEN cycle (`period_end IS NULL`, end_mode open) overlaps every window from
           // its start (the reviewer's correction to PD-421's literal predicate).
-          conditions.push(`(period_end IS NULL OR period_end >= $${values.length}::date)`)
+          conditions.push(`(c.period_end IS NULL OR c.period_end >= $${values.length}::date)`)
         }
         const scopedQuery = scoped(
           {
-            text: `SELECT * FROM pay_cycle${
-              conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
+            text: `SELECT ${CYCLE_READ_COLUMNS}
+                     FROM pay_cycle c
+                     LEFT JOIN user_account opened ON opened.id = c.opened_by
+                     LEFT JOIN user_account closed ON closed.id = c.closed_by
+              LEFT JOIN user_account decided ON decided.id = c.close_decided_by
+                    WHERE TRUE${
+              conditions.length > 0 ? ` AND ${conditions.join(' AND ')}` : ''
             }`,
             values,
           },
           ctx,
-          { legal_entity: 'legal_entity_id' },
+          { legal_entity: 'c.legal_entity_id' },
         )
         const { rows } = await tx.query(scopedQuery.text, scopedQuery.values)
         const mapped = (rows as Array<Record<string, unknown>>)
@@ -667,9 +749,12 @@ export function createPayCycleService(): PayCycleService {
         const slipsQuery = scoped(
           {
             text: `SELECT p.id AS payslip_id, trim(p.period_ref) AS period_ref,
-                          r.accounting_period_id AS accounting_period_id
+                          r.accounting_period_id AS accounting_period_id,
+                          person.name_ar AS person_name_ar,
+                          person.master_job_number
                      FROM payslip p
                      JOIN payroll_run r ON r.id = p.payroll_run_id
+                     JOIN person ON person.id = p.person_id
                     WHERE r.pay_cycle_id = $1`,
             values: [id],
           },
@@ -680,12 +765,33 @@ export function createPayCycleService(): PayCycleService {
           payslip_id: string
           period_ref: string
           accounting_period_id: string | null
+          person_name_ar: string | null
+          master_job_number: string | null
         }>(slipsQuery.text, slipsQuery.values)
 
-        const byMonth = new Map<string, { payslipIds: string[]; accountingPeriodId: string | null }>()
+        const byMonth = new Map<string, {
+          payslipIds: string[]
+          payslipSummaries: Array<{
+            id: string
+            period_ref: string
+            person_name_ar: string | null
+            master_job_number: string | null
+          }>
+          accountingPeriodId: string | null
+        }>()
         for (const slip of slips) {
-          const held = byMonth.get(slip.period_ref) ?? { payslipIds: [], accountingPeriodId: null }
+          const held = byMonth.get(slip.period_ref) ?? {
+            payslipIds: [],
+            payslipSummaries: [],
+            accountingPeriodId: null,
+          }
           held.payslipIds.push(slip.payslip_id)
+          held.payslipSummaries.push({
+            id: slip.payslip_id,
+            period_ref: slip.period_ref,
+            person_name_ar: slip.person_name_ar,
+            master_job_number: slip.master_job_number,
+          })
           if (slip.accounting_period_id) held.accountingPeriodId = slip.accounting_period_id
           byMonth.set(slip.period_ref, held)
         }
@@ -712,6 +818,9 @@ export function createPayCycleService(): PayCycleService {
             year_month: month,
             accounting_period_id: accountingPeriodId,
             payslip_ids: (held?.payslipIds ?? []).toSorted(),
+            payslip_summaries: (held?.payslipSummaries ?? []).toSorted((a, b) =>
+              a.id.localeCompare(b.id),
+            ),
           })
         }
         return { pay_cycle_id: id, rows, total_row_count: rows.length }

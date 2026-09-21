@@ -20,6 +20,7 @@ export {
 export type { CreateShiftTypeInput, ShiftTypeRow, UpdateShiftTypeInput } from './shift-type.js'
 
 export {
+  TRANSITION_DAY_RULE_LABEL_AR,
   TRANSITION_DAY_RULES,
   createCycleSchema,
   cycleSegmentSchema,
@@ -37,6 +38,7 @@ export type {
 } from './cycle.js'
 
 export {
+  BOUNDARY_ROLE_LABEL_AR,
   BOUNDARY_ROLES,
   DAY_KINDS,
   PERIOD_KINDS,
@@ -77,6 +79,9 @@ export type {
 } from './assignment.js'
 
 export {
+  FLIP_REOPEN_SOURCE_LABEL_AR,
+  FLIP_REOPEN_SOURCES,
+  FLIP_SCOPE_KIND_LABEL_AR,
   FLIP_SCOPE_KINDS,
   confirmFlipSchema,
   cutoverMomentSchema,
@@ -91,6 +96,7 @@ export type {
   FlipPayImpact,
   FlipPreviewInput,
   FlipPreviewReport,
+  FlipReopenSource,
   FlipScopeKind,
   ListFlipsQuery,
   ListTransitionDaysQuery,
@@ -99,7 +105,9 @@ export type {
 } from './flip.js'
 
 export {
+  ADJUST_KIND_LABEL_AR,
   ADJUST_KINDS,
+  SPECIAL_PERIOD_SCOPE_KIND_LABEL_AR,
   SPECIAL_PERIOD_SCOPE_KINDS,
   adjustValue,
   createSpecialPeriodSchema,

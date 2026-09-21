@@ -10,8 +10,9 @@ import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASONS } from '@tajwal/contracts'
-import type { PayCycleHalf, PayrollVersionKind, PayslipHaltReason, PayslipRow, PayslipStatus } from '@tajwal/contracts'
+import { PAYROLL_RUN_STATUS_LABEL_AR, PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASONS } from '@tajwal/contracts'
+import { PAY_CYCLE_STATUS_LABEL_AR } from '@tajwal/contracts'
+import type { PayCycleHalf, PayCycleRow, PayrollVersionKind, PayslipHaltReason, PayslipRow, PayslipStatus } from '@tajwal/contracts'
 import {
   usePayrollPeriods,
   usePayrollRun,
@@ -22,6 +23,8 @@ import {
 } from '../../api/payroll'
 import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
+import { Name } from '../../ui/Name'
+import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -45,15 +48,6 @@ import type { ScreenDef } from '../../nav/screens'
  * year_month}` — the first run creates the row, so P-1's «open with no row» and this
  * start agree.
  */
-
-const RUN_STATUS_LABEL: Record<string, string> = {
-  queued: 'بالانتظار',
-  running: 'جارٍ',
-  halted: 'محجوب',
-  completed: 'مكتمل',
-  failed: 'فشل',
-  frozen: 'مجمَّد',
-}
 
 /** The five slip statuses (`PAYSLIP_STATUSES`) in Arabic — never the raw enum. */
 const SLIP_STATUS_LABEL: Record<PayslipStatus, string> = {
@@ -109,7 +103,7 @@ const HALT_LEGEND: Record<PayslipHaltReason, { label: string; rule: string; mean
     label: 'حجز ضمان معلّق',
     rule: '§2.9 · INV-20',
     meaning:
-      'الفترة المحاسبية للعقد الهدف لم تُشغَّل بعد، فخرج الاشتراك كحجز (reserved) لا كبند مُرحَّل — يُحجب حتى تُشغَّل الفترة الهدف.',
+      'الفترة المحاسبية للعقد الهدف لم تُشغَّل بعد، فخرج الاشتراك بحالة حجز لا كبند مُرحَّل — يُحجب حتى تُشغَّل الفترة الهدف.',
   },
   denominator_inversion: {
     label: 'انعكاس المقام',
@@ -138,12 +132,16 @@ const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber'
 }
 
 /** PD-421: the two monthly halves a cycle run prices, beside its progress (BR-19, §2.14). */
+function cycleLabel(cycle: PayCycleRow): string {
+  return `دورة ${fmtDate(cycle.period_start)}–${cycle.period_end ? fmtDate(cycle.period_end) : 'مفتوحة'} · ${PAY_CYCLE_STATUS_LABEL_AR[cycle.status]}`
+}
+
 const cycleHalfCols: Col<PayCycleHalf>[] = [
   { key: 'month', header: 'الشهر', render: (h) => <Code className="font-bold">{h.year_month}</Code> },
   {
     key: 'period',
     header: 'الفترة المحاسبية',
-    render: (h) => (h.accounting_period_id ? <Code>{h.accounting_period_id}</Code> : <span className="text-slate-400">—</span>),
+    render: (h) => <Code>{h.year_month}</Code>,
   },
   {
     key: 'slips',
@@ -176,7 +174,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // carries the site too — the gate walk ran the wrong «الإنتاج» (FIX-11).
   const siteName = new Map((sitesQuery.data?.rows ?? []).map((s) => [s.id, s.name_ar]))
   const departmentName = new Map(
-    [...departments.byId.values()].map((d) => [d.id, `${siteName.get(d.site_id) ?? d.site_id} / ${d.name_ar}`]),
+    [...departments.byId.values()].map((d) => [d.id, `${siteName.get(d.site_id) ?? '—'} / ${d.name_ar}`]),
   )
   const cells = periodsQuery.data?.rows ?? []
   // PD-421: the free-date cycles sit BESIDE the department × month cells in the same
@@ -232,12 +230,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       sticky: true,
       render: (p) => (
         <div>
-          <Code className="text-[10px] text-slate-500">{p.person_id}</Code>
+          <div className="font-semibold text-slate-700">{p.person_name_ar ?? '—'}</div>
+          {p.master_job_number && <Code className="text-[10px] text-slate-500">{p.master_job_number}</Code>}
+          {(p.job_title_ar || p.site_name_ar || p.department_name_ar) && (
+            <div className="text-[10px] text-slate-400">
+              {[p.job_title_ar, p.site_name_ar, p.department_name_ar].filter(Boolean).join(' · ')}
+            </div>
+          )}
           {p.is_person_primary && <Badge tone="blue" className="mr-1">أساسي</Badge>}
         </div>
       ),
     },
-    { key: 'contract', header: 'العقد', render: (p) => <Code className="text-[10px] text-slate-400">{p.employment_contract_id}</Code> },
+    { key: 'contract', header: 'العقد', render: (p) => <span className="text-[10px] text-slate-500">{p.job_title_ar || p.department_name_ar || 'عقد العمل'}</span> },
     {
       key: 'gross',
       header: 'الإجمالي',
@@ -278,7 +282,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'person',
       header: 'الشخص',
-      render: (h) => <Code className="text-[10px] text-slate-500">{h.person_id}</Code>,
+      render: (h) => (
+        <div>
+          <div className="font-semibold text-slate-700">{h.person_name_ar ?? '—'}</div>
+          {h.master_job_number && <Code className="text-[10px] text-slate-500">{h.master_job_number}</Code>}
+        </div>
+      ),
     },
     {
       key: 'queue',
@@ -325,14 +334,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <option value="">— اختر —</option>
               {cells.map((cell) => (
                 <option key={`${cell.department_id}|${cell.year_month}`} value={`${cell.department_id}|${cell.year_month}`}>
-                  {departmentName.get(cell.department_id) ?? cell.department_id} · {cell.year_month}
+                  <Name byId={departmentName} id={cell.department_id} isPending={departments.isPending} /> · {cell.year_month}
                 </option>
               ))}
               {cycles.length > 0 && (
                 <optgroup label="دورات التواريخ الحرة">
                   {cycles.map((cycle) => (
                     <option key={cycle.id} value={`cycle:${cycle.id}`}>
-                      {cycle.id} · {cycle.period_start} ← {cycle.period_end ?? 'مفتوحة'}
+                      {cycleLabel(cycle)}
                     </option>
                   ))}
                 </optgroup>
@@ -343,7 +352,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Control label="الفترة">
               <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700">
                 <CalendarClock className="w-3.5 h-3.5 text-slate-400" />
-                <Code className="text-slate-700">{selectedCell.accounting_period_id ?? 'تُنشأ عند أول تشغيل'}</Code>
+                <Code className="text-slate-700">{selectedCell.year_month}</Code>
               </span>
             </Control>
           )}
@@ -351,7 +360,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
       actions={
         <>
-          {run && <Badge tone={run.status === 'halted' ? 'red' : run.status === 'completed' ? 'emerald' : 'blue'} dot>{RUN_STATUS_LABEL[run.status] ?? run.status}</Badge>}
+          {run && <Badge tone={run.status === 'halted' ? 'red' : run.status === 'completed' ? 'emerald' : 'blue'} dot>{PAYROLL_RUN_STATUS_LABEL_AR[run.status]}</Badge>}
           <Button
             variant="primary"
             icon={start.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
@@ -385,7 +394,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Callout
           tone="blue"
           icon={<Loader2 className="w-3.5 h-3.5 animate-spin" />}
-          title={run ? `جارٍ الاحتساب — ${RUN_STATUS_LABEL[run.status] ?? run.status}` : 'جارٍ بدء التشغيل…'}
+          title={run ? `جارٍ الاحتساب — ${PAYROLL_RUN_STATUS_LABEL_AR[run.status]}` : 'جارٍ بدء التشغيل…'}
         >
           {run && (
             <>

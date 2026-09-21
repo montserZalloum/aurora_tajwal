@@ -717,6 +717,7 @@ describe('phase-2 gate · a special period is a dated WINDOW (FR-ROS-5a, BR-17, 
           'the inclusive last day; an API that pre-subtracted would make every round trip ' +
           'through the screen shorten the window by a day (PD-64)',
       ).toEqual([RAMADAN_FROM, RAMADAN_TO])
+      expect(ramadan?.roster_pattern_name_ar).toBe('يوميات ١٢ ساعة — شباط وآذار')
       expect(
         ramadan?.periods_touched,
         'R-8\'s month strip: ONE window row touching two periods is the shape a ' +

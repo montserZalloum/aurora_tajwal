@@ -222,6 +222,7 @@ describe('phase-0 gate · a rule save leaves a complete audit event', () => {
     expect(page.rows).toHaveLength(2)
     expect(page.total_row_count).toBe(3)
     expect(page.rows.every((r) => r.entityId === RULE_ID)).toBe(true)
+    expect(page.rows.every((r) => r.actorDisplayName === 'accountant')).toBe(true)
   })
 })
 

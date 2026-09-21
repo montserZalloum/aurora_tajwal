@@ -24,6 +24,7 @@ import {
 } from '../../api/identity'
 import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
+import { useTags } from '../../api/tags'
 import type { ScreenDef } from '../../nav/screens'
 import {
   CHANNELS, EMPTY_DISBURSEMENT, asPercent, editableValue, makePersonForm,
@@ -100,6 +101,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const disbursement = useDisbursement(personId)
   const documents = useDocuments(personId)
   const sites = useSiteCatalogue()
+  const tags = useTags()
 
   const updatePerson = useUpdatePerson(personId)
   const saveDisbursement = useUpsertDisbursement(personId)
@@ -152,6 +154,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     for (const site of sites.data?.rows ?? []) byId.set(site.id, site.name_ar)
     return byId
   }, [sites.data])
+  const tagNames = useMemo(
+    () => new Map((tags.data?.rows ?? []).map((tag) => [tag.code, tag.name_ar])),
+    [tags.data],
+  )
 
   /**
    * The one primary action, saving whichever section is open. The masked fields are
@@ -209,13 +215,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const contractRows = contracts.data?.rows ?? []
   const identifierRows = identifiers.data ?? []
   const documentRows = documents.data ?? []
+  const loaded = person.data
+  const contractLabel = (contract: EmploymentContractRow) => [
+    contract.person_name_ar ?? loaded?.name_ar,
+    contract.job_title_ar,
+    contract.site_name_ar ?? siteNames.get(contract.site_id),
+    contract.department_name_ar,
+    fmtDate(contract.effective_from),
+  ].filter(Boolean).join(' · ') || 'عقد عمل'
 
   const contractCols: Col<EmploymentContractRow>[] = [
     {
-      key: 'id', header: 'رقم العقد', width: '170px',
+      key: 'id', header: 'العقد', width: '170px',
       render: (c) => (
         <span className="flex items-center gap-1.5">
-          <Code className="font-bold">{c.id}</Code>
+          <span className="font-bold text-slate-700">{contractLabel(c)}</span>
           {c.is_primary && <Badge tone="blue">أساسي</Badge>}
         </span>
       ),
@@ -237,7 +251,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {c.pay_rate === undefined
             ? <span className="text-slate-300">—</span>
             : <Num value={c.pay_rate} bold />}
-          <div className="text-[10px] text-slate-400">لكل {PAY_RATE_KIND_AR[c.pay_rate_kind] ?? c.pay_rate_kind}</div>
+          <div className="text-[10px] text-slate-400">لكل {PAY_RATE_KIND_AR[c.pay_rate_kind] ?? '—'}</div>
         </div>
       ),
     },
@@ -254,7 +268,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (c) => (
         <span className="flex flex-wrap items-center gap-1">
           {c.tags.length === 0 && <span className="text-slate-300">—</span>}
-          {c.tags.map((t) => <Badge key={t} tone="slate">{t}</Badge>)}
+          {c.tags.map((t) => (
+            <Badge key={t} tone="slate">
+              <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+            </Badge>
+          ))}
         </span>
       ),
     },
@@ -263,7 +281,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const identifierCols: Col<PersonIdentifierRow>[] = [
     {
       key: 'kind', header: 'نوع المعرّف', width: '30%',
-      render: (r) => <span className="font-semibold text-slate-700">{IDENTIFIER_KIND_AR[r.kind] ?? r.kind}</span>,
+      render: (r) => <span className="font-semibold text-slate-700">{IDENTIFIER_KIND_AR[r.kind] ?? '—'}</span>,
     },
     { key: 'value', header: 'القيمة', render: (r) => <Code className="font-bold">{r.value}</Code> },
     {
@@ -289,7 +307,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   ]
 
   const documentCols: Col<PersonDocument>[] = [
-    { key: 'kind', header: 'نوع الوثيقة', render: (d) => <span className="font-semibold text-slate-700">{DOCUMENT_KIND_AR[d.kind] ?? d.kind}</span> },
+    { key: 'kind', header: 'نوع الوثيقة', render: (d) => <span className="font-semibold text-slate-700">{DOCUMENT_KIND_AR[d.kind] ?? '—'}</span> },
     { key: 'at', header: 'تاريخ الرفع', render: (d) => <Code>{fmtDate(d.uploaded_at)}</Code> },
     {
       key: 'expires', header: 'تنتهي في',
@@ -308,8 +326,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { id: 'identifiers', label: 'معرّفات الأجهزة والبصمة', icon: <Fingerprint className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">{identifierRows.length}</RefTag> },
     { id: 'documents', label: 'الوثائق والتاغات', icon: <Paperclip className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">{documentRows.length}</RefTag> },
   ]
-
-  const loaded = person.data
 
   const titleNode = (
     <span className="flex items-center gap-2 flex-wrap">

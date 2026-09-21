@@ -4,6 +4,7 @@ import {
   Dec,
   DomainError,
   NoRuleResolves,
+  leaveConditionLabelAr,
   type CreateLeaveRequestInput,
   type DecideLeaveRequestInput,
   type DecimalValue,
@@ -78,6 +79,15 @@ export type DecideWrite = {
   documentKey: string | null
 }
 
+const LEAVE_REQUEST_READ_COLUMNS = `
+  lr.id, lr.legal_entity_id, lr.person_id, lr.employment_contract_id, lr.leave_type_id,
+  lr.from_date, lr.to_date, lr.days::text AS days, lr.status, lr.document_key, lr.approved_by,
+  lr.capped_at_balance, lr.tier_applied, lr.requested_at, lr.decided_at,
+  lr.counts_toward_rest_week, p.name_ar AS person_name_ar, p.master_job_number,
+  jt.name_ar AS job_title_ar, s.name_ar AS site_name_ar, d.name_ar AS department_name_ar,
+  ec.effective_from::text AS start_date, approved.display_name AS approved_by_display_name,
+  so.original_name AS document_filename`
+
 class LeaveRequestRepository extends Repository<Record<string, unknown>> {
   protected readonly table = 'leave_request'
 
@@ -150,10 +160,16 @@ class LeaveRequestRepository extends Repository<Record<string, unknown>> {
 
 async function readRequestTx(tx: Tx, id: string): Promise<LeaveRequestDbRow> {
   const { rows } = await tx.query<LeaveRequestDbRow>(
-    `SELECT id, legal_entity_id, person_id, employment_contract_id, leave_type_id, from_date,
-            to_date, days::text AS days, status, document_key, approved_by, capped_at_balance,
-            tier_applied, requested_at, decided_at, counts_toward_rest_week
-       FROM leave_request WHERE id = $1`,
+    `SELECT ${LEAVE_REQUEST_READ_COLUMNS}
+       FROM leave_request lr
+       JOIN person p ON p.id = lr.person_id
+       JOIN employment_contract ec ON ec.id = lr.employment_contract_id
+       JOIN job_title jt ON jt.id = ec.job_title_id
+       JOIN site s ON s.id = ec.site_id
+       LEFT JOIN department d ON d.id = ec.department_id
+       LEFT JOIN user_account approved ON approved.id = lr.approved_by
+       LEFT JOIN stored_object so ON so.key = lr.document_key
+      WHERE lr.id = $1`,
     [id],
   )
   const row = rows[0]
@@ -163,11 +179,16 @@ async function readRequestTx(tx: Tx, id: string): Promise<LeaveRequestDbRow> {
 
 async function readRequestScoped(tx: Tx, id: string, entityId: string | undefined): Promise<LeaveRequestDbRow> {
   const { rows } = await tx.query<LeaveRequestDbRow>(
-    `SELECT id, legal_entity_id, person_id, employment_contract_id, leave_type_id, from_date,
-            to_date, days::text AS days, status, document_key, approved_by, capped_at_balance,
-            tier_applied, requested_at, decided_at, counts_toward_rest_week
-       FROM leave_request
-      WHERE id = $1 AND ($2::text IS NULL OR legal_entity_id = $2)`,
+    `SELECT ${LEAVE_REQUEST_READ_COLUMNS}
+       FROM leave_request lr
+       JOIN person p ON p.id = lr.person_id
+       JOIN employment_contract ec ON ec.id = lr.employment_contract_id
+       JOIN job_title jt ON jt.id = ec.job_title_id
+       JOIN site s ON s.id = ec.site_id
+       LEFT JOIN department d ON d.id = ec.department_id
+       LEFT JOIN user_account approved ON approved.id = lr.approved_by
+       LEFT JOIN stored_object so ON so.key = lr.document_key
+      WHERE lr.id = $1 AND ($2::text IS NULL OR lr.legal_entity_id = $2)`,
     [id, entityId ?? null],
   )
   const row = rows[0]
@@ -356,25 +377,29 @@ export function createLeaveRequestService(): LeaveRequestService {
       const values: unknown[] = []
       if (query.person !== undefined) {
         values.push(query.person)
-        conditions.push(`person_id = $${values.length}`)
+        conditions.push(`lr.person_id = $${values.length}`)
       }
       if (query.as_of !== undefined) {
         values.push(query.as_of)
-        conditions.push(`from_date <= $${values.length}::date`)
+        conditions.push(`lr.from_date <= $${values.length}::date`)
       }
       const scopedQuery = scoped(
         {
-          text: `SELECT id, legal_entity_id, person_id, employment_contract_id, leave_type_id,
-                        from_date, to_date, days::text AS days, status, document_key, approved_by,
-                        capped_at_balance, tier_applied, requested_at, decided_at,
-                        counts_toward_rest_week
-                   FROM leave_request${
+          text: `SELECT ${LEAVE_REQUEST_READ_COLUMNS}
+                   FROM leave_request lr
+                   JOIN person p ON p.id = lr.person_id
+                   JOIN employment_contract ec ON ec.id = lr.employment_contract_id
+                   JOIN job_title jt ON jt.id = ec.job_title_id
+                   JOIN site s ON s.id = ec.site_id
+                   LEFT JOIN department d ON d.id = ec.department_id
+                   LEFT JOIN user_account approved ON approved.id = lr.approved_by
+                   LEFT JOIN stored_object so ON so.key = lr.document_key${
                      conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
                    }`,
           values,
         },
         ctx,
-        { legal_entity: 'legal_entity_id' },
+        { legal_entity: 'lr.legal_entity_id' },
       )
       const { rows } = await appPool().query<LeaveRequestDbRow>(
         `${scopedQuery.text} ORDER BY requested_at DESC, id`,
@@ -447,7 +472,7 @@ export function createLeaveRequestService(): LeaveRequestService {
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.ValidationFailed,
             status: 422,
-            messageAr: `الشرط «${condition}» يتطلب مستنداً ولم يُرفع أي مستند`,
+            messageAr: `الشرط «${leaveConditionLabelAr(condition)}» يتطلب مستنداً ولم يُرفع أي مستند`,
             messageEn: `condition ${condition} requires evidence and document_key is null (PD-372)`,
             details: { condition_kind: condition, document_key: input.document_key },
           })
@@ -468,8 +493,8 @@ export function createLeaveRequestService(): LeaveRequestService {
             day_index: index + 1,
             day_counter: counter,
             reason_ar: tier
-              ? `الشريحة ${tier.sequence} (${tier.from_day}–${tier.to_day ?? '∞'}) بنسبة ${tier.pay_percentage}٪ — الشرط «${condition}»`
-              : `اليوم ${counter} خارج شرائح الشرط «${condition}» — لا نسبة`,
+              ? `الشريحة ${tier.sequence} (${tier.from_day}–${tier.to_day ?? '∞'}) بنسبة ${tier.pay_percentage}٪ — الشرط «${leaveConditionLabelAr(condition)}»`
+              : `اليوم ${counter} خارج شرائح الشرط «${leaveConditionLabelAr(condition)}» — لا نسبة`,
             sequence: tier?.sequence ?? null,
             tier_sequence: tier?.sequence ?? null,
             pct: tier?.pay_percentage ?? '0.00',
@@ -516,7 +541,7 @@ export function createLeaveRequestService(): LeaveRequestService {
             code: DOMAIN_ERROR_CODES.LeaveBalanceExhausted,
             status: 409,
             messageAr: `رصيد هذا النوع مستنفد (${daysText(available)} يوم متاح) — لا يمكن اعتماد الطلب؛ ارفضه أو امنحه كنوع غير مدفوع`,
-            messageEn: `the ${type.code} balance is exhausted (${daysText(available)} available); reject the request or grant an unpaid type`,
+            messageEn: `the ${type.name_ar} balance is exhausted (${daysText(available)} available); reject the request or grant an unpaid type`,
             details: { leave_request_id: id, leave_type_id: type.id, available: daysText(available) },
           })
         }

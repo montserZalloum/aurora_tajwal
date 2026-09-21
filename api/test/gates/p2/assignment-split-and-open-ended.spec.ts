@@ -496,6 +496,7 @@ describe('phase-2 gate · PUT /api/assignments splits an open-ended segment', ()
     expect(first?.pattern_code, 'named by the code the planner recognises, not by id alone').toBe(
       A1_CODE,
     )
+    expect(first?.pattern_name_ar).toBe('الفوسفات A1 — صباحي ثابت')
     expect(first?.valid_from, 'it still starts where it started').toBe(JUNE_FROM)
     expect(
       first?.valid_to,
@@ -506,6 +507,7 @@ describe('phase-2 gate · PUT /api/assignments splits an open-ended segment', ()
       world.b1Id,
     )
     expect(second?.pattern_code).toBe(B1_CODE)
+    expect(second?.pattern_name_ar).toBe('الفوسفات B1 — صباحي ثابت، الطاقم المرآة')
     expect(second?.valid_from, 'opening exactly where the first one closed').toBe(SPLIT_ON)
     expect(
       second?.valid_to,
@@ -716,6 +718,9 @@ describe('phase-2 gate · the split is ONE transaction', () => {
       'and the segment that is standing in the way, by id, so R-5 can draw it',
     ).toBe(august.id)
     expect(envelope.details.conflicting_segment.pattern_code).toBe(A2_CODE)
+    expect(envelope.details.conflicting_segment.pattern_name_ar).toBe('الفوسفات A2 — مسائي ثابت')
+    expect(envelope.details.conflicting_segment.person_name_ar).toBe('زيد المشاقبة')
+    expect(envelope.details.conflicting_segment.department_name_ar).toBe('التعبئة')
     expect(envelope.message_ar, 'the operator reads Arabic first').toMatch(ARABIC)
     expect(envelope.trace_id, 'every envelope carries one').toBeTruthy()
 

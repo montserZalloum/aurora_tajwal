@@ -5,15 +5,19 @@ import {
 import { Card, Callout, KpiCard } from '../../../ui/Card'
 import { Badge, RefTag, type Tone } from '../../../ui/Badge'
 import { Button } from '../../../ui/Button'
-import { Field, Input, Select, Textarea, ReadOnly } from '../../../ui/Field'
+import { Field, Input, Textarea, ReadOnly } from '../../../ui/Field'
 import { Modal } from '../../../ui/Modal'
 import { DataTable, RowCount, type Col } from '../../../ui/DataTable'
 import { Num, Code } from '../../../ui/Num'
+import { SearchSelect, type SearchSelectOption } from '../../../ui/SearchSelect'
 import { fmtDate } from '../../../lib/format'
 import { businessToday } from '../../../lib/business-date'
 import { reasonGiven } from '../../../lib/reason-text'
 import { useCreateDelegation, useDelegations, useRevokeDelegation, useSessionScope } from '../../../api/delegations'
+import { useUsers } from '../../../api/users'
+import { useClientNames, useDepartmentNames, useSiteNames, useWorkPackageNames } from '../../../api/name-resolvers'
 import type { DelegationRow } from '@tajwal/contracts'
+import { DEFAULT_LEGAL_ENTITY, SCOPE_KIND_LABEL } from '../A13/grants'
 
 // Sibling of A18ExternalUsers.tsx; lives in A18/ so the screen glob in
 // test/render.test.tsx (depth 2) and the screen registry's `p('admin', 'A18ExternalUsers')` see exactly one A-18 file.
@@ -70,6 +74,22 @@ const DELEGATION_STATUS_TONE: Record<DelegationStatus, Tone> = {
   revoked: 'slate',
 }
 
+type SessionScope = { kind: keyof typeof SCOPE_KIND_LABEL; ref: string }
+type ScopeNameMaps = {
+  client: Map<string, string>
+  site: Map<string, string>
+  department: Map<string, string>
+  work_package: Map<string, string>
+}
+
+function sessionScopeName(scope: SessionScope, names: ScopeNameMaps): string {
+  if (scope.kind === 'client') return names.client.get(scope.ref) ?? '—'
+  if (scope.kind === 'site') return names.site.get(scope.ref) ?? '—'
+  if (scope.kind === 'department') return names.department.get(scope.ref) ?? '—'
+  if (scope.kind === 'work_package') return names.work_package.get(scope.ref) ?? '—'
+  return SCOPE_KIND_LABEL[scope.kind]
+}
+
 // ALWAYS MOUNTED: the page renders this unconditionally and only flips `active`, so the
 // delegations query does not refetch on every tab switch, the error Callout stays
 // visible from the reps tab, and a half-filled create form survives a tab switch.
@@ -88,6 +108,46 @@ export function A18Delegations({ active }: { active: boolean }) {
 
   const meQuery = useSessionScope()
   const mySelfServiceScopes = useMemo(() => meQuery.data?.scopes ?? [], [meQuery.data])
+  const scopeIds = useMemo(() => ({
+    clients: mySelfServiceScopes.filter((scope) => scope.kind === 'client').map((scope) => scope.ref),
+    sites: mySelfServiceScopes.filter((scope) => scope.kind === 'site').map((scope) => scope.ref),
+    departments: mySelfServiceScopes.filter((scope) => scope.kind === 'department').map((scope) => scope.ref),
+    workPackages: mySelfServiceScopes.filter((scope) => scope.kind === 'work_package').map((scope) => scope.ref),
+  }), [mySelfServiceScopes])
+  const clientNames = useClientNames(scopeIds.clients)
+  const siteNames = useSiteNames(scopeIds.sites)
+  const departmentNames = useDepartmentNames(scopeIds.departments)
+  const workPackageNames = useWorkPackageNames(scopeIds.workPackages)
+  const clientNameById = clientNames.byId
+  const siteNameById = siteNames.byId
+  const departmentNameById = departmentNames.byId
+  const workPackageNameById = workPackageNames.byId
+  const usersQuery = useUsers()
+  const recipientOptions = useMemo<SearchSelectOption[]>(
+    () => (usersQuery.data?.rows ?? []).map((user) => ({
+      value: user.id,
+      label: user.display_name,
+      hint: user.login,
+    })),
+    [usersQuery.data],
+  )
+  const scopeOptions = useMemo<SearchSelectOption[]>(
+    () => mySelfServiceScopes.map((scope) => {
+      const label = sessionScopeName(scope, {
+        client: clientNameById,
+        site: siteNameById,
+        department: departmentNameById,
+        work_package: workPackageNameById,
+      })
+      return {
+        value: scope.ref,
+        label,
+        hint: scope.kind === 'legal_entity' ? DEFAULT_LEGAL_ENTITY.hint : undefined,
+        keywords: `${SCOPE_KIND_LABEL[scope.kind]} ${scope.ref}`,
+      }
+    }),
+    [mySelfServiceScopes, clientNameById, siteNameById, departmentNameById, workPackageNameById],
+  )
 
   const createDelegation = useCreateDelegation()
   const revokeDelegation = useRevokeDelegation()
@@ -157,19 +217,17 @@ export function A18Delegations({ active }: { active: boolean }) {
     {
       key: 'from', header: 'من (المفوِّض)', sticky: true,
       render: (row) => (
-        <div className="min-w-0">
-          <div className="font-bold truncate">{row.from_display_name}</div>
-          <Code className="text-[10px] text-slate-400">{row.from_user_id}</Code>
-        </div>
+          <div className="min-w-0">
+            <div className="font-bold truncate">{row.from_display_name}</div>
+          </div>
       ),
     },
     {
       key: 'to', header: 'إلى (المفوَّض إليه)',
       render: (row) => (
-        <div className="min-w-0">
-          <div className="font-bold truncate">{row.to_display_name}</div>
-          <Code className="text-[10px] text-slate-400">{row.to_user_id}</Code>
-        </div>
+          <div className="min-w-0">
+            <div className="font-bold truncate">{row.to_display_name}</div>
+          </div>
       ),
     },
     {
@@ -179,8 +237,8 @@ export function A18Delegations({ active }: { active: boolean }) {
       // a delegation whose scope is invisible is one nobody can audit.
       render: (row) => (
         <div className="min-w-0">
-          <Code className="text-[10px]">{row.scope_ref}</Code>
-          {row.station_id && <div className="mt-0.5"><Badge tone="purple" mono>{row.station_id}</Badge></div>}
+                    <span className="text-[11px] font-semibold">{row.scope_label ?? '—'}</span>
+          {row.station_id && <div className="mt-0.5"><Badge tone="purple">{row.station_name_ar ?? 'محطة اعتماد'}</Badge></div>}
         </div>
       ),
     },
@@ -321,18 +379,27 @@ export function A18Delegations({ active }: { active: boolean }) {
         )}
         <ReadOnly
           label="من (المفوِّض)"
-          value={meQuery.data ? <span>{meQuery.data.user.display_name} <Code className="text-[10px] text-slate-400">{meQuery.data.user.id}</Code></span> : '—'}
+          value={meQuery.data?.user.display_name ?? '—'}
         />
         <Field label="إلى (المفوَّض إليه)" required hint="معرِّف حساب المستخدم المفوَّض إليه">
-          <Input aria-label="إلى (المفوَّض إليه)" value={toUserId} onChange={(e) => setToUserId(e.target.value)} placeholder="معرِّف الحساب" />
+          <SearchSelect
+            aria-label="إلى (المفوَّض إليه)"
+            value={toUserId}
+            onChange={setToUserId}
+            options={recipientOptions}
+            emptyLabel="— اختر المستخدم —"
+            noMatchLabel="لا يوجد مستخدم مطابق"
+          />
         </Field>
         <Field label="النطاق" required hint="نطاقك الخاص فقط، كما ورد في جلستك — لا نطاق آخر">
-          <Select aria-label="النطاق" value={scopeRef} onChange={(e) => setScopeRef(e.target.value)}>
-            <option value="">— اختر النطاق —</option>
-            {mySelfServiceScopes.map((s) => (
-              <option key={`${s.kind}:${s.ref}`} value={s.ref}>{s.kind} — {s.ref}</option>
-            ))}
-          </Select>
+          <SearchSelect
+            aria-label="النطاق"
+            value={scopeRef}
+            onChange={setScopeRef}
+            options={scopeOptions}
+            emptyLabel="— اختر النطاق —"
+            noMatchLabel="لا يوجد نطاق مطابق"
+          />
         </Field>
         <Field label="المحطة (اختياري)" hint="فارغة = كل محطات النطاق أعلاه">
           <Input aria-label="المحطة (اختياري)" value={stationId} onChange={(e) => setStationId(e.target.value)} placeholder="معرِّف المحطة" />

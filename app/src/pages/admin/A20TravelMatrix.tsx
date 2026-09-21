@@ -124,7 +124,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
     ...SITES.map((c): Col<Site> => ({
       key: c.id,
-      header: c.id,
+      header: c.name,
       align: 'center',
       width: '68px',
       render: (r) => {

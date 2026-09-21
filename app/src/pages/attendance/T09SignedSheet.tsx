@@ -305,7 +305,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
 
               <div className="relative text-center text-[9px] text-slate-300 mt-4">
-                أُنشئت هذه المعاينة في <span className="num">{fmtDateTime(view.generated_at)}</span> · كشف <Code>{view.sheet.id}</Code> · FR-ATT-7
+                أُنشئت هذه المعاينة في <span className="num">{fmtDateTime(view.generated_at)}</span> · كشف {fmtDate(view.sheet.sheet_date)} · {view.department.name_ar} · {view.site.name_ar} <Code>مرجع الكشف: {view.sheet.id}</Code> · FR-ATT-7
               </div>
             </div>
           </div>

@@ -80,10 +80,16 @@ export type ConflictingSegment = AssignmentOverlapDetails['conflicting_segment']
  */
 async function findConflictingSegment(range: ConflictRange): Promise<ConflictingSegment | undefined> {
   const { rows } = await appPool().query<ConflictingSegment>(
-    `SELECT a.id, a.roster_pattern_id, p.code AS pattern_code,
-            a.valid_from::text AS valid_from, a.valid_to::text AS valid_to
+    `SELECT a.id, a.roster_pattern_id, p.code AS pattern_code, p.name_ar AS pattern_name_ar,
+            per.name_ar AS person_name_ar, d.name_ar AS department_name_ar,
+            a.valid_from::text AS valid_from,
+            to_char(a.valid_from, 'DD/MM/YYYY') AS valid_from_label,
+            a.valid_to::text AS valid_to
        FROM pattern_assignment a
        JOIN roster_pattern p ON p.id = a.roster_pattern_id
+       JOIN employment_contract ec ON ec.id = a.employment_contract_id
+       JOIN person per ON per.id = ec.person_id
+       LEFT JOIN department d ON d.id = a.department_id
       WHERE a.employment_contract_id = $1
         AND daterange(a.valid_from, a.valid_to, '[)') && daterange($2::date, $3::date, '[)')
         AND ($4::text IS NULL OR a.id <> $4)
@@ -115,21 +121,29 @@ export function assignmentOverlapError(
       id: '',
       roster_pattern_id: '',
       pattern_code: '',
+      pattern_name_ar: null,
+      person_name_ar: null,
+      department_name_ar: null,
       valid_from: range.from,
+      valid_from_label: null,
       valid_to: range.to,
     },
   }
   const who = conflicting
-    ? `${conflicting.pattern_code} (#${conflicting.id}, ${conflicting.valid_from} → ${
-        conflicting.valid_to ?? '∞'
-      })`
-    : 'a segment already on file'
+    ? [
+        conflicting.person_name_ar,
+        conflicting.valid_from_label ?? conflicting.valid_from,
+        conflicting.department_name_ar,
+        conflicting.pattern_name_ar,
+      ]
+        .filter((part): part is string => Boolean(part))
+        .join(' · ') || 'مقطع قائم'
+    : 'مقطع قائم'
   return new DomainError({
     code: DOMAIN_ERROR_CODES.AssignmentOverlap,
     status: 409,
-    messageAr: `المقطع المطلوب يتعارض مع مقطع قائم على العقد ${employmentContractId}: ${who}`,
-    messageEn: `the requested segment overlaps a segment already on file for contract ` +
-      `${employmentContractId}: ${who}`,
+    messageAr: `المقطع المطلوب يتعارض مع ${who}`,
+    messageEn: `the requested segment overlaps a segment already on file: ${who}`,
     details,
   })
 }

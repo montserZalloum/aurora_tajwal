@@ -28,6 +28,7 @@ type RuleDbRow = {
   site_name_ar: string | null
   silent_hours: number
   escalates_to_role_id: string | null
+  escalates_to_role_name_ar: string | null
   enabled: boolean
   created_at: Date
 }
@@ -43,7 +44,8 @@ type RuleImage = {
 }
 
 const RULE_COLUMNS = `r.id, r.legal_entity_id, r.site_id, s.name_ar AS site_name_ar,
-  r.silent_hours, r.escalates_to_role_id, r.enabled, r.created_at`
+  r.silent_hours, r.escalates_to_role_id, r_role.name_ar AS escalates_to_role_name_ar,
+  r.enabled, r.created_at`
 const RULE_ORDER = `ORDER BY (r.site_id IS NULL) DESC, s.name_ar, r.id`
 
 function mapRuleRow(row: RuleDbRow, deviceCount: number): DeviceAlertRuleRow {
@@ -54,6 +56,7 @@ function mapRuleRow(row: RuleDbRow, deviceCount: number): DeviceAlertRuleRow {
     site_name_ar: row.site_name_ar,
     silent_hours: row.silent_hours,
     escalates_to_role_id: row.escalates_to_role_id,
+    escalates_to_role_name_ar: row.escalates_to_role_name_ar,
     enabled: row.enabled,
     created_at: row.created_at.toISOString(),
     device_count: deviceCount,
@@ -105,7 +108,12 @@ function buildResponse(
 export async function listAlertRules(ctx: ScopeContext): Promise<DeviceAlertRuleListResponse> {
   return inTransaction(async (tx) => {
     const base = scopedByLegalEntity(
-      { text: `SELECT ${RULE_COLUMNS} FROM device_alert_rule r LEFT JOIN site s ON s.id = r.site_id`, values: [] },
+      {
+        text: `SELECT ${RULE_COLUMNS} FROM device_alert_rule r
+          LEFT JOIN site s ON s.id = r.site_id
+          LEFT JOIN role r_role ON r_role.id = r.escalates_to_role_id`,
+        values: [],
+      },
       ctx,
       'r.legal_entity_id',
     )
@@ -229,7 +237,9 @@ export async function putAlertRules(input: PutAlertRulesInput, rawCtx: WriteCont
     )
 
     const { rows } = await tx.query<RuleDbRow>(
-      `SELECT ${RULE_COLUMNS} FROM device_alert_rule r LEFT JOIN site s ON s.id = r.site_id
+      `SELECT ${RULE_COLUMNS} FROM device_alert_rule r
+        LEFT JOIN site s ON s.id = r.site_id
+        LEFT JOIN role r_role ON r_role.id = r.escalates_to_role_id
         WHERE r.legal_entity_id = $1 ${RULE_ORDER}`,
       [ctx.legalEntityId],
     )

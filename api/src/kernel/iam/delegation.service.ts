@@ -29,13 +29,22 @@ import { isoRequired, iso, requireReason, writeAudit, writeNotification } from '
  */
 
 const COLUMNS = `d.id, d.from_user_id, f.display_name AS from_display_name,
-       d.to_user_id, t.display_name AS to_display_name, d.scope_ref, d.station_id,
+       d.to_user_id, t.display_name AS to_display_name, d.scope_ref,
+       COALESCE(le.name_ar, cl.name_ar, si.name_ar, de.name_ar, wp.name) AS scope_label,
+       d.station_id, station_role.name_ar AS station_name_ar,
        d.from_date::text AS from_date, d.to_date::text AS to_date, d.reason,
        d.created_by, d.created_at, d.revoked_at, d.revoked_by, d.revoked_reason`
 
 const FROM = `FROM delegation d
        JOIN user_account f ON f.id = d.from_user_id
-       JOIN user_account t ON t.id = d.to_user_id`
+       JOIN user_account t ON t.id = d.to_user_id
+       LEFT JOIN legal_entity le ON le.id = d.scope_ref
+       LEFT JOIN client cl ON cl.id = d.scope_ref
+       LEFT JOIN site si ON si.id = d.scope_ref
+       LEFT JOIN department de ON de.id = d.scope_ref
+       LEFT JOIN work_package wp ON wp.id = d.scope_ref
+       LEFT JOIN approval_station station ON station.id = d.station_id
+       LEFT JOIN role station_role ON station_role.id = station.role_id`
 
 type DelegationDbRow = {
   id: string
@@ -44,7 +53,9 @@ type DelegationDbRow = {
   to_user_id: string
   to_display_name: string
   scope_ref: string
+  scope_label: string | null
   station_id: string | null
+  station_name_ar: string | null
   from_date: string
   to_date: string
   reason: string
@@ -63,7 +74,9 @@ function mapRow(row: DelegationDbRow): DelegationRow {
     to_user_id: row.to_user_id,
     to_display_name: row.to_display_name,
     scope_ref: row.scope_ref,
+    scope_label: row.scope_label,
     station_id: row.station_id,
+    station_name_ar: row.station_name_ar,
     from_date: row.from_date,
     to_date: row.to_date,
     reason: row.reason,
@@ -100,6 +113,18 @@ function pgErrorMessage(error: unknown): string {
   if (typeof error !== 'object' || error === null || !('message' in error)) return ''
   const message = (error as { message: unknown }).message
   return typeof message === 'string' ? message : ''
+}
+
+async function displayNamesFor(tx: Tx, ids: readonly string[]): Promise<Map<string, string>> {
+  const { rows } = await tx.query<{ id: string; display_name: string }>(
+    'SELECT id, display_name FROM user_account WHERE id = ANY($1::text[])',
+    [[...new Set(ids)]],
+  )
+  const names = new Map(rows.map((row) => [row.id, row.display_name]))
+  for (const id of ids) {
+    if (!names.has(id)) throw new Error(`delegation user ${id} does not exist`)
+  }
+  return names
 }
 
 function fieldError(path: string, code: string, messageEn: string, messageAr: string): FieldError {
@@ -304,12 +329,22 @@ class PgDelegationService implements DelegationService {
       // Checked BEFORE the INSERT so the envelope names the field (0603's trigger
       // catches the same fact, belt-and-suspenders, below) — spec §2.8: a delegation
       // never crosses the staff/external realm boundary.
-      const { rows: realmRows } = await tx.query<{ id: string; realm: string }>(
-        'SELECT id, realm FROM user_account WHERE id = ANY($1::text[])',
+      const { rows: realmRows } = await tx.query<{
+        id: string
+        realm: string
+        display_name: string
+      }>(
+        'SELECT id, realm, display_name FROM user_account WHERE id = ANY($1::text[])',
         [[input.from_user_id, input.to_user_id]],
       )
+      const displayNames = new Map(realmRows.map((row) => [row.id, row.display_name]))
       const fromRealm = realmRows.find((r) => r.id === input.from_user_id)?.realm
       const toRealm = realmRows.find((r) => r.id === input.to_user_id)?.realm
+      const fromDisplayName = displayNames.get(input.from_user_id)
+      const toDisplayName = displayNames.get(input.to_user_id)
+      if (!fromDisplayName || !toDisplayName) {
+        throw new Error('delegation users do not exist')
+      }
       if (fromRealm !== undefined && toRealm !== undefined && fromRealm !== toRealm) {
         throw delegationCrossesRealm(input.from_user_id, input.to_user_id)
       }
@@ -367,7 +402,7 @@ class PgDelegationService implements DelegationService {
           kind: 'delegation_started',
           severity: 'info',
           titleAr: 'بدء تفويض',
-          bodyAr: `تفويض من ${input.from_user_id} إلى ${input.to_user_id}: ${reason}`,
+          bodyAr: `تفويض من ${fromDisplayName} إلى ${toDisplayName}: ${reason}`,
           entityType: 'delegation',
           entityId: id,
           dedupeKey: `delegation_started:${id}:${recipientUserId}`,
@@ -392,6 +427,7 @@ class PgDelegationService implements DelegationService {
       )
       const revoked = rows[0]
       if (!revoked) throw new Error(`delegation ${id} does not exist or is already revoked`)
+      const displayNames = await displayNamesFor(tx, [revoked.from_user_id, revoked.to_user_id])
       await writeAudit({
         actorId: by,
         realm: 'staff',
@@ -409,7 +445,9 @@ class PgDelegationService implements DelegationService {
           kind: 'delegation_ended',
           severity: 'info',
           titleAr: 'إنهاء تفويض',
-          bodyAr: `انتهى التفويض بين ${revoked.from_user_id} و ${revoked.to_user_id}: ${reason}`,
+          bodyAr:
+            `انتهى التفويض بين ${displayNames.get(revoked.from_user_id)} و ` +
+            `${displayNames.get(revoked.to_user_id)}: ${reason}`,
           entityType: 'delegation',
           entityId: id,
           dedupeKey: `delegation_ended:${id}:${recipientUserId}`,

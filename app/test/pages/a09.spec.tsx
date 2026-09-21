@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import A09RuleSets from '../../src/pages/admin/A09RuleSets'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { KIND_LABEL_AR } from '../../src/pages/admin/rule-editor/vocab'
 
 /**
  * A-9 «إصدارات مجموعات القواعد» against the real API (spec §5).
@@ -579,7 +580,7 @@ describe('the active set shows the reports attached to it', () => {
     // nothing moved — which is the one thing a dry run must never say falsely.
     await waitFor(() =>
       expect(
-        screen.getAllByText(/rest_proration/).length,
+        screen.getAllByText(new RegExp(KIND_LABEL_AR.rest_proration)).length,
         'the skipped kinds are not on screen; a zero and a not-computed look identical',
       ).toBeGreaterThan(0),
     )
@@ -774,7 +775,8 @@ describe('the diff', () => {
     // — it is what closes a completeness gap, and what starts paying somebody who
     // was not being paid. A diff panel that renders `changed` and drops `added`
     // shows a smaller change than the one about to be activated.
-    await waitFor(() => expect(screen.getAllByText(/ot_rule/).length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText(KIND_LABEL_AR.ot_rule).length).toBeGreaterThan(0))
+    expect(screen.queryByText('ot_rule')).toBeNull()
     expect(screen.getAllByText(/GLD/).length).toBeGreaterThan(0)
   })
 })

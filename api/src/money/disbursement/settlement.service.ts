@@ -12,15 +12,15 @@ import {
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { type Tx } from '../../platform/db/tx.js'
+import { appPool } from '../../platform/db/pool.js'
 import type { SettlementService } from './index.js'
 import { createPaymentInstructionService } from './instruction.service.js'
 import {
   ensureActor,
-  loadScopedRow,
+  SETTLEMENT_READ_COLUMNS,
   mapSettlementRow,
   run,
   scopeFor,
-  scopedById,
   type DisbursementWriteContext,
 } from './support.js'
 
@@ -121,7 +121,7 @@ export function createSettlementService(): SettlementService {
         const predecessor = existing.find((row) => row['status'] === 'superseded')
 
         const id = ulid()
-        const { rows } = await tx.query(
+        await tx.query(
           `INSERT INTO settlement
              (id, legal_entity_id, pay_cycle_id, person_id, period_ref, payslip_ids,
               gross, deductions, net, work_package_ids)
@@ -141,7 +141,9 @@ export function createSettlementService(): SettlementService {
             workPackageIds,
           ],
         )
-        const settlement = mapSettlementRow(rows[0] as Record<string, unknown>)
+        const storedSettlement = await loadSettlementScoped(tx, id, scope)
+        if (!storedSettlement) throw new Error(`settlement ${id} does not exist`)
+        const settlement = mapSettlementRow(storedSettlement)
         // P5-FIX-02(a): the superseded predecessor names its successor. `net_payable` is
         // untouched, so the P5002 guard's UPDATE branch stays silent (0510:107-109).
         if (predecessor) {
@@ -156,7 +158,8 @@ export function createSettlementService(): SettlementService {
     },
 
     async get(ctx, settlementId): Promise<SettlementResponse> {
-      const row = await loadScopedRow('settlement', settlementId, ctx)
+      const row = await loadSettlementScoped(appPool(), settlementId, ctx)
+      if (!row) throw new Error(`settlement ${settlementId} does not exist`)
       return { settlement: mapSettlementRow(row) }
     },
 
@@ -201,7 +204,7 @@ export function createSettlementService(): SettlementService {
         // PD-356: transaction-local. Only settle() sets it (P5002 otherwise).
         await ensureActor(tx, ctx.actorId, ctx.realm)
         await tx.query(`SELECT set_config('tajwal.settle_write', 'on', true)`)
-        const { rows: updated } = await tx.query(
+        await tx.query(
           `UPDATE settlement
               SET net_payable = $2::numeric, status = 'settled',
                   settled_at = now(), settled_by = $3
@@ -209,7 +212,9 @@ export function createSettlementService(): SettlementService {
             RETURNING *`,
           [settlementId, payable.toString(), ctx.actorId],
         )
-        const settlement = mapSettlementRow(updated[0] as Record<string, unknown>)
+        const settlementRow = await loadSettlementScoped(tx, settlementId, scope)
+        if (!settlementRow) throw new Error(`settlement ${settlementId} does not exist`)
+        const settlement = mapSettlementRow(settlementRow)
 
         const instruction = await createPaymentInstructionService().create(settlement, ctx)
 
@@ -250,6 +255,28 @@ async function loadCycle(tx: Tx, cycleId: string, scope: ScopeContext): Promise<
  * Every settlement for the key, newest first (ULID order). At most one is live (0518's
  * partial index); the rest are the superseded predecessors the reopen path left behind.
  */
+async function loadSettlementScoped(
+  tx: Pick<Tx, 'query'>,
+  settlementId: string,
+  scope: ScopeContext,
+  forUpdate = false,
+): Promise<Record<string, unknown> | undefined> {
+  const query = scoped(
+    {
+      text: `SELECT ${SETTLEMENT_READ_COLUMNS}
+               FROM settlement s
+               JOIN person p ON p.id = s.person_id
+               LEFT JOIN user_account settled ON settled.id = s.settled_by
+              WHERE s.id = $1`,
+      values: [settlementId],
+    },
+    scope,
+    { legal_entity: 's.legal_entity_id' },
+  )
+  const { rows } = await tx.query(forUpdate ? `${query.text} FOR UPDATE OF s` : query.text, query.values)
+  return rows[0] as Record<string, unknown> | undefined
+}
+
 async function findExisting(
   tx: Tx,
   cycleId: string | null,
@@ -259,13 +286,16 @@ async function findExisting(
 ): Promise<Record<string, unknown>[]> {
   const query = scoped(
     {
-      text: `SELECT * FROM settlement
-              WHERE pay_cycle_id IS NOT DISTINCT FROM $1
-                AND person_id = $2 AND period_ref = $3`,
+      text: `SELECT ${SETTLEMENT_READ_COLUMNS}
+               FROM settlement s
+               JOIN person p ON p.id = s.person_id
+               LEFT JOIN user_account settled ON settled.id = s.settled_by
+              WHERE s.pay_cycle_id IS NOT DISTINCT FROM $1
+                AND s.person_id = $2 AND s.period_ref = $3`,
       values: [cycleId, personId, periodRef],
     },
     scope,
-    { legal_entity: 'legal_entity_id' },
+    { legal_entity: 's.legal_entity_id' },
   )
   const { rows } = await tx.query(query.text, query.values)
   // Newest first (ULID order) — `scoped()` appends its predicate, so the ORDER BY lives
@@ -280,11 +310,9 @@ async function lockSettlement(
   settlementId: string,
   scope: ScopeContext,
 ): Promise<Record<string, unknown>> {
-  const query = scopedById('settlement', settlementId, scope)
-  const { rows } = await tx.query(`${query.text} FOR UPDATE`, query.values)
-  const row = rows[0]
+  const row = await loadSettlementScoped(tx, settlementId, scope, true)
   if (!row) throw new Error(`settlement ${settlementId} does not exist`)
-  return row as Record<string, unknown>
+  return row
 }
 
 /**

@@ -55,6 +55,7 @@ describe('P3-T00b · the roster at day grain', () => {
   let contractId: string
   let siteId: string
   let departmentId: string | null
+  let patternNameAr: string
 
   beforeAll(async () => {
     app = await createTestApp()
@@ -75,6 +76,7 @@ describe('P3-T00b · the roster at day grain', () => {
       siteId: contract.siteId,
       departmentId: contract.departmentId,
       code: 'KK',
+      nameAr: 'نمط أيام يوليو',
       days: applyPublicHolidays(
         weekdayMonth(JULY, { hours: 8, restWeekdays: [FRIDAY], shiftTypeId: shifts.dailyId }),
         [A_PUBLIC_HOLIDAY],
@@ -87,6 +89,7 @@ describe('P3-T00b · the roster at day grain', () => {
     contractId = contract.id
     siteId = contract.siteId
     departmentId = contract.departmentId
+    patternNameAr = 'نمط أيام يوليو'
     // Per TEST, never in `beforeAll`: `test/setup.ts` truncates in a `beforeEach` and takes
     // the `user_account` row `asStaff()` seeds with it.
     agent = (await app.asStaff()).agent
@@ -105,9 +108,9 @@ describe('P3-T00b · the roster at day grain', () => {
 
   it('a work day carries its seconds; a rest day carries zero and says which it is', async () => {
     const work = await rosterDay(contractId, A_WORK_DAY)
-    expect(work).toMatchObject({ source: 'segment', day_kind: 'work', roster_seconds: 8 * HOUR })
+    expect(work).toMatchObject({ source: 'segment', day_kind: 'work', roster_seconds: 8 * HOUR, pattern_name_ar: patternNameAr })
     const rest = await rosterDay(contractId, A_REST_DAY)
-    expect(rest).toMatchObject({ source: 'segment', day_kind: 'rest', roster_seconds: 0 })
+    expect(rest).toMatchObject({ source: 'segment', day_kind: 'rest', roster_seconds: 0, pattern_name_ar: patternNameAr })
   })
 
   it('a date the segment covers but the pattern does not carries a NULL day_kind, not a zero', async () => {
@@ -242,6 +245,7 @@ describe('P3-T00b · the roster at day grain', () => {
         source: day?.source,
         day_kind: day?.day_kind,
         pattern_code: day?.pattern_code,
+        pattern_name_ar: day?.pattern_name_ar,
         required_seconds: day?.required_seconds,
         roster_seconds: day?.roster_seconds,
         boundary_split: day?.boundary_split,
@@ -249,6 +253,7 @@ describe('P3-T00b · the roster at day grain', () => {
         source: entry.source,
         day_kind: entry.day_kind,
         pattern_code: entry.pattern_code,
+        pattern_name_ar: entry.pattern_name_ar,
         required_seconds: entry.required_seconds,
         roster_seconds: entry.roster_seconds,
         boundary_split: entry.boundary_split,

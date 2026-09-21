@@ -92,6 +92,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const sites = useSiteCatalogue()
   const tags = useTags()
   const lookup = usePersonByJobNumber(lookupNumber)
+  const tagNames = useMemo(
+    () => new Map((tags.data?.rows ?? []).map((tag) => [tag.code, tag.name_ar])),
+    [tags.data],
+  )
 
   /**
    * The box has text the server has not been asked about yet. The register on screen
@@ -189,7 +193,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (p) => (
         <span className="flex flex-wrap items-center gap-1">
           {p.tags.length === 0 && <span className="text-slate-300">—</span>}
-          {p.tags.slice(0, 2).map((t) => <Badge key={t} tone="slate" mono>{t}</Badge>)}
+          {p.tags.slice(0, 2).map((t) => (
+            <Badge key={t} tone="slate">
+              <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+            </Badge>
+          ))}
           {p.tags.length > 2 && <span className="num text-[9px] text-slate-400">+{p.tags.length - 2}</span>}
         </span>
       ),
@@ -372,7 +380,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="micro mb-1">التاغات</div>
               <div className="flex flex-wrap gap-1">
                 {selected.tags.length === 0 && <span className="text-slate-300">—</span>}
-                {selected.tags.map((t) => <Badge key={t} tone="slate" mono>{t}</Badge>)}
+                {selected.tags.map((t) => (
+                  <Badge key={t} tone="slate">
+                    <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+                  </Badge>
+                ))}
               </div>
             </div>
 

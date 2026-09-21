@@ -77,7 +77,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [drawerDeptId, setDrawerDeptId] = useState<string>()
 
   const sitesQuery = useSites()
-  const sites = sitesQuery.data?.rows ?? []
+  const sites = useMemo(() => sitesQuery.data?.rows ?? [], [sitesQuery.data])
   const filteredSites = sites.filter((site) => {
     const q = query.trim()
     if (!q) return true
@@ -738,7 +738,7 @@ function DeptDetail({
           value={dept.closed_on ? <Code>{fmtDate(dept.closed_on)}</Code> : <Badge tone="emerald" dot>مفتوح</Badge>}
         />
         <ReadOnly label="القوى العاملة (عقود سارية)" value={<Num value={dept.headcount} kind="int" bold />} />
-        <ReadOnly label="الموقع" value={siteName ?? <Code className="text-[10px]">{dept.site_id}</Code>} />
+        <ReadOnly label="الموقع" value={siteName ?? '—'} />
       </div>
 
       {locked ? (

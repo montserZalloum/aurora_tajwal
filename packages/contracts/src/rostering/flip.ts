@@ -27,6 +27,18 @@ import type { DayKind } from './pattern.js'
 
 export const FLIP_SCOPE_KINDS = ['site', 'department', 'contract'] as const
 export type FlipScopeKind = (typeof FLIP_SCOPE_KINDS)[number]
+export const FLIP_SCOPE_KIND_LABEL_AR = {
+  site: 'موقع',
+  department: 'قسم',
+  contract: 'عقد',
+} as const satisfies Record<FlipScopeKind, string>
+
+export const FLIP_REOPEN_SOURCES = ['NoApprovals', 'ApprovalStations'] as const
+export type FlipReopenSource = (typeof FLIP_REOPEN_SOURCES)[number]
+export const FLIP_REOPEN_SOURCE_LABEL_AR = {
+  NoApprovals: 'لا توجد محطات اعتماد',
+  ApprovalStations: 'محطات الاعتماد',
+} as const satisfies Record<FlipReopenSource, string>
 
 export const flipPreviewSchema = z.object({
   scope_kind: z.enum(FLIP_SCOPE_KINDS),
@@ -71,8 +83,10 @@ export type TransitionDayPreview = {
   seconds: number
   outgoing_pattern_id: string | null
   outgoing_pattern_code: string | null
+  outgoing_pattern_name_ar?: string | null
   incoming_pattern_id: string
   incoming_pattern_code: string
+  incoming_pattern_name_ar?: string
   /**
    * FR-ATT-9: a `double_shift` day is eighteen hours and raises the >16 h alert in phase 3.
    * It does NOT block — the flip is a decision somebody with the authority made, and an
@@ -116,9 +130,12 @@ export type FlipPreviewReport = {
   preview_id: string
   scope_kind: FlipScopeKind
   scope_ref: string
+  scope_name_ar?: string | null
   effective_from: string
   new_pattern_id: string
   new_pattern_code: string
+  /** Nullable for events stored before the human-name projection was added. */
+  new_pattern_name_ar?: string | null
   transition_day_rule_applied: TransitionDayRule
   /**
    * س6's answer, and the reason this field exists at all: the exact moment the roster
@@ -147,11 +164,16 @@ export type FlipEventRow = {
   legal_entity_id: string
   actor_id: string
   authorised_role: string
+  /** Nullable for events written before the role-name projection existed. */
+  authorised_role_name_ar?: string | null
   decided_at: string
   effective_from: string
   scope_kind: FlipScopeKind
   scope_ref: string
+  scope_name_ar?: string | null
   new_pattern_id: string
+  /** Nullable for events stored before the human-name projection was added. */
+  new_pattern_name_ar?: string | null
   transition_day_rule_applied: TransitionDayRule
   reason: string
   cutover_moment: string | null
@@ -179,11 +201,18 @@ export type TransitionDayRow = {
   rule_applied: TransitionDayRule
   outgoing_pattern_id: string | null
   outgoing_pattern_code: string | null
+  outgoing_pattern_name_ar?: string | null
   incoming_pattern_id: string
   incoming_pattern_code: string
+  incoming_pattern_name_ar?: string
   outgoing_seconds: number
   incoming_seconds: number
   flip_event_id: string
+  flip_scope_kind?: FlipScopeKind
+  flip_scope_name_ar?: string | null
+  flip_effective_from?: string
+  person_name_ar?: string | null
+  flip_pattern_name_ar?: string
   cutover_moment: string | null
   created_at: string
 }

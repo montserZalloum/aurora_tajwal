@@ -161,6 +161,8 @@ describe('gate p5 · settlement-halves-and-siblings: ONE settlement, TRUNC once'
     // the ONE truncation is settle()'s (INV-6's second site, spec §1.7).
     expect(assembled.settlement.net_payable).toBeNull()
     expect(assembled.settlement.net, 'Σ nets at 4 dp, untruncated').toBe('25.0100')
+    expect(assembled.settlement.person_name_ar).toBe(participant.person.nameAr)
+    expect(assembled.settlement.master_job_number).toBe(participant.person.masterJobNumber)
     const settled = await createSettlementService().settle(assembled.settlement.id, CTX)
     expect(
       settled.settlement.net_payable,
@@ -174,5 +176,6 @@ describe('gate p5 · settlement-halves-and-siblings: ONE settlement, TRUNC once'
       ]).toString(),
       'the forbidden two-site path — 25.00',
     ).not.toBe(assembled.settlement.net_payable)
+    expect(settled.settlement.settled_by_display_name).toBe(CTX.actorId)
   })
 })

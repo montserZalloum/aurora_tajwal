@@ -205,7 +205,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="font-bold text-slate-800">{h.name_ar}</div>
           {h.block_id && (
             <div className="text-[10px] text-slate-400">
-              اليوم <span className="num">{h.day_index}</span> من <span className="num">{h.length_days}</span> · <Code>{h.block_id}</Code>
+              اليوم <span className="num">{h.day_index}</span> من <span className="num">{h.length_days}</span> · {fmtDate(h.date)}
             </div>
           )}
         </div>
@@ -243,7 +243,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div>
           <div className="font-bold text-slate-800">
             {h.name_ar}
-            {h.block_id && <Badge tone="purple" className="mr-1.5 align-middle">{h.block_id}</Badge>}
           </div>
           <div className="text-[10px] text-slate-400 num">{fmtDate(h.date)}</div>
         </div>
@@ -255,8 +254,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         key: contract.id,
         header: (
           <div className="flex flex-col items-center gap-0.5">
+            <span className="font-bold text-slate-700">{client?.name_ar ?? 'عقد تجاري'}</span>
             <Code>{contract.code}</Code>
-            <span className="text-[9px] text-slate-400 font-normal">{client?.name_ar ?? contract.client_id}</span>
           </div>
         ),
         align: 'center',
@@ -270,7 +269,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   checked={entry.recognised}
                   onChange={() => toggleRecognition(h, contract.id, entry)}
                   className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
-                  title={`${client?.name_ar ?? contract.code} — ${entry.recognised ? 'معترف' : 'غير معترف'}`}
+                  title={`${client?.name_ar ?? '—'} — ${entry.recognised ? 'معترف' : 'غير معترف'}`}
                 />
                 <select
                   value={entry.billing_treatment}
@@ -447,8 +446,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="grid grid-cols-3 md:grid-cols-7 gap-2">
               {contractRates.map(({ contract, client, answered, pct }) => (
                 <div key={contract.id} className="border border-slate-200 rounded p-2 text-center bg-white">
-                  <div className="text-[10px] font-bold text-slate-700 truncate"><Code>{contract.code}</Code></div>
-                  <div className="text-[9px] text-slate-400 truncate mb-1">{client?.name_ar ?? '—'}</div>
+                  <div className="text-[10px] font-bold text-slate-700 truncate">{client?.name_ar ?? 'عقد تجاري'}</div>
+                  <div className="text-[9px] text-slate-400 truncate mb-1"><Code>{contract.code}</Code></div>
                   <Num value={pct} kind="int" suffix="%" bold className={cn('text-sm', pct === 100 ? 'text-emerald-600' : pct === 0 ? 'text-red-500' : 'text-slate-700')} />
                   <div className="text-[9px] text-slate-400 mt-0.5"><Num value={answered} kind="int" />/<Num value={liveRows.length} kind="int" tone="muted" /> عطلة</div>
                 </div>

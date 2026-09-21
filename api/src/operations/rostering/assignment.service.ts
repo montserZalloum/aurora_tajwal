@@ -40,7 +40,7 @@ import { drainRefreshQueue } from './projections/drain.js'
 
 const ASSIGNMENT_COLUMNS = `
   a.id, a.legal_entity_id, a.person_id, a.employment_contract_id, a.department_id,
-  a.roster_pattern_id, p.code AS pattern_code,
+  a.roster_pattern_id, p.code AS pattern_code, p.name_ar AS pattern_name_ar,
   a.valid_from::text AS valid_from, a.valid_to::text AS valid_to,
   a.reason, a.flip_event_id, a.created_by, a.created_at::text AS created_at
 `
@@ -85,10 +85,16 @@ class AssignmentRepository extends Repository<AssignmentRow> {
     onDate: string,
   ): Promise<ConflictingSegment | undefined> {
     const { rows } = await this.tx().query<ConflictingSegment>(
-      `SELECT a.id, a.roster_pattern_id, p.code AS pattern_code,
-              a.valid_from::text AS valid_from, a.valid_to::text AS valid_to
+      `SELECT a.id, a.roster_pattern_id, p.code AS pattern_code, p.name_ar AS pattern_name_ar,
+              per.name_ar AS person_name_ar, d.name_ar AS department_name_ar,
+              a.valid_from::text AS valid_from,
+              to_char(a.valid_from, 'DD/MM/YYYY') AS valid_from_label,
+              a.valid_to::text AS valid_to
          FROM pattern_assignment a
          JOIN roster_pattern p ON p.id = a.roster_pattern_id
+         JOIN employment_contract ec ON ec.id = a.employment_contract_id
+         JOIN person per ON per.id = ec.person_id
+         LEFT JOIN department d ON d.id = a.department_id
         WHERE a.employment_contract_id = $1
           AND a.valid_from <= $2::date
           AND (a.valid_to IS NULL OR $2::date < a.valid_to)
@@ -134,6 +140,7 @@ class AssignmentRepository extends Repository<AssignmentRow> {
          )
          SELECT ins.id, ins.legal_entity_id, ins.person_id, ins.employment_contract_id,
                 ins.department_id, ins.roster_pattern_id, p.code AS pattern_code,
+                p.name_ar AS pattern_name_ar,
                 ins.valid_from::text AS valid_from, ins.valid_to::text AS valid_to,
                 ins.reason, ins.flip_event_id, ins.created_by, ins.created_at::text AS created_at
            FROM ins JOIN roster_pattern p ON p.id = ins.roster_pattern_id`,

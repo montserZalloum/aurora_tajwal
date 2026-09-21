@@ -56,13 +56,13 @@ export function StatusBar() {
         {me ? (
           <span>الجلسة: نشطة — {me.user.display_name} — {REALM_LABEL_AR[me.realm]}</span>
         ) : (
-          <span>الجلسة: نشطة (المستخدم 104)</span>
+          <span>الجلسة: نشطة</span>
         )}
         <span className="text-slate-700">•</span>
         <span className="num">Asia/Amman (UTC+03)</span>
         {screen && <>
           <span className="text-slate-700">•</span>
-          <span>الشاشة: <span className="num text-slate-300 font-bold">{screen.id}</span> — المرحلة <span className="num">{screen.phase}</span></span>
+          <span>الشاشة: <span className="text-slate-300 font-bold">{screen.titleAr}</span> — المرحلة <span className="num">{screen.phase}</span></span>
         </>}
       </div>
       <div className="flex items-center gap-2">

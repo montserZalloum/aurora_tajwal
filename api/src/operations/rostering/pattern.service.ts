@@ -271,9 +271,9 @@ export class PgPatternService implements PatternService {
       throw new DomainError({
         code: DOMAIN_ERROR_CODES.GeneratedPattern,
         status: 409,
-        messageAr: `النمط ${id} مولَّد من دورة ولا يمكن تعديل أيامه مباشرة`,
+        messageAr: `النمط ${before.name_ar} مولَّد من دورة ولا يمكن تعديل أيامه مباشرة`,
         messageEn:
-          `pattern ${id} is generated from a cycle; editing its days would let it disagree ` +
+          `pattern ${before.name_ar} is generated from a cycle; editing its days would let it disagree ` +
           'with the cycle that produced it — regenerate, or author a pattern of your own ' +
           '(409 GeneratedPattern)',
         details: { pattern_id: id },

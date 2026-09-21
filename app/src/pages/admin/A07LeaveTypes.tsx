@@ -20,7 +20,7 @@ import type {
 import type { ScreenDef } from '../../nav/screens'
 
 // ── condition_kind is <extensible> on the wire; this is the editor's affordance,
-//    and an unrecognised served value is rendered as its raw code, never guessed. ──
+//    and an unrecognised served value is rendered with an explicit label. ──
 
 const KNOWN_CONDITIONS: { value: string; label: string }[] = [
   { value: 'none', label: 'بلا شرط' },
@@ -503,7 +503,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                                 </Select>
                                 {r.conditionKind !== 'none' && (
                                   <Badge tone="purple" className="mt-1">
-                                    {CONDITION_LABEL[r.conditionKind] ?? r.conditionKind}
+                                    {CONDITION_LABEL[r.conditionKind] ?? '—'}
                                   </Badge>
                                 )}
                               </td>
@@ -536,7 +536,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         <span>
                           <span className="font-bold">{finding.message_ar}</span>
                           <span className="num block text-[10px] text-red-600 mt-0.5">
-                            {finding.condition_kind} · {finding.gap_from_day ?? '—'}–{finding.gap_to_day ?? '—'}
+                            {CONDITION_LABEL[finding.condition_kind] ?? '—'} · {finding.gap_from_day ?? '—'}–{finding.gap_to_day ?? '—'}
                           </span>
                         </span>
                       </div>
@@ -553,7 +553,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {saved && findings.length === 0 && (
                   <Callout tone="emerald" className="mt-3" title="تم حفظ الجدول — اكتمل التحقق من leave_policy">
                     الشرائح متصلة داخل كل <Code>condition_kind</Code> وتغطي المدى كاملاً؛ حُفظت النافذة{' '}
-                    <Code>{windowKind}</Code>.
+                    <Code>{WINDOW_LABEL[windowKind]}</Code>.
                   </Callout>
                 )}
 

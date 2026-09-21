@@ -7,7 +7,7 @@ import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Field, Input, Select } from '../../ui/Field'
 import { CLIENTS, JOB_TITLES, HOUR_CLASSES, employeesBySite, seeded } from '@tajwal/seed-data'
-import { dayOfWeekAr, isoDay } from '../../lib/format'
+import { dayOfWeekAr, fmtDate, isoDay } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 
 const AMCO_CLIENT = CLIENTS.find((c) => c.id === 'CL-06')!
@@ -100,7 +100,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   ]
 
   const dailyCols: Col<(typeof DAILY_SHEETS)[number]>[] = [
-    { key: 'date', header: 'التاريخ', render: (d) => <Code>{d.date}</Code> },
+    { key: 'date', header: 'التاريخ', render: (d) => <Code>{fmtDate(d.date)}</Code> },
     { key: 'dow', header: 'اليوم', render: (d) => <Badge tone={d.isFriday ? 'red' : 'slate'}>{d.dow}</Badge> },
     { key: 'checkout', header: 'وقت الخروج الممثِّل', render: (d) => <Code className="text-slate-500">{d.checkout}</Code> },
     { key: 'signed', header: 'موقَّعة عن', numeric: true, render: (d) => <span><Num value={d.signed} kind="int" /> موظف</span> },
@@ -110,7 +110,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   return (
     <Page screen={screen} icon={<Rows3 className="w-4 h-4" />}>
       <Callout className="shrink-0" tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="AMCO — الاستثناء الوحيد المُعلَن لقاعدة «سجل واحد، سعران»" right={<RefTag>§5.7.1 · §5.7.3</RefTag>}>
-        عند AMCO لا يأتي صنف الساعة من تصنيف اليوم كباقي العملاء، بل من هذا القالب الفوتري: الجمعة بالكامل «عطلة» بصرف النظر عن التصنيف الفعلي، والإضافي يتحدد بوقت الخروج لا بساعات المطلوب. <Code>classification_source = billing_rule_set</Code>.
+        عند AMCO لا يأتي صنف الساعة من تصنيف اليوم كباقي العملاء، بل من هذا القالب الفوتري: الجمعة بالكامل «عطلة» بصرف النظر عن التصنيف الفعلي، والإضافي يتحدد بوقت الخروج لا بساعات المطلوب. مصدر التصنيف هو قاعدة الفوترة الخاصة بالعميل.
       </Callout>
 
       <div className="shrink-0 grid grid-cols-5 gap-3">
@@ -122,7 +122,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </div>
 
       <Card className="shrink-0" title="معاملات قاعدة الإضافي بوقت الخروج" icon={<SlidersHorizontal className="w-3.5 h-3.5" />} refId="FR-BIL-6 · BR-15" dense bodyClass="p-3">
-        <p className="text-[11px] text-slate-500 mb-2">القيم أدناه هي بنود العقد <Code>billing_ot = by_checkout_time</Code> — عدّلها لترى أثرها الفوري على الكشف أسفل الصفحة.</p>
+        <p className="text-[11px] text-slate-500 mb-2">القيم أدناه هي بنود العقد المعتمدة على وقت الخروج — عدّلها لترى أثرها الفوري على الكشف أسفل الصفحة.</p>
         <div className="grid grid-cols-5 gap-2.5 items-end">
           <Field label="اليوم القياسي" hint="ساعة">
             <Input numeric type="number" step="0.5" value={standardDayHours} onChange={(e) => setStandardDayHours(Number(e.target.value))} />

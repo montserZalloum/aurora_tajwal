@@ -9,13 +9,24 @@ import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable } from '../../ui/DataTable'
 import type { Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
+import { Name } from '../../ui/Name'
 import { Badge, RefTag } from '../../ui/Badge'
 import type { Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Toggle } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
-import { useAcknowledgeCompletenessWarnings, useCompleteness, useRuleSets } from '../../api/rules'
+import {
+  useAcknowledgeCompletenessWarnings,
+  useCompleteness,
+  useRuleSet,
+  useRuleSets,
+  useRuleTemplates,
+} from '../../api/rules'
 import type { CompletenessCode, CompletenessReport, CompletenessRow, CompletenessSeverity } from '../../api/rules'
+import {
+  useClientNames, useDepartmentNames, useJobTitleNames, usePersonNames, useSiteNames,
+} from '../../api/name-resolvers'
+import { KIND_LABEL_AR } from './rule-editor/vocab'
 
 // ── vocabulary — the report's codes translated once, here ───────────────────
 
@@ -56,14 +67,38 @@ const CATEGORIES: { key: Category; label: string; icon: typeof CircleSlash2; ton
 const SEVERITY_LABEL_AR: Record<CompletenessSeverity, string> = { error: 'خطأ', warning: 'تحذير' }
 const SEVERITY_TONE: Record<CompletenessSeverity, Tone> = { error: 'red', warning: 'amber' }
 
+type CohortDisplay = CompletenessRow['cohort'] & {
+  cohort_names?: { person_name_ar?: string | null }
+}
+
+type CohortNames = {
+  clients: ReturnType<typeof useClientNames>
+  departments: ReturnType<typeof useDepartmentNames>
+  jobTitles: ReturnType<typeof useJobTitleNames>
+  persons: ReturnType<typeof usePersonNames>
+  sites: ReturnType<typeof useSiteNames>
+}
+
 /** The cohort vector a finding is about (spec §2.4) — every populated attribute, so a row can be told apart from ~10³ others. */
-function cohortLabel(cohort: CompletenessRow['cohort']): string {
-  const parts = [
-    cohort.site, cohort.department, cohort.attendance_type, cohort.contract_type,
-    cohort.job_title, cohort.grade, cohort.nationality, cohort.client, cohort.person_id,
-    cohort.tags && cohort.tags.length > 0 ? cohort.tags.join('،') : undefined,
-  ].filter((v): v is string => Boolean(v))
-  return parts.join(' · ')
+function cohortLabel(cohort: CompletenessRow['cohort'], names: CohortNames): React.ReactNode {
+  const display = cohort as CohortDisplay
+  const parts: React.ReactNode[] = []
+  if (cohort.site) parts.push(<span key="site">الموقع: <Name byId={names.sites.byId} id={cohort.site} isPending={names.sites.isPending} /></span>)
+  if (cohort.department) parts.push(<span key="department">القسم: <Name byId={names.departments.byId} id={cohort.department} isPending={names.departments.isPending} /></span>)
+  if (cohort.client) parts.push(<span key="client">العميل: <Name byId={names.clients.byId} id={cohort.client} isPending={names.clients.isPending} /></span>)
+  if (cohort.job_title) parts.push(<span key="job-title">المسمى: <Name byId={names.jobTitles.byId} id={cohort.job_title} isPending={names.jobTitles.isPending} /></span>)
+  if (display.cohort_names?.person_name_ar) {
+    parts.push(<span key="person">{display.cohort_names.person_name_ar}</span>)
+  } else if (cohort.person_id) {
+    parts.push(<span key="person">الموظف: <Name byId={names.persons.byId} id={cohort.person_id} isPending={names.persons.isPending} /></span>)
+  }
+  if (cohort.attendance_type) parts.push(<span key="attendance">نوع الدوام: {cohort.attendance_type}</span>)
+  if (cohort.contract_type) parts.push(<span key="contract-type">نوع العقد: {cohort.contract_type}</span>)
+  if (cohort.grade) parts.push(<span key="grade">الدرجة: {cohort.grade}</span>)
+  if (cohort.nationality) parts.push(<span key="nationality">الجنسية: {cohort.nationality}</span>)
+  if (cohort.tags && cohort.tags.length > 0) parts.push(<span key="tags">التاغات: {cohort.tags.join('،')}</span>)
+  const rendered = parts.reduce<React.ReactNode[]>((all, part, index) => [...all, ...(index > 0 ? [' · '] : []), part], [])
+  return rendered.length > 0 ? rendered : '—'
 }
 
 /** Styled like `Button` (primary), but an `<a>` via `Link` — a real link, not a
@@ -95,6 +130,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     ?? rows.find((r) => r.status === 'active')?.id
   const ruleSetId = setParam ?? fallbackId
   const draft = rows.find((r) => r.id === ruleSetId)
+  const ruleSetQuery = useRuleSet(ruleSetId)
+  const templatesQuery = useRuleTemplates()
+  const templateCodeById = useMemo(
+    () => new Map((templatesQuery.data?.rows ?? []).map((template) => [template.id, template.code] as const)),
+    [templatesQuery.data],
+  )
+  const ruleLabelById = useMemo(
+    () => new Map((ruleSetQuery.data?.rules ?? []).map((rule) => {
+      const templateCode = templateCodeById.get(rule.templateId)
+      return [rule.id, templateCode ? `${KIND_LABEL_AR[rule.kind]} · ${templateCode}` : KIND_LABEL_AR[rule.kind]] as const
+    })),
+    [ruleSetQuery.data, templateCodeById],
+  )
 
   const [report, setReport] = useState<CompletenessReport>()
   // Reset the report the instant `ruleSetId` changes (a different `?set=`
@@ -121,7 +169,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     acknowledge.mutate({ reportId: report.id, warningKeys }, { onSuccess: (data) => setReport(data) })
   }
 
-  const allRows = report?.rows ?? []
+  const allRows = useMemo(() => report?.rows ?? [], [report])
+  const cohortRows = useMemo(() => allRows.map((row) => row.cohort), [allRows])
+  const siteIds = useMemo(() => Array.from(new Set(cohortRows.map((cohort) => cohort.site).filter((id): id is string => Boolean(id)))), [cohortRows])
+  const departmentIds = useMemo(() => Array.from(new Set(cohortRows.map((cohort) => cohort.department).filter((id): id is string => Boolean(id)))), [cohortRows])
+  const clientIds = useMemo(() => Array.from(new Set(cohortRows.map((cohort) => cohort.client).filter((id): id is string => Boolean(id)))), [cohortRows])
+  const jobTitleIds = useMemo(() => Array.from(new Set(cohortRows.map((cohort) => cohort.job_title).filter((id): id is string => Boolean(id)))), [cohortRows])
+  const personIds = useMemo(() => Array.from(new Set(cohortRows.map((cohort) => cohort.person_id).filter((id): id is string => Boolean(id)))), [cohortRows])
+  const clientNames = useClientNames(clientIds)
+  const departmentNames = useDepartmentNames(departmentIds)
+  const jobTitleNames = useJobTitleNames(jobTitleIds)
+  const personNames = usePersonNames(personIds)
+  const siteNames = useSiteNames(siteIds)
+  const cohortNames: CohortNames = {
+    clients: clientNames,
+    departments: departmentNames,
+    jobTitles: jobTitleNames,
+    persons: personNames,
+    sites: siteNames,
+  }
   const acked = new Set(report?.acknowledgedWarnings ?? [])
   const isBlocking = (r: CompletenessRow) => r.severity === 'error'
   const blockingCount = report?.errorCount ?? 0
@@ -138,14 +204,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'severity', header: 'الخطورة', render: (r) => <Badge tone={SEVERITY_TONE[r.severity]}>{SEVERITY_LABEL_AR[r.severity]}</Badge> },
     {
       key: 'cohort', header: 'الفئة المتأثرة', width: '24%',
-      render: (r) => <span className="block text-[11px] leading-snug text-slate-700">{cohortLabel(r.cohort) || '—'}</span>,
+      render: (r) => <span className="block text-[11px] leading-snug text-slate-700">{cohortLabel(r.cohort, cohortNames)}</span>,
     },
-    { key: 'kind', header: 'النوع', render: (r) => <Code className="text-[10px]">{r.kind ?? '—'}</Code> },
+    { key: 'kind', header: 'النوع', render: (r) => r.kind ? <Badge tone="slate">{KIND_LABEL_AR[r.kind]}</Badge> : <span className="text-slate-300">—</span> },
     { key: 'code', header: 'الرمز', render: (r) => <RefTag>{r.code}</RefTag> },
     {
       key: 'rules', header: 'القواعد المتأثرة',
       render: (r) => r.rules.length > 0
-        ? <span className="flex flex-wrap gap-1">{r.rules.map((id) => <RefTag key={id}>{id}</RefTag>)}</span>
+        ? <span className="flex flex-wrap gap-1">{r.rules.map((id) => {
+          const label = ruleLabelById.get(id)
+          return label
+            ? <RefTag key={id}>قاعدة {label}</RefTag>
+            : <RefTag key={id}>قاعدة <Code>معرّف القاعدة: {id}</Code></RefTag>
+        })}</span>
         : <span className="text-slate-300">—</span>,
     },
     {
@@ -185,7 +256,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="المسودة قيد الفحص">
             <span className="text-xs font-bold">
-              {draft ? <>{draft.name} — <Code>v{draft.version}</Code></> : ruleSetId ? <Code className="text-slate-400">{ruleSetId}</Code> : '—'}
+              {draft ? <>{draft.name} — <Code>v{draft.version}</Code></> : ruleSetQuery.data ? <>{ruleSetQuery.data.name} — <Code>v{ruleSetQuery.data.version}</Code></> : ruleSetId ? <span>مجموعة قواعد <Code>معرّف المجموعة: {ruleSetId}</Code></span> : '—'}
             </span>
           </Control>
           <Control label="التصنيف">

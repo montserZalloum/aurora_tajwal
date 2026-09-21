@@ -127,8 +127,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const silent = silentForOf(d)
     flash(
       d.applied_rule
-        ? `تم إعلام الدور المحدد بأن ${d.serial} ${statusOf(d)}${silent ? ` منذ ${silent} ساعة` : ''} (قاعدة الصمت: ${d.applied_rule.silent_hours} س)`
-        : `${d.serial} — لا توجد قاعدة صمت مطبَّقة`,
+        ? `تم إعلام الدور المحدد بأن ${d.name} (${d.serial}) ${statusOf(d)}${silent ? ` منذ ${silent} ساعة` : ''} (قاعدة الصمت: ${d.applied_rule.silent_hours} س)`
+        : `${d.name} (${d.serial}) — لا توجد قاعدة صمت مطبَّقة`,
     )
   }
 
@@ -138,10 +138,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       // report. An uncredentialed device answers `skipped_no_credentials`, and that is not a success.
       onSuccess: (row) =>
         flash(
-          `${d.serial} — ${PULL_STATUS_LABEL[row.status] ?? row.status}${row.error ? ` — ${row.error}` : ''}`,
+          `${d.name} (${d.serial}) — ${PULL_STATUS_LABEL[row.status]}${row.error ? ` — ${row.error}` : ''}`,
           row.status === 'succeeded' ? 'emerald' : 'red',
         ),
-      onError: (err) => flash(`تعذّر طلب السحب لـ ${d.serial} — ${err.messageAr || err.messageEn || 'خطأ غير متوقع'}`, 'red'),
+      onError: (err) => flash(`تعذّر طلب السحب لـ ${d.name} (${d.serial}) — ${err.messageAr || err.messageEn || 'خطأ غير متوقع'}`, 'red'),
     })
   }
 
@@ -172,7 +172,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         return <span className="inline-flex items-center gap-1.5"><StatusDot tone={STATUS_TONE[status]} pulse={status !== 'سليم'} /><Badge tone={STATUS_TONE[status]}>{status}</Badge></span>
       },
     },
-    { key: 'device', header: 'الجهاز', sticky: true, width: '170px', render: (d) => (<div><div className="font-bold text-slate-800"><Code>{d.serial}</Code></div><div className="text-[10px] text-slate-500">{d.name}</div></div>) },
+    { key: 'device', header: 'الجهاز', sticky: true, width: '170px', render: (d) => (<div><div className="font-bold text-slate-800">{d.name}</div><div className="text-[10px] text-slate-500"><Code>{d.serial}</Code></div></div>) },
     { key: 'site', header: 'الموقع', render: (d) => <Badge tone="slate">{d.site_name_ar}</Badge> },
     {
       key: 'pull', header: 'آخر سحب ناجح', render: (d) => d.last_success
@@ -231,7 +231,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div key={d.serial} className="flex items-center justify-between gap-2 bg-white/70 border border-red-200 rounded px-2 py-1.5 flex-wrap">
                 <span className="flex items-center gap-2">
                   <StatusDot tone="red" pulse />
-                  <Code className="font-bold">{d.serial}</Code>
+                  <span className="font-bold">{d.name}</span>
+                  <Code className="text-[10px]">{d.serial}</Code>
                   <Badge tone="slate">{d.site_name_ar}</Badge>
                   {/* PD-154: the banner names the device's OWN reading — an uncredentialed device is never «صامت» here */}
                   <Badge tone={STATUS_TONE[statusOf(d)]}>{statusOf(d)}</Badge>
@@ -328,7 +329,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Card>
       </div>
 
-      <Drawer open={!!drawerDevice} onClose={() => setDrawerSerial(null)} title={drawerDevice ? `${drawerDevice.serial} — ${drawerDevice.name}` : ''} icon={<HardDrive className="w-4 h-4" />}>
+      <Drawer open={!!drawerDevice} onClose={() => setDrawerSerial(null)} title={drawerDevice ? `${drawerDevice.name} (${drawerDevice.serial})` : ''} icon={<HardDrive className="w-4 h-4" />}>
         {drawerDevice && (
           <>
             <div className="flex items-center justify-between">
@@ -353,7 +354,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <div className="border border-slate-200 rounded p-2 bg-slate-50 text-[11px] space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <Badge tone={drawerDevice.last_pull.status === 'succeeded' ? 'emerald' : drawerDevice.last_pull.status === 'failed' ? 'red' : 'amber'}>
-                      {PULL_STATUS_LABEL[drawerDevice.last_pull.status] ?? drawerDevice.last_pull.status}
+                      {PULL_STATUS_LABEL[drawerDevice.last_pull.status]}
                     </Badge>
                     <Code className="text-[10px] text-slate-500">{fmtDateTime(drawerDevice.last_pull.started_at)}</Code>
                     <span className="text-slate-500">بصمات: <Num value={drawerDevice.last_pull.punch_count} kind="int" /></span>
@@ -370,7 +371,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <div className="space-y-1">
                   {drawerDevice.open_alerts.map((a) => (
                     <div key={a.id} className="flex items-center gap-2 border border-red-200 bg-red-50 rounded px-2 py-1.5 text-[11px]">
-                      <Badge tone="red">{ALERT_KIND_LABEL[a.kind] ?? a.kind}</Badge>
+                      <Badge tone="red">{ALERT_KIND_LABEL[a.kind]}</Badge>
                       <span className="text-slate-500">رُفع <Code>{fmtDateTime(a.raised_at)}</Code></span>
                     </div>
                   ))}

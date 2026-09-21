@@ -207,6 +207,7 @@ export type MeResponse = {
   user: { id: string; login: string; display_name: string }
   realm: Realm
   roles: string[]
+  role_names_ar: string[]
   permissions: string[]
   scopes: Array<{ kind: ScopeKind; ref: string }>
   field_visibility: Record<string, Record<string, Visibility>>
@@ -312,15 +313,18 @@ function foldVisibility(
  * those. Grants are dated precisely so that "yesterday's cover arrangement is
  * gone today" needs nobody to remember revoking it (spec §2.8).
  */
-async function contextFromSession(session: LiveSession, asOf: string): Promise<ScopeContext> {
+async function contextFromSession(
+  session: LiveSession,
+  asOf: string,
+): Promise<ScopeContext & { roleNamesAr: string[] }> {
   const pool = appPool()
 
   // Role grants are additionally realm-bound: a grant whose role belongs to the
   // other realm is not loaded at all, so `me()` can never advertise it and the
   // permissions below never contain it. `can()` applies the same gate again on
   // its own, because a Principal is data and can be assembled by hand.
-  const roles = await pool.query<{ id: string; code: string }>(
-    `SELECT r.id, r.code
+  const roles = await pool.query<{ id: string; code: string; name_ar: string }>(
+    `SELECT r.id, r.code, r.name_ar
        FROM user_role ur
        JOIN role r ON r.id = ur.role_id
       WHERE ur.user_account_id = $1
@@ -376,6 +380,7 @@ async function contextFromSession(session: LiveSession, asOf: string): Promise<S
     scopes: scopes.rows.map((s) => ({ kind: s.scope_kind, ref: s.scope_ref })),
     asOf,
     fieldVisibility: foldVisibility(visibilityRows),
+    roleNamesAr: roles.rows.map((r) => r.name_ar),
   }
 }
 
@@ -530,6 +535,7 @@ class PgAuthService extends AuthService {
       user: { id: session.userAccountId, login: session.login, display_name: session.displayName },
       realm: session.realm,
       roles: [...ctx.principal.roles],
+      role_names_ar: [...ctx.roleNamesAr],
       permissions: [...ctx.principal.permissions],
       scopes: ctx.scopes.map((s) => ({ kind: s.kind, ref: s.ref })),
       field_visibility: ctx.fieldVisibility ?? {},

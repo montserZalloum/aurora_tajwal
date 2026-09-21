@@ -28,6 +28,12 @@ export const classificationSourceKey = z.enum(CLASSIFICATION_SOURCES)
 export const ROSTER_DAY_KINDS = ['work', 'rest', 'public_holiday', 'unassigned'] as const
 export type RosterDayKind = (typeof ROSTER_DAY_KINDS)[number]
 export const rosterDayKind = z.enum(ROSTER_DAY_KINDS)
+export const ROSTER_DAY_KIND_LABEL_AR = {
+  work: 'عمل',
+  rest: 'راحة',
+  public_holiday: 'عطلة رسمية',
+  unassigned: 'غير مُسند',
+} as const satisfies Record<RosterDayKind, string>
 
 /**
  * The kinds a DayInput `roster` cover may carry (spec §2.2, PD-349). A `rest` cover
@@ -49,6 +55,10 @@ export const rosterCoverKind = z.enum(ROSTER_COVER_KINDS)
 export const MIDNIGHT_SPLIT_SOURCES = ['overtime_first', 'basic_first'] as const
 export type MidnightSplitSource = (typeof MIDNIGHT_SPLIT_SOURCES)[number]
 export const midnightSplitSource = z.enum(MIDNIGHT_SPLIT_SOURCES)
+export const MIDNIGHT_SPLIT_SOURCE_LABEL_AR = {
+  overtime_first: 'الإضافي أولاً',
+  basic_first: 'الأساسي أولاً',
+} as const satisfies Record<MidnightSplitSource, string>
 
 /**
  * PRD §5.4.5: which concurrency check ran on the person's day. On totals-only
@@ -58,6 +68,10 @@ export const midnightSplitSource = z.enum(MIDNIGHT_SPLIT_SOURCES)
 export const CONCURRENCY_CHECK_KINDS = ['time_overlap', 'day_sum_only'] as const
 export type ConcurrencyCheckKind = (typeof CONCURRENCY_CHECK_KINDS)[number]
 export const concurrencyCheckKind = z.enum(CONCURRENCY_CHECK_KINDS)
+export const CONCURRENCY_CHECK_KIND_LABEL_AR = {
+  time_overlap: 'تداخل زمني',
+  day_sum_only: 'مجموع اليوم فقط',
+} as const satisfies Record<ConcurrencyCheckKind, string>
 
 /**
  * The two review-queue kinds this module opens (spec §2.3, §2.4). A checked
@@ -87,6 +101,16 @@ export const CLASSIFICATION_RUN_TRIGGER_KINDS = [
 ] as const
 export type ClassificationRunTriggerKind = (typeof CLASSIFICATION_RUN_TRIGGER_KINDS)[number]
 export const classificationRunTriggerKind = z.enum(CLASSIFICATION_RUN_TRIGGER_KINDS)
+export const CLASSIFICATION_RUN_TRIGGER_KIND_LABEL_AR = {
+  manual: 'يدوي',
+  attendance_change: 'تغيير الحضور',
+  roster_change: 'تغيير الروستر',
+  authorisation_change: 'تغيير الاعتماد',
+  holiday_change: 'تغيير العطلة',
+  midnight_decision: 'قرار منتصف الليل',
+  payroll_run: 'تشغيل الرواتب',
+  rule_activation: 'تفعيل القاعدة',
+} as const satisfies Record<ClassificationRunTriggerKind, string>
 
 /** `classification_run.scope_kind` — the CHECK in 0402 lists the same six. */
 export const CLASSIFICATION_RUN_SCOPE_KINDS = [
@@ -99,8 +123,21 @@ export const CLASSIFICATION_RUN_SCOPE_KINDS = [
 ] as const
 export type ClassificationRunScopeKind = (typeof CLASSIFICATION_RUN_SCOPE_KINDS)[number]
 export const classificationRunScopeKind = z.enum(CLASSIFICATION_RUN_SCOPE_KINDS)
+export const CLASSIFICATION_RUN_SCOPE_KIND_LABEL_AR = {
+  department: 'قسم',
+  site: 'موقع',
+  person: 'شخص',
+  contract: 'عقد',
+  record: 'سجل',
+  legal_entity: 'كيان قانوني',
+} as const satisfies Record<ClassificationRunScopeKind, string>
 
 /** `running → complete | failed`, the `dry_run_report` vocabulary (0006). */
 export const CLASSIFICATION_RUN_STATUSES = ['running', 'complete', 'failed'] as const
 export type ClassificationRunStatus = (typeof CLASSIFICATION_RUN_STATUSES)[number]
 export const classificationRunStatus = z.enum(CLASSIFICATION_RUN_STATUSES)
+export const CLASSIFICATION_RUN_STATUS_LABEL_AR = {
+  running: 'جارٍ',
+  complete: 'مكتمل',
+  failed: 'فشل',
+} as const satisfies Record<ClassificationRunStatus, string>

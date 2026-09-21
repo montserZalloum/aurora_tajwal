@@ -94,7 +94,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     for (const role of roles) map.set(role.id, role.name_ar)
     return map
   }, [roles])
-  const roleNameOf = (id: string | null): string | null => (id ? (roleNameById.get(id) ?? id) : null)
+  const roleNameOf = (id: string | null): string | null => (id ? (roleNameById.get(id) ?? '—') : null)
 
   // ── the KPI row — GET /approvals/stats?department_id= (INV-9) ──────────────
   const departmentId = selectedChain?.scope_kind === 'department' ? selectedChain.scope_ref : undefined

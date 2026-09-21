@@ -7,6 +7,7 @@ import type { Targeting } from '@tajwal/contracts'
 import { EMPLOYEES } from '@tajwal/seed-data'
 import { SCREENS } from '../../src/nav/screens'
 import A10RuleEditor from '../../src/pages/admin/A10RuleEditor'
+import { KIND_LABEL_AR } from '../../src/pages/admin/rule-editor/vocab'
 
 /**
  * A-10, the rule editor, wired to the API (spec §5).
@@ -307,8 +308,10 @@ describe('A-10 gets its rule set and its templates from the API', () => {
 
   it('shows the rules of the fetched set and none of the page-local fakes', async () => {
     renderEditor('?set=RS-V2&rule=RUL-2200')
-    // The rule the deep link names, by the id the SERVER gave it.
-    expect(await screen.findByText('RUL-2200')).toBeTruthy()
+    // The rule the deep link names, by the human kind label; the opaque id is not
+    // the editor's primary text.
+    expect(await screen.findByText(KIND_LABEL_AR.ph_multiplier)).toBeTruthy()
+    expect(screen.queryByText('RUL-2200')).toBeNull()
     // The prototype's hard-coded rule id and its invented sibling ladder. CONVENTIONS
     // §6 requires the fake-data fallback deleted, not commented out: a screen that
     // still has one will happily show yesterday's rules when a fetch fails, and the
@@ -593,7 +596,8 @@ describe('the fix link from A-12 lands on the rule and the parameter it names', 
     renderEditor('?set=RS-V2&rule=RUL-2200&param=multiplier')
 
     const multiplier = (await screen.findByLabelText('المضاعف')) as HTMLInputElement
-    expect(screen.getByText('RUL-2200')).toBeTruthy()
+    expect(screen.getAllByText(KIND_LABEL_AR.ph_multiplier).length).toBeGreaterThan(0)
+    expect(screen.queryByText('RUL-2200')).toBeNull()
     expect(multiplier.value).toBe('2.0000')
     await waitFor(() => expect(document.activeElement).toBe(multiplier))
   })

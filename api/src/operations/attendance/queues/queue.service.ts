@@ -3,7 +3,9 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   PHASE_3_QUEUE_KINDS,
+  QUEUE_KIND_LABEL_AR,
   QUEUE_KINDS,
+  RESOLUTION_KIND_LABEL_AR,
   RESOLUTION_REF_FIELD,
   admissibleResolutionKinds,
   queueSlaParameters,
@@ -30,6 +32,7 @@ import type { QueueService } from '../index.js'
 import {
   QUEUE_ITEM_DETAIL_SELECT,
   mapQueueItemRow,
+  queueItemSubject,
   readQueueItemDetailRow,
   requireQueueItemRow,
   scopedQueueQuery,
@@ -288,7 +291,9 @@ export class PgQueueService implements QueueService {
         throw new DomainError({
           code: DOMAIN_ERROR_CODES.ValidationFailed,
           status: 422,
-          messageAr: `نوع الحل "${input.resolution_kind}" غير مقبول لعنصر من نوع "${before.kind}"`,
+          messageAr:
+            `نوع الحل «${RESOLUTION_KIND_LABEL_AR[input.resolution_kind]}» غير مقبول ` +
+            `لعنصر من نوع «${QUEUE_KIND_LABEL_AR[before.kind]}»`,
           messageEn:
             `resolution_kind '${input.resolution_kind}' is not admissible for queue kind ` +
             `'${before.kind}' — admissible: ${admissible.join(', ')}`,
@@ -360,8 +365,8 @@ function assertQueueItemStatusAdmits(
   throw new DomainError({
     code: DOMAIN_ERROR_CODES.DatedRowStarted,
     status: 409,
-    messageAr: `العنصر ${before.id} محلول بالفعل — لا يمكن تنفيذ الإجراء عليه`,
-    messageEn: `review_queue_item ${before.id} is already resolved — '${action}' is not admissible once an item is resolved`,
+    messageAr: `العنصر ${queueItemSubject(before)} محلول بالفعل — لا يمكن تنفيذ الإجراء عليه`,
+    messageEn: `the review item ${queueItemSubject(before)} is already resolved — '${action}' is not admissible once an item is resolved`,
     details: { queue_item_id: before.id, status: before.status, action },
   })
 }

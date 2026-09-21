@@ -15,6 +15,8 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import type { HttpRequest } from '../../../platform/http/http-request.js'
 import { requestScope } from '../../../platform/http/session.guard.js'
 import type { Tx } from '../../../platform/db/tx.js'
+import { queueItemSubject } from './subject-label.js'
+export { queueItemSubject } from './subject-label.js'
 
 /**
  * The handful of things `queue.service.ts` and `queue.controller.ts` share, copied rather
@@ -110,7 +112,9 @@ export type QueueItemDbRow = {
   person_id: string | null
   person_name_ar: string | null
   job_no: string | null
+  entry_date_label: string | null
   import_batch_id: string | null
+  period: string | null
   detected_at: Date
   aged_since: Date
   due_at: Date | null
@@ -144,7 +148,13 @@ export const QUEUE_ITEM_DETAIL_SELECT = `
     q.site_id, site.name_ar AS site_name_ar,
     q.department_id, department.name_ar AS department_name_ar,
     q.person_id, person.name_ar AS person_name_ar, person.master_job_number AS job_no,
+    CASE
+      WHEN COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
+      THEN to_char(COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date')::date, 'DD/MM/YYYY')
+      ELSE NULL
+    END AS entry_date_label,
     q.import_batch_id,
+    q.period,
     q.detected_at, q.aged_since, q.due_at,
     q.escalates_to_role_id, esc_role.name_ar AS escalates_to_role_name_ar,
     q.escalated_at, q.blocks_close, q.queue_sla_rule_id,
@@ -223,6 +233,7 @@ export function mapQueueItemRow(row: QueueItemDbRow, now: Date): ReviewQueueItem
     severity: row.severity,
 
     subject_ref: row.subject_ref as SubjectRef,
+    subject: queueItemSubject(row),
     subject_key: row.subject_key,
     evidence: row.evidence,
     candidates: (row.candidates as readonly QueueCandidate[] | null) ?? null,

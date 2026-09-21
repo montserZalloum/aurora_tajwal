@@ -240,6 +240,7 @@ describe('E-7 · a document lands in the ObjectStore and in person_document', ()
     const onboarding = createOnboardingService({ objects, ocr: createStubOcrAssist() })
 
     const draft = await onboarding.create(newDraftInput(fixture), ACTOR)
+    expect(draft.person_name_ar).toBe('أنس محمود الطراونة')
     const file = idPhoto()
     const document = await onboarding.uploadDocument(
       draft.id,

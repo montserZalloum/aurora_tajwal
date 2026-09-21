@@ -86,7 +86,11 @@ export interface PaymentInstructionService {
 export interface PaymentFileService {
   /** Reads `payment_instruction WHERE status = 'normal'` ONLY (INV-13). */
   generate(input: CreatePaymentFileInput, ctx: WriteContext): Promise<CreatePaymentFileResponse>
-  export(fileId: string, ctx: ScopeContext): Promise<{ storageKey: string; sha256: string }>
+  export(fileId: string, ctx: ScopeContext): Promise<{
+    storageKey: string
+    sha256: string
+    originalFilename: string | null
+  }>
   transmit(fileId: string, ctx: WriteContext): Promise<PaymentFileResponse>
   /** Recall after transmission: mark, move to موقف with suspense, resurface as فروقات. */
   recall(fileId: string, input: RecallPaymentFileInput, ctx: WriteContext): Promise<PaymentFileResponse>

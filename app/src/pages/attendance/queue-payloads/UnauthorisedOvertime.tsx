@@ -1,6 +1,11 @@
 import { AlertTriangle, FileCheck2, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Hours, type ReviewQueueItemRow } from '@tajwal/contracts'
+import {
+  Hours,
+  OT_POLICY_MODE_LABEL_AR,
+  type OtPolicyMode,
+  type ReviewQueueItemRow,
+} from '@tajwal/contracts'
 import { Card, Callout } from '../../../ui/Card'
 import { Badge } from '../../../ui/Badge'
 import { Stat } from '../../../ui/Field'
@@ -34,12 +39,6 @@ const COVER_LABEL_AR: Record<string, string> = {
   package: 'بحث بمرشّح الحزمة',
 }
 
-const POLICY_LABEL_AR: Record<string, string> = {
-  required: 'مطلوب (required)',
-  required_above_threshold: 'مطلوب فوق حد معيّن (required_above_threshold)',
-  not_required: 'غير مطلوب لهذا القسم (not_required)',
-}
-
 const POLICY_NOTE_AR: Record<string, string> = {
   gate_off_before_effective_date:
     'بوابة التفويض غير فعّالة قبل تاريخ السريان — الساعات مُرخَّصة بالكامل (PD-13).',
@@ -59,6 +58,16 @@ function readNumber(evidence: ReviewQueueItemRow['evidence'], key: string): numb
 function readString(evidence: ReviewQueueItemRow['evidence'], key: string): string | null {
   const value = evidence[key]
   return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+function coverLabel(value: string | null): string {
+  if (!value || !Object.prototype.hasOwnProperty.call(COVER_LABEL_AR, value)) return '—'
+  return COVER_LABEL_AR[value as keyof typeof COVER_LABEL_AR]
+}
+
+function policyLabel(value: string | null): string {
+  if (!value || !Object.prototype.hasOwnProperty.call(OT_POLICY_MODE_LABEL_AR, value)) return '—'
+  return OT_POLICY_MODE_LABEL_AR[value as OtPolicyMode]
 }
 
 /** Seconds → the one-decimal hours string the exact-decimal walk produces. */
@@ -122,13 +131,13 @@ export default function UnauthorisedOvertime({ item }: { item: ReviewQueueItemRo
             نطاق البحث عن التفويض:
           </span>
           <Badge tone="slate" mono>
-            {coverSearched ? (COVER_LABEL_AR[coverSearched] ?? coverSearched) : '—'}
+            {coverLabel(coverSearched)}
           </Badge>
         </div>
 
         <p className="text-[11px] text-slate-700">
           سياسة التفويض المطبَّقة:{' '}
-          <strong>{policy ? (POLICY_LABEL_AR[policy] ?? policy) : '—'}</strong>
+          <strong>{policyLabel(policy)}</strong>
         </p>
 
         {policyNoteText && (
@@ -139,7 +148,7 @@ export default function UnauthorisedOvertime({ item }: { item: ReviewQueueItemRo
 
         {authorisationId && (
           <p className="text-[10px] text-slate-500">
-            التفويض المطبَّق: <Code>{authorisationId}</Code>
+            التفويض المطبَّق: <Code>معرّف التفويض: {authorisationId}</Code>
           </p>
         )}
 

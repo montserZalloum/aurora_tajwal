@@ -34,6 +34,7 @@ import {
   type PaymentInstructionRow,
 } from '../../api/payments'
 import type { ScreenDef } from '../../nav/screens'
+import { PAYMENT_INSTRUCTION_STATUS_LABEL_AR, WALLET_PROVIDER_LABEL_AR } from '@tajwal/contracts'
 
 /**
  * P-10 «الصرف وتعليمات الدفع» — wired to the phase-5 `/payments` surface (spec §4,
@@ -88,6 +89,11 @@ const FIELD_LABEL_AR: Record<string, string> = {
   voucher_no: 'رقم السند',
   cashier_id: 'أمين الصندوق',
   signature_key: 'مفتاح التوقيع',
+}
+
+function fieldLabel(path: string): string {
+  const field = path.split('.').at(-1) ?? path
+  return FIELD_LABEL_AR[field] ?? 'حقل القناة'
 }
 
 function channelString(row: PaymentInstructionRow, field: string): string {
@@ -163,7 +169,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!validation.ok) {
       setFormError(
         validation.missing.length > 0
-          ? `حقول القناة المطلوبة ناقصة: ${validation.missing.join(', ')}`
+          ? `حقول القناة المطلوبة ناقصة: ${validation.missing.map(fieldLabel).join('، ')}`
           : 'قيمة حقل غير صالحة لقناة الصرف — راجع صيغة الحقل (مثال: الهاتف 07xxxxxxxx)',
       )
       return
@@ -203,8 +209,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       sticky: true,
       render: (r) => (
         <div className="min-w-0">
-          <div className="text-[11px] font-bold text-slate-800"><Code>{r.instruction.person_id}</Code></div>
-          <div className="text-[10px] text-slate-400"><Code>{r.instruction.settlement_id}</Code></div>
+          <div className="text-[11px] font-bold text-slate-800">{r.instruction.person_name_ar ?? '—'}</div>
+          {r.instruction.master_job_number && <Code className="text-[10px] text-slate-500">{r.instruction.master_job_number}</Code>}
+          <div className="text-[10px] text-slate-400">التسوية · {r.instruction.settlement_period_ref ?? '—'}</div>
         </div>
       ),
     },
@@ -227,7 +234,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ? <Num kind="money" tone="bad" value={r.suspense_balance.amount} />
         : <span className="text-slate-300">—</span>,
     },
-    { key: 'by', header: 'طبّق الحجز', render: (r) => <Code className="text-[10px] text-slate-500">{r.instruction.held_by ?? '—'}</Code> },
+    { key: 'by', header: 'طبّق الحجز', render: (r) => <span className="text-[10px] text-slate-500">{r.instruction.held_by_display_name ?? '—'}</span> },
     {
       key: 'release',
       header: 'رفع الحجز',
@@ -252,8 +259,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       sticky: true,
       render: (row) => (
         <div className="min-w-0">
-          <div className="text-[11px] font-bold text-slate-800"><Code>{row.person_id}</Code></div>
-          <div className="text-[10px] text-slate-400"><Code>{row.settlement_id}</Code></div>
+          <div className="text-[11px] font-bold text-slate-800">{row.person_name_ar ?? '—'}</div>
+          {row.master_job_number && <Code className="text-[10px] text-slate-500">{row.master_job_number}</Code>}
+          <div className="text-[10px] text-slate-400">التسوية · {row.settlement_period_ref ?? '—'}</div>
         </div>
       ),
     },
@@ -267,7 +275,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'status',
       header: 'الحالة',
       align: 'center',
-      render: (row) => <Badge tone={STATUS_TONE[row.status]} dot>{row.status}</Badge>,
+      render: (row) => <Badge tone={STATUS_TONE[row.status]} dot>{PAYMENT_INSTRUCTION_STATUS_LABEL_AR[row.status]}</Badge>,
     },
     {
       key: 'data',
@@ -276,7 +284,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="flex flex-col gap-0.5">
           {REQUIRED_CHANNEL_FIELDS[row.channel].map((field) => (
             <span key={field} className="text-[10px] text-slate-600">
-              {FIELD_LABEL_AR[field] ?? <Code>{field}</Code>}: <Code>{channelString(row, field) || '—'}</Code>
+              {fieldLabel(field)}: <Code>{channelString(row, field) || '—'}</Code>
             </span>
           ))}
         </div>
@@ -357,14 +365,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {REQUIRED_CHANNEL_FIELDS[editorTarget.channel].map((field) => (
               <label key={field} className="flex flex-col gap-0.5">
                 <span className="text-[10px] font-semibold text-slate-600">
-                  {FIELD_LABEL_AR[field] ?? <Code>{field}</Code>}
+                  {fieldLabel(field)}
                 </span>
                 {field === 'provider' ? (
                   <Select
                     value={draft[field] ?? channelString(editorTarget, field)}
                     onChange={(e) => setDraft((d) => ({ ...d, [field]: e.target.value }))}
                   >
-                    {WALLET_PROVIDERS.map((provider) => <option key={provider} value={provider}>{provider}</option>)}
+                    {WALLET_PROVIDERS.map((provider) => <option key={provider} value={provider}>{WALLET_PROVIDER_LABEL_AR[provider]}</option>)}
                   </Select>
                 ) : (
                   <input
@@ -379,7 +387,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
         <p className="text-[10px] text-slate-500">
           يُتحقَّق من الحقول بمخطط القناة نفسه في <Code>packages/contracts</Code> قبل الإرسال؛ القيمة الحاضرة غير الصالحة
-          تجعل التعليمة <Code>incomplete</Code> ولا تُصرف (PD-365).
+          تجعل التعليمة غير مكتملة ولا تُصرف (PD-365).
         </p>
         {formError && (
           <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="رُفض محليًا قبل الإرسال — مخطط القناة نفسه">
@@ -393,7 +401,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <ul className="mt-1 space-y-0.5">
                 {detailFields.map((field, index) => (
                   <li key={index} className="text-[10px]">
-                    <Code className="font-bold">{String(field.path ?? '')}</Code>
+                    {fieldLabel(String(field.path ?? ''))}
                     {field.message ? <span> — {String(field.message)}</span> : null}
                   </li>
                 ))}
@@ -550,7 +558,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Button>
             {exportFile.data && (
               <span className="text-[10px] text-slate-500 flex items-center gap-1">
-                <Code>{exportFile.data.storageKey}</Code>
+                <span>مستند مرفوع</span>
               </span>
             )}
           </div>

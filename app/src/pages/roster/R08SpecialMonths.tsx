@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CalendarClock, Plus, Pencil, AlertTriangle, Scale, CalendarRange } from 'lucide-react'
-import { createSpecialPeriodSchema } from '@tajwal/contracts'
+import {
+  ADJUST_KIND_LABEL_AR,
+  SPECIAL_PERIOD_SCOPE_KIND_LABEL_AR,
+  createSpecialPeriodSchema,
+} from '@tajwal/contracts'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
@@ -20,6 +24,7 @@ import {
 } from '../../api/rostering'
 import type { AdjustKind, SpecialPeriodRow } from '../../api/rostering'
 import { useSites } from '../../api/org'
+import { useClientNames, useDepartmentNames, usePatternNames, useSiteNames } from '../../api/name-resolvers'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -33,8 +38,6 @@ import type { ScreenDef } from '../../nav/screens'
  * the two the corpus confirms (12→9, 8→6) carries `unconfirmed` — a warning on the one
  * pair the customer DID confirm trains people to ignore it.
  */
-
-const ADJUST_LABELS: Record<AdjustKind, string> = { ratio: 'نسبة (%)', explicit_hours: 'قيمة (ساعات)' }
 
 /** `valid_to − 1 day`, UTC so a DST change cannot shift the boundary (PD-64). */
 function lastDayOf(validToExclusive: string): string {
@@ -115,11 +118,27 @@ function formFromRow(row: SpecialPeriodRow): WindowForm {
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const windowsQuery = useSpecialPeriods()
-  const windows = windowsQuery.data?.rows ?? []
+  const windows = useMemo(() => windowsQuery.data?.rows ?? [], [windowsQuery.data])
 
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
-  const siteNameOf = (id: string) => sites.find((s) => s.id === id)?.name_ar ?? id
+  const siteNameOf = (id: string) => sites.find((s) => s.id === id)?.name_ar ?? '—'
+  const scopeIds = useMemo(() => ({
+    clients: windows.filter((w) => w.scope_kind === 'client').map((w) => w.scope_ref),
+    departments: windows.filter((w) => w.scope_kind === 'department').map((w) => w.scope_ref),
+    sites: windows.filter((w) => w.scope_kind === 'site').map((w) => w.scope_ref),
+    patterns: windows.flatMap((w) => w.roster_pattern_id ? [w.roster_pattern_id] : []),
+  }), [windows])
+  const clientNames = useClientNames(scopeIds.clients)
+  const departmentNames = useDepartmentNames(scopeIds.departments)
+  const siteNames = useSiteNames(scopeIds.sites)
+  const patternNames = usePatternNames(scopeIds.patterns)
+  const scopeNameOf = (row: SpecialPeriodRow) => {
+    if (row.scope_kind === 'client') return clientNames.byId.get(row.scope_ref) ?? '—'
+    if (row.scope_kind === 'department') return departmentNames.byId.get(row.scope_ref) ?? '—'
+    if (row.scope_kind === 'site') return siteNames.byId.get(row.scope_ref) ?? siteNameOf(row.scope_ref)
+    return SPECIAL_PERIOD_SCOPE_KIND_LABEL_AR[row.scope_kind]
+  }
 
   const createSpecialPeriod = useCreateSpecialPeriod()
   const updateSpecialPeriod = useUpdateSpecialPeriod()
@@ -222,14 +241,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'months', header: 'الأشهر المتأثرة', width: '140px',
       render: (w) => <span className="text-[10px] text-slate-600">{w.periods_touched.map(monthLabel).join('، ')}</span>,
     },
-    { key: 'scope', header: 'النطاق', width: '130px', render: (w) => <Badge tone="blue">{w.scope_kind === 'site' ? siteNameOf(w.scope_ref) : w.scope_ref}</Badge> },
+    { key: 'scope', header: 'النطاق', width: '130px', render: (w) => <Badge tone="blue">{scopeNameOf(w)}</Badge> },
     {
       key: 'pattern', header: 'النمط', width: '90px',
-      render: (w) => w.roster_pattern_id === null ? <Badge tone="slate">كل الأنماط</Badge> : <Code className="font-bold">{w.roster_pattern_code}</Code>,
+      render: (w) => w.roster_pattern_id === null
+        ? <Badge tone="slate">كل الأنماط</Badge>
+        : <span className="font-bold">{w.roster_pattern_name_ar ?? patternNames.byId.get(w.roster_pattern_id) ?? '—'}{w.roster_pattern_code && <Code className="mr-1">{w.roster_pattern_code}</Code>}</span>,
     },
     {
       key: 'payroll', header: 'وجه الرواتب', width: '140px',
-      render: (w) => <span className="text-[11px]">{ADJUST_LABELS[w.adjust_kind]} <Num value={w.adjust_value} bold /></span>,
+      render: (w) => <span className="text-[11px]">{ADJUST_KIND_LABEL_AR[w.adjust_kind]} <Num value={w.adjust_value} bold /></span>,
     },
     {
       key: 'billing', header: 'وجه الفوترة', width: '160px',
@@ -310,11 +331,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Field label="النمط" hint="فارغ = كل الأنماط ضمن النطاق">
             <Select value={form.patternId} onChange={(e) => setForm((f) => ({ ...f, patternId: e.target.value }))}>
               <option value="">كل الأنماط</option>
-              {formPatterns.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name_ar}</option>)}
+              {formPatterns.map((p) => <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>)}
             </Select>
           </Field>
           <Field label="وضع القيمة (وجه الرواتب)">
-            <Segmented value={form.adjustKind} onChange={(v) => setForm((f) => ({ ...f, adjustKind: v }))} options={ADJUST_KINDS.map((k) => ({ value: k, label: ADJUST_LABELS[k] }))} />
+            <Segmented value={form.adjustKind} onChange={(v) => setForm((f) => ({ ...f, adjustKind: v }))} options={ADJUST_KINDS.map((k) => ({ value: k, label: ADJUST_KIND_LABEL_AR[k] }))} />
           </Field>
           <Field
             label={form.adjustKind === 'ratio' ? 'النسبة' : 'القيمة (ساعات)'}
@@ -339,7 +360,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {form.billingOverride && (
             <>
               <Field label="وضع قيمة الفوترة (تجاوز)">
-                <Segmented value={form.billingKind} onChange={(v) => setForm((f) => ({ ...f, billingKind: v }))} options={ADJUST_KINDS.map((k) => ({ value: k, label: ADJUST_LABELS[k] }))} />
+                <Segmented value={form.billingKind} onChange={(v) => setForm((f) => ({ ...f, billingKind: v }))} options={ADJUST_KINDS.map((k) => ({ value: k, label: ADJUST_KIND_LABEL_AR[k] }))} />
               </Field>
               <Field label="قيمة الفوترة (تجاوز)" required>
                 <Input numeric value={form.billingValue} onChange={(e) => setForm((f) => ({ ...f, billingValue: e.target.value }))} />

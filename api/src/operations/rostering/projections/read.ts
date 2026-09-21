@@ -12,6 +12,8 @@ import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import type { ListResult, RefreshScope } from '../index.js'
 import { absenceReductionKey, absenceReductionsFor, NoAbsences } from './absence-source.js'
 import { refreshProjection } from './refresh.js'
+import { rosterDays } from './roster-day.js'
+import { monthWindow } from '../pattern-support.js'
 
 /**
  * The read side of the two projections and R-11's `/transition-days` (spec §4). P2-T09.
@@ -103,7 +105,24 @@ async function refreshThenRead(
         ORDER BY employment_contract_id`,
       [[...contractIds], period, face],
     )
-    return rows
+    const window = monthWindow(period)
+    const days = await rosterDays(contractIds, window.start, window.end, face, tx)
+    const patternNames = new Map(
+      days
+        .filter((day) => day.pattern_code !== null)
+        .map((day) => [`${day.employment_contract_id}|${day.date}`, day.pattern_name_ar]),
+    )
+    return rows.map((row) =>
+      Object.assign({}, row, {
+        breakdown: row.breakdown.map((entry) => ({
+          ...entry,
+          pattern_name_ar:
+            entry.pattern_code === null
+              ? null
+              : patternNames.get(`${row.employment_contract_id}|${entry.date}`) ?? null,
+        })),
+      }),
+    )
   })
 }
 
@@ -198,18 +217,39 @@ export async function transitionDays(
   }
 
   const base = {
-    text: `SELECT t.id, t.employment_contract_id, ec.person_id, to_char(t.date, 'YYYY-MM-DD') AS date,
+      text: `SELECT t.id, t.employment_contract_id, ec.person_id, person.name_ar AS person_name_ar,
+                  to_char(t.date, 'YYYY-MM-DD') AS date,
                   t.seconds, t.day_kind, t.rule_applied,
                   t.outgoing_pattern_id, op.code AS outgoing_pattern_code,
+                  op.name_ar AS outgoing_pattern_name_ar,
                   t.incoming_pattern_id, ip.code AS incoming_pattern_code,
+                  ip.name_ar AS incoming_pattern_name_ar,
                   t.outgoing_seconds, t.incoming_seconds, t.flip_event_id,
+                  fe.scope_kind AS flip_scope_kind,
+                  COALESCE(
+                    fe.preview_report->>'scope_name_ar',
+                    CASE fe.scope_kind
+                      WHEN 'site' THEN flip_site.name_ar
+                      WHEN 'department' THEN flip_department.name_ar
+                      WHEN 'contract' THEN flip_person.name_ar
+                      ELSE NULL
+                    END
+                  ) AS flip_scope_name_ar,
+                  fe.effective_from::text AS flip_effective_from,
+                  COALESCE(fe.preview_report->>'new_pattern_name_ar', ip.name_ar) AS flip_pattern_name_ar,
                   to_char(fe.cutover_moment, 'HH24:MI') AS cutover_moment,
                   t.created_at::text AS created_at
              FROM transition_day_override t
              JOIN employment_contract ec ON ec.id = t.employment_contract_id
+             JOIN person ON person.id = ec.person_id
              JOIN roster_pattern ip ON ip.id = t.incoming_pattern_id
              LEFT JOIN roster_pattern op ON op.id = t.outgoing_pattern_id
-             JOIN flip_event fe ON fe.id = t.flip_event_id${
+             JOIN flip_event fe ON fe.id = t.flip_event_id
+             LEFT JOIN site flip_site ON fe.scope_kind = 'site' AND flip_site.id = fe.scope_ref
+             LEFT JOIN department flip_department ON fe.scope_kind = 'department' AND flip_department.id = fe.scope_ref
+             LEFT JOIN employment_contract flip_contract
+               ON fe.scope_kind = 'contract' AND flip_contract.id = fe.scope_ref
+             LEFT JOIN person flip_person ON flip_person.id = flip_contract.person_id${
                clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : ''
              }`,
     values,

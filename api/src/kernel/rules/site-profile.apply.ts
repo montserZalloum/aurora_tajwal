@@ -199,7 +199,7 @@ export async function siteProfileApply(
       `no rule in rule set ${profileRuleSetId} carries the ${PROFILE_SITE_TOKEN} placeholder, ` +
         `so applying it would copy ${copies.length} rule(s) estate-wide instead of onto ` +
         `site ${siteId} (PD-32)`,
-      `لا تحمل أي قاعدة في مجموعة القواعد ${profileRuleSetId} العنصر النائب ${PROFILE_SITE_TOKEN}`,
+      'لا تحمل مجموعة القواعد المحددة أي قاعدة تحتوي على مرجع الموقع المطلوب',
       { profile_rule_set_id: profileRuleSetId, site_id: siteId, rule_count: copies.length },
     )
   }

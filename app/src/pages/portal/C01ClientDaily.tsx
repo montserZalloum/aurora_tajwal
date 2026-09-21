@@ -204,7 +204,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'status', header: 'حالة الاعتماد', width: '170px',
       render: (r) => (
         <div className="space-y-0.5">
-          <Badge tone="blue">{RECORD_STATUS_LABEL[r.status] ?? r.status}</Badge>
+          <Badge tone="blue">{RECORD_STATUS_LABEL[r.status] ?? '—'}</Badge>
           {r.client_approval === null ? (
             // No client_approval item yet — the record has not reached this station this
             // visit (spec §2.4). Never a synthesised "pending"/"not required" state.

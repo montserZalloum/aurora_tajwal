@@ -33,6 +33,7 @@ export type MeResponse = {
   user: { id: string; login: string; display_name: string }
   realm: Realm
   roles: string[]
+  role_names_ar?: string[]
   permissions: string[]
   scopes: Array<{ kind: ScopeKind; ref: string }>
   field_visibility: Record<string, Record<string, FieldVisibility>>

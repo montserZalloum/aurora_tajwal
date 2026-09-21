@@ -205,7 +205,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <span className="text-[10px] text-slate-400 flex items-center gap-1.5 flex-wrap">
-            <Code className="font-bold">{existingRule?.id ?? 'قاعدة جديدة'}</Code>
+            <span className="font-bold">{existingRule ? KIND_LABEL_AR[existingRule.kind] : 'قاعدة جديدة'}</span>
             {detail && (
               <span>
                 · مجموعة القواعد <b className="text-slate-600">{detail.name}</b> — <Code>v{detail.version}</Code> — {RULE_SET_STATUS_AR[detail.status]}
@@ -353,7 +353,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     >
                       <Badge tone={SCOPE_TONE[SCOPE_NAME_BY_LEVEL[r.scopeLevel]]}>{SCOPE_LABEL_AR[SCOPE_NAME_BY_LEVEL[r.scopeLevel]]}</Badge>
                       <span className="num text-xs font-bold text-slate-700 w-6 shrink-0">{r.priority}</span>
-                      <RefTag className="truncate">{r.id}</RefTag>
+                      <RefTag className="truncate">قاعدة {KIND_LABEL_AR[r.kind]} <Code>{r.id}</Code></RefTag>
                     </div>
                   ))}
                 </div>

@@ -10,9 +10,11 @@ import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Select, Input, ReadOnly, Textarea } from '../../ui/Field'
 import { PersonPicker } from '../../ui/PersonPicker'
+import { SearchSelect } from '../../ui/SearchSelect'
 import { Modal, Drawer } from '../../ui/Modal'
 import { Segmented } from '../../ui/Tabs'
 import { usePersons, useReasonCodes } from '../../api/identity'
+import { useUsers } from '../../api/users'
 import { messageOf } from '../../lib/api-errors'
 import {
   useAdvances,
@@ -113,12 +115,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const advancesQuery = useAdvances()
   const reconciliationQuery = useAdvanceReconciliation()
   const personsQuery = usePersons()
+  const usersQuery = useUsers()
   const reasonCodesQuery = useReasonCodes('advance')
 
   const persons = personsQuery.data?.rows ?? []
   const rows = advancesQuery.data?.rows ?? []
   const total = advancesQuery.data?.total_row_count ?? 0
   const personName = new Map(persons.map((p) => [p.id, p.name_ar]))
+  const users = usersQuery.data?.rows ?? []
 
   const request = useRequestAdvance()
   const review = useReviewAdvance()
@@ -309,8 +313,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       header: 'الموظف',
       render: (r) => (
         <div>
-          <div className="font-bold text-slate-800">{personName.get(r.person_id) ?? '—'}</div>
-          <Code className="text-[10px] text-slate-400">{r.person_id}</Code>
+          <div className="font-bold text-slate-800">{r.person_name_ar ?? personName.get(r.person_id) ?? '—'}</div>
+          {r.master_job_number && <Code className="text-[10px] text-slate-400">{r.master_job_number}</Code>}
         </div>
       ),
     },
@@ -331,7 +335,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const unmatched = reconciliationQuery.data?.unmatched_rows ?? []
   const unmatchedCols: Col<AdvanceReconciliationRow>[] = [
-    { key: 'person', header: 'الموظف', render: (r) => <Code className="text-[10px]">{r.person_id}</Code> },
+    { key: 'person', header: 'الموظف', render: (r) => <span className="text-[10px]">{personName.get(r.person_id) ?? '—'}</span> },
     { key: 'voucher', header: 'رقم السند', render: (r) => (r.voucher_no ? <Code>{r.voucher_no}</Code> : <Badge tone="red">بلا رقم وظيفي</Badge>) },
     { key: 'vouchered', header: 'المسنَد لسند صرف', numeric: true, render: (r) => <Num value={r.vouchered} kind="money" /> },
     { key: 'withheld', header: 'المقتطع من الراتب', numeric: true, render: (r) => <Num value={r.withheld} kind="money" /> },
@@ -478,7 +482,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {reviewTarget && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              <ReadOnly label="الموظف" value={personName.get(reviewTarget.person_id) ?? reviewTarget.person_id} />
+              <ReadOnly label="الموظف" value={reviewTarget.person_name_ar ?? personName.get(reviewTarget.person_id) ?? '—'} />
               <ReadOnly label="المبلغ المطلوب" value={<Num value={reviewTarget.requested_amount} kind="money" />} />
             </div>
             <Field label="المبلغ المعتمد (قابل للتخفيض فقط)" hint="10 يقبل المبلغ كما هو أو أقل — لا يزيد عن المطلوب">
@@ -545,14 +549,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <>
             <div className="flex items-center gap-2 text-xs">
               <span className="text-slate-500">المرحلة الحالية</span>
-              <Badge tone="blue" mono>{recoveryTarget.recovery.stage}</Badge>
               <span className="text-slate-600">{STAGE_LABEL[recoveryTarget.recovery.stage]}</span>
             </div>
             <Card title="نقل المرحلة" dense bodyClass="p-2.5 space-y-2">
               <Field label="المرحلة">
                 <Select value={stage} onChange={(e) => setStage(e.target.value as AdvanceRecoveryStage)}>
                   {ADVANCE_RECOVERY_STAGES.map((s) => (
-                    <option key={s} value={s}>{STAGE_LABEL[s]} ({s})</option>
+                    <option key={s} value={s}>{STAGE_LABEL[s]}</option>
                   ))}
                 </Select>
               </Field>
@@ -577,7 +580,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </Select>
               </Field>
               <Field label="المعتمد الثاني" required>
-                <Input value={writeOffApprover} onChange={(e) => setWriteOffApprover(e.target.value)} placeholder="معرّف المستخدم المعتمد" />
+                <SearchSelect
+                  aria-label="المعتمد الثاني"
+                  value={writeOffApprover}
+                  onChange={setWriteOffApprover}
+                  options={users.map((user) => ({ value: user.id, label: user.display_name }))}
+                />
               </Field>
               <Button
                 variant="danger"

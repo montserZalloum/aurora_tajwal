@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   GitMerge, PlusCircle, Star, Ban, Edit3, ShieldCheck, DollarSign,
@@ -12,6 +12,7 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
 import { Field, Input, Select, Textarea, Checkbox } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
+import { SearchSelect, type SearchSelectOption } from '../../ui/SearchSelect'
 import { cn } from '../../lib/utils'
 import { fmtDate } from '../../lib/format'
 import {
@@ -20,6 +21,9 @@ import {
   useReasonCodes, useSetPrimaryContract,
   type ContractAmendResult, type ContractWarning, type EmploymentContractRow,
 } from '../../api/identity'
+import { useAllDepartments, useSites } from '../../api/org'
+import { useJobTitles } from '../../api/lookups'
+import { useTags } from '../../api/tags'
 import { fieldErrorFor, messageOf } from '../../lib/api-errors'
 import { dayAfter, todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
@@ -98,6 +102,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const person = usePerson(personId)
   const contracts = useContracts(personId, asOf)
   const reasonCodes = useReasonCodes()
+  const sites = useSites()
+  const departments = useAllDepartments({ asOf })
+  const jobTitles = useJobTitles()
+  const tags = useTags()
 
   const createContract = useCreateContract(personId)
   const amendContract = useAmendContract(personId)
@@ -116,6 +124,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const rows = contracts.data?.rows ?? []
   const totalRowCount = contracts.data?.total_row_count ?? 0
+  const contractLabel = (contract: EmploymentContractRow | undefined) => contract
+    ? [
+        contract.person_name_ar ?? person.data?.name_ar,
+        contract.job_title_ar,
+        contract.site_name_ar,
+        contract.department_name_ar,
+        fmtDate(contract.effective_from),
+      ].filter(Boolean).join(' · ') || 'عقد عمل'
+    : 'عقد عمل'
+  const siteOptions = useMemo<SearchSelectOption[]>(
+    () => (sites.data?.rows ?? []).map((site) => ({ value: site.id, label: site.name_ar, hint: site.code })),
+    [sites.data],
+  )
+  const departmentOptions = useMemo<SearchSelectOption[]>(
+    () => (departments.data?.rows ?? [])
+      .filter((department) => !addForm?.site_id || department.site_id === addForm.site_id)
+      .map((department) => ({ value: department.id, label: department.name_ar, hint: department.code })),
+    [addForm, departments.data],
+  )
+  const jobTitleOptions = useMemo<SearchSelectOption[]>(
+    () => (jobTitles.data?.rows ?? []).map((jobTitle) => ({ value: jobTitle.id, label: jobTitle.name_ar, hint: jobTitle.code })),
+    [jobTitles.data],
+  )
+  const tagNames = useMemo(
+    () => new Map((tags.data?.rows ?? []).map((tag) => [tag.code, tag.name_ar])),
+    [tags.data],
+  )
 
   const openAdd = useCallback(() => {
     createContract.reset()
@@ -241,15 +276,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ),
     },
     {
-      key: 'id', header: 'رقم العقد', width: '180px',
+      key: 'id', header: 'العقد', width: '180px',
       render: (c) => (
         <div>
           <div className="flex items-center gap-1.5">
-            <Code className={cn('font-bold', c.is_primary ? 'text-blue-700' : 'text-slate-700')}>{c.id}</Code>
+            <span className={cn('font-bold', c.is_primary ? 'text-blue-700' : 'text-slate-700')}>{contractLabel(c)}</span>
             {c.status !== 'active' && <Badge tone="slate">{c.status === 'ended' ? 'منتهٍ' : 'معلّق'}</Badge>}
           </div>
           {c.supersedes_contract_id && (
-            <div className="text-[10px] text-slate-400">يلي <Code>{c.supersedes_contract_id}</Code></div>
+            <div className="text-[10px] text-slate-400">يلي {contractLabel(rows.find((candidate) => candidate.id === c.supersedes_contract_id))}</div>
           )}
         </div>
       ),
@@ -265,7 +300,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {c.pay_rate === undefined
             ? <span className="text-slate-300">—</span>
             : <Num value={c.pay_rate} bold />}
-          <div className="text-[10px] text-slate-400">أجر لكل {PAY_RATE_KIND_AR[c.pay_rate_kind] ?? c.pay_rate_kind}</div>
+          <div className="text-[10px] text-slate-400">أجر لكل {PAY_RATE_KIND_AR[c.pay_rate_kind] ?? '—'}</div>
         </div>
       ),
     },
@@ -297,7 +332,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (c) => (
         <span className="flex flex-wrap items-center gap-1">
           {c.tags.length === 0 && <span className="text-slate-300">—</span>}
-          {c.tags.map((t) => <Badge key={t} tone="slate">{t}</Badge>)}
+          {c.tags.map((t) => (
+            <Badge key={t} tone="slate">
+              <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+            </Badge>
+          ))}
         </span>
       ),
     },
@@ -358,7 +397,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {warnings.map((w, i) => (
               <div key={`${w.contract_id}-${i}`} className="flex flex-wrap items-center gap-1.5">
                 <span>{w.message_ar}</span>
-                <Code className="font-bold">{w.contract_id}</Code>
+                <span className="font-bold">{contractLabel(rows.find((candidate) => candidate.id === w.contract_id))}</span>
               </div>
             ))}
           </div>
@@ -376,7 +415,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             <div className="border border-emerald-200 rounded p-2 bg-white/60">
               <div className="micro">العقد المُغلق</div>
-              <div className="font-bold"><Code>{amendResult.closed.id}</Code></div>
+              <div className="font-bold">{contractLabel(amendResult.closed)}</div>
               <div className="text-[11px]">
                 بالقيمة{' '}
                 {amendResult.closed.pay_rate === undefined
@@ -387,7 +426,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
             <div className="border border-emerald-200 rounded p-2 bg-white/60">
               <div className="micro">العقد الجديد</div>
-              <div className="font-bold"><Code>{amendResult.successor.id}</Code></div>
+              <div className="font-bold">{contractLabel(amendResult.successor)}</div>
               <div className="text-[11px]">
                 بالقيمة{' '}
                 {amendResult.successor.pay_rate === undefined
@@ -408,7 +447,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
         <Callout tone="blue" icon={<ShieldCheck className="w-4 h-4" />} title="حتمية العقد الأساسي" right={<RefTag>PRD-INV-20 / BR-9c</RefTag>}>
           تُقتطع اشتراكات الضمان الاجتماعي وأقساط السلف من العقد الأساسي المحدد بنجمة
-          (<Code>{primaryContract?.id ?? '—'}</Code>) حصراً، ويمنع النظام تكرار الخصم على أي عقد ثانوي.
+          ({contractLabel(primaryContract)}) حصراً، ويمنع النظام تكرار الخصم على أي عقد ثانوي.
         </Callout>
         <Callout tone="slate" icon={<DollarSign className="w-4 h-4" />} title="التسعير المزدوج" right={<RefTag>BR-15 / FR-BIL-1</RefTag>}>
           تُحسب الرواتب وفق ريت العامل الداخلي، وتصدر الفواتير وفق ريت الفوترة المعتمد لكل عقد —
@@ -457,7 +496,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               const [s, e] = monthRange(c.effective_from, c.effective_to, YEAR)
               return (
                 <div key={c.id} className="flex items-center gap-2">
-                  <div className="w-40 text-[10px] font-bold text-slate-600 truncate"><Code>{c.id}</Code></div>
+                  <div className="w-40 text-[10px] font-bold text-slate-600 truncate">{contractLabel(c)}</div>
                   <div dir="ltr" className="flex-1 grid grid-cols-12 gap-1 h-5 bg-slate-50 rounded p-0.5 border border-slate-200">
                     <div
                       dir="rtl"
@@ -507,7 +546,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   {overlappingContractId && (
                     <div className="flex items-center gap-1.5">
                       <span>العقد المتداخل:</span>
-                      <Code className="font-bold">{overlappingContractId}</Code>
+                      <span className="font-bold">{contractLabel(rows.find((candidate) => candidate.id === overlappingContractId))}</span>
                     </div>
                   )}
                 </div>
@@ -515,14 +554,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-              <Field label="الموقع (معرّف الموقع)" required hint="معرّف الموقع كما يرسله الخادم — يصل منتقي الدليل مع شاشة A-2">
-                <Input value={addForm.site_id} onChange={(e) => setAddForm({ ...addForm, site_id: e.target.value })} dir="ltr" className="text-left" />
+              <Field label="الموقع" required>
+                <SearchSelect value={addForm.site_id} onChange={(site_id) => setAddForm({ ...addForm, site_id, department_id: '' })} options={siteOptions} aria-label="الموقع" emptyLabel="اختر الموقع" />
               </Field>
-              <Field label="القسم (معرّف القسم)">
-                <Input value={addForm.department_id} onChange={(e) => setAddForm({ ...addForm, department_id: e.target.value })} dir="ltr" className="text-left" />
+              <Field label="القسم">
+                <SearchSelect value={addForm.department_id} onChange={(department_id) => setAddForm({ ...addForm, department_id })} options={departmentOptions} aria-label="القسم" emptyLabel="اختر القسم" />
               </Field>
-              <Field label="المسمى الوظيفي (المعرّف)" required>
-                <Input value={addForm.job_title_id} onChange={(e) => setAddForm({ ...addForm, job_title_id: e.target.value })} dir="ltr" className="text-left" />
+              <Field label="المسمى الوظيفي" required>
+                <SearchSelect value={addForm.job_title_id} onChange={(job_title_id) => setAddForm({ ...addForm, job_title_id })} options={jobTitleOptions} aria-label="المسمى الوظيفي" emptyLabel="اختر المسمى" />
               </Field>
             </div>
 
@@ -535,7 +574,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   </Select>
                 </Field>
                 <Field
-                  label={`ريت أجر الموظف (JOD/${PAY_RATE_KIND_AR[RATE_KIND_OF[addForm.attendance_type] ?? 'hourly']})`}
+                  label={`ريت أجر الموظف (JOD/${PAY_RATE_KIND_AR[RATE_KIND_OF[addForm.attendance_type] ?? 'hourly'] ?? '—'})`}
                   required
                   hint="نصّ عشري كما يخزّنه العمود — لا يُحوَّل إلى رقم في المتصفح"
                 >
@@ -571,7 +610,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {addDateInvalid && (
                   <span id={ADD_DATE_ERROR_ID} className="block text-[10px] text-red-600 mt-0.5">
                     {messageOf(createContract.error)}
-                    {overlappingContractId ? ` — ${overlappingContractId}` : ''}
+                    {overlappingContractId ? ` — ${contractLabel(rows.find((candidate) => candidate.id === overlappingContractId))}` : ''}
                   </span>
                 )}
               </Field>
@@ -607,7 +646,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={!!amendForm}
         onClose={() => setAmendForm(null)}
-        title={amendForm ? `تعديل العقد ${amendForm.contract.id}` : 'تعديل العقد'}
+        title={amendForm ? `تعديل العقد: ${contractLabel(amendForm.contract)}` : 'تعديل العقد'}
         icon={<Edit3 className="w-4 h-4 text-blue-400" />}
         refId="FR-EMP-6 / DD-9"
         footer={
@@ -699,7 +738,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={!!closeForm}
         onClose={() => setCloseForm(null)}
-        title={closeForm ? `إنهاء العقد ${closeForm.contract.id}` : 'إنهاء العقد'}
+        title={closeForm ? `إنهاء العقد: ${contractLabel(closeForm.contract)}` : 'إنهاء العقد'}
         icon={<Ban className="w-4 h-4 text-red-400" />}
         refId="PD-39 / INV-10"
         footer={
@@ -733,7 +772,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <Select value={closeForm.reason_code_id} onChange={(e) => setCloseForm({ ...closeForm, reason_code_id: e.target.value })}>
                   <option value="">— اختر سبباً —</option>
                   {(reasonCodes.data?.rows ?? []).map((r) => (
-                    <option key={r.id} value={r.id}>{r.code} — {r.name_ar}</option>
+                    <option key={r.id} value={r.id}>{r.name_ar} — {r.code}</option>
                   ))}
                 </Select>
               </Field>

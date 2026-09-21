@@ -9,6 +9,7 @@ import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import type { PeriodMatrixQuery } from '../index.js'
 import { daysLate, monthRange, QueueSlaResolver } from './support.js'
+import { queueItemSubject } from '../../../operations/attendance/queues/subject-label.js'
 
 /**
  * P5-T15 — `PeriodMatrixQuery` (spec §4 `GET /payroll/periods?site=&from=&to=`, P-1).
@@ -85,19 +86,32 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
         period: string
         kind: QueueKind
         site_id: string | null
-        count: string
+        subject_ref: Record<string, unknown> | null
+        person_name_ar: string | null
+        job_no: string | null
+        department_name_ar: string | null
+        entry_date_label: string | null
       }>(
-        `SELECT department_id, trim(period) AS period, kind, site_id, count(*)::text AS count
-           FROM review_queue_item
-          WHERE status <> 'resolved'
-            AND department_id = ANY($1::text[])
-            AND period = ANY($2::text[])
-          GROUP BY department_id, period, kind, site_id`,
+        `SELECT rqi.department_id, trim(rqi.period) AS period, rqi.kind, rqi.site_id,
+                rqi.subject_ref, person.name_ar AS person_name_ar,
+                person.master_job_number AS job_no,
+                department.name_ar AS department_name_ar,
+                CASE
+                  WHEN COALESCE(rqi.subject_ref->>'entry_date', rqi.subject_ref->>'date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
+                  THEN to_char(COALESCE(rqi.subject_ref->>'entry_date', rqi.subject_ref->>'date')::date, 'DD/MM/YYYY')
+                  ELSE NULL
+                END AS entry_date_label
+           FROM review_queue_item rqi
+           LEFT JOIN person ON person.id = rqi.person_id
+           LEFT JOIN department ON department.id = rqi.department_id
+          WHERE rqi.status <> 'resolved'
+            AND rqi.department_id = ANY($1::text[])
+            AND rqi.period = ANY($2::text[])`,
         [departmentIds, months],
       )
 
       const sla = code ? new QueueSlaResolver(code) : null
-      const blocking = new Map<string, { owner: string; count: number }>()
+      const blocking = new Map<string, { owner: string; count: number; subject: string | null }>()
       for (const item of openItems) {
         const key = `${item.department_id}|${item.period}|${item.kind}`
         const resolved = sla ? await sla.for(item.kind, item.site_id) : null
@@ -106,7 +120,21 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
         if (resolved && resolved.blocks_close === false) continue
         const owner = resolved?.escalates_to_role ?? 'department_head'
         const held = blocking.get(key)
-        blocking.set(key, { owner: held?.owner ?? owner, count: (held?.count ?? 0) + Number(item.count) })
+        blocking.set(key, {
+          owner: held?.owner ?? owner,
+          subject: held?.subject ?? queueItemSubject(item),
+          count: (held?.count ?? 0) + 1,
+        })
+      }
+
+      const ownerRoles = [...new Set([...blocking.values()].map((entry) => entry.owner))]
+      const roleNames = new Map<string, string>()
+      if (ownerRoles.length > 0) {
+        const { rows } = await appPool().query<{ code: string; name_ar: string }>(
+          'SELECT code, name_ar FROM role WHERE code = ANY($1::text[])',
+          [ownerRoles],
+        )
+        for (const row of rows) roleNames.set(row.code, row.name_ar)
       }
 
       const rows: PayrollPeriodRow[] = []
@@ -121,7 +149,16 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
             .filter((key) => key.startsWith(`${departmentId}|${month}|`))
             .map((key) => key.split('|')[2] as QueueKind)) {
             const entry = blocking.get(`${departmentId}|${month}|${kind}`)
-            if (entry) blockingRows.push({ kind, owner_role: entry.owner, count: entry.count })
+            if (entry) {
+              blockingRows.push({
+                kind,
+                owner_role: entry.owner,
+                owner_role_name_ar: roleNames.get(entry.owner) ?? null,
+                // One item can be named; a group of them is its count, not its first member.
+                subject: entry.count === 1 ? entry.subject : null,
+                count: entry.count,
+              })
+            }
           }
           rows.push({
             accounting_period_id: period?.id ?? null,

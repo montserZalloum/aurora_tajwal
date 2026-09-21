@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { id, moneyString } from '../common.js'
+import { dateString, id, moneyString, nameAr } from '../common.js'
 import { diffReason, payslipLineType } from './enums.js'
 
 /**
@@ -30,6 +30,12 @@ export type DiffReasonRef = z.infer<typeof diffReasonRefSchema>
 export const payrollRunDiffRowSchema = z.strictObject({
   person_id: id,
   employment_contract_id: id,
+  person_name_ar: nameAr.nullable().optional(),
+  master_job_number: z.string().nullable().optional(),
+  job_title_ar: nameAr.nullable().optional(),
+  site_name_ar: nameAr.nullable().optional(),
+  department_name_ar: nameAr.nullable().optional(),
+  start_date: dateString.nullable().optional(),
   line_type: payslipLineType,
   before: moneyString.nullable(),
   after: moneyString.nullable(),

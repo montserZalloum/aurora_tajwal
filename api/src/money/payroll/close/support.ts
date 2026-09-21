@@ -11,6 +11,7 @@ import type { Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { today } from '../../../platform/time.js'
 import { resolveQueueSlaForEntity } from '../../../operations/attendance/index.js'
+import { queueItemSubject } from '../../../operations/attendance/queues/subject-label.js'
 
 /**
  * P5-T15 — the shared machinery of the close (`accounting_period` is T15's; spec §1.1,
@@ -60,6 +61,8 @@ export type PeriodRow = {
 export type BlockingItem = {
   kind: QueueKind
   owner_role: string
+  owner_role_name_ar: string | null
+  subject: string | null
   queue_item_id: string
 }
 
@@ -190,10 +193,27 @@ export async function collectBlockers(
     kind: QueueKind
     site_id: string | null
     owner_role_code: string | null
+    subject_ref: Record<string, unknown> | null
+    period: string | null
+    person_name_ar: string | null
+    job_no: string | null
+    department_name_ar: string | null
+    entry_date_label: string | null
   }>(
-    `SELECT rqi.id, rqi.kind, rqi.site_id, r.code AS owner_role_code
+    `SELECT rqi.id, rqi.kind, rqi.site_id, r.code AS owner_role_code,
+            rqi.subject_ref, rqi.period,
+            person.name_ar AS person_name_ar,
+            person.master_job_number AS job_no,
+            department.name_ar AS department_name_ar,
+            CASE
+              WHEN COALESCE(rqi.subject_ref->>'entry_date', rqi.subject_ref->>'date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
+              THEN to_char(COALESCE(rqi.subject_ref->>'entry_date', rqi.subject_ref->>'date')::date, 'DD/MM/YYYY')
+              ELSE NULL
+            END AS entry_date_label
        FROM review_queue_item rqi
        LEFT JOIN role r ON r.id = rqi.escalates_to_role_id
+       LEFT JOIN person ON person.id = rqi.person_id
+       LEFT JOIN department ON department.id = rqi.department_id
       WHERE rqi.status <> 'resolved'
         AND rqi.legal_entity_id = $1
         AND rqi.department_id = $2
@@ -210,6 +230,8 @@ export async function collectBlockers(
     items.push({
       kind: item.kind,
       owner_role: item.owner_role_code ?? resolved.escalates_to_role,
+      owner_role_name_ar: null,
+      subject: queueItemSubject(item),
       queue_item_id: item.id,
     })
     seen.add(item.id)
@@ -228,10 +250,18 @@ export async function collectBlockers(
       person_id: string
       halt_reason: string
       site_id: string | null
+      person_name_ar: string | null
+      job_no: string | null
+      department_name_ar: string | null
     }>(
-      `SELECT p.id, p.person_id, p.halt_reason, ec.site_id
+      `SELECT p.id, p.person_id, p.halt_reason, ec.site_id,
+              halted_person.name_ar AS person_name_ar,
+              halted_person.master_job_number AS job_no,
+              halted_department.name_ar AS department_name_ar
          FROM payslip p
          JOIN employment_contract ec ON ec.id = p.employment_contract_id
+         LEFT JOIN person halted_person ON halted_person.id = p.person_id
+         LEFT JOIN department halted_department ON halted_department.id = ec.department_id
         WHERE p.payroll_run_id = $1 AND p.status = 'halted'`,
       [latest.id],
     )
@@ -248,12 +278,31 @@ export async function collectBlockers(
       items.push({
         kind,
         owner_role: resolved.escalates_to_role,
+        owner_role_name_ar: null,
+        subject: queueItemSubject({
+          period: period.year_month,
+          person_name_ar: slip.person_name_ar,
+          job_no: slip.job_no,
+          department_name_ar: slip.department_name_ar,
+        }),
         queue_item_id: queueItemId,
       })
       seen.add(queueItemId)
     }
   }
 
+  const ownerRoles = [...new Set(items.map((item) => item.owner_role))]
+  const roleNames = new Map<string, string>()
+  if (ownerRoles.length > 0) {
+    const { rows } = await tx.query<{ code: string; name_ar: string }>(
+      'SELECT code, name_ar FROM role WHERE code = ANY($1::text[])',
+      [ownerRoles],
+    )
+    for (const row of rows) roleNames.set(row.code, row.name_ar)
+  }
+  for (const item of items) {
+    item.owner_role_name_ar = item.owner_role_name_ar ?? roleNames.get(item.owner_role) ?? null
+  }
   return items
 }
 

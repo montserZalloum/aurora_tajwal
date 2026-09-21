@@ -109,6 +109,11 @@ function payslip(id: string, contract: string, primary: boolean, gross: string, 
     status: 'computed',
     halt_reason: null,
     period_ref: PERIOD,
+    person_name_ar: PERSON_NAME,
+    master_job_number: JOB_NO,
+    job_title_ar: 'مهندس مشروع',
+    site_name_ar: 'موقع الشمال',
+    department_name_ar: 'قسم التشغيل',
   }
 }
 
@@ -228,6 +233,8 @@ const OVERRIDE_APPLIED = '210.0000'
 const OVERRIDE_EFFECT = '5.5492'
 const PROPOSER = 'payroll-accountant-1'
 const APPROVER = 'finance-approver-1'
+const PROPOSER_NAME = 'محاسب الرواتب'
+const APPROVER_NAME = 'مدير المالية'
 
 function overrideRow(over: Partial<PayrollOverrideRow> = {}): PayrollOverrideRow {
   return {
@@ -236,6 +243,8 @@ function overrideRow(over: Partial<PayrollOverrideRow> = {}): PayrollOverrideRow
     status: 'proposed',
     proposed_by: PROPOSER,
     approved_by: null,
+    proposed_by_display_name: PROPOSER_NAME,
+    approved_by_display_name: null,
     applied_value: OVERRIDE_APPLIED,
     money_effect: OVERRIDE_EFFECT,
     ...over,
@@ -436,19 +445,18 @@ describe('P-4 reads the assembled slip and deletes its demo data', () => {
     mount()
     await awaitAssembled()
 
-    // PD-423: the assembled response carries the contract ID only (no department/site
-    // name), so the tab names the contract attendance type and the id's last 6
-    // characters — the full 26-character digest is not printed at the clerk.
+    // The tab uses the projected contract context; the full opaque digest is not printed.
     await waitFor(() =>
       expect(
         document.body.textContent,
-        'the sibling slip\'s short contract id is not on screen',
-      ).toContain(SIBLING_CONTRACT.slice(-6)),
+        'the sibling slip\'s projected contract context is not on screen',
+      ).toContain('مهندس مشروع · موقع الشمال · قسم التشغيل'),
     )
     expect(
       document.body.textContent,
       'the tab still prints the full 26-character contract id',
     ).not.toContain(SIBLING_CONTRACT)
+    expect(document.body.textContent).not.toContain(SIBLING_CONTRACT.slice(-6))
     expect(
       document.body.textContent,
       'the tab does not name the contract attendance type',
@@ -664,7 +672,8 @@ describe('P-4 lists a line\'s overrides and acts on them (PD-425)', () => {
     expect(url.searchParams.get('subject'), 'the list names no subject').toContain(PRIMARY_BASIC.id)
 
     await waitFor(() => expect(screen.getAllByText(/التجاوزات/).length).toBeGreaterThan(0))
-    expect(screen.getAllByText(PROPOSER).length, 'the proposer is absent from the strip').toBeGreaterThan(0)
+    expect(screen.getAllByText(PROPOSER_NAME).length, 'the proposer name is absent from the strip').toBeGreaterThan(0)
+    expect(screen.queryByText(PROPOSER)).toBeNull()
     expect(screen.getAllByText(OVERRIDE_APPLIED).length, 'the applied value is absent from the strip').toBeGreaterThan(0)
     expect(screen.getAllByText(OVERRIDE_EFFECT).length, 'the money effect is absent from the strip').toBeGreaterThan(0)
   })
@@ -693,7 +702,7 @@ describe('P-4 lists a line\'s overrides and acts on them (PD-425)', () => {
 
   it('applies an approved override with POST /overrides/{id}/apply and the minted Idempotency-Key', async () => {
     serveP4()
-    serveLineOverrides(PRIMARY_BASIC.id, [overrideRow({ status: 'approved', approved_by: APPROVER })])
+    serveLineOverrides(PRIMARY_BASIC.id, [overrideRow({ status: 'approved', approved_by: APPROVER, approved_by_display_name: APPROVER_NAME })])
     serve('POST', /^\/api\/overrides\/[^/]+\/apply$/, { body: { id: OVERRIDE_ID } })
     mount()
     await awaitAssembled()
@@ -741,7 +750,7 @@ describe('P-4 lists a line\'s overrides and acts on them (PD-425)', () => {
 
   it('shows the 409 PeriodClosed envelope verbatim when apply follows the close', async () => {
     serveP4()
-    serveLineOverrides(PRIMARY_BASIC.id, [overrideRow({ status: 'approved', approved_by: APPROVER })])
+    serveLineOverrides(PRIMARY_BASIC.id, [overrideRow({ status: 'approved', approved_by: APPROVER, approved_by_display_name: APPROVER_NAME })])
     serve('POST', /^\/api\/overrides\/[^/]+\/apply$/, { status: 409, body: PERIOD_CLOSED_409 })
     mount()
     await awaitAssembled()

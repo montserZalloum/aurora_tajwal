@@ -103,7 +103,6 @@ export function PasteConfirmModal({
   const diffCols: Col<PasteDiffRow>[] = [
     { key: 'name', header: 'الاسم', render: (r) => <span className="font-semibold text-slate-700">{r.person_name_ar}</span> },
     { key: 'jobNo', header: 'الرقم', render: (r) => (r.job_no === null ? <span className="text-slate-300">—</span> : <Code>{r.job_no}</Code>) },
-    { key: 'contract', header: 'العقد', render: (r) => <Code className="text-[10px]">{r.employment_contract_id}</Code> },
     { key: 'day', header: 'اليوم', width: '46px', align: 'center', render: (r) => <span className="num font-bold">{r.day}</span> },
     { key: 'date', header: 'التاريخ', render: (r) => <span className="num text-[10px] text-slate-500">{fmtDate(r.date)}</span> },
     {
@@ -120,6 +119,10 @@ export function PasteConfirmModal({
 
   /** The diff is multi-contract — the dialog says how many, never one borrowed name. */
   const pasteContractCount = new Set(preview.rows.map((r) => r.employment_contract_id)).size
+  const anchorRow = preview.rows.find((r) => r.employment_contract_id === preview.anchor.employment_contract_id)
+  const anchorSummary = anchorRow
+    ? [anchorRow.person_name_ar, anchorRow.job_no ? `#${anchorRow.job_no}` : null].filter(Boolean).join(' · ')
+    : 'العقد المرجعي'
   /** §2.8: a hint only — the server is the authority and refuses (422) with no note on a
    *  discretionary row; the button is never blocked client-side on this (P3-T38). */
   const pasteNoteRequired = preview.rows.some((r) => r.note === PASTE_DISCRETION_NOTE)
@@ -149,7 +152,7 @@ export function PasteConfirmModal({
         كل خلية من الكتلة الملصقة تُطابَق بالموضع (اليوم) مع القيمة الحالية وتُتحقق فردياً في الخادم قبل عرضها هنا؛ التأكيد يطبّق فقط صفوف «تغيير» — الخلايا المقفلة وغير الصالحة تُستبعد تلقائياً.
       </Callout>
       <div className="text-[11px] text-slate-600">
-        يشمل <span className="num font-bold">{pasteContractCount}</span> عقداً — العقد المرجع: <Code>{preview.anchor.employment_contract_id}</Code> · كتلة تبدأ من يوم{' '}
+        يشمل <span className="num font-bold">{pasteContractCount}</span> عقداً — العقد المرجع: <span className="font-semibold text-slate-700">{anchorSummary}</span> · كتلة تبدأ من يوم{' '}
         <span className="num font-bold">{preview.anchor.day}</span> — <span className="num">{preview.total_row_count}</span> خلية
         {preview.out_of_range_cell_count > 0 && <> · <span className="num">{preview.out_of_range_cell_count}</span> خلية خارج النطاق</>}
         {' · '}صالح حتى <span className="num">{fmtDateTime(preview.expires_at)}</span>
@@ -159,7 +162,7 @@ export function PasteConfirmModal({
       ) : (
         <Field label="رمز السبب — إلزامي عند التطبيق (§2.8)">
           <Select value={pasteReason || reasonRows[0]?.id || ''} onChange={(e) => setPasteReason(e.target.value)}>
-            {reasonRows.map((rc) => <option key={rc.id} value={rc.id}>{rc.code} — {rc.name_ar}</option>)}
+            {reasonRows.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar} — {rc.code}</option>)}
           </Select>
         </Field>
       )}

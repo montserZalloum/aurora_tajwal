@@ -12,12 +12,18 @@ import type { RowIdSource } from './row-ids.js'
 /** P2-T10 owns this file: the flip preview, the confirm and the transition-day rules. */
 
 const FLIP_EVENT_COLUMNS = `
-  id, legal_entity_id, actor_id, authorised_role, decided_at::text AS decided_at,
-  effective_from::text AS effective_from, scope_kind, scope_ref, new_pattern_id,
-  transition_day_rule_applied, reason, to_char(cutover_moment, 'HH24:MI') AS cutover_moment,
-  preview_report, affected_contract_ids, compensation_allowance_rule_id,
-  created_at::text AS created_at
+  f.id, f.legal_entity_id, f.actor_id, f.authorised_role,
+  authorised_role_ref.name_ar AS authorised_role_name_ar,
+  f.decided_at::text AS decided_at, f.effective_from::text AS effective_from,
+  f.scope_kind, f.scope_ref, f.new_pattern_id,
+  f.preview_report->>'scope_name_ar' AS scope_name_ar,
+  f.preview_report->>'new_pattern_name_ar' AS new_pattern_name_ar,
+  f.transition_day_rule_applied, f.reason, to_char(f.cutover_moment, 'HH24:MI') AS cutover_moment,
+  f.preview_report, f.affected_contract_ids, f.compensation_allowance_rule_id,
+  f.created_at::text AS created_at
 `
+const FLIP_EVENT_FROM =
+  'FROM flip_event f LEFT JOIN role authorised_role_ref ON authorised_role_ref.code = f.authorised_role'
 
 const SCOPE_COLUMNS = { legal_entity: 'legal_entity_id' } as const
 
@@ -78,7 +84,7 @@ export function createFlipService(overrides?: { ids?: RowIdSource; asOf?: string
       }
 
       const base = {
-        text: `SELECT ${FLIP_EVENT_COLUMNS} FROM flip_event${
+        text: `SELECT ${FLIP_EVENT_COLUMNS} ${FLIP_EVENT_FROM}${
           clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : ''
         }`,
         values,
@@ -92,7 +98,7 @@ export function createFlipService(overrides?: { ids?: RowIdSource; asOf?: string
     },
 
     async get(id: string, ctx: ScopeContext): Promise<FlipEventRow> {
-      const base = { text: `SELECT ${FLIP_EVENT_COLUMNS} FROM flip_event WHERE id = $1`, values: [id] }
+      const base = { text: `SELECT ${FLIP_EVENT_COLUMNS} ${FLIP_EVENT_FROM} WHERE f.id = $1`, values: [id] }
       const scopedQuery = scoped(base, ctx, SCOPE_COLUMNS)
       const { rows } = await appPool().query<FlipEventRow>(scopedQuery.text, scopedQuery.values)
       const row = rows[0]

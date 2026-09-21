@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AlertTriangle, Pencil, XCircle } from 'lucide-react'
 import { Callout } from '../../../ui/Card'
 import { Badge } from '../../../ui/Badge'
-import { Num, Code } from '../../../ui/Num'
+import { Num } from '../../../ui/Num'
 import { Button } from '../../../ui/Button'
 import { Modal } from '../../../ui/Modal'
 import { Field, Input, Textarea, Select } from '../../../ui/Field'
@@ -82,12 +82,12 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
           <div className="flex items-center gap-1.5 text-[11px] min-w-0 flex-wrap">
             <Badge tone={OVERRIDE_STATUS_TONE[row.status]}>{OVERRIDE_STATUS_LABEL[row.status]}</Badge>
             <span className="text-slate-500">المقترح</span>
-            <Code className="text-[10px] text-slate-600">{row.proposed_by}</Code>
+            <span className="text-[10px] text-slate-600">{row.proposed_by_display_name ?? '—'}</span>
             {row.approved_by && (
               <>
                 <span className="text-slate-300">·</span>
                 <span className="text-slate-500">المعتمد</span>
-                <Code className="text-[10px] text-slate-600">{row.approved_by}</Code>
+                <span className="text-[10px] text-slate-600">{row.approved_by_display_name ?? '—'}</span>
               </>
             )}
             <span className="text-slate-300">·</span>
@@ -192,7 +192,7 @@ function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose:
       <p className="text-[11px] text-slate-500">
         الإلغاء كتابة عكسية في سجل الاستثناءات، ويلزمه رمز سبب (§2.18).
       </p>
-      <Field label="سبب الإلغاء" required refId="reason_code_id">
+      <Field label="سبب الإلغاء" required>
         <Select value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
           <option value="">اختر السبب…</option>
           {(reasonCodes.data?.rows ?? []).map((r) => (
@@ -203,7 +203,7 @@ function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose:
       {reasonCodes.isError && (
         <p className="text-[10px] text-red-600">{reasonCodes.error.messageAr || reasonCodes.error.messageEn}</p>
       )}
-      <Field label="ملاحظة" refId="note">
+            <Field label="ملاحظة">
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" />
       </Field>
       {voidOverride.error && (
@@ -272,7 +272,7 @@ export function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClos
         </div>
       </div>
 
-      <Field label="القيمة المطبَّقة" required refId="applied_value">
+          <Field label="القيمة المطبَّقة" required>
         <Input
           numeric
           value={appliedValue}
@@ -304,7 +304,7 @@ export function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClos
         )}
       </div>
 
-      <Field label="سبب التجاوز" required refId="reason_code_id">
+          <Field label="سبب التجاوز" required>
         <Select value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
           <option value="">اختر السبب…</option>
           {(reasonCodes.data?.rows ?? []).map((r) => (
@@ -316,7 +316,7 @@ export function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClos
         <p className="text-[10px] text-red-600">{reasonCodes.error.messageAr || reasonCodes.error.messageEn}</p>
       )}
 
-      <Field label="ملاحظة" refId="note">
+              <Field label="ملاحظة">
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" />
       </Field>
 

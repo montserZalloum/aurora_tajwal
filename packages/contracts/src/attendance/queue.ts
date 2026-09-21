@@ -303,6 +303,8 @@ export type ReviewQueueItemRow = {
   severity: QueueSeverity
 
   subject_ref: SubjectRef
+  /** Human summary of the subject, composed from the projected person, date and department. */
+  subject?: string
   /** `md5(subject_ref::text)`, generated and stored. On the wire because the duplicate-item
    *  error and the gate test both name it: «one open item per subject» is unarguable when
    *  the digest is printable. */
@@ -415,6 +417,16 @@ export type ResolutionRef = {
   /** `authorisation_attached`: the `overtime_authorization` that now covers the hours. */
   overtime_authorization_id?: string
 }
+
+/** Arabic labels for the technical reference fields shown when a resolution needs one. */
+export const RESOLUTION_REF_FIELD_LABEL_AR = {
+  punch_pair_id: 'معرّف الاقتران',
+  person_identifier_id: 'معرّف ربط البطاقة',
+  employment_contract_id: 'معرّف عقد العمل',
+  attendance_adjustment_id: 'معرّف تعديل الدوام',
+  candidate_key: 'مرجع المرشّح',
+  overtime_authorization_id: 'معرّف تفويض العمل الإضافي',
+} as const satisfies Record<keyof ResolutionRef, string>
 
 /**
  * Which `ResolutionRef` key each resolution MUST carry, or `null` when the resolution is a

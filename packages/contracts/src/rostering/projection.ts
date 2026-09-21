@@ -47,6 +47,7 @@ export type BreakdownEntry = {
   date: string
   source: 'override' | 'segment' | 'none'
   pattern_code: string | null
+  pattern_name_ar?: string | null
   day_kind: DayKind | null
   /** What the day contributed to المطلوب — 0 on a public holiday, by design. */
   required_seconds: number

@@ -9,8 +9,8 @@ import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
 import { BILLING_LINES, type BillingLine, CLIENTS, SITES, HOUR_CLASSES } from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
 
-const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? id
-const siteName = (id: string) => SITES.find((s) => s.id === id)?.name ?? id
+const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? '—'
+const siteName = (id: string) => SITES.find((s) => s.id === id)?.name ?? '—'
 const hourClassTone = (label: string) => HOUR_CLASSES.find((h) => h.label === label)?.tone ?? 'slate'
 
 /** §4.5 / G1 — the same input hours, resolved down two independent price paths. */

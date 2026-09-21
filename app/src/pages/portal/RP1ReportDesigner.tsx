@@ -12,7 +12,7 @@ import { Button, IconButton } from '../../ui/Button'
 import { Field, Input, Checkbox } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { Tabs, Segmented } from '../../ui/Tabs'
-import { EMPLOYEES, PAYSLIPS, BILLING_LINES, ASSIGNMENTS, siteById, clientById } from '@tajwal/seed-data'
+import { EMPLOYEES, PAYSLIPS, BILLING_LINES, ASSIGNMENTS, PATTERNS, siteById, clientById } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import { useFlash } from '../../lib/use-flash'
@@ -120,7 +120,38 @@ const FIELDS: SemanticField[] = [
 ]
 
 const fieldById = (id: string): SemanticField => FIELDS.find((f) => f.id === id) ?? FIELDS[0]
-const enumOptions = (id: string) => Array.from(new Set(REPORT_ROWS.map((r) => String(r[id as keyof ReportRow])))).sort()
+
+type FieldFormatter = {
+  labels: Readonly<Record<string, string>>
+  format: (value: unknown) => string
+}
+
+function labelsFromRows(id: keyof ReportRow): Record<string, string> {
+  return Object.fromEntries(Array.from(new Set(REPORT_ROWS.map((row) => String(row[id])))).map((value) => [value, value]))
+}
+
+function formatterFromLabels(labels: Readonly<Record<string, string>>): FieldFormatter {
+  return { labels, format: (value) => labels[String(value)] ?? '—' }
+}
+
+const fieldFormatters: Partial<Record<keyof ReportRow, FieldFormatter>> = {
+  nationality: formatterFromLabels(labelsFromRows('nationality')),
+  gender: formatterFromLabels({ ذكر: 'ذكر', أنثى: 'أنثى' }),
+  employeeStatus: formatterFromLabels({ نشط: 'نشط', 'تحت التجربة': 'تحت التجربة', موقوف: 'موقوف', مؤرشف: 'مؤرشف' }),
+  site: formatterFromLabels(labelsFromRows('site')),
+  client: formatterFromLabels(labelsFromRows('client')),
+  department: formatterFromLabels(labelsFromRows('department')),
+  jobTitle: formatterFromLabels(labelsFromRows('jobTitle')),
+  grade: formatterFromLabels(labelsFromRows('grade')),
+  attendanceType: formatterFromLabels(labelsFromRows('attendanceType')),
+  payslipStatus: formatterFromLabels({ مسوّدة: 'مسوّدة', محتسَبة: 'محتسَبة', معتمدة: 'معتمدة', مصروفة: 'مصروفة', محجوبة: 'محجوبة' }),
+  patternCode: formatterFromLabels({
+    ...Object.fromEntries(PATTERNS.map((pattern) => [pattern.code, pattern.name])),
+    '—': '—',
+  }),
+}
+
+const enumOptions = (id: string) => Object.keys(fieldFormatters[id as keyof ReportRow]?.labels ?? {}).sort()
 
 // ── Layer-1 filter idiom — field · operator · value, AND/OR groups (§4.1) ──
 
@@ -192,21 +223,24 @@ const SEED_TEMPLATES: SavedTemplate[] = [
 
 const DEFAULT_COLUMNS = ['jobNo', 'name', 'site', 'department', 'net']
 
-/** Date fields render via fmtDate at the call site; this covers num/bool/text/enum. */
+/** Field-specific formatters keep report enum options and rendered cells on the same labels. */
 function renderCell(row: ReportRow, f: SemanticField) {
   const raw = row[f.id]
   if (f.type === 'num') return <Num value={Number(raw)} kind={f.numKind ?? 'num'} />
   if (f.type === 'bool') return <Badge tone={raw ? 'emerald' : 'slate'}>{raw ? 'نعم' : 'لا'}</Badge>
+  if (f.type === 'date') return fmtDate(String(raw))
+  if (f.type === 'enum') return fieldFormatters[f.id]?.format(raw) ?? '—'
   return String(raw)
 }
 
 function renderValueInput(f: SemanticField, value: string, onChange: (v: string) => void) {
   if (f.type === 'bool') return null
   if (f.type === 'enum') {
+    const formatter = fieldFormatters[f.id]
     return (
       <select value={value} onChange={(e) => onChange(e.target.value)} className="text-[10px] bg-slate-50 border border-slate-200 rounded px-1 py-0.5 min-w-[90px]">
         <option value="">اختر…</option>
-        {enumOptions(f.id).map((o) => <option key={o} value={o}>{o}</option>)}
+        {enumOptions(f.id).map((o) => <option key={o} value={o}>{formatter?.labels[o] ?? '—'}</option>)}
       </select>
     )
   }

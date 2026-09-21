@@ -1,4 +1,9 @@
-import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
+import {
+  AUDIT_ACTION_LABEL_AR,
+  auditEntityLabelAr,
+  DOMAIN_ERROR_CODES,
+  DomainError,
+} from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
@@ -45,6 +50,8 @@ export type AuditEvent = {
   id: string
   at: string
   actorId: string | null
+  /** Expose the actor's display name beside the immutable actor id in the audit read model. */
+  actorDisplayName?: string | null
   actorRole: string | null
   realm: 'staff' | 'external' | null
   entityType: string
@@ -151,6 +158,7 @@ type AuditRow = {
   id: string
   at: Date | string
   actor_id: string | null
+  actor_display_name: string | null
   actor_role: string | null
   realm: 'staff' | 'external' | null
   entity_type: string
@@ -170,6 +178,7 @@ function mapAuditRow(row: AuditRow): AuditEvent {
     id: row.id,
     at: row.at instanceof Date ? row.at.toISOString() : String(row.at),
     actorId: row.actor_id,
+    actorDisplayName: row.actor_display_name,
     actorRole: row.actor_role,
     realm: row.realm,
     entityType: row.entity_type,
@@ -278,7 +287,9 @@ export function createAuditWriter(): AuditWriter {
             throw new DomainError({
               code: DOMAIN_ERROR_CODES.ReasonRequired,
               status: 422,
-              messageAr: `السبب مطلوب لإجراء حساس: ${event.entityType}.${event.action}`,
+              messageAr:
+                `السبب مطلوب لإجراء حساس: ${auditEntityLabelAr(event.entityType)} — ` +
+                `${AUDIT_ACTION_LABEL_AR[event.action]}`,
               messageEn:
                 `reason is required for the sensitive action ${event.entityType}.${event.action} ` +
                 '(BR-16) — nothing was recorded',
@@ -342,11 +353,13 @@ export function createAuditWriter(): AuditWriter {
       const [{ rows: countRows }, { rows }] = await Promise.all([
         pool.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM audit_event ${where}`, values),
         pool.query<AuditRow>(
-          `SELECT id, at, actor_id, actor_role, realm, entity_type, entity_id, action,
-                  before, after, reason, reason_code_id, host(ip) AS ip, station, request_id
-             FROM audit_event
+          `SELECT a.id, a.at, a.actor_id, a.actor_role, a.realm, a.entity_type, a.entity_id, a.action,
+                  a.before, a.after, a.reason, a.reason_code_id, host(a.ip) AS ip, a.station, a.request_id,
+                  actor.display_name AS actor_display_name
+             FROM audit_event a
+             LEFT JOIN user_account actor ON actor.id = a.actor_id
              ${where}
-            ORDER BY at DESC, id DESC
+            ORDER BY a.at DESC, a.id DESC
             LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
           [...values, limit, offset],
         ),

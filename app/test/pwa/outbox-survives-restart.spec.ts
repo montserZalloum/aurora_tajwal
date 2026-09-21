@@ -472,7 +472,7 @@ describe('a rejected fetch leaves every row in place, marks the attempt on the r
     expect(await listOutbox()).toHaveLength(1)
   })
 
-  it('a non-2xx envelope is the same: nothing cleared, the row keeps the server\'s code as its last_error', async () => {
+  it('a non-2xx envelope is the same: nothing cleared, the row keeps the server\'s Arabic message as its last_error', async () => {
     await enqueueCommands([manualEntry()])
     answer = () =>
       json(
@@ -485,7 +485,8 @@ describe('a rejected fetch leaves every row in place, marks the attempt on the r
     expect(outcome.failed).toBe(true)
     const rows = await listOutbox()
     expect(rows).toHaveLength(1)
-    expect(rows[0]!.last_error).toContain('PermissionDenied')
+    expect(rows[0]!.last_error).toBe('غير مصرّح')
+    expect(rows[0]!.last_error).not.toContain('PermissionDenied')
   })
 })
 

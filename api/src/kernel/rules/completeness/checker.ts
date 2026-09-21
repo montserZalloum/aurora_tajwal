@@ -31,12 +31,13 @@ import { ambiguousRow, gapRow, missingDefaultRow } from './messages.js'
  * `loadCandidates()` (which only ever looks at the currently ACTIVE set).
  */
 
-type SetRow = { id: string; version_hash: string | null }
+type SetRow = { id: string; legal_entity_id: string; version_hash: string | null }
 
 async function loadSet(tx: Tx, ruleSetId: string): Promise<SetRow> {
-  const { rows } = await tx.query<SetRow>('SELECT id, version_hash FROM rule_set WHERE id = $1', [
-    ruleSetId,
-  ])
+  const { rows } = await tx.query<SetRow>(
+    'SELECT id, legal_entity_id, version_hash FROM rule_set WHERE id = $1',
+    [ruleSetId],
+  )
   const row = rows[0]
   if (!row) throw new Error(`rule set ${ruleSetId} does not exist`)
   return row
@@ -134,11 +135,12 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         // `[1, max_days]`, and a `leave_accrual_window` row.
         const { rows: leaveTypeRows } = await tx.query<{
           code: string
+          name_ar: string
           legal_entity_id: string
           tiers: LeaveTierLike[]
           has_window: boolean
         }>(
-          `SELECT lt.code, lt.legal_entity_id,
+          `SELECT lt.code, lt.name_ar, lt.legal_entity_id,
                   COALESCE(
                     jsonb_agg(jsonb_build_object(
                       'from_day', t.from_day, 'to_day', t.to_day,
@@ -150,7 +152,7 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
              LEFT JOIN leave_tier t ON t.leave_type_id = lt.id AND t.archived_at IS NULL
              LEFT JOIN leave_accrual_window w ON w.leave_type_id = lt.id
             WHERE lt.archived_at IS NULL
-            GROUP BY lt.code, lt.legal_entity_id, w.leave_type_id
+            GROUP BY lt.code, lt.name_ar, lt.legal_entity_id, w.leave_type_id
             ORDER BY lt.legal_entity_id, lt.code`,
         )
         rows.push(...leaveTypeFindings(ruleSetId, leaveTypeRows as LeaveTypeCompletenessInput[]))
@@ -159,6 +161,40 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         // correction-policy half stops being vacuous the moment a cohort source
         // projects `commercial_contract` — phase 1's does (spec §2.6).
         rows.push(...vacuousFindings(ruleSetId, cohorts, correctionPolicyResolutions))
+
+        const personIds = [
+          ...new Set(
+            rows.flatMap((row) => (row.cohort.person_id ? [row.cohort.person_id] : [])),
+          ),
+        ]
+        if (personIds.length > 0) {
+          const personNames = new Map<string, string>()
+          for (const personId of personIds) {
+            const sourceName = deps.cohorts.personNameOf?.(personId)
+            if (sourceName) personNames.set(personId, sourceName)
+          }
+          const { rows: people } = await tx.query<{
+            id: string
+            master_job_number: string | null
+            name_ar: string
+          }>(
+            `SELECT id, master_job_number, name_ar
+               FROM person
+              WHERE legal_entity_id = $1
+                AND (id = ANY($2::text[]) OR master_job_number = ANY($2::text[]))`,
+            [set.legal_entity_id, personIds],
+          )
+          for (const person of people) {
+            personNames.set(person.id, person.name_ar)
+            if (person.master_job_number) personNames.set(person.master_job_number, person.name_ar)
+          }
+          for (const row of rows) {
+            if (!row.cohort.person_id) continue
+            row.cohort_names = {
+              person_name_ar: personNames.get(row.cohort.person_id) ?? null,
+            }
+          }
+        }
 
         const errorCount = rows.filter((row) => row.severity === 'error').length
         const warningCount = rows.filter((row) => row.severity === 'warning').length

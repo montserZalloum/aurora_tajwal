@@ -4,6 +4,7 @@ import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
+import { Name } from '../../ui/Name'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Input, Select, Textarea } from '../../ui/Field'
@@ -15,6 +16,7 @@ import {
   useAddTagMembership, useCreateTag, useEndTagMembership, useTagMembers, useTags,
 } from '../../api/tags'
 import type { TagAppliesTo, TagMembershipRow, TagRow } from '../../api/tags'
+import { useDepartmentNames, usePersonNames } from '../../api/name-resolvers'
 
 /**
  * A-16 — the tag catalogue and its dated membership, wired to `kernel/rules/tag.controller.ts`
@@ -40,6 +42,10 @@ const APPLIES_TONE: Record<TagAppliesTo, Tone> = {
 }
 const APPLIES_OPTIONS: TagAppliesTo[] = ['person', 'contract', 'department', 'record']
 
+function subjectKindLabel(kind: string): string {
+  return APPLIES_LABEL[kind as TagAppliesTo] ?? '—'
+}
+
 type AddTagForm = { name: string; appliesTo: TagAppliesTo; description: string }
 const emptyAddTag = (): AddTagForm => ({ name: '', appliesTo: 'person', description: '' })
 
@@ -56,6 +62,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [asOf, setAsOf] = useState(() => todayIso())
   const membersQuery = useTagMembers(effectiveId, asOf)
   const members = useMemo(() => membersQuery.data?.rows ?? [], [membersQuery.data])
+  const personIds = useMemo(
+    () => Array.from(new Set(members.filter((member) => member.subject_kind === 'person').map((member) => member.subject_ref))),
+    [members],
+  )
+  const departmentIds = useMemo(
+    () => Array.from(new Set(members.filter((member) => member.subject_kind === 'department').map((member) => member.subject_ref))),
+    [members],
+  )
+  const personNames = usePersonNames(personIds)
+  const departmentNames = useDepartmentNames(departmentIds)
 
   const createTag = useCreateTag()
   const addMembership = useAddTagMembership(effectiveId)
@@ -130,6 +146,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
   }
 
+  function memberSubjectLabel(member: TagMembershipRow): React.ReactNode {
+    switch (member.subject_kind) {
+      case 'person':
+        return <Name byId={personNames.byId} id={member.subject_ref} isPending={personNames.isPending} />
+      case 'department':
+        return <Name byId={departmentNames.byId} id={member.subject_ref} isPending={departmentNames.isPending} />
+      case 'contract':
+        return <span>عقد <Code className="text-[9px] text-slate-400">معرّف العقد: {member.subject_ref}</Code></span>
+      case 'record':
+        return <span>سجل <Code className="text-[9px] text-slate-400">معرّف السجل: {member.subject_ref}</Code></span>
+      default:
+        return '—'
+    }
+  }
+
   const catalogCols: Col<TagRow>[] = [
     { key: 'name', header: 'التاغ', render: (t) => <span className="font-bold text-slate-800">{t.name_ar}</span> },
     { key: 'code', header: 'الرمز', render: (t) => <Code>{t.code}</Code> },
@@ -145,8 +176,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   ]
 
   const memberCols: Col<TagMembershipRow>[] = [
-    { key: 'subject', header: 'المرجع', sticky: true, width: '110px', render: (m) => <Code className="font-bold">{m.subject_ref}</Code> },
-    { key: 'kind', header: 'النوع', align: 'center', render: (m) => <Badge tone="slate">{APPLIES_LABEL[m.subject_kind as TagAppliesTo] ?? m.subject_kind}</Badge> },
+    { key: 'subject', header: 'المرجع', sticky: true, width: '150px', render: (m) => <span className="font-bold">{memberSubjectLabel(m)}</span> },
+    { key: 'kind', header: 'النوع', align: 'center', render: (m) => <Badge tone="slate">{subjectKindLabel(m.subject_kind)}</Badge> },
     { key: 'from', header: 'من تاريخ', render: (m) => <Code>{fmtDate(m.valid_from)}</Code> },
     { key: 'to', header: 'حتى تاريخ', render: (m) => m.valid_to ? <Code>{fmtDate(m.valid_to)}</Code> : <Badge tone="emerald">مستمر</Badge> },
     { key: 'reason', header: 'السبب', render: (m) => <span className="text-[11px] text-slate-600">{m.reason}</span> },
@@ -285,7 +316,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={!!membershipModal}
         onClose={() => setMembershipModal(null)}
-        title={membershipModal?.mode === 'end' ? `إنهاء عضوية — ${membershipModal.member.subject_ref}` : `إضافة عضوية — ${selectedTag?.name_ar ?? ''}`}
+        title={membershipModal?.mode === 'end'
+          ? <span>إنهاء عضوية — {memberSubjectLabel(membershipModal.member)}</span>
+          : `إضافة عضوية — ${selectedTag?.name_ar ?? ''}`}
         icon={membershipModal?.mode === 'end' ? <UserMinus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
         refId="spec §2.7"
         footer={

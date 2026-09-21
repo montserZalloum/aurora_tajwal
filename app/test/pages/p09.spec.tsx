@@ -52,6 +52,7 @@ const WORK_PACKAGE = '01WPKG0000000000000000A'
 const PERSON_ID = '01PERSON00000000000000A'
 const CONTRACT_ID = '01CONTRACT0000000000A'
 const PAY_MODEL_RULE_ID = '01RULE00000000000000FLAT'
+const CYCLE_LABEL = 'دورة 13/04/2026–17/05/2026 · مفتوحة'
 
 function cycle(over: Partial<PayCycleRow> = {}): PayCycleRow {
   return {
@@ -77,8 +78,21 @@ function cycle(over: Partial<PayCycleRow> = {}): PayCycleRow {
 
 /** The two monthly halves of the 13 Apr–17 May reference cycle (§2.14). */
 const HALVES: PayCycleHalf[] = [
-  { year_month: '2026-04', accounting_period_id: '01PERIOD-APR', payslip_ids: ['01SLIP-APR-A', '01SLIP-APR-B'] },
-  { year_month: '2026-05', accounting_period_id: '01PERIOD-MAY', payslip_ids: ['01SLIP-MAY-A'] },
+  {
+    year_month: '2026-04',
+    accounting_period_id: '01PERIOD-APR',
+    payslip_ids: ['01SLIP-APR-A', '01SLIP-APR-B'],
+    payslip_summaries: [
+      { id: '01SLIP-APR-A', period_ref: '2026-04', person_name_ar: 'رامي عوض أبو زيد', master_job_number: '80017' },
+      { id: '01SLIP-APR-B', period_ref: '2026-04', person_name_ar: 'ليان عوض', master_job_number: '80018' },
+    ],
+  },
+  {
+    year_month: '2026-05',
+    accounting_period_id: '01PERIOD-MAY',
+    payslip_ids: ['01SLIP-MAY-A'],
+    payslip_summaries: [{ id: '01SLIP-MAY-A', period_ref: '2026-05', person_name_ar: 'رامي عوض أبو زيد', master_job_number: '80017' }],
+  },
 ]
 
 const BREACH_ROW = {
@@ -161,6 +175,36 @@ function serveBase() {
   serve('GET', /^\/api\/persons(\?.*)?$/, {
     body: {
       rows: [{ id: PERSON_ID, master_job_number: '80017', name_ar: 'رامي عوض أبو زيد', status: 'active', sites: ['SHD'], attendance_types: ['يوميات'], tags: [], merged: false }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', new RegExp(`^/api/persons/${PERSON_ID}/contracts(\\?.*)?$`), {
+    body: {
+      rows: [{
+        id: CONTRACT_ID,
+        legal_entity_id: 'TAJWAL',
+        person_id: PERSON_ID,
+        person_name_ar: 'رامي عوض أبو زيد',
+        site_id: 'SHD',
+        site_name_ar: 'الشت داون',
+        department_id: 'DEP-SHD',
+        department_name_ar: 'قسم التشغيل',
+        work_package_id: WORK_PACKAGE,
+        job_title_id: 'JOB-80017',
+        job_title_ar: 'مهندس مشروع',
+        grade_id: null,
+        contract_type_id: null,
+        attendance_type: 'يوميات',
+        effective_from: '2026-04-13',
+        effective_to: null,
+        pay_rate_kind: 'daily',
+        billing_title_id: null,
+        overtime_eligible: true,
+        is_primary: true,
+        pay_model_override_id: null,
+        device_work_code: null,
+      }],
       total_row_count: 1,
       totals: {},
     },
@@ -324,9 +368,10 @@ describe('P-9 the halves, the single settlement and the window breach (spec §6.
         throw new Error('the halves table never read GET /pay-cycles/{id}/halves — it renders the local APR_DAYS/MAY_DAYS constants')
       }
     })
-    // The served halves' period refs and payslip ids are what the table must show.
+    // The served halves' period refs and payslip summaries are what the table must show.
     await waitFor(() => expect(document.body.textContent ?? '', 'the April half is absent').toContain('2026-04'))
-    expect(document.body.textContent ?? '', 'the served half payslip id is absent').toContain('01SLIP-APR-A')
+    expect(document.body.textContent ?? '', 'the served half payslip name is absent').toContain('رامي عوض أبو زيد · 80017 · 2026-04')
+    expect(document.body.textContent).not.toContain('01SLIP-APR-A')
   })
 
   it('surfaces the cycle_window_breach alerts from the queue kind', async () => {
@@ -384,9 +429,10 @@ describe('P-9 lists the entity\'s cycles and selects one (PD-421)', () => {
 
     // The list renders the served cycle (P-9 could not show a cycle it did not create).
     await waitFor(
-      () => expect(document.body.textContent ?? '', 'the served cycle is not listed').toContain(CYCLE_ID),
+      () => expect(document.body.textContent ?? '', 'the served cycle summary is not listed').toContain(CYCLE_LABEL),
       { timeout: 1200 },
     )
+    expect(document.body.textContent).not.toContain(CYCLE_ID)
 
     // Selecting it makes it the active cycle; the halves read follows.
     const select = await waitFor(() => {
@@ -408,8 +454,9 @@ describe('P-9 lists the entity\'s cycles and selects one (PD-421)', () => {
         expect(
           document.body.textContent ?? '',
           'the selected cycle\'s served April half is absent',
-        ).toContain('01SLIP-APR-A'),
+        ).toContain('رامي عوض أبو زيد · 80017 · 2026-04'),
       { timeout: 1200 },
     )
+    expect(document.body.textContent).not.toContain('01SLIP-APR-A')
   })
 })

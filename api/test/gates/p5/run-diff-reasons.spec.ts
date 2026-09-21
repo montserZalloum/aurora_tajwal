@@ -148,5 +148,8 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
     const overrideRows = diff.rows.filter((row) => row.reason === 'override')
     expect(overrideRows.length, 'the basic line differs because of the override').toBeGreaterThan(0)
     expect(overrideRows[0]?.reason_ref.override_id, 'the reason names the override').toBe(proposed.id)
+    expect(overrideRows[0]?.person_name_ar).toBe(month.person.nameAr)
+    expect(overrideRows[0]?.master_job_number).toBe(month.person.masterJobNumber)
+    expect(overrideRows[0]?.job_title_ar).toBeTruthy()
   })
 })

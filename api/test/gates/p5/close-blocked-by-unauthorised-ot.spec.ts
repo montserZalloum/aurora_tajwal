@@ -109,6 +109,9 @@ describe('p5 gate · an open unauthorised_overtime item blocks the close until i
     const named = items.find((item) => item.kind === 'unauthorised_overtime')
     expect(named, 'the blocking kind is named').toBeTruthy()
     expect(named?.owner_role, 'and whose it is (A-19)').toBeTruthy()
+    expect(named?.owner_role_name_ar, 'the blocking role is human-readable').toBe('payroll_accountant')
+    expect(named?.subject, 'the blocker carries a human subject summary').toContain(person.nameAr)
+    expect(named?.subject, 'the subject does not expose the queue item id').not.toContain(blocking.id)
     expect(named?.queue_item_id, 'with its open queue item').toBe(blocking.id)
 
     // The negative control: resolve the item through the phase-3 queue service (a real

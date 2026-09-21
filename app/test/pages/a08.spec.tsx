@@ -1199,12 +1199,14 @@ describe('a block is six rows, not one row with a length', () => {
 
     rows.forEach((row, index) => {
       const text = squash(row.textContent)
-      expect(text, `${EID_BLOCK[index]} does not name the block it belongs to`).toContain(BLOCK_ID)
+      expect(text, `${EID_BLOCK[index]} does not name the block it belongs to`).toContain(BLOCK_NAME)
       expect(
         text,
         `${EID_BLOCK[index]} does not say which day of the block it is — day_index of length_days`,
       ).toMatch(new RegExp(`اليوم\\s*${index + 1}\\s*من\\s*6`))
     })
+
+    expect(screen.queryByText(BLOCK_ID), 'the holiday block id leaked into the human surface').toBeNull()
 
     // DS-11 / DS-51: every date, amount, hour and code is monospace and LTR-isolated inside
     // the RTL page. A date that inherits RTL renders its segments in the wrong order at the

@@ -813,6 +813,18 @@ describe('grades belong to a title, not to a global scale', () => {
     // mechanic grades is actually staffed.
     await waitFor(() => expect(screen.getAllByText(/ضغط منخفض/).length).toBeGreaterThan(0))
     expect(within(rowContaining('ضغط منخفض')).getByText('14')).toBeTruthy()
+
+    const gradeCardTitle = screen
+      .getAllByText(/درجات المسمى/)
+      .find((element) => (element.textContent ?? '').includes('فني ميكانيك'))
+    expect(gradeCardTitle?.textContent).toContain('فني ميكانيك')
+    expect(gradeCardTitle?.textContent).toContain('MECH')
+    await waitFor(() =>
+      expect(
+        datedRows().some((row) => (row.textContent ?? '').includes('ضغط عالٍ')),
+        'the dated grade history is not name-first',
+      ).toBe(true),
+    )
   })
 
   it('builds the matrix from that title’s grades, not from A+ … D', async () => {
@@ -1360,7 +1372,7 @@ describe('archive and unarchive a title or a grade', () => {
   }
 
   function reasonField(): HTMLTextAreaElement | undefined {
-    return document.querySelector<HTMLTextAreaElement>('textarea')
+    return document.querySelector<HTMLTextAreaElement>('textarea') ?? undefined
   }
 
   function confirm(pattern: RegExp) {

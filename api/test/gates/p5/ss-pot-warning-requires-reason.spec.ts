@@ -140,5 +140,7 @@ describe('gate p5 · ss-pot-warning-requires-reason: acknowledging a pot warning
     expect(row, 'the served ss_assessment row is absent').toBeTruthy()
     expect(row?.person_name_ar, 'the list row must name the person it belongs to').toBe('شخص جدول الضمان 8801')
     expect(row?.master_job_number, 'the list row must carry the job number').toBe('98801')
+    expect(row?.contributing_statement_count).toBe(0)
+    expect(row?.posting_payslip_person_name_ar).toBeNull()
   })
 })
