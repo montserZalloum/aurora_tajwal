@@ -30,6 +30,10 @@ jobs:
       TEST_DATABASE_URL: postgres://tajwal:tajwal@localhost:5433/tajwal_test
       SESSION_SECRET: ci-session-secret-not-used-outside-ci
       BUSINESS_TIMEZONE: Asia/Amman
+      # The service container keeps postgres:16's default max_connections=100, and each
+      # API test worker holds an owner + an app pool (api/test/global-setup.ts) — four
+      # workers fit; the local default of eight does not.
+      TAJWAL_TEST_WORKERS: 4
 
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +51,16 @@ jobs:
         run: |
           PGPASSWORD=tajwal psql -h localhost -p 5433 -U tajwal -d tajwal_dev \
             -c "SELECT 'CREATE DATABASE tajwal_test' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname='tajwal_test')\gexec"
+
+      # A `services:` container takes no `postgres -c` flags, so the durability switches
+      # docker-compose.yml passes on the command line are set here instead — same
+      # reasoning: throwaway data, and the suite truncates ~230 relations before every test.
+      - name: throwaway-data postgres settings
+        run: |
+          for s in fsync=off synchronous_commit=off full_page_writes=off; do
+            PGPASSWORD=tajwal psql -h localhost -p 5433 -U tajwal -d tajwal_dev -c "ALTER SYSTEM SET $s"
+          done
+          PGPASSWORD=tajwal psql -h localhost -p 5433 -U tajwal -d tajwal_dev -c "SELECT pg_reload_conf()"
 
       - run: pnpm db:migrate
 

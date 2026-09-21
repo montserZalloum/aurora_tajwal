@@ -13,14 +13,26 @@ services:
       # The server session timezone stays UTC — CONVENTIONS.md §3.
       TZ: UTC
       PGTZ: UTC
+    # Dev + test only, never production (docker-compose.prod.yml does not do this):
+    # durability is switched off because everything here is rebuilt from migrations and
+    # seeds. The API suite truncates ~230 relations before EVERY test, and with fsync on
+    # each truncation waited on the VM's virtual disk — 0.30 s a time, ~30 min across the
+    # suite; off, 0.08 s. max_connections covers the suite's parallel workers
+    # (api/test/global-setup.ts: 8 workers × owner + app pools).
     command:
       - postgres
       - -c
       - timezone=UTC
       - -c
-      - max_connections=100
+      - max_connections=300
       - -c
-      - shared_buffers=256MB
+      - shared_buffers=512MB
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
     ports:
       - '${POSTGRES_PORT:-5433}:5432'
     volumes:
