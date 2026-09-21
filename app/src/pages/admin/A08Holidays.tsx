@@ -9,7 +9,7 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Input, Checkbox } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
-import { fmtDate, dayOfWeekAr, MONTHS_AR, daysInMonth, isoDay } from '../../lib/format'
+import { fmtDate, dayOfWeekAr, DAYS_AR, MONTHS_AR, daysInMonth, isoDay } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import {
   BILLING_TREATMENTS,
@@ -23,7 +23,7 @@ import {
 import type { BillingTreatment, HolidayRow } from '../../api/rostering'
 import { useClients, useCommercialContractsOfClients } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
-import { shiftBusinessDate } from '../../lib/business-date'
+import { businessToday, shiftBusinessDate } from '../../lib/business-date'
 
 /**
  * A-8 «تقويم العطل الرسمية» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec
@@ -44,6 +44,9 @@ const TREATMENT_LABELS: Record<BillingTreatment, string> = {
   not_billed: 'لا تفوتر',
 }
 
+/** Sunday-first weekday header of the year overview — indexed like `DAYS_AR` / `Date#getDay()`. */
+const WEEKDAYS_SHORT = ['أحد', 'اثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت']
+
 function addDays(iso: string, n: number): string {
   return shiftBusinessDate(iso, n)
 }
@@ -52,18 +55,24 @@ type NewHolidayForm = { date: string; name: string; days: string }
 const emptyHolidayForm: NewHolidayForm = { date: '', name: '', days: '1' }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [year, setYear] = useState(2026)
-
   const calendarsQuery = useHolidayCalendars()
   const calendars = calendarsQuery.data?.rows ?? []
-  const calendar = calendars.find((c) => c.year === year)
   const yearOptions = useMemo(
     () => [...new Set(calendars.map((c) => c.year))].sort((a, b) => b - a),
     [calendars],
   )
+  // Opens on the current BUSINESS year (Asia/Amman, Q-14) when the server has a calendar
+  // for it, else on the newest calendar it has — never on a hard-coded year. A year the
+  // user picks (or just created) wins over both.
+  const [chosenYear, setYear] = useState<number | null>(null)
+  const businessYear = Number(businessToday().slice(0, 4))
+  const year = chosenYear ?? (yearOptions.includes(businessYear) ? businessYear : (yearOptions[0] ?? businessYear))
+  const calendar = calendars.find((c) => c.year === year)
   const newYear = calendars.length ? Math.max(...calendars.map((c) => c.year)) + 1 : year + 1
 
-  const holidaysQuery = useHolidays({ year })
+  // The opening year is only known once the calendar list is in — asking before that would
+  // fetch a year the server may not have and flash its empty state.
+  const holidaysQuery = useHolidays({ year }, { enabled: calendarsQuery.data !== undefined })
   const rows = holidaysQuery.data?.rows ?? []
   const warnings = holidaysQuery.data?.warnings ?? []
   const liveRows = useMemo(() => rows.filter((h) => h.archived_at === null), [rows])
@@ -338,22 +347,61 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 const dim = daysInMonth(year, m)
                 return (
                   <div key={m} className="border border-slate-200 rounded p-2 bg-slate-50/40">
-                    <div className="text-[11px] font-bold text-slate-700 mb-1.5">{MONTHS_AR[m - 1]}</div>
-                    {/* PRD §6.0(3): day axis stays LTR — day 1 leftmost — even on this RTL page. */}
-                    <div dir="ltr" className="flex flex-wrap gap-[3px] justify-start">
+                    <div className="text-[11px] font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                      <span className="num text-[10px] font-bold text-slate-700 bg-slate-200 rounded px-1 leading-4">{String(m).padStart(2, '0')}</span>
+                      <span>{MONTHS_AR[m - 1]}</span>
+                    </div>
+                    {/* PRD §6.0(3): day axis stays LTR — day 1 leftmost — even on this RTL page.
+                        Seven columns, Sunday first (Jordan's week), so each month reads as a
+                        calendar: a weekday header, then day 1 offset into its own weekday column. */}
+                    <div dir="ltr" className="grid grid-cols-7 gap-1 w-full">
+                      {WEEKDAYS_SHORT.map((label, i) => (
+                        <div key={`w${i}`} title={DAYS_AR[i]} className={cn('h-4 flex items-center justify-center text-[9px] font-bold', i === 5 ? 'text-rose-500' : 'text-slate-500')}>
+                          {label}
+                        </div>
+                      ))}
+                      {Array.from({ length: new Date(isoDay(year, m, 1) + 'T00:00:00').getDay() }, (_, i) => (
+                        <div key={`pad${i}`} className="h-6" />
+                      ))}
                       {Array.from({ length: dim }, (_, i) => i + 1).map((d) => {
                         const date = isoDay(year, m, d)
                         const h = holidayByDate.get(date)
+                        if (!h) {
+                          return (
+                            <div key={d} title={fmtDate(date)} className="h-6 flex items-center justify-center rounded text-[9px] num bg-white text-slate-400 border border-slate-100">
+                              {d}
+                            </div>
+                          )
+                        }
                         return (
                           <div
                             key={d}
-                            title={h ? `${h.name_ar} — ${fmtDate(date)}` : fmtDate(date)}
-                            className={cn(
-                              'w-5 h-5 flex items-center justify-center rounded text-[9px] num',
-                              h ? 'bg-amber-300 text-amber-900 font-bold ring-1 ring-amber-500' : 'bg-white text-slate-400 border border-slate-100',
-                            )}
+                            tabIndex={0}
+                            aria-label={`${h.name_ar} — ${fmtDate(date)}`}
+                            data-testid={`ph-day-${date}`}
+                            className="group relative h-6 flex items-center justify-center rounded text-[9px] num bg-amber-300 text-amber-900 font-bold ring-1 ring-amber-500 cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
                           >
                             {d}
+                            {/* Hover/focus tooltip — the native `title` is too slow and never shows on touch. */}
+                            <div
+                              role="tooltip"
+                              dir="rtl"
+                              className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 transition-opacity absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-20 w-max max-w-[220px] rounded bg-slate-800 text-white text-[10px] leading-snug px-2 py-1.5 shadow-lg text-right"
+                            >
+                              <div className="font-bold text-[11px]">{h.name_ar}</div>
+                              <div className="text-slate-300">
+                                <span className="num">{fmtDate(date)}</span> · {dayOfWeekAr(date)}
+                              </div>
+                              {h.block_id && (
+                                <div className="text-slate-300">
+                                  اليوم <span className="num">{h.day_index}</span> من <span className="num">{h.length_days}</span>
+                                </div>
+                              )}
+                              <div className="text-slate-300">
+                                أنماط متأثرة: <span className="num">{h.affected_pattern_count}</span>
+                              </div>
+                              <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-800" />
+                            </div>
                           </div>
                         )
                       })}

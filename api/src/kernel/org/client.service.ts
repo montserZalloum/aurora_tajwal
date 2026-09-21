@@ -9,8 +9,10 @@ import { onlyRow } from './support.js'
 /**
  * `client` (PRD §3.2.1, migration 0101). No dated overlap here — `client` is the
  * reference row every other org entity hangs off, not itself a versioned one — so the
- * only lifecycle event this file guards is `archive()`: `archived_at` is set and the row
- * stays (INV-10), because A-1 still has to render the history of a client that ended.
+ * only lifecycle events this file guards are `archive()` and its way back `unarchive()`:
+ * `archived_at` is set and the row stays (INV-10), because A-1 still has to render the
+ * history of a client that ended; clearing it brings the client back to every default
+ * list, with an `activate` audit row so the trail tells the two moves apart.
  */
 
 const COLUMNS = `id, legal_entity_id, code, name_ar, name_en, tags, status,
@@ -49,6 +51,16 @@ class ClientRepository extends Repository<ClientRow> {
     return this.writeAudited({ ...ctx, action: 'archive', before }, async (tx) => {
       const { rows } = await tx.query<ClientRow>(
         `UPDATE client SET archived_at = now() WHERE id = $1 RETURNING ${COLUMNS}`,
+        [id],
+      )
+      return onlyRow(rows, 'client', id)
+    })
+  }
+
+  async unarchive(id: string, ctx: WriteContext, before: ClientRow): Promise<ClientRow> {
+    return this.writeAudited({ ...ctx, action: 'activate', before }, async (tx) => {
+      const { rows } = await tx.query<ClientRow>(
+        `UPDATE client SET archived_at = NULL WHERE id = $1 RETURNING ${COLUMNS}`,
         [id],
       )
       return onlyRow(rows, 'client', id)
@@ -96,5 +108,10 @@ export class PgClientService implements ClientService {
   async archive(id: string, ctx: WriteContext): Promise<ClientRow> {
     const before = await this.get(id)
     return inTransaction(() => this.repo.archive(id, ctx, before))
+  }
+
+  async unarchive(id: string, ctx: WriteContext): Promise<ClientRow> {
+    const before = await this.get(id)
+    return inTransaction(() => this.repo.unarchive(id, ctx, before))
   }
 }

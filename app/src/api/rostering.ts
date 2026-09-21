@@ -854,6 +854,7 @@ export function useCreateHolidayCalendar(): UseMutationResult<
  */
 export function useHolidays(
   params?: HolidayListParams,
+  options?: { enabled?: boolean },
 ): UseQueryResult<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   const query = qs({
@@ -866,7 +867,7 @@ export function useHolidays(
       queryKey: KEYS.holidays(params),
       queryFn: () =>
         api.get<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }>(`/holidays${query}`),
-      enabled: hasProvider,
+      enabled: hasProvider && (options?.enabled ?? true),
     },
     client,
   )

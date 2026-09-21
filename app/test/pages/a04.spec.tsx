@@ -1414,6 +1414,42 @@ describe('a draft matrix grows rows through the (title × grade) adder', () => {
     expect(dialog().textContent).toContain('3.5000')
   })
 
+  it('folds Arabic digits typed into a cell to Western, and sends the folded rate', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+    await select('01/01/2027', DRAFT)
+    const cell = await waitFor(() => rateCell('3.4000'))
+
+    // An Arabic keyboard: ٣٫٦ is 3.6 with the Arabic decimal separator. The field
+    // settles to Western digits as the operator types (DS-51), and the preview carries
+    // the folded string — the server's `positiveMoneyString` never meets a ٣.
+    fireEvent.change(cell, { target: { value: '٣٫٦٠٠٠' } })
+    expect(cell.value).toBe('3.6000')
+
+    // A number field by hand: letters, a sign and a second point never become state.
+    fireEvent.change(cell, { target: { value: '3a.6-0.00' } })
+    expect(cell.value).toBe('3.6000')
+
+    reviewChanges()
+    await waitFor(() => expect(previewCalls().length).toBeGreaterThan(0))
+    const raw = String(previewCalls()[0]?.init.body ?? 'null')
+    const items = JSON.parse(raw) as PriceListItemRow[]
+    expect(items.map((item) => item.unit_rate)).toContain('3.6000')
+    expect(raw).not.toMatch(/[\u0660-\u0669\u066B]/)
+  })
+
+  it('says every cell is JOD per hour, above the matrix', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+    await select('01/01/2027', DRAFT)
+    await waitFor(() => rateCell('3.4000'))
+
+    expect(bodyText()).toMatch(/بالدينار الأردني لكل ساعة/)
+    expect(rateCell('3.4000').getAttribute('aria-label')).toMatch(/دينار لكل ساعة/)
+  })
+
   it('sends nothing for an added row with no rate typed, and says why', async () => {
     serveSeededState()
     mount()

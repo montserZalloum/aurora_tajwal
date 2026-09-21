@@ -1,6 +1,6 @@
 # Tajwal — Business System Map
 
-> A BUSINESS map, not a software map. It answers: what does the company do, which business areas exist in the system, how do they connect, and in what order must things be done. Updated as the guide grows. Last updated: 2026-09-19 (Phase 1).
+> A BUSINESS map, not a software map. It answers: what does the company do, which business areas exist in the system, how do they connect, and in what order must things be done. Updated as the guide grows. Last updated: 2026-09-20 (Phase 2).
 
 ## 1. What the business does
 
@@ -56,10 +56,19 @@ ACCESS (per person who uses the system)            ◄── Phase 1 of this gui
   (invitation → verification → re-verification → offboarding) · delegations
         │
         ▼
-PEOPLE (per hire)
-  employee file (one master job number) → employment contract(s)
-  (site, title + grade, pay rate, billing rate, attendance type)
-  → badge / device mapping → financial account
+PEOPLE (per hire)                                  ◄── Phase 2 of this guide
+  a person enters ONLY through field onboarding (E-7: photos → temporary
+  file → HR approval = job number, status تحت التجربة) or the bulk
+  mobilisation sheet (E-8: preview → commit = person + one contract per row);
+  no «new employee» form on the desktop
+  → employee file completed (E-2: SS, disbursement channel, documents)
+  → employment contract(s) (E-3: site [+ department], title, نوع الدوام,
+    pay rate, billing rate, OT eligibility, [from, to); one primary per person;
+    amend = close + successor; move = close + new)
+  → device registered per site (A-15) → badge mapped from the unresolved-badge
+    queue (E-4; a never-seen badge cannot be mapped from any screen)
+  → duplicates merged onto the survivor (E-5) → financial account (E-6, read-only
+    until payroll)
         │
         ▼
 ROSTERS (per site/department/month)
@@ -103,9 +112,12 @@ BILLING (not built)  →  REPORTING (not built)
 | To do this … | … this must already exist |
 |---|---|
 | Create a site or department | The client (and its commercial contract) |
-| Create an employment contract for a person | The employee file, a job title + grade, and the site/department |
-| Map a fingerprint badge to a person | The employee and a registered device |
-| Put a person on a roster | A shift pattern (which needs shift types and a cycle) and the person's contract |
+| Create an employment contract for a person | An **approved** person (not a draft — a draft is refused), a job title, and the site (department optional). The screen expects the *internal identifiers* of site/department/title; only مدير المشروع and الموارد البشرية may create/amend/close, HR alone sets the primary |
+| Map a fingerprint badge to a person | A registered device on the person's site (A-15), an approved person, and — in the inspected version — a badge that already appears in E-4's unresolved-badge queue (there is no «add badge» form) |
+| Put a person on a roster | A shift pattern (which needs shift types and a cycle) and the person's contract; the roster segment's department must equal the contract's department (a contract created by E-8 carries no department in the inspected version) |
+| Approve a field registration (E-7) | The draft was «أُرسل للاعتماد» in the same session; only الموارد البشرية may approve/reject; no queue exists to come back to |
+| Commit a mobilisation sheet (E-8) | A preview whose fingerprint still matches; every row has a national ID or passport, a known job title, a daily wage and a start date not older than 60 days; only الموارد البشرية may commit |
+| Merge two employee records (E-5) | A candidate pair produced by the duplicate scan (same national ID / passport / birth date + phone / badge — never a name alone), a fresh preview, a reason code and a note; HR only; irreversible |
 | See المطلوب (required hours) for a month | An assignment segment — it is derived, never entered |
 | Get a suggested fill on the daily sheet | The person's roster assignment for that day |
 | Submit attendance into approval | An approval chain configured for the department (or its site / client). With no chain the record is **skipped**, not blocked |
@@ -116,7 +128,7 @@ BILLING (not built)  →  REPORTING (not built)
 
 ## 5. Who does what (roles at a glance)
 
-Detailed in Phase 1, lesson 3. In short: a **Super Admin** configures everything; **project / site managers** and **site supervisors** capture and sign attendance for their scope; **department heads** and **HR** approve stations; the **payroll accountant** runs, closes and disburses; **external client representatives** approve or reject on the portal only; **employees** see their own data on the employee portal.
+Detailed in Phase 1, lesson 3. In short: a **Super Admin** configures everything; **project / site managers** and **site supervisors** capture and sign attendance for their scope; **department heads** and **HR** approve stations; the **payroll accountant** runs, closes and disburses; **external client representatives** approve or reject on the portal only; **employees** see their own data on the employee portal. In the people area (Phase 2) **HR (الموارد البشرية)** is the gatekeeper: it approves field registrations, commits mobilisation sheets, creates/amends/closes employment contracts (shared with the project manager), sets the primary contract, maps badges and merges duplicates; site managers and supervisors register people in the field and read; the super admin only reads here (and registers devices).
 
 ## 6. Where the guide goes next
 

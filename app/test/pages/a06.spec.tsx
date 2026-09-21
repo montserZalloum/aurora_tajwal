@@ -1299,6 +1299,53 @@ describe('archive', () => {
     ).toBeGreaterThan(0)
     expect(rowFor('أردني')).toBeTruthy()
   })
+
+  it('offers unarchive on an archived row, and POSTs …/unarchive with the reason (INV-10 cuts both ways)', async () => {
+    const SUDANESE = NATIONALITIES.find((row) => row.code === 'SDN')!
+    let restored = false
+    serveCatalogue()
+    serve('GET', /^\/api\/lookups\/nationalities(\?|$)/, (match) => {
+      const rows = restored
+        ? NATIONALITIES.map((row) => (row.id === SUDANESE.id ? { ...row, archived_at: null } : row))
+        : NATIONALITIES
+      return {
+        body: listOf(wantsArchived(match.input) ? rows : rows.filter((row) => row.archived_at === null)),
+      }
+    })
+    serve('POST', new RegExp(`^/api/lookups/nationalities/${SUDANESE.id}/unarchive$`), () => {
+      restored = true
+      return { body: { ...SUDANESE, archived_at: null } }
+    })
+
+    mount()
+    await showTab(/الجنسيات/, 'nationalities')
+    await awaitRow('أردني')
+    showArchived()
+    const sudanese = await awaitRow('سوداني')
+
+    // An archived row must not offer archive again — and it MUST offer the way back. A
+    // kept row nobody can restore is a delete with a badge on it.
+    expect(within(sudanese).queryAllByRole('button', { name: /^أرشفة/ })).toHaveLength(0)
+    const [restore] = within(sudanese).queryAllByRole('button', { name: /إلغاء أرشفة|إلغاء الأرشفة/ })
+    if (!restore) throw new Error('the archived row offers no «إلغاء الأرشفة» action')
+    fireEvent.click(restore)
+
+    typeInto(/السبب/, 'عاد التعاقد مع عمالة سودانية')
+    clickLast(/تأكيد إلغاء الأرشفة/, 'the unarchive confirmation')
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/unarchive$/)
+      if (posts.length === 0) throw new Error('the unarchive confirmation sent nothing')
+      return posts
+    })
+    expect(post?.url).toBe(`/api/lookups/nationalities/${SUDANESE.id}/unarchive`)
+    expect(bodyOf(post?.init ?? {})['reason']).toBe('عاد التعاقد مع عمالة سودانية')
+    expect(headerOf(post?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+    expect(callsTo('POST', /\/archive$/), 'the restore must not be an archive in disguise').toHaveLength(0)
+
+    // Back as an offerable value, from a re-read of the server: the badge is gone.
+    await waitFor(() => expect(within(rowFor('سوداني')).queryAllByText(/مؤرشف/)).toHaveLength(0))
+  })
 })
 
 // ── when the API refuses ────────────────────────────────────────────────────

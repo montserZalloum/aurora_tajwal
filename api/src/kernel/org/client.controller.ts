@@ -16,8 +16,9 @@ import { createClientService, createCommercialContractService } from './index.js
 import { boolParam, notFoundOn404, writeContextFrom } from './support.js'
 
 /**
- * `GET /clients?status=&q=` · `POST /clients` · `PUT /clients/{id}` ·
- * `POST /clients/{id}/archive` · `GET /clients/{id}/commercial-contracts` (spec §4).
+ * `GET /clients?status=&q=&include_archived=` · `POST /clients` · `PUT /clients/{id}` ·
+ * `POST /clients/{id}/archive` · `POST /clients/{id}/unarchive` ·
+ * `GET /clients/{id}/commercial-contracts` (spec §4).
  *
  * None of §4's org lists takes a `page` — clients are counted in dozens — so `list()`
  * returns the whole filtered set and `total_row_count` is the length of it (index.ts).
@@ -80,5 +81,17 @@ export class ClientController {
   @Post(':id/archive')
   async archive(@Param('id') id: string, @Req() req: HttpRequest): Promise<ClientRow> {
     return await notFoundOn404(() => createClientService().archive(id, writeContextFrom(req)))
+  }
+
+  /**
+   * The way back from `archive`, under the SAME permission — the authority that may
+   * archive a client may restore it (the rule A-13's `reactivate` states for accounts and
+   * `JobTitleController.unarchive` for titles). Clears `archived_at`; the audit trail
+   * records an `activate`.
+   */
+  @RequirePermission('org.client.archive')
+  @Post(':id/unarchive')
+  async unarchive(@Param('id') id: string, @Req() req: HttpRequest): Promise<ClientRow> {
+    return await notFoundOn404(() => createClientService().unarchive(id, writeContextFrom(req)))
   }
 }

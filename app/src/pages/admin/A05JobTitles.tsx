@@ -1,24 +1,25 @@
 import { useState } from 'react'
 import {
   IdCard, Plus, Users, Layers3, BadgeCheck, CheckCircle2, Search, Clock, Pencil,
-  AlertTriangle, CalendarClock,
+  AlertTriangle, CalendarClock, Archive, ArchiveRestore, ShieldAlert,
 } from 'lucide-react'
 import { Page, Control } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
-import { Button } from '../../ui/Button'
-import { Field, Input, Select, Checkbox, ReadOnly, Stat } from '../../ui/Field'
+import { Button, IconButton } from '../../ui/Button'
+import { Field, Input, Select, Checkbox, ReadOnly, Stat, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { Tabs } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
-import { fmtDate } from '../../lib/format'
+import { fmtDate, fmtDateTime } from '../../lib/format'
 import { todayIso } from '../../lib/iso-date'
 import { useFlash } from '../../lib/use-flash'
 import {
-  useCreateGrade, useCreateJobTitle, useCreateTitleRate, useJobTitleGrades, useJobTitles,
-  useTitleRates, useUpdateJobTitle,
+  useArchiveGrade, useArchiveJobTitle, useCreateGrade, useCreateJobTitle, useCreateTitleRate,
+  useJobTitleGrades, useJobTitles, useTitleRates, useUnarchiveGrade, useUnarchiveJobTitle,
+  useUpdateJobTitle,
 } from '../../api/lookups'
 import type { GradeRow, JobTitleGradeRateRow, JobTitleRow, PayRateKind } from '../../api/lookups'
 
@@ -45,6 +46,12 @@ import type { GradeRow, JobTitleGradeRateRow, JobTitleRow, PayRateKind } from '.
  * Money is the STRING the server sent, from the database to the pixel (INV-5): `<Num>`
  * renders "48.0000" without ever parsing it, and the amount an operator types is posted
  * back as the string they typed it as.
+ *
+ * Archive replaces delete (INV-10), for titles and for grades alike, and it cuts both
+ * ways: an archived row leaves the DEFAULT list (PD-43) and the new-contract form, stays
+ * reachable here through «إظهار المؤرشفة», keeps every contract that already names it
+ * resolving, and can be brought back. «تدريب التعبئة» is a job title and stays one (A7) —
+ * which is exactly why nothing on this screen deletes.
  */
 
 const RATE_KIND_LABEL_AR: Record<PayRateKind, string> = {
@@ -68,6 +75,11 @@ type RateForm = {
 const emptyTitleForm = (): TitleForm => ({ code: '', name_ar: '', name_en: '', is_billing_title: true })
 const emptyGradeForm = (): GradeForm => ({ code: '', name_ar: '' })
 
+/** One dialogue for the four lifecycle moves: which row, and which way it is going. */
+type Lifecycle =
+  | { kind: 'title'; verb: 'archive' | 'unarchive'; row: JobTitleRow }
+  | { kind: 'grade'; verb: 'archive' | 'unarchive'; row: GradeRow }
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [tab, setTab] = useState<'table' | 'matrix'>('table')
   const [q, setQ] = useState('')
@@ -79,18 +91,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [gradeOpen, setGradeOpen] = useState(false)
   const [gradeForm, setGradeForm] = useState<GradeForm>(emptyGradeForm)
   const [rateOpen, setRateOpen] = useState(false)
+  const [includeArchived, setIncludeArchived] = useState(false)
+  const [lifecycle, setLifecycle] = useState<Lifecycle | null>(null)
+  const [lifecycleReason, setLifecycleReason] = useState('')
   const [rateForm, setRateForm] = useState<RateForm>({
     grade_id: '', default_pay_rate_kind: 'daily', valid_from: '', default_pay_rate: '', default_billing_rate: '',
   })
   const { message: saved, flash } = useFlash()
 
   const search = q.trim()
-  const titlesQuery = useJobTitles(search ? { q: search } : undefined)
+  const titlesQuery = useJobTitles({ ...(search ? { q: search } : {}), ...(includeArchived ? { includeArchived: true } : {}) })
   const titles = titlesQuery.data?.rows ?? []
   const effectiveId = selectedId ?? titles[0]?.id
   const selected = titles.find((t) => t.id === effectiveId)
 
-  const gradesQuery = useJobTitleGrades(effectiveId)
+  const gradesQuery = useJobTitleGrades(effectiveId, includeArchived ? { includeArchived: true } : undefined)
   const grades = gradesQuery.data?.rows ?? []
 
   /** The matrix: the rows LIVE on the chosen date, filtered by the server. */
@@ -104,6 +119,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const updateTitle = useUpdateJobTitle()
   const createGrade = useCreateGrade(effectiveId)
   const createRate = useCreateTitleRate(effectiveId)
+  const archiveTitle = useArchiveJobTitle()
+  const unarchiveTitle = useUnarchiveJobTitle()
+  const archiveGrade = useArchiveGrade(effectiveId)
+  const unarchiveGrade = useUnarchiveGrade(effectiveId)
 
   const rateOf = (gradeId: string): JobTitleGradeRateRow | undefined =>
     matrixRates.find((r) => r.grade_id === gradeId)
@@ -190,6 +209,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   }
 
+  function openLifecycle(target: Lifecycle) {
+    setLifecycleReason('')
+    setLifecycle(target)
+  }
+
+  /** The mutation the open dialogue commits with — one of four, chosen by what it holds. */
+  const lifecycleMutation = lifecycle === null
+    ? null
+    : lifecycle.kind === 'title'
+      ? (lifecycle.verb === 'archive' ? archiveTitle : unarchiveTitle)
+      : (lifecycle.verb === 'archive' ? archiveGrade : unarchiveGrade)
+
+  function confirmLifecycle() {
+    if (!lifecycle || !lifecycleMutation) return
+    const { kind, verb, row } = lifecycle
+    const name = kind === 'title' ? row.name_ar : (row.name_ar ?? row.code)
+    lifecycleMutation.mutate(
+      // A blank reason crosses the wire as null, never as an empty string the audit keeps.
+      { id: row.id, reason: lifecycleReason.trim() || null },
+      { onSuccess: () => { setLifecycle(null); flash(verb === 'archive' ? `أُرشف «${name}»` : `أُعيد «${name}» من الأرشيف`) } },
+    )
+  }
+
   // ── columns ──────────────────────────────────────────────────────────────
 
   const titleCols: Col<JobTitleRow>[] = [
@@ -223,6 +265,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
     { key: 'order', header: 'الترتيب', numeric: true, render: (r) => <Num kind="int" tone="muted" value={r.sort_order} /> },
     { key: 'hc', header: 'عدد الموظفين', sub: 'عقود سارية', numeric: true, render: (r) => <Num kind="int" bold value={r.headcount} /> },
+    {
+      key: 'actions', header: '', width: '44px', align: 'center',
+      render: (r) => r.archived_at
+        ? <IconButton icon={<ArchiveRestore className="w-3.5 h-3.5" />} title="إلغاء أرشفة الدرجة" aria-label={`إلغاء أرشفة الدرجة ${r.code}`} onClick={() => openLifecycle({ kind: 'grade', verb: 'unarchive', row: r })} />
+        : <IconButton icon={<Archive className="w-3.5 h-3.5" />} title="أرشفة الدرجة" aria-label={`أرشفة الدرجة ${r.code}`} onClick={() => openLifecycle({ kind: 'grade', verb: 'archive', row: r })} />,
+    },
   ]
 
   const historyCols: Col<JobTitleGradeRateRow>[] = [
@@ -339,12 +387,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             icon={<IdCard className="w-3.5 h-3.5" />}
             refId="FR-EMP-6"
             actions={
-              <Field className="w-56">
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2" />
-                  <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم أو الرمز…" className="pr-7" />
-                </div>
-              </Field>
+              <div className="flex items-center gap-3">
+                <Checkbox
+                  label="إظهار المؤرشفة"
+                  checked={includeArchived}
+                  onChange={(e) => setIncludeArchived(e.target.checked)}
+                />
+                <Field className="w-56">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2" />
+                    <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم أو الرمز…" className="pr-7" />
+                  </div>
+                </Field>
+              </div>
             }
             footer={
               titlesQuery.data
@@ -365,11 +420,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Card>
 
           <Card
-            title={selected ? <>درجات المسمى <Code>{selected.code}</Code></> : 'درجات المسمى'}
+            title={selected ? <>درجات المسمى <span className="underline font-bold text-red-500">({selected.name_ar})</span> <Code>{selected.code}</Code></> : 'درجات المسمى'}
             icon={<Layers3 className="w-3.5 h-3.5" />}
             refId="FR-EMP-6"
             actions={
               <div className="flex items-center gap-2">
+                {selected?.archived_at ? (
+                  <Button icon={<ArchiveRestore className="w-3.5 h-3.5" />} onClick={() => openLifecycle({ kind: 'title', verb: 'unarchive', row: selected })}>إلغاء أرشفة المسمى</Button>
+                ) : (
+                  <Button icon={<Archive className="w-3.5 h-3.5" />} disabled={!selected} onClick={() => selected && openLifecycle({ kind: 'title', verb: 'archive', row: selected })}>أرشفة المسمى</Button>
+                )}
                 <Button icon={<Pencil className="w-3.5 h-3.5" />} disabled={!selected} onClick={openEditTitle}>تعديل المسمى</Button>
                 <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={!selected} onClick={openAddGrade}>إضافة درجة</Button>
               </div>
@@ -441,7 +501,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Callout>
 
           <Card
-            title={selected ? <>مصفوفة الدرجات — <Code>{selected.code}</Code> كما في <Code>{fmtDate(asOf)}</Code></> : 'مصفوفة الدرجات'}
+            title={selected ? <>مصفوفة الدرجات — {selected.name_ar} <Code>{selected.code}</Code> كما في <Code>{fmtDate(asOf)}</Code></> : 'مصفوفة الدرجات'}
             icon={<Layers3 className="w-3.5 h-3.5" />}
             refId="FR-EMP-6"
             actions={
@@ -620,6 +680,88 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {createRate.isError && (
           <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم السعر الجديد">
             {createRate.error.messageAr || createRate.error.messageEn}
+          </Callout>
+        )}
+      </Modal>
+
+      {/* ── archive / unarchive: the only way a title or grade leaves the form, and the way back (INV-10) ── */}
+      <Modal
+        open={lifecycle !== null}
+        onClose={() => setLifecycle(null)}
+        title={
+          lifecycle?.verb === 'unarchive'
+            ? (lifecycle.kind === 'title' ? 'إلغاء أرشفة مسمى وظيفي' : 'إلغاء أرشفة درجة')
+            : (lifecycle?.kind === 'grade' ? 'أرشفة درجة' : 'أرشفة مسمى وظيفي')
+        }
+        icon={lifecycle?.verb === 'unarchive' ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
+        refId="INV-10 · PD-43"
+        width="max-w-xl"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setLifecycle(null)}>تراجع</Button>
+            {lifecycle?.verb === 'unarchive' ? (
+              <Button variant="primary" icon={<ArchiveRestore className="w-3.5 h-3.5" />} onClick={confirmLifecycle} disabled={lifecycleMutation?.isPending}>
+                تأكيد إلغاء الأرشفة
+              </Button>
+            ) : (
+              <Button variant="danger" icon={<Archive className="w-3.5 h-3.5" />} onClick={confirmLifecycle} disabled={lifecycleMutation?.isPending}>
+                تأكيد الأرشفة
+              </Button>
+            )}
+          </>
+        }
+      >
+        {lifecycle?.verb === 'unarchive' ? (
+          <Callout tone="blue" title="إلغاء الأرشفة يعيد الصفّ إلى القوائم" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
+            يعود {lifecycle.kind === 'title' ? 'المسمى' : 'الدرجة'} إلى الظهور في نموذج العقد الجديد وقوائم الاختيار كما كان؛ لا يتغير شيء آخر في الصفّ، ويُسجَّل الإجراء في محضر التدقيق.
+          </Callout>
+        ) : (
+          <Callout tone="amber" title="الأرشفة تُخرج الصفّ من القوائم ولا تمسّه" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
+            الصفّ يبقى كما هو وكل عقد يشير إليه يظل صالحاً؛ ما يتوقف هو طرحه في نموذج العقد الجديد. يبقى ظاهراً هنا عبر «إظهار المؤرشفة» ويمكن إلغاء أرشفته لاحقاً.
+          </Callout>
+        )}
+
+        {lifecycle && (
+          <div className="grid grid-cols-3 gap-3">
+            <Stat label={lifecycle.kind === 'title' ? 'المسمى' : 'الدرجة'} value={lifecycle.row.name_ar ?? '—'} />
+            <Stat label="الرمز" value={<Code>{lifecycle.row.code}</Code>} />
+            <Stat
+              label="عقود سارية عليه"
+              value={<Num kind="int" bold tone={lifecycle.row.headcount > 0 ? 'bad' : 'plain'} value={lifecycle.row.headcount} />}
+            />
+          </div>
+        )}
+
+        {lifecycle?.verb === 'archive' && lifecycle.row.headcount > 0 && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="عليه عقود سارية الآن">
+            العقود السارية تبقى كما هي بعد الأرشفة ولا يتأثر صرفها؛ ما يُمنع هو فتح عقد جديد على {lifecycle.kind === 'title' ? 'هذا المسمى' : 'هذه الدرجة'}.
+          </Callout>
+        )}
+
+        {lifecycle?.verb === 'archive' && lifecycle.kind === 'title' && lifecycle.row.grade_count > 0 && (
+          <div className="text-[11px] text-slate-500">
+            درجات المسمى ({lifecycle.row.grade_count}) لا تُؤرشف معه؛ تبقى صفوفاً حيّة تحت مسمى مؤرشف.
+          </div>
+        )}
+
+        <Field label="السبب" hint="اختياري — يُسجَّل في محضر التدقيق متى أُدخل">
+          <Textarea
+            aria-label="السبب"
+            value={lifecycleReason}
+            onChange={(e) => setLifecycleReason(e.target.value)}
+            placeholder={lifecycle?.verb === 'unarchive' ? 'مثال: عاد التعاقد على هذا المسمى' : 'مثال: لم يعد يُتعاقد على هذا المسمى'}
+          />
+        </Field>
+
+        {lifecycle?.row.archived_at && (
+          <div className="text-[11px] text-slate-500">
+            أُرشف في <Code>{fmtDateTime(lifecycle.row.archived_at)}</Code>
+          </div>
+        )}
+
+        {lifecycleMutation?.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title={lifecycle?.verb === 'unarchive' ? 'رفض الخادم إلغاء الأرشفة' : 'رفض الخادم الأرشفة'}>
+            {lifecycleMutation.error.messageAr || lifecycleMutation.error.messageEn}
           </Callout>
         )}
       </Modal>

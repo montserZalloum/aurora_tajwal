@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import {
-  PackageOpen, Search, Wallet, TrendingDown, ClipboardList, RefreshCcw, AlertTriangle, CheckCircle2,
+  PackageOpen, Plus, Search, Wallet, TrendingDown, ClipboardList, RefreshCcw, AlertTriangle, CheckCircle2,
 } from 'lucide-react'
-import { WORK_PACKAGE_STATUSES, updateWorkPackageSchema } from '@tajwal/contracts'
+import { WORK_PACKAGE_STATUSES, createWorkPackageSchema, updateWorkPackageSchema } from '@tajwal/contracts'
 import type { WorkPackageStatus } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -10,12 +10,14 @@ import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Badge } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
-import { Stat, ReadOnly } from '../../ui/Field'
-import { Drawer } from '../../ui/Modal'
+import { Field, Input, Select, Stat, ReadOnly } from '../../ui/Field'
+import { Drawer, Modal } from '../../ui/Modal'
 import { fmtDate } from '../../lib/format'
+import { useFlash } from '../../lib/use-flash'
+import { useMe } from '../../api/auth'
 import {
-  addMoneyStrings, useClients, useCommercialContractsOfClients, useUpdateWorkPackage,
-  useWorkPackages, zeroMoneyString,
+  addMoneyStrings, useClients, useCommercialContracts, useCommercialContractsOfClients,
+  useCreateWorkPackage, useUpdateWorkPackage, useWorkPackages, zeroMoneyString,
 } from '../../api/org'
 import type { WorkPackageRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
@@ -62,6 +64,24 @@ const NEXT_STATUS: Record<WorkPackageStatus, WorkPackageStatus> = {
   completed: 'active',
 }
 
+/**
+ * `createWorkPackageSchema.safeParse` issue → the field's Arabic message, keyed by
+ * `issue.path[0]`. `valid_to` carries a SECOND meaning — `refineValidRange`'s custom
+ * issue when the end does not fall after the start — handled separately below rather
+ * than folded into this table.
+ */
+const PACKAGE_FIELD_ERROR_AR: Record<string, string> = {
+  client_id: 'اختر العميل',
+  commercial_contract_id: 'العقد المختار لا يخصّ هذا العميل',
+  name: 'اسم حزمة العمل مطلوب (حتى 200 حرف)',
+  po_number: 'رقم أمر الشراء حتى 60 حرفاً',
+  valid_from: 'تاريخ البداية مطلوب بصيغة صحيحة',
+  valid_to: 'تاريخ النهاية بصيغة غير صحيحة',
+  budget: 'سقف الميزانية رقم غير سالب بأربع منازل عشرية كحد أقصى، بلا فواصل',
+}
+const VALID_RANGE_ERROR_AR = 'تاريخ النهاية يجب أن يأتي بعد تاريخ البداية'
+const CONTRACT_CLIENT_MISMATCH_AR = 'العقد المختار لا يخصّ هذا العميل — اختر عقداً من قائمة العميل أو اتركه فارغاً'
+
 /** NUMERIC(18,4) — the scale the column was declared with, and the scale a zero wears. */
 const MONEY_SCALE = 4
 const ZERO = zeroMoneyString(MONEY_SCALE)
@@ -97,6 +117,91 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const contracts = useCommercialContractsOfClients(clientIdsInList)
 
   const updatePackage = useUpdateWorkPackage()
+  const createPackage = useCreateWorkPackage()
+  const { message: saved, flash } = useFlash()
+
+  // `org.work_package.create` is narrower than `org.work_package.read`, which is all
+  // the route itself needs (`nav/screens.ts`): only super_admin and project_manager
+  // hold it (`matrix.ts`), while site_manager, payroll_accountant and the auditor can
+  // still open this screen. A «حزمة عمل جديدة» button that always 403s is not a button.
+  const meQuery = useMe()
+  const canCreate = meQuery.data?.permissions.includes('org.work_package.create') ?? false
+
+  // ── new package ─────────────────────────────────────────────────────────────
+  const [newOpen, setNewOpen] = useState(false)
+  const [wClientId, setWClientId] = useState('')
+  const [wContractId, setWContractId] = useState('')
+  const [wName, setWName] = useState('')
+  const [wPoNumber, setWPoNumber] = useState('')
+  const [wValidFrom, setWValidFrom] = useState('')
+  const [wValidTo, setWValidTo] = useState('')
+  const [wBudget, setWBudget] = useState('')
+  const [wStatus, setWStatus] = useState<WorkPackageStatus>('active')
+  const [wFieldErrors, setWFieldErrors] = useState<Record<string, string | undefined>>({})
+
+  // The contract picker lists the CHOSEN client's contracts and nothing else: there is
+  // no bare `GET /commercial-contracts`, and the server takes any contract id on trust
+  // (`useCreateWorkPackage`'s note), so this list is the only fence between a package
+  // and another client's paperwork.
+  const newContractsQuery = useCommercialContracts(wClientId || undefined)
+  const newContracts = newContractsQuery.data?.rows ?? []
+
+  function openNewPackage() {
+    setWClientId(clientFilter)
+    setWContractId(''); setWName(''); setWPoNumber('')
+    setWValidFrom(''); setWValidTo(''); setWBudget('')
+    setWStatus('active')
+    setWFieldErrors({})
+    createPackage.reset()
+    setNewOpen(true)
+  }
+
+  function submitNewPackage() {
+    const parsed = createWorkPackageSchema.safeParse({
+      client_id: wClientId,
+      commercial_contract_id: wContractId === '' ? null : wContractId,
+      po_number: wPoNumber.trim() === '' ? null : wPoNumber.trim(),
+      name: wName.trim(),
+      valid_from: wValidFrom,
+      valid_to: wValidTo === '' ? null : wValidTo,
+      status: wStatus,
+      budget: wBudget.trim() === '' ? null : wBudget.trim(),
+    })
+    if (!parsed.success) {
+      const errors: Record<string, string | undefined> = {}
+      for (const issue of parsed.error.issues) {
+        const path = String(issue.path[0] ?? '')
+        errors[path] = path === 'valid_to' && issue.code === 'custom'
+          ? VALID_RANGE_ERROR_AR
+          : (PACKAGE_FIELD_ERROR_AR[path] ?? 'قيمة غير صالحة')
+      }
+      setWFieldErrors(errors)
+      return
+    }
+    // The picker is reset whenever the client changes, so this only trips if the
+    // contract list for the chosen client has not answered yet or answered without
+    // the id — either way the id is not known to belong to this client, and a package
+    // hung off another client's contract is exactly the OMCO/AMCO confusion FR-BIL-9
+    // exists to prevent.
+    const contractId = parsed.data.commercial_contract_id
+    if (contractId !== null && !newContracts.some((c) => c.id === contractId && c.client_id === parsed.data.client_id)) {
+      setWFieldErrors({ commercial_contract_id: CONTRACT_CLIENT_MISMATCH_AR })
+      return
+    }
+    setWFieldErrors({})
+    createPackage.mutate(parsed.data, {
+      onSuccess: (row) => {
+        setNewOpen(false)
+        // Nothing on the toolbar may hide the row the user just created: the search,
+        // a status filter that excludes it, or a client filter for somebody else.
+        setQuery('')
+        if (statusFilter !== '' && statusFilter !== row.status) setStatusFilter('')
+        if (clientFilter !== '' && clientFilter !== row.client_id) setClientFilter('')
+        setDrawerId(row.id)
+        flash(`تم إنشاء حزمة العمل «${row.name}»`)
+      },
+    })
+  }
 
   const visible = packages.filter((pkg) => {
     const q = query.trim()
@@ -219,6 +324,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     <Page
       screen={screen}
       icon={<PackageOpen className="w-4 h-4" />}
+      actions={
+        <div className="flex items-center gap-2">
+          {saved && (
+            <span className="text-emerald-600 text-xs font-semibold flex items-center gap-1">
+              <CheckCircle2 className="w-4 h-4" />{saved}
+            </span>
+          )}
+          {canCreate && (
+            <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewPackage}>
+              حزمة عمل جديدة
+            </Button>
+          )}
+        </div>
+      }
       toolbar={
         <>
           <Control label="بحث">
@@ -397,6 +516,91 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </>
         )}
       </Drawer>
+
+      {/* ── creating a package (org.work_package.create — narrower than the route's own permission) ── */}
+      <Modal
+        open={newOpen} onClose={() => setNewOpen(false)}
+        title="حزمة عمل جديدة" icon={<Plus className="w-4 h-4" />} refId="FR-BIL-9"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setNewOpen(false)}>إلغاء</Button>
+            <Button
+              variant="primary" icon={<Plus className="w-3.5 h-3.5" />}
+              onClick={submitNewPackage} disabled={createPackage.isPending}
+            >
+              حفظ الحزمة
+            </Button>
+          </>
+        }
+      >
+        {createPackage.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إنشاء حزمة العمل">
+            {createPackage.error.messageAr || createPackage.error.messageEn}
+          </Callout>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="العميل" required error={wFieldErrors['client_id']}>
+            <Select
+              value={wClientId}
+              onChange={(e) => {
+                setWClientId(e.target.value)
+                // A contract belongs to exactly one client: the old pick is meaningless
+                // under the new client and must not ride along into the payload.
+                setWContractId('')
+              }}
+            >
+              <option value="" disabled>اختر العميل</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>{c.name_ar} — {c.code}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            label="العقد التجاري"
+            error={wFieldErrors['commercial_contract_id']}
+            hint={wClientId === ''
+              ? 'اختر العميل أولاً لعرض عقوده'
+              : 'اختياري — تسوية تتجاوز كياناً واحداً لا تُعلَّق على عقد بعينه'}
+          >
+            <Select
+              value={wContractId} onChange={(e) => setWContractId(e.target.value)}
+              disabled={wClientId === ''}
+            >
+              <option value="">بدون عقد</option>
+              {newContracts.map((c) => (
+                // A renewed contract is a SECOND row under the same code (A-1's version
+                // chain), so the code alone does not name one: the dates do.
+                <option key={c.id} value={c.id}>
+                  {c.code} — من {fmtDate(c.valid_from)}{c.valid_to ? ` إلى ${fmtDate(c.valid_to)}` : ' (مستمر)'}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="اسم حزمة العمل" required error={wFieldErrors['name']}>
+            <Input value={wName} onChange={(e) => setWName(e.target.value)} />
+          </Field>
+          <Field label="رقم أمر الشراء" error={wFieldErrors['po_number']} hint="الرقم الذي أصدره العميل — يُترك فارغاً إن لم يُصدر">
+            <Input numeric value={wPoNumber} onChange={(e) => setWPoNumber(e.target.value)} />
+          </Field>
+          <Field label="تاريخ البداية" required error={wFieldErrors['valid_from']}>
+            <Input type="date" numeric value={wValidFrom} onChange={(e) => setWValidFrom(e.target.value)} />
+          </Field>
+          <Field label="تاريخ النهاية" error={wFieldErrors['valid_to']} hint="يُترك فارغاً للحزمة المستمرة">
+            <Input type="date" numeric value={wValidTo} onChange={(e) => setWValidTo(e.target.value)} />
+          </Field>
+          <Field label="سقف الميزانية" error={wFieldErrors['budget']} hint="بالدينار، حتى أربع منازل عشرية — يُترك فارغاً إن لم يُتفق على سقف">
+            <Input numeric value={wBudget} onChange={(e) => setWBudget(e.target.value)} placeholder="85000" />
+          </Field>
+          <Field label="الحالة الابتدائية">
+            <Select value={wStatus} onChange={(e) => setWStatus(e.target.value as WorkPackageStatus)}>
+              {WORK_PACKAGE_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
+            </Select>
+          </Field>
+        </div>
+        <p className="text-[11px] text-slate-500">
+          الاستهلاك ليس حقلاً هنا: تحسبه المرحلة 7 مقابل الحزمة، ولا يوجد عمود يُكتب فيه.
+        </p>
+      </Modal>
     </Page>
   )
 }

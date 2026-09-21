@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   List, Globe2, FileSignature, Landmark, Wallet, Scale, Boxes,
-  Plus, Pencil, Archive, CheckCircle2, ShieldAlert, AlertTriangle, EyeOff,
+  Plus, Pencil, Archive, ArchiveRestore, CheckCircle2, ShieldAlert, AlertTriangle, EyeOff,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -15,7 +15,7 @@ import { SideTabs } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
 import { fmtDateTime } from '../../lib/format'
 import { useFlash } from '../../lib/use-flash'
-import { useArchiveLookup, useCreateLookup, useLookup, useUpdateLookup } from '../../api/lookups'
+import { useArchiveLookup, useCreateLookup, useLookup, useUnarchiveLookup, useUpdateLookup } from '../../api/lookups'
 import type {
   AllowanceTypeKind, LookupCreateInput, LookupKind, LookupRow,
 } from '../../api/lookups'
@@ -165,7 +165,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [includeArchived, setIncludeArchived] = useState(false)
   const [dialog, setDialog] = useState<{ mode: 'create' | 'edit'; row?: LookupRow } | null>(null)
   const [form, setForm] = useState<FormState>(emptyForm)
-  const [archiving, setArchiving] = useState<LookupRow | null>(null)
+  /** One dialogue, two directions: which row, and whether it is leaving the lists or coming back. */
+  const [lifecycle, setLifecycle] = useState<{ verb: 'archive' | 'unarchive'; row: LookupRow } | null>(null)
   const [archiveReason, setArchiveReason] = useState('')
   const { message: saved, flash } = useFlash()
 
@@ -177,6 +178,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const create = useCreateLookup(activeKind)
   const update = useUpdateLookup(activeKind)
   const archive = useArchiveLookup(activeKind)
+  const unarchive = useUnarchiveLookup(activeKind)
+  const lifecycleMutation = lifecycle?.verb === 'unarchive' ? unarchive : archive
 
   function openCreate() {
     setForm(emptyForm())
@@ -205,17 +208,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     })
   }
 
-  function openArchive(row: LookupRow) {
+  function openLifecycle(verb: 'archive' | 'unarchive', row: LookupRow) {
     setArchiveReason('')
-    setArchiving(row)
+    setLifecycle({ verb, row })
   }
 
-  function confirmArchive() {
-    if (!archiving) return
-    archive.mutate(
+  function confirmLifecycle() {
+    if (!lifecycle) return
+    const { verb, row } = lifecycle
+    lifecycleMutation.mutate(
       // A blank reason crosses the wire as null, never as an empty string the audit keeps.
-      { id: archiving.id, reason: archiveReason.trim() || null },
-      { onSuccess: (row) => { setArchiving(null); flash(`أُرشفت «${row.name_ar}»`) } },
+      { id: row.id, reason: archiveReason.trim() || null },
+      { onSuccess: (saved) => { setLifecycle(null); flash(verb === 'archive' ? `أُرشفت «${saved.name_ar}»` : `أُعيدت «${saved.name_ar}» من الأرشيف`) } },
     )
   }
 
@@ -278,8 +282,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'actions', header: '', align: 'center', width: '90px', render: (r) => (
         <div className="flex items-center justify-center gap-1">
           <IconButton icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => openEdit(r)} title="تعديل" />
-          {!r.archived_at && (
-            <IconButton icon={<Archive className="w-3.5 h-3.5" />} onClick={() => openArchive(r)} title="أرشفة" />
+          {r.archived_at ? (
+            <IconButton icon={<ArchiveRestore className="w-3.5 h-3.5" />} onClick={() => openLifecycle('unarchive', r)} title="إلغاء الأرشفة" aria-label={`إلغاء أرشفة ${r.code}`} />
+          ) : (
+            <IconButton icon={<Archive className="w-3.5 h-3.5" />} onClick={() => openLifecycle('archive', r)} title="أرشفة" aria-label={`أرشفة ${r.code}`} />
           )}
         </div>
       ),
@@ -484,57 +490,73 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       </Modal>
 
-      {/* ── archive: the only way a value leaves a dropdown (INV-10) ─────── */}
+      {/* ── archive / unarchive: the only way a value leaves a dropdown, and the way back (INV-10) ── */}
       <Modal
-        open={archiving !== null}
-        onClose={() => setArchiving(null)}
-        title="أرشفة قيمة من القائمة المرجعية"
-        icon={<Archive className="w-4 h-4" />}
+        open={lifecycle !== null}
+        onClose={() => setLifecycle(null)}
+        title={lifecycle?.verb === 'unarchive' ? 'إلغاء أرشفة قيمة من القائمة المرجعية' : 'أرشفة قيمة من القائمة المرجعية'}
+        icon={lifecycle?.verb === 'unarchive' ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
         refId="INV-10 · PD-43"
         width="max-w-xl"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setArchiving(null)}>تراجع</Button>
-            <Button variant="danger" icon={<Archive className="w-3.5 h-3.5" />} onClick={confirmArchive} disabled={archive.isPending}>
-              تأكيد الأرشفة
-            </Button>
+            <Button variant="secondary" onClick={() => setLifecycle(null)}>تراجع</Button>
+            {lifecycle?.verb === 'unarchive' ? (
+              <Button variant="primary" icon={<ArchiveRestore className="w-3.5 h-3.5" />} onClick={confirmLifecycle} disabled={lifecycleMutation.isPending}>
+                تأكيد إلغاء الأرشفة
+              </Button>
+            ) : (
+              <Button variant="danger" icon={<Archive className="w-3.5 h-3.5" />} onClick={confirmLifecycle} disabled={lifecycleMutation.isPending}>
+                تأكيد الأرشفة
+              </Button>
+            )}
           </>
         }
       >
-        <Callout tone="amber" title="الأرشفة تُخرج القيمة من القوائم ولا تمسّ الصفّ" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
-          الصفّ يبقى كما هو وكل إشارة سابقة إليه تظل صالحة؛ ما يتوقف هو طرحه في نماذج الإدخال الجديدة. يبقى ظاهراً هنا عبر «إظهار المؤرشفة».
-        </Callout>
+        {lifecycle?.verb === 'unarchive' ? (
+          <Callout tone="blue" title="إلغاء الأرشفة يعيد القيمة إلى القوائم" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
+            تعود القيمة إلى الظهور في نماذج الإدخال الجديدة كما كانت؛ لا يتغير شيء آخر في الصفّ، ويُسجَّل الإجراء في محضر التدقيق.
+          </Callout>
+        ) : (
+          <Callout tone="amber" title="الأرشفة تُخرج القيمة من القوائم ولا تمسّ الصفّ" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
+            الصفّ يبقى كما هو وكل إشارة سابقة إليه تظل صالحة؛ ما يتوقف هو طرحه في نماذج الإدخال الجديدة. يبقى ظاهراً هنا عبر «إظهار المؤرشفة» ويمكن إلغاء أرشفته لاحقاً.
+          </Callout>
+        )}
 
-        {archiving && (
+        {lifecycle && (
           <div className="grid grid-cols-3 gap-3">
-            <Stat label="القيمة" value={archiving.name_ar} />
-            <Stat label="الرمز" value={<Code>{archiving.code}</Code>} />
+            <Stat label="القيمة" value={lifecycle.row.name_ar} />
+            <Stat label="الرمز" value={<Code>{lifecycle.row.code}</Code>} />
             <Stat
               label="صفوف حيّة تشير إليها"
-              value={<Num kind="int" bold tone={archiving.usage_count > 0 ? 'bad' : 'plain'} value={archiving.usage_count} />}
+              value={<Num kind="int" bold tone={lifecycle.row.usage_count > 0 ? 'bad' : 'plain'} value={lifecycle.row.usage_count} />}
             />
           </div>
         )}
 
-        {archiving && archiving.usage_count > 0 && (
+        {lifecycle?.verb === 'archive' && lifecycle.row.usage_count > 0 && (
           <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="هذه القيمة مستخدمة الآن">
             الصفوف الحيّة التي تشير إليها تبقى صالحة بعد الأرشفة؛ ما يُمنع هو ربط صفّ جديد بها.
           </Callout>
         )}
 
         <Field label="السبب" hint="اختياري — يُسجَّل في محضر التدقيق متى أُدخل">
-          <Textarea value={archiveReason} onChange={(e) => setArchiveReason(e.target.value)} placeholder="مثال: أُغلق الفرع ولم يعد يُصرف من خلاله" />
+          <Textarea
+            value={archiveReason}
+            onChange={(e) => setArchiveReason(e.target.value)}
+            placeholder={lifecycle?.verb === 'unarchive' ? 'مثال: عاد الفرع إلى العمل' : 'مثال: أُغلق الفرع ولم يعد يُصرف من خلاله'}
+          />
         </Field>
 
-        {archiving?.archived_at && (
+        {lifecycle?.row.archived_at && (
           <div className="text-[11px] text-slate-500">
-            أُرشفت سابقاً في <Code>{fmtDateTime(archiving.archived_at)}</Code>
+            أُرشفت في <Code>{fmtDateTime(lifecycle.row.archived_at)}</Code>
           </div>
         )}
 
-        {archive.isError && (
-          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الأرشفة">
-            {archive.error.messageAr || archive.error.messageEn}
+        {lifecycleMutation.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title={lifecycle?.verb === 'unarchive' ? 'رفض الخادم إلغاء الأرشفة' : 'رفض الخادم الأرشفة'}>
+            {lifecycleMutation.error.messageAr || lifecycleMutation.error.messageEn}
           </Callout>
         )}
       </Modal>

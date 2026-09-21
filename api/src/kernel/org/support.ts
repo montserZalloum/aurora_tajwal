@@ -26,6 +26,15 @@ export function boolParam(query: Record<string, unknown> | undefined, key: strin
   return raw === 'true' || raw === '1'
 }
 
+/** A free-text query param: trimmed, and absent when empty so a blank search box adds no filter. */
+export function textParam(query: Record<string, unknown> | undefined, key: string): string | undefined {
+  const value = query?.[key]
+  const raw = Array.isArray(value) ? value[0] : value
+  if (typeof raw !== 'string') return undefined
+  const text = raw.trim()
+  return text === '' ? undefined : text
+}
+
 /**
  * Builds the `WriteContext` every repository write needs (`platform/db/repository.ts`)
  * from the request's `ScopeContext` (`SessionGuard`) plus the `Idempotency`-adjacent

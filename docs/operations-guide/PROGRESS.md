@@ -1,6 +1,6 @@
 # Progress Log
 
-Read this first in every new session. It says what is done, what is not, and exactly where to continue.
+Read this first in every new session. It says what is done, what is not, and exactly where to continue. **The latest session block is at the bottom (Session 2, 2026-09-20 — Phase 2 done; resume with its «Recommended next phase»).** Earlier blocks are history; where they conflict, the later block wins.
 
 > **Language rule (set by the owner on 2026-09-19): every HTML training page is written in Arabic (`<html lang="ar" dir="rtl">`).** The trainees are Arabic speakers. UI labels are quoted verbatim; Latin codes, identifiers and ISO dates are wrapped in `<code>` or `<bdi class="n">` so they render left-to-right inside Arabic text. The agent-facing Markdown files (this file, INDEX, SYSTEM_MAP, GLOSSARY, OPEN_QUESTIONS, NOTES, CHANGELOG) stay in English.
 
@@ -57,3 +57,59 @@ Phases 2–11 in `INDEX.md`: employees & contracts (E-1…E-8, E-10), rosters (A
 See `OPEN_QUESTIONS.md` Q-02 … Q-14 (Q-01, first-contract creation, is resolved: A-1 offers «إنشاء عقد» when the chain is empty; Q-02, site creation, is resolved 2026-09-20: A-2 offers «موقع جديد», site editing remains off-screen; Q-14, per-site timezone, is resolved 2026-09-20: one business timezone, Asia/Amman, all sites are in Jordan). The three most consequential for training: work-package creation (Q-03), price-list creation/activation (Q-04), invitation delivery/acceptance (Q-05). Until answered, the lessons instruct trainees to hand these steps to the system team.
 
 ---
+
+---
+
+## Session 2 — 2026-09-20 — Phase 2: People
+
+### Completed in this session
+
+- **Phase 1 brought back in line with the product** after commit `205082a` (same day): price-list creation/activation and the invitation link are now on screen and taught (lessons 03, 08, 10, phase-01 index); the stale "copy the site identifier from A-2's drawer" hint removed. Q-04, Q-05 resolved. Details in `CHANGELOG.md`.
+- **Phase 2 fully researched and documented** (`phases/phase-02/`, 8 lessons + index + NOTES.md): how a person enters the system (E-1/E-2 have no create action — only E-7 and E-8), field onboarding E-7, employee register E-1 + employee file E-2 (+ field visibility), employment contracts E-3 (create / primary / amend-as-successor / close / concurrent contracts / moves), devices A-15 + badge mapping E-4 (+ the resolution chain), bulk mobilisation E-8 (preview outcomes, commit effects), duplicate merge E-5, financial account E-6 (read-only) and the people checklist.
+- Research: four Codex read-only lanes (gpt-5.6-luna) → evidence-pointed reports; orchestrator spot-checks (listed in `phases/phase-02/NOTES.md` §Method); writers: three Codex lanes; review: orchestrator + mechanical label check of every quoted UI string against the source.
+- `SYSTEM_MAP.md`, `GLOSSARY.md` (+24 terms), `OPEN_QUESTIONS.md` (Q-15…Q-27), `INDEX.md`, `README.html`, `CHANGELOG.md` updated; Phase 1 → Phase 2 navigation wired (lesson 10 «next», phase-01 index, README).
+
+### Partially covered
+
+- E-6 financial account: taught only as "what a new hire shows" (zeros; written by payroll) inside lesson 08 — the full lesson belongs to the payroll phase.
+- E-4's «بطاقات غير محلولة» actions are taught on pre-loaded rows; the runtime feed of unknown badges is the attendance review queue (Phase 4/5) — cross-link when that phase is written.
+- Tags on contracts (A-16) mentioned only as read-only badges on E-1/E-2; the tag screen belongs to the rules-engine phase.
+- Screenshots: still placeholders in every lesson; no browser walk was performed (Phase 2 = Documented, not Verified).
+
+### Not yet covered
+
+Phases 3–11 in `INDEX.md`: rosters (R-1…R-11, A-8 roster side), attendance (A-15's health side T-12, A-17, A-20, T-1…T-14), review queues/adjustments, approval chains & portals (A-14, A-19, C-1, C-2, S-1, N-1), payroll (A-7, P-1…P-13, E-10), close/reopen, shutdown cycles, employee portal/delegations, rules engine (A-9…A-12, A-16). Billing and reporting are not built.
+
+### Recommended next phase
+
+**Phase 3 — Rosters and required hours: from a contracted worker to a month with المطلوب.** Start from the state below (Mahmoud on a contract at NUR-OPS; the crew on E-8 contracts at NUR). Scope: R-1 shift types, R-2 cycles, R-3 patterns (and the yearly plan if it is a separate screen), R-4/R-5 assignment segments per employee (create, split, open-ended, the department-must-match-contract rule — important because E-8 contracts carry no department, Q-20), the flip when a plan changes and what it reopens, المطلوب (derived required hours; PH days excluded — verify against A-8 holidays taught in Phase 1), special months, the client roster declaration vs the employee roster and the variance report (R-9…R-11), transition days. Readers to dispatch: (1) R-1/R-2/R-3 + shift/cycle/pattern schemas + seed patterns, (2) assignment segments R-4/R-5 + `assignment.service.ts` + gate specs p2/assignment-*, (3) المطلوب / special months / flip + gate specs p2/roster-variance-hours, transition-rules, (4) client declaration + variance + who may do what (matrix rows `rostering.*`). Verify first: which roles create patterns and assign people (site manager?); whether an assignment refuses a person whose contract is not live on the segment date (Q-23); how a crew contract without a department is handled by segments.
+
+### Do not repeat
+
+- Do not re-read E-1…E-8, A-15 or the identity/onboarding/merge services for labels and rules — `phases/phase-02/NOTES.md` and the lessons hold them with pointers (the raw R1–R4 reports lived in the session scratchpad and are not in the repo).
+- Do not re-investigate Q-15…Q-27 unless `git log -- app/src/pages/employee app/src/pages/admin/A15Devices.tsx api/src/kernel/identity` shows changes after 2026-09-20 13:45.
+- Do not re-derive the lifecycle or built/not-built boundary — `SYSTEM_MAP.md`.
+
+### Important discoveries (people rules)
+
+1. A person enters only through E-7 (single, tablet flow) or E-8 (bulk sheet); direct HR creation is server-only. Job numbers are assigned by the system at approval/commit and never typed, edited or reused.
+2. Every new hire is «تحت التجربة»; nothing on screen moves a person to «نشط», suspends or archives them, and «موقوف» blocks nothing downstream (Q-16). A draft person (E-7 before approval) cannot hold a contract or a badge — the DB refuses.
+3. E-7 has no queue/resume: HR must approve in the same session; a refresh strands the draft; rejection has no resubmit. OCR is a stub returning fixed sample values.
+4. E-8 preview matches by national ID or passport only (never name); commit creates person + one contract per committable row, no badge, and — in this version — no department and no grade on the contract.
+5. Employment contracts: [from, to) half-open; amend = close + successor (reason ≥ 3 chars); close date = first day not worked (reason code from the list); same site+department+title overlap = refusal, wider overlap = warning; moves = close + new; exactly one active primary (HR only); create/amend/close = مدير المشروع or الموارد البشرية only — مدير النظام reads.
+6. E-3 asks for internal identifiers of site/department/title (no pickers) and has no grade/contract-type/work-package field; A-5 default rates do not prefill (Q-17).
+7. Badge resolution: value × device (or site) scope × date → resolved / unknown / ambiguous; no name matching, no scope fallback; unknown/ambiguous punches quarantine into the attendance review queue; re-attribution needs a batch rerun. A never-seen badge cannot be mapped from any screen (Q-18).
+8. Merge candidates come from national ID / passport / birth date + phone / shared badge — never name alone; execute needs a fresh preview (hash), a reason code and a note; survivor keeps its job number; irreversible; contract conflicts are refused with a message.
+9. Field visibility on people data: national ID/passport/birth date full for super_admin/HR/data_entry, masked for managers/supervisors/payroll/auditor, hidden for client roles; pay rate masked for site managers and hidden for supervisors/department heads/data entry; billing rate hidden for site managers; IBAN full for payroll only.
+10. Every opening of an employee file or register page is written to the audit trail (except by super_admin).
+
+### Uncertainties
+
+Q-15…Q-27 in `OPEN_QUESTIONS.md`. Most consequential for operations: badge pre-assignment (Q-18), E-3 identifiers (Q-17), E-7 approval-in-session (Q-19), E-8 department on contracts (Q-20 — will surface in Phase 3 rosters), person status transitions (Q-16).
+
+### Continuity context
+
+- Client CL-08 شركة النور, contract CNT-2026-052, site NUR, departments NUR-OPS / NUR-MNT / NUR-CLN, price list PL-CL-08 now created and activated on screen; users U-181 سارة أحمد (site manager), HR officer نادية حسن, project manager فراس عودة, representative خالد منصور.
+- محمود صالح العبادي: job number 90017, «تحت التجربة», file completed (SS enrolled, bank channel pending Q-21), primary contract at NUR / NUR-OPS / JT-16, monthly 650.0000 from 2026-10-05, badge 1181 on NUR-DEV-01 (mapped from the queue in the example; pre-assignment is a hand-off).
+- Device NUR-DEV-01 registered (فراس); a 12-person NUR-CLN cleaning crew committed via E-8 from 2026-11-01 (JT-17, daily 18.0000) with contracts lacking the department; أحمد خالد الزعبي's two records merged (older survives).
+- Phase 3 resumes here: Mahmoud and the crew need shift patterns and assignment segments for October/November 2026.

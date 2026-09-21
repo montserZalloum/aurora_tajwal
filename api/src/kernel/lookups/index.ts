@@ -188,6 +188,17 @@ export interface LookupService {
     ctx: WriteContext,
   ): Promise<LookupRowByKind[K]>
   /**
+   * `POST /lookups/{kind}/{id}/unarchive` — the way back. INV-10 kept the row, so
+   * clearing `archived_at` is the whole of it; audited as `activate`, the verb the
+   * account lifecycle already uses for the same reversal.
+   */
+  unarchive<K extends LookupKind>(
+    kind: K,
+    id: string,
+    input: ArchiveLookupInput,
+    ctx: WriteContext,
+  ): Promise<LookupRowByKind[K]>
+  /**
    * The other half of archiving: refuses a NEW reference to an archived row, with the
    * offending ids in the error details. Every service that writes a foreign key into a
    * lookup calls it — kernel/identity for `nationality_id` and `contract_type_id`,
@@ -224,10 +235,18 @@ export interface JobTitleService {
   update(id: string, input: UpdateJobTitleInput, ctx: WriteContext): Promise<JobTitleRow>
   /** Archive, not delete (INV-10) — «تدريب التعبئة» is a job title and stays one (A7). */
   archive(id: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<JobTitleRow>
+  /** The way back: clears `archived_at`, audited as `activate`. Same input shape as `archive`. */
+  unarchive(id: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<JobTitleRow>
   grades(jobTitleId: string, query?: LookupListQuery): Promise<GradeRow[]>
   createGrade(jobTitleId: string, input: CreateGradeInput, ctx: WriteContext): Promise<GradeRow>
   updateGrade(gradeId: string, input: UpdateGradeInput, ctx: WriteContext): Promise<GradeRow>
-  archiveGrade(gradeId: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<GradeRow>
+  /**
+   * The title is a parameter for the same reason it is on `createGrade`: the route is
+   * `/job-titles/{id}/grades/{gradeId}/archive`, and a grade id that lives under some
+   * OTHER title is a not-found, not a write to a row the path never named.
+   */
+  archiveGrade(jobTitleId: string, gradeId: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<GradeRow>
+  unarchiveGrade(jobTitleId: string, gradeId: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<GradeRow>
 }
 
 // --------------------------------------------- job title × grade default rates

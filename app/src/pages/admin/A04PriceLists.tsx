@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  Tags, Copy, AlertTriangle, CalendarRange, AlarmClockCheck, ListChecks, Lock, GitCompare, Plus, BadgeCheck,
+  Tags, Copy, AlertTriangle, CalendarRange, AlarmClockCheck, ListChecks, Lock, GitCompare, Plus, BadgeCheck, Info,
 } from 'lucide-react'
 import {
   HOUR_CLASSES, clonePriceListSchema, createPriceListSchema, priceListItemsSchema, updatePriceListSchema,
@@ -16,6 +16,7 @@ import { Field, Input, Select } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { fmtDate } from '../../lib/format'
 import { cn } from '../../lib/utils'
+import { normalizeDecimalInput } from '../../lib/numeric-input'
 import {
   compareMoneyStrings, useClients, useClonePriceList, useCommercialContracts, useCreatePriceList,
   useGradesOfTitles, usePriceListItems, usePriceLists, useReplacePriceListItems, useUpdatePriceList,
@@ -420,11 +421,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             type="text"
             inputMode="decimal"
             dir="ltr"
+            aria-label={`${HOUR_CLASS_LABEL_AR[hourClass]} — دينار لكل ساعة`}
             value={value}
             disabled={locked}
             onChange={(e) => {
               if (locked) return
-              setEdits((prev) => ({ ...prev, [cellKey(row, hourClass)]: e.target.value }))
+              // A text field kept numeric by hand: Arabic digits fold to Western, and
+              // anything that is not a decimal never reaches the edit.
+              setEdits((prev) => ({ ...prev, [cellKey(row, hourClass)]: normalizeDecimalInput(e.target.value) }))
             }}
             className={cn(
               'num font-bold w-[76px] text-left bg-transparent border rounded px-1 py-0.5',
@@ -548,6 +552,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             }
             footer={<RowCount n={itemsQuery.data?.total_row_count ?? 0} label="خلية سعرية" />}
           >
+            <Callout tone="blue" icon={<Info className="w-3.5 h-3.5" />} title="كل الأسعار بالدينار الأردني لكل ساعة" right={<RefTag>UOM · hour</RefTag>} className="mb-3">
+              كل خلية في المصفوفة سعر ساعة واحدة من صنف الساعة المذكور في رأس العمود، بالدينار الأردني (د.أ) وبأربع منازل عشرية على الأكثر.
+            </Callout>
+
             {locked && (
               <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="قائمة سارية — غير قابلة للتعديل" right={<RefTag>INV-15</RefTag>} className="mb-3">
                 الأسعار في هذه القائمة اتفق عليها العميل وفُوتر عليها. تغيير أي سعر يكون بنسخ القائمة إلى مسودة جديدة بتاريخ سريان، لا بتحرير هذه.

@@ -151,6 +151,12 @@ export interface ClientService {
    * it carries no mandatory reason — `ctx.reason` records one when the caller has it.
    */
   archive(id: string, ctx: WriteContext): Promise<ClientRow>
+  /**
+   * The way back (INV-10 cuts both ways): clears `archived_at`, and the audit trail
+   * records an `activate` so the two moves are told apart — the same verb A-13's
+   * `reactivate` writes for an account and `JobTitleService.unarchive` for a title.
+   */
+  unarchive(id: string, ctx: WriteContext): Promise<ClientRow>
 }
 
 /**

@@ -18,7 +18,7 @@ import type { HttpRequest } from '../../platform/http/http-request.js'
 import { stringParam, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
-import { boolParam, notFoundOn404, writeContextFrom } from '../org/support.js'
+import { boolParam, notFoundOn404, textParam, writeContextFrom } from '../org/support.js'
 import { createDefaultRateService, createJobTitleService, type DefaultRateSuccession } from './index.js'
 
 /**
@@ -40,10 +40,11 @@ export class JobTitleController {
   @RequirePermission('lookups.job_title.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<JobTitleRow>> {
-    const includeArchived = boolParam(query, 'include_archived')
-    const rows = await createJobTitleService().list(
-      includeArchived === undefined ? {} : { includeArchived },
-    )
+    const rows = await createJobTitleService().list({
+      includeArchived: boolParam(query, 'include_archived'),
+      billingOnly: boolParam(query, 'billing_only'),
+      q: textParam(query, 'q'),
+    })
     return { rows, total_row_count: rows.length, totals: {} }
   }
 
@@ -91,17 +92,37 @@ export class JobTitleController {
     )
   }
 
+  /**
+   * The way back from `archive`, under the SAME permission — the authority that may
+   * archive a title may restore it (the rule A-13's `reactivate` states for accounts).
+   * Clears `archived_at`; the audit trail records an `activate`.
+   */
+  @RequirePermission('lookups.job_title.update')
+  @Post(':id/unarchive')
+  async unarchive(
+    @Param('id') id: string,
+    @Body(zodBody(archiveLookupSchema)) body: ArchiveLookupInput,
+    @Req() request: HttpRequest,
+  ): Promise<JobTitleRow> {
+    return await notFoundOn404(() =>
+      createJobTitleService().unarchive(
+        id,
+        body,
+        writeContextFrom(request, body.reason ?? undefined),
+      ),
+    )
+  }
+
   @RequirePermission('lookups.job_title.read')
   @Get(':id/grades')
   async grades(
     @Param('id') id: string,
     @Query() query: Record<string, string>,
   ): Promise<ListResponse<GradeRow>> {
-    const includeArchived = boolParam(query, 'include_archived')
-    const rows = await createJobTitleService().grades(
-      id,
-      includeArchived === undefined ? {} : { includeArchived },
-    )
+    const rows = await createJobTitleService().grades(id, {
+      includeArchived: boolParam(query, 'include_archived'),
+      q: textParam(query, 'q'),
+    })
     return { rows, total_row_count: rows.length, totals: {} }
   }
 
@@ -115,6 +136,48 @@ export class JobTitleController {
   ): Promise<GradeRow> {
     return await notFoundOn404(() =>
       createJobTitleService().createGrade(id, body, writeContextFrom(request)),
+    )
+  }
+
+  /**
+   * A grade is archived under ITS title: the path names both, and a grade id that lives
+   * under another title is a 404 (`assertGradeUnderTitle`), never a write to a row the
+   * route did not name. Same permission as the title's own archive — a grade is the
+   * title's child row, not a catalogue of its own.
+   */
+  @RequirePermission('lookups.job_title.update')
+  @Post(':id/grades/:gradeId/archive')
+  async archiveGrade(
+    @Param('id') id: string,
+    @Param('gradeId') gradeId: string,
+    @Body(zodBody(archiveLookupSchema)) body: ArchiveLookupInput,
+    @Req() request: HttpRequest,
+  ): Promise<GradeRow> {
+    return await notFoundOn404(() =>
+      createJobTitleService().archiveGrade(
+        id,
+        gradeId,
+        body,
+        writeContextFrom(request, body.reason ?? undefined),
+      ),
+    )
+  }
+
+  @RequirePermission('lookups.job_title.update')
+  @Post(':id/grades/:gradeId/unarchive')
+  async unarchiveGrade(
+    @Param('id') id: string,
+    @Param('gradeId') gradeId: string,
+    @Body(zodBody(archiveLookupSchema)) body: ArchiveLookupInput,
+    @Req() request: HttpRequest,
+  ): Promise<GradeRow> {
+    return await notFoundOn404(() =>
+      createJobTitleService().unarchiveGrade(
+        id,
+        gradeId,
+        body,
+        writeContextFrom(request, body.reason ?? undefined),
+      ),
     )
   }
 

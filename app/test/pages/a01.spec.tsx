@@ -185,6 +185,24 @@ const POTASH: ClientRow = {
 
 const CLIENT_ROWS = [CEMENTRA, JPMC, POTASH]
 
+/**
+ * A client that ENDED: `archived_at` set, row kept (INV-10). Not in `CLIENT_ROWS` because
+ * the default list drops it — the server only returns it under `?include_archived=true`,
+ * and A-1's «إظهار المؤرشفين» is the way to ask.
+ */
+const SHUTTERED_ID = '01JCLIENT0000000000000CL9'
+const SHUTTERED_NAME = 'شركة الفنادق المتحدة — أُغلقت'
+const SHUTTERED: ClientRow = {
+  ...CEMENTRA,
+  id: SHUTTERED_ID,
+  code: 'CL-09',
+  name_ar: SHUTTERED_NAME,
+  name_en: 'United Hotels',
+  tags: [],
+  status: 'ended',
+  archived_at: '2026-06-30T12:00:00.000Z',
+}
+
 /** In `CLIENTS` and not in the server's answer — the fallback detector. */
 const PROTOTYPE_ONLY_CLIENTS = ['العطارات للطاقة', 'مصانع التضامن']
 
@@ -434,7 +452,11 @@ function serveSeededState() {
     // matches the code and both names. A FILTER only, never a join key (INV-8).
     const status = req.query.get('status')
     const q = (req.query.get('q') ?? '').trim().toLowerCase()
-    const rows = CLIENT_ROWS.filter((row) => {
+    // `include_archived` is the opt-in (`ClientListQuery.includeArchived`): without it,
+    // `archived_at IS NULL` is on the WHERE and the shuttered client is not in the answer.
+    const includeArchived = req.query.get('include_archived') === 'true'
+    const rows = [...CLIENT_ROWS, SHUTTERED].filter((row) => {
+      if (row.archived_at && !includeArchived) return false
       const matchesStatus = !status || row.status === status
       const matchesQ =
         !q ||
@@ -490,6 +512,13 @@ function serveSeededState() {
     const row = CLIENT_ROWS.find((client) => client.id === match[1])
     return row
       ? { body: { ...row, archived_at: new Date().toISOString() } }
+      : { status: 404, body: notFound('client', match[1] ?? '') }
+  })
+
+  serve('POST', /^\/api\/clients\/([^/]+)\/unarchive$/, (_req, match) => {
+    const row = [...CLIENT_ROWS, SHUTTERED].find((client) => client.id === match[1])
+    return row
+      ? { body: { ...row, archived_at: null } }
       : { status: 404, body: notFound('client', match[1] ?? '') }
   })
 
@@ -1014,6 +1043,20 @@ describe('the version timeline is the successor chain', () => {
     // `valid_to` is null on the live row, and «مفتوح» is the screen's own word for it.
     expect(within(card).getAllByText(/مفتوح|مستمر|ساري/).length).toBeGreaterThan(0)
   })
+
+  it('names the price list by its CODE, not the ULID the contract row points at', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => clientRow(CEMENTRA_NAME))
+    await selectClient(CEMENTRA)
+
+    // `commercial_contract.price_list_id` is a ULID nobody recognises; the code is the
+    // name A-4 and the picker call the list by. The live version (CEM_V2) points at
+    // PL-CEM-26, and the card waits for `GET /price-lists?contract=` to say so.
+    const card = cardTitled(/بيانات العقد/)
+    await waitFor(() => expect(within(card).getByText('PL-CEM-26')).toBeTruthy())
+    expect(card.textContent ?? '', 'the raw price_list_id is on the card').not.toContain(PL_2026)
+  })
 })
 
 // ── the two faces phases 2 and 7 own (§5) ───────────────────────────────────
@@ -1337,6 +1380,64 @@ describe('a client is created and archived, never deleted', () => {
       calls.filter((call) => call.method === 'DELETE'),
       'A-1 sent a DELETE — nothing in this system is deleted (INV-10)',
     ).toHaveLength(0)
+  })
+
+  /** `GET /api/clients` with the opt-in on the query string (`path` and `query` are recorded apart). */
+  const widenedListCalls = () =>
+    callsTo('GET', /^\/api\/clients$/).filter((call) => call.query.get('include_archived') === 'true')
+
+  it('hides archived clients until «إظهار المؤرشفين» is ticked, which sends include_archived=true', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => clientRow(CEMENTRA_NAME))
+
+    // The default list is what a picker may still offer: no archived row, and no
+    // request that asked for one.
+    expect(screen.queryByText(SHUTTERED_NAME), 'an archived client is on the default list').toBeNull()
+    expect(widenedListCalls().length, 'the default list asked for archived rows').toBe(0)
+
+    fireEvent.click(screen.getByLabelText(/إظهار المؤرشفين/))
+
+    await waitFor(() =>
+      expect(
+        widenedListCalls().length,
+        'ticking the toggle sent no GET /api/clients?include_archived=true — the screen filtered locally or not at all',
+      ).toBeGreaterThan(0),
+    )
+    await waitFor(() => clientRow(SHUTTERED_NAME))
+    // The row says it is archived, the way `archived_at` says it on the wire.
+    expect(within(clientRow(SHUTTERED_NAME)).getByText('مؤرشف')).toBeTruthy()
+
+    fireEvent.click(screen.getByLabelText(/إظهار المؤرشفين/))
+    await waitFor(() => expect(screen.queryByText(SHUTTERED_NAME)).toBeNull())
+  })
+
+  it('restores an archived client through POST /clients/{id}/unarchive — INV-10 cuts both ways', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => clientRow(CEMENTRA_NAME))
+    fireEvent.click(screen.getByLabelText(/إظهار المؤرشفين/))
+    await waitFor(() => clientRow(SHUTTERED_NAME))
+    await selectClient(SHUTTERED)
+
+    // On an archived row the lifecycle control is the way BACK, and «أرشفة» alone is
+    // not offered — archiving twice is not a move.
+    fireEvent.click(actionButton(/إلغاء الأرشفة/, 'an archived client has no way back'))
+    expect(screen.queryByRole('button', { name: /^أرشفة$/ })).toBeNull()
+    confirmIfAsked()
+
+    const [restore] = await waitFor(() => {
+      const posts = callsTo('POST', /\/unarchive$/)
+      if (posts.length === 0) throw new Error('the unarchive control sent nothing')
+      return posts
+    })
+    expect(restore?.path).toBe(`/api/clients/${SHUTTERED_ID}/unarchive`)
+    expect(idempotencyKeyOf(restore!)).toBeTruthy()
+    expect(callsTo('POST', /\/archive$/), 'the way back went out as an archive').toHaveLength(0)
+    expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(0)
+
+    // The list is re-read from the server after the write, never patched locally.
+    await waitFor(() => expect(widenedListCalls().length).toBeGreaterThan(1))
   })
 
   it('creates a client through POST /clients and re-reads the list from the server', async () => {

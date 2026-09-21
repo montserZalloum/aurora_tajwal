@@ -11,7 +11,7 @@ import type { HttpRequest } from '../../platform/http/http-request.js'
 import type { ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
-import { boolParam, notFoundOn404, writeContextFrom } from '../org/support.js'
+import { boolParam, notFoundOn404, textParam, writeContextFrom } from '../org/support.js'
 import { createLookupService } from './index.js'
 
 /**
@@ -55,11 +55,10 @@ export class LookupsController {
     @Param('kind') kind: string,
     @Query() query: Record<string, string>,
   ): Promise<ListResponse<Record<string, unknown>>> {
-    const includeArchived = boolParam(query, 'include_archived')
-    const rows = await createLookupService().list(
-      assertKind(kind),
-      includeArchived === undefined ? {} : { includeArchived },
-    )
+    const rows = await createLookupService().list(assertKind(kind), {
+      includeArchived: boolParam(query, 'include_archived'),
+      q: textParam(query, 'q'),
+    })
     return { rows: rows as Record<string, unknown>[], total_row_count: rows.length, totals: {} }
   }
 
@@ -117,6 +116,29 @@ export class LookupsController {
   ): Promise<Record<string, unknown>> {
     return (await notFoundOn404(() =>
       createLookupService().archive(
+        assertKind(kind),
+        id,
+        body,
+        writeContextFrom(request, body.reason ?? undefined),
+      ),
+    )) as Record<string, unknown>
+  }
+
+  /**
+   * The way back from `archive`, under the SAME permission: the authority that may take
+   * a value out of the dropdowns may put it back (A-13's `reactivate` states the rule
+   * for accounts). Clears `archived_at`; the trail records an `activate`.
+   */
+  @RequirePermission('lookups.lookup.archive')
+  @Post(':kind/:id/unarchive')
+  async unarchive(
+    @Param('kind') kind: string,
+    @Param('id') id: string,
+    @Body(zodBody(archiveLookupSchema)) body: ArchiveLookupInput,
+    @Req() request: HttpRequest,
+  ): Promise<Record<string, unknown>> {
+    return (await notFoundOn404(() =>
+      createLookupService().unarchive(
         assertKind(kind),
         id,
         body,

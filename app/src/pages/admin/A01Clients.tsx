@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   Briefcase, Plus, CalendarRange, CalendarDays, History, Percent,
-  ShieldCheck, FileText, FilePlus, Search, Archive, GitBranch, Pencil, AlertTriangle, Lock,
+  ShieldCheck, FileText, FilePlus, Search, Archive, ArchiveRestore, GitBranch, Pencil, AlertTriangle, Lock,
 } from 'lucide-react'
 import {
   commercialContractSuccessorSchema,
@@ -28,7 +28,7 @@ import { businessToday } from '../../lib/business-date'
 import {
   useArchiveClient, useClients, useCommercialContracts, useCreateClient,
   useCreateCommercialContract, useCreateContractSuccessor, usePriceListsOfContracts, useSites,
-  useUpdateCommercialContract,
+  useUnarchiveClient, useUpdateCommercialContract,
 } from '../../api/org'
 import type { ApiError } from '../../api/client'
 import type { ClientRow, CommercialContractRow } from '../../api/org'
@@ -285,9 +285,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<ClientStatus | ''>('')
+  /** PD-43: archived clients leave the default list; this is the opt-in that shows them. */
+  const [includeArchived, setIncludeArchived] = useState(false)
   const [selectedId, setSelectedId] = useState<string>()
 
-  const clientsQuery = useClients({ status, q: query })
+  const clientsQuery = useClients({ status, q: query, ...(includeArchived ? { includeArchived: true } : {}) })
   const clients = clientsQuery.data?.rows ?? []
   const selected = clients.find((c) => c.id === selectedId) ?? clients[0]
 
@@ -316,6 +318,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       error: chainLists.error,
     }
   }, [chain, chainIds.length, chainLists.rows, chainLists.isPending, chainLists.error])
+  /**
+   * The list the current version points at, resolved to its CODE for the read-only card:
+   * `price_list_id` is a ULID nobody recognises, and the code is the name A-4 and the
+   * picker call it by. The id is shown only until the chain's lists have answered.
+   */
+  const currentPriceList = current?.price_list_id
+    ? chainLists.rows.find((list) => list.id === current.price_list_id)
+    : undefined
   /** A first contract has no lists yet: they hang under a version row that does not exist. */
   const firstContractPriceLists: PriceListChoices = {
     options: [],
@@ -326,6 +336,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const createClient = useCreateClient()
   const archiveClient = useArchiveClient()
+  const unarchiveClient = useUnarchiveClient()
   const createContract = useCreateCommercialContract()
   const updateContract = useUpdateCommercialContract()
   const createSuccessor = useCreateContractSuccessor()
@@ -338,7 +349,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [nStatus, setNStatus] = useState<ClientStatus>('active')
   const [newClientError, setNewClientError] = useState<string>()
 
+  /** One dialogue for both moves; which verb it carries is the selected row's `archived_at`. */
   const [archiveOpen, setArchiveOpen] = useState(false)
+  const lifecycleVerb: 'archive' | 'unarchive' = selected?.archived_at ? 'unarchive' : 'archive'
+  const lifecycle = lifecycleVerb === 'unarchive' ? unarchiveClient : archiveClient
 
   const [createOpen, setCreateOpen] = useState(false)
   const [createCode, setCreateCode] = useState('')
@@ -563,6 +577,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {CLIENT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
             </ControlSelect>
           </Control>
+          <Checkbox
+            label="إظهار المؤرشفين"
+            checked={includeArchived}
+            onChange={(e) => setIncludeArchived(e.target.checked)}
+          />
           <span className="mr-auto" />
           {clientsQuery.isFetching && <span className="text-[10px] text-slate-400">جارٍ التحميل…</span>}
         </>
@@ -623,12 +642,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 >
                   إصدار جديد للعقد
                 </Button>
-                <Button
-                  variant="ghost" icon={<Archive className="w-3.5 h-3.5" />}
-                  disabled={!selected} onClick={() => setArchiveOpen(true)}
-                >
-                  أرشفة
-                </Button>
+                {lifecycleVerb === 'unarchive' ? (
+                  <Button
+                    variant="secondary" icon={<ArchiveRestore className="w-3.5 h-3.5" />}
+                    disabled={!selected} onClick={() => setArchiveOpen(true)}
+                  >
+                    إلغاء الأرشفة
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost" icon={<Archive className="w-3.5 h-3.5" />}
+                    disabled={!selected} onClick={() => setArchiveOpen(true)}
+                  >
+                    أرشفة
+                  </Button>
+                )}
               </span>
             }
           >
@@ -649,7 +677,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Stat label="عدد إصدارات العقد" value={<Num value={chain.length} kind="int" />} />
                   <Stat
                     label="قائمة الأسعار"
-                    value={current.price_list_id ? <Code>{current.price_list_id}</Code> : <span className="text-slate-400">— غير مسندة</span>}
+                    value={current.price_list_id
+                      ? <span title={current.price_list_id}><Code>{currentPriceList?.code ?? current.price_list_id}</Code></span>
+                      : <span className="text-slate-400">— غير مسندة</span>}
                   />
                   <Stat
                     label="قالب الفاتورة"
@@ -774,19 +804,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
       </Modal>
 
-      {/* ── archive (INV-10: archived, never deleted) ─────────────────────── */}
+      {/* ── archive / unarchive (INV-10: archived, never deleted — and the way back) ── */}
       <Modal
         open={archiveOpen} onClose={() => setArchiveOpen(false)}
-        title={`أرشفة العميل — ${selected?.name_ar ?? ''}`} icon={<Archive className="w-4 h-4" />}
+        title={lifecycleVerb === 'unarchive'
+          ? `إلغاء أرشفة العميل — ${selected?.name_ar ?? ''}`
+          : `أرشفة العميل — ${selected?.name_ar ?? ''}`}
+        icon={lifecycleVerb === 'unarchive' ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
         footer={
           <>
             <Button variant="ghost" onClick={() => setArchiveOpen(false)}>إلغاء</Button>
             <Button
-              variant="danger"
-              disabled={!selected || archiveClient.isPending}
+              variant={lifecycleVerb === 'unarchive' ? 'primary' : 'danger'}
+              disabled={!selected || lifecycle.isPending}
               onClick={() => {
                 if (!selected) return
-                archiveClient.mutate(selected.id, { onSuccess: () => setArchiveOpen(false) })
+                lifecycle.mutate(selected.id, { onSuccess: () => setArchiveOpen(false) })
               }}
             >
               تأكيد
@@ -794,14 +827,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </>
         }
       >
-        {archiveClient.isError && (
-          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّرت الأرشفة">
-            {archiveClient.error.messageAr || archiveClient.error.messageEn}
+        {lifecycle.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title={lifecycleVerb === 'unarchive' ? 'تعذّر إلغاء الأرشفة' : 'تعذّرت الأرشفة'}>
+            {lifecycle.error.messageAr || lifecycle.error.messageEn}
           </Callout>
         )}
-        <p className="text-[11px] text-slate-600 leading-relaxed">
-          لا يُحذف شيء في هذا النظام: تُضبط علامة الأرشفة ويبقى السجل، لأن كل عقد وموقع وفاتورة وحدث تدقيق أشار إلى هذا العميل يجب أن يظل قابلاً للحل — العميل المؤرشف ما زال هو الجواب على «من فُوتر في أيار؟».
-        </p>
+        {lifecycleVerb === 'unarchive' ? (
+          <p className="text-[11px] text-slate-600 leading-relaxed">
+            تُزال علامة الأرشفة ويعود العميل إلى القوائم الافتراضية وإلى قوائم الاختيار في الشاشات الأخرى. سجلّه وعقوده ومواقعه لم تُمسّ أثناء الأرشفة، فلا شيء يُستعاد سواها؛ ويُسجَّل الإرجاع في سجل التدقيق مميَّزاً عن الأرشفة.
+          </p>
+        ) : (
+          <p className="text-[11px] text-slate-600 leading-relaxed">
+            لا يُحذف شيء في هذا النظام: تُضبط علامة الأرشفة ويبقى السجل، لأن كل عقد وموقع وفاتورة وحدث تدقيق أشار إلى هذا العميل يجب أن يظل قابلاً للحل — العميل المؤرشف ما زال هو الجواب على «من فُوتر في أيار؟». ويمكن إلغاء الأرشفة لاحقاً من هذه الشاشة بعد تفعيل «إظهار المؤرشفين».
+          </p>
+        )}
       </Modal>
 
       {/* ── first contract: the chain is empty (POST /commercial-contracts) ── */}
