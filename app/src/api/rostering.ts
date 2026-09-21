@@ -43,6 +43,10 @@ import {
   type GenerateInput,
   type GenerateSummary,
   type HolidayCalendarRow,
+  type HolidayConfirmationInput,
+  type HolidayConfirmationResponse,
+  type HolidayImpact,
+  type HolidayImpactTier,
   type HolidayRow,
   type ImportDeclarationInput,
   type ListAssignmentsQuery,
@@ -178,6 +182,10 @@ export type {
   GenerateInput,
   GenerateSummary,
   HolidayCalendarRow,
+  HolidayConfirmationInput,
+  HolidayConfirmationResponse,
+  HolidayImpact,
+  HolidayImpactTier,
   HolidayRow,
   ImportDeclarationInput,
   ListAssignmentsQuery,
@@ -331,6 +339,8 @@ const KEYS = {
   holidays: (params?: HolidayListParams) => ['rostering', 'holidays', 'list', params ?? {}] as const,
   holidaysAll: () => ['rostering', 'holidays'] as const,
   holiday: (id: string | undefined) => ['rostering', 'holidays', 'detail', id] as const,
+  /** Sits under `holidaysAll()` so the list/confirm/unconfirm invalidations already cover it. */
+  holidayImpact: (id: string | undefined) => ['rostering', 'holidays', 'impact', id] as const,
 
   specialPeriods: (params?: SpecialPeriodListParams) =>
     ['rostering', 'special-periods', 'list', params ?? {}] as const,
@@ -1040,6 +1050,74 @@ export function useArchiveHoliday(): UseMutationResult<HolidayRow, ApiError, str
         void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
         void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
         void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /holidays/{id}/impact` — the warning A-8 shows before an unconfirm or an archive,
+ * computed live over the WHOLE block of `{id}` (any member id selects its block). Nothing
+ * is stored: the tier moves the moment a roster, a classification or a payslip does.
+ * `staleTime: 0` because a dialog that reopens must re-ask rather than show a stale lock.
+ */
+export function useHolidayImpact(id: string | undefined): UseQueryResult<HolidayImpact, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.holidayImpact(id),
+      queryFn: () => api.get<HolidayImpact>(`/holidays/${id}/impact`),
+      enabled: hasProvider && !!id,
+      staleTime: 0,
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /holidays/confirm` — the block-level confirmation act. Bulk-native: every id in
+ * `holiday_ids` selects its WHOLE block, so the screen can send one id per selected block.
+ * Confirmation touches no projection (`day_kind` is bound on create, not by confirming)
+ * and is never refused, which is why nothing but the holiday reads is invalidated.
+ */
+export function useConfirmHolidays(): UseMutationResult<
+  HolidayConfirmationResponse,
+  ApiError,
+  HolidayConfirmationInput
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: HolidayConfirmationInput) =>
+        api.post<HolidayConfirmationResponse>('/holidays/confirm', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.holidaysAll() })
+        void client.invalidateQueries({ queryKey: KEYS.holidayCalendarsAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /holidays/unconfirm` — the reverse act, refused with `409 HolidayInPaidPayroll`
+ * (details = the block's `HolidayImpact`) when a block month is already paid. Same
+ * invalidation surface as confirm: a governance flag, not a payroll input.
+ */
+export function useUnconfirmHolidays(): UseMutationResult<
+  HolidayConfirmationResponse,
+  ApiError,
+  HolidayConfirmationInput
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: HolidayConfirmationInput) =>
+        api.post<HolidayConfirmationResponse>('/holidays/unconfirm', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.holidaysAll() })
+        void client.invalidateQueries({ queryKey: KEYS.holidayCalendarsAll() })
       },
     },
     client,
