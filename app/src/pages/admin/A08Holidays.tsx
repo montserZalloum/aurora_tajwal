@@ -97,7 +97,7 @@ function paidPeriodRefs(error: ApiError): string[] {
 function impactSentence(impact: HolidayImpact): React.ReactNode {
   switch (impact.tier) {
     case 'none':
-      return 'لا أثر بعد'
+      return 'لا أنماط أو تصنيفات أو رواتب متأثرة اليوم — يبقى ما سبق ذكره سارياً'
     case 'rosters':
       return (
         <>
@@ -142,6 +142,43 @@ const IMPACT_ACT: Record<ImpactKind, string> = {
   archive: 'أرشفة',
   unarchive: 'إلغاء الأرشفة',
 }
+/**
+ * What the act DOES, in the user's words, before the live counts — each line is a
+ * behaviour the API enforces today, nothing intended (holiday.service.ts,
+ * calendar-support.ts, holiday-impact.ts, migration 0200):
+ *  - archive/unarchive flip `pattern_day.day_kind` between `public_holiday` and `work` on
+ *    the date, over every LIVE pattern of the legal entity, `seconds` untouched (PD-66);
+ *  - the same transaction re-runs classification for the contracts and months that have
+ *    attendance (`drainRefreshQueue`); payslips are NOT touched — the next payroll run
+ *    re-reads `day_classification`;
+ *  - `payroll_paid` is the only lock (`HolidayInPaidPayroll`, 409) — the block for an
+ *    archive, the date for an unarchive;
+ *  - `client_holiday_recognition` rows are neither deleted nor cascaded;
+ *  - there is no DELETE route, and `holiday_one_per_date` is not partial, so an archived
+ *    date cannot be re-created in its calendar (409 `DatedRowStarted`);
+ *  - the UI archives/restores the block's members one call at a time (`runArchive`).
+ *  Unconfirm clears `confirmed_at`/`confirmed_by` and nothing else (`setConfirmation`).
+ */
+const IMPACT_MEANING: Record<ImpactKind, readonly string[]> = {
+  unconfirm: [
+    'تعود الكتلة إلى «غير مؤكدة» وتُشتق حالة تأكيد التقويم من جديد.',
+    'لا يتغيّر شيء في أنماط العمل أو التصنيف أو الرواتب — التأكيد إقرار فقط، ويمكن إعادته لاحقاً.',
+  ],
+  archive: [
+    'تُؤرشف أيام الكتلة يوماً بعد يوم، وتبقى العطلة في السجل بحالة «مؤرشفة» — لا حذف.',
+    'على هذا التاريخ يعود كل يوم «عطلة رسمية» في أنماط العمل الفعّالة إلى يوم «عمل» بالساعات نفسها؛ أيام الراحة لا تتأثر.',
+    'يُعاد تصنيف أيام العقود التي لها حضور في ذلك الشهر فوراً. قسائم الرواتب غير المدفوعة لا تتغيّر تلقائياً — تلتقط التغيير عند إعادة تشغيل الرواتب.',
+    'تُرفض إن كان في الشهر رواتب مدفوعة.',
+    'اعترافات العملاء ومعاملات الفوترة المسجّلة على هذه العطلة تبقى محفوظة كما هي.',
+    'الطريقة الوحيدة للتراجع هي «إلغاء الأرشفة»؛ لا يمكن إنشاء عطلة أخرى على التاريخ نفسه في هذا التقويم.',
+  ],
+  unarchive: [
+    'تعود أيام الكتلة يوماً بعد يوم إلى القائمة الفعّالة، بحالة التأكيد نفسها التي كانت عليها عند الأرشفة.',
+    'على هذا التاريخ يتحوّل كل يوم «عمل» في أنماط العمل الفعّالة إلى «عطلة رسمية» بالساعات نفسها؛ أيام الراحة لا تتأثر.',
+    'يُعاد تصنيف أيام العقود التي لها حضور في ذلك الشهر فوراً. قسائم الرواتب غير المدفوعة لا تتغيّر تلقائياً — تلتقط التغيير عند إعادة تشغيل الرواتب.',
+    'تُرفض إن كان في الشهر رواتب مدفوعة — تماماً كإنشاء عطلة جديدة.',
+  ],
+}
 
 /**
  * The one impact warning A-8 shows before a destructive act (unconfirm, archive, or the
@@ -183,6 +220,12 @@ function HolidayImpactDialog({
         </>
       }
     >
+      <div className="mb-2 text-[11px] text-slate-700">
+        <div className="font-medium text-slate-900">ماذا يحدث عند {IMPACT_ACT[kind]}؟</div>
+        <ul className="mt-1 list-disc pr-4 space-y-0.5">
+          {IMPACT_MEANING[kind].map((line) => <li key={line}>{line}</li>)}
+        </ul>
+      </div>
       {impact.isError ? (
         <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر حساب الأثر">
           {impact.error.messageAr || impact.error.messageEn}

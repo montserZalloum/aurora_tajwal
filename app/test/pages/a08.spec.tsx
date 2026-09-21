@@ -1874,7 +1874,14 @@ describe('a holiday is archived, never deleted', () => {
       ),
     )
     // Archival now passes through the impact warning (a paid month is locked); the primary
-    // act is the dialog's «أرشفة», disabled until the impact has loaded.
+    // act is the dialog's «أرشفة», disabled until the impact has loaded. The dialog first
+    // says what archival does — reverts the date's pattern days, keeps the row, and
+    // unarchive is the only way back.
+    const archiveDialog = openDialog()
+    expect(squash(archiveDialog.textContent)).toMatch(/ماذا يحدث عند أرشفة/)
+    expect(squash(archiveDialog.textContent)).toMatch(/يعود كل يوم «عطلة رسمية» في أنماط العمل الفعّالة إلى يوم «عمل»/)
+    expect(squash(archiveDialog.textContent)).toMatch(/الطريقة الوحيدة للتراجع هي «إلغاء الأرشفة»/)
+    expect(squash(archiveDialog.textContent)).toMatch(/لا تتغيّر تلقائياً/)
     await confirmImpact(/أرشفة/)
 
     const [archive] = await waitFor(() => {
@@ -1929,6 +1936,10 @@ describe('an archived holiday has a way back', () => {
 
     const dialog = openDialog()
     expect(squash(dialog.textContent)).toMatch(/إلغاء أرشفة العطلة/)
+    // Restoring re-converts the date and is locked like a create — the dialog says so.
+    expect(squash(dialog.textContent)).toMatch(/ماذا يحدث عند إلغاء الأرشفة/)
+    expect(squash(dialog.textContent)).toMatch(/يتحوّل كل يوم «عمل» في أنماط العمل الفعّالة إلى «عطلة رسمية»/)
+    expect(squash(dialog.textContent)).toMatch(/تُرفض إن كان في الشهر رواتب مدفوعة/)
     await waitFor(() =>
       expect(callsTo('GET', /^\/api\/holidays\/[^/]+\/impact$/).length, 'the restore did not ask what it would touch').toBeGreaterThan(0),
     )
@@ -2192,6 +2203,9 @@ describe('confirmation is per block, by explicit act', () => {
     )
     await waitFor(() => expect(squash(dialog.textContent)).toMatch(/حوّلت أيام أنماط/))
     expect(squash(dialog.textContent)).toMatch(/تنبيه أثر/)
+    // The dialog says what the act DOES before the counts: unconfirming is governance only.
+    expect(squash(dialog.textContent)).toMatch(/ماذا يحدث عند إلغاء التأكيد/)
+    expect(squash(dialog.textContent)).toMatch(/التأكيد إقرار فقط/)
     expect(squash(dialog.textContent)).toMatch(/5 نمط، 3 عقد/)
     // `rosters` is warned about in amber, never locked.
     expect(

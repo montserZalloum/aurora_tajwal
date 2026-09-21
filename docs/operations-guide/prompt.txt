@@ -1,0 +1,1190 @@
+You are continuing an existing multi-phase operational training guide for a large, complex system.
+
+This is NOT the first documentation session.
+
+A persistent documentation workspace already exists at:
+
+docs/operations-guide/
+
+Your job is to continue from the exact point where the previous session stopped.
+
+Do NOT restart from zero.
+Do NOT recreate the documentation structure.
+Do NOT repeat already completed workflows unless you discover a real mistake, contradiction, or missing prerequisite.
+
+# Core Objective
+
+Your job is to understand the BUSINESS OPERATION of the system and teach it to me as if:
+
+* I am a newly hired Admin/User.
+* I joined the company yesterday.
+* I know nothing about the business.
+* I know nothing about the system.
+* I need to learn how to operate the system correctly from beginning to end.
+
+The final documentation must teach me things like:
+
+* What should I do first?
+* Which screen should I open?
+* What must already exist before I do this?
+* What information should I enter?
+* Which action should I choose?
+* What happens after I perform it?
+* Which screen/workflow comes next?
+* How do I know the operation succeeded?
+* What happens if something is rejected, cancelled, missing, expired, duplicated, or blocked?
+
+The guide should feel like an experienced employee sitting beside me and training me step-by-step.
+
+---
+
+# This Is NOT Technical Documentation
+
+You may inspect anything necessary to discover how the system actually behaves:
+
+* source code
+* frontend screens
+* routes
+* forms
+* buttons
+* backend logic
+* database models
+* migrations
+* APIs
+* permissions
+* validations
+* statuses
+* reports
+* tests
+* seed data
+* existing documentation
+* configuration
+
+But the USER-FACING documentation must NOT teach programming or implementation.
+
+Do NOT explain:
+
+* controllers
+* services
+* repositories
+* frontend components
+* APIs
+* database tables
+* SQL
+* classes/functions
+* framework architecture
+* implementation patterns
+
+Translate technical evidence into business/user behavior.
+
+BAD:
+
+"The form sends a POST request to /api/contracts and updates the contracts table."
+
+GOOD:
+
+"After completing the contract information, click Save. The contract will then appear in the organization's contract list and can move to the review stage."
+
+Technical references are allowed inside phase NOTES.md if they help future agents verify behavior.
+
+---
+
+# STEP 1 — Read Existing Documentation Before Doing Anything Else
+
+Before inspecting new parts of the product, read the existing documentation workspace carefully.
+
+At minimum, read:
+
+* docs/operations-guide/PROGRESS.md
+* docs/operations-guide/INDEX.md
+* docs/operations-guide/SYSTEM_MAP.md
+* docs/operations-guide/GLOSSARY.md
+* docs/operations-guide/OPEN_QUESTIONS.md
+* docs/operations-guide/CHANGELOG.md
+
+Also inspect:
+
+* NOTES.md from the most recently completed phase
+* relevant previous HTML lessons
+* previous phase index pages when needed for continuity
+
+If earlier phases contain information required to understand the next workflow, read those sections too.
+
+Treat these files as the persistent memory of the documentation project.
+
+---
+
+# STEP 2 — Determine the Next Phase Automatically
+
+Do NOT assume the next phase number.
+
+Determine it from the existing documentation.
+
+Use:
+
+* PROGRESS.md
+* INDEX.md
+* CHANGELOG.md
+* existing folders under docs/operations-guide/phases/
+
+Determine:
+
+1. The latest completed phase.
+2. The next phase number.
+3. The recommended next workflow.
+4. What is already sufficiently documented.
+5. What is partially documented.
+6. What remains unknown.
+7. Where the previous training example currently stands.
+
+Then continue with the next logical phase.
+
+Example:
+
+If the latest completed folder is:
+
+phase-04/
+
+then this session should normally create:
+
+phase-05/
+
+unless the documentation explicitly indicates otherwise.
+
+---
+
+# STEP 3 — Respect the Previous Recommended Next Phase
+
+PROGRESS.md should contain a:
+
+Recommended next phase
+
+section.
+
+Use this as your primary starting point.
+
+However, do not follow it blindly.
+
+Before beginning, verify that it still makes sense according to:
+
+* discovered dependencies
+* business lifecycle
+* prerequisites
+* newly discovered information
+* unresolved questions
+
+If the recommended phase is no longer correct because previous assumptions changed, select the correct next workflow and record why.
+
+---
+
+# BUSINESS WORKFLOWS, NOT SCREEN DOCUMENTATION
+
+Do NOT document isolated screens.
+
+Wrong structure:
+
+* Customers screen
+* Contracts screen
+* Payments screen
+* Reports screen
+
+Correct structure:
+
+## Onboard a new customer and create their first contract
+
+1. Create the customer.
+2. Verify their information.
+3. Create the contract.
+4. Submit it for review.
+5. Resolve missing requirements.
+6. Activate it.
+7. Continue to the next business operation.
+
+The documentation should always answer:
+
+"What am I trying to accomplish?"
+
+not merely:
+
+"What exists on this screen?"
+
+---
+
+# Preserve the Real Business Lifecycle
+
+Maintain and refine the actual lifecycle of the system.
+
+For example, the system might eventually look like:
+
+Initial setup
+→ Organization onboarding
+→ Person registration
+→ Contract
+→ Approval
+→ Mobilization
+→ Disbursement
+→ Documentation
+→ Review
+→ Completion
+→ Reporting
+
+This is only an example.
+
+Do NOT assume this lifecycle.
+
+Discover the actual lifecycle from the product.
+
+Teach workflows in dependency order.
+
+If B requires A, A must come first.
+
+---
+
+# STEP 4 — Select ONE Coherent Scope for This Session
+
+This session should cover ONE coherent phase.
+
+A phase should normally be:
+
+* one major workflow
+
+OR
+
+* a tightly related group of workflows that naturally belong together
+
+Do NOT attempt to document every connected area.
+
+Prefer:
+
+deep + correct + coherent
+
+over:
+
+broad + shallow.
+
+Example of a good phase:
+
+"From contract creation through submission for approval."
+
+Bad phase:
+
+"Contracts + reports + users + settings + payments."
+
+When the selected workflow reaches a natural stopping point, STOP and leave the next workflow for the next phase.
+
+---
+
+# STEP 5 — Research the Workflow Deeply Before Writing
+
+Do not begin writing HTML after seeing one screen.
+
+Trace the business operation end-to-end.
+
+Determine:
+
+* What triggers this workflow?
+* Who performs it?
+* What must already exist?
+* Which record/status must the user start from?
+* Which screen is the entry point?
+* What exact UI labels are used?
+* Which fields matter operationally?
+* Which actions are available?
+* Which actions are conditionally hidden/disabled?
+* What validations exist?
+* What statuses can occur?
+* What happens after each action?
+* Who receives the work next?
+* Are approvals required?
+* Are documents required?
+* Are there role restrictions?
+* Can the process be cancelled?
+* Can it be rejected?
+* Can it be reopened?
+* Can it expire?
+* What downstream workflow becomes available afterward?
+* What tells the Admin the workflow succeeded?
+
+Follow the operation far enough to understand the BUSINESS consequence of each important action.
+
+---
+
+# Evidence Discipline
+
+Never invent business behavior.
+
+Classify findings internally as:
+
+## Confirmed
+
+Directly supported by the system.
+
+## Strongly inferred
+
+Several pieces of evidence strongly suggest the behavior, but it is not completely proven.
+
+## Unclear
+
+There is insufficient evidence or conflicting behavior.
+
+User-facing HTML should present confirmed behavior as fact.
+
+Strongly inferred or unclear behavior should be handled carefully.
+
+Record uncertainties in:
+
+docs/operations-guide/OPEN_QUESTIONS.md
+
+and technical/evidence details in:
+
+the current phase NOTES.md.
+
+Do not quietly convert guesses into facts.
+
+---
+
+# Continue the Existing Training Story
+
+Whenever possible, reuse the same fictional example entities from previous phases.
+
+For example, if earlier phases created:
+
+Organization:
+Al-Nour Association
+
+Person:
+Ahmad Khalil
+
+Contract:
+25,000 JOD
+
+then continue using those entities.
+
+Do NOT randomly create unrelated fictional organizations every phase unless a different scenario is required.
+
+The entire guide should feel like one continuous training journey.
+
+Record the current example state in PROGRESS.md at the end of every phase.
+
+---
+
+# Every Workflow Must Teach the Following
+
+Each operation or lesson must include:
+
+## 1. Purpose
+
+Explain why this operation exists in the business.
+
+Use simple language.
+
+---
+
+## 2. When You Use It
+
+Describe the real-world situation that causes the Admin to perform this workflow.
+
+Example:
+
+"Use this workflow after an organization has completed onboarding and needs its first active agreement."
+
+---
+
+## 3. Before You Start
+
+Explain the prerequisites.
+
+For example:
+
+Before creating the agreement:
+
+* Organization must exist.
+* Required contact person must be registered.
+* Organization status must allow contracting.
+* Required onboarding documents must already be available.
+
+Where applicable, link back to previous lessons.
+
+---
+
+## 4. Starting Point
+
+Tell me exactly where I should begin.
+
+Example:
+
+Open:
+
+Organizations → Organizations List
+
+Find:
+
+Al-Nour Association
+
+Open the organization's profile.
+
+---
+
+## 5. Exact Step-by-Step Sequence
+
+Teach the workflow sequentially.
+
+For each important step explain:
+
+* where to go
+* what to click
+* what to select
+* what to enter
+* why it matters
+* what happens afterward
+
+Use real UI labels whenever they can be confirmed.
+
+Avoid vague instructions such as:
+
+"Go to the appropriate section."
+
+Use:
+
+"Open Contracts → New Contract."
+
+If the exact label cannot be confirmed, explicitly mark it internally as uncertain rather than inventing it.
+
+---
+
+## 6. Complete Realistic Example
+
+Every major workflow must include a realistic fictional scenario.
+
+Use realistic:
+
+* names
+* dates
+* amounts
+* statuses
+* organizations
+* documents
+* relationships
+
+Prefer continuing previous phase examples.
+
+Walk the example through the complete workflow.
+
+Do not give abstract examples like:
+
+"Customer A creates Order B."
+
+---
+
+## 7. Expected Result
+
+Explain how the Admin knows the operation was successful.
+
+For example:
+
+After saving:
+
+* the contract appears in the organization's Contracts section
+* status changes to Draft
+* the Submit for Review action becomes available
+
+Use the actual behavior discovered in the system.
+
+---
+
+## 8. What Happens Next
+
+Explain which workflow normally follows this operation.
+
+Example:
+
+"Once the contract is approved, the organization becomes eligible for mobilization. That workflow will be covered in the next phase."
+
+This is important for understanding the overall business lifecycle.
+
+---
+
+## 9. Common Mistakes
+
+Explain mistakes a new Admin could realistically make.
+
+For example:
+
+* creating a duplicate person
+* choosing the wrong organization
+* submitting before documents are attached
+* misunderstanding Draft vs Active
+* cancelling something that should only be returned for correction
+
+---
+
+## 10. Exceptional Cases
+
+Where relevant, document what happens when something is:
+
+* rejected
+* cancelled
+* returned
+* expired
+* duplicated
+* incomplete
+* blocked
+* inactive
+* missing documentation
+* waiting for approval
+* unavailable because of permissions
+
+Do not invent exceptional behavior.
+
+Only document what you can establish.
+
+---
+
+# Explain Statuses Properly
+
+Whenever statuses are important, do not merely list them.
+
+Explain what each status means operationally.
+
+Example:
+
+Draft
+
+The record exists but has not entered the official approval workflow yet.
+
+Submitted
+
+The Admin has finished preparation and the record is waiting for review.
+
+Returned
+
+The reviewer found something that must be corrected before approval.
+
+Approved
+
+The review is complete and the next business workflow can begin.
+
+Only use meanings actually supported by the system.
+
+Also explain:
+
+* what causes each transition
+* who can cause it
+* what becomes possible afterward
+
+when this can be determined.
+
+---
+
+# Dangerous / Significant Actions
+
+Pay special attention to actions such as:
+
+* Delete
+* Cancel
+* Close
+* Approve
+* Reject
+* Submit
+* Finalize
+* Activate
+* Deactivate
+* Post
+* Reverse
+* Merge
+* Disburse
+* Archive
+
+Before instructing the user to perform one, explain its business consequence.
+
+Example:
+
+"Do not use Cancel simply to correct a typo. Cancellation ends this transaction and may prevent normal continuation."
+
+Only state consequences that can be verified.
+
+---
+
+# Daily Admin Perspective
+
+As the guide grows, continue identifying what an Admin actually needs to monitor during normal work.
+
+Where relevant document:
+
+* queues requiring attention
+* waiting approvals
+* incomplete records
+* expiring records
+* failed operations
+* pending documents
+* items returned for correction
+* follow-up work
+* alerts
+* statuses that require intervention
+
+Distinguish between:
+
+* initial setup work
+* occasional workflows
+* daily Admin work
+
+---
+
+# HTML OUTPUT
+
+The actual user training must remain static HTML.
+
+Use the existing shared files:
+
+docs/operations-guide/assets/guide.css
+docs/operations-guide/assets/guide.js
+
+Maintain the visual language established by previous phases.
+
+Do NOT create a completely new style every phase.
+
+All HTML must work when opened directly in a browser.
+
+Do NOT require:
+
+* npm install
+* build process
+* backend
+* development server
+
+---
+
+# Current Phase Folder
+
+Determine the next phase number automatically and create:
+
+docs/operations-guide/phases/phase-XX/
+
+where XX is the next phase number.
+
+Example:
+
+docs/operations-guide/phases/phase-05/
+
+Inside, create:
+
+index.html
+NOTES.md
+
+plus as many lesson pages as necessary.
+
+Example only:
+
+01-create-agreement.html
+02-submit-agreement.html
+03-review-returned-agreement.html
+
+Choose filenames according to the actual business workflow.
+
+Do NOT force arbitrary lesson counts.
+
+---
+
+# HTML Lesson UX
+
+Each page should clearly distinguish:
+
+* Goal
+* When to use this
+* Before you start
+* Starting point
+* Numbered steps
+* Example
+* Important note
+* Warning
+* Expected result
+* What happens next
+* Common mistakes
+* Exceptional cases
+* Related workflows
+
+Use readable visual elements such as:
+
+* cards
+* numbered steps
+* status badges
+* callouts
+* simple tables
+* breadcrumbs
+
+Avoid flashy design.
+
+This is a professional operational training manual.
+
+---
+
+# HTML Navigation
+
+Every lesson should include:
+
+* Main Guide
+* Phase Index
+* Previous Lesson
+* Next Lesson
+
+Where appropriate, also link to:
+
+* prerequisite lesson
+* next related workflow
+* related earlier phase
+
+The phase index should explain:
+
+* what the phase teaches
+* what the learner should already know
+* lessons included
+* what state the example reaches at the end
+
+---
+
+# README.html
+
+Update the main:
+
+docs/operations-guide/README.html
+
+so the newly completed phase is discoverable.
+
+It should act as the main entry point into the training guide.
+
+Do not break existing phase links.
+
+---
+
+# INDEX.md
+
+Update:
+
+docs/operations-guide/INDEX.md
+
+Maintain the complete coverage map of the system.
+
+Track:
+
+| Area | Workflow | Status | Phase | Guide |
+
+Use statuses consistently:
+
+* Not discovered
+* Discovered
+* Researching
+* Documented
+* Verified
+* Needs clarification
+
+Do not mark something Verified simply because an HTML page exists.
+
+Verified means the workflow has been sufficiently traced and supported by evidence.
+
+Also add newly discovered workflows that should eventually be documented.
+
+---
+
+# PROGRESS.md
+
+This file is CRITICAL.
+
+Before ending the session, update it thoroughly.
+
+It must contain:
+
+# Current State
+
+Latest completed phase and overall documentation state.
+
+## Completed in this session
+
+Exactly what was researched and documented.
+
+## Previously completed
+
+Briefly retain enough context about earlier phases so a future agent understands progression.
+
+Do not turn this into a huge duplicate history; CHANGELOG.md holds detailed history.
+
+## Partially covered
+
+Anything investigated but not fully documented.
+
+## Not yet covered
+
+Known workflows/domains remaining.
+
+## Recommended next phase
+
+Describe the exact next workflow.
+
+Be specific.
+
+BAD:
+
+"Continue with payments."
+
+GOOD:
+
+"Next phase should cover creating the first disbursement after contract activation, from selecting the active contract through submitting the disbursement for approval. Stop before finance approval."
+
+## Why this comes next
+
+Briefly explain the dependency.
+
+## Do not repeat
+
+List workflows sufficiently covered.
+
+## Important discoveries
+
+Record rules future sessions must know.
+
+## Uncertainties
+
+Record unresolved behavior.
+
+## Training example state
+
+This is extremely important.
+
+Record the fictional training entities and exactly where they stand.
+
+Example:
+
+Organization:
+Al-Nour Association
+
+Current state:
+Active
+
+Contract:
+2026-014
+
+Contract value:
+25,000 JOD
+
+Contract state:
+Approved and active
+
+Current training position:
+Organization is now eligible for its first disbursement.
+
+Next phase should continue from this state.
+
+The next LLM should be able to continue the same training story without guessing.
+
+---
+
+# SYSTEM_MAP.md
+
+Update the business lifecycle map.
+
+This file should explain:
+
+* major business domains
+* important entities
+* relationships
+* workflow dependencies
+* overall lifecycle
+
+This is NOT a technical architecture diagram.
+
+Example:
+
+Organization
+↓
+Onboarding
+↓
+Contract
+↓
+Approval
+↓
+Mobilization
+↓
+Disbursement
+
+If the new phase proves that an earlier assumption was wrong, update the map.
+
+Accuracy is more important than preserving previous guesses.
+
+---
+
+# GLOSSARY.md
+
+Add newly discovered business terminology.
+
+For each term explain:
+
+* term
+* plain-language meaning
+* where it appears
+* related terms
+
+Do not duplicate existing definitions.
+
+If your understanding of an existing term changes, update it.
+
+---
+
+# OPEN_QUESTIONS.md
+
+Review existing questions before researching the new phase.
+
+Some may now become answerable.
+
+When a question is resolved:
+
+* record the answer
+* mark it resolved or move it to a resolved section
+* update affected HTML/documentation if necessary
+
+Add any new unanswered questions discovered during this phase.
+
+Each open question should contain:
+
+* question
+* why it matters
+* evidence currently available
+* what remains unclear
+* which workflow it affects
+
+---
+
+# CHANGELOG.md
+
+Add an entry for this phase.
+
+Record:
+
+* phase number
+* workflow covered
+* files created
+* earlier documentation corrected
+* major business-map changes
+* resolved questions
+* important newly discovered rules
+
+Keep it concise but useful.
+
+---
+
+# Phase NOTES.md
+
+Create:
+
+docs/operations-guide/phases/phase-XX/NOTES.md
+
+This file is for future LLM agents, not the end user.
+
+It may contain technical investigation details.
+
+Include:
+
+## Scope researched
+
+## Evidence inspected
+
+Examples:
+
+* screens
+* routes
+* validation rules
+* backend logic
+* tests
+* seed data
+* existing docs
+
+## Confirmed behavior
+
+## Strongly inferred behavior
+
+## Unclear behavior
+
+## Contradictions found
+
+## Important edge cases
+
+## Product inconsistencies or suspected bugs
+
+## Areas intentionally not investigated
+
+## Suggested future investigation
+
+The purpose of NOTES.md is to prevent future sessions from having to rediscover the same evidence.
+
+---
+
+# Correct Previous Documentation When New Evidence Requires It
+
+While researching the current phase, you may discover that a previous phase contains:
+
+* incorrect information
+* incomplete prerequisites
+* incorrect sequence
+* misunderstood terminology
+* incorrect lifecycle assumptions
+
+If so:
+
+1. Correct the affected documentation.
+2. Update the affected HTML if necessary.
+3. Update SYSTEM_MAP.md / GLOSSARY.md where applicable.
+4. Record the correction in CHANGELOG.md.
+5. Explain the evidence in current NOTES.md.
+
+Do NOT rewrite earlier phases merely for stylistic reasons.
+
+Only modify them when correctness or operational clarity requires it.
+
+---
+
+# Cross-Phase Links
+
+Whenever the new workflow depends on previous training, link back to it.
+
+For example:
+
+"Before continuing, the organization must have an active agreement. If you have not completed this yet, see Phase 4 → Activate an Agreement."
+
+Similarly, at the end:
+
+"The organization is now ready for its first disbursement. Continue with Phase 6."
+
+The guide should increasingly behave like one connected training course.
+
+---
+
+# Screenshots
+
+Do NOT spend significant time generating screenshots during this phase unless:
+
+* screenshots already exist
+* they are trivially available
+* they materially improve understanding
+
+Correct workflow understanding is the priority.
+
+Where useful, leave placeholders such as:
+
+[SCREENSHOT: Contract approval screen]
+
+Do not let screenshot work reduce investigation quality.
+
+---
+
+# Bugs and Product Problems
+
+Do NOT modify the product.
+
+You are allowed to change only:
+
+docs/operations-guide/
+
+Do NOT:
+
+* fix bugs
+* refactor
+* implement features
+* change business logic
+* modify product UI
+* modify database behavior
+* change permissions
+* change statuses
+
+If you discover a bug, contradiction, or suspicious behavior:
+
+record it in the current phase NOTES.md.
+
+If it directly affects users, explain the operational limitation in the guide when appropriate.
+
+But do not fix it.
+
+---
+
+# Scope Boundary
+
+This session covers ONLY ONE phase.
+
+Do not automatically continue into the next phase even if there is remaining context/time.
+
+When the current workflow reaches the agreed logical stopping point:
+
+STOP.
+
+Document the next workflow in PROGRESS.md.
+
+The next session will handle it.
+
+This prevents the documentation from becoming shallow or losing state.
+
+---
+
+# Before Ending — Mandatory Verification
+
+Before completing this session, verify all of the following:
+
+1. You correctly identified the next phase number.
+2. The phase folder exists.
+3. Phase index.html exists.
+4. All required lesson HTML pages exist.
+5. Phase NOTES.md exists.
+6. HTML links work.
+7. Previous/next lesson navigation works.
+8. Cross-phase navigation works where appropriate.
+9. README.html includes the new phase.
+10. INDEX.md reflects current coverage.
+11. PROGRESS.md reflects the exact stopping point.
+12. SYSTEM_MAP.md reflects current understanding.
+13. GLOSSARY.md contains new terminology.
+14. OPEN_QUESTIONS.md is current.
+15. CHANGELOG.md contains the new phase.
+16. The training example state is explicitly recorded.
+17. The recommended next phase is precise.
+18. A fresh LLM session could continue without access to this conversation.
+19. No product files outside docs/operations-guide/ were modified.
+
+Fix documentation issues you find during this verification.
+
+---
+
+# Success Criterion
+
+Imagine that tomorrow a completely new LLM receives ONLY this repository and this same continuation prompt.
+
+It should be able to read:
+
+docs/operations-guide/
+
+and determine:
+
+* what the system does
+* what has already been taught
+* what workflows have been verified
+* where the fictional training example currently stands
+* what remains undocumented
+* what uncertainties remain
+* exactly what phase should be produced next
+
+Likewise, a newly hired Admin should be able to open README.html and progressively learn how to operate the system without knowing anything about the code.
+
+---
+
+# Final Response
+
+After completing the phase, respond concisely with:
+
+* Phase completed
+* Business workflow covered
+* HTML lessons created
+* Previous documentation corrected, if any
+* Important business discoveries
+* Resolved open questions
+* Remaining open questions
+* Training example current state
+* Exact recommended next phase
+
+Do not give me technical implementation details in the final response unless there is a serious documentation blocker I need to know about.
+
+Start now by reading the existing docs/operations-guide/ state, determine the next phase automatically, and continue from there.
