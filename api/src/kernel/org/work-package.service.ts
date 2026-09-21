@@ -1,8 +1,14 @@
 import { ulid } from 'ulid'
-import type { CreateWorkPackageInput, UpdateWorkPackageInput, WorkPackageRow } from '@tajwal/contracts'
+import type {
+  CreateWorkPackageInput,
+  UpdateWorkPackageInput,
+  WorkPackageListTotals,
+  WorkPackageRow,
+} from '@tajwal/contracts'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
+import { pagedList, type ListResponse, type PageWindow } from '../../platform/http/pagination.js'
 import type { WorkPackageListQuery, WorkPackageService } from './index.js'
 import { onlyRow } from './support.js'
 
@@ -18,6 +24,10 @@ import { onlyRow } from './support.js'
 const COLUMNS = `id, legal_entity_id, client_id, commercial_contract_id, po_number, name,
   valid_from::text AS valid_from, valid_to::text AS valid_to, status, budget,
   created_by, created_at::text AS created_at`
+
+const LIST_COLUMNS = `wp.id, wp.legal_entity_id, wp.client_id, wp.commercial_contract_id, wp.po_number, wp.name,
+  wp.valid_from::text AS valid_from, wp.valid_to::text AS valid_to, wp.status, wp.budget,
+  wp.created_by, wp.created_at::text AS created_at`
 
 class WorkPackageRepository extends Repository<WorkPackageRow> {
   protected readonly table = 'work_package'
@@ -81,27 +91,70 @@ class WorkPackageRepository extends Repository<WorkPackageRow> {
 export class PgWorkPackageService implements WorkPackageService {
   private readonly repo = new WorkPackageRepository()
 
-  async list(query: WorkPackageListQuery): Promise<WorkPackageRow[]> {
+  async list(
+    query: WorkPackageListQuery,
+    page: PageWindow,
+  ): Promise<ListResponse<WorkPackageRow, WorkPackageListTotals>> {
     const conditions: string[] = []
     const values: unknown[] = []
     if (query.clientId) {
       values.push(query.clientId)
-      conditions.push(`client_id = $${values.length}`)
+      conditions.push(`wp.client_id = $${values.length}`)
     }
     if (query.commercialContractId) {
       values.push(query.commercialContractId)
-      conditions.push(`commercial_contract_id = $${values.length}`)
+      conditions.push(`wp.commercial_contract_id = $${values.length}`)
     }
     if (query.status) {
       values.push(query.status)
-      conditions.push(`status = $${values.length}`)
+      conditions.push(`wp.status = $${values.length}`)
     }
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-    const { rows } = await appPool().query<WorkPackageRow>(
-      `SELECT ${COLUMNS} FROM work_package ${where} ORDER BY created_at DESC, id`,
+    if (query.q) {
+      values.push(`%${query.q}%`)
+      conditions.push(
+        `(wp.name ILIKE $${values.length} OR wp.po_number ILIKE $${values.length} OR cc.code ILIKE $${values.length})`,
+      )
+    }
+
+    const where = conditions.length > 0 ? conditions.join(' AND ') : undefined
+
+    return await pagedList<WorkPackageRow, WorkPackageListTotals>(appPool(), {
+      select: LIST_COLUMNS,
+      from: 'work_package wp LEFT JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id',
+      where,
       values,
-    )
-    return rows
+      orderBy: ['created_at DESC', 'id'],
+      aggregates: {
+        budget_total: `COALESCE(sum(budget), 0)::numeric(18,4)`,
+        /* Phase 7 computes consumption; the column does not exist yet. Keeping the
+         * zero in SQL preserves the budget's NUMERIC(18,4) scale and keeps the full-set
+         * aggregate honest until that phase owns the calculation. */
+        consumed_total: `0::numeric(18,4)`,
+        remaining_total: `COALESCE(sum(budget), 0)::numeric(18,4)`,
+        by_client: `COALESCE((
+          SELECT jsonb_object_agg(client_id, jsonb_build_object(
+            'count', package_count,
+            'budget_total', budget_total,
+            'consumed_total', '0.0000'
+          ))
+          FROM (
+            SELECT client_id,
+                   count(*)::int AS package_count,
+                   to_char(COALESCE(sum(budget), 0)::numeric(18,4), 'FM99999999999990.0000') AS budget_total
+              FROM filtered
+             GROUP BY client_id
+          ) AS client_totals
+        ), '{}'::jsonb)`,
+      },
+      mapRow: (raw) => raw as unknown as WorkPackageRow,
+      mapTotals: (raw) => ({
+        budget_total: String(raw.budget_total ?? '0.0000'),
+        consumed_total: String(raw.consumed_total ?? '0.0000'),
+        remaining_total: String(raw.remaining_total ?? '0.0000'),
+        by_client: (raw.by_client ?? {}) as WorkPackageListTotals['by_client'],
+      }),
+      page,
+    })
   }
 
   async get(id: string): Promise<WorkPackageRow> {

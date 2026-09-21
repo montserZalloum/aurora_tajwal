@@ -3,6 +3,7 @@ import { DOMAIN_ERROR_CODES, DomainError, type CreateSiteInput, type SiteRow, ty
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
+import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import type { SiteListQuery, SiteService } from './index.js'
 import { isUniqueViolation, onlyRow } from './support.js'
 
@@ -105,17 +106,30 @@ class SiteRepository extends Repository<SiteRow> {
 export class PgSiteService implements SiteService {
   private readonly repo = new SiteRepository()
 
-  async list(query: SiteListQuery): Promise<SiteRow[]> {
+  async listPage(
+    query: SiteListQuery,
+    page: PageWindow,
+  ): Promise<{
+    rows: SiteRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }> {
     const conditions: string[] = []
     const values: unknown[] = []
     if (query.clientId) {
       values.push(query.clientId)
-      conditions.push(`client_id = $${values.length}`)
+      conditions.push(`s.client_id = $${values.length}`)
     }
-    if (!query.includeArchived) conditions.push('archived_at IS NULL')
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-    const { rows } = await appPool().query<SiteRow>(`SELECT ${COLUMNS} FROM site ${where} ORDER BY code`, values)
-    return rows
+    if (!query.includeArchived) conditions.push('s.archived_at IS NULL')
+    const response = await pagedList<SiteRow>(appPool(), {
+      select: COLUMNS,
+      from: 'site s',
+      where: conditions.join(' AND '),
+      values,
+      orderBy: ['code ASC', 'id ASC'],
+      page,
+    })
+    return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
   }
 
   async get(id: string): Promise<SiteRow> {

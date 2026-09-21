@@ -14,6 +14,7 @@ import {
   closePredecessorProfile,
   insertProfile,
   listProfileRows,
+  listProfileRowsPage,
   lockProfileStartingOn,
   mapDisbursementProfile,
   nextProfileStartAfter,
@@ -130,6 +131,22 @@ export class PgDisbursementService implements DisbursementService {
   async history(personId: string): Promise<DisbursementProfile[]> {
     const rows = await listProfileRows(appPool(), personId)
     return rows.map(mapDisbursementProfile)
+  }
+
+  async historyPage(
+    personId: string,
+    page: { page: number; limit: number; offset: number },
+  ): Promise<{
+    rows: DisbursementProfile[]
+    total_row_count: number
+    totals: Record<string, never>
+  }> {
+    const result = await listProfileRowsPage(appPool(), personId, page)
+    return {
+      rows: result.rows.map(mapDisbursementProfile),
+      total_row_count: result.total_row_count,
+      totals: {},
+    }
   }
 
   async upsert(

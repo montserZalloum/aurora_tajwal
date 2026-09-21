@@ -9,6 +9,7 @@ import type { HourClass, PriceListItemInput, PriceListStatus } from '@tajwal/con
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
@@ -22,6 +23,7 @@ import {
   useGradesOfTitles, usePriceListItems, usePriceLists, useReplacePriceListItems, useUpdatePriceList,
 } from '../../api/org'
 import { useJobTitles } from '../../api/lookups'
+import { usePage } from '../../api/query-plumbing'
 import type { PriceListItemDiffRow, PriceListItemRow, PriceListItemsDiff, PriceListRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -103,6 +105,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [edits, setEdits] = useState<Record<string, string>>({})
   /** (title × grade) rows added on screen and not yet priced on the server. */
   const [addedRows, setAddedRows] = useState<MatrixRow[]>([])
+  const { page, limit, setPage, resetPage } = usePage()
 
   /** Everything local to ONE list's matrix — dropped whenever another list is shown. */
   function resetMatrix() {
@@ -110,23 +113,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setAddedRows([])
   }
 
-  const clientsQuery = useClients()
+  const clientsQuery = useClients({ page: 1, limit: 500 })
   const clients = clientsQuery.data?.rows ?? []
   const client = clients.find((c) => c.id === clientId) ?? clients[0]
 
-  const contractsQuery = useCommercialContracts(client?.id)
+  const contractsQuery = useCommercialContracts(client?.id, undefined, { page: 1, limit: 500 })
   const contracts = contractsQuery.data?.rows ?? []
   const contract = contracts.find((c) => c.id === contractId) ?? contracts[0]
 
-  const listsQuery = usePriceLists(contract?.id)
+  const listsQuery = usePriceLists(contract?.id, { page, limit })
   const lists = listsQuery.data?.rows ?? []
   const selectedList: PriceListRow | undefined = lists.find((l) => l.id === selectedListId) ?? lists[0]
   const locked = selectedList !== undefined && selectedList.status !== 'draft'
 
-  const itemsQuery = usePriceListItems(selectedList?.id)
+  // The matrix is a bounded child table: one price list's title × grade × hour-class
+  // grid is intentionally loaded as a single 500-row read, with no second pager.
+  const itemsQuery = usePriceListItems(selectedList?.id, { page: 1, limit: 500 })
   const items = itemsQuery.data?.rows ?? []
 
-  const jobTitlesQuery = useJobTitles()
+  const jobTitlesQuery = useJobTitles({ page: 1, limit: 500 })
   const jobTitles = jobTitlesQuery.data?.rows ?? []
 
   // The matrix axis: one row per (billing title × grade) the SERVER priced, in the order
@@ -194,7 +199,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     })
   }
 
-  const warningRows = matrixRows.filter((row) => inversionsOf(row).length > 0)
+  const inversionCount = itemsQuery.data?.totals.inversion_count ?? 0
 
   /** The whole matrix, as the bare array `priceListItemsSchema` takes. */
   function buildPayload(): PriceListItemInput[] {
@@ -475,7 +480,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="العميل">
             <ControlSelect
               value={client?.id ?? ''}
-              onChange={(e) => { setClientId(e.target.value); setContractId(undefined); setSelectedListId(undefined); resetMatrix() }}
+              onChange={(e) => { setClientId(e.target.value); setContractId(undefined); setSelectedListId(undefined); resetMatrix(); resetPage() }}
             >
               {clients.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
             </ControlSelect>
@@ -483,11 +488,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="العقد التجاري">
             <ControlSelect
               value={contract?.id ?? ''}
-              onChange={(e) => { setContractId(e.target.value); setSelectedListId(undefined); resetMatrix() }}
+              onChange={(e) => { setContractId(e.target.value); setSelectedListId(undefined); resetMatrix(); resetPage() }}
             >
               {contracts.map((c) => <option key={c.id} value={c.id}>{client?.name_ar ?? 'عقد تجاري'} — {c.code}</option>)}
             </ControlSelect>
           </Control>
+          {(clientsQuery.truncated || contractsQuery.truncated || jobTitlesQuery.truncated) && (
+            <span className="text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</span>
+          )}
           <span className="mr-auto" />
           {(listsQuery.isFetching || itemsQuery.isFetching) && <span className="text-[10px] text-slate-400">جارٍ التحميل…</span>}
         </>
@@ -502,7 +510,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               قائمة جديدة
             </Button>
           }
-          footer={<RowCount n={listsQuery.data?.total_row_count ?? 0} label="قائمة" />}
+          footer={
+            <div className="flex items-center justify-between gap-2">
+              <RowCount n={listsQuery.data?.total_row_count ?? 0} label="قائمة" />
+              <Pager
+                page={page}
+                limit={limit}
+                totalRowCount={listsQuery.data?.total_row_count ?? 0}
+                onPage={setPage}
+              />
+            </div>
+          }
         >
           {listsQuery.isError ? (
             <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل قوائم الأسعار" className="m-3">
@@ -515,6 +533,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               cols={listCols} rows={lists} rowKey={(list) => list.id}
               onRowClick={(list) => { setSelectedListId(list.id); resetMatrix() }}
               selectedKey={selectedList?.id}
+              totals={listsQuery.data?.totals}
+              totalRowCount={listsQuery.data?.total_row_count}
             />
           )}
         </Card>
@@ -569,8 +589,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <div className="grid grid-cols-3 gap-3 mb-3">
               <KpiCard
-                label="مسميات فوترية مسعّرة"
-                value={<Num value={matrixRows.length} kind="int" />}
+                label="خلايا سعرية"
+                value={<Num value={itemsQuery.data?.total_row_count ?? 0} kind="int" />}
                 icon={<ListChecks className="w-4 h-4" />} tone="blue"
                 context={contract ? `للعقد ${contract.code}` : '—'}
               />
@@ -582,16 +602,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               />
               <KpiCard
                 label="تحذيرات انعكاس العلاوة"
-                value={<Num value={warningRows.length} kind="int" />}
+                value={<Num value={inversionCount} kind="int" />}
                 icon={<AlertTriangle className="w-4 h-4" />}
-                tone={warningRows.length > 0 ? 'red' : 'emerald'}
+                tone={inversionCount > 0 ? 'red' : 'emerald'}
                 context="PRD-INV-16 · BR-3"
               />
             </div>
 
-            {warningRows.length > 0 && (
+            {inversionCount > 0 && (
               <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تحذير انعكاس العلاوة" right={<RefTag>PRD-INV-16 · BR-3</RefTag>} className="mb-3">
-                <Num value={warningRows.length} kind="int" bold /> مسمى فوتري فيه صنف ساعة إضافي بسعر أقل من السعر الأساسي — لا يُرفض تلقائياً (قد يكون شرطاً تعاقدياً)، لكنه يستوجب إقراراً صريحاً قبل الاعتماد.
+                <Num value={inversionCount} kind="int" bold /> خلية سعرية فيها صنف ساعة إضافي بسعر أقل من السعر الأساسي — لا يُرفض تلقائياً (قد يكون شرطاً تعاقدياً)، لكنه يستوجب إقراراً صريحاً قبل الاعتماد.
               </Callout>
             )}
 
@@ -649,7 +669,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   : 'لم يُسعَّر أي مسمى فوتري بعد. الخلية غير الموجودة فجوة فوترة تُبلَّغ في المرحلة السابعة، لا سعر صفر.'}
               />
             ) : (
-              <DataTable cols={matrixCols} rows={matrixRows} rowKey={(row) => `${row.billingTitleId}|${row.gradeId}`} dense />
+              <DataTable
+                cols={matrixCols}
+                rows={matrixRows}
+                rowKey={(row) => `${row.billingTitleId}|${row.gradeId}`}
+                totals={itemsQuery.data?.totals}
+                totalRowCount={itemsQuery.data?.total_row_count}
+                dense
+              />
             )}
           </Card>
         </div>

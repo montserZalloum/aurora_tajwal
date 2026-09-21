@@ -3,6 +3,8 @@ import {
   createIdentifierSchema,
   createPersonSchema,
   updatePersonSchema,
+  personIdentifierListQuerySchema,
+  personListQuerySchema,
   type AttendanceType,
   type CreateIdentifierInput,
   type CreatePersonInput,
@@ -13,7 +15,7 @@ import {
   type UpdatePersonInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
@@ -99,15 +101,16 @@ export class PersonController {
     @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<PersonListRow>> {
-    const { limit, offset } = pageOf(query)
+    const parsed = zodBody(personListQuerySchema).transform(query, { type: 'query' })
+    const { limit, offset } = pageOf(parsed)
     const listQuery: PersonListQuery = {
-      q: stringParam(query, 'q'),
-      scope: scopeParam(stringParam(query, 'scope')),
-      site: stringParam(query, 'site'),
-      attendance_type: stringParam(query, 'attendance_type') as AttendanceType | undefined,
-      status: stringParam(query, 'status') as PersonStatus | undefined,
-      tag: stringParam(query, 'tag'),
-      include_drafts: stringParam(query, 'include_drafts') === 'true',
+      q: parsed.q,
+      scope: scopeParam(parsed.scope),
+      site: parsed.site,
+      attendance_type: parsed.attendance_type as AttendanceType | undefined,
+      status: parsed.status as PersonStatus | undefined,
+      tag: parsed.tag,
+      include_drafts: parsed.include_drafts === 'true',
       limit,
       offset,
     }
@@ -197,9 +200,11 @@ export class PersonController {
   @Get(':id/identifiers')
   async listIdentifiers(
     @Param('id') personId: string,
+    @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
-  ): Promise<PersonIdentifierRow[]> {
-    return createIdentifierService().listFor(personId, requestScope(request))
+  ): Promise<ListResponse<PersonIdentifierRow, { live_count: number }>> {
+    const parsed = zodBody(personIdentifierListQuerySchema).transform(query, { type: 'query' })
+    return createIdentifierService().listForPage(personId, requestScope(request), pageOf(parsed))
   }
 
   /**

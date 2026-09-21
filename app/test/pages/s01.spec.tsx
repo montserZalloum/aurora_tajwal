@@ -198,7 +198,7 @@ const ADVANCE_ROW: AdvanceRow = {
   request_window_id: null,
   created_at: '2026-07-01T09:00:00Z',
 }
-const ADVANCES_RESPONSE: MyAdvancesResponse = { rows: [ADVANCE_ROW], total_row_count: 1 }
+const ADVANCES_RESPONSE: MyAdvancesResponse = { rows: [ADVANCE_ROW], total_row_count: 1, totals: {} }
 
 const LEAVE_TYPE_ID = '01LEAVETYPE0000000S01LT01'
 const LEAVE_BALANCE_ROW: LeaveBalanceRow = {
@@ -217,7 +217,7 @@ const LEAVE_BALANCE_ROW: LeaveBalanceRow = {
   reason_code_id: null,
   created_at: '2026-08-01T00:00:00Z',
 }
-const LEAVE_BALANCES_RESPONSE: MyLeaveBalancesResponse = { rows: [LEAVE_BALANCE_ROW], total_row_count: 1 }
+const LEAVE_BALANCES_RESPONSE: MyLeaveBalancesResponse = { rows: [LEAVE_BALANCE_ROW], total_row_count: 1, totals: {} }
 
 const SUBMITTED_LEAVE_REQUEST: LeaveRequestRow = {
   id: '01LEAVEREQ0000000S01LR001',

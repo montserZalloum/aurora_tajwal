@@ -28,6 +28,7 @@ import {
 // to two other lanes' modules and none of them existed yet.
 import { useDepartments, useSites, useWorkPackages } from '../../api/org'
 import { useJobTitles } from '../../api/lookups'
+import { OPTION_PAGE } from '../../api/query-plumbing'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -168,7 +169,7 @@ function ReadinessChip({ active, label, onClick, disabled }: { active: boolean; 
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const sitesQuery = useSites()
+  const sitesQuery = useSites(undefined, OPTION_PAGE)
   const sites = sitesQuery.data?.rows ?? []
   // The default is the first site the SERVER sent, not a code this file knows. `SHD` was
   // the shutdown site in the prototype; on a real estate it may not exist, and a picker
@@ -177,18 +178,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const selectedSiteId = siteId || sites[0]?.id || ''
   const site = sites.find((s) => s.id === selectedSiteId)
 
-  const departmentsQuery = useDepartments(selectedSiteId || undefined)
+  const departmentsQuery = useDepartments(selectedSiteId || undefined, {}, OPTION_PAGE)
   const departments = departmentsQuery.data?.rows ?? []
   const [department, setDepartment] = useState('')
   const selectedDepartment = department || departments[0]?.name_ar || ''
 
-  const packagesQuery = useWorkPackages(site?.client_id ? { client: site.client_id } : undefined)
+  const packagesQuery = useWorkPackages({ ...(site?.client_id ? { client: site.client_id } : {}), ...OPTION_PAGE })
   const sitePackages = packagesQuery.data?.rows ?? []
   const [workPackageId, setWorkPackageId] = useState('')
   const selectedWorkPackageId = workPackageId || sitePackages[0]?.id || ''
   const workPackage = sitePackages.find((w) => w.id === selectedWorkPackageId)
 
-  const jobTitlesQuery = useJobTitles()
+  const jobTitlesQuery = useJobTitles(OPTION_PAGE)
   const jobTitles = jobTitlesQuery.data?.rows ?? []
   // Required with NO default in `createMobilizationBatchSchema`: how a man's attendance is
   // counted decides how he is paid, so it is a control and not an assumption.

@@ -361,9 +361,11 @@ const MISMATCH_ONLY_RESPONSE: MismatchResponse = {
 type Recorded = { method: string; path: string; query: URLSearchParams }
 
 let calls: Recorded[] = []
+let pagedRowsOverride: readonly MismatchRow[] | null = null
 
 beforeEach(() => {
   calls = []
+  pagedRowsOverride = null
   vi.stubGlobal(
     'fetch',
     vi.fn((input: unknown, init: RequestInit = {}) => {
@@ -388,7 +390,16 @@ beforeEach(() => {
       if (recorded.method === 'GET' && recorded.path === '/api/attendance/mismatch') {
         // A fresh Response per call, never a shared one — a body stream can be consumed once
         // (a09.spec.tsx's fetch stub states the same reason).
-        const body = recorded.query.get('mismatch_only') === 'true' ? MISMATCH_ONLY_RESPONSE : DEFAULT_RESPONSE
+        const selected = recorded.query.get('mismatch_only') === 'true' ? MISMATCH_ONLY_RESPONSE : DEFAULT_RESPONSE
+        const fullRows = pagedRowsOverride ?? selected.rows
+        const page = Number(recorded.query.get('page') ?? '1')
+        const limit = Number(recorded.query.get('limit') ?? '50')
+        const body = {
+          ...selected,
+          rows: fullRows.slice((page - 1) * limit, page * limit),
+          total_row_count: fullRows.length,
+          totals: pagedRowsOverride ? totalsOf(fullRows) : selected.totals,
+        }
         return Promise.resolve(
           new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }),
         )
@@ -691,6 +702,37 @@ describe('«التعارضات فقط» is a real query parameter that narrows r
           'only the two rows mismatch_only left visible, dropping ROW_JPMC\'s hours entirely',
       ).toContain(TOTAL_ACTUAL_HOURS_FULL_SCOPE)
       expect(text).not.toContain(NAIVE_RESUM_OF_THE_TWO_VISIBLE_ROWS)
+    })
+  })
+})
+
+describe('T-13 mismatch list pagination (§8)', () => {
+  it('uses the exact page window and resets when the server mismatch filter changes', async () => {
+    pagedRowsOverride = Array.from({ length: 51 }, (_, index) => ({
+      ...ROW_JPMC,
+      employment_contract_id: `01ECONTRACT0000000P${String(index + 1).padStart(3, '0')}`,
+      person_id: `01PERSON00000000000P${String(index + 1).padStart(3, '0')}`,
+      id: `MISMATCH-PAGE-${index + 1}`,
+      job_no: `MISMATCH-PAGE-${index + 1}`,
+    }))
+    mount()
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 1 من 2'))
+    const firstCall = callsTo('GET', '/api/attendance/mismatch')[0]
+    expect(firstCall?.query.get('page')).toBe('1')
+    expect(firstCall?.query.get('limit')).toBe('50')
+    expect(firstCall?.query.get('period')).toBe('2026-08')
+
+    fireEvent.click(screen.getByRole('button', { name: /التالي/ }))
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 2 من 2'))
+    const secondCall = callsTo('GET', '/api/attendance/mismatch').find((call) => call.query.get('page') === '2')
+    expect(secondCall?.query.get('limit')).toBe('50')
+
+    fireEvent.click(screen.getByLabelText('التعارضات فقط'))
+    await waitFor(() => {
+      const filteredCall = callsTo('GET', '/api/attendance/mismatch').filter((call) => call.query.get('mismatch_only') === 'true').at(-1)
+      expect(filteredCall?.query.get('page')).toBe('1')
+      expect(filteredCall?.query.get('limit')).toBe('50')
     })
   })
 })

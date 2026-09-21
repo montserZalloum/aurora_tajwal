@@ -7,6 +7,7 @@ import {
 import { Page } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Field, Input, Select, Textarea, Checkbox, ReadOnly } from '../../ui/Field'
 import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -26,6 +27,7 @@ import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
 import { useTags } from '../../api/tags'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 import {
   CHANNELS, EMPTY_DISBURSEMENT, asPercent, editableValue, makePersonForm,
   toDisbursementBody, toPersonBody,
@@ -94,12 +96,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personId = params.id ?? search.get('id') ?? search.get('person') ?? undefined
 
   const asOf = useMemo(() => todayIso(), [])
+  const contractsPage = usePage('contracts')
+  const identifiersPage = usePage('identifiers')
+  const documentsPage = usePage('documents')
 
   const person = usePerson(personId)
-  const contracts = useContracts(personId, asOf)
-  const identifiers = useIdentifiers(personId)
+  const contracts = useContracts(personId, asOf, contractsPage)
+  const identifiers = useIdentifiers(personId, identifiersPage)
   const disbursement = useDisbursement(personId)
-  const documents = useDocuments(personId)
+  const documents = useDocuments(personId, documentsPage)
   const sites = useSiteCatalogue()
   const tags = useTags()
 
@@ -213,8 +218,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const contractRows = contracts.data?.rows ?? []
-  const identifierRows = identifiers.data ?? []
-  const documentRows = documents.data ?? []
+  const identifierRows = identifiers.data?.rows ?? []
+  const documentRows = documents.data?.rows ?? []
+
+  function changeTab(tab: string) {
+    contractsPage.resetPage()
+    identifiersPage.resetPage()
+    documentsPage.resetPage()
+    setActiveTab(tab)
+  }
+
   const loaded = person.data
   const contractLabel = (contract: EmploymentContractRow) => [
     contract.person_name_ar ?? loaded?.name_ar,
@@ -323,8 +336,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { id: 'basic', label: 'البيانات الأساسية', icon: <FileText className="w-3.5 h-3.5" /> },
     { id: 'compliance', label: 'الضمان والامتثال', icon: <ShieldCheck className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">BR-9</RefTag> },
     { id: 'disbursement', label: 'قنوات الصرف والمالية', icon: <CreditCard className="w-3.5 h-3.5" /> },
-    { id: 'identifiers', label: 'معرّفات الأجهزة والبصمة', icon: <Fingerprint className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">{identifierRows.length}</RefTag> },
-    { id: 'documents', label: 'الوثائق والتاغات', icon: <Paperclip className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">{documentRows.length}</RefTag> },
+    { id: 'identifiers', label: 'معرّفات الأجهزة والبصمة', icon: <Fingerprint className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">{identifiers.data?.totals?.live_count ?? 0}</RefTag> },
+    { id: 'documents', label: 'الوثائق والتاغات', icon: <Paperclip className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">{documents.data?.total_row_count ?? 0}</RefTag> },
   ]
 
   const titleNode = (
@@ -361,7 +374,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <SideTabs
           tabs={tabs}
           active={activeTab}
-          onChange={setActiveTab}
+          onChange={changeTab}
           title="ملف الموظف"
           footer={
             <div className="text-slate-400 text-[10px] leading-relaxed">
@@ -490,6 +503,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     footer={
                       <span className="flex items-center justify-between gap-2">
                         <RowCount n={contracts.data?.total_row_count ?? 0} label="عقد" />
+                        <Pager page={contractsPage.page} limit={contractsPage.limit} totalRowCount={contracts.data?.total_row_count ?? 0} onPage={contractsPage.setPage} />
                         <span className="text-[10px] text-slate-500">التاغات لكل عقد على حدة — لا على الشخص (PD-10)</span>
                       </span>
                     }
@@ -499,6 +513,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       rows={contractRows}
                       rowKey={(c) => c.id}
                       rowTone={(c) => (c.is_primary ? 'info' : undefined)}
+                      totals={contracts.data?.totals}
+                      totalRowCount={contracts.data?.total_row_count}
                       empty={contracts.isPending ? 'جارٍ التحميل…' : 'لا يوجد عقد ساري في هذا التاريخ'}
                     />
                   </Card>
@@ -631,7 +647,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   bodyClass="p-0"
                   footer={
                     <span className="flex items-center justify-between gap-2">
-                      <RowCount n={identifierRows.length} label="معرّف" />
+                      <RowCount n={identifiers.data?.total_row_count ?? 0} label="معرّف" />
+                      <Pager page={identifiersPage.page} limit={identifiersPage.limit} totalRowCount={identifiers.data?.total_row_count ?? 0} onPage={identifiersPage.setPage} />
                       <span className="text-[10px] text-slate-500">صفّ لكل سلسلة لكل فترة — يُحرَّر مداها من شاشة E-4</span>
                     </span>
                   }
@@ -639,7 +656,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <DataTable
                     cols={identifierCols}
                     rows={identifierRows}
-                    rowKey={(r) => r.id}
+                      rowKey={(r) => r.id}
+                      totals={identifiers.data?.totals}
+                      totalRowCount={identifiers.data?.total_row_count}
                     empty={identifiers.isPending ? 'جارٍ التحميل…' : 'لا توجد معرّفات مسجَّلة لهذا الموظف'}
                   />
                 </Card>
@@ -672,12 +691,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       </>
                     }
                     bodyClass="p-0"
-                    footer={<RowCount n={documentRows.length} label="وثيقة" />}
+                    footer={(
+                      <span className="flex items-center justify-between gap-2">
+                        <RowCount n={documents.data?.total_row_count ?? 0} label="وثيقة" />
+                        <Pager page={documentsPage.page} limit={documentsPage.limit} totalRowCount={documents.data?.total_row_count ?? 0} onPage={documentsPage.setPage} />
+                      </span>
+                    )}
                   >
                     <DataTable
                       cols={documentCols}
                       rows={documentRows}
                       rowKey={(d) => d.id}
+                      totals={documents.data?.totals}
+                      totalRowCount={documents.data?.total_row_count}
                       empty={documents.isPending ? 'جارٍ التحميل…' : 'لا توجد وثائق مرفوعة لهذا الموظف'}
                     />
                   </Card>

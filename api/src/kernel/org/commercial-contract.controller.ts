@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Post, Put, Req } from '@nestjs/common'
+import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
+  commercialContractVersionListQuerySchema,
   commercialContractSuccessorSchema,
   createCommercialContractSchema,
   updateCommercialContractSchema,
@@ -9,6 +10,7 @@ import {
   type UpdateCommercialContractInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
+import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createCommercialContractService, type ContractSuccession } from './index.js'
@@ -35,8 +37,14 @@ export class CommercialContractController {
 
   @RequirePermission('org.commercial_contract.read')
   @Get(':id/versions')
-  async versions(@Param('id') id: string): Promise<CommercialContractRow[]> {
-    return await notFoundOn404(() => createCommercialContractService().versions(id))
+  async versions(
+    @Param('id') id: string,
+    @Query() query: Record<string, string>,
+  ): Promise<ListResponse<CommercialContractRow>> {
+    const parsed = zodBody(commercialContractVersionListQuerySchema).transform(query, { type: 'query' })
+    return await notFoundOn404(() =>
+      createCommercialContractService().versionsPage(id, pageOf(parsed)),
+    )
   }
 
   @RequirePermission('org.commercial_contract.create')

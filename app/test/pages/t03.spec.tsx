@@ -385,8 +385,8 @@ function mount() {
   // the cell editor's reason picker reads GET /api/reason-codes. `serve` unshifts, so
   // these land AHEAD of the routes a test registered before calling mount() — none of
   // them overlaps GRID_PATH.
-  serve('GET', /^\/api\/sites$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
-  serve('GET', /^\/api\/sites\/[^/]+\/departments$/, {
+  serve('GET', /^\/api\/sites(?:\?.*)?$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/sites\/[^/]+\/departments(?:\?.*)?$/, {
     body: { rows: [DEPARTMENT_ROW], total_row_count: 1, totals: {} },
   })
   serve('GET', /^\/api\/reason-codes/, { body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} } })

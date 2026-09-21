@@ -6,11 +6,13 @@ import {
 import { useForm } from 'react-hook-form'
 import type { FieldValues, UseFormRegister } from 'react-hook-form'
 import {
-  Layers, CopyPlus, ShieldCheck, CalendarClock, CheckCircle2, Info, AlertTriangle,
+  Layers, CopyPlus, ShieldCheck, CheckCircle2, Info, AlertTriangle,
   SlidersHorizontal, Lock,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
+import { RowCount } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag, StatusDot } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -19,7 +21,7 @@ import { Field, Input, Textarea, Stat } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
 import { fmtDate } from '../../lib/format'
 import { api, type ApiError } from '../../api/client'
-import { useAmbientClient } from '../../api/query-plumbing'
+import { useAmbientClient, usePage } from '../../api/query-plumbing'
 import { useRuleSet, useRuleSets, useRuleTemplates } from '../../api/rules'
 import type { RuleRow, TemplateRow } from '../../api/rules'
 import { SITE_PROFILES_KEY, useSiteProfiles, type SiteProfileRow } from '../../api/site-profiles'
@@ -111,7 +113,8 @@ function ProfileRuleParams({ rule, template }: { rule: RuleRow; template: Templa
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const profilesQuery = useSiteProfiles()
+  const { page, limit, setPage } = usePage()
+  const profilesQuery = useSiteProfiles({ page, limit })
   const rows = useMemo(() => profilesQuery.data?.rows ?? [], [profilesQuery.data])
   const profileNameById = useMemo(() => new Map(rows.map((profile) => [profile.id, profile.name_ar] as const)), [rows])
   const ruleSetsQuery = useRuleSets({ kind: 'site_profile' })
@@ -119,13 +122,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     () => new Map((ruleSetsQuery.data?.rows ?? []).map((ruleSet) => [ruleSet.id, ruleSet.name] as const)),
     [ruleSetsQuery.data],
   )
-  const totalRowCount = profilesQuery.data?.total_row_count ?? rows.length
-  const originalCount = rows.filter((p) => !p.cloned_from_id).length
-  const clonedCount = rows.filter((p) => p.cloned_from_id).length
-  const mostRecent = rows.reduce<SiteProfileRow | undefined>(
-    (latest, p) => (!latest || p.created_at > latest.created_at ? p : latest),
-    undefined,
-  )
+  const totalRowCount = profilesQuery.data?.total_row_count ?? 0
+  const originalCount = profilesQuery.data?.totals.original_count ?? 0
+  const clonedCount = profilesQuery.data?.totals.cloned_count ?? 0
 
   const clone = useCloneSiteProfile()
 
@@ -195,11 +194,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <KpiCard label="بروفايلات أصلية" value={<Num value={originalCount} kind="int" bold />} icon={<ShieldCheck className="w-5 h-5" />} tone="emerald" context="مصدرها البذرة (seed)، بلا استنساخ" />
         <KpiCard label="نسخ مستنسخة" value={<Num value={clonedCount} kind="int" bold />} icon={<CopyPlus className="w-5 h-5" />} tone="purple" context="عبر «استنساخ» — لكل نسخة معرّف جديد" />
         <KpiCard
-          label="آخر بروفايل أُنشئ"
-          value={mostRecent ? <Code>{fmtDate(mostRecent.created_at)}</Code> : '—'}
-          icon={<CalendarClock className="w-5 h-5" />}
+          label="السجلات المعروضة"
+          value={<Num value={rows.length} kind="int" />}
+          icon={<Layers className="w-5 h-5" />}
           tone="amber"
-          context="تاريخ إنشاء أحدث سجل في الكتالوج"
+          context="نافذة الصفحة الحالية"
         />
       </div>
 
@@ -210,8 +209,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {profilesQuery.isPending ? (
         <Callout className="shrink-0" tone="slate" title="جارٍ تحميل البروفايلات…">—</Callout>
       ) : (
-        <div className="shrink-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-          {rows.map((p) => (
+        <>
+          <div className="shrink-0 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+            {rows.map((p) => (
             <Card
               key={p.id}
               title={<span className="flex items-center gap-1.5"><StatusDot tone="blue" />{p.name_ar}</span>}
@@ -247,8 +247,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 />
               </div>
             </Card>
-          ))}
-        </div>
+            ))}
+          </div>
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <RowCount n={totalRowCount} label="بروفايل" />
+            <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+          </div>
+        </>
       )}
 
       <Modal
@@ -300,10 +305,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ) : ruleSetQuery.data && ruleSetQuery.data.rules.length === 0 ? (
           <Callout tone="slate" title="لا توجد قواعد على هذا البروفايل بعد">—</Callout>
         ) : (
-          ruleSetQuery.data?.rules.map((rule) => {
-            const template = templatesQuery.data?.rows.find((t) => t.id === rule.templateId)
-            return <ProfileRuleParams key={rule.id} rule={rule} template={template} />
-          })
+          <>
+            {templatesQuery.truncated && <p className="text-[10px] text-amber-700 mb-2">القائمة مقتطعة — ضيّق البحث</p>}
+            {ruleSetQuery.data?.rules.map((rule) => {
+              const template = templatesQuery.data?.rows.find((t) => t.id === rule.templateId)
+              return <ProfileRuleParams key={rule.id} rule={rule} template={template} />
+            })}
+          </>
         )}
       </Modal>
     </Page>

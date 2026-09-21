@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Tag as TagIcon, Plus, Users2, Info, CheckCircle2, ListChecks, AlertTriangle, CalendarClock, UserMinus } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Name } from '../../ui/Name'
 import { Badge, type Tone } from '../../ui/Badge'
@@ -16,6 +17,7 @@ import {
   useAddTagMembership, useCreateTag, useEndTagMembership, useTagMembers, useTags,
 } from '../../api/tags'
 import type { TagAppliesTo, TagMembershipRow, TagRow } from '../../api/tags'
+import { usePage } from '../../api/query-plumbing'
 import { useDepartmentNames, usePersonNames } from '../../api/name-resolvers'
 
 /**
@@ -52,7 +54,9 @@ const emptyAddTag = (): AddTagForm => ({ name: '', appliesTo: 'person', descript
 type MembershipModal = { mode: 'add' } | { mode: 'end'; member: TagMembershipRow } | null
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const tagsQuery = useTags()
+  const tagsPage = usePage('tags')
+  const membersPage = usePage('members')
+  const tagsQuery = useTags({ page: tagsPage.page, limit: tagsPage.limit })
   const tags = useMemo(() => tagsQuery.data?.rows ?? [], [tagsQuery.data])
 
   const [selectedId, setSelectedId] = useState<string>()
@@ -60,7 +64,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const selectedTag: TagRow | undefined = tags.find((t) => t.id === effectiveId)
 
   const [asOf, setAsOf] = useState(() => todayIso())
-  const membersQuery = useTagMembers(effectiveId, asOf)
+  const membersQuery = useTagMembers(effectiveId, asOf, { page: membersPage.page, limit: membersPage.limit })
   const members = useMemo(() => membersQuery.data?.rows ?? [], [membersQuery.data])
   const personIds = useMemo(
     () => Array.from(new Set(members.filter((member) => member.subject_kind === 'person').map((member) => member.subject_ref))),
@@ -85,8 +89,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [validFrom, setValidFrom] = useState('')
   const [reason, setReason] = useState('')
 
-  const contractTagCount = tags.filter((t) => t.applies_to.includes('contract')).length
-  const personTagCount = tags.filter((t) => t.applies_to.includes('person')).length
+  const contractTagCount = tagsQuery.data?.totals.contract_tag_count ?? 0
+  const personTagCount = tagsQuery.data?.totals.person_tag_count ?? 0
 
   function openAddTag() {
     setAddTagForm(emptyAddTag())
@@ -211,15 +215,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       <div className="shrink-0 grid grid-cols-4 gap-3">
-        <KpiCard label="عدد التاغات" value={<Num kind="int" bold value={tagsQuery.data?.total_row_count ?? tags.length} />} icon={<TagIcon className="w-4 h-4" />} tone="blue" context="مفردات الطبقة 1 المنشورة" />
+        <KpiCard label="عدد التاغات" value={<Num kind="int" bold value={tagsQuery.data?.total_row_count ?? 0} />} icon={<TagIcon className="w-4 h-4" />} tone="blue" context="مفردات الطبقة 1 المنشورة" />
         <KpiCard label="تنطبق على عقد" value={<Num kind="int" bold value={contractTagCount} />} icon={<Users2 className="w-4 h-4" />} tone="purple" context="third meeting §5.4 — عقدان لشخص واحد يُوسمان بشكل مستقل" />
-        <KpiCard label="تنطبق على موظف" value={<Num kind="int" bold value={personTagCount} />} icon={<Users2 className="w-4 h-4" />} tone="emerald" context={<span>من أصل <Num kind="int" value={tags.length} /></span>} />
+        <KpiCard label="تنطبق على موظف" value={<Num kind="int" bold value={personTagCount} />} icon={<Users2 className="w-4 h-4" />} tone="emerald" context={<span>من أصل <Num kind="int" value={tagsQuery.data?.total_row_count ?? 0} /></span>} />
         <KpiCard
           label="التاغ المحدد"
           value={selectedTag ? selectedTag.name_ar : '—'}
           icon={<ListChecks className="w-4 h-4" />}
           tone="amber"
-          context={selectedTag ? <span><Num kind="int" value={membersQuery.data?.total_row_count ?? members.length} /> عضو كما في <Code>{fmtDate(asOf)}</Code></span> : 'لا يوجد تاغ محدد'}
+          context={selectedTag ? <span><Num kind="int" value={membersQuery.data?.total_row_count ?? 0} /> عضو كما في <Code>{fmtDate(asOf)}</Code></span> : 'لا يوجد تاغ محدد'}
         />
       </div>
 
@@ -243,12 +247,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             rows={tags}
             rowKey={(t) => t.id}
             selectedKey={effectiveId}
-            onRowClick={(t) => setSelectedId(t.id)}
-            footer
+            onRowClick={(t) => { setSelectedId(t.id); membersPage.resetPage() }}
+            totals={tagsQuery.data?.totals}
+            totalRowCount={tagsQuery.data?.total_row_count}
             countLabel="تاغ"
             empty={tagsQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد تاغات بعد'}
             className="max-h-[560px]"
           />
+          <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-2.5 py-2">
+            <RowCount n={tagsQuery.data?.total_row_count ?? 0} label="تاغ" />
+            <Pager page={tagsPage.page} limit={tagsPage.limit} totalRowCount={tagsQuery.data?.total_row_count ?? 0} onPage={tagsPage.setPage} />
+          </div>
         </Card>
 
         <Card
@@ -260,16 +269,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           actions={
             <div className="flex items-center gap-2">
               <Field label="كما في تاريخ" className="mb-0">
-                <Input aria-label="كما في تاريخ" type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} className="w-36" />
+                <Input aria-label="كما في تاريخ" type="date" value={asOf} onChange={(e) => { setAsOf(e.target.value); membersPage.resetPage() }} className="w-36" />
               </Field>
               <Button variant="secondary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openAddMembership} disabled={!selectedTag}>إضافة عضوية</Button>
             </div>
           }
           footer={
-            <span className="text-[11px] text-slate-500 flex items-center gap-1">
-              <CalendarClock className="w-3 h-3" />
-              العرض كما في <Code>{fmtDate(asOf)}</Code> — تغيير التاريخ يعيد سؤال الخادم عن تلك اللحظة تحديداً
-            </span>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] text-slate-500 flex items-center gap-1">
+                <CalendarClock className="w-3 h-3" />
+                العرض كما في <Code>{fmtDate(asOf)}</Code> — تغيير التاريخ يعيد سؤال الخادم عن تلك اللحظة تحديداً
+              </span>
+              <span className="flex items-center gap-2">
+                <RowCount n={membersQuery.data?.total_row_count ?? 0} label="عضو" />
+                <Pager
+                  page={membersPage.page}
+                  limit={membersPage.limit}
+                  totalRowCount={membersQuery.data?.total_row_count ?? 0}
+                  onPage={membersPage.setPage}
+                />
+              </span>
+            </div>
           }
         >
           {membersQuery.isError && (
@@ -281,7 +301,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             cols={memberCols}
             rows={members}
             rowKey={(m) => m.id}
-            footer
+            totalRowCount={membersQuery.data?.total_row_count}
             countLabel="عضو"
             empty={membersQuery.isPending ? 'جارٍ التحميل…' : 'لا يوجد أعضاء لهذا التاغ في هذا التاريخ'}
             className="max-h-[560px]"

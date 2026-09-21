@@ -61,11 +61,7 @@ export class OnboardingController {
   @RequirePermission('identity.onboarding.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<OnboardingDraft>> {
-    const parsed = onboardingListQuerySchema.parse({
-      ...(query['status'] ? { status: query['status'] } : {}),
-      ...(query['site_id'] ? { site_id: query['site_id'] } : {}),
-      ...(query['page'] ? { page: Number(query['page']) } : {}),
-    })
+    const parsed = zodBody(onboardingListQuerySchema).transform(query, { type: 'query' })
     const result = await onboarding().list(parsed)
     return { rows: result.rows, total_row_count: result.total_row_count, totals: {} }
   }

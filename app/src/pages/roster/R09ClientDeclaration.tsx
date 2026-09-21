@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   FileInput, RefreshCw, Link2, Unlink, AlertTriangle, CheckCircle2,
   FileClock, Users, Info,
@@ -6,6 +6,7 @@ import {
 import { Page, Control } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -21,6 +22,7 @@ import { useClients, useSites, useDepartments, useCommercialContracts } from '..
 import { useUserNames } from '../../api/name-resolvers'
 import type { ApiError } from '../../api/client'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * R-9 «إعلان روستر العميل» — wired to `GET/POST /api/client-roster-declarations`
@@ -101,6 +103,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [deptId, setDeptId] = useState('')
   const [contractId, setContractId] = useState('')
   const [periodOverride, setPeriodOverride] = useState('')
+  const [discoveredPeriod, setDiscoveredPeriod] = useState('')
+  const { page, limit, setPage, resetPage } = usePage()
 
   const clientsQuery = useClients()
   const sitesQuery = useSites()
@@ -117,7 +121,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const declarationsQuery = useDeclarations({
     contract: contractId || undefined,
     department: deptId || undefined,
-    period: periodOverride || undefined,
+    period: periodOverride || discoveredPeriod || undefined,
+    page,
+    limit,
   })
   const allRows = declarationsQuery.data?.rows ?? []
   const discovered = useMemo(() => {
@@ -126,30 +132,40 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const latest = allRows.find((r) => r.period === period)
     return { period, contractId: latest?.commercial_contract_id ?? '', deptId: latest?.department_id ?? '' }
   }, [allRows])
+  useEffect(() => {
+    if (!periodOverride && !discoveredPeriod && discovered.period) setDiscoveredPeriod(discovered.period)
+  }, [discovered.period, discoveredPeriod, periodOverride])
 
-  const effectivePeriod = periodOverride || discovered.period
+  const effectivePeriod = periodOverride || discoveredPeriod || discovered.period
   const effectiveContractId = contractId || discovered.contractId || contractsQuery.data?.rows[0]?.id || ''
   const effectiveDeptId = deptId || discovered.deptId || departmentsQuery.data?.rows[0]?.id || ''
   const effectiveClientId = clientId || clientsQuery.data?.rows[0]?.id || ''
   const effectiveSiteId = siteId || sitesQuery.data?.rows[0]?.id || ''
 
-  // Once the operator has picked a period explicitly, `declarationsQuery` above already
-  // carries it and the server has already narrowed `rows`/`total_row_count` to it (INV-9).
-  // Before that, the read above is unfiltered by period on the wire, so the DEFAULT view
-  // narrows to the discovered period here — the one axis this screen ever computes over an
-  // answer it already holds in full, rather than a page of it.
-  const rows = useMemo(
-    () => (periodOverride ? allRows : allRows.filter((r) => r.period === effectivePeriod)),
-    [allRows, periodOverride, effectivePeriod],
-  )
-  const totalRowCount = periodOverride ? declarationsQuery.data?.total_row_count ?? 0 : rows.length
+  // The table never narrows a page locally: after the first answer identifies the latest
+  // period, that period travels back to the server and its full-set count remains authoritative.
+  const rows = allRows
+  const totalRowCount = declarationsQuery.data?.total_row_count ?? 0
   const importedByIds = useMemo(
     () => Array.from(new Set(rows.flatMap((row) => row.imported_by ? [row.imported_by] : []))),
     [rows],
   )
   const importedByNames = useUserNames(importedByIds)
 
-  const patternsQuery = usePatterns({ department: effectiveDeptId || undefined, period: effectivePeriod })
+  // Importing is a set action, not a page action. Keep the visible table paged, but read the
+  // bounded option-sized declaration source for the preview/write body so page 2 never causes
+  // the remaining declarations to disappear from an otherwise complete import.
+  const importRowsQuery = useDeclarations({
+    contract: effectiveContractId || undefined,
+    department: effectiveDeptId || undefined,
+    period: effectivePeriod || undefined,
+    page: 1,
+    limit: 500,
+  })
+  const importRows = importRowsQuery.data?.rows ?? rows
+
+  const patternsQuery = usePatterns({ department: effectiveDeptId || undefined, period: effectivePeriod, page: 1, limit: 500 })
+  const patternsTruncated = (patternsQuery.data?.total_row_count ?? 0) > (patternsQuery.data?.rows.length ?? 0)
 
   const importMutation = useImportDeclaration()
   const mappingMutation = useSetDeclarationMapping()
@@ -164,7 +180,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // worse than a short wait), the two actions below read the scope through a ref that is
   // kept current every render and, if it is not there yet, wait briefly rather than no-op.
   const liveRef = useRef({ contractId: '', deptId: '', period: '', rows: [] as DeclarationRow[] })
-  liveRef.current = { contractId: effectiveContractId, deptId: effectiveDeptId, period: effectivePeriod, rows }
+  liveRef.current = { contractId: effectiveContractId, deptId: effectiveDeptId, period: effectivePeriod, rows: importRows }
 
   async function untilScopeReady(timeoutMs = 4000): Promise<boolean> {
     const start = Date.now()
@@ -223,11 +239,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         // code is actually mapped to while the pattern catalogue is still loading.
         const ownOptionNeeded = r.mapped_pattern_id && !options.some((p) => p.id === r.mapped_pattern_id)
         return (
-          <Select value={r.mapped_pattern_id ?? ''} onChange={(e) => setMapping(r, e.target.value)} className="max-w-[220px]">
-            <option value="">— غير مربوط —</option>
-            {ownOptionNeeded && <option value={r.mapped_pattern_id!}>{r.mapped_pattern_name_ar ?? '—'}{r.mapped_pattern_code && ` — ${r.mapped_pattern_code}`}</option>}
-            {options.map((p) => <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>)}
-          </Select>
+          <div>
+            <Select value={r.mapped_pattern_id ?? ''} onChange={(e) => setMapping(r, e.target.value)} className="max-w-[220px]">
+              <option value="">— غير مربوط —</option>
+              {ownOptionNeeded && <option value={r.mapped_pattern_id!}>{r.mapped_pattern_name_ar ?? '—'}{r.mapped_pattern_code && ` — ${r.mapped_pattern_code}`}</option>}
+              {options.map((p) => <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>)}
+            </Select>
+            {patternsTruncated && <p className="text-[10px] text-amber-700 mt-1">القائمة مقتطعة — ضيّق البحث</p>}
+          </div>
         )
       },
     },
@@ -254,17 +273,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="العميل">
-            <Select value={effectiveClientId} onChange={(e) => { setClientId(e.target.value); setContractId('') }} className="text-xs bg-transparent border-0 p-0">
+            <Select value={effectiveClientId} onChange={(e) => { resetPage(); setClientId(e.target.value); setContractId('') }} className="text-xs bg-transparent border-0 p-0">
               {(clientsQuery.data?.rows ?? []).map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
             </Select>
           </Control>
           <Control label="الموقع">
-            <Select value={effectiveSiteId} onChange={(e) => { setSiteId(e.target.value); setDeptId('') }} className="text-xs bg-transparent border-0 p-0">
+            <Select value={effectiveSiteId} onChange={(e) => { resetPage(); setSiteId(e.target.value); setDeptId('') }} className="text-xs bg-transparent border-0 p-0">
               {(sitesQuery.data?.rows ?? []).map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </Select>
           </Control>
           <Control label="القسم">
-            <Select value={effectiveDeptId} onChange={(e) => setDeptId(e.target.value)} className="text-xs bg-transparent border-0 p-0">
+            <Select value={effectiveDeptId} onChange={(e) => { resetPage(); setDeptId(e.target.value) }} className="text-xs bg-transparent border-0 p-0">
               {(departmentsQuery.data?.rows ?? []).map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
             </Select>
           </Control>
@@ -272,7 +291,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <input
               type="month"
               value={effectivePeriod}
-              onChange={(e) => setPeriodOverride(e.target.value)}
+              onChange={(e) => { resetPage(); setPeriodOverride(e.target.value) }}
               className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 num"
             />
           </Control>
@@ -283,10 +302,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         خطة العميل ({site?.name_ar ?? '—'} — قسم {department?.name_ar ?? '—'}) التزام تغطية بمفردات العميل الخاصة، بينما الإسناد الداخلي عقد توظيف. الاثنان صحيحان ويُتوقَّع أن يختلفا هيكلياً — طبقة الترجمة (<RefTag className="align-middle">FR-ROS-8</RefTag>) خريطة مقصودة الفجوة وليست تسوية.
       </Callout>
 
-      <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-2">
+      <div className="shrink-0 grid grid-cols-2 md:grid-cols-3 gap-2">
         <KpiCard label="رموز مُعلَنة لهذه الفترة" value={<Num value={totalRowCount} kind="int" />} icon={<Users className="w-4 h-4" />} tone="purple" context={client?.name_ar ?? '—'} />
         <KpiCard label="رموز غير مربوطة" value={<Num value={rows.filter((r) => !r.mapped_pattern_id).length} kind="int" tone={rows.some((r) => !r.mapped_pattern_id) ? 'bad' : 'good'} />} icon={<Unlink className="w-4 h-4" />} tone={rows.some((r) => !r.mapped_pattern_id) ? 'red' : 'emerald'} />
         <KpiCard label="آخر استيراد" value={latestBatch ? <span className="text-sm">{fmtDate(latestBatch.imported_at)}</span> : <span className="text-slate-300">—</span>} icon={<FileClock className="w-4 h-4" />} tone="slate" context={latestBatch?.import_batch_label ?? 'دفعة استيراد'} />
+        <KpiCard label="الرموز على الملف" value={<Num value={totalRowCount} kind="int" />} icon={<FileInput className="w-4 h-4" />} tone="blue" />
       </div>
 
       {declarationsQuery.isError && (
@@ -307,7 +327,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           />
           <Stat label="تاريخ الاستيراد" value={latestBatch ? <Code>{fmtDate(latestBatch.imported_at)}</Code> : <span className="text-slate-300">—</span>} />
           <Stat label="بواسطة" value={latestBatch?.imported_by_display_name ?? (latestBatch?.imported_by ? importedByNames.byId.get(latestBatch.imported_by) : undefined) ?? <span className="text-slate-300">—</span>} />
-          <Stat label="الرموز على الملف" value={<Num value={rows.length} kind="int" bold />} />
+          <Stat label="الرموز على الملف" value={<Num value={totalRowCount} kind="int" bold />} />
         </div>
         {importMutation.isError && (
           <Callout tone="red" className="mt-2" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر الاستيراد">
@@ -366,11 +386,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Card>
       )}
 
-      <Card className="shrink-0" title="جدول الربط — رموز العميل ↔ الأنماط الداخلية" icon={<Link2 className="w-4 h-4" />} refId="FR-ROS-8" dense footer={<RowCount n={totalRowCount} label="رمز" />}>
+      <Card
+        className="shrink-0" title="جدول الربط — رموز العميل ↔ الأنماط الداخلية" icon={<Link2 className="w-4 h-4" />} refId="FR-ROS-8" dense
+        footer={declarationsQuery.data && (
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={totalRowCount} label="رمز" />
+            <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+          </div>
+        )}
+      >
         <DataTable
           cols={cols}
-          rows={rows}
+          rows={[...rows]}
           rowKey={(r) => r.id}
+          totals={declarationsQuery.data?.totals}
+          totalRowCount={totalRowCount}
           footer
           countLabel="رمز"
           empty={declarationsQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد بيانات'}

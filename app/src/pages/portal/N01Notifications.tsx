@@ -11,6 +11,7 @@ import { Drawer } from '../../ui/Modal'
 import { Segmented } from '../../ui/Tabs'
 import { Num } from '../../ui/Num'
 import { RowCount } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import {
   NOTIFICATION_ENTITY_TYPE_LABEL_AR,
   type NotificationEntityType,
@@ -21,6 +22,7 @@ import {
 } from '../../api/notifications'
 import { fmtDateTime } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * N-1 — مركز الإشعارات. WIRED (P6-T14). Spec §2.11, §4, §5; requirements §4.11
@@ -28,7 +30,7 @@ import type { ScreenDef } from '../../nav/screens'
  *
  * `useNotifications` (`../../api/notifications.ts`) binds `unread`/`kind` to the
  * server query string — filters are never a local array `.filter()` any more.
- * `total_row_count`/`unread_count` are always the served, WHOLE-set numbers
+ * `total_row_count`/`totals.unread_count` are always the served, WHOLE-set numbers
  * (INV-9), never `rows.length`. Mark read / read all post to the server; the
  * drawer deep-links to the row's own `link`. The demo `NTF-####` fixture and its
  * seven Arabic-string kinds are gone — the fourteen real `NOTIFICATION_KINDS`
@@ -73,6 +75,7 @@ function notificationEntityLabel(entityType: string | null): string {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const { page, limit, setPage, resetPage } = usePage()
   const [kindFilter, setKindFilter] = useState<NotificationKind | 'all'>('all')
   const [readFilter, setReadFilter] = useState<ReadFilter>('all')
   const [selected, setSelected] = useState<NotificationRow | null>(null)
@@ -80,14 +83,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const listQuery = useNotifications({
     unread: readFilter === 'unread' ? true : readFilter === 'read' ? false : undefined,
     kind: kindFilter === 'all' ? undefined : kindFilter,
+    page,
+    limit,
   })
   const markRead = useMarkRead()
   const markAllRead = useMarkAllRead()
 
   const data = listQuery.data
   const rows = data?.rows ?? []
-  const unreadCount = data?.unread_count ?? 0
-  const totalCount = data?.total_row_count ?? rows.length
+  const unreadCount = data?.totals.unread_count ?? 0
+  const totalCount = data?.total_row_count ?? 0
 
   function openItem(row: NotificationRow) {
     setSelected(row)
@@ -101,7 +106,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="النوع">
-            <ControlSelect value={kindFilter} onChange={(e) => setKindFilter(e.target.value as NotificationKind | 'all')}>
+            <ControlSelect value={kindFilter} onChange={(e) => { setKindFilter(e.target.value as NotificationKind | 'all'); resetPage() }}>
               <option value="all">كل الأنواع</option>
               {NOTIFICATION_KINDS.map((k) => (
                 <option key={k} value={k}>{KIND_META[k].label}</option>
@@ -110,7 +115,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Control>
           <Segmented
             value={readFilter}
-            onChange={(v) => setReadFilter(v as ReadFilter)}
+            onChange={(v) => { setReadFilter(v as ReadFilter); resetPage() }}
             options={[
               { value: 'all', label: 'الكل' },
               { value: 'unread', label: 'غير مقروء' },
@@ -146,7 +151,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Card
           title="مركز الإشعارات" icon={<Bell className="w-3.5 h-3.5" />} refId="§4.11"
           bodyClass="p-0" className="min-h-0 flex-1"
-          footer={<RowCount n={totalCount} label="إشعار معروض" />}
+          footer={(
+            <div className="flex items-center justify-between gap-3">
+              <RowCount n={totalCount} label="إشعار" />
+              <Pager page={page} limit={limit} totalRowCount={totalCount} onPage={setPage} />
+            </div>
+          )}
         >
           <div className="overflow-y-auto h-full">
             {!data ? (

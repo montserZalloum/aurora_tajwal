@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import { instantString } from '../attendance/enums.js'
 import { approvalStationRowSchema } from './chain.js'
 import { clientApprovalRowSchema } from './client-approval.js'
@@ -54,8 +55,15 @@ export type ApprovalActionHistoryRow = z.infer<typeof approvalActionHistoryRowSc
 export const historyResponseSchema = z.strictObject({
   rows: z.array(approvalActionHistoryRowSchema),
   total_row_count: nonNegativeInt,
+  totals: z.strictObject({}),
 })
 export type HistoryResponse = z.infer<typeof historyResponseSchema>
+
+/** `GET /approvals/{subject_kind}/{subject_ref}/history` (spec §4). */
+export const historyQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type HistoryQuery = z.infer<typeof historyQuerySchema>
 
 /**
  * `POST /approvals/submit` (P6-FIX-03; spec §2.2: "submit (creator, or automatic for
@@ -170,14 +178,7 @@ export const approvalQueueQuerySchema = z.strictObject({
     (v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
     z.boolean().optional(),
   ),
-  page: z.preprocess(
-    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
-    z.int().min(1).default(1),
-  ),
-  limit: z.preprocess(
-    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
-    z.int().min(1).max(500).default(50),
-  ),
+  ...pageQuerySchema.shape,
 })
 export type ApprovalQueueQuery = z.infer<typeof approvalQueueQuerySchema>
 
@@ -208,5 +209,6 @@ export const approvalQueueResponseSchema = z.strictObject({
   flagged_count: nonNegativeInt,
   /** Set only when `?with_receipt=true` wrote one this call (spec §4). */
   view_receipt_id: id.nullable(),
+  totals: z.strictObject({}),
 })
 export type ApprovalQueueResponse = z.infer<typeof approvalQueueResponseSchema>

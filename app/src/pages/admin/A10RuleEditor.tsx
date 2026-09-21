@@ -164,13 +164,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // writes. DS-59's job is to make that legible before anyone types.
   const isLocked = detail ? detail.status !== 'draft' && detail.status !== 'dry_run_ready' : false
 
-  const siblingRules = useMemo(() => {
-    if (!detail) return []
-    return detail.rules
-      .filter((r) => r.id !== existingRule?.id)
-      .slice()
-      .sort((a, b) => b.scopeLevel - a.scopeLevel || b.priority - a.priority)
-  }, [detail, existingRule])
+  // The detail route is exempt and accepts no `order` query. This is a bounded sibling
+  // set, so keep the resolver's deterministic precedence local to the editor.
+  const siblingRules = useMemo(
+    () => [...(detail?.rules.filter((r) => r.id !== existingRule?.id) ?? [])].sort(
+      (a, b) => b.scopeLevel - a.scopeLevel || b.priority - a.priority || a.id.localeCompare(b.id),
+    ),
+    [detail, existingRule],
+  )
 
   const onSubmit = handleSubmit((values) => {
     if (isLocked || !setId || conditions.length === 0) return
@@ -295,6 +296,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل قوالب الاحتساب">
                   {templatesQuery.error.messageAr || templatesQuery.error.messageEn}
                 </Callout>
+              )}
+              {templatesQuery.truncated && (
+                <p className="text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</p>
               )}
 
               <ParamsForm

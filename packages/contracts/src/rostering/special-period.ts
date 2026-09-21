@@ -1,6 +1,14 @@
 import { z } from 'zod'
 import { dateString, id, nameAr, reasonText } from '../common.js'
 import { Hours } from '../money.js'
+import { pageQuerySchema } from '../pagination.js'
+
+export const listSpecialPeriodsQuerySchema = z.strictObject({
+  id: id.optional(),
+  scope_ref: id.optional(),
+  ...pageQuerySchema.shape,
+})
+export type ListSpecialPeriodsQuery = z.infer<typeof listSpecialPeriodsQuerySchema>
 
 /**
  * Special periods (FR-ROS-5a, BR-17, PD-9; phase-2 spec §1.4 and §2.5).

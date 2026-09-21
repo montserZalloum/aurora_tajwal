@@ -282,7 +282,7 @@ describe('A4 · billed here, paid there', () => {
     const { agent } = await app.asStaff()
 
     for (const siteId of [crossSite.billedSiteId, crossSite.paidSiteId]) {
-      const response = await agent.get('/api/persons').query({ site: siteId, limit: 50, offset: 0 })
+      const response = await agent.get('/api/persons').query({ site: siteId, page: 1, limit: 50 })
       expect(response.status, response.text).toBe(200)
 
       const body = response.body as {

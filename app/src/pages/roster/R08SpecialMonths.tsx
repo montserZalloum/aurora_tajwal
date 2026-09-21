@@ -7,7 +7,8 @@ import {
 } from '@tajwal/contracts'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -26,6 +27,7 @@ import type { AdjustKind, SpecialPeriodRow } from '../../api/rostering'
 import { useSites } from '../../api/org'
 import { useClientNames, useDepartmentNames, usePatternNames, useSiteNames } from '../../api/name-resolvers'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * R-8 «الأشهر الخاصة» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec §1.4,
@@ -117,8 +119,9 @@ function formFromRow(row: SpecialPeriodRow): WindowForm {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const windowsQuery = useSpecialPeriods()
-  const windows = useMemo(() => windowsQuery.data?.rows ?? [], [windowsQuery.data])
+  const { page, limit, setPage } = usePage()
+  const windowsQuery = useSpecialPeriods({ page, limit })
+  const windows = windowsQuery.data?.rows ?? []
 
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
@@ -143,8 +146,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const createSpecialPeriod = useCreateSpecialPeriod()
   const updateSpecialPeriod = useUpdateSpecialPeriod()
 
-  const unconfirmedCount = windows.filter((w) => w.unconfirmed).length
-  const overrideCount = windows.filter((w) => w.billing_adjust_kind !== null).length
+  const unconfirmedCount = windowsQuery.data?.totals.unconfirmed_count ?? 0
+  const overrideCount = windowsQuery.data?.totals.override_count ?? 0
 
   // ── the shared create/edit form ─────────────────────────────────────────
   const [editing, setEditing] = useState<SpecialPeriodRow | null>(null)
@@ -182,8 +185,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }, 200)
     return () => clearTimeout(timer)
   }, [patternMonth, form.siteId])
-  const patternsQuery = usePatterns({ period: pickerPeriod, site: pickerSite || undefined })
+  const patternsQuery = usePatterns({ period: pickerPeriod, site: pickerSite || undefined, page: 1, limit: 500 })
   const formPatterns = patternsQuery.data?.rows ?? []
+  const patternsTruncated = (patternsQuery.data?.total_row_count ?? 0) > formPatterns.length
 
   function submit() {
     const payload = {
@@ -284,13 +288,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         رمضان يبدأ منتصف شهر وينتهي منتصف الذي يليه — شهر تقويمي واحد قد يحمل نظامي ساعات. المدى نصف مفتوح [من، إلى)، والجدول يعرض آخر يوم فعلي (المدى الحصري ناقص يوم واحد، PD-64).
       </Callout>
 
-      <Card title="سجل الأشهر الخاصة" icon={<CalendarClock className="w-3.5 h-3.5" />} refId="FR-ROS-5a" dense className="flex-1 min-h-0" bodyClass="flex-1 min-h-0 overflow-auto">
+      <Card
+        title="سجل الأشهر الخاصة" icon={<CalendarClock className="w-3.5 h-3.5" />} refId="FR-ROS-5a" dense className="flex-1 min-h-0" bodyClass="flex-1 min-h-0 overflow-auto"
+        footer={windowsQuery.data && (
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={windowsQuery.data.total_row_count} label="نافذة" />
+            <Pager page={page} limit={limit} totalRowCount={windowsQuery.data.total_row_count} onPage={setPage} />
+          </div>
+        )}
+      >
         {windowsQuery.isError ? (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل الأشهر الخاصة" className="m-3">
             {windowsQuery.error.messageAr || windowsQuery.error.messageEn}
           </Callout>
         ) : (
-          <DataTable cols={cols} rows={windows} rowKey={(w) => w.id} footer countLabel="نافذة" empty="لا توجد نوافذ خاصة مسجَّلة" />
+          <DataTable
+            cols={cols} rows={[...windows]} rowKey={(w) => w.id}
+            totals={windowsQuery.data?.totals}
+            totalRowCount={windowsQuery.data?.total_row_count}
+            footer countLabel="نافذة" empty="لا توجد نوافذ خاصة مسجَّلة"
+          />
         )}
       </Card>
 
@@ -333,6 +350,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <option value="">كل الأنماط</option>
               {formPatterns.map((p) => <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>)}
             </Select>
+            {patternsTruncated && <p className="text-[10px] text-amber-700 mt-1">القائمة مقتطعة — ضيّق البحث</p>}
           </Field>
           <Field label="وضع القيمة (وجه الرواتب)">
             <Segmented value={form.adjustKind} onChange={(v) => setForm((f) => ({ ...f, adjustKind: v }))} options={ADJUST_KINDS.map((k) => ({ value: k, label: ADJUST_KIND_LABEL_AR[k] }))} />

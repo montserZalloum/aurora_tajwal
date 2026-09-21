@@ -79,9 +79,6 @@ import {
  * reader `GET /persons/{id}` uses.
  */
 
-/** The page size the E-7 queue asks for; `total_row_count` still spans the set (INV-9). */
-const PAGE_SIZE = 50
-
 /** Fields of the draft's PERSON the engineer may correct after OCR. */
 const PERSON_FIELDS = [
   'name_ar',
@@ -135,8 +132,10 @@ export class PgOnboardingService implements OnboardingService {
   async list(
     query: OnboardingListQuery,
   ): Promise<{ rows: OnboardingDraft[]; total_row_count: number }> {
-    const offset = (Math.max(query.page, 1) - 1) * PAGE_SIZE
-    const { rows, total } = await listDraftRows(appPool(), query, { limit: PAGE_SIZE, offset })
+    const { rows, total } = await listDraftRows(appPool(), query, {
+      limit: query.limit,
+      offset: (query.page - 1) * query.limit,
+    })
     return { rows: rows.map(mapOnboardingDraft), total_row_count: total }
   }
 

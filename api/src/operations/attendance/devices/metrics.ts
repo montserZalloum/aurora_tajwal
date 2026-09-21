@@ -379,7 +379,7 @@ async function devicePullsMetrics(
   const openAlertsByKind = zeroRecord(DEVICE_ALERT_KINDS)
   for (const alert of alerts) openAlertsByKind[alert.kind] += 1
 
-  const healthResponse = await health(ctx, { site: undefined, breaching_only: false })
+  const healthResponse = await health(ctx, { site: undefined, breaching_only: false, page: 1, limit: 500 })
 
   return {
     pulls: pulls.length,

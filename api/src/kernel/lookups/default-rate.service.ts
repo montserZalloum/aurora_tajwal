@@ -5,6 +5,7 @@ import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { createAuditWriter } from '../audit/index.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import type { DefaultRateListQuery, DefaultRateService, DefaultRateSuccession } from './index.js'
 
 /**
@@ -39,20 +40,30 @@ function mapRate(row: Record<string, unknown>): JobTitleGradeRateRow {
 }
 
 export class PgDefaultRateService implements DefaultRateService {
-  async list(query: DefaultRateListQuery): Promise<JobTitleGradeRateRow[]> {
-    const conditions = ['job_title_id = $1']
+  async listPage(
+    query: DefaultRateListQuery,
+    page: PageWindow,
+  ): Promise<{
+    rows: JobTitleGradeRateRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }> {
+    const conditions = ['r.job_title_id = $1']
     const values: unknown[] = [query.jobTitleId]
     if (query.asOf) {
       values.push(query.asOf)
-      conditions.push(`valid_from <= $2::date AND (valid_to IS NULL OR $2::date < valid_to)`)
+      conditions.push(`r.valid_from <= $2::date AND (r.valid_to IS NULL OR $2::date < r.valid_to)`)
     }
-    const { rows } = await appPool().query<Record<string, unknown>>(
-      `SELECT ${COLUMNS} FROM job_title_grade_rate
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY grade_id, valid_from`,
+    const response = await pagedList<JobTitleGradeRateRow>(appPool(), {
+      select: COLUMNS,
+      from: 'job_title_grade_rate r',
+      where: conditions.join(' AND '),
       values,
-    )
-    return rows.map(mapRate)
+      orderBy: ['grade_id ASC', 'valid_from ASC', 'id ASC'],
+      mapRow: (raw) => mapRate(raw),
+      page,
+    })
+    return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
   }
 
   async create(

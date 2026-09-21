@@ -19,7 +19,16 @@ import type {
   HolidayCalendarRow,
   HolidayRow,
   ImportDeclarationInput,
+  ListAssignmentsQuery,
+  ListCyclesQuery,
+  ListDeclarationsQuery,
+  ListFlipsQuery,
+  ListHolidayCalendarsQuery,
+  ListHolidaysQuery,
   Hours,
+  ListSpecialPeriodsQuery,
+  ListShiftTypesQuery,
+  ListTransitionDaysQuery,
   ListPatternsQuery,
   PatternDayRow,
   PatternRow,
@@ -154,7 +163,7 @@ export const NoApprovals: ApprovalReopenSource = {
 export type ListResult<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
 
 export interface ShiftTypeService {
-  list(ctx: ScopeContext, query: { site?: string; include_retired?: boolean }): Promise<ListResult<ShiftTypeRow>>
+  list(ctx: ScopeContext, query: ListShiftTypesQuery): Promise<ListResult<ShiftTypeRow>>
   get(id: string, ctx: ScopeContext): Promise<ShiftTypeRow>
   create(input: CreateShiftTypeInput, ctx: WriteContext): Promise<ShiftTypeRow>
   update(id: string, input: CreateShiftTypeInput, ctx: WriteContext): Promise<ShiftTypeRow>
@@ -162,7 +171,7 @@ export interface ShiftTypeService {
 }
 
 export interface CycleService {
-  list(ctx: ScopeContext, query: { site?: string; department?: string }): Promise<ListResult<CycleRow>>
+  list(ctx: ScopeContext, query: ListCyclesQuery): Promise<ListResult<CycleRow>>
   get(id: string, ctx: ScopeContext): Promise<CycleRow>
   create(input: CreateCycleInput, ctx: WriteContext): Promise<CycleRow>
   update(id: string, input: CreateCycleInput, ctx: WriteContext): Promise<CycleRow>
@@ -185,7 +194,7 @@ export interface PatternService {
 }
 
 export interface AssignmentService {
-  list(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<AssignmentRow>>
+  list(ctx: ScopeContext, query: ListAssignmentsQuery): Promise<ListResult<AssignmentRow>>
   /** A date inside an existing segment SPLITS it and returns both (R-5's drag). */
   put(input: PutAssignmentInput, ctx: WriteContext): Promise<PutAssignmentResult>
   close(id: string, input: CloseAssignmentInput, ctx: WriteContext): Promise<AssignmentRow>
@@ -194,7 +203,7 @@ export interface AssignmentService {
 export interface FlipService {
   preview(input: FlipPreviewInput, ctx: WriteContext): Promise<FlipPreviewReport>
   confirm(previewId: string, reason: string, ctx: WriteContext): Promise<FlipEventRow>
-  list(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<FlipEventRow>>
+  list(ctx: ScopeContext, query: ListFlipsQuery): Promise<ListResult<FlipEventRow>>
   get(id: string, ctx: ScopeContext): Promise<FlipEventRow>
 }
 
@@ -208,19 +217,19 @@ export interface FlipService {
 export interface ProjectionService {
   requiredHours(ctx: ScopeContext, query: RequiredHoursQuery): Promise<ListResult<RequiredHoursResponse>>
   rosterHours(ctx: ScopeContext, query: RosterHoursQuery): Promise<ListResult<RosterHoursResponse>>
-  transitionDays(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<TransitionDayRow>>
+  transitionDays(ctx: ScopeContext, query: ListTransitionDaysQuery): Promise<ListResult<TransitionDayRow>>
 }
 
 export interface SpecialPeriodService {
-  list(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<SpecialPeriodRow>>
+  list(ctx: ScopeContext, query: ListSpecialPeriodsQuery): Promise<ListResult<SpecialPeriodRow>>
   create(input: CreateSpecialPeriodInput, ctx: WriteContext): Promise<SpecialPeriodRow>
   update(id: string, input: CreateSpecialPeriodInput, ctx: WriteContext): Promise<SpecialPeriodRow>
 }
 
 export interface HolidayService {
-  calendars(ctx: ScopeContext, year?: number): Promise<ListResult<HolidayCalendarRow>>
+  calendars(ctx: ScopeContext, query: ListHolidayCalendarsQuery): Promise<ListResult<HolidayCalendarRow>>
   createCalendar(input: CreateHolidayCalendarInput, ctx: WriteContext): Promise<HolidayCalendarRow>
-  list(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<HolidayRow>>
+  list(ctx: ScopeContext, query: ListHolidaysQuery): Promise<ListResult<HolidayRow>>
   create(input: CreateHolidayInput, ctx: WriteContext): Promise<HolidayRow>
   update(id: string, input: CreateHolidayInput, ctx: WriteContext): Promise<HolidayRow>
   /** FR-FRI-11's second level: the per-client BILLING recognition, one row per contract. */
@@ -237,7 +246,7 @@ export interface HolidayService {
 export interface DeclarationService {
   /** Parses and returns the diff and the unmapped codes; writes only with `confirm`. */
   import(input: ImportDeclarationInput, confirm: boolean, ctx: WriteContext): Promise<DeclarationImportPreview>
-  list(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<DeclarationRow>>
+  list(ctx: ScopeContext, query: ListDeclarationsQuery): Promise<ListResult<DeclarationRow>>
   setMapping(id: string, mappedPatternId: string | null, ctx: WriteContext): Promise<DeclarationRow>
   /** Heads and seconds. The priced column is phase 7 and this response has no field for it. */
   variance(ctx: ScopeContext, query: VarianceQuery): Promise<ListResult<VarianceRow>>

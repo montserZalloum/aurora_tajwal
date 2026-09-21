@@ -17,6 +17,7 @@ import {
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { appPool } from '../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import type { ChainService } from './index.js'
@@ -368,18 +369,22 @@ export function createPgChainService(): ChainService {
         values.push(query.scope_ref)
         filters.push(`scope_ref = $${values.length}`)
       }
-      const where = filters.length > 0 ? `WHERE ${filters.join(' AND ')}` : ''
       const pool = appPool()
-      const { rows } = await pool.query(
-        `SELECT ${CHAIN_COLUMNS} FROM approval_chain ${where} ORDER BY scope_kind, scope_ref, valid_from`,
+      const result = await pagedList<ApprovalChainRow, Record<string, never>>(pool, {
+        select: CHAIN_COLUMNS,
+        from: 'approval_chain',
+        where: filters.join(' AND '),
         values,
-      )
-      const chains = (rows as ChainDbRow[]).map(mapChainRow)
+        orderBy: ['scope_kind ASC', 'scope_ref ASC', 'valid_from ASC', 'id ASC'],
+        mapRow: (raw) => mapChainRow(raw as unknown as ChainDbRow),
+        mapTotals: () => ({}),
+        page: pageOf(query),
+      })
       const withStations: ApprovalChainWithStations[] = []
-      for (const chain of chains) {
+      for (const chain of result.rows) {
         withStations.push({ ...chain, stations: await loadStations(pool, chain.id) })
       }
-      return { rows: withStations, total_row_count: withStations.length }
+      return { ...result, rows: withStations }
     },
 
     async get(id: string): Promise<ApprovalChainWithStations> {

@@ -395,15 +395,18 @@ const SHUTDOWN: SpecialPeriodRow = {
 const SEEDED_WINDOWS = [RAMADAN, RAMADAN_CEM, MAINT, SHUTDOWN]
 
 /** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`). */
-const listOf = <T,>(rows: readonly T[]) => ({
+const listOf = <T,>(rows: readonly T[], totalRows: readonly T[] = rows) => ({
   rows,
-  // `PgSpecialPeriodService.list` takes the length of the filtered set — the register is
-  // not paged. So this fixture cannot make `total_row_count` differ from `rows.length`
-  // without inventing an API. What INV-9 still buys here is asserted in case 2: the
-  // number the footer states is the one that came back with the rows.
-  total_row_count: rows.length,
+  total_row_count: totalRows.length,
   totals: {},
 })
+
+function specialTotals(rows: readonly SpecialPeriodRow[]) {
+  return {
+    unconfirmed_count: rows.filter((row) => row.unconfirmed).length,
+    override_count: rows.filter((row) => row.billing_adjust_kind !== null).length,
+  }
+}
 
 /** `withSpecialPeriodOverlapMapped`'s refusal — envelope and Arabic message verbatim. */
 const specialPeriodOverlap = (conflict: SpecialPeriodRow, attempted: SpecialPeriodRow) => {
@@ -534,10 +537,13 @@ function serveSeededState() {
     // the whole register back and look right.
     const rowId = req.query.get('id')
     const scopeRef = req.query.get('scope_ref')
-    const rows = windows.filter(
+    const filteredRows = windows.filter(
       (row) => (!rowId || row.id === rowId) && (!scopeRef || row.scope_ref === scopeRef),
     )
-    return { body: listOf(rows) }
+    const page = Number(req.query.get('page') ?? '1')
+    const limit = Number(req.query.get('limit') ?? '50')
+    const rows = filteredRows.slice((page - 1) * limit, page * limit)
+    return { body: { ...listOf(rows, filteredRows), totals: specialTotals(filteredRows) } }
   })
 
   serve('GET', /^\/api\/special-periods\/([^/]+)$/, (_req, match) => {
@@ -804,6 +810,9 @@ describe('the register comes from GET /api/special-periods', () => {
         'R-8 never asked for GET /api/special-periods — it is still reading SPECIAL_MONTHS',
       ).toBeGreaterThan(0),
     )
+    const firstListCall = callsTo('GET', /^\/api\/special-periods$/)[0]
+    expect(firstListCall?.query.get('page')).toBe('1')
+    expect(firstListCall?.query.get('limit')).toBe('50')
 
     // The anti-blank control: four rows, by the text a user would look for. It also
     // proves the envelope was unwrapped — a screen that reads the body flat gets

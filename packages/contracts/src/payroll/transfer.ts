@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { id, moneyString, periodString, reasonText } from '../common.js'
+import { internalTransferListTotalsSchema } from '../list-totals.js'
+import { pageQuerySchema } from '../pagination.js'
 import { payslipLineType, transferKind } from './enums.js'
 import { internalTransferRowSchema } from './rows.js'
 
@@ -67,12 +69,14 @@ export type InternalTransferResponse = z.infer<typeof internalTransferResponseSc
 export const internalTransfersQuerySchema = z.strictObject({
   person: id.optional(),
   period: periodString.optional(),
+  ...pageQuerySchema.shape,
 })
 export type InternalTransfersQuery = z.infer<typeof internalTransfersQuerySchema>
 
 export const internalTransfersResponseSchema = z.strictObject({
   rows: z.array(internalTransferRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: internalTransferListTotalsSchema,
 })
 export type InternalTransfersResponse = z.infer<typeof internalTransfersResponseSchema>
 

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id, periodString, reasonText } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import type { SecondsObject } from '../common.js'
 import { importSourceKind, importStatus, instantString } from './enums.js'
 import type {
@@ -155,12 +156,7 @@ export const listImportsQuerySchema = z.strictObject({
   /** On `imported_at`, not on the declared window — "what did we load last Tuesday". */
   from: dateString.optional(),
   to: dateString.optional(),
-  /** PD-294/PD-316: a URL carries only strings — `queueQuerySchema.page`'s preprocessor
-   *  (`queue.ts:501-504`), copied verbatim. */
-  page: z.preprocess(
-    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
-    z.int().min(1).default(1),
-  ),
+  ...pageQuerySchema.shape,
 })
 export type ListImportsQuery = z.infer<typeof listImportsQuerySchema>
 
@@ -562,7 +558,7 @@ export const unresolvedPunchesQuerySchema = z.strictObject({
   site: id.optional(),
   period: periodString,
   status: z.enum(HUMAN_RESOLUTION_STATUSES).optional(),
-  page: z.int().min(1).default(1),
+  ...pageQuerySchema.shape,
 })
 export type UnresolvedPunchesQuery = z.infer<typeof unresolvedPunchesQuerySchema>
 

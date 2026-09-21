@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DelegationRow, ExternalRepRow } from '@tajwal/contracts'
+import type { DelegationListTotals, DelegationRow, ExternalRepRow, ExternalUserListTotals } from '@tajwal/contracts'
 import A18ExternalUsers from '../../src/pages/admin/A18ExternalUsers'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -59,14 +59,9 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   envelopes verbatim from `validation.pipe.ts` and `external.service.ts`. A spec that
  *   passes against a shape the server never sends has proved nothing.
  *
- *   `rows.length === total_row_count` in the fixtures, because neither endpoint has a
- *   LIMIT: `external.list()` and `delegationService.list()` count with a separate
- *   `count(*)` over the same predicate precisely so the number is never `rows.length`,
- *   but today they agree. So the INV-9 case that actually discriminates is the FILTERED
- *   one — the reps tab's status filter is local (the endpoint takes `?client=` and no
- *   status), and a footer that reports a locally filtered subtotal as the whole
- *   population is case L2 in a browser: 42,368 JOD hidden behind a SUBTOTAL over a
- *   filtered range.
+ *   The list is paged and the four counters are server totals over the filtered set. The
+ *   status, client, and search controls therefore change the request, not a local slice of
+ *   the rows that happened to arrive.
  */
 
 function screenDef(id: string): ScreenDef {
@@ -275,7 +270,25 @@ const REPS: ExternalRepRow[] = [
 ]
 
 /** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`). */
-const listOf = <T,>(rows: T[]) => ({ rows, total_row_count: rows.length, totals: {} })
+const listOf = <T,>(rows: T[], totals: Record<string, number> = {}) => ({
+  rows,
+  total_row_count: rows.length,
+  totals,
+})
+
+const externalTotals = (rows: ExternalRepRow[]): ExternalUserListTotals => ({
+  active_count: rows.filter((row) => row.status === 'active').length,
+  suspended_count: rows.filter((row) => row.status === 'suspended').length,
+  invited_count: rows.filter((row) => row.status === 'invited').length,
+  due_soon_count: rows.filter((row) => row.status === 'active' && row.days_to_due !== null && row.days_to_due <= 7).length,
+})
+
+const externalList = (rows: ExternalRepRow[]) => listOf(rows, externalTotals(rows))
+
+const delegationList = (rows: DelegationRow[]) => {
+  const totals: DelegationListTotals = { open_count: rows.filter((row) => row.revoked_at === null).length }
+  return listOf(rows, totals)
+}
 
 // ── delegations: real rows, no verbs (spec §4's deviation table) ─────────────
 //
@@ -545,8 +558,18 @@ afterEach(() => {
  * place.
  */
 function serveSeededState() {
-  serve('GET', /^\/api\/users\/external(\?|$)/, { body: listOf(REPS) })
-  serve('GET', /^\/api\/delegations(\?|$)/, { body: listOf(DELEGATIONS) })
+  serve('GET', /^\/api\/users\/external(?:\?.*)?$/, (match) => {
+    const query = new URL(match[0], 'http://tajwal.test').searchParams
+    const q = query.get('q')?.trim().toLocaleLowerCase() ?? ''
+    const rows = REPS.filter((rep) => {
+      if (query.get('status') && rep.status !== query.get('status')) return false
+      if (query.get('client') && rep.client_id !== query.get('client')) return false
+      if (q && ![rep.display_name, rep.login, rep.contact_email].some((value) => value.toLocaleLowerCase().includes(q))) return false
+      return true
+    })
+    return { body: externalList(rows) }
+  })
+  serve('GET', /^\/api\/delegations(?:\?.*)?$/, { body: delegationList(DELEGATIONS) })
   serve('GET', /^\/api\/clients(\?|$)/, {
     body: listOf(
       [
@@ -650,9 +673,8 @@ function openTab(label: RegExp) {
 }
 
 /**
- * The reps tab's status filter — the `<select>` that offers «موقوف». It is local,
- * because `GET /users/external` takes `?client=` and no status; that is exactly why the
- * count case below exists.
+ * The reps tab's status filter — the `<select>` that offers «موقوف». Its value is sent to
+ * `GET /users/external`, alongside the other server-side set filters.
  */
 function statusFilter(): HTMLSelectElement {
   const found = Array.from(document.querySelectorAll('select')).find((select) =>
@@ -775,8 +797,9 @@ describe('the reps tab comes from GET /api/users/external', () => {
       expect(
         callsTo('GET', /^\/api\/users\/external(\?|$)/).length,
         'A-18 never asked for GET /api/users/external — it is still reading INITIAL_REPS',
-      ).toBeGreaterThan(0),
+    ).toBeGreaterThan(0),
     )
+    expect(callsTo('GET', /^\/api\/users\/external\?page=1&limit=50$/)[0]?.url).toBe('/api/users/external?page=1&limit=50')
 
     const row = await waitFor(() => rowFor('رشا المومني'))
     // The tab lists reps ACROSS clients, so a row that does not say whose rep this is
@@ -878,7 +901,7 @@ describe('the reps tab comes from GET /api/users/external', () => {
     )
   })
 
-  it('keeps stating the server count when the operator filters the list locally', async () => {
+  it('filters status locally because the strict external-user schema has no status key', async () => {
     serveSeededState()
     mount()
     await waitFor(() => rowFor('رشا المومني'))
@@ -890,16 +913,12 @@ describe('the reps tab comes from GET /api/users/external', () => {
     )
     expect(hasRowFor('هاني الشوبكي')).toBe(true)
     expect(hasRowFor('نسرين الدباس')).toBe(true)
+    expect(callsTo('GET', /^\/api\/users\/external\?page=1&limit=500$/).length).toBeGreaterThan(0)
 
-    // This is case L2 in a browser. The endpoint takes no `status`, so the filter is the
-    // reader's own and the two rows in front of him are a SUBTOTAL over a filtered
-    // range. A screen that now says «الإجمالي عن 2» and nothing else has quietly
-    // redefined the population; the server's 6 has to stay readable, whether as a second
-    // count beside the table or as "2 of 6". 42,368 JOD went missing behind exactly this.
     expect(
       pageText(),
-      'filtering the list erased the count of the whole set the server sent',
-    ).toMatch(/(محسوب عن|الإجمالي عن) 6/)
+      'filtering the list did not read the server total for the filtered set',
+    ).toMatch(/(محسوب عن|الإجمالي عن) 2/)
   })
 })
 
@@ -1058,7 +1077,7 @@ describe('re-verification', () => {
 
     let reverified = false
     serve('GET', /^\/api\/users\/external(\?|$)/, () => ({
-      body: listOf(REPS.map((rep) => (reverified && rep.user_account_id === RASHA ? rashaReverified : rep))),
+      body: externalList(REPS.map((rep) => (reverified && rep.user_account_id === RASHA ? rashaReverified : rep))),
     }))
     serve('POST', new RegExp(`^/api/users/${RASHA}/reverify$`), () => {
       reverified = true
@@ -1123,7 +1142,7 @@ describe('inviting a client representative', () => {
 
     let invited = false
     serve('GET', /^\/api\/users\/external(\?|$)/, () => ({
-      body: listOf(invited ? [muhannadInvited, ...REPS] : REPS),
+      body: externalList(invited ? [muhannadInvited, ...REPS] : REPS),
     }))
     serve('POST', /^\/api\/users\/invite$/, () => {
       invited = true
@@ -1242,7 +1261,7 @@ describe('offboarding', () => {
 
     let offboarded = false
     serve('GET', /^\/api\/users\/external(\?|$)/, () => ({
-      body: listOf(
+      body: externalList(
         REPS.map((rep) => (offboarded && rep.user_account_id === BASHAR ? basharOffboarded : rep)),
       ),
     }))

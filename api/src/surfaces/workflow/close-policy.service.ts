@@ -8,6 +8,7 @@ import {
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { appPool } from '../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { Tx } from '../../platform/db/tx.js'
 import type { ClosePolicyService } from './index.js'
@@ -185,29 +186,46 @@ export function createPgClosePolicyService(): ClosePolicyService {
   return {
     async list(query: ClosePoliciesQuery): Promise<ClosePoliciesResponse> {
       const pool = appPool()
+      const values: unknown[] = []
+      let where = ''
       if (query.department_id !== undefined) {
-        // The policy that GOVERNS this department (spec §1.3): its own dated row, else the
-        // entity-level row (department_id NULL). An empty answer means the shipped default
-        // — the screen then reads payroll_setting.close_target_day and the matrix's split.
-        // (The walk found P-11 showing the matrix's day 5 beside an entity policy of 3.)
-        const { rows: own } = await pool.query<ClosePolicyDbRow>(
-          `SELECT ${COLUMNS} FROM close_policy
-            WHERE department_id = $1 AND valid_from <= CURRENT_DATE AND (valid_to IS NULL OR CURRENT_DATE < valid_to)
-            ORDER BY valid_from DESC LIMIT 1`,
-          [query.department_id],
-        )
-        if (own.length > 0) return { rows: own.map(mapRow), total_row_count: own.length }
-        const { rows: entity } = await pool.query<ClosePolicyDbRow>(
-          `SELECT ${COLUMNS} FROM close_policy
-            WHERE department_id IS NULL AND valid_from <= CURRENT_DATE AND (valid_to IS NULL OR CURRENT_DATE < valid_to)
-            ORDER BY valid_from DESC LIMIT 1`,
-        )
-        return { rows: entity.map(mapRow), total_row_count: entity.length }
+        values.push(query.department_id)
+        where = [
+          'cp.valid_from <= CURRENT_DATE',
+          'AND (cp.valid_to IS NULL OR CURRENT_DATE < cp.valid_to)',
+          'AND (',
+          '  (cp.department_id = $1 AND NOT EXISTS (',
+          '    SELECT 1 FROM close_policy own_newer',
+          '     WHERE own_newer.department_id = $1',
+          '       AND own_newer.valid_from <= CURRENT_DATE',
+          '       AND (own_newer.valid_to IS NULL OR CURRENT_DATE < own_newer.valid_to)',
+          '       AND own_newer.valid_from > cp.valid_from',
+          '  ))',
+          '  OR (cp.department_id IS NULL AND NOT EXISTS (',
+          '    SELECT 1 FROM close_policy own',
+          '     WHERE own.department_id = $1',
+          '       AND own.valid_from <= CURRENT_DATE',
+          '       AND (own.valid_to IS NULL OR CURRENT_DATE < own.valid_to)',
+          '  ) AND NOT EXISTS (',
+          '    SELECT 1 FROM close_policy entity_newer',
+          '     WHERE entity_newer.department_id IS NULL',
+          '       AND entity_newer.valid_from <= CURRENT_DATE',
+          '       AND (entity_newer.valid_to IS NULL OR CURRENT_DATE < entity_newer.valid_to)',
+          '       AND entity_newer.valid_from > cp.valid_from',
+          '  ))',
+          ')',
+        ].join(' ')
       }
-      const { rows } = await pool.query<ClosePolicyDbRow>(
-        `SELECT ${COLUMNS} FROM close_policy ORDER BY department_id NULLS FIRST, valid_from DESC`,
-      )
-      return { rows: rows.map(mapRow), total_row_count: rows.length }
+      return pagedList<ClosePolicyRow, Record<string, never>>(pool, {
+        select: COLUMNS,
+        from: 'close_policy cp',
+        where,
+        values,
+        orderBy: ['department_id ASC', 'valid_from DESC', 'id ASC'],
+        mapRow: (raw) => mapRow(raw as unknown as ClosePolicyDbRow),
+        mapTotals: () => ({}),
+        page: pageOf(query),
+      })
     },
 
     async update(id: string, input: UpdateClosePolicyInput, by: WriteContext): Promise<ClosePolicyRow> {

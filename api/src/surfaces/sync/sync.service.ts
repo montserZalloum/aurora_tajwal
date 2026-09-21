@@ -38,6 +38,7 @@ import { rosterDays, suggestedSeconds } from '../../operations/rostering/index.j
 import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { pageOf } from '../../platform/http/pagination.js'
 import { createLocalVolumeObjectStore } from '../../platform/object-store/index.js'
 import { today } from '../../platform/time.js'
 import {
@@ -1633,7 +1634,7 @@ export class PgSyncService implements SyncService {
 
   /**
    * `GET /sync/status` (PD-327). The device is a BY-ID read (`loadDevice`, above) — unknown
-   * or foreign is 404, never an empty 200. `rows` is `since`/`limit`-narrowed; `total_row_count`
+   * or foreign is 404, never an empty 200. `rows` is `since`/`page`/`limit`-narrowed; `total_row_count`
    * and every `totals` count (including `open_conflicts`) are over the device's WHOLE
    * history, so they run as SEPARATE queries against `device_client_id` alone rather than
    * being derived from the (possibly capped, possibly narrowed) `rows` page. Every instant
@@ -1649,7 +1650,8 @@ export class PgSyncService implements SyncService {
       rowValues.push(query.since)
       rowFilters.push(`received_at >= $${rowValues.length}::timestamptz`)
     }
-    rowValues.push(query.limit)
+    const page = pageOf(query)
+    rowValues.push(page.limit, page.offset)
     const { rows: receiptRows } = await appPool().query<StatusReceiptDbRow>(
       `SELECT idempotency_key, device_client_id, command_kind, received_at, applied_at, result,
               conflict_queue_item_id, attendance_record_id, daily_sheet_id, captured_at,
@@ -1657,7 +1659,7 @@ export class PgSyncService implements SyncService {
          FROM sync_outbox_receipt
         WHERE ${rowFilters.join(' AND ')}
         ORDER BY received_at DESC, idempotency_key DESC
-        LIMIT $${rowValues.length}`,
+        LIMIT $${rowValues.length - 1} OFFSET $${rowValues.length}`,
       rowValues,
     )
 

@@ -1,9 +1,10 @@
 import { Controller, Get, Query, Req } from '@nestjs/common'
-import type { TransitionDayRow } from '@tajwal/contracts'
+import { listTransitionDaysQuerySchema, type ListTransitionDaysQuery, type TransitionDayRow } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import type { ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
+import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createProjectionService } from './index.js'
 
 /**
@@ -21,7 +22,7 @@ export class TransitionDayController {
   @RequirePermission('rostering.transition_day.read')
   @Get()
   async list(
-    @Query() query: Record<string, string>,
+    @Query(zodBody(listTransitionDaysQuerySchema)) query: ListTransitionDaysQuery,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<TransitionDayRow>> {
     const result = await createProjectionService().transitionDays(requestScope(request), query)

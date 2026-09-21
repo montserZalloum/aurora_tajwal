@@ -3,6 +3,7 @@ import type { ClientRow, CreateClientInput, UpdateClientInput } from '@tajwal/co
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
+import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import type { ClientListQuery, ClientService } from './index.js'
 import { onlyRow } from './support.js'
 
@@ -71,24 +72,34 @@ class ClientRepository extends Repository<ClientRow> {
 export class PgClientService implements ClientService {
   private readonly repo = new ClientRepository()
 
-  async list(query: ClientListQuery): Promise<ClientRow[]> {
+  async listPage(
+    query: ClientListQuery,
+    page: PageWindow,
+  ): Promise<{
+    rows: ClientRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }> {
     const conditions: string[] = []
     const values: unknown[] = []
     if (query.status) {
       values.push(query.status)
-      conditions.push(`status = $${values.length}`)
+      conditions.push(`c.status = $${values.length}`)
     }
-    if (!query.includeArchived) conditions.push('archived_at IS NULL')
+    if (!query.includeArchived) conditions.push('c.archived_at IS NULL')
     if (query.q) {
       values.push(`%${query.q}%`)
-      conditions.push(`(code ILIKE $${values.length} OR name_ar ILIKE $${values.length} OR name_en ILIKE $${values.length})`)
+      conditions.push(`(c.code ILIKE $${values.length} OR c.name_ar ILIKE $${values.length} OR c.name_en ILIKE $${values.length})`)
     }
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-    const { rows } = await appPool().query<ClientRow>(
-      `SELECT ${COLUMNS} FROM client ${where} ORDER BY code`,
+    const response = await pagedList<ClientRow>(appPool(), {
+      select: COLUMNS,
+      from: 'client c',
+      where: conditions.join(' AND '),
       values,
-    )
-    return rows
+      orderBy: ['code ASC', 'id ASC'],
+      page,
+    })
+    return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
   }
 
   async get(id: string): Promise<ClientRow> {

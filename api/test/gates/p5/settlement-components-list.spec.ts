@@ -21,6 +21,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gates/p5/settlement-components-list.spec.ts` — P5-FIX-01.
@@ -134,6 +135,17 @@ describe('gate p5 · settlement-components-list: the فروقات list is scoped
     }
     const amounts = envelope.rows.map((row) => row.amount).toSorted()
     expect(amounts).toEqual(['12.0833', '21.7500'])
+  })
+
+  it('accepts canonical paging and keeps signed component counts over the full set (CONVENTIONS §4)', async () => {
+    await seedComponentSubject()
+
+    const { agent } = await app.asStaff()
+    await expectPagedList(agent, '/api/settlement-components', {
+      orderKey: 'id',
+      totalsKeys: ['positive_count', 'negative_count'],
+      limit: 1,
+    })
   })
 
   it('filters by person and by period', async () => {

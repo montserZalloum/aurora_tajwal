@@ -10,6 +10,7 @@ import { ReadOnly, Stat } from '../../ui/Field'
 import { Num, Code } from '../../ui/Num'
 import { WhyThisNumber } from '../../ui/Trace'
 import { PERSON_STATUS_AR, usePersons } from '../../api/identity'
+import { OPTION_PAGE } from '../../api/query-plumbing'
 import { useSiteNames } from '../../api/name-resolvers'
 import { fieldErrorsOf } from '../../lib/api-errors'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
@@ -74,7 +75,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [terminationDate, setTerminationDate] = useState(DEFAULT_TERMINATION_DATE)
   const [reason, setReason] = useState<(typeof TERMINATION_REASONS)[number]>(TERMINATION_REASONS[0])
 
-  const personsQuery = usePersons()
+  const personsQuery = usePersons(OPTION_PAGE)
   const persons = personsQuery.data?.rows ?? []
   const selectedPersonId = personId ?? persons[0]?.id ?? null
   const person = persons.find((p) => p.id === selectedPersonId) ?? null

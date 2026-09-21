@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceHealthResponse, DeviceHealthRow } from '@tajwal/contracts'
@@ -334,26 +334,35 @@ const HYP_SILENT_ROW: DeviceHealthRow = {
  *  real one) — see the header's "where the numbers come from" section. */
 const HEALTH_ROWS: readonly DeviceHealthRow[] = [GAS_ROW, ATR_ROW, HYP_SILENT_ROW]
 
-const HEALTH_RESPONSE: DeviceHealthResponse = {
-  rows: HEALTH_ROWS,
-  total_row_count: HEALTH_ROWS.length,
-  totals: {
-    breaching: 2,
-    never_succeeded: 0,
-    awaiting_credentials: 1,
-    not_polled: 1,
-    open_alerts: 2,
-    punches_last_24h: 0,
+const HEALTH_TOTALS = {
+  breaching: 2,
+  breaching_count: 2,
+  never_succeeded: 0,
+  awaiting_credentials: 1,
+  not_polled: 1,
+  open_alerts: 2,
+  punches_last_24h: 0,
+  by_site: {
+    GAS: { total: 1, breaching: 0 },
+    CEM: { total: 2, breaching: 2 },
   },
 }
+
+const HEALTH_RESPONSE = {
+  rows: HEALTH_ROWS,
+  total_row_count: HEALTH_ROWS.length,
+  totals: HEALTH_TOTALS,
+} as unknown as DeviceHealthResponse
 
 // ── the fetch stub (PD-164 / A.6 — no msw, built in-file) ────────────────────────────
 
 let calls: Array<{ method: string; url: string }> = []
+let servedHealthRows: readonly DeviceHealthRow[] = HEALTH_ROWS
 let fetchMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   calls = []
+  servedHealthRows = HEALTH_ROWS
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
@@ -362,8 +371,19 @@ beforeEach(() => {
     if (method === 'GET' && /^\/api\/devices\/health(\?|$)/.test(url)) {
       // A fresh Response per call, never a shared one — a body stream can be consumed once
       // (a09.spec.tsx's fetch stub states the same reason).
+      const request = new URL(url, 'http://localhost')
+      const site = request.searchParams.get('site')
+      const filteredRows = servedHealthRows.filter((row) => !site || row.site_id === site)
+      const page = Number(request.searchParams.get('page') ?? '1')
+      const limit = Number(request.searchParams.get('limit') ?? '50')
+      const response = {
+        ...HEALTH_RESPONSE,
+        rows: filteredRows.slice((page - 1) * limit, page * limit),
+        total_row_count: filteredRows.length,
+        totals: HEALTH_TOTALS,
+      }
       return Promise.resolve(
-        new Response(JSON.stringify(HEALTH_RESPONSE), {
+        new Response(JSON.stringify(response), {
           status: 200,
           headers: { 'content-type': 'application/json' },
         }),
@@ -565,3 +585,37 @@ describe(
     })
   },
 )
+
+describe('T-12 device health pagination and server filters (§8)', () => {
+  it('uses the exact page window and resets to page 1 for a site/status filter', async () => {
+    servedHealthRows = Array.from({ length: 51 }, (_, index) => ({
+      ...HEALTH_ROWS[0]!,
+      device_id: `HEALTH-PAGE-${index + 1}`,
+      serial: `HEALTH-PAGE-${index + 1}`,
+    }))
+    mount()
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 1 من 2'))
+    expect(
+      callsTo('GET', /^\/api\/devices\/health/).some((call) => new URL(call.url, 'http://localhost').search === '?page=1&limit=50'),
+      'the device-health list did not use the exact default page window',
+    ).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: /التالي/ }))
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 2 من 2'))
+    expect(
+      callsTo('GET', /^\/api\/devices\/health/).some((call) => new URL(call.url, 'http://localhost').search === '?page=2&limit=50'),
+      'the device-health pager did not request page=2',
+    ).toBe(true)
+
+    const statusSelect = screen.getAllByRole('combobox')[1]!
+    fireEvent.change(statusSelect, { target: { value: 'silent' } })
+    await waitFor(() => {
+      const filteredCall = callsTo('GET', /^\/api\/devices\/health/).find((call) => {
+        const query = new URL(call.url, 'http://localhost').searchParams
+        return query.get('status') === 'silent' && query.get('page') === '1' && query.get('limit') === '50'
+      })
+      expect(filteredCall, 'the status filter did not reach the server with page=1').toBeTruthy()
+    })
+  })
+})

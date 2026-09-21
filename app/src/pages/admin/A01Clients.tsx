@@ -17,6 +17,7 @@ import type {
 import { Page, Control, ControlSelect, Timeline, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
@@ -30,6 +31,7 @@ import {
   useCreateCommercialContract, useCreateContractSuccessor, usePriceListsOfContracts, useSites,
   useUnarchiveClient, useUpdateCommercialContract,
 } from '../../api/org'
+import { usePage } from '../../api/query-plumbing'
 import type { ApiError } from '../../api/client'
 import type { ClientRow, CommercialContractRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
@@ -176,6 +178,7 @@ type PriceListChoices = {
   options: SearchSelectOption[]
   isPending: boolean
   error: ApiError | null
+  truncated?: boolean
   /** Why the picker is inert — said instead of an empty list that looks like a fact. */
   unavailable?: string
 }
@@ -247,6 +250,9 @@ function ContractTermsFields({
           emptyLabel={priceLists.isPending ? 'جارٍ التحميل…' : priceLists.unavailable ? '— لا قوائم بعد —' : '— غير مسندة —'}
           noMatchLabel={priceLists.options.length === 0 ? 'لا توجد قوائم أسعار لهذا العقد بعد' : 'لا نتائج مطابقة'}
         />
+        {priceLists.truncated && (
+          <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</span>
+        )}
       </Field>
       <ReadOnly
         label="قالب الفاتورة"
@@ -292,12 +298,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   /** PD-43: archived clients leave the default list; this is the opt-in that shows them. */
   const [includeArchived, setIncludeArchived] = useState(false)
   const [selectedId, setSelectedId] = useState<string>()
+  const { page, limit, setPage, resetPage } = usePage()
 
-  const clientsQuery = useClients({ status, q: query, ...(includeArchived ? { includeArchived: true } : {}) })
+  const clientsQuery = useClients({ page, limit, status, q: query, ...(includeArchived ? { includeArchived: true } : {}) })
   const clients = clientsQuery.data?.rows ?? []
   const selected = clients.find((c) => c.id === selectedId) ?? clients[0]
 
-  const contractsQuery = useCommercialContracts(selected?.id)
+  const contractsQuery = useCommercialContracts(selected?.id, undefined, { page: 1, limit: 500 })
   const chain = chainOf(contractsQuery.data?.rows ?? [])
   const live = chain.find((c) => c.valid_from <= today && (c.valid_to === null || today < c.valid_to))
   const current = live ?? chain[chain.length - 1]
@@ -309,7 +316,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    */
   const needsFirstContract = !!selected && contractsQuery.isSuccess && !contractsQuery.isFetching && chain.length === 0
 
-  const sitesQuery = useSites(selected?.id)
+  const sitesQuery = useSites(selected?.id, { page: 1, limit: 500 })
 
   // The chain's price lists, one read per version (see `PriceListChoices`).
   const chainIds = useMemo(() => chain.map((version) => version.id), [chain])
@@ -320,13 +327,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       options: priceListOptionsOf(chainLists.rows, codeOfContract),
       isPending: chainIds.length > 0 && chainLists.isPending,
       error: chainLists.error,
+      truncated: chainLists.truncated,
     }
-  }, [chain, chainIds.length, chainLists.rows, chainLists.isPending, chainLists.error])
+  }, [chain, chainIds.length, chainLists.rows, chainLists.isPending, chainLists.error, chainLists.truncated])
   /** A first contract has no lists yet: they hang under a version row that does not exist. */
   const firstContractPriceLists: PriceListChoices = {
     options: [],
     isPending: false,
     error: null,
+    truncated: false,
     unavailable: 'تُنشأ قوائم الأسعار من شاشة قوائم الأسعار بعد حفظ العقد، ثم تُسند إليه بالتعديل أو بإصدار جديد',
   }
 
@@ -570,13 +579,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="بحث">
             <Search className="w-3 h-3 text-slate-400" />
             <input
-              value={query} onChange={(e) => setQuery(e.target.value)}
+              value={query} onChange={(e) => { setQuery(e.target.value); resetPage() }}
               placeholder="اسم العميل، رقم العقد…"
               className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none w-44"
             />
           </Control>
           <Control label="الحالة">
-            <ControlSelect value={status} onChange={(e) => setStatus(e.target.value as ClientStatus | '')}>
+            <ControlSelect value={status} onChange={(e) => { setStatus(e.target.value as ClientStatus | ''); resetPage() }}>
               <option value="">الكل</option>
               {CLIENT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
             </ControlSelect>
@@ -598,7 +607,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           refId="§3.2.1"
           className="w-[420px] shrink-0"
           bodyClass="p-0"
-          footer={<RowCount n={clientsQuery.data?.total_row_count ?? 0} label="عميل" />}
+          footer={
+            <div className="flex items-center justify-between gap-2">
+              <RowCount n={clientsQuery.data?.total_row_count ?? 0} label="عميل" />
+              <Pager
+                page={page}
+                limit={limit}
+                totalRowCount={clientsQuery.data?.total_row_count ?? 0}
+                onPage={setPage}
+              />
+            </div>
+          }
         >
           {clientsQuery.isError ? (
             <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل قائمة العملاء" className="m-3">
@@ -613,6 +632,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <DataTable
               cols={clientCols} rows={clients} rowKey={(c) => c.id}
               onRowClick={(c) => setSelectedId(c.id)} selectedKey={selected?.id}
+              totals={clientsQuery.data?.totals}
+              totalRowCount={clientsQuery.data?.total_row_count}
             />
           )}
         </Card>

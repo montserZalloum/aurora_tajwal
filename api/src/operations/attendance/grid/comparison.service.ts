@@ -12,6 +12,7 @@ import {
   type RosterVsActualRow,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
+import { pageOf } from '../../../platform/http/pagination.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { rosterDays, type RosterDay } from '../../rostering/index.js'
 import type { GridService } from '../index.js'
@@ -568,7 +569,11 @@ export async function computeMismatchRows(
 async function mismatch(ctx: ScopeContext, query: MismatchQuery): Promise<MismatchResponse> {
   // PD-311: the request's band when named, the constant when not — echoed either way.
   const toleranceSeconds = query.tolerance_seconds ?? DEFAULT_MISMATCH_TOLERANCE_SECONDS
-  const computed = await computeMismatchRows(ctx, query.period, query, toleranceSeconds)
+  const computed = (await computeMismatchRows(ctx, query.period, query, toleranceSeconds)).toSorted(
+    (a, b) =>
+      a.row.name_ar.localeCompare(b.row.name_ar) ||
+      a.row.employment_contract_id.localeCompare(b.row.employment_contract_id),
+  )
 
   const bySite = new Map<string, { siteNameAr: string; entries: ComputedMismatchRow[] }>()
   for (const entry of computed) {
@@ -599,10 +604,11 @@ async function mismatch(ctx: ScopeContext, query: MismatchQuery): Promise<Mismat
 
   // INV-9: `mismatch_only` narrows `rows` and nothing else.
   const rows = query.mismatch_only ? computed.filter((entry) => entry.row.beyond_tolerance) : computed
+  const page = pageOf(query)
   return {
     period: query.period,
     tolerance: { seconds: toleranceSeconds },
-    rows: rows.map((entry) => entry.row),
+    rows: rows.slice(page.offset, page.offset + page.limit).map((entry) => entry.row),
     total_row_count: computed.length,
     totals: mismatchTotals(sumMismatchRows(computed)),
     rollup,

@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -14,7 +15,7 @@ import type {
   RerunImportInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/imports` — T-5's console (P3-T16). All five `/imports*`
@@ -72,6 +73,7 @@ export type ImportListParams = {
   from?: string
   to?: string
   page?: number
+  limit?: number
 }
 
 const KEYS = {
@@ -86,6 +88,7 @@ const KEYS = {
       params.from ?? null,
       params.to ?? null,
       params.page ?? null,
+      params.limit ?? null,
     ] as const,
   all: () => ['imports'] as const,
   report: (id: string | undefined) => ['imports', 'cleaning-report', id ?? null] as const,
@@ -93,28 +96,42 @@ const KEYS = {
 
 // ── the batch list (T-5) ─────────────────────────────────────────────────────
 
-/** `GET /imports?site=&device=&status=&source_kind=&from=&to=&page=` — `listImportsQuerySchema`. */
+/** `GET /imports?site=&device=&status=&source_kind=&from=&to=&page=&limit=` — `listImportsQuerySchema`. */
 export function useImports(
   params: ImportListParams = {},
-): UseQueryResult<ImportBatchListResponse, ApiError> {
+): UseQueryResult<ImportBatchListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (params.site) search.set('site', params.site)
-  if (params.device) search.set('device', params.device)
-  if (params.status) search.set('status', params.status)
-  if (params.sourceKind) search.set('source_kind', params.sourceKind)
-  if (params.from) search.set('from', params.from)
-  if (params.to) search.set('to', params.to)
-  if (params.page) search.set('page', String(params.page))
-  const query = search.toString()
-  return useQuery(
+  const request = {
+    site: params.site,
+    device: params.device,
+    status: params.status,
+    source_kind: params.sourceKind,
+    from: params.from,
+    to: params.to,
+    page: params.page !== undefined || params.limit !== undefined ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: params.page !== undefined || params.limit !== undefined ? params.limit ?? 50 : OPTION_PAGE.limit,
+  }
+  const query = qs(
     {
-      queryKey: KEYS.list(params),
-      queryFn: () => api.get<ImportBatchListResponse>(`/imports${query ? `?${query}` : ''}`),
+      site: request.site,
+      device: request.device,
+      status: request.status,
+      source_kind: request.source_kind,
+      from: request.from,
+      to: request.to,
+    },
+    { page: request.page, limit: request.limit },
+  )
+  const result = useQuery<ImportBatchListResponse, ApiError>(
+    {
+      queryKey: KEYS.list({ ...params, page: request.page, limit: request.limit }),
+      queryFn: () => api.get<ImportBatchListResponse>(`/imports${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the cleaning report (PD-292's poll target) ──────────────────────────────

@@ -7,6 +7,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gates/p5/pay-cycles-list.spec.ts` — PD-421 (the free-date cycle is unreachable from
@@ -79,6 +80,15 @@ describe('gate p5 · pay-cycles-list: GET /pay-cycles is scoped, filtered and co
     expect(envelope.rows[0]?.participant_count).toBe(0)
     expect(envelope.rows[0]?.payslip_count).toBe(0)
     expect(envelope.rows[0]?.opened_by_display_name).toBe('p5-pay-cycles-list-opened')
+  })
+
+  it('accepts canonical paging and keeps the full-set count across pages (CONVENTIONS §4)', async () => {
+    await seedPayCycleFixture({ kind: 'free_date', periodStart: '2026-04-15', periodEnd: '2026-04-30', endMode: 'planned_editable', status: 'open', participants: [] })
+    await seedPayCycleFixture({ kind: 'free_date', periodStart: '2026-05-15', periodEnd: '2026-05-30', endMode: 'planned_editable', status: 'open', participants: [] })
+    await seedPayCycleFixture({ kind: 'free_date', periodStart: '2026-06-15', periodEnd: '2026-06-30', endMode: 'planned_editable', status: 'open', participants: [] })
+
+    const { agent } = await app.asStaff()
+    await expectPagedList(agent, '/api/pay-cycles', { orderKey: 'id', totalsKeys: [], limit: 1 })
   })
 
   it('filters by status', async () => {

@@ -137,6 +137,7 @@ const CLIENT_DEPARTMENTS_RESPONSE: ClientDepartmentsResponse = {
     clientDepartmentRow(DEPT_C, DEPT_C_NAME),
   ],
   total_row_count: 3,
+  totals: {},
 }
 
 function sheetRow(over: Partial<ClientSheetRow> = {}): ClientSheetRow {
@@ -260,7 +261,7 @@ const HISTORY_ROW: ApprovalActionHistoryRow = {
   actor_display_name: 'ريم الشوابكة',
   acting_for_display_name: 'م. زياد حدادين',
 }
-const HISTORY_RESPONSE: HistoryResponse = { rows: [HISTORY_ROW], total_row_count: 1 }
+const HISTORY_RESPONSE: HistoryResponse = { rows: [HISTORY_ROW], total_row_count: 1, totals: {} }
 
 const OUT_OF_SCOPE_403 = {
   code: 'PermissionDenied',

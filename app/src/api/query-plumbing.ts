@@ -1,5 +1,7 @@
-import { useContext } from 'react'
+import { useCallback, useContext } from 'react'
 import { QueryClient, QueryClientContext, useQueries, type UseQueryResult } from '@tanstack/react-query'
+import { PAGE_LIMIT_DEFAULT, PAGE_LIMIT_MAX } from '@tajwal/contracts'
+import { useSearchParams } from 'react-router-dom'
 
 /**
  * The provider-less render-smoke-test contract — the ONE place it lives.
@@ -27,14 +29,94 @@ export function useAmbientClient(): { client: QueryClient; hasProvider: boolean 
   return { client: ctx ?? FALLBACK_QUERY_CLIENT, hasProvider: ctx !== undefined }
 }
 
-export type ListResponse<T> = { rows: T[]; total_row_count: number; totals: Record<string, unknown> }
+export type ListResponse<Row, Totals = Record<string, unknown>> = {
+  rows: Row[]
+  total_row_count: number
+  totals: Totals
+}
 
-type FanOutResult<Row> = Pick<UseQueryResult<ListResponse<Row>, unknown>, 'data' | 'isPending' | 'error'>
+export type PageParams = { page: number; limit: number }
+
+export const OPTION_PAGE: PageParams = { page: 1, limit: 500 }
+
+type FanOutResult<Row> = Pick<UseQueryResult<ListResponse<Row>, unknown>, 'data' | 'isPending' | 'error'> & {
+  truncated: boolean
+}
 
 type FanOutOptions<Row, CombinedResult> = {
   key: (id: string) => readonly unknown[]
-  fetch: (id: string) => Promise<ListResponse<Row>>
+  fetch: (id: string, page: PageParams) => Promise<ListResponse<Row>>
   combine: (results: FanOutResult<Row>[]) => CombinedResult
+}
+
+function validPage(value: string | null, fallback: number, maximum?: number): number {
+  if (value === null || !/^\d+$/.test(value)) return fallback
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed < 1 || (maximum !== undefined && parsed > maximum)) return fallback
+  return parsed
+}
+
+function readPageParams(search: URLSearchParams, namespace?: string): PageParams {
+  const pageKey = namespace ? `${namespace}_page` : 'page'
+  const limitKey = namespace ? `${namespace}_limit` : 'limit'
+  return {
+    page: validPage(search.get(pageKey), 1),
+    limit: validPage(search.get(limitKey), PAGE_LIMIT_DEFAULT, PAGE_LIMIT_MAX),
+  }
+}
+
+/** Add the canonical page pair to an existing search string without losing filters. */
+export function pageParams(search: URLSearchParams | PageParams): URLSearchParams {
+  const params = search instanceof URLSearchParams ? new URLSearchParams(search) : new URLSearchParams()
+  const page = search instanceof URLSearchParams ? readPageParams(search) : search
+  params.set('page', String(page.page))
+  params.set('limit', String(page.limit))
+  return params
+}
+
+export function usePage(namespace?: string): PageParams & {
+  setPage: (page: number) => void
+  setLimit: (limit: number) => void
+  resetPage: () => void
+} {
+  const [search, setSearch] = useSearchParams()
+  const pageKey = namespace ? `${namespace}_page` : 'page'
+  const limitKey = namespace ? `${namespace}_limit` : 'limit'
+  const current = readPageParams(search, namespace)
+
+  const setParam = useCallback((key: 'page' | 'limit', value: number) => {
+    setSearch((previous) => {
+      const next = new URLSearchParams(previous)
+      const paramKey = key === 'page' ? pageKey : limitKey
+      next.set(paramKey, String(value))
+      if (key === 'page' && value === 1) next.delete(pageKey)
+      return next
+    })
+  }, [limitKey, pageKey, setSearch])
+
+  const setPage = useCallback((page: number) => {
+    setParam('page', Number.isInteger(page) && page >= 1 ? page : 1)
+  }, [setParam])
+
+  const setLimit = useCallback((limit: number) => {
+    setParam('limit', Number.isInteger(limit) && limit >= 1 && limit <= PAGE_LIMIT_MAX ? limit : PAGE_LIMIT_DEFAULT)
+  }, [setParam])
+
+  const resetPage = useCallback(() => {
+    setSearch((previous) => {
+      const next = new URLSearchParams(previous)
+      next.delete(pageKey)
+      return next
+    })
+  }, [pageKey, setSearch])
+
+  return { ...current, setPage, setLimit, resetPage }
+}
+
+export function truncatedOf(
+  list: { readonly rows: readonly unknown[]; readonly total_row_count: number } | undefined,
+): boolean {
+  return list !== undefined && list.total_row_count > list.rows.length
 }
 
 /**
@@ -51,28 +133,41 @@ type FanOutOptions<Row, CombinedResult> = {
  */
 export function combineRowsById<Row extends { id: string }>(
   results: FanOutResult<Row>[],
-): { byId: Map<string, Row>; isPending: boolean } {
+): { byId: Map<string, Row>; isPending: boolean; truncated: boolean } {
   return {
     byId: new Map(
       results.flatMap((result) => (result.data?.rows ?? []).map((row) => [row.id, row] as const)),
     ),
     isPending: results.some((result) => result.isPending),
+    truncated: results.some((result) => result.truncated),
   }
 }
 
 export function useFanOut<Row, CombinedResult>(
   ids: readonly string[],
   options: FanOutOptions<Row, CombinedResult>,
-): CombinedResult {
+): CombinedResult & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   return useQueries(
     {
       queries: ids.map((id) => ({
         queryKey: options.key(id),
-        queryFn: () => options.fetch(id),
+        queryFn: () => options.fetch(id, OPTION_PAGE),
         enabled: hasProvider && !!id,
       })),
-      combine: options.combine,
+      combine: (results) => {
+        const fanOutResults = results.map((result) => ({
+          data: result.data,
+          isPending: result.isPending,
+          error: result.error,
+          truncated: truncatedOf(result.data),
+        })) as FanOutResult<Row>[]
+        const combined = options.combine(fanOutResults)
+        return {
+          ...(combined as object),
+          truncated: fanOutResults.some((result) => result.truncated),
+        } as CombinedResult & { truncated: boolean }
+      },
     },
     client,
   )
@@ -82,11 +177,18 @@ export function useFanOut<Row, CombinedResult>(
  * `?a=1&b=true`, or `''` — keys keep insertion order; `undefined`, `''` and
  * `false` are OMITTED, never sent, and `true` is written as `'true'`.
  */
-export function qs(params: Record<string, string | boolean | undefined>): string {
+export function qs(
+  params: Record<string, string | number | boolean | undefined>,
+  page?: PageParams,
+): string {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === false || value === '') continue
-    search.set(key, value === true ? 'true' : value)
+    search.set(key, value === true ? 'true' : String(value))
+  }
+  if (page) {
+    search.set('page', String(page.page))
+    search.set('limit', String(page.limit))
   }
   const query = search.toString()
   return query ? `?${query}` : ''

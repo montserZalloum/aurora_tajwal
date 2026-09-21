@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -14,8 +15,9 @@ import type {
   ReviewQueueItemDetail,
   ReviewQueueListResponse,
 } from '@tajwal/contracts'
+import type { ReviewQueueListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over the review queue — T-7 «إجراءات تحت التحقق» (P3-T17), against
@@ -126,7 +128,12 @@ export type ReviewQueueParams = {
   site?: string
   department?: string
   page?: number
+  limit?: number
+  /** T-7's aggregate rail selection; the server returns the filtered set. */
+  blocksClose?: boolean
 }
+
+type ReviewQueueResponse = Omit<ReviewQueueListResponse, 'totals'> & { totals: ReviewQueueListTotals }
 
 const KEYS = {
   list: (params: ReviewQueueParams) =>
@@ -140,6 +147,8 @@ const KEYS = {
       params.site ?? null,
       params.department ?? null,
       params.page ?? null,
+      params.limit ?? null,
+      params.blocksClose ?? null,
     ] as const,
   item: (id: string | null | undefined) => ['review-queue', 'item', id ?? null] as const,
   /** The prefix list AND item keys share — a write invalidates both together. */
@@ -149,7 +158,7 @@ const KEYS = {
 // ── the list, with the rail embedded (PD-146 — one round-trip, never two) ────
 
 /**
- * `GET /review-queue?kind=&age=&overdue=&assigned=&site=&department=&page=` →
+ * `GET /review-queue?kind=&age=&overdue=&assigned=&site=&department=&blocks_close=&page=&limit=` →
  * `ReviewQueueListResponse` (`rows` · `total_row_count` · `totals` · `kinds`,
  * queue.ts:703-721). Only defined params reach the query string —
  * `queueQuerySchema` is a `strictObject`, so an unknown key is a 422, and an
@@ -157,27 +166,35 @@ const KEYS = {
  */
 export function useReviewQueue(
   params: ReviewQueueParams = {},
-): UseQueryResult<ReviewQueueListResponse, ApiError> {
+): UseQueryResult<ReviewQueueResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (params.kind) search.set('kind', params.kind)
-  if (params.age !== undefined) search.set('age', String(params.age))
-  if (params.overdue) search.set('overdue', 'true')
-  if (params.assigned) search.set('assigned', params.assigned)
-  if (params.site) search.set('site', params.site)
-  if (params.department) search.set('department', params.department)
-  if (params.page) search.set('page', String(params.page))
-  const query = search.toString()
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page = paged ? params.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params.limit ?? 50 : OPTION_PAGE.limit
+  const query = qs(
     {
-      queryKey: KEYS.list(params),
+      kind: params.kind,
+      age: params.age === undefined ? undefined : String(params.age),
+      overdue: params.overdue ? 'true' : undefined,
+      assigned: params.assigned,
+      site: params.site,
+      department: params.department,
+      blocks_close: params.blocksClose ? 'true' : undefined,
+    },
+    { page, limit },
+  )
+  const result = useQuery<ReviewQueueResponse, ApiError>(
+    {
+      queryKey: KEYS.list({ ...params, page, limit }),
       // A flat template, not a nested one: `wired-routes-exist.spec.ts`'s extractor reads the
       // literal and a nested `${…}` inside it hid this route from the p1 gate (P3-T26).
-      queryFn: () => api.get<ReviewQueueListResponse>(query ? `/review-queue?${query}` : '/review-queue'),
+      queryFn: () => api.get<ReviewQueueResponse>(`/review-queue${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── one item's detail (PD-116's admissible resolutions ride on it) ───────────

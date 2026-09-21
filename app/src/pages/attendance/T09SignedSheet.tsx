@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { FileSignature, Printer, AlertTriangle, MoonStar } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Code } from '../../ui/Num'
 import { Badge, StatusDot } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -19,6 +20,7 @@ import {
 import { cn } from '../../lib/utils'
 import { fmtDate, fmtDateTime } from '../../lib/format'
 import { KIND_TINT } from './cell-styles'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * T-9 — الكشف اليومي الموقَّع، مطبوعاً (gate.md:138; docs/screens.md:107;
@@ -111,9 +113,10 @@ function SignatureBlock({
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [date, setDate] = useState(DEFAULT_DATE)
   const [selectedId, setSelectedId] = useState('')
+  const { page, limit, setPage, resetPage } = usePage()
 
   // ── the wired data: the day's sheets, then the chosen sheet's print view ──
-  const listQuery = useDailySheets({ date })
+  const listQuery = useDailySheets({ date, page, limit })
   const sheets = useMemo(() => listQuery.data?.rows ?? [], [listQuery.data])
   // Auto-select the day's first sheet; a stale pick from a previous date falls back to it too.
   const effectiveSheetId = sheets.some((s) => s.id === selectedId) ? selectedId : sheets[0]?.id
@@ -198,7 +201,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <input
               type="date"
               value={date}
-              onChange={(e) => { setDate(e.target.value); setSelectedId('') }}
+              onChange={(e) => { resetPage(); setDate(e.target.value); setSelectedId('') }}
               className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 cursor-pointer"
             />
           </Control>
@@ -216,6 +219,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </ControlSelect>
           </Control>
           {view && <Badge tone="slate">{STATUS_LABEL[view.sheet.status]}</Badge>}
+          <span className="mr-auto flex items-center gap-2">
+            <RowCount n={listQuery.data?.total_row_count ?? 0} label="كشف" />
+            <Pager page={page} limit={limit} totalRowCount={listQuery.data?.total_row_count ?? 0} onPage={setPage} />
+          </span>
         </>
       )}
     >

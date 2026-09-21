@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AUTHORIZATION_DOCUMENT_PART } from '@tajwal/contracts'
 import type {
@@ -317,7 +318,9 @@ function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
-      <A17OtAuthorisations screen={A17} />
+      <MemoryRouter initialEntries={[A17.path]}>
+        <A17OtAuthorisations screen={A17} />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { code, id, reasonText } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import type { SecondsObject } from '../common.js'
 import {
   PHASE_3_QUEUE_KINDS,
@@ -521,17 +522,18 @@ export const queueQuerySchema = z.strictObject({
     (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
     z.boolean().optional(),
   ),
+  /** True/false filter for the close-blocking rail, kept server-side with the other filters. */
+  blocks_close: z.preprocess(
+    (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+    z.boolean().optional(),
+  ),
   /** The assignee's user id. NOTE: there is no way to ask for UNASSIGNED items — see the
    *  phase report; that is a gap in §4's parameter list, not something to invent here. */
   assigned: id.optional(),
   site: id.optional(),
   department: id.optional(),
-  /** INV-9 exists because lists are paged; the totals below are over the whole filtered set
-   *  and this is over the window. Phase 1's precedent (`unresolvedBadgeListQuerySchema`). */
-  page: z.preprocess(
-    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
-    z.int().min(1).default(1),
-  ),
+  /** INV-9 exists because lists are paged; totals stay over the whole filtered set. */
+  ...pageQuerySchema.shape,
 })
 export type QueueQuery = z.infer<typeof queueQuerySchema>
 

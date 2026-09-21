@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import { blockingItemsSchema } from '../payroll/periods.js'
 
 /**
@@ -37,12 +38,14 @@ export type ClosePolicyRow = z.infer<typeof closePolicyRowSchema>
 export const closePoliciesResponseSchema = z.strictObject({
   rows: z.array(closePolicyRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({}),
 })
 export type ClosePoliciesResponse = z.infer<typeof closePoliciesResponseSchema>
 
 /** `GET /close-policies?department_id=` (spec §4). */
 export const closePoliciesQuerySchema = z.strictObject({
   department_id: id.optional(),
+  ...pageQuerySchema.shape,
 })
 export type ClosePoliciesQuery = z.infer<typeof closePoliciesQuerySchema>
 

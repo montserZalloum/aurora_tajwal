@@ -2,9 +2,12 @@ import { Body, Controller, Get, NotFoundException, Param, Post, Put, Query, Req 
 import {
   acceptInvitationSchema,
   deactivateUserSchema,
+  externalUsersQuerySchema,
+  fieldVisibilityQuerySchema,
   inviteUserSchema,
   offboardUserSchema,
   reactivateUserSchema,
+  rolesQuerySchema,
   reverifyUserSchema,
   setFieldVisibilitySchema,
   setUserRolesSchema,
@@ -24,7 +27,7 @@ import {
 } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import { stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { pageOf, pagedList, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { Public, requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
@@ -95,12 +98,13 @@ export class UsersAdminController {
   async listExternal(
     @Query() query: Record<string, string>,
   ): Promise<ListResponse<ExternalRepRow>> {
-    const clientId = stringParam(query, 'client')
+    const parsed = zodBody(externalUsersQuerySchema).transform(query, { type: 'query' })
     const external = createExternalUserService({ clock: systemClock })
-    const { rows, total_row_count } = await external.list(
-      clientId === undefined ? {} : { clientId },
-    )
-    return { rows, total_row_count, totals: {} }
+    const { rows, total_row_count, totals } = await external.list({
+      ...(parsed.client === undefined ? {} : { clientId: parsed.client }),
+      page: pageOf(parsed),
+    })
+    return { rows, total_row_count, totals }
   }
 
   /**
@@ -257,33 +261,35 @@ export class RoleFieldVisibilityController {
   @RequirePermission('iam.users.read')
   @Get()
   async listRoles(@Query() query: Record<string, string>): Promise<ListResponse<RoleRow>> {
-    const realm = stringParam(query, 'realm')
+    const parsed = zodBody(rolesQuerySchema).transform(query, { type: 'query' })
+    const realm = parsed.realm
     const where = realm ? 'WHERE r.realm = $1' : ''
     const values = realm ? [realm] : []
-    const { rows } = await appPool().query<Omit<RoleRow, 'user_count'> & { user_count: string }>(
-      `SELECT r.id, r.code, r.name_ar, r.name_en, r.realm, r.is_system, r.description,
+    return pagedList<RoleRow>(appPool(), {
+      select: `r.id, r.code, r.name_ar, r.name_en, r.realm, r.is_system, r.description,
               (SELECT count(*)
                  FROM user_role ur
                 WHERE ur.role_id = r.id
                   AND ur.withdrawn_at IS NULL
                   AND ur.valid_from <= CURRENT_DATE
-                  AND (ur.valid_to IS NULL OR CURRENT_DATE < ur.valid_to))::text AS user_count
-         FROM role r ${where}
-        ORDER BY r.realm, r.code`,
+                  AND (ur.valid_to IS NULL OR CURRENT_DATE < ur.valid_to))::int AS user_count`,
+      from: 'role r',
+      where: where || undefined,
       values,
-    )
-    return {
-      rows: rows.map((row) => ({ ...row, user_count: Number(row.user_count) })),
-      total_row_count: rows.length,
-      totals: {},
-    }
+      orderBy: ['realm ASC', 'code ASC', 'id ASC'],
+      mapRow: (row) => ({ ...row, user_count: Number(row.user_count) }) as RoleRow,
+      page: pageOf(parsed),
+    })
   }
 
   @RequirePermission('iam.users.read')
   @Get(':id/field-visibility')
-  async get(@Param('id') id: string): Promise<ListResponse<FieldVisibilityRow>> {
-    const rows = await services().fieldVisibility(id)
-    return { rows, total_row_count: rows.length, totals: {} }
+  async get(
+    @Param('id') id: string,
+    @Query() query: Record<string, string>,
+  ): Promise<ListResponse<FieldVisibilityRow>> {
+    const parsed = zodBody(fieldVisibilityQuerySchema).transform(query, { type: 'query' })
+    return services().fieldVisibilityPage(id, pageOf(parsed))
   }
 
   /** Sensitive: unmasking a column is the change nobody should make silently. */

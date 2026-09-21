@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { dateString, id, periodString, reasonText } from '../common.js'
 import type { AttendanceType, SecondsObject } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import type {
   AttendanceDayKind,
   PasteRowStatus,
@@ -741,6 +742,7 @@ export const mismatchQuerySchema = z.strictObject({
     (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
     z.boolean().default(false),
   ),
+  ...pageQuerySchema.shape,
 })
 export type MismatchQuery = z.infer<typeof mismatchQuerySchema>
 

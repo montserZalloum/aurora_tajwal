@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id, periodString, reasonText, timeString } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import { TRANSITION_DAY_RULES, type TransitionDayRule } from './cycle.js'
 import type { DayKind } from './pattern.js'
 
@@ -183,10 +184,11 @@ export type FlipEventRow = {
   created_at: string
 }
 
-export const listFlipsQuerySchema = z.object({
+export const listFlipsQuerySchema = z.strictObject({
   scope_kind: z.enum(FLIP_SCOPE_KINDS).optional(),
   scope_ref: id.optional(),
   period: periodString.optional(),
+  ...pageQuerySchema.shape,
 })
 export type ListFlipsQuery = z.infer<typeof listFlipsQuerySchema>
 
@@ -217,10 +219,11 @@ export type TransitionDayRow = {
   created_at: string
 }
 
-export const listTransitionDaysQuerySchema = z.object({
+export const listTransitionDaysQuerySchema = z.strictObject({
   contract: id.optional(),
   department: id.optional(),
   period: periodString.optional(),
+  ...pageQuerySchema.shape,
 })
 export type ListTransitionDaysQuery = z.infer<typeof listTransitionDaysQuerySchema>
 

@@ -10,6 +10,7 @@ import { Button } from '../../ui/Button'
 import { Toggle, Select, Input } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { Num } from '../../ui/Num'
+import { Pager } from '../../ui/Pager'
 import {
   useApprovalStats, useChains, useForkChain, useUpdateStation,
   STATION_KIND_AR,
@@ -19,6 +20,7 @@ import { useRoles } from '../../api/users'
 import { businessToday } from '../../lib/business-date'
 import { useFlash } from '../../lib/use-flash'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * A-14 «سلاسل الاعتماد» — wired (P6-T12) against `app/src/api/workflow.ts` and
@@ -80,14 +82,15 @@ function editFrom(station: ApprovalStationRow): StationEdit {
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the served chains — no more local CHAINS array ─────────────────────────
-  const chainsQuery = useChains()
+  const { page, limit, setPage } = usePage()
+  const chainsQuery = useChains({ page, limit })
   const chains = chainsQuery.data?.rows ?? []
   const [selectedChainId, setSelectedChainId] = useState<string | null>(null)
   const selectedChain: ApprovalChainWithStations | null =
     chains.find((c) => c.id === selectedChainId) ?? chains[0] ?? null
 
   // ── station role names resolve through GET /roles — no more fake pools ─────
-  const rolesQuery = useRoles()
+  const rolesQuery = useRoles({ page: 1, limit: 500 })
   const roles = rolesQuery.data?.rows ?? []
   const roleNameById = useMemo(() => {
     const map = new Map<string, string>()
@@ -216,7 +219,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               className="mr-1"
             />
             <span className="text-[11px] text-slate-500 mr-auto">
-              <Num value={chains.length} kind="int" bold /> سلسلة معرَّفة
+              <Num value={chainsQuery.data?.total_row_count ?? 0} kind="int" bold /> سلسلة معرَّفة
+              <Pager
+                page={page}
+                limit={limit}
+                totalRowCount={chainsQuery.data?.total_row_count ?? 0}
+                onPage={setPage}
+              />
             </span>
           </>
         ) : undefined
@@ -272,6 +281,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Button>
           }
         >
+          {editMode && rolesQuery.truncated && (
+            <div className="mb-2 text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</div>
+          )}
           <div className="flex items-stretch gap-1 overflow-x-auto pb-2">
             {stations.map((station, i) => {
               const edit = editOf(station)

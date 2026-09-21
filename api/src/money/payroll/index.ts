@@ -1,5 +1,6 @@
 import type {
   AdvanceInstallmentsResponse,
+  AdvanceInstallmentsQuery,
   AdvanceListQuery,
   AdvanceListResponse,
   AdvanceRecoveryResponse,
@@ -39,6 +40,7 @@ import type {
   LeaveRequestsQuery,
   LeaveRequestsResponse,
   LeaveTypeResponse,
+  LeaveTypesQuery,
   LeaveTypesResponse,
   OpenAdvanceRecoveryInput,
   OverrideListQuery,
@@ -73,6 +75,7 @@ import type {
   SsAssessmentsQuery,
   SsAssessmentsResponse,
   SsWageBoundsResponse,
+  SsWageBoundsQuery,
   StartPayrollRunInput,
   StartPayrollRunResponse,
   TaxBracketsQuery,
@@ -476,7 +479,7 @@ export interface HolidayAllowanceCalculator {
 
 /** T08 — leave types and their tiers/windows (A-7, FR-PAY-15). */
 export interface LeaveTypeService {
-  list(ctx: ScopeContext): Promise<LeaveTypesResponse>
+  list(ctx: ScopeContext, query: LeaveTypesQuery): Promise<LeaveTypesResponse>
   /** P5-FIX-01: `GET /leave-types/{id}` — the type with its tiers and window (PD-94). */
   get(ctx: ScopeContext, id: string): Promise<LeaveTypeResponse>
   create(input: CreateLeaveTypeInput, ctx: WriteContext): Promise<LeaveTypeResponse>
@@ -679,7 +682,7 @@ export interface SsAllocationResolver {
 
 /** T10 — the effective-dated statutory bounds (BR-9d, `ss_wage_bound`). */
 export interface SsWageBoundService {
-  list(ctx: ScopeContext, asOf: string): Promise<SsWageBoundsResponse>
+  list(ctx: ScopeContext, query: SsWageBoundsQuery): Promise<SsWageBoundsResponse>
   put(input: PutSsWageBoundInput, ctx: WriteContext): Promise<SsWageBoundsResponse>
 }
 
@@ -700,7 +703,11 @@ export interface AdvanceService {
   approve(id: string, input: ApproveAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
   voucher(id: string, input: VoucherAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
   disburse(id: string, input: DisburseAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
-  installments(ctx: ScopeContext, advanceId: string): Promise<AdvanceInstallmentsResponse>
+  installments(
+    ctx: ScopeContext,
+    advanceId: string,
+    query: AdvanceInstallmentsQuery,
+  ): Promise<AdvanceInstallmentsResponse>
   /** P5-FIX-01: `GET /advances?cycle=&person=` — the scoped advance list (PD-94). */
   list(ctx: ScopeContext, query: AdvanceListQuery): Promise<AdvanceListResponse>
 }

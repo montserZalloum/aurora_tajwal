@@ -2,9 +2,11 @@ import type {
   AcceptInvitationInput,
   CreateDelegationInput,
   DeactivateUserInput,
+  DelegationListTotals,
   DelegationRow,
   DelegationsQuery,
   ExternalRepRow,
+  ExternalUserListTotals,
   FieldVisibilityRow,
   InviteUserInput,
   OffboardUserInput,
@@ -15,6 +17,7 @@ import type {
   SetUserRolesInput,
   SetUserScopesInput,
   UserRow,
+  UserListTotals,
   UsersQuery,
 } from '@tajwal/contracts'
 import type { Tx } from '../../platform/db/tx.js'
@@ -144,7 +147,11 @@ export interface UserAdminService {
    * not reliably know and a wrong guess either hides a row an admin may edit or offers
    * him a form the API will reject.
    */
-  list(query: UsersQuery, viewerId: string): Promise<{ rows: UserRow[]; total_row_count: number }>
+  list(query: UsersQuery, viewerId: string): Promise<{
+    rows: UserRow[]
+    total_row_count: number
+    totals: UserListTotals
+  }>
 
   /**
    * `POST /users/invite`. Creates `user_account(status = 'invited')` with the dated role
@@ -229,6 +236,14 @@ export interface UserAdminService {
 
   /** `GET /roles/{id}/field-visibility` — the role's whole matrix, as A-13 edits it. */
   fieldVisibility(roleId: string): Promise<FieldVisibilityRow[]>
+  fieldVisibilityPage(
+    roleId: string,
+    page: { page: number; limit: number; offset: number },
+  ): Promise<{
+    rows: FieldVisibilityRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
 
   /**
    * `PUT /roles/{id}/field-visibility` — the whole matrix in one payload. Unmasking a
@@ -257,7 +272,8 @@ export interface ExternalUserService {
   /** A-18's reps tab, across clients unless `clientId` narrows it. */
   list(filter: {
     clientId?: string
-  }): Promise<{ rows: ExternalRepRow[]; total_row_count: number }>
+    page?: { limit: number; offset: number }
+  }): Promise<{ rows: ExternalRepRow[]; total_row_count: number; totals: ExternalUserListTotals }>
 
   /**
    * The external branch of `POST /users/invite`. REQUIRES `client_id`: an external
@@ -356,7 +372,11 @@ export interface ExternalUserService {
  */
 export interface DelegationService {
   /** `GET /delegations?scope=` — A-18's second tab, read-only with a "phase 6" callout. */
-  list(query: DelegationsQuery): Promise<{ rows: DelegationRow[]; total_row_count: number }>
+  list(query: DelegationsQuery): Promise<{
+    rows: DelegationRow[]
+    total_row_count: number
+    totals: DelegationListTotals
+  }>
 
   /** `POST /delegations`. Sensitive: the audit reads better than the dates ever will. */
   create(input: CreateDelegationInput, by: string): Promise<DelegationRow>

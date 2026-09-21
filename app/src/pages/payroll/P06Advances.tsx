@@ -5,6 +5,7 @@ import {
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -43,6 +44,7 @@ import { ADVANCE_RECOVERY_STAGES } from '@tajwal/contracts'
 import { businessDateTimeLocalToInstant } from '../../lib/business-date'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 
 // ── the wire's closed vocabularies, in the page's approved words (PD-6) ──────
 
@@ -112,15 +114,22 @@ function fieldMessages(details: Record<string, unknown> | undefined): { path: st
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const advancesQuery = useAdvances()
+  const { page, limit, setPage, resetPage } = usePage()
+  const [statusFilter, setStatusFilter] = useState<'all' | AdvanceStatus>('all')
+  const advancesQuery = useAdvances({ status: statusFilter === 'all' ? undefined : statusFilter, page, limit })
   const reconciliationQuery = useAdvanceReconciliation()
-  const personsQuery = usePersons()
+  const personsQuery = usePersons(OPTION_PAGE)
   const usersQuery = useUsers()
   const reasonCodesQuery = useReasonCodes('advance')
 
   const persons = personsQuery.data?.rows ?? []
-  const rows = advancesQuery.data?.rows ?? []
-  const total = advancesQuery.data?.total_row_count ?? 0
+  const serverRows = advancesQuery.data?.rows ?? []
+  // The strict advances list schema accepts cycle/person only; status remains a local
+  // projection of the served row status.
+  const rows = statusFilter === 'all'
+    ? serverRows
+    : serverRows.filter((advance) => advance.status === statusFilter)
+  const total = statusFilter === 'all' ? advancesQuery.data?.total_row_count ?? 0 : rows.length
   const personName = new Map(persons.map((p) => [p.id, p.name_ar]))
   const users = usersQuery.data?.rows ?? []
 
@@ -134,7 +143,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const writeOff = useWriteOffAdvance()
   const openWindow = useOpenAdvanceWindow()
 
-  const [statusFilter, setStatusFilter] = useState<'all' | AdvanceStatus>('all')
   const [toast, setToast] = useState('')
   const [windowState, setWindowState] = useState<'open' | 'closed'>('open')
 
@@ -167,7 +175,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     newOpen || reviewTarget || voucherTarget || installmentsId || recoveryTarget || windowOpen
   )
 
-  const filtered = statusFilter === 'all' ? rows : rows.filter((r) => r.status === statusFilter)
   const effectiveNewPerson = newPerson || persons[0]?.id || ''
 
   function flash(message: string) {
@@ -376,7 +383,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Button>
           )}
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'all' | AdvanceStatus)}>
+            <ControlSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'all' | AdvanceStatus); resetPage() }}>
               <option value="all">الكل</option>
               {(Object.keys(STATUS_LABEL) as AdvanceStatus[]).map((s) => (
                 <option key={s} value={s}>{STATUS_LABEL[s]}</option>
@@ -410,12 +417,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         icon={<HandCoins className="w-3.5 h-3.5" />}
         refId="FR-PAY-10"
         dense
-        footer={<RowCount n={total} label="سلفة" />}
+        footer={(
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={total} label="سلفة" />
+            <Pager page={page} limit={limit} totalRowCount={total} onPage={setPage} />
+          </div>
+        )}
       >
-        <DataTable cols={cols} rows={filtered} rowKey={(r) => r.id} footer countLabel="سلفة" />
+        <DataTable cols={cols} rows={rows} rowKey={(r) => r.id} totals={advancesQuery.data?.totals} totalRowCount={total} />
       </Card>
 
-      <div className="shrink-0 grid grid-cols-3 gap-3">
+      <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
+        <KpiCard label="الرصيد القائم" value={<Num value={advancesQuery.data?.totals?.outstanding_total ?? '0.0000'} kind="money" />} tone="purple" context={<><Num value={advancesQuery.data?.totals?.by_status?.approved ?? 0} kind="int" /> معتمدة</>} />
         <KpiCard label="إجمالي المقتطع" value={<Num value={reconciliationQuery.data?.withheld_total ?? '—'} kind="money" />} tone="blue" context={<RowCount n={reconciliationQuery.data?.total_row_count ?? 0} label="حالة مطابقة" />} />
         <KpiCard label="إجمالي المسنَد لسندات" value={<Num value={reconciliationQuery.data?.vouchered_total ?? '—'} kind="money" />} tone="emerald" context={<RowCount n={reconciliationQuery.data?.total_row_count ?? 0} label="حالة مطابقة" />} />
         <KpiCard label="فجوة المطابقة" value={<Num value={reconciliationQuery.data?.gap ?? '—'} kind="money" tone="bad" />} tone="red" context={<><Num value={unmatched.length} kind="int" bold /> حالة غير متوازنة</>} />

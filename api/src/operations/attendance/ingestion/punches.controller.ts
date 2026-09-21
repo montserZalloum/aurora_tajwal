@@ -7,6 +7,7 @@ import {
   type ManualPairInput,
   type ManualPairResult,
   type PunchListResponse,
+  type UnresolvedPunchesQuery,
   type UnresolvedPunchListResponse,
 } from '@tajwal/contracts'
 import type { HttpRequest, HttpResponse } from '../../../platform/http/http-request.js'
@@ -28,22 +29,10 @@ export class PunchesController {
   @RequirePermission('attendance.punch.manage')
   @Get('unresolved')
   async unresolved(
-    @Query() query: Record<string, string>,
+    @Query(zodBody(unresolvedPunchesQuerySchema)) query: UnresolvedPunchesQuery,
     @Req() request: HttpRequest,
   ): Promise<UnresolvedPunchListResponse> {
-    // MEDIUM: hand-picking four named keys defeated `unresolvedPunchesQuerySchema`'s own
-    // `strictObject` (punch.ts:534-536, "a dropped filter on a QUEUE shows work that is not
-    // there and hides work that is") — an unrecognised key was silently dropped rather than
-    // rejected. Parse the WHOLE raw query object instead, coercing only `page` (the schema's
-    // one non-string field) so a garbled value still reaches zod as a validation failure
-    // rather than a pre-mangled `NaN`.
-    const withCoercedPage: Record<string, unknown> = { ...query }
-    if (typeof withCoercedPage['page'] === 'string' && withCoercedPage['page'] !== '') {
-      const page = Number(withCoercedPage['page'])
-      if (Number.isFinite(page)) withCoercedPage['page'] = page
-    }
-    const parsed = unresolvedPunchesQuerySchema.parse(withCoercedPage)
-    return unresolvedPunches(parsed, requestScope(request))
+    return unresolvedPunches(query, requestScope(request))
   }
 
   /** `c6:613` pins 200, not Nest's own POST default of 201: a repair over two EXISTING

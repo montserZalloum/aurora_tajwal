@@ -5,6 +5,7 @@ import {
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
 import { Segmented } from '../../ui/Tabs'
@@ -36,6 +37,7 @@ import { useReviewQueue } from '../../api/queues'
 import { useWorkPackageNames } from '../../api/name-resolvers'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 
 /**
  * P-9 «دورة التواريخ الحرة» — wired to the phase-5 `/pay-cycles` surface
@@ -105,15 +107,16 @@ const breachCols: Col<{ id: string; subject: string; note: string; person: strin
 ]
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const packagesQuery = useWorkPackages()
-  const personsQuery = usePersons()
+  const { page, limit, setPage } = usePage()
+  const packagesQuery = useWorkPackages(OPTION_PAGE)
+  const personsQuery = usePersons(OPTION_PAGE)
   const persons = personsQuery.data?.rows ?? []
   const packages = packagesQuery.data?.rows ?? []
   const packageIds = useMemo(() => (packagesQuery.data?.rows ?? []).map((pkg) => pkg.id), [packagesQuery.data?.rows])
   const packageNames = useWorkPackageNames(packageIds)
   // PD-421: the entity's cycles, read so the screen can SHOW an existing cycle instead
   // of only the one it just created.
-  const cyclesQuery = usePayCycles()
+  const cyclesQuery = usePayCycles({ ...OPTION_PAGE })
   const cycles = cyclesQuery.data?.rows ?? []
 
   const [endMode, setEndMode] = useState<PayCycleEndMode>('planned_editable')
@@ -151,6 +154,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     site: row.site_name_ar,
   }))
 
+  const serverParticipants = participants
+  const serverParticipantCount = participantCount
   const participantCols: Col<PayCycleParticipationRow>[] = [
     {
       key: 'person',
@@ -296,7 +301,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="PD-421"
         dense
         bodyClass="p-0"
-        footer={<RowCount n={cyclesQuery.data?.total_row_count ?? 0} label="دورة" />}
+        footer={(
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={cyclesQuery.data?.total_row_count ?? 0} label="دورة" />
+            <Pager page={page} limit={limit} totalRowCount={cyclesQuery.data?.total_row_count ?? 0} onPage={setPage} />
+          </div>
+        )}
       >
         <div className="p-3 border-b border-slate-100">
           <Field label="اختيار دورة">
@@ -310,7 +320,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Select>
           </Field>
         </div>
-        <DataTable cols={cycleCols} rows={cycles} rowKey={(c) => c.id} />
+        <DataTable cols={cycleCols} rows={cycles} rowKey={(c) => c.id} totalRowCount={cyclesQuery.data?.total_row_count} />
       </Card>
 
       <Card className="shrink-0" title="إعلان الدورة" icon={<Flag className="w-3.5 h-3.5" />} refId="FR-PAY-16" dense bodyClass="p-3">
@@ -368,7 +378,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <div className="shrink-0 grid grid-cols-4 gap-3">
         <KpiCard
           label="الشريحة السكانية (المشاركون)"
-          value={<Num value={participantCount} kind="int" />}
+          value={<Num value={serverParticipantCount} kind="int" />}
           icon={<Briefcase className="w-4 h-4" />}
           tone="red"
           context={cycle ? `${fmtDate(cycle.period_start)}–${cycle.period_end ? fmtDate(cycle.period_end) : 'مفتوحة'}` : 'لم تُعلَن دورة بعد'}
@@ -421,7 +431,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         icon={<Users className="w-3.5 h-3.5" />}
         refId="§5.4.4"
         dense
-        footer={<RowCount n={participantCount} label="مشارك" />}
+        footer={<RowCount n={serverParticipantCount} label="مشارك" />}
         actions={
           !participantOpen && cycle ? (
             <Button variant="secondary" icon={<Users className="w-3.5 h-3.5" />} onClick={() => setParticipantOpen(true)}>
@@ -430,7 +440,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           ) : undefined
         }
       >
-        <DataTable cols={participantCols} rows={participants} rowKey={(p) => `${p.pay_cycle_id}-${p.employment_contract_id}`} />
+        <DataTable cols={participantCols} rows={serverParticipants} rowKey={(p) => `${p.pay_cycle_id}-${p.employment_contract_id}`} totalRowCount={serverParticipantCount} />
       </Card>
 
       <Card className="shrink-0" title="أنصاف الشهر — امتداد الدورة عبر شهرين تقويميين" icon={<CalendarPlus className="w-3.5 h-3.5" />} refId="BR-19 · §5.5.8" dense bodyClass="p-0" footer={<RowCount n={halvesQuery.data?.total_row_count ?? 0} label="نصف" />}>

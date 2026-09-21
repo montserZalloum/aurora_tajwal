@@ -12,8 +12,10 @@ import type {
   CreateSiteInput,
   CreateWorkPackageInput,
   DepartmentRow,
+  DepartmentListTotals,
   PriceListItemDiffRow,
   PriceListItemRow,
+  PriceListItemListTotals,
   PriceListItemsInput,
   PriceListRow,
   SiteRow,
@@ -24,9 +26,11 @@ import type {
   UpdateSiteInput,
   UpdateWorkPackageInput,
   WorkPackageRow,
+  WorkPackageListTotals,
   WorkPackageStatus,
 } from '@tajwal/contracts'
 import type { WriteContext } from '../../platform/db/repository.js'
+import type { ListResponse, PageWindow } from '../../platform/http/pagination.js'
 import { PgPriceListService } from './price-list.service.js'
 
 /**
@@ -70,10 +74,9 @@ import { PgPriceListService } from './price-list.service.js'
  * agreed to, since editing an active list in place silently reprices invoices already
  * issued.
  *
- * None of §4's org lists takes a `page` parameter — clients, sites and the departments
- * of one site are counted in dozens — so `list()` returns the whole filtered set and the
- * controller supplies `total_row_count` over it (CONVENTIONS §4, INV-9). `GET /persons`
- * is the paged list in this phase, and it belongs to kernel/identity.
+ * Work packages are the reference pageable org list: the server owns the page window,
+ * full-set totals and the search predicate so A-3 never reconciles a client PO against
+ * only the rows that happened to fit in the browser.
  *
  * Writes take a `WriteContext`, not an actor id. Every business write goes through
  * `Repository.writeAudited`, which needs the actor, the role, the realm and the request
@@ -131,6 +134,7 @@ export type WorkPackageListQuery = {
   clientId?: string
   commercialContractId?: string
   status?: WorkPackageStatus
+  q?: string
 }
 
 export type PriceListListQuery = AsOfQuery & {
@@ -140,7 +144,11 @@ export type PriceListListQuery = AsOfQuery & {
 // ------------------------------------------------------------------ P1-T03
 
 export interface ClientService {
-  list(query: ClientListQuery): Promise<ClientRow[]>
+  listPage(query: ClientListQuery, page: PageWindow): Promise<{
+    rows: ClientRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   get(id: string): Promise<ClientRow>
   create(input: CreateClientInput, ctx: WriteContext): Promise<ClientRow>
   /** A full-body replacement, not a patch — see the note on `PUT` in contracts/org.ts. */
@@ -173,13 +181,22 @@ export type ContractSuccession = {
 }
 
 export interface CommercialContractService {
-  list(query: CommercialContractListQuery): Promise<CommercialContractRow[]>
+  listPage(query: CommercialContractListQuery, page: PageWindow): Promise<{
+    rows: CommercialContractRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   get(id: string): Promise<CommercialContractRow>
   /**
    * A-1's version timeline: every row sharing this row's `(client_id, code)`, oldest
    * first, walked through `supersedes_commercial_contract_id`.
    */
   versions(id: string): Promise<CommercialContractRow[]>
+  versionsPage(id: string, page: PageWindow): Promise<{
+    rows: CommercialContractRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   create(input: CreateCommercialContractInput, ctx: WriteContext): Promise<CommercialContractRow>
   /**
    * In-place `PUT`, legal ONLY while `valid_from` is still in the future. A contract
@@ -207,7 +224,11 @@ export interface CommercialContractService {
 }
 
 export interface SiteService {
-  list(query: SiteListQuery): Promise<SiteRow[]>
+  listPage(query: SiteListQuery, page: PageWindow): Promise<{
+    rows: SiteRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   get(id: string): Promise<SiteRow>
   create(input: CreateSiteInput, ctx: WriteContext): Promise<SiteRow>
   update(id: string, input: UpdateSiteInput, ctx: WriteContext): Promise<SiteRow>
@@ -223,7 +244,11 @@ export interface SiteService {
 
 export interface DepartmentService {
   /** Rows carry the as-of `headcount` A-2 shows; it is computed, never stored. */
-  list(query: DepartmentListQuery): Promise<DepartmentRow[]>
+  listPage(query: DepartmentListQuery, page: PageWindow): Promise<{
+    rows: DepartmentRow[]
+    total_row_count: number
+    totals: DepartmentListTotals
+  }>
   get(id: string): Promise<DepartmentRow>
   /**
    * Also the way a department REOPENS: same `site_id` and `code`, a later `opened_on`.
@@ -241,7 +266,7 @@ export interface DepartmentService {
 }
 
 export interface WorkPackageService {
-  list(query: WorkPackageListQuery): Promise<WorkPackageRow[]>
+  list(query: WorkPackageListQuery, page: PageWindow): Promise<ListResponse<WorkPackageRow, WorkPackageListTotals>>
   get(id: string): Promise<WorkPackageRow>
   /**
    * `commercial_contract_id` is optional (FR-BIL-9): the shutdown's settlement spanned
@@ -287,10 +312,19 @@ export type PriceListItemsDiff = {
 }
 
 export interface PriceListService {
-  list(query: PriceListListQuery): Promise<PriceListRow[]>
+  listPage(query: PriceListListQuery, page: PageWindow): Promise<{
+    rows: PriceListRow[]
+    total_row_count: number
+    totals: Record<string, never>
+  }>
   get(id: string): Promise<PriceListRow>
   /** The A-4 matrix as rows: billing title × grade × hour class → rate. */
   items(id: string): Promise<PriceListItemRow[]>
+  itemsPage(id: string, page: PageWindow): Promise<{
+    rows: PriceListItemRow[]
+    total_row_count: number
+    totals: PriceListItemListTotals
+  }>
   create(input: CreatePriceListInput, ctx: WriteContext): Promise<PriceListRow>
   /**
    * Draft lists only. There is no separate `activate`: `status` is a field on the update

@@ -6,12 +6,14 @@ import {
   PeriodClosed,
   type ResolutionTraceStep,
   type SettlementComponentRow,
+  type SettlementComponentListTotals,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { rederiveSlipTotals } from '../slip-totals.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { createTraceStore } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { today } from '../../../platform/time.js'
@@ -376,14 +378,23 @@ export function createSettlementComponentService(): SettlementComponentService {
         ctx,
         { legal_entity: 'pl.legal_entity_id' },
       )
-      const { rows } = await appPool().query<Record<string, unknown>>(
-        `${scopedQuery.text} ORDER BY pl.id DESC`,
-        scopedQuery.values,
-      )
-      return {
-        rows: rows.map(mapComponentListRow),
-        total_row_count: rows.length,
-      }
+      const result = await pagedList<SettlementComponentRow, SettlementComponentListTotals>(appPool(), {
+        select: 'components.*',
+        from: '(' + scopedQuery.text + ') AS components',
+        values: scopedQuery.values,
+        orderBy: ['id DESC'],
+        aggregates: {
+          positive_count: 'count(*) FILTER (WHERE amount::numeric > 0)::int',
+          negative_count: 'count(*) FILTER (WHERE amount::numeric < 0)::int',
+        },
+        mapRow: (raw) => mapComponentListRow(raw),
+        mapTotals: (raw) => ({
+          positive_count: Number(raw.positive_count ?? 0),
+          negative_count: Number(raw.negative_count ?? 0),
+        }),
+        page: pageOf(query),
+      })
+      return result
     },
 
     async create(input, ctx) {

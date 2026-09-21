@@ -44,6 +44,7 @@
  */
 
 import { z } from 'zod'
+import { pageQuerySchema } from './pagination.js'
 import {
   ATTENDANCE_TYPES,
   dateString,
@@ -123,6 +124,12 @@ export const disbursementProfileSchema = z.object({
   ...validitySchema.shape,
 })
 export type DisbursementProfile = z.infer<typeof disbursementProfileSchema>
+
+/** `GET /persons/{id}/disbursement/history`. */
+export const disbursementHistoryQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type DisbursementHistoryQuery = z.infer<typeof disbursementHistoryQuerySchema>
 
 /**
  * `PUT /persons/{id}/disbursement` — creates a successor from `valid_from`, closing the
@@ -224,6 +231,12 @@ export const personDocumentSchema = z.object({
   archived_at: timestampString.nullable().default(null),
 })
 export type PersonDocument = z.infer<typeof personDocumentSchema>
+
+/** `GET /persons/{id}/documents`. */
+export const personDocumentsQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type PersonDocumentsQuery = z.infer<typeof personDocumentsQuerySchema>
 
 /**
  * The metadata half of `POST /persons/{id}/documents` and `POST /onboarding/{id}/documents`,
@@ -348,7 +361,7 @@ export type RejectOnboardingInput = z.infer<typeof rejectOnboardingSchema>
 export const onboardingListQuerySchema = z.strictObject({
   status: z.enum(ONBOARDING_STATUSES).optional(),
   site_id: id.optional(),
-  page: z.int().min(1).default(1),
+  ...pageQuerySchema.shape,
 })
 export type OnboardingListQuery = z.infer<typeof onboardingListQuerySchema>
 
@@ -655,7 +668,7 @@ export type UnresolvedBadgeSighting = z.infer<typeof unresolvedBadgeSightingSche
 export const unresolvedBadgeListQuerySchema = z.strictObject({
   site_id: id.optional(),
   status: z.enum(SIGHTING_STATUSES).optional(),
-  page: z.int().min(1).default(1),
+  ...pageQuerySchema.shape,
 })
 export type UnresolvedBadgeListQuery = z.infer<typeof unresolvedBadgeListQuerySchema>
 

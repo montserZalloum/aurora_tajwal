@@ -10,6 +10,7 @@ import { FLIP_REOPEN_SOURCE_LABEL_AR, FLIP_SCOPE_KIND_LABEL_AR } from '@tajwal/c
 import { Page } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -21,7 +22,7 @@ import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
 import { reasonGiven } from '../../lib/reason-text'
 import { api, type ApiError } from '../../api/client'
-import { useAmbientClient } from '../../api/query-plumbing'
+import { OPTION_PAGE, qs, useAmbientClient, usePage } from '../../api/query-plumbing'
 import {
   useFlips, usePreviewFlip, useConfirmFlip, usePatterns, TRANSITION_DAY_RULES,
   type FlipScopeKind, type FlipPreviewInput, type FlipEventRow,
@@ -65,10 +66,11 @@ function useDepartmentContracts(
   departmentId: string,
 ): UseQueryResult<ListResponse<EmploymentContractRow>, ApiError> {
   const { client, hasProvider } = useAmbientClient()
+  const query = qs({}, OPTION_PAGE)
   return useQuery(
     {
       queryKey: ['r06', 'department-contracts', siteId, departmentId] as const,
-      queryFn: () => api.get<ListResponse<EmploymentContractRow>>(`/sites/${siteId}/departments/${departmentId}/contracts`),
+      queryFn: () => api.get<ListResponse<EmploymentContractRow>>(`/sites/${siteId}/departments/${departmentId}/contracts${query}`),
       enabled: hasProvider && !!siteId && !!departmentId,
     },
     client,
@@ -78,6 +80,7 @@ function useDepartmentContracts(
 type ScopeType = 'site' | 'dept' | 'person'
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const { page, limit, setPage } = usePage()
   const [step, setStep] = useState<'setup' | 'preview'>('setup')
   const [scopeType, setScopeType] = useState<ScopeType>('person')
   const [siteId, setSiteId] = useState('')
@@ -95,6 +98,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const effectiveDeptId = deptId || departmentsQuery.data?.rows[0]?.id || ''
 
   const contractsQuery = useDepartmentContracts(effectiveSiteId, effectiveDeptId)
+  const contractsTruncated = (contractsQuery.data?.total_row_count ?? 0) > (contractsQuery.data?.rows.length ?? 0)
   const effectiveContractId = contractId || contractsQuery.data?.rows[0]?.id || ''
 
   const personsQuery = usePersons({ site: effectiveSiteId || undefined })
@@ -126,11 +130,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     site: effectiveSiteId || undefined,
     department: effectiveDeptId || undefined,
     period,
+    page: 1,
+    limit: 500,
   })
+  const patternsTruncated = (patternsQuery.data?.total_row_count ?? 0) > (patternsQuery.data?.rows.length ?? 0)
 
   const previewMutation = usePreviewFlip()
   const confirmMutation = useConfirmFlip()
-  const flipsQuery = useFlips()
+  const flipsQuery = useFlips({ page, limit })
 
   function buildPreviewInput(): FlipPreviewInput {
     return {
@@ -251,6 +258,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <option key={c.id} value={c.id}><Name byId={personNameById} id={c.person_id} isPending={personsQuery.isPending} /></option>
                     ))}
                   </Select>
+                  {contractsTruncated && <p className="text-[10px] text-amber-700 mt-1">القائمة مقتطعة — ضيّق البحث</p>}
                 </Field>
               )}
 
@@ -277,6 +285,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>
                   ))}
                 </Select>
+                {patternsTruncated && <p className="text-[10px] text-amber-700 mt-1">القائمة مقتطعة — ضيّق البحث</p>}
               </Field>
 
               <Field label="قاعدة يوم الانتقال" required refId="FR-ROS-3a" className="md:col-span-2">
@@ -431,13 +440,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       )}
 
-      <Card title="آخر عمليات القلب" icon={<History className="w-4 h-4" />} refId="§4" dense footer={<RowCount n={flipsQuery.data?.total_row_count ?? 0} label="عملية" />}>
+      <Card
+        title="آخر عمليات القلب" icon={<History className="w-4 h-4" />} refId="§4" dense
+        footer={flipsQuery.data && (
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={flipsQuery.data.total_row_count} label="عملية" />
+            <Pager page={page} limit={limit} totalRowCount={flipsQuery.data.total_row_count} onPage={setPage} />
+          </div>
+        )}
+      >
         {flipsQuery.isError ? (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل سجل القلبات">
             {messageOf(flipsQuery.error)}
           </Callout>
         ) : (
-          <DataTable cols={flipCols} rows={flipsQuery.data?.rows ?? []} rowKey={(f) => f.id} footer countLabel="عملية" empty={flipsQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد عمليات قلب مسجَّلة'} />
+          <DataTable
+            cols={flipCols} rows={[...(flipsQuery.data?.rows ?? [])]} rowKey={(f) => f.id}
+            totals={flipsQuery.data?.totals}
+            totalRowCount={flipsQuery.data?.total_row_count}
+            footer countLabel="عملية" empty={flipsQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد عمليات قلب مسجَّلة'}
+          />
         )}
       </Card>
     </Page>

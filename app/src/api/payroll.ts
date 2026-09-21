@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -7,21 +8,23 @@ import {
 import type {
   AssembledPayslipResponse,
   FreezePayrollRunResponse,
-  PayrollPeriodsQuery,
-  PayrollPeriodsResponse,
+  PayrollPeriodsQuery as ContractPayrollPeriodsQuery,
+  PayrollPeriodRow,
   PayrollRunDiffResponse,
-  PayrollRunPayslipsResponse,
   PayrollRunResponse,
-  PayrollRunsQuery,
-  PayrollRunsResponse,
+  PayrollRunRow,
+  PayrollRunsQuery as ContractPayrollRunsQuery,
   PayrollVersionKind,
   PayslipResponse,
+  PayslipRow,
   PayslipTraceResponse,
   StartPayrollRunInput,
   StartPayrollRunResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import type { ListResponse, PageParams } from './query-plumbing'
+import type { PayslipListTotals, PayrollPeriodListTotals } from '@tajwal/contracts'
 import { currentPeriod, shiftPeriod } from '../lib/business-date'
 
 /**
@@ -55,17 +58,12 @@ export type {
   FreezePayrollRunResponse,
   PayrollPeriodBlocking,
   PayrollPeriodRow,
-  PayrollPeriodsQuery,
-  PayrollPeriodsResponse,
   PayrollRunCounts,
   PayrollRunDiffResponse,
   PayrollRunDiffRow,
   PayrollRunHalt,
-  PayrollRunPayslipsResponse,
   PayrollRunResponse,
   PayrollRunRow,
-  PayrollRunsQuery,
-  PayrollRunsResponse,
   PayrollVersionKind,
   PayslipLineWire,
   PayslipResponse,
@@ -74,6 +72,16 @@ export type {
   StartPayrollRunInput,
   StartPayrollRunResponse,
 } from '@tajwal/contracts'
+
+export type PayrollPeriodsQuery = Omit<ContractPayrollPeriodsQuery, 'page' | 'limit'> & {
+  page?: number
+  limit?: number
+  late?: boolean
+}
+export type PayrollPeriodsResponse = ListResponse<PayrollPeriodRow, PayrollPeriodListTotals>
+export type PayrollRunsQuery = Omit<ContractPayrollRunsQuery, 'page' | 'limit'> & { page?: number; limit?: number }
+export type PayrollRunsResponse = ListResponse<PayrollRunRow>
+export type PayrollRunPayslipsResponse = ListResponse<PayslipRow, PayslipListTotals>
 
 /** Payroll-run version kind → Arabic label — P-2/P-3's one shared map. */
 export const PAYROLL_VERSION_KIND_AR: Record<PayrollVersionKind, string> = {
@@ -95,12 +103,12 @@ const TERMINAL_RUN_STATUSES: ReadonlySet<PayrollRunResponse['run']['status']> = 
 
 const KEYS = {
   periods: (query: PayrollPeriodsQuery) =>
-    ['payroll', 'periods', query.site ?? null, query.from ?? null, query.to ?? null] as const,
+    ['payroll', 'periods', query.site ?? null, query.from ?? null, query.to ?? null, query.late ?? null, query.page ?? null, query.limit ?? null] as const,
   runs: (query: PayrollRunsQuery) =>
-    ['payroll', 'runs', query.period ?? null, query.cycle ?? null] as const,
+    ['payroll', 'runs', query.period ?? null, query.cycle ?? null, query.page ?? null, query.limit ?? null] as const,
   run: (id: string | null | undefined) => ['payroll', 'run', id ?? null] as const,
-  runPayslips: (id: string | null | undefined, halted: boolean) =>
-    ['payroll', 'run-payslips', id ?? null, halted] as const,
+  runPayslips: (id: string | null | undefined, halted: boolean, page: PageParams) =>
+    ['payroll', 'run-payslips', id ?? null, halted, page.page, page.limit] as const,
   diff: (a: string | null | undefined, b: string | null | undefined) =>
     ['payroll', 'diff', a ?? null, b ?? null] as const,
   payslip: (id: string | null | undefined) => ['payroll', 'payslip', id ?? null] as const,
@@ -139,21 +147,31 @@ export function payrollMonthsBack(count: number): { from: string; to: string } {
 
 export function usePayrollPeriods(
   query: PayrollPeriodsQuery = {},
-): UseQueryResult<PayrollPeriodsResponse, ApiError> {
+): UseQueryResult<PayrollPeriodsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (query.site) search.set('site', query.site)
-  if (query.from) search.set('from', query.from)
-  if (query.to) search.set('to', query.to)
-  const qs = search.toString()
-  return useQuery(
+  const paged = query.page !== undefined || query.limit !== undefined
+  const request = {
+    page: paged ? query.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? query.limit ?? 50 : OPTION_PAGE.limit,
+    site: query.site,
+    from: query.from,
+    to: query.to,
+    late: query.late,
+  }
+  const result = useQuery<PayrollPeriodsResponse, ApiError>(
     {
-      queryKey: KEYS.periods(query),
-      queryFn: () => api.get<PayrollPeriodsResponse>(`/payroll/periods${qs ? `?${qs}` : ''}`),
+      queryKey: KEYS.periods(request),
+      queryFn: () => api.get<PayrollPeriodsResponse>(`/payroll/periods${qs({
+        site: request.site,
+        from: request.from,
+        to: request.to,
+      }, { page: request.page, limit: request.limit })}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the run list, the run and its payslips (P-2/P-3) ─────────────────────────
@@ -162,20 +180,28 @@ export function usePayrollPeriods(
 export function usePayrollRuns(
   query: PayrollRunsQuery = {},
   opts: { enabled?: boolean } = {},
-): UseQueryResult<PayrollRunsResponse, ApiError> {
+): UseQueryResult<PayrollRunsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (query.period) search.set('period', query.period)
-  if (query.cycle) search.set('cycle', query.cycle)
-  const qs = search.toString()
-  return useQuery(
+  const paged = query.page !== undefined || query.limit !== undefined
+  const request = {
+    page: paged ? query.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? query.limit ?? 50 : OPTION_PAGE.limit,
+    period: query.period,
+    cycle: query.cycle,
+  }
+  const result = useQuery<PayrollRunsResponse, ApiError>(
     {
-      queryKey: KEYS.runs(query),
-      queryFn: () => api.get<PayrollRunsResponse>(`/payroll/runs${qs ? `?${qs}` : ''}`),
+      queryKey: KEYS.runs(request),
+      queryFn: () => api.get<PayrollRunsResponse>(`/payroll/runs${qs({
+        period: request.period,
+        cycle: request.cycle,
+      }, { page: request.page, limit: request.limit })}`),
       enabled: hasProvider && (opts.enabled ?? true),
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -209,19 +235,22 @@ export function usePayrollRun(
 export function usePayrollRunPayslips(
   id: string | null,
   halted = false,
-): UseQueryResult<PayrollRunPayslipsResponse, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<PayrollRunPayslipsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<PayrollRunPayslipsResponse, ApiError>(
     {
-      queryKey: KEYS.runPayslips(id, halted),
+      queryKey: KEYS.runPayslips(id, halted, page),
       queryFn: () =>
         api.get<PayrollRunPayslipsResponse>(
-          `/payroll/runs/${id}/payslips${halted ? '?halted=true' : ''}`,
+          `/payroll/runs/${id}/payslips${qs({ halted: halted || undefined }, page)}`,
         ),
       enabled: hasProvider && !!id,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**

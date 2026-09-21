@@ -10,6 +10,7 @@ import {
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
+import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import { today } from '../../platform/time.js'
 import type { DepartmentListQuery, DepartmentService } from './index.js'
 import { findOverlappingDepartment, onlyRow, withOverlapMapped } from './support.js'
@@ -153,28 +154,38 @@ class DepartmentRepository extends Repository<DepartmentRow> {
 export class PgDepartmentService implements DepartmentService {
   private readonly repo = new DepartmentRepository()
 
-  async list(query: DepartmentListQuery): Promise<DepartmentRow[]> {
+  async listPage(
+    query: DepartmentListQuery,
+    page: PageWindow,
+  ): Promise<{
+    rows: DepartmentRow[]
+    total_row_count: number
+    totals: { outside_base_contract_count: number }
+  }> {
     const asOf = headcountAsOf(query.asOf)
     const asOfIdx = query.siteId ? 2 : 1
-    const params = query.siteId ? [query.siteId, asOf] : [asOf]
-    const siteWhere = query.siteId ? 'site_id = $1' : null
-    if (query.includeClosed) {
-      const { rows } = await appPool().query<DepartmentRow>(
-        `SELECT ${columnsWithHeadcount(asOfIdx)} FROM department
-          ${siteWhere ? `WHERE ${siteWhere}` : ''}
-          ORDER BY code, opened_on`,
-        params,
+    const values: unknown[] = query.siteId ? [query.siteId, asOf] : [asOf]
+    const conditions: string[] = []
+    if (query.siteId) conditions.push('site_id = $1')
+    if (!query.includeClosed) {
+      conditions.push(
+        `opened_on <= $${asOfIdx}::date AND (closed_on IS NULL OR $${asOfIdx}::date < closed_on)`,
       )
-      return rows
     }
-    const dateWhere = `opened_on <= $${asOfIdx}::date AND (closed_on IS NULL OR $${asOfIdx}::date < closed_on)`
-    const { rows } = await appPool().query<DepartmentRow>(
-      `SELECT ${columnsWithHeadcount(asOfIdx)} FROM department
-        WHERE ${siteWhere ? `${siteWhere} AND ` : ''}${dateWhere}
-        ORDER BY code`,
-      params,
-    )
-    return rows
+    const response = await pagedList<DepartmentRow, { outside_base_contract_count: number }>(appPool(), {
+      select: columnsWithHeadcount(asOfIdx),
+      from: 'department',
+      where: conditions.join(' AND '),
+      values,
+      orderBy: ['code ASC', 'opened_on ASC', 'id ASC'],
+      aggregates: {
+        outside_base_contract_count:
+          'count(*) FILTER (WHERE outside_base_contract IS TRUE)::int',
+      },
+      mapTotals: (raw) => ({ outside_base_contract_count: Number(raw['outside_base_contract_count'] ?? 0) }),
+      page,
+    })
+    return response
   }
 
   async get(id: string): Promise<DepartmentRow> {

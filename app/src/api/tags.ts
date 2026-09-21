@@ -1,12 +1,14 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
+import type { TagListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
-import type { ListResponse } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import type { ListResponse, PageParams } from './query-plumbing'
 
 /**
  * Hooks over `kernel/rules/tag.controller.ts` (spec §4, §1.2, third meeting §5.4).
@@ -59,23 +61,28 @@ export type TagMembershipRow = {
 // ── query keys ────────────────────────────────────────────────────────────
 
 const KEYS = {
-  tags: () => ['tags', 'list'] as const,
-  members: (tagId: string | undefined, asOf: string | undefined) => ['tags', 'members', tagId, asOf] as const,
+  tags: (params?: PageParams) => ['tags', 'list', params ?? {}] as const,
+  members: (tagId: string | undefined, asOf: string | undefined, params: PageParams) =>
+    ['tags', 'members', tagId, asOf, params] as const,
   membersAll: (tagId: string | undefined) => ['tags', 'members', tagId] as const,
 }
 
 // ── reads ─────────────────────────────────────────────────────────────────
 
-export function useTags(): UseQueryResult<ListResponse<TagRow>, ApiError> {
+export function useTags(
+  params: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<TagRow, TagListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const query = useQuery<ListResponse<TagRow, TagListTotals>, ApiError>(
     {
-      queryKey: KEYS.tags(),
-      queryFn: () => api.get<ListResponse<TagRow>>('/tags'),
+      queryKey: KEYS.tags(params),
+      queryFn: () => api.get<ListResponse<TagRow, TagListTotals>>(`/tags${qs({}, params)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...query, truncated: truncatedOf(query.data) }
 }
 
 /**
@@ -86,16 +93,19 @@ export function useTags(): UseQueryResult<ListResponse<TagRow>, ApiError> {
 export function useTagMembers(
   tagId: string | undefined,
   asOf: string | undefined,
-): UseQueryResult<ListResponse<TagMembershipRow>, ApiError> {
+  params: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<TagMembershipRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<TagMembershipRow>, ApiError>(
     {
-      queryKey: KEYS.members(tagId, asOf),
-      queryFn: () => api.get<ListResponse<TagMembershipRow>>(`/tags/${tagId}/members?as_of=${asOf}`),
+      queryKey: KEYS.members(tagId, asOf, params),
+      queryFn: () => api.get<ListResponse<TagMembershipRow>>(`/tags/${tagId}/members${qs({ as_of: asOf }, params)}`),
       enabled: hasProvider && !!tagId && !!asOf,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── mutations ─────────────────────────────────────────────────────────────
@@ -114,7 +124,7 @@ export function useCreateTag(): UseMutationResult<
       mutationFn: (body: { name_ar: string; applies_to: TagAppliesTo[]; description?: string }) =>
         api.post<TagRow>('/tags', body),
       onSuccess: () => {
-        void client.invalidateQueries({ queryKey: KEYS.tags() })
+        void client.invalidateQueries({ queryKey: ['tags', 'list'] })
       },
     },
     client,

@@ -1,7 +1,9 @@
 import { Controller, Get, Query } from '@nestjs/common'
+import { overrideAuditListQuerySchema } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
-import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { pageOf, pagedList, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { zodBody } from '../../platform/http/validation.pipe.js'
 
 /**
  * `GET /api/overrides/audit?subject=` (spec §4). Read-only listing over `"override"`
@@ -34,23 +36,17 @@ export class OverrideController {
   @RequirePermission('audit.override.read')
   @Get('audit')
   async list(@Query() query: Record<string, string>): Promise<ListResponse<OverrideRow>> {
-    const { limit, offset } = pageOf(query)
-    const subject = stringParam(query, 'subject')
-    const where = subject ? 'WHERE subject_ref @> $1::jsonb' : ''
+    const parsed = zodBody(overrideAuditListQuerySchema).transform(query, { type: 'query' })
+    const subject = parsed.subject
+    const where = subject ? 'subject_ref @> $1::jsonb' : undefined
     const values = subject ? [JSON.stringify({ person_id: subject })] : []
-
-    const [{ rows: countRows }, { rows }] = await Promise.all([
-      appPool().query<{ count: string }>(`SELECT count(*)::text AS count FROM "override" ${where}`, values),
-      appPool().query<OverrideRow>(
-        `SELECT id, subject_ref, computed_value, applied_value, money_effect, reason_code_id,
-                note, status, proposed_by, proposed_at, approved_by
-           FROM "override" ${where}
-          ORDER BY proposed_at DESC
-          LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
-        [...values, limit, offset],
-      ),
-    ])
-
-    return { rows, total_row_count: Number(countRows[0]?.count ?? 0), totals: {} }
+    return pagedList<OverrideRow>(appPool(), {
+      select: 'id, subject_ref, computed_value, applied_value, money_effect, reason_code_id, note, status, proposed_by, proposed_at, approved_by',
+      from: '"override"',
+      where,
+      values,
+      orderBy: ['proposed_at DESC', 'id DESC'],
+      page: pageOf(parsed),
+    })
   }
 }

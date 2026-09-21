@@ -175,6 +175,15 @@ export interface PersonService {
 export interface IdentifierService {
   /** One row per chain per PERIOD — never one per person (A1, E-4). */
   listFor(personId: string, ctx: ScopeContext): Promise<PersonIdentifierRow[]>
+  listForPage(
+    personId: string,
+    ctx: ScopeContext,
+    page: { page: number; limit: number; offset: number },
+  ): Promise<{
+    rows: PersonIdentifierRow[]
+    total_row_count: number
+    totals: { live_count: number }
+  }>
   /**
    * 409 from `person_identifier_one_live_owner` on a live duplicate within the same
    * `(kind, value, scope, period)` — and only that far. The same badge digits on a
@@ -271,6 +280,16 @@ export interface ContractService {
     asOf: string | undefined,
     ctx: ScopeContext,
   ): Promise<EmploymentContractRow[]>
+  forPersonPage(
+    personId: string,
+    asOf: string | undefined,
+    ctx: ScopeContext,
+    page: { page: number; limit: number; offset: number },
+  ): Promise<{
+    rows: EmploymentContractRow[]
+    total_row_count: number
+    totals: { active_count: number }
+  }>
   /** The same rows read from the org side — a site's or a department's live headcount (A3). */
   list(query: ContractListQuery, ctx: ScopeContext): Promise<ListResult<EmploymentContractRow>>
   /**

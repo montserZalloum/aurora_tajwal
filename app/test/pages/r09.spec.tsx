@@ -471,15 +471,12 @@ const PROTOTYPE_ONLY_TEXT = [
 ]
 
 /** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`, INV-9). */
-const listOf = <T,>(rows: readonly T[]) => ({
+const listOf = <T,>(rows: readonly T[], totalRows: readonly T[] = rows) => ({
   rows,
   // `DeclarationController.list` pages through `pageOf` (default limit 50) and takes the
-  // count from a `count(*) OVER ()` window over the FILTERED set, so on a fixture this size
-  // it necessarily equals `rows.length`. What INV-9 still buys here is asserted below: the
-  // number the screen states is the one the SERVER computed over the filter it was given,
-  // not one the browser counted off an array it filtered itself — which is the difference
-  // between «2 codes declared in May» and «6 tokens in a module-level array».
-  total_row_count: rows.length,
+  // count from a `count(*) OVER ()` window over the FILTERED set. The visible rows are only
+  // one page; the screen's KPI/footer must keep reading this full-set count.
+  total_row_count: totalRows.length,
   totals: {},
 })
 
@@ -643,13 +640,16 @@ function serveSeededState() {
     const period = req.query.get('period')
     const department = req.query.get('department')
     const contract = req.query.get('contract')
-    const rows = stored.filter(
+    const fullRows = stored.filter(
       (row) =>
         (!period || row.period === period) &&
         (!department || row.department_id === department) &&
         (!contract || row.commercial_contract_id === contract),
     )
-    return { body: listOf(rows) }
+    const page = Number(req.query.get('page') ?? '1')
+    const limit = Number(req.query.get('limit') ?? '50')
+    const start = Math.max(0, (page - 1) * limit)
+    return { body: listOf(fullRows.slice(start, start + limit), fullRows) }
   })
 
   serve('POST', IMPORT, (req) => {
@@ -1012,6 +1012,17 @@ describe('the declaration list comes from GET /client-roster-declarations', () =
     serveSeededState()
     mount()
     await waitFor(() => expect(screen.getAllByText(/12\*2/).length).toBeGreaterThan(0))
+
+    // The first unscoped read discovers the latest period; the table is authoritative only
+    // after that period has gone back to the server. Do not assert the discovery page's
+    // three rows as if they were the May set of two.
+    await waitFor(() =>
+      expect(
+        callsTo('GET', DECLARATIONS).some((call) => call.query.get('period') === PERIOD),
+        'R-9 did not re-read the declaration list with the discovered period',
+      ).toBe(true),
+    )
+    await waitFor(() => expect(pageText()).toMatch(/(محسوب عن|الإجمالي عن) 2 /))
 
     // May has two declared codes. The prototype's own footer says six, because six is the
     // length of a module-level array — and that is the gap INV-9 is about: a count that

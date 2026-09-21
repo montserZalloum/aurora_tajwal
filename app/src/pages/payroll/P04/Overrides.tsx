@@ -6,7 +6,10 @@ import { Num } from '../../../ui/Num'
 import { Button } from '../../../ui/Button'
 import { Modal } from '../../../ui/Modal'
 import { Field, Input, Textarea, Select } from '../../../ui/Field'
+import { Pager } from '../../../ui/Pager'
+import { RowCount } from '../../../ui/DataTable'
 import { useReasonCodes } from '../../../api/identity'
+import { usePage } from '../../../api/query-plumbing'
 import { fieldErrorsOf } from '../../../lib/api-errors'
 import type { PayslipLineWire } from '../../../api/payroll'
 import {
@@ -59,7 +62,15 @@ const OVERRIDE_STATUS_TONE: Record<OverrideStatus, 'amber' | 'blue' | 'slate' | 
  * swallowed. Renders nothing for a line with no override.
  */
 export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?: boolean }) {
-  const overridesQuery = useLineOverrides(line.id)
+  const { page, limit, setPage, resetPage } = usePage()
+  const [statusFilter, setStatusFilter] = useState<OverrideStatus | 'all'>('all')
+  const [typeFilter, setTypeFilter] = useState('all')
+  const overridesQuery = useLineOverrides(line.id, {
+    status: statusFilter === 'all' ? undefined : statusFilter,
+    type: typeFilter === 'all' ? undefined : typeFilter,
+    page,
+    limit,
+  })
   const approve = useApproveOverride()
   const apply = useApplyOverride()
   const [voiding, setVoiding] = useState<PayrollOverrideRow | null>(null)
@@ -68,15 +79,51 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
   // bare `{}` apply answered 422).
   const [applyReason, setApplyReason] = useState('')
 
-  const rows = (overridesQuery.data?.rows ?? []).filter(
-    (row) => row.status === 'proposed' || row.status === 'approved' || row.status === 'applied',
+  const serverRows = overridesQuery.data?.rows ?? []
+  // The strict override schema accepts subject/status only. The legacy type selector is
+  // therefore a local projection of the subject discriminator.
+  const rows = serverRows.filter((row) =>
+    typeFilter === 'all' || Object.keys(row.subject_ref)[0] === typeFilter,
   )
-  if (rows.length === 0) return null
+  const totalRowCount = typeFilter === 'all' ? overridesQuery.data?.total_row_count ?? 0 : rows.length
+  if (rows.length === 0 && totalRowCount === 0) return null
   const actionError = approve.error ?? apply.error
 
   return (
     <div className="px-3 py-1.5 bg-amber-50/70 border-b border-amber-100">
-      <div className="micro text-amber-700">التجاوزات — §2.18 · BR-16</div>
+      <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+        <div className="micro text-amber-700">التجاوزات — §2.18 · BR-16</div>
+        <div className="flex items-center gap-1.5 text-[10px]">
+          <label className="text-slate-500">الحالة
+            <select
+              aria-label="تصفية حالة التجاوز"
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value as OverrideStatus | 'all'); resetPage() }}
+              className="mr-1 rounded border border-amber-200 bg-white px-1 py-0.5"
+            >
+              <option value="all">الكل</option>
+              <option value="proposed">بانتظار الاعتماد</option>
+              <option value="approved">معتمد</option>
+              <option value="applied">مطبّق</option>
+              <option value="rejected">مرفوض</option>
+              <option value="void">ملغى</option>
+            </select>
+          </label>
+          <label className="text-slate-500">النوع
+            <select
+              aria-label="تصفية نوع التجاوز"
+              value={typeFilter}
+              onChange={(e) => { setTypeFilter(e.target.value); resetPage() }}
+              className="mr-1 rounded border border-amber-200 bg-white px-1 py-0.5"
+            >
+              <option value="all">الكل</option>
+              <option value="payslip_line">بند قسيمة</option>
+              <option value="ss_assessment">ضمان اجتماعي</option>
+              <option value="rest_slot">يوم راحة</option>
+            </select>
+          </label>
+        </div>
+      </div>
       {rows.map((row) => (
         <div key={row.id} className="flex items-center justify-between gap-2 py-0.5">
           <div className="flex items-center gap-1.5 text-[11px] min-w-0 flex-wrap">
@@ -149,6 +196,10 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
           {actionError.messageAr || actionError.messageEn}
         </Callout>
       )}
+      <div className="flex items-center justify-between gap-2 mt-1">
+        <RowCount n={totalRowCount} label="تجاوز" />
+        <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+      </div>
       {voiding && <VoidOverrideModal row={voiding} onClose={() => setVoiding(null)} />}
     </div>
   )

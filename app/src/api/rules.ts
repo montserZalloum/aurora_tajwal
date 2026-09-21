@@ -1,12 +1,20 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
-import type { RuleKind, ScopeLevel, Targeting, TargetingSubject, ResolutionTrace } from '@tajwal/contracts'
+import type {
+  RuleKind,
+  RuleSetListTotals,
+  ScopeLevel,
+  Targeting,
+  TargetingSubject,
+  ResolutionTrace,
+} from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
 /**
@@ -181,37 +189,54 @@ export type CompletenessReport = {
 
 // ── query keys ────────────────────────────────────────────────────────────
 
-export type RuleSetListParams = { status?: RuleSetStatus; kind?: RuleSetKind }
+export type RuleSetListParams = { page?: number; limit?: number; status?: RuleSetStatus; kind?: RuleSetKind }
+export type RuleSetDetailParams = { order?: 'scope_priority' }
+export type RuleTemplateListParams = { page?: number; limit?: number; kind?: RuleKind }
 
 const KEYS = {
   ruleSets: (params?: RuleSetListParams) => ['rule-sets', 'list', params ?? {}] as const,
-  ruleSet: (id: string | undefined) => ['rule-sets', 'detail', id] as const,
+  ruleSet: (id: string | undefined, params?: RuleSetDetailParams) => ['rule-sets', 'detail', id, params ?? {}] as const,
   diff: (a: string | undefined, b: string | undefined) => ['rule-sets', 'diff', a, b] as const,
-  templates: (kind?: RuleKind) => ['rule-templates', kind ?? 'all'] as const,
+  templates: (params: RuleTemplateListParams) => ['rule-templates', params] as const,
   dryRunReport: (id: string | undefined) => ['dry-run-reports', id] as const,
   trace: (id: string | undefined) => ['traces', id] as const,
 }
 
 // ── reads ─────────────────────────────────────────────────────────────────
 
-export function useRuleSets(params?: RuleSetListParams): UseQueryResult<ListResponse<RuleSetListRow>, ApiError> {
+export function useRuleSets(
+  params?: RuleSetListParams,
+): UseQueryResult<ListResponse<RuleSetListRow, RuleSetListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const qs = new URLSearchParams()
-  if (params?.status) qs.set('status', params.status)
-  if (params?.kind) qs.set('kind', params.kind)
-  const query = qs.toString()
-  return useQuery(
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const request = {
+    page: paged ? params?.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params?.limit ?? 50 : OPTION_PAGE.limit,
+    status: params?.status,
+    kind: params?.kind,
+  }
+  const query = qs({ status: request.status, kind: request.kind }, request)
+  const result = useQuery<ListResponse<RuleSetListRow, RuleSetListTotals>, ApiError>(
     {
-      queryKey: KEYS.ruleSets(params),
-      queryFn: () => api.get<ListResponse<RuleSetListRow>>(query ? `/rule-sets?${query}` : '/rule-sets'),
+      queryKey: KEYS.ruleSets(request),
+      queryFn: () => api.get<ListResponse<RuleSetListRow, RuleSetListTotals>>(`/rule-sets${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
-export function useRuleSet(id: string | undefined): UseQueryResult<RuleSetDetail, ApiError> {
+export function useRuleSet(
+  id: string | undefined,
+  params?: RuleSetDetailParams,
+): UseQueryResult<RuleSetDetail, ApiError> {
   const { client, hasProvider } = useAmbientClient()
+  // `/rule-sets/:id` is an exempt detail route with no query schema. The bounded
+  // sibling ordering belongs to the editor, so an order hint must never cross the
+  // wire and become an unknown-key 422.
+  void params
   return useQuery(
     {
       queryKey: KEYS.ruleSet(id),
@@ -240,16 +265,29 @@ export function useRuleSetDiff(a: string | undefined, b: string | undefined): Us
   )
 }
 
-export function useRuleTemplates(kind?: RuleKind): UseQueryResult<ListResponse<TemplateRow>, ApiError> {
+export function useRuleTemplates(
+  paramsOrKind: RuleTemplateListParams | RuleKind = { ...OPTION_PAGE },
+): UseQueryResult<ListResponse<TemplateRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const params = typeof paramsOrKind === 'string' ? { kind: paramsOrKind, ...OPTION_PAGE } : paramsOrKind
+  const request = {
+    page: params.page ?? OPTION_PAGE.page,
+    limit: params.limit ?? OPTION_PAGE.limit,
+    kind: params.kind,
+  }
+  const result = useQuery(
     {
-      queryKey: KEYS.templates(kind),
-      queryFn: () => api.get<ListResponse<TemplateRow>>(kind ? `/rule-templates?kind=${kind}` : '/rule-templates'),
+      queryKey: KEYS.templates(request),
+      queryFn: () => api.get<ListResponse<TemplateRow>>(`/rule-templates${qs({ kind: request.kind }, request)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) } as UseQueryResult<
+    ListResponse<TemplateRow>,
+    ApiError
+  > & { truncated: boolean }
 }
 
 /**

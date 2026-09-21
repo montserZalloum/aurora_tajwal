@@ -1,13 +1,14 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
-import type { CreateDelegationInput, DelegationRow, RevokeDelegationInput } from '@tajwal/contracts'
+import type { CreateDelegationInput, DelegationListTotals, DelegationRow, RevokeDelegationInput } from '@tajwal/contracts'
 import { ME_QUERY_KEY, type MeResponse } from './auth'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
 /**
@@ -34,7 +35,7 @@ import type { ListResponse } from './query-plumbing'
 export type { ListResponse }
 
 const KEYS = {
-  delegations: (scope: string | undefined) => ['delegations', 'list', scope ?? 'all'] as const,
+  delegations: (params: { scope?: string; page: number; limit: number }) => ['delegations', 'list', params] as const,
   /** The prefix every read here shares — a write invalidates the whole list. */
   all: () => ['delegations'] as const,
 }
@@ -60,20 +61,28 @@ export function useSessionScope(): UseQueryResult<MeResponse, ApiError> {
 export function useDelegations(opts?: {
   scope?: string
   enabled?: boolean
-}): UseQueryResult<ListResponse<DelegationRow>, ApiError> {
+  page?: number
+  limit?: number
+}): UseQueryResult<ListResponse<DelegationRow, DelegationListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const scope = opts?.scope
-  return useQuery(
+  const request: PageParams & { scope?: string } = {
+    page: opts?.page !== undefined || opts?.limit !== undefined ? opts?.page ?? 1 : OPTION_PAGE.page,
+    limit: opts?.page !== undefined || opts?.limit !== undefined ? opts?.limit ?? 50 : OPTION_PAGE.limit,
+    scope: opts?.scope,
+  }
+  const result = useQuery<ListResponse<DelegationRow, DelegationListTotals>, ApiError>(
     {
-      queryKey: KEYS.delegations(scope),
+      queryKey: KEYS.delegations(request),
       queryFn: () =>
-        api.get<ListResponse<DelegationRow>>(
-          scope ? `/delegations?scope=${encodeURIComponent(scope)}` : '/delegations',
+        api.get<ListResponse<DelegationRow, DelegationListTotals>>(
+          `/delegations${qs({ scope: request.scope }, request)}`,
         ),
       enabled: hasProvider && opts?.enabled !== false,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**

@@ -1,6 +1,7 @@
-import type { FlipEventRow } from '@tajwal/contracts'
+import type { FlipEventRow, ListFlipsQuery } from '@tajwal/contracts'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { confirmFlip } from './flip/confirm.js'
 import { createApprovalReopenSource } from './flip/approval-reopen-source.js'
@@ -63,7 +64,7 @@ export function createFlipService(overrides?: { ids?: RowIdSource; asOf?: string
       return confirmFlip(previewId, reason, ctx, deps)
     },
 
-    async list(ctx: ScopeContext, query: Record<string, string | undefined>): Promise<ListResult<FlipEventRow>> {
+    async list(ctx: ScopeContext, query: ListFlipsQuery): Promise<ListResult<FlipEventRow>> {
       const clauses: string[] = []
       const values: unknown[] = []
 
@@ -90,11 +91,14 @@ export function createFlipService(overrides?: { ids?: RowIdSource; asOf?: string
         values,
       }
       const scopedQuery = scoped(base, ctx, SCOPE_COLUMNS)
-      const { rows } = await appPool().query<FlipEventRow>(
-        `${scopedQuery.text} ORDER BY decided_at DESC`,
-        scopedQuery.values,
-      )
-      return { rows, total_row_count: rows.length, totals: {} }
+      return await pagedList<FlipEventRow>(appPool(), {
+        select: 'flips.*',
+        from: `(${scopedQuery.text}) AS flips`,
+        values: scopedQuery.values,
+        orderBy: ['decided_at DESC', 'id'],
+        mapRow: (raw) => raw as unknown as FlipEventRow,
+        page: pageOf(query),
+      })
     },
 
     async get(id: string, ctx: ScopeContext): Promise<FlipEventRow> {

@@ -1,9 +1,11 @@
 import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   closeAssignmentSchema,
+  listAssignmentsQuerySchema,
   putAssignmentSchema,
   type AssignmentRow,
   type CloseAssignmentInput,
+  type ListAssignmentsQuery,
   type PutAssignmentInput,
   type PutAssignmentResult,
 } from '@tajwal/contracts'
@@ -26,7 +28,7 @@ export class AssignmentController {
   @RequirePermission('rostering.assignment.read')
   @Get()
   async list(
-    @Query() query: Record<string, string>,
+    @Query(zodBody(listAssignmentsQuerySchema)) query: ListAssignmentsQuery,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<AssignmentRow>> {
     const result = await createAssignmentService().list(requestScope(request), query)

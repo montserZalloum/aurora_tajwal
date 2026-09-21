@@ -11,7 +11,7 @@ import type {
   UpdateClosePolicyInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
 import { PAYROLL_QUERY_ROOT } from './payroll'
 import { ME_QUERY_KEY, type MeResponse } from './auth'
 
@@ -106,19 +106,19 @@ export function useSessionMe(): UseQueryResult<MeResponse, ApiError> {
 export function useClosePolicies(
   departmentId?: string,
   options?: { enabled?: boolean },
-): UseQueryResult<ClosePoliciesResponse, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ClosePoliciesResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (departmentId) search.set('department_id', departmentId)
-  const qs = search.toString()
-  return useQuery(
+  const query = qs({ department_id: departmentId }, page)
+  const result = useQuery<ClosePoliciesResponse, ApiError>(
     {
-      queryKey: KEYS.policies(departmentId),
-      queryFn: () => api.get<ClosePoliciesResponse>(qs ? `/close-policies?${qs}` : '/close-policies'),
+      queryKey: [...KEYS.policies(departmentId), page.page, page.limit],
+      queryFn: () => api.get<ClosePoliciesResponse>(`/close-policies${query}`),
       enabled: hasProvider && (options?.enabled ?? true),
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**

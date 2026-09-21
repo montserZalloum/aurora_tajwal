@@ -1043,7 +1043,7 @@ describe('A-13 · user scope rows carry the referenced catalogue name', () => {
     })
     const { users } = servicesAt()
 
-    const result = await users.list({}, user.id)
+    const result = await users.list({ page: 1, limit: 50 }, user.id)
     const row = result.rows.find((candidate) => candidate.id === user.id)
     expect(row).toBeDefined()
     expect(row?.scopes).toEqual(

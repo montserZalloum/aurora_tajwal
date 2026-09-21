@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { usePersons } from '../api/identity'
+import { OPTION_PAGE } from '../api/query-plumbing'
 import { cn } from '../lib/utils'
 import { Code } from './Num'
 
@@ -62,7 +63,7 @@ export function PersonPicker({
   const searching = q.length >= 2
   // `''` shows the first page (today's behaviour); one character asks the server nothing.
   const enabled = q.length === 0 || searching
-  const personsQuery = usePersons(searching ? { q } : {}, { enabled })
+  const personsQuery = usePersons(searching ? { ...OPTION_PAGE, q } : OPTION_PAGE, { enabled })
   const matches = useMemo(
     () => (enabled ? (personsQuery.data?.rows ?? []) : []),
     [enabled, personsQuery.data],
@@ -157,6 +158,10 @@ export function PersonPicker({
             </li>
           ))}
         </ul>
+      )}
+
+      {personsQuery.truncated && (
+        <span className="block text-[10px] text-amber-700 mt-0.5">القائمة مقتطعة — ضيّق البحث</span>
       )}
 
       {personsQuery.isError && (

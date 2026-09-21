@@ -5,6 +5,7 @@ import type {
 } from '@tajwal/contracts'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import type { SuspenseBalanceService } from './index.js'
 import {
   INSTRUCTION_READ_COLUMNS,
@@ -62,31 +63,38 @@ export function createSuspenseBalanceService(): SuspenseBalanceService {
         ctx,
         { legal_entity: 'pi.legal_entity_id' },
       )
-      const { rows } = await appPool().query(scopedQuery.text, scopedQuery.values)
-      const mapped = rows.map((row) => {
-        const record = row as Record<string, unknown>
-        const suspense =
-          record['sb_id'] === null || record['sb_id'] === undefined
-            ? null
-            : mapSuspenseRow({
-                id: record['sb_id'],
-                legal_entity_id: record['sb_legal_entity_id'],
-                person_id: record['sb_person_id'],
-                amount: record['sb_amount'],
-                opened_at: record['sb_opened_at'],
-                reason: record['sb_reason'],
-                source: record['sb_source'],
-                source_ref: record['sb_source_ref'],
-                cleared_at: record['sb_cleared_at'],
-                cleared_by: record['sb_cleared_by'],
-                cleared_to_ref: record['sb_cleared_to_ref'],
-                person_name_ar: record['sb_person_name_ar'],
-                master_job_number: record['sb_master_job_number'],
-                cleared_by_display_name: record['sb_cleared_by_display_name'],
-              })
-        return { instruction: mapInstructionRow(record), suspense_balance: suspense }
+      const result = await pagedList<HeldPaymentsResponse['rows'][number], Record<string, never>>(appPool(), {
+        select: 'held.*',
+        from: '(' + scopedQuery.text + ') AS held',
+        values: scopedQuery.values,
+        orderBy: ['id DESC'],
+        mapRow: (raw) => {
+          const record = raw as Record<string, unknown>
+          const suspense =
+            record['sb_id'] === null || record['sb_id'] === undefined
+              ? null
+              : mapSuspenseRow({
+                  id: record['sb_id'],
+                  legal_entity_id: record['sb_legal_entity_id'],
+                  person_id: record['sb_person_id'],
+                  amount: record['sb_amount'],
+                  opened_at: record['sb_opened_at'],
+                  reason: record['sb_reason'],
+                  source: record['sb_source'],
+                  source_ref: record['sb_source_ref'],
+                  cleared_at: record['sb_cleared_at'],
+                  cleared_by: record['sb_cleared_by'],
+                  cleared_to_ref: record['sb_cleared_to_ref'],
+                  person_name_ar: record['sb_person_name_ar'],
+                  master_job_number: record['sb_master_job_number'],
+                  cleared_by_display_name: record['sb_cleared_by_display_name'],
+                })
+          return { instruction: mapInstructionRow(record), suspense_balance: suspense }
+        },
+        mapTotals: () => ({}),
+        page: pageOf(query),
       })
-      return { rows: mapped, total_row_count: mapped.length }
+      return result
     },
 
     async list(ctx: ScopeContext, personId: string): Promise<SuspenseBalanceRow[]> {

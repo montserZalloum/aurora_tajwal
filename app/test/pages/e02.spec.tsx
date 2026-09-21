@@ -180,8 +180,8 @@ const atwilHiddenNationalId: PersonRow = {
 delete atwilHiddenNationalId.national_id
 
 /** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`). */
-function listOf<T>(rows: readonly T[]) {
-  return { rows, total_row_count: rows.length, totals: {} }
+function listOf<T>(rows: readonly T[], totals: Record<string, unknown> = {}) {
+  return { rows, total_row_count: rows.length, totals }
 }
 
 /**
@@ -251,8 +251,8 @@ const contractsForSupervisor: EmploymentContractRow[] = contractsForHr.map((row)
 }))
 
 /**
- * `GET /api/persons/{id}/identifiers` — a BARE ARRAY, not an envelope
- * (`PersonController.listIdentifiers` returns `PersonIdentifierRow[]`).
+ * `GET /api/persons/{id}/identifiers` — the paged list envelope
+ * (`PersonController.listIdentifiers` returns `{rows,total_row_count,totals}`).
  *
  * Three chains, one row each per period (case A1): the internal reference that mirrors
  * the master job number, a client badge scoped to a device serial, and a BioTime id
@@ -298,6 +298,8 @@ const identifiersForAtwil: PersonIdentifierRow[] = [
   },
 ]
 
+const identifiersResponse = listOf(identifiersForAtwil, { live_count: 2 })
+
 /** `GET /api/persons/{id}/disbursement` after `project()` — the bank channel, visible. */
 const disbursementForHr: DisbursementProfile = {
   id: PROFILE,
@@ -329,7 +331,7 @@ const disbursementForSupervisor: ProjectedDisbursement = {
   _masked: { iban: true },
 }
 
-/** `GET /api/persons/{id}/documents` — a bare array again, from `documents().list`. */
+/** `GET /api/persons/{id}/documents` — the paged ObjectStore list envelope. */
 const documentsForAtwil: PersonDocument[] = [
   {
     id: DOC_ID_SCAN,
@@ -360,6 +362,8 @@ const documentsForAtwil: PersonDocument[] = [
     archived_at: null,
   },
 ]
+
+const documentsResponse = listOf(documentsForAtwil)
 
 /** `permission.guard.ts`'s refusal, envelope and Arabic message verbatim. */
 const PERMISSION_DENIED = {
@@ -446,9 +450,9 @@ const DOCUMENTS = new RegExp(`^/api/persons/${ATWIL}/documents(\\?|$)`)
 function serveAsHr() {
   serve('GET', PERSON, { body: atwilForHr })
   serve('GET', CONTRACTS, { body: listOf(contractsForHr) })
-  serve('GET', IDENTIFIERS, { body: identifiersForAtwil })
+  serve('GET', IDENTIFIERS, { body: identifiersResponse })
   serve('GET', DISBURSEMENT, { body: disbursementForHr })
-  serve('GET', DOCUMENTS, { body: documentsForAtwil })
+  serve('GET', DOCUMENTS, { body: documentsResponse })
 }
 
 /** The same file as a site supervisor: the sensitive keys come back as `'•••'`. */

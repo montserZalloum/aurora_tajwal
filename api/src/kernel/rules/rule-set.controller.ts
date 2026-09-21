@@ -1,9 +1,16 @@
 import { Body, Controller, Get, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
-import type { RuleKind, ScopeLevel, Targeting } from '@tajwal/contracts'
+import {
+  ruleSetListQuerySchema,
+  type RuleKind,
+  type RuleSetListTotals,
+  type ScopeLevel,
+  type Targeting,
+} from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { pagedList, pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { requestScope } from '../../platform/http/session.guard.js'
+import { zodBody } from '../../platform/http/validation.pipe.js'
 import { today } from '../../platform/time.js'
 import { createContractCohortSource } from '../identity/index.js'
 import {
@@ -55,6 +62,7 @@ type RuleSetListRow = {
   activated_at: string | null
   completeness_report_id: string | null
   dry_run_report_id: string | null
+  created_at?: string
 }
 
 @Controller('rule-sets')
@@ -62,41 +70,41 @@ export class RuleSetController {
   @RequirePermission('rules.rule_set.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<RuleSetListRow>> {
-    const { limit, offset } = pageOf(query)
+    const parsed = zodBody(ruleSetListQuerySchema).transform(query, { type: 'query' })
     const conditions: string[] = []
     const values: unknown[] = []
-    const kind = stringParam(query, 'kind')
-    if (kind) {
-      values.push(kind)
-      conditions.push(`s.kind = $${values.length}`)
+    if (parsed.kind) {
+      values.push(parsed.kind)
+      conditions.push(`rs.kind = $${values.length}`)
     }
-    const status = stringParam(query, 'status')
-    if (status) {
-      values.push(status)
-      conditions.push(`s.status = $${values.length}`)
+    if (parsed.status) {
+      values.push(parsed.status)
+      conditions.push(`rs.status = $${values.length}`)
     }
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-
-    const [{ rows: countRows }, { rows }] = await Promise.all([
-      appPool().query<{ count: string }>(`SELECT count(*)::text AS count FROM rule_set s ${where}`, values),
-      appPool().query<RuleSetListRow>(
-        `SELECT s.id, s.legal_entity_id, s.name, s.kind, s.status, s.version, s.version_hash,
-                s.effective_from::text AS effective_from, s.effective_to::text AS effective_to,
-                s.forked_from_id, s.superseded_by, s.created_by,
-                created_by_user.display_name AS created_by_display_name,
-                s.activated_by, activated_by_user.display_name AS activated_by_display_name,
-                s.activated_at::text AS activated_at, s.completeness_report_id, s.dry_run_report_id
-           FROM rule_set s
-           LEFT JOIN user_account created_by_user ON created_by_user.id = s.created_by
-           LEFT JOIN user_account activated_by_user ON activated_by_user.id = s.activated_by
-          ${where}
-          ORDER BY s.created_at DESC, s.id
-          LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
-        [...values, limit, offset],
-      ),
-    ])
-
-    return { rows, total_row_count: Number(countRows[0]?.count ?? 0), totals: {} }
+    return pagedList<RuleSetListRow, RuleSetListTotals>(appPool(), {
+      select: `rs.id, rs.legal_entity_id, rs.name, rs.kind, rs.status, rs.version, rs.version_hash,
+        rs.effective_from::text AS effective_from, rs.effective_to::text AS effective_to,
+        rs.forked_from_id, rs.superseded_by, rs.created_by,
+        created_by_user.display_name AS created_by_display_name,
+        rs.activated_by, activated_by_user.display_name AS activated_by_display_name,
+        rs.activated_at::text AS activated_at, rs.completeness_report_id, rs.dry_run_report_id,
+        rs.created_at::text AS created_at`,
+      from: `rule_set rs
+        LEFT JOIN user_account created_by_user ON created_by_user.id = rs.created_by
+        LEFT JOIN user_account activated_by_user ON activated_by_user.id = rs.activated_by`,
+      where: conditions.length > 0 ? conditions.join(' AND ') : undefined,
+      values,
+      orderBy: ['created_at DESC', 'id ASC'],
+      aggregates: {
+        pending_count: "count(*) FILTER (WHERE status IN ('draft', 'dry_run_ready'))::int",
+      },
+      mapRow: (raw) => {
+        const { created_at: _createdAt, ...row } = raw
+        return row as RuleSetListRow
+      },
+      mapTotals: (raw) => ({ pending_count: Number(raw['pending_count'] ?? 0) }),
+      page: pageOf(parsed),
+    })
   }
 
   @RequirePermission('rules.rule_set.read')

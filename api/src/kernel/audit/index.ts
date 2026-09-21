@@ -7,6 +7,7 @@ import {
 import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 
 /**
  * kernel/audit — the audit spine, reason codes, and the override / exceptions-ledger
@@ -90,6 +91,8 @@ export interface AuditWriter {
     to?: string
     limit?: number
     offset?: number
+    /** HTTP callers pass the canonical page window; limit/offset remain for internal callers. */
+    page?: PageWindow
   }): Promise<{ rows: AuditEvent[]; total_row_count: number }>
 }
 
@@ -206,23 +209,23 @@ function buildAuditFilter(filter: {
   const values: unknown[] = []
   if (filter.entityType) {
     values.push(filter.entityType)
-    conditions.push(`entity_type = $${values.length}`)
+    conditions.push(`a.entity_type = $${values.length}`)
   }
   if (filter.entityId) {
     values.push(filter.entityId)
-    conditions.push(`entity_id = $${values.length}`)
+    conditions.push(`a.entity_id = $${values.length}`)
   }
   if (filter.actorId) {
     values.push(filter.actorId)
-    conditions.push(`actor_id = $${values.length}`)
+    conditions.push(`a.actor_id = $${values.length}`)
   }
   if (filter.from) {
     values.push(filter.from)
-    conditions.push(`at >= $${values.length}`)
+    conditions.push(`a.at >= $${values.length}`)
   }
   if (filter.to) {
     values.push(filter.to)
-    conditions.push(`at < $${values.length}`)
+    conditions.push(`a.at < $${values.length}`)
   }
   return { where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', values }
 }
@@ -344,31 +347,25 @@ export function createAuditWriter(): AuditWriter {
 
     async query(filter) {
       const { where, values } = buildAuditFilter(filter)
-      const limit = filter.limit ?? 50
-      const offset = filter.offset ?? 0
-      const pool = appPool()
-
-      // total_row_count is computed over the whole filtered set, not the page
-      // (CONVENTIONS §4 / INV-9) — a separate COUNT(*), run alongside the page.
-      const [{ rows: countRows }, { rows }] = await Promise.all([
-        pool.query<{ count: string }>(`SELECT COUNT(*)::text AS count FROM audit_event ${where}`, values),
-        pool.query<AuditRow>(
-          `SELECT a.id, a.at, a.actor_id, a.actor_role, a.realm, a.entity_type, a.entity_id, a.action,
-                  a.before, a.after, a.reason, a.reason_code_id, host(a.ip) AS ip, a.station, a.request_id,
-                  actor.display_name AS actor_display_name
-             FROM audit_event a
-             LEFT JOIN user_account actor ON actor.id = a.actor_id
-             ${where}
-            ORDER BY a.at DESC, a.id DESC
-            LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
-          [...values, limit, offset],
-        ),
-      ])
-
-      return {
-        rows: rows.map(mapAuditRow),
-        total_row_count: Number(countRows[0]?.count ?? 0),
+      const page = filter.page ?? {
+        page: 1,
+        limit: filter.limit ?? 50,
+        offset: filter.offset ?? 0,
       }
+      // The actor's display name rides along (the names programme); `buildAuditFilter`
+      // qualifies its columns as `a.` so nothing is ambiguous across the join.
+      const result = await pagedList<AuditEvent>(appPool(), {
+        select: 'a.id, a.at, a.actor_id, a.actor_role, a.realm, a.entity_type, a.entity_id, a.action, '
+          + 'a.before, a.after, a.reason, a.reason_code_id, host(a.ip) AS ip, a.station, a.request_id, '
+          + 'actor.display_name AS actor_display_name',
+        from: 'audit_event a LEFT JOIN user_account actor ON actor.id = a.actor_id',
+        where: where || undefined,
+        values,
+        orderBy: ['at DESC', 'id DESC'],
+        mapRow: (raw) => mapAuditRow(raw as unknown as AuditRow),
+        page,
+      })
+      return { rows: result.rows, total_row_count: result.total_row_count }
     },
   }
 }

@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -16,6 +17,7 @@ import type {
   CreateDepartmentInput,
   CreatePriceListInput,
   CreateSiteInput,
+  DepartmentListTotals,
   CreateWorkPackageInput,
   DepartmentRow,
   GradeRow,
@@ -23,6 +25,7 @@ import type {
   PriceListItemDiffRow,
   PriceListItemInput,
   PriceListItemRow,
+  PriceListItemListTotals,
   PriceListRow,
   SiteRow,
   UpdateClientInput,
@@ -31,11 +34,12 @@ import type {
   UpdatePriceListInput,
   UpdateWorkPackageInput,
   WorkPackageRow,
+  WorkPackageListTotals,
   WorkPackageStatus,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { combineRowsById, qs, useAmbientClient, useFanOut } from './query-plumbing'
-import type { ListResponse } from './query-plumbing'
+import { OPTION_PAGE, combineRowsById, qs, truncatedOf, useAmbientClient, useFanOut } from './query-plumbing'
+import type { ListResponse, PageParams } from './query-plumbing'
 
 /**
  * Hooks over `kernel/org` — clients, commercial contracts, sites, dated departments,
@@ -119,30 +123,46 @@ export type PriceListItemsDiff = {
   totals: { added: number; changed: number; removed: number; unchanged: number }
 }
 
-export type ClientListParams = { status?: ClientStatus | ''; q?: string; includeArchived?: boolean }
-export type WorkPackageListParams = { client?: string; contract?: string; status?: WorkPackageStatus | '' }
-export type DepartmentListParams = { asOf?: string; includeClosed?: boolean }
+export type ClientListParams = { page?: number; limit?: number; status?: ClientStatus | ''; q?: string; includeArchived?: boolean }
+export type WorkPackageListParams = {
+  page?: number
+  limit?: number
+  client?: string
+  contract?: string
+  status?: WorkPackageStatus | ''
+  q?: string
+}
+export type DepartmentListParams = {
+  page?: number
+  limit?: number
+  asOf?: string
+  includeClosed?: boolean
+}
+export type SiteListParams = { page?: number; limit?: number; client?: string }
+export type PriceListListParams = { page?: number; limit?: number }
+export type PriceListItemListParams = { page?: number; limit?: number }
 
 // ── query keys ───────────────────────────────────────────────────────────────
 
 const KEYS = {
   clients: (params?: ClientListParams) => ['org', 'clients', 'list', params ?? {}] as const,
   clientsAll: () => ['org', 'clients'] as const,
-  contracts: (clientId: string | undefined, asOf?: string) =>
-    ['org', 'clients', clientId, 'commercial-contracts', asOf ?? null] as const,
+  contracts: (clientId: string | undefined, asOf?: string, params?: { page?: number; limit?: number }) =>
+    ['org', 'clients', clientId, 'commercial-contracts', asOf ?? null, params ?? {}] as const,
   contractsOf: (clientId: string | undefined) => ['org', 'clients', clientId, 'commercial-contracts'] as const,
-  sites: (clientId: string | undefined) => ['org', 'sites', 'list', clientId ?? null] as const,
+  sites: (params: SiteListParams) => ['org', 'sites', 'list', params] as const,
   sitesAll: () => ['org', 'sites'] as const,
   departments: (siteId: string | undefined, params: DepartmentListParams) =>
-    ['org', 'sites', siteId, 'departments', params.asOf ?? null, params.includeClosed ?? false] as const,
+    ['org', 'sites', siteId, 'departments', params] as const,
   departmentsOf: (siteId: string | undefined) => ['org', 'sites', siteId, 'departments'] as const,
-  allDepartments: (params: DepartmentListParams) =>
-    ['org', 'departments', 'list', params.asOf ?? null, params.includeClosed ?? false] as const,
+  allDepartments: (params: DepartmentListParams) => ['org', 'departments', 'list', params] as const,
   workPackages: (params?: WorkPackageListParams) => ['org', 'work-packages', 'list', params ?? {}] as const,
   workPackagesAll: () => ['org', 'work-packages'] as const,
-  priceLists: (contractId: string | undefined) => ['org', 'price-lists', 'list', contractId] as const,
+  priceLists: (contractId: string | undefined, params?: PriceListListParams) =>
+    ['org', 'price-lists', 'list', contractId, params ?? {}] as const,
   priceListsAll: () => ['org', 'price-lists'] as const,
-  priceListItems: (listId: string | undefined) => ['org', 'price-lists', listId, 'items'] as const,
+  priceListItems: (listId: string | undefined, params?: PriceListItemListParams) =>
+    ['org', 'price-lists', listId, 'items', params ?? {}] as const,
   grades: (titleId: string | undefined) => ['org', 'job-titles', titleId, 'grades'] as const,
 }
 
@@ -156,17 +176,32 @@ const KEYS = {
  * mistranslation. Archived clients are EXCLUDED unless `includeArchived` is set — the
  * default list is what a picker may still offer; A-1's «إظهار المؤرشفة» is the opt-in.
  */
-export function useClients(params?: ClientListParams): UseQueryResult<ListResponse<ClientRow>, ApiError> {
+export function useClients(
+  params?: ClientListParams,
+): UseQueryResult<ListResponse<ClientRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ status: params?.status, q: params?.q, include_archived: params?.includeArchived })
-  return useQuery(
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const request = {
+    page: paged ? params?.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params?.limit ?? 50 : OPTION_PAGE.limit,
+    status: params?.status,
+    q: params?.q,
+    includeArchived: params?.includeArchived,
+  }
+  const query = qs({ status: request.status, q: request.q, include_archived: request.includeArchived }, request)
+  const result = useQuery(
     {
-      queryKey: KEYS.clients(params),
+      queryKey: KEYS.clients(request),
       queryFn: () => api.get<ListResponse<ClientRow>>(`/clients${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) } as UseQueryResult<
+    ListResponse<ClientRow>,
+    ApiError
+  > & { truncated: boolean }
 }
 
 /**
@@ -177,18 +212,28 @@ export function useClients(params?: ClientListParams): UseQueryResult<ListRespon
 export function useCommercialContracts(
   clientId: string | undefined,
   asOf?: string,
-): UseQueryResult<ListResponse<CommercialContractRow>, ApiError> {
+  params?: { page?: number; limit?: number },
+): UseQueryResult<ListResponse<CommercialContractRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ as_of: asOf })
-  return useQuery(
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const request = paged
+    ? { page: params?.page ?? 1, limit: params?.limit ?? 50 }
+    : OPTION_PAGE
+  const query = qs({ as_of: asOf }, request)
+  const result = useQuery(
     {
-      queryKey: KEYS.contracts(clientId, asOf),
+      queryKey: KEYS.contracts(clientId, asOf, request),
       queryFn: () =>
         api.get<ListResponse<CommercialContractRow>>(`/clients/${clientId}/commercial-contracts${query}`),
       enabled: hasProvider && !!clientId,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) } as UseQueryResult<
+    ListResponse<CommercialContractRow>,
+    ApiError
+  > & { truncated: boolean }
 }
 
 /**
@@ -201,11 +246,12 @@ export function useCommercialContracts(
 export function useCommercialContractsOfClients(clientIds: string[]): {
   byId: Map<string, CommercialContractRow>
   isPending: boolean
+  truncated: boolean
 } {
   return useFanOut(clientIds, {
     key: (clientId) => KEYS.contracts(clientId),
-    fetch: (clientId) =>
-      api.get<ListResponse<CommercialContractRow>>(`/clients/${clientId}/commercial-contracts`),
+    fetch: (clientId, page) =>
+      api.get<ListResponse<CommercialContractRow>>(`/clients/${clientId}/commercial-contracts${qs({}, page)}`),
     combine: combineRowsById,
   })
 }
@@ -219,10 +265,11 @@ export function useCommercialContractsOfClients(clientIds: string[]): {
 export function useDepartmentsOfSites(siteIds: string[]): {
   byId: Map<string, DepartmentRow>
   isPending: boolean
+  truncated: boolean
 } {
   return useFanOut(siteIds, {
     key: (siteId) => KEYS.departments(siteId, {}),
-    fetch: (siteId) => api.get<ListResponse<DepartmentRow>>(`/sites/${siteId}/departments`),
+    fetch: (siteId, page) => api.get<ListResponse<DepartmentRow>>(`/sites/${siteId}/departments${qs({}, page)}`),
     combine: combineRowsById,
   })
 }
@@ -363,17 +410,33 @@ export function useCreateContractSuccessor(): UseMutationResult<
 
 // ── sites and departments (A-2) ──────────────────────────────────────────────
 
-export function useSites(clientId?: string): UseQueryResult<ListResponse<SiteRow>, ApiError> {
+export function useSites(
+  clientIdOrParams?: string | SiteListParams | PageParams,
+  legacyParams?: SiteListParams | PageParams,
+): UseQueryResult<ListResponse<SiteRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ client: clientId })
-  return useQuery(
+  const rawParams = typeof clientIdOrParams === 'string'
+    ? legacyParams
+    : clientIdOrParams ?? legacyParams
+  const params = (rawParams ?? {}) as SiteListParams
+  const clientId = typeof clientIdOrParams === 'string' ? clientIdOrParams : params.client
+  const hasPageWindow = params.page !== undefined || params.limit !== undefined
+  const request = {
+    page: hasPageWindow ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: hasPageWindow ? params.limit ?? 50 : OPTION_PAGE.limit,
+    client: clientId,
+  }
+  const query = qs({ client: request.client }, request)
+  const result = useQuery<ListResponse<SiteRow>, ApiError>(
     {
-      queryKey: KEYS.sites(clientId),
+      queryKey: KEYS.sites(request),
       queryFn: () => api.get<ListResponse<SiteRow>>(`/sites${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -389,17 +452,37 @@ export function useSites(clientId?: string): UseQueryResult<ListResponse<SiteRow
 export function useDepartments(
   siteId: string | undefined,
   params: DepartmentListParams = {},
-): UseQueryResult<ListResponse<DepartmentRow>, ApiError> {
+  page?: PageParams,
+): UseQueryResult<ListResponse<DepartmentRow, DepartmentListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ as_of: params.asOf, include_closed: params.includeClosed ? 'true' : undefined })
-  return useQuery(
+  const requestPage: PageParams = page ?? (
+    params.page !== undefined || params.limit !== undefined
+      ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+      : OPTION_PAGE
+  )
+  const request = {
+    page: requestPage.page,
+    limit: requestPage.limit,
+    asOf: params.asOf,
+    includeClosed: params.includeClosed,
+  }
+  const query = qs(
     {
-      queryKey: KEYS.departments(siteId, params),
-      queryFn: () => api.get<ListResponse<DepartmentRow>>(`/sites/${siteId}/departments${query}`),
+      as_of: request.asOf,
+      include_closed: request.includeClosed ? 'true' : undefined,
+    },
+    requestPage,
+  )
+  const result = useQuery<ListResponse<DepartmentRow, DepartmentListTotals>, ApiError>(
+    {
+      queryKey: KEYS.departments(siteId, request),
+      queryFn: () => api.get<ListResponse<DepartmentRow, DepartmentListTotals>>(`/sites/${siteId}/departments${query}`),
       enabled: hasProvider && !!siteId,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -410,17 +493,35 @@ export function useDepartments(
  */
 export function useAllDepartments(
   params: DepartmentListParams = {},
-): UseQueryResult<ListResponse<DepartmentRow>, ApiError> {
+): UseQueryResult<ListResponse<DepartmentRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ as_of: params.asOf, include_closed: params.includeClosed ? 'true' : undefined })
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const request = {
+    page: paged ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params.limit ?? 50 : OPTION_PAGE.limit,
+    asOf: params.asOf,
+    includeClosed: params.includeClosed,
+  }
+  const query = qs(
     {
-      queryKey: KEYS.allDepartments(params),
+      as_of: request.asOf,
+      include_closed: request.includeClosed ? 'true' : undefined,
+    },
+    request,
+  )
+  const result = useQuery(
+    {
+      queryKey: KEYS.allDepartments(request),
       queryFn: () => api.get<ListResponse<DepartmentRow>>(`/departments${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) } as UseQueryResult<
+    ListResponse<DepartmentRow>,
+    ApiError
+  > & { truncated: boolean }
 }
 
 /** `POST /sites` — the list is the source of truth, so it is re-read, never spliced. */
@@ -502,20 +603,34 @@ export function useCloseDepartment(): UseMutationResult<
 
 // ── work packages (A-3) ──────────────────────────────────────────────────────
 
-/** `GET /work-packages?client=&contract=&status=` — the endpoint's own filters (FR-BIL-9). */
+/** `GET /work-packages?page=&limit=&client=&contract=&status=&q=` — the endpoint's own filters (FR-BIL-9). */
 export function useWorkPackages(
   params?: WorkPackageListParams,
-): UseQueryResult<ListResponse<WorkPackageRow>, ApiError> {
+): UseQueryResult<ListResponse<WorkPackageRow, WorkPackageListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ client: params?.client, contract: params?.contract, status: params?.status })
-  return useQuery(
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const request = {
+    page: paged ? params?.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params?.limit ?? 50 : OPTION_PAGE.limit,
+    client: params?.client,
+    contract: params?.contract,
+    status: params?.status,
+    q: params?.q,
+  }
+  const query = qs(
+    { client: request.client, contract: request.contract, status: request.status, q: request.q },
+    { page: request.page, limit: request.limit },
+  )
+  const result = useQuery<ListResponse<WorkPackageRow, WorkPackageListTotals>, ApiError>(
     {
-      queryKey: KEYS.workPackages(params),
-      queryFn: () => api.get<ListResponse<WorkPackageRow>>(`/work-packages${query}`),
+      queryKey: KEYS.workPackages(request),
+      queryFn: () => api.get<ListResponse<WorkPackageRow, WorkPackageListTotals>>(`/work-packages${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -569,16 +684,28 @@ export function useUpdateWorkPackage(): UseMutationResult<
  * not a screen A-4 has, and a bare call is answered 422 by `PriceListController.list`
  * rather than silently crossing client boundaries.
  */
-export function usePriceLists(contractId: string | undefined): UseQueryResult<ListResponse<PriceListRow>, ApiError> {
+export function usePriceLists(
+  contractId: string | undefined,
+  params?: PriceListListParams,
+): UseQueryResult<ListResponse<PriceListRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const request = paged
+    ? { page: params?.page ?? 1, limit: params?.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<ListResponse<PriceListRow>, ApiError>(
     {
-      queryKey: KEYS.priceLists(contractId),
-      queryFn: () => api.get<ListResponse<PriceListRow>>(`/price-lists?contract=${encodeURIComponent(contractId ?? '')}`),
+      queryKey: KEYS.priceLists(contractId, request),
+      queryFn: () =>
+        api.get<ListResponse<PriceListRow>>(
+          `/price-lists${qs({ contract: contractId }, request)}`,
+        ),
       enabled: hasProvider && !!contractId,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -593,11 +720,12 @@ export function usePriceListsOfContracts(contractIds: string[]): {
   rows: PriceListRow[]
   isPending: boolean
   error: ApiError | null
+  truncated: boolean
 } {
   return useFanOut(contractIds, {
     key: (contractId) => KEYS.priceLists(contractId),
-    fetch: (contractId) =>
-      api.get<ListResponse<PriceListRow>>(`/price-lists?contract=${encodeURIComponent(contractId)}`),
+    fetch: (contractId, page) =>
+      api.get<ListResponse<PriceListRow>>(`/price-lists${qs({ contract: contractId }, page)}`),
     combine: (results) => ({
       rows: results.flatMap((result) => result.data?.rows ?? []),
       isPending: results.some((result) => result.isPending),
@@ -609,16 +737,26 @@ export function usePriceListsOfContracts(contractIds: string[]): {
 
 export function usePriceListItems(
   listId: string | undefined,
-): UseQueryResult<ListResponse<PriceListItemRow>, ApiError> {
+  params?: PriceListItemListParams,
+): UseQueryResult<ListResponse<PriceListItemRow, PriceListItemListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const request = paged
+    ? { page: params?.page ?? 1, limit: params?.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<ListResponse<PriceListItemRow, PriceListItemListTotals>, ApiError>(
     {
-      queryKey: KEYS.priceListItems(listId),
-      queryFn: () => api.get<ListResponse<PriceListItemRow>>(`/price-lists/${listId}/items`),
+      queryKey: KEYS.priceListItems(listId, request),
+      queryFn: () =>
+        api.get<ListResponse<PriceListItemRow, PriceListItemListTotals>>(
+          `/price-lists/${listId}/items${qs({}, request)}`,
+        ),
       enabled: hasProvider && !!listId,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -740,10 +878,11 @@ export function useClonePriceList(): UseMutationResult<
 export function useGradesOfTitles(titleIds: string[]): {
   byId: Map<string, GradeRow>
   isPending: boolean
+  truncated: boolean
 } {
   return useFanOut(titleIds, {
     key: (titleId) => KEYS.grades(titleId),
-    fetch: (titleId) => api.get<ListResponse<GradeRow>>(`/job-titles/${titleId}/grades`),
+    fetch: (titleId, page) => api.get<ListResponse<GradeRow>>(`/job-titles/${titleId}/grades${qs({}, page)}`),
     combine: combineRowsById,
   })
 }

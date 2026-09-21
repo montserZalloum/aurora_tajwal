@@ -1,9 +1,10 @@
 import { ulid } from 'ulid'
-import { Money, NoRuleResolves } from '@tajwal/contracts'
+import { NoRuleResolves } from '@tajwal/contracts'
 import type {
   FreezePayrollRunResponse,
   PayrollRunPayslipsQuery,
   PayrollRunPayslipsResponse,
+  PayslipListTotals,
   PayrollRunResponse,
   PayrollRunsQuery,
   PayrollRunsResponse,
@@ -13,6 +14,7 @@ import type {
 } from '@tajwal/contracts'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { withTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { PeriodClosed } from '../index.js'
@@ -294,7 +296,7 @@ export function createPayrollRunService() {
       }
       // `scoped()` APPENDS its predicate to the text, so no ORDER BY may precede it (the
       // P5-T28 finding: `… ORDER BY sequence AND legal_entity_id IN (…)` is a 42804); the
-      // order is applied in memory.
+      // outer paged query applies the deterministic sequence/id order.
       const base = `SELECT ${PAYROLL_RUN_READ_COLUMNS}
                       FROM payroll_run r
                       LEFT JOIN accounting_period ap ON ap.id = r.accounting_period_id
@@ -308,11 +310,16 @@ export function createPayrollRunService() {
         ctx,
         { legal_entity: 'r.legal_entity_id' },
       )
-      const { rows } = await appPool().query(scopedQuery.text, scopedQuery.values)
-      const mapped = rows
-        .map((row) => mapRunRow(row))
-        .toSorted((a, b) => a.sequence - b.sequence || a.id.localeCompare(b.id))
-      return { rows: mapped, total_row_count: mapped.length }
+      const result = await pagedList<PayrollRunsResponse['rows'][number], Record<string, never>>(appPool(), {
+        select: 'runs.*',
+        from: '(' + scopedQuery.text + ') AS runs',
+        values: scopedQuery.values,
+        orderBy: ['sequence ASC', 'id ASC'],
+        mapRow: (raw) => mapRunRow(raw),
+        mapTotals: () => ({}),
+        page: pageOf(query),
+      })
+      return result
     },
 
     async payslips(
@@ -341,16 +348,28 @@ export function createPayrollRunService() {
       const scopedQuery = scoped({ text, values: [runId] }, ctx, {
         legal_entity: 'p.legal_entity_id',
       })
-      const { rows } = await appPool().query(scopedQuery.text, scopedQuery.values)
-      const slips = rows
-        .map((row) => mapPayslipRow(row))
-        .toSorted((a, b) => a.person_id.localeCompare(b.person_id) || a.id.localeCompare(b.id))
-      const totals = {
-        gross: Money.sum(slips.map((slip) => Money.of(slip.gross, 4)), 4).toString(),
-        deductions: Money.sum(slips.map((slip) => Money.of(slip.deductions, 4)), 4).toString(),
-        net: Money.sum(slips.map((slip) => Money.of(slip.net, 4)), 4).toString(),
-      }
-      return { rows: slips, total_row_count: slips.length, totals }
+      const result = await pagedList<PayrollRunPayslipsResponse['rows'][number], PayslipListTotals>(
+        appPool(),
+        {
+          select: 'payslips.*',
+          from: '(' + scopedQuery.text + ') AS payslips',
+          values: scopedQuery.values,
+          orderBy: ['person_id ASC', 'id ASC'],
+          aggregates: {
+            gross: "to_char(COALESCE(sum(gross::numeric), 0)::numeric(18,4), 'FM99999999999990.0000')",
+            deductions: "to_char(COALESCE(sum(deductions::numeric), 0)::numeric(18,4), 'FM99999999999990.0000')",
+            net: "to_char(COALESCE(sum(net::numeric), 0)::numeric(18,4), 'FM99999999999990.0000')",
+          },
+          mapRow: (raw) => mapPayslipRow(raw),
+          mapTotals: (raw) => ({
+            gross: String(raw.gross ?? '0.0000'),
+            deductions: String(raw.deductions ?? '0.0000'),
+            net: String(raw.net ?? '0.0000'),
+          }),
+          page: pageOf(query),
+        },
+      )
+      return result
     },
 
     async freeze(runId: string, ctx: WriteContext): Promise<FreezePayrollRunResponse> {

@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { Users, Search, AlertTriangle, ArrowLeft, Info, Layers } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, type Col } from '../../ui/DataTable'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -16,6 +17,8 @@ import {
 } from '../../api/identity'
 import { messageOf } from '../../lib/api-errors'
 import { SCREENS, type ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
+import { OPTION_PAGE } from '../../api/query-plumbing'
 
 /**
  * E-1 «سجل الموظفين» — wired to `GET /api/persons` (spec §5).
@@ -62,6 +65,7 @@ const SEARCH_DEBOUNCE_MS = 300
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const nav = useNavigate()
   const searchRef = useRef<HTMLInputElement>(null)
+  const { page, limit, setPage, resetPage } = usePage()
 
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
@@ -73,9 +77,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [lookupNumber, setLookupNumber] = useState<string>()
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), SEARCH_DEBOUNCE_MS)
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query.trim())
+      resetPage()
+    }, SEARCH_DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
-  }, [query])
+  }, [query, resetPage])
 
   const filters = useMemo(
     () => ({
@@ -88,9 +95,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     [debouncedQuery, siteFilter, attFilter, statusFilter, tagFilter],
   )
 
-  const register = usePersons(filters)
+  const register = usePersons({ ...filters, page, limit })
   const sites = useSiteCatalogue()
-  const tags = useTags()
+  const tags = useTags(OPTION_PAGE)
   const lookup = usePersonByJobNumber(lookupNumber)
   const tagNames = useMemo(
     () => new Map((tags.data?.rows ?? []).map((tag) => [tag.code, tag.name_ar])),
@@ -229,7 +236,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
 
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
+            <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }}>
               <option value="all">كل المواقع</option>
               {(sites.data?.rows ?? []).map((s) => (
                 <option key={s.id} value={s.id}>{s.name_ar}</option>
@@ -238,21 +245,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Control>
 
           <Control label="نوع الدوام">
-            <ControlSelect value={attFilter} onChange={(e) => setAttFilter(e.target.value)}>
+            <ControlSelect value={attFilter} onChange={(e) => { setAttFilter(e.target.value); resetPage() }}>
               <option value="all">الكل</option>
               {ATT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </ControlSelect>
           </Control>
 
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <ControlSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); resetPage() }}>
               <option value="all">الكل</option>
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{PERSON_STATUS_AR[s]}</option>)}
             </ControlSelect>
           </Control>
 
           <Control label="التاغ">
-            <ControlSelect value={tagFilter} onChange={(e) => setTagFilter(e.target.value)}>
+            <ControlSelect value={tagFilter} onChange={(e) => { setTagFilter(e.target.value); resetPage() }}>
               <option value="all">كل التاغات</option>
               {(tags.data?.rows ?? []).map((t) => <option key={t.id} value={t.code}>{t.name_ar}</option>)}
             </ControlSelect>
@@ -261,6 +268,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <span className="mr-auto text-[11px] text-slate-500">
             <Num value={rows.length} kind="int" className="font-bold text-slate-800" /> من{' '}
             <Num value={totalRowCount} kind="int" className="font-bold text-slate-800" /> موظف
+          </span>
+          <span className="flex items-center gap-2">
+            <RowCount n={totalRowCount} label="موظف" />
+            <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
           </span>
         </>
       }
@@ -321,8 +332,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           selectedKey={openId ?? undefined}
           rowTone={(p) => (p.merged ? 'muted' : p.status === 'suspended' ? 'warn' : undefined)}
           empty={searchPending || register.isPending ? 'جارٍ التحميل…' : 'لا توجد بيانات'}
-          footer
-          countLabel="موظف"
+          totals={register.data?.totals}
+          totalRowCount={totalRowCount}
           className="max-h-[68vh]"
         />
       </Card>

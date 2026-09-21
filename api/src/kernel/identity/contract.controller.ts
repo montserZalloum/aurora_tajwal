@@ -13,6 +13,8 @@ import {
   closeContractSchema,
   createContractSchema,
   setPrimaryContractSchema,
+  contractListQuerySchema,
+  personContractListQuerySchema,
   type AmendContractInput,
   type CloseContractInput,
   type CreateContractInput,
@@ -20,7 +22,7 @@ import {
   type SetPrimaryContractInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import { pageOf, stringParam, type ListResponse } from '../../platform/http/pagination.js'
+import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
@@ -70,14 +72,13 @@ export class PersonContractController {
     @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<EmploymentContractRow>> {
-    const rows = await createContractService().forPerson(
+    const parsed = zodBody(personContractListQuerySchema).transform(query, { type: 'query' })
+    return createContractService().forPersonPage(
       personId,
-      stringParam(query, 'as_of'),
+      parsed.as_of,
       requestScope(request),
+      pageOf(parsed),
     )
-    // CONVENTIONS §4: every list carries `{ rows, total_row_count, totals }` — the count
-    // over the whole filtered set, which for one man's file is the whole of it.
-    return { rows, total_row_count: rows.length, totals: {} }
   }
 
   /**
@@ -168,14 +169,14 @@ export class SiteContractController {
     @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<EmploymentContractRow>> {
-    const { limit, offset } = pageOf(query)
+    const parsed = zodBody(contractListQuerySchema).transform(query, { type: 'query' })
     const result = await createContractService().list(
       {
         site_id: siteId,
         department_id: departmentId,
-        as_of: stringParam(query, 'as_of'),
-        limit,
-        offset,
+        as_of: parsed.as_of,
+        limit: parsed.limit,
+        offset: (parsed.page - 1) * parsed.limit,
       },
       requestScope(request),
     )

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dateString, id } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import type { AttendanceType, SecondsObject } from '../common.js'
 import { adjustRecordSchema, manualEntrySchema } from './record.js'
 import type { GridTotals, SuggestedFillRow } from './grid.js'
@@ -673,13 +674,8 @@ export const syncStatusQuerySchema = z.strictObject({
   /** Only receipts at or after this instant — the tablet asks for what it missed rather
    *  than re-downloading a table that never deletes. */
   since: instantString.optional(),
-  /** PD-300 (extending PD-294): a URL carries only strings and `zodBody` does no coercion,
-   *  so the int coerces HERE, the same `z.preprocess` `covers_days` above uses — added by
-   *  P3-T27 before the route was registered. */
-  limit: z.preprocess(
-    (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v),
-    z.int().min(1).max(500).default(100),
-  ),
+  /** The status list follows the canonical page size and 1-based page contract. */
+  ...pageQuerySchema.shape,
 })
 export type SyncStatusQuery = z.infer<typeof syncStatusQuerySchema>
 
@@ -752,6 +748,7 @@ export const listDailySheetsQuerySchema = z
     from_date: dateString.optional(),
     to_date: dateString.optional(),
     status: dailySheetStatus.optional(),
+    ...pageQuerySchema.shape,
   })
   .superRefine((query, ctx) => {
     // The same discipline `adjustRecordSchema` applies to `to_seconds` versus `in_at`/

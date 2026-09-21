@@ -1,5 +1,6 @@
 import type { DocumentKind, OcrSuggestions, PersonDocument } from '@tajwal/contracts'
 import type { Tx } from '../../../platform/db/tx.js'
+import { pagedList } from '../../../platform/http/pagination.js'
 import type { Queryable } from '../person.repository.js'
 
 /**
@@ -103,23 +104,20 @@ export async function readDocumentRowOrThrow(
   return row
 }
 
-/**
- * Every document on the man's file, newest first — ARCHIVED ONES INCLUDED. INV-10: a
- * passport scan that was replaced is still the evidence the identity was accepted on, and
- * E-2 shows it struck through rather than pretending it never existed.
- */
-export async function listDocumentRows(
+export async function listDocumentRowsPage(
   queryable: Queryable,
   personId: string,
-): Promise<PersonDocumentDbRow[]> {
-  const { rows } = await queryable.query<PersonDocumentDbRow>(
-    `SELECT ${DOCUMENT_COLUMNS}
-       FROM person_document pd
-      WHERE pd.person_id = $1
-      ORDER BY pd.uploaded_at DESC, pd.id DESC`,
-    [personId],
-  )
-  return rows
+  page: { page: number; limit: number; offset: number },
+): Promise<{ rows: PersonDocumentDbRow[]; total_row_count: number }> {
+  const response = await pagedList<PersonDocumentDbRow>(queryable, {
+    select: DOCUMENT_COLUMNS,
+    from: 'person_document pd',
+    where: 'pd.person_id = $1',
+    values: [personId],
+    orderBy: ['uploaded_at DESC', 'id DESC'],
+    page,
+  })
+  return { rows: response.rows, total_row_count: response.total_row_count }
 }
 
 export async function setDocumentOcrFields(

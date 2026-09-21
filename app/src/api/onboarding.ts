@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -29,8 +30,9 @@ import type {
   UpdateOnboardingInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 
 /**
  * Hooks over `kernel/identity/onboarding` — E-7 «التسجيل الميداني» and E-8 «كشف
@@ -106,7 +108,8 @@ export type OnboardingApproval = {
 // ── query keys ────────────────────────────────────────────────────────────
 
 const KEYS = {
-  drafts: (status?: OnboardingStatus) => ['onboarding', 'list', status ?? 'all'] as const,
+  drafts: (status: OnboardingStatus | undefined, page: PageParams) =>
+    ['onboarding', 'list', status ?? 'all', page.page, page.limit] as const,
   draft: (id: string | undefined) => ['onboarding', 'detail', id] as const,
   batch: (id: string | undefined) => ['mobilization', 'batch', id] as const,
   sites: () => ['sites', 'list'] as const,
@@ -117,16 +120,19 @@ const KEYS = {
 /** `GET /onboarding?status=` — HR's review queue. `total_row_count` spans the set (INV-9). */
 export function useOnboardingDrafts(
   status?: OnboardingStatus,
-): UseQueryResult<ListResponse<OnboardingDraft>, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<OnboardingDraft>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<OnboardingDraft>, ApiError>(
     {
-      queryKey: KEYS.drafts(status),
-      queryFn: () => api.get<ListResponse<OnboardingDraft>>(status ? `/onboarding?status=${status}` : '/onboarding'),
+      queryKey: KEYS.drafts(status, page),
+      queryFn: () => api.get<ListResponse<OnboardingDraft>>(`/onboarding${qs({ status }, page)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /** `GET /onboarding/{id}` — the draft row. */
@@ -164,16 +170,17 @@ export function useMobilizationBatch(
 }
 
 /** `GET /sites` — the one assignment `createOnboardingSchema` carries (P1-T12's endpoint). */
-export function useSites(): UseQueryResult<ListResponse<SiteRow>, ApiError> {
+export function useSites(): UseQueryResult<ListResponse<SiteRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const query = useQuery<ListResponse<SiteRow>, ApiError>(
     {
       queryKey: KEYS.sites(),
-      queryFn: () => api.get<ListResponse<SiteRow>>('/sites'),
+      queryFn: () => api.get<ListResponse<SiteRow>>(`/sites${qs({}, OPTION_PAGE)}`),
       enabled: hasProvider,
     },
     client,
   )
+  return { ...query, truncated: truncatedOf(query.data) }
 }
 
 // ── E-7 mutations ─────────────────────────────────────────────────────────

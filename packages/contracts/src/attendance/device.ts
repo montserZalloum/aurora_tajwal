@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { code, id, nameAr, periodString, reasonText } from '../common.js'
+import type { DeviceHealthListTotals } from '../list-totals.js'
+import { pageQuerySchema } from '../pagination.js'
 import type { SecondsObject } from '../common.js'
 import { badgeSource, deviceConnection, instantString } from './enums.js'
 import type {
@@ -183,6 +185,7 @@ export const listDevicesQuerySchema = z.strictObject({
     (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
     z.boolean().default(false),
   ),
+  ...pageQuerySchema.shape,
 })
 export type ListDevicesQuery = z.infer<typeof listDevicesQuerySchema>
 
@@ -321,6 +324,10 @@ export type DeviceSilence =
 
 export const deviceHealthQuerySchema = z.strictObject({
   site: id.optional(),
+  /** T-12's derived status bucket; site and status are server-side filters. */
+  status: z
+    .enum(['healthy', 'warning', 'silent', 'breaching', 'awaiting_credentials', 'never_succeeded', 'not_polled'])
+    .optional(),
   /** T-12's default view is everything; this is the «show me what is wrong» filter. */
   /** PD-242's preprocess, applied here too (PD-253): Express hands query params as STRINGS, so a bare
    *  `z.boolean()` 422s `?breaching_only=true` and the route's only filter is unreachable over HTTP. */
@@ -328,6 +335,7 @@ export const deviceHealthQuerySchema = z.strictObject({
     (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
     z.boolean().default(false),
   ),
+  ...pageQuerySchema.shape,
 })
 export type DeviceHealthQuery = z.infer<typeof deviceHealthQuerySchema>
 
@@ -390,14 +398,7 @@ export type DeviceHealthResponse = {
   rows: readonly DeviceHealthRow[]
   total_row_count: number
   /** INV-9: over every device in scope, so the header count cannot shrink as the list pages. */
-  totals: {
-    breaching: number
-    never_succeeded: number
-    awaiting_credentials: number
-    not_polled: number
-    open_alerts: number
-    punches_last_24h: number
-  }
+  totals: DeviceHealthListTotals
 }
 
 /* ------------------------------------------------------- alert rules and alerts */

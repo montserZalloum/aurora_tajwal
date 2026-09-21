@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Grid3x3, GitMerge, AlertTriangle, Filter, UserRound } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -13,6 +14,7 @@ import { useMarkPatternDuplicate, usePatternDuplicates, usePatterns } from '../.
 import type { DuplicateCandidate, PatternRow } from '../../api/rostering'
 import { useSites } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * R-3 «سجل الأنماط» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec §4, §5,
@@ -28,12 +30,13 @@ import type { ScreenDef } from '../../nav/screens'
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [period, setPeriod] = useState('')
   const [siteFilter, setSiteFilter] = useState('')
+  const { page, limit, setPage, resetPage } = usePage()
 
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
   const siteNameOf = (id: string) => sites.find((s) => s.id === id)?.name_ar ?? '—'
 
-  const patternsQuery = usePatterns({ period, site: siteFilter || undefined })
+  const patternsQuery = usePatterns({ period, site: siteFilter || undefined, page, limit })
   const patterns = patternsQuery.data?.rows ?? []
   const patternOf = (id: string) => patterns.find((p) => p.id === id)
 
@@ -44,9 +47,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const patternNameOf = (id: string, projected?: string | null) =>
     projected ?? patternOf(id)?.name_ar ?? '—'
 
-  const generatedCount = patterns.filter((p) => !p.authored).length
-  const personalCount = patterns.filter((p) => p.person_id !== null).length
-  const totalHours = useMemo(() => patterns.reduce((s, p) => s + p.period_seconds, 0) / 3600, [patterns])
+  const generatedCount = patternsQuery.data?.totals.generated_count ?? 0
+  const personalCount = patternsQuery.data?.totals.personal_count ?? 0
+  const totalHours = (patternsQuery.data?.totals.period_seconds_total ?? 0) / 3600
+  const duplicateCount = duplicatesQuery.data?.total_row_count ?? 0
 
   // ── mark a duplicate — a note a human leaves, nothing is merged (FR-ROS-9) ──
   const [markTarget, setMarkTarget] = useState<DuplicateCandidate | null>(null)
@@ -118,12 +122,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <input
               type="month"
               value={period}
-              onChange={(e) => setPeriod(e.target.value)}
+              onChange={(e) => { resetPage(); setPeriod(e.target.value) }}
               className="num text-[11px] font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 cursor-pointer"
             />
           </Control>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)}>
+            <ControlSelect value={siteFilter} onChange={(e) => { resetPage(); setSiteFilter(e.target.value) }}>
               <option value="">كل المواقع</option>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
@@ -133,15 +137,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
     >
       <div className="grid grid-cols-4 gap-3 shrink-0">
-        <KpiCard label="عدد الأنماط" value={<Num value={patternsQuery.data?.total_row_count ?? 0} kind="int" />} icon={<Grid3x3 className="w-4 h-4" />} tone="blue" context={<span><Num value={generatedCount} kind="int" /> مولَّد · <Num value={patterns.length - generatedCount} kind="int" /> مؤلَّف</span>} />
-        <KpiCard label="إجمالي ساعات الفترة" value={<Num value={totalHours} kind="hours" />} icon={<Grid3x3 className="w-4 h-4" />} tone="cyan" context="عبر الأنماط المعروضة" />
-        <KpiCard label="أزواج تكرار مكتشفة" value={<Num value={duplicatesQuery.data?.total_row_count ?? 0} kind="int" tone={duplicates.length ? 'bad' : 'good'} />} icon={<GitMerge className="w-4 h-4" />} tone={duplicates.length ? 'amber' : 'slate'} context="FR-ROS-9" />
+        <KpiCard label="عدد الأنماط" value={<Num value={patternsQuery.data?.total_row_count ?? 0} kind="int" />} icon={<Grid3x3 className="w-4 h-4" />} tone="blue" context={<span><Num value={generatedCount} kind="int" /> مولَّد · <Num value={patternsQuery.data?.totals.personal_count ?? 0} kind="int" /> شخصي</span>} />
+        <KpiCard label="إجمالي ساعات الفترة" value={<Num value={totalHours} kind="hours" />} icon={<Grid3x3 className="w-4 h-4" />} tone="cyan" context="على كامل الفترة" />
+        <KpiCard label="أزواج تكرار مكتشفة" value={<Num value={duplicateCount} kind="int" tone={duplicateCount ? 'bad' : 'good'} />} icon={<GitMerge className="w-4 h-4" />} tone={duplicateCount ? 'amber' : 'slate'} context="FR-ROS-9" />
         <KpiCard label="أنماط شخصية" value={<Num value={personalCount} kind="int" />} icon={<UserRound className="w-4 h-4" />} tone="purple" context="مُسنَدة لشخص واحد (B4)" />
       </div>
 
       <Card
         title="سجل الأنماط" icon={<Grid3x3 className="w-3.5 h-3.5" />} refId="BR-14" dense bodyClass="flex-1 min-h-0 overflow-auto"
         className="min-h-[280px] flex-1"
+        footer={patternsQuery.data && (
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={patternsQuery.data.total_row_count} label="نمط" />
+            <Pager page={page} limit={limit} totalRowCount={patternsQuery.data.total_row_count} onPage={setPage} />
+          </div>
+        )}
       >
         {patternsQuery.isError ? (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل الأنماط" className="m-3">
@@ -152,6 +162,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             cols={cols}
             rows={patterns}
             rowKey={(p) => p.id}
+            totals={patternsQuery.data?.totals}
+            totalRowCount={patternsQuery.data?.total_row_count}
             footer
             countLabel="نمط"
             empty={period ? 'لا توجد أنماط لهذه الفترة' : 'اختر الفترة لعرض الأنماط (BR-14)'}

@@ -13,14 +13,14 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   · spec.md §2.11: "each producer calls `notify(kind, entity, recipients | role
  *     WithinScope, payload)` ... pushes `{id, kind, title}` over SSE."
  *   · spec.md §4: `GET /notifications?unread=&kind=` · `POST /notifications/{id}/read`
- *     · `POST /notifications/read-all` | "list with `total_row_count`, `unread_count`".
+ *     · `POST /notifications/read-all` | "list with `total_row_count`, `totals.unread_count`".
  *   · spec.md §5: "**N-1**: list with kind and read filters bound to
  *     `useNotifications`; mark read / read all; drawer deep-links to the entity; the
- *     status bar's bell shows `unread_count` and animates on SSE arrival."
+ *     status bar's bell shows `totals.unread_count` and animates on SSE arrival."
  *   · packages/contracts/src/workflow/notification.ts:18-62 — `notificationRowSchema`
  *     (`kind`, `title_ar`, `body_ar`, `entity_type`, `entity_id`, `link`, `read_at`);
  *     `notificationsQuerySchema {unread, kind, page, limit}`; `notificationsResponseSchema
- *     {rows, total_row_count, unread_count}` — "the status bar's bell count — always
+ *     {rows, total_row_count, totals: { unread_count }}` — "the status bar's bell count — always
  *     over the WHOLE set, never the page (INV-9)".
  *   · packages/contracts/src/workflow/enums.ts:80-103 — `NOTIFICATION_KINDS`, the
  *     FOURTEEN real (English, ASCII) kind codes — NOT the prototype's seven Arabic
@@ -89,7 +89,7 @@ const ROW_ESCALATION = notification({
 const LIST_RESPONSE: NotificationsResponse = {
   rows: [ROW_UNREAD, ROW_READ, ROW_ESCALATION],
   total_row_count: 200, // NOT rows.length (3) — INV-9
-  unread_count: 42, // NOT the unread rows.length (2) — INV-9's own words
+  totals: { unread_count: 42 }, // NOT the unread rows.length (2) — INV-9's own words
 }
 
 // ── the fetch stub (house idiom) ──────────────────────────────────────────────

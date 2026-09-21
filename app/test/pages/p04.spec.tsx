@@ -813,7 +813,7 @@ describe('P-4 shows the leave type on a leave_pay line (PD-433)', () => {
       leave_type_id: LEAVE_TYPE_ID,
     })
     serveP4()
-    const leaveTypesBody: LeaveTypesResponse = { rows: [LEAVE_TYPE_ANNUAL], total_row_count: 1 }
+    const leaveTypesBody: LeaveTypesResponse = { rows: [LEAVE_TYPE_ANNUAL], total_row_count: 1, totals: {} }
     serve('GET', /^\/api\/leave-types(\?.*)?$/, { body: leaveTypesBody })
     // Same PRIMARY_SLIP route serveP4() already set, overridden with the leave_pay line
     // appended beside the existing basic line — both land in «بنود الاستحقاق».

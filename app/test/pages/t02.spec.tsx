@@ -460,8 +460,8 @@ function mount() {
   // editor's reason picker reads GET /api/reason-codes. `serve` unshifts, so these land
   // AHEAD of any route a test registered before calling `mount()` — none of them overlaps
   // a POST path.
-  serve('GET', /^\/api\/sites$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
-  serve('GET', /^\/api\/sites\/[^/]+\/departments$/, {
+  serve('GET', /^\/api\/sites(?:\?.*)?$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/sites\/[^/]+\/departments(?:\?.*)?$/, {
     body: { rows: DEPARTMENT_ROWS, total_row_count: DEPARTMENT_ROWS.length, totals: {} },
   })
   serve('GET', /^\/api\/attendance\/grid(\?|$)/, (match) => {

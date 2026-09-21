@@ -2,11 +2,13 @@ import { Body, Controller, Get, Param, Post, Put, Query, Req, Res } from '@nestj
 import {
   createCycleSchema,
   generateSchema,
+  listCyclesQuerySchema,
   updateCycleSchema,
   type CreateCycleInput,
   type CycleRow,
   type GenerateInput,
   type GenerateSummary,
+  type ListCyclesQuery,
   type UpdateCycleInput,
 } from '@tajwal/contracts'
 import type { HttpRequest, HttpResponse } from '../../platform/http/http-request.js'
@@ -31,11 +33,8 @@ import { createCycleService } from './index.js'
 export class CycleController {
   @RequirePermission('rostering.cycle.read')
   @Get()
-  async list(@Query() query: Record<string, string>, @Req() req: HttpRequest): Promise<ListResponse<CycleRow>> {
-    return createCycleService().list(requestScope(req), {
-      site: query['site'],
-      department: query['department'],
-    })
+  async list(@Query(zodBody(listCyclesQuerySchema)) query: ListCyclesQuery, @Req() req: HttpRequest): Promise<ListResponse<CycleRow>> {
+    return createCycleService().list(requestScope(req), query)
   }
 
   @RequirePermission('rostering.cycle.read')

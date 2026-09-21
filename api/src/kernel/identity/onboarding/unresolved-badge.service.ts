@@ -48,8 +48,6 @@ import {
  *                  to ask.
  */
 
-const PAGE_SIZE = 50
-
 /**
  * The kind a mapped sighting becomes. A device reported these digits off a card a man was
  * holding, which is what `client_badge` means; `biotime_id` is the device's own internal
@@ -79,10 +77,9 @@ export class PgUnresolvedBadgeService implements UnresolvedBadgeService {
     rows: UnresolvedBadgeSighting[]
     total_row_count: number
   }> {
-    const offset = (Math.max(query.page, 1) - 1) * PAGE_SIZE
     const { rows, total } = await listSightingRows(appPool(), query, {
-      limit: PAGE_SIZE,
-      offset,
+      limit: query.limit,
+      offset: (query.page - 1) * query.limit,
     })
     return { rows: rows.map(mapSighting), total_row_count: total }
   }

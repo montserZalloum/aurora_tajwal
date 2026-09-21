@@ -300,17 +300,26 @@ describe('A-2 · a REOPENED department is a NEW row with the same code', () => {
       CTX,
     )
 
-    const everything = await service.list({ siteId: org.siteId, includeClosed: true })
+    const everything = (await service.listPage(
+      { siteId: org.siteId, includeClosed: true },
+      { page: 1, limit: 500, offset: 0 },
+    )).rows
     expect(
       everything.filter((row) => row.code === original.code).map((row) => row.id).sort(),
       'the closed row stays listed — it is a badge, not a disappearance',
     ).toEqual([org.openDepartmentId, reopened.id].sort())
 
-    const beforeTheClose = await service.list({ siteId: org.siteId, asOf: '2026-05-31' })
+    const beforeTheClose = (await service.listPage(
+      { siteId: org.siteId, asOf: '2026-05-31' },
+      { page: 1, limit: 500, offset: 0 },
+    )).rows
     expect(beforeTheClose.map((row) => row.id)).toContain(org.openDepartmentId)
     expect(beforeTheClose.map((row) => row.id)).not.toContain(reopened.id)
 
-    const onTheCloseDate = await service.list({ siteId: org.siteId, asOf: CLOSED_ON })
+    const onTheCloseDate = (await service.listPage(
+      { siteId: org.siteId, asOf: CLOSED_ON },
+      { page: 1, limit: 500, offset: 0 },
+    )).rows
     expect(
       onTheCloseDate.map((row) => row.id),
       'half-open: the close date belongs to the successor, not to both',
@@ -443,7 +452,10 @@ describe('A-1 · commercial contract successor rows do not overlap', () => {
     const timeline = await service.versions(successor.id)
     expect(timeline.map((row) => row.id)).toEqual([predecessor.id, successor.id])
 
-    const asOfRenewal = await service.list({ clientId: org.clientId, asOf: renewalOn })
+    const asOfRenewal = (await service.listPage(
+      { clientId: org.clientId, asOf: renewalOn },
+      { page: 1, limit: 500, offset: 0 },
+    )).rows
     expect(
       asOfRenewal.filter((row) => row.code === predecessor.code).map((row) => row.id),
       'an as-of list of one code is one row, by construction',

@@ -15,6 +15,7 @@ import type { ObjectStore } from '../../../kernel/identity/onboarding/index.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction } from '../../../platform/db/tx.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import type { OvertimeAuthorizationService } from '../index.js'
 import { overtimeAuthorisationHooks } from './authorisation-hooks.js'
 import {
@@ -40,8 +41,6 @@ import {
  * exists yet — phase 4 replaces the empty reader with the contract's queue/classification
  * join, and nothing here may infer the quantity from `attendance_record` or a ceiling.
  */
-
-const PAGE_SIZE = 50
 
 type SqlQuery = { text: string; values: unknown[] }
 
@@ -345,53 +344,41 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
       }
       base = scopedByLegalEntity(base, ctx, 'oa.legal_entity_id')
 
-      const fromJoin = `FROM overtime_authorization oa
+      const fromJoin = `overtime_authorization oa
                         JOIN department d ON d.id = oa.department_id`
 
-      const { rows: totalsRows } = await pool.query<{
-        total_row_count: string
-        ceiling_hours: string
-        uncapped_count: string
-        consumed_seconds: string
-        authorised_count: string
-        revoked_count: string
-        expired_count: string
-      }>(
-        `SELECT count(*)::text AS total_row_count,
-                COALESCE(SUM(oa.hours_ceiling), 0)::numeric(10, 2)::text AS ceiling_hours,
-                count(*) FILTER (WHERE oa.hours_ceiling IS NULL)::text AS uncapped_count,
-                COALESCE(SUM(oa.consumed_seconds), 0)::text AS consumed_seconds,
-                count(*) FILTER (WHERE oa.status = 'authorised')::text AS authorised_count,
-                count(*) FILTER (WHERE oa.status = 'revoked')::text AS revoked_count,
-                count(*) FILTER (WHERE oa.status = 'expired')::text AS expired_count
-           ${fromJoin}
-           ${base.text}`,
-        base.values,
-      )
-      const totals = totalsRows[0]
-
-      const offset = (Math.max(query.page, 1) - 1) * PAGE_SIZE
-      const { rows } = await pool.query<OvertimeAuthorizationRawRow>(
-        `SELECT ${AUTHORIZATION_ROW_COLUMNS}
-           ${fromJoin}
-           ${AUTHORIZATION_ROW_JOINS}
-           ${base.text}
-           ORDER BY oa.authorised_at DESC, oa.id
-           LIMIT $${base.values.length + 1} OFFSET $${base.values.length + 2}`,
-        [...base.values, PAGE_SIZE, offset],
-      )
+      const result = await pagedList<OvertimeAuthorizationRow, OvertimeAuthorizationListResponse['totals']>(pool, {
+        select: `${AUTHORIZATION_ROW_COLUMNS}, oa.hours_ceiling AS hours_ceiling_value`,
+        from: `${fromJoin} ${AUTHORIZATION_ROW_JOINS}`,
+        where: base.text,
+        values: base.values,
+        orderBy: ['authorised_at DESC', 'id'],
+        aggregates: {
+          ceiling_hours: `COALESCE(SUM(hours_ceiling_value), 0)::numeric(10, 2)::text`,
+          uncapped_count: `count(*) FILTER (WHERE hours_ceiling_value IS NULL)`,
+          // Keep this aggregate alias distinct from the row's own consumed_seconds column;
+          // pagedList removes aggregate aliases from page rows before mapRow runs.
+          consumed_seconds_total: `COALESCE(SUM(consumed_seconds), 0)`,
+          authorised_count: `count(*) FILTER (WHERE status = 'authorised')`,
+          revoked_count: `count(*) FILTER (WHERE status = 'revoked')`,
+          expired_count: `count(*) FILTER (WHERE status = 'expired')`,
+        },
+        mapRow: (raw) => mapAuthorizationRow(raw as OvertimeAuthorizationRawRow),
+        mapTotals: (raw) => ({
+          ceiling_hours: String(raw.ceiling_hours ?? '0.00'),
+          uncapped_count: Number(raw.uncapped_count ?? 0),
+          consumed: { seconds: Number(raw.consumed_seconds_total ?? 0) },
+          authorised_count: Number(raw.authorised_count ?? 0),
+          revoked_count: Number(raw.revoked_count ?? 0),
+          expired_count: Number(raw.expired_count ?? 0),
+        }),
+        page: pageOf(query),
+      })
 
       return {
-        rows: rows.map(mapAuthorizationRow),
-        total_row_count: Number(totals?.total_row_count ?? '0'),
-        totals: {
-          ceiling_hours: totals?.ceiling_hours ?? '0.00',
-          uncapped_count: Number(totals?.uncapped_count ?? '0'),
-          consumed: { seconds: Number(totals?.consumed_seconds ?? '0') },
-          authorised_count: Number(totals?.authorised_count ?? '0'),
-          revoked_count: Number(totals?.revoked_count ?? '0'),
-          expired_count: Number(totals?.expired_count ?? '0'),
-        },
+        rows: result.rows,
+        total_row_count: result.total_row_count,
+        totals: result.totals,
       }
     },
 

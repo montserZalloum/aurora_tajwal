@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -8,12 +9,14 @@ import type {
   AcknowledgeSsWarningInput,
   OverrideSsAssessmentInput,
   PutSsWageBoundInput,
-  SsAssessmentsQuery,
-  SsAssessmentsResponse,
+  SsAssessmentsQuery as ContractSsAssessmentsQuery,
+  SsAssessmentsResponse as ContractSsAssessmentsResponse,
   SsWageBoundsResponse,
 } from '@tajwal/contracts'
+import type { SsAssessmentListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 
 // The P-8 spec's `settle()` never waits for the default `setTimeout(0)` query
 // notification; microtask scheduling lets the first `act` flush deliver the rows.
@@ -48,8 +51,6 @@ export type {
   OverrideSsAssessmentInput,
   PutSsWageBoundInput,
   SsAssessmentRow,
-  SsAssessmentsQuery,
-  SsAssessmentsResponse,
   SsCoverageBasis,
   SsPotWarning,
   SsWageBoundRow,
@@ -58,12 +59,14 @@ export type {
 
 /** The override/acknowledge controllers answer the service result untyped. */
 export type SsMutationResponse = unknown
+export type SsAssessmentsResponse = ContractSsAssessmentsResponse & { totals: SsAssessmentListTotals }
+export type SsAssessmentsQuery = Omit<ContractSsAssessmentsQuery, 'page' | 'limit'> & { page?: number; limit?: number }
 
 // ── query keys ───────────────────────────────────────────────────────────────
 
 const KEYS = {
   assessments: (query: SsAssessmentsQuery) =>
-    ['ss', 'assessments', query.period, query.site ?? null, query.warning ?? null] as const,
+    ['ss', 'assessments', query.period, query.site ?? null, query.warning ?? null, query.page ?? 1, query.limit ?? 50] as const,
   wageBounds: (asOf: string | undefined) => ['ss', 'wage-bounds', asOf ?? 'today'] as const,
   /** The prefix every SS read shares — a write invalidates them together. */
   all: () => ['ss'] as const,
@@ -78,35 +81,40 @@ const KEYS = {
  */
 export function useSsAssessments(
   query: SsAssessmentsQuery,
-): UseQueryResult<SsAssessmentsResponse, ApiError> {
+): UseQueryResult<SsAssessmentsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams({ period: query.period })
-  if (query.site) search.set('site', query.site)
-  if (query.warning) search.set('warning', query.warning)
-  return useQuery(
+  const page: PageParams = query.page !== undefined || query.limit !== undefined
+    ? { page: query.page ?? 1, limit: query.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<SsAssessmentsResponse, ApiError>(
     {
       queryKey: KEYS.assessments(query),
-      queryFn: () => api.get<SsAssessmentsResponse>(`/ss-assessments?${search.toString()}`),
+      queryFn: () => api.get<SsAssessmentsResponse>(`/ss-assessments${qs({ period: query.period, site: query.site, warning: query.warning }, page)}`),
       enabled: hasProvider && !!query.period,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /** `GET /ss-wage-bounds?as_of=` → `{rows, total_row_count}` (admin, sensitive). */
 export function useSsWageBounds(
   asOf?: string,
-): UseQueryResult<SsWageBoundsResponse, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<SsWageBoundsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = asOf ? `as_of=${encodeURIComponent(asOf)}` : ''
-  return useQuery(
+  const query = qs({ as_of: asOf }, page)
+  const result = useQuery<SsWageBoundsResponse, ApiError>(
     {
-      queryKey: KEYS.wageBounds(asOf),
-      queryFn: () => api.get<SsWageBoundsResponse>(`/ss-wage-bounds${query ? `?${query}` : ''}`),
+      queryKey: [...KEYS.wageBounds(asOf), page.page, page.limit],
+      queryFn: () => api.get<SsWageBoundsResponse>(`/ss-wage-bounds${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the writes (idempotent through client.ts) ────────────────────────────────

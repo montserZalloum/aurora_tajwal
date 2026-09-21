@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -11,17 +12,19 @@ import type {
   DecideLeaveRequestInput,
   DocumentKind,
   LeaveBalanceOpeningResponse,
-  LeaveBalancesResponse,
+  LeaveBalancesResponse as ContractLeaveBalancesResponse,
   LeaveRequestApproveResponse,
   LeaveRequestResponse,
-  LeaveRequestsResponse,
+  LeaveRequestsResponse as ContractLeaveRequestsResponse,
   LeaveTypeResponse,
   LeaveTypesResponse,
   PersonDocument,
   UpdateLeaveTypeInput,
 } from '@tajwal/contracts'
+import type { LeaveRequestListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 
 /**
  * Hooks over `/leave-types`, `/leave-balances` and `/leave-requests` (phase-5
@@ -65,13 +68,11 @@ export type {
   LeaveAccrualWindow,
   LeaveBalanceOpeningResponse,
   LeaveBalanceRow,
-  LeaveBalancesResponse,
   LeaveContiguityError,
   LeaveRequestApproveResponse,
   LeaveRequestResponse,
   LeaveRequestRow,
   LeaveRequestStatus,
-  LeaveRequestsResponse,
   LeaveTierInput,
   LeaveTierRow,
   LeaveTypeResponse,
@@ -81,6 +82,9 @@ export type {
   UpdateLeaveTypeInput,
 } from '@tajwal/contracts'
 
+export type LeaveBalancesResponse = ContractLeaveBalancesResponse & { totals: Record<string, unknown> }
+export type LeaveRequestsResponse = ContractLeaveRequestsResponse & { totals: LeaveRequestListTotals }
+
 /**
  * `GET /leave-requests?person=&as_of=` — P-5's worklist, added under P5-FIX-01.
  * The list envelope is the contract's `LeaveRequestsResponse` (CONVENTIONS §4).
@@ -89,12 +93,12 @@ export type {
 // ── query keys ───────────────────────────────────────────────────────────────
 
 const KEYS = {
-  types: () => ['leave', 'types'] as const,
+  types: (page?: PageParams) => ['leave', 'types', page?.page ?? null, page?.limit ?? null] as const,
   type: (id: string | null | undefined) => ['leave', 'type', id ?? null] as const,
-  balances: (person: string | null | undefined, asOf: string | null | undefined) =>
-    ['leave', 'balances', person ?? null, asOf ?? null] as const,
-  requests: (person: string | null | undefined, asOf: string | null | undefined) =>
-    ['leave', 'requests', person ?? null, asOf ?? null] as const,
+  balances: (person: string | null | undefined, asOf: string | null | undefined, page: PageParams) =>
+    ['leave', 'balances', person ?? null, asOf ?? null, page.page, page.limit] as const,
+  requests: (person: string | null | undefined, asOf: string | null | undefined, status: string | undefined, page: PageParams) =>
+    ['leave', 'requests', person ?? null, asOf ?? null, status ?? null, page.page, page.limit] as const,
   /** The prefix every leave read shares — a write invalidates them together. */
   all: () => ['leave'] as const,
 }
@@ -102,16 +106,18 @@ const KEYS = {
 // ── the reads ────────────────────────────────────────────────────────────────
 
 /** `GET /leave-types` → `{rows, total_row_count}` (spec §4; A-7). */
-export function useLeaveTypes(): UseQueryResult<LeaveTypesResponse, ApiError> {
+export function useLeaveTypes(page?: PageParams): UseQueryResult<LeaveTypesResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const requestPage = page ?? OPTION_PAGE
+  const query = useQuery<LeaveTypesResponse, ApiError>(
     {
-      queryKey: KEYS.types(),
-      queryFn: () => api.get<LeaveTypesResponse>('/leave-types'),
+      queryKey: KEYS.types(requestPage),
+      queryFn: () => api.get<LeaveTypesResponse>(`/leave-types${qs({}, requestPage)}`),
       enabled: hasProvider,
     },
     client,
   )
+  return { ...query, truncated: truncatedOf(query.data) }
 }
 
 /**
@@ -141,42 +147,45 @@ export function useLeaveType(
 export function useLeaveBalances(
   person: string | null | undefined,
   asOf: string | null | undefined,
-): UseQueryResult<LeaveBalancesResponse, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<LeaveBalancesResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (person) search.set('person', person)
-  if (asOf) search.set('as_of', asOf)
-  const query = search.toString()
-  return useQuery(
+  const result = useQuery<LeaveBalancesResponse, ApiError>(
     {
-      queryKey: KEYS.balances(person, asOf),
+      queryKey: KEYS.balances(person, asOf, page),
       queryFn: () =>
-        api.get<LeaveBalancesResponse>(`/leave-balances${query ? `?${query}` : ''}`),
+        api.get<LeaveBalancesResponse>(`/leave-balances${qs({ person: person ?? undefined, as_of: asOf ?? undefined }, page)}`),
       enabled: hasProvider && !!person && !!asOf,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /** `GET /leave-requests?person=&as_of=` — the worklist (P5-FIX-01). */
 export function useLeaveRequests(
   person: string | null | undefined,
   asOf: string | null | undefined,
-): UseQueryResult<LeaveRequestsResponse, ApiError> {
+  params: { status?: string; page?: number; limit?: number } = {},
+): UseQueryResult<LeaveRequestsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (person) search.set('person', person)
-  if (asOf) search.set('as_of', asOf)
-  const query = search.toString()
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = {
+    page: paged ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params.limit ?? 50 : OPTION_PAGE.limit,
+  }
+  const result = useQuery<LeaveRequestsResponse, ApiError>(
     {
-      queryKey: KEYS.requests(person, asOf),
+      queryKey: KEYS.requests(person, asOf, params.status, page),
       queryFn: () =>
-        api.get<LeaveRequestsResponse>(`/leave-requests${query ? `?${query}` : ''}`),
+        api.get<LeaveRequestsResponse>(`/leave-requests${qs({ person: person ?? undefined, as_of: asOf ?? undefined }, page)}`),
       enabled: hasProvider && !!person && !!asOf,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the writes ───────────────────────────────────────────────────────────────

@@ -45,6 +45,11 @@ const DAY_KIND_TONE: Record<DayKind, 'amber' | 'slate' | 'purple'> = {
   work: 'amber', rest: 'slate', public_holiday: 'purple',
 }
 
+function projectionTotal(totals: Record<string, unknown> | undefined, key: string): number {
+  const value = totals?.[key]
+  return typeof value === 'number' ? value : 0
+}
+
 /** The one operating year this phase's corpus and rollout both live in. A year picker is
  *  left to a later pass — no gate item asks for one, and every date this screen resolves
  *  comes back from the server regardless of which one this default reaches for. */
@@ -115,7 +120,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const requiredQuery = useRequiredHours({ period, face })
   const rosterQuery = useRosterHours({ period })
-  const transitionQuery = useTransitionDays(period ? { period } : undefined)
+  // One month's transition-day trace is bounded (≤31 days); it stays unpaged while the
+  // projection totals above remain server-owned.
+  const transitionQuery = useTransitionDays(period ? { period, page: 1, limit: 500 } : undefined)
   const personsQuery = usePersons({})
 
   const nameById = useMemo(() => {
@@ -156,9 +163,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const selected = population.find((p) => p.contractId === selectedContractId) ?? population[0]
   const selectedPhDays = selected ? selected.breakdown.filter((d) => d.day_kind === 'public_holiday').length : 0
 
-  const totalRequired = population.reduce((s, p) => s + p.requiredSeconds, 0)
-  const totalRoster = population.reduce((s, p) => s + (p.rosterSeconds ?? 0), 0)
-  const affectedByPH = population.filter((p) => p.breakdown.some((d) => d.day_kind === 'public_holiday')).length
+  const totalRowCount = requiredQuery.data?.total_row_count ?? 0
+  const totalRequired = projectionTotal(requiredQuery.data?.totals, 'required_seconds_total')
+  const totalRoster = projectionTotal(rosterQuery.data?.totals, 'roster_seconds_total')
+  const affectedByPH = projectionTotal(requiredQuery.data?.totals, 'public_holiday_affected_count')
+  const projectionTotals = { ...(requiredQuery.data?.totals ?? {}), ...(rosterQuery.data?.totals ?? {}) }
 
   const dayRows: DayView[] = selected
     ? selected.breakdown.map((entry) => ({
@@ -195,12 +204,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'matloub', header: 'المطلوب', sub: 'PH-exclusive', numeric: true,
       render: (p) => <Num kind="hours" value={p.requiredSeconds / 3600} bold suffix=" " />,
-      total: (rs) => <Num kind="hours" value={rs.reduce((s, r) => s + r.requiredSeconds, 0) / 3600} tone="total" suffix=" " />,
+      total: (_rs, totals) => <Num kind="hours" value={projectionTotal(totals, 'required_seconds_total') / 3600} tone="total" suffix=" " />,
     },
     {
       key: 'roster', header: 'roster_hours', sub: 'PH-inclusive', numeric: true,
       render: (p) => (p.rosterSeconds === undefined ? <span className="text-slate-300">—</span> : <Num kind="hours" value={p.rosterSeconds / 3600} suffix=" " />),
-      total: (rs) => <Num kind="hours" value={rs.reduce((s, r) => s + (r.rosterSeconds ?? 0), 0) / 3600} tone="total" suffix=" " />,
+      total: (_rs, totals) => <Num kind="hours" value={projectionTotal(totals, 'roster_seconds_total') / 3600} tone="total" suffix=" " />,
     },
     {
       key: 'diff', header: arSub('الفرق', 'عطل رسمية'), numeric: true,
@@ -214,7 +223,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </span>
         )
       },
-      total: (rs) => <Num kind="hours" value={rs.reduce((s, r) => s + ((r.rosterSeconds ?? 0) - r.requiredSeconds), 0) / 3600} tone="total" />,
+      total: (_rs, totals) => <Num kind="hours" value={(projectionTotal(totals, 'roster_seconds_total') - projectionTotal(totals, 'required_seconds_total')) / 3600} tone="total" />,
     },
   ]
 
@@ -263,10 +272,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-2">
-        <KpiCard label="عدد الموظفين" value={<Num value={population.length} kind="int" />} icon={<ListTree className="w-4 h-4" />} tone="purple" />
+        <KpiCard label="عدد الموظفين" value={<Num value={totalRowCount} kind="int" />} icon={<ListTree className="w-4 h-4" />} tone="purple" />
         <KpiCard label="إجمالي المطلوب" value={<Num value={totalRequired / 3600} kind="hours" />} icon={<Sigma className="w-4 h-4" />} tone="blue" context="PH-exclusive" />
         <KpiCard label="إجمالي roster_hours" value={<Num value={totalRoster / 3600} kind="hours" />} icon={<CalendarRange className="w-4 h-4" />} tone="cyan" context="PH-inclusive" />
-        <KpiCard label="متأثرون بعطلة رسمية" value={<Num value={affectedByPH} kind="int" />} icon={<Info className="w-4 h-4" />} tone="amber" context={`من ${population.length}`} />
+        <KpiCard label="متأثرون بعطلة رسمية" value={<Num value={affectedByPH} kind="int" />} icon={<Info className="w-4 h-4" />} tone="amber" context={`من ${totalRowCount}`} />
       </div>
 
       <Card className="shrink-0"
@@ -274,7 +283,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         icon={<Sigma className="w-4 h-4" />}
         refId="PRD-INV-22"
         dense
-        footer={<span className="text-[10px] text-slate-500">محسوب عن <span className="num font-bold text-slate-700">{population.length}</span> موظف</span>}
+        footer={<span className="text-[10px] text-slate-500">محسوب عن <span className="num font-bold text-slate-700">{totalRowCount}</span> موظف</span>}
       >
         {month === '' ? (
           <EmptyState title="اختر شهراً" hint="يعرض هذا الجدول المطلوب و roster_hours للفترة المختارة، محسوبَين من الخادم." />
@@ -285,6 +294,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             rowKey={(p) => p.contractId}
             onRowClick={(p) => setSelectedContractId(p.contractId)}
             selectedKey={selected?.contractId}
+            totals={projectionTotals}
+            totalRowCount={totalRowCount}
             footer
             countLabel="موظف"
             empty={requiredQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد بيانات'}

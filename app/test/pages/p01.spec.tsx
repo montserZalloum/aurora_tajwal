@@ -126,7 +126,6 @@ function periodRow(over: Partial<PayrollPeriodRow> & Pick<PayrollPeriodRow, 'dep
  */
 const PERIODS: PayrollPeriodsResponse = {
   rows: [
-    periodRow({ department_id: DEP_A_ID, year_month: '2026-07', status: 'closed' }),
     periodRow({
       department_id: DEP_A_ID,
       year_month: '2026-08',
@@ -136,6 +135,7 @@ const PERIODS: PayrollPeriodsResponse = {
       alert: true,
     }),
     periodRow({ department_id: DEP_B_ID, year_month: '2026-07', status: 'closed' }),
+    periodRow({ department_id: DEP_A_ID, year_month: '2026-07', status: 'closed' }),
     periodRow({
       department_id: DEP_B_ID,
       year_month: '2026-08',
@@ -144,6 +144,7 @@ const PERIODS: PayrollPeriodsResponse = {
     }),
   ],
   total_row_count: 4,
+  totals: { closed_count: 2, proposed_count: 1, open_count: 1, late_count: 1 },
 }
 
 // ── the fetch stub (PD-164 — no msw) ────────────────────────────────────────

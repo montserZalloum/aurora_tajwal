@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -14,7 +15,8 @@ import type {
   UpdatePayrollSettingsInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 import { BlockingItems as BlockingItemsError } from '@tajwal/contracts'
 
 /**
@@ -92,6 +94,7 @@ export type AccountingPeriodAuditRow = {
 export type AccountingPeriodAuditResponse = {
   rows: AccountingPeriodAuditRow[]
   total_row_count: number
+  totals: Record<string, never>
 }
 
 type RawAuditRow = Record<string, unknown>
@@ -138,8 +141,8 @@ function normalizeAuditRow(raw: unknown): AccountingPeriodAuditRow {
 
 const KEYS = {
   settings: () => ['payroll', 'settings'] as const,
-  periodAudit: (entityId: string | null | undefined) =>
-    ['payroll', 'period-audit', 'accounting_period', entityId ?? null] as const,
+  periodAudit: (entityId: string | null | undefined, page: PageParams) =>
+    ['payroll', 'period-audit', 'accounting_period', entityId ?? null, page.page, page.limit] as const,
   /** The prefix every close read shares — a write invalidates them together. */
   all: () => ['payroll'] as const,
 }
@@ -153,29 +156,30 @@ const KEYS = {
  */
 export function useAccountingPeriodAudit(
   entityId: string | null | undefined,
-): UseQueryResult<AccountingPeriodAuditResponse, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<AccountingPeriodAuditResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  search.set('entity_type', 'accounting_period')
-  if (entityId) search.set('entity_id', entityId)
-  return useQuery(
+  const result = useQuery<AccountingPeriodAuditResponse, ApiError>(
     {
-      queryKey: KEYS.periodAudit(entityId),
+      queryKey: KEYS.periodAudit(entityId, page),
       queryFn: async () => {
         const reply = await api.get<{ rows?: unknown[]; total_row_count?: number }>(
-          `/audit?${search.toString()}`,
+          `/audit${qs({ entity_type: 'accounting_period', entity_id: entityId ?? undefined }, page)}`,
         )
         const rows = Array.isArray(reply.rows) ? reply.rows.map(normalizeAuditRow) : []
         return {
           rows,
           total_row_count:
             typeof reply.total_row_count === 'number' ? reply.total_row_count : rows.length,
+          totals: {},
         }
       },
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the payroll settings read/write (admin, sensitive; PD-353) ───────────────

@@ -5,6 +5,7 @@ import {
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -27,6 +28,7 @@ import { SS_COVERAGE_BASES, SS_POT_WARNINGS, SS_COVERAGE_BASIS_LABEL_AR, TRACE_L
 import { currentPeriod } from '../../lib/business-date'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 
 /** A decimal string → the 4-dp money string the contracts require (string surgery only, INV-5). */
 function toMoney4(value: string): string {
@@ -51,9 +53,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [period, setPeriod] = useState(() => currentPeriod())
   const [site, setSite] = useState('')
   const [warning, setWarning] = useState<'' | SsPotWarning>('')
+  const { page, limit, setPage, resetPage } = usePage()
 
-  const assessmentsQuery = useSsAssessments({ period, site: site || undefined, warning: warning || undefined })
-  const sitesQuery = useSites()
+  const assessmentsQuery = useSsAssessments({ period, site: site || undefined, warning: warning || undefined, page, limit })
+  const sitesQuery = useSites(undefined, OPTION_PAGE)
   const reasonCodesQuery = useReasonCodes('ss')
 
   const acknowledge = useAcknowledgeSsWarning()
@@ -82,11 +85,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const sites = sitesQuery.data?.rows ?? []
 
   const kpi = {
-    assessed: rows.length,
-    warnings: rows.filter((r) => r.pot_warning !== 'none').length,
-    covered: rows.filter((r) => r.covered).length,
-    unenrolled: rows.filter((r) => !r.covered).length,
-    overridden: rows.filter((r) => r.override_id !== null).length,
+    assessed: assessmentsQuery.data?.totals?.assessed_count ?? 0,
+    warnings: assessmentsQuery.data?.totals?.warning_count ?? 0,
+    covered: assessmentsQuery.data?.totals?.covered_count ?? 0,
+    unenrolled: assessmentsQuery.data?.totals?.unenrolled_count ?? 0,
+    overridden: assessmentsQuery.data?.totals?.overridden_count ?? 0,
   }
 
   function openAck(row: SsAssessmentRow) {
@@ -222,16 +225,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الفترة">
-            <Input numeric type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="text-xs bg-transparent border-0" />
+            <Input numeric type="month" value={period} onChange={(e) => { setPeriod(e.target.value); resetPage() }} className="text-xs bg-transparent border-0" />
           </Control>
           <Control label="الموقع">
-            <ControlSelect value={site} onChange={(e) => setSite(e.target.value)}>
+            <ControlSelect value={site} onChange={(e) => { setSite(e.target.value); resetPage() }}>
               <option value="">كل المواقع</option>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
           <Control label="التنبيه">
-            <ControlSelect value={warning} onChange={(e) => setWarning(e.target.value as '' | SsPotWarning)}>
+            <ControlSelect value={warning} onChange={(e) => { setWarning(e.target.value as '' | SsPotWarning); resetPage() }}>
               <option value="">الكل</option>
               {SS_POT_WARNINGS.map((w) => <option key={w} value={w}>{WARNING_LABEL[w]}</option>)}
             </ControlSelect>
@@ -270,15 +273,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="BR-9b · §2.9"
         dense
         bodyClass="p-0"
-        footer={<RowCount n={total} label="حالة مقيَّمة" />}
+        footer={(
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={total} label="حالة مقيَّمة" />
+            <Pager page={page} limit={limit} totalRowCount={total} onPage={setPage} />
+          </div>
+        )}
       >
         <DataTable
           cols={cols}
           rows={rows}
           rowKey={(r) => `${r.person_id}-${r.year_month}`}
           rowTone={(r) => (!r.covered ? 'danger' : r.pot_warning !== 'none' ? 'warn' : r.override_id ? 'info' : undefined)}
-          footer
-          countLabel="حالة"
+          totals={assessmentsQuery.data?.totals}
+          totalRowCount={total}
           empty="لا تقديرات لهذه الفترة"
         />
       </Card>

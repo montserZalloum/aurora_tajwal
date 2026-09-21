@@ -14,6 +14,7 @@ import {
   type ClientPendingQuery,
   type ClientPendingResponse,
   type FieldError,
+  type HistoryQuery,
   type HistoryResponse,
   type NotificationKind,
   type RejectInput,
@@ -22,6 +23,7 @@ import {
 } from '@tajwal/contracts'
 import { resolveActiveDelegations, scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
@@ -1068,21 +1070,26 @@ export function createPgApprovalService(): ApprovalService {
       })
     },
 
-    async history(subjectKind: ApprovalSubjectKind, subjectRef: string): Promise<HistoryResponse> {
+    async history(
+      subjectKind: ApprovalSubjectKind,
+      subjectRef: string,
+      query: HistoryQuery,
+    ): Promise<HistoryResponse> {
       const pool = appPool()
-      const { rows } = await pool.query<HistoryDbRow>(
-        `SELECT aa.id, aa.legal_entity_id, aa.subject_kind, aa.subject_ref, aa.station_id, aa.actor_id,
-                aa.acting_for_user_id, aa.delegation_id, aa.decision, aa.reason_code_id, aa.note, aa.at,
-                aa.batch_id, aa.from_station_id, aa.to_station_id, aa.subject_hours_snapshot,
-                actor.display_name AS actor_display_name, acting_for.display_name AS acting_for_display_name
-           FROM approval_action aa
-           JOIN user_account actor ON actor.id = aa.actor_id
-           LEFT JOIN user_account acting_for ON acting_for.id = aa.acting_for_user_id
-          WHERE aa.subject_kind = $1 AND aa.subject_ref = $2
-          ORDER BY aa.at DESC`,
-        [subjectKind, subjectRef],
-      )
-      return { rows: rows.map(mapHistoryRow), total_row_count: rows.length }
+      return pagedList<ApprovalActionHistoryRow, Record<string, never>>(pool, {
+        select: 'aa.id, aa.legal_entity_id, aa.subject_kind, aa.subject_ref, aa.station_id, aa.actor_id, ' +
+          'aa.acting_for_user_id, aa.delegation_id, aa.decision, aa.reason_code_id, aa.note, aa.at, ' +
+          'aa.batch_id, aa.from_station_id, aa.to_station_id, aa.subject_hours_snapshot, ' +
+          'actor.display_name AS actor_display_name, acting_for.display_name AS acting_for_display_name',
+        from: 'approval_action aa JOIN user_account actor ON actor.id = aa.actor_id ' +
+          'LEFT JOIN user_account acting_for ON acting_for.id = aa.acting_for_user_id',
+        where: 'aa.subject_kind = $1 AND aa.subject_ref = $2',
+        values: [subjectKind, subjectRef],
+        orderBy: ['at DESC', 'id DESC'],
+        mapRow: (raw) => mapHistoryRow(raw as unknown as HistoryDbRow),
+        mapTotals: () => ({}),
+        page: pageOf(query),
+      })
     },
 
     async queue(stationId: string, query: ApprovalQueueQuery, actor: ActorContext): Promise<ApprovalQueueResponse> {
@@ -1122,84 +1129,137 @@ export function createPgApprovalService(): ApprovalService {
         filters.push(`ar.entry_date <= $${values.length}::date`)
       }
 
-      // T05 (spec §2.5, PD-457): flags/flagged_count need the FULL matching set, never
-      // just the page — computed BEFORE pagination and BEFORE `?flagged=` narrows which
-      // rows come back, the same way `total_row_count` already had to be a full-set
-      // fact. No `COUNT(*) OVER()`/`LIMIT`/`OFFSET` in the SQL any more: the flag rail
-      // and the `?flagged=` filter both need the ordered id list first.
-      type FullQueueRow = Omit<QueueDbRow, 'total_row_count'>
-      const { rows: allRows } = await pool.query<FullQueueRow>(
-        `SELECT ar.id AS attendance_record_id, ar.person_id, p.name_ar AS person_display_name,
-                ar.entry_date::text AS entry_date, ar.payable_seconds, ar.device_seconds, ar.status,
-                ar.current_station_since, ca.state AS ca_state, ca.required_approvals AS ca_required,
-                ca.first_action_at AS ca_first_action_at
-           FROM attendance_record ar
-           JOIN person p ON p.id = ar.person_id
-           LEFT JOIN client_approval ca ON ca.attendance_record_id = ar.id
-          WHERE ${filters.join(' AND ')}
-          ORDER BY ar.entry_date, ar.id`,
-        values,
-      )
-
-      const allIds = allRows.map((r) => r.attendance_record_id)
-      const flagsMap = await createBatchService().flagsFor(allIds, actor.actorId, {
-        departmentId: query.department_id ?? '',
-        dateFrom: query.date_from ?? '',
-        dateTo: query.date_to ?? '',
-      })
-      const flaggedCount = allIds.filter((id) => (flagsMap[id]?.length ?? 0) > 0).length
-
-      const filteredRows =
-        query.flagged === undefined
-          ? allRows
-          : allRows.filter((r) => ((flagsMap[r.attendance_record_id]?.length ?? 0) > 0) === query.flagged)
-
-      const limit = query.limit
-      const offset = (query.page - 1) * limit
-      const pageRows = filteredRows.slice(offset, offset + limit)
-
-      let viewReceiptId: string | null = null
-      if (query.with_receipt) {
-        const id = ulid()
-        await pool.query(
-          `INSERT INTO station_view_receipt (id, station_id, actor_id, scope_ref, subject_count, flagged_count)
-           VALUES ($1, $2, $3, $4::jsonb, $5, $6)`,
-          [
-            id,
-            stationId,
-            actor.actorId,
-            JSON.stringify({
-              department_id: query.department_id ?? null,
-              date_from: query.date_from ?? null,
-              date_to: query.date_to ?? null,
-            }),
-            allIds.length,
-            flaggedCount,
-          ],
+      {
+        const flagActorParam = values.length + 1
+        values.push(actor.actorId)
+        const flagDepartmentParam = values.length + 1
+        values.push(query.department_id ?? '')
+        const flagDateFromParam = values.length + 1
+        values.push(query.date_from ?? '')
+        const flagDateToParam = values.length + 1
+        values.push(query.date_to ?? '')
+        const flagExpression = [
+          'EXISTS (SELECT 1 FROM approval_subject_flag asf',
+          ' WHERE asf.attendance_record_id = ar.id)',
+          'OR EXISTS (SELECT 1 FROM audit_event ae',
+          " WHERE ae.entity_type = 'attendance_record'",
+          '   AND ae.entity_id = ar.id',
+          '   AND EXISTS (SELECT 1 FROM station_view_receipt svr',
+          '    WHERE svr.actor_id = $' + flagActorParam,
+          "      AND svr.scope_ref ->> 'department_id' = $" + flagDepartmentParam,
+          "      AND svr.scope_ref ->> 'date_from' = $" + flagDateFromParam,
+          "      AND svr.scope_ref ->> 'date_to' = $" + flagDateToParam,
+          '      AND svr.viewed_at < ae.at',
+          '   ))',
+        ].join(' ')
+        if (query.flagged !== undefined) {
+          values.push(query.flagged)
+        }
+        const flaggedParam = values.length
+        const flaggedWhere = query.flagged === undefined ? '' : 'WHERE has_flag = $' + flaggedParam
+        const limitParam = values.length + 1
+        const offsetParam = values.length + 2
+        const candidateSelect = [
+          'ar.id AS attendance_record_id, ar.person_id, p.name_ar AS person_display_name,',
+          'ar.entry_date::text AS entry_date, ar.payable_seconds, ar.device_seconds, ar.status,',
+          'ar.current_station_since, ca.state AS ca_state, ca.required_approvals AS ca_required,',
+          'ca.first_action_at AS ca_first_action_at,',
+          'CASE WHEN (' + flagExpression + ') THEN TRUE ELSE FALSE END AS has_flag',
+        ].join(' ')
+        const sql = [
+          'WITH candidate AS MATERIALIZED (',
+          '  SELECT ' + candidateSelect,
+          '    FROM attendance_record ar',
+          '    JOIN person p ON p.id = ar.person_id',
+          '    LEFT JOIN client_approval ca ON ca.attendance_record_id = ar.id',
+          '   WHERE ' + filters.join(' AND '),
+          '),',
+          'filtered AS MATERIALIZED (',
+          '  SELECT * FROM candidate',
+          '  ' + flaggedWhere,
+          '),',
+          'aggregate AS (',
+          '  SELECT (SELECT count(*)::int FROM filtered) AS total_row_count,',
+          '         (SELECT count(*)::int FROM candidate WHERE has_flag) AS flagged_count,',
+          '         (SELECT count(*)::int FROM candidate) AS subject_count',
+          '),',
+          'page AS (',
+          '  SELECT filtered.*, TRUE AS __paged_list_row_present',
+          '    FROM filtered',
+          '   ORDER BY entry_date ASC, attendance_record_id ASC',
+          '   LIMIT $' + limitParam + ' OFFSET $' + offsetParam,
+          ')',
+          'SELECT page.*, aggregate.total_row_count, aggregate.flagged_count, aggregate.subject_count',
+          '  FROM aggregate',
+          '  LEFT JOIN page ON true',
+          ' ORDER BY page.entry_date ASC, page.attendance_record_id ASC',
+        ].join('\n')
+        const { rows } = await pool.query<Record<string, unknown>>(
+          sql,
+          [...values, query.limit, (query.page - 1) * query.limit],
         )
-        viewReceiptId = id
+        const aggregate = rows[0] ?? {}
+        const pageRows = rows.filter((row) => row.__paged_list_row_present === true)
+        const pageIds = pageRows.map((row) => String(row.attendance_record_id))
+        const flagsMap = await createBatchService().flagsFor(pageIds, actor.actorId, {
+          departmentId: query.department_id ?? '',
+          dateFrom: query.date_from ?? '',
+          dateTo: query.date_to ?? '',
+        })
+        const flaggedCount = Number(aggregate.flagged_count ?? 0)
+        let viewReceiptId: string | null = null
+        if (query.with_receipt) {
+          const id = ulid()
+          await pool.query(
+            `INSERT INTO station_view_receipt (id, station_id, actor_id, scope_ref, subject_count, flagged_count)
+             VALUES ($1, $2, $3, $4::jsonb, $5, $6)`,
+            [
+              id,
+              stationId,
+              actor.actorId,
+              JSON.stringify({
+                department_id: query.department_id ?? null,
+                date_from: query.date_from ?? null,
+                date_to: query.date_to ?? null,
+              }),
+              Number(aggregate.subject_count ?? 0),
+              flaggedCount,
+            ],
+          )
+          viewReceiptId = id
+        }
+        return {
+          rows: pageRows.map((raw) => {
+            const row = raw as unknown as QueueDbRow
+            return {
+              attendance_record_id: row.attendance_record_id,
+              person_id: row.person_id,
+              person_display_name: row.person_display_name,
+              entry_date: row.entry_date,
+              payable_seconds: row.payable_seconds,
+              device_seconds: row.device_seconds,
+              status: row.status,
+              current_station_since: row.current_station_since
+                ? row.current_station_since.toISOString()
+                : null,
+              flags: flagsMap[row.attendance_record_id] ?? [],
+              client_approval:
+                row.ca_state && row.ca_required !== null
+                  ? {
+                      state: row.ca_state,
+                      required_approvals: row.ca_required,
+                      received: row.ca_first_action_at ? 1 : 0,
+                    }
+                  : null,
+            }
+          }),
+          total_row_count: Number(aggregate.total_row_count ?? 0),
+          flagged_count: flaggedCount,
+          view_receipt_id: viewReceiptId,
+          totals: {},
+        }
       }
 
-      return {
-        rows: pageRows.map((row) => ({
-          attendance_record_id: row.attendance_record_id,
-          person_id: row.person_id,
-          person_display_name: row.person_display_name,
-          entry_date: row.entry_date,
-          payable_seconds: row.payable_seconds,
-          device_seconds: row.device_seconds,
-          status: row.status,
-          current_station_since: row.current_station_since ? row.current_station_since.toISOString() : null,
-          flags: flagsMap[row.attendance_record_id] ?? [],
-          client_approval:
-            row.ca_state && row.ca_required !== null
-              ? { state: row.ca_state, required_approvals: row.ca_required, received: row.ca_first_action_at ? 1 : 0 }
-              : null,
-        })),
-        total_row_count: filteredRows.length,
-        flagged_count: flaggedCount,
-        view_receipt_id: viewReceiptId,
-      }
     },
 
     async reopen(recordIds: string[], _reason: string, tx?: Tx): Promise<void> {
@@ -1308,37 +1368,60 @@ export async function clientPendingRead(query: ClientPendingQuery, ctx: ScopeCon
     ctx,
     { legal_entity: 'ca.legal_entity_id' },
   )
-  const orderedQuery = { text: `${scopedQuery.text} ORDER BY ca.opened_at ASC`, values: scopedQuery.values }
-  const { rows } = await appPool().query<ClientPendingDbRow>(orderedQuery.text, orderedQuery.values)
-
-  const mapped = rows.map((row) => ({
-    id: row.id,
-    legal_entity_id: row.legal_entity_id,
-    attendance_record_id: row.attendance_record_id,
-    station_id: row.station_id,
-    commercial_contract_id: row.commercial_contract_id,
-    state: row.state,
-    required_approvals: row.required_approvals,
-    opened_at: row.opened_at.toISOString(),
-    first_action_at: row.first_action_at ? row.first_action_at.toISOString() : null,
-    completed_at: row.completed_at ? row.completed_at.toISOString() : null,
-    reopened_count: row.reopened_count,
-    last_reason_code_id: row.last_reason_code_id,
-    escalated_at: row.escalated_at ? row.escalated_at.toISOString() : null,
-    person_id: row.person_id,
-    person_name_ar: row.person_name_ar,
-    entry_date: row.entry_date,
-    department_id: row.department_id ?? '',
-    department_name_ar: row.department_name_ar,
-    age_hours: row.age_hours,
-  }))
-
-  const oldest = mapped[0]
+  const result = await pagedList<ClientPendingResponse['rows'][number], {
+    pending_person_days: number
+    oldest_age_hours: number | null
+    oldest_attendance_record_id: string | null
+  }>(appPool(), {
+    select: 'pending.*',
+    from: '(' + scopedQuery.text + ') AS pending',
+    values: scopedQuery.values,
+    orderBy: ['opened_at ASC', 'id ASC'],
+    aggregates: {
+      pending_person_days: 'count(*)::int',
+      oldest_age_hours: '(array_agg(age_hours ORDER BY opened_at ASC, id ASC))[1]::int',
+      oldest_attendance_record_id: '(array_agg(attendance_record_id ORDER BY opened_at ASC, id ASC))[1]',
+    },
+    mapRow: (raw) => {
+      const row = raw as unknown as ClientPendingDbRow
+      return {
+        id: row.id,
+        legal_entity_id: row.legal_entity_id,
+        attendance_record_id: row.attendance_record_id,
+        station_id: row.station_id,
+        commercial_contract_id: row.commercial_contract_id,
+        state: row.state,
+        required_approvals: row.required_approvals,
+        opened_at: row.opened_at.toISOString(),
+        first_action_at: row.first_action_at ? row.first_action_at.toISOString() : null,
+        completed_at: row.completed_at ? row.completed_at.toISOString() : null,
+        reopened_count: row.reopened_count,
+        last_reason_code_id: row.last_reason_code_id,
+        escalated_at: row.escalated_at ? row.escalated_at.toISOString() : null,
+        person_id: row.person_id,
+        person_name_ar: row.person_name_ar,
+        entry_date: row.entry_date,
+        department_id: row.department_id ?? '',
+        department_name_ar: row.department_name_ar,
+        age_hours: row.age_hours,
+      }
+    },
+    mapTotals: (raw) => ({
+      pending_person_days: Number(raw.pending_person_days ?? 0),
+      oldest_age_hours: raw.oldest_age_hours === null || raw.oldest_age_hours === undefined
+        ? null
+        : Number(raw.oldest_age_hours),
+      oldest_attendance_record_id: raw.oldest_attendance_record_id
+        ? String(raw.oldest_attendance_record_id)
+        : null,
+    }),
+    page: pageOf(query),
+  })
   return {
-    rows: mapped,
-    total_row_count: mapped.length,
-    pending_person_days: mapped.length,
-    oldest_age_hours: oldest ? oldest.age_hours : null,
-    oldest_attendance_record_id: oldest ? oldest.attendance_record_id : null,
+    rows: result.rows,
+    total_row_count: result.total_row_count,
+    ...result.totals,
+    totals: {},
   }
+
 }

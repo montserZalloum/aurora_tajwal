@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { id, moneyString, periodString } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 import { accountingPeriodStatus } from './enums.js'
 import { netPayableString } from './rows.js'
 
@@ -91,6 +92,7 @@ export type PayrollOverrideRow = z.infer<typeof payrollOverrideRowSchema>
 export const overrideListQuerySchema = z.strictObject({
   subject: z.string().min(1).optional(),
   status: overrideStatusSchema.optional(),
+  ...pageQuerySchema.shape,
 })
 export type OverrideListQuery = z.infer<typeof overrideListQuerySchema>
 

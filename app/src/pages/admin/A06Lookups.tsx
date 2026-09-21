@@ -6,6 +6,7 @@ import {
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
@@ -19,6 +20,7 @@ import { useArchiveLookup, useCreateLookup, useLookup, useUnarchiveLookup, useUp
 import type {
   AllowanceTypeKind, LookupCreateInput, LookupKind, LookupRow,
 } from '../../api/lookups'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * A-6 «القوائم المرجعية» — wired to `kernel/lookups` (spec §4 and §5's A-6 bullet).
@@ -169,10 +171,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [lifecycle, setLifecycle] = useState<{ verb: 'archive' | 'unarchive'; row: LookupRow } | null>(null)
   const [archiveReason, setArchiveReason] = useState('')
   const { message: saved, flash } = useFlash()
+  const { page, limit, setPage, resetPage } = usePage()
 
   const domain = DOMAINS.find((d) => d.kind === activeKind) ?? DOMAINS[0]!
 
-  const listQuery = useLookup(activeKind, includeArchived ? { includeArchived: true } : undefined)
+  const listQuery = useLookup(activeKind, { page, limit, includeArchived: includeArchived || undefined })
   const rows = listQuery.data?.rows ?? []
 
   const create = useCreateLookup(activeKind)
@@ -293,8 +296,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   ]
 
   const listError = listQuery.error
-  const archivedShown = rows.filter((r) => r.archived_at).length
-  const unreferenced = rows.filter((r) => r.usage_count === 0).length
+  const archivedShown = listQuery.data?.totals.archived_count ?? 0
+  const unreferenced = listQuery.data?.totals.unreferenced_count ?? 0
 
   return (
     <Page
@@ -313,7 +316,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           title="مجالات القوائم المرجعية"
           tabs={DOMAINS.map((d) => ({ id: d.kind, label: d.label, icon: d.icon }))}
           active={activeKind}
-          onChange={(id) => setActiveKind(id as LookupKind)}
+          onChange={(id) => { setActiveKind(id as LookupKind); resetPage() }}
           footer={
             <div className="space-y-1">
               <div className="text-slate-400 leading-relaxed">
@@ -376,7 +379,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <Checkbox
                   label="إظهار المؤرشفة"
                   checked={includeArchived}
-                  onChange={(e) => setIncludeArchived(e.target.checked)}
+                  onChange={(e) => { setIncludeArchived(e.target.checked); resetPage() }}
                 />
                 <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreate}>إضافة عنصر</Button>
               </div>
@@ -384,7 +387,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             footer={
               <span className="flex items-center justify-between gap-3 flex-wrap">
                 <span className="text-slate-500">{domain.note}</span>
-                {listQuery.data && <RowCount n={listQuery.data.total_row_count} label={domain.countLabel} />}
+                {listQuery.data && (
+                  <span className="flex items-center gap-3">
+                    <RowCount n={listQuery.data.total_row_count} label={domain.countLabel} />
+                    <Pager
+                      page={page}
+                      limit={limit}
+                      totalRowCount={listQuery.data.total_row_count}
+                      onPage={setPage}
+                    />
+                  </span>
+                )}
               </span>
             }
           >
@@ -398,6 +411,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 rows={rows}
                 rowKey={(r) => r.id}
                 rowTone={(r) => r.archived_at ? 'muted' : undefined}
+                totals={listQuery.data?.totals}
+                totalRowCount={listQuery.data?.total_row_count}
                 empty={listQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد عناصر في هذه القائمة'}
               />
             )}

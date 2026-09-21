@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -7,7 +8,8 @@ import {
 } from '@tanstack/react-query'
 import type { NotificationsQuery, NotificationsResponse } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 
 /**
  * P6-T14 — notifications (N-1) and the status-bar bell over SSE (spec §2.11, §4,
@@ -68,29 +70,29 @@ const KEYS = {
 // ── the reads ────────────────────────────────────────────────────────────
 
 /** `GET /notifications?unread=&kind=&page=&limit=` → `{rows, total_row_count,
- *  unread_count}` — both counts are always the WHOLE set, never the page (INV-9). */
+ *  totals: { unread_count }}` — both counts are always the WHOLE set, never the page (INV-9). */
 export function useNotifications(
   query: NotificationsListQuery = {},
-): UseQueryResult<NotificationsResponse, ApiError> {
+): UseQueryResult<NotificationsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (query.unread !== undefined) search.set('unread', String(query.unread))
-  if (query.kind) search.set('kind', query.kind)
-  if (query.page !== undefined) search.set('page', String(query.page))
-  if (query.limit !== undefined) search.set('limit', String(query.limit))
-  const qs = search.toString()
-  return useQuery(
+  const paged = query.page !== undefined || query.limit !== undefined
+  const page: PageParams = paged
+    ? { page: query.page ?? 1, limit: query.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<NotificationsResponse, ApiError>(
     {
-      queryKey: KEYS.list(query),
-      queryFn: () => api.get<NotificationsResponse>(qs ? `/notifications?${qs}` : '/notifications'),
+      queryKey: KEYS.list({ ...query, page: page.page, limit: page.limit }),
+      queryFn: () => api.get<NotificationsResponse>(`/notifications${qs({ unread: query.unread, kind: query.kind }, page)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /** The status bar's own read — `GET /notifications?unread=true` — whose
- *  `unread_count` is the bell's badge (spec §5; never `rows.length`, INV-9). */
+ *  `totals.unread_count` is the bell's badge (spec §5; never `rows.length`, INV-9). */
 export function useUnreadCount(): UseQueryResult<NotificationsResponse, ApiError> {
   return useNotifications({ unread: true })
 }

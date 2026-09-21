@@ -11,6 +11,7 @@ import { Button } from '../../ui/Button'
 import { Modal } from '../../ui/Modal'
 import { Field, Input, Select } from '../../ui/Field'
 import { Tabs, type TabDef } from '../../ui/Tabs'
+import { Pager } from '../../ui/Pager'
 import type { ScreenDef } from '../../nav/screens'
 import {
   useCleaningReport,
@@ -30,6 +31,7 @@ import { useSites } from '../../api/org'
 import { ApiError } from '../../api/client'
 import { fmtDateTime } from '../../lib/format'
 import { useFlash } from '../../lib/use-flash'
+import { usePage } from '../../api/query-plumbing'
 import { Name } from '../../ui/Name'
 
 /**
@@ -155,7 +157,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [rerunError, setRerunError] = useState<string | null>(null)
 
   // ── the batch list ────────────────────────────────────────────────────────
-  const importsQuery = useImports({})
+  const { page, limit, setPage } = usePage()
+  const importsQuery = useImports({ page, limit })
   const batches = importsQuery.data?.rows ?? []
   const totals = importsQuery.data?.totals ?? null
   const selected = batches.find((b) => b.id === selectedId) ?? null
@@ -353,11 +356,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <KpiCard label="دفعات فاشلة/مُستبدلة" value={<Num value={(totals?.failed_batches ?? 0) + (totals?.superseded_batches ?? 0)} kind="int" />} icon={<RotateCcw className="w-4 h-4" />} tone="purple" />
       </div>
 
-      <Card className="shrink-0" title="دفعات الاستيراد" icon={<Import className="w-3.5 h-3.5" />} refId="FR-ATT-2 / FR-ATT-3" dense>
+      <Card
+        className="shrink-0" title="دفعات الاستيراد" icon={<Import className="w-3.5 h-3.5" />} refId="FR-ATT-2 / FR-ATT-3" dense
+        footer={importsQuery.data && (
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={importsQuery.data.total_row_count} label="دفعة" />
+            <Pager page={page} limit={limit} totalRowCount={importsQuery.data.total_row_count} onPage={setPage} />
+          </div>
+        )}
+      >
         <DataTable
           cols={batchCols} rows={batches as ImportBatchRow[]} rowKey={(b) => b.id} selectedKey={selected?.id}
           onRowClick={(b) => setSelectedId(b.id)}
           rowTone={(b) => b.status === 'failed' ? 'danger' : b.status === 'completed_with_warnings' ? 'warn' : undefined}
+          totals={totals ?? undefined}
+          totalRowCount={importsQuery.data?.total_row_count}
           footer countLabel="دفعة"
         />
       </Card>

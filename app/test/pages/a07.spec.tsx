@@ -136,6 +136,7 @@ const SICK_TIERS_BASE: LeaveTierRow[] = [
 const TYPES_RESPONSE: LeaveTypesResponse = {
   rows: [ANNUAL, SICK],
   total_row_count: 2,
+  totals: {},
 }
 
 function typeResponse(rows: LeaveTypeRow[] = [ANNUAL, SICK], tiers = SICK_TIERS_BASE): LeaveTypeResponse {
@@ -232,7 +233,9 @@ afterEach(() => {
 })
 
 function serveA7(put: Reply = { body: typeResponse() }) {
-  serve('GET', /^\/api\/leave-types$/, { body: TYPES_RESPONSE })
+  // The fetch harness routes on pathname; the assertions below check the complete URL so
+  // a screen that forgets the shared page contract cannot pass by matching the path only.
+  serve('GET', /^\/api\/leave-types(?:\?.*)?$/, { body: TYPES_RESPONSE })
   serve('GET', new RegExp(`^/api/leave-types/${SICK_ID}$`), { body: typeResponse() })
   serve('GET', new RegExp(`^/api/leave-types/${ANNUAL_ID}$`), {
     body: { leave_type: ANNUAL, tiers: [], window_kind: 'per_contract_year', contiguity_errors: [] },
@@ -272,8 +275,8 @@ async function awaitTypes() {
     await waitFor(
       () =>
         expect(
-          callsTo('GET', /^\/api\/leave-types$/).length,
-          'A-7 sent nothing to GET /api/leave-types — the table is still `LEAVE_TYPES` from app/src/data',
+          callsTo('GET', /^\/api\/leave-types\?page=1&limit=500$/).length,
+          'A-7 sent no paged request to GET /api/leave-types — the table is still `LEAVE_TYPES` from app/src/data',
         ).toBeGreaterThan(0),
       { timeout: 1200 },
     )
@@ -329,11 +332,11 @@ describe('A-7 renders the served leave types, not the prototype catalogue', () =
 
     await waitFor(() =>
       expect(
-        callsTo('GET', /^\/api\/leave-types$/).length,
-        'A-7 sent nothing to GET /api/leave-types — the table is still `LEAVE_TYPES` from app/src/data',
+        callsTo('GET', /^\/api\/leave-types\?page=1&limit=500$/).length,
+        'A-7 sent no paged request to GET /api/leave-types — the table is still `LEAVE_TYPES` from app/src/data',
       ).toBeGreaterThan(0),
     )
-    expect(callsTo('GET', /^\/api\/leave-types$/)[0]?.url).toBe('/api/leave-types')
+    expect(callsTo('GET', /^\/api\/leave-types\?page=1&limit=500$/)[0]?.url).toBe('/api/leave-types?page=1&limit=500')
     await waitFor(() =>
       expect(screen.getAllByText(ANNUAL_NAME).length, 'the served annual type is not drawn').toBeGreaterThan(0),
     )

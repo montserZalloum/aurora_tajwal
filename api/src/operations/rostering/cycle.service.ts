@@ -1,10 +1,11 @@
 import { ulid } from 'ulid'
-import type { CreateCycleInput, CycleRow, GenerateInput, GenerateSummary } from '@tajwal/contracts'
+import type { CreateCycleInput, CycleRow, GenerateInput, GenerateSummary, ListCyclesQuery } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction } from '../../platform/db/tx.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { generatePatternsFromCycle } from './generator/yearly-plan.js'
 import { onlyRow, scopedByLegalEntity } from './generator-support.js'
 import type { CycleService, ListResult } from './index.js'
@@ -110,7 +111,7 @@ async function readCycleRow(id: string): Promise<CycleRow> {
 export class PgCycleService implements CycleService {
   private readonly repo = new CycleRepository()
 
-  async list(ctx: ScopeContext, query: { site?: string; department?: string }): Promise<ListResult<CycleRow>> {
+  async list(ctx: ScopeContext, query: ListCyclesQuery): Promise<ListResult<CycleRow>> {
     const conditions = ['retired_at IS NULL']
     const values: unknown[] = []
     if (query.site !== undefined) {
@@ -122,20 +123,19 @@ export class PgCycleService implements CycleService {
       conditions.push(`scope_department_id = $${values.length}`)
     }
     const base = {
-      text: `SELECT ${CYCLE_COLUMNS}, count(*) OVER ()::int AS total_row_count
+      text: `SELECT ${CYCLE_COLUMNS}
                FROM cycle_definition WHERE ${conditions.join(' AND ')}`,
       values,
     }
     const scopedQuery = scopedByLegalEntity(base, ctx)
-    const { rows } = await appPool().query<CycleRow & { total_row_count: number }>(
-      `${scopedQuery.text} ORDER BY code`,
-      scopedQuery.values,
-    )
-    return {
-      rows: rows.map(({ total_row_count: _total_row_count, ...row }) => row),
-      total_row_count: rows[0]?.total_row_count ?? 0,
-      totals: {},
-    }
+    return await pagedList<CycleRow>(appPool(), {
+      select: 'cycles.*',
+      from: `(${scopedQuery.text}) AS cycles`,
+      values: scopedQuery.values,
+      orderBy: ['code ASC', 'id'],
+      mapRow: (raw) => raw as unknown as CycleRow,
+      page: pageOf(query),
+    })
   }
 
   async get(id: string, ctx: ScopeContext): Promise<CycleRow> {

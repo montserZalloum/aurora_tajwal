@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -9,19 +10,21 @@ import type {
   CreatePaymentFileResponse,
   CreateSettlementInput,
   HeldPaymentsQuery,
-  HeldPaymentsResponse,
+  HeldPaymentsResponse as ContractHeldPaymentsResponse,
   HoldPaymentInstructionInput,
   PaymentFileResponse,
   PaymentInstructionRow,
   PaymentsQuery,
-  PaymentsResponse,
+  PaymentsResponse as ContractPaymentsResponse,
   PutPaymentChannelDataInput,
   RecallPaymentFileInput,
   SettleSettlementResponse,
   SettlementResponse,
 } from '@tajwal/contracts'
+import type { PaymentListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 
 /**
  * Hooks over `/settlements` and `/payments` (phase-5 spec §4, §5 «P-12»/«P-10»;
@@ -51,13 +54,11 @@ export type {
   CreateSettlementInput,
   HeldPaymentRow,
   HeldPaymentsQuery,
-  HeldPaymentsResponse,
   HoldPaymentInstructionInput,
   PaymentFileResponse,
   PaymentFileRow,
   PaymentInstructionRow,
   PaymentsQuery,
-  PaymentsResponse,
   PutPaymentChannelDataInput,
   RecallPaymentFileInput,
   SettleSettlementResponse,
@@ -67,21 +68,27 @@ export type {
 
 /** `GET /payments/files/{id}/export` — the storage key and the file's hash. */
 export type PaymentFileExportResponse = { storageKey: string; sha256: string }
+export type PaymentsResponse = ContractPaymentsResponse & { totals: PaymentListTotals }
+export type HeldPaymentsResponse = ContractHeldPaymentsResponse & { totals: Record<string, unknown> }
+export type PaymentsListParams = Omit<PaymentsQuery, 'page' | 'limit'> & { page?: number; limit?: number }
+export type HeldPaymentsListParams = Omit<HeldPaymentsQuery, 'page' | 'limit'> & { page?: number; limit?: number }
 
 // ── query keys ───────────────────────────────────────────────────────────────
 
 const KEYS = {
   settlement: (id: string | null | undefined) => ['disbursement', 'settlement', id ?? null] as const,
-  payments: (params: PaymentsQuery) =>
+  payments: (params: PaymentsListParams) =>
     [
       'disbursement',
       'payments',
       params.scope ?? null,
       params.channel ?? null,
       params.status ?? null,
+      params.page ?? 1,
+      params.limit ?? 50,
     ] as const,
-  held: (params: HeldPaymentsQuery) =>
-    ['disbursement', 'held', params.scope ?? null, params.channel ?? null] as const,
+  held: (params: HeldPaymentsListParams) =>
+    ['disbursement', 'held', params.scope ?? null, params.channel ?? null, params.page ?? 1, params.limit ?? 50] as const,
   /** The prefix every disbursement read shares — a write invalidates them together. */
   all: () => ['disbursement'] as const,
 }
@@ -152,22 +159,23 @@ export function useSettleSettlement(): UseMutationResult<
  * Every filter is optional; only defined ones reach the query string.
  */
 export function usePaymentInstructions(
-  params: PaymentsQuery = {},
-): UseQueryResult<PaymentsResponse, ApiError> {
+  params: PaymentsListParams = {},
+): UseQueryResult<PaymentsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (params.scope) search.set('scope', params.scope)
-  if (params.channel) search.set('channel', params.channel)
-  if (params.status) search.set('status', params.status)
-  const query = search.toString()
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = paged
+    ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<PaymentsResponse, ApiError>(
     {
       queryKey: KEYS.payments(params),
-      queryFn: () => api.get<PaymentsResponse>(`/payments${query ? `?${query}` : ''}`),
+      queryFn: () => api.get<PaymentsResponse>(`/payments${qs({ scope: params.scope, channel: params.channel, status: params.status }, page)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -175,21 +183,23 @@ export function usePaymentInstructions(
  * suspense balances and `total_row_count`.
  */
 export function useHeldPayments(
-  params: HeldPaymentsQuery = {},
-): UseQueryResult<HeldPaymentsResponse, ApiError> {
+  params: HeldPaymentsListParams = {},
+): UseQueryResult<HeldPaymentsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (params.scope) search.set('scope', params.scope)
-  if (params.channel) search.set('channel', params.channel)
-  const query = search.toString()
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = paged
+    ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<HeldPaymentsResponse, ApiError>(
     {
       queryKey: KEYS.held(params),
-      queryFn: () => api.get<HeldPaymentsResponse>(`/payments/held${query ? `?${query}` : ''}`),
+      queryFn: () => api.get<HeldPaymentsResponse>(`/payments/held${qs({ scope: params.scope, channel: params.channel }, page)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the instruction writes (T23 imports these) ───────────────────────────────

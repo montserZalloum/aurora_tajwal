@@ -7,6 +7,7 @@ import {
   type LeaveContiguityError,
   type LeaveTierRow,
   type LeaveTypeResponse,
+  type LeaveTypesQuery,
   type LeaveTypesResponse,
   type UpdateLeaveTypeInput,
 } from '@tajwal/contracts'
@@ -16,6 +17,7 @@ import {
 } from '../../../kernel/rules/index.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { Repository, type WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import {
@@ -272,8 +274,8 @@ export function createLeaveTypeService(): LeaveTypeService {
       })
     },
 
-    async list(ctx: ScopeContext): Promise<LeaveTypesResponse> {
-      const query = scoped(
+    async list(ctx: ScopeContext, query: LeaveTypesQuery): Promise<LeaveTypesResponse> {
+      const scopedQuery = scoped(
         {
           text: `SELECT ${TYPE_COLUMNS} FROM leave_type lt
                   WHERE lt.archived_at IS NULL`,
@@ -282,14 +284,16 @@ export function createLeaveTypeService(): LeaveTypeService {
         ctx,
         LEAVE_SCOPE_COLUMNS,
       )
-      // `scoped()` appends its predicate at the END, so the ORDER BY is appended AFTER
-      // it — an ORDER BY inside the base text would swallow the scope clause into its
-      // own expression (the same hazard `installments()` documents).
-      const { rows } = await appPool().query<LeaveTypeDbRow>(
-        `${query.text} ORDER BY lt.code`,
-        query.values,
-      )
-      return { rows: rows.map(mapLeaveTypeRow), total_row_count: rows.length }
+      const result = await pagedList<LeaveTypesResponse['rows'][number], Record<string, never>>(appPool(), {
+        select: 'leave_types.*',
+        from: '(' + scopedQuery.text + ') AS leave_types',
+        values: scopedQuery.values,
+        orderBy: ['code ASC', 'id ASC'],
+        mapRow: (raw) => mapLeaveTypeRow(raw as LeaveTypeDbRow),
+        mapTotals: () => ({}),
+        page: pageOf(query),
+      })
+      return result
     },
 
     async create(input: CreateLeaveTypeInput, ctx: WriteContext): Promise<LeaveTypeResponse> {

@@ -18,6 +18,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * P3-T26 — `GET /api/review-queue` and `GET /api/review-queue/{id}` (spec §2.13, §4:461;
@@ -247,6 +248,12 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
       const seen = new Set([...one.rows, ...two.rows].map((row) => row.id))
       expect(seen.size, 'the two pages partition the set — no row on both, none missing').toBe(PAGE_SIZE + 2)
       for (const id of ids) expect(seen.has(id), id).toBe(true)
+
+      await expectPagedList(agent, '/api/review-queue', {
+        limit: 2,
+        orderKey: 'id',
+        totalsKeys: ['open', 'overdue', 'deferred', 'escalated', 'blocks_close', 'unassigned'],
+      })
     })
 
     it('`?kind=` narrows the rows, total_row_count and totals — and leaves the rail counting every kind', async () => {

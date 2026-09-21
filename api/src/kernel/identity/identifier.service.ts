@@ -11,6 +11,7 @@ import type { IdentifierService } from './index.js'
 import {
   insertIdentifier,
   listIdentifiersFor,
+  listIdentifiersForPage,
   mapIdentifierRow,
   readIdentifierRowOrThrow,
   updateIdentifierValidity,
@@ -32,6 +33,19 @@ export class PgIdentifierService implements IdentifierService {
   async listFor(personId: string, ctx: ScopeContext): Promise<PersonIdentifierRow[]> {
     const rows = await listIdentifiersFor(appPool(), personId, ctx)
     return rows.map(mapIdentifierRow)
+  }
+
+  async listForPage(
+    personId: string,
+    ctx: ScopeContext,
+    page: { limit: number; offset: number },
+  ): Promise<{ rows: PersonIdentifierRow[]; total_row_count: number; totals: { live_count: number } }> {
+    const result = await listIdentifiersForPage(appPool(), personId, ctx, page)
+    return {
+      rows: result.rows.map(mapIdentifierRow),
+      total_row_count: result.totalRowCount,
+      totals: { live_count: result.liveCount },
+    }
   }
 
   async create(

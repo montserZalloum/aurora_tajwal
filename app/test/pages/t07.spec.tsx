@@ -271,6 +271,7 @@ if (OVERDUE_IDX === -1 || NOT_OVERDUE_IDX === -1) {
 // ── the stateful stub's response builders (all typed against the real contracts) ─────
 
 let rows: ReviewQueueItemRow[] = []
+let calls: Array<{ method: string; url: string }> = []
 
 function railEntry(kind: (typeof QUEUE_KINDS_CONTRACT)[number], unresolved: readonly ReviewQueueItemRow[]): ReviewQueueKindRailEntry {
   return {
@@ -288,26 +289,29 @@ function railEntry(kind: (typeof QUEUE_KINDS_CONTRACT)[number], unresolved: read
 }
 
 /** `GET /api/review-queue?…` — rows are the UNRESOLVED fixture rows (a resolved row is
- *  off the queue), filtered by `?kind=` when the query names one and by `overdue=true`
- *  when asked. `totals` are plain counts over the unresolved fixture (never money), and
- *  `kinds` is the rail in `QUEUE_KINDS` order, unaffected by the kind filter — PD-146. */
+ *  off the queue), filtered by `?kind=`, `blocks_close=true`, and `overdue=true` when
+ *  asked. `totals` are counts over the filtered set (never money), and `kinds` is the rail
+ *  in `QUEUE_KINDS` order, unaffected by the table page — PD-146. */
 function listResponse(url: string): ReviewQueueListResponse {
   const params = new URL(url, 'http://localhost').searchParams
   const kindParam = params.get('kind')
   const unresolved = rows.filter((r) => r.status !== 'resolved')
   let served = unresolved
   if (kindParam) served = served.filter((r) => r.kind === kindParam)
+  if (params.get('blocks_close') === 'true') served = served.filter((r) => r.blocks_close)
   if (params.get('overdue') === 'true') served = served.filter((r) => r.overdue)
+  const page = Number(params.get('page') ?? '1')
+  const limit = Number(params.get('limit') ?? '50')
   return {
-    rows: served,
+    rows: served.slice((page - 1) * limit, page * limit),
     total_row_count: served.length,
     totals: {
-      open: unresolved.length,
-      overdue: unresolved.filter((r) => r.overdue).length,
-      deferred: unresolved.filter((r) => r.status === 'deferred').length,
-      escalated: unresolved.filter((r) => r.status === 'escalated').length,
-      blocks_close: unresolved.filter((r) => r.blocks_close).length,
-      unassigned: unresolved.filter((r) => r.assigned_to === null).length,
+      open: served.length,
+      overdue: served.filter((r) => r.overdue).length,
+      deferred: served.filter((r) => r.status === 'deferred').length,
+      escalated: served.filter((r) => r.status === 'escalated').length,
+      blocks_close: served.filter((r) => r.blocks_close).length,
+      unassigned: served.filter((r) => r.assigned_to === null).length,
     },
     kinds: QUEUE_KINDS_CONTRACT.map((kind) => railEntry(kind, unresolved)),
   }
@@ -349,11 +353,13 @@ function notFound(messageEn: string): Response {
 
 beforeEach(() => {
   rows = fixtureRows()
+  calls = []
   vi.stubGlobal(
     'fetch',
     vi.fn((input: unknown, init: RequestInit = {}) => {
       const url = String(input)
       const method = (init.method ?? 'GET').toUpperCase()
+      calls.push({ method, url })
 
       // The two reads (P3-T26's routes; the contract shapes answered here are final).
       if (method === 'GET' && /^\/api\/review-queue(\?|$)/.test(url)) {
@@ -734,5 +740,51 @@ describe('resolve takes the item out of the open list (gate.md §3 item 7)', () 
       mainListRows().length,
       'resolving the item did not remove exactly one row from the open list',
     ).toBe(before - 1)
+  })
+})
+
+describe('T-7 review queue pagination and server predicates (§8)', () => {
+  it('uses page/limit, sends blocks_close and resets the page when a filter changes', async () => {
+    rows = Array.from({ length: 51 }, (_, index) =>
+      queueRow({
+        id: `RQ-PAGE-${index + 1}`,
+        kind: 'unpaired_punch',
+        overdue: index === 50,
+        due_at: '2099-01-01T06:10:00+02:00',
+      }),
+    )
+    mount()
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 1 من 2'))
+    expect(
+      calls.some((call) => call.method === 'GET' && call.url === '/api/review-queue?page=1&limit=50'),
+      'the review queue did not use the exact default page window',
+    ).toBe(true)
+    await waitFor(() =>
+      expect(calls.some((call) => call.method === 'GET' && call.url === '/api/review-queue?kind=unpaired_punch&page=1&limit=50')).toBe(true),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /التالي/ }))
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 2 من 2'))
+    expect(
+      calls.some((call) => call.method === 'GET' && call.url === '/api/review-queue?kind=unpaired_punch&page=2&limit=50'),
+      'the review queue pager did not request page=2',
+    ).toBe(true)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'متأخر فقط' }))
+    await waitFor(() =>
+      expect(
+        calls.some((call) => call.method === 'GET' && call.url === '/api/review-queue?kind=unpaired_punch&overdue=true&page=1&limit=50'),
+      ).toBe(true),
+    )
+
+    // The aggregate rail is also a server predicate; it must not be implemented by
+    // filtering the current page in the browser.
+    fireEvent.click(screen.getByRole('button', { name: /يحجب إقفال الشهر/ }))
+    await waitFor(() =>
+      expect(
+        calls.some((call) => call.method === 'GET' && call.url === '/api/review-queue?overdue=true&blocks_close=true&page=1&limit=50'),
+      ).toBe(true),
+    )
   })
 })

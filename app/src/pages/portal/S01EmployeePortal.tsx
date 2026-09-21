@@ -16,6 +16,7 @@ import { Field, Select, Input, Stat, ReadOnly } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
 import { Modal } from '../../ui/Modal'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
 import {
   useMe, useMyAttendance, useMyPayslip, useMyAdvances, useMyLeaveBalances,
@@ -29,6 +30,7 @@ import { businessToday, currentPeriod, shiftPeriod } from '../../lib/business-da
 import { payrollTraceToDisplaySteps } from '../../api/traces'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * S-1 — بوابة الموظف. WIRED (P6-T14). `FR-EMP-12`, spec §2.10/§5; PD-463 (the
@@ -415,7 +417,8 @@ function SlipTab({ period, onPeriod }: { period: string; onPeriod: (p: string) =
 
 // ── رصيد سلفتي ───────────────────────────────────────────────────────────────
 function AdvanceTab() {
-  const advancesQuery = useMyAdvances()
+  const pageState = usePage('advances')
+  const advancesQuery = useMyAdvances({ page: pageState.page, limit: pageState.limit })
   const submitAdvance = useSubmitAdvanceRequest()
   const [requesting, setRequesting] = useState(false)
 
@@ -433,7 +436,12 @@ function AdvanceTab() {
             طلب سلفة جديدة
           </Button>
         }
-        footer={<RowCount n={data?.total_row_count ?? rows.length} label="سلفة" />}
+        footer={(
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={data?.total_row_count ?? 0} label="سلفة" />
+            <Pager page={pageState.page} limit={pageState.limit} totalRowCount={data?.total_row_count ?? 0} onPage={pageState.setPage} />
+          </div>
+        )}
       >
         {submitAdvance.isSuccess && submitAdvance.data && (
           <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
@@ -525,7 +533,8 @@ function AdvanceRequestModal({
 
 // ── طلب إجازة ────────────────────────────────────────────────────────────────
 function LeaveTab({ contractId }: { contractId: string | null }) {
-  const balancesQuery = useMyLeaveBalances()
+  const pageState = usePage('leave_balances')
+  const balancesQuery = useMyLeaveBalances({ page: pageState.page, limit: pageState.limit })
   const submitLeave = useSubmitLeaveRequest()
   const data = balancesQuery.data
   const rows = data?.rows ?? []
@@ -534,7 +543,12 @@ function LeaveTab({ contractId }: { contractId: string | null }) {
 
   return (
     <>
-      <Card title="أرصدة الإجازات" refId="A-7">
+      <Card title="أرصدة الإجازات" refId="A-7" footer={(
+        <div className="flex items-center justify-between gap-3">
+          <RowCount n={data?.total_row_count ?? 0} label="رصيد" />
+          <Pager page={pageState.page} limit={pageState.limit} totalRowCount={data?.total_row_count ?? 0} onPage={pageState.setPage} />
+        </div>
+      )}>
         {balancesQuery.isError ? (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
             {balancesQuery.error.messageAr || balancesQuery.error.messageEn}

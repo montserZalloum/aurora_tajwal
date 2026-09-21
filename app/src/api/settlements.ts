@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -6,11 +7,13 @@ import {
 } from '@tanstack/react-query'
 import type {
   CreateSettlementComponentInput,
-  SettlementComponentsListResponse,
+  SettlementComponentsListResponse as ContractSettlementComponentsListResponse,
   UpdateSettlementComponentInput,
 } from '@tajwal/contracts'
+import type { SettlementComponentListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 
 // The P-7 spec's `settle()` never waits for the default `setTimeout(0)` query
 // notification; microtask scheduling lets the first `act` flush deliver the rows.
@@ -41,7 +44,6 @@ export type {
   CreateSettlementComponentInput,
   SettlementComponentRow,
   SettlementComponentsListQuery,
-  SettlementComponentsListResponse,
   UpdateSettlementComponentInput,
 } from '@tajwal/contracts'
 
@@ -51,14 +53,15 @@ export type {
  * yet, so this type is written here and reported.
  */
 export type SettlementComponentMutationResponse = { id: string }
+export type SettlementComponentsListResponse = ContractSettlementComponentsListResponse & { totals: SettlementComponentListTotals }
 
 // ── query keys ───────────────────────────────────────────────────────────────
 
-export type SettlementComponentListParams = { person?: string; period?: string }
+export type SettlementComponentListParams = { person?: string; period?: string; page?: number; limit?: number }
 
 const KEYS = {
   list: (params: SettlementComponentListParams) =>
-    ['settlement-components', 'list', params.person ?? null, params.period ?? null] as const,
+    ['settlement-components', 'list', params.person ?? null, params.period ?? null, params.page ?? 1, params.limit ?? 50] as const,
   /** The prefix this module's reads share — a write invalidates it. */
   all: () => ['settlement-components'] as const,
 }
@@ -72,23 +75,25 @@ const KEYS = {
  */
 export function useSettlementComponents(
   params: SettlementComponentListParams = {},
-): UseQueryResult<SettlementComponentsListResponse, ApiError> {
+): UseQueryResult<SettlementComponentsListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (params.person) search.set('person', params.person)
-  if (params.period) search.set('period', params.period)
-  const query = search.toString()
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = paged
+    ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<SettlementComponentsListResponse, ApiError>(
     {
       queryKey: KEYS.list(params),
       queryFn: () =>
         api.get<SettlementComponentsListResponse>(
-          `/settlement-components${query ? `?${query}` : ''}`,
-        ),
+          `/settlement-components${qs({ person: params.person, period: params.period }, page)}`,
+      ),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the writes (idempotent through client.ts) ────────────────────────────────

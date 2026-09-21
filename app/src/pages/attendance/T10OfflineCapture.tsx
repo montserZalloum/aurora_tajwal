@@ -532,7 +532,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
-        <KpiCard label="عدد الموظفين" value={<Num value={rows.length} kind="int" />} icon={<Users className="w-4 h-4" />} tone="blue" context={departmentName ?? '—'} />
+        <KpiCard label="عدد الموظفين" value={<Num value={slice?.counts.employees ?? 0} kind="int" />} icon={<Users className="w-4 h-4" />} tone="blue" context={departmentName ?? '—'} />
         <KpiCard label="استثناءات محرَّرة" value={<Num value={editedCount} kind="int" />} icon={<AlertTriangle className="w-4 h-4" />} tone="amber" context="عن المقترح الآلي" />
         <KpiCard label="إجمالي الساعات" value={<span className="num">{totalHoursText}</span>} icon={<ListChecks className="w-4 h-4" />} tone="slate" context="لكشف اليوم الحالي" />
         <KpiCard label="كشوف بانتظار المزامنة" value={<Num value={pendingSheetCountValue ?? 0} kind="int" tone={pendingSheetCountValue ? 'bad' : 'good'} />} icon={<Inbox className="w-4 h-4" />} tone="red"

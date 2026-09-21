@@ -9,6 +9,7 @@ import {
   type OverrideSsAssessmentInput,
   type ResolutionTraceStep,
   type SsAssessmentRow,
+  type SsAssessmentListTotals,
   type SsAssessmentsQuery,
   type SsAssessmentsResponse,
   type SsCoverageBasis,
@@ -21,6 +22,7 @@ import {
 import { scoped, type ScopeContext } from "../../../kernel/iam/index.js";
 import { createTraceStore } from "../../../kernel/rules/index.js";
 import { appPool } from "../../../platform/db/pool.js";
+import { pageOf, pagedList } from "../../../platform/http/pagination.js";
 import { currentTx, inTransaction } from "../../../platform/db/tx.js";
 import type { WriteContext } from "../../../platform/db/repository.js";
 import type {
@@ -754,12 +756,29 @@ export function createSsAssessmentService(): SsAssessmentService {
         ctx,
         { legal_entity: "a.legal_entity_id" },
       );
-      // `scoped()` appends its predicate at the literal end of the text, so the ORDER BY
-      // is added AFTER it (the same outer-ordering rule the phase-4 reads state).
-      const { rows } = await appPool().query<
-        SsAssessmentRow & { warning_acknowledged_at: string | null }
-      >(`${scopedQuery.text} ORDER BY a.person_id`, scopedQuery.values);
-      return { rows, total_row_count: rows.length };
+      const result = await pagedList<SsAssessmentRow, SsAssessmentListTotals>(appPool(), {
+        select: 'assessments.*',
+        from: '(' + scopedQuery.text + ') AS assessments',
+        values: scopedQuery.values,
+        orderBy: ['person_id ASC', 'year_month ASC'],
+        aggregates: {
+          assessed_count: 'count(*)::int',
+          warning_count: "count(*) FILTER (WHERE pot_warning <> 'none')::int",
+          covered_count: 'count(*) FILTER (WHERE covered)::int',
+          unenrolled_count: "count(*) FILTER (WHERE coverage_basis = 'not_enrolled')::int",
+          overridden_count: 'count(*) FILTER (WHERE override_id IS NOT NULL)::int',
+        },
+        mapRow: (raw) => raw as unknown as SsAssessmentRow,
+        mapTotals: (raw) => ({
+          assessed_count: Number(raw.assessed_count ?? 0),
+          warning_count: Number(raw.warning_count ?? 0),
+          covered_count: Number(raw.covered_count ?? 0),
+          unenrolled_count: Number(raw.unenrolled_count ?? 0),
+          overridden_count: Number(raw.overridden_count ?? 0),
+        }),
+        page: pageOf(query),
+      });
+      return result;
     },
 
     /**

@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { id, moneyString, periodString, reasonText } from '../common.js'
+import { settlementComponentListTotalsSchema } from '../list-totals.js'
+import { pageQuerySchema } from '../pagination.js'
 import { payslipLineRowSchema, settlementRowSchema } from './rows.js'
 
 /**
@@ -89,12 +91,14 @@ export type SettlementComponentRow = z.infer<typeof settlementComponentRowSchema
 export const settlementComponentsListQuerySchema = z.strictObject({
   person: id.optional(),
   period: periodString.optional(),
+  ...pageQuerySchema.shape,
 })
 export type SettlementComponentsListQuery = z.infer<typeof settlementComponentsListQuerySchema>
 
 export const settlementComponentsListResponseSchema = z.strictObject({
   rows: z.array(settlementComponentRowSchema),
   total_row_count: z.int().nonnegative(),
+  totals: settlementComponentListTotalsSchema,
 })
 export type SettlementComponentsListResponse = z.infer<
   typeof settlementComponentsListResponseSchema

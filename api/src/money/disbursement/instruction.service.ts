@@ -8,6 +8,7 @@ import {
   type HoldPaymentInstructionInput,
   type PaymentChannel,
   type PaymentInstructionRow,
+  type PaymentListTotals,
   type PaymentsQuery,
   type PaymentsResponse,
   type PutPaymentChannelDataInput,
@@ -17,6 +18,7 @@ import { createAuditWriter } from '../../kernel/audit/index.js'
 import { createDisbursementService } from '../../kernel/identity/onboarding/index.js'
 import { effectiveIdentities, scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { type Tx } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
 import type { PaymentInstructionService } from './index.js'
@@ -207,11 +209,25 @@ export function createPaymentInstructionService(): PaymentInstructionService {
         ctx,
         { legal_entity: 'pi.legal_entity_id' },
       )
-      const { rows } = await appPool().query<Record<string, unknown>>(
-        `${scopedQuery.text} ORDER BY pi.id DESC`,
-        scopedQuery.values,
-      )
-      return { rows: rows.map(mapInstructionRow), total_row_count: rows.length }
+      const result = await pagedList<PaymentInstructionRow, PaymentListTotals>(appPool(), {
+        select: 'payments.*',
+        from: '(' + scopedQuery.text + ') AS payments',
+        values: scopedQuery.values,
+        orderBy: ['id DESC'],
+        aggregates: {
+          amount_total: "to_char(COALESCE(sum(amount), 0)::numeric(18,4), 'FM99999999999990.0000')",
+          by_channel: "COALESCE((SELECT jsonb_object_agg(channel, jsonb_build_object('count', channel_count, 'amount_total', channel_amount)) FROM (SELECT channel, count(*)::int AS channel_count, to_char(COALESCE(sum(amount), 0)::numeric(18,4), 'FM99999999999990.0000') AS channel_amount FROM filtered GROUP BY channel) channel_totals), '{}'::jsonb)",
+        },
+        mapRow: (raw) => mapInstructionRow(raw),
+        mapTotals: (raw) => ({
+          amount_total: String(raw.amount_total ?? '0.0000'),
+          by_channel: raw.by_channel && typeof raw.by_channel === 'object'
+            ? raw.by_channel as PaymentListTotals['by_channel']
+            : {},
+        }),
+        page: pageOf(query),
+      })
+      return result
     },
 
     async hold(id, input: HoldPaymentInstructionInput, ctx): Promise<PaymentInstructionRow> {

@@ -13,6 +13,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gates/p5/payments-list.spec.ts` — P5-FIX-01.
@@ -102,6 +103,19 @@ describe('gate p5 · payments-list: GET /payments is scoped, filtered and counte
     expect(envelope.rows[0]?.settlement_period_ref).toBe(P5_PERIOD_MAY)
   })
 
+  it('accepts canonical paging and keeps payment money/channel totals over the full set (CONVENTIONS §4)', async () => {
+    await seedInstruction({ n: 9106, channel: 'bank' })
+    await seedInstruction({ n: 9107, channel: 'cash' })
+    await seedInstruction({ n: 9108, channel: 'bank' })
+
+    const { agent } = await app.asStaff()
+    await expectPagedList(agent, '/api/payments', {
+      orderKey: 'id',
+      totalsKeys: ['amount_total', 'by_channel'],
+      limit: 1,
+    })
+  })
+
   it('filters by channel', async () => {
     await seedInstruction({ n: 9102, channel: 'bank' })
     await seedInstruction({ n: 9103, channel: 'cash' })
@@ -138,6 +152,18 @@ describe('gate p5 · payments-list: GET /payments is scoped, filtered and counte
     expect(response.status, response.text).toBe(200)
     const envelope = heldPaymentsResponseSchema.parse(response.body)
     expect(envelope.rows.some((row) => row.instruction.id === held.id)).toBe(true)
+  })
+
+  it('pages held payments in deterministic instruction order', async () => {
+    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'GATEHELDLISTPAGED' })
+    await seedInstruction({ n: 9109, channel: 'bank', status: 'موقف', heldReasonCodeId: reasonCodeId })
+    await seedInstruction({ n: 9110, channel: 'bank', status: 'موقف', heldReasonCodeId: reasonCodeId })
+    const { agent } = await app.asStaff()
+    await expectPagedList(agent, '/api/payments/held', {
+      orderKey: 'instruction.id',
+      totalsKeys: [],
+      limit: 1,
+    })
   })
 
   it('TENANCY — a second-entity caller sees an empty list, never the first entity’s rows', async () => {

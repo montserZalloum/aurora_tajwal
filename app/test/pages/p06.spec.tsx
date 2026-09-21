@@ -485,7 +485,7 @@ describe('the advance lifecycle is five POSTs with the contract bodies (spec §6
 describe('the instalments and the reconciliation come from the served payloads (spec §6.5 P-6)', () => {
   it('opens the instalments table from GET /advances/{id}/installments', async () => {
     serveList([advance({ status: 'disbursed', approved_amount: APPROVED_AMOUNT, voucher_no: VOUCHER_NO })])
-    serve('GET', /^\/api\/advances\/[^/]+\/installments$/, {
+    serve('GET', /^\/api\/advances\/[^/]+\/installments(?:\?.*)?$/, {
       body: { advance_id: ADVANCE_ID, rows: INSTALLMENTS, total_row_count: INSTALLMENTS.length },
     })
     mount()
@@ -493,7 +493,7 @@ describe('the instalments and the reconciliation come from the served payloads (
 
     if (!clickIf(/الأقساط|أقساط/)) throw new Error('P-6 offers no instalments action')
     await waitFor(() => {
-      if (callsTo('GET', /\/installments$/).length === 0) {
+      if (callsTo('GET', /\/installments(?:\?|$)/).length === 0) {
         throw new Error('the instalments table never asked GET /advances/{id}/installments')
       }
     })

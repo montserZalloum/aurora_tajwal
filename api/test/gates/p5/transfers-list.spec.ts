@@ -8,6 +8,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gates/p5/transfers-list.spec.ts` — P5-FIX-01.
@@ -71,6 +72,19 @@ describe('gate p5 · transfers-list: GET /internal-transfers is scoped and count
     expect(envelope.rows[0]?.status).toBe('draft')
     expect(envelope.rows[0]?.hours_seconds).toBe(86_400)
     expect(envelope.rows[0]?.person_name_ar).toBe(seeded.personNameAr)
+  })
+
+  it('accepts canonical paging and keeps status/kind totals over the full set (CONVENTIONS §4)', async () => {
+    await seedTransfer(9205)
+    await seedTransfer(9206)
+    await seedTransfer(9207)
+
+    const { agent } = await app.asStaff()
+    await expectPagedList(agent, '/api/internal-transfers', {
+      orderKey: 'id',
+      totalsKeys: ['by_status', 'by_kind'],
+      limit: 1,
+    })
   })
 
   it('filters by person and by period', async () => {

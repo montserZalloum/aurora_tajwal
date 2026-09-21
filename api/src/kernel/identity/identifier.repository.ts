@@ -43,6 +43,12 @@ export function mapIdentifierRow(row: IdentifierDbRow): PersonIdentifierRow {
   }
 }
 
+export type IdentifierListPage = {
+  rows: IdentifierDbRow[]
+  totalRowCount: number
+  liveCount: number
+}
+
 /**
  * Every chain of every PERIOD for the person — never collapsed to one row per kind
  * (A1, E-4: `listFor` is one row per chain per period). Scoped THROUGH the owning
@@ -70,6 +76,62 @@ export async function listIdentifiersFor(
     query.values,
   )
   return rows
+}
+
+export async function listIdentifiersForPage(
+  queryable: Queryable,
+  personId: string,
+  ctx: ScopeContext,
+  page: { limit: number; offset: number },
+): Promise<IdentifierListPage> {
+  const query = scoped(
+    {
+      text: `SELECT ${IDENTIFIER_COLUMNS}
+               FROM person_identifier pi
+               JOIN person p ON p.id = pi.person_id
+              WHERE pi.person_id = $1`,
+      values: [personId, ctx.asOf],
+    },
+    ctx,
+    { legal_entity: 'p.legal_entity_id' },
+  )
+  const limitIndex = query.values.length + 1
+  const offsetIndex = query.values.length + 2
+  const { rows } = await queryable.query<IdentifierDbRow & {
+    __paged_list_row_present?: boolean
+    total_row_count?: number
+    live_count?: number
+  }>(
+    `
+      WITH filtered AS MATERIALIZED (
+        ${query.text}
+      ),
+      aggregate AS (
+        SELECT count(*)::int AS total_row_count,
+               count(*) FILTER (
+                 WHERE valid_from::date <= $2::date
+                   AND (valid_to IS NULL OR $2::date < valid_to::date)
+               )::int AS live_count
+          FROM filtered
+      ),
+      page AS (
+        SELECT filtered.*, TRUE AS __paged_list_row_present
+          FROM filtered
+         ORDER BY kind, valid_from DESC, id DESC
+         LIMIT $${limitIndex} OFFSET $${offsetIndex}
+      )
+      SELECT page.*, aggregate.total_row_count, aggregate.live_count
+        FROM aggregate
+        LEFT JOIN page ON true
+       ORDER BY page.kind, page.valid_from DESC, page.id DESC
+    `,
+    [...query.values, page.limit, page.offset],
+  )
+  return {
+    rows: rows.filter((row) => row.__paged_list_row_present === true),
+    totalRowCount: Number(rows[0]?.total_row_count ?? 0),
+    liveCount: Number(rows[0]?.live_count ?? 0),
+  }
 }
 
 export async function readIdentifierRow(queryable: Queryable, id: string): Promise<IdentifierDbRow | undefined> {

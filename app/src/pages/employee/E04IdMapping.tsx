@@ -6,6 +6,7 @@ import {
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
@@ -22,6 +23,7 @@ import {
 import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 
 /**
  * E-4 «ربط معرّفات البصمة» — wired to `GET /persons/{id}/identifiers` and
@@ -65,10 +67,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [toolbarQuery, setToolbarQuery] = useState('')
   const [toolbarSubmitted, setToolbarSubmitted] = useState('')
   const [siteFilter, setSiteFilter] = useState('all')
+  const { page, limit, setPage, resetPage } = usePage()
 
   const sites = useSiteCatalogue()
   const toolbarSearch = usePersons(
-    { q: toolbarSubmitted || undefined },
+    { q: toolbarSubmitted || undefined, ...OPTION_PAGE },
     { enabled: !!toolbarSubmitted },
   )
 
@@ -82,8 +85,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     toolbarSearch.data?.rows.length === 1 ? toolbarSearch.data.rows[0]!.id : undefined
   const personId = searchedPersonId ?? routePersonId
 
-  const chains = useIdentifiers(personId)
-  const queue = useUnresolvedBadges(siteFilter === 'all' ? undefined : siteFilter, 'open')
+  const chains = useIdentifiers(personId, OPTION_PAGE)
+  const queue = useUnresolvedBadges(siteFilter === 'all' ? undefined : siteFilter, 'open', { page, limit })
 
   const mapSighting = useMapBadgeSighting(personId)
   const markForeign = useMarkBadgeForeign(personId)
@@ -103,7 +106,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [reason, setReason] = useState('')
   const [validTo, setValidTo] = useState('')
 
-  const picker = usePersons({ q: pickerSubmitted || undefined }, { enabled: !!pickerSubmitted })
+  const picker = usePersons({ q: pickerSubmitted || undefined, ...OPTION_PAGE }, { enabled: !!pickerSubmitted })
 
   const siteNames = useMemo(() => {
     const byId = new Map<string, string>()
@@ -111,10 +114,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return byId
   }, [sites.data])
 
-  const chainRows = chains.data ?? []
+  const chainRows = chains.data?.rows ?? []
   const queueRows = queue.data?.rows ?? []
   const queueTotal = queue.data?.total_row_count ?? 0
-  const liveChains = chainRows.filter((row) => row.valid_to === null).length
+  const liveChains = chains.data?.totals?.live_count ?? 0
 
   function openMap(sighting: UnresolvedBadgeSighting) {
     mapSighting.reset()
@@ -233,7 +236,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             />
           </Control>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)} aria-label="تصفية حسب الموقع">
+            <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }} aria-label="تصفية حسب الموقع">
               <option value="all">كل المواقع</option>
               {(sites.data?.rows ?? []).map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
@@ -255,7 +258,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-3 gap-3">
         <KpiCard
           label="سلاسل هذا الموظف" tone="blue" icon={<Link2 className="w-4 h-4" />}
-          value={<Num value={chainRows.length} kind="int" />} context="صفّ لكل سلسلة لكل فترة (A1)"
+          value={<Num value={chains.data?.total_row_count ?? 0} kind="int" />} context="صفّ لكل سلسلة لكل فترة (A1)"
         />
         <KpiCard
           label="سلاسل سارية" tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />}
@@ -286,13 +289,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         icon={<Link2 className="w-3.5 h-3.5" />}
         refId="FR-EMP-1"
         bodyClass="p-0"
-        footer={<RowCount n={chainRows.length} label="معرّف" />}
+        footer={<RowCount n={chains.data?.total_row_count ?? 0} label="معرّف" />}
       >
         <DataTable
           cols={chainCols}
           rows={chainRows}
           rowKey={(r) => r.id}
           rowTone={(r) => (r.valid_to ? 'muted' : undefined)}
+          totals={chains.data?.totals}
+          totalRowCount={chains.data?.total_row_count}
           empty={
             !personId
               ? 'ابحث برقم وظيفي لعرض سلاسل معرّفات الموظف'
@@ -309,7 +314,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         bodyClass="p-0"
         footer={
           <span className="flex items-center justify-between gap-2">
-            <RowCount n={queueTotal} label="بطاقة غير محلولة" />
+            <span className="flex items-center justify-between gap-2">
+              <RowCount n={queueTotal} label="بطاقة غير محلولة" />
+              <Pager page={page} limit={limit} totalRowCount={queueTotal} onPage={setPage} />
+            </span>
             <span className="text-[10px] text-slate-500">الترتيب من الخادم — الأكثر بصمات أولاً</span>
           </span>
         }
@@ -318,6 +326,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           cols={queueCols}
           rows={queueRows}
           rowKey={(r) => r.id}
+          totals={queue.data?.totals}
+          totalRowCount={queue.data?.total_row_count}
           empty={queue.isPending ? 'جارٍ التحميل…' : 'لا توجد بطاقات غير محلولة حالياً'}
         />
       </Card>

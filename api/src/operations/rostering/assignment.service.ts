@@ -1,13 +1,16 @@
 import { ulid } from 'ulid'
 import type {
+  AssignmentListTotals,
   AssignmentRow,
   CloseAssignmentInput,
   PutAssignmentInput,
   PutAssignmentResult,
+  ListAssignmentsQuery,
 } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction } from '../../platform/db/tx.js'
+import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import type { AssignmentService, ListResult } from './index.js'
 import { assignmentOverlapError, withAssignmentWrite, type ConflictingSegment } from './assignment-support.js'
@@ -240,7 +243,7 @@ export class PgAssignmentService implements AssignmentService {
 
   async list(
     ctx: ScopeContext,
-    query: Record<string, string | undefined>,
+    query: ListAssignmentsQuery,
   ): Promise<ListResult<AssignmentRow>> {
     const clauses: string[] = []
     const values: unknown[] = []
@@ -272,11 +275,16 @@ export class PgAssignmentService implements AssignmentService {
       values,
     }
     const scopedQuery = scoped(base, ctx, SCOPE_COLUMNS)
-    const { rows } = await appPool().query<AssignmentRow>(
-      `${scopedQuery.text} ORDER BY a.valid_from`,
-      scopedQuery.values,
-    )
-    return { rows, total_row_count: rows.length, totals: {} }
+    return await pagedList<AssignmentRow, AssignmentListTotals>(appPool(), {
+      select: 'assignments.*',
+      from: `(${scopedQuery.text}) AS assignments`,
+      values: scopedQuery.values,
+      orderBy: ['valid_from ASC', 'id'],
+      aggregates: { distinct_person_count: 'COUNT(DISTINCT person_id)' },
+      mapRow: (raw) => raw as unknown as AssignmentRow,
+      mapTotals: (raw) => ({ distinct_person_count: Number(raw.distinct_person_count ?? 0) }),
+      page: pageOf(query),
+    })
   }
 
   async put(input: PutAssignmentInput, ctx: WriteContext): Promise<PutAssignmentResult> {

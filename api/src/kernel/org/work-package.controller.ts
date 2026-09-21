@@ -2,30 +2,33 @@ import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/com
 import {
   createWorkPackageSchema,
   updateWorkPackageSchema,
+  workPackageListQuerySchema,
   type CreateWorkPackageInput,
   type UpdateWorkPackageInput,
   type WorkPackageRow,
+  type WorkPackageListTotals,
   type WorkPackageStatus,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import type { ListResponse } from '../../platform/http/pagination.js'
+import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createWorkPackageService } from './index.js'
 import { notFoundOn404, writeContextFrom } from './support.js'
 
-/** `GET /work-packages?client=&contract=&status=` · `POST` · `PUT` (spec §4, FR-BIL-9). */
+/** `GET /work-packages?client=&contract=&status=&q=&page=&limit=` · `POST` · `PUT` (spec §4, FR-BIL-9). */
 @Controller('work-packages')
 export class WorkPackageController {
   @RequirePermission('org.work_package.read')
   @Get()
-  async list(@Query() query: Record<string, string>): Promise<ListResponse<WorkPackageRow>> {
-    const rows = await createWorkPackageService().list({
-      clientId: query['client'],
-      commercialContractId: query['contract'],
-      status: query['status'] as WorkPackageStatus | undefined,
-    })
-    return { rows, total_row_count: rows.length, totals: {} }
+  async list(@Query() query: Record<string, string>): Promise<ListResponse<WorkPackageRow, WorkPackageListTotals>> {
+    const parsed = zodBody(workPackageListQuerySchema).transform(query, { type: 'query' })
+    return await createWorkPackageService().list({
+      clientId: parsed.client,
+      commercialContractId: parsed.contract,
+      status: parsed.status as WorkPackageStatus | undefined,
+      q: parsed.q,
+    }, pageOf(parsed))
   }
 
   @RequirePermission('org.work_package.read')

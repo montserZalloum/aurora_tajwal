@@ -13,6 +13,7 @@ import {
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { pageOf } from '../../../platform/http/pagination.js'
 import { mapPullRow } from './pull.js'
 import { scopedByLegalEntity } from './devices-support.js'
 
@@ -290,6 +291,8 @@ export async function health(ctx: ScopeContext, query: DeviceHealthQuery): Promi
       not_polled: 0,
       open_alerts: 0,
       punches_last_24h: 0,
+      breaching_count: 0,
+      by_site: {} as Record<string, { total: number; breaching: number }>,
     }
 
     for (const device of deviceRows) {
@@ -343,19 +346,51 @@ export async function health(ctx: ScopeContext, query: DeviceHealthQuery): Promi
       })
 
       if (breachesSilentHours) totals.breaching += 1
+      if (breachesSilentHours) totals.breaching_count += 1
       if (silence.state === 'never_succeeded') totals.never_succeeded += 1
       if (silence.state === 'awaiting_credentials') totals.awaiting_credentials += 1
       if (silence.state === 'not_polled') totals.not_polled += 1
       totals.open_alerts += openAlerts.length
       totals.punches_last_24h += punchesLast24h
+      const siteTotals = totals.by_site[device.site_id] ?? { total: 0, breaching: 0 }
+      siteTotals.total += 1
+      if (breachesSilentHours) siteTotals.breaching += 1
+      totals.by_site[device.site_id] = siteTotals
     }
 
-    const filteredRows = rows.filter((row) => {
+    const orderedRows = rows.toSorted(
+      (a, b) =>
+        a.site_name_ar.localeCompare(b.site_name_ar) ||
+        a.site_id.localeCompare(b.site_id) ||
+        a.name.localeCompare(b.name) ||
+        a.device_id.localeCompare(b.device_id),
+    )
+    const filteredRows = orderedRows.filter((row) => {
       if (query.site && row.site_id !== query.site) return false
       if (query.breaching_only && !row.breaches_silent_hours) return false
+      if (query.status !== undefined) {
+        const matchesStatus =
+          query.status === 'not_polled'
+            ? row.silence.state === 'not_polled'
+            : query.status === 'awaiting_credentials'
+              ? row.silence.state === 'awaiting_credentials'
+              : query.status === 'never_succeeded'
+                ? row.silence.state === 'never_succeeded'
+                : query.status === 'silent' || query.status === 'breaching'
+                  ? row.breaches_silent_hours
+                  : query.status === 'warning'
+                    ? row.consecutive_failures > 0 && !row.breaches_silent_hours
+                    : !row.breaches_silent_hours && row.consecutive_failures === 0
+        if (!matchesStatus) return false
+      }
       return true
     })
+    const page = pageOf(query)
 
-    return { rows: filteredRows, total_row_count: filteredRows.length, totals }
+    return {
+      rows: filteredRows.slice(page.offset, page.offset + page.limit),
+      total_row_count: filteredRows.length,
+      totals,
+    }
   })
 }

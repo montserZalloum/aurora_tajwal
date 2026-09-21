@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   type QueryClient,
   useMutation,
   useQueries,
@@ -22,13 +23,16 @@ import type {
   PersonListRow,
   PersonRow,
   PersonStatus,
+  PersonContractListTotals,
+  PersonIdentifierListTotals,
   SiteRow,
   UnresolvedBadgeSighting,
   UpsertDisbursementProfileInput,
 } from '@tajwal/contracts'
 import { api, ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 
 /**
  * Hooks over `kernel/identity` — E-1 … E-6 (spec §4, §5). The shape is
@@ -242,6 +246,8 @@ export type FinancialAccount = {
 // ── query keys ──────────────────────────────────────────────────────────────
 
 export type PersonListParams = {
+  page?: number
+  limit?: number
   q?: string
   site?: string
   attendance_type?: string
@@ -254,16 +260,19 @@ const KEYS = {
   person: (id: string | undefined) => ['persons', 'detail', id] as const,
   byJobNumber: (n: string | undefined) => ['persons', 'by-job-number', n] as const,
   identifiers: (id: string | undefined) => ['persons', id, 'identifiers'] as const,
-  contracts: (id: string | undefined, asOf: string | undefined) =>
-    ['persons', id, 'contracts', asOf ?? 'today'] as const,
+  contracts: (id: string | undefined, asOf: string | undefined, page: PageParams) =>
+    ['persons', id, 'contracts', asOf ?? 'today', page.page, page.limit] as const,
   disbursement: (id: string | undefined) => ['persons', id, 'disbursement'] as const,
-  documents: (id: string | undefined) => ['persons', id, 'documents'] as const,
+  documents: (id: string | undefined, page: PageParams) =>
+    ['persons', id, 'documents', page.page, page.limit] as const,
   financialAccount: (id: string | undefined) => ['persons', id, 'financial-account'] as const,
   sites: () => ['sites', 'list'] as const,
-  reasonCodes: (domain: string | undefined) => ['reason-codes', domain ?? 'all'] as const,
-  mergeCandidates: (status: string | undefined) => ['merge-candidates', status ?? 'all'] as const,
-  unresolvedBadges: (siteId: string | undefined, status: string) =>
-    ['unresolved-badges', siteId ?? 'all', status] as const,
+  reasonCodes: (domain: string | undefined, page: PageParams) =>
+    ['reason-codes', domain ?? 'all', page.page, page.limit] as const,
+  mergeCandidates: (status: string | undefined, page: PageParams) =>
+    ['merge-candidates', status ?? 'all', page.page, page.limit] as const,
+  unresolvedBadges: (siteId: string | undefined, status: string, page: PageParams) =>
+    ['unresolved-badges', siteId ?? 'all', status, page.page, page.limit] as const,
 }
 
 // ── reads: the person register (E-1) ────────────────────────────────────────
@@ -282,16 +291,39 @@ const KEYS = {
 export function usePersons(
   params: PersonListParams = {},
   options: { enabled?: boolean } = {},
-): UseQueryResult<ListResponse<PersonListRow>, ApiError> {
+): UseQueryResult<ListResponse<PersonListRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = paged
+    ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+    : OPTION_PAGE
+  const request = {
+    page: page.page,
+    limit: page.limit,
+    q: params.q,
+    site: params.site,
+    attendance_type: params.attendance_type,
+    status: params.status,
+    tag: params.tag,
+  }
+  const query = useQuery<ListResponse<PersonListRow>, ApiError>(
     {
-      queryKey: KEYS.persons(params),
-      queryFn: () => api.get<ListResponse<PersonListRow>>(`/persons${qs(params)}`),
+      queryKey: KEYS.persons(request),
+      queryFn: () => api.get<ListResponse<PersonListRow>>(
+        `/persons${qs({
+          q: request.q,
+          site: request.site,
+          attendance_type: request.attendance_type,
+          status: request.status,
+          tag: request.tag,
+        }, page)}`,
+      ),
       enabled: hasProvider && options.enabled !== false,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...query, truncated: truncatedOf(query.data) }
 }
 
 /**
@@ -347,23 +379,27 @@ export function usePersonFiles(ids: readonly string[]): Array<UseQueryResult<Per
 }
 
 /**
- * `GET /persons/{id}/identifiers` — a BARE ARRAY, not an envelope
- * (`PersonController.listIdentifiers` returns `PersonIdentifierRow[]`). One row per
+ * `GET /persons/{id}/identifiers` — one row per
  * chain per PERIOD: the same digits on two devices are two rows, and collapsing them
  * is what makes last January's punches resolve to whoever holds the card today (A1).
  */
 export function useIdentifiers(
   personId: string | undefined,
-): UseQueryResult<PersonIdentifierRow[], ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<PersonIdentifierRow, PersonIdentifierListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<PersonIdentifierRow, PersonIdentifierListTotals>, ApiError>(
     {
-      queryKey: KEYS.identifiers(personId),
-      queryFn: () => api.get<PersonIdentifierRow[]>(`/persons/${personId}/identifiers`),
+      queryKey: [...KEYS.identifiers(personId), page.page, page.limit],
+      queryFn: () => api.get<ListResponse<PersonIdentifierRow, PersonIdentifierListTotals>>(
+        `/persons/${personId}/identifiers${qs({}, page)}`,
+      ),
       enabled: hasProvider && !!personId,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -374,19 +410,22 @@ export function useIdentifiers(
 export function useContracts(
   personId: string | undefined,
   asOf: string,
-): UseQueryResult<ListResponse<EmploymentContractRow>, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<EmploymentContractRow, PersonContractListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<EmploymentContractRow, PersonContractListTotals>, ApiError>(
     {
-      queryKey: KEYS.contracts(personId, asOf),
+      queryKey: KEYS.contracts(personId, asOf, page),
       queryFn: () =>
-        api.get<ListResponse<EmploymentContractRow>>(
-          `/persons/${personId}/contracts${qs({ as_of: asOf })}`,
+        api.get<ListResponse<EmploymentContractRow, PersonContractListTotals>>(
+          `/persons/${personId}/contracts${qs({ as_of: asOf }, page)}`,
         ),
       enabled: hasProvider && !!personId,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -408,19 +447,24 @@ export function useDisbursement(
   )
 }
 
-/** `GET /persons/{id}/documents` — a bare array again (`documents().list`). */
+/** `GET /persons/{id}/documents` — the employee file's paged document table. */
 export function useDocuments(
   personId: string | undefined,
-): UseQueryResult<PersonDocument[], ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<PersonDocument>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<PersonDocument>, ApiError>(
     {
-      queryKey: KEYS.documents(personId),
-      queryFn: () => api.get<PersonDocument[]>(`/persons/${personId}/documents`),
+      queryKey: KEYS.documents(personId, page),
+      queryFn: () => api.get<ListResponse<PersonDocument>>(
+        `/persons/${personId}/documents${qs({}, page)}`,
+      ),
       enabled: hasProvider && !!personId,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -451,30 +495,32 @@ export function useFinancialAccount(
  * resolve through the prototype's `siteById()`, which answers `SITES[0]` for an id it
  * does not know and labels the whole page «سمنترا», confidently and wrongly.
  */
-export function useSiteCatalogue(): UseQueryResult<ListResponse<SiteRow>, ApiError> {
+export function useSiteCatalogue(): UseQueryResult<ListResponse<SiteRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const query = useQuery<ListResponse<SiteRow>, ApiError>(
     {
       queryKey: KEYS.sites(),
-      queryFn: () => api.get<ListResponse<SiteRow>>('/sites'),
+      queryFn: () => api.get<ListResponse<SiteRow>>(`/sites${qs({}, OPTION_PAGE)}`),
       enabled: hasProvider,
     },
     client,
   )
+  return { ...query, truncated: truncatedOf(query.data) }
 }
 
 /** `GET /reason-codes` — the closed vocabulary (migration 0004). Free text cannot be
  *  counted across two hundred exceptions, which is the whole point of the table. */
-export function useReasonCodes(domain?: string): UseQueryResult<ListResponse<ReasonCodeRow>, ApiError> {
+export function useReasonCodes(domain?: string): UseQueryResult<ListResponse<ReasonCodeRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const query = useQuery<ListResponse<ReasonCodeRow>, ApiError>(
     {
-      queryKey: KEYS.reasonCodes(domain),
-      queryFn: () => api.get<ListResponse<ReasonCodeRow>>(`/reason-codes${qs({ domain })}`),
+      queryKey: KEYS.reasonCodes(domain, OPTION_PAGE),
+      queryFn: () => api.get<ListResponse<ReasonCodeRow>>(`/reason-codes${qs({ domain }, OPTION_PAGE)}`),
       enabled: hasProvider,
     },
     client,
   )
+  return { ...query, truncated: truncatedOf(query.data) }
 }
 
 /**
@@ -489,19 +535,22 @@ export function useReasonCodes(domain?: string): UseQueryResult<ListResponse<Rea
 export function useUnresolvedBadges(
   siteId: string | undefined,
   status: 'open' | 'mapped' | 'foreign_candidate' | 'dismissed' = 'open',
-): UseQueryResult<ListResponse<UnresolvedBadgeSighting>, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<UnresolvedBadgeSighting>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<UnresolvedBadgeSighting>, ApiError>(
     {
-      queryKey: KEYS.unresolvedBadges(siteId, status),
+      queryKey: KEYS.unresolvedBadges(siteId, status, page),
       queryFn: () =>
         api.get<ListResponse<UnresolvedBadgeSighting>>(
-          `/identity/unresolved-badges${qs({ site_id: siteId, status })}`,
-        ),
+          `/identity/unresolved-badges${qs({ site_id: siteId, status }, page)}`,
+      ),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -513,19 +562,22 @@ export function useUnresolvedBadges(
  */
 export function useMergeCandidates(
   status?: MergeCandidateStatus,
-): UseQueryResult<ListResponse<MergeCandidateRow>, ApiError> {
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<MergeCandidateRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const result = useQuery<ListResponse<MergeCandidateRow>, ApiError>(
     {
-      queryKey: KEYS.mergeCandidates(status),
+      queryKey: KEYS.mergeCandidates(status, page),
       queryFn: () =>
         api.get<ListResponse<MergeCandidateRow>>(
-          `/identity/merge-candidates${qs({ status })}`,
+          `/identity/merge-candidates${qs({ status }, page)}`,
         ),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── mutations: contracts (E-3) ──────────────────────────────────────────────
@@ -705,7 +757,7 @@ export function useUploadDocument(
         return api.postMultipart<PersonDocument>(`/persons/${personId}/documents`, form)
       },
       onSuccess: () => {
-        void client.invalidateQueries({ queryKey: KEYS.documents(personId) })
+        void client.invalidateQueries({ queryKey: ['persons', personId, 'documents'] })
       },
     },
     client,

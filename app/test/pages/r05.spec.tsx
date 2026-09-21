@@ -436,13 +436,19 @@ const SEEDED_SEGMENTS: AssignmentRow[] = [FIRAS_OPEN, NADER_EARLY, NADER_LATE, I
 /** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`). */
 const listOf = <T,>(rows: readonly T[]) => ({
   rows,
-  // `PgAssignmentService.list` takes the length of the scoped, filtered set — this endpoint
-  // is not paged — so the fixture cannot make `total_row_count` differ from `rows.length`
-  // without inventing an API. What INV-9 still buys here is asserted below: the number the
-  // screen states is the one the SERVER counted over the segments it sent, never a number
-  // the browser arrived at over a list it assembled itself.
+  // Option-source lists are small here; the assignment table uses `assignmentListOf` below
+  // so its page rows and full-set totals remain visibly distinct.
   total_row_count: rows.length,
   totals: {},
+})
+
+const assignmentListOf = (
+  rows: readonly AssignmentRow[],
+  totalRows: readonly AssignmentRow[] = rows,
+) => ({
+  rows,
+  total_row_count: totalRows.length,
+  totals: { distinct_person_count: new Set(totalRows.map((row) => row.person_id)).size },
 })
 
 /** `assignment-support.ts`'s `assignmentOverlapError`, envelope and Arabic message verbatim. */
@@ -637,7 +643,7 @@ function serveSeededState() {
     const personId = req.query.get('person')
     const department = req.query.get('department')
     const period = req.query.get('period')
-    const rows = segments.filter((row) => {
+    const fullRows = segments.filter((row) => {
       const monthStart = period ? `${period}-01` : null
       const monthEnd = monthStart
         ? iso(Number(period?.slice(0, 4)), Number(period?.slice(5, 7)) + 1, 1)
@@ -651,7 +657,10 @@ function serveSeededState() {
           (row.valid_from < monthEnd && (row.valid_to ?? OPEN_ENDED) > monthStart))
       )
     })
-    return { body: listOf(rows) }
+    const page = Number(req.query.get('page') ?? '1')
+    const limit = Number(req.query.get('limit') ?? '50')
+    const start = Math.max(0, (page - 1) * limit)
+    return { body: assignmentListOf(fullRows.slice(start, start + limit), fullRows) }
   })
 
   /**
@@ -887,8 +896,11 @@ async function timelineLoaded() {
     expect(
       callsTo('GET', /^\/api\/assignments$/).length,
       'R-5 never asked for GET /api/assignments — it is still reading the ASSIGNMENTS fixture',
-    ).toBeGreaterThan(0),
+  ).toBeGreaterThan(0),
   )
+  const firstListCall = callsTo('GET', /^\/api\/assignments$/)[0]
+  expect(firstListCall?.query.get('page')).toBe('1')
+  expect(firstListCall?.query.get('limit')).toBe('50')
   await waitFor(() => expect(barsOf(FIRAS).length).toBeGreaterThan(0))
 }
 

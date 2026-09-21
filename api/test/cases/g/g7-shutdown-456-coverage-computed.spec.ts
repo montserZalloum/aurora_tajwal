@@ -105,7 +105,7 @@ describe('G7 · the shutdown SS coverage is COMPUTED and the report states its c
     })
 
     // RED HERE: `SsAssessmentService is not implemented yet — P5-T10 owes it`.
-    const query: SsAssessmentsQuery = { period: P5_PERIOD_MAY }
+    const query: SsAssessmentsQuery = { period: P5_PERIOD_MAY, page: 1, limit: 50 }
     const report = await createSsAssessmentService().list(await readerContext(`${P5_PERIOD_MAY}-31`), query)
 
     // The REPORT's shape, not a hand-typed 456: every list states its row count (INV-9).

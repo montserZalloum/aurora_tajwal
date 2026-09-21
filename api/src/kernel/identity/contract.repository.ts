@@ -256,11 +256,86 @@ export type ContractListFilter = {
 
 export type ContractListPage = { rows: ContractDbRow[]; totalRowCount: number }
 
+export type PersonContractListPage = {
+  rows: ContractDbRow[]
+  totalRowCount: number
+  activeCount: number
+}
+
+function pageContractRows(
+  query: { text: string; values: unknown[] },
+  orderBy: string,
+  includeActiveCount: boolean,
+): string {
+  const qualifyOrder = (alias: string): string =>
+    orderBy
+      .split(',')
+      .map((part) => {
+        const [column, direction] = part.trim().split(/\s+/)
+        return `${alias}.${column}${direction ? ` ${direction}` : ''}`
+      })
+      .join(', ')
+  const limitIndex = query.values.length + 1
+  const offsetIndex = query.values.length + 2
+  const active = includeActiveCount
+    ? ", count(*) FILTER (WHERE status = 'active')::int AS active_count"
+    : ''
+  const activeSelect = includeActiveCount ? ', aggregate.active_count' : ''
+  return `
+    WITH filtered AS MATERIALIZED (
+      ${query.text}
+      GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar
+    ),
+    aggregate AS (
+      SELECT count(*)::int AS total_row_count${active}
+      FROM filtered
+    ),
+    page AS (
+      SELECT filtered.*, TRUE AS __paged_list_row_present
+      FROM filtered
+      ORDER BY ${qualifyOrder('filtered')}
+      LIMIT $${limitIndex} OFFSET $${offsetIndex}
+    )
+    SELECT page.*, aggregate.total_row_count${activeSelect}
+      FROM aggregate
+      LEFT JOIN page ON true
+     ORDER BY ${qualifyOrder('page')}
+  `
+}
+
+export async function listContractsForPersonPage(
+  queryable: Queryable,
+  personId: string,
+  asOf: string,
+  ctx: ScopeContext,
+  page: { limit: number; offset: number },
+): Promise<PersonContractListPage> {
+  const base = {
+    text: `SELECT ${CONTRACT_COLUMNS}, ${TAG_AGGREGATE}
+             FROM employment_contract c
+             ${CONTRACT_NAME_JOINS}
+             ${TAG_JOIN(2)}
+            WHERE c.person_id = $1 AND ${LIVE_ON('c', 2)}`,
+    values: [personId, asOf] as unknown[],
+  }
+  const query = scoped(base, ctx, SCOPE_COLUMNS)
+  const { rows } = await queryable.query<ContractDbRow & {
+    __paged_list_row_present?: boolean
+    total_row_count?: number
+    active_count?: number
+  }>(pageContractRows(query, 'effective_from, id', true), [...query.values, page.limit, page.offset])
+  const first = rows[0]
+  return {
+    rows: rows.filter((row) => row.__paged_list_row_present === true),
+    totalRowCount: Number(first?.total_row_count ?? 0),
+    activeCount: Number(first?.active_count ?? 0),
+  }
+}
+
 /**
  * The same rows read from the ORG side — a site's or a department's live headcount (A3,
- * A4). `total_row_count` comes from `count(*) OVER ()`, which is evaluated after the
- * grouping and before the LIMIT, so it spans the whole filtered set and never the page
- * (INV-9, CONVENTIONS §4).
+ * A4). The aggregate CTE is evaluated after grouping and before the page, so it spans
+ * the whole filtered set and never the page (INV-9, CONVENTIONS §4).
  */
 export async function listContracts(
   queryable: Queryable,
@@ -284,7 +359,7 @@ export async function listContracts(
   }
 
   const base = {
-    text: `SELECT ${CONTRACT_COLUMNS}, ${TAG_AGGREGATE}, count(*) OVER () AS total_row_count
+    text: `SELECT ${CONTRACT_COLUMNS}, ${TAG_AGGREGATE}
              FROM employment_contract c
              ${CONTRACT_NAME_JOINS}
              ${TAG_JOIN(asOfIdx)}
@@ -293,19 +368,16 @@ export async function listContracts(
   }
   const query = scoped(base, ctx, SCOPE_COLUMNS)
 
-  const limitIdx = query.values.length + 1
-  const offsetIdx = query.values.length + 2
-  const { rows } = await queryable.query<ContractDbRow & { total_row_count: string }>(
-    `${query.text}
-      GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar
-      ORDER BY c.person_id, c.effective_from, c.id
-      LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+  const { rows } = await queryable.query<ContractDbRow & {
+    __paged_list_row_present?: boolean
+    total_row_count?: number
+  }>(
+    pageContractRows(query, 'person_id, effective_from, id', false),
     [...query.values, filter.limit, filter.offset],
   )
-
   return {
-    rows,
-    totalRowCount: rows.length > 0 ? Number(rows[0]?.total_row_count ?? '0') : 0,
+    rows: rows.filter((row) => row.__paged_list_row_present === true),
+    totalRowCount: Number(rows[0]?.total_row_count ?? 0),
   }
 }
 

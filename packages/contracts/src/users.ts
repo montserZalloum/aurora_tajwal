@@ -53,6 +53,7 @@
 
 import { z } from 'zod'
 import { REALMS } from './auth.js'
+import { pageQuerySchema } from './pagination.js'
 import {
   code,
   dateString,
@@ -454,12 +455,34 @@ export type RevokeDelegationInput = z.infer<typeof revokeDelegationSchema>
 export const usersQuerySchema = z.strictObject({
   realm: z.enum(REALMS).optional(),
   status: z.enum(USER_STATUSES).optional(),
+  ...pageQuerySchema.shape,
 })
 export type UsersQuery = z.infer<typeof usersQuerySchema>
+
+/** `GET /users/external?client=` — A-18's reps tab. */
+export const externalUsersQuerySchema = z.strictObject({
+  client: id.optional(),
+  ...pageQuerySchema.shape,
+})
+export type ExternalUsersQuery = z.infer<typeof externalUsersQuerySchema>
+
+/** `GET /roles?realm=` — A-13's role catalogue. */
+export const rolesQuerySchema = z.strictObject({
+  realm: z.enum(REALMS).optional(),
+  ...pageQuerySchema.shape,
+})
+export type RolesQuery = z.infer<typeof rolesQuerySchema>
+
+/** `GET /roles/{id}/field-visibility`. */
+export const fieldVisibilityQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type FieldVisibilityQuery = z.infer<typeof fieldVisibilityQuerySchema>
 
 /** `GET /delegations?scope=` — the read-only list on A-18's second tab. */
 export const delegationsQuerySchema = z.strictObject({
   scope: id.optional(),
+  ...pageQuerySchema.shape,
 })
 export type DelegationsQuery = z.infer<typeof delegationsQuerySchema>
 

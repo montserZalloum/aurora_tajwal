@@ -400,16 +400,16 @@ const FILO_REPORT: CleaningReportResponse = {
 }
 
 /** `GET /imports?site=&status=` (spec.md:434). INV-9: `totals` over the FULL filtered set. */
-function listOf(rows: readonly ImportBatchRow[]): ImportBatchListResponse {
+function listOf(rows: readonly ImportBatchRow[], totalRows: readonly ImportBatchRow[] = rows): ImportBatchListResponse {
   return {
     rows,
-    total_row_count: rows.length,
+    total_row_count: totalRows.length,
     totals: {
-      parsed_rows: rows.reduce((sum, row) => sum + row.row_count, 0),
-      quarantined_punches: rows.reduce((sum, row) => sum + row.quarantined_count, 0),
-      batches_with_warnings: rows.filter((row) => row.warnings.length > 0).length,
-      failed_batches: rows.filter((row) => row.status === 'failed').length,
-      superseded_batches: rows.filter((row) => row.status === 'superseded').length,
+      parsed_rows: totalRows.reduce((sum, row) => sum + row.row_count, 0),
+      quarantined_punches: totalRows.reduce((sum, row) => sum + row.quarantined_count, 0),
+      batches_with_warnings: totalRows.filter((row) => row.warnings.length > 0).length,
+      failed_batches: totalRows.filter((row) => row.status === 'failed').length,
+      superseded_batches: totalRows.filter((row) => row.status === 'superseded').length,
     },
   }
 }
@@ -955,5 +955,40 @@ describe('FILO import shows the re-paired night shifts (gate.md:134)', () => {
         )
       }
     })
+  })
+})
+
+describe('T-5 import list pagination (§8)', () => {
+  it('requests page=2 with the exact default limit and keeps totals over the full import set', async () => {
+    const allBatches = Array.from({ length: 51 }, (_, index) =>
+      julyBatch({
+        id: `IMPORT-PAGE-${index + 1}`,
+        source_file_key: `imports/IMPORT-PAGE-${index + 1}/page.xlsx`,
+        source_file_name: `page-${index + 1}.xlsx`,
+      }),
+    )
+    serve('GET', /^\/api\/imports(?:\?|$)/, () => {
+      const request = new URL(String(calls.at(-1)?.url), 'http://localhost')
+      const page = Number(request.searchParams.get('page') ?? '1')
+      const limit = Number(request.searchParams.get('limit') ?? '50')
+      return { body: listOf(allBatches.slice((page - 1) * limit, page * limit), allBatches) }
+    })
+    mount()
+
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 1 من 2'))
+    expect(
+      callsTo('GET', /^\/api\/imports(?:\?|$)/).some((call) => new URL(call.url, 'http://localhost').search === '?page=1&limit=50'),
+      'the import list did not use the exact default page window',
+    ).toBe(true)
+    expect(document.body.textContent ?? '').toContain('51')
+
+    fireEvent.click(screen.getByRole('button', { name: /التالي/ }))
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 2 من 2'))
+    expect(
+      callsTo('GET', /^\/api\/imports(?:\?|$)/).some((call) => new URL(call.url, 'http://localhost').search === '?page=2&limit=50'),
+      'the import pager did not request page=2',
+    ).toBe(true)
+    // The batch is named by its source file (the names programme keeps batch ids off the table).
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('page-51.xlsx'))
   })
 })

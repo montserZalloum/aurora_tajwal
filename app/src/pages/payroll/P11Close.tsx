@@ -16,6 +16,7 @@ import {
 import { Page, Control, ControlSelect, EmptyState, Timeline } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -34,6 +35,7 @@ import {
 import { usePayrollRuns, PAYROLL_VERSION_KIND_AR } from '../../api/payroll'
 import { useRoles } from '../../api/users'
 import { useClosePolicies, useCloseBlockers, useOverrideBlocker, useSessionMe } from '../../api/close'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 import { QUEUE_KIND_AR } from '../../api/queues'
 import { Name } from '../../ui/Name'
 import { fmtDate, fmtDateTime } from '../../lib/format'
@@ -113,8 +115,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [overrideTarget, setOverrideTarget] = useState<{ queue_item_id: string; kind: QueueKind } | null>(null)
   const [overrideReasonCode, setOverrideReasonCode] = useState('')
   const [overrideNote, setOverrideNote] = useState('')
+  const periodsPage = usePage('periods')
+  const auditPage = usePage('audit')
 
-  const periodsQuery = usePayrollPeriods(pickerWindow)
+  const periodsQuery = usePayrollPeriods({ ...pickerWindow, page: periodsPage.page, limit: periodsPage.limit })
   const periods = periodsQuery.data?.rows ?? []
   const selectedRow = periods.find((row) => periodKey(row) === selected) ?? periods[0] ?? null
   const periodId = selectedRow ? periodIdOf(selectedRow) : null
@@ -122,7 +126,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departmentId = selectedRow?.department_id
 
   const runsQuery = usePayrollRuns({ period: periodRef ?? undefined }, { enabled: !!periodRef })
-  const auditQuery = useAccountingPeriodAudit(periodId)
+  const auditQuery = useAccountingPeriodAudit(periodId, { page: auditPage.page, limit: auditPage.limit })
   // P5-FIX-17: the reopen reason is the payroll domain's RC-P02 «إعادة فتح شهر مقفل» (no
   // `period` domain is seeded, so the list was empty and the reopen unreachable). PD-190:
   // spec §3 says a close override's reason is `reason_code(domain = close)`, but no
@@ -236,7 +240,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const matrixBlocking = selectedRow?.blocking ?? []
 
   // P5-FIX-11: the picker names every site's departments (the catalogue per site).
-  const sitesQuery = useSites()
+  const sitesQuery = useSites(undefined, OPTION_PAGE)
   const departments = useDepartmentsOfSites((sitesQuery.data?.rows ?? []).map((site) => site.id))
   // «site / department» — a department name repeats across sites (FIX-11).
   const siteName = new Map((sitesQuery.data?.rows ?? []).map((site) => [site.id, site.name_ar]))
@@ -253,6 +257,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   }
 
+  const periodCols: Col<PayrollPeriodRow>[] = [
+    { key: 'department', header: 'القسم', render: (row) => <span className="font-semibold">{departmentName.get(row.department_id) ?? row.department_id}</span> },
+    { key: 'month', header: 'الشهر', render: (row) => <Code>{row.year_month}</Code> },
+    { key: 'status', header: 'الحالة', render: (row) => <Badge tone={STATE_TONE[row.status]}>{STATE_LABEL_AR[row.status]}</Badge> },
+  ]
+
   return (
     <Page
       screen={screen}
@@ -261,7 +271,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Control label="القسم × الشهر">
           <ControlSelect
             value={selectedRow ? periodKey(selectedRow) : ''}
-            onChange={(e) => setSelected(e.target.value)}
+            onChange={(e) => { setSelected(e.target.value); periodsPage.resetPage(); auditPage.resetPage() }}
           >
             {periods.map((row) => (
               <option key={periodKey(row)} value={periodKey(row)}>
@@ -344,6 +354,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <EmptyState icon={<Lock className="w-5 h-5" />} title="لا فترات قسم × شهر في النطاق" hint="تُقرأ المصفوفة من GET /payroll/periods." />
         </Card>
       )}
+
+      <Card
+        className="shrink-0"
+        title="فترات الإقفال"
+        icon={<Archive className="w-3.5 h-3.5" />}
+        refId="§5.5.9"
+        bodyClass="p-0"
+        footer={(
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={periodsQuery.data?.total_row_count ?? 0} label="فترة" />
+            <Pager page={periodsPage.page} limit={periodsPage.limit} totalRowCount={periodsQuery.data?.total_row_count ?? 0} onPage={periodsPage.setPage} />
+          </div>
+        )}
+      >
+        <DataTable
+          cols={periodCols}
+          rows={periods}
+          rowKey={(row) => periodKey(row)}
+          onRowClick={(row) => setSelected(periodKey(row))}
+          selectedKey={selected ?? undefined}
+          totals={periodsQuery.data?.totals}
+          totalRowCount={periodsQuery.data?.total_row_count}
+          empty={periodsQuery.isPending ? 'جارٍ التحميل…' : 'لا فترات في النطاق'}
+        />
+      </Card>
 
       {selectedRow && (
         <>
@@ -497,7 +532,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <p className="text-[10px] text-slate-500 mt-2">المجمَّد: نسخة الصرف، عدد الموظفين، الصافي، وحالة الطوابير — أي تعديل لاحق يمر عبر فروقات أو إعادة فتح مسبَّبة، لا تحريراً مباشراً (PD-374).</p>
           </Card>
 
-          <Card className="shrink-0" title="سجل الحالة (من سجل التدقيق)" icon={<History className="w-3.5 h-3.5" />} refId="GET /audit" bodyClass="p-3" footer={<RowCount n={auditQuery.data?.total_row_count ?? 0} label="حدث تدقيق" />}>
+          <Card className="shrink-0" title="سجل الحالة (من سجل التدقيق)" icon={<History className="w-3.5 h-3.5" />} refId="GET /audit" bodyClass="p-3" footer={(
+            <div className="flex items-center justify-between gap-3">
+              <RowCount n={auditQuery.data?.total_row_count ?? 0} label="حدث تدقيق" />
+              <Pager page={auditPage.page} limit={auditPage.limit} totalRowCount={auditQuery.data?.total_row_count ?? 0} onPage={auditPage.setPage} />
+            </div>
+          )}>
             {auditRows.length === 0 ? (
               <p className="text-[11px] text-slate-500">لا أحداث تدقيق لهذه الفترة بعد.</p>
             ) : (

@@ -1,7 +1,9 @@
 import { Body, Controller, Get, Post, Query, Req } from '@nestjs/common'
 import {
   assembledPayslipQuerySchema,
+  myAdvancesQuerySchema,
   myAttendanceQuerySchema,
+  myLeaveBalancesQuerySchema,
   submitAdvanceRequestSchema,
   submitLeaveRequestSchema,
   type AdvanceRow,
@@ -10,9 +12,11 @@ import {
   type LeaveRequestRow,
   type MeResponse,
   type MyAdvancesResponse,
+  type MyAdvancesQuery,
   type MyAttendanceQuery,
   type MyAttendanceResponse,
   type MyLeaveBalancesResponse,
+  type MyLeaveBalancesQuery,
   type SubmitAdvanceRequestInput,
   type SubmitLeaveRequestInput,
 } from '@tajwal/contracts'
@@ -74,14 +78,20 @@ export class EmployeePortalController {
 
   @RequirePermission('workflow.employee.view')
   @Get('advances')
-  async advances(@Req() req: HttpRequest): Promise<MyAdvancesResponse> {
-    return createEmployeePortalService().advances(actorContextFrom(req))
+  async advances(
+    @Query(zodBody(myAdvancesQuerySchema)) query: MyAdvancesQuery,
+    @Req() req: HttpRequest,
+  ): Promise<MyAdvancesResponse> {
+    return createEmployeePortalService().advances(actorContextFrom(req), query)
   }
 
   @RequirePermission('workflow.employee.view')
   @Get('leave-balances')
-  async leaveBalances(@Req() req: HttpRequest): Promise<MyLeaveBalancesResponse> {
-    return createEmployeePortalService().leaveBalances(actorContextFrom(req))
+  async leaveBalances(
+    @Query(zodBody(myLeaveBalancesQuerySchema)) query: MyLeaveBalancesQuery,
+    @Req() req: HttpRequest,
+  ): Promise<MyLeaveBalancesResponse> {
+    return createEmployeePortalService().leaveBalances(actorContextFrom(req), query)
   }
 
   @RequirePermission('workflow.employee.request')

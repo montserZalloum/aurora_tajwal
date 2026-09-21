@@ -7,6 +7,7 @@ import {
 import { Page, Control } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
@@ -28,6 +29,7 @@ import { fieldErrorFor, messageOf } from '../../lib/api-errors'
 import { dayAfter, todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
 import { RATE_KIND_OF, monthRange, toAmendChanges, toCreateBody, type AddForm } from './E03/logic'
+import { usePage } from '../../api/query-plumbing'
 
 /**
  * E-3 «ربط وإدارة العقود المتعددة» — the reference implementation for FR-EMP-2, wired
@@ -98,9 +100,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personId = search.get('person') ?? search.get('id') ?? undefined
 
   const [asOf, setAsOf] = useState(() => todayIso())
+  const { page, limit, setPage, resetPage } = usePage()
 
   const person = usePerson(personId)
-  const contracts = useContracts(personId, asOf)
+  const contracts = useContracts(personId, asOf, { page, limit })
   const reasonCodes = useReasonCodes()
   const sites = useSites()
   const departments = useAllDepartments({ asOf })
@@ -258,7 +261,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const amendDateError = fieldErrorFor(amendContract.error, 'effective_from')
 
   const primaryContract = rows.find((c) => c.is_primary)
-  const activeCount = rows.filter((c) => c.status === 'active').length
+  const activeCount = contracts.data?.totals?.active_count ?? 0
 
   const contractCols: Col<EmploymentContractRow>[] = [
     {
@@ -366,7 +369,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <input
               type="date"
               value={asOf}
-              onChange={(e) => setAsOf(e.target.value)}
+              onChange={(e) => { setAsOf(e.target.value); resetPage() }}
               className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0"
             />
           </Control>
@@ -464,8 +467,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <span className="flex items-center justify-between gap-2">
             <RowCount n={totalRowCount} label="عقد" />
-            <span className="text-[10px] text-slate-500 flex items-center gap-1">
+            <span className="flex items-center gap-2">
+              <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+              <span className="text-[10px] text-slate-500 flex items-center gap-1">
               <Star className="w-3 h-3 text-amber-500 fill-amber-500" /> العقد الأساسي المعتمد للاستقطاعات المركزية
+              </span>
             </span>
           </span>
         }
@@ -475,6 +481,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           rows={rows}
           rowKey={(c) => c.id}
           rowTone={(c) => (c.status !== 'active' ? 'muted' : c.is_primary ? 'info' : undefined)}
+          totals={contracts.data?.totals}
+          totalRowCount={totalRowCount}
           className="max-h-[42vh]"
           empty={contracts.isPending ? 'جارٍ التحميل…' : 'لا يوجد أي عقد ساري في هذا التاريخ'}
         />

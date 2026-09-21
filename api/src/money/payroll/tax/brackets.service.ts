@@ -10,6 +10,7 @@ import {
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { currentTx, inTransaction } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { asOf as asOfFragment } from '../../../platform/time.js'
@@ -106,6 +107,7 @@ async function readSetResponse(entityId: string, asOfDate: string): Promise<TaxB
     rows,
     total_row_count: rows.length,
     confirmed: rows.length > 0 ? rows[0]!.confirmed : false,
+    totals: {},
   }
 }
 
@@ -138,11 +140,31 @@ export function createIncomeTaxBracketService(): IncomeTaxBracketService {
     },
 
     async list(ctx: ScopeContext, query: TaxBracketsQuery): Promise<TaxBracketsResponse> {
-      const rows = await this.asOf(ctx, query.as_of)
+      const scopedQuery = scoped(
+        {
+          text: 'SELECT ' + BRACKET_COLUMNS + ' FROM income_tax_bracket b WHERE ' + asOfFragment('b'),
+          values: [query.as_of],
+        },
+        ctx,
+        { legal_entity: 'b.legal_entity_id' },
+      )
+      const result = await pagedList<IncomeTaxBracketRow, { confirmed_value: boolean }>(appPool(), {
+        select: 'brackets.*',
+        from: '(' + scopedQuery.text + ') AS brackets',
+        values: scopedQuery.values,
+        orderBy: ['sequence ASC', 'id ASC'],
+        aggregates: {
+          confirmed_value: '(array_agg(confirmed ORDER BY sequence ASC, id ASC))[1]',
+        },
+        mapRow: (raw) => mapBracketRow(raw as BracketDbRow),
+        mapTotals: (raw) => ({ confirmed_value: Boolean(raw.confirmed_value) }),
+        page: pageOf(query),
+      })
       return {
-        rows,
-        total_row_count: rows.length,
-        confirmed: rows.length > 0 ? rows[0]!.confirmed : false,
+        rows: result.rows,
+        total_row_count: result.total_row_count,
+        confirmed: result.totals.confirmed_value,
+        totals: {},
       }
     },
 

@@ -532,13 +532,10 @@ const PATTERN_A2 = patternRow(PATTERN_A2_ID, 'A2', 'الفوسفات — مسا�
 const PROTOTYPE_PATTERN_CODES = /PT-(JPMC|CEM|SHD|AMCO)-/
 
 /** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`). */
-const listOf = <T,>(rows: readonly T[]) => ({
+const listOf = <T,>(rows: readonly T[], totalRows: readonly T[] = rows) => ({
   rows,
-  // `FlipController.list` passes the service's own count through; `listFlipsQuerySchema`
-  // has no limit or offset, so this fixture cannot make the two differ without inventing an
-  // API. What INV-9 still buys here is that the number on screen is the one the SERVER
-  // stated over the filtered set, not one the browser counted off a list it filtered itself.
-  total_row_count: rows.length,
+  // `FlipController.list` passes the service's count over the filtered set before page/limit.
+  total_row_count: totalRows.length,
   totals: {},
 })
 
@@ -707,7 +704,11 @@ function serveSeededState() {
 
   // A function, not a literal: the confirm below REPLACES `flips`, and a body captured at
   // registration time would hand every later read the list as it stood before the flip.
-  serve('GET', /^\/api\/flips$/, () => ({ body: listOf(flips) }))
+  serve('GET', /^\/api\/flips$/, (req) => {
+    const page = Number(req.query.get('page') ?? '1')
+    const limit = Number(req.query.get('limit') ?? '50')
+    return { body: listOf(flips.slice((page - 1) * limit, page * limit), flips) }
+  })
   serve('GET', /^\/api\/flips\/([^/]+)$/, (_req, match) => {
     const row = flips.find((flip) => flip.id === match[1])
     return row ? { body: row } : { status: 404, body: notFound('flip event', match[1] ?? '') }
@@ -1667,6 +1668,9 @@ describe('the flips already confirmed come from the server', () => {
         'R-6 never asked for GET /api/flips — the flips it has already made are invisible to it',
       ).toBeGreaterThan(0),
     )
+    const firstListCall = callsTo('GET', /^\/api\/flips$/)[0]
+    expect(firstListCall?.query.get('page')).toBe('1')
+    expect(firstListCall?.query.get('limit')).toBe('50')
 
     // A flip is irreversible and its record is the only account of who decided what. The row
     // carries `authorised_role` and `reason` because six months later the question is not

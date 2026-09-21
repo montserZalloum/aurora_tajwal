@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -78,8 +79,14 @@ import {
   type VarianceRow,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { qs, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
+import type {
+  AssignmentListTotals,
+  PatternListTotals,
+  SpecialPeriodListTotals,
+  TransitionDayListTotals,
+} from '@tajwal/contracts'
 
 /**
  * Hooks over `operations/rostering` — shift types, cycles and the generator, patterns and
@@ -231,8 +238,8 @@ export type HolidayRecognitionWarning = {
   decision: 'DD-8'
 }
 
-export type ShiftTypeListParams = { site?: string; includeRetired?: boolean }
-export type CycleListParams = { site?: string; department?: string }
+export type ShiftTypeListParams = { site?: string; includeRetired?: boolean; page?: number; limit?: number }
+export type CycleListParams = { site?: string; department?: string; page?: number; limit?: number }
 
 /**
  * BR-14 in the type: `period` has no `?` because a bare code is not a key, and the API
@@ -250,19 +257,39 @@ export type PatternListParams = Omit<ListPatternsQuery, 'include_retired'> & {
   include_retired?: boolean
   period_kind?: PeriodKind
   cycle?: string
+  page?: number
+  limit?: number
 }
-export type PatternDuplicatesParams = { site?: string; period: string }
+export type PatternDuplicatesParams = { site?: string; period: string; page?: number; limit?: number }
 export type PatternDaysParams = { from?: string; to?: string }
-export type HolidayListParams = { id?: string; year?: number; calendarId?: string }
-export type SpecialPeriodListParams = { id?: string; scopeRef?: string }
+export type HolidayListParams = { id?: string; year?: number; calendarId?: string; page?: number; limit?: number }
+export type SpecialPeriodListParams = {
+  id?: string
+  scopeRef?: string
+  site?: string
+  period?: string
+  page?: number
+  limit?: number
+}
 export type DeclarationListParams = {
   department?: string
   period?: string
   contract?: string
+  page?: number
   limit?: number
-  offset?: number
 }
-export type RosterVarianceParams = VarianceQuery & { limit?: number; offset?: number }
+export type AssignmentListParams = ListAssignmentsQuery & {
+  pattern?: string
+  page?: number
+  limit?: number
+}
+export type FlipListParams = ListFlipsQuery & { page?: number; limit?: number }
+export type TransitionDayListParams = ListTransitionDaysQuery & {
+  rule?: TransitionDayRule
+  page?: number
+  limit?: number
+}
+export type RosterVarianceParams = VarianceQuery & { page?: number; limit?: number }
 
 /**
  * `face` carries `.default('payroll')` in `requiredHoursQuerySchema`, which makes it a
@@ -291,10 +318,10 @@ const KEYS = {
   patternDays: (id: string | undefined, params?: PatternDaysParams) =>
     ['rostering', 'patterns', 'days', id, params ?? {}] as const,
 
-  assignments: (params?: ListAssignmentsQuery) => ['rostering', 'assignments', 'list', params ?? {}] as const,
+  assignments: (params?: AssignmentListParams) => ['rostering', 'assignments', 'list', params ?? {}] as const,
   assignmentsAll: () => ['rostering', 'assignments'] as const,
 
-  flips: (params?: ListFlipsQuery) => ['rostering', 'flips', 'list', params ?? {}] as const,
+  flips: (params?: FlipListParams) => ['rostering', 'flips', 'list', params ?? {}] as const,
   flipsAll: () => ['rostering', 'flips'] as const,
   flip: (id: string | undefined) => ['rostering', 'flips', 'detail', id] as const,
 
@@ -323,7 +350,7 @@ const KEYS = {
   rosterHours: (params: RosterHoursQuery) => ['rostering', 'roster-hours', 'list', params] as const,
   rosterHoursAll: () => ['rostering', 'roster-hours'] as const,
 
-  transitionDays: (params?: ListTransitionDaysQuery) =>
+  transitionDays: (params?: TransitionDayListParams) =>
     ['rostering', 'transition-days', 'list', params ?? {}] as const,
   transitionDaysAll: () => ['rostering', 'transition-days'] as const,
 }
@@ -354,20 +381,28 @@ function normaliseShiftType(row: ShiftTypeRow): ShiftTypeRow {
   }
 }
 
-export function useShiftTypes(params?: ShiftTypeListParams): UseQueryResult<ListResponse<ShiftTypeRow>, ApiError> {
+export function useShiftTypes(params?: ShiftTypeListParams): UseQueryResult<ListResponse<ShiftTypeRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ site: params?.site, include_retired: params?.includeRetired ? 'true' : undefined })
-  return useQuery(
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const page = paged ? params?.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params?.limit ?? 50 : OPTION_PAGE.limit
+  const query = qs(
+    { site: params?.site, include_retired: params?.includeRetired ? 'true' : undefined },
+    { page, limit },
+  )
+  const result = useQuery<ListResponse<ShiftTypeRow>, ApiError>(
     {
-      queryKey: KEYS.shiftTypes(params),
+      queryKey: KEYS.shiftTypes({ ...params, page, limit }),
       queryFn: async () => {
         const data = await api.get<ListResponse<ShiftTypeRow>>(`/shift-types${query}`)
         return { ...data, rows: data.rows.map(normaliseShiftType) }
       },
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 export function useShiftType(id: string | undefined): UseQueryResult<ShiftTypeRow, ApiError> {
@@ -430,17 +465,22 @@ export function useRetireShiftType(): UseMutationResult<ShiftTypeRow, ApiError, 
 
 // ── cycles and the generator (R-2) ───────────────────────────────────────
 
-export function useCycles(params?: CycleListParams): UseQueryResult<ListResponse<CycleRow>, ApiError> {
+export function useCycles(params?: CycleListParams): UseQueryResult<ListResponse<CycleRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ site: params?.site, department: params?.department })
-  return useQuery(
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const page = paged ? params?.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params?.limit ?? 50 : OPTION_PAGE.limit
+  const query = qs({ site: params?.site, department: params?.department }, { page, limit })
+  const result = useQuery<ListResponse<CycleRow>, ApiError>(
     {
-      queryKey: KEYS.cycles(params),
+      queryKey: KEYS.cycles({ ...params, page, limit }),
       queryFn: () => api.get<ListResponse<CycleRow>>(`/cycles${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 export function useCycle(id: string | undefined): UseQueryResult<CycleRow, ApiError> {
@@ -513,20 +553,25 @@ export function useGenerateCycle(): UseMutationResult<
 
 // ── patterns and their days (R-3, R-4) ───────────────────────────────────
 
-export function usePatterns(params: PatternListParams): UseQueryResult<ListResponse<PatternRow>, ApiError> {
+export function usePatterns(
+  params: PatternListParams,
+): UseQueryResult<ListResponse<PatternRow, PatternListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page = paged ? params.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params.limit ?? 50 : OPTION_PAGE.limit
   const query = qs({
     site: params.site,
     department: params.department,
     period: params.period,
     person: params.person,
     include_retired: params.include_retired ? 'true' : undefined,
-  })
-  return useQuery(
+  }, { page, limit })
+  const result = useQuery<ListResponse<PatternRow, PatternListTotals>, ApiError>(
     {
-      queryKey: KEYS.patterns(params),
+      queryKey: KEYS.patterns({ ...params, page, limit }),
       queryFn: async () => {
-        const data = await api.get<ListResponse<PatternRow>>(`/patterns${query}`)
+        const data = await api.get<ListResponse<PatternRow, PatternListTotals>>(`/patterns${query}`)
         if (params.period_kind === undefined && params.cycle === undefined) return data
         const rows = data.rows.filter(
           (row) =>
@@ -536,26 +581,32 @@ export function usePatterns(params: PatternListParams): UseQueryResult<ListRespo
         return { ...data, rows, total_row_count: rows.length }
       },
       enabled: hasProvider && !!params.period,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /** `GET /patterns/duplicates?site=&period=` — FR-ROS-9. `period` is required the same way
  *  it is on the list (`findDuplicateCandidates`, `dedup.ts`). */
 export function usePatternDuplicates(
   params: PatternDuplicatesParams,
-): UseQueryResult<ListResponse<DuplicateCandidate>, ApiError> {
+): UseQueryResult<ListResponse<DuplicateCandidate>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ site: params.site, period: params.period })
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page = paged ? params.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params.limit ?? 50 : OPTION_PAGE.limit
+  const query = qs({ site: params.site, period: params.period }, { page, limit })
+  const result = useQuery<ListResponse<DuplicateCandidate>, ApiError>(
     {
-      queryKey: KEYS.patternDuplicates(params),
+      queryKey: KEYS.patternDuplicates({ ...params, page, limit }),
       queryFn: () => api.get<ListResponse<DuplicateCandidate>>(`/patterns/duplicates${query}`),
       enabled: hasProvider && !!params.period,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 export function usePattern(id: string | undefined): UseQueryResult<PatternRow, ApiError> {
@@ -685,23 +736,28 @@ export function useSlicePattern(): UseMutationResult<PatternRow[], ApiError, { i
 // ── assignments (R-5) ────────────────────────────────────────────────────
 
 export function useAssignments(
-  params?: ListAssignmentsQuery,
-): UseQueryResult<ListResponse<AssignmentRow>, ApiError> {
+  params?: AssignmentListParams,
+): UseQueryResult<ListResponse<AssignmentRow, AssignmentListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const page = paged ? params?.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params?.limit ?? 50 : OPTION_PAGE.limit
   const query = qs({
     contract: params?.contract,
     person: params?.person,
     department: params?.department,
     period: params?.period,
-  })
-  return useQuery(
+  }, { page, limit })
+  const result = useQuery<ListResponse<AssignmentRow, AssignmentListTotals>, ApiError>(
     {
-      queryKey: KEYS.assignments(params),
-      queryFn: () => api.get<ListResponse<AssignmentRow>>(`/assignments${query}`),
+      queryKey: KEYS.assignments({ ...params, page, limit }),
+      queryFn: () => api.get<ListResponse<AssignmentRow, AssignmentListTotals>>(`/assignments${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /**
@@ -788,17 +844,25 @@ export function useConfirmFlip(): UseMutationResult<FlipEventRow, ApiError, Conf
   )
 }
 
-export function useFlips(params?: ListFlipsQuery): UseQueryResult<ListResponse<FlipEventRow>, ApiError> {
+export function useFlips(params?: FlipListParams): UseQueryResult<ListResponse<FlipEventRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ scope_kind: params?.scope_kind, scope_ref: params?.scope_ref, period: params?.period })
-  return useQuery(
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const page = paged ? params?.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params?.limit ?? 50 : OPTION_PAGE.limit
+  const query = qs(
+    { scope_kind: params?.scope_kind, scope_ref: params?.scope_ref, period: params?.period },
+    { page, limit },
+  )
+  const result = useQuery<ListResponse<FlipEventRow>, ApiError>(
     {
-      queryKey: KEYS.flips(params),
+      queryKey: KEYS.flips({ ...params, page, limit }),
       queryFn: () => api.get<ListResponse<FlipEventRow>>(`/flips${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 export function useFlip(id: string | undefined): UseQueryResult<FlipEventRow, ApiError> {
@@ -815,17 +879,20 @@ export function useFlip(id: string | undefined): UseQueryResult<FlipEventRow, Ap
 
 // ── holidays (A-8) ────────────────────────────────────────────────────────
 
-export function useHolidayCalendars(year?: number): UseQueryResult<ListResponse<HolidayCalendarRow>, ApiError> {
+export function useHolidayCalendars(year?: number): UseQueryResult<ListResponse<HolidayCalendarRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ year: year === undefined ? undefined : String(year) })
-  return useQuery(
+  const page = { page: 1, limit: 500 }
+  const query = qs({ year: year === undefined ? undefined : String(year) }, page)
+  const result = useQuery<ListResponse<HolidayCalendarRow>, ApiError>(
     {
-      queryKey: KEYS.holidayCalendars(year),
+      queryKey: [...KEYS.holidayCalendars(year), page],
       queryFn: () => api.get<ListResponse<HolidayCalendarRow>>(`/holiday-calendars${query}`),
       enabled: hasProvider,
+      placeholderData: (previous) => previous,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 export function useCreateHolidayCalendar(): UseMutationResult<
@@ -855,22 +922,36 @@ export function useCreateHolidayCalendar(): UseMutationResult<
 export function useHolidays(
   params?: HolidayListParams,
   options?: { enabled?: boolean },
-): UseQueryResult<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }, ApiError> {
+): UseQueryResult<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({
-    id: params?.id,
-    year: params?.year === undefined ? undefined : String(params.year),
-    calendar_id: params?.calendarId,
-  })
-  return useQuery(
+  // A-8's annual calendar is a bounded child projection. The page asks for it with
+  // this sentinel so the main holiday register can stay paged without rendering only
+  // the current page into the year grid; the sentinel is never sent to the API.
+  const boundedCalendar = params?.calendarId === '__calendar_projection__'
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const request = {
+    page: boundedCalendar ? OPTION_PAGE.page : paged ? params?.page ?? 1 : OPTION_PAGE.page,
+    limit: boundedCalendar ? OPTION_PAGE.limit : paged ? params?.limit ?? 50 : OPTION_PAGE.limit,
+  }
+  const query = qs(
     {
-      queryKey: KEYS.holidays(params),
+      id: boundedCalendar ? undefined : params?.id,
+      year: params?.year === undefined ? undefined : String(params.year),
+      calendar_id: boundedCalendar ? undefined : params?.calendarId,
+    },
+    { page: request.page, limit: request.limit },
+  )
+  const result = useQuery<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }, ApiError>(
+    {
+      queryKey: [...KEYS.holidays(params), request],
       queryFn: () =>
         api.get<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }>(`/holidays${query}`),
       enabled: hasProvider && (options?.enabled ?? true),
+      placeholderData: (previous) => previous,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 export function useHoliday(id: string | undefined): UseQueryResult<HolidayRow, ApiError> {
@@ -971,17 +1052,25 @@ export function useArchiveHoliday(): UseMutationResult<HolidayRow, ApiError, str
  *  exactly these two; anything else on the query string is silently ignored server-side. */
 export function useSpecialPeriods(
   params?: SpecialPeriodListParams,
-): UseQueryResult<ListResponse<SpecialPeriodRow>, ApiError> {
+): UseQueryResult<ListResponse<SpecialPeriodRow, SpecialPeriodListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const query = qs({ id: params?.id, scope_ref: params?.scopeRef })
-  return useQuery(
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const page = paged ? params?.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params?.limit ?? 50 : OPTION_PAGE.limit
+  const query = qs(
+    { id: params?.id, scope_ref: params?.scopeRef },
+    { page, limit },
+  )
+  const result = useQuery<ListResponse<SpecialPeriodRow, SpecialPeriodListTotals>, ApiError>(
     {
-      queryKey: KEYS.specialPeriods(params),
-      queryFn: () => api.get<ListResponse<SpecialPeriodRow>>(`/special-periods${query}`),
+      queryKey: KEYS.specialPeriods({ ...params, page, limit }),
+      queryFn: () => api.get<ListResponse<SpecialPeriodRow, SpecialPeriodListTotals>>(`/special-periods${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 export function useSpecialPeriod(id: string | undefined): UseQueryResult<SpecialPeriodRow, ApiError> {
@@ -1066,23 +1155,26 @@ export function useImportDeclaration(): UseMutationResult<
 
 export function useDeclarations(
   params?: DeclarationListParams,
-): UseQueryResult<ListResponse<DeclarationRow>, ApiError> {
+): UseQueryResult<ListResponse<DeclarationRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const page = paged ? params?.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params?.limit ?? 50 : OPTION_PAGE.limit
   const query = qs({
     department: params?.department,
     period: params?.period,
     contract: params?.contract,
-    limit: params?.limit === undefined ? undefined : String(params.limit),
-    offset: params?.offset === undefined ? undefined : String(params.offset),
-  })
-  return useQuery(
+  }, { page, limit })
+  const result = useQuery<ListResponse<DeclarationRow>, ApiError>(
     {
-      queryKey: KEYS.declarations(params),
+      queryKey: KEYS.declarations({ ...params, page, limit }),
       queryFn: () => api.get<ListResponse<DeclarationRow>>(`/client-roster-declarations${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 /** `PUT /client-roster-declarations/{id}/mapping` — الترجمة سياسة (س62): mapped by a
@@ -1110,23 +1202,26 @@ export function useSetDeclarationMapping(): UseMutationResult<
  *  `priced` field (phase 7). `period` is mandatory; the server 422s without it. */
 export function useRosterVariance(
   params: RosterVarianceParams,
-): UseQueryResult<ListResponse<VarianceRow>, ApiError> {
+): UseQueryResult<ListResponse<VarianceRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page = paged ? params.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params.limit ?? 50 : OPTION_PAGE.limit
   const query = qs({
     period: params.period,
     department: params.department,
     contract: params.contract,
-    limit: params.limit === undefined ? undefined : String(params.limit),
-    offset: params.offset === undefined ? undefined : String(params.offset),
-  })
-  return useQuery(
+  }, { page, limit })
+  const result = useQuery<ListResponse<VarianceRow>, ApiError>(
     {
-      queryKey: KEYS.rosterVariance(params),
+      queryKey: KEYS.rosterVariance({ ...params, page, limit }),
       queryFn: () => api.get<ListResponse<VarianceRow>>(`/roster-variance${query}`),
       enabled: hasProvider && !!params.period,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the two projections and transition days (R-7, R-11) — GET ONLY ──────
@@ -1194,20 +1289,25 @@ export function useRosterHours(
 /** `GET /transition-days?contract=&department=&period=` — generated by the flip alone,
  *  read-only, and there is no endpoint that writes one (R-11). */
 export function useTransitionDays(
-  params?: ListTransitionDaysQuery,
-): UseQueryResult<ListResponse<TransitionDayRow>, ApiError> {
+  params?: TransitionDayListParams,
+): UseQueryResult<ListResponse<TransitionDayRow, TransitionDayListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
+  const paged = params?.page !== undefined || params?.limit !== undefined
+  const page = paged ? params?.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params?.limit ?? 50 : OPTION_PAGE.limit
   const query = qs({
     contract: params?.contract,
     department: params?.department,
     period: params?.period,
-  })
-  return useQuery(
+  }, { page, limit })
+  const result = useQuery<ListResponse<TransitionDayRow, TransitionDayListTotals>, ApiError>(
     {
-      queryKey: KEYS.transitionDays(params),
-      queryFn: () => api.get<ListResponse<TransitionDayRow>>(`/transition-days${query}`),
+      queryKey: KEYS.transitionDays({ ...params, page, limit }),
+      queryFn: () => api.get<ListResponse<TransitionDayRow, TransitionDayListTotals>>(`/transition-days${query}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }

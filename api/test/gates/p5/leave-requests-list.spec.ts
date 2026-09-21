@@ -8,6 +8,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gates/p5/leave-requests-list.spec.ts` — P5-FIX-01.
@@ -46,7 +47,7 @@ describe('gate p5 · leave-requests-list: GET /leave-requests is scoped and coun
     const sick = types['SICK']
     if (sick === undefined) throw new Error('seedLeaveTypesFixture returned no SICK type')
     const person = await seedPersonFixture({ n })
-    const contract = await seedContractFixture({ personId: person.id })
+    const contract = await seedContractFixture({ n, personId: person.id })
     const { id } = await seedLeaveRequestFixture({
       personId: person.id,
       contractId: contract.id,
@@ -71,6 +72,19 @@ describe('gate p5 · leave-requests-list: GET /leave-requests is scoped and coun
     expect(envelope.rows[0]?.status).toBe('requested')
     expect(envelope.rows[0]?.person_id).toBe(seeded.personId)
     expect(envelope.rows[0]?.person_name_ar).toBe(seeded.personNameAr)
+  })
+
+  it('accepts canonical paging and keeps request-status totals over the full set (CONVENTIONS §4)', async () => {
+    await seedRequest(9304)
+    await seedRequest(9305)
+    await seedRequest(9306)
+
+    const { agent } = await app.asStaff()
+    await expectPagedList(agent, '/api/leave-requests', {
+      orderKey: 'id',
+      totalsKeys: ['requested_count', 'approved_count', 'rejected_count', 'capped_count'],
+      limit: 1,
+    })
   })
 
   it('filters by person and by as_of', async () => {

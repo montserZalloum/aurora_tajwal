@@ -101,7 +101,10 @@ describe('gate p5 · advance-balance-excludes-future: approved − Σ POSTED, ne
     })
 
     // RED HERE: `AdvanceService is not implemented yet — P5-T11 owes it`.
-    const installments = await createAdvanceService().installments(await readerContext(P5_PERIOD_MAY), id)
+    const installments = await createAdvanceService().installments(await readerContext(P5_PERIOD_MAY), id, {
+      page: 1,
+      limit: 50,
+    })
     expect(installments.rows).toHaveLength(3)
 
     const posted = Money.sum(

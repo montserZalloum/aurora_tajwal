@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -8,11 +9,13 @@ import type {
   CreateInternalTransferInput,
   InternalTransferPreviewResponse,
   InternalTransferResponse,
-  InternalTransfersResponse,
+  InternalTransfersResponse as ContractInternalTransfersResponse,
   VoidInternalTransferInput,
 } from '@tajwal/contracts'
+import type { InternalTransferListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 
 /**
  * Hooks over `/internal-transfers` (phase-5 spec §4, §5 «P-13»; IR-8, BR-18,
@@ -43,19 +46,27 @@ export type {
   InternalTransferResponse,
   InternalTransferRow,
   InternalTransfersQuery,
-  InternalTransfersResponse,
   TransferKind,
   TransferPreviewLine,
   VoidInternalTransferInput,
 } from '@tajwal/contracts'
 
+export type InternalTransfersResponse = ContractInternalTransfersResponse & { totals: InternalTransferListTotals }
+
 // ── query keys ───────────────────────────────────────────────────────────────
 
-export type InternalTransferListParams = { person?: string; period?: string }
+export type InternalTransferListParams = {
+  person?: string
+  period?: string
+  kind?: string
+  q?: string
+  page?: number
+  limit?: number
+}
 
 const KEYS = {
   list: (params: InternalTransferListParams) =>
-    ['internal-transfers', 'list', params.person ?? null, params.period ?? null] as const,
+    ['internal-transfers', 'list', params.person ?? null, params.period ?? null, params.kind ?? null, params.q ?? null, params.page ?? 1, params.limit ?? 50] as const,
   /** The prefix every transfer read shares — a write invalidates it. */
   all: () => ['internal-transfers'] as const,
 }
@@ -69,21 +80,23 @@ const KEYS = {
  */
 export function useInternalTransfers(
   params: InternalTransferListParams = {},
-): UseQueryResult<InternalTransfersResponse, ApiError> {
+): UseQueryResult<InternalTransfersResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (params.person) search.set('person', params.person)
-  if (params.period) search.set('period', params.period)
-  const query = search.toString()
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = paged
+    ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<InternalTransfersResponse, ApiError>(
     {
       queryKey: KEYS.list(params),
       queryFn: () =>
-        api.get<InternalTransfersResponse>(`/internal-transfers${query ? `?${query}` : ''}`),
+        api.get<InternalTransfersResponse>(`/internal-transfers${qs({ person: params.person, period: params.period }, page)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the writes (all idempotent through client.ts) ────────────────────────────

@@ -2,12 +2,16 @@ import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/com
 import {
   createHolidayCalendarSchema,
   createHolidaySchema,
+  listHolidayCalendarsQuerySchema,
+  listHolidaysQuerySchema,
   putHolidayRecognitionSchema,
   updateHolidaySchema,
   type CreateHolidayCalendarInput,
   type CreateHolidayInput,
   type HolidayCalendarRow,
   type HolidayRow,
+  type ListHolidayCalendarsQuery,
+  type ListHolidaysQuery,
   type PutHolidayRecognitionInput,
   type UpdateHolidayInput,
 } from '@tajwal/contracts'
@@ -34,10 +38,10 @@ export class HolidayCalendarController {
   @RequirePermission('rostering.holiday.read')
   @Get()
   async list(
-    @Query('year') year: string | undefined,
+    @Query(zodBody(listHolidayCalendarsQuerySchema)) query: ListHolidayCalendarsQuery,
     @Req() req: HttpRequest,
   ): Promise<ListResponse<HolidayCalendarRow>> {
-    return await createHolidayService().calendars(requestScope(req), year !== undefined ? Number(year) : undefined)
+    return await createHolidayService().calendars(requestScope(req), query)
   }
 
   @RequirePermission('rostering.holiday.write')
@@ -55,7 +59,7 @@ export class HolidayController {
   @RequirePermission('rostering.holiday.read')
   @Get()
   async list(
-    @Query() query: Record<string, string | undefined>,
+    @Query(zodBody(listHolidaysQuerySchema)) query: ListHolidaysQuery,
     @Req() req: HttpRequest,
   ): Promise<ListResponse<HolidayRow> & { warnings: unknown[] }> {
     // `HolidayService.list()` is typed `Promise<ListResult<HolidayRow>>` (`index.ts`, not
@@ -79,7 +83,10 @@ export class HolidayController {
   @Get(':id')
   async get(@Param('id') id: string, @Req() req: HttpRequest): Promise<HolidayRow> {
     return await notFoundOn404(async () => {
-      const { rows } = await createHolidayService().list(requestScope(req), { id })
+      const { rows } = await createHolidayService().list(
+        requestScope(req),
+        listHolidaysQuerySchema.parse({ id }),
+      )
       const row = rows[0]
       if (!row) throw new Error(`holiday ${id} does not exist`)
       return row

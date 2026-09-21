@@ -573,17 +573,19 @@ const PROTOTYPE_ONLY_CODES = ['PT-JPMC-A1', 'PT-JPMC-A3', 'PT-CEM-01', 'PT-SHD-0
 const MERGE_CLAIMS = /مدموج|تم دمج|تم الدمج|تأكيد الدمج|دمج في|دمج نمط|سيُنقل|سينقل/
 
 /** The list envelope every list endpoint returns (CONVENTIONS §4, INV-9). */
-const listOf = <T,>(rows: readonly T[]) => ({
+const listOf = <T,>(rows: readonly T[], totalRows: readonly T[] = rows) => ({
   rows,
-  // Neither `PatternService.list` nor `PatternController.duplicates` pages — the query
-  // schema carries no limit or offset — so `total_row_count` is the length of the FILTERED
-  // set the server computed. This fixture cannot make it differ from `rows.length` without
-  // inventing an API; what INV-9 still buys here is asserted below, that the number the
-  // footer states is the server's count over the filtered set and not one the browser
-  // counted off a list it filtered itself.
-  total_row_count: rows.length,
+  total_row_count: totalRows.length,
   totals: {},
 })
+
+function patternTotals(rows: readonly PatternRow[]) {
+  return {
+    generated_count: rows.filter((row) => !row.authored).length,
+    personal_count: rows.filter((row) => row.authored).length,
+    period_seconds_total: rows.reduce((sum, row) => sum + row.period_seconds, 0),
+  }
+}
 
 /** `parseListPatternsQuery`'s refusal — envelope, code and Arabic message verbatim. */
 const PATTERN_SCOPE_REQUIRED = {
@@ -749,13 +751,18 @@ function serveSeededState() {
     const site = req.query.get('site')
     const department = req.query.get('department')
     const person = req.query.get('person')
-    const rows = (patternsByPeriod[period] ?? []).filter(
+    const filteredRows = (patternsByPeriod[period] ?? []).filter(
       (row) =>
         (!site || row.scope_site_id === site) &&
         (!department || row.scope_department_id === department) &&
         (!person || row.person_id === person),
     )
-    return { body: listOf(rows) }
+    const page = Number(req.query.get('page') ?? '1')
+    const limit = Number(req.query.get('limit') ?? '50')
+    const rows = filteredRows.slice((page - 1) * limit, page * limit)
+    return {
+      body: { ...listOf(rows, filteredRows), totals: patternTotals(filteredRows) },
+    }
   })
 
   serve('GET', /^\/api\/patterns\/([^/]+)$/, (_req, match) => {
@@ -1194,6 +1201,9 @@ describe('GET /patterns is asked for a period, and answers with patterns', () =>
     mount()
     await showPeriod(MAY)
     await waitFor(() => expect(listRow('A1')).toBeTruthy())
+    const patternListCall = callsTo('GET', /^\/api\/patterns$/).find((call) => call.query.get('period') === MAY)
+    expect(patternListCall?.query.get('page')).toBe('1')
+    expect(patternListCall?.query.get('limit')).toBe('50')
 
     // Seven patterns in May, and the server says seven. `DataTable`'s footer states the
     // number it is given and `RowCount` states the number it is given, so either primitive

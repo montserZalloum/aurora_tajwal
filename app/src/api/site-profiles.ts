@@ -1,6 +1,7 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
+import type { SiteProfileListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
 /**
@@ -21,14 +22,22 @@ export type SiteProfileRow = {
 
 export const SITE_PROFILES_KEY = ['site-profiles', 'list'] as const
 
-export function useSiteProfiles(): UseQueryResult<ListResponse<SiteProfileRow>, ApiError> {
+export function useSiteProfiles(
+  params: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<SiteProfileRow, SiteProfileListTotals>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  return useQuery(
+  const request = params
+  const result = useQuery(
     {
-      queryKey: SITE_PROFILES_KEY,
-      queryFn: () => api.get<ListResponse<SiteProfileRow>>('/site-profiles'),
+      queryKey: [...SITE_PROFILES_KEY, request],
+      queryFn: () => api.get<ListResponse<SiteProfileRow, SiteProfileListTotals>>(`/site-profiles${qs({}, request)}`),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) } as UseQueryResult<
+    ListResponse<SiteProfileRow, SiteProfileListTotals>,
+    ApiError
+  > & { truncated: boolean }
 }

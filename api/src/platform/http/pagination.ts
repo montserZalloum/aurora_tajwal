@@ -1,3 +1,6 @@
+import type pg from 'pg'
+import type { PageQuery } from '@tajwal/contracts'
+
 /**
  * The list-response shape CONVENTIONS §4 fixes for every list endpoint
  * (`INV-9`): `{ rows, total_row_count, totals }`, where `total_row_count` and
@@ -5,37 +8,151 @@
  * page. Case L2 hid 42,368.42 JOD behind a `SUBTOTAL` over a filtered range —
  * this type is the shape that makes that mistake impossible to return.
  */
-export type ListResponse<T = unknown> = {
-  rows: T[]
+export type ListResponse<Row = unknown, Totals = Record<string, unknown>> = {
+  rows: Row[]
   total_row_count: number
-  totals: Record<string, unknown>
+  totals: Totals
 }
 
-export type PageQuery = { limit: number; offset: number }
+export type PageWindow = {
+  page: number
+  limit: number
+  offset: number
+}
 
-const DEFAULT_LIMIT = 50
-const MAX_LIMIT = 500
-
-function toNonNegativeInt(value: unknown, fallback: number): number {
-  const raw = Array.isArray(value) ? value[0] : value
-  if (typeof raw === 'string' && raw.trim() !== '') {
-    const parsed = Number(raw)
-    if (Number.isFinite(parsed)) return Math.trunc(parsed)
+export function pageOf(query: PageQuery): PageWindow {
+  return {
+    page: query.page,
+    limit: query.limit,
+    offset: (query.page - 1) * query.limit,
   }
-  if (typeof raw === 'number' && Number.isFinite(raw)) return Math.trunc(raw)
-  return fallback
+}
+
+type Queryable = Pick<pg.Pool | pg.PoolClient, 'query'>
+
+export type PagedListOptions<Row, Totals = Record<string, unknown>> = {
+  select: string
+  from: string
+  where?: string
+  values?: readonly unknown[]
+  /**
+   * Columns of `filtered`, each written as `<column> [ASC|DESC]`; the final entry
+   * must be a unique, deterministic key (normally `id`). Expressions are not
+   * supported because the outer ORDER BY re-qualifies each entry as `page.<key>`.
+   */
+  orderBy: string[]
+  /** Alias → SQL expression over `filtered`; aliases are rendered as `expr AS alias`. */
+  aggregates?: Record<string, string>
+  mapRow?: (raw: Record<string, unknown>) => Row
+  mapTotals?: (raw: Record<string, unknown>) => Totals
+  page: PageWindow
+}
+
+const PAGE_ROW_MARKER = '__paged_list_row_present'
+
+function orderClause(orderBy: string[]): string {
+  if (orderBy.length === 0) {
+    throw new Error('pagedList requires a unique final order key')
+  }
+
+  return orderBy.map((entry) => {
+    const parts = entry.trim().split(/\s+/)
+    const [column, direction] = parts
+    if (
+      parts.length > 2
+      || !column
+      || !/^[A-Za-z_][a-zA-Z0-9_]*$/.test(column)
+      || (direction !== undefined && !/^(?:ASC|DESC)$/i.test(direction))
+    ) {
+      throw new Error('pagedList orderBy entries must be `<column> [ASC|DESC]`')
+    }
+    return `page.${column}${direction ? ` ${direction.toUpperCase()}` : ''}`
+  }).join(', ')
+}
+
+function defaultRow<Row>(raw: Record<string, unknown>, aggregateAliases: string[]): Row {
+  const row = { ...raw }
+  delete row[PAGE_ROW_MARKER]
+  delete row.total_row_count
+  for (const alias of aggregateAliases) delete row[alias]
+  return row as Row
 }
 
 /**
- * `limit` and `offset` are a display concern only — every caller still owes the
- * client the full-set count and full-set totals regardless of what these two
- * are set to (CONVENTIONS §4). Out-of-range input is clamped rather than
- * rejected: a page request is not a place to spend a 422.
+ * Run a pageable list and its full-set aggregates in one PostgreSQL snapshot.
+ *
+ * Rows are deliberately selected as native columns: `to_jsonb`/`json_agg` would
+ * turn PostgreSQL `numeric` money into JSON numbers, breaking CONVENTIONS §6 at
+ * the exact boundary where the project promises decimal strings. The `LEFT JOIN
+ * page ON true` is equally deliberate: when the requested page is empty it still
+ * returns the aggregate row, so the caller receives the real count and totals
+ * instead of learning that the filtered set is empty from the absence of a row.
+ * Aggregate expressions arrive as an alias → expression record, so this helper never
+ * parses caller SQL to recover aliases. JSONB aggregates remain valid in the record;
+ * callers must keep any money values inside them as `to_char(..., 'FM…0.0000')`
+ * strings, as the work-package `by_client` aggregate does.
  */
-export function pageOf(query: Record<string, unknown> | undefined): PageQuery {
-  const limit = Math.min(Math.max(toNonNegativeInt(query?.['limit'], DEFAULT_LIMIT), 1), MAX_LIMIT)
-  const offset = Math.max(toNonNegativeInt(query?.['offset'], 0), 0)
-  return { limit, offset }
+export async function pagedList<Row, Totals = Record<string, unknown>>(
+  client: Queryable,
+  options: PagedListOptions<Row, Totals>,
+): Promise<ListResponse<Row, Totals>> {
+  const { select, from, values = [], where, orderBy, aggregates, page } = options
+  const order = orderClause(orderBy)
+  const aggregateEntries = Object.entries(aggregates ?? {}).map(([alias, expression]) => {
+    if (!/^[a-z_][a-z0-9_]*$/.test(alias)) {
+      throw new Error(`pagedList aggregate alias must match /^[a-z_][a-z0-9_]*$/: ${alias}`)
+    }
+    return `${expression} AS ${alias}`
+  })
+  const aggregateAliases = Object.keys(aggregates ?? {})
+  const whereClause = where
+    ? /^\s*where\b/i.test(where) ? where : `WHERE ${where}`
+    : ''
+  const aggregateSelect = aggregateEntries.length > 0 ? `, ${aggregateEntries.join(', ')}` : ''
+  const limitParam = values.length + 1
+  const offsetParam = values.length + 2
+  const aggregateColumns = aggregateAliases.map((alias) => `, aggregate.${alias}`).join('')
+
+  const sql = `
+    WITH filtered AS MATERIALIZED (
+      SELECT ${select}
+      FROM ${from}
+      ${whereClause}
+    ),
+    aggregate AS (
+      SELECT count(*)::int AS total_row_count${aggregateSelect}
+      FROM filtered
+    ),
+    page AS (
+      SELECT filtered.*, TRUE AS ${PAGE_ROW_MARKER}
+      FROM filtered
+      ORDER BY ${order.replace(/\bpage\./g, '')}
+      LIMIT $${limitParam}
+      OFFSET $${offsetParam}
+    )
+    SELECT page.*, aggregate.total_row_count${aggregateColumns}
+    FROM aggregate
+    LEFT JOIN page ON true
+    ORDER BY ${order}
+  `
+
+  const result = await client.query<Record<string, unknown>>(sql, [...values, page.limit, page.offset])
+  const aggregateRow = result.rows[0] ?? {}
+  const rows = result.rows
+    .filter((raw) => raw[PAGE_ROW_MARKER] === true)
+    .map((raw) => {
+      const clean = defaultRow<Row>(raw, aggregateAliases)
+      return options.mapRow ? options.mapRow(clean as Record<string, unknown>) : clean
+    })
+  const totals = options.mapTotals
+    ? options.mapTotals(aggregateRow)
+    : Object.fromEntries(aggregateAliases.map((alias) => [alias, aggregateRow[alias]])) as Totals
+
+  return {
+    rows,
+    total_row_count: Number(aggregateRow.total_row_count ?? 0),
+    totals,
+  }
 }
 
 /** A single-string query param, tolerant of the `?a=1&a=2` array form. */

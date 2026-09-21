@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -17,6 +18,7 @@ import {
   usePayrollPeriods,
   usePayrollRun,
   usePayrollRunPayslips,
+  usePayrollRuns,
   useStartPayrollRun,
   PAYROLL_VERSION_KIND_AR,
   payrollMonthsBack,
@@ -26,6 +28,7 @@ import { useDepartmentsOfSites, useSites } from '../../api/org'
 import { Name } from '../../ui/Name'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 
 /**
  * P-2 «تشغيل الرواتب» — WIRED (P5-T19). The start is `POST /payroll/runs`
@@ -164,10 +167,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [versionKind, setVersionKind] = useState<PayrollVersionKind>('audit')
   const [runId, setRunId] = useState<string | null>(null)
   const [runCycleId, setRunCycleId] = useState<string | null>(null)
+  const runsPage = usePage('runs')
+  const payslipsPage = usePage('payslips')
 
   const start = useStartPayrollRun()
-  const periodsQuery = usePayrollPeriods({ from: pickerWindow.from, to: pickerWindow.to })
-  const sitesQuery = useSites()
+  const periodsQuery = usePayrollPeriods({ from: pickerWindow.from, to: pickerWindow.to, ...OPTION_PAGE })
+  const sitesQuery = useSites(undefined, OPTION_PAGE)
   // P5-FIX-11: the picker's cells span every site — read every site's catalogue.
   const departments = useDepartmentsOfSites((sitesQuery.data?.rows ?? []).map((s) => s.id))
   // A department name repeats across sites («الإنتاج» on three sites), so the label
@@ -179,7 +184,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const cells = periodsQuery.data?.rows ?? []
   // PD-421: the free-date cycles sit BESIDE the department × month cells in the same
   // picker; selecting one starts a cycle run instead of a monthly one.
-  const cyclesQuery = usePayCycles()
+  const cyclesQuery = usePayCycles(OPTION_PAGE)
   const cycles = cyclesQuery.data?.rows ?? []
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const selectedCycleId = selectedKey?.startsWith('cycle:') ? selectedKey.slice('cycle:'.length) : null
@@ -188,17 +193,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     ? null
     : cells.find((cell) => `${cell.department_id}|${cell.year_month}` === selectedKey) ?? cells[0] ?? null
   const runQuery = usePayrollRun(runId)
+  const runsQuery = usePayrollRuns({ page: runsPage.page, limit: runsPage.limit })
   // PD-421: a cycle run's two monthly halves are shown beside its progress.
   const cycleHalvesQuery = usePayCycleHalves(runCycleId)
   const run = runQuery.data?.run
   const terminal = run !== undefined && ['completed', 'failed', 'halted', 'frozen'].includes(run.status)
-  const payslipsQuery = usePayrollRunPayslips(terminal ? runId : null)
+  const payslipsQuery = usePayrollRunPayslips(terminal ? runId : null, false, { page: payslipsPage.page, limit: payslipsPage.limit })
 
   const halts = runQuery.data?.halts ?? []
   const counts = runQuery.data?.counts
   const slips = payslipsQuery.data?.rows ?? []
   const totalRowCount = payslipsQuery.data?.total_row_count ?? 0
-  const totals = payslipsQuery.data?.totals
+  const totals = payslipsQuery.data?.totals ?? { gross: '0.0000', deductions: '0.0000', net: '0.0000' }
+  const runRows = runsQuery.data?.rows ?? []
 
   const progressPct =
     run && run.progress_total > 0
@@ -246,18 +253,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'gross',
       header: 'الإجمالي',
       numeric: true,
+      total: (_rows, aggregate) => <Num value={String(aggregate?.gross ?? '0.0000')} kind="money" />,
       render: (p) => <Num value={p.gross} kind="money" />,
     },
     {
       key: 'deductions',
       header: 'الاستقطاعات',
       numeric: true,
+      total: (_rows, aggregate) => <Num value={String(aggregate?.deductions ?? '0.0000')} kind="money" />,
       render: (p) => <Num value={p.deductions} kind="money" />,
     },
     {
       key: 'net',
       header: 'الصافي',
       numeric: true,
+      total: (_rows, aggregate) => <Num value={String(aggregate?.net ?? '0.0000')} kind="money" tone="total" />,
       render: (p) => <Num value={p.net} kind="money" tone="total" bold />,
     },
     {
@@ -269,6 +279,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Badge>
       ),
     },
+  ]
+
+  const runCols: Col<(typeof runRows)[number]>[] = [
+    { key: 'sequence', header: 'التسلسل', numeric: true, render: (r) => <Num value={r.sequence} kind="int" /> },
+    { key: 'version', header: 'النسخة', render: (r) => <Badge tone="purple">{PAYROLL_VERSION_KIND_AR[r.version_kind]}</Badge> },
+    { key: 'status', header: 'الحالة', render: (r) => <Badge tone={r.status === 'completed' || r.status === 'frozen' ? 'emerald' : r.status === 'halted' || r.status === 'failed' ? 'red' : 'blue'}>{PAYROLL_RUN_STATUS_LABEL_AR[r.status]}</Badge> },
+    { key: 'started', header: 'بدأ في', render: (r) => <Code>{r.started_at}</Code> },
   ]
 
   const haltCols: Col<(typeof halts)[number]>[] = [
@@ -409,6 +426,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
+      <Card
+        title="تشغيلات الرواتب"
+        icon={<Play className="w-3.5 h-3.5" />}
+        refId="§5.5.9"
+        bodyClass="p-0"
+        footer={(
+          <div className="flex items-center justify-between gap-3">
+            <RowCount n={runsQuery.data?.total_row_count ?? 0} label="تشغيل" />
+            <Pager page={runsPage.page} limit={runsPage.limit} totalRowCount={runsQuery.data?.total_row_count ?? 0} onPage={runsPage.setPage} />
+          </div>
+        )}
+      >
+        <DataTable
+          cols={runCols}
+          rows={runRows}
+          rowKey={(r) => r.id}
+            onRowClick={(r) => { runsPage.resetPage(); payslipsPage.resetPage(); setRunId(r.id); setRunCycleId(r.pay_cycle_id) }}
+          selectedKey={runId ?? undefined}
+          totalRowCount={runsQuery.data?.total_row_count}
+          empty={runsQuery.isPending ? 'جارٍ تحميل التشغيلات…' : 'لا توجد تشغيلات'}
+        />
+      </Card>
+
       {/* PD-421: a cycle run's two monthly halves, beside its progress. */}
       {runCycleId && cycleHalvesQuery.data && cycleHalvesQuery.data.rows.length > 0 && (
         <Card
@@ -440,8 +480,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
           ) : (
             <>
-              <DataTable cols={slipCols} rows={slips} rowKey={(p) => p.id} rowTone={(p) => (p.status === 'halted' ? 'danger' : undefined)} />
-              <EnvelopeFooter n={totalRowCount} label="كشف" />
+              <DataTable cols={slipCols} rows={slips} rowKey={(p) => p.id} rowTone={(p) => (p.status === 'halted' ? 'danger' : undefined)} footer totals={totals} totalRowCount={totalRowCount} />
+              <div className="flex items-center justify-between gap-3">
+                <EnvelopeFooter n={totalRowCount} label="كشف" />
+                <Pager page={payslipsPage.page} limit={payslipsPage.limit} totalRowCount={totalRowCount} onPage={payslipsPage.setPage} />
+              </div>
               {totals && (
                 <div className="flex flex-wrap gap-4 px-3 py-1.5 text-[10px] text-slate-500">
                   <span>إجمالي الاستحقاقات <Num value={totals.gross} kind="money" tone="total" /></span>

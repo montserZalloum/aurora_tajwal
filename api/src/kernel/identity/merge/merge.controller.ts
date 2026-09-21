@@ -12,15 +12,15 @@ import {
 import {
   mergeExecuteSchema,
   mergePreviewSchema,
+  mergeCandidateListQuerySchema,
   type MergeCandidateRow,
-  type MergeCandidateStatus,
   type MergeExecuteInput,
   type MergePreviewInput,
   type MergePreviewResult,
 } from '@tajwal/contracts'
 import { z } from 'zod'
 import type { HttpRequest } from '../../../platform/http/http-request.js'
-import { pageOf, stringParam, type ListResponse } from '../../../platform/http/pagination.js'
+import { pageOf, type ListResponse } from '../../../platform/http/pagination.js'
 import { RequirePermission } from '../../../platform/http/permission.guard.js'
 import { requestScope } from '../../../platform/http/session.guard.js'
 import { zodBody } from '../../../platform/http/validation.pipe.js'
@@ -79,10 +79,10 @@ export class MergeCandidateController {
     @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
   ): Promise<ListResponse<MergeCandidateRow>> {
-    const { limit, offset } = pageOf(query)
-    const status = stringParam(query, 'status') as MergeCandidateStatus | undefined
+    const parsed = zodBody(mergeCandidateListQuerySchema).transform(query, { type: 'query' })
+    const { limit, offset } = pageOf(parsed)
     const result = await createMergeService().candidates(
-      { status, limit, offset },
+      { status: parsed.status, limit, offset },
       requestScope(request),
     )
     return { rows: [...result.rows], total_row_count: result.total_row_count, totals: {} }

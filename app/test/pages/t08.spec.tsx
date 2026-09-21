@@ -274,8 +274,8 @@ function mount() {
   // the "الموظف" picker and the record/version a save needs read GET /api/attendance/grid,
   // and "رمز السبب" reads GET /api/reason-codes. `serve` unshifts, so these land AHEAD of
   // `beforeEach`'s PUT stub — no overlap, different methods.
-  serve('GET', /^\/api\/sites$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
-  serve('GET', /^\/api\/sites\/[^/]+\/departments$/, {
+  serve('GET', /^\/api\/sites(?:\?.*)?$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/sites\/[^/]+\/departments(?:\?.*)?$/, {
     body: { rows: [DEPARTMENT_ROW], total_row_count: 1, totals: {} },
   })
   serve('GET', /^\/api\/attendance\/grid(\?|$)/, { body: T8_GRID_RESPONSE })

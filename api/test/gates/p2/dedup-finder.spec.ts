@@ -18,6 +18,7 @@ import {
 } from '../../fixtures/p2/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * Phase-2 exit gate, `gate.md` §2 row `gates/p2/dedup-finder.spec.ts`:
@@ -579,6 +580,16 @@ describe('phase-2 gate · GET /api/patterns/duplicates over Maint, May 2026', ()
         DAYS_IN_MAY,
       )
     }
+  })
+
+  it('pages the deterministic duplicate set with the standard envelope', async () => {
+    const { all } = await expectPagedList(agent, '/api/patterns/duplicates', {
+      query: { site: world.siteId, period: MAY },
+      limit: 1,
+      orderKey: 'roster_pattern_id',
+      totalsKeys: [],
+    })
+    expect(all.total_row_count).toBe(IDENTICAL_PAIRS)
   })
 
   it('lists only pairs whose stored pattern_day rows really are identical cell for cell', async () => {

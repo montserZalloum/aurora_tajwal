@@ -4,14 +4,21 @@ import {
   Get,
   Param,
   Post,
+  Query,
   Req,
   UploadedFile as FilePart,
   UseInterceptors,
 } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
-import { uploadDocumentSchema, type PersonDocument, type UploadDocumentInput } from '@tajwal/contracts'
+import {
+  personDocumentsQuerySchema,
+  uploadDocumentSchema,
+  type PersonDocument,
+  type UploadDocumentInput,
+} from '@tajwal/contracts'
 import { appPool } from '../../../platform/db/pool.js'
 import type { HttpRequest } from '../../../platform/http/http-request.js'
+import { pageOf, type ListResponse } from '../../../platform/http/pagination.js'
 import { RequirePermission } from '../../../platform/http/permission.guard.js'
 import { requestScope } from '../../../platform/http/session.guard.js'
 import { zodBody } from '../../../platform/http/validation.pipe.js'
@@ -42,12 +49,14 @@ export class PersonDocumentController {
   @Get(':id/documents')
   async list(
     @Param('id') personId: string,
+    @Query() query: Record<string, string>,
     @Req() request: HttpRequest,
-  ): Promise<PersonDocument[]> {
+  ): Promise<ListResponse<PersonDocument>> {
     const ctx = requestScope(request)
     try {
       await readScopedPersonRowOrThrow(appPool(), personId, ctx)
-      return await documents().list(personId, ctx.principal.userAccountId)
+      const parsed = zodBody(personDocumentsQuerySchema).transform(query, { type: 'query' })
+      return documents().listPage(personId, ctx.principal.userAccountId, pageOf(parsed))
     } catch (error) {
       notFound(error)
     }

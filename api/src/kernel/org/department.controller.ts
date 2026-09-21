@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/com
 import {
   closeDepartmentSchema,
   createDepartmentSchema,
+  departmentListQuerySchema,
   updateDepartmentSchema,
   type CloseDepartmentInput,
   type CreateDepartmentInput,
@@ -9,11 +10,11 @@ import {
   type UpdateDepartmentInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
-import type { ListResponse } from '../../platform/http/pagination.js'
+import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createDepartmentService } from './index.js'
-import { boolParam, notFoundOn404, writeContextFrom } from './support.js'
+import { notFoundOn404, writeContextFrom } from './support.js'
 
 /**
  * `POST /departments` · `PUT /departments/{id}` · `POST /departments/{id}/close`
@@ -27,12 +28,15 @@ export class DepartmentController {
   @RequirePermission('org.department.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<DepartmentRow>> {
-    const rows = await createDepartmentService().list({
-      siteId: query['site'],
-      asOf: query['as_of'],
-      includeClosed: boolParam(query, 'include_closed'),
-    })
-    return { rows, total_row_count: rows.length, totals: {} }
+    const parsed = zodBody(departmentListQuerySchema).transform(query, { type: 'query' })
+    return createDepartmentService().listPage(
+      {
+        siteId: parsed.site,
+        asOf: parsed.as_of,
+        includeClosed: parsed.include_closed === 'true',
+      },
+      pageOf(parsed),
+    )
   }
 
   @RequirePermission('org.department.read')

@@ -19,6 +19,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { expectPagedList } from '../../support/paging.js'
 
 /**
  * `gate.md` §2 (`docs/phases/phase-6-workflow-portals/gate.md:17`), row
@@ -281,6 +282,13 @@ describe('M2 (authored) — payroll proceeds with client approval outstanding (F
     const oldestRecordId = world.records[0]!.id
 
     const { agent } = await app.asStaff()
+    const paged = await expectPagedList(agent, '/api/approvals/client/pending', {
+      query: { client_id: world.org.clientId, period: '2026-05' },
+      limit: 2,
+      orderKey: 'id',
+      totalsKeys: [],
+    })
+    expect(paged.all.total_row_count, 'the full pending set is counted outside the page').toBe(31)
     const res = await agent.get(
       `/api/approvals/client/pending?client_id=${world.org.clientId}&period=2026-05`,
     )

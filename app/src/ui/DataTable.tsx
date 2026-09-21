@@ -25,7 +25,7 @@ export type Col<T> = {
   className?: string
   headClass?: string
   /** Rendered in the totals row when `footer` is enabled. */
-  total?: (rows: T[]) => React.ReactNode
+  total?: (rows: T[], totals?: Record<string, unknown>) => React.ReactNode
   /** Column is pinned to the start edge (DS-56 frozen name column). */
   sticky?: boolean
 }
@@ -40,6 +40,10 @@ type Props<T> = {
   selectedKey?: string | number
   /** Show the totals row assembled from `col.total`. */
   footer?: boolean
+  /** Server aggregate block for a paged list. */
+  totals?: Record<string, unknown>
+  /** Server total across every filtered row, not only the current page. */
+  totalRowCount?: number
   /** PRD-INV-9 — every total states the row count it was computed over. */
   countLabel?: string
   empty?: React.ReactNode
@@ -65,7 +69,7 @@ const TONE: Record<string, string> = {
  */
 export function DataTable<T>({
   cols, rows, rowKey, rowTone, onRowClick, selectedKey, footer, countLabel = 'صف',
-  empty = 'لا توجد بيانات', className, stickyHead = true, dense, touch,
+  totals, totalRowCount, empty = 'لا توجد بيانات', className, stickyHead = true, dense, touch,
 }: Props<T>) {
   const pad = touch ? 'px-3 py-3' : dense ? 'px-2 py-1.5' : 'px-2.5 py-2'
   return (
@@ -131,7 +135,7 @@ export function DataTable<T>({
             )
           })}
         </tbody>
-        {footer && rows.length > 0 && (() => {
+        {footer && (rows.length > 0 || totalRowCount !== undefined) && (() => {
           // PRD-INV-9: the row count must always appear. Put it in the first column
           // that has no total of its own; if every column totals, stack it under
           // the first column's total rather than dropping it.
@@ -140,7 +144,7 @@ export function DataTable<T>({
           const stacked = free === -1
           const count = (
             <span className={cn('text-[10px] text-slate-600 font-semibold whitespace-nowrap', stacked && 'block mt-0.5')}>
-              الإجمالي عن <span className="num font-bold text-slate-800">{fmtInt(rows.length)}</span> {countLabel}
+              الإجمالي عن <span className="num font-bold text-slate-800">{fmtInt(totalRowCount ?? rows.length)}</span> {countLabel}
             </span>
           )
           return (
@@ -158,8 +162,8 @@ export function DataTable<T>({
                   >
                     {c.total ? (
                       ci === countAt && stacked
-                        ? <><span className={cn(c.numeric && 'num')}>{c.total(rows)}</span>{count}</>
-                        : c.total(rows)
+                        ? <><span className={cn(c.numeric && 'num')}>{c.total(rows, totals)}</span>{count}</>
+                        : c.total(rows, totals)
                     ) : ci === countAt ? count : null}
                   </td>
                 ))}

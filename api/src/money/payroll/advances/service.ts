@@ -5,9 +5,11 @@ import {
   Money,
   voucherAdvanceSchema,
   type AdvanceInstallmentInput,
+  type AdvanceInstallmentsQuery,
   type AdvanceInstallmentsResponse,
   type AdvanceListQuery,
   type AdvanceListResponse,
+  type AdvanceListTotals,
   type AdvanceResponse,
   type ApproveAdvanceInput,
   type CreateAdvanceInput,
@@ -20,6 +22,7 @@ import {
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { scoped } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { currentTx, inTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { AdvanceService, EvaluatedLine, PersonLevelPassInput } from '../index.js'
@@ -349,6 +352,7 @@ export function createAdvanceService(): AdvanceService {
     async installments(
       ctx: ScopeContext,
       advanceId: string,
+      query: AdvanceInstallmentsQuery,
     ): Promise<AdvanceInstallmentsResponse> {
       const queryable = currentTx() ?? appPool()
       const found = scoped(
@@ -362,8 +366,8 @@ export function createAdvanceService(): AdvanceService {
       const rowsQuery = scoped(
         {
           // NOTE: no ORDER BY — `scoped()` appends its predicate at the END of the text, so
-          // an ORDER BY here would swallow the scope clause into its expression. The rows are
-          // sorted in JS below.
+          // an ORDER BY here would swallow the scope clause into its expression. The outer
+          // paged query applies the deterministic sequence order after the scope predicate.
           text: `SELECT ai.advance_id, ai.legal_entity_id, ai.sequence, ai.due_period,
                         ai.amount::text AS amount, ai.posted_payslip_line_id
                    FROM advance_installment ai
@@ -373,20 +377,26 @@ export function createAdvanceService(): AdvanceService {
         ctx,
         { legal_entity: 'ai.legal_entity_id' },
       )
-      const { rows } = await queryable.query<{
-        advance_id: string
-        legal_entity_id: string
-        sequence: number
-        due_period: string
-        amount: string
-        posted_payslip_line_id: string | null
-      }>(rowsQuery.text, rowsQuery.values)
-      const ordered = [...rows].toSorted((left, right) => left.sequence - right.sequence)
-      return {
-        advance_id: advanceId,
-        rows: ordered.map(mapInstallmentRow),
-        total_row_count: ordered.length,
-      }
+      const result = await pagedList<AdvanceInstallmentsResponse['rows'][number], Record<string, never>>(
+        queryable,
+        {
+          select: 'installments.*',
+          from: '(' + rowsQuery.text + ') AS installments',
+          values: rowsQuery.values,
+          orderBy: ['sequence ASC'],
+          mapRow: (raw) => mapInstallmentRow(raw as {
+            advance_id: string
+            legal_entity_id: string
+            sequence: number
+            due_period: string
+            amount: string
+            posted_payslip_line_id: string | null
+          }),
+          mapTotals: () => ({}),
+          page: pageOf(query),
+        },
+      )
+      return { advance_id: advanceId, ...result }
     },
 
     /**
@@ -419,11 +429,25 @@ export function createAdvanceService(): AdvanceService {
         ctx,
         { legal_entity: 'a.legal_entity_id' },
       )
-      const { rows } = await appPool().query<AdvanceDbRow>(
-        `${scopedQuery.text} ORDER BY created_at DESC, id`,
-        scopedQuery.values,
-      )
-      return { rows: rows.map(mapAdvanceRow), total_row_count: rows.length }
+      const result = await pagedList<AdvanceListResponse['rows'][number], AdvanceListTotals>(appPool(), {
+        select: 'advances.*',
+        from: '(' + scopedQuery.text + ') AS advances',
+        values: scopedQuery.values,
+        orderBy: ['created_at DESC', 'id ASC'],
+        aggregates: {
+          by_status: "COALESCE((SELECT jsonb_object_agg(status, status_count) FROM (SELECT status, count(*)::int AS status_count FROM filtered GROUP BY status) status_totals), '{}'::jsonb)",
+          outstanding_total: "to_char(COALESCE(sum(CASE WHEN status = 'disbursed' AND recovery_status NOT IN ('written_off', 'recovered') THEN COALESCE(approved_amount::numeric, requested_amount::numeric) - COALESCE((SELECT sum(ai.amount) FROM advance_installment ai WHERE ai.advance_id = filtered.id AND ai.posted_payslip_line_id IS NOT NULL), 0) ELSE 0 END), 0)::numeric(18,4), 'FM99999999999990.0000')",
+        },
+        mapRow: (raw) => mapAdvanceRow(raw as AdvanceDbRow),
+        mapTotals: (raw) => ({
+          by_status: raw.by_status && typeof raw.by_status === 'object'
+            ? raw.by_status as AdvanceListTotals['by_status']
+            : {},
+          outstanding_total: String(raw.outstanding_total ?? '0.0000'),
+        }),
+        page: pageOf(query),
+      })
+      return result
     },
 
     async repaymentLines(

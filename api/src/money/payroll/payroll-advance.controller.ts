@@ -11,6 +11,7 @@ import {
 import {
   DomainError,
   advanceListQuerySchema,
+  advanceInstallmentsQuerySchema,
   approveAdvanceSchema,
   createAdvanceSchema,
   createAdvanceWindowSchema,
@@ -21,6 +22,7 @@ import {
   reviewAdvanceSchema,
   voucherAdvanceSchema,
   type AdvanceInstallmentsResponse,
+  type AdvanceInstallmentsQuery,
   type AdvanceListQuery,
   type AdvanceListResponse,
   type AdvanceReconciliationResponse,
@@ -146,9 +148,10 @@ export class PayrollAdvanceController {
   @Get('advances/:id/installments')
   async installments(
     @Param('id') id: string,
+    @Query(zodBody(advanceInstallmentsQuerySchema)) query: AdvanceInstallmentsQuery,
     @Req() request: HttpRequest,
   ): Promise<AdvanceInstallmentsResponse> {
-    return notFound(() => createAdvanceService().installments(requestScope(request), id))
+    return notFound(() => createAdvanceService().installments(requestScope(request), id, query))
   }
 
   @RequirePermission('payroll.advance.recovery')

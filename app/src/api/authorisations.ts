@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -15,7 +16,7 @@ import {
   type UnauthorisedOvertimeListResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
 
 /**
  * Hooks over `operations/attendance`'s overtime-authorisation endpoints — A-17
@@ -58,10 +59,15 @@ export { AUTHORIZATION_DOCUMENT_PART } from '@tajwal/contracts'
 // ── query keys (stable primitives only) ──────────────────────────────────────
 
 const KEYS = {
-  list: (site: string | undefined, scopeKind: OtScopeKind | undefined, status: OtAuthorizationStatus | undefined) =>
-    ['overtime-authorizations', 'list', site ?? null, scopeKind ?? null, status ?? null] as const,
+  list: (params: OvertimeAuthorizationParams) => ['overtime-authorizations', 'list', params] as const,
   listAll: () => ['overtime-authorizations'] as const,
-  unauthorised: (period: string) => ['overtime', 'unauthorised', period] as const,
+  unauthorised: (period: string, params: PageParams) => ['overtime', 'unauthorised', period, params] as const,
+}
+
+export type OvertimeAuthorizationParams = PageParams & {
+  site?: string
+  scopeKind?: OtScopeKind
+  status?: OtAuthorizationStatus
 }
 
 // ── the authorisation register ───────────────────────────────────────────────
@@ -74,25 +80,32 @@ const KEYS = {
  * mean over the filtered set.
  */
 export function useOvertimeAuthorizations(
-  site?: string,
-  scopeKind?: OtScopeKind,
-  status?: OtAuthorizationStatus,
-): UseQueryResult<OvertimeAuthorizationListResponse, ApiError> {
+  params: Partial<OvertimeAuthorizationParams> = {},
+): UseQueryResult<OvertimeAuthorizationListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (site) search.set('site', site)
-  if (scopeKind) search.set('scope_kind', scopeKind)
-  if (status) search.set('status', status)
-  const query = search.toString()
-  return useQuery(
+  const request: OvertimeAuthorizationParams = {
+    page: params.page !== undefined || params.limit !== undefined ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: params.page !== undefined || params.limit !== undefined ? params.limit ?? 50 : OPTION_PAGE.limit,
+    site: params.site,
+    scopeKind: params.scopeKind,
+    status: params.status,
+  }
+  const result = useQuery<OvertimeAuthorizationListResponse, ApiError>(
     {
-      queryKey: KEYS.list(site, scopeKind, status),
+      queryKey: KEYS.list(request),
       queryFn: () =>
-        api.get<OvertimeAuthorizationListResponse>(`/overtime-authorizations${query ? `?${query}` : ''}`),
+        api.get<OvertimeAuthorizationListResponse>(
+          `/overtime-authorizations${qs(
+            { site: request.site, scope_kind: request.scopeKind, status: request.status },
+            request,
+          )}`,
+        ),
       enabled: hasProvider,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the outstanding list (phase 3 legitimately answers zero) ─────────────────
@@ -107,18 +120,23 @@ export function useOvertimeAuthorizations(
  */
 export function useUnauthorisedOvertime(
   period: string,
-): UseQueryResult<UnauthorisedOvertimeListResponse, ApiError> {
+  params: Partial<PageParams> = {},
+): UseQueryResult<UnauthorisedOvertimeListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  search.set('period', period)
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const request: PageParams = paged
+    ? { page: params.page ?? 1, limit: params.limit ?? 50 }
+    : OPTION_PAGE
+  const result = useQuery<UnauthorisedOvertimeListResponse, ApiError>(
     {
-      queryKey: KEYS.unauthorised(period),
-      queryFn: () => api.get<UnauthorisedOvertimeListResponse>(`/overtime/unauthorised?${search.toString()}`),
+      queryKey: KEYS.unauthorised(period, request),
+      queryFn: () => api.get<UnauthorisedOvertimeListResponse>(`/overtime/unauthorised${qs({ period }, request)}`),
       enabled: hasProvider && !!period,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the writes ───────────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { code, dateString, id, nameAr, nameEn, periodString } from '../common.js'
+import { pageQuerySchema } from '../pagination.js'
 
 /**
  * Roster patterns and their days (BR-14, FR-ROS-9, phase-2 spec §1.2 and §2.7).
@@ -68,14 +69,25 @@ export const updatePatternSchema = createPatternSchema
 export type UpdatePatternInput = z.infer<typeof updatePatternSchema>
 
 /** BR-14 in the query string: `period` is required, and a bare code is refused. */
-export const listPatternsQuerySchema = z.object({
+export const listPatternsQuerySchema = z.strictObject({
   site: id.optional(),
   department: id.optional(),
   period: periodString,
   person: id.optional(),
-  include_retired: z.boolean().default(false),
+  include_retired: z.preprocess(
+    (value) => (value === undefined ? undefined : value === 'true' || value === '1' ? true : value === 'false' || value === '0' ? false : value),
+    z.boolean().default(false),
+  ),
+  ...pageQuerySchema.shape,
 })
 export type ListPatternsQuery = z.infer<typeof listPatternsQuerySchema>
+
+export const listPatternDuplicatesQuerySchema = z.strictObject({
+  site: id.optional(),
+  period: periodString,
+  ...pageQuerySchema.shape,
+})
+export type ListPatternDuplicatesQuery = z.infer<typeof listPatternDuplicatesQuerySchema>
 
 /** `PUT /patterns/{id}/days` — authored patterns only. */
 export const putPatternDaysSchema = z.object({

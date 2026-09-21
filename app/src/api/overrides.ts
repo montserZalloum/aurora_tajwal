@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type QueryClient,
@@ -8,6 +9,7 @@ import {
 import type {
   ApplyOverrideInput,
   ApproveOverrideInput,
+  OverrideListQuery as ContractOverrideListQuery,
   OverrideListResponse,
   OverridePreviewResponse,
   ProposeOverrideInput,
@@ -15,7 +17,8 @@ import type {
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
 import { PAYROLL_QUERY_ROOT } from './payroll'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import type { PageParams } from './query-plumbing'
 
 /**
  * Hooks over the payroll override surface (phase-5 spec §4, §2.18; P-4) —
@@ -46,7 +49,6 @@ import { useAmbientClient } from './query-plumbing'
 export type {
   ApplyOverrideInput,
   ApproveOverrideInput,
-  OverrideListQuery,
   OverrideListResponse,
   OverrideMoneyEffect,
   OverridePreviewResponse,
@@ -55,6 +57,8 @@ export type {
   ProposeOverrideInput,
   VoidOverrideInput,
 } from '@tajwal/contracts'
+
+export type OverrideListQuery = Omit<ContractOverrideListQuery, 'page' | 'limit'> & { type?: string; page?: number; limit?: number }
 
 /** The subject the line list and the preview both address. */
 export function lineSubject(lineId: string): string {
@@ -66,8 +70,8 @@ export function lineSubject(lineId: string): string {
 const KEYS = {
   preview: (subject: string | null | undefined, appliedValue: string | null | undefined) =>
     ['overrides', 'preview', subject ?? null, appliedValue ?? null] as const,
-  list: (subject: string | null | undefined) =>
-    ['overrides', 'list', subject ?? null] as const,
+  list: (subject: string | null | undefined, params: OverrideListQuery) =>
+    ['overrides', 'list', subject ?? null, params.status ?? null, params.type ?? null, params.page ?? 1, params.limit ?? 50] as const,
   /** The prefix list AND preview keys share — a proposal invalidates them together. */
   all: () => ['overrides'] as const,
 }
@@ -134,19 +138,25 @@ export function useProposeOverride(): UseMutationResult<
  */
 export function useLineOverrides(
   lineId: string | null | undefined,
-): UseQueryResult<OverrideListResponse, ApiError> {
+  params: OverrideListQuery = {},
+): UseQueryResult<OverrideListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const subject = lineId ? lineSubject(lineId) : null
-  const search = new URLSearchParams()
-  if (subject) search.set('subject', subject)
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page: PageParams = {
+    page: paged ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params.limit ?? 50 : OPTION_PAGE.limit,
+  }
+  const result = useQuery<OverrideListResponse, ApiError>(
     {
-      queryKey: KEYS.list(subject),
-      queryFn: () => api.get<OverrideListResponse>(`/overrides?${search.toString()}`),
+      queryKey: KEYS.list(subject, params),
+      queryFn: () => api.get<OverrideListResponse>(`/overrides${qs({ subject: subject ?? undefined, status: params.status }, page)}`),
       enabled: hasProvider && !!subject,
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the three actions ────────────────────────────────────────────────────────

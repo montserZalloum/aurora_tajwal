@@ -39,11 +39,7 @@ export class UnresolvedBadgeController {
   async list(
     @Query() query: Record<string, string>,
   ): Promise<ListResponse<UnresolvedBadgeSighting>> {
-    const parsed = unresolvedBadgeListQuerySchema.parse({
-      ...(query['site_id'] ? { site_id: query['site_id'] } : {}),
-      ...(query['status'] ? { status: query['status'] } : {}),
-      ...(query['page'] ? { page: Number(query['page']) } : {}),
-    })
+    const parsed = zodBody(unresolvedBadgeListQuerySchema).transform(query, { type: 'query' })
     const result = await createUnresolvedBadgeService().list(parsed)
     return { rows: result.rows, total_row_count: result.total_row_count, totals: {} }
   }

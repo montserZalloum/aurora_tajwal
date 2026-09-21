@@ -20,6 +20,7 @@ import {
 import { appPool } from '../../platform/db/pool.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
 import { today, type BusinessDate } from '../../platform/time.js'
+import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import type { Principal } from './index.js'
 import type { ExternalUserService, UserAdminService } from './phase1.js'
 import { SELF_GRANT_CODE } from './phase1.js'
@@ -30,7 +31,7 @@ import {
   invitationTokenHash,
   isoRequired,
   loadUserRow,
-  loadUserRows,
+  loadUserRowsPage,
   newInvitationToken,
   requireReason,
   revokeSessionsOf,
@@ -166,12 +167,20 @@ class PgUserAdminService implements UserAdminService {
   async list(
     query: UsersQuery,
     viewerId: string,
-  ): Promise<{ rows: UserRow[]; total_row_count: number }> {
-    const rows = await loadUserRows({ realm: query.realm, status: query.status }, viewerId)
-    // No page window on this surface, so the full-set count and the returned count are
-    // the same number — stated separately anyway, because `total_row_count` is a promise
-    // about the whole filtered set (INV-9) and not about what happened to come back.
-    return { rows, total_row_count: rows.length }
+  ): Promise<{
+    rows: UserRow[]
+    total_row_count: number
+    totals: { active_count: number; suspended_count: number; external_count: number }
+  }> {
+    return loadUserRowsPage(
+      { realm: query.realm, status: query.status },
+      viewerId,
+      {
+        page: query.page,
+        limit: query.limit,
+        offset: (query.page - 1) * query.limit,
+      },
+    )
   }
 
   async invite(input: InviteUserInput, by: string): Promise<InvitationIssued> {
@@ -573,6 +582,21 @@ class PgUserAdminService implements UserAdminService {
       [roleId],
     )
     return rows
+  }
+
+  async fieldVisibilityPage(
+    roleId: string,
+    page: PageWindow,
+  ): Promise<{ rows: FieldVisibilityRow[]; total_row_count: number; totals: Record<string, never> }> {
+    const { rows, total_row_count } = await pagedList<FieldVisibilityRow>(appPool(), {
+      select: 'entity, field, visibility',
+      from: 'field_visibility',
+      where: 'role_id = $1',
+      values: [roleId],
+      orderBy: ['entity ASC', 'field ASC'],
+      page,
+    })
+    return { rows, total_row_count, totals: {} }
   }
 
   async setFieldVisibility(

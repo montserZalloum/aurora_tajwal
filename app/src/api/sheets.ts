@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -12,7 +13,7 @@ import type {
   SignSheetInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over the daily-sheet surface — T-9's signed print view now, T-2's
@@ -61,6 +62,8 @@ export type DailySheetListParams = {
   fromDate?: string
   toDate?: string
   status?: DailySheetStatus
+  page?: number
+  limit?: number
 }
 
 const KEYS = {
@@ -74,6 +77,8 @@ const KEYS = {
       params.fromDate ?? null,
       params.toDate ?? null,
       params.status ?? null,
+      params.page ?? null,
+      params.limit ?? null,
     ] as const,
   print: (id: string | undefined) => ['daily-sheets', 'print', id ?? null] as const,
   /** The prefix every sheet query sits under — a write invalidates list and print together. */
@@ -83,7 +88,7 @@ const KEYS = {
 // ── the list (T-9's picker, lane B's T-2) ────────────────────────────────────
 
 /**
- * `GET /daily-sheets?department=&site=&date=|from_date=&to_date=&status=` —
+ * `GET /daily-sheets?department=&site=&date=|from_date=&to_date=&status=&page=&limit=` —
  * `listDailySheetsQuerySchema` (sync.ts:721-762) is a strictObject and sends
  * either `date` or the range, never both; when a caller hands over both, `date`
  * rides the URL and the range is dropped (the schema's own superRefine refuses
@@ -95,27 +100,32 @@ const KEYS = {
  */
 export function useDailySheets(
   params: DailySheetListParams,
-): UseQueryResult<ListDailySheetsResponse, ApiError> {
+): UseQueryResult<ListDailySheetsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
-  const search = new URLSearchParams()
-  if (params.department) search.set('department', params.department)
-  if (params.site) search.set('site', params.site)
-  if (params.date) {
-    search.set('date', params.date)
-  } else {
-    if (params.fromDate) search.set('from_date', params.fromDate)
-    if (params.toDate) search.set('to_date', params.toDate)
-  }
-  if (params.status) search.set('status', params.status)
-  const query = search.toString()
-  return useQuery(
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page = paged ? params.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params.limit ?? 50 : OPTION_PAGE.limit
+  const query = qs(
     {
-      queryKey: KEYS.list(params),
-      queryFn: () => api.get<ListDailySheetsResponse>(`/daily-sheets${query ? `?${query}` : ''}`),
+      department: params.department,
+      site: params.site,
+      date: params.date,
+      from_date: params.date ? undefined : params.fromDate,
+      to_date: params.date ? undefined : params.toDate,
+      status: params.status,
+    },
+    { page, limit },
+  )
+  const result = useQuery<ListDailySheetsResponse, ApiError>(
+    {
+      queryKey: KEYS.list({ ...params, page, limit }),
+      queryFn: () => api.get<ListDailySheetsResponse>(`/daily-sheets${query}`),
       enabled: hasProvider && (!!params.date || !!params.fromDate),
+      placeholderData: keepPreviousData,
     },
     client,
   )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the print view (T-9) ─────────────────────────────────────────────────────

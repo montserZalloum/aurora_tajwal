@@ -53,6 +53,7 @@ import {
   reasonText,
   validitySchema,
 } from './common.js'
+import { pageQuerySchema } from './pagination.js'
 
 // ------------------------------------------------------------------ closed sets
 
@@ -117,6 +118,46 @@ export type MergeMatchSignal = (typeof MERGE_MATCH_SIGNALS)[number]
 /** The three outcomes of §2.1. Two of them are quarantines, and neither creates a person. */
 export const RESOLVE_STATUSES = ['resolved', 'unknown_badge', 'ambiguous_badge'] as const
 export type ResolveStatus = (typeof RESOLVE_STATUSES)[number]
+
+/** `GET /persons` — the filter keys are deliberately closed at the HTTP boundary. */
+export const personListQuerySchema = z.strictObject({
+  q: z.string().trim().min(1).max(200).optional(),
+  scope: z.string().min(1).optional(),
+  site: id.optional(),
+  attendance_type: z.enum(ATTENDANCE_TYPES).optional(),
+  status: z.enum(PERSON_STATUSES).optional(),
+  tag: id.optional(),
+  include_drafts: z.enum(['true', 'false']).optional(),
+  ...pageQuerySchema.shape,
+})
+export type PersonListQueryInput = z.infer<typeof personListQuerySchema>
+
+/** `GET /persons/{id}/identifiers`. */
+export const personIdentifierListQuerySchema = z.strictObject({
+  ...pageQuerySchema.shape,
+})
+export type PersonIdentifierListQuery = z.infer<typeof personIdentifierListQuerySchema>
+
+/** `GET /persons/{id}/contracts?as_of=`. */
+export const personContractListQuerySchema = z.strictObject({
+  as_of: dateString.optional(),
+  ...pageQuerySchema.shape,
+})
+export type PersonContractListQuery = z.infer<typeof personContractListQuerySchema>
+
+/** The org-side contract list has the same date filter and a closed key set. */
+export const contractListQuerySchema = z.strictObject({
+  as_of: dateString.optional(),
+  ...pageQuerySchema.shape,
+})
+export type ContractListQueryInput = z.infer<typeof contractListQuerySchema>
+
+/** `GET /identity/merge-candidates?status=`. */
+export const mergeCandidateListQuerySchema = z.strictObject({
+  status: z.enum(MERGE_CANDIDATE_STATUSES).optional(),
+  ...pageQuerySchema.shape,
+})
+export type MergeCandidateListQuery = z.infer<typeof mergeCandidateListQuerySchema>
 
 // --------------------------------------------------------------------- masking
 

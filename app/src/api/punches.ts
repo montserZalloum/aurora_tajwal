@@ -1,12 +1,19 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
-import type { ManualPairInput, ManualPairResult, PunchListResponse } from '@tajwal/contracts'
+import type {
+  ManualPairInput,
+  ManualPairResult,
+  PunchListResponse,
+  UnresolvedPunchesQuery,
+  UnresolvedPunchListResponse,
+} from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 
 /**
  * Hooks over `operations/punches` — T-6's inspector (P3-T16). Both routes are served:
@@ -23,16 +30,33 @@ export type {
   PunchEventRow,
   PunchListResponse,
   PunchPairRow,
+  UnresolvedPunchListResponse,
+  UnresolvedPunchesQuery,
 } from '@tajwal/contracts'
 
 // ── query keys ───────────────────────────────────────────────────────────────
 
 export type PunchesParams = { person?: string; date?: string; includeCleaned?: boolean }
+export type UnresolvedPunchesParams = Omit<UnresolvedPunchesQuery, 'page' | 'limit'> & {
+  page?: number
+  limit?: number
+}
 
 const KEYS = {
   list: (params: PunchesParams) =>
     ['punches', params.person ?? null, params.date ?? null, params.includeCleaned ?? false] as const,
   all: () => ['punches'] as const,
+  unresolved: (params: UnresolvedPunchesParams) =>
+    [
+      'punches',
+      'unresolved',
+      params.device ?? null,
+      params.site ?? null,
+      params.period,
+      params.status ?? null,
+      params.page ?? null,
+      params.limit ?? null,
+    ] as const,
 }
 
 // ── the day's punches (T-6) ──────────────────────────────────────────────────
@@ -56,6 +80,38 @@ export function usePunches(params: PunchesParams): UseQueryResult<PunchListRespo
     },
     client,
   )
+}
+
+// ── unresolved punches (T-6's queue) ────────────────────────────────────────
+
+/** `GET /punches/unresolved?device=&site=&period=&status=&page=&limit=`.
+ * The one-day person table above stays bounded by its required person/date scope. */
+export function useUnresolvedPunches(
+  params: UnresolvedPunchesParams,
+): UseQueryResult<UnresolvedPunchListResponse, ApiError> & { truncated: boolean } {
+  const { client, hasProvider } = useAmbientClient()
+  const paged = params.page !== undefined || params.limit !== undefined
+  const page = paged ? params.page ?? 1 : OPTION_PAGE.page
+  const limit = paged ? params.limit ?? 50 : OPTION_PAGE.limit
+  const query = qs(
+    {
+      device: params.device,
+      site: params.site,
+      period: params.period,
+      status: params.status,
+    },
+    { page, limit },
+  )
+  const result = useQuery<UnresolvedPunchListResponse, ApiError>(
+    {
+      queryKey: KEYS.unresolved({ ...params, page, limit }),
+      queryFn: () => api.get<UnresolvedPunchListResponse>(`/punches/unresolved${query}`),
+      enabled: hasProvider && !!params.period,
+      placeholderData: keepPreviousData,
+    },
+    client,
+  )
+  return { ...result, truncated: truncatedOf(result.data) }
 }
 
 // ── the manual repair (PD-135 — writes manual_pair, never manual) ───────────

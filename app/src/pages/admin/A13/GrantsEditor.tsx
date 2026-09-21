@@ -13,6 +13,7 @@ import { fmtDate } from '../../../lib/format'
 import { reasonGiven } from '../../../lib/reason-text'
 import type { useSetUserRoles, useSetUserScopes } from '../../../api/users'
 import { useAllDepartments, useClients, useSites, useWorkPackages } from '../../../api/org'
+import { OPTION_PAGE } from '../../../api/query-plumbing'
 import type {
   DataScopeRow, ScopeKind, UserRoleRow, UserRow,
 } from '@tajwal/contracts'
@@ -42,7 +43,9 @@ type Withdrawal =
 export function GrantsEditor({
   user,
   roleOptions,
+  roleOptionsTruncated,
   scopeNames,
+  scopeOptionsTruncated,
   today,
   onClose,
   setRoles,
@@ -50,12 +53,14 @@ export function GrantsEditor({
 }: {
   user: UserRow | null
   roleOptions: SearchSelectOption[]
+  roleOptionsTruncated: boolean
   scopeNames: {
     clientNameById: Map<string, string>
     siteNameById: Map<string, string>
     departmentNameById: Map<string, string>
     workPackageNameById: Map<string, string>
   }
+  scopeOptionsTruncated: boolean
   today: string
   onClose: () => void
   setRoles: ReturnType<typeof useSetUserRoles>
@@ -75,10 +80,10 @@ export function GrantsEditor({
   // so a grant can never carry a code that does not resolve to a real row (PD-46's
   // ancestor-chain matching in `kernel/iam/delegation.service.ts` reads `scope_ref`
   // literally — a typo used to close the scope silently instead of failing loudly).
-  const clientsQuery = useClients()
-  const sitesQuery = useSites()
-  const allDepartmentsQuery = useAllDepartments()
-  const workPackagesQuery = useWorkPackages()
+  const clientsQuery = useClients(OPTION_PAGE)
+  const sitesQuery = useSites(OPTION_PAGE)
+  const allDepartmentsQuery = useAllDepartments(OPTION_PAGE)
+  const workPackagesQuery = useWorkPackages(OPTION_PAGE)
   const scopeRefOptions: SearchSelectOption[] = useMemo(
     () => scopeRefOptionsFor(pendingScopeKind, {
       clients: clientsQuery.data?.rows ?? [],
@@ -269,6 +274,7 @@ export function GrantsEditor({
               emptyLabel="— بلا إضافة —"
               placeholder="ابحث باسم الدور أو رمزه…"
             />
+            {roleOptionsTruncated && <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</span>}
           </Field>
         ) : (
           <div className="grid grid-cols-2 gap-3">
@@ -295,6 +301,7 @@ export function GrantsEditor({
                 emptyLabel="— اختر —"
                 placeholder="ابحث بالاسم أو الرمز…"
               />
+              {scopeOptionsTruncated && <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</span>}
             </Field>
           </div>
         )}

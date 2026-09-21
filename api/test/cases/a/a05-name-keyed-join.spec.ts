@@ -246,7 +246,7 @@ describe('A5 · one name string, two men', () => {
     // test that would have caught it is one that asks the application for the URL.
     const { agent } = await app.asStaff()
 
-    const response = await agent.get('/api/persons').query({ q: A5_NAME_AR, ...WHOLE_SET })
+    const response = await agent.get('/api/persons').query({ q: A5_NAME_AR, page: 1, limit: 50 })
     expect(response.status, response.text).toBe(200)
     const body = response.body as { rows: Array<{ id: string }>; total_row_count: number }
     expect(body.total_row_count).toBe(2)
@@ -254,7 +254,7 @@ describe('A5 · one name string, two men', () => {
 
     // The same query, one row at a time. The footer the operator reads must not change
     // with the page they happen to be on (CONVENTIONS §4).
-    const page = await agent.get('/api/persons').query({ q: A5_NAME_AR, limit: 1, offset: 0 })
+    const page = await agent.get('/api/persons').query({ q: A5_NAME_AR, page: 1, limit: 1 })
     expect(page.status, page.text).toBe(200)
     const pageBody = page.body as { rows: unknown[]; total_row_count: number }
     expect(pageBody.rows).toHaveLength(1)

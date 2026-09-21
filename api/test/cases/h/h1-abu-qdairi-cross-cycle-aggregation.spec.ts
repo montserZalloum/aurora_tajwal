@@ -206,6 +206,8 @@ describe('H1 · Abu Qdairi — two payouts, two channels, one month, one person'
 
     const assessments = await createSsAssessmentService().list(await readerContext(P5_PERIOD_MAY), {
       period: P5_PERIOD_MAY,
+      page: 1,
+      limit: 50,
     })
     const rows = assessments.rows.filter((row) => row.person_id === gas.person.id)
     expect(rows, 'one subscription per person per month — the days aggregate across sites (BR-9b)').toHaveLength(1)

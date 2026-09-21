@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   PackageOpen, Plus, Search, Wallet, TrendingDown, ClipboardList, RefreshCcw, AlertTriangle, CheckCircle2,
 } from 'lucide-react'
 import { WORK_PACKAGE_STATUSES, createWorkPackageSchema, updateWorkPackageSchema } from '@tajwal/contracts'
-import type { WorkPackageStatus } from '@tajwal/contracts'
+import type { WorkPackageListTotals, WorkPackageStatus } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -12,6 +12,7 @@ import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
 import { Field, Input, Select, Stat, ReadOnly } from '../../ui/Field'
 import { Drawer, Modal } from '../../ui/Modal'
+import { Pager } from '../../ui/Pager'
 import { fmtDate } from '../../lib/format'
 import { useFlash } from '../../lib/use-flash'
 import { useMe } from '../../api/auth'
@@ -19,6 +20,7 @@ import {
   addMoneyStrings, useClients, useCommercialContracts, useCommercialContractsOfClients,
   useCreateWorkPackage, useUpdateWorkPackage, useWorkPackages, zeroMoneyString,
 } from '../../api/org'
+import { usePage } from '../../api/query-plumbing'
 import type { WorkPackageRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -86,6 +88,13 @@ const CONTRACT_CLIENT_MISMATCH_AR = 'العقد المختار لا يخصّ ه�
 const MONEY_SCALE = 4
 const ZERO = zeroMoneyString(MONEY_SCALE)
 
+const EMPTY_TOTALS: WorkPackageListTotals = {
+  budget_total: ZERO,
+  consumed_total: ZERO,
+  remaining_total: ZERO,
+  by_client: {},
+}
+
 const negate = (value: string) => (value.startsWith('-') ? value.slice(1) : `-${value}`)
 
 type ClientSummary = {
@@ -100,12 +109,30 @@ type ClientSummary = {
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [query, setQuery] = useState('')
+  const [serverQuery, setServerQuery] = useState('')
   const [clientFilter, setClientFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState<WorkPackageStatus | ''>('')
   const [drawerId, setDrawerId] = useState<string>()
+  const { page, limit, setPage, resetPage } = usePage()
+  const committedQuery = useRef('')
 
-  const packagesQuery = useWorkPackages({ client: clientFilter, status: statusFilter })
+  useEffect(() => {
+    const nextQuery = query.trim()
+    const timer = window.setTimeout(() => {
+      if (committedQuery.current === nextQuery) return
+      committedQuery.current = nextQuery
+      setServerQuery(nextQuery)
+      resetPage()
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [query, resetPage])
+
+  const packagesQuery = useWorkPackages({
+    page, limit, client: clientFilter, status: statusFilter, q: serverQuery || undefined,
+  })
   const packages = packagesQuery.data?.rows ?? []
+  const totals = packagesQuery.data?.totals ?? EMPTY_TOTALS
+  const totalRowCount = packagesQuery.data?.total_row_count ?? 0
 
   const clientsQuery = useClients()
   const clients = clientsQuery.data?.rows ?? []
@@ -203,36 +230,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     })
   }
 
-  const visible = packages.filter((pkg) => {
-    const q = query.trim()
-    if (!q) return true
-    return pkg.name.includes(q) || (pkg.po_number ?? '').toLowerCase().includes(q.toLowerCase())
-  })
-
-  const budgets = visible.map((pkg) => pkg.budget).filter((b): b is string => b !== null)
-  const totalBudget = budgets.length > 0 ? addMoneyStrings(budgets, MONEY_SCALE) : ZERO
-  // Phase 7 computes consumption; nothing stores it yet, so every package consumed zero
-  // and the total of those zeros is a zero at the same declared scale.
-  const totalConsumed = ZERO
-  const totalRemaining = addMoneyStrings([totalBudget, negate(totalConsumed)], MONEY_SCALE)
+  const totalBudget = totals.budget_total
+  const totalConsumed = totals.consumed_total
+  const totalRemaining = totals.remaining_total
   // Nothing can overrun a ceiling that was never set, and nothing has been measured yet.
   const overBudgetCount = 0
 
   const drawerPkg = packages.find((pkg) => pkg.id === drawerId)
 
-  const summary: ClientSummary[] = clientIdsInList
-    .map((clientId) => {
-      const rows = visible.filter((pkg) => pkg.client_id === clientId)
-      const own = rows.map((pkg) => pkg.budget).filter((b): b is string => b !== null)
+  const summary: ClientSummary[] = Object.entries(totals.by_client)
+    .map(([clientId, aggregate]) => {
       return {
         clientId,
         clientName: clientName(clientId),
-        count: rows.length,
-        budget: own.length > 0 ? addMoneyStrings(own, MONEY_SCALE) : null,
-        consumed: ZERO,
+        count: aggregate.count,
+        budget: aggregate.budget_total,
+        consumed: aggregate.consumed_total,
       }
     })
-    .filter((row) => row.count > 0)
 
   function cycleStatus(pkg: WorkPackageRow) {
     const parsed = updateWorkPackageSchema.safeParse({
@@ -289,8 +304,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (pkg) => pkg.budget
         ? <Num value={pkg.budget} />
         : <span className="text-[11px] text-slate-500 font-normal">بلا سقف متفق عليه</span>,
+      total: (_rows, aggregate) => <Num value={String(aggregate?.budget_total ?? ZERO)} />,
     },
-    { key: 'consumed', header: 'المستهلك', numeric: true, render: () => <Num value={ZERO} tone="muted" /> },
+    {
+      key: 'consumed', header: 'المستهلك', numeric: true,
+      render: () => <Num value={ZERO} tone="muted" />,
+      total: (_rows, aggregate) => <Num value={String(aggregate?.consumed_total ?? ZERO)} tone="muted" />,
+    },
     {
       key: 'status', header: 'الحالة', align: 'center',
       render: (pkg) => <Badge tone={STATUS_TONE[pkg.status]} dot>{STATUS_LABEL_AR[pkg.status]}</Badge>,
@@ -351,7 +371,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             />
           </Control>
           <Control label="العميل">
-            <ControlSelect value={clientFilter} onChange={(e) => setClientFilter(e.target.value)}>
+            <ControlSelect value={clientFilter} onChange={(e) => { setClientFilter(e.target.value); resetPage() }}>
               <option value="">كل العملاء</option>
               {clients.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
             </ControlSelect>
@@ -359,7 +379,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="الحالة">
             <ControlSelect
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as WorkPackageStatus | '')}
+              onChange={(e) => { setStatusFilter(e.target.value as WorkPackageStatus | ''); resetPage() }}
             >
               <option value="">كل الحالات</option>
               {WORK_PACKAGE_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
@@ -376,7 +396,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           value={<Num value={totalBudget} />}
           icon={<Wallet className="w-4 h-4" />}
           tone="blue"
-          context={<span><Num value={visible.length} kind="int" /> حزمة معروضة</span>}
+          context={<span><Num value={totalRowCount} kind="int" /> حزمة مطابقة</span>}
         />
         <KpiCard
           label="المستهلك"
@@ -425,7 +445,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               : (
                 <DataTable
                   cols={summaryCols} rows={summary} rowKey={(row) => row.clientId}
-                  onRowClick={(row) => setClientFilter(row.clientId)}
+                  onRowClick={(row) => { setClientFilter(row.clientId); resetPage() }}
                   selectedKey={clientFilter === '' ? undefined : clientFilter}
                   dense
                 />
@@ -435,9 +455,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Card
             title="حزم العمل وأوامر الشراء" icon={<PackageOpen className="w-3.5 h-3.5" />}
             refId="FR-BIL-9" bodyClass="p-0" className="shrink-0"
-            footer={<RowCount n={packagesQuery.data?.total_row_count ?? 0} label="حزمة" />}
+            footer={(
+              <div className="flex items-center justify-between gap-3">
+                <RowCount n={totalRowCount} label="حزمة" />
+                <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+              </div>
+            )}
           >
-            {visible.length === 0
+            {packages.length === 0
               ? (
                 <EmptyState
                   title="لا توجد حزم مطابقة"
@@ -446,7 +471,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )
               : (
                 <DataTable
-                  cols={cols} rows={visible} rowKey={(pkg) => pkg.id}
+                  cols={cols} rows={packages} totals={totals} totalRowCount={totalRowCount} footer
+                  rowKey={(pkg) => pkg.id}
                   onRowClick={(pkg) => setDrawerId(pkg.id)} selectedKey={drawerId}
                 />
               )}
