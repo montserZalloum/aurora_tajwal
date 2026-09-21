@@ -470,8 +470,8 @@ export const DOMAIN_ERROR_CODES = {
 
   // ---------------------------------------------------------------- A-8 confirmation
   /**
-   * `PUT /holidays/{id}`, `POST /holidays/{id}/archive` or `POST /holidays/unconfirm`
-   * against a holiday BLOCK whose date falls in a month already PAID for a contract the
+   * `PUT /holidays/{id}`, `POST /holidays/{id}/archive`, `POST /holidays/unconfirm` or
+   * `POST /holidays` (a new date) against a holiday BLOCK whose date falls in a month already PAID for a contract the
    * block affects — a `payslip.status = 'settled'` row (PD-374's only writer is
    * `SettlementService.settle()`) for a contract assigned on that date. 409, `details` =
    * the block's `HolidayImpact`. The hard lock is paid payroll and nothing softer: rosters,

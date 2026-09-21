@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ulid } from 'ulid'
-import { CalendarDays, AlertTriangle, CalendarRange, Plus, Archive, CalendarPlus, Layers } from 'lucide-react'
+import { CalendarDays, AlertTriangle, CalendarRange, Plus, Archive, ArchiveRestore, CalendarPlus, Layers } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -19,8 +19,10 @@ import {
   useHolidays,
   useCreateHoliday,
   useArchiveHoliday,
+  useUnarchiveHoliday,
   useSetHolidayRecognition,
   useHolidayImpact,
+  useHolidayDateImpact,
   useConfirmHolidays,
   useUnconfirmHolidays,
 } from '../../api/rostering'
@@ -111,8 +113,23 @@ function impactSentence(impact: HolidayImpact): React.ReactNode {
   }
 }
 
+type ImpactKind = 'unconfirm' | 'archive' | 'unarchive'
+
+const IMPACT_TITLE: Record<ImpactKind, string> = {
+  unconfirm: 'إلغاء تأكيد العطلة',
+  archive: 'أرشفة العطلة',
+  unarchive: 'إلغاء أرشفة العطلة',
+}
+const IMPACT_ACT: Record<ImpactKind, string> = {
+  unconfirm: 'إلغاء التأكيد',
+  archive: 'أرشفة',
+  unarchive: 'إلغاء الأرشفة',
+}
+
 /**
- * The one impact warning A-8 shows before a destructive act (unconfirm or archive). It
+ * The one impact warning A-8 shows before a destructive act (unconfirm, archive, or the
+ * archive's way back — restoring re-converts the date's pattern days, so it is warned and
+ * locked exactly like a create). It
  * fetches `GET /holidays/{id}/impact` for the WHOLE block and refuses to proceed while the
  * block is `locked` behind PAID payroll — after payment the path is فروقات / a reopen,
  * never a rewrite of the calendar the money was computed from.
@@ -122,7 +139,7 @@ function HolidayImpactDialog({
 }: {
   open: boolean
   row: HolidayRow | null
-  kind: 'unconfirm' | 'archive'
+  kind: ImpactKind
   onClose: () => void
   onConfirm: (row: HolidayRow) => void
   pending: boolean
@@ -134,7 +151,7 @@ function HolidayImpactDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title={kind === 'archive' ? 'أرشفة العطلة' : 'إلغاء تأكيد العطلة'}
+      title={IMPACT_TITLE[kind]}
       icon={<AlertTriangle className="w-4 h-4" />}
       footer={
         <>
@@ -144,7 +161,7 @@ function HolidayImpactDialog({
             disabled={locked || loading || impact.isError || !row || pending}
             onClick={() => { if (row) onConfirm(row) }}
           >
-            {kind === 'archive' ? 'أرشفة' : 'إلغاء التأكيد'}
+            {IMPACT_ACT[kind]}
           </Button>
         </>
       }
@@ -234,6 +251,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const createCalendar = useCreateHolidayCalendar()
   const createHoliday = useCreateHoliday()
   const archiveHoliday = useArchiveHoliday()
+  const unarchiveHoliday = useUnarchiveHoliday()
   const setRecognition = useSetHolidayRecognition()
   const confirmHolidays = useConfirmHolidays()
   const unconfirmHolidays = useUnconfirmHolidays()
@@ -265,10 +283,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [newHolidayOpen, setNewHolidayOpen] = useState(false)
   const [holidayForm, setHolidayForm] = useState<NewHolidayForm>(emptyHolidayForm)
 
+  // The block the form WOULD create, asked of the server as it is typed: a date inside a
+  // month somebody was already paid for is refused here, for all N days at once, before
+  // the first `POST /holidays` is refused with `HolidayInPaidPayroll`.
+  const newHolidayDates = useMemo(() => {
+    if (!newHolidayOpen || !/^\d{4}-\d{2}-\d{2}$/.test(holidayForm.date)) return []
+    const length = Math.min(31, Math.max(1, Number.parseInt(holidayForm.days, 10) || 1))
+    return Array.from({ length }, (_, i) => addDays(holidayForm.date, i))
+  }, [newHolidayOpen, holidayForm.date, holidayForm.days])
+  const newHolidayImpact = useHolidayDateImpact(newHolidayOpen ? calendar?.id : undefined, newHolidayDates)
+  const newHolidayLocked = newHolidayImpact.data?.locked ?? false
+  const createHolidayErrorRefs =
+    createHoliday.error?.code === 'HolidayInPaidPayroll' ? paidPeriodRefs(createHoliday.error) : []
+
   // Selection is by BLOCK KEY, not by row: ticking one day of a six-day block ticks the
   // whole block, and the bulk action sends one id per block (the server expands it).
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [impactTarget, setImpactTarget] = useState<{ row: HolidayRow; kind: 'unconfirm' | 'archive' } | null>(null)
+  const [impactTarget, setImpactTarget] = useState<{ row: HolidayRow; kind: ImpactKind } | null>(null)
 
   function clearSelection() {
     setSelected(new Set())
@@ -324,7 +355,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return ids
   }, [projectionRows, selected])
 
-  function openImpact(row: HolidayRow, kind: 'unconfirm' | 'archive') {
+  function openImpact(row: HolidayRow, kind: ImpactKind) {
     setImpactTarget({ row, kind })
   }
 
@@ -364,8 +395,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
   }
 
+  /** The way back, block-wide: every ARCHIVED member, sequentially, stop on first error. */
+  async function runUnarchive(holiday: HolidayRow) {
+    const key = blockKeyOf(holiday)
+    const members = projectionRows
+      .filter((candidate) => blockKeyOf(candidate) === key && candidate.archived_at !== null)
+      .map((candidate) => candidate.id)
+    try {
+      for (const id of members.length > 0 ? members : [holiday.id]) {
+        // eslint-disable-next-line no-await-in-loop
+        await unarchiveHoliday.mutateAsync(id)
+      }
+      setImpactTarget(null)
+    } catch {
+      // the failing mutation's own .error is rendered below the list
+    }
+  }
+
   function runImpactConfirm(holiday: HolidayRow) {
     if (impactTarget?.kind === 'archive') void runArchive(holiday)
+    else if (impactTarget?.kind === 'unarchive') void runUnarchive(holiday)
     else runUnconfirm(holiday)
   }
 
@@ -393,7 +442,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   async function submitNewHoliday() {
-    if (!calendar || !holidayForm.date || !holidayForm.name.trim()) return
+    if (!calendar || !holidayForm.date || !holidayForm.name.trim() || newHolidayLocked) return
     const length = Math.max(1, Number.parseInt(holidayForm.days, 10) || 1)
     const blockId = length > 1 ? ulid() : null
     try {
@@ -507,7 +556,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'act', header: '', width: '190px', align: 'center',
       render: (h) =>
-        h.archived_at ? null : (
+        h.archived_at ? (
+          <Button variant="ghost" icon={<ArchiveRestore className="w-3 h-3" />} onClick={() => openImpact(h, 'unarchive')}>
+            إلغاء الأرشفة
+          </Button>
+        ) : (
           <div className="flex items-center justify-center gap-1">
             {h.confirmed_at ? (
               <Button variant="ghost" onClick={() => openImpact(h, 'unconfirm')}>
@@ -779,6 +832,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {archiveHoliday.error.messageAr || archiveHoliday.error.messageEn}
             </Callout>
           )}
+          {unarchiveHoliday.isError && (
+            <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إلغاء الأرشفة" className="shrink-0">
+              {unarchiveHoliday.error.messageAr || unarchiveHoliday.error.messageEn}
+              {unarchiveHoliday.error.code === 'HolidayInPaidPayroll' && paidPeriodRefs(unarchiveHoliday.error).length > 0 && (
+                <span> — الأشهر: <span className="num">{paidPeriodRefs(unarchiveHoliday.error).join('، ')}</span></span>
+              )}
+            </Callout>
+          )}
 
           {confirmationError && (
             <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تغيير التأكيد" className="shrink-0">
@@ -801,7 +862,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
             }
           >
-            <DataTable cols={matrixCols} rows={liveRows} rowKey={(h) => h.id} />
+            {/* The matrix is the one table on this page that is not paged (every live day of
+                the year × every contract), and `DataTable`'s `overflow-auto` viewport is what
+                its sticky head sticks TO — on a scrolling Page the viewport must own a height
+                of its own, or it grows to the whole table and the head never moves. */}
+            <DataTable cols={matrixCols} rows={liveRows} rowKey={(h) => h.id} className="max-h-[70vh]" />
           </Card>
 
           {setRecognition.isError && (
@@ -870,13 +935,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button variant="ghost" onClick={() => setNewHolidayOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitNewHoliday} disabled={createHoliday.isPending}>حفظ</Button>
+            <Button
+              variant="primary"
+              onClick={submitNewHoliday}
+              disabled={createHoliday.isPending || newHolidayLocked || (newHolidayDates.length > 0 && newHolidayImpact.isPending)}
+            >
+              حفظ
+            </Button>
           </>
         }
       >
         {createHoliday.isError && (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إنشاء العطلة">
             {createHoliday.error.messageAr || createHoliday.error.messageEn}
+            {createHolidayErrorRefs.length > 0 && (
+              <span> — الأشهر: <span className="num">{createHolidayErrorRefs.join('، ')}</span></span>
+            )}
+          </Callout>
+        )}
+        {newHolidayImpact.data && newHolidayLocked && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="مقفلة برواتب مدفوعة">
+            <div>بعد الدفع المسار هو الفروقات أو إعادة فتح الفترة، لا تعديل التقويم مباشرة.</div>
+            <div className="mt-1">{impactSentence(newHolidayImpact.data)}</div>
+          </Callout>
+        )}
+        {newHolidayImpact.data && !newHolidayLocked && newHolidayImpact.data.tier !== 'none' && (
+          <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تنبيه أثر">
+            {impactSentence(newHolidayImpact.data)}
           </Callout>
         )}
         <div className="grid grid-cols-2 gap-3">
@@ -901,7 +986,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         kind={impactTarget?.kind ?? 'unconfirm'}
         onClose={() => setImpactTarget(null)}
         onConfirm={runImpactConfirm}
-        pending={unconfirmHolidays.isPending || archiveHoliday.isPending}
+        pending={unconfirmHolidays.isPending || archiveHoliday.isPending || unarchiveHoliday.isPending}
       />
     </Page>
   )

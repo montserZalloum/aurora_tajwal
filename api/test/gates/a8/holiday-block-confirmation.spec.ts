@@ -47,7 +47,8 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *     calendar with no holidays is `unconfirmed` with `block_count = 0`;
  *   · an edit keeps the block's confirmation exactly as it is;
  *   · a SETTLED payslip in a block month (`payslip.status = 'settled'`, PD-374's only writer)
- *     locks the edit, the archive and the unconfirm with 409 `HolidayInPaidPayroll`, while an
+ *     locks the edit, the archive, the unconfirm AND the creation of a new date with 409
+ *     `HolidayInPaidPayroll`, while an
  *     unpaid slip only warns (`tier: payroll_unpaid`) and confirming is never locked;
  *   · an archived block refuses both acts with 409 `ValidationFailed`.
  *
@@ -460,6 +461,135 @@ describe('A-8 · holiday confirmation at block level (PD-482)', () => {
       .send(holidayBody(world.calendarId, PAID_DATE, 'تعديل بعد راتب غير مدفوع'))
     expect(edited.status, edited.text).toBe(200)
     expect((edited.body as HolidayRow).name_ar).toBe('تعديل بعد راتب غير مدفوع')
+  })
+
+  it('refuses to CREATE a holiday on a date inside PAID payroll, and the form can ask first', async () => {
+    // The same lock D6 puts on edit/archive/unconfirm, on the way IN: a holiday created
+    // inside a month somebody was already paid for would convert that month's pattern days
+    // and re-classify the days the money was computed from. The calendar is not where a
+    // paid month gets corrected — فروقات / a reopen is.
+    await seedPayrollRuleLayer()
+    const world = await seedRosterAndEmptyCalendar(MAY, 'A8-CREATE-PAID')
+    const period = await seedAccountingPeriodFixture({ departmentId: world.departmentId, yearMonth: MAY })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'audit' })
+    await seedPayslipFixture({
+      payrollRunId: run.id,
+      personId: world.personId,
+      contractId: world.contractId,
+      periodRef: MAY,
+      gross: '600.0000',
+      deductions: '0.0000',
+      net: '600.0000',
+      status: 'settled',
+    })
+
+    // The form's pre-check: the dates as a would-be block, no row exists yet. A block that
+    // straddles into June is still locked because ONE of its months is paid.
+    const preview = await agent.get(
+      `/api/holidays/impact?calendar_id=${world.calendarId}&dates=${PAID_DATE},2026-05-28`,
+    )
+    expect(preview.status, preview.text).toBe(200)
+    const previewImpact = preview.body as HolidayImpact
+    expect(previewImpact.tier).toBe('payroll_paid')
+    expect(previewImpact.locked).toBe(true)
+    expect(previewImpact.dates).toEqual([PAID_DATE, '2026-05-28'])
+    expect(previewImpact.holiday_ids, 'no row exists yet').toEqual([])
+    expect(previewImpact.paid_period_refs).toEqual([MAY])
+
+    const created = await agent.post('/api/holidays').send(holidayBody(world.calendarId, PAID_DATE))
+    expect(created.status, 'creating into a paid month is refused').toBe(409)
+    expect((created.body as ErrorEnvelope).code).toBe('HolidayInPaidPayroll')
+    expect(((created.body as ErrorEnvelope).details as HolidayImpact).paid_period_refs).toEqual([MAY])
+    const { rows } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM holiday WHERE calendar_id = $1 AND date = $2::date`,
+      [world.calendarId, PAID_DATE],
+    )
+    expect(rows[0]?.n, 'and nothing was written').toBe('0')
+
+    // A month nobody was paid for is not locked: June on the same calendar is created.
+    const unpaidMonth = await agent.post('/api/holidays').send(holidayBody(world.calendarId, '2026-06-02'))
+    expect(unpaidMonth.status, unpaidMonth.text).toBe(201)
+
+    // An unknown calendar on the pre-check is a 404, and a malformed date list a 422.
+    const unknown = await agent.get(`/api/holidays/impact?calendar_id=NOPE&dates=${PAID_DATE}`)
+    expect(unknown.status).toBe(404)
+    const malformed = await agent.get(`/api/holidays/impact?calendar_id=${world.calendarId}&dates=not-a-date`)
+    expect(malformed.status).toBe(422)
+  })
+
+  it('unarchives an archived holiday — the only way back — restoring day_kind, audited as activate', async () => {
+    // `holiday_one_per_date` is not partial: once a date is archived it cannot be re-created
+    // either, so `POST /holidays/{id}/unarchive` (the job-title/client convention, same
+    // permission, `activate` on the trail) is the single route back. The payroll effect
+    // returns with the row, and the block's confirmation comes back as it was archived.
+    const world = await seedRosterAndEmptyCalendar(MAY, 'A8-UNARCHIVE')
+    const created = await agent.post('/api/holidays').send(holidayBody(world.calendarId, PAID_DATE))
+    expect(created.status, created.text).toBe(201)
+    const holidayId = (created.body as HolidayRow).id
+    const confirmed = await confirmHolidays(agent, [holidayId])
+    const confirmedAt = confirmed.rows[0]?.confirmed_at ?? null
+    expect(confirmedAt).not.toBeNull()
+
+    const dayKind = async (): Promise<string | undefined> => {
+      const { rows } = await ownerPool().query<{ day_kind: string }>(
+        `SELECT day_kind FROM pattern_day WHERE roster_pattern_id = $1 AND date = $2::date`,
+        [world.patternId, PAID_DATE],
+      )
+      return rows[0]?.day_kind
+    }
+
+    const archived = await agent.post(`/api/holidays/${holidayId}/archive`).send({})
+    expect(archived.status, archived.text).toBe(201)
+    expect(await dayKind(), 'archival reverts the conversion').toBe('work')
+    // The archived date cannot be re-created — which is why unarchive has to exist.
+    const recreate = await agent.post('/api/holidays').send(holidayBody(world.calendarId, PAID_DATE))
+    expect(recreate.status, 'holiday_one_per_date is not partial').toBe(409)
+
+    const restored = await agent.post(`/api/holidays/${holidayId}/unarchive`).send({})
+    expect(restored.status, restored.text).toBe(201)
+    const row = restored.body as HolidayRow
+    expect(row.archived_at).toBeNull()
+    expect(row.confirmed_at, 'the confirmation comes back exactly as archived — no silent flip').toBe(confirmedAt)
+    expect(await dayKind(), 'restoring re-converts the date').toBe('public_holiday')
+    const activates = (await auditRowsFor([holidayId])).filter((audit) => audit.action === 'activate')
+    expect(activates, 'one `activate` audit row, with the actor').toHaveLength(1)
+    expect(activates[0]?.actor_id).toBe(userAccountId)
+
+    // Idempotent: restoring a live row is a no-op, not a second conversion or a second audit row.
+    const again = await agent.post(`/api/holidays/${holidayId}/unarchive`).send({})
+    expect(again.status).toBe(201)
+    expect((again.body as HolidayRow).archived_at).toBeNull()
+    expect(await dayKind()).toBe('public_holiday')
+
+    // And the calendar counts it again as an active block.
+    expect((await calendarFor(agent, 2026)).confirmed_block_count).toBe(1)
+  })
+
+  it('refuses to unarchive a holiday into a month that has since been PAID', async () => {
+    await seedPayrollRuleLayer()
+    const world = await seedRosterAndEmptyCalendar(MAY, 'A8-UNARCHIVE-PAID')
+    const created = await agent.post('/api/holidays').send(holidayBody(world.calendarId, PAID_DATE))
+    expect(created.status, created.text).toBe(201)
+    const holidayId = (created.body as HolidayRow).id
+    expect((await agent.post(`/api/holidays/${holidayId}/archive`).send({})).status).toBe(201)
+
+    const period = await seedAccountingPeriodFixture({ departmentId: world.departmentId, yearMonth: MAY })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'audit' })
+    await seedPayslipFixture({
+      payrollRunId: run.id,
+      personId: world.personId,
+      contractId: world.contractId,
+      periodRef: MAY,
+      gross: '600.0000',
+      deductions: '0.0000',
+      net: '600.0000',
+      status: 'settled',
+    })
+
+    const restored = await agent.post(`/api/holidays/${holidayId}/unarchive`).send({})
+    expect(restored.status, 'restoring into a paid month re-converts what the money was computed from').toBe(409)
+    expect((restored.body as ErrorEnvelope).code).toBe('HolidayInPaidPayroll')
+    expect((await holidayStorage(holidayId)).archived_at, 'and it stays archived').not.toBeNull()
   })
 
   it('treats a multi-day block as ONE unit, whichever member id is passed', async () => {

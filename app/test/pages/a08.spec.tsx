@@ -862,6 +862,23 @@ function serveSeededState() {
     return { body: archived }
   })
 
+  // The way back (the job-title/client convention, same permission, `activate` on the
+  // trail): `archived_at` cleared, the count restored. Idempotent on a live row.
+  serve('POST', /^\/api\/holidays\/([^/]+)\/unarchive$/, (_req, match) => {
+    const id = match[1] ?? ''
+    const row = holidays.find((holiday) => holiday.id === id)
+    if (!row) return { status: 404, body: notFound('holiday', id) }
+    if (row.archived_at === null) return { body: row }
+    const restored: HolidayRow = { ...row, archived_at: null }
+    holidays = holidays.map((holiday) => (holiday.id === id ? restored : holiday))
+    calendars = calendars.map((calendar) =>
+      calendar.id === row.calendar_id
+        ? { ...calendar, holiday_count: calendar.holiday_count + 1 }
+        : calendar,
+    )
+    return { body: restored }
+  })
+
   // Confirmation is per BLOCK, by an explicit act. Both routes expand any member id to its
   // whole block, stamp every member in one step and answer `{ rows }` — every member of
   // every touched block, which is the contract's `HolidayConfirmationResponse`.
@@ -891,6 +908,12 @@ function serveSeededState() {
     )
     return { body: { rows: membersOf(touched) } }
   })
+
+  // `GET /holidays/impact?calendar_id=&dates=` — the new-holiday form's pre-check over the
+  // dates a block WOULD occupy. Quiet by default; the paid-month case overrides it.
+  serve('GET', /^\/api\/holidays\/impact$/, (req) => ({
+    body: { ...NO_IMPACT, dates: (req.query.get('dates') ?? '').split(',').filter(Boolean) },
+  }))
 
   // `GET /holidays/{id}/impact` is computed live over the whole block of `{id}`. The default
   // is the quiet tier (`none`, never locked); a test overrides it with `serve(...)`.
@@ -1777,6 +1800,59 @@ describe('a holiday is archived, never deleted', () => {
 
 // ── entering a calendar (POST /holidays, POST /holiday-calendars) ───────────
 
+describe('an archived holiday has a way back', () => {
+  it('unarchives through POST /holidays/{id}/unarchive, warned first, and the row returns live', async () => {
+    // `holiday_one_per_date` is not partial, so an archived date cannot be re-created — the
+    // restore is the only way back, and it re-converts the date's pattern days, so it is
+    // warned (and locked by paid payroll) exactly like a create.
+    await mountAndWait(`${A8.path}?archived=all`)
+
+    const archivedRow = rowFor(listCard(), ESTIMATED_FITR_DATE)
+    expect(squash(archivedRow.textContent)).toMatch(/مؤرشفة/)
+    expect(
+      within(archivedRow).queryAllByRole('button', { name: /^أرشفة$/ }),
+      'an archived row still offers «أرشفة»',
+    ).toHaveLength(0)
+    fireEvent.click(rowAction(archivedRow, /إلغاء الأرشفة/, 'an archived holiday has no way back'))
+
+    const dialog = openDialog()
+    expect(squash(dialog.textContent)).toMatch(/إلغاء أرشفة العطلة/)
+    await waitFor(() =>
+      expect(callsTo('GET', /^\/api\/holidays\/[^/]+\/impact$/).length, 'the restore did not ask what it would touch').toBeGreaterThan(0),
+    )
+    await confirmImpact(/إلغاء الأرشفة/)
+
+    const [restore] = await waitFor(() => {
+      const posts = callsTo('POST', /\/unarchive$/)
+      if (posts.length === 0) throw new Error('the restore control sent nothing')
+      return posts
+    })
+    expect(restore?.path).toBe(`/api/holidays/${HOL_FITR_ID}/unarchive`)
+    expect(idempotencyKeyOf(restore!)).toBeTruthy()
+    expect(callsTo('DELETE', /.*/), 'INV-10: nothing is deleted, in either direction').toHaveLength(0)
+
+    // Back on the active list, without the «مؤرشفة» badge.
+    await waitFor(() => {
+      const live = holidays.find((holiday) => holiday.id === HOL_FITR_ID)
+      expect(live?.archived_at, 'the stub did not restore the row').toBeNull()
+    })
+  })
+
+  it('refuses the restore on screen when the date’s month is already paid', async () => {
+    await mountAndWait(`${A8.path}?archived=all`)
+    serve('GET', /^\/api\/holidays\/([^/]+)\/impact$/, {
+      body: impactFixture({ tier: 'payroll_paid', paid_payslip_count: 4, paid_period_refs: ['2026-03'], locked: true }),
+    })
+
+    fireEvent.click(rowAction(rowFor(listCard(), ESTIMATED_FITR_DATE), /إلغاء الأرشفة/, 'no way back'))
+    const dialog = openDialog()
+    await waitFor(() => expect(squash(dialog.textContent)).toMatch(/مقفلة برواتب مدفوعة/))
+    const primary = within(dialog).getByRole('button', { name: /إلغاء الأرشفة/ }) as HTMLButtonElement
+    expect(primary.disabled, 'a restore into a paid month is offered').toBe(true)
+    expect(callsTo('POST', /\/unarchive$/)).toHaveLength(0)
+  })
+})
+
 describe('what the customer finally answers is entered as rows', () => {
   it('creates a four-day block as four rows sharing one id, each with its own key', async () => {
     await mountAndWait()
@@ -1786,7 +1862,13 @@ describe('what the customer finally answers is entered as rows', () => {
     fireEvent.change(fieldControl(/التاريخ/, form), { target: { value: CORRECTED_FITR[0] } })
     fireEvent.change(fieldControl(/الاسم/, form), { target: { value: CORRECTED_FITR_NAME } })
     fireEvent.change(fieldControl(/عدد الأيام/, form), { target: { value: '4' } })
-    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+    // The form asks the server what the four dates would touch before it lets «حفظ» go.
+    const save = within(form).getByRole('button', { name: /حفظ/ }) as HTMLButtonElement
+    await waitFor(() => expect(save.disabled, 'the pre-check never came back').toBe(false))
+    const preCheck = callsTo('GET', /^\/api\/holidays\/impact$/).at(-1)
+    expect(preCheck?.query.get('calendar_id')).toBe(CAL_2026_ID)
+    expect(preCheck?.query.get('dates')?.split(',')).toEqual([...CORRECTED_FITR])
+    fireEvent.click(save)
 
     await waitFor(() => {
       if (callsTo('POST', /^\/api\/holidays$/).length === 0) {
@@ -2080,6 +2162,68 @@ describe('confirmation is per block, by explicit act', () => {
       ).toMatch(/العطلة داخلة في رواتب مدفوعة/),
     )
     expect(pageText(), 'the refusal does not name the paid month').toMatch(/2026-05/)
+  })
+
+  it('refuses to create a holiday inside a paid month — on screen, before any POST', async () => {
+    await mountAndWait()
+    serve('GET', /^\/api\/holidays\/impact$/, (req) => ({
+      body: impactFixture({
+        dates: (req.query.get('dates') ?? '').split(',').filter(Boolean),
+        tier: 'payroll_paid',
+        affected_pattern_count: 2,
+        affected_contract_count: 9,
+        paid_payslip_count: 9,
+        paid_period_refs: ['2026-05'],
+        locked: true,
+      }),
+    }))
+
+    fireEvent.click(actionButton(/عطلة جديدة/, 'the create action is gone'))
+    const form = openDialog()
+    fireEvent.change(fieldControl(/التاريخ/, form), { target: { value: '2026-05-27' } })
+    fireEvent.change(fieldControl(/الاسم/, form), { target: { value: 'عطلة في شهر مدفوع' } })
+    fireEvent.change(fieldControl(/عدد الأيام/, form), { target: { value: '2' } })
+
+    await waitFor(() =>
+      expect(squash(form.textContent), 'the paid-month lock is not shown on the form').toMatch(
+        /مقفلة برواتب مدفوعة/,
+      ),
+    )
+    expect(squash(form.textContent)).toMatch(/بعد الدفع المسار هو الفروقات/)
+    expect(squash(form.textContent)).toMatch(/2026-05/)
+    const save = within(form).getByRole('button', { name: /حفظ/ }) as HTMLButtonElement
+    expect(save.disabled, 'a locked block can still be saved').toBe(true)
+    fireEvent.click(save)
+    expect(callsTo('POST', /^\/api\/holidays$/), 'a POST went out for a paid month').toHaveLength(0)
+  })
+
+  it('shows the server’s 409 HolidayInPaidPayroll on the create form when the pre-check was stale', async () => {
+    await mountAndWait()
+    serve('POST', /^\/api\/holidays$/, {
+      status: 409,
+      body: {
+        code: 'HolidayInPaidPayroll',
+        message_ar: 'العطلة دخلت في رواتب مدفوعة',
+        message_en: 'the date falls in paid payroll',
+        details: { paid_period_refs: ['2026-05'] },
+        trace_id: '01JTRACE00000000000000410',
+      },
+    })
+
+    fireEvent.click(actionButton(/عطلة جديدة/, 'the create action is gone'))
+    const form = openDialog()
+    fireEvent.change(fieldControl(/التاريخ/, form), { target: { value: '2026-05-27' } })
+    fireEvent.change(fieldControl(/الاسم/, form), { target: { value: 'عطلة متأخرة' } })
+    const save = within(form).getByRole('button', { name: /حفظ/ }) as HTMLButtonElement
+    await waitFor(() => expect(save.disabled).toBe(false))
+    fireEvent.click(save)
+
+    await waitFor(() =>
+      expect(squash(form.textContent), 'the server refused and the form said nothing').toMatch(
+        /العطلة دخلت في رواتب مدفوعة/,
+      ),
+    )
+    expect(squash(form.textContent), 'the refusal does not name the paid month').toMatch(/الأشهر: 2026-05/)
   })
 
   it('treats a six-day block as one unit, whichever day is acted on', async () => {

@@ -3,6 +3,7 @@ import {
   createHolidayCalendarSchema,
   createHolidaySchema,
   holidayConfirmationSchema,
+  holidayDateImpactQuerySchema,
   listHolidayCalendarsQuerySchema,
   listHolidaysQuerySchema,
   putHolidayRecognitionSchema,
@@ -12,6 +13,7 @@ import {
   type HolidayCalendarRow,
   type HolidayConfirmationInput,
   type HolidayConfirmationResponse,
+  type HolidayDateImpactQuery,
   type HolidayImpact,
   type HolidayRow,
   type ListHolidayCalendarsQuery,
@@ -29,8 +31,9 @@ import { createHolidayService } from './index.js'
 
 /**
  * `GET/POST /holiday-calendars` · `GET/POST/PUT /holidays` ·
- * `PUT /holidays/{id}/recognition` · `POST /holidays/{id}/archive` ·
- * `POST /holidays/confirm` · `POST /holidays/unconfirm` · `GET /holidays/{id}/impact`
+ * `PUT /holidays/{id}/recognition` · `POST /holidays/{id}/archive` · `POST /holidays/{id}/unarchive` ·
+ * `POST /holidays/confirm` · `POST /holidays/unconfirm` · `GET /holidays/{id}/impact` ·
+ * `GET /holidays/impact?calendar_id=&dates=`
  * (phase-2 spec §4; P2-T07's own endpoint table — `spec.md` §4 lists no archive route
  * and `HolidayService` had no `archive` method before this task; PD-86; the confirmation
  * trio is A-8's, PD-482).
@@ -85,6 +88,19 @@ export class HolidayController {
    * or an unconfirm. Declared BEFORE `GET :id` so a literal `impact` can never be mistaken
    * for an id (Nest matches declaration order).
    */
+  /**
+   * The impact of dates that carry no holiday yet — the new-holiday form's pre-check.
+   * Declared BEFORE `GET :id` so the literal `impact` is never read as an id.
+   */
+  @RequirePermission('rostering.holiday.read')
+  @Get('impact')
+  async dateImpact(
+    @Query(zodBody(holidayDateImpactQuerySchema)) query: HolidayDateImpactQuery,
+    @Req() req: HttpRequest,
+  ): Promise<HolidayImpact> {
+    return await notFoundOn404(() => createHolidayService().dateImpact(query, requestScope(req)))
+  }
+
   @RequirePermission('rostering.holiday.read')
   @Get(':id/impact')
   async impact(@Param('id') id: string, @Req() req: HttpRequest): Promise<HolidayImpact> {
@@ -171,5 +187,16 @@ export class HolidayController {
   @Post(':id/archive')
   async archive(@Param('id') id: string, @Req() req: HttpRequest): Promise<HolidayRow> {
     return await notFoundOn404(() => createHolidayService().archive(id, writeContextFrom(req)))
+  }
+
+  /**
+   * The way back, under the SAME permission — the authority that may archive a holiday may
+   * restore it (`job-title.controller.ts`' rule). Clears `archived_at`, re-converts the
+   * date's pattern days, records an `activate`; 409 `HolidayInPaidPayroll` into a paid month.
+   */
+  @RequirePermission('rostering.holiday.write')
+  @Post(':id/unarchive')
+  async unarchive(@Param('id') id: string, @Req() req: HttpRequest): Promise<HolidayRow> {
+    return await notFoundOn404(() => createHolidayService().unarchive(id, writeContextFrom(req)))
   }
 }

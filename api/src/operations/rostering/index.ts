@@ -19,6 +19,7 @@ import type {
   HolidayCalendarRow,
   HolidayConfirmationInput,
   HolidayConfirmationResponse,
+  HolidayDateImpactQuery,
   HolidayImpact,
   HolidayRow,
   ImportDeclarationInput,
@@ -245,6 +246,13 @@ export interface HolidayService {
    */
   archive(id: string, ctx: WriteContext): Promise<HolidayRow>
   /**
+   * The way back from `archive` (`POST /holidays/{id}/unarchive`), the convention job titles
+   * and clients already follow: same permission, `activate` on the audit trail. It is the only
+   * way back because `holiday_one_per_date` is not partial — an archived date cannot be
+   * re-created. Re-converts the date's pattern days; locked by paid payroll like a create.
+   */
+  unarchive(id: string, ctx: WriteContext): Promise<HolidayRow>
+  /**
    * A-8 (PD-482). Confirmation is per BLOCK and only ever by an explicit act: any member id
    * selects its whole block, the blocks are written together in one transaction and each
    * row gets its own audit event. `POST /holidays/confirm` never refuses for paid payroll —
@@ -258,6 +266,13 @@ export interface HolidayService {
    * `HolidayInPaidPayroll`. Computed live, never stored. `GET /holidays/{id}/impact`.
    */
   impact(id: string, ctx: ScopeContext): Promise<HolidayImpact>
+  /**
+   * The same walk over dates that carry NO holiday row yet — what a block WOULD touch if
+   * it were created on them. The new-holiday form asks it so a date inside PAID payroll is
+   * refused on screen, as a whole block, before `POST /holidays` refuses the first day.
+   * `GET /holidays/impact?calendar_id=&dates=`.
+   */
+  dateImpact(query: HolidayDateImpactQuery, ctx: ScopeContext): Promise<HolidayImpact>
 }
 
 export interface DeclarationService {

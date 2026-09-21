@@ -341,6 +341,8 @@ const KEYS = {
   holiday: (id: string | undefined) => ['rostering', 'holidays', 'detail', id] as const,
   /** Sits under `holidaysAll()` so the list/confirm/unconfirm invalidations already cover it. */
   holidayImpact: (id: string | undefined) => ['rostering', 'holidays', 'impact', id] as const,
+  holidayDateImpact: (calendarId: string | undefined, dates: readonly string[]) =>
+    ['rostering', 'holidays', 'impact', 'dates', calendarId ?? null, dates.join(',')] as const,
 
   specialPeriods: (params?: SpecialPeriodListParams) =>
     ['rostering', 'special-periods', 'list', params ?? {}] as const,
@@ -1057,7 +1059,31 @@ export function useArchiveHoliday(): UseMutationResult<HolidayRow, ApiError, str
 }
 
 /**
- * `GET /holidays/{id}/impact` — the warning A-8 shows before an unconfirm or an archive,
+ * `POST /holidays/{id}/unarchive` — the way back from archival, and the ONLY one:
+ * `holiday_one_per_date` is not partial, so an archived date cannot be re-created. The
+ * payroll effect returns with the row (the date's pattern days are re-converted), which is
+ * why it invalidates exactly what `useArchiveHoliday` does. 409 `HolidayInPaidPayroll`
+ * when the date's month has since been paid.
+ */
+export function useUnarchiveHoliday(): UseMutationResult<HolidayRow, ApiError, string> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (id: string) => api.post<HolidayRow>(`/holidays/${id}/unarchive`),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.holidaysAll() })
+        void client.invalidateQueries({ queryKey: KEYS.holidayCalendarsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /holidays/{id}/impact` — the warning A-8 shows before an unconfirm, an archive or an unarchive,
  * computed live over the WHOLE block of `{id}` (any member id selects its block). Nothing
  * is stored: the tier moves the moment a roster, a classification or a payslip does.
  * `staleTime: 0` because a dialog that reopens must re-ask rather than show a stale lock.
@@ -1069,6 +1095,29 @@ export function useHolidayImpact(id: string | undefined): UseQueryResult<Holiday
       queryKey: KEYS.holidayImpact(id),
       queryFn: () => api.get<HolidayImpact>(`/holidays/${id}/impact`),
       enabled: hasProvider && !!id,
+      staleTime: 0,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /holidays/impact?calendar_id=&dates=` — the impact of the dates a block WOULD occupy,
+ * before any row exists. The new-holiday form asks it as it is typed, so a date inside PAID
+ * payroll is refused on screen, for the whole block at once, before `POST /holidays`
+ * refuses the first day with `HolidayInPaidPayroll`.
+ */
+export function useHolidayDateImpact(
+  calendarId: string | undefined,
+  dates: readonly string[],
+): UseQueryResult<HolidayImpact, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs({ calendar_id: calendarId, dates: dates.length ? dates.join(',') : undefined })
+  return useQuery(
+    {
+      queryKey: KEYS.holidayDateImpact(calendarId, dates),
+      queryFn: () => api.get<HolidayImpact>(`/holidays/impact${query}`),
+      enabled: hasProvider && !!calendarId && dates.length > 0,
       staleTime: 0,
     },
     client,

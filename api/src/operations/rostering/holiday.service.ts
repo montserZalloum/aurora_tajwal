@@ -6,6 +6,7 @@ import {
   type CreateHolidayInput,
   type HolidayConfirmationInput,
   type HolidayConfirmationResponse,
+  type HolidayDateImpactQuery,
   type HolidayImpact,
   type HolidayListTotals,
   type HolidayCalendarRow,
@@ -323,6 +324,28 @@ class HolidayRepository extends Repository<HolidayRow> {
   }
 
   /**
+   * `POST /holidays/{id}/unarchive` — the way back from `archive()`, the shape job titles
+   * and clients already have (`activate` on the audit trail, `archived_at` cleared). It is
+   * the ONLY way back: `holiday_one_per_date` is not a partial unique, so an archived date
+   * cannot be re-created either. The payroll effect returns with the row — the same
+   * conversion `create()` runs, the same drain — and the block's confirmation stamps come
+   * back exactly as they were archived (no silent flips; the audit rows say what happened).
+   */
+  async unarchive(id: string, ctx: WriteContext, before: HolidayRow): Promise<HolidayRow> {
+    return this.writeAudited({ ...ctx, action: 'activate', before }, async (tx) => {
+      if (before.archived_at === null) {
+        // Idempotent, like archive(): restoring a live row is a no-op, not a second conversion.
+        return await readHolidayRow(tx, id)
+      }
+      const legalEntityId = await readCalendarLegalEntityId(tx, before.calendar_id)
+      await tx.query('UPDATE holiday SET archived_at = NULL WHERE id = $1 AND archived_at IS NOT NULL', [id])
+      await convertPatternDaysToHoliday(tx, legalEntityId, before.date)
+      await drainRefreshQueue(tx, ctx)
+      return await readHolidayRow(tx, id)
+    })
+  }
+
+  /**
    * The confirmation write of every member of the blocks that actually MOVE — the service
    * has already resolved the blocks, refused the archived ones, run the paid-payroll lock
    * and dropped the blocks already in the target state. ONE `UPDATE` over every member id
@@ -530,7 +553,16 @@ export class PgHolidayService implements HolidayService {
   }
 
   async create(input: CreateHolidayInput, ctx: WriteContext): Promise<HolidayRow> {
-    return inTransaction(() => this.holidays.create(input, ctx))
+    return await inTransaction(async (tx) => {
+      // D6 applies to a NEW date too: a holiday created inside a month somebody was already
+      // paid for would convert that month's `pattern_day` rows and re-classify days the
+      // money was computed from. Same lock, same remedy (فروقات / a reopen) — the calendar
+      // is not where a paid month gets corrected.
+      const legalEntityId = await readCalendarLegalEntityId(tx, input.calendar_id)
+      const impact = await holidayDateImpact(tx, legalEntityId, [input.date])
+      if (impact.locked) throw new HolidayInPaidPayroll(impact)
+      return await this.holidays.create(input, ctx)
+    })
   }
 
   private async getOrThrow(id: string): Promise<HolidayRow> {
@@ -582,6 +614,21 @@ export class PgHolidayService implements HolidayService {
       }
       await this.assertBlockUnlocked(tx, before.id)
       return await this.holidays.archive(id, ctx, before)
+    })
+  }
+
+  async unarchive(id: string, ctx: WriteContext): Promise<HolidayRow> {
+    const before = await this.getOrThrow(id)
+    return await inTransaction(async (tx) => {
+      if (before.archived_at !== null) {
+        // D6 on the way back: restoring a holiday re-converts its date's pattern days, so a
+        // date inside a PAID month is refused exactly as creating one there would be. The
+        // row is archived, so the check is by DATE (its block carries no live conversion).
+        const legalEntityId = await readCalendarLegalEntityId(tx, before.calendar_id)
+        const impact = await holidayDateImpact(tx, legalEntityId, [before.date])
+        if (impact.locked) throw new HolidayInPaidPayroll(impact)
+      }
+      return await this.holidays.unarchive(id, ctx, before)
     })
   }
 
@@ -711,6 +758,22 @@ export class PgHolidayService implements HolidayService {
     const { rows } = await appPool().query(scopedQuery.text, scopedQuery.values)
     if (rows.length === 0) throw new Error(`holiday ${id} does not exist`)
     return await holidayBlockImpact(appPool(), [id])
+  }
+
+  /**
+   * `GET /holidays/impact?calendar_id=&dates=` — the dates as a would-be block. Tenancy the
+   * same way: a calendar outside the caller's scope does not exist (404).
+   */
+  async dateImpact(query: HolidayDateImpactQuery, ctx: ScopeContext): Promise<HolidayImpact> {
+    const base = {
+      text: `SELECT hc.legal_entity_id FROM holiday_calendar hc WHERE hc.id = $1`,
+      values: [query.calendar_id],
+    }
+    const scopedQuery = scoped(base, ctx, { legal_entity: 'hc.legal_entity_id' })
+    const { rows } = await appPool().query<{ legal_entity_id: string }>(scopedQuery.text, scopedQuery.values)
+    const calendar = rows[0]
+    if (!calendar) throw new Error(`holiday calendar ${query.calendar_id} does not exist`)
+    return await holidayDateImpact(appPool(), calendar.legal_entity_id, query.dates)
   }
 }
 

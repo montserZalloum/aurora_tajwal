@@ -160,6 +160,22 @@ export type HolidayImpact = {
   locked: boolean
 }
 
+/**
+ * `GET /holidays/impact?calendar_id=&dates=` — the impact of the dates a block WOULD occupy,
+ * before any row exists: the new-holiday form asks it so a date inside PAID payroll is
+ * refused on screen before `POST /holidays` refuses it (`HolidayInPaidPayroll`), and a
+ * six-day block is checked as one whole rather than day by day. `dates` is comma-separated
+ * on the wire (`2026-05-25,2026-05-26`) and an array here.
+ */
+export const holidayDateImpactQuerySchema = z.strictObject({
+  calendar_id: id,
+  dates: z.preprocess(
+    (value) => (typeof value === 'string' ? value.split(',').map((part) => part.trim()).filter(Boolean) : value),
+    z.array(dateString).min(1).max(31),
+  ),
+})
+export type HolidayDateImpactQuery = z.infer<typeof holidayDateImpactQuerySchema>
+
 export const HOLIDAY_CALENDAR_CONFIRMATION_STATUSES = ['unconfirmed', 'partial', 'confirmed'] as const
 export type HolidayCalendarConfirmationStatus = (typeof HOLIDAY_CALENDAR_CONFIRMATION_STATUSES)[number]
 
