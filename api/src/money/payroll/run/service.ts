@@ -356,9 +356,9 @@ export function createPayrollRunService() {
           values: scopedQuery.values,
           orderBy: ['person_id ASC', 'id ASC'],
           aggregates: {
-            gross: "to_char(COALESCE(sum(gross), 0)::numeric(18,4), 'FM99999999999990.0000')",
-            deductions: "to_char(COALESCE(sum(deductions), 0)::numeric(18,4), 'FM99999999999990.0000')",
-            net: "to_char(COALESCE(sum(net), 0)::numeric(18,4), 'FM99999999999990.0000')",
+            gross: "to_char(COALESCE(sum(gross::numeric), 0)::numeric(18,4), 'FM99999999999990.0000')",
+            deductions: "to_char(COALESCE(sum(deductions::numeric), 0)::numeric(18,4), 'FM99999999999990.0000')",
+            net: "to_char(COALESCE(sum(net::numeric), 0)::numeric(18,4), 'FM99999999999990.0000')",
           },
           mapRow: (raw) => mapPayslipRow(raw),
           mapTotals: (raw) => ({

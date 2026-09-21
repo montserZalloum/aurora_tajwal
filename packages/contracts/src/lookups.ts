@@ -252,10 +252,18 @@ export const LOOKUP_KINDS = [
 ] as const
 export type LookupKind = (typeof LOOKUP_KINDS)[number]
 
+/** `?q=` — a blank or whitespace-only search is no filter at all, not a 422. */
+const blankToUndefined = z
+  .string()
+  .trim()
+  .max(200)
+  .optional()
+  .transform((value) => (value ? value : undefined))
+
 /** `GET /lookups/{kind}?include_archived=&q=`. */
 export const lookupListQuerySchema = z.strictObject({
   include_archived: z.enum(['true', 'false']).optional(),
-  q: z.string().trim().min(1).max(200).optional(),
+  q: blankToUndefined,
   ...pageQuerySchema.shape,
 })
 export type LookupListQueryInput = z.infer<typeof lookupListQuerySchema>
@@ -264,14 +272,14 @@ export type LookupListQueryInput = z.infer<typeof lookupListQuerySchema>
 export const jobTitleListQuerySchema = z.strictObject({
   include_archived: z.enum(['true', 'false']).optional(),
   billing_only: z.enum(['true', 'false']).optional(),
-  q: z.string().trim().min(1).max(200).optional(),
+  q: blankToUndefined,
   ...pageQuerySchema.shape,
 })
 export type JobTitleListQueryInput = z.infer<typeof jobTitleListQuerySchema>
 
 export const gradeListQuerySchema = z.strictObject({
   include_archived: z.enum(['true', 'false']).optional(),
-  q: z.string().trim().min(1).max(200).optional(),
+  q: blankToUndefined,
   ...pageQuerySchema.shape,
 })
 export type GradeListQueryInput = z.infer<typeof gradeListQuerySchema>

@@ -246,7 +246,7 @@ describe('A5 · one name string, two men', () => {
     // test that would have caught it is one that asks the application for the URL.
     const { agent } = await app.asStaff()
 
-    const response = await agent.get('/api/persons').query({ q: A5_NAME_AR, ...WHOLE_SET })
+    const response = await agent.get('/api/persons').query({ q: A5_NAME_AR, page: 1, limit: 50 })
     expect(response.status, response.text).toBe(200)
     const body = response.body as { rows: Array<{ id: string }>; total_row_count: number }
     expect(body.total_row_count).toBe(2)

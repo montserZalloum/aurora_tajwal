@@ -13,7 +13,6 @@ import {
 } from '../../fixtures/p1/index.js'
 import { seedDelegationFixture } from '../../fixtures/p6/delegations.js'
 import { seedDepartmentFixture } from '../../fixtures/p2/index.js'
-import { seedSiteProfiles } from '../../../db/seed/site-profiles.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { expectPagedList } from '../../support/paging.js'
@@ -71,6 +70,8 @@ describe('lane 2 · API kernel paged lists', () => {
       kind: 'national_id',
       value: 'NID-GATE-3',
       scopeDeviceSerial: null,
+      // Expired: ended before the org's opening day (valid_from < valid_to is a CHECK).
+      validFrom: '2025-01-01',
       validTo: '2026-01-01',
     })
     await seedDisbursementFixture({ personId: person.id, id: fixtureId('DSBGATE', 1), bankId: lookups.bankIds[0] })
@@ -86,12 +87,16 @@ describe('lane 2 · API kernel paged lists', () => {
     const thirdRuleSet = await seedDraftRuleSet({ id: fixtureId('SETGATE', 3), name: 'gate set 3' })
     await ownerPool().query(`UPDATE rule_set SET status = 'dry_run_ready' WHERE id = $1`, [thirdRuleSet.id])
 
+    // Three contracts of one person at one site, each a DIFFERENT post: the same
+    // (person, site, department, title) may not overlap in time
+    // (`employment_contract_no_same_post_overlap`, 0103), and concurrent contracts at
+    // different posts are the normal case (FR-EMP-2).
     await seedContractFixture({
       id: fixtureId('EMPGATE', 2),
       personId: person.id,
       siteId: org.siteId,
       departmentId: org.openDepartmentId,
-      jobTitleId: lookups.jobTitleIds[0],
+      jobTitleId: lookups.jobTitleIds[1],
       gradeId: lookups.gradeIds[0],
       status: 'suspended',
     })
@@ -99,7 +104,7 @@ describe('lane 2 · API kernel paged lists', () => {
       id: fixtureId('EMPGATE', 3),
       personId: person.id,
       siteId: org.siteId,
-      departmentId: org.openDepartmentId,
+      departmentId: null,
       jobTitleId: lookups.jobTitleIds[0],
       gradeId: lookups.gradeIds[0],
       status: 'ended',
@@ -155,7 +160,16 @@ describe('lane 2 · API kernel paged lists', () => {
     await seedExternalRepFixture({ n: 2, clientId: org.clientId, verified: false })
     const repSuspended = await seedExternalRepFixture({ n: 3, clientId: org.clientId })
     await ownerPool().query(`UPDATE user_account SET status = 'suspended' WHERE id = $1`, [repSuspended.userAccountId])
-    await seedSiteProfiles()
+    // Four ORIGINAL profiles pointing at the gate's own draft set. `db/seed/site-profiles`
+    // authors real rules against the registered template layer, which this spec does not
+    // seed (it uses p0's stand-in templates for the rule-set list above).
+    for (let n = 1; n <= 4; n++) {
+      await ownerPool().query(
+        `INSERT INTO site_profile (id, code, name_ar, description, rule_set_id)
+         VALUES ($1, $2, $3, NULL, $4)`,
+        [fixtureId('PROFGATE', n), `PROF-GATE-${n}`, `بروفايل البوابة ${n}`, ruleSet.id],
+      )
+    }
 
     await expectPagedList(agent, '/api/audit', {
       orderKey: 'id',
@@ -284,6 +298,17 @@ describe('lane 2 · API kernel paged lists', () => {
     const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
     const extraDepartment = await seedDepartmentFixture({ n: 3, siteId: org.siteId })
     await ownerPool().query('UPDATE department SET outside_base_contract = true WHERE id = $1', [extraDepartment.id])
+    // The archived bank this case's totals pin (the first case seeds its own copy — every
+    // table is truncated between cases).
+    await ownerPool().query(
+      `INSERT INTO bank (id, code, name_ar, name_en, swift)
+       VALUES ($1, 'GATE-ARCHIVED', 'بنك مؤرشف', 'Archived bank', 'GATEJOAX')`,
+      [fixtureId('BANKGATE', 3)],
+    )
+    await ownerPool().query(`UPDATE bank SET archived_at = now() WHERE id = $1`, [fixtureId('BANKGATE', 3)])
+    // …and the one USED bank: a disbursement pointing at it takes it out of `unreferenced_count`.
+    const person = await seedPersonFixture({ n: 1 })
+    await seedDisbursementFixture({ personId: person.id, id: fixtureId('DSBGATE', 1), bankId: lookups.bankIds[0] })
 
     await expectPagedList(agent, '/api/lookups/banks', {
       query: { include_archived: 'true' },

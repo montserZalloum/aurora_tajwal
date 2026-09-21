@@ -313,6 +313,7 @@ export async function listContractsForPersonPage(
   const base = {
     text: `SELECT ${CONTRACT_COLUMNS}, ${TAG_AGGREGATE}
              FROM employment_contract c
+             ${CONTRACT_NAME_JOINS}
              ${TAG_JOIN(2)}
             WHERE c.person_id = $1 AND ${LIVE_ON('c', 2)}`,
     values: [personId, asOf] as unknown[],
