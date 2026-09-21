@@ -1,4 +1,4 @@
-import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError, RULE_SET_STATUS_LABEL_AR } from '@tajwal/contracts'
 import { createAuditWriter } from '../../audit/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
@@ -41,9 +41,14 @@ import type { ActivationService, RuleSetRow, RuleSetStatus } from '../index.js'
 
 // DATE comes back as text explicitly (rule-set.service.ts does the same): pg's
 // default parser hands back a JS Date at UTC midnight; a business date is a string.
-const SET_COLUMNS = `id, legal_entity_id, name, kind, status, version, version_hash,
-  effective_from::text AS effective_from, forked_from_id, superseded_by, created_by,
-  activated_by, dry_run_report_id, completeness_report_id`
+const SET_COLUMNS = `s.id, s.legal_entity_id, s.name, s.kind, s.status, s.version, s.version_hash,
+  s.effective_from::text AS effective_from, s.forked_from_id, s.superseded_by, s.created_by,
+  (SELECT display_name FROM user_account WHERE id = s.created_by) AS created_by_display_name,
+  s.activated_by,
+  (SELECT display_name FROM user_account WHERE id = s.activated_by) AS activated_by_display_name,
+  s.dry_run_report_id, s.completeness_report_id`
+
+const SET_FROM = 'FROM rule_set s'
 
 type RuleSetDbRow = {
   id: string
@@ -57,7 +62,9 @@ type RuleSetDbRow = {
   forked_from_id: string | null
   superseded_by: string | null
   created_by: string
+  created_by_display_name: string | null
   activated_by: string | null
+  activated_by_display_name: string | null
   dry_run_report_id: string | null
   completeness_report_id: string | null
 }
@@ -75,7 +82,9 @@ function mapRuleSet(row: RuleSetDbRow): RuleSetRow {
     forkedFromId: row.forked_from_id,
     supersededBy: row.superseded_by,
     createdBy: row.created_by,
+    createdByDisplayName: row.created_by_display_name,
     activatedBy: row.activated_by,
+    activatedByDisplayName: row.activated_by_display_name,
     dryRunReportId: row.dry_run_report_id,
     completenessReportId: row.completeness_report_id,
   }
@@ -88,7 +97,7 @@ export function createPgActivationService(): ActivationService {
         // FOR UPDATE: two concurrent activations of the same draft serialise here,
         // and the second one reads the status the first committed.
         const { rows } = await tx.query<RuleSetDbRow>(
-          `SELECT ${SET_COLUMNS} FROM rule_set WHERE id = $1 FOR UPDATE`,
+          `SELECT ${SET_COLUMNS} ${SET_FROM} WHERE s.id = $1 FOR UPDATE OF s`,
           [ruleSetId],
         )
         const row = rows[0]
@@ -99,7 +108,7 @@ export function createPgActivationService(): ActivationService {
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.RuleSetFrozen,
             status: 409,
-            messageAr: `مجموعة القواعد ${set.status} — لا يمكن اعتماد إلا مسودة`,
+            messageAr: `مجموعة القواعد بحالة ${RULE_SET_STATUS_LABEL_AR[set.status]} — لا يمكن اعتماد إلا مسودة`,
             messageEn: `rule set is ${set.status}, not a draft — only a draft can be activated (INV-15)`,
             details: { ruleSetId, status: set.status },
           })
@@ -272,7 +281,7 @@ export function createPgActivationService(): ActivationService {
         })
 
         const { rows: activatedRows } = await tx.query<RuleSetDbRow>(
-          `SELECT ${SET_COLUMNS} FROM rule_set WHERE id = $1`,
+          `SELECT ${SET_COLUMNS} ${SET_FROM} WHERE s.id = $1`,
           [ruleSetId],
         )
         const activated = activatedRows[0]

@@ -260,6 +260,21 @@ export class PgLookupService implements LookupService {
     })
   }
 
+  async unarchive<K extends LookupKind>(
+    kind: K,
+    id: string,
+    input: { reason: string | null },
+    ctx: WriteContext,
+  ): Promise<LookupRowByKind[K]> {
+    const { table } = LOOKUP_CONFIG[kind]
+    return inTransaction(async () => {
+      const repo = new RowRepository(table)
+      const raw = await repo.unarchive(id, input.reason, ctx)
+      const counts = await usageCountsFor(kind, [id])
+      return toRow(kind, raw, counts.get(id) ?? 0)
+    })
+  }
+
   /**
    * The service half of "never free text" (§7-7): refuses a NEW reference to an
    * archived row and keeps every existing one resolving (INV-10) — this method never

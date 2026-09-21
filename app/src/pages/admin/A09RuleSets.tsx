@@ -4,13 +4,14 @@ import {
   Plus, Pencil, Minus, ChevronLeft, Banknote,
 } from 'lucide-react'
 import { conditionsOf } from '@tajwal/contracts'
-import type { Condition, Targeting } from '@tajwal/contracts'
+import type { Condition, Targeting, TargetingSubject } from '@tajwal/contracts'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount } from '../../ui/DataTable'
 import { Pager } from '../../ui/Pager'
 import type { Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
+import { Name } from '../../ui/Name'
 import { Badge, RefTag } from '../../ui/Badge'
 import type { Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -23,10 +24,12 @@ import { SITES } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
 import {
   useActivate, useDryRunReport, useForkRuleSet, useRuleSet, useRuleSetDiff, useRuleSets,
-  RULE_SET_STATUS_AR,
+  useRuleTemplates, RULE_SET_STATUS_AR,
 } from '../../api/rules'
 import type { DryRunRow, RuleRow, RuleSetDiff, RuleSetListRow, RuleSetStatus } from '../../api/rules'
 import { usePage } from '../../api/query-plumbing'
+import { useDepartmentNames, usePersonNames, useSiteNames, useUserNames } from '../../api/name-resolvers'
+import { KIND_LABEL_AR as RULE_KIND_LABEL_AR } from './rule-editor/vocab'
 
 // ── vocabulary — the API's status/attribute strings translated once, here ───
 
@@ -38,7 +41,7 @@ const STATUS_TONE: Record<RuleSetStatus, Tone> = {
   retired: 'slate',
 }
 
-const KIND_LABEL_AR: Record<'system' | 'site_profile', string> = {
+const RULE_SET_KIND_LABEL_AR: Record<'system' | 'site_profile', string> = {
   system: 'نظام',
   site_profile: 'بروفايل موقع',
 }
@@ -68,6 +71,21 @@ function siteTone(id: string | undefined): Tone {
 /** A decimal-string sign check (never `Number()` — INV-5) used only to pick a row tint. */
 function isNegativeAmount(v: string): boolean {
   return v.trimStart().startsWith('-')
+}
+
+type RuleSetDisplay = {
+  createdByDisplayName?: string | null
+  activatedByDisplayName?: string | null
+}
+
+type DryRunSubjectDisplay = Partial<TargetingSubject> & {
+  person_name_ar?: string | null
+  site_name_ar?: string | null
+  department_name_ar?: string | null
+}
+
+function ruleKindLabel(kind: string): string {
+  return RULE_KIND_LABEL_AR[kind as keyof typeof RULE_KIND_LABEL_AR] ?? '—'
 }
 
 
@@ -117,6 +135,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const detailQuery = useRuleSet(effectiveId)
   const detail = detailQuery.data
+  const templatesQuery = useRuleTemplates()
+  const templates = templatesQuery.data?.rows ?? []
 
   const [tab, setTab] = useState<'diff' | 'dryrun'>('diff')
   const diffQuery = useRuleSetDiff(detail?.forkedFromId ?? undefined, detail?.id)
@@ -137,6 +157,41 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const activeRow = rows.find((r) => r.status === 'active')
   const pendingCount = ruleSetsQuery.data?.totals.pending_count ?? 0
+  const userIds = useMemo(
+    () => Array.from(new Set([
+      ...rows.flatMap((row) => [row.created_by, row.activated_by].filter((id): id is string => Boolean(id))),
+      ...(detail ? [detail.createdBy, detail.activatedBy].filter((id): id is string => Boolean(id)) : []),
+    ])),
+    [rows, detail],
+  )
+  const userNames = useUserNames(userIds)
+  const dryRunRows = useMemo(() => dryRunQuery.data?.rows ?? [], [dryRunQuery.data])
+  const personIds = useMemo(
+    () => Array.from(new Set(dryRunRows.map((row) => row.subject.person_id).filter((id): id is string => Boolean(id)))),
+    [dryRunRows],
+  )
+  const siteIds = useMemo(
+    () => Array.from(new Set(dryRunRows.map((row) => row.subject.site).filter((id): id is string => Boolean(id)))),
+    [dryRunRows],
+  )
+  const departmentIds = useMemo(
+    () => Array.from(new Set(dryRunRows.map((row) => row.subject.department).filter((id): id is string => Boolean(id)))),
+    [dryRunRows],
+  )
+  const personNames = usePersonNames(personIds)
+  const siteNames = useSiteNames(siteIds)
+  const departmentNames = useDepartmentNames(departmentIds)
+
+  function templateLabel(id: string) {
+    const template = templates.find((row) => row.id === id)
+    return template
+      ? <span>{template.code} · <Code>v{template.templateVersion}</Code></span>
+      : <span>— <Code>معرّف القالب: {id}</Code></span>
+  }
+
+  function userLabel(id: string | null | undefined, projected?: string | null) {
+    return id ? (projected ?? <Name byId={userNames.byId} id={id} isPending={userNames.isPending} />) : '—'
+  }
 
   const canActivate = detail && (detail.status === 'draft' || detail.status === 'dry_run_ready')
   const missingDryRun = !detail?.dryRunReportId
@@ -187,20 +242,58 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </span>
       ),
     },
-    { key: 'kind', header: 'النوع', render: (r) => <Badge tone={r.kind === 'system' ? 'blue' : 'purple'}>{KIND_LABEL_AR[r.kind]}</Badge> },
-    { key: 'author', header: 'المؤلف', render: (r) => <Code className="text-slate-600">{r.created_by}</Code> },
-    { key: 'activatedBy', header: 'فعّله', render: (r) => r.activated_by ? <Code className="text-slate-600">{r.activated_by}</Code> : <span className="text-slate-300">—</span> },
+    { key: 'kind', header: 'النوع', render: (r) => <Badge tone={r.kind === 'system' ? 'blue' : 'purple'}>{RULE_SET_KIND_LABEL_AR[r.kind]}</Badge> },
+    {
+      key: 'author',
+      header: 'المؤلف',
+      render: (r) => {
+        const display = r as RuleSetListRow & RuleSetDisplay
+        return userLabel(r.created_by, display.createdByDisplayName)
+      },
+    },
+    {
+      key: 'activatedBy',
+      header: 'فعّله',
+      render: (r) => {
+        const display = r as RuleSetListRow & RuleSetDisplay
+        return r.activated_by ? userLabel(r.activated_by, display.activatedByDisplayName) : <span className="text-slate-300">—</span>
+      },
+    },
   ]
 
   const dryRunCols: Col<DryRunRow>[] = [
-    { key: 'person', header: 'الرقم الوظيفي', sticky: true, render: (r) => <Code className="font-bold">{r.subject.person_id ?? '—'}</Code> },
+    {
+      key: 'person',
+      header: 'الموظف',
+      sticky: true,
+      render: (r) => {
+        const subject = r.subject as DryRunSubjectDisplay
+        return subject.person_name_ar
+          ? <span className="font-bold">{subject.person_name_ar}</span>
+          : <Name byId={personNames.byId} id={subject.person_id} isPending={personNames.isPending} className="font-bold" />
+      },
+    },
     {
       key: 'site', header: 'الموقع',
-      render: (r) => r.subject.site ? <Badge tone={siteTone(r.subject.site)} mono>{r.subject.site}</Badge> : <span className="text-slate-300">—</span>,
+      render: (r) => {
+        const subject = r.subject as DryRunSubjectDisplay
+        return subject.site
+          ? <Badge tone={siteTone(subject.site)}><Name byId={siteNames.byId} id={subject.site} isPending={siteNames.isPending} /></Badge>
+          : <span className="text-slate-300">—</span>
+      },
     },
     {
       key: 'dept', header: 'القسم / نوع الدوام',
-      render: (r) => <span className="text-[10px] text-slate-500">{[r.subject.department, r.subject.attendance_type].filter(Boolean).join(' · ') || '—'}</span>,
+      render: (r) => {
+        const subject = r.subject as DryRunSubjectDisplay
+        return (
+          <span className="text-[10px] text-slate-500">
+            {subject.department && <Name byId={departmentNames.byId} id={subject.department} isPending={departmentNames.isPending} />}
+            {subject.department && subject.attendance_type && ' · '}
+            {subject.attendance_type ?? (!subject.department ? '—' : '')}
+          </span>
+        )
+      },
     },
     { key: 'before', header: 'قبل', numeric: true, render: (r) => <Num value={r.before} kind="money" /> },
     { key: 'after', header: 'بعد', numeric: true, render: (r) => <Num value={r.after} kind="money" bold /> },
@@ -323,9 +416,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 pb-3 border-b border-slate-100">
                 <Stat label="ساري من" value={detail.effectiveFrom ? <Code>{fmtDate(detail.effectiveFrom)}</Code> : <span className="text-slate-400">— لم يُفعَّل بعد</span>} />
-                <Stat label="المؤلف" value={<Code>{detail.createdBy}</Code>} />
-                <Stat label="فعّله" value={detail.activatedBy ? <Code>{detail.activatedBy}</Code> : '— لم يُفعَّل بعد'} />
-                <Stat label="مُفرَّع عن" value={detail.forkedFromId ? <Code>{detail.forkedFromId}</Code> : '— إصدار تأسيسي'} />
+                <Stat
+                  label="المؤلف"
+                  value={userLabel(detail.createdBy, (detail as typeof detail & RuleSetDisplay).createdByDisplayName)}
+                />
+                <Stat
+                  label="فعّله"
+                  value={detail.activatedBy
+                    ? userLabel(detail.activatedBy, (detail as typeof detail & RuleSetDisplay).activatedByDisplayName)
+                    : '— لم يُفعَّل بعد'}
+                />
+                <Stat
+                  label="مُفرَّع عن"
+                  value={detail.forkedFromId
+                    ? rows.find((row) => row.id === detail.forkedFromId)
+                      ? <span>{rows.find((row) => row.id === detail.forkedFromId)?.name} <Code>v{rows.find((row) => row.id === detail.forkedFromId)?.version}</Code></span>
+                      : <span>مجموعة قواعد سابقة <Code>معرّف المجموعة: {detail.forkedFromId}</Code></span>
+                    : '— إصدار تأسيسي'}
+                />
               </div>
 
               <Tabs
@@ -357,7 +465,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                             <>
                               <div className="flex items-center justify-between gap-2 flex-wrap">
                                 <span className="text-xs font-bold text-slate-800">قاعدة معدَّلة</span>
-                                <RefTag>{entry.change.ruleId}</RefTag>
+                                <RefTag>معرّف القاعدة: {entry.change.ruleId}</RefTag>
                               </div>
                               <div className="mt-1 space-y-1">
                                 {entry.change.parameters.map((p) => (
@@ -381,8 +489,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           ) : (
                             <>
                               <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <span className="text-xs font-bold text-slate-800">{entry.rule.kind}</span>
-                                <RefTag>{entry.rule.templateId}</RefTag>
+                                <span className="text-xs font-bold text-slate-800">{ruleKindLabel(entry.rule.kind)}</span>
+                                <RefTag>{templateLabel(entry.rule.templateId)}</RefTag>
                               </div>
                               <div className="mt-1"><ScopeChain chain={conditionLabels(entry.rule.targeting)} /></div>
                               {entry.rule.notes && <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{entry.rule.notes}</p>}
@@ -419,7 +527,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="أنواع لم يُحتسب لها — لا مُقيِّم مسجَّل بعد">
                         <div className="flex flex-wrap gap-1.5">
                           {dryRunQuery.data.skipped.map((s, i) => (
-                            <RefTag key={i}>{s.kind} — {s.reason}</RefTag>
+                            <RefTag key={i}>{ruleKindLabel(s.kind)} — {s.reason}</RefTag>
                           ))}
                         </div>
                       </Callout>

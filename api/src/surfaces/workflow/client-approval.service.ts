@@ -2,6 +2,7 @@ import type { ClientPendingQuery, ClientPendingResponse } from '@tajwal/contract
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
+import { queueItemSubject } from '../../operations/attendance/index.js'
 import { loadStationById } from './chain.service.js'
 import type { ClientApprovalService } from './index.js'
 import { clientPendingRead, recipientsForRoleWithinScope } from './approval.service.js'
@@ -18,16 +19,26 @@ import { createNotificationRouter } from './notifications.factories.js'
 
 type RecordScopeRow = {
   department_id: string | null
+  department_name_ar: string | null
   site_id: string
   client_id: string
   legal_entity_id: string
+  entry_date: string
+  entry_date_label: string
+  person_name_ar: string
 }
 
 async function loadRecordScope(tx: Tx, recordId: string): Promise<RecordScopeRow | undefined> {
   const { rows } = await tx.query<RecordScopeRow>(
-    `SELECT ar.department_id, ar.site_id, s.client_id, ar.legal_entity_id
+    `SELECT ar.department_id, department.name_ar AS department_name_ar,
+            ar.site_id, s.client_id, ar.legal_entity_id,
+            ar.entry_date::text AS entry_date,
+            to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
+            person.name_ar AS person_name_ar
        FROM attendance_record ar
        JOIN site s ON s.id = ar.site_id
+       JOIN person ON person.id = ar.person_id
+       LEFT JOIN department ON department.id = ar.department_id
       WHERE ar.id = $1`,
     [recordId],
   )
@@ -62,7 +73,7 @@ async function notifyClientApprovalPendingOnReopen(
         entity: { type: 'attendance_record', id: recordId },
         recipients: { userIds: [recipientUserId] },
         titleAr: 'إعادة فتح بند موافقة العميل',
-        bodyAr: `أعاد تعديل لاحق على السجل ${recordId} فتح بند موافقة العميل`,
+        bodyAr: `أعاد تعديل لاحق على السجل ${queueItemSubject(scope)} فتح بند موافقة العميل`,
         dedupeKey: `client_approval_pending:${recordId}:${recipientUserId}:${today()}`,
       },
       tx,

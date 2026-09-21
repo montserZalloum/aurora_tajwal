@@ -34,7 +34,7 @@ type ExceptionRow = {
 const settlementField = (cat: string) => ({
   'فرق ساعات': 'ساعات مدفوعة يدوياً', 'فرق سعر': 'سعر الساعة بأثر رجعي', 'خصم إداري': 'استقطاع إداري',
   'مكافأة': 'مكافأة استثنائية', 'تصحيح شهر سابق': 'صافي الشهر السابق', 'نقل داخلي': 'قسم الإسناد',
-} as Record<string, string>)[cat] ?? cat
+} as Record<string, string>)[cat] ?? '—'
 
 function fromSettlements(): ExceptionRow[] {
   return SETTLEMENTS.map((s, i) => {
@@ -54,7 +54,7 @@ function fromAdvances(): ExceptionRow[] {
   return ADVANCES.filter((a) => a.note).map((a) => ({
     id: `EXC-ADV-${a.id}`, kind: 'سلفة غير موثقة', jobNo: a.jobNo, name: a.name, siteId: a.siteId,
     field: 'سلفة محتجزة بلا سند صرف', computed: a.withheld, applied: a.vouchered, delta: +(a.vouchered - a.withheld).toFixed(3),
-    reasonCode: null, reasonNote: a.note ?? null, actor: 'غير معروف', approvedBy: null, approvalRef: null,
+      reasonCode: null, reasonNote: a.note ?? null, actor: '—', approvedBy: null, approvalRef: null,
     at: a.requestedAt, period: 'آب 2026', status: 'بانتظار مراجعة',
   }))
 }
@@ -65,7 +65,7 @@ function fromSsOverrides(): ExceptionRow[] {
     return {
       id: `EXC-SS-${s.jobNo}`, kind: 'تجاوز وعاء ضمان', jobNo: s.jobNo, name: s.name, siteId: s.siteId,
       field: 'الوعاء التأميني', computed, applied: s.coverageBasis, delta: +(s.coverageBasis - computed).toFixed(3),
-      reasonCode: null, reasonNote: null, actor: 'غير معروف', approvedBy: null, approvalRef: null,
+      reasonCode: null, reasonNote: null, actor: '—', approvedBy: null, approvalRef: null,
       at: `2026-08-${String(2 + (i % 24)).padStart(2, '0')}`, period: 'آب 2026', status: 'بانتظار مراجعة',
     }
   })
@@ -89,7 +89,7 @@ function fromSyntheticOverrides(n: number): ExceptionRow[] {
       id: `EXC-OVR-${1000 + i}`, kind: 'تجاوز يدوي', jobNo: e.jobNo, name: e.name, siteId: e.siteId,
       field: OVERRIDE_FIELDS[i % OVERRIDE_FIELDS.length], computed: base, applied: +(base + delta).toFixed(3), delta,
       reasonCode: rc?.code ?? null, reasonNote: rc?.label ?? null,
-      actor: knownActor ? pick(rnd, KNOWN_ACTORS) : 'غير معروف',
+      actor: knownActor ? pick(rnd, KNOWN_ACTORS) : '—',
       approvedBy: reasoned ? pick(rnd, ['ريم الشوابكة', 'أحمد الرياحي']) : null,
       approvalRef: reasoned ? `APR-2026-${400 + i}` : null,
       at: `2026-${String(1 + Math.floor(rnd() * 8)).padStart(2, '0')}-${String(1 + Math.floor(rnd() * 27)).padStart(2, '0')}`,
@@ -158,7 +158,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'applied', header: 'المطبَّقة', numeric: true, render: (r) => <Num value={r.applied} kind="money" />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.applied, 0)} kind="money" tone="total" /> },
     { key: 'delta', header: 'الفرق', numeric: true, render: (r) => <Num value={r.delta} kind="money" bold />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.delta, 0)} kind="money" tone="total" bold /> },
     { key: 'reason', header: 'رمز السبب', align: 'center', render: (r) => (r.reasonCode ? <Badge tone="emerald" dot>{r.reasonCode}</Badge> : <Badge tone="red" dot>بدون سبب</Badge>) },
-    { key: 'actor', header: 'الفاعل', render: (r) => (r.actor === 'غير معروف' ? <span className="text-red-500 font-semibold">{r.actor}</span> : r.actor) },
+    { key: 'actor', header: 'الفاعل', render: (r) => (r.actor === '—' ? <span className="text-slate-400">—</span> : r.actor) },
     { key: 'at', header: 'التاريخ', numeric: true, render: (r) => fmtDate(r.at) },
     { key: 'approval', header: 'الاعتماد', render: (r) => (r.approvedBy ? <span>{r.approvedBy} <span className="text-slate-400 num text-[9px]">{r.approvalRef}</span></span> : <span className="text-slate-400">—</span>) },
     { key: 'status', header: 'الحالة', align: 'center', render: (r) => <Badge tone={r.status === 'معتمد' ? 'emerald' : r.status === 'مرفوض' ? 'red' : 'amber'}>{r.status}</Badge> },
@@ -169,7 +169,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'entity', header: 'الكيان', render: (r) => <span>{r.name} <span className="text-slate-400 num">#{r.jobNo}</span></span> },
     { key: 'field', header: 'الحقل', render: (r) => r.field },
     { key: 'delta', header: 'الفرق', numeric: true, render: (r) => <Num value={r.delta} kind="money" bold />, total: (rs) => <Num value={rs.reduce((a, r) => a + r.delta, 0)} kind="money" tone="total" bold /> },
-    { key: 'actor', header: 'الفاعل', render: (r) => (r.actor === 'غير معروف' ? <span className="text-red-500 font-semibold">{r.actor}</span> : r.actor) },
+    { key: 'actor', header: 'الفاعل', render: (r) => (r.actor === '—' ? <span className="text-slate-400">—</span> : r.actor) },
     { key: 'at', header: 'التاريخ', numeric: true, render: (r) => fmtDate(r.at) },
     { key: 'act', header: '', align: 'center', render: (r) => <Button variant="secondary" className="!text-[10px] !px-2 !py-1" icon={<ClipboardEdit className="w-3 h-3" />} onClick={() => setEditing(r)}>توثيق السبب</Button> },
   ]
@@ -181,7 +181,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="النوع"><ControlSelect value={kind} onChange={(e) => setKind(e.target.value)}><option value={ALL}>كل الأنواع</option>{KINDS.map((k) => <option key={k}>{k}</option>)}</ControlSelect></Control>
-          <Control label="السبب"><ControlSelect value={reasonFilter} onChange={(e) => setReasonFilter(e.target.value)}><option value={ALL}>كل الحالات</option><option value="NONE">بدون سبب فقط</option>{REASON_CODES.map((r) => <option key={r.code} value={r.code}>{r.code} — {r.label}</option>)}</ControlSelect></Control>
+          <Control label="السبب"><ControlSelect value={reasonFilter} onChange={(e) => setReasonFilter(e.target.value)}><option value={ALL}>كل الحالات</option><option value="NONE">بدون سبب فقط</option>{REASON_CODES.map((r) => <option key={r.code} value={r.code}>{r.label} — {r.code}</option>)}</ControlSelect></Control>
           <Control label="الفاعل"><ControlSelect value={actor} onChange={(e) => setActor(e.target.value)}><option value={ALL}>الكل</option>{actors.map((a) => <option key={a}>{a}</option>)}</ControlSelect></Control>
           <Control label="الموقع"><ControlSelect value={siteId} onChange={(e) => setSiteId(e.target.value)}><option value={ALL}>كل المواقع</option>{SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</ControlSelect></Control>
           <Control label="الفترة"><ControlSelect value={period} onChange={(e) => setPeriod(e.target.value)}><option value={ALL}>كل الفترات</option>{periods.map((p) => <option key={p}>{p}</option>)}</ControlSelect></Control>
@@ -268,7 +268,7 @@ function ReasonModal({ row, onClose, onSave }: { row: ExceptionRow; onClose: () 
       </div>
       <Field label="رمز السبب" required>
         <Select value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
-          {applicable.map((r) => <option key={r.code} value={r.code}>{r.code} — {r.label}</option>)}
+          {applicable.map((r) => <option key={r.code} value={r.code}>{r.label} — {r.code}</option>)}
         </Select>
       </Field>
       <Field label="ملاحظة (إلزامية)" required hint="سبب مكتوب — يظهر في السجل وفي أي تدقيق لاحق">

@@ -4,6 +4,7 @@ import {
   DoorClosed, AlertTriangle, Lock,
 } from 'lucide-react'
 import { closeDepartmentSchema, createDepartmentSchema, createSiteSchema, updateDepartmentSchema } from '@tajwal/contracts'
+import type { PriceListRow, PriceListStatus } from '@tajwal/contracts'
 import { Page, Control, Timeline, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -19,8 +20,8 @@ import { businessToday } from '../../lib/business-date'
 import { useFlash } from '../../lib/use-flash'
 import { useMe } from '../../api/auth'
 import {
-  useCloseDepartment, useClients, useCreateDepartment, useCreateSite, useDepartments, useSites,
-  useUpdateDepartment,
+  useCloseDepartment, useClients, useCommercialContracts, useCreateDepartment, useCreateSite, useDepartments,
+  usePriceListsOfContracts, useSites, useUpdateDepartment,
 } from '../../api/org'
 import type { DepartmentRow, SiteRow } from '../../api/org'
 import { useSiteProfiles } from '../../api/site-profiles'
@@ -117,6 +118,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const drawerDept = departments.find((d) => d.id === drawerDeptId)
 
+  // The price lists a department may bill against instead of the contract's own: the
+  // ones hanging under a version of the site's client's contract chain — the same source
+  // A-1's picker reads (`price_list.commercial_contract_id`, 0102). One read per version,
+  // only while a site is selected; the table's «تجاوز قائمة الأسعار» column and the
+  // drawer's picker both name the list by its CODE off this, never by the ULID.
+  const clientContracts = useCommercialContracts(selectedSite?.client_id)
+  const clientContractIds = useMemo(
+    () => (clientContracts.data?.rows ?? []).map((version) => version.id),
+    [clientContracts.data],
+  )
+  const clientPriceLists = usePriceListsOfContracts(clientContractIds)
+  const priceListCode = (listId: string) => clientPriceLists.rows.find((list) => list.id === listId)?.code ?? listId
+
   const createDepartment = useCreateDepartment()
   const updateDepartment = useUpdateDepartment()
   const closeDepartment = useCloseDepartment()
@@ -130,8 +144,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const meQuery = useMe()
   const canCreateSite = meQuery.data?.permissions.includes('org.site.create') ?? false
 
-  const clientsQuery = useClients({ page: 1, limit: 500 })
-  const clients = clientsQuery.data?.rows ?? []
+  // Archived clients are asked for on purpose: a site whose client has ENDED still has
+  // to say the client's name in the table and the detail card, not a ULID. The «موقع
+  // جديد» picker below offers the live ones only.
+  const clientsQuery = useClients({ page: 1, limit: 500, includeArchived: true })
+  const allClients = clientsQuery.data?.rows ?? []
+  const clients = allClients.filter((c) => !c.archived_at)
+  /** `site.client_id` → the client's Arabic name; the id itself until the list has answered. */
+  const clientName = (clientId: string) => allClients.find((c) => c.id === clientId)?.name_ar ?? clientId
   // A role without `rules.site_profile.read` gets a 403 here; the picker just falls
   // back to «بدون بروفايل» rather than blocking the rest of the form (§4 of the brief).
   const siteProfilesQuery = useSiteProfiles({ page: 1, limit: 500 })
@@ -306,7 +326,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ? <span className="text-[11px] text-slate-600">{s.geo_label}</span>
         : <span className="text-slate-300">—</span>,
     },
-    { key: 'client', header: 'العميل', render: (s) => <Code className="text-slate-600">{s.client_id}</Code> },
+    {
+      key: 'client', header: 'العميل',
+      render: (s) => <span className="text-[11px] text-slate-600 truncate" title={s.client_id}>{clientName(s.client_id)}</span>,
+    },
   ]
 
   const deptCols: Col<DepartmentRow>[] = [
@@ -344,7 +367,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'override', header: 'تجاوز قائمة الأسعار',
       render: (d) => d.price_list_override_id
-        ? <Code className="text-[10px]">{d.price_list_override_id}</Code>
+        ? <span title={d.price_list_override_id}><Code className="text-[10px]">{priceListCode(d.price_list_override_id)}</Code></span>
         : <span className="text-slate-300 text-[11px]">قائمة العقد</span>,
     },
     { key: 'hc', header: 'القوى العاملة', numeric: true, render: (d) => <Num value={d.headcount} kind="int" /> },
@@ -440,7 +463,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             actions={selectedSite && <Code className="text-[11px]">{selectedSite.code}</Code>}
           >
             <div className="grid grid-cols-5 gap-3">
-              <Stat label="العميل" value={selectedSite ? <Code>{selectedSite.client_id}</Code> : '—'} />
+              <Stat label="العميل" value={selectedSite ? <span title={selectedSite.client_id}>{clientName(selectedSite.client_id)}</span> : '—'} />
               <Stat
                 label="الموقع الجغرافي"
                 value={
@@ -528,6 +551,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             key={drawerDept.id}
             dept={drawerDept}
             siteName={selectedSite?.name_ar}
+            priceLists={clientPriceLists.rows}
+            priceListsPending={clientContracts.isPending || clientPriceLists.isPending}
+            priceListsError={clientContracts.error ?? clientPriceLists.error}
             saving={updateDepartment.isPending}
             error={updateDepartment.isError ? (updateDepartment.error.messageAr || updateDepartment.error.messageEn) : undefined}
             onClose={openClose}
@@ -544,7 +570,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 cost_centre: drawerDept.cost_centre,
               })
               if (!parsed.success) return
-              updateDepartment.mutate({ id: drawerDept.id, siteId: drawerDept.site_id, body: parsed.data })
+              updateDepartment.mutate(
+                { id: drawerDept.id, siteId: drawerDept.site_id, body: parsed.data },
+                {
+                  // A saved edit closes the drawer, as a close does: the row it re-reads
+                  // from the server is the confirmation, and a drawer left open on the
+                  // old values invites a second, identical save.
+                  onSuccess: (row) => {
+                    setDrawerDeptId(undefined)
+                    flash(`تم حفظ تغييرات القسم «${row.name_ar}»`)
+                  },
+                },
+              )
             }}
           />
         )}
@@ -687,11 +724,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
  * close and would ACCEPT a `PUT` that rewrote a period people have already been rostered
  * and paid against, so the refusal has to be visible before the click.
  */
+const PRICE_LIST_STATUS_LABEL_AR: Record<PriceListStatus, string> = {
+  draft: 'مسودة',
+  active: 'سارية',
+  superseded: 'مستبدلة',
+}
+
+/** The two ways a department prices, in the words the drawer and the locked view share. */
+const PRICING_LABEL_AR = {
+  outside: 'يُفوتر بقائمة أسعار خاصة بدلاً من قائمة العقد',
+  base: 'يُفوتر بقائمة أسعار العقد',
+} as const
+
 function DeptDetail({
-  dept, siteName, saving, error, onClose, onSave,
+  dept, siteName, priceLists, priceListsPending, priceListsError, saving, error, onClose, onSave,
 }: {
   dept: DepartmentRow
   siteName?: string
+  /** The client's lists (see `clientPriceLists` above) — what the override picker offers. */
+  priceLists: readonly PriceListRow[]
+  priceListsPending: boolean
+  priceListsError: { messageAr: string; messageEn: string } | null
   saving: boolean
   error?: string
   onClose: () => void
@@ -700,6 +753,14 @@ function DeptDetail({
   const locked = dept.closed_on !== null
   const [outside, setOutside] = useState(dept.outside_base_contract)
   const [overrideId, setOverrideId] = useState(dept.price_list_override_id ?? '')
+  // Only a list that can price work TODAY is offered: a draft has no agreed rates yet
+  // and a superseded list belongs to a period that ended (A-4 owns those states). A
+  // pointer the department already carries at some other list is still shown, by code
+  // and status, so the drawer never silently blanks what is on file.
+  const offered = priceLists.filter((list) => list.status === 'active')
+  const currentNotOffered = overrideId !== '' && !offered.some((list) => list.id === overrideId)
+    ? priceLists.find((list) => list.id === overrideId)
+    : undefined
 
   return (
     <>
@@ -720,22 +781,42 @@ function DeptDetail({
           value={dept.closed_on ? <Code>{fmtDate(dept.closed_on)}</Code> : <Badge tone="emerald" dot>مفتوح</Badge>}
         />
         <ReadOnly label="القوى العاملة (عقود سارية)" value={<Num value={dept.headcount} kind="int" bold />} />
-        <ReadOnly label="الموقع" value={siteName ?? <Code className="text-[10px]">{dept.site_id}</Code>} />
+        <ReadOnly label="الموقع" value={siteName ?? '—'} />
       </div>
 
       {locked ? (
         <ReadOnly
-          label="خارج العقد الأساسي"
-          value={dept.outside_base_contract ? 'يُسعّر بتجاوز سعر مستقل' : 'يُسعّر بقائمة العقد'}
+          label="تسعير القسم (خارج العقد الأساسي)"
+          value={dept.outside_base_contract
+            ? <span>{PRICING_LABEL_AR.outside}{dept.price_list_override_id && <> — <Code>{priceLists.find((list) => list.id === dept.price_list_override_id)?.code ?? dept.price_list_override_id}</Code></>}</span>
+            : PRICING_LABEL_AR.base}
         />
       ) : (
         <>
-          <Field label="خارج العقد الأساسي" refId="FR-BIL-9">
-            <Toggle checked={outside} onChange={setOutside} label="يُسعّر بتجاوز سعر مستقل" />
+          <Field label="تسعير القسم (خارج العقد الأساسي)" refId="FR-BIL-9" hint="القسم الذي لا يغطيه العقد الأساسي للعميل يُفوتر بقائمة أسعار يختارها من قوائم العميل">
+            <Toggle checked={outside} onChange={setOutside} label={PRICING_LABEL_AR.outside} />
           </Field>
           {outside && (
-            <Field label="معرّف قائمة الأسعار البديلة" hint="مرجع إلى قائمة أسعار في A-4 — لا سعر يُكتب هنا">
-              <Input value={overrideId} onChange={(e) => setOverrideId(e.target.value)} />
+            <Field
+              label="قائمة الأسعار الخاصة"
+              hint={priceListsError ? undefined : 'قوائم أسعار هذا العميل — تُدار في شاشة قوائم الأسعار، ولا سعر يُكتب هنا'}
+              error={priceListsError ? (priceListsError.messageAr || priceListsError.messageEn) : undefined}
+            >
+              <Select value={overrideId} onChange={(e) => setOverrideId(e.target.value)} aria-label="قائمة الأسعار الخاصة">
+                <option value="">{priceListsPending ? 'جارٍ التحميل…' : '— لم تُحدَّد بعد —'}</option>
+                {overrideId !== '' && !offered.some((list) => list.id === overrideId) && (
+                  <option value={overrideId}>
+                    {currentNotOffered
+                      ? `${currentNotOffered.code} — ${PRICE_LIST_STATUS_LABEL_AR[currentNotOffered.status]} (الحالية)`
+                      : overrideId}
+                  </option>
+                )}
+                {offered.map((list) => (
+                  <option key={list.id} value={list.id}>
+                    {list.code} — {PRICE_LIST_STATUS_LABEL_AR[list.status]} · {fmtDate(list.valid_from)} → {list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}
+                  </option>
+                ))}
+              </Select>
             </Field>
           )}
         </>

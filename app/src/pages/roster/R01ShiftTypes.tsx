@@ -126,7 +126,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
-  const siteNameOf = (id: string | null) => (id ? sites.find((s) => s.id === id)?.name_ar ?? id : 'كل المواقع')
+  const siteNameOf = (id: string | null) => (id ? sites.find((s) => s.id === id)?.name_ar ?? '—' : 'كل المواقع')
 
   const createShiftType = useCreateShiftType()
   const updateShiftType = useUpdateShiftType()

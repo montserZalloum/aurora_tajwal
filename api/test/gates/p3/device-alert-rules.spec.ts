@@ -198,6 +198,7 @@ const ROW_KEYS = [
   'device_count',
   'enabled',
   'escalates_to_role_id',
+  'escalates_to_role_name_ar',
   'id',
   'legal_entity_id',
   'silent_hours',
@@ -239,10 +240,11 @@ describe('device-alert-rules.spec.ts — P3-T31: GET and PUT /api/devices/alert-
         silent_hours: 6,
         escalates_to_role_id: world.opsRoleId,
         enabled: true,
+        escalates_to_role_name_ar: 'مدير المشروع',
         device_count: 2, // B1 (B's rule is disabled) and C1 (no rule at C)
       })
-      expect(a).toMatchObject({ site_name_ar: world.siteANameAr, silent_hours: 12, enabled: true, device_count: 2 }) // A1, A2 — never the retired A3
-      expect(b).toMatchObject({ site_name_ar: SITE_B_NAME_AR, silent_hours: 3, enabled: false, device_count: 0 })
+      expect(a).toMatchObject({ site_name_ar: world.siteANameAr, silent_hours: 12, enabled: true, escalates_to_role_name_ar: 'مدير المشروع', device_count: 2 }) // A1, A2 — never the retired A3
+      expect(b).toMatchObject({ site_name_ar: SITE_B_NAME_AR, silent_hours: 3, enabled: false, escalates_to_role_name_ar: 'مدير المشروع', device_count: 0 })
       for (const row of body.rows) {
         expect(row.created_at, 'PD-321 §2: an instant on the wire, never timestamptz::text').toMatch(INSTANT)
         expect(typeof row.legal_entity_id).toBe('string')
@@ -295,16 +297,16 @@ describe('device-alert-rules.spec.ts — P3-T31: GET and PUT /api/devices/alert-
 
       const dflt = rowBy(body, null)
       expect(dflt?.id, 'an UPSERT keeps the row id (UNIQUE NULLS NOT DISTINCT, 0304:149)').toBe(RULE_DEFAULT_ID)
-      expect(dflt).toMatchObject({ silent_hours: 8, enabled: true, device_count: 1 }) // B1 only — C1 now has C's rule
+      expect(dflt).toMatchObject({ silent_hours: 8, enabled: true, escalates_to_role_name_ar: 'مدير المشروع', device_count: 1 }) // B1 only — C1 now has C's rule
       const a = rowBy(body, world.siteA)
       expect(a?.id).toBe(RULE_A_ID)
-      expect(a).toMatchObject({ silent_hours: 12, escalates_to_role_id: world.hrRoleId, enabled: true, device_count: 2 })
+      expect(a).toMatchObject({ silent_hours: 12, escalates_to_role_id: world.hrRoleId, escalates_to_role_name_ar: 'الموارد البشرية', enabled: true, device_count: 2 })
       const c = rowBy(body, world.siteC)
-      expect(c).toMatchObject({ site_name_ar: SITE_C_NAME_AR, silent_hours: 4, escalates_to_role_id: null, enabled: true, device_count: 1 })
+      expect(c).toMatchObject({ site_name_ar: SITE_C_NAME_AR, silent_hours: 4, escalates_to_role_id: null, escalates_to_role_name_ar: null, enabled: true, device_count: 1 })
       expect(c?.created_at).toMatch(INSTANT)
       const b = rowBy(body, world.siteB)
       expect(b?.id, 'the omitted rule is DISABLED, never deleted — INV-10, 0304:236-240').toBe(RULE_B_ID)
-      expect(b).toMatchObject({ enabled: false, silent_hours: 3, device_count: 0 })
+      expect(b).toMatchObject({ enabled: false, silent_hours: 3, escalates_to_role_name_ar: 'مدير المشروع', device_count: 0 })
       expect(body.rows.map((row) => row.id), 'order after the write: default, C «الحفر», B «بوابة الشرق», A «موقع …»').toEqual([
         RULE_DEFAULT_ID,
         c?.id,

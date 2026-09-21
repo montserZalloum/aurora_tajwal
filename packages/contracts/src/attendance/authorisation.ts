@@ -388,7 +388,9 @@ export type OvertimeAuthorizationRow = {
   reason_code_id: string
   reason_code_name_ar: string
   requested_by: string
+  requested_by_display_name?: string | null
   authorised_by: string
+  authorised_by_display_name?: string | null
   authorised_at: string
   note: string | null
   status: OtAuthorizationStatus

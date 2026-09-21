@@ -9,14 +9,17 @@ import { Button } from '../../ui/Button'
 import { ReadOnly, Stat } from '../../ui/Field'
 import { Num, Code } from '../../ui/Num'
 import { WhyThisNumber } from '../../ui/Trace'
-import { usePersons } from '../../api/identity'
+import { PERSON_STATUS_AR, usePersons } from '../../api/identity'
 import { OPTION_PAGE } from '../../api/query-plumbing'
+import { useSiteNames } from '../../api/name-resolvers'
 import { fieldErrorsOf } from '../../lib/api-errors'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import { useEosAccrual, useTerminate } from '../../api/eos'
 import { useTrace } from '../../api/rules'
 import { payrollTraceToDisplaySteps } from '../../api/traces'
 import type { ScreenDef } from '../../nav/screens'
+import { fmtDate } from '../../lib/format'
+import { EOS_WAGE_BASE_LABEL_AR } from '@tajwal/contracts'
 
 /**
  * E-10 «نهاية الخدمة» — WIRED (P5-T20). Person picker → `GET /eos/{id}?as_of=`
@@ -48,6 +51,12 @@ const TERMINATION_REASONS = [
   'وفاة',
 ] as const
 
+const TERMINATION_FIELD_LABEL: Record<string, string> = {
+  termination_date: 'تاريخ الإنهاء',
+  reason_code_id: 'سبب الإنهاء',
+  note: 'ملاحظة',
+}
+
 /**
  * `WhyThisNumber.value` is typed `number`, but its `<Num>` renders an amount STRING at
  * the server's own scale (INV-5). The wire string is handed through unchanged — a render
@@ -70,6 +79,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const persons = personsQuery.data?.rows ?? []
   const selectedPersonId = personId ?? persons[0]?.id ?? null
   const person = persons.find((p) => p.id === selectedPersonId) ?? null
+  const siteNames = useSiteNames(person?.sites)
   const selectedRef: PersonRef | null =
     picked ?? (person ? { id: person.id, name_ar: person.name_ar, master_job_number: person.master_job_number } : null)
 
@@ -163,10 +173,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="grid grid-cols-4 gap-3">
           <Stat label="الاسم" value={selectedRef?.name_ar ?? '—'} />
           <Stat label="الرقم الوظيفي" value={<Code>{selectedRef?.master_job_number}</Code>} />
-          <Stat label="المواقع" value={person?.sites.join(' · ') || '—'} />
+          <Stat label="المواقع" value={person?.sites.map((id) => siteNames.byId.get(id) ?? '—').join(' · ') || '—'} />
           <Stat
             label="الحالة"
-            value={<Badge tone={person?.status === 'active' ? 'emerald' : 'amber'} dot>{person?.status}</Badge>}
+            value={<Badge tone={person?.status === 'active' ? 'emerald' : 'amber'} dot>{person ? PERSON_STATUS_AR[person.status] : '—'}</Badge>}
           />
         </div>
       </Card>
@@ -184,7 +194,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 value={<Num value={eos.service_years} bold className="text-sm" />}
               />
               <p className="text-[11px] text-slate-500 mt-2">
-                تُقرأ من الخادم حتى <Code>{eos.as_of}</Code>
+                تُقرأ من الخادم حتى <Code>{fmtDate(eos.as_of)}</Code>
                 {serviceDetail && <> — <Code>{serviceDetail}</Code></>}.
               </p>
             </Card>
@@ -215,7 +225,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Stat label="أشهر لكل سنة" value={<Num value={eos.template_parameters.months_per_year} kind="int" />} />
               <Stat label="أساس السنة (يوم)" value={<Num value={eos.template_parameters.year_basis} />} />
               <Stat label="حصة الخدمة المشمولة" value={<Num value={eos.template_parameters.enrolled_service_share} />} />
-              <Stat label="وعاء الأجر" value={<Code>{eos.template_parameters.wage_base}</Code>} />
+              <Stat
+                label="وعاء الأجر"
+                value={<span>{EOS_WAGE_BASE_LABEL_AR[eos.template_parameters.wage_base as keyof typeof EOS_WAGE_BASE_LABEL_AR] ?? '—'}</span>}
+              />
               <Stat
                 label="يستحق بعد التسجيل بالضمان"
                 value={eos.template_parameters.accrue_after_ssc_enrolment ? 'نعم' : 'لا'}
@@ -263,7 +276,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {serverFieldErrors.length > 0 && (
                   <ul className="mt-1 space-y-0.5">
                     {serverFieldErrors.map((f) => (
-                      <li key={f.path}>{f.path}: {f.message_ar ?? f.message_en ?? ''}</li>
+                      <li key={f.path}>{TERMINATION_FIELD_LABEL[f.path.split('.').at(-1) ?? ''] ?? 'حقل النموذج'}: {f.message_ar ?? f.message_en ?? ''}</li>
                     ))}
                   </ul>
                 )}

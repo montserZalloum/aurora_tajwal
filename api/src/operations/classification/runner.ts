@@ -215,7 +215,10 @@ type AttendanceRow = {
   employment_contract_id: string
   site_id: string
   department_id: string | null
+  person_name_ar: string
+  department_name_ar: string | null
   entry_date: string
+  entry_date_label: string
   payable_seconds: number
   source_flag: string
   status: string
@@ -1595,12 +1598,15 @@ function lockedCounters(): RunCounters {
 class LockedPeriodError extends DomainError {}
 
 function lockedPeriodError(record: AttendanceRow): LockedPeriodError {
+  const subject = [record.person_name_ar, record.entry_date_label, record.department_name_ar]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ') || 'سجل الحضور'
   return new LockedPeriodError({
     code: DOMAIN_ERROR_CODES.DatedRowStarted,
     status: 409,
-    messageAr: `الفترة المحاسبية للعقد ${record.employment_contract_id} في ${record.entry_date} مقفلة`,
+    messageAr: `الفترة المحاسبية للسجل ${subject} مقفلة`,
     messageEn:
-      `the period covering contract ${record.employment_contract_id} on ${record.entry_date} ` +
+      `the accounting period covering ${subject} ` +
       'is locked — the record is not reclassified',
     details: {
       attendance_record_id: record.id,
@@ -1661,16 +1667,20 @@ async function resolveCallerLegalEntity(
 const RECORD_COLUMNS = `
   ar.id, ar.person_id, ar.employment_contract_id, ar.site_id, ar.department_id,
   to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date, ar.payable_seconds, ar.source_flag,
+  to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
   ar.status, ar.out_of_roster, ar.times_unknown, ar.manual_in_at, ar.manual_out_at,
   ec.legal_entity_id, ec.attendance_type, ec.job_title_id, ec.grade_id, ec.contract_type_id,
   ec.work_package_id, ec.overtime_eligible, s.client_id,
+  person.name_ar AS person_name_ar, department.name_ar AS department_name_ar,
   pp.in_at AS punch_in_at, pp.out_at AS punch_out_at
 `
 
 const RECORD_JOINS = `
   FROM attendance_record ar
   JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+  JOIN person ON person.id = ar.person_id
   LEFT JOIN site s ON s.id = ar.site_id
+  LEFT JOIN department ON department.id = ar.department_id
   LEFT JOIN LATERAL (
     SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
       FROM punch_pair p

@@ -193,11 +193,13 @@ describe('suggested-fill-12h.spec.ts — gate.md:61 / gate.md:123 (§2a); PD-126
         // Case 1 — gate.md:61: "a 12 h shift contract suggests 12, not 8" (spec.md:355).
         expect(twelve?.suggested_seconds).toEqual<SecondsObject>({ seconds: 12 * HOUR })
         expect(twelve?.kind, "grid.ts:629 — عمل suggests the pattern's own hours").toBe('عمل')
+        expect(twelve?.pattern_name_ar).toBe('تغطية 2026-07')
         expect(twelve?.record_id, 'no record exists yet on this date — the fill has nothing to skip').toBeNull()
 
         // Case 2 — "an 8 h one 8".
         expect(eight?.suggested_seconds).toEqual<SecondsObject>({ seconds: 8 * HOUR })
         expect(eight?.kind).toBe('عمل')
+        expect(eight?.pattern_name_ar).toBe('تغطية 2026-07')
 
         // Case 3 — "a rest day nothing", and INV-7's blank-is-not-zero carried up to the
         // suggestion layer: NULL, never `{ seconds: 0 }` (grid.ts:616-626). A rest day that
@@ -205,6 +207,7 @@ describe('suggested-fill-12h.spec.ts — gate.md:61 / gate.md:123 (§2a); PD-126
         // logged hours for — the one confusion INV-7 exists to rule out.
         expect(rest?.suggested_seconds, 'a rest day must suggest NULL, never {seconds:0}').toBeNull()
         expect(rest?.kind, 'grid.ts:629 — راحة explains the null').toBe('راحة')
+        expect(rest?.pattern_name_ar).toBe('تغطية 2026-07')
 
         // The INV-9 aggregate, restated from the same two test-input numbers above, never
         // from a hand recount of the rows: "Σ of the non-null suggestions" (grid.ts:656) and

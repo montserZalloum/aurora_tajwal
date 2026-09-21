@@ -317,6 +317,7 @@ export type GridContractRow = {
   attendance_type: AttendanceType
   /** Phase 2's assigned pattern for the period — shown beside the row, and what `matloub` came from. */
   pattern_code: string | null
+  pattern_name_ar?: string | null
   /** One per day of the month, dense, index 0 = day 1. */
   cells: readonly GridCell[]
   totals: GridTotals
@@ -649,6 +650,7 @@ export type SuggestedFillRow = {
   kind: AttendanceDayKind
   /** Which pattern said so — the `<WhyThisNumber>` link, and the reason a 12-hour shift suggests 12. */
   pattern_code: string | null
+  pattern_name_ar?: string | null
   /**
    * Where the walk found the day: `override` = `transition_day_override` (read FIRST),
    * `segment` = the covering assignment's pattern day, `none` = no segment covered the
@@ -764,6 +766,7 @@ export type MismatchRow = {
   department_name_ar: string | null
   period: string
   pattern_code: string | null
+  pattern_name_ar?: string | null
   pattern_label_ar: string | null
   /** Phase 2's `RosterHours` — what the PATTERN demanded, PH-inclusive, no absence concession. */
   roster_hours: string
@@ -912,6 +915,7 @@ export type RosterVsActualRow = {
   department_name_ar: string | null
   attendance_type: AttendanceType
   pattern_code: string | null
+  pattern_name_ar?: string | null
   /** Dense, one per day of the month, index 0 = day 1 — the same guarantee T-1's cells carry. */
   days: readonly RosterVsActualDay[]
   totals: {

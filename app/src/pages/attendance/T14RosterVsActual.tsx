@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { GitCompare, AlertTriangle, Building2, UserCheck, Search } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Segmented } from '../../ui/Tabs'
@@ -17,6 +17,7 @@ import {
 import { useRosterVsActual } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
 import { usePersons } from '../../api/identity'
+import { usePatternNames } from '../../api/name-resolvers'
 import { SEED_PERIOD } from '@tajwal/seed-data'
 import { cn } from '../../lib/utils'
 import { dayOfWeekAr } from '../../lib/format'
@@ -111,7 +112,8 @@ function DayCells({ row, line }: { row: RosterVsActualRow; line: 'roster' | 'act
 }
 
 /** One contract block: the «الروستر» and «الفعلي» facing rows plus the thin «الانحراف» row. */
-function ContractBlock({ row }: { row: RosterVsActualRow }) {
+function ContractBlock({ row, period, patternNameByCode }: { row: RosterVsActualRow; period: string; patternNameByCode: ReadonlyMap<string, string> }) {
+  const patternName = row.pattern_name_ar ?? (row.pattern_code ? patternNameByCode.get(row.pattern_code) : undefined)
   return (
     <div className="flex border-b-2 border-slate-300 bg-white">
       <div className="shrink-0 flex border-l border-slate-200">
@@ -133,12 +135,12 @@ function ContractBlock({ row }: { row: RosterVsActualRow }) {
       </div>
       <div className="sticky right-0 z-10 shrink-0 bg-white border-r border-slate-200 px-2 py-1 flex flex-col justify-center gap-0.5 overflow-hidden" style={{ width: NAME_W }}>
         <div className="flex items-center gap-1.5 min-w-0">
-          <Code className="text-[10px] text-slate-500 shrink-0">{row.job_no}</Code>
           <span className="text-[11px] font-bold text-slate-800 truncate">{row.name_ar}</span>
+          <Code className="text-[10px] text-slate-500 shrink-0">{row.job_no}</Code>
         </div>
         <div className="text-[9px] text-slate-400 truncate">
-          <Code>{row.employment_contract_id}</Code>
-          {row.pattern_code && <> · <Code>{row.pattern_code}</Code></>}
+          <span>{row.department_name_ar ?? '—'} · {period}</span>
+          {row.pattern_code && <> · <span>{patternName ?? '—'}</span> <Code>{row.pattern_code}</Code></>}
         </div>
         <div className="flex items-center gap-2 text-[9px] text-slate-500">
           <Badge tone="slate">{row.attendance_type}</Badge>
@@ -170,6 +172,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     deviationsOnly,
   })
   const data = comparisonQuery.data ?? null
+  const patternCodes = useMemo(
+    () => Array.from(new Set((data?.rows ?? []).flatMap((row) => row.pattern_code && !row.pattern_name_ar ? [row.pattern_code] : []))),
+    [data?.rows],
+  )
+  const patternNames = usePatternNames(patternCodes)
 
   const departmentName =
     (departmentsQuery.data?.rows ?? []).find((d) => d.id === departmentId)?.name_ar
@@ -242,7 +249,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <ControlSelect value={personId ?? ''} onChange={(e) => setPersonId(e.target.value || undefined)}>
                   <option value="">اختر الموظف</option>
                   {(personsQuery.data?.rows ?? []).map((p) => (
-                    <option key={p.id} value={p.id}>{p.master_job_number ?? '—'} — {p.name_ar}</option>
+                    <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number ?? '—'}</option>
                   ))}
                 </ControlSelect>
               </Control>
@@ -315,7 +322,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </div>
 
                 {/* one block per contract */}
-                {data.rows.map((row) => <ContractBlock key={row.employment_contract_id} row={row} />)}
+              {data.rows.map((row) => <ContractBlock key={row.employment_contract_id} row={row} period={period} patternNameByCode={patternNames.byId} />)}
 
                 {/* footer — the payload's own column totals + grand totals (INV-9) */}
                 <div className="flex border-t-2 border-slate-300 bg-slate-100">

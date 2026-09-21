@@ -218,7 +218,7 @@ const supervisorSami: UserRow = {
   // A data scope answers WHICH ROWS, and it is dated exactly like a role grant: the
   // supervisor who covers a second site for one month gets an end date, not a promise
   // that somebody will remember to take it back.
-  scopes: [{ scope_kind: 'site', scope_ref: 'CEM', valid_from: '2026-01-01', valid_to: null, withdrawn_at: null }],
+  scopes: [{ scope_kind: 'site', scope_ref: 'CEM', scope_label: 'سمنترا', valid_from: '2026-01-01', valid_to: null, withdrawn_at: null }],
 }
 
 const clerkHeba: UserRow = {
@@ -886,15 +886,15 @@ describe('a role grant is a period, not a tick', () => {
     openGrants('سامي العبادي')
 
     // `data_scope` is `(scope_kind, scope_ref)` and it is what the repository layer
-    // applies as a mandatory predicate (spec §2.8). «الصيانة الميكانيكية» is not a
-    // scope; `site = CEM` is. The distinction matters the moment somebody has to check
-    // whether a supervisor can see a second site.
+    // applies as a mandatory predicate (spec §2.8). The server projects the site name
+    // beside the reference, so the table can name the site without exposing its id.
     await waitFor(() =>
       expect(
-        screen.getAllByText(/CEM/).length,
+        screen.getAllByText(/سمنترا/).length,
         'the scope is being described in prose instead of naming the row it is over',
       ).toBeGreaterThan(0),
     )
+    expect(screen.queryByText('CEM'), 'the scope id leaked into the human surface').toBeNull()
   })
 })
 

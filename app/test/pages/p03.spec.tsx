@@ -346,16 +346,14 @@ describe('P-3 filters by the closed DIFF_REASONS vocabulary', () => {
 // ── the override row names its evidence (spec §2.17, diff.ts:22-27) ─────────
 
 describe('P-3 shows an override row\'s reason_ref.override_id', () => {
-  it('renders the override id the diff row points at', async () => {
+  it('renders a human technical reference for the override row', async () => {
     serveP3()
     mount()
     await awaitDiff()
 
     await waitFor(() =>
-      expect(
-        screen.getAllByText(OVERRIDE_ID).length,
-        'the override row does not name the override it came from — the diff row\'s reason_ref.override_id is dropped',
-      ).toBeGreaterThan(0),
+      expect(screen.getAllByText('مرجع فني — تجاوز').length, 'the override row has no human technical reference').toBeGreaterThan(0),
     )
+    expect(screen.queryByText(OVERRIDE_ID)).toBeNull()
   })
 })

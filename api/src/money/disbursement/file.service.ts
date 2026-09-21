@@ -16,12 +16,12 @@ import { type Tx } from '../../platform/db/tx.js'
 import type { PaymentFileService } from './index.js'
 import {
   ensureActor,
-  loadScopedRow,
+  FILE_READ_COLUMNS,
+  INSTRUCTION_READ_COLUMNS,
   mapFileRow,
   mapInstructionRow,
   run,
   scopeFor,
-  scopedById,
   type DisbursementWriteContext,
 } from './support.js'
 
@@ -119,7 +119,7 @@ export function createPaymentFileService(): PaymentFileService {
         })
 
         await ensureActor(tx, ctx.actorId, ctx.realm)
-        const { rows } = await tx.query(
+        await tx.query(
           `INSERT INTO payment_file
              (id, legal_entity_id, channel, scope_ref, generated_by, storage_key,
               instruction_count, total, status, sha256)
@@ -138,7 +138,8 @@ export function createPaymentFileService(): PaymentFileService {
             stored.sha256,
           ],
         )
-        const file = mapFileRow(rows[0] as Record<string, unknown>)
+        const fileRow = await lockFile(tx, id, scope)
+        const file = mapFileRow(fileRow)
 
         if (instructions.length > 0) {
           await tx.query(
@@ -168,9 +169,15 @@ export function createPaymentFileService(): PaymentFileService {
       })
     },
 
-    async export(fileId, ctx): Promise<{ storageKey: string; sha256: string }> {
-      const row = await loadScopedRow('payment_file', fileId, ctx)
-      return { storageKey: String(row['storage_key']), sha256: String(row['sha256']) }
+    async export(fileId, ctx): Promise<{ storageKey: string; sha256: string; originalFilename: string | null }> {
+      const row = await run(async (tx) => lockFile(tx, fileId, ctx))
+      return {
+        storageKey: String(row['storage_key']),
+        sha256: String(row['sha256']),
+        originalFilename: row['original_filename'] === null || row['original_filename'] === undefined
+          ? null
+          : String(row['original_filename']),
+      }
     },
 
     async transmit(fileId, ctx): Promise<PaymentFileResponse> {
@@ -186,12 +193,12 @@ export function createPaymentFileService(): PaymentFileService {
             details: { status: file['status'] },
           })
         }
-        const { rows } = await tx.query(
-          `UPDATE payment_file SET status = 'transmitted', transmitted_at = now()
+        await tx.query(
+         `UPDATE payment_file SET status = 'transmitted', transmitted_at = now()
             WHERE id = $1 RETURNING *`,
           [fileId],
         )
-        const updated = mapFileRow(rows[0] as Record<string, unknown>)
+        const updated = mapFileRow(await lockFile(tx, fileId, scopeFor(writeCtx)))
         await auditFile(writeCtx, 'update', updated)
         return { file: updated }
       })
@@ -212,14 +219,14 @@ export function createPaymentFileService(): PaymentFileService {
           })
         }
         await ensureActor(tx, ctx.actorId, ctx.realm)
-        const { rows: fileRows } = await tx.query(
-          `UPDATE payment_file
+        await tx.query(
+         `UPDATE payment_file
               SET status = 'recalled', recalled_at = now(), recalled_by = $2,
                   recall_reason_code_id = $3
             WHERE id = $1 RETURNING *`,
           [fileId, ctx.actorId, input.reason_code_id],
         )
-        const recalled = mapFileRow(fileRows[0] as Record<string, unknown>)
+        const recalled = mapFileRow(await lockFile(tx, fileId, scope))
 
         const instructions = await fileInstructions(tx, fileId, scope)
         for (const row of instructions) {
@@ -256,12 +263,12 @@ async function normalInstructions(
 ): Promise<Record<string, unknown>[]> {
   const query = scoped(
     {
-      text: `SELECT * FROM payment_instruction
-              WHERE status = 'normal' AND channel = $1 AND payment_file_id IS NULL`,
+      text: `SELECT pi.* FROM payment_instruction pi
+              WHERE pi.status = 'normal' AND pi.channel = $1 AND pi.payment_file_id IS NULL`,
       values: [channel],
     },
     scope,
-    { legal_entity: 'legal_entity_id' },
+    { legal_entity: 'pi.legal_entity_id' },
   )
   const { rows } = await tx.query(query.text, query.values)
   return rows as Record<string, unknown>[]
@@ -274,11 +281,17 @@ async function fileInstructions(
 ): Promise<Record<string, unknown>[]> {
   const query = scoped(
     {
-      text: `SELECT * FROM payment_instruction WHERE payment_file_id = $1`,
+      text: `SELECT ${INSTRUCTION_READ_COLUMNS}
+                   FROM payment_instruction pi
+                   JOIN settlement s ON s.id = pi.settlement_id
+                   JOIN person p ON p.id = pi.person_id
+                   LEFT JOIN user_account held ON held.id = pi.held_by
+                   LEFT JOIN user_account released ON released.id = pi.released_by
+                  WHERE pi.payment_file_id = $1`,
       values: [fileId],
     },
     scope,
-    { legal_entity: 'legal_entity_id' },
+    { legal_entity: 'pi.legal_entity_id' },
   )
   const { rows } = await tx.query(query.text, query.values)
   return rows as Record<string, unknown>[]
@@ -289,8 +302,20 @@ async function lockFile(
   fileId: string,
   scope: ReturnType<typeof scopeFor>,
 ): Promise<Record<string, unknown>> {
-  const query = scopedById('payment_file', fileId, scope)
-  const { rows } = await tx.query(`${query.text} FOR UPDATE`, query.values)
+  const query = scoped(
+    {
+      text: `SELECT ${FILE_READ_COLUMNS}
+               FROM payment_file pf
+               LEFT JOIN stored_object so ON so.key = pf.storage_key
+               LEFT JOIN user_account generated ON generated.id = pf.generated_by
+               LEFT JOIN user_account recalled ON recalled.id = pf.recalled_by
+              WHERE pf.id = $1`,
+      values: [fileId],
+    },
+    scope,
+    { legal_entity: 'pf.legal_entity_id' },
+  )
+  const { rows } = await tx.query(`${query.text} FOR UPDATE OF pf`, query.values)
   const row = rows[0]
   if (!row) throw new Error(`payment file ${fileId} does not exist`)
   return row as Record<string, unknown>

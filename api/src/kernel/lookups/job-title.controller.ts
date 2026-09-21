@@ -98,6 +98,27 @@ export class JobTitleController {
     )
   }
 
+  /**
+   * The way back from `archive`, under the SAME permission — the authority that may
+   * archive a title may restore it (the rule A-13's `reactivate` states for accounts).
+   * Clears `archived_at`; the audit trail records an `activate`.
+   */
+  @RequirePermission('lookups.job_title.update')
+  @Post(':id/unarchive')
+  async unarchive(
+    @Param('id') id: string,
+    @Body(zodBody(archiveLookupSchema)) body: ArchiveLookupInput,
+    @Req() request: HttpRequest,
+  ): Promise<JobTitleRow> {
+    return await notFoundOn404(() =>
+      createJobTitleService().unarchive(
+        id,
+        body,
+        writeContextFrom(request, body.reason ?? undefined),
+      ),
+    )
+  }
+
   @RequirePermission('lookups.job_title.read')
   @Get(':id/grades')
   async grades(
@@ -122,6 +143,48 @@ export class JobTitleController {
   ): Promise<GradeRow> {
     return await notFoundOn404(() =>
       createJobTitleService().createGrade(id, body, writeContextFrom(request)),
+    )
+  }
+
+  /**
+   * A grade is archived under ITS title: the path names both, and a grade id that lives
+   * under another title is a 404 (`assertGradeUnderTitle`), never a write to a row the
+   * route did not name. Same permission as the title's own archive — a grade is the
+   * title's child row, not a catalogue of its own.
+   */
+  @RequirePermission('lookups.job_title.update')
+  @Post(':id/grades/:gradeId/archive')
+  async archiveGrade(
+    @Param('id') id: string,
+    @Param('gradeId') gradeId: string,
+    @Body(zodBody(archiveLookupSchema)) body: ArchiveLookupInput,
+    @Req() request: HttpRequest,
+  ): Promise<GradeRow> {
+    return await notFoundOn404(() =>
+      createJobTitleService().archiveGrade(
+        id,
+        gradeId,
+        body,
+        writeContextFrom(request, body.reason ?? undefined),
+      ),
+    )
+  }
+
+  @RequirePermission('lookups.job_title.update')
+  @Post(':id/grades/:gradeId/unarchive')
+  async unarchiveGrade(
+    @Param('id') id: string,
+    @Param('gradeId') gradeId: string,
+    @Body(zodBody(archiveLookupSchema)) body: ArchiveLookupInput,
+    @Req() request: HttpRequest,
+  ): Promise<GradeRow> {
+    return await notFoundOn404(() =>
+      createJobTitleService().unarchiveGrade(
+        id,
+        gradeId,
+        body,
+        writeContextFrom(request, body.reason ?? undefined),
+      ),
     )
   }
 

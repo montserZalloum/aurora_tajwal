@@ -70,6 +70,10 @@ const P6 = screenDef('P-6')
 const ADVANCE_ID = '01ADV00000000000000000001'
 const PERSON_ID = '01PERSON0000000000000042'
 const PERSON_NAME = 'أحمد الرياحي'
+const RECON_PERSON_A = 'سليم المطابقة'
+const RECON_PERSON_B = 'ليان المطابقة'
+const RECON_PERSON_A_ID = '01PERSON0000000000000901'
+const RECON_PERSON_B_ID = '01PERSON0000000000000902'
 const WINDOW_ID = '01ADVWINDOW00000000000001'
 const CYCLE_ID = '01CYCLE000000000000000001'
 
@@ -222,6 +226,26 @@ function serveList(rows: AdvanceRow[] = [advance()]) {
           id: PERSON_ID,
           master_job_number: '1021',
           name_ar: PERSON_NAME,
+          status: 'active',
+          sites: ['JPMC'],
+          attendance_types: ['شهري'],
+          tags: [],
+          merged: false,
+        },
+        {
+          id: RECON_PERSON_A_ID,
+          master_job_number: '2201',
+          name_ar: RECON_PERSON_A,
+          status: 'active',
+          sites: ['JPMC'],
+          attendance_types: ['شهري'],
+          tags: [],
+          merged: false,
+        },
+        {
+          id: RECON_PERSON_B_ID,
+          master_job_number: '2202',
+          name_ar: RECON_PERSON_B,
           status: 'active',
           sites: ['JPMC'],
           attendance_types: ['شهري'],
@@ -498,9 +522,11 @@ describe('the instalments and the reconciliation come from the served payloads (
     await waitFor(() => expect(screen.getAllByText('6,470.0000').length, 'the served 6,470.0000 gap is absent').toBeGreaterThan(0))
     expect(screen.queryAllByText('6,470.000').length, 'the local 3-dp constant is still rendered').toBe(0)
     // The unmatched rows are listed by row, keyed on the served person ids / vouchers.
-    for (const value of ['VCH-19903', '01PERSON0000000000000901', '01PERSON0000000000000902', '-220.0000']) {
+    for (const value of ['VCH-19903', RECON_PERSON_A, RECON_PERSON_B, '-220.0000']) {
       await waitFor(() => expect(document.body.textContent ?? '', `reconciliation row value ${value} is absent`).toContain(value))
     }
+    expect(document.body.textContent).not.toContain(RECON_PERSON_A_ID)
+    expect(document.body.textContent).not.toContain(RECON_PERSON_B_ID)
     // INV-9: the card states the served row count.
     expect(document.body.textContent ?? '', 'the card does not state its served total_row_count').toMatch(/2\b/)
   })

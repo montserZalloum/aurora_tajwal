@@ -63,6 +63,11 @@ const NOT_PERMISSIONS = new Set<string>([
   'coverage.uncovered.seconds',
   'coverage.remaining.seconds',
   'coverage.threshold.seconds',
+  // A-13 (21 Sep 2026). The reason-required error's action label for `POST
+  // /users/:id/reactivate` (`IAM_SENSITIVE_ACTIONS` in contracts/iam.ts). The endpoint
+  // itself is guarded by `iam.users.deactivate` — the authority that may archive an
+  // account may restore it — which the matrix decides.
+  'iam.users.reactivate',
 ])
 
 /**

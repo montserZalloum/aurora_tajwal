@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   FileCheck2, Plus, Save, AlertTriangle, Paperclip, User, Users, Building2,
   PackageOpen, FileSignature, CheckCircle2, ShieldAlert, XCircle,
@@ -9,6 +9,7 @@ import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
+import { Name } from '../../ui/Name'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Input, Select, Textarea } from '../../ui/Field'
@@ -31,6 +32,7 @@ import {
 } from '../../api/authorisations'
 import { useReasonCodes } from '../../api/identity'
 import { usePage } from '../../api/query-plumbing'
+import { useDepartmentNames, usePersonNames, useUserNames, useWorkPackageNames } from '../../api/name-resolvers'
 
 /**
  * A-17 «تفويضات العمل الإضافي» — the mouse half of INV-21 (FR-ATT-6, PRD §5.3.8,
@@ -81,7 +83,11 @@ const UNAUTH_REASON_AR: Record<OtUnauthorisedReason, string> = {
 const PERIOD = `${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')}`
 
 const DEPT_OPTIONS = SITES.flatMap((s) => s.departments.map((d) => ({ site: s.id, dept: d, label: `${d} — ${s.name}` })))
-const CONTRACT_OPTIONS = EMPLOYEES.flatMap((e) => e.contracts.map((c) => ({ id: c.id, site: c.siteId, label: `${c.id} — ${e.name} — ${e.jobTitle}` }))).slice(0, 80)
+const CONTRACT_OPTIONS = EMPLOYEES.flatMap((e) => e.contracts.map((c) => ({
+  id: c.id,
+  site: c.siteId,
+  label: `${e.name} — ${e.jobTitle} · ${siteById(c.siteId)?.name ?? '—'}`,
+}))).slice(0, 80)
 
 const firstEmpOfSite = (siteId: string) => EMPLOYEES.find((e) => e.siteId === siteId)?.jobNo ?? ''
 const firstDeptOfSite = (siteId: string) => DEPT_OPTIONS.find((o) => o.site === siteId)?.label ?? ''
@@ -149,7 +155,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const createAuthorization = useCreateAuthorization()
   const revokeAuthorization = useRevokeAuthorization()
 
-  const rows = [...(authsQuery.data?.rows ?? [])]
+  const rows = useMemo(() => [...(authsQuery.data?.rows ?? [])], [authsQuery.data])
+  const revokeTarget = rows.find((row) => row.id === revokeId)
   const authTotals = authsQuery.data?.totals
   const outstanding = [...(unauthorisedQuery.data?.rows ?? [])]
   const outstandingTotals = unauthorisedQuery.data?.totals
@@ -159,8 +166,53 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // if needed) before any payload is built, so an empty reason_code_id can
   // never leave this screen.
   const effectiveReasonCodeId = draft.reasonCodeId || reasonCodes[0]?.id || ''
+  const personScopeIds = useMemo(
+    () => Array.from(new Set(rows
+      .filter((row) => row.scope_kind === 'person_day' || row.scope_kind === 'person_period')
+      .map((row) => row.scope_ref))),
+    [rows],
+  )
+  const departmentScopeIds = useMemo(
+    () => Array.from(new Set(rows.filter((row) => row.scope_kind === 'department_period').map((row) => row.scope_ref))),
+    [rows],
+  )
+  const workPackageScopeIds = useMemo(
+    () => Array.from(new Set(rows.filter((row) => row.scope_kind === 'work_package').map((row) => row.scope_ref))),
+    [rows],
+  )
+  const authoriserIds = useMemo(() => Array.from(new Set(rows.map((row) => row.authorised_by))), [rows])
+  const personNames = usePersonNames(personScopeIds)
+  const departmentNames = useDepartmentNames(departmentScopeIds)
+  const workPackageNames = useWorkPackageNames(workPackageScopeIds)
+  const userNames = useUserNames(authoriserIds)
 
   const { message: toast, flash } = useFlash()
+
+  function scopeText(row: Pick<OvertimeAuthorizationRow, 'scope_kind' | 'scope_ref'>): string {
+    if (row.scope_kind === 'person_day' || row.scope_kind === 'person_period') {
+      return personNames.byId.get(row.scope_ref) ?? '—'
+    }
+    if (row.scope_kind === 'department_period') return departmentNames.byId.get(row.scope_ref) ?? '—'
+    if (row.scope_kind === 'work_package') return workPackageNames.byId.get(row.scope_ref) ?? '—'
+    return 'عقد'
+  }
+
+  function scopeLabel(row: Pick<OvertimeAuthorizationRow, 'scope_kind' | 'scope_ref'>): React.ReactNode {
+    if (row.scope_kind === 'person_day' || row.scope_kind === 'person_period') {
+      return <Name byId={personNames.byId} id={row.scope_ref} isPending={personNames.isPending} />
+    }
+    if (row.scope_kind === 'department_period') {
+      return <Name byId={departmentNames.byId} id={row.scope_ref} isPending={departmentNames.isPending} />
+    }
+    if (row.scope_kind === 'work_package') {
+      return <Name byId={workPackageNames.byId} id={row.scope_ref} isPending={workPackageNames.isPending} />
+    }
+    return <span>عقد <Code>معرّف العقد: {row.scope_ref}</Code></span>
+  }
+
+  function authorizationSummary(row: Pick<OvertimeAuthorizationRow, 'scope_kind' | 'scope_ref' | 'from_date'>): string {
+    return SCOPE_AR[row.scope_kind] + ' · ' + scopeText(row) + ' · ' + fmtDate(row.from_date)
+  }
 
   function scopeRefFor(d: Draft): string {
     if (d.scope === 'person_day' || d.scope === 'person_period') return d.targetJobNo
@@ -220,7 +272,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           setModalOpen(false)
           setDraft(EMPTY_DRAFT)
           setFile(null)
-          flash(`حُفظ التفويض ${created.id}`)
+          flash('حُفظ التفويض — ' + authorizationSummary(created))
         },
         onError: (error) => setNotice(refusalOf(error)),
       },
@@ -250,7 +302,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const authCols: Col<OvertimeAuthorizationRow>[] = [
-    { key: 'id', header: 'المرجع', width: '90px', render: (a) => <Code>{a.id}</Code> },
+    {
+      key: 'summary',
+      header: 'المرجع',
+      width: '190px',
+      render: (a) => (
+        <div>
+          <div className="font-bold text-slate-800">{SCOPE_AR[a.scope_kind]} · {scopeLabel(a)}</div>
+          <Code className="text-[10px] text-slate-400">معرّف التفويض: {a.id}</Code>
+        </div>
+      ),
+    },
     {
       key: 'scope', header: 'النطاق', render: (a) => {
         const Icon = SCOPE_ICON[a.scope_kind]
@@ -260,8 +322,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'target', header: 'الهدف', render: (a) => (
         <div>
-          <div className="font-bold text-slate-800 truncate max-w-[220px]"><Code>{a.scope_ref}</Code></div>
-          <div className="text-[10px] text-slate-400"><Code>{a.department_id}</Code></div>
+          <div className="font-bold text-slate-800 truncate max-w-[220px]">{scopeLabel(a)}</div>
+          <div className="text-[10px] text-slate-400"><Name byId={departmentNames.byId} id={a.department_id} isPending={departmentNames.isPending} /></div>
         </div>
       ),
     },
@@ -281,7 +343,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ),
     },
     { key: 'reason', header: 'السبب', render: (a) => <span className="text-[11px] text-slate-600 truncate block max-w-[160px]">{a.reason_code_name_ar}</span> },
-    { key: 'authoriser', header: 'المفوِّض', render: (a) => <Code>{a.authorised_by}</Code> },
+    {
+      key: 'authoriser',
+      header: 'المفوِّض',
+      render: (a) => a.authorised_by_display_name ?? <Name byId={userNames.byId} id={a.authorised_by} isPending={userNames.isPending} />,
+    },
     {
       key: 'status', header: 'الحالة', render: (a) => <Badge tone={STATUS_TONE[a.status]}>{STATUS_AR[a.status]}</Badge>,
     },
@@ -295,7 +361,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   ]
 
   const outCols: Col<UnauthorisedOvertimeRow>[] = [
-    { key: 'person', header: 'الموظف', render: (r) => <div><div className="font-bold text-slate-800">{r.person_name_ar}</div><div className="text-[10px] text-slate-400"><Code>{r.person_id}</Code></div></div> },
+    { key: 'person', header: 'الموظف', render: (r) => <div className="font-bold text-slate-800">{r.person_name_ar}</div> },
     { key: 'dept', header: 'القسم', render: (r) => <span className="text-[11px]">{r.department_name_ar ?? '—'}</span> },
     { key: 'site', header: 'الموقع', render: (r) => siteById(r.site_id).name },
     { key: 'date', header: 'التاريخ', render: (r) => <span className="num text-[10px]">{fmtDate(r.entry_date)}</span> },
@@ -459,7 +525,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {(draft.scope === 'person_day' || draft.scope === 'person_period') && (
             <Field label="الموظف المفوَّض عليه" required>
               <Select value={draft.targetJobNo} onChange={(e) => setDraft((d) => ({ ...d, targetJobNo: e.target.value }))}>
-                {EMPLOYEES.filter((e) => e.siteId === draft.siteId).map((e) => <option key={e.jobNo} value={e.jobNo}>{e.jobNo} — {e.name}</option>)}
+                {EMPLOYEES.filter((e) => e.siteId === draft.siteId).map((e) => <option key={e.jobNo} value={e.jobNo}>{e.name} — {e.jobNo}</option>)}
               </Select>
             </Field>
           )}
@@ -473,14 +539,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {draft.scope === 'work_package' && (
             <Field label="حزمة العمل" required>
               <Select value={draft.targetPkg} onChange={(e) => setDraft((d) => ({ ...d, targetPkg: e.target.value }))}>
-                {WORK_PACKAGES.map((p) => <option key={p.id} value={p.id}>{p.id} — {p.title}</option>)}
+                {WORK_PACKAGES.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
               </Select>
             </Field>
           )}
           {draft.scope !== 'person_day' && draft.scope !== 'person_period' && (
             <Field label="المفوَّض عليه (الموظف)" required hint="الشخص الذي تُحسب له الساعات">
               <Select value={draft.targetJobNo} onChange={(e) => setDraft((d) => ({ ...d, targetJobNo: e.target.value }))}>
-                {EMPLOYEES.filter((e) => e.siteId === draft.siteId).map((e) => <option key={e.jobNo} value={e.jobNo}>{e.jobNo} — {e.name}</option>)}
+              {EMPLOYEES.filter((e) => e.siteId === draft.siteId).map((e) => <option key={e.jobNo} value={e.jobNo}>{e.name} — {e.jobNo}</option>)}
               </Select>
             </Field>
           )}
@@ -530,7 +596,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={revokeId !== null}
         onClose={() => setRevokeId(null)}
-        title={revokeId ? `إلغاء التفويض ${revokeId}` : 'إلغاء التفويض'}
+        title={revokeTarget ? `إلغاء التفويض — ${authorizationSummary(revokeTarget)}` : 'إلغاء التفويض'}
         icon={<XCircle className="w-4 h-4" />}
         refId="INV-10"
         footer={

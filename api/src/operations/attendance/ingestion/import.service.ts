@@ -44,6 +44,7 @@ import { createAlertsService, createAttributionService, createPayableService } f
 import { importWorkerLimit, runImportGroups } from './import-work.js'
 import { scopedByLegalEntity } from './import-support.js'
 import { parseCsvUpload } from './csv-upload.parser.js'
+import { queueItemSubject } from '../queues/subject-label.js'
 import { parseBioTimeText, type ParsedFile } from './biotime-export.parser.js'
 import { parseFiloXlsFile } from './filo-xls.parser.js'
 import { isOoxmlWorkbook, parseBioTimeWorkbook } from './biotime-export-xlsx.reader.js'
@@ -226,7 +227,12 @@ type ImportBatchDbRow = {
 }
 
 function mapBatchRow(row: ImportBatchDbRow): ImportBatchRow {
-  return { ...row }
+  const sourceFileName = row.source_file_name?.trim()
+  const importedDate = toBusinessDate(new Date(row.imported_at))
+  const label =
+    sourceFileName ||
+    (row.device_id ? `استيراد الجهاز في ${importedDate}` : `دفعة استيراد في ${importedDate}`)
+  return { ...row, label }
 }
 
 const BATCH_COLUMNS = `id, legal_entity_id, source_kind, source_file_key, source_file_name,
@@ -1596,6 +1602,12 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     const { rows } = await pool.query<
       PunchEventRow & {
         review_item_id: string | null
+        review_subject_ref: Record<string, unknown> | null
+        review_period: string | null
+        review_entry_date_label: string | null
+        review_person_name_ar: string | null
+        review_job_no: string | null
+        review_department_name_ar: string | null
         sighting_id: string | null
         candidate_person_ids: string[] | null
       }
@@ -1606,7 +1618,18 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
               pe.person_id, pe.resolution_status, pe.resolution_reason, pe.foreign_evidence,
               pe.entry_date_provisional::text AS entry_date_provisional, pe.cleaning_state,
               pe.created_at::text AS created_at,
-              rq.id AS review_item_id, ubs.id AS sighting_id, cand.candidate_person_ids
+              rq.id AS review_item_id,
+              rq.subject_ref AS review_subject_ref,
+              rq.period AS review_period,
+              CASE
+                WHEN COALESCE(rq.subject_ref->>'entry_date', rq.subject_ref->>'date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
+                THEN to_char(COALESCE(rq.subject_ref->>'entry_date', rq.subject_ref->>'date')::date, 'DD/MM/YYYY')
+                ELSE NULL
+              END AS review_entry_date_label,
+              review_person.name_ar AS review_person_name_ar,
+              review_person.master_job_number AS review_job_no,
+              review_department.name_ar AS review_department_name_ar,
+              ubs.id AS sighting_id, cand.candidate_person_ids
          FROM punch_event pe
          -- MEDIUM (5 reviewers): joined on the SUBJECT KEY alone, review_queue_item_one_
          -- open_per_subject (0302:133-135) is a PARTIAL unique index (WHERE status <>
@@ -1631,6 +1654,8 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
          -- dev must be introduced BEFORE the LATERAL below — a LATERAL subquery may only
          -- reference FROM-clause entries that already precede it, left to right.
          LEFT JOIN device dev ON dev.serial = pe.device_serial
+         LEFT JOIN person review_person ON review_person.id = rq.person_id
+         LEFT JOIN department review_department ON review_department.id = rq.department_id
          -- MUST-FIX: candidate_person_ids — punch.ts:637-641, "naming them is the whole
          -- difference between a queue item somebody can clear and one they can only stare
          -- at". Replayed here rather than persisted, because PgIdentityResolver (kernel/
@@ -1669,8 +1694,35 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
       [batchId],
     )
     return rows.map((row) => {
-      const { review_item_id, sighting_id, candidate_person_ids, ...punch } = row
-      return { punch, review_item_id, sighting_id, candidate_person_ids: candidate_person_ids ?? [] }
+      const {
+        review_item_id,
+        review_subject_ref,
+        review_period,
+        review_entry_date_label,
+        review_person_name_ar,
+        review_job_no,
+        review_department_name_ar,
+        sighting_id,
+        candidate_person_ids,
+        ...punch
+      } = row
+      const review_item_subject = review_item_id
+        ? queueItemSubject({
+            subject_ref: review_subject_ref,
+            period: review_period,
+            entry_date_label: review_entry_date_label,
+            person_name_ar: review_person_name_ar,
+            job_no: review_job_no,
+            department_name_ar: review_department_name_ar,
+          })
+        : null
+      return {
+        punch,
+        review_item_id,
+        review_item_subject,
+        sighting_id,
+        candidate_person_ids: candidate_person_ids ?? [],
+      }
     })
   }
 

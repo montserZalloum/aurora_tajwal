@@ -675,10 +675,15 @@ export type EmploymentContractRow = {
   id: string
   legal_entity_id: string
   person_id: string
+  /** Joined display fields for operator-facing contract rows; the ids remain for writes and lookup keys. */
+  person_name_ar?: string | null
   site_id: string
+  site_name_ar?: string | null
   department_id: string | null
+  department_name_ar?: string | null
   work_package_id: string | null
   job_title_id: string
+  job_title_ar?: string | null
   grade_id: string | null
   contract_type_id: string | null
   attendance_type: AttendanceType

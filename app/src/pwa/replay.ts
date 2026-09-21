@@ -1,5 +1,6 @@
 import type { SyncOutboxReplayResponse, SyncResult } from '@tajwal/contracts'
 import { api, ApiError } from '../api/client'
+import { messageOf } from '../lib/api-errors'
 import { getDevice } from './device'
 import {
   applyReceipts,
@@ -54,12 +55,12 @@ export type ReplayOutcome = {
   error: string | null
 }
 
-/** One line for `last_error` / the attempt row — the server's own `code` leads when there is
- *  one, because T-11 renders it beside the command and «PermissionDenied» is actionable in a
- *  way «network unreachable» is not. */
+/** One line for `last_error` / the attempt row — the Arabic refusal leads so the operator can
+ * understand the failed action before its technical code. */
 function describeFailure(error: unknown): string {
   if (error instanceof ApiError) {
-    return `${error.code}: ${error.messageEn || error.messageAr || `status ${error.status}`}`
+    const message = messageOf(error) || `status ${error.status}`
+    return message
   }
   if (error instanceof Error) return error.message
   return String(error)

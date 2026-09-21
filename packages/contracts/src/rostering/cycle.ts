@@ -36,6 +36,11 @@ export type ListCyclesQuery = z.infer<typeof listCyclesQuerySchema>
 /** FR-ROS-6b. What happens on the day a roster turns over; all three write an override row. */
 export const TRANSITION_DAY_RULES = ['double_shift', 'enforced_rest', 'split_at_handover'] as const
 export type TransitionDayRule = (typeof TRANSITION_DAY_RULES)[number]
+export const TRANSITION_DAY_RULE_LABEL_AR = {
+  double_shift: 'شفت مزدوج',
+  enforced_rest: 'راحة مفروضة',
+  split_at_handover: 'تقسيم عند التسليم',
+} as const satisfies Record<TransitionDayRule, string>
 
 /**
  * One stretch of a cycle. `shift_type_id: null` is rest — expressed as an explicit null

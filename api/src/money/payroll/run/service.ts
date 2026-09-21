@@ -38,6 +38,36 @@ const PRECEDING_VERSION_KIND: Record<string, string | null> = {
   payment: 'post_audit',
 }
 
+const PAYROLL_RUN_READ_COLUMNS = `
+  r.*,
+  COALESCE(trim(ap.year_month), to_char(c.period_start, 'YYYY-MM')) AS year_month,
+  COALESCE(to_char(c.period_start, 'YYYY-MM-DD'), trim(ap.year_month) || '-01') AS period_start,
+  COALESCE(
+    to_char(c.period_end, 'YYYY-MM-DD'),
+    to_char(c.period_start, 'YYYY-MM-DD'),
+    to_char((trim(ap.year_month) || '-01')::date + INTERVAL '1 month - 1 day', 'YYYY-MM-DD')
+  ) AS period_end,
+  CASE
+    WHEN r.pay_cycle_id IS NULL THEN r.progress_total
+    ELSE (SELECT count(*)::int
+            FROM pay_cycle_participation pp
+           WHERE pp.pay_cycle_id = r.pay_cycle_id
+             AND pp.legal_entity_id = r.legal_entity_id)
+  END AS participant_count,
+  (SELECT count(*)::int
+     FROM payslip p
+    WHERE p.payroll_run_id = r.id
+      AND p.legal_entity_id = r.legal_entity_id) AS payslip_count,
+  ua.display_name AS computed_by_display_name`
+
+const PAYSLIP_READ_COLUMNS = `
+  p.id, p.legal_entity_id, p.payroll_run_id, p.person_id, p.employment_contract_id,
+  p.is_person_primary, p.gross::text AS gross, p.deductions::text AS deductions,
+  p.net::text AS net, p.trace_id, p.status, p.halt_reason, trim(p.period_ref) AS period_ref,
+  person.name_ar AS person_name_ar, person.master_job_number,
+  jt.name_ar AS job_title_ar, site.name_ar AS site_name_ar, department.name_ar AS department_name_ar,
+  ec.effective_from::text AS start_date`
+
 function lastDayOfMonth(yearMonth: string): string {
   const [year, month] = yearMonth.split('-').map(Number)
   return new Date(Date.UTC(year!, month!, 0)).toISOString().slice(0, 10)
@@ -240,7 +270,7 @@ export function createPayrollRunService() {
     async get(ctx: ScopeContext, runId: string): Promise<PayrollRunResponse> {
       const run = await loadRunScoped(ctx, runId)
       const counts = await runCounts(run.id)
-      const halts = parseHalts(run.halt_reasons)
+      const halts = await enrichHalts(ctx, parseHalts(run.halt_reasons))
       return {
         run,
         halts,
@@ -257,23 +287,28 @@ export function createPayrollRunService() {
       if (query.period) {
         values.push(query.period)
         conditions.push(
-          `payroll_run.accounting_period_id IN (SELECT id FROM accounting_period WHERE year_month = $${values.length})`,
+          `r.accounting_period_id IN (SELECT id FROM accounting_period WHERE year_month = $${values.length})`,
         )
       }
       if (query.cycle) {
         values.push(query.cycle)
-        conditions.push(`payroll_run.pay_cycle_id = $${values.length}`)
+        conditions.push(`r.pay_cycle_id = $${values.length}`)
       }
       // `scoped()` APPENDS its predicate to the text, so no ORDER BY may precede it (the
       // P5-T28 finding: `… ORDER BY sequence AND legal_entity_id IN (…)` is a 42804); the
       // outer paged query applies the deterministic sequence/id order.
-      const base = `SELECT payroll_run.* FROM payroll_run ${
-        conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+      const base = `SELECT ${PAYROLL_RUN_READ_COLUMNS}
+                      FROM payroll_run r
+                      LEFT JOIN accounting_period ap ON ap.id = r.accounting_period_id
+                      LEFT JOIN pay_cycle c ON c.id = r.pay_cycle_id
+                      LEFT JOIN user_account ua ON ua.id = r.computed_by
+                     WHERE TRUE${
+        conditions.length > 0 ? ` AND ${conditions.join(' AND ')}` : ''
       }`
       const scopedQuery = scoped(
         { text: base, values },
         ctx,
-        { legal_entity: 'payroll_run.legal_entity_id' },
+        { legal_entity: 'r.legal_entity_id' },
       )
       const result = await pagedList<PayrollRunsResponse['rows'][number], Record<string, never>>(appPool(), {
         select: 'runs.*',
@@ -294,10 +329,24 @@ export function createPayrollRunService() {
     ): Promise<PayrollRunPayslipsResponse> {
       await loadRunScoped(ctx, runId)
       const text = query.halted
-        ? `SELECT * FROM payslip WHERE payroll_run_id = $1 AND status = 'halted'`
-        : `SELECT * FROM payslip WHERE payroll_run_id = $1`
+        ? `SELECT ${PAYSLIP_READ_COLUMNS}
+             FROM payslip p
+             JOIN person ON person.id = p.person_id
+             JOIN employment_contract ec ON ec.id = p.employment_contract_id
+             JOIN job_title jt ON jt.id = ec.job_title_id
+             JOIN site ON site.id = ec.site_id
+             LEFT JOIN department ON department.id = ec.department_id
+            WHERE p.payroll_run_id = $1 AND p.status = 'halted'`
+        : `SELECT ${PAYSLIP_READ_COLUMNS}
+             FROM payslip p
+             JOIN person ON person.id = p.person_id
+             JOIN employment_contract ec ON ec.id = p.employment_contract_id
+             JOIN job_title jt ON jt.id = ec.job_title_id
+             JOIN site ON site.id = ec.site_id
+             LEFT JOIN department ON department.id = ec.department_id
+            WHERE p.payroll_run_id = $1`
       const scopedQuery = scoped({ text, values: [runId] }, ctx, {
-        legal_entity: 'legal_entity_id',
+        legal_entity: 'p.legal_entity_id',
       })
       const result = await pagedList<PayrollRunPayslipsResponse['rows'][number], PayslipListTotals>(
         appPool(),
@@ -357,9 +406,17 @@ function scopeFromWrite(ctx: WriteContext & { legalEntityId?: string }): ScopeCo
 
 async function loadRunScoped(ctx: ScopeContext, runId: string): Promise<PayrollRunRow> {
   const scopedQuery = scoped(
-    { text: `SELECT * FROM payroll_run WHERE id = $1`, values: [runId] },
+    {
+      text: `SELECT ${PAYROLL_RUN_READ_COLUMNS}
+               FROM payroll_run r
+               LEFT JOIN accounting_period ap ON ap.id = r.accounting_period_id
+               LEFT JOIN pay_cycle c ON c.id = r.pay_cycle_id
+               LEFT JOIN user_account ua ON ua.id = r.computed_by
+              WHERE r.id = $1`,
+      values: [runId],
+    },
     ctx,
-    { legal_entity: 'legal_entity_id' },
+    { legal_entity: 'r.legal_entity_id' },
   )
   const { rows } = await appPool().query(scopedQuery.text, scopedQuery.values)
   const row = rows[0]
@@ -434,6 +491,34 @@ function parseHalts(haltReasons: unknown): Array<{
   return halts
 }
 
+async function enrichHalts(
+  ctx: ScopeContext,
+  halts: ReturnType<typeof parseHalts>,
+): Promise<PayrollRunResponse['halts']> {
+  const ids = [...new Set(halts.map((halt) => halt.person_id))]
+  if (ids.length === 0) return []
+  const query = scoped(
+    {
+      text: `SELECT p.id, p.name_ar, p.master_job_number
+               FROM person p
+              WHERE p.id = ANY($1::text[])`,
+      values: [ids],
+    },
+    ctx,
+    { legal_entity: 'p.legal_entity_id' },
+  )
+  const { rows } = await appPool().query<{ id: string; name_ar: string; master_job_number: string | null }>(
+    query.text,
+    query.values,
+  )
+  const names = new Map(rows.map((row) => [row.id, row]))
+  return halts.map((halt) => ({
+    ...halt,
+    person_name_ar: names.get(halt.person_id)?.name_ar ?? null,
+    master_job_number: names.get(halt.person_id)?.master_job_number ?? null,
+  }))
+}
+
 function instant(value: unknown): string | null {
   if (value === null || value === undefined) return null
   if (value instanceof Date) return value.toISOString()
@@ -462,6 +547,16 @@ function mapRunRow(row: Record<string, unknown>): PayrollRunRow {
     computed_by: String(row['computed_by']),
     started_at: instant(row['started_at']) ?? new Date().toISOString(),
     finished_at: instant(row['finished_at']),
+    year_month: (row['year_month'] as string | null) ?? null,
+    period_start: (row['period_start'] as string | null) ?? null,
+    period_end: (row['period_end'] as string | null) ?? null,
+    participant_count: row['participant_count'] === null || row['participant_count'] === undefined
+      ? undefined
+      : Number(row['participant_count']),
+    payslip_count: row['payslip_count'] === null || row['payslip_count'] === undefined
+      ? undefined
+      : Number(row['payslip_count']),
+    computed_by_display_name: (row['computed_by_display_name'] as string | null) ?? null,
   }
 }
 
@@ -481,5 +576,11 @@ function mapPayslipRow(row: Record<string, unknown>): PayrollRunPayslipsResponse
     halt_reason:
       (row['halt_reason'] as PayrollRunPayslipsResponse['rows'][number]['halt_reason']) ?? null,
     period_ref: String(row['period_ref']),
+    person_name_ar: (row['person_name_ar'] as string | null) ?? null,
+    master_job_number: (row['master_job_number'] as string | null) ?? null,
+    job_title_ar: (row['job_title_ar'] as string | null) ?? null,
+    site_name_ar: (row['site_name_ar'] as string | null) ?? null,
+    department_name_ar: (row['department_name_ar'] as string | null) ?? null,
+    start_date: (row['start_date'] as string | null) ?? null,
   }
 }

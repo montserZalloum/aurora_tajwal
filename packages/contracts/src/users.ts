@@ -508,7 +508,11 @@ export type UserRoleRow = z.infer<typeof userRoleRowSchema>
 
 /** A data scope as the users tab reads it back — the PUT's `dataScopeGrantSchema` plus
  *  `withdrawn_at`, which is the server's to say and not the caller's to send. */
-export const dataScopeRowSchema = dataScopeGrantSchema.extend({ withdrawn_at: withdrawnAt })
+export const dataScopeRowSchema = dataScopeGrantSchema.extend({
+  withdrawn_at: withdrawnAt,
+  /** The catalogue name the ref points at, so the directory shows «موقع عبدون» and not a ULID. */
+  scope_label: nameAr.nullable().optional(),
+})
 export type DataScopeRow = z.infer<typeof dataScopeRowSchema>
 
 /**
@@ -619,7 +623,9 @@ export const delegationRowSchema = z.object({
   to_user_id: id,
   to_display_name: displayName,
   scope_ref: id,
+  scope_label: nameAr.nullable().optional(),
   station_id: id.nullable(),
+  station_name_ar: nameAr.nullable().optional(),
   from_date: dateString,
   to_date: dateString,
   reason: reasonText,

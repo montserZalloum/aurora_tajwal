@@ -18,6 +18,7 @@ import type {
   CreatePriceListInput,
   CreateSiteInput,
   DepartmentListTotals,
+  CreateWorkPackageInput,
   DepartmentRow,
   GradeRow,
   JobTitleRow,
@@ -122,7 +123,7 @@ export type PriceListItemsDiff = {
   totals: { added: number; changed: number; removed: number; unchanged: number }
 }
 
-export type ClientListParams = { page?: number; limit?: number; status?: ClientStatus | ''; q?: string }
+export type ClientListParams = { page?: number; limit?: number; status?: ClientStatus | ''; q?: string; includeArchived?: boolean }
 export type WorkPackageListParams = {
   page?: number
   limit?: number
@@ -168,10 +169,12 @@ const KEYS = {
 // ── clients (A-1) ────────────────────────────────────────────────────────────
 
 /**
- * `GET /clients?status=&q=` — the server owns the filter. `q` matches the code and both
- * names and `status` is the API enum, never the Arabic label: a screen that puts «قيد
- * التجديد» on the query string asks for a status no CHECK constraint allows, and the
- * empty answer looks like a fact about the business rather than a mistranslation.
+ * `GET /clients?status=&q=&include_archived=` — the server owns the filter. `q` matches
+ * the code and both names and `status` is the API enum, never the Arabic label: a screen
+ * that puts «قيد التجديد» on the query string asks for a status no CHECK constraint
+ * allows, and the empty answer looks like a fact about the business rather than a
+ * mistranslation. Archived clients are EXCLUDED unless `includeArchived` is set — the
+ * default list is what a picker may still offer; A-1's «إظهار المؤرشفة» is the opt-in.
  */
 export function useClients(
   params?: ClientListParams,
@@ -183,8 +186,9 @@ export function useClients(
     limit: paged ? params?.limit ?? 50 : OPTION_PAGE.limit,
     status: params?.status,
     q: params?.q,
+    includeArchived: params?.includeArchived,
   }
-  const query = qs({ status: request.status, q: request.q }, request)
+  const query = qs({ status: request.status, q: request.q, include_archived: request.includeArchived }, request)
   const result = useQuery(
     {
       queryKey: KEYS.clients(request),
@@ -304,22 +308,35 @@ export function useUpdateClient(): UseMutationResult<
 }
 
 /**
- * `POST /clients/{id}/archive` — INV-10: nothing in this system is deleted. `archived_at`
- * is set and the row stays, because every contract, site, invoice and audit event that
- * ever pointed at this client must keep resolving. No mandatory reason: §5.8 does not
- * list client archival, and `ClientController.archive` says so in a comment.
+ * `POST /clients/{id}/archive` and `/unarchive` — INV-10 cuts both ways: nothing in this
+ * system is deleted. `archived_at` is set and the row stays, because every contract,
+ * site, invoice and audit event that ever pointed at this client must keep resolving;
+ * and a kept row can be brought back. No mandatory reason: §5.8 does not list client
+ * archival, and `ClientController.archive` says so in a comment.
  */
-export function useArchiveClient(): UseMutationResult<ClientRow, ApiError, string> {
+function useClientLifecycle(
+  post: (clientId: string) => Promise<ClientRow>,
+): UseMutationResult<ClientRow, ApiError, string> {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: (clientId: string) => api.post<ClientRow>(`/clients/${clientId}/archive`),
+      mutationFn: post,
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.clientsAll() })
       },
     },
     client,
   )
+}
+
+// Each path is written out in full (no `${verb}` segment) so `wired-routes-exist.spec.ts`
+// can read the two routes off this file and check the router serves both.
+export function useArchiveClient(): UseMutationResult<ClientRow, ApiError, string> {
+  return useClientLifecycle((clientId) => api.post<ClientRow>(`/clients/${clientId}/archive`))
+}
+
+export function useUnarchiveClient(): UseMutationResult<ClientRow, ApiError, string> {
+  return useClientLifecycle((clientId) => api.post<ClientRow>(`/clients/${clientId}/unarchive`))
 }
 
 // ── commercial contracts (A-1) ───────────────────────────────────────────────
@@ -614,6 +631,26 @@ export function useWorkPackages(
     client,
   )
   return { ...result, truncated: truncatedOf(result.data) }
+}
+
+/**
+ * `POST /work-packages` — the list is the source of truth, so it is re-read, never
+ * spliced. The server does NOT check that `commercial_contract_id` belongs to
+ * `client_id` (0101 carries a bare FK and `PgWorkPackageService.create` inserts what it
+ * is given), so the caller offers only the chosen client's contracts and refuses to
+ * post a contract id from any other list.
+ */
+export function useCreateWorkPackage(): UseMutationResult<WorkPackageRow, ApiError, CreateWorkPackageInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateWorkPackageInput) => api.post<WorkPackageRow>('/work-packages', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.workPackagesAll() })
+      },
+    },
+    client,
+  )
 }
 
 /**

@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
-  CalendarPlus, Flag, Landmark, Wallet, Briefcase, Layers3, AlertTriangle, Users, Save,
+  CalendarPlus, Flag, Landmark, Wallet, Briefcase, Layers3, AlertTriangle, Users, Save, Download,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -19,6 +19,11 @@ import type {
   PayCycleRow,
 } from '@tajwal/contracts'
 import {
+  PAY_CYCLE_END_MODE_LABEL_AR,
+  PAY_CYCLE_STATUS_LABEL_AR,
+  PARTICIPATION_ROUTING_LABEL_AR,
+} from '@tajwal/contracts'
+import {
   useAddPayCycleParticipant,
   useClosePayCycleByDecision,
   useCreatePayCycle,
@@ -27,8 +32,9 @@ import {
   useUpdatePayCycle,
 } from '../../api/cycles'
 import { useWorkPackages } from '../../api/org'
-import { usePersons } from '../../api/identity'
+import { useContracts, usePersons } from '../../api/identity'
 import { useReviewQueue } from '../../api/queues'
+import { useWorkPackageNames } from '../../api/name-resolvers'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
@@ -48,27 +54,22 @@ const START_DEFAULT = '2026-04-13'
 const END_DEFAULT = '2026-05-17'
 const DAY_HOURS_DEFAULT = '12'
 
-const END_MODE_LABEL: Record<PayCycleEndMode, string> = {
-  planned_editable: 'بتاريخ محدد',
-  open_closed_by_decision: 'بانتهاء العمل',
-}
-
 /** PD-421: the entity's cycles, listed above the create form. */
 const cycleCols: Col<PayCycleRow>[] = [
-  { key: 'id', header: 'الدورة', render: (c) => <Code className="font-bold">{c.id}</Code> },
-  { key: 'from', header: 'من', render: (c) => <Code>{c.period_start}</Code> },
+  { key: 'id', header: 'الدورة', render: (c) => <span className="font-bold">دورة {fmtDate(c.period_start)}–{c.period_end ? fmtDate(c.period_end) : 'مفتوحة'} · {PAY_CYCLE_STATUS_LABEL_AR[c.status]}</span> },
+  { key: 'from', header: 'من', render: (c) => <Code>{fmtDate(c.period_start)}</Code> },
   {
     key: 'to',
     header: 'إلى',
-    render: (c) => (c.period_end ? <Code>{c.period_end}</Code> : <Badge tone="amber">مفتوحة</Badge>),
+    render: (c) => (c.period_end ? <Code>{fmtDate(c.period_end)}</Code> : <Badge tone="amber">مفتوحة</Badge>),
   },
-  { key: 'mode', header: 'نمط الانتهاء', render: (c) => END_MODE_LABEL[c.end_mode] },
+  { key: 'mode', header: 'نمط الانتهاء', render: (c) => PAY_CYCLE_END_MODE_LABEL_AR[c.end_mode] },
   {
     key: 'status',
     header: 'الحالة',
     render: (c) => (
       <Badge tone={c.status === 'closed' ? 'slate' : 'emerald'}>
-        {c.status === 'closed' ? 'مغلقة' : 'مفتوحة'}
+        {PAY_CYCLE_STATUS_LABEL_AR[c.status]}
       </Badge>
     ),
   },
@@ -79,45 +80,27 @@ const halfCols: Col<PayCycleHalf>[] = [
   {
     key: 'period',
     header: 'الفترة المحاسبية',
-    render: (h) => (h.accounting_period_id ? <Code>{h.accounting_period_id}</Code> : <span className="text-slate-400">—</span>),
+    render: (h) => <Code>{h.year_month}</Code>,
   },
   {
     key: 'slips',
     header: 'القسائم',
     render: (h) => (
       <span className="flex flex-wrap gap-1">
-        {h.payslip_ids.map((id) => (
-          <Code key={id} className="text-[10px]">{id}</Code>
-        ))}
+        {h.payslip_summaries?.length
+          ? h.payslip_summaries.map((summary) => (
+            <span key={summary.id} className="text-[10px]">
+              {[summary.person_name_ar, summary.master_job_number, summary.period_ref].filter(Boolean).join(' · ') || 'قسيمة راتب'}
+            </span>
+          ))
+          : <span className="text-[10px] text-slate-500"><Num value={h.payslip_ids.length} kind="int" /> قسيمة</span>}
       </span>
     ),
   },
 ]
 
-const participantCols: Col<PayCycleParticipationRow>[] = [
-  { key: 'person', header: 'الشخص', render: (p) => <Code>{p.person_id}</Code> },
-  { key: 'contract', header: 'عقد العمل', render: (p) => <Code className="text-slate-500">{p.employment_contract_id}</Code> },
-  { key: 'pkg', header: 'حزمة العمل', render: (p) => (p.work_package_id ? <Code>{p.work_package_id}</Code> : <span className="text-slate-400">—</span>) },
-  {
-    key: 'routing',
-    header: 'التوجيه',
-    render: (p) => <Badge tone={p.routing === 'direct' ? 'slate' : 'purple'}>{p.routing}</Badge>,
-  },
-  {
-    key: 'rate',
-    header: 'الأجر اليومي الشخصي',
-    numeric: true,
-    render: (p) => (p.personal_daily_rate ? <Num value={p.personal_daily_rate} kind="money" /> : <span className="text-slate-400">—</span>),
-  },
-  {
-    key: 'memo',
-    header: 'مذكرة المصدر',
-    render: (p) => (p.rate_source_document_key ? <Code className="text-slate-500">{p.rate_source_document_key}</Code> : <span className="text-slate-400">—</span>),
-  },
-]
-
-const breachCols: Col<{ id: string; note: string; person: string | null; site: string | null }>[] = [
-  { key: 'id', header: 'البند', render: (b) => <Code className="text-slate-500">{b.id}</Code> },
+const breachCols: Col<{ id: string; subject: string; note: string; person: string | null; site: string | null }>[] = [
+  { key: 'id', header: 'البند', render: (b) => <span className="text-slate-600">{b.subject}</span> },
   { key: 'person', header: 'الشخص', render: (b) => b.person ?? <span className="text-slate-400">—</span> },
   { key: 'site', header: 'الموقع', render: (b) => b.site ?? <span className="text-slate-400">—</span> },
   { key: 'note', header: 'التجاوز', render: (b) => <span className="text-[11px] text-amber-800 leading-snug">{b.note}</span> },
@@ -129,6 +112,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personsQuery = usePersons(OPTION_PAGE)
   const persons = personsQuery.data?.rows ?? []
   const packages = packagesQuery.data?.rows ?? []
+  const packageIds = useMemo(() => (packagesQuery.data?.rows ?? []).map((pkg) => pkg.id), [packagesQuery.data?.rows])
+  const packageNames = useWorkPackageNames(packageIds)
   // PD-421: the entity's cycles, read so the screen can SHOW an existing cycle instead
   // of only the one it just created.
   const cyclesQuery = usePayCycles({ ...OPTION_PAGE })
@@ -154,11 +139,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [pRate, setPRate] = useState('')
   const [pMemo, setPMemo] = useState('')
 
+  const effectivePerson = pPerson || persons[0]?.id || ''
+  const contractsQuery = useContracts(effectivePerson || undefined, start)
+  const contracts = contractsQuery.data?.rows ?? []
+  const selectedContractId = pContract || contracts[0]?.id || ''
   const halvesQuery = usePayCycleHalves(cycle?.id)
   const halves = halvesQuery.data?.rows ?? []
   const breachesQuery = useReviewQueue({ kind: 'cycle_window_breach' })
   const breachRows = (breachesQuery.data?.rows ?? []).map((row) => ({
     id: row.id,
+    subject: row.subject ?? ([row.person_name_ar, row.site_name_ar].filter(Boolean).join(' · ') || '—'),
     note: String(row.evidence['note'] ?? ''),
     person: row.person_name_ar,
     site: row.site_name_ar,
@@ -166,13 +156,56 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const serverParticipants = participants
   const serverParticipantCount = participantCount
+  const participantCols: Col<PayCycleParticipationRow>[] = [
+    {
+      key: 'person',
+      header: 'الشخص',
+      render: (p) => (
+        <div>
+          <div className="font-semibold text-slate-700">{p.person_name_ar ?? '—'}</div>
+          {p.master_job_number && <Code className="text-[10px] text-slate-500">{p.master_job_number}</Code>}
+        </div>
+      ),
+    },
+    {
+      key: 'contract',
+      header: 'عقد العمل',
+      render: (p) => <span className="text-[10px] text-slate-500">{[p.job_title_ar, p.site_name_ar, p.department_name_ar].filter(Boolean).join(' · ') || 'عقد العمل'}</span>,
+    },
+    {
+      key: 'pkg',
+      header: 'حزمة العمل',
+      render: (p) => p.work_package_id ? packageNames.byId.get(p.work_package_id) ?? <span className="text-slate-400">—</span> : <span className="text-slate-400">—</span>,
+    },
+    {
+      key: 'routing',
+      header: 'التوجيه',
+      render: (p) => <Badge tone={p.routing === 'direct' ? 'slate' : 'purple'}>{PARTICIPATION_ROUTING_LABEL_AR[p.routing]}</Badge>,
+    },
+    {
+      key: 'rate',
+      header: 'الأجر اليومي الشخصي',
+      numeric: true,
+      render: (p) => (p.personal_daily_rate ? <Num value={p.personal_daily_rate} kind="money" /> : <span className="text-slate-400">—</span>),
+    },
+    {
+      key: 'memo',
+      header: 'مذكرة المصدر',
+      render: (p) => p.rate_source_document_filename
+        ? <span className="text-slate-500">{p.rate_source_document_filename}</span>
+        : p.rate_source_document_key
+        ? <span className="inline-flex items-center gap-1 text-slate-500">
+          <span>مستند مرفوع</span>
+          <Button variant="ghost" icon={<Download className="w-3 h-3" />} disabled>تنزيل</Button>
+        </span>
+          : <span className="text-slate-400">—</span>,
+    },
+  ]
 
   const create = useCreatePayCycle()
   const update = useUpdatePayCycle()
   const addParticipant = useAddPayCycleParticipant()
   const closeDecision = useClosePayCycleByDecision()
-
-  const effectivePerson = pPerson || persons[0]?.id || ''
 
   /** PD-421: selecting an existing cycle makes it the active one (halves read follows). */
   function selectCycle(id: string) {
@@ -210,7 +243,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {
         id: cycle.id,
         body: {
-          employment_contract_id: pContract.trim(),
+          employment_contract_id: selectedContractId,
           person_id: effectivePerson,
           work_package_id: pPackage || null,
           routing: pRouting,
@@ -281,7 +314,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <option value="">— دورة جديدة —</option>
               {cycles.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>
-                  {candidate.id} · {candidate.period_start} ← {candidate.period_end ?? 'مفتوحة'}
+                  دورة {fmtDate(candidate.period_start)}–{candidate.period_end ? fmtDate(candidate.period_end) : 'مفتوحة'} · {PAY_CYCLE_STATUS_LABEL_AR[candidate.status]}
                 </option>
               ))}
             </Select>
@@ -301,8 +334,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               value={endMode}
               onChange={setEndMode}
               options={[
-                { value: 'planned_editable', label: 'بتاريخ محدد' },
-                { value: 'open_closed_by_decision', label: 'بانتهاء العمل' },
+                { value: 'planned_editable', label: PAY_CYCLE_END_MODE_LABEL_AR.planned_editable },
+                { value: 'open_closed_by_decision', label: PAY_CYCLE_END_MODE_LABEL_AR.open_closed_by_decision },
               ]}
             />
           </div>
@@ -332,9 +365,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
         {cycle && (
           <div className="flex items-center gap-2 flex-wrap mt-3 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-            <Code className="font-bold">{cycle.id}</Code>
-            <Badge tone={cycle.status === 'closed' ? 'slate' : 'emerald'}>{cycle.status === 'closed' ? 'مغلقة' : 'مفتوحة'}</Badge>
-            <span>{END_MODE_LABEL[cycle.end_mode]}</span>
+            <span className="font-bold">دورة {fmtDate(cycle.period_start)}–{cycle.period_end ? fmtDate(cycle.period_end) : 'مفتوحة'}</span>
+            <Badge tone={cycle.status === 'closed' ? 'slate' : 'emerald'}>{PAY_CYCLE_STATUS_LABEL_AR[cycle.status]}</Badge>
+            <span>{PAY_CYCLE_END_MODE_LABEL_AR[cycle.end_mode]}</span>
             <span>·</span>
             <Code>{fmtDate(cycle.period_start)}</Code>
             {cycle.period_end && <Code>{fmtDate(cycle.period_end)}</Code>}
@@ -348,7 +381,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           value={<Num value={serverParticipantCount} kind="int" />}
           icon={<Briefcase className="w-4 h-4" />}
           tone="red"
-          context={cycle ? <Code className="text-[10px]">{cycle.id}</Code> : 'لم تُعلَن دورة بعد'}
+          context={cycle ? `${fmtDate(cycle.period_start)}–${cycle.period_end ? fmtDate(cycle.period_end) : 'مفتوحة'}` : 'لم تُعلَن دورة بعد'}
         />
         <KpiCard
           label="حزم العمل"
@@ -384,7 +417,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 onChange={(e) =>
                   setPkgIds((ids) => (e.target.checked ? [...ids, wp.id] : ids.filter((id) => id !== wp.id)))
                 }
-                label={<span className="flex items-center gap-1.5"><Code className="text-[10px]">{wp.po_number ?? wp.id}</Code>{wp.name ?? ''}</span>}
+                label={<span className="flex items-center gap-1.5"><span>{packageNames.byId.get(wp.id) ?? wp.name ?? '—'}</span>{wp.po_number && <Code className="text-[10px]">{wp.po_number}</Code>}</span>}
               />
             ))}
             {packages.length === 0 && <span className="text-[11px] text-slate-400">لا توجد حزم معلنة لهذه الجهة.</span>}
@@ -411,7 +444,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Card>
 
       <Card className="shrink-0" title="أنصاف الشهر — امتداد الدورة عبر شهرين تقويميين" icon={<CalendarPlus className="w-3.5 h-3.5" />} refId="BR-19 · §5.5.8" dense bodyClass="p-0" footer={<RowCount n={halvesQuery.data?.total_row_count ?? 0} label="نصف" />}>
-        <p className="text-[11px] text-slate-500 p-3">الإقفال المحاسبي دائماً شهري؛ الصرف وحده ينتظر نهاية الدورة. الأنصاف التالية من الخادم (<Code>GET /pay-cycles/{'{id}'}/halves</Code>).</p>
+        <p className="text-[11px] text-slate-500 p-3">الإقفال المحاسبي دائماً شهري؛ الصرف وحده ينتظر نهاية الدورة. الأنصاف التالية من الخادم.</p>
         <DataTable cols={halfCols} rows={halves} rowKey={(h) => h.year_month} />
       </Card>
 
@@ -426,7 +459,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </p>
       </Card>
 
-      <Card className="shrink-0" title="تنبيهات تجاوز نافذة الدورة" icon={<AlertTriangle className="w-3.5 h-3.5" />} refId="QUEUE_KINDS · cycle_window_breach" dense footer={<RowCount n={breachesQuery.data?.total_row_count ?? 0} label="تنبيه" />}>
+      <Card className="shrink-0" title="تنبيهات تجاوز نافذة الدورة" icon={<AlertTriangle className="w-3.5 h-3.5" />} refId="تجاوز نافذة الدورة" dense footer={<RowCount n={breachesQuery.data?.total_row_count ?? 0} label="تنبيه" />}>
         <DataTable cols={breachCols} rows={breachRows} rowKey={(b) => b.id} />
       </Card>
 
@@ -447,21 +480,28 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         <div className="grid grid-cols-2 gap-3">
           <Field label="الشخص" required>
-            <Select value={effectivePerson} onChange={(e) => setPPerson(e.target.value)}>
+            <Select value={effectivePerson} onChange={(e) => { setPPerson(e.target.value); setPContract('') }}>
               {persons.map((p) => (
-                <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>
+              <option key={p.id} value={p.id}>{p.name_ar} — {p.master_job_number}</option>
+            ))}
+          </Select>
+        </Field>
+          <Field label="عقد العمل" required hint="تُقرأ العقود السارية للشخص في تاريخ المباشرة.">
+            <Select value={selectedContractId} onChange={(e) => setPContract(e.target.value)}>
+              <option value="">اختر عقد العمل</option>
+              {contracts.map((contract) => (
+                <option key={contract.id} value={contract.id}>
+                  {[contract.job_title_ar, contract.site_name_ar, contract.department_name_ar].filter(Boolean).join(' · ') || 'عقد العمل'} · {fmtDate(contract.effective_from)}
+                </option>
               ))}
             </Select>
-          </Field>
-          <Field label="معرّف عقد العمل" required hint="لا يوفّر الاختبار قارئاً لعقود الشخص؛ حقل معرّف صريح.">
-            <Input numeric value={pContract} onChange={(e) => setPContract(e.target.value)} placeholder="01CONTRACT…" />
           </Field>
         </div>
         <Field label="حزمة العمل">
           <Select value={pPackage} onChange={(e) => setPPackage(e.target.value)}>
             <option value="">— بلا حزمة —</option>
             {packages.map((wp) => (
-              <option key={wp.id} value={wp.id}>{wp.po_number ?? wp.id} — {wp.name ?? ''}</option>
+              <option key={wp.id} value={wp.id}>{packageNames.byId.get(wp.id) ?? wp.name ?? '—'}{wp.po_number ? ` — ${wp.po_number}` : ''}</option>
             ))}
           </Select>
         </Field>
@@ -483,13 +523,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Field label="مفتاح مستند المصدر (المباشرات)" refId="BR-18">
           <Input value={pMemo} onChange={(e) => setPMemo(e.target.value)} placeholder="DOC-MOB-1" />
         </Field>
-        <p className="text-[11px] text-slate-500">التوجيه والأجر اليومي الشخصي ومذكرة المصدر تُرسَل كما في عقد <Code>addPayCycleParticipantSchema</Code>؛ المبلغ يبقى نصاً عشرياً (INV-5).</p>
+        <p className="text-[11px] text-slate-500">التوجيه والأجر اليومي الشخصي ومذكرة المصدر تُرسَل مع المشارك؛ المبلغ يبقى نصاً عشرياً (INV-5).</p>
       </Modal>
 
       <Card className="shrink-0" title="دفعة السلف عند المباشرة" icon={<Wallet className="w-3.5 h-3.5" />} refId="FR-PAY-10" dense bodyClass="p-3">
         <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-500">معرّف دفعة السلف المعلَّق على الدورة</span>
-          {cycle?.advance_batch_id ? <Code className="font-bold">{cycle.advance_batch_id}</Code> : <span className="text-slate-400">— لا دفعة سلف مرتبطة —</span>}
+          <span className="text-slate-500">دفعة السلف المعلَّقة على الدورة</span>
+          {cycle?.advance_batch_id ? <span className="font-bold">دفعة سلف مرتبطة</span> : <span className="text-slate-400">— لا دفعة سلف مرتبطة —</span>}
         </div>
       </Card>
     </Page>

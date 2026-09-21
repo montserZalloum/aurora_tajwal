@@ -1068,8 +1068,8 @@ async function enrolSliceDevice(
   departmentId: string | null,
   ctx: ScopeContext,
 ): Promise<void> {
-  const { rows } = await appPool().query<{ legal_entity_id: string; retired_at: string | null }>(
-    'SELECT legal_entity_id, retired_at FROM sync_device_client WHERE id = $1',
+  const { rows } = await appPool().query<{ legal_entity_id: string; retired_at: string | null; label: string }>(
+    'SELECT legal_entity_id, retired_at, label FROM sync_device_client WHERE id = $1',
     [deviceClientId],
   )
   const existing = rows[0]
@@ -1078,11 +1078,12 @@ async function enrolSliceDevice(
       throw new NotFoundException(`sync_device_client ${deviceClientId} does not exist`)
     }
     if (existing.retired_at !== null) {
+      const deviceLabel = existing.label !== deviceClientId ? existing.label : 'المسجّل'
       throw new DomainError({
         code: DOMAIN_ERROR_CODES.DeviceRetired,
         status: 409,
-        messageAr: `الجهاز اللوحي ${deviceClientId} متقاعد ولا يمكن أن يُسجِّل نفسه من جديد`,
-        messageEn: `sync_device_client ${deviceClientId} is retired and cannot re-enrol itself`,
+        messageAr: `الجهاز اللوحي ${deviceLabel} متقاعد ولا يمكن أن يُسجِّل نفسه من جديد`,
+        messageEn: `the tablet ${deviceLabel} is retired and cannot re-enrol itself`,
         details: { device_client_id: deviceClientId, retired_at: existing.retired_at },
       })
     }
@@ -1367,6 +1368,7 @@ export class PgSyncService implements SyncService {
           suggested_hours: suggested !== null ? hoursOf(suggested) : null,
           kind: deriveDayKind(day?.day_kind ?? null, false, date),
           pattern_code: day?.pattern_code ?? null,
+          pattern_name_ar: day?.pattern_name_ar ?? null,
           source: day?.source ?? 'none',
           record_id: record?.id ?? null,
           date,
@@ -1391,10 +1393,13 @@ export class PgSyncService implements SyncService {
         attendance_type: contract.attendance_type,
       })
     }
-    const patternByContract = new Map<string, string>()
+    const patternByContract = new Map<string, { code: string; name_ar: string | null }>()
     for (const day of roster) {
       if (day.pattern_code !== null && !patternByContract.has(day.employment_contract_id)) {
-        patternByContract.set(day.employment_contract_id, day.pattern_code)
+        patternByContract.set(day.employment_contract_id, {
+          code: day.pattern_code,
+          name_ar: day.pattern_name_ar,
+        })
       }
     }
     const sliceContracts: SliceContract[] = contracts.map((contract) => ({
@@ -1405,7 +1410,8 @@ export class PgSyncService implements SyncService {
       department_name_ar: contract.department_name_ar,
       // The pattern of the contract's FIRST roster day in the window that carries one
       // (the walk returns contract-then-date order), else null.
-      pattern_code: patternByContract.get(contract.employment_contract_id) ?? null,
+      pattern_code: patternByContract.get(contract.employment_contract_id)?.code ?? null,
+      pattern_name_ar: patternByContract.get(contract.employment_contract_id)?.name_ar ?? null,
       // No site-level totals-only profile exists in the tree this phase (carried-forward
       // 32, STATUS.md — Cementra carries none): a declared false, NOT a column read, so
       // nothing here invents a `site_profile` lookup against a column nothing populates.

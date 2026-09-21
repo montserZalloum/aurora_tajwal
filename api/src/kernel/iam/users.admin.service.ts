@@ -2,6 +2,7 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  IAM_GRANT_LABEL_AR,
   type AcceptInvitationInput,
   type DeactivateUserInput,
   type ExternalRepRow,
@@ -114,7 +115,7 @@ function isExcludeViolation(error: unknown): boolean {
  * as the in-place edit of a row that has already begun (PD-40 closes the union, and
  * inventing a module-local string is exactly what it forbids).
  */
-async function mappingOverlap<T>(what: string, write: () => Promise<T>): Promise<T> {
+async function mappingOverlap<T>(what: 'role' | 'data scope', write: () => Promise<T>): Promise<T> {
   try {
     return await write()
   } catch (error) {
@@ -122,7 +123,7 @@ async function mappingOverlap<T>(what: string, write: () => Promise<T>): Promise
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.DatedRowStarted,
       status: 409,
-      messageAr: `المنح المطلوب لـ ${what} يتقاطع زمنياً مع منح قائم`,
+      messageAr: `المنح المطلوب لـ ${IAM_GRANT_LABEL_AR[what]} يتقاطع زمنياً مع منح قائم`,
       messageEn: `the requested ${what} grant overlaps one already on file`,
       details: { entity: what },
     })

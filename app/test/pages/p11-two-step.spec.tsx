@@ -61,6 +61,8 @@ const CLOSE_POLICY_ID = '01CLPOLICY0000000000P11TS1'
 const ROLE_PAYROLL_ID = '01ROLE00000000000PAYACCT1'
 const ROLE_HR_ID = '01ROLE000000000000000HR01'
 const BLOCKER_QUEUE_ITEM_ID = '01QI0000000000000P11TSBK1'
+const OWNER_ROLE_CODE = 'department_engineer'
+const OWNER_ROLE_NAME = 'مهندس القسم'
 
 const CLOSE_POLICY = {
   id: CLOSE_POLICY_ID,
@@ -81,6 +83,7 @@ const ROLES = {
   rows: [
     { id: ROLE_PAYROLL_ID, code: 'payroll_accountant', name_ar: 'محاسب رواتب اختبار P11', name_en: null, realm: 'staff', is_system: true, description: null, user_count: 1 },
     { id: ROLE_HR_ID, code: 'hr', name_ar: 'موارد بشرية اختبار P11', name_en: null, realm: 'staff', is_system: true, description: null, user_count: 1 },
+    { id: '01ROLE000000000000000ENG1', code: OWNER_ROLE_CODE, name_ar: OWNER_ROLE_NAME, name_en: null, realm: 'staff', is_system: true, description: null, user_count: 1 },
   ],
   total_row_count: 2,
   totals: {},
@@ -101,7 +104,13 @@ const ME_HR = meFor('hr', ['payroll.period.approve_close'])
 const ME_PAYROLL_WITH_OVERRIDE = meFor('payroll_accountant', ['payroll.period.propose_close', 'payroll.period.override_blocker'])
 
 const CLOSE_BLOCKERS_RESPONSE = {
-  items: [{ kind: 'unauthorised_overtime', owner_role: 'مهندس القسم', queue_item_id: BLOCKER_QUEUE_ITEM_ID }],
+  items: [{
+    kind: 'unauthorised_overtime',
+    owner_role: OWNER_ROLE_CODE,
+    owner_role_name_ar: OWNER_ROLE_NAME,
+    queue_item_id: BLOCKER_QUEUE_ITEM_ID,
+    subject: 'عمل إضافي غير مفوَّض — اختبار بند P11',
+  }],
 }
 
 const SNAPSHOT_RUN: PayrollRunRow = {
@@ -174,7 +183,7 @@ function serveLanded() {
     body: {
       rows: [{
         department_id: DEPARTMENT_ID, year_month: PERIOD_ID, status: 'open',
-        blocking: [{ kind: 'unauthorised_overtime', owner_role: 'مهندس القسم', count: 1 }],
+        blocking: [{ kind: 'unauthorised_overtime', owner_role: OWNER_ROLE_CODE, count: 1 }],
         // Distinct from the policy's target_day_of_month (3) — proves the alert line
         // reads the POLICY, not this matrix cell.
         target_day: 5, days_late: 5, alert: true,
@@ -296,8 +305,9 @@ describe('P-11 reads GET /api/payroll/periods/{id}/close-blockers (phase 6\'s ad
       }
     })
     const text = document.body.textContent ?? ''
-    expect(text, 'the close-blockers read\'s kind never renders').toContain('unauthorised_overtime')
-    expect(text, 'the close-blockers read\'s owner_role never renders').toContain('مهندس القسم')
+    expect(text, 'the close-blockers read\'s kind label never renders').toContain('عمل إضافي غير مفوَّض')
+    expect(text, 'the close-blockers read\'s owner role name never renders').toContain(OWNER_ROLE_NAME)
+    expect(text).not.toContain('unauthorised_overtime')
   })
 })
 

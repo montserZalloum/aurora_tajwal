@@ -103,6 +103,8 @@ type OverrideListDbRow = {
   status: string
   proposed_by: string
   approved_by: string | null
+  proposed_by_display_name: string | null
+  approved_by_display_name: string | null
   proposed_at: string | Date
 }
 
@@ -147,6 +149,8 @@ function mapOverrideListRow(row: OverrideListDbRow): PayrollOverrideRow {
     status: row.status as PayrollOverrideRow['status'],
     proposed_by: row.proposed_by,
     approved_by: row.approved_by,
+    proposed_by_display_name: row.proposed_by_display_name,
+    approved_by_display_name: row.approved_by_display_name,
     applied_value: appliedValueString(row.applied_value),
     money_effect: row.money_effect,
   }
@@ -585,21 +589,26 @@ export function createPayrollOverrideService(): PayrollOverrideService {
       if (query.subject !== undefined) {
         const parsed = parseListSubject(query.subject)
         values.push(JSON.stringify(parsed))
-        conditions.push(`subject_ref @> $${values.length}::jsonb`)
+        conditions.push(`o.subject_ref @> $${values.length}::jsonb`)
       }
       if (query.status !== undefined) {
         values.push(query.status)
-        conditions.push(`status = $${values.length}`)
+        conditions.push(`o.status = $${values.length}`)
       }
       const scopedQuery = scoped(
         {
-          text: `SELECT id, subject_ref, applied_value, money_effect::text AS money_effect,
-                        status, proposed_by, approved_by, proposed_at
-                   FROM "override"${conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''}`,
+          text: `SELECT o.id, o.subject_ref, o.applied_value, o.money_effect::text AS money_effect,
+                        o.status, o.proposed_by, o.approved_by,
+                        proposer.display_name AS proposed_by_display_name,
+                        approver.display_name AS approved_by_display_name,
+                        o.proposed_at
+                   FROM "override" o
+                   LEFT JOIN user_account proposer ON proposer.id = o.proposed_by
+                   LEFT JOIN user_account approver ON approver.id = o.approved_by${conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''}`,
           values,
         },
         ctx,
-        { legal_entity: 'legal_entity_id' },
+        { legal_entity: 'o.legal_entity_id' },
       )
       const result = await pagedList<PayrollOverrideRow, Record<string, never>>(appPool(), {
         select: 'overrides.*',

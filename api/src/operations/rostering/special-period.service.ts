@@ -43,7 +43,7 @@ import { drainRefreshQueue } from './projections/drain.js'
 const SPECIAL_PERIOD_COLUMNS = `
   spa.id, spa.legal_entity_id, spa.scope_kind, spa.scope_ref,
   spa.valid_from::text AS valid_from, spa.valid_to::text AS valid_to,
-  spa.roster_pattern_id, rp.code AS roster_pattern_code,
+  spa.roster_pattern_id, rp.code AS roster_pattern_code, rp.name_ar AS roster_pattern_name_ar,
   spa.adjust_kind, spa.adjust_value::text AS adjust_value,
   spa.billing_adjust_kind, spa.billing_adjust_value::text AS billing_adjust_value,
   spa.name_ar, spa.reason, spa.unconfirmed,

@@ -23,6 +23,7 @@ import {
 } from '../../api/rostering'
 import type { CycleRow, PeriodKind } from '../../api/rostering'
 import { useSites } from '../../api/org'
+import { usePatternNames } from '../../api/name-resolvers'
 import type { ScreenDef } from '../../nav/screens'
 import { businessToday, shiftBusinessDate } from '../../lib/business-date'
 import { usePage } from '../../api/query-plumbing'
@@ -101,14 +102,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
-  const siteNameOf = (id: string) => sites.find((s) => s.id === id)?.name_ar ?? id
+  const siteNameOf = (id: string) => sites.find((s) => s.id === id)?.name_ar ?? '—'
 
   // The sequence editor is a bounded option source, not the paged cycle list.
   const shiftTypesQuery = useShiftTypes({ page: 1, limit: 500 })
   const shiftTypes = shiftTypesQuery.data?.rows ?? []
   const shiftTypesTruncated = (shiftTypesQuery.data?.total_row_count ?? 0) > shiftTypes.length
   const shiftById = useMemo(() => new Map(shiftTypes.map((s) => [s.id, s])), [shiftTypes])
-  const shiftLabel = (id: string | null) => (id ? shiftById.get(id)?.name_ar ?? id : 'راحة')
+  const shiftLabel = (id: string | null) => (id ? shiftById.get(id)?.name_ar ?? '—' : 'راحة')
   const flippingOf = (c: CycleRow) =>
     new Set(c.shift_sequence.filter((seg) => seg.shift_type_id !== null).map((seg) => seg.shift_type_id)).size > 1
 
@@ -168,7 +169,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
       const shift = segment?.shift_type_id ? shiftById.get(segment.shift_type_id) : undefined
       const hours = shift ? shift.nominal_seconds / 3600 : 0
-      return { i, iso, code: shift?.code ?? null, hours, rest: !segment?.shift_type_id }
+      return { i, iso, name: shift?.name_ar ?? null, code: shift?.code ?? null, hours, rest: !segment?.shift_type_id }
     })
   }, [selected, projectFrom, shiftById])
 
@@ -229,6 +230,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const summary = generateCycle.data
   const generateDone = generateCycle.isSuccess
+  const generatedPatternIds = useMemo(
+    () => (summary?.patterns ?? []).map((pattern) => pattern.roster_pattern_id),
+    [summary],
+  )
+  const patternNames = usePatternNames(generatedPatternIds)
 
   return (
     <Page
@@ -375,7 +381,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {projection.map((d) => (
                   <div key={d.i} className={cn('rounded border p-1.5 text-center', d.rest ? 'bg-slate-100 text-slate-500 border-slate-300' : 'bg-blue-50 text-blue-800 border-blue-200')}>
                     <div className="num text-[8px] opacity-60">{d.iso.slice(8, 10)}/{d.iso.slice(5, 7)}</div>
-                    <div className="text-[10px] font-bold">{d.rest ? '·' : d.code ?? '—'}</div>
+                    <div className="text-[10px] font-bold">
+                      {d.rest
+                        ? '·'
+                        : d.name
+                          ? <>{d.name}{d.code && <Code className="mr-1 text-[8px]">{d.code}</Code>}</>
+                          : '—'}
+                    </div>
                     <div className="num text-[8px] font-semibold">{d.rest ? '—' : <Num value={d.hours} kind="hours" dp={0} />}</div>
                   </div>
                 ))}
@@ -453,7 +465,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {summary.patterns.map((pattern) => (
               <div key={pattern.roster_pattern_id + pattern.code} className="border border-slate-200 rounded p-2 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-bold text-slate-800">النمط <Code>{pattern.code}</Code></span>
+                  <span className="text-[12px] font-bold text-slate-800">
+                    {patternNames.byId.get(pattern.roster_pattern_id) ?? 'نمط مولّد'} <Code>{pattern.code}</Code>
+                  </span>
                   <span className="text-[10px] text-slate-500">
                     أيام العمل <Num value={pattern.work_days} kind="int" bold /> · أيام الراحة <Num value={pattern.rest_days} kind="int" bold /> · أيام الحد المقسومة <Num value={pattern.boundary_split_days} kind="int" bold />
                   </span>

@@ -52,6 +52,7 @@ const DEPARTMENT_ID = '01DEPARTMENT0000JPMCMAINT1'
 const DEPARTMENT_NAME = 'الصيانة المركزية'
 const CONTRACT_ID = '01CONTRACT0000000T12STUB01'
 const PERSON_ID = '01PERSON00000000T12STUB001'
+const CONTRACT_LABEL = 'فني اختبار · الفوسفات — الشيدية'
 const PERIOD = '2026-08'
 const DAYS = 3
 
@@ -140,6 +141,7 @@ function buildGridResponse(): GridResponse {
     department_id: DEPARTMENT_ID,
     department_name_ar: DEPARTMENT_NAME,
     job_title_ar: 'فني اختبار',
+    pattern_name_ar: 'نمط اختبار',
     attendance_type: 'شفتات',
     pattern_code: 'PAT-TEST',
     cells,
@@ -305,11 +307,12 @@ async function chooseDepartment(label: string) {
   fireEvent.change(select, { target: { value: option.value } })
 }
 
-function contractRowEl(contractId: string): HTMLElement {
-  const code = screen.queryByText(contractId)
-  if (!code) throw new Error(`no element renders contract ${contractId}`)
-  const row = code.closest<HTMLElement>('[dir="ltr"]')
-  if (!row) throw new Error(`no LTR-wrapped row contains ${contractId}`)
+function contractRowEl(label: string): HTMLElement {
+  const name = screen.queryByText(label)
+  if (!name) throw new Error(`no element renders contract ${label}`)
+  const row = name.closest<HTMLElement>('[dir="ltr"]')
+  if (!row) throw new Error(`no LTR-wrapped row contains ${label}`)
+  expect(screen.queryByText(CONTRACT_ID)).toBeNull()
   return row
 }
 
@@ -356,7 +359,7 @@ describe('P4 · T-1 totals bind to the classification summary, never a client re
     mount()
     await chooseDepartment(DEPARTMENT_NAME)
 
-    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    const row = await waitFor(() => contractRowEl(CONTRACT_LABEL), { timeout: 500 })
     for (const value of [
       SUMMARY_ROW_BASIC,
       SUMMARY_ROW_OT_AUTH,
@@ -374,7 +377,7 @@ describe('P4 · T-1 totals bind to the classification summary, never a client re
     // No summary route served: the hook 501s and the page must not invent a zero.
     mount()
     await chooseDepartment(DEPARTMENT_NAME)
-    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    const row = await waitFor(() => contractRowEl(CONTRACT_LABEL), { timeout: 500 })
 
     const bar = screen.getByTestId('classification-totals')
     // Seven classification cells, all unavailable.

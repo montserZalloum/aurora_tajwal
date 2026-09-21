@@ -6,6 +6,7 @@ import {
   createPayrollComputeJobHandler,
   createPayrollRunService,
 } from '../../../src/money/payroll/index.js'
+import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import {
   P5_PERIOD_MAY,
@@ -14,6 +15,7 @@ import {
   seedPayrollRuleLayer,
   seedTaxBracketsFixture,
 } from '../../fixtures/p5/index.js'
+import { defaultLegalEntityId } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -91,6 +93,24 @@ describe('gate p5 · tax-brackets-empty-halts: an empty bracket set halts the ta
       realm: 'staff',
       request_id: CTX.requestId,
     })
+
+    const legalEntityId = await defaultLegalEntityId()
+    const readContext: ScopeContext = {
+      principal: {
+        userAccountId: CTX.actorId,
+        realm: 'staff',
+        roles: ['payroll_accountant'],
+        permissions: ['payroll.run.read'],
+        legalEntityId,
+      },
+      scopes: [{ kind: 'legal_entity', ref: legalEntityId }],
+      asOf: P5_PERIOD_MAY,
+    }
+    const run = await createPayrollRunService().get(readContext, started.run_id)
+    expect(run.halts[0]?.person_name_ar, 'the halt names the affected person').toBe(month.person.nameAr)
+    expect(run.halts[0]?.master_job_number, 'the halt carries the human job reference').toBe(
+      month.person.masterJobNumber,
+    )
 
     const { rows: slips } = await ownerPool().query<{ halt_reason: string | null }>(
       `SELECT halt_reason FROM payslip WHERE person_id = $1 AND period_ref = $2`,

@@ -1,6 +1,7 @@
 import { ulid } from 'ulid'
 import {
   BlockingItems,
+  ACCOUNTING_PERIOD_STATUS_LABEL_AR,
   DOMAIN_ERROR_CODES,
   DomainError,
   PeriodClosed,
@@ -149,8 +150,8 @@ export function createAccountingPeriodService(
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.ValidationFailed,
             status: 409,
-            messageAr: `لا يمكن اعتماد إقفال فترة حالتها ${period.status}`,
-            messageEn: `period ${period.id} is ${period.status}; only a proposed period can be approved`,
+            messageAr: `لا يمكن اعتماد إقفال فترة حالتها ${ACCOUNTING_PERIOD_STATUS_LABEL_AR[period.status as keyof typeof ACCOUNTING_PERIOD_STATUS_LABEL_AR]}`,
+            messageEn: `period ${period.year_month} is ${period.status}; only a proposed period can be approved`,
             details: { period_id: period.id, status: period.status },
           })
         }
@@ -184,7 +185,7 @@ export function createAccountingPeriodService(
             code: DOMAIN_ERROR_CODES.ValidationFailed,
             status: 409,
             messageAr: 'لا توجد نسخة دفع مكتملة لهذه الفترة — لا يمكن الإقفال',
-            messageEn: `period ${period.id} has no completed payment run to freeze (reason: no_payment_run)`,
+            messageEn: `period ${period.year_month} has no completed payment run to freeze (reason: no_payment_run)`,
             details: { period_id: period.id, reason: 'no_payment_run' },
           })
         }

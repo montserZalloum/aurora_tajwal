@@ -169,6 +169,14 @@ export type LeaveRequestDbRow = {
   requested_at: unknown
   decided_at: unknown
   counts_toward_rest_week: boolean | null
+  person_name_ar?: string | null
+  master_job_number?: string | null
+  job_title_ar?: string | null
+  site_name_ar?: string | null
+  department_name_ar?: string | null
+  start_date?: string | null
+  approved_by_display_name?: string | null
+  document_filename?: string | null
 }
 
 export function mapLeaveRequestRow(row: LeaveRequestDbRow): LeaveRequestRow {
@@ -189,6 +197,14 @@ export function mapLeaveRequestRow(row: LeaveRequestDbRow): LeaveRequestRow {
     requested_at: isoInstantRequired(row.requested_at),
     decided_at: isoInstant(row.decided_at),
     counts_toward_rest_week: row.counts_toward_rest_week,
+    person_name_ar: row.person_name_ar ?? null,
+    master_job_number: row.master_job_number ?? null,
+    job_title_ar: row.job_title_ar ?? null,
+    site_name_ar: row.site_name_ar ?? null,
+    department_name_ar: row.department_name_ar ?? null,
+    start_date: row.start_date ?? null,
+    approved_by_display_name: row.approved_by_display_name ?? null,
+    document_filename: row.document_filename ?? null,
   }
 }
 

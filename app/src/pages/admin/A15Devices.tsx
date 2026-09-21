@@ -131,7 +131,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           setModalOpen(false)
           setForm(EMPTY_FORM)
           setSelectedSerial(created.serial)
-          flash(`تمت إضافة الجهاز ${created.serial} وربطه بموقع ${siteById(created.site_id).name}`)
+          flash(`تمت إضافة الجهاز ${created.name} — الرقم التسلسلي ${created.serial} — وربطه بموقع ${siteById(created.site_id).name}`)
         },
         onError: (error) => setNotice(refusalOf(error)),
       },
@@ -147,7 +147,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         onSuccess: () => {
           setRetireOpen(false)
           setRetireReason('')
-          flash(`أُوقف الجهاز ${selected.serial} — يبقى في السجل وبصماته تحلّل كما كانت`)
+          flash(`أُوقف الجهاز ${selected.name} — الرقم التسلسلي ${selected.serial} — يبقى في السجل وبصماته تحلّل كما كانت`)
         },
         onError: (error) => setNotice(refusalOf(error)),
       },
@@ -169,7 +169,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
     {
       key: 'device', header: 'الجهاز', sticky: true, width: '190px',
-      render: (r) => (<div><div className="font-bold text-slate-800"><Code>{r.serial}</Code></div><div className="text-[10px] text-slate-500">{r.name}{r.model ? ` — ${r.model}` : ''}</div></div>),
+      render: (r) => (<div><div className="font-bold text-slate-800">{r.name}</div><div className="text-[10px] text-slate-500"><Code>الرقم التسلسلي: {r.serial}</Code>{r.model ? ` — ${r.model}` : ''}</div></div>),
     },
     { key: 'site', header: 'الموقع', render: (r) => <Badge tone={siteById(r.site_id).tone}>{r.site_name_ar}</Badge> },
     { key: 'loc', header: 'الموضع الفعلي', render: (r) => <span className="text-slate-600">{r.location ?? '—'}</span> },
@@ -292,7 +292,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <div className="grid grid-cols-2 gap-3 min-h-[260px] flex-1">
         <Card
-          title={selected ? <span>البطاقات المسجّلة على <Code className="text-blue-700">{selected.serial}</Code></span> : 'البطاقات المسجّلة'}
+          title={selected ? <span>البطاقات المسجّلة على {selected.name} <Code className="text-blue-700">(الرقم التسلسلي: {selected.serial})</Code></span> : 'البطاقات المسجّلة'}
           icon={<UserCheck2 className="w-3.5 h-3.5" />}
           className="min-h-0"
           bodyClass="min-h-0 overflow-auto"
@@ -368,7 +368,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={retireOpen}
         onClose={() => setRetireOpen(false)}
-        title={selected ? `إيقاف الجهاز ${selected.serial}` : 'إيقاف الجهاز'}
+        title={selected ? `إيقاف الجهاز ${selected.name} — الرقم التسلسلي ${selected.serial}` : 'إيقاف الجهاز'}
         icon={<XCircle className="w-4 h-4" />}
         refId="INV-10"
         footer={

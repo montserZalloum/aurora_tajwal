@@ -165,6 +165,7 @@ const SITE_ID = '01SITE00000000000T04STUB1'
 const SITE_NAME_AR = 'موقع الاختبار'
 const DEPARTMENT_ID = '01DEPT0000000000T04STUB01'
 const DEPARTMENT_NAME_AR = 'قسم الاختبار'
+const CONTRACT_LABEL = `${JOB_TITLE_AR} · ${SITE_NAME_AR}`
 const PERIOD = '2026-08' // SEED_PERIOD (`packages/seed-data/src/core.ts:226`) — آب 2026
 const DAYS_IN_MONTH = 31
 
@@ -465,20 +466,16 @@ function searchFor(jobNo: string) {
   fireEvent.change(searchInput(), { target: { value: jobNo } })
 }
 
-/**
- * The one contract strip, found by its own id — the same "find the id text, then climb to
- * the nearest `dir="ltr"` ancestor" mechanism `t01.spec.tsx`'s `contractRowEl` uses, because
- * `T04EmployeeMonth.tsx:247`'s per-contract row is `<div dir="ltr" …>` and `:280`'s
- * `<Code>{row.contractId}</Code>` sits inside it with no other `dir`-carrying element between.
- */
-function queryContractStripEl(contractId: string): HTMLElement | null {
-  const code = screen.queryByText(contractId)
-  return code?.closest<HTMLElement>('[dir="ltr"]') ?? null
+/** The one contract strip, found by its human summary rather than its opaque row key. */
+function queryContractStripEl(label = CONTRACT_LABEL): HTMLElement | null {
+  const summary = screen.queryByText(label)
+  return summary?.closest<HTMLElement>('[dir="ltr"]') ?? null
 }
 
-function contractStripEl(contractId: string): HTMLElement {
-  const el = queryContractStripEl(contractId)
-  if (!el) throw new Error(`no element renders contract ${contractId} — T-4 did not render this contract at all`)
+function contractStripEl(label = CONTRACT_LABEL): HTMLElement {
+  const el = queryContractStripEl(label)
+  if (!el) throw new Error(`no element renders contract summary ${label} — T-4 did not render this contract at all`)
+  expect(screen.queryByText(CONTRACT_ID)).toBeNull()
   return el
 }
 
@@ -516,10 +513,10 @@ async function openMonth(): Promise<HTMLElement> {
   searchFor(JOB_NO)
   return waitFor(
     () => {
-      const el = queryContractStripEl(CONTRACT_ID)
+      const el = queryContractStripEl()
       if (!el) {
         throw new Error(
-          `no element renders contract ${CONTRACT_ID} after searching "${JOB_NO}" — T-4 never asked ` +
+          `no element renders contract summary after searching "${JOB_NO}" — T-4 never asked ` +
             'the server for GET /api/attendance/person-month; it is still gated on ' +
             'employeeByJobNo(jobNoInput) (T04EmployeeMonth.tsx:101) finding a LOCAL row in ' +
             'packages/seed-data, so a job number the 240-row demo pool does not carry dead-ends ' +
@@ -579,7 +576,7 @@ describe('T-4 reads GET /api/attendance/person-month — a job number the local 
     // otherwise slip past a bare `toBeTruthy()`.
     expect(url.searchParams.get('person')).not.toMatch(/^(undefined|null)$/)
 
-    await waitFor(() => contractStripEl(CONTRACT_ID), { timeout: 500 })
+    await waitFor(() => contractStripEl(), { timeout: 500 })
     // The server's identity is on screen — not merely "some row appeared".
     expect(screen.getAllByText(PERSON_NAME_AR).length).toBeGreaterThan(0)
     expect(screen.getAllByText(JOB_TITLE_AR).length).toBeGreaterThan(0)

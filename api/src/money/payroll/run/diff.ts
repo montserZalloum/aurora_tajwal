@@ -18,6 +18,12 @@ import { appPool } from '../../../platform/db/pool.js'
 type Aggregated = {
   personId: string
   contractId: string
+  personNameAr: string | null
+  masterJobNumber: string | null
+  jobTitleAr: string | null
+  siteNameAr: string | null
+  departmentNameAr: string | null
+  startDate: string | null
   lineType: string
   amount: string
   isOverride: boolean
@@ -73,8 +79,17 @@ async function aggregate(runId: string): Promise<Map<string, Aggregated>> {
     transfer_id: string | null
     rule_ids: string[] | null
     attendance_record_ids: string[] | null
+    person_name_ar: string | null
+    master_job_number: string | null
+    job_title_ar: string | null
+    site_name_ar: string | null
+    department_name_ar: string | null
+    start_date: string | null
   }>(
     `SELECT p.person_id, p.employment_contract_id, l.line_type,
+            person.name_ar AS person_name_ar, person.master_job_number,
+            jt.name_ar AS job_title_ar, site.name_ar AS site_name_ar,
+            department.name_ar AS department_name_ar, ec.effective_from::text AS start_date,
             COALESCE(SUM(l.amount), 0)::text AS amount,
             bool_or(l.is_override) AS is_override,
             max(l.override_id) AS override_id,
@@ -84,8 +99,15 @@ async function aggregate(runId: string): Promise<Map<string, Aggregated>> {
                        FILTER (WHERE l.attendance_record_id IS NOT NULL), '{}') AS attendance_record_ids
        FROM payslip p
        JOIN payslip_line l ON l.payslip_id = p.id
+       JOIN person ON person.id = p.person_id
+       JOIN employment_contract ec ON ec.id = p.employment_contract_id
+       JOIN job_title jt ON jt.id = ec.job_title_id
+       JOIN site ON site.id = ec.site_id
+       LEFT JOIN department ON department.id = ec.department_id
       WHERE p.payroll_run_id = $1
-      GROUP BY p.person_id, p.employment_contract_id, l.line_type`,
+      GROUP BY p.person_id, p.employment_contract_id, l.line_type,
+               person.name_ar, person.master_job_number, jt.name_ar, site.name_ar,
+               department.name_ar, ec.effective_from`,
     [runId],
   )
   const map = new Map<string, Aggregated>()
@@ -93,6 +115,12 @@ async function aggregate(runId: string): Promise<Map<string, Aggregated>> {
     map.set(`${row.person_id}|${row.employment_contract_id}|${row.line_type}`, {
       personId: row.person_id,
       contractId: row.employment_contract_id,
+      personNameAr: row.person_name_ar,
+      masterJobNumber: row.master_job_number,
+      jobTitleAr: row.job_title_ar,
+      siteNameAr: row.site_name_ar,
+      departmentNameAr: row.department_name_ar,
+      startDate: row.start_date,
       lineType: row.line_type,
       amount: row.amount,
       isOverride: row.is_override,
@@ -182,6 +210,12 @@ export function createPayrollDiffService() {
         rows.push({
           person_id: reference.personId,
           employment_contract_id: reference.contractId,
+          person_name_ar: reference.personNameAr,
+          master_job_number: reference.masterJobNumber,
+          job_title_ar: reference.jobTitleAr,
+          site_name_ar: reference.siteNameAr,
+          department_name_ar: reference.departmentNameAr,
+          start_date: reference.startDate,
           line_type: reference.lineType as PayrollRunDiffRow['line_type'],
           before: beforeAmount ? beforeAmount.toString() : null,
           after: afterAmount ? afterAmount.toString() : null,

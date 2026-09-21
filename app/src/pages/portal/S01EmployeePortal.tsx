@@ -25,6 +25,7 @@ import {
   type SubmitAdvanceRequestInput, type SubmitLeaveRequestInput,
 } from '../../api/employee'
 import { usePayslipTrace } from '../../api/payroll'
+import { useDepartmentNames, useLeaveTypeNames, useSiteNames } from '../../api/name-resolvers'
 import { businessToday, currentPeriod, shiftPeriod } from '../../lib/business-date'
 import { payrollTraceToDisplaySteps } from '../../api/traces'
 import { fmtDate } from '../../lib/format'
@@ -152,6 +153,10 @@ const ADVANCE_STATUS_TONE: Record<AdvanceStatus, Tone> = {
 const ATTENDANCE_STATUS_TONE: Record<string, Tone> = {
   approved: 'emerald', pending: 'amber', rejected: 'red', flagged: 'amber',
 }
+const ATTENDANCE_STATUS_LABEL: Record<string, string> = {
+  captured: 'مُلتقَط', in_chain: 'ضمن سلسلة الاعتماد', approved: 'معتمد', reopened: 'أُعيد فتحه',
+  pending: 'قيد المراجعة', rejected: 'مرفوض', flagged: 'مؤشَّر',
+}
 
 const TABS = [
   { id: 'id', label: 'بياناتي', icon: <UserSquare2 className="w-4 h-4" /> },
@@ -211,6 +216,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
 // ── بياناتي ──────────────────────────────────────────────────────────────────
 function IdentityTab({ me }: { me: MeResponse }) {
+  const siteNames = useSiteNames(me.contracts.map((contract) => contract.site_id))
+  const departmentNames = useDepartmentNames(me.contracts.map((contract) => contract.department_id).filter((id): id is string => !!id))
+
   return (
     <>
       <Card title="الهوية الشخصية" refId="FR-EMP-12">
@@ -227,10 +235,19 @@ function IdentityTab({ me }: { me: MeResponse }) {
         me.contracts.map((c) => (
           <Card key={c.id} title="العقد" icon={<Building2 className="w-3.5 h-3.5" />} refId="§5.10">
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              <Stat label="رقم العقد" value={<Code>{c.id}</Code>} />
+              <Stat
+                label="العقد"
+                value={[
+                  me.display_name,
+                  c.attendance_type,
+                  siteNames.byId.get(c.site_id),
+                  c.department_id ? departmentNames.byId.get(c.department_id) : undefined,
+                  fmtDate(c.valid_from),
+                ].filter(Boolean).join(' · ')}
+              />
               <Stat label="نوع الدوام" value={<Badge tone="slate">{c.attendance_type}</Badge>} />
-              <Stat label="الموقع" value={<Code>{c.site_id}</Code>} />
-              <Stat label="القسم" value={c.department_id ? <Code>{c.department_id}</Code> : '—'} />
+              <Stat label="الموقع" value={siteNames.byId.get(c.site_id) ?? '—'} />
+              <Stat label="القسم" value={c.department_id ? (departmentNames.byId.get(c.department_id) ?? '—') : '—'} />
               <Stat label="بداية العقد" value={<span className="num">{fmtDate(c.valid_from)}</span>} />
               <Stat
                 label="نهاية العقد"
@@ -270,7 +287,7 @@ function AttendanceTab({ period, onPeriod }: { period: string; onPeriod: (p: str
     },
     {
       key: 'status', header: 'الحالة',
-      render: (r) => <Badge tone={ATTENDANCE_STATUS_TONE[r.status] ?? 'slate'}>{r.status}</Badge>,
+      render: (r) => <Badge tone={ATTENDANCE_STATUS_TONE[r.status] ?? 'slate'}>{ATTENDANCE_STATUS_LABEL[r.status] ?? '—'}</Badge>,
     },
   ]
 
@@ -364,8 +381,7 @@ function SlipTab({ period, onPeriod }: { period: string; onPeriod: (p: string) =
           {slips.map((s) => (
             <div key={s.id} className="flex items-center justify-between gap-3 text-xs border-b border-slate-100 py-1.5">
               <span className="text-slate-500 flex items-center gap-1.5 min-w-0">
-                {s.is_person_primary ? 'العقد الرئيسي' : 'عقد شقيق'}
-                <Code className="text-[10px] text-slate-400">{s.employment_contract_id.slice(-6)}</Code>
+                {s.is_person_primary ? 'العقد الرئيسي' : 'عقد شقيق'} · {[s.person_name_ar ?? assembled.person_name_ar, s.job_title_ar, s.site_name_ar, s.department_name_ar, s.period_ref].filter(Boolean).join(' · ') || '—'}
               </span>
               <span className="flex items-center gap-3 shrink-0">
                 <Num value={s.gross} kind="money" />
@@ -522,6 +538,8 @@ function LeaveTab({ contractId }: { contractId: string | null }) {
   const submitLeave = useSubmitLeaveRequest()
   const data = balancesQuery.data
   const rows = data?.rows ?? []
+  const leaveTypeIds = useMemo(() => Array.from(new Set((data?.rows ?? []).map((row) => row.leave_type_id))), [data])
+  const leaveTypeNames = useLeaveTypeNames(leaveTypeIds)
 
   return (
     <>
@@ -544,7 +562,7 @@ function LeaveTab({ contractId }: { contractId: string | null }) {
             {rows.map((b) => (
               <Stat
                 key={b.id}
-                label={<Code className="text-[10px]">{b.leave_type_id.slice(-8)}</Code>}
+                label={<span className="text-[10px]">{leaveTypeNames.byId.get(b.leave_type_id) ?? '—'}</span>}
                 value={<Num value={b.available} kind="hours" suffix=" يوم" tone={Number(b.available) <= 0 ? 'bad' : 'good'} />}
               />
             ))}
@@ -559,18 +577,19 @@ function LeaveTab({ contractId }: { contractId: string | null }) {
       )}
 
       {contractId && rows.length > 0 && (
-        <LeaveRequestForm contractId={contractId} balances={rows} submit={submitLeave} />
+        <LeaveRequestForm contractId={contractId} balances={rows} submit={submitLeave} leaveTypeNames={leaveTypeNames.byId} />
       )}
     </>
   )
 }
 
 function LeaveRequestForm({
-  contractId, balances, submit,
+  contractId, balances, submit, leaveTypeNames,
 }: {
   contractId: string
   balances: LeaveBalanceRow[]
   submit: ReturnType<typeof useSubmitLeaveRequest>
+  leaveTypeNames: ReadonlyMap<string, string>
 }) {
   const today = useMemo(() => businessToday(), [])
   // Same reasoning as `AdvanceRequestModal` — no explicit `useForm<T>()` generic;
@@ -612,7 +631,7 @@ function LeaveRequestForm({
           <Select className={TOUCH_FLD} {...register('leave_type_id')}>
             {balances.map((b) => (
               <option key={b.leave_type_id} value={b.leave_type_id}>
-                {b.leave_type_id.slice(-8)} — متاح {b.available} يوم
+                {leaveTypeNames.get(b.leave_type_id) ?? '—'} — متاح {b.available} يوم
               </option>
             ))}
           </Select>

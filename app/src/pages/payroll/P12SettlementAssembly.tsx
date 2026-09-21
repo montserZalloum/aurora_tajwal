@@ -12,15 +12,17 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
 import { Input } from '../../ui/Field'
-import type { AssembledPayslipResponse, PayslipRow, PersonListRow, SettlementRow } from '@tajwal/contracts'
+import type { AssembledPayslipResponse, PayslipRow, PersonListRow, SettlementRow, SettlementStatus } from '@tajwal/contracts'
 import { api, type ApiError } from '../../api/client'
 import { useAmbientClient } from '../../api/query-plumbing'
 import { useAssembleSettlement, useSettleSettlement } from '../../api/disbursement'
 import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { currentPeriod } from '../../lib/business-date'
-import { fmtDate } from '../../lib/format'
+import { fmtDate, fmtDateTime } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE } from '../../api/query-plumbing'
+import { PAYSLIP_STATUS_AR } from './P04/vocab'
+import { PAY_CYCLE_STATUS_LABEL_AR } from '@tajwal/contracts'
 
 /**
  * P-12 «تجميع التسوية» — wired to the phase-5 `/settlements` surface (spec §4/§5
@@ -77,11 +79,14 @@ const slipCols: Col<PayslipRow>[] = [
     sticky: true,
     render: (s) => (
       <div>
-        <div className="flex items-center gap-1.5 font-bold text-slate-800">
-          <Code className="text-[10px] text-slate-400">{s.id}</Code>
+        <div className="font-bold text-slate-800">
+          <span>{s.person_name_ar ?? '—'}</span>
           {s.is_person_primary && <Badge tone="blue">الرئيسية</Badge>}
         </div>
-        <Code className="text-[10px] text-slate-400">{s.employment_contract_id}</Code>
+        <div className="text-[10px] text-slate-500">
+          {s.master_job_number && <Code className="ml-1">{s.master_job_number}</Code>}
+          {[s.job_title_ar, s.site_name_ar, s.department_name_ar].filter(Boolean).join(' · ')}
+        </div>
       </div>
     ),
   },
@@ -107,9 +112,15 @@ const slipCols: Col<PayslipRow>[] = [
   {
     key: 'status',
     header: 'الحالة',
-    render: (s) => <Badge tone={s.status === 'computed' ? 'emerald' : 'amber'}>{s.status}</Badge>,
+    render: (s) => <Badge tone={s.status === 'computed' ? 'emerald' : 'amber'}>{PAYSLIP_STATUS_AR[s.status]}</Badge>,
   },
 ]
+
+const SETTLEMENT_STATUS_LABEL: Record<SettlementStatus, string> = {
+  assembled: 'مجمَّعة',
+  settled: 'معتمدة',
+  superseded: 'مستبدلة',
+}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [personId, setPersonId] = useState('')
@@ -174,6 +185,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const assembledSlips = assembled?.slips ?? []
   const summedNet = assembled?.summed_net ?? null
+  const assembledPersonName = assembled?.person_name_ar ?? persons.find((person) => person.id === effectivePerson)?.name_ar ?? '—'
+  const settlementLabel = settlement ? `${settlement.person_name_ar ?? assembledPersonName} · ${settlement.period_ref}` : 'تسوية واحدة لكل شخص'
 
   return (
     <Page
@@ -198,7 +211,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <option value="">— حسب الفترة —</option>
               {cycles.map((cycle) => (
                 <option key={cycle.id} value={cycle.id}>
-                  {cycle.id} · {cycle.period_start} ← {cycle.period_end ?? 'مفتوحة'}
+                  دورة {fmtDate(cycle.period_start)}–{cycle.period_end ? fmtDate(cycle.period_end) : 'مفتوحة'} · {PAY_CYCLE_STATUS_LABEL_AR[cycle.status]}
                 </option>
               ))}
             </ControlSelect>
@@ -218,7 +231,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     >
       <Callout className="shrink-0" tone="blue" icon={<Split className="w-4 h-4" />} title="P-12 ≠ P-7" right={<RefTag>§5.5.8</RefTag>}>
         <b>P-7 «التسويات»</b> يدير بنود التسوية الفردية (فروقات، تصحيحات، مكافآت) على مستوى القسيمة الواحدة.
-        <b> P-12 «تجميع التسوية»</b> يجمّع <i>كل</i> قسائم الشخص — أنصاف دورة التواريخ الحرة والعقود المتزامنة معاً — في كيان <Code>settlement</Code> واحد، بتعليمة صرف واحدة وقطع واحد. الشاشتان مختلفتان بالتصميم، لا بالتسمية فقط.
+        <b> P-12 «تجميع التسوية»</b> يجمّع <i>كل</i> قسائم الشخص — أنصاف دورة التواريخ الحرة والعقود المتزامنة معاً — في كيان تسوية واحد، بتعليمة صرف واحدة وقطع واحد. الشاشتان مختلفتان بالتصميم، لا بالتسمية فقط.
       </Callout>
 
       {error && (
@@ -233,7 +246,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           value={<Num value={assembledSlips.length} kind="int" />}
           icon={<Users className="w-4 h-4" />}
           tone="blue"
-          context={assembled ? <Code className="text-[10px]">{assembled.person_id}</Code> : 'بانتظار القراءة'}
+          context={assembled ? assembledPersonName : 'بانتظار القراءة'}
         />
         <KpiCard
           label="المجموع قبل القطع (من الخادم)"
@@ -247,7 +260,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           value={settlement?.net_payable ? <Num value={settlement.net_payable} kind="money" tone="total" /> : <span className="text-slate-400 text-sm">لا تسوية معتمدة بعد</span>}
           icon={<Landmark className="w-4 h-4" />}
           tone="emerald"
-          context={settlement ? <Code className="text-[10px]">{settlement.id}</Code> : 'تسوية واحدة لكل شخص'}
+          context={settlementLabel}
         />
       </div>
 
@@ -308,12 +321,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {settlement ? (
           <>
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="flex justify-between border-b border-dotted border-slate-200 py-1"><span className="text-slate-500">حالة التسوية</span><Badge tone={settlement.status === 'settled' ? 'emerald' : 'amber'}>{settlement.status === 'settled' ? 'معتمدة' : 'مجمَّعة'}</Badge></div>
+              <div className="flex justify-between border-b border-dotted border-slate-200 py-1"><span className="text-slate-500">حالة التسوية</span><Badge tone={settlement.status === 'settled' ? 'emerald' : 'amber'}>{SETTLEMENT_STATUS_LABEL[settlement.status]}</Badge></div>
               <div className="flex justify-between border-b border-dotted border-slate-200 py-1"><span className="text-slate-500">الصافي قبل القطع</span><Num value={settlement.net} kind="money" /></div>
               <div className="flex justify-between border-b border-dotted border-slate-200 py-1"><span className="text-slate-500">عدد القسائم المجمَّعة</span><Num value={settlement.payslip_ids.length} kind="int" /></div>
               <div className="flex justify-between border-b border-dotted border-slate-200 py-1"><span className="text-slate-500">الصافي القابل للصرف</span>{settlement.net_payable ? <Num value={settlement.net_payable} kind="money" tone="total" bold /> : <span className="text-slate-400 text-[11px]">— لا يُصرف قبل الاعتماد —</span>}</div>
-              <div className="flex justify-between border-b border-dotted border-slate-200 py-1"><span className="text-slate-500">تاريخ الاعتماد</span>{settlement.settled_at ? <Code>{fmtDate(settlement.settled_at)}</Code> : <span className="text-slate-400">—</span>}</div>
-              <div className="flex justify-between border-b border-dotted border-slate-200 py-1"><span className="text-slate-500">من اعتمد</span>{settlement.settled_by ? <Code>{settlement.settled_by}</Code> : <span className="text-slate-400">—</span>}</div>
+              <div className="flex justify-between border-b border-dotted border-slate-200 py-1"><span className="text-slate-500">تاريخ الاعتماد</span>{settlement.settled_at ? <Code>{fmtDateTime(settlement.settled_at)}</Code> : <span className="text-slate-400">—</span>}</div>
+              <div className="flex justify-between border-b border-dotted border-slate-200 py-1"><span className="text-slate-500">من اعتمد</span>{settlement.settled_by ? <span>{settlement.settled_by_display_name ?? '—'}</span> : <span className="text-slate-400">—</span>}</div>
             </div>
             {/* PD-421: the cycle halves this settlement aggregated, with their period refs. */}
             {cycleHalvesQuery.data && (
@@ -340,7 +353,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {instructionId ? (
               <div className="mt-2 rounded border border-emerald-200 bg-emerald-50 p-2 flex items-center justify-between text-[11px] text-emerald-800">
                 <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> تعليمة صرف واحدة أُنشئت لهذه التسوية</span>
-                <Code className="font-bold">{instructionId}</Code>
+                <span className="font-bold">{settlementLabel}</span>
               </div>
             ) : (
               <p className="text-[10px] text-slate-500 mt-2">تعليمة صرف واحدة لكل شخص — تُغلق كل القسائم أعلاه معاً (§5.5.8).</p>

@@ -224,6 +224,7 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
         expect(row.name_ar).toBe(world.namesByContract.get(row.employment_contract_id))
         expect(row.job_no).toBe(world.jobNoByContract.get(row.employment_contract_id) ?? null)
         expect(row.period).toBe(PERIOD)
+        expect(row.pattern_name_ar).toBe(row.pattern_code === null ? null : 'تغطية 2026-07')
       }
     })
 
@@ -254,6 +255,7 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
         site_id: world.org.siteId,
         department_id: world.departmentA,
         department_name_ar: world.departmentAName,
+        pattern_name_ar: 'تغطية 2026-07',
         roster_hours: wholeHours(P1_ROSTER),
         declared_hours: tenthHours(DECLARED_PER_CONTRACT),
         actual_hours: wholeHours(P1_ACTUAL),
@@ -291,6 +293,7 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
         department_id: world.departmentB,
         department_name_ar: world.departmentBName,
         job_no: null,
+        pattern_name_ar: 'تغطية 2026-07',
         roster_hours: wholeHours(P1_ROSTER),
         declared_hours: null,
         actual_hours: wholeHours(P3_ACTUAL_SECONDS),
@@ -307,6 +310,7 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
       expect(rowOf(world.p6.id)).toMatchObject({
         department_id: world.departmentA,
         pattern_code: null,
+        pattern_name_ar: null,
         roster_hours: '0',
         declared_hours: tenthHours(DECLARED_PER_CONTRACT),
         actual_hours: '0',
@@ -359,6 +363,7 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
         department_id: null,
         department_name_ar: null,
         pattern_code: null,
+        pattern_name_ar: null,
         roster_hours: '0',
         declared_hours: null,
         actual_hours: '0',

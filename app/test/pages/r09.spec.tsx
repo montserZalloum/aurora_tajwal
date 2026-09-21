@@ -1332,7 +1332,8 @@ describe('the import previews before it writes', () => {
         'the import was refused and the operator was not told what the server said',
       ).toBeGreaterThan(0),
     )
-    expect(pageText(), 'the refusal does not name the row it is about').toMatch(/rows\.2|duty_string/)
+    expect(pageText(), 'the refusal does not name the field it is about').toContain('سلسلة الدوام')
+    expect(pageText(), 'the technical field path leaked into the refusal').not.toMatch(/rows\.2|duty_string/)
 
     expect(confirmCalls(), 'a rejected import was confirmed anyway').toHaveLength(0)
     // And the table survives the refusal — losing it means losing the mapping the operator

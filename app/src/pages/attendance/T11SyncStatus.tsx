@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from 'react'
 import { QueryClientContext } from '@tanstack/react-query'
 import { RefreshCcwDot, Inbox, Clock, AlertTriangle, CheckCircle2, Wifi, CloudOff, GitCompareArrows, Database, ShieldAlert, HardDriveDownload, KeyRound } from 'lucide-react'
-import type { SyncCommandInput, SyncCommandKind } from '@tajwal/contracts'
+import type { SyncCommandInput, SyncCommandKind, SyncReferenceSliceResponse } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, Timeline } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -11,7 +11,7 @@ import { Badge, RefTag, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Segmented } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
-import { fmtDateTime } from '../../lib/format'
+import { fmtDate, fmtDateTime } from '../../lib/format'
 import {
   useDevice, setDeviceSite, effectiveSiteId, useOnline, useNow,
   useOutbox, useOutboxDepth, useSyncAttempts,
@@ -84,39 +84,84 @@ const REF_COLLECTIONS = [
 
 /** «العنصر» — what the command is addressed to (sync.ts:447-449: the target fields are the
  *  URL an online call would have used). */
-function commandSubject(command: SyncCommandInput): string {
+function contractSubject(slice: SyncReferenceSliceResponse | null, contractId: string): string | null {
+  const contract = slice?.contracts.find((row) => row.employment_contract_id === contractId)
+  if (!contract) return null
+  const employee = slice?.employees.find((row) => row.person_id === contract.person_id)
+  const parts = [employee?.name_ar, employee?.job_title_ar, contract.department_name_ar].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : null
+}
+
+function recordSubject(slice: SyncReferenceSliceResponse | null, recordId: string): string | null {
+  const rosterDay = slice?.roster_days.find((row) => row.record_id === recordId)
+  if (!rosterDay) return null
+  const subject = contractSubject(slice, rosterDay.employment_contract_id)
+  return subject ? `${subject} · ${fmtDate(rosterDay.date)}` : fmtDate(rosterDay.date)
+}
+
+function departmentSubject(slice: SyncReferenceSliceResponse | null, departmentId: string): string | null {
+  return slice?.contracts.find((row) => row.department_id === departmentId)?.department_name_ar ?? null
+}
+
+function commandSubject(command: SyncCommandInput, slice: SyncReferenceSliceResponse | null): string {
   switch (command.kind) {
     case 'manual_entry':
-      return `${command.payload.contract_id} — ${command.payload.entry_date}`
+      return `${contractSubject(slice, command.payload.contract_id) ?? 'عقد دوام'} · ${fmtDate(command.payload.entry_date)}`
     case 'adjustment':
-      return command.attendance_record_id
+      return recordSubject(slice, command.attendance_record_id) ?? 'تعديل دوام'
     case 'sheet_sign':
-      return `${command.department_id} — ${command.sheet_date}`
+      return `${departmentSubject(slice, command.department_id) ?? 'قسم'} · ${fmtDate(command.sheet_date)}`
   }
 }
 
-/** `evidence` is detector-written and deliberately open (queue.ts:231-241) — rendered
- *  verbatim, never summed and never filtered on. Same helper as T-7's. */
+/** `evidence` is detector-written and deliberately open (queue.ts:231-241) — it is never
+ *  summed or filtered on; known reference keys become names, and unknown technical values
+ *  stay labelled without leaking an opaque identifier into the operator surface. */
+function looksOpaqueIdentifier(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+    || /^[0-9A-HJKMNP-TV-Z]{26}$/.test(value)
+}
+
 function evidenceText(value: unknown): string {
   if (value === null || value === undefined) return '—'
-  if (typeof value === 'string') return value
+  if (typeof value === 'string') return looksOpaqueIdentifier(value) ? 'معرّف فني' : value
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
-  return JSON.stringify(value)
+  return 'بيانات فنية'
 }
 
 /** One side of a sync_conflict's evidence: whatever keys the detector wrote, as text pairs —
  *  no `value`/`actor` shape is assumed (queue.ts:231-241). */
-function evidenceEntries(value: unknown): [string, string][] {
-  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-    return Object.entries(value).map(([key, entry]) => [key, evidenceText(entry)])
+function evidenceValue(key: string, value: unknown, slice: SyncReferenceSliceResponse | null): string {
+  if (key === 'contract_id' || key === 'employment_contract_id') {
+    return contractSubject(slice, typeof value === 'string' ? value : '') ?? '—'
   }
-  return [['value', evidenceText(value)]]
+  if (key === 'attendance_record_id') {
+    return recordSubject(slice, typeof value === 'string' ? value : '') ?? '—'
+  }
+  if (key === 'department_id') {
+    return departmentSubject(slice, typeof value === 'string' ? value : '') ?? '—'
+  }
+  if (key === 'entry_date' || key === 'sheet_date') {
+    return typeof value === 'string' ? fmtDate(value) : evidenceText(value)
+  }
+  if (key === 'reference_slice_id') return 'الشريحة المرجعية المخزَّنة'
+  if (key === 'device_client_id') return 'جهاز'
+  return evidenceText(value)
 }
 
-/** A sync_conflict card's subject: the person's name when the caller may see it
- *  (queue.ts:273-277), else the command's idempotency key — the subject the item is keyed
- *  by (queue.ts:140-144). */
+function evidenceEntries(value: unknown, slice: SyncReferenceSliceResponse | null): [string, string][] {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    return Object.entries(value).map(([key, entry]) => [key, evidenceValue(key, entry, slice)])
+  }
+  return [['value', evidenceValue('value', value, slice)]]
+}
+
+/** A sync_conflict card's subject is the person's name when available; the technical key is rendered separately. */
 function conflictSubject(item: ReviewQueueItemRow): string {
+  return item.subject ?? item.person_name_ar ?? 'تعارض مزامنة'
+}
+
+function conflictTechnicalKey(item: ReviewQueueItemRow): string {
   const ref = item.subject_ref
   return 'idempotency_key' in ref ? ref.idempotency_key : item.subject_key
 }
@@ -252,7 +297,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const outboxCols: Col<OutboxCommandRow>[] = [
     { key: 'kind', header: 'النوع', render: (row) => <Badge tone={KIND_BADGE[row.kind].tone}>{KIND_BADGE[row.kind].label}</Badge> },
-    { key: 'subject', header: 'العنصر', render: (row) => <Code className="text-[10px]">{commandSubject(row.command)}</Code> },
+    {
+      key: 'subject', header: 'العنصر', render: (row) => (
+        <div>
+          <div className="text-[11px] font-semibold text-slate-700">{commandSubject(row.command, cachedSlice)}</div>
+          <div className="text-[9px] text-slate-400">مفتاح تقني: <Code>{row.command.idempotency_key}</Code></div>
+        </div>
+      ),
+    },
     { key: 'captured', header: 'وقت الالتقاط', render: (row) => <Code className="text-slate-500">{fmtDateTime(row.command.captured_at)}</Code> },
     {
       key: 'attempts', header: 'المحاولات', numeric: true,
@@ -298,10 +350,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               onChange={(event) => void setDeviceSite(event.target.value)}
             >
               {siteRows.length === 0 ? (
-                <option value={site}>{site}</option>
+                <option value={site}>الموقع الحالي غير متاح</option>
               ) : (
                 <>
-                  {!siteRows.some((s) => s.id === site) && <option value={site}>{site}</option>}
+                  {!siteRows.some((s) => s.id === site) && <option value={site}>الموقع الحالي غير متاح</option>}
                   {siteRows.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
                 </>
               )}
@@ -540,13 +592,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div key={item.id} className="border border-slate-200 rounded overflow-hidden">
                 <div className="flex items-center justify-between gap-2 bg-slate-50 px-2.5 py-1.5 border-b border-slate-200">
                   <span className="text-xs font-bold text-slate-800 min-w-0 truncate">
-                    {item.person_name_ar ?? <Code>{conflictSubject(item)}</Code>}
+                    <span>{conflictSubject(item)}</span>
                   </span>
                   <span className="flex items-center gap-2 shrink-0">
                     <Code className="text-[11px] text-slate-500">{fmtDateTime(item.detected_at)}</Code>
                     <Badge tone="red" dot>بانتظار القرار</Badge>
                   </span>
                 </div>
+                <div className="px-2.5 pt-1 text-[9px] text-slate-400">مفتاح تقني: <Code>{conflictTechnicalKey(item)}</Code></div>
                 {/* Both versions side by side, READ-ONLY — the pair is the evidence the
                     decision is taken over, never a toggle (sync.ts:560-572). */}
                 <div className="grid grid-cols-2 divide-x divide-x-reverse divide-slate-200">
@@ -554,10 +607,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <div key={side} className="p-2.5">
                       <div className="text-[10px] text-slate-500 font-semibold mb-1">{sideLabel}</div>
                       <dl className="space-y-1">
-                        {evidenceEntries(item.evidence[side]).map(([key, text]) => (
+                        {evidenceEntries(item.evidence[side], cachedSlice).map(([key, text]) => (
                           <div key={key} className="flex items-baseline gap-2 text-[11px]">
-                            <dt className="shrink-0"><Code className="text-[10px] text-slate-400">{key}</Code></dt>
-                            <dd className="text-slate-700 break-all min-w-0">{text}</dd>
+                            <dt className="shrink-0 text-[9px] text-slate-400">مفتاح تقني: <Code>{key}</Code></dt>
+                            <dd className="text-slate-500 break-all min-w-0">{text}</dd>
                           </div>
                         ))}
                       </dl>

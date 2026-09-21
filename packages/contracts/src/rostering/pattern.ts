@@ -31,6 +31,11 @@ export type DayKind = (typeof DAY_KINDS)[number]
 /** Which half of a boundary day this is: the crew arriving, the crew leaving, or one crew doing both. */
 export const BOUNDARY_ROLES = ['incoming', 'outgoing', 'both'] as const
 export type BoundaryRole = (typeof BOUNDARY_ROLES)[number]
+export const BOUNDARY_ROLE_LABEL_AR = {
+  incoming: 'القادم',
+  outgoing: 'المغادر',
+  both: 'كلاهما',
+} as const satisfies Record<BoundaryRole, string>
 
 export const createPatternSchema = z
   .object({
@@ -154,8 +159,10 @@ export type PatternRow = {
 export type DuplicateCandidate = {
   roster_pattern_id: string
   code: string
+  pattern_name_ar?: string
   duplicate_of_pattern_id: string
   duplicate_of_code: string
+  duplicate_of_pattern_name_ar?: string
   period_start: string
   day_count: number
   /** Assignments that would be affected IF anybody merged. Shown so nobody does it blind. */

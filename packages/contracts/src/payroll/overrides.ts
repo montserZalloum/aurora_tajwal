@@ -77,6 +77,8 @@ export const payrollOverrideRowSchema = z.strictObject({
   status: overrideStatusSchema,
   proposed_by: z.string().min(1),
   approved_by: z.string().nullable(),
+  proposed_by_display_name: z.string().nullable().optional(),
+  approved_by_display_name: z.string().nullable().optional(),
   applied_value: z.string(),
   money_effect: moneyString.nullable(),
 })

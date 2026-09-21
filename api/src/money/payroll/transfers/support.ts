@@ -65,6 +65,12 @@ export const TRANSFER_COLUMNS = `
   source_payslip_id, target_payslip_id, decided_by, decided_at, reason, status,
   applied_at, voided_by, voided_at, void_reason`
 
+export const TRANSFER_READ_COLUMNS = `
+  it.*, p.name_ar AS person_name_ar, p.master_job_number,
+  decided.display_name AS decided_by_display_name, voided.display_name AS voided_by_display_name,
+  source_person.name_ar AS source_payslip_person_name_ar, trim(source_p.period_ref) AS source_payslip_period_ref,
+  target_person.name_ar AS target_payslip_person_name_ar, trim(target_p.period_ref) AS target_payslip_period_ref`
+
 export type TransferDbRow = {
   id: string
   legal_entity_id: string
@@ -85,6 +91,14 @@ export type TransferDbRow = {
   voided_by: string | null
   voided_at: Date | string | null
   void_reason: string | null
+  person_name_ar?: string | null
+  master_job_number?: string | null
+  decided_by_display_name?: string | null
+  voided_by_display_name?: string | null
+  source_payslip_person_name_ar?: string | null
+  source_payslip_period_ref?: string | null
+  target_payslip_person_name_ar?: string | null
+  target_payslip_period_ref?: string | null
 }
 
 export function mapTransferRow(row: TransferDbRow): InternalTransferRow {
@@ -108,6 +122,14 @@ export function mapTransferRow(row: TransferDbRow): InternalTransferRow {
     voided_by: row.voided_by,
     voided_at: instantOrNull(row.voided_at),
     void_reason: row.void_reason,
+    person_name_ar: row.person_name_ar ?? null,
+    master_job_number: row.master_job_number ?? null,
+    decided_by_display_name: row.decided_by_display_name ?? null,
+    voided_by_display_name: row.voided_by_display_name ?? null,
+    source_payslip_person_name_ar: row.source_payslip_person_name_ar ?? null,
+    source_payslip_period_ref: row.source_payslip_period_ref ?? null,
+    target_payslip_person_name_ar: row.target_payslip_person_name_ar ?? null,
+    target_payslip_period_ref: row.target_payslip_period_ref ?? null,
   }
 }
 
@@ -124,14 +146,23 @@ export async function loadTransfer(
   ctx: WriteContext,
 ): Promise<TransferDbRow | undefined> {
   const base = {
-    text: `SELECT ${TRANSFER_COLUMNS} FROM internal_transfer WHERE id = $1`,
+    text: `SELECT ${TRANSFER_READ_COLUMNS}
+             FROM internal_transfer it
+             JOIN person p ON p.id = it.person_id
+             LEFT JOIN user_account decided ON decided.id = it.decided_by
+             LEFT JOIN user_account voided ON voided.id = it.voided_by
+             LEFT JOIN payslip source_p ON source_p.id = it.source_payslip_id
+             LEFT JOIN person source_person ON source_person.id = source_p.person_id
+             LEFT JOIN payslip target_p ON target_p.id = it.target_payslip_id
+             LEFT JOIN person target_person ON target_person.id = target_p.person_id
+            WHERE it.id = $1`,
     values: [id] as unknown[],
   }
   const query =
     legalEntityId === null
       ? base
       : scoped(base, scopeContext(legalEntityId, ctx), {
-          legal_entity: 'internal_transfer.legal_entity_id',
+          legal_entity: 'it.legal_entity_id',
         })
   const { rows } = await tx.query<TransferDbRow>(query.text, query.values)
   return rows[0]

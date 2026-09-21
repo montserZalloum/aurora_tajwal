@@ -79,6 +79,44 @@ const WASH = '01DEPT0000000000000WASH1'
 const LAB = '01DEPT00000000000000LAB1'
 
 const WASH_PRICE_LIST = '01PRICELIST00000000WASH1'
+const CEM_CONTRACT = '01CONTRACT000000000CEM01'
+const CEM_PRICE_LIST = '01PRICELIST000000000CEM1'
+const CEM_DRAFT_LIST = '01PRICELIST00000000DRAFT'
+const CEM_OLD_LIST = '01PRICELIST0000000000OLD'
+
+/**
+ * The drawer's pricing toggle, in the words the screen wears: the department is outside
+ * the client's base contract and bills against a list of the client's own (FR-BIL-9).
+ * The old «يُسعّر بتجاوز سعر مستقل» read as a typed rate — there is no such column.
+ */
+const OUTSIDE_TOGGLE_LABEL = 'يُفوتر بقائمة أسعار خاصة بدلاً من قائمة العقد'
+
+/**
+ * `GET /api/clients/CL-01/commercial-contracts` and `GET /api/price-lists?contract=`:
+ * the lists the override picker may offer are the ones under a version of the site's
+ * client's chain (`price_list.commercial_contract_id`, 0102) — the same source A-1's
+ * picker reads. Four lists: the one WASH already points at, one it could move to, and a
+ * draft and a superseded one it must NOT be offered — neither can price work today.
+ */
+const CEM_CONTRACTS_ON_FILE = [{ id: CEM_CONTRACT, client_id: 'CL-01', code: 'CNT-CEM-01', valid_from: '2021-01-01', valid_to: null }]
+const CEM_PRICE_LISTS_ON_FILE = [
+  {
+    id: WASH_PRICE_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-WASH',
+    valid_from: '2023-09-01', valid_to: null, status: 'active', cloned_from_id: null, created_by: 'seed', created_at: '2023-09-01T00:00:00.000Z',
+  },
+  {
+    id: CEM_PRICE_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-26',
+    valid_from: '2026-01-01', valid_to: null, status: 'active', cloned_from_id: null, created_by: 'seed', created_at: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: CEM_DRAFT_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-27-DRAFT',
+    valid_from: '2027-01-01', valid_to: null, status: 'draft', cloned_from_id: null, created_by: 'seed', created_at: '2026-09-01T00:00:00.000Z',
+  },
+  {
+    id: CEM_OLD_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-25',
+    valid_from: '2025-01-01', valid_to: '2026-01-01', status: 'superseded', cloned_from_id: null, created_by: 'seed', created_at: '2025-01-01T00:00:00.000Z',
+  },
+]
 
 /**
  * `GET /api/sites` rows, exactly as `SiteController.list` returns them — snake_case
@@ -488,6 +526,11 @@ function serveSeededState() {
   serve('GET', /^\/api\/auth\/me$/, { body: ME_PROJECT_MANAGER })
   serve('GET', /^\/api\/clients(\?|$)/, { body: listOf(CLIENTS_ON_FILE) })
   serve('GET', /^\/api\/site-profiles(\?|$)/, { body: listOf(SITE_PROFILES_ON_FILE) })
+  // Later registrations win: the generic empty answers go first, Cementra's own after.
+  serve('GET', /^\/api\/clients\/[^/]+\/commercial-contracts(\?|$)/, { body: listOf([]) })
+  serve('GET', /^\/api\/price-lists(\?|$)/, { body: listOf([]) })
+  serve('GET', /^\/api\/clients\/CL-01\/commercial-contracts(\?|$)/, { body: listOf(CEM_CONTRACTS_ON_FILE) })
+  serve('GET', new RegExp(`^/api/price-lists\\?contract=${CEM_CONTRACT}$`), { body: listOf(CEM_PRICE_LISTS_ON_FILE) })
 }
 
 function mount() {
@@ -1168,7 +1211,7 @@ describe('a closed department', () => {
     // `outside_base_contract` on a closed department is the field somebody reaches
     // for when they are reconciling an old invoice, and rewriting it silently
     // rewrites how a period that is already billed would price.
-    const track = screen.queryByText('يُسعّر بتجاوز سعر مستقل')?.closest('label')?.querySelector('span')
+    const track = screen.queryByText(OUTSIDE_TOGGLE_LABEL)?.closest('label')?.querySelector('span')
     if (track) fireEvent.click(track)
     for (const save of screen.queryAllByRole('button', { name: /حفظ/ })) fireEvent.click(save)
 
@@ -1342,7 +1385,7 @@ describe('editing a department', () => {
     // label; this reaches it. If the wiring lane replaces the control, this is the
     // one line in the file to follow it.
     const toggle = await waitFor(() => {
-      const label = screen.getByText('يُسعّر بتجاوز سعر مستقل').closest('label')
+      const label = screen.getByText(OUTSIDE_TOGGLE_LABEL).closest('label')
       const track = label?.querySelector('span')
       if (!track) throw new Error('the «خارج العقد الأساسي» toggle is not in the drawer')
       return track
@@ -1386,6 +1429,61 @@ describe('editing a department', () => {
     ).not.toContain('closed_on')
 
     expect(headerOf(update?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+  })
+
+  it('offers the override as a dropdown of the client\'s price lists, by code, and sends the chosen list\'s id', async () => {
+    serveSeededState()
+    serve('PUT', new RegExp(`^/api/departments/${WASH}$`), (_match, init) => ({
+      body: { ...washing, ...bodyOf(init) },
+    }))
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    await selectSite('سمنترا', CEM)
+    await waitFor(() => rowWith('الغسيل'))
+
+    // The table names the list WASH bills against by its code, not the ULID.
+    await waitFor(() => expect(within(rowWith('الغسيل')).getByText('PL-CEM-WASH')).toBeTruthy())
+
+    openDept('WASH')
+    // `price_list_override_id` is a REFERENCE to a price list. A free-text box for a
+    // ULID is a way to point a department at a list of another client, or at nothing;
+    // the picker offers the client's own lists (GET /price-lists?contract= per version
+    // of its chain) and nothing else.
+    const picker = await waitFor(() => screen.getByRole('combobox', { name: 'قائمة الأسعار الخاصة' }) as HTMLSelectElement)
+    expect(picker.value, 'the drawer opened on a blank pointer — WASH already bills against a list').toBe(WASH_PRICE_LIST)
+    await waitFor(() => expect(Array.from(picker.options).map((o) => o.value)).toContain(CEM_PRICE_LIST))
+    expect(Array.from(picker.options).map((o) => o.textContent ?? '').join(' ')).toContain('PL-CEM-26')
+    // Only a list that can price work today: a draft has no agreed rates yet and a
+    // superseded list belongs to a period that ended.
+    const offered = Array.from(picker.options).map((o) => o.value)
+    expect(offered, 'a DRAFT price list is offered as a department override').not.toContain(CEM_DRAFT_LIST)
+    expect(offered, 'a SUPERSEDED price list is offered as a department override').not.toContain(CEM_OLD_LIST)
+    expect(
+      screen.queryAllByRole('textbox').some((el) => (el as HTMLInputElement).value === WASH_PRICE_LIST),
+      'the price-list pointer is still a free-text box',
+    ).toBe(false)
+
+    fireEvent.change(picker, { target: { value: CEM_PRICE_LIST } })
+    fireEvent.click(screen.getByRole('button', { name: /حفظ التغييرات/ }))
+
+    const [update] = await waitFor(() => {
+      const puts = callsTo('PUT', new RegExp(`^/api/departments/${WASH}$`))
+      if (puts.length === 0) throw new Error('«حفظ التغييرات» sent nothing')
+      return puts
+    })
+    const body = bodyOf(update?.init ?? {})
+    expect(body['outside_base_contract']).toBe(true)
+    expect(body['price_list_override_id'], 'the code went out where the id belongs').toBe(CEM_PRICE_LIST)
+
+    // A save that succeeded closes the drawer, the way a close does — a drawer left
+    // open on the old values invites a second, identical save.
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('combobox', { name: 'قائمة الأسعار الخاصة' }),
+        'the drawer is still open after the server accepted the edit',
+      ).toBeNull(),
+    )
+    expect(screen.getByText(/تم حفظ تغييرات القسم/)).toBeTruthy()
   })
 })
 

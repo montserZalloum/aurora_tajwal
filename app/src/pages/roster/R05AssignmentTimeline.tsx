@@ -13,6 +13,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { useAssignments, usePutAssignment, useCloseAssignment, usePatterns, type AssignmentRow } from '../../api/rostering'
 import { usePersons, type PersonListRow } from '../../api/identity'
 import { useSites, type SiteRow } from '../../api/org'
+import { useDepartmentNames, usePatternNames } from '../../api/name-resolvers'
 import { fmtDate, daysInMonth, isoDay, MONTHS_AR } from '../../lib/format'
 import { businessToday, shiftBusinessDate } from '../../lib/business-date'
 import { messageOf } from '../../lib/api-errors'
@@ -60,8 +61,9 @@ const YEAR_DAYS = Math.round((yearStart(YEAR + 1) - yearStart(YEAR)) / 86400000)
 const OPEN_LABEL = 'مفتوح'
 
 /** Every bar's accessible name: pattern code, `valid_from`, then `valid_to` or «مفتوح». */
-function segmentLabel(seg: AssignmentRow) {
-  return `${seg.pattern_code} — ${fmtDate(seg.valid_from)} → ${seg.valid_to ? fmtDate(seg.valid_to) : OPEN_LABEL}`
+function segmentLabel(seg: AssignmentRow, patternNames: Map<string, string>) {
+  const patternName = seg.pattern_name_ar ?? patternNames.get(seg.roster_pattern_id) ?? '—'
+  return `${patternName} · ${seg.pattern_code} — ${fmtDate(seg.valid_from)} → ${seg.valid_to ? fmtDate(seg.valid_to) : OPEN_LABEL}`
 }
 
 function dayIndexOfYear(iso: string) {
@@ -123,6 +125,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     [filterPattern, serverRows],
   )
   const totalRowCount = filterPattern === 'all' ? assignmentsQuery.data?.total_row_count ?? 0 : rows.length
+  const patternIds = useMemo(() => Array.from(new Set(rows.map((row) => row.roster_pattern_id))), [rows])
+  const patternNames = usePatternNames(patternIds)
+  const departmentIds = useMemo(
+    () => Array.from(new Set(rows.flatMap((row) => row.department_id ? [row.department_id] : []))),
+    [rows],
+  )
+  const departmentNames = useDepartmentNames(departmentIds)
 
   const personById = useMemo(() => {
     const m = new Map<string, PersonListRow>()
@@ -162,6 +171,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const distinctPersonCount = assignmentsQuery.data?.totals.distinct_person_count ?? 0
 
   const patternOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.pattern_code))).sort(), [rows])
+  const patternNameByCode = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const row of rows) {
+      const name = row.pattern_name_ar ?? patternNames.byId.get(row.roster_pattern_id)
+      if (name) map.set(row.pattern_code, name)
+    }
+    return map
+  }, [rows, patternNames.byId])
 
   const filteredContracts = contracts
 
@@ -277,7 +294,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="النمط">
             <ControlSelect value={filterPattern} onChange={(e) => { resetPage(); setFilterPattern(e.target.value) }}>
               <option value="all">كل الأنماط</option>
-              {patternOptions.map((code) => <option key={code} value={code}>{code}</option>)}
+              {patternOptions.map((code) => <option key={code} value={code}>{patternNameByCode.get(code) ?? '—'} — {code}</option>)}
             </ControlSelect>
           </Control>
           <Control label="التكبير الشهري">
@@ -318,7 +335,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {patternOptions.map((code) => (
             <span key={code} className="flex items-center gap-1">
               <span className={cn('w-2.5 h-2.5 rounded-sm inline-block', barToneFor(code))} />
-              {code}
+              {patternNameByCode.get(code) ?? '—'} <Code>{code}</Code>
             </span>
           ))}
           <span className="text-slate-400 mr-auto">محور الأيام من اليسار إلى اليمين (كانون الثاني يساراً) وعمود الأسماء يميناً — §6.0(3)</span>
@@ -341,7 +358,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div key={group.contractId} className="flex items-stretch gap-2 border-b border-slate-100 py-1">
                 <div className="w-40 shrink-0">
                   <div className="text-[11px] font-bold text-slate-800 truncate text-right">
-                    {person?.name_ar ?? group.personId}
+                    {person?.name_ar ?? '—'}
                   </div>
                   <div className="flex items-center gap-1 justify-end mt-0.5">
                     {site && <Badge tone={badgeTone(site.tone)}>{site.name_ar}</Badge>}
@@ -353,7 +370,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   {group.visible.map(({ seg, lane, clippedFrom, clippedTo }) => {
                     const leftPct = leftPctFor(clippedFrom)
                     const widthPct = ((clippedTo - clippedFrom + 1) / (domain.end - domain.start + 1)) * 100
-                    const label = segmentLabel(seg)
+                    const label = segmentLabel(seg, patternNames.byId)
                     return (
                       <button
                         key={seg.id}
@@ -372,7 +389,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         )}
                         style={{ left: `${leftPct}%`, width: `${widthPct}%`, top: `${lane * 22 + 2}px`, height: '18px' }}
                       >
-                        <span className="truncate num">{seg.pattern_code}</span>
+                        <span className="truncate">{seg.pattern_name_ar ?? patternNames.byId.get(seg.roster_pattern_id) ?? '—'} <Code>{seg.pattern_code}</Code></span>
                       </button>
                     )
                   })}
@@ -394,10 +411,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {selectedSeg && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              <Stat label="الموظف" value={<>{selectedPerson?.name_ar ?? selectedSeg.person_id} <Code className="text-slate-400">{selectedPerson?.master_job_number ?? ''}</Code></>} />
+              <Stat label="الموظف" value={<>{selectedPerson?.name_ar ?? '—'} {selectedPerson?.master_job_number && <Code className="text-slate-400">{selectedPerson.master_job_number}</Code>}</>} />
               <Stat label="الموقع" value={selectedSite ? <Badge tone={badgeTone(selectedSite.tone)}>{selectedSite.name_ar}</Badge> : '—'} />
-              <Stat label="النمط" value={<Code className="font-bold">{selectedSeg.pattern_code}</Code>} />
-              <Stat label="القسم" value={<Code className="text-slate-400">{selectedSeg.department_id ?? '—'}</Code>} />
+              <Stat label="النمط" value={<span className="font-bold">{selectedSeg.pattern_name_ar ?? patternNames.byId.get(selectedSeg.roster_pattern_id) ?? '—'} <Code>{selectedSeg.pattern_code}</Code></span>} />
+              <Stat label="القسم" value={selectedSeg.department_id ? departmentNames.byId.get(selectedSeg.department_id) ?? '—' : '—'} />
               <Stat label="من" value={<Code>{fmtDate(selectedSeg.valid_from)}</Code>} />
               <Stat label="إلى" value={selectedSeg.valid_to ? <Code>{fmtDate(selectedSeg.valid_to)}</Code> : <Badge tone="emerald">مفتوح</Badge>} />
               <Stat className="col-span-2" label="سبب الإسناد" value={selectedSeg.reason ?? '—'} />
@@ -419,7 +436,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <Select value={effectiveSplitPatternId} onChange={(e) => setSplitPatternId(e.target.value)}>
                   <option value="">— اختر نمطاً —</option>
                   {(splitPatternsQuery.data?.rows ?? []).map((p) => (
-                    <option key={p.id} value={p.id}>{p.code} — {p.name_ar}</option>
+                    <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>
                   ))}
                 </Select>
                 {splitPatternsTruncated && <p className="text-[10px] text-amber-700 mt-1">القائمة مقتطعة — ضيّق البحث</p>}

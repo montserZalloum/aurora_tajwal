@@ -44,6 +44,7 @@ export type RosterDay = {
   source: RosterDaySource
   day_kind: DayKind | null
   pattern_code: string | null
+  pattern_name_ar: string | null
   /** What the day contributed to المطلوب. Zero on a public holiday, by design (INV-22). */
   required_seconds: number
   /** What the pattern demanded, public holidays included (BR-6a). Suggested fill reads this. */
@@ -66,17 +67,33 @@ function runner(tx?: Tx): Runner {
 }
 
 const DAYS_SQL = `
-  SELECT employment_contract_id,
-         to_char(date, 'YYYY-MM-DD') AS date,
-         source,
-         day_kind,
-         pattern_code,
-         required_seconds,
-         roster_seconds,
-         boundary_split,
-         special_period
-    FROM rostering_day($1::text[], $2::date, $3::date, $4::text)
-   ORDER BY employment_contract_id, date
+  SELECT d.employment_contract_id,
+         to_char(d.date, 'YYYY-MM-DD') AS date,
+         d.source,
+         d.day_kind,
+         d.pattern_code,
+         CASE
+           WHEN d.source = 'override' THEN incoming_pattern.name_ar
+           WHEN d.source = 'segment' THEN segment_pattern.name_ar
+           ELSE NULL
+         END AS pattern_name_ar,
+         d.required_seconds,
+         d.roster_seconds,
+         d.boundary_split,
+         d.special_period
+    FROM rostering_day($1::text[], $2::date, $3::date, $4::text) d
+    LEFT JOIN transition_day_override tdo
+      ON tdo.employment_contract_id = d.employment_contract_id
+     AND tdo.date = d.date
+     AND d.source = 'override'
+    LEFT JOIN roster_pattern incoming_pattern ON incoming_pattern.id = tdo.incoming_pattern_id
+    LEFT JOIN pattern_assignment segment_assignment
+      ON segment_assignment.employment_contract_id = d.employment_contract_id
+     AND segment_assignment.valid_from <= d.date
+     AND (segment_assignment.valid_to IS NULL OR d.date < segment_assignment.valid_to)
+     AND d.source = 'segment'
+    LEFT JOIN roster_pattern segment_pattern ON segment_pattern.id = segment_assignment.roster_pattern_id
+   ORDER BY d.employment_contract_id, d.date
 `
 
 /**

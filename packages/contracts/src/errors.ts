@@ -10,6 +10,8 @@
  * because nobody investigates a number that looks fine.
  */
 
+import type { QueueKind } from './attendance/enums.js'
+
 export type ErrorEnvelope = {
   code: string
   message_ar: string
@@ -573,7 +575,15 @@ export class PeriodClosed extends DomainError {
 
 /** Open blocking items stop the close. 409, with the items (kind, owner, queue item). */
 export class BlockingItems extends DomainError {
-  constructor(args: { items: Array<{ kind: string; owner_role: string; queue_item_id: string }> }) {
+  constructor(args: {
+    items: Array<{
+      kind: QueueKind
+      owner_role: string
+      owner_role_name_ar?: string | null
+      subject?: string | null
+      queue_item_id: string
+    }>
+  }) {
     super({
       code: DOMAIN_ERROR_CODES.BlockingItems,
       status: 409,

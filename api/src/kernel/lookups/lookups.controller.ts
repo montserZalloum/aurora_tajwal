@@ -129,4 +129,27 @@ export class LookupsController {
       ),
     )) as Record<string, unknown>
   }
+
+  /**
+   * The way back from `archive`, under the SAME permission: the authority that may take
+   * a value out of the dropdowns may put it back (A-13's `reactivate` states the rule
+   * for accounts). Clears `archived_at`; the trail records an `activate`.
+   */
+  @RequirePermission('lookups.lookup.archive')
+  @Post(':kind/:id/unarchive')
+  async unarchive(
+    @Param('kind') kind: string,
+    @Param('id') id: string,
+    @Body(zodBody(archiveLookupSchema)) body: ArchiveLookupInput,
+    @Req() request: HttpRequest,
+  ): Promise<Record<string, unknown>> {
+    return (await notFoundOn404(() =>
+      createLookupService().unarchive(
+        assertKind(kind),
+        id,
+        body,
+        writeContextFrom(request, body.reason ?? undefined),
+      ),
+    )) as Record<string, unknown>
+  }
 }

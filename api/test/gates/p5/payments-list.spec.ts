@@ -57,7 +57,7 @@ describe('gate p5 · payments-list: GET /payments is scoped, filtered and counte
     channel: 'bank' | 'cash' | 'wallet' | 'exchange_house'
     status?: 'normal' | 'موقف'
     heldReasonCodeId?: string
-  }): Promise<{ id: string; personId: string }> {
+  }): Promise<{ id: string; personId: string; personNameAr: string }> {
     const person = await seedPersonFixture({ n: options.n })
     const { id: settlementId } = await seedSettlementFixture({
       personId: person.id,
@@ -85,7 +85,7 @@ describe('gate p5 · payments-list: GET /payments is scoped, filtered and counte
         ? {}
         : { heldReasonCodeId: options.heldReasonCodeId }),
     })
-    return { id, personId: person.id }
+    return { id, personId: person.id, personNameAr: person.nameAr }
   }
 
   it('serves the seeded instruction in a {rows, total_row_count} envelope', async () => {
@@ -99,6 +99,8 @@ describe('gate p5 · payments-list: GET /payments is scoped, filtered and counte
     expect(envelope.rows[0]?.id).toBe(seeded.id)
     expect(envelope.rows[0]?.amount, 'the amount is the settlement net_payable (2 dp)').toBe('568.33')
     expect(envelope.rows[0]?.channel).toBe('bank')
+    expect(envelope.rows[0]?.person_name_ar).toBe(seeded.personNameAr)
+    expect(envelope.rows[0]?.settlement_period_ref).toBe(P5_PERIOD_MAY)
   })
 
   it('accepts canonical paging and keeps payment money/channel totals over the full set (CONVENTIONS §4)', async () => {

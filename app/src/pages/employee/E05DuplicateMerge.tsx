@@ -186,7 +186,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (r) => (
         <div className="flex flex-wrap gap-1">
           {r.matched_on.map((signal) => (
-            <Badge key={signal} tone="blue">{MERGE_SIGNAL_AR[signal] ?? signal}</Badge>
+            <Badge key={signal} tone="blue">{MERGE_SIGNAL_AR[signal] ?? '—'}</Badge>
           ))}
         </div>
       ),
@@ -277,7 +277,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="flex flex-wrap gap-2">
               {Object.entries(result.moved).map(([entity, count]) => (
                 <span key={entity} className="border border-emerald-200 bg-white/70 rounded px-2 py-1">
-                  <span className="micro">{MERGE_ENTITY_AR[entity] ?? entity}</span>
+                  <span className="micro">{MERGE_ENTITY_AR[entity] ?? '—'}</span>
                   <span className="block text-sm font-bold"><Num value={count} kind="int" /></span>
                 </span>
               ))}
@@ -359,8 +359,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   value={survivorId ?? pair.person_a_id}
                   onChange={(value) => setSurvivorId(value)}
                   options={[
-                    { value: pair.person_a_id, label: personA?.master_job_number ?? pair.person_a_id },
-                    { value: pair.person_b_id, label: personB?.master_job_number ?? pair.person_b_id },
+                    { value: pair.person_a_id, label: personA ? `${personA.name_ar}${personA.master_job_number ? ` — ${personA.master_job_number}` : ''}` : 'الشخص الأول' },
+                    { value: pair.person_b_id, label: personB ? `${personB.name_ar}${personB.master_job_number ? ` — ${personB.master_job_number}` : ''}` : 'الشخص الثاني' },
                   ]}
                 />
               </div>
@@ -418,7 +418,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                     {previewData.movers.map((mover) => (
                       <div key={mover.entity} className="border border-slate-200 rounded p-2">
-                        <div className="micro">{MERGE_ENTITY_AR[mover.entity] ?? mover.entity}</div>
+                        <div className="micro">{MERGE_ENTITY_AR[mover.entity] ?? '—'}</div>
                         <div className="text-lg font-bold"><Num value={mover.count} kind="int" /></div>
                       </div>
                     ))}
@@ -428,7 +428,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <div className="space-y-1">
                         {previewData.conflicts.map((conflict, index) => (
                           <div key={`${conflict.entity}-${index}`}>
-                            <span className="font-bold">{MERGE_ENTITY_AR[conflict.entity] ?? conflict.entity}</span>
+                            <span className="font-bold">{MERGE_ENTITY_AR[conflict.entity] ?? '—'}</span>
                             {' — '}
                             <span>{conflict.reason}</span>
                           </div>
@@ -462,7 +462,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Select value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
                     <option value="">— اختر رمزاً —</option>
                     {(reasonCodes.data?.rows ?? []).map((r) => (
-                      <option key={r.id} value={r.id}>{r.code} — {r.name_ar}</option>
+                      <option key={r.id} value={r.id}>{r.name_ar} — {r.code}</option>
                     ))}
                   </Select>
                 </Field>

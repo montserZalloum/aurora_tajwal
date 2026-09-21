@@ -67,7 +67,7 @@ function department(id: string, code: string, name: string): DepartmentRow {
 
 function periodRow(over: Partial<PayrollPeriodRow> & Pick<PayrollPeriodRow, 'department_id' | 'year_month' | 'status'>): PayrollPeriodRow {
   return {
-    accounting_period_id: null, blocking: [{ kind: 'negative_net', owner_role: 'محاسب الرواتب اختبار', count: 3 }],
+    accounting_period_id: null, blocking: [{ kind: 'negative_net', owner_role: 'payroll_accountant', owner_role_name_ar: 'محاسب الرواتب اختبار', subject: 'عامل الاختبار · 2026-08', count: 3 }],
     target_day: 5, days_late: 0, alert: false, ...over,
   }
 }

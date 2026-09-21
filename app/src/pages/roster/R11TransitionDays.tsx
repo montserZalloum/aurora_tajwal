@@ -12,7 +12,7 @@ import { useTransitionDays, TRANSITION_DAY_RULES, type TransitionDayRow } from '
 // `TransitionDayRule` is not re-exported by `app/src/api/rostering.ts` (unlike every
 // other enum type on this surface) — imported from the contracts package directly, the
 // way `R02Cycles.tsx` already does for the same type. Reported in the wiring notes.
-import type { TransitionDayRule } from '@tajwal/contracts'
+import { FLIP_SCOPE_KIND_LABEL_AR, type TransitionDayRule } from '@tajwal/contracts'
 import { usePersons } from '../../api/identity'
 import type { ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
@@ -82,6 +82,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const flipCount = transitionQuery.data?.totals.flip_count ?? 0
 
   const selected = filteredRows.find((t) => t.id === selectedId) ?? null
+  const patternLabel = (name: string | null | undefined, code: string | null | undefined) =>
+    name ? `${name}${code ? ` · ${code}` : ''}` : code ? `— · ${code}` : '—'
+  const flipLabel = (t: TransitionDayRow) => {
+    const scope = t.flip_scope_kind ? FLIP_SCOPE_KIND_LABEL_AR[t.flip_scope_kind] : 'قلب'
+    const pattern = t.flip_pattern_name_ar ?? patternLabel(t.incoming_pattern_name_ar, t.incoming_pattern_code)
+    return (
+      <>
+        {scope} · {pattern} · {fmtDate(t.flip_effective_from ?? t.date)}{' '}
+        <Code>معرّف القلب: {t.flip_event_id}</Code>
+      </>
+    )
+  }
 
   const cols: Col<TransitionDayRow>[] = [
     {
@@ -99,21 +111,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         const person = nameById.get(t.person_id)
         return (
           <span className="flex items-center gap-1">
-            {person?.name ?? t.person_id}
+            {t.person_name_ar ?? person?.name ?? '—'}
             {person?.jobNumber && <Code className="text-slate-400 text-[9px]">{person.jobNumber}</Code>}
           </span>
         )
       },
     },
-    { key: 'out', header: 'النمط الخارج', render: (t) => <Badge tone="slate">{t.outgoing_pattern_code ?? '—'}</Badge> },
-    { key: 'in', header: 'النمط الداخل', render: (t) => <Badge tone="blue">{t.incoming_pattern_code}</Badge> },
+    { key: 'out', header: 'النمط الخارج', render: (t) => <Badge tone="slate">{patternLabel(t.outgoing_pattern_name_ar, t.outgoing_pattern_code)}</Badge> },
+    { key: 'in', header: 'النمط الداخل', render: (t) => <Badge tone="blue">{patternLabel(t.incoming_pattern_name_ar, t.incoming_pattern_code)}</Badge> },
     { key: 'halves', header: 'الانقسام (خارج + داخل)', render: halvesCell },
     {
       key: 'total', header: 'إجمالي اليوم', numeric: true,
       render: (t) => <Num kind="hours" value={t.seconds / 3600} tone={t.seconds === 0 ? 'muted' : 'auto'} bold />,
     },
     { key: 'rule', header: 'القاعدة المطبّقة', render: (t) => <Badge tone={RULE_TONE[t.rule_applied]}>{RULE_LABEL[t.rule_applied]}</Badge> },
-    { key: 'flip', header: 'القلب المولّد', render: (t) => <Code className="text-slate-500">{t.flip_event_id}</Code> },
+    { key: 'flip', header: 'القلب المولّد', render: (t) => <span className="text-slate-600">{flipLabel(t)}</span> },
   ]
 
   return (
@@ -202,11 +214,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
             <Stat label="التاريخ" value={<span className="flex items-center gap-1"><Code>{fmtDate(selected.date)}</Code><span className="text-[10px] text-slate-400">({dayOfWeekAr(selected.date)})</span></span>} />
-            <Stat label="الموظف" value={nameById.get(selected.person_id)?.name ?? selected.person_id} />
-            <Stat label="النمط الخارج → الداخل" value={<span className="flex items-center gap-1"><Code>{selected.outgoing_pattern_code ?? '—'}</Code><span className="text-slate-300">→</span><Code>{selected.incoming_pattern_code}</Code></span>} />
+            <Stat label="الموظف" value={selected.person_name_ar ?? nameById.get(selected.person_id)?.name ?? '—'} />
+            <Stat label="النمط الخارج → الداخل" value={<span className="flex items-center gap-1"><span>{patternLabel(selected.outgoing_pattern_name_ar, selected.outgoing_pattern_code)}</span><span className="text-slate-300">→</span><span>{patternLabel(selected.incoming_pattern_name_ar, selected.incoming_pattern_code)}</span></span>} />
             <Stat label="الانقسام" value={halvesCell(selected)} />
             <Stat label="القاعدة المطبّقة" value={RULE_LABEL[selected.rule_applied]} />
-            <Stat label="القلب المولّد" value={<Code>{selected.flip_event_id}</Code>} />
+            <Stat label="القلب المولّد" value={flipLabel(selected)} />
             <ReadOnly label="لحظة القلب" value={selected.cutover_moment ?? '—'} />
           </div>
         )}

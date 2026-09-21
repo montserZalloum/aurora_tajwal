@@ -56,7 +56,9 @@ type RuleSetListRow = {
   forked_from_id: string | null
   superseded_by: string | null
   created_by: string
+  created_by_display_name: string | null
   activated_by: string | null
+  activated_by_display_name: string | null
   activated_at: string | null
   completeness_report_id: string | null
   dry_run_report_id: string | null
@@ -82,11 +84,15 @@ export class RuleSetController {
     return pagedList<RuleSetListRow, RuleSetListTotals>(appPool(), {
       select: `rs.id, rs.legal_entity_id, rs.name, rs.kind, rs.status, rs.version, rs.version_hash,
         rs.effective_from::text AS effective_from, rs.effective_to::text AS effective_to,
-        rs.forked_from_id, rs.superseded_by, rs.created_by, rs.activated_by,
+        rs.forked_from_id, rs.superseded_by, rs.created_by,
+        created_by_user.display_name AS created_by_display_name,
+        rs.activated_by, activated_by_user.display_name AS activated_by_display_name,
         rs.activated_at::text AS activated_at, rs.completeness_report_id, rs.dry_run_report_id,
         rs.created_at::text AS created_at`,
-      from: 'rule_set rs',
-      where: conditions.join(' AND '),
+      from: `rule_set rs
+        LEFT JOIN user_account created_by_user ON created_by_user.id = rs.created_by
+        LEFT JOIN user_account activated_by_user ON activated_by_user.id = rs.activated_by`,
+      where: conditions.length > 0 ? conditions.join(' AND ') : undefined,
       values,
       orderBy: ['created_at DESC', 'id ASC'],
       aggregates: {

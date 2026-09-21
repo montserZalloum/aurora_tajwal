@@ -463,6 +463,8 @@ export type DeviceAlertRuleRow = {
   site_name_ar: string | null
   silent_hours: number
   escalates_to_role_id: string | null
+  /** Nullable when the referenced role has since been removed. */
+  escalates_to_role_name_ar?: string | null
   enabled: boolean
   created_at: string
   /** How many devices currently resolve to this rule — what an operator wants before editing it. */

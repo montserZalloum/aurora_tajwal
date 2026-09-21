@@ -43,6 +43,10 @@ export type StationKind = (typeof STATION_KINDS)[number]
  */
 export const STATION_GATES = ['payroll', 'invoice'] as const
 export type StationGate = (typeof STATION_GATES)[number]
+export const STATION_GATE_LABEL_AR = {
+  payroll: 'الرواتب',
+  invoice: 'الفاتورة',
+} as const satisfies Record<StationGate, string>
 
 // ──────────────────────────────────────────────────────────── the action
 
@@ -55,11 +59,24 @@ export const APPROVAL_SUBJECT_KINDS = [
   'advance',
 ] as const
 export type ApprovalSubjectKind = (typeof APPROVAL_SUBJECT_KINDS)[number]
+export const APPROVAL_SUBJECT_KIND_LABEL_AR = {
+  attendance_record: 'سجل حضور',
+  accounting_period: 'فترة محاسبية',
+  leave_request: 'طلب إجازة',
+  advance: 'سلفة',
+} as const satisfies Record<ApprovalSubjectKind, string>
 
 /** `approval_action.decision` (0601). `reopen`/`propose`/`withdraw` cover the payroll
  *  object's own lifecycle (spec §2.3, §2.7); `approve`/`reject` cover a station. */
 export const APPROVAL_DECISIONS = ['approve', 'reject', 'reopen', 'propose', 'withdraw'] as const
 export type ApprovalDecision = (typeof APPROVAL_DECISIONS)[number]
+export const APPROVAL_DECISION_LABEL_AR = {
+  approve: 'اعتماد',
+  reject: 'رفض',
+  reopen: 'إعادة فتح',
+  propose: 'اقتراح',
+  withdraw: 'سحب',
+} as const satisfies Record<ApprovalDecision, string>
 
 // ─────────────────────────────────────────────────────── the client track
 
@@ -101,6 +118,37 @@ export const NOTIFICATION_KINDS = [
   'contract_expired',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
+
+/** The closed entity vocabulary carried by a notification row. */
+export const NOTIFICATION_ENTITY_TYPES = [
+  'approval_station',
+  'attendance_record',
+  'accounting_period',
+  'device',
+  'user_account',
+  'delegation',
+  'client_approval',
+  'approval_batch',
+  'commercial_contract',
+  'review_queue_item',
+  'leave_request',
+  'advance',
+] as const
+export type NotificationEntityType = (typeof NOTIFICATION_ENTITY_TYPES)[number]
+export const NOTIFICATION_ENTITY_TYPE_LABEL_AR = {
+  approval_station: 'محطة الاعتماد',
+  attendance_record: 'سجل الدوام',
+  accounting_period: 'الفترة المحاسبية',
+  device: 'الجهاز',
+  user_account: 'حساب المستخدم',
+  delegation: 'التفويض',
+  client_approval: 'اعتماد العميل',
+  approval_batch: 'دفعة الاعتماد',
+  commercial_contract: 'العقد التجاري',
+  review_queue_item: 'بند طابور المراجعة',
+  leave_request: 'طلب الإجازة',
+  advance: 'السلفة',
+} as const satisfies Record<NotificationEntityType, string>
 
 /** `notification.severity` (0606). */
 export const NOTIFICATION_SEVERITIES = ['info', 'warning', 'critical'] as const
@@ -144,6 +192,10 @@ export const SUBJECT_FLAG_REASON_AR: Record<SubjectFlag, string> = {
  *  external account's access — spec §2.9. */
 export const OFFBOARDED_SIDES = ['tajwal', 'client'] as const
 export type OffboardedSide = (typeof OFFBOARDED_SIDES)[number]
+export const OFFBOARDED_SIDE_LABEL_AR = {
+  tajwal: 'تجوال',
+  client: 'العميل',
+} as const satisfies Record<OffboardedSide, string>
 
 // ──────────────────────────────────────────────────────────── zod wrappers
 
@@ -154,6 +206,7 @@ export const approvalSubjectKind = z.enum(APPROVAL_SUBJECT_KINDS)
 export const approvalDecision = z.enum(APPROVAL_DECISIONS)
 export const clientApprovalState = z.enum(CLIENT_APPROVAL_STATES)
 export const notificationKind = z.enum(NOTIFICATION_KINDS)
+export const notificationEntityType = z.enum(NOTIFICATION_ENTITY_TYPES)
 export const notificationSeverity = z.enum(NOTIFICATION_SEVERITIES)
 export const subjectFlag = z.enum(SUBJECT_FLAGS)
 export const offboardedSide = z.enum(OFFBOARDED_SIDES)

@@ -86,10 +86,8 @@ import {
  * `grid-support.ts`'s `hoursOf`/`hoursOrNull` (PD-226); every sum below is integer
  * seconds.
  *
- * `pattern_label_ar` ships `null`: the projection surfaces `pattern_code` only, and a
- * code is not a unique key of `roster_pattern`, so no honest label lookup exists at this
- * grain. The client renders the dash for null (`T13RosterMismatch.tsx`) and no spec pins
- * the field — recorded here rather than invented.
+ * `pattern_name_ar` is resolved beside the code by the day-grain roster read. The code is
+ * retained for operator search, while the name is the human-facing label.
  */
 
 /** The one contract row shape both reads build on — `site_name_ar` feeds T-13's rollup,
@@ -387,6 +385,13 @@ function patternCodeOf(rosterByDate: Map<string, RosterDay> | undefined): string
   return null
 }
 
+function patternNameOf(rosterByDate: Map<string, RosterDay> | undefined): string | null {
+  for (const rosterDay of rosterByDate?.values() ?? []) {
+    if (rosterDay.pattern_code !== null) return rosterDay.pattern_name_ar
+  }
+  return null
+}
+
 /* ─────────────────────────────────────────────── T-13 · the three-way mismatch */
 
 /** One computed row and its integer seconds, so `rollup`/`totals` never re-parse the
@@ -541,7 +546,8 @@ export async function computeMismatchRows(
         department_name_ar: contract.department_name_ar,
         period,
         pattern_code: patternCodeOf(rosterByDate),
-        pattern_label_ar: null,
+        pattern_name_ar: patternNameOf(rosterByDate),
+        pattern_label_ar: patternNameOf(rosterByDate),
         roster_hours: hoursOf(rosterSeconds),
         declared_hours: hoursOrNull(declaredSeconds),
         actual_hours: hoursOf(actualSeconds),
@@ -690,6 +696,7 @@ async function rosterVsActual(
         department_name_ar: contract.department_name_ar,
         attendance_type: contract.attendance_type,
         pattern_code: patternCodeOf(rosterByDate),
+        pattern_name_ar: patternNameOf(rosterByDate),
         days,
         totals: {
           roster_hours: hoursOf(rowRosterSeconds),

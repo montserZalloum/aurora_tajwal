@@ -93,6 +93,28 @@ export class RowRepository extends Repository<Record<string, unknown>> {
       },
     )
   }
+
+  /**
+   * The way back from `archive`. INV-10 cuts both ways: a row that was kept can be
+   * restored, and clearing `archived_at` is the whole of it — nothing else was touched
+   * on the way out. Audited as `activate`, the action `users.admin.service.ts` already
+   * uses for the same reversal on an account, so the trail names a restore as a
+   * restore and not as a corrected spelling.
+   */
+  async unarchive(id: string, reason: string | null, ctx: WriteContext): Promise<Record<string, unknown>> {
+    return this.writeAudited(
+      { ...ctx, action: 'activate', entityId: id, reason: reason ?? ctx.reason },
+      async (tx: Tx) => {
+        const { rows } = await tx.query(
+          `UPDATE ${this.table} SET archived_at = NULL WHERE id = $1 RETURNING *`,
+          [id],
+        )
+        const row = rows[0]
+        if (!row) throw new Error(`${this.table} ${id} not found`)
+        return row
+      },
+    )
+  }
 }
 
 /** `TIMESTAMPTZ` comes back as a JS `Date` from pg; every row on the wire is a string. */

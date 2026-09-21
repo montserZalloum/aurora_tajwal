@@ -9,7 +9,7 @@ import {
   type ReviewQueueListResponse,
 } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { seedOrgFixture } from '../../fixtures/p1/index.js'
+import { seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedAttendanceRuleLayer, seedReviewQueueItemFixture } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import {
@@ -394,10 +394,16 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
 
   describe('the detail', () => {
     it('answers 200 with the row plus admissible_resolutions and resolution_ref_field from the one table the 422 is checked against (PD-116)', async () => {
+      const org = await seedOrgFixture()
+      const person = await seedPersonFixture({ nameAr: 'عامل المراجعة', masterJobNumber: 'JOB-42' })
       const item = await seedReviewQueueItemFixture({
         kind: 'unpaired_punch',
         subjectRef: { punch_event_id: 'PUNCH-T26-DETAIL' },
         severity: 'high',
+        siteId: org.siteId,
+        departmentId: org.openDepartmentId,
+        personId: person.id,
+        period: '2026-08',
       })
       const { agent } = await app.asStaff()
 
@@ -411,6 +417,7 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
         status: 'open',
         subject_ref: { punch_event_id: 'PUNCH-T26-DETAIL' },
         subject_key: item.subjectKey,
+        subject: 'عامل المراجعة · JOB-42 · 2026-08 · التعبئة',
       })
       expect(body.admissible_resolutions).toContain('discarded')
       expect(body.admissible_resolutions).not.toContain('candidate_chosen')

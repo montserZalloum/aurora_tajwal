@@ -473,7 +473,8 @@ describe('the registry comes from GET /api/devices, never packages/seed-data (CO
     mount()
 
     const row = await waitFor(() => deviceRow('QA-DEV-01'))
-    expect(within(row).getByText('QA-DEV-01')).toBeTruthy()
+    expect(within(row).getByText(QA_UNCRED.name)).toBeTruthy()
+    expect(row.textContent).toContain(QA_UNCRED.serial)
 
     // `CEM-DEV-01` is the first of `packages/seed-data/src/attendance.ts`'s ten static
     // devices (`:280`). CONVENTIONS §6 requires the fake-data fallback DELETED, not
@@ -687,7 +688,7 @@ describe('retirement, never deletion (INV-10, CONVENTIONS.md:61)', () => {
     // INV-10's only end state — and the row is still exactly the row it always was.
     await waitFor(() =>
       expect(
-        screen.getAllByText('QA-DEV-03R').length,
+        screen.getAllByText(/QA-DEV-03R/).length,
         "selecting the retired device did not open its own panel — it reads as gone, not retired",
       ).toBeGreaterThanOrEqual(2), // once in the table, once in the panel title
     )

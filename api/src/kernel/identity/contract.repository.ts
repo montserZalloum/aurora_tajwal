@@ -44,10 +44,14 @@ export type ContractDbRow = {
   id: string
   legal_entity_id: string
   person_id: string
+  person_name_ar: string | null
   site_id: string
+  site_name_ar: string | null
   department_id: string | null
+  department_name_ar: string | null
   work_package_id: string | null
   job_title_id: string
+  job_title_ar: string | null
   grade_id: string | null
   contract_type_id: string | null
   attendance_type: AttendanceType
@@ -70,12 +74,20 @@ export type ContractDbRow = {
 
 const CONTRACT_COLUMNS = `
   c.id, c.legal_entity_id, c.person_id, c.site_id, c.department_id, c.work_package_id,
+  p.name_ar AS person_name_ar, s.name_ar AS site_name_ar,
+  d.name_ar AS department_name_ar, jt.name_ar AS job_title_ar,
   c.job_title_id, c.grade_id, c.contract_type_id, c.attendance_type,
   c.effective_from::text AS effective_from, c.effective_to::text AS effective_to,
   c.pay_rate_kind, c.pay_rate, c.billing_title_id, c.billing_rate, c.overtime_eligible,
   c.is_primary, c.pay_model_override_id, c.device_work_code, c.supersedes_contract_id,
   c.status, c.closed_reason_code_id, c.created_at
 `
+
+const CONTRACT_NAME_JOINS = `
+       LEFT JOIN person p ON p.id = c.person_id
+       LEFT JOIN site s ON s.id = c.site_id
+       LEFT JOIN department d ON d.id = c.department_id
+       LEFT JOIN job_title jt ON jt.id = c.job_title_id`
 
 /**
  * The contract-tag join (PD-10, PD-33), dated like every other membership so that a rule
@@ -109,10 +121,14 @@ export function mapContractRow(row: ContractDbRow): EmploymentContractRow {
     id: row.id,
     legal_entity_id: row.legal_entity_id,
     person_id: row.person_id,
+    person_name_ar: row.person_name_ar,
     site_id: row.site_id,
+    site_name_ar: row.site_name_ar,
     department_id: row.department_id,
+    department_name_ar: row.department_name_ar,
     work_package_id: row.work_package_id,
     job_title_id: row.job_title_id,
+    job_title_ar: row.job_title_ar,
     grade_id: row.grade_id,
     contract_type_id: row.contract_type_id,
     attendance_type: row.attendance_type,
@@ -154,9 +170,10 @@ export async function readContractRow(
   const { rows } = await queryable.query<ContractDbRow>(
     `SELECT ${CONTRACT_COLUMNS}, ${TAG_AGGREGATE}
        FROM employment_contract c
+       ${CONTRACT_NAME_JOINS}
        ${TAG_JOIN(2)}
       WHERE c.id = $1
-      GROUP BY c.id`,
+      GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar`,
     [id, asOf],
   )
   return rows[0]
@@ -183,6 +200,7 @@ export async function readScopedContractRowOrThrow(
     {
       text: `SELECT ${CONTRACT_COLUMNS}, ${TAG_AGGREGATE}
                FROM employment_contract c
+               ${CONTRACT_NAME_JOINS}
                ${TAG_JOIN(2)}
               WHERE c.id = $1`,
       values: [id, asOf],
@@ -191,7 +209,7 @@ export async function readScopedContractRowOrThrow(
     SCOPE_COLUMNS,
   )
   const { rows } = await queryable.query<ContractDbRow>(
-    `${query.text} GROUP BY c.id`,
+    `${query.text} GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar`,
     query.values,
   )
   const row = rows[0]
@@ -213,13 +231,14 @@ export async function listContractsForPerson(
   const base = {
     text: `SELECT ${CONTRACT_COLUMNS}, ${TAG_AGGREGATE}
              FROM employment_contract c
+             ${CONTRACT_NAME_JOINS}
              ${TAG_JOIN(2)}
             WHERE c.person_id = $1 AND ${LIVE_ON('c', 2)}`,
     values: [personId, asOf] as unknown[],
   }
   const query = scoped(base, ctx, SCOPE_COLUMNS)
   const { rows } = await queryable.query<ContractDbRow>(
-    `${query.text} GROUP BY c.id ORDER BY c.effective_from, c.id`,
+    `${query.text} GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar ORDER BY c.effective_from, c.id`,
     query.values,
   )
   return rows
@@ -265,7 +284,7 @@ function pageContractRows(
   return `
     WITH filtered AS MATERIALIZED (
       ${query.text}
-      GROUP BY c.id
+      GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar
     ),
     aggregate AS (
       SELECT count(*)::int AS total_row_count${active}
@@ -341,6 +360,7 @@ export async function listContracts(
   const base = {
     text: `SELECT ${CONTRACT_COLUMNS}, ${TAG_AGGREGATE}
              FROM employment_contract c
+             ${CONTRACT_NAME_JOINS}
              ${TAG_JOIN(asOfIdx)}
             WHERE ${conditions.join(' AND ')}`,
     values,

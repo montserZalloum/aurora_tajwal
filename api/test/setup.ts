@@ -1,16 +1,19 @@
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
-import { beforeAll, afterAll, beforeEach } from 'vitest'
+import { beforeAll, afterAll, beforeEach, inject } from 'vitest'
 import { loadEnv } from '../src/platform/env.js'
 import { dbConfig } from '../src/platform/db/config.js'
 import { migrate } from '../src/platform/db/migrate.js'
 import { closePool } from '../src/platform/db/pool.js'
+import { perWorkerDatabaseUrl } from './global-setup.js'
 
 /**
  * The API test harness. Tests run against a real PostgreSQL (`tajwal_test`) —
  * exclusion constraints, partitions, grants and triggers are the invariants, and a
  * fake database cannot prove any of them (PD-5).
  *
+ * Files run in PARALLEL, each worker on its own clone of the test database (see
+ * test/global-setup.ts — the clone is what makes the per-test truncation below safe).
  * Migrations are applied once per run (guarded by the runner's advisory lock, so
  * parallel files do not race), and every table is truncated before each TEST — see the
  * `beforeEach` at the foot of this file, not a `beforeAll`. This header said «before each test
@@ -25,6 +28,17 @@ import { closePool } from '../src/platform/db/pool.js'
 const MIGRATIONS = fileURLToPath(new URL('../db/migrations', import.meta.url))
 
 loadEnv()
+
+// Spec files run in parallel, one database per worker: global-setup.ts cloned
+// `<base>_w1…wN` before any worker started, and this worker is `VITEST_POOL_ID`. The
+// override happens here, before anything calls `dbConfig()` — every pool below and the
+// app's own `appPool()` read `TEST_DATABASE_URL` lazily, so all of them land on the clone.
+if (inject('perWorkerDatabase') && process.env.VITEST_POOL_ID && process.env.TEST_DATABASE_URL) {
+  process.env.TEST_DATABASE_URL = perWorkerDatabaseUrl(
+    process.env.TEST_DATABASE_URL,
+    Number(process.env.VITEST_POOL_ID),
+  )
+}
 
 let owner: pg.Pool
 let migrated = false

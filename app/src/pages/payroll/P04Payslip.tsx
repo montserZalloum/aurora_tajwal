@@ -250,6 +250,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const assembledView = activeId === 'assembled'
   const slipId = assembledView ? primarySlipId : activeId
   const slip = slips.find((s) => s.id === slipId) ?? null
+  const contractDisplay = (candidate: PayslipRow) =>
+    [candidate.job_title_ar, candidate.site_name_ar, candidate.department_name_ar].filter(Boolean).join(' · ') ||
+    person?.attendance_types.join(' · ') ||
+    'عقد العمل'
 
   const payslipQuery = usePayslip(slipId)
   const traceQuery = usePayslipTrace(slipId)
@@ -278,14 +282,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const tabs: TabDef[] = [
     ...slips.map((s) => ({
       id: s.id,
-      // PD-423: `AssembledPayslipResponse.slips` carries the CONTRACT ID only (no
-      // department/site name), so the tab names the contract's attendance type —
-      // `person.attendance_types`, no new read — plus the id's last 6 characters,
-      // instead of a 26-character digest at the payroll clerk.
+      // A payslip carries the employment context, so the tab stays useful when one
+      // person has more than one concurrent contract without exposing the opaque id.
       label: (
         <span className="flex items-center gap-1.5">
-          <span>{person?.attendance_types.join(' · ') || '—'}</span>
-          <Code className="text-[10px] text-slate-500">{s.employment_contract_id.slice(-6)}</Code>
+          <span>{contractDisplay(s)}</span>
+          {s.master_job_number && <Code className="text-[10px] text-slate-500">{s.master_job_number}</Code>}
         </span>
       ),
       badge: s.is_person_primary ? <Badge tone="blue">رئيسي</Badge> : undefined,
@@ -366,7 +368,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
             <div className="flex items-center gap-4 text-[11px]">
               <div><div className="micro">الفترة</div><Code className="font-bold text-slate-700">{slip.period_ref}</Code></div>
-              <div><div className="micro">العقد</div><Code className="text-[10px] text-slate-600">{slip.employment_contract_id}</Code></div>
+              <div><div className="micro">العقد</div><span className="text-[10px] text-slate-600">{contractDisplay(slip)}</span></div>
               <div><div className="micro">صافي الشخص (المُجمَّع)</div><Num value={assembled.summed_net} kind="money" /></div>
             </div>
           </div>
@@ -393,7 +395,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {slips.map((s) => (
               <div key={s.id} className="p-2.5">
                 <div className="micro">{s.is_person_primary ? 'العقد الرئيسي' : 'عقد شقيق'}</div>
-                <Code className="block text-[9px] text-slate-400">{s.employment_contract_id}</Code>
+                <span className="block text-[9px] text-slate-400">{contractDisplay(s)}</span>
                 <Num value={s.gross} kind="money" className="block text-sm font-bold mt-1" />
                 <div className="text-[10px] text-slate-400 mt-0.5">استحقاق</div>
                 <Num value={s.net} kind="money" className="block text-xs mt-1" />
@@ -445,7 +447,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="flex justify-between border-b border-dotted border-slate-300 py-0.5"><span className="text-slate-500">الاسم</span><span className="font-bold">{selectedRef?.name_ar}</span></div>
             <div className="flex justify-between border-b border-dotted border-slate-300 py-0.5"><span className="text-slate-500">الرقم الوظيفي</span><Code>{selectedRef?.master_job_number}</Code></div>
             <div className="flex justify-between border-b border-dotted border-slate-300 py-0.5"><span className="text-slate-500">الفترة</span><Code>{slip?.period_ref}</Code></div>
-            <div className="flex justify-between border-b border-dotted border-slate-300 py-0.5"><span className="text-slate-500">العقد</span><Code>{slip?.employment_contract_id}</Code></div>
+            <div className="flex justify-between border-b border-dotted border-slate-300 py-0.5"><span className="text-slate-500">العقد</span><span>{slip ? contractDisplay(slip) : '—'}</span></div>
           </div>
           <table className="w-full text-[11px] mb-2">
             <thead><tr className="border-b border-slate-400"><th className="text-right py-1">البند</th><th className="text-left py-1">المبلغ (د.أ)</th></tr></thead>

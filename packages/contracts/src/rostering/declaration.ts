@@ -68,6 +68,7 @@ export type DeclarationImportPreview = {
     declared_headcount: number
     mapped_pattern_id: string | null
     mapped_pattern_code: string | null
+    mapped_pattern_name_ar?: string | null
     change: 'added' | 'changed' | 'unchanged'
   }[]
   declared_headcount_total: number
@@ -85,9 +86,12 @@ export type DeclarationRow = {
   declared_headcount: number
   mapped_pattern_id: string | null
   mapped_pattern_code: string | null
+  mapped_pattern_name_ar?: string | null
   import_batch_ref: string | null
+  import_batch_label?: string | null
   imported_at: string
   imported_by: string | null
+  imported_by_display_name?: string | null
 }
 
 export const varianceQuerySchema = z.strictObject({

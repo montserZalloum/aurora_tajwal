@@ -67,6 +67,8 @@ const LEDGER = '2026-01-04T07:00:00.000Z'
 
 const OWNER_A = 'محاسب الرواتب'
 const OWNER_B = 'رئيس القسم'
+const OWNER_A_CODE = 'payroll_accountant'
+const OWNER_B_CODE = 'department_head'
 
 const SITE_ROW: SiteRow = {
   id: SITE_ID,
@@ -128,7 +130,7 @@ const PERIODS: PayrollPeriodsResponse = {
       department_id: DEP_A_ID,
       year_month: '2026-08',
       status: 'open',
-      blocking: [{ kind: 'negative_net', owner_role: OWNER_A, count: 3 }],
+      blocking: [{ kind: 'negative_net', owner_role: OWNER_A_CODE, owner_role_name_ar: OWNER_A, subject: 'عامل صافي سالب · 2026-08', count: 3 }],
       days_late: 4,
       alert: true,
     }),
@@ -138,7 +140,7 @@ const PERIODS: PayrollPeriodsResponse = {
       department_id: DEP_B_ID,
       year_month: '2026-08',
       status: 'proposed',
-      blocking: [{ kind: 'roster_exceeds_nominal', owner_role: OWNER_B, count: 1 }],
+      blocking: [{ kind: 'roster_exceeds_nominal', owner_role: OWNER_B_CODE, owner_role_name_ar: OWNER_B, subject: 'عامل الروستر · 2026-08', count: 1 }],
     }),
   ],
   total_row_count: 4,

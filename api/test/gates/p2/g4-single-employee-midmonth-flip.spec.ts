@@ -399,6 +399,7 @@ type StoredFlipEvent = {
   id: string
   actor_id: string
   authorised_role: string
+  authorised_role_name_ar: string | null
   effective_from: string
   scope_kind: string
   scope_ref: string
@@ -412,12 +413,14 @@ type StoredFlipEvent = {
 
 async function storedFlipEvents(): Promise<StoredFlipEvent[]> {
   const { rows } = await ownerPool().query<StoredFlipEvent>(
-    `SELECT id, actor_id, authorised_role, effective_from::text AS effective_from, scope_kind,
+    `SELECT f.id, f.actor_id, f.authorised_role, r.name_ar AS authorised_role_name_ar,
+            f.effective_from::text AS effective_from, f.scope_kind,
             scope_ref, new_pattern_id, transition_day_rule_applied, reason,
             to_char(cutover_moment, 'HH24:MI') AS cutover_moment,
             preview_report, affected_contract_ids
-       FROM flip_event
-      ORDER BY decided_at`,
+       FROM flip_event f
+       LEFT JOIN role r ON r.code = f.authorised_role
+      ORDER BY f.decided_at`,
   )
   return rows
 }
@@ -815,6 +818,7 @@ describe('G4 · the confirm — two segments, one override, one event', () => {
       'and under which authority. Which role string is recorded is a judgement call; ' +
         'recording none is not — spec §2.3 makes the flip authority CONFIGURED',
     ).toBeGreaterThan(0)
+    expect(row.authorised_role_name_ar).toBe('project_manager')
 
     // «records the flip_event with preview_report». Stored rather than recomputed,
     // because in six months, when somebody asks why that month was short, the answer has

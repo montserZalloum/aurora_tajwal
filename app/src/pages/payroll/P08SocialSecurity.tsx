@@ -24,8 +24,9 @@ import {
   useSsWageBounds,
 } from '../../api/ss'
 import type { SsAssessmentRow, SsCoverageBasis, SsPotWarning } from '../../api/ss'
-import { SS_COVERAGE_BASES, SS_POT_WARNINGS } from '@tajwal/contracts'
+import { SS_COVERAGE_BASES, SS_POT_WARNINGS, SS_COVERAGE_BASIS_LABEL_AR, TRACE_LAYER_BY_KIND } from '@tajwal/contracts'
 import { currentPeriod } from '../../lib/business-date'
+import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 
@@ -38,16 +39,6 @@ function toMoney4(value: string): string {
   const whole = (wholeRaw ?? '').replace(/\D/g, '') || '0'
   const frac = `${fracRaw.replace(/\D/g, '')}0000`.slice(0, 4)
   return `${negative ? '-' : ''}${whole}.${frac}`
-}
-
-/** The closed coverage-base vocabulary, in the page's own words (exhaustive — unknown = type error). */
-const BASIS_LABEL: Record<SsCoverageBasis, string> = {
-  monthly_salaried: 'شهري براتب',
-  daily_threshold_met: 'يومي بلغ الحد',
-  first_month_below_16: 'أول شهر دون 16',
-  below_threshold: 'دون الحد',
-  not_enrolled: 'غير مشترك',
-  enrolled_override: 'اشتراك بتجاوز',
 }
 
 /** The closed pot-warning vocabulary (exhaustive). */
@@ -167,7 +158,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (r) => (
         <span className="flex flex-wrap gap-1">
           {r.contributing_statement_ids.length === 0 && <span className="text-slate-300">—</span>}
-          {r.contributing_statement_ids.map((s, i) => <Code key={i} className="text-[10px] text-slate-500">{s}</Code>)}
+          {(r.contributing_statement_labels ?? []).map((label, i) => <span key={i} className="text-[10px] text-slate-500">{label}</span>)}
+          {(!r.contributing_statement_labels || r.contributing_statement_labels.length === 0) && r.contributing_statement_ids.length > 0 && (
+            <span className="text-[10px] text-slate-500"><Num value={r.contributing_statement_count ?? r.contributing_statement_ids.length} kind="int" /> كشف مساهم</span>
+          )}
         </span>
       ),
     },
@@ -182,8 +176,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       header: 'أساس التغطية',
       render: (r) => (
         <span className="flex flex-col items-start gap-0.5">
-          <Badge tone="blue" mono>{r.coverage_basis}</Badge>
-          <span className="text-[10px] text-slate-500">{BASIS_LABEL[r.coverage_basis]}</span>
+          <Badge tone="blue">{SS_COVERAGE_BASIS_LABEL_AR[r.coverage_basis]}</Badge>
         </span>
       ),
     },
@@ -194,15 +187,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'posting',
       header: 'قسيمة الترحيل',
       render: (r) => (r.posting_payslip_id
-        ? <Code className="text-[10px]">{r.posting_payslip_id}</Code>
-        : <Badge tone="amber">محجوز <span className="num">reserved</span></Badge>),
+        ? <span className="text-[10px]">{[r.posting_payslip_person_name_ar, r.posting_payslip_master_job_number, r.posting_payslip_period_ref].filter(Boolean).join(' · ') || 'قسيمة ترحيل'}</span>
+        : <Badge tone="amber">محجوز</Badge>),
     },
     {
       key: 'warning',
       header: 'تنبيه الوعاء',
       render: (r) => (r.pot_warning === 'none'
-        ? <Badge tone="slate" mono>none</Badge>
-        : <span className="flex items-center gap-1 text-[10px] text-red-700 font-semibold"><AlertTriangle className="w-3 h-3 shrink-0" /><Badge tone="red" mono>{r.pot_warning}</Badge></span>),
+        ? <Badge tone="slate">{WARNING_LABEL[r.pot_warning]}</Badge>
+        : <span className="flex items-center gap-1 text-[10px] text-red-700 font-semibold"><AlertTriangle className="w-3 h-3 shrink-0" /><Badge tone="red">{WARNING_LABEL[r.pot_warning]}</Badge></span>),
     },
     {
       key: 'act',
@@ -243,7 +236,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="التنبيه">
             <ControlSelect value={warning} onChange={(e) => { setWarning(e.target.value as '' | SsPotWarning); resetPage() }}>
               <option value="">الكل</option>
-              {SS_POT_WARNINGS.map((w) => <option key={w} value={w}>{w}</option>)}
+              {SS_POT_WARNINGS.map((w) => <option key={w} value={w}>{WARNING_LABEL[w]}</option>)}
             </ControlSelect>
           </Control>
           <Button variant="ghost" icon={<Sliders className="w-3.5 h-3.5" />} onClick={() => setBoundsOpen(true)}>حدود الأجر</Button>
@@ -257,7 +250,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         title="الأيام تُجمَّع عبر الكشوف قبل أي حكم (BR-9b)"
         right={<RefTag>BR-9b</RefTag>}
       >
-        الأيام المجمّعة هي <Code>COUNT DISTINCT entry_date</Code> عبر كل كشف وموقع ودورة بنفس الشهر التقويمي؛ وعند تجاوز حد الاشتراك يجب أن يُسجَّل الاشتراك أو يُبرَّر التجاوز بسبب موثَّق.
+        الأيام المجمّعة هي عدد أيام الحضور الفريدة عبر كل كشف وموقع ودورة بنفس الشهر التقويمي؛ وعند تجاوز حد الاشتراك يجب أن يُسجَّل الاشتراك أو يُبرَّر التجاوز بسبب موثَّق.
       </Callout>
 
       {assessmentsQuery.isError && (
@@ -269,8 +262,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <KpiCard label="تنبيهات الوعاء" value={<Num value={kpi.warnings} kind="int" tone="bad" />} icon={<AlertTriangle className="w-4 h-4" />} tone="red" context={<RowCount n={total} label="حالة" />} />
         <KpiCard label="مشتركون" value={<Num value={kpi.covered} kind="int" tone="good" />} icon={<ShieldCheck className="w-4 h-4" />} tone="emerald" context={<RowCount n={total} label="حالة" />} />
         <KpiCard label="غير مشتركين" value={<Num value={kpi.unenrolled} kind="int" tone="bad" />} icon={<X className="w-4 h-4" />} tone="red" context={<RowCount n={total} label="حالة" />} />
-        <KpiCard label="تجاوزات يدوية" value={<Num value={kpi.overridden} kind="int" />} icon={<CheckCircle2 className="w-4 h-4" />} tone="purple" context="override_id" />
-        <KpiCard label="أساس التغطية (المجموعة المغلقة)" value={<Num value={SS_COVERAGE_BASES.length} kind="int" />} icon={<ShieldAlert className="w-4 h-4" />} tone="amber" context="SS_COVERAGE_BASES" />
+        <KpiCard label="تجاوزات يدوية" value={<Num value={kpi.overridden} kind="int" />} icon={<CheckCircle2 className="w-4 h-4" />} tone="purple" context="حالة التغطية" />
+        <KpiCard label="أساس التغطية (المجموعة المغلقة)" value={<Num value={SS_COVERAGE_BASES.length} kind="int" />} icon={<ShieldAlert className="w-4 h-4" />} tone="amber" context="مفردات التغطية" />
       </div>
 
       <Card
@@ -308,7 +301,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         {ackTarget && (
           <>
-            <Callout tone="amber" title={ackTarget.pot_warning}>
+            <Callout tone="amber" title={WARNING_LABEL[ackTarget.pot_warning]}>
               {WARNING_LABEL[ackTarget.pot_warning]} — الوعاء <Num value={ackTarget.pot ?? '—'} kind="money" /> مقابل حصص مستحقة على الأجر الفعلي. الإقرار يتطلب سبباً موثَّقاً (§5.5.6).
             </Callout>
             <Field label="سبب الإقرار" required hint="لا يمكن إقرار تنبيه بلا سبب">
@@ -348,7 +341,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Field>
             <Field label="أساس التغطية">
               <Select value={ovBasis} onChange={(e) => setOvBasis(e.target.value as SsCoverageBasis)}>
-                {SS_COVERAGE_BASES.map((b) => <option key={b} value={b}>{BASIS_LABEL[b]} ({b})</option>)}
+                {SS_COVERAGE_BASES.map((b) => <option key={b} value={b}>{SS_COVERAGE_BASIS_LABEL_AR[b]}</option>)}
               </Select>
             </Field>
             <Field label="ملاحظة">
@@ -383,7 +376,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <ol className="divide-y divide-slate-100 border border-slate-200 rounded">
               {trace.steps.map((s, i) => (
                 <li key={i} className="px-2.5 py-1.5 flex items-start gap-2 text-xs">
-                  <Badge tone="slate" mono>{s.kind}</Badge>
+                  <Badge tone="slate">{TRACE_LAYER_BY_KIND[s.kind]}</Badge>
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold text-slate-800">{s.label}</span>
                     <span className="block text-[10px] text-slate-500">{s.expr ?? s.from}</span>
@@ -446,7 +439,7 @@ function WageBoundsPanel() {
         <div className="grid grid-cols-3 gap-2">
           <ReadOnly label="الحد الأعلى الساري" value={<Num value={latest.ceiling} kind="money" />} />
           <ReadOnly label="الحد الأدنى" value={latest.floor ? <Num value={latest.floor} kind="money" /> : '—'} />
-          <ReadOnly label="ساري من" value={<Code>{latest.valid_from}</Code>} />
+          <ReadOnly label="ساري من" value={<Code>{fmtDate(latest.valid_from)}</Code>} />
         </div>
       )}
       <div className="grid grid-cols-2 gap-2">

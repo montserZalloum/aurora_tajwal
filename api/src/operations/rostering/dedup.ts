@@ -17,7 +17,7 @@ import { PATTERN_SCOPE_COLUMNS, periodStartOf } from './pattern-support.js'
  * a pair and send one of the two men to work his rest day.
  */
 
-type CandidatePattern = { id: string; code: string }
+type CandidatePattern = { id: string; code: string; name_ar: string }
 type StoredDay = { roster_pattern_id: string; date: string; day_kind: string; seconds: number }
 
 /** `date|day_kind|seconds` joined for every day, in date order — the cell-for-cell test itself. */
@@ -45,7 +45,7 @@ export async function findDuplicateCandidates(
   // `scoped()`'s legal_entity clause, exactly as every other operations read applies it.
   const patternsQuery = scoped(
     {
-      text: `SELECT rp.id, rp.code
+      text: `SELECT rp.id, rp.code, rp.name_ar
                FROM roster_pattern rp
               WHERE rp.period_start = $1::date
                 AND rp.retired_at IS NULL
@@ -87,6 +87,7 @@ export async function findDuplicateCandidates(
   )
   const assignmentCountOf = new Map(assignmentRows.map((row) => [row.roster_pattern_id, row.count]))
   const codeOf = new Map(patterns.map((pattern) => [pattern.id, pattern.code]))
+  const patternOf = new Map(patterns.map((pattern) => [pattern.id, pattern]))
 
   const results: DuplicateCandidate[] = []
   for (let i = 0; i < patterns.length; i += 1) {
@@ -106,8 +107,10 @@ export async function findDuplicateCandidates(
       results.push({
         roster_pattern_id: duplicate.id,
         code: codeOf.get(duplicate.id) ?? '',
+        pattern_name_ar: patternOf.get(duplicate.id)?.name_ar ?? '',
         duplicate_of_pattern_id: original.id,
         duplicate_of_code: codeOf.get(original.id) ?? '',
+        duplicate_of_pattern_name_ar: patternOf.get(original.id)?.name_ar ?? '',
         period_start: periodStart,
         day_count: daysByPattern.get(duplicate.id)?.length ?? 0,
         assignment_count: assignmentCountOf.get(duplicate.id) ?? 0,

@@ -39,6 +39,13 @@ export function today(now: Date = new Date()): BusinessDate {
 
 const BUSINESS_DATE = /^\d{4}-\d{2}-\d{2}$/
 
+/** A business date as a human reads it in a message — `DD/MM/YYYY`, the same shape the
+ *  app's `fmtDate` and the SQL `to_char(…, 'DD/MM/YYYY')` in notification bodies produce. */
+export function humanDate(value: BusinessDate): string {
+  const [y, m, d] = value.split('-')
+  return `${d}/${m}/${y}`
+}
+
 export function assertBusinessDate(value: string): BusinessDate {
   if (!BUSINESS_DATE.test(value)) {
     throw new TypeError(`not a business date (expected yyyy-MM-dd): ${value}`)

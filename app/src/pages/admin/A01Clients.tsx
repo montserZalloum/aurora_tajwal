@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   Briefcase, Plus, CalendarRange, CalendarDays, History, Percent,
-  ShieldCheck, FileText, FilePlus, Search, Archive, GitBranch, Pencil, AlertTriangle, Lock,
+  ShieldCheck, FileText, FilePlus, Search, Archive, ArchiveRestore, GitBranch, Pencil, AlertTriangle, Lock,
 } from 'lucide-react'
 import {
   commercialContractSuccessorSchema,
@@ -29,7 +29,7 @@ import { businessToday } from '../../lib/business-date'
 import {
   useArchiveClient, useClients, useCommercialContracts, useCreateClient,
   useCreateCommercialContract, useCreateContractSuccessor, usePriceListsOfContracts, useSites,
-  useUpdateCommercialContract,
+  useUnarchiveClient, useUpdateCommercialContract,
 } from '../../api/org'
 import { usePage } from '../../api/query-plumbing'
 import type { ApiError } from '../../api/client'
@@ -186,9 +186,9 @@ type PriceListChoices = {
 function priceListOptionsOf(rows: readonly PriceListRow[], codeOfContract: Map<string, string>): SearchSelectOption[] {
   return rows.map((list) => ({
     value: list.id,
-    label: list.code,
-    hint: `${PRICE_LIST_STATUS_LABEL_AR[list.status]} · ${fmtDate(list.valid_from)} → ${list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}` +
-      (codeOfContract.get(list.commercial_contract_id) ? ` · ${codeOfContract.get(list.commercial_contract_id)}` : ''),
+    label: 'قائمة أسعار',
+    hint: `${list.code} · ${PRICE_LIST_STATUS_LABEL_AR[list.status]} · ${fmtDate(list.valid_from)} → ${list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}` +
+      (codeOfContract.get(list.commercial_contract_id) ? ` · عقد ${codeOfContract.get(list.commercial_contract_id)}` : ''),
     keywords: list.id,
   }))
 }
@@ -222,7 +222,11 @@ function ContractTermsFields({
       return priceLists.options
     }
     return [
-      { value: form.priceListId, label: form.priceListId, hint: 'قائمة محفوظة على العقد — ليست ضمن قوائم هذه السلسلة' },
+      {
+        value: form.priceListId,
+        label: 'قائمة أسعار محفوظة',
+        hint: `معرّف القائمة: ${form.priceListId} · ليست ضمن قوائم هذه السلسلة`,
+      },
       ...priceLists.options,
     ]
   }, [form.priceListId, priceLists.options])
@@ -254,7 +258,7 @@ function ContractTermsFields({
         label="قالب الفاتورة"
         refId="B-2"
         value={form.invoiceTemplateId
-          ? <Code>{form.invoiceTemplateId}</Code>
+          ? <span>قالب فاتورة محفوظ <Code>معرّف القالب: {form.invoiceTemplateId}</Code></span>
           : <span className="text-slate-400">— غير مسند · قوالب الفواتير تُبنى في مرحلة الفوترة</span>}
       />
       <Field label="وجه الفوترة للأشهر الخاصة" refId="FR-ROS-5a(c)">
@@ -291,10 +295,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<ClientStatus | ''>('')
+  /** PD-43: archived clients leave the default list; this is the opt-in that shows them. */
+  const [includeArchived, setIncludeArchived] = useState(false)
   const [selectedId, setSelectedId] = useState<string>()
   const { page, limit, setPage, resetPage } = usePage()
 
-  const clientsQuery = useClients({ page, limit, status, q: query })
+  const clientsQuery = useClients({ page, limit, status, q: query, ...(includeArchived ? { includeArchived: true } : {}) })
   const clients = clientsQuery.data?.rows ?? []
   const selected = clients.find((c) => c.id === selectedId) ?? clients[0]
 
@@ -333,8 +339,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     unavailable: 'تُنشأ قوائم الأسعار من شاشة قوائم الأسعار بعد حفظ العقد، ثم تُسند إليه بالتعديل أو بإصدار جديد',
   }
 
+  function priceListValue(id: string | null | undefined) {
+    if (!id) return <span className="text-slate-400">— غير مسندة</span>
+    const list = chainLists.rows.find((row) => row.id === id)
+    return list
+      ? <span>قائمة أسعار <Code>{list.code}</Code></span>
+      : <span>قائمة أسعار محفوظة <Code>معرّف القائمة: {id}</Code></span>
+  }
+
   const createClient = useCreateClient()
   const archiveClient = useArchiveClient()
+  const unarchiveClient = useUnarchiveClient()
   const createContract = useCreateCommercialContract()
   const updateContract = useUpdateCommercialContract()
   const createSuccessor = useCreateContractSuccessor()
@@ -347,7 +362,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [nStatus, setNStatus] = useState<ClientStatus>('active')
   const [newClientError, setNewClientError] = useState<string>()
 
+  /** One dialogue for both moves; which verb it carries is the selected row's `archived_at`. */
   const [archiveOpen, setArchiveOpen] = useState(false)
+  const lifecycleVerb: 'archive' | 'unarchive' = selected?.archived_at ? 'unarchive' : 'archive'
+  const lifecycle = lifecycleVerb === 'unarchive' ? unarchiveClient : archiveClient
 
   const [createOpen, setCreateOpen] = useState(false)
   const [createCode, setCreateCode] = useState('')
@@ -572,6 +590,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {CLIENT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
             </ControlSelect>
           </Control>
+          <Checkbox
+            label="إظهار المؤرشفين"
+            checked={includeArchived}
+            onChange={(e) => setIncludeArchived(e.target.checked)}
+          />
           <span className="mr-auto" />
           {clientsQuery.isFetching && <span className="text-[10px] text-slate-400">جارٍ التحميل…</span>}
         </>
@@ -644,12 +667,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 >
                   إصدار جديد للعقد
                 </Button>
-                <Button
-                  variant="ghost" icon={<Archive className="w-3.5 h-3.5" />}
-                  disabled={!selected} onClick={() => setArchiveOpen(true)}
-                >
-                  أرشفة
-                </Button>
+                {lifecycleVerb === 'unarchive' ? (
+                  <Button
+                    variant="secondary" icon={<ArchiveRestore className="w-3.5 h-3.5" />}
+                    disabled={!selected} onClick={() => setArchiveOpen(true)}
+                  >
+                    إلغاء الأرشفة
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost" icon={<Archive className="w-3.5 h-3.5" />}
+                    disabled={!selected} onClick={() => setArchiveOpen(true)}
+                  >
+                    أرشفة
+                  </Button>
+                )}
               </span>
             }
           >
@@ -670,11 +702,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Stat label="عدد إصدارات العقد" value={<Num value={chain.length} kind="int" />} />
                   <Stat
                     label="قائمة الأسعار"
-                    value={current.price_list_id ? <Code>{current.price_list_id}</Code> : <span className="text-slate-400">— غير مسندة</span>}
+                    value={priceListValue(current.price_list_id)}
                   />
                   <Stat
                     label="قالب الفاتورة"
-                    value={current.invoice_template_id ? <Code>{current.invoice_template_id}</Code> : <span className="text-slate-400">— غير مسند</span>}
+                    value={current.invoice_template_id
+                      ? <span>قالب فاتورة محفوظ <Code>معرّف القالب: {current.invoice_template_id}</Code></span>
+                      : <span className="text-slate-400">— غير مسند</span>}
                   />
                   <Stat label="عدد المواقع" value={<Num value={sitesQuery.data?.total_row_count ?? 0} kind="int" />} />
                   <Stat label="إعادة تحقق ممثلي العميل (يوم)" value={<Num value={current.external_reverify_days} kind="int" />} />
@@ -696,7 +730,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   />
                   <ReadOnly
                     label="سياسة التصحيح"
-                    value={current.correction_policy ? CORRECTION_LABEL_AR[current.correction_policy] ?? current.correction_policy : '— تُقرَّر بالقاعدة'}
+                    value={current.correction_policy ? CORRECTION_LABEL_AR[current.correction_policy] ?? '—' : '— تُقرَّر بالقاعدة'}
                   />
                 </div>
               </>
@@ -741,7 +775,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <ReadOnly
               label="سياسة الاعتراف بالعطل المرتبطة بالعقد"
               value={current?.holiday_recognition_policy_id
-                ? <Code>{current.holiday_recognition_policy_id}</Code>
+                ? <span>سياسة اعتراف محفوظة <Code>معرّف السياسة: {current.holiday_recognition_policy_id}</Code></span>
                 : <span className="text-slate-400">— لم تُسند بعد</span>}
             />
             <Callout tone="slate" className="mt-2">
@@ -795,19 +829,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
       </Modal>
 
-      {/* ── archive (INV-10: archived, never deleted) ─────────────────────── */}
+      {/* ── archive / unarchive (INV-10: archived, never deleted — and the way back) ── */}
       <Modal
         open={archiveOpen} onClose={() => setArchiveOpen(false)}
-        title={`أرشفة العميل — ${selected?.name_ar ?? ''}`} icon={<Archive className="w-4 h-4" />}
+        title={lifecycleVerb === 'unarchive'
+          ? `إلغاء أرشفة العميل — ${selected?.name_ar ?? ''}`
+          : `أرشفة العميل — ${selected?.name_ar ?? ''}`}
+        icon={lifecycleVerb === 'unarchive' ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
         footer={
           <>
             <Button variant="ghost" onClick={() => setArchiveOpen(false)}>إلغاء</Button>
             <Button
-              variant="danger"
-              disabled={!selected || archiveClient.isPending}
+              variant={lifecycleVerb === 'unarchive' ? 'primary' : 'danger'}
+              disabled={!selected || lifecycle.isPending}
               onClick={() => {
                 if (!selected) return
-                archiveClient.mutate(selected.id, { onSuccess: () => setArchiveOpen(false) })
+                lifecycle.mutate(selected.id, { onSuccess: () => setArchiveOpen(false) })
               }}
             >
               تأكيد
@@ -815,21 +852,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </>
         }
       >
-        {archiveClient.isError && (
-          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّرت الأرشفة">
-            {archiveClient.error.messageAr || archiveClient.error.messageEn}
+        {lifecycle.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title={lifecycleVerb === 'unarchive' ? 'تعذّر إلغاء الأرشفة' : 'تعذّرت الأرشفة'}>
+            {lifecycle.error.messageAr || lifecycle.error.messageEn}
           </Callout>
         )}
-        <p className="text-[11px] text-slate-600 leading-relaxed">
-          لا يُحذف شيء في هذا النظام: تُضبط علامة الأرشفة ويبقى السجل، لأن كل عقد وموقع وفاتورة وحدث تدقيق أشار إلى هذا العميل يجب أن يظل قابلاً للحل — العميل المؤرشف ما زال هو الجواب على «من فُوتر في أيار؟».
-        </p>
+        {lifecycleVerb === 'unarchive' ? (
+          <p className="text-[11px] text-slate-600 leading-relaxed">
+            تُزال علامة الأرشفة ويعود العميل إلى القوائم الافتراضية وإلى قوائم الاختيار في الشاشات الأخرى. سجلّه وعقوده ومواقعه لم تُمسّ أثناء الأرشفة، فلا شيء يُستعاد سواها؛ ويُسجَّل الإرجاع في سجل التدقيق مميَّزاً عن الأرشفة.
+          </p>
+        ) : (
+          <p className="text-[11px] text-slate-600 leading-relaxed">
+            لا يُحذف شيء في هذا النظام: تُضبط علامة الأرشفة ويبقى السجل، لأن كل عقد وموقع وفاتورة وحدث تدقيق أشار إلى هذا العميل يجب أن يظل قابلاً للحل — العميل المؤرشف ما زال هو الجواب على «من فُوتر في أيار؟». ويمكن إلغاء الأرشفة لاحقاً من هذه الشاشة بعد تفعيل «إظهار المؤرشفين».
+          </p>
+        )}
       </Modal>
 
       {/* ── first contract: the chain is empty (POST /commercial-contracts) ── */}
       <Modal
         open={createOpen} onClose={() => setCreateOpen(false)}
         title={`إنشاء عقد — ${selected?.name_ar ?? ''}`} icon={<FilePlus className="w-4 h-4" />}
-        refId={selected?.id} width="max-w-3xl"
+        refId={selected?.code} width="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button>
@@ -867,7 +910,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={editOpen} onClose={() => setEditOpen(false)}
         title={`تعديل العقد — ${selected?.name_ar ?? ''}`} icon={<Pencil className="w-4 h-4" />}
-        refId={current?.id} width="max-w-3xl"
+        refId={current ? `${current.code} · ${fmtDate(current.valid_from)}` : undefined} width="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setEditOpen(false)}>إلغاء</Button>
@@ -893,7 +936,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={successorOpen} onClose={() => setSuccessorOpen(false)}
         title={`إصدار جديد للعقد — ${selected?.name_ar ?? ''}`} icon={<GitBranch className="w-4 h-4" />}
-        refId={current?.id} width="max-w-3xl"
+        refId={current ? `${current.code} · ${fmtDate(current.valid_from)}` : undefined} width="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setSuccessorOpen(false)}>إلغاء</Button>

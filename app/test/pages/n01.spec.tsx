@@ -337,5 +337,6 @@ describe('N-1 drawer deep-links to the served row\'s link field', () => {
         `the drawer never exposes the served row's link ("${ROW_LINK}") — its footer button only closes (onClick={() => setSelected(null)})`,
       ).toBeTruthy()
     })
+    expect(document.body.textContent).toContain('بند طابور المراجعة')
   })
 })

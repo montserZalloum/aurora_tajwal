@@ -64,6 +64,15 @@ export const ADVANCE_COLUMNS = `
   disbursed_at, status, recovery_status, recovery_opened_at, requested_at,
   reviewed_by, approved_by, statement_ref, request_window_id, created_at`
 
+export const ADVANCE_READ_COLUMNS = `
+  a.id, a.legal_entity_id, a.person_id, a.requested_amount::text AS requested_amount,
+  a.approved_amount::text AS approved_amount, a.voucher_no, a.pay_cycle_id, a.channel,
+  a.disbursed_at, a.status, a.recovery_status, a.recovery_opened_at, a.requested_at,
+  a.reviewed_by, a.approved_by, a.statement_ref, a.request_window_id, a.created_at,
+  p.name_ar AS person_name_ar, p.master_job_number,
+  reviewed.display_name AS reviewed_by_display_name,
+  approved.display_name AS approved_by_display_name`
+
 export type AdvanceDbRow = {
   id: string
   legal_entity_id: string
@@ -83,6 +92,10 @@ export type AdvanceDbRow = {
   statement_ref: string | null
   request_window_id: string | null
   created_at: Date | string
+  person_name_ar?: string | null
+  master_job_number?: string | null
+  reviewed_by_display_name?: string | null
+  approved_by_display_name?: string | null
 }
 
 export function mapAdvanceRow(row: AdvanceDbRow): AdvanceRow {
@@ -105,6 +118,10 @@ export function mapAdvanceRow(row: AdvanceDbRow): AdvanceRow {
     statement_ref: row.statement_ref,
     request_window_id: row.request_window_id,
     created_at: instantOrNull(row.created_at)!,
+    person_name_ar: row.person_name_ar ?? null,
+    master_job_number: row.master_job_number ?? null,
+    reviewed_by_display_name: row.reviewed_by_display_name ?? null,
+    approved_by_display_name: row.approved_by_display_name ?? null,
   }
 }
 
@@ -171,8 +188,12 @@ export async function loadAdvance(
   legalEntityId: string | null,
 ): Promise<AdvanceDbRow> {
   const { rows } = await tx.query<AdvanceDbRow>(
-    `SELECT ${ADVANCE_COLUMNS} FROM advance
-      WHERE id = $1 AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())`,
+    `SELECT ${ADVANCE_READ_COLUMNS}
+       FROM advance a
+       JOIN person p ON p.id = a.person_id
+       LEFT JOIN user_account reviewed ON reviewed.id = a.reviewed_by
+       LEFT JOIN user_account approved ON approved.id = a.approved_by
+      WHERE a.id = $1 AND a.legal_entity_id = COALESCE($2::text, default_legal_entity_id())`,
     [id, legalEntityId],
   )
   const row = rows[0]
@@ -308,5 +329,4 @@ export function netSoFarOf(slips: readonly { netSoFar: string }[]): Money {
     4,
   )
 }
-
 

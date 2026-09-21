@@ -276,7 +276,7 @@ describe('P-13 previews the two slips before moving anything (spec §6.5 P-13; g
 })
 
 describe('P-13 applies, shows the transferred source and the typed target, then voids (spec §6.5 P-13)', () => {
-  it('POSTs /internal-transfers then /apply, and shows `transferred`/`transfer_in` with zero payable at the source', async () => {
+  it('POSTs /internal-transfers then /apply, and shows Arabic transfer labels with zero payable at the source', async () => {
     serveBase()
     serve('POST', /^\/api\/internal-transfers\/preview$/, { body: PREVIEW })
     serve('POST', /^\/api\/internal-transfers$/, { body: { transfer: transferRow({ status: 'draft' }) } })
@@ -299,9 +299,11 @@ describe('P-13 applies, shows the transferred source and the typed target, then 
     await waitFor(() => {
       if (callsTo('POST', /\/apply$/).length === 0) throw new Error('apply never called POST /internal-transfers/{id}/apply')
     })
-    // The source shows the hours as `transferred` with zero payable; the target is `transfer_in`.
-    await waitFor(() => expect(document.body.textContent ?? '', 'the source `transferred` status is absent').toMatch(/transferred|محوَّل/iu))
-    expect(document.body.textContent ?? '', 'the target `transfer_in` line is absent').toContain('transfer_in')
+    // The source shows the hours as «منقول» with zero payable; the target is «نقل وارد».
+    await waitFor(() => expect(document.body.textContent ?? '', 'the source status label is absent').toContain('منقول'))
+    expect(document.body.textContent ?? '', 'the target line label is absent').toContain('نقل وارد')
+    expect(document.body.textContent).not.toContain('transferred')
+    expect(document.body.textContent).not.toContain('transfer_in')
   })
 
   it('voids with POST /internal-transfers/{id}/void and a reason', async () => {

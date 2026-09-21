@@ -47,7 +47,7 @@ describe('gate p5 · transfers-list: GET /internal-transfers is scoped and count
     await app?.close()
   })
 
-  async function seedTransfer(n: number, period = P5_PERIOD_MAY): Promise<{ id: string; personId: string }> {
+  async function seedTransfer(n: number, period = P5_PERIOD_MAY): Promise<{ id: string; personId: string; personNameAr: string }> {
     const person = await seedPersonFixture({ n })
     const { id } = await seedInternalTransferFixture({
       personId: person.id,
@@ -57,7 +57,7 @@ describe('gate p5 · transfers-list: GET /internal-transfers is scoped and count
       hoursSeconds: 86_400,
       reason: 'نقل اختبار — 24 ساعة بين قسمين',
     })
-    return { id, personId: person.id }
+    return { id, personId: person.id, personNameAr: person.nameAr }
   }
 
   it('serves the drafted transfer in a {rows, total_row_count} envelope', async () => {
@@ -71,6 +71,7 @@ describe('gate p5 · transfers-list: GET /internal-transfers is scoped and count
     expect(envelope.rows[0]?.id).toBe(seeded.id)
     expect(envelope.rows[0]?.status).toBe('draft')
     expect(envelope.rows[0]?.hours_seconds).toBe(86_400)
+    expect(envelope.rows[0]?.person_name_ar).toBe(seeded.personNameAr)
   })
 
   it('accepts canonical paging and keeps status/kind totals over the full set (CONVENTIONS §4)', async () => {

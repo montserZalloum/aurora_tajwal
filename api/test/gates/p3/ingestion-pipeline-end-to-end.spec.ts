@@ -132,6 +132,12 @@ type ImportPostBody = {
   }
 }
 
+type QuarantinedReportBody = {
+  totals: { punches_quarantined: number }
+  quarantined_total_row_count: number
+  quarantined: Array<{ review_item_id: string | null; review_item_subject: string | null }>
+}
+
 type RecordRow = {
   id: string
   legal_entity_id: string
@@ -451,9 +457,12 @@ describe('ingestion-pipeline-end-to-end — the falsifier for P3-T24 / T24b / T2
     expect(body.batch?.cleaning_report?.punches_quarantined, 'the stored report counts the two quarantined punches (INV-9)').toBe(2)
     const report = await agent.get(`/api/imports/${batchId}/cleaning-report`)
     expect(report.status, report.text).toBe(200)
-    const reportBody = report.body as { totals: { punches_quarantined: number }; quarantined_total_row_count: number }
+    const reportBody = report.body as QuarantinedReportBody
     expect(reportBody.totals.punches_quarantined, 'GET cleaning-report totals agree with its own quarantined list').toBe(2)
     expect(reportBody.quarantined_total_row_count).toBe(2)
+    expect(reportBody.quarantined[0]?.review_item_subject).toBe(PERIOD)
+    expect(reportBody.quarantined[0]?.review_item_id).toBeTruthy()
+    expect(reportBody.quarantined[0]?.review_item_subject).not.toContain(reportBody.quarantined[0]!.review_item_id!)
 
     // And no record: nobody is attributed a day off a badge nobody owns.
     expect(await count('SELECT count(*)::text AS n FROM attendance_record')).toBe(0)

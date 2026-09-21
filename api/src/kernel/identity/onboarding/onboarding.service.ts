@@ -112,11 +112,16 @@ async function assertNationalIdIsFree(
 ): Promise<void> {
   const holder = await findLiveNationalIdHolder(queryable, nationalId)
   if (!holder || holder === exceptPersonId) return
+  const { rows } = await queryable.query<{ name_ar: string }>(
+    'SELECT name_ar FROM person WHERE id = $1',
+    [holder],
+  )
+  const holderName = rows[0]?.name_ar ?? 'الشخص'
   throw new DomainError({
     code: DOMAIN_ERROR_CODES.DuplicateNationalId,
     status: 409,
-    messageAr: `الرقم الوطني ${nationalId} مسجّل بالفعل لشخص آخر`,
-    messageEn: `national id ${nationalId} is already live on another person`,
+    messageAr: `الشخص «${holderName}» لديه الرقم الوطني ${nationalId} المسجّل مسبقاً`,
+    messageEn: `person "${holderName}" already has national id ${nationalId}`,
     details: { national_id: nationalId, candidate_person_id: holder },
   })
 }
@@ -340,7 +345,7 @@ export class PgOnboardingService implements OnboardingService {
         after: { draft, person: promoted },
       })
 
-      return { draft, personId: row.person_id, masterJobNumber }
+      return { draft, personId: row.person_id, personNameAr: person.name_ar, masterJobNumber }
     })
   }
 

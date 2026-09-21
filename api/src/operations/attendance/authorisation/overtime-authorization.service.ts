@@ -240,12 +240,19 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
         }
 
         if (before.status !== 'authorised') {
+          const authorizationSubject = [
+            before.department_name_ar,
+            before.from_date,
+            before.to_date,
+          ]
+            .filter((part): part is string => Boolean(part))
+            .join(' · ') || 'التفويض المحدد'
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.DatedRowStarted,
             status: 409,
-            messageAr: `التفويض ${id} ليس في حالة «معتمد» — لا يمكن إلغاؤه`,
+            messageAr: `تفويض الساعات الإضافية ${authorizationSubject} ليس في حالة «معتمد» — لا يمكن إلغاؤه`,
             messageEn:
-              `overtime_authorization ${id} is '${before.status}' — only an 'authorised' ` +
+              `the overtime authorisation ${authorizationSubject} is '${before.status}' — only an 'authorised' ` +
               'row can be revoked',
             details: { authorization_id: id, status: before.status },
           })

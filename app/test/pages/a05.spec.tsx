@@ -813,6 +813,18 @@ describe('grades belong to a title, not to a global scale', () => {
     // mechanic grades is actually staffed.
     await waitFor(() => expect(screen.getAllByText(/ضغط منخفض/).length).toBeGreaterThan(0))
     expect(within(rowContaining('ضغط منخفض')).getByText('14')).toBeTruthy()
+
+    const gradeCardTitle = screen
+      .getAllByText(/درجات المسمى/)
+      .find((element) => (element.textContent ?? '').includes('فني ميكانيك'))
+    expect(gradeCardTitle?.textContent).toContain('فني ميكانيك')
+    expect(gradeCardTitle?.textContent).toContain('MECH')
+    await waitFor(() =>
+      expect(
+        datedRows().some((row) => (row.textContent ?? '').includes('ضغط عالٍ')),
+        'the dated grade history is not name-first',
+      ).toBe(true),
+    )
   })
 
   it('builds the matrix from that title’s grades, not from A+ … D', async () => {
@@ -1315,5 +1327,235 @@ describe('creating and renaming a title', () => {
     ).not.toContain('code')
     expect(Object.keys(body)).toContain('name_ar')
     expect(headerOf(put?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+  })
+})
+
+// ── archive replaces delete, both ways (INV-10, PD-43) ──────────────────────
+//
+// «تدريب التعبئة» is a job title and stays one (A7): nothing on this screen deletes. A
+// title or a grade leaves the new-contract form by ARCHIVE, keeps every contract that
+// names it, stays reachable here under «إظهار المؤرشفة», and can be brought back.
+
+describe('archive and unarchive a title or a grade', () => {
+  /** The stub keeps the catalogue's archived flags so the widened list can show them. */
+  let archivedIds: Set<string>
+
+  function serveLifecycle() {
+    archivedIds = new Set()
+    const stamp = (id: string) => (archivedIds.has(id) ? '2026-09-20T08:00:00.000Z' : null)
+    serve('GET', /^\/api\/job-titles(\?[^#]*)?$/, (match) => {
+      const widened = /include_archived=true/.test(match[0])
+      const rows = TITLES.map((t) => ({ ...t, archived_at: stamp(t.id) })).filter((t) => widened || !t.archived_at)
+      return { body: listOf(rows, rows.length) }
+    })
+    serve('GET', /^\/api\/job-titles\/([^/?]+)\/grades(\?[^#]*)?$/, (match) => {
+      const widened = /include_archived=true/.test(match[0])
+      const rows = (GRADES_BY_TITLE[match[1] ?? ''] ?? [])
+        .map((g) => ({ ...g, archived_at: stamp(g.id) }))
+        .filter((g) => widened || !g.archived_at)
+      return { body: listOf(rows) }
+    })
+    serve('POST', /^\/api\/job-titles\/([^/?]+)\/(archive|unarchive)$/, (match) => {
+      const id = match[1] ?? ''
+      if (match[2] === 'archive') archivedIds.add(id)
+      else archivedIds.delete(id)
+      const title = TITLES.find((t) => t.id === id) ?? TITLES[0]
+      return { body: { ...title, archived_at: stamp(id) } }
+    })
+    serve('POST', /^\/api\/job-titles\/([^/?]+)\/grades\/([^/?]+)\/(archive|unarchive)$/, (match) => {
+      const gradeId = match[2] ?? ''
+      if (match[3] === 'archive') archivedIds.add(gradeId)
+      else archivedIds.delete(gradeId)
+      const grade = (GRADES_BY_TITLE[match[1] ?? ''] ?? []).find((g) => g.id === gradeId)
+      return { body: { ...grade, archived_at: stamp(gradeId) } }
+    })
+  }
+
+  function reasonField(): HTMLTextAreaElement | undefined {
+    return document.querySelector<HTMLTextAreaElement>('textarea') ?? undefined
+  }
+
+  function confirm(pattern: RegExp) {
+    const [button] = screen.queryAllByRole('button', { name: pattern })
+    if (!button) throw new Error(`no confirm button matching ${pattern}`)
+    fireEvent.click(button)
+  }
+
+  it('archives the selected title with POST …/archive and the typed reason, then drops it from the default list', async () => {
+    serveCatalogue()
+    serveLifecycle()
+    mount()
+    await waitFor(() => titleRow('STORE'))
+    await selectTitle('STORE', STORE)
+
+    const [archive] = screen.queryAllByRole('button', { name: /^أرشفة\s*(ال)?مسمى/ })
+    expect(archive, 'A-5 offers no archive button for the selected title').toBeDefined()
+    fireEvent.click(archive as HTMLElement)
+
+    const field = reasonField()
+    if (field) fireEvent.change(field, { target: { value: 'لم يعد يُتعاقد عليه' } })
+    confirm(/تأكيد الأرشفة/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/archive$/)
+      if (posts.length === 0) throw new Error('the archive dialogue sent nothing')
+      return posts
+    })
+    expect(post?.url).toBe(`/api/job-titles/${STORE}/archive`)
+    expect(bodyOf(post)['reason']).toBe('لم يعد يُتعاقد عليه')
+    expect(headerOf(post?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+
+    // PD-43: the list is re-read and the archived row is gone from the DEFAULT view.
+    await waitFor(() =>
+      expect(screen.getAllByRole('row').some((r) => (r.textContent ?? '').includes('STORE'))).toBe(false),
+    )
+  })
+
+  it('a blank reason crosses the wire as null, never as an empty string', async () => {
+    serveCatalogue()
+    serveLifecycle()
+    mount()
+    await waitFor(() => titleRow('STORE'))
+    await selectTitle('STORE', STORE)
+
+    const [archive] = screen.queryAllByRole('button', { name: /^أرشفة\s*(ال)?مسمى/ })
+    fireEvent.click(archive as HTMLElement)
+    confirm(/تأكيد الأرشفة/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/archive$/)
+      if (posts.length === 0) throw new Error('the archive dialogue sent nothing')
+      return posts
+    })
+    expect(bodyOf(post)['reason']).toBeNull()
+  })
+
+  it('warns before archiving a title that still carries live contracts, and sends the request anyway', async () => {
+    serveCatalogue()
+    serveLifecycle()
+    mount()
+    await waitFor(() => titleRow('MECH'))
+    await selectTitle('MECH', MECH)
+
+    const [archive] = screen.queryAllByRole('button', { name: /^أرشفة\s*(ال)?مسمى/ })
+    fireEvent.click(archive as HTMLElement)
+
+    // The dialogue states the live headcount (34) beside the warning — the decision is
+    // taken with the number in view, exactly as A-6 does with `usage_count`.
+    await waitFor(() => expect(sentenceMatching(/عليه عقود سارية الآن/)).toBeDefined())
+    expect(sentenceMatching(/عقود سارية عليه/, /34/), 'the dialogue does not state the live headcount').toBeDefined()
+
+    confirm(/تأكيد الأرشفة/)
+    await waitFor(() => expect(callsTo('POST', new RegExp(`/api/job-titles/${MECH}/archive$`)).length).toBe(1))
+  })
+
+  it('shows archived rows only under «إظهار المؤرشفة», sending include_archived=true to the server', async () => {
+    serveCatalogue()
+    serveLifecycle()
+    archivedIds.add(STORE)
+    mount()
+    await waitFor(() => titleRow('MECH'))
+
+    expect(
+      screen.getAllByRole('row').some((r) => (r.textContent ?? '').includes('STORE')),
+      'an archived title is on the DEFAULT list',
+    ).toBe(false)
+    expect(callsTo('GET', /include_archived=true/).length, 'the default list asked for archived rows').toBe(0)
+
+    const toggle = screen.getByLabelText(/إظهار المؤرشفة/)
+    fireEvent.click(toggle)
+
+    await waitFor(() => expect(callsTo('GET', /\/api\/job-titles\?[^#]*include_archived=true/).length).toBeGreaterThan(0))
+    const row = await waitFor(() => titleRow('STORE'))
+    expect(row.textContent).toContain('مؤرشف')
+  })
+
+  it('offers unarchive on an archived title, and POSTs …/unarchive', async () => {
+    serveCatalogue()
+    serveLifecycle()
+    archivedIds.add(STORE)
+    mount()
+    await waitFor(() => titleRow('MECH'))
+    fireEvent.click(screen.getByLabelText(/إظهار المؤرشفة/))
+    await waitFor(() => titleRow('STORE'))
+    await selectTitle('STORE', STORE)
+
+    expect(screen.queryAllByRole('button', { name: /^أرشفة\s*(ال)?مسمى/ }), 'an archived title must not offer archive again').toHaveLength(0)
+    const [restore] = screen.queryAllByRole('button', { name: /إلغاء أرشفة\s*(ال)?مسمى/ })
+    expect(restore, 'A-5 offers no way back from archive').toBeDefined()
+    fireEvent.click(restore as HTMLElement)
+
+    const field = reasonField()
+    if (field) fireEvent.change(field, { target: { value: 'عاد التعاقد عليه' } })
+    confirm(/تأكيد إلغاء الأرشفة/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/unarchive$/)
+      if (posts.length === 0) throw new Error('the unarchive dialogue sent nothing')
+      return posts
+    })
+    expect(post?.url).toBe(`/api/job-titles/${STORE}/unarchive`)
+    expect(bodyOf(post)['reason']).toBe('عاد التعاقد عليه')
+
+    // Back on the list without the badge, from a re-read of the server.
+    await waitFor(() => expect(titleRow('STORE').textContent).not.toContain('مؤرشف'))
+  })
+
+  it('archives a grade under its title’s path, and unarchives it from the widened list', async () => {
+    serveCatalogue()
+    serveLifecycle()
+    mount()
+    await waitFor(() => titleRow('MECH'))
+    await selectTitle('MECH', MECH)
+    await waitFor(() => rowContaining('ASST'))
+
+    fireEvent.click(screen.getByRole('button', { name: /أرشفة الدرجة ASST/ }))
+    confirm(/تأكيد الأرشفة/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/grades\/[^/]+\/archive$/)
+      if (posts.length === 0) throw new Error('the grade archive dialogue sent nothing')
+      return posts
+    })
+    // The TITLE is in the path — a grade under another title is that route's 404.
+    expect(post?.url).toBe(`/api/job-titles/${MECH}/grades/${G4}/archive`)
+    expect(headerOf(post?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('row').some((r) => (r.textContent ?? '').includes('ASST')), 'the archived grade left the default grade list').toBe(false),
+    )
+
+    fireEvent.click(screen.getByLabelText(/إظهار المؤرشفة/))
+    const row = await waitFor(() => rowContaining('ASST'))
+    expect(row.textContent).toContain('مؤرشف')
+
+    fireEvent.click(screen.getByRole('button', { name: /إلغاء أرشفة الدرجة ASST/ }))
+    confirm(/تأكيد إلغاء الأرشفة/)
+    await waitFor(() => expect(callsTo('POST', new RegExp(`/api/job-titles/${MECH}/grades/${G4}/unarchive$`)).length).toBe(1))
+    await waitFor(() => expect(rowContaining('ASST').textContent).not.toContain('مؤرشف'))
+  })
+
+  it('renders the server’s refusal inside the dialogue instead of closing it', async () => {
+    serveCatalogue()
+    serveLifecycle()
+    serve('POST', new RegExp(`^/api/job-titles/${STORE}/archive$`), {
+      status: 403,
+      body: {
+        code: 'Forbidden',
+        message_ar: 'ليست لديك صلاحية أرشفة المسميات',
+        message_en: 'lookups.job_title.update is required',
+      },
+    })
+    mount()
+    await waitFor(() => titleRow('STORE'))
+    await selectTitle('STORE', STORE)
+
+    const [archive] = screen.queryAllByRole('button', { name: /^أرشفة\s*(ال)?مسمى/ })
+    fireEvent.click(archive as HTMLElement)
+    confirm(/تأكيد الأرشفة/)
+
+    await waitFor(() => expect(pageText()).toContain('ليست لديك صلاحية أرشفة المسميات'))
+    // Still open, still offering the confirm — the operator reads the refusal where they acted.
+    expect(screen.queryAllByRole('button', { name: /تأكيد الأرشفة/ }).length).toBeGreaterThan(0)
   })
 })

@@ -2,7 +2,7 @@ import { AUTHORIZATION_DOCUMENT_PART, Hours } from '@tajwal/contracts'
 import type { OvertimeAuthorizationListResponse, OvertimeAuthorizationRow } from '@tajwal/contracts'
 import type { Agent } from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { seedReasonCode, seedStoredObjectFixture } from '../../fixtures/p0/index.js'
+import { seedReasonCode, seedStoredObjectFixture, seedUser } from '../../fixtures/p0/index.js'
 import { seedOrgFixture } from '../../fixtures/p1/index.js'
 import { seedOvertimeAuthorizationFixture, withAttendanceSettings } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
@@ -395,6 +395,8 @@ describe('authorisation-document-required · the end-to-end path INV-21 leaves t
         // A NON-ZERO consumption, so `remaining` is genuinely a subtraction and not merely the
         // ceiling echoed back (case A already covers the zero-consumed shape).
         const consumedSeconds = Hours.fromDecimalHours('8').seconds
+        await seedUser({ id: 'p3-adr-readback-requester', login: 'طالب التفويض' })
+        await seedUser({ id: 'p3-adr-readback-authoriser', login: 'معتمد التفويض' })
         const authorisation = await seedOvertimeAuthorizationFixture({
           departmentId,
           fromDate: FROM_DATE,
@@ -449,6 +451,8 @@ describe('authorisation-document-required · the end-to-end path INV-21 leaves t
         })
         expect(found.requested_by).toBe('p3-adr-readback-requester')
         expect(found.authorised_by).toBe('p3-adr-readback-authoriser')
+        expect(found.requested_by_display_name).toBe('طالب التفويض')
+        expect(found.authorised_by_display_name).toBe('معتمد التفويض')
         expect(found.status).toBe('authorised')
       })
     })

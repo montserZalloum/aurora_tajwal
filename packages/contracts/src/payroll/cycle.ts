@@ -98,6 +98,16 @@ export const payCycleHalfSchema = z.strictObject({
   year_month: periodString,
   accounting_period_id: id.nullable(),
   payslip_ids: z.array(id),
+  payslip_summaries: z
+    .array(
+      z.strictObject({
+        id,
+        period_ref: periodString,
+        person_name_ar: z.string().nullable().optional(),
+        master_job_number: z.string().nullable().optional(),
+      }),
+    )
+    .optional(),
 })
 export type PayCycleHalf = z.infer<typeof payCycleHalfSchema>
 

@@ -8,7 +8,7 @@ import {
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
-import { inTransaction } from '../../platform/db/tx.js'
+import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { createAuditWriter } from '../audit/index.js'
 import { project, type ScopeContext } from '../iam/index.js'
 import type { ListResult, PersonListQuery, PersonService } from './index.js'
@@ -86,6 +86,17 @@ const UPDATABLE_FIELDS: ReadonlyArray<keyof PersonPatch> = [
   'notes',
 ]
 
+async function personNameFor(
+  queryable: Pick<Tx, 'query'>,
+  personId: string,
+): Promise<string> {
+  const { rows } = await queryable.query<{ name_ar: string }>(
+    'SELECT name_ar FROM person WHERE id = $1',
+    [personId],
+  )
+  return rows[0]?.name_ar ?? 'الشخص'
+}
+
 function patchFrom(input: UpdatePersonInput): PersonPatch {
   const patch: PersonPatch = {}
   for (const field of UPDATABLE_FIELDS) {
@@ -144,11 +155,12 @@ export class PgPersonService implements PersonService {
     if (input.national_id !== null) {
       const candidateId = await findLiveNationalIdHolder(appPool(), input.national_id)
       if (candidateId) {
+        const holderName = await personNameFor(appPool(), candidateId)
         throw new DomainError({
           code: DOMAIN_ERROR_CODES.DuplicateNationalId,
           status: 409,
-          messageAr: `الرقم الوطني ${input.national_id} مسجّل بالفعل لشخص آخر`,
-          messageEn: `national id ${input.national_id} is already live on another person`,
+          messageAr: `الشخص «${holderName}» لديه الرقم الوطني ${input.national_id} المسجّل مسبقاً`,
+          messageEn: `person "${holderName}" already has national id ${input.national_id}`,
           details: { national_id: input.national_id, candidate_person_id: candidateId },
         })
       }
@@ -224,11 +236,12 @@ export class PgPersonService implements PersonService {
       if (input.national_id !== undefined && input.national_id !== null && input.national_id !== before.national_id) {
         const candidateId = await findLiveNationalIdHolder(tx, input.national_id)
         if (candidateId && candidateId !== id) {
+          const holderName = await personNameFor(tx, candidateId)
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.DuplicateNationalId,
             status: 409,
-            messageAr: `الرقم الوطني ${input.national_id} مسجّل بالفعل لشخص آخر`,
-            messageEn: `national id ${input.national_id} is already live on another person`,
+            messageAr: `الشخص «${holderName}» لديه الرقم الوطني ${input.national_id} المسجّل مسبقاً`,
+            messageEn: `person "${holderName}" already has national id ${input.national_id}`,
             details: { national_id: input.national_id, candidate_person_id: candidateId },
           })
         }

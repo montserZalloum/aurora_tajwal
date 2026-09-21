@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarOff, Check, X, Plus, FileWarning, FileCheck2, Upload, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { CalendarOff, Check, X, Plus, FileWarning, FileCheck2, Upload, Download, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -30,6 +30,7 @@ import { fmtDate } from '../../lib/format'
 import { todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
+import { LEAVE_BALANCE_SOURCE_LABEL_AR } from '@tajwal/contracts'
 
 // ── display law for the wire's closed vocabularies (PD-6 keeps the approved page's own words) ──
 
@@ -53,6 +54,22 @@ const CONDITIONS: { value: string; label: string }[] = [
   { value: 'hospitalised', label: 'دخول مستشفى' },
   { value: 'medical_committee', label: 'قرار لجنة طبية' },
 ]
+
+const FIELD_LABEL_AR: Record<string, string> = {
+  person_id: 'الموظف',
+  employment_contract_id: 'العقد',
+  leave_type_id: 'نوع الإجازة',
+  from_date: 'من',
+  to_date: 'إلى',
+  document_key: 'وثيقة مساندة',
+  condition_kind: 'الشرط',
+  note: 'الملاحظة',
+}
+
+function fieldLabel(path: string): string {
+  const field = path.split('.').at(-1) ?? path
+  return FIELD_LABEL_AR[field] ?? 'حقل النموذج'
+}
 
 function inclusiveDays(from: string, to: string): string {
   const fromMs = Date.parse(`${from}T00:00:00Z`)
@@ -112,6 +129,8 @@ function NewRequestForm({
   const [to, setTo] = useState(() => todayIso())
   const [contractId, setContractId] = useState('')
   const [documentKey, setDocumentKey] = useState<string | null>(null)
+  const [documentName, setDocumentName] = useState<string | null>(null)
+  const [documentFile, setDocumentFile] = useState<File | null>(null)
   const contractsQuery = useContracts(personId ?? undefined, from, OPTION_PAGE)
   const contracts = contractsQuery.data?.rows ?? []
   const effectiveContractId = contractId || contracts[0]?.id || ''
@@ -158,29 +177,51 @@ function NewRequestForm({
           {contracts.length === 0 && <option value="">— لا عقد سارٍ في هذا التاريخ —</option>}
           {contracts.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.id}
+              {[c.job_title_ar, c.site_name_ar, c.department_name_ar].filter(Boolean).join(' · ') || 'عقد العمل'} · {fmtDate(c.effective_from)}
             </option>
           ))}
         </Select>
       </Field>
       <div className="grid grid-cols-2 gap-2">
         <ReadOnly label="عدد الأيام المطلوبة" value={<Num value={inclusiveDays(from, to)} kind="int" bold />} />
-        <ReadOnly label="التاريخ" value={<Code>{from}</Code>} />
+        <ReadOnly label="التاريخ" value={<Code>{fmtDate(from)}</Code>} />
       </div>
-      <Field label="وثيقة مساندة (اختياري)" hint="تُرفع إلى مخزن الكائنات (phase 0) ويُرسل مفتاحها لا اسم الملف">
+      <Field label="وثيقة مساندة (اختياري)" hint="تُرفع إلى مخزن المستندات ويُحفظ مرجعها مع الطلب">
         <div className="flex items-center gap-2">
           <Input
             type="file"
             onChange={(e) => {
               const file = e.target.files?.[0]
               if (!file || !personId) return
+              setDocumentFile(file)
+              setDocumentName(file.name)
               upload.mutate({ personId, file }, { onSuccess: (doc) => setDocumentKey(doc.object_key) })
             }}
           />
           {upload.isPending && <Upload className="w-4 h-4 text-blue-500 animate-pulse" />}
         </div>
       </Field>
-      {documentKey && <p className="text-[10px] text-emerald-700">الوثيقة مرفوعة — المفتاح <Code>{documentKey}</Code></p>}
+      {documentKey && (
+        <div className="flex items-center gap-2 text-[10px] text-emerald-700">
+          <span>مستند مرفوع{documentName ? ` — ${documentName}` : ''}</span>
+          <Button
+            variant="ghost"
+            icon={<Download className="w-3 h-3" />}
+            disabled={!documentFile}
+            onClick={() => {
+              if (!documentFile) return
+              const url = URL.createObjectURL(documentFile)
+              const link = window.document.createElement('a')
+              link.href = url
+              link.download = documentName ?? 'document'
+              link.click()
+              URL.revokeObjectURL(url)
+            }}
+          >
+            تنزيل المستند
+          </Button>
+        </div>
+      )}
       {upload.isError && (
         <p className="text-[11px] text-red-700 bg-red-50 border border-red-300 rounded p-1.5">
           {upload.error.messageAr || upload.error.messageEn}
@@ -231,6 +272,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [conditionKind, setConditionKind] = useState('')
   const [note, setNote] = useState('')
   const [documentKey, setDocumentKey] = useState<string | null>(null)
+  const [documentName, setDocumentName] = useState<string | null>(null)
+  const [documentFile, setDocumentFile] = useState<File | null>(null)
   const [applied, setApplied] = useState<{ requestId: string; response: LeaveRequestApproveResponse } | null>(null)
 
   const personById = new Map(persons.map((p) => [p.id, p]))
@@ -256,6 +299,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setConditionKind('')
     setNote('')
     setDocumentKey(null)
+    setDocumentName(null)
+    setDocumentFile(null)
   }
 
   function confirmApprove() {
@@ -294,10 +339,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         const person = personById.get(r.person_id)
         return (
           <div>
-            <div className="font-bold text-slate-800">{person?.name_ar ?? '—'}</div>
-            <Code className="text-[10px] text-slate-400">
-              {person?.master_job_number ?? r.person_id} · {person?.sites.join('، ') ?? '—'}
-            </Code>
+            <div className="font-bold text-slate-800">{r.person_name_ar ?? person?.name_ar ?? '—'}</div>
+            {(r.master_job_number ?? person?.master_job_number) && (
+              <Code className="text-[10px] text-slate-400">{r.master_job_number ?? person?.master_job_number}</Code>
+            )}
+            <div className="text-[10px] text-slate-400">
+              {[r.job_title_ar, r.site_name_ar, r.department_name_ar].filter(Boolean).join(' · ') || '—'}
+            </div>
           </div>
         )
       },
@@ -305,7 +353,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'type',
       header: 'نوع الإجازة',
-      render: (r) => <Badge tone="blue">{typeById.get(r.leave_type_id)?.name_ar ?? r.leave_type_id}</Badge>,
+      render: (r) => <Badge tone="blue">{typeById.get(r.leave_type_id)?.name_ar ?? '—'}</Badge>,
     },
     {
       key: 'range',
@@ -334,7 +382,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       align: 'center',
       render: (r) =>
         r.document_key ? (
-          <FileCheck2 className="w-3.5 h-3.5 text-emerald-600 inline" />
+          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700">
+            <FileCheck2 className="w-3.5 h-3.5" />
+            <span>{r.document_filename ?? 'مستند مرفوع'}</span>
+            <Button variant="ghost" icon={<Download className="w-3 h-3" />} disabled>
+              تنزيل
+            </Button>
+          </span>
         ) : (
           <FileWarning className="w-3.5 h-3.5 text-slate-300 inline" />
         ),
@@ -371,7 +425,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'type',
       header: 'نوع الإجازة',
       sticky: true,
-      render: (b) => <span className="font-bold text-slate-800">{typeById.get(b.leave_type_id)?.name_ar ?? b.leave_type_id}</span>,
+      render: (b) => <span className="font-bold text-slate-800">{typeById.get(b.leave_type_id)?.name_ar ?? '—'}</span>,
     },
     { key: 'asOf', header: 'كما في', render: (b) => <Code className="text-slate-500">{fmtDate(b.as_of)}</Code> },
     { key: 'anchor', header: 'مرسى السنة التعاقدية', render: (b) => <Code className="text-slate-500">{fmtDate(b.contract_year_anchor)}</Code> },
@@ -385,7 +439,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       numeric: true,
       render: (b) => <Num value={b.available} tone={b.available.trimStart().startsWith('-') ? 'bad' : 'total'} bold />,
     },
-    { key: 'source', header: 'المصدر', render: (b) => <Badge tone="slate">{b.source}</Badge> },
+    { key: 'source', header: 'المصدر', render: (b) => <Badge tone="slate">{LEAVE_BALANCE_SOURCE_LABEL_AR[b.source]}</Badge> },
   ]
 
   return (
@@ -486,7 +540,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={applied ? <RowCount n={appliedDays.length} label="يوم محسوب" /> : undefined}
       >
         <p className="text-[11px] text-slate-500 mb-2">
-          الشريحة تُحلّ لكل يوم على حدة حسب <Code>condition_kind</Code> الذي يصرّح به المعتمِد: يوم يقع خارج شرائح الشرط لا شريحة له — نسبة{' '}
+          الشريحة تُحلّ لكل يوم على حدة حسب الشرط الذي يصرّح به المعتمِد: يوم يقع خارج شرائح الشرط لا شريحة له — نسبة{' '}
           <span className="num">0</span> وسبب مذكور. الشرطان المتعارضان على نفس المدى (مثل <span className="num">15–28</span>) لا يُجمعان.
         </p>
         {appliedDays.length === 0 ? (
@@ -513,7 +567,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <td className="p-2">
                       {d.pct !== null ? <Num value={d.pct} suffix="٪" tone={d.pct.startsWith('0') ? 'bad' : 'plain'} /> : '—'}
                     </td>
-                    <td className="p-2">{d.conditionKind ? <Code>{d.conditionKind}</Code> : '—'}</td>
+                    <td className="p-2">{d.conditionKind ? CONDITIONS.find((c) => c.value === d.conditionKind)?.label ?? '—' : '—'}</td>
                     <td className="p-2 text-[11px] text-slate-600">{d.reasonAr ?? '—'}</td>
                   </tr>
                 ))}
@@ -581,8 +635,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {approveTarget && (
           <>
             <div className="text-[11px] text-slate-600">
-              {personById.get(approveTarget.person_id)?.name_ar ?? approveTarget.person_id} —{' '}
-              {typeById.get(approveTarget.leave_type_id)?.name_ar ?? approveTarget.leave_type_id} —{' '}
+              {approveTarget.person_name_ar ?? personById.get(approveTarget.person_id)?.name_ar ?? '—'} —{' '}
+              {typeById.get(approveTarget.leave_type_id)?.name_ar ?? '—'} —{' '}
               <Code>
                 {fmtDate(approveTarget.from_date)} … {fmtDate(approveTarget.to_date)}
               </Code>{' '}
@@ -600,13 +654,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Field label="ملاحظة (اختياري)">
               <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ملاحظة الاعتماد" />
             </Field>
-            <Field label="وثيقة الشرط" hint="تقرير طبي أو إفادة — تُرفع إلى مخزن الكائنات (phase 0)">
+            <Field label="وثيقة الشرط" hint="تقرير طبي أو إفادة — تُرفع إلى مخزن المستندات">
               <div className="flex items-center gap-2">
                 <Input
                   type="file"
                   onChange={(e) => {
                     const file = e.target.files?.[0]
                     if (!file || !approveTarget) return
+                    setDocumentFile(file)
+                    setDocumentName(file.name)
                     upload.mutate(
                       { personId: approveTarget.person_id, file },
                       { onSuccess: (doc) => setDocumentKey(doc.object_key) },
@@ -617,9 +673,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
             </Field>
             {documentKey && (
-              <p className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded p-1.5">
-                الوثيقة مرفوعة — المفتاح <Code>{documentKey}</Code>
-              </p>
+              <div className="flex items-center gap-2 text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded p-1.5">
+                <span>مستند مرفوع{documentName ? ` — ${documentName}` : ''}</span>
+                <Button
+                  variant="ghost"
+                  icon={<Download className="w-3 h-3" />}
+                  disabled={!documentFile}
+                  onClick={() => {
+                    if (!documentFile) return
+                    const url = URL.createObjectURL(documentFile)
+                    const link = window.document.createElement('a')
+                    link.href = url
+                    link.download = documentName ?? 'document'
+                    link.click()
+                    URL.revokeObjectURL(url)
+                  }}
+                >
+                  تنزيل المستند
+                </Button>
+              </div>
             )}
             {upload.isError && (
               <p className="text-[11px] text-red-700 bg-red-50 border border-red-300 rounded p-1.5">
@@ -634,7 +706,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </div>
                 {fieldMessages(decide.error.details).map((f, i) => (
                   <div key={i} className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded p-1.5">
-                    <Code className="text-[10px]">{f.path}</Code>: {f.message_ar}
+                    {fieldLabel(f.path)}: {f.message_ar}
                   </div>
                 ))}
               </div>

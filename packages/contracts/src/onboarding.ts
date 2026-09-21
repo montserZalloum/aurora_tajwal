@@ -256,6 +256,51 @@ export type UploadDocumentInput = z.infer<typeof uploadDocumentSchema>
 /** §1.3. `approved` is what turns a draft into somebody who can be paid. */
 export const ONBOARDING_STATUSES = ['in_progress', 'submitted', 'approved', 'rejected'] as const
 export type OnboardingStatus = (typeof ONBOARDING_STATUSES)[number]
+export const ONBOARDING_STATUS_LABEL_AR = {
+  in_progress: 'قيد الإدخال',
+  submitted: 'مُرسل للمراجعة',
+  approved: 'معتمد',
+  rejected: 'مرفوض',
+} as const satisfies Record<OnboardingStatus, string>
+
+/** Actions and entities named by onboarding's state and reason errors. */
+export const ONBOARDING_ACTIONS = [
+  'onboarding.reject',
+  'document.archive',
+  'unresolved_badge.dismiss',
+  'update',
+  'submit',
+  'approve',
+  'reject',
+  'dismiss',
+] as const
+export type OnboardingAction = (typeof ONBOARDING_ACTIONS)[number]
+export const ONBOARDING_ACTION_LABEL_AR = {
+  'onboarding.reject': 'رفض المسودة',
+  'document.archive': 'أرشفة المستند',
+  'unresolved_badge.dismiss': 'إغلاق البلاغ',
+  update: 'تعديل',
+  submit: 'إرسال',
+  approve: 'اعتماد',
+  reject: 'رفض',
+  dismiss: 'إغلاق',
+} as const satisfies Record<OnboardingAction, string>
+
+export const ONBOARDING_ENTITY_TYPES = [
+  'onboarding_draft',
+  'onboarding draft',
+  'person_document',
+  'unresolved_badge_sighting',
+  'badge sighting',
+] as const
+export type OnboardingEntityType = (typeof ONBOARDING_ENTITY_TYPES)[number]
+export const ONBOARDING_ENTITY_LABEL_AR = {
+  onboarding_draft: 'مسودة الموظف',
+  'onboarding draft': 'مسودة الموظف',
+  person_document: 'مستند الشخص',
+  unresolved_badge_sighting: 'بلاغ بطاقة غير معروفة',
+  'badge sighting': 'بلاغ بطاقة غير معروفة',
+} as const satisfies Record<OnboardingEntityType, string>
 
 /**
  * `POST /onboarding` — creates the draft AND `person(status = draft)`. A draft cannot
@@ -324,6 +369,8 @@ export type OnboardingListQuery = z.infer<typeof onboardingListQuerySchema>
 export const onboardingDraftSchema = z.object({
   id,
   person_id: id,
+  /** Snapshot of the person label used by the review queue; the id remains the write key. */
+  person_name_ar: nameAr.nullable().optional(),
   site_id: id,
   submitted_by: id,
   submitted_at: timestampString.nullable().default(null),
@@ -349,6 +396,11 @@ export type MobilizationOutcome = (typeof MOBILIZATION_OUTCOMES)[number]
 /** §1.3. `previewed` is the only state a commit may start from. */
 export const MOBILIZATION_BATCH_STATUSES = ['previewed', 'committed', 'abandoned'] as const
 export type MobilizationBatchStatus = (typeof MOBILIZATION_BATCH_STATUSES)[number]
+export const MOBILIZATION_BATCH_STATUS_LABEL_AR = {
+  previewed: 'قيد المعاينة',
+  committed: 'مثبّت',
+  abandoned: 'متروك',
+} as const satisfies Record<MobilizationBatchStatus, string>
 
 /**
  * The whole set of keys a row may be decided by. There is no `name` member and there
@@ -455,8 +507,12 @@ export const mobilizationRowPreviewSchema = mobilizationRowSchema
     matched_on: z.enum(MOBILIZATION_MATCH_KEYS).nullable().default(null),
     /** Set on `matched_existing`, and on every row once the batch is committed. */
     person_id: id.nullable().default(null),
+    /** The matched person label is read-only evidence; matching still uses the id fields. */
+    person_name_ar: nameAr.nullable().optional(),
     /** Set on `duplicate_candidate`: the live person this row's id already belongs to. */
     candidate_person_id: id.nullable().default(null),
+    /** The duplicate candidate label is read-only evidence for the operator. */
+    candidate_person_name_ar: nameAr.nullable().optional(),
     /** Filled by commit only. */
     contract_id: id.nullable().default(null),
   })
@@ -556,6 +612,7 @@ export const mobilizationCommitRowSchema = z.object({
   /** False for `duplicate_candidate` and `invalid`: the row stays for a human to settle. */
   committed: z.boolean(),
   person_id: id.nullable().default(null),
+  person_name_ar: nameAr.nullable().optional(),
   contract_id: id.nullable().default(null),
 })
 export type MobilizationCommitRow = z.infer<typeof mobilizationCommitRowSchema>
@@ -575,6 +632,12 @@ export type MobilizationCommitResult = z.infer<typeof mobilizationCommitResultSc
 /** §1.3. `foreign_candidate` is a badge that belongs to somebody else's payroll. */
 export const SIGHTING_STATUSES = ['open', 'mapped', 'foreign_candidate', 'dismissed'] as const
 export type SightingStatus = (typeof SIGHTING_STATUSES)[number]
+export const SIGHTING_STATUS_LABEL_AR = {
+  open: 'مفتوح',
+  mapped: 'مربوط',
+  foreign_candidate: 'مرشّح أجنبي',
+  dismissed: 'مغلق',
+} as const satisfies Record<SightingStatus, string>
 
 /**
  * A badge `resolve()` could not place, kept as EVIDENCE rather than discarded or

@@ -48,6 +48,8 @@ const A19 = screenDef('A-19')
 const CHAIN_ID = '01CHAIN0000000000A19CHAIN1'
 const STATION_ID = '01STATION000000000A19STAT1'
 const ROLE_ESC_ID = '01ROLE0000000000000A19ESC1'
+const ROLE_ESC_CODE = 'a19_test_escalation_role'
+const ROLE_ESC_NAME = 'مسؤول اختبار A19 للتصعيد'
 
 // `unpaired_punch` (Q-UNPAIRED) is 24h/مهندس القسم/blocksClose=true in the seed
 // (`packages/seed-data/src/attendance.ts:196`); the served rule below disagrees with
@@ -56,7 +58,7 @@ const ROLE_ESC_ID = '01ROLE0000000000000A19ESC1'
 const QUEUE_KIND_ROW = {
   kind: 'unpaired_punch',
   due_after_hours: 91,
-  escalates_to_role: 'مسؤول اختبار A19 للتصعيد',
+  escalates_to_role: ROLE_ESC_CODE,
   blocks_close: false,
 }
 
@@ -141,6 +143,9 @@ beforeEach(() => {
     )
   })
   vi.stubGlobal('fetch', fetchMock)
+  serve('GET', /^\/api\/roles$/, {
+    body: { rows: [{ id: ROLE_ESC_ID, code: ROLE_ESC_CODE, name_ar: ROLE_ESC_NAME }], total_row_count: 1, totals: {} },
+  })
 })
 
 afterEach(() => {
@@ -194,7 +199,8 @@ describe('A-19 the queue-kind table is bound to GET /api/queue-slas, never the Q
     })
     const text = document.body.textContent ?? ''
     expect(text, 'the served due_after_hours (91) never renders').toContain('91')
-    expect(text, 'the served escalates_to_role never renders').toContain(QUEUE_KIND_ROW.escalates_to_role)
+    expect(text, 'the served escalates_to_role never renders by its Arabic name').toContain(ROLE_ESC_NAME)
+    expect(text, 'the role code leaked into the human surface').not.toContain(ROLE_ESC_CODE)
   })
 
   it('never imports QUEUE_KINDS/buildQueueItems from the seed layer', () => {

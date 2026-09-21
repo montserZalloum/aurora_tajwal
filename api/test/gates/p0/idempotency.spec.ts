@@ -143,9 +143,13 @@ describe('phase-0 gate · Idempotency-Key', () => {
 
     const conflicting = await postReasonCode(agent, KEY, { ...REASON_CODE, code: 'OTHER_ADJ' })
     expect(conflicting.status).toBe(422)
-    expect((conflicting.body as ErrorEnvelope).code).toBe(
+    const envelope = conflicting.body as ErrorEnvelope
+    expect(envelope.code).toBe(
       DOMAIN_ERROR_CODES.IdempotencyKeyConflict,
     )
+    expect(envelope.message_ar).toBe('مفتاح الطلب التقني استُخدم سابقاً بجسم طلب مختلف')
+    expect(envelope.message_ar).not.toContain(KEY)
+    expect(envelope.details).toMatchObject({ key: KEY })
 
     // The status matters less than the absence. One key meaning two different
     // requests is a client bug; serving the first request's response would hide it,

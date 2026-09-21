@@ -65,6 +65,8 @@ describe('gate p5 · advances-list: GET /advances is scoped, filtered and counte
     const envelope = advanceListResponseSchema.parse(response.body)
     expect(envelope.total_row_count, 'PD-94: total_row_count is the envelope’s own count').toBe(2)
     expect(envelope.rows.map((row) => row.id).toSorted()).toEqual([first.id, later.id].toSorted())
+    expect(envelope.rows.every((row) => row.person_name_ar === person.nameAr)).toBe(true)
+    expect(envelope.rows.every((row) => row.master_job_number === person.masterJobNumber)).toBe(true)
 
     const times = envelope.rows.map((row) => Date.parse(row.created_at))
     expect(times, 'rows are not ordered created_at DESC').toEqual([...times].toSorted((a, b) => b - a))

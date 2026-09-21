@@ -9,6 +9,7 @@ import {
   firstPassResultSchema,
   midnightPhDecisionRowSchema,
   midnightSplitSource,
+  QUEUE_KIND_LABEL_AR,
   weightedHoursDeltaSchema,
   type BucketDistribution,
   type DayClassificationRow,
@@ -17,9 +18,11 @@ import {
   type FirstPassResult,
   type MidnightPhDecisionRow,
   type MidnightSplitSource,
+  type QueueKind,
   type WeightedHoursDelta,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../kernel/audit/index.js'
+import { queueItemSubject } from '../attendance/queues/subject-label.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 
@@ -108,6 +111,11 @@ type QueueItemRow = {
   kind: string
   subject_ref: Record<string, unknown>
   evidence: Record<string, unknown> | null
+  person_name_ar: string | null
+  entry_date: string | null
+  entry_date_label: string | null
+  department_name_ar: string | null
+  period: string | null
 }
 
 type DayRow = {
@@ -222,9 +230,9 @@ export function buildMidnightPhDecisionService(
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.DatedRowStarted,
             status: 409,
-            messageAr: `عنصر الطابور ${item.id} من النوع "${item.kind}" وليس قرار اختيار منتصف الليل`,
+            messageAr: `عنصر المراجعة ${queueItemSubject(item)} من النوع "${QUEUE_KIND_LABEL_AR[item.kind as QueueKind]}" وليس ${QUEUE_KIND_LABEL_AR.midnight_ph_choice}`,
             messageEn:
-              `review_queue_item ${item.id} has kind '${item.kind}', not 'midnight_ph_choice' ` +
+              `the review item ${queueItemSubject(item)} has kind '${item.kind}', not 'midnight_ph_choice' ` +
               '— it does not carry a decision this route can settle',
             details: { queue_item_id: item.id, kind: item.kind },
           })
@@ -233,9 +241,9 @@ export function buildMidnightPhDecisionService(
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.DatedRowStarted,
             status: 409,
-            messageAr: `عنصر الطابور ${item.id} محلول بالفعل — لا يمكن قرار خيار جديد عليه`,
+            messageAr: `عنصر المراجعة ${queueItemSubject(item)} محلول بالفعل — لا يمكن قرار خيار جديد عليه`,
             messageEn:
-              `review_queue_item ${item.id} is already resolved — a settled choice cannot be ` +
+              `the review item ${queueItemSubject(item)} is already resolved — a settled choice cannot be ` +
               'decided again in place (PD-348); open a new item to supersede it',
             details: { queue_item_id: item.id, status: item.status },
           })
@@ -258,7 +266,7 @@ export function buildMidnightPhDecisionService(
             code: DOMAIN_ERROR_CODES.DatedRowStarted,
             status: 409,
             messageAr:
-              `الفترة المحاسبية للعقد ${day.employment_contract_id} في ${day.entry_date} مقفلة ` +
+              `الفترة المحاسبية لسجل الدوام المحدد في ${day.entry_date} مقفلة ` +
               '— لا يمكن تطبيق قرار الانقسام',
             messageEn:
               `the accounting period covering contract ${day.employment_contract_id} on ` +
@@ -438,10 +446,17 @@ async function lockQueueItem(
   legalEntityId: string,
 ): Promise<(QueueItemRow & { status: string }) | null> {
   const { rows } = await tx.query<QueueItemRow & { status: string }>(
-    `SELECT id, legal_entity_id, kind, subject_ref, status, evidence
-       FROM review_queue_item
-      WHERE id = $1 AND legal_entity_id = $2
-      FOR UPDATE`,
+    `SELECT q.id, q.legal_entity_id, q.kind, q.subject_ref, q.status, q.evidence,
+            person.name_ar AS person_name_ar,
+            ar.entry_date::text AS entry_date,
+            to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
+            department.name_ar AS department_name_ar, q.period
+       FROM review_queue_item q
+       LEFT JOIN attendance_record ar ON ar.id = q.subject_ref->>'attendance_record_id'
+       LEFT JOIN person ON person.id = COALESCE(q.person_id, ar.person_id)
+       LEFT JOIN department ON department.id = COALESCE(q.department_id, ar.department_id)
+      WHERE q.id = $1 AND q.legal_entity_id = $2
+      FOR UPDATE OF q`,
     [queueItemId, legalEntityId],
   )
   return rows[0] ?? null

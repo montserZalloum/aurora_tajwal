@@ -10,6 +10,7 @@ import type { DiffReason, PayrollRunDiffRow, PayrollRunRow } from '@tajwal/contr
 import { usePayrollRunDiff, usePayrollRuns, PAYROLL_VERSION_KIND_AR } from '../../api/payroll'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE } from '../../api/query-plumbing'
+import { PAYSLIP_LINE_TYPE_AR } from './P04/vocab'
 
 /**
  * P-3 «مقارنة الإصدارات» — WIRED (P5-T19). The two run pickers read `GET /payroll/runs`
@@ -92,14 +93,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       sticky: true,
       render: (r) => (
         <div className="min-w-0">
-          <Code className="text-[10px] text-slate-500">{r.person_id}</Code>
-          <div className="text-[9px] text-slate-400">
-            <Code className="text-slate-400">{r.employment_contract_id}</Code>
-          </div>
+          <div className="font-semibold text-slate-700">{r.person_name_ar ?? '—'}</div>
+          {r.master_job_number && <Code className="text-[10px] text-slate-500">{r.master_job_number}</Code>}
+          {(r.job_title_ar || r.site_name_ar || r.department_name_ar) && (
+            <div className="text-[9px] text-slate-400">
+              {[r.job_title_ar, r.site_name_ar, r.department_name_ar].filter(Boolean).join(' · ')}
+            </div>
+          )}
         </div>
       ),
     },
-    { key: 'line', header: 'البند', render: (r) => <Code className="text-slate-700">{r.line_type}</Code> },
+    { key: 'line', header: 'البند', render: (r) => <span className="text-slate-700">{PAYSLIP_LINE_TYPE_AR[r.line_type]}</span> },
     {
       key: 'before',
       header: 'قبل',
@@ -131,10 +135,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       header: 'الدليل',
       render: (r) => {
         const ref = r.reason_ref
-        if (ref.override_id) return <Code className="text-[10px] text-slate-600">{ref.override_id}</Code>
-        if (ref.transfer_id) return <Code className="text-[10px] text-slate-600">{ref.transfer_id}</Code>
+        if (ref.override_id) return <span className="text-[10px] text-slate-600">مرجع فني — تجاوز</span>
+        if (ref.transfer_id) return <span className="text-[10px] text-slate-600">مرجع فني — نقل داخلي</span>
         if (ref.rule_ids && ref.rule_ids.length > 0)
-          return <Code className="text-[10px] text-slate-500">{ref.rule_ids.join(', ')}</Code>
+          return <span className="text-[10px] text-slate-500">قواعد مطبّقة: <Num value={ref.rule_ids.length} kind="int" /></span>
         if (ref.attendance_record_ids && ref.attendance_record_ids.length > 0)
           return (
             <span className="text-[10px] text-slate-500">

@@ -163,6 +163,8 @@ const PERSON_ID = '01PERSON00000000T01STUB001'
 const JOB_NO = 'T01-STUB-01'
 const PERSON_NAME = 'اختبار الشبكة الشهرية'
 const JOB_TITLE = 'فني اختبار T01'
+const SITE_NAME = 'الفوسفات — الشيدية'
+const CONTRACT_LABEL = `${JOB_TITLE} · ${SITE_NAME}`
 /** The department-wide scale this payload declares — illustrative, like a09's 650-row dry
  *  run (`a09.spec.tsx:271`), not a corpus number CONVENTIONS §5 would forbid inventing. */
 const TOTAL_ROW_COUNT = 447
@@ -327,6 +329,7 @@ function buildRow(overrides: Partial<GridContractRow> = {}): GridContractRow {
     job_title_ar: JOB_TITLE,
     attendance_type: 'شفتات',
     pattern_code: 'PAT-TEST-12H',
+    pattern_name_ar: 'نمط اختبار 12 ساعة',
     cells: CELLS,
     totals: rowTotals(),
     ...overrides,
@@ -586,22 +589,23 @@ async function chooseOption(label: string) {
  * `dir="ltr"` too, but neither is an ANCESTOR of a contract row's `<Code>`, so `.closest`
  * cannot cross into them.
  */
-function contractRowEl(contractId: string): HTMLElement {
+function contractRowEl(reference: string, label = CONTRACT_LABEL): HTMLElement {
   // `queryByText` first, THEN throw — `getByText` throws RTL's own generic "Unable to find
   // an element with the text" first and a full DOM dump, which is what every one of this
   // file's other ten tests used to read instead of the sentence below (a diagnostic gap a
   // critic caught: the custom message was dead code). This is the pattern the rest of the
   // file's `waitFor` guards already use (e.g. the department-fetch guard above).
-  const code = screen.queryByText(contractId)
-  if (!code) {
-    throw new Error(`no element renders the text "${contractId}" — T-1 did not render this contract at all`)
+  const name = screen.queryByText(label)
+  if (!name) {
+    throw new Error(`no element renders the contract name "${label}" — T-1 did not render this contract at all`)
   }
-  const row = code.closest<HTMLElement>('[dir="ltr"]')
+  const row = name.closest<HTMLElement>('[dir="ltr"]')
   if (!row) {
     throw new Error(
-      `no LTR-wrapped row contains contract ${contractId} — T-1 did not render this contract at all`,
+      `no LTR-wrapped row contains contract ${label} — T-1 did not render this contract at all`,
     )
   }
+  expect(screen.queryByText(reference)).toBeNull()
   return row
 }
 
@@ -670,8 +674,9 @@ describe('the grid is read from GET /api/attendance/grid — never derived from 
     expect(url.searchParams.get('period'), 'gridQuerySchema.period is the selected month').toBe(PERIOD)
     expect(url.searchParams.get('department'), 'gridQuerySchema.department is a required field').toBeTruthy()
 
-    await waitFor(() => expect(screen.getAllByText(JOB_TITLE).length).toBeGreaterThan(0), { timeout: 500 })
-    expect(screen.getAllByText(CONTRACT_ID).length).toBeGreaterThan(0)
+    await waitFor(() => expect(screen.getAllByText(CONTRACT_LABEL).length).toBeGreaterThan(0), { timeout: 500 })
+    expect(screen.getAllByText(CONTRACT_LABEL).length).toBeGreaterThan(0)
+    expect(screen.queryByText(CONTRACT_ID)).toBeNull()
 
     // CONVENTIONS §6:98 — once wired, the seed-data fallback is DELETED, not commented out.
     for (const name of seedNames) {
@@ -926,11 +931,12 @@ describe('the keyboard model — Tab walks the DAY axis, Enter walks the CONTRAC
     // prototype already renders one `dir="ltr"` row per contract for however many
     // `buildGridRows` returns; only the DATA is unwired, not the markup.
     const SECOND_CONTRACT_ID = '01CONTRACT0000000T01STUB02'
+    const SECOND_CONTRACT_LABEL = 'فني اختبار T01 — الصف الثاني · الفوسفات — الشيدية'
     const secondGroup = buildGroup({
       person_id: '01PERSON00000000T01STUB002',
       job_no: 'T01-STUB-02',
       name_ar: 'اختبار الشبكة الشهرية — الصف الثاني',
-      rows: [buildRow({ employment_contract_id: SECOND_CONTRACT_ID })],
+      rows: [buildRow({ employment_contract_id: SECOND_CONTRACT_ID, job_title_ar: 'فني اختبار T01 — الصف الثاني' })],
     })
     serve('GET', /^\/api\/attendance\/grid/, {
       body: buildGridResponse({
@@ -956,7 +962,7 @@ describe('the keyboard model — Tab walks the DAY axis, Enter walks the CONTRAC
     // handleCellKeyDown (:446) — a bare Enter on a (non-editing) cell moves focus DOWN, i.e.
     // the same day of the NEXT contract row — the other axis entirely from Tab's.
     fireEvent.keyDown(dayCellEl(firstRow, 12), { key: 'Enter' })
-    const secondRow = await waitFor(() => contractRowEl(SECOND_CONTRACT_ID), { timeout: 500 })
+    const secondRow = await waitFor(() => contractRowEl(SECOND_CONTRACT_ID, SECOND_CONTRACT_LABEL), { timeout: 500 })
     expect(
       document.activeElement,
       'Enter from day 12 must focus day 12 of the NEXT contract row (the ROW axis) — not day 13',

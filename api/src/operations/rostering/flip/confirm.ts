@@ -48,12 +48,12 @@ export class ReasonRequired extends DomainError {
 }
 
 export class PreviewStale extends DomainError {
-  constructor(previewId: string, previewInputsHash: string, currentInputsHash: string) {
+  constructor(previewId: string, summary: string, previewInputsHash: string, currentInputsHash: string) {
     super({
       code: DOMAIN_ERROR_CODES.PreviewStale,
       status: 409,
-      messageAr: `المعاينة ${previewId} لم تعد تعكس حالة النظام الحالية`,
-      messageEn: `preview ${previewId} no longer reflects the current state — re-preview before confirming`,
+      messageAr: `المعاينة ${summary} لم تعد تعكس حالة النظام الحالية`,
+      messageEn: `the preview ${summary} no longer reflects the current state — re-preview before confirming`,
       details: {
         preview_id: previewId,
         preview_inputs_hash: previewInputsHash,
@@ -63,12 +63,19 @@ export class PreviewStale extends DomainError {
   }
 }
 
+function previewSummary(report: FlipPreviewReport, effectiveFromLabel?: string): string {
+  return [effectiveFromLabel ?? report.effective_from, report.scope_name_ar, report.new_pattern_name_ar]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ') || report.scope_kind
+}
+
 type StoredPreviewRow = {
   id: string
   actor_id: string
   scope_kind: FlipScopeKind
   scope_ref: string
   effective_from: string
+  effective_from_label: string
   new_pattern_id: string
   transition_day_rule_applied: TransitionDayRule
   compensation_allowance_rule_id: string | null
@@ -81,6 +88,7 @@ type StoredPreviewRow = {
 async function loadPreview(previewId: string): Promise<StoredPreviewRow | undefined> {
   const { rows } = await appPool().query<StoredPreviewRow>(
     `SELECT id, actor_id, scope_kind, scope_ref, effective_from::text AS effective_from,
+            to_char(effective_from, 'DD/MM/YYYY') AS effective_from_label,
             new_pattern_id, transition_day_rule_applied, compensation_allowance_rule_id,
             report, inputs_hash, expires_at::text AS expires_at, consumed_at::text AS consumed_at
        FROM flip_preview WHERE id = $1`,
@@ -185,13 +193,17 @@ class FlipEventRepository extends Repository<Record<string, unknown>> {
                      $13::text[], $14)
              RETURNING *
            )
-           SELECT id, legal_entity_id, actor_id, authorised_role,
+           SELECT ins.id, ins.legal_entity_id, ins.actor_id, ins.authorised_role,
+                  authorised_role_ref.name_ar AS authorised_role_name_ar,
                   decided_at::text AS decided_at, effective_from::text AS effective_from,
-                  scope_kind, scope_ref, new_pattern_id, transition_day_rule_applied, reason,
-                  to_char(cutover_moment, 'HH24:MI') AS cutover_moment, preview_report,
-                  affected_contract_ids, compensation_allowance_rule_id,
-                  created_at::text AS created_at
-             FROM ins`,
+                  ins.scope_kind, ins.scope_ref, ins.new_pattern_id, ins.transition_day_rule_applied, ins.reason,
+                  ins.preview_report->>'scope_name_ar' AS scope_name_ar,
+                  ins.preview_report->>'new_pattern_name_ar' AS new_pattern_name_ar,
+                  to_char(ins.cutover_moment, 'HH24:MI') AS cutover_moment, ins.preview_report,
+                  ins.affected_contract_ids, ins.compensation_allowance_rule_id,
+                  ins.created_at::text AS created_at
+             FROM ins
+             LEFT JOIN role authorised_role_ref ON authorised_role_ref.code = ins.authorised_role`,
           [
             args.id,
             args.ctx.actorId,
@@ -259,10 +271,20 @@ export async function confirmFlip(
   // both are folded into `PreviewStale` rather than a third code, because the remedy is
   // identical either way: take a new preview.
   if (stored.consumed_at) {
-    throw new PreviewStale(previewId, stored.inputs_hash, 'consumed')
+    throw new PreviewStale(
+      previewId,
+      previewSummary(stored.report, stored.effective_from_label),
+      stored.inputs_hash,
+      'consumed',
+    )
   }
   if (Date.now() > Date.parse(stored.expires_at)) {
-    throw new PreviewStale(previewId, stored.inputs_hash, 'expired')
+    throw new PreviewStale(
+      previewId,
+      previewSummary(stored.report, stored.effective_from_label),
+      stored.inputs_hash,
+      'expired',
+    )
   }
 
   const { hash: currentHash } = await computeFlipPreview(
@@ -277,7 +299,12 @@ export async function confirmFlip(
     deps,
   )
   if (currentHash !== stored.inputs_hash) {
-    throw new PreviewStale(previewId, stored.inputs_hash, currentHash)
+    throw new PreviewStale(
+      previewId,
+      previewSummary(stored.report, stored.effective_from_label),
+      stored.inputs_hash,
+      currentHash,
+    )
   }
 
   const report = stored.report

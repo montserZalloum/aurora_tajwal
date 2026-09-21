@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createPaymentFileService } from '../../../src/money/disbursement/index.js'
+import { scopeFor } from '../../../src/money/disbursement/support.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
@@ -92,5 +93,7 @@ describe('gate p5 · payment-file-excludes-held: the file query is blind to مو
 
     expect(file.instruction_count, 'the held instruction is invisible to the file (INV-13)').toBe(1)
     expect(file.total, 'requirements.md:577 — 568.33, never 668.33').toBe('568.33')
+    const exported = await createPaymentFileService().export(file.id, scopeFor(CTX))
+    expect(exported.originalFilename).toBe(`payment-file-${file.id}.csv`)
   })
 })

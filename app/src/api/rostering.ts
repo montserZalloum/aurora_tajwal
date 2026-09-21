@@ -921,6 +921,7 @@ export function useCreateHolidayCalendar(): UseMutationResult<
  */
 export function useHolidays(
   params?: HolidayListParams,
+  options?: { enabled?: boolean },
 ): UseQueryResult<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   // A-8's annual calendar is a bounded child projection. The page asks for it with
@@ -945,7 +946,7 @@ export function useHolidays(
       queryKey: [...KEYS.holidays(params), request],
       queryFn: () =>
         api.get<ListResponse<HolidayRow> & { warnings: HolidayRecognitionWarning[] }>(`/holidays${query}`),
-      enabled: hasProvider,
+      enabled: hasProvider && (options?.enabled ?? true),
       placeholderData: (previous) => previous,
     },
     client,

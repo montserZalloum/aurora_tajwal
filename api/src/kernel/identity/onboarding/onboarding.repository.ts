@@ -25,6 +25,7 @@ import type { Queryable } from '../person.repository.js'
 export type OnboardingDraftDbRow = {
   id: string
   person_id: string
+  person_name_ar: string | null
   site_id: string
   submitted_by: string
   submitted_at: Date | string | null
@@ -37,9 +38,11 @@ export type OnboardingDraftDbRow = {
 }
 
 const DRAFT_COLUMNS = `
-  od.id, od.person_id, od.site_id, od.submitted_by, od.submitted_at, od.status,
+  od.id, od.person_id, p.name_ar AS person_name_ar, od.site_id, od.submitted_by, od.submitted_at, od.status,
   od.reviewed_by, od.reviewed_at, od.rejection_reason, od.ocr_suggestions, od.created_at
 `
+
+const DRAFT_FROM = `FROM onboarding_draft od JOIN person p ON p.id = od.person_id`
 
 function toIso(value: Date | string | null): string | null {
   if (value === null) return null
@@ -50,6 +53,7 @@ export function mapOnboardingDraft(row: OnboardingDraftDbRow): OnboardingDraft {
   return {
     id: row.id,
     person_id: row.person_id,
+    person_name_ar: row.person_name_ar,
     site_id: row.site_id,
     submitted_by: row.submitted_by,
     submitted_at: toIso(row.submitted_at),
@@ -115,7 +119,7 @@ export async function readDraftRow(
   id: string,
 ): Promise<OnboardingDraftDbRow | undefined> {
   const { rows } = await queryable.query<OnboardingDraftDbRow>(
-    `SELECT ${DRAFT_COLUMNS} FROM onboarding_draft od WHERE od.id = $1`,
+    `SELECT ${DRAFT_COLUMNS} ${DRAFT_FROM} WHERE od.id = $1`,
     [id],
   )
   return rows[0]
@@ -137,7 +141,7 @@ export async function readDraftRowOrThrow(
  */
 export async function lockDraftRow(tx: Tx, id: string): Promise<OnboardingDraftDbRow> {
   const { rows } = await tx.query<OnboardingDraftDbRow>(
-    `SELECT ${DRAFT_COLUMNS} FROM onboarding_draft od WHERE od.id = $1 FOR UPDATE`,
+    `SELECT ${DRAFT_COLUMNS} ${DRAFT_FROM} WHERE od.id = $1 FOR UPDATE`,
     [id],
   )
   const row = rows[0]
@@ -230,8 +234,8 @@ export async function listDraftRows(
   }
   const response = await pagedList<OnboardingDraftDbRow>(queryable, {
     select: DRAFT_COLUMNS,
-    from: 'onboarding_draft od',
-    where: conditions.join(' AND '),
+    from: 'onboarding_draft od JOIN person p ON p.id = od.person_id',
+    where: conditions.length > 0 ? conditions.join(' AND ') : undefined,
     values,
     orderBy: ['created_at ASC', 'id ASC'],
     page: {

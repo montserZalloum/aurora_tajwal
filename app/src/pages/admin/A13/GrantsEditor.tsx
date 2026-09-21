@@ -181,7 +181,7 @@ export function GrantsEditor({
 
   const scopeCols: Col<DataScopeRow>[] = [
     { key: 'kind', header: 'النوع', sticky: true, render: (s) => <Badge tone={isClosed(s, today) ? 'slate' : 'purple'}>{SCOPE_KIND_LABEL[s.scope_kind]}</Badge> },
-    { key: 'ref', header: 'المرجع', render: (s) => <Code className="font-bold">{scopeRefLabel(s, scopeNames)}</Code> },
+    { key: 'ref', header: 'المرجع', render: (s) => <span className="text-[11px] font-semibold">{scopeRefLabel(s, scopeNames)}</span> },
     { key: 'from', header: 'من تاريخ', render: (s) => <Code>{fmtDate(s.valid_from)}</Code> },
     { key: 'to', header: 'حتى تاريخ', render: (s) => untilCell(s) },
     { key: 'state', header: 'الحالة', align: 'center', render: (s) => stateBadge(s) },

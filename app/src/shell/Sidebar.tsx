@@ -153,18 +153,18 @@ export function Sidebar() {
         })}
       </nav>
 
-      {/* DS-06 — current user identity. Falls back to the prototype's fixed
-          placeholder until a session resolves, so this never flashes empty. */}
+      {/* DS-06 — current user identity. Until the session resolves, keep the slot
+          neutral so a placeholder cannot be mistaken for a signed-in account. */}
       <div className="shrink-0 border-t border-slate-700/60 p-2">
         <div className="bg-slate-900 rounded border border-slate-700 p-2">
-          <div className="text-[11px] font-bold text-white truncate">{me?.user.display_name ?? 'أحمد الرياحي'}</div>
+          <div className="text-[11px] font-bold text-white truncate">{me?.user.display_name ?? '—'}</div>
           <div className="text-[10px] text-slate-400 truncate flex items-center gap-1.5">
             {me ? (
               <>
-                <span className="num text-slate-300">{me.roles[0] ?? me.realm}</span>
+                <span className="text-slate-300">{me.role_names_ar?.[0] ?? REALM_LABEL_AR[me.realm]}</span>
                 <span>— {REALM_LABEL_AR[me.realm]}</span>
               </>
-            ) : 'محاسب رواتب — الإدارة المركزية'}
+            ) : '—'}
           </div>
           <div className="mt-1 flex items-center gap-1 text-[9px] text-slate-500">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />

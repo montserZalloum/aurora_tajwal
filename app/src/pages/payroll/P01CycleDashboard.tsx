@@ -119,7 +119,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const site = department ? siteIndex.get(department.site_id) : undefined
     return {
       ...cell,
-      departmentName: department?.name_ar ?? cell.department_id,
+      departmentName: department?.name_ar ?? '—',
       siteName: site?.name_ar ?? '',
       siteTone: asTone(site?.tone),
     }
@@ -211,7 +211,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               <Badge tone="red">{QUEUE_KIND_AR[b.kind]}</Badge>
               <Num value={b.count} kind="int" bold />
-              <span className="text-[10px] text-slate-500">{b.owner_role}</span>
+              <span>{b.owner_role_name_ar ?? '—'}</span>
+              <span className="text-slate-500">{b.subject ?? '—'}</span>
             </Link>
           ))}
         </div>
@@ -373,6 +374,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Link key={b.kind} to={queuesHref(b.kind)} className="inline-flex items-center gap-1">
                     <Badge tone="red">{QUEUE_KIND_AR[b.kind]}</Badge>
                     <Num value={b.count} kind="int" />
+                    <span className="flex min-w-0 flex-col text-right">
+                      <span className="font-semibold">{b.owner_role_name_ar ?? '—'}</span>
+                      <span className="max-w-[10rem] truncate text-slate-500">{b.subject ?? '—'}</span>
+                    </span>
                   </Link>
                 ))}
               </span>
@@ -460,7 +465,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       header: 'نوع الطابور',
                       render: (b) => <Badge tone="red">{QUEUE_KIND_AR[b.kind]}</Badge>,
                     },
-                    { key: 'owner', header: 'المالك', render: (b) => b.owner_role },
+                    {
+                      key: 'owner',
+                      header: 'المالك',
+                      render: (b) => <span>{b.owner_role_name_ar ?? '—'}</span>,
+                    },
+                    {
+                      key: 'subject',
+                      header: 'البند',
+                      render: (b) => <span>{b.subject ?? '—'}</span>,
+                    },
                     {
                       key: 'count',
                       header: 'العدد',

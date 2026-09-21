@@ -70,6 +70,24 @@ export const TARGETING_ATTRS = [
 
 export type TargetingAttr = (typeof TARGETING_ATTRS)[number]
 
+/** The Arabic name of each closed targeting attribute. */
+export const TARGETING_ATTR_LABEL_AR = {
+  legal_entity: 'الكيان القانوني',
+  client: 'العميل',
+  commercial_contract: 'العقد التجاري',
+  site: 'الموقع',
+  department: 'القسم',
+  contract_type: 'نوع العقد',
+  attendance_type: 'نوع الدوام',
+  job_title: 'المسمى الوظيفي',
+  grade: 'الدرجة',
+  nationality: 'الجنسية',
+  fingerprint_exempt: 'معفى من البصمة',
+  tag: 'التاغ',
+  date_range: 'المدى الزمني',
+  person: 'شخص محدد',
+} as const satisfies Record<TargetingAttr, string>
+
 export const TARGETING_OPS = ['eq', 'in', 'not_in', 'between', 'has', 'lacks'] as const
 export type TargetingOp = (typeof TARGETING_OPS)[number]
 

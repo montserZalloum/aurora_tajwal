@@ -34,16 +34,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
-  const siteNameOf = (id: string) => sites.find((s) => s.id === id)?.name_ar ?? id
+  const siteNameOf = (id: string) => sites.find((s) => s.id === id)?.name_ar ?? '—'
 
   const patternsQuery = usePatterns({ period, site: siteFilter || undefined, page, limit })
   const patterns = patternsQuery.data?.rows ?? []
-  const codeOf = (id: string) => patterns.find((p) => p.id === id)?.code ?? id
+  const patternOf = (id: string) => patterns.find((p) => p.id === id)
 
   const duplicatesQuery = usePatternDuplicates({ period, site: siteFilter || undefined })
   const duplicates = duplicatesQuery.data?.rows ?? []
 
   const markDuplicate = useMarkPatternDuplicate()
+  const patternNameOf = (id: string, projected?: string | null) =>
+    projected ?? patternOf(id)?.name_ar ?? '—'
 
   const generatedCount = patternsQuery.data?.totals.generated_count ?? 0
   const personalCount = patternsQuery.data?.totals.personal_count ?? 0
@@ -102,7 +104,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'status', header: 'الحالة', width: '150px',
       render: (p) => p.dedup_of_pattern_id
-        ? <Badge tone="amber" dot>تكرار — <Code>{codeOf(p.dedup_of_pattern_id)}</Code></Badge>
+        ? (() => {
+          const duplicate = patternOf(p.dedup_of_pattern_id)
+          return <Badge tone="amber" dot>تكرار — {patternNameOf(p.dedup_of_pattern_id, duplicate?.name_ar)}{duplicate?.code && <Code className="mr-1">{duplicate.code}</Code>}</Badge>
+        })()
         : <Badge tone="emerald">أصلي</Badge>,
     },
   ]
@@ -181,7 +186,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <p className="text-[11px] text-slate-400">لا توجد أنماط متكررة ضمن هذه الفترة.</p>
         ) : (
           <div className="space-y-2">
-            {duplicates.map((d) => (
+            {duplicates.map((d) => {
+              const patternName = patternNameOf(d.roster_pattern_id, d.pattern_name_ar)
+              const duplicateName = patternNameOf(d.duplicate_of_pattern_id, d.duplicate_of_pattern_name_ar)
+              return (
               <div key={d.roster_pattern_id} className="border border-amber-200 bg-amber-50/40 rounded p-2.5 flex items-center justify-between gap-3 flex-wrap">
                 <div className="text-[11px] text-slate-700">
                   {/* A leading space: this block's own `.textContent` otherwise runs
@@ -189,16 +197,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       "FR-ROS-9" refId badge for the first pair, the previous pair's
                       "تعليم كتكرار — A3" button for every pair after it — gluing a code
                       onto a digit or onto the code before it. */}
-                  {' '}<Code className="font-bold text-blue-700">{d.code}</Code>
+                  {' '}<span className="font-bold text-slate-800">{patternName}</span> <Code className="text-blue-700">{d.code}</Code>
                   <span className="text-slate-500 mx-1">يطابق خلية بخلية</span>
-                  <Code className="font-bold text-blue-700">{d.duplicate_of_code}</Code>
+                  <span className="font-bold text-slate-800">{duplicateName}</span> <Code className="text-blue-700">{d.duplicate_of_code}</Code>
                   <span className="text-slate-400 mx-1">— يمسّ <Num value={d.assignment_count} kind="int" bold className="mx-0.5" /> إسناداً لو أُدمِج أحد النمطين يوماً</span>
                 </div>
                 <Button variant="secondary" icon={<GitMerge className="w-3.5 h-3.5" />} onClick={() => openMark(d)}>
-                  تعليم كتكرار — {d.code}
+                  تعليم كتكرار — {patternName} <Code>{d.code}</Code>
                 </Button>
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </Card>
@@ -222,7 +231,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Callout>
         )}
         <p className="text-[11px] text-slate-600 leading-relaxed">
-          سيُعلَّم <Code>{markTarget?.code}</Code> كتكرار من <Code>{markTarget?.duplicate_of_code}</Code> — هذا سجل `dedup_of_pattern_id` وحده،
+          سيُعلَّم {patternNameOf(markTarget?.roster_pattern_id ?? '', markTarget?.pattern_name_ar)} <Code>{markTarget?.code}</Code> كتكرار من {patternNameOf(markTarget?.duplicate_of_pattern_id ?? '', markTarget?.duplicate_of_pattern_name_ar)} <Code>{markTarget?.duplicate_of_code}</Code> — هذا سجل `dedup_of_pattern_id` وحده،
           لا يُنقل أي إسناد ولا يُدمَج نمط في آخر. الدمج قرار عن من يعمل ماذا؛ التكرار ملاحظة يتركها إنسان للإنسان التالي (FR-ROS-9).
         </p>
         <Field label="سبب (اختياري)" hint="يُحفظ مع الملاحظة إن أُدخل">

@@ -255,11 +255,30 @@ export function useUpdateLookup(
 export function useArchiveLookup(
   kind: LookupKind,
 ): UseMutationResult<LookupRow, ApiError, { id: string; reason: string | null }> {
+  return useLookupLifecycle(kind, 'archive')
+}
+
+/** `POST /lookups/{kind}/{id}/unarchive` — the way back (INV-10 cuts both ways). */
+export function useUnarchiveLookup(
+  kind: LookupKind,
+): UseMutationResult<LookupRow, ApiError, { id: string; reason: string | null }> {
+  return useLookupLifecycle(kind, 'unarchive')
+}
+
+function useLookupLifecycle(
+  kind: LookupKind,
+  verb: 'archive' | 'unarchive',
+): UseMutationResult<LookupRow, ApiError, { id: string; reason: string | null }> {
   const { client } = useAmbientClient()
   return useMutation(
     {
       mutationFn: ({ id, reason }: { id: string; reason: string | null }) =>
-        api.post<LookupRow>(`/lookups/${kind}/${id}/archive`, { reason } satisfies ArchiveLookupInput),
+        // Two literal paths, not `/${verb}`: the wired-routes gate (api/test/gates/p1)
+        // reads these templates statically and can only match a segment it can see.
+        api.post<LookupRow>(
+          verb === 'archive' ? `/lookups/${kind}/${id}/archive` : `/lookups/${kind}/${id}/unarchive`,
+          { reason } satisfies ArchiveLookupInput,
+        ),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: ['lookups', kind] })
       },
@@ -422,6 +441,75 @@ export function useUpdateJobTitle(): UseMutationResult<
     },
     client,
   )
+}
+
+/** `{ id, reason }` — the reason is optional and crosses the wire as `null` when blank. */
+export type ArchiveArgs = { id: string; reason: string | null }
+
+/**
+ * `POST /job-titles/{id}/archive` and `/unarchive` — INV-10 both ways: a title leaves the
+ * dropdowns by archive, never by delete, and a kept row can be brought back. Both go
+ * through `archiveLookupSchema`'s `{ reason }`, and both invalidate every `job-titles`
+ * query, because the list, the detail card and the grade counts all read `archived_at`.
+ */
+function useTitleLifecycle(verb: 'archive' | 'unarchive'): UseMutationResult<JobTitleRow, ApiError, ArchiveArgs> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, reason }: ArchiveArgs) =>
+        api.post<JobTitleRow>(
+          verb === 'archive' ? `/job-titles/${id}/archive` : `/job-titles/${id}/unarchive`,
+          { reason } satisfies ArchiveLookupInput,
+        ),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: ['job-titles'] })
+      },
+    },
+    client,
+  )
+}
+
+export function useArchiveJobTitle(): UseMutationResult<JobTitleRow, ApiError, ArchiveArgs> {
+  return useTitleLifecycle('archive')
+}
+
+export function useUnarchiveJobTitle(): UseMutationResult<JobTitleRow, ApiError, ArchiveArgs> {
+  return useTitleLifecycle('unarchive')
+}
+
+/**
+ * `POST /job-titles/{id}/grades/{gradeId}/archive` and `/unarchive` — the title is in the
+ * path for the reason it is on `useCreateGrade`: a grade under another title is that
+ * route's 404, not this one's write.
+ */
+function useGradeLifecycle(
+  jobTitleId: string | undefined,
+  verb: 'archive' | 'unarchive',
+): UseMutationResult<GradeRow, ApiError, ArchiveArgs> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, reason }: ArchiveArgs) =>
+        api.post<GradeRow>(
+          verb === 'archive'
+            ? `/job-titles/${jobTitleId}/grades/${id}/archive`
+            : `/job-titles/${jobTitleId}/grades/${id}/unarchive`,
+          { reason } satisfies ArchiveLookupInput,
+        ),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: ['job-titles'] })
+      },
+    },
+    client,
+  )
+}
+
+export function useArchiveGrade(jobTitleId: string | undefined): UseMutationResult<GradeRow, ApiError, ArchiveArgs> {
+  return useGradeLifecycle(jobTitleId, 'archive')
+}
+
+export function useUnarchiveGrade(jobTitleId: string | undefined): UseMutationResult<GradeRow, ApiError, ArchiveArgs> {
+  return useGradeLifecycle(jobTitleId, 'unarchive')
 }
 
 /**

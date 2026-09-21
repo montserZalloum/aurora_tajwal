@@ -158,6 +158,7 @@ export interface OcrAssist {
 export type OnboardingApproval = {
   draft: OnboardingDraft
   personId: string
+  personNameAr: string
   /** Assigned here, never reused, never edited (spec §2.2). */
   masterJobNumber: string
 }

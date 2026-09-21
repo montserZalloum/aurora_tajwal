@@ -246,6 +246,7 @@ export type SliceContract = {
   /** Phase 2's assigned pattern over the covered range — what the suggestion came from,
    *  shown beside the row so «why does it say 12» is answerable with no network. */
   pattern_code: string | null
+  pattern_name_ar?: string | null
   /**
    * §8: Cementra records daily totals with no clock times. The capture screen has to know
    * this BEFORE it renders a from-to editor the site cannot fill — and the tablet cannot

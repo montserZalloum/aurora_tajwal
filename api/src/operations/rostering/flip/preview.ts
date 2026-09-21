@@ -114,6 +114,7 @@ type TouchedContract = {
   segmentId: string
   outgoingPatternId: string
   outgoingPatternCode: string
+  outgoingPatternNameAr: string
 }
 
 type TouchedRow = {
@@ -126,6 +127,7 @@ type TouchedRow = {
   segment_id: string
   outgoing_pattern_id: string
   outgoing_pattern_code: string
+  outgoing_pattern_name_ar: string
 }
 
 /** Every contract in scope that has a segment covering `date` (spec §2.3's own filter). */
@@ -139,7 +141,7 @@ async function touchedContracts(
     `SELECT ec.id AS contract_id, ec.person_id, ec.department_id, ec.site_id,
             le.code AS legal_entity_code, ec.attendance_type,
             pa.id AS segment_id, pa.roster_pattern_id AS outgoing_pattern_id,
-            rp.code AS outgoing_pattern_code
+            rp.code AS outgoing_pattern_code, rp.name_ar AS outgoing_pattern_name_ar
        FROM employment_contract ec
        JOIN legal_entity le ON le.id = ec.legal_entity_id
        JOIN pattern_assignment pa ON pa.employment_contract_id = ec.id
@@ -160,17 +162,37 @@ async function touchedContracts(
     segmentId: row.segment_id,
     outgoingPatternId: row.outgoing_pattern_id,
     outgoingPatternCode: row.outgoing_pattern_code,
+    outgoingPatternNameAr: row.outgoing_pattern_name_ar,
   }))
 }
 
-async function patternCode(tx: Queryable, patternId: string): Promise<string> {
-  const { rows } = await tx.query<{ code: string }>(
-    'SELECT code FROM roster_pattern WHERE id = $1',
+async function patternCode(tx: Queryable, patternId: string): Promise<{ code: string; name_ar: string }> {
+  const { rows } = await tx.query<{ code: string; name_ar: string }>(
+    'SELECT code, name_ar FROM roster_pattern WHERE id = $1',
     [patternId],
   )
-  const code = rows[0]?.code
-  if (!code) throw new Error(`roster_pattern ${patternId} does not exist`)
-  return code
+  const pattern = rows[0]
+  if (!pattern) throw new Error(`roster_pattern ${patternId} does not exist`)
+  return pattern
+}
+
+async function scopeName(tx: Queryable, scopeKind: FlipScopeKind, scopeRef: string): Promise<string | null> {
+  if (scopeKind === 'site' || scopeKind === 'department') {
+    const table = scopeKind === 'site' ? 'site' : 'department'
+    const { rows } = await tx.query<{ name_ar: string | null }>(
+      `SELECT name_ar FROM ${table} WHERE id = $1`,
+      [scopeRef],
+    )
+    return rows[0]?.name_ar ?? null
+  }
+  const { rows } = await tx.query<{ name_ar: string | null }>(
+    `SELECT p.name_ar
+       FROM employment_contract ec
+       JOIN person p ON p.id = ec.person_id
+      WHERE ec.id = $1`,
+    [scopeRef],
+  )
+  return rows[0]?.name_ar ?? null
 }
 
 /** The vector the middle precedence level (a `transition_day` RULE) resolves against. */
@@ -198,7 +220,7 @@ async function transitionDayFor(
   tx: Queryable,
   contract: TouchedContract,
   incomingPatternId: string,
-  incomingPatternCode: string,
+  incomingPattern: { code: string; name_ar: string },
   perEventRule: TransitionDayRule | null,
   date: string,
 ): Promise<{ preview: TransitionDayPreview; cutoverMoment: string | null }> {
@@ -227,8 +249,10 @@ async function transitionDayFor(
       seconds: day.seconds,
       outgoing_pattern_id: contract.outgoingPatternId,
       outgoing_pattern_code: contract.outgoingPatternCode,
+      outgoing_pattern_name_ar: contract.outgoingPatternNameAr,
       incoming_pattern_id: incomingPatternId,
-      incoming_pattern_code: incomingPatternCode,
+      incoming_pattern_code: incomingPattern.code,
+      incoming_pattern_name_ar: incomingPattern.name_ar,
       over_16h: day.seconds > OVER_16H_SECONDS,
     },
     cutoverMoment: day.cutover_moment,
@@ -346,9 +370,11 @@ async function simulateFlip(
 export type FlipPreviewComputation = {
   scope_kind: FlipScopeKind
   scope_ref: string
+  scope_name_ar: string | null
   effective_from: string
   new_pattern_id: string
   new_pattern_code: string
+  new_pattern_name_ar: string
   transition_day_rule_applied: TransitionDayRule
   cutover_moment: string | null
   compensation_allowance_rule_id: string | null
@@ -437,7 +463,8 @@ export async function computeFlipPreview(
   const computation = await withScratchConnection(async (tx) => {
     const candidateIds = await scopeCandidates(tx, input.scope_kind, input.scope_ref)
     const touched = await touchedContracts(tx, candidateIds, input.effective_from)
-    const newPatternCodeValue = await patternCode(tx, input.new_pattern_id)
+    const newPattern = await patternCode(tx, input.new_pattern_id)
+    const scopeNameAr = await scopeName(tx, input.scope_kind, input.scope_ref)
 
     const days = new Map<string, TransitionDayPreview>()
     const cutoverMoments = new Map<string, string | null>()
@@ -446,7 +473,7 @@ export async function computeFlipPreview(
         tx,
         contract,
         input.new_pattern_id,
-        newPatternCodeValue,
+        newPattern,
         input.transition_day_rule,
         input.effective_from,
       )
@@ -512,9 +539,11 @@ export async function computeFlipPreview(
     return {
       scope_kind: input.scope_kind,
       scope_ref: input.scope_ref,
+      scope_name_ar: scopeNameAr,
       effective_from: input.effective_from,
       new_pattern_id: input.new_pattern_id,
-      new_pattern_code: newPatternCodeValue,
+      new_pattern_code: newPattern.code,
+      new_pattern_name_ar: newPattern.name_ar,
       // spec §4's report carries ONE rule and ONE cutover moment; every gate this phase
       // ships flips a single contract, so the first (and, in every tested case, only)
       // touched contract's resolution is what the report names. A multi-contract flip
@@ -557,9 +586,11 @@ export async function previewFlip(
     preview_id: previewId,
     scope_kind: computation.scope_kind,
     scope_ref: computation.scope_ref,
+    scope_name_ar: computation.scope_name_ar,
     effective_from: computation.effective_from,
     new_pattern_id: computation.new_pattern_id,
     new_pattern_code: computation.new_pattern_code,
+    new_pattern_name_ar: computation.new_pattern_name_ar,
     transition_day_rule_applied: computation.transition_day_rule_applied,
     cutover_moment: computation.cutover_moment,
     affected_contract_ids: computation.affected_contract_ids,

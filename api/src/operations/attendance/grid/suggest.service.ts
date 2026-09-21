@@ -134,6 +134,7 @@ async function suggest(ctx: ScopeContext, query: SuggestQuery): Promise<SuggestR
       // for a suggestion to be offered, and this endpoint never reads one for this purpose.
       kind: deriveDayKind(day?.day_kind ?? null, false, query.date),
       pattern_code: day?.pattern_code ?? null,
+      pattern_name_ar: day?.pattern_name_ar ?? null,
       source: day?.source ?? 'none',
       record_id: recordIds.get(contract.employment_contract_id) ?? null,
     }

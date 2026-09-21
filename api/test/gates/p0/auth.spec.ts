@@ -182,6 +182,7 @@ describe('phase-0 gate · login, logout, me', () => {
     expect(me.user.login).toBe(world.staff.login)
     expect(me.realm).toBe('staff')
     expect(me.roles).toContain(STAFF_ROLE)
+    expect(me.role_names_ar).toEqual([STAFF_ROLE])
     expect(me.permissions).toContain(STAFF_PERMISSION)
     expect(me.scopes).toContainEqual({ kind: 'legal_entity', ref: world.legalEntityId })
     expect(me.field_visibility, 'the field-visibility map is part of the bootstrap').toBeTypeOf(

@@ -122,7 +122,9 @@ const RULE_SET_ROW_KEYS: readonly RuleSetRowKey[] = [
   'forkedFromId',
   'supersededBy',
   'createdBy',
+  'createdByDisplayName',
   'activatedBy',
+  'activatedByDisplayName',
   'dryRunReportId',
   'completenessReportId',
 ]
@@ -321,6 +323,8 @@ describe('PD-351 case 1 · activate() closes the predecessor’s window at the s
 
     expect(activated.status, 'the draft must have activated').toBe('active')
     expect(activated.effectiveFrom, 'the new set is effective from today()').toBe(effectiveFrom)
+    expect(activated.createdByDisplayName).toBe('pd351-author')
+    expect(activated.activatedByDisplayName).toBe('pd351-activator')
 
     const successor = await windowOf(draft.id)
     expect(successor.status).toBe('active')
@@ -662,6 +666,7 @@ describe('PD-351 case 3 · the classification runner and live path resolve per r
         kind: 'correction',
         to_seconds: { seconds: 9 * HOUR },
         reason_code_id: reasonCodeId,
+        note: 'تصحيح وقت الحضور',
         expected_version: may.version,
       })
     expect(

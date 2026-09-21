@@ -557,14 +557,22 @@ describe('phase-2 gate · GET /api/patterns/duplicates over Maint, May 2026', ()
       [world.mhd1.id, 'MHD1'],
       [world.mhd12.id, 'MHD12'],
     ])
+    const nameOf = new Map([
+      [world.m.id, 'صيانة — M'],
+      [world.mhd4.id, 'صيانة — MHD4'],
+      [world.mhd1.id, 'صيانة — MHD1'],
+      [world.mhd12.id, 'صيانة — MHD12'],
+    ])
     for (const row of body.rows) {
       expect(row.code, `the row names the pattern it is about (${row.roster_pattern_id})`).toBe(
         codeOf.get(row.roster_pattern_id),
       )
+      expect(row.pattern_name_ar).toBe(nameOf.get(row.roster_pattern_id))
       expect(
         row.duplicate_of_code,
         `and the one it is a duplicate OF (${row.duplicate_of_pattern_id}) — a bare code is not a key (BR-14)`,
       ).toBe(codeOf.get(row.duplicate_of_pattern_id))
+      expect(row.duplicate_of_pattern_name_ar).toBe(nameOf.get(row.duplicate_of_pattern_id))
       expect(row.period_start, 'the period is half of the identity and belongs on the row').toBe(
         MAY_PERIOD_START,
       )

@@ -466,15 +466,46 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
       })
     expect(createRes.status, createRes.text).toBe(201)
     const delegationId = (createRes.body as { id: string }).id
+    expect(createRes.body).toMatchObject({ scope_label: 'التعبئة' })
+    const { rows: stationRoles } = await ownerPool().query<{ name_ar: string }>(
+      `SELECT r.name_ar
+         FROM approval_station s
+         JOIN role r ON r.id = s.role_id
+        WHERE s.id = $1`,
+      [supervisorStation.id],
+    )
+    expect(createRes.body.station_name_ar).toBe(stationRoles[0]?.name_ar)
 
-    const { rows: started } = await ownerPool().query<{ recipient_user_id: string }>(
-      `SELECT recipient_user_id FROM notification WHERE kind = 'delegation_started' AND entity_id = $1`,
+    const { rows: accounts } = await ownerPool().query<{
+      id: string
+      display_name: string
+    }>(
+      'SELECT id, display_name FROM user_account WHERE id = ANY($1::text[])',
+      [[S1.userAccountId, S2.userAccountId]],
+    )
+    const displayNames = new Map(accounts.map((account) => [account.id, account.display_name]))
+    const fromDisplayName = displayNames.get(S1.userAccountId)
+    const toDisplayName = displayNames.get(S2.userAccountId)
+    if (!fromDisplayName || !toDisplayName) {
+      throw new Error('case 6 fixture users must have display names')
+    }
+
+    const { rows: started } = await ownerPool().query<{
+      recipient_user_id: string
+      body_ar: string
+    }>(
+      `SELECT recipient_user_id, body_ar
+         FROM notification
+        WHERE kind = 'delegation_started' AND entity_id = $1`,
       [delegationId],
     )
     expect(
       started.map((r) => r.recipient_user_id).toSorted(),
       'both users notified on create — 0 rows today, NotificationRouter is owedBy',
     ).toEqual([S1.userAccountId, S2.userAccountId].toSorted())
+    expect(new Set(started.map((row) => row.body_ar))).toEqual(
+      new Set([`تفويض من ${fromDisplayName} إلى ${toDisplayName}: تغطية إجازة سنوية`]),
+    )
 
     const revokeRes = await admin
       .post(`/api/delegations/${delegationId}/revoke`)
@@ -482,12 +513,20 @@ describe('M4 (authored) — delegation and dual approval (spec §2.8; PD-450, PD
       .send({ reason: 'انتهت الحاجة للتغطية' })
     expect(revokeRes.status, revokeRes.text).toBe(201)
 
-    const { rows: ended } = await ownerPool().query<{ recipient_user_id: string }>(
-      `SELECT recipient_user_id FROM notification WHERE kind = 'delegation_ended' AND entity_id = $1`,
+    const { rows: ended } = await ownerPool().query<{
+      recipient_user_id: string
+      body_ar: string
+    }>(
+      `SELECT recipient_user_id, body_ar
+         FROM notification
+        WHERE kind = 'delegation_ended' AND entity_id = $1`,
       [delegationId],
     )
     expect(ended.map((r) => r.recipient_user_id).toSorted(), 'both users notified on revoke').toEqual(
       [S1.userAccountId, S2.userAccountId].toSorted(),
+    )
+    expect(new Set(ended.map((row) => row.body_ar))).toEqual(
+      new Set([`انتهى التفويض بين ${fromDisplayName} و ${toDisplayName}: انتهت الحاجة للتغطية`]),
     )
   })
 

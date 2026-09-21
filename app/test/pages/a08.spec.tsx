@@ -597,6 +597,10 @@ function serve(method: string, path: RegExp, reply: Route['reply']) {
 }
 
 beforeEach(() => {
+  // The screen opens on the current BUSINESS year (Asia/Amman). Pin the clock inside
+  // `YEAR` so the fixtures — all 2026 — stay the opening year whatever the real date is.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-20T09:00:00Z'))
   routes = []
   calls = []
   calendars = SEEDED_CALENDARS.map((calendar) => ({ ...calendar }))
@@ -652,6 +656,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 const yearOfCalendar = (calendarId: string) =>
@@ -1071,6 +1076,30 @@ describe('the calendar is a year on the server, not a module-level array', () =>
     expect(mutations(), 'rendering the calendar sent something to the server').toHaveLength(0)
   })
 
+  it('opens on the current business year, not on a hard-coded one', async () => {
+    // 2027 in Amman while UTC is still 2026 — `new Date().getFullYear()` would open on
+    // 2026; the business clock (Q-14: one timezone, Asia/Amman) says 2027.
+    vi.setSystemTime(new Date('2026-12-31T22:30:00Z'))
+    serveSeededState()
+    mount()
+
+    await waitFor(() => expect(askedForYear(CONFIRMED_YEAR)).toBe(true))
+    expect(yearSelect().value).toBe(String(CONFIRMED_YEAR))
+    expect(askedForYear(YEAR), 'the screen asked for 2026 first — it is still hard-coded').toBe(false)
+  })
+
+  it('falls back to the newest calendar when the current year has none', async () => {
+    vi.setSystemTime(new Date('2029-03-01T09:00:00Z'))
+    serveSeededState()
+    mount()
+
+    // No calendar for 2029 yet — the newest one the server has (2028) is the useful view,
+    // not an empty state for a year nobody has created.
+    await waitFor(() => expect(askedForYear(EMPTY_YEAR)).toBe(true))
+    expect(yearSelect().value).toBe(String(EMPTY_YEAR))
+    expect(askedForYear(2029)).toBe(false)
+  })
+
   it('offers the years the server has calendars for, and re-asks it when one is chosen', async () => {
     await mountAndWait()
 
@@ -1166,12 +1195,14 @@ describe('a block is six rows, not one row with a length', () => {
 
     rows.forEach((row, index) => {
       const text = squash(row.textContent)
-      expect(text, `${EID_BLOCK[index]} does not name the block it belongs to`).toContain(BLOCK_ID)
+      expect(text, `${EID_BLOCK[index]} does not name the block it belongs to`).toContain(BLOCK_NAME)
       expect(
         text,
         `${EID_BLOCK[index]} does not say which day of the block it is — day_index of length_days`,
       ).toMatch(new RegExp(`اليوم\\s*${index + 1}\\s*من\\s*6`))
     })
+
+    expect(screen.queryByText(BLOCK_ID), 'the holiday block id leaked into the human surface').toBeNull()
 
     // DS-11 / DS-51: every date, amount, hour and code is monospace and LTR-isolated inside
     // the RTL page. A date that inherits RTL renders its segments in the wrong order at the
@@ -1196,6 +1227,31 @@ describe('a block is six rows, not one row with a length', () => {
     // The pair: the same assertion on a row that IS in a block must find the opposite. One
     // half alone would be satisfied by a screen that renders the label nowhere.
     expect(squash(rowFor(listCard(), EID_BLOCK[2]).textContent)).toMatch(/اليوم\s*3\s*من\s*6/)
+  })
+
+  it('names the holiday in a tooltip on every PH day of the year overview', async () => {
+    await mountAndWait()
+
+    // The overview paints a PH day as an amber cell carrying only the day number. The
+    // name used to live in a native `title=` — ~1 s delay, never shown on touch — so
+    // every holiday cell now carries its own `role="tooltip"` with the name, the date,
+    // the place in the block («اليوم N من M», no block id) and the live affected-pattern count.
+    const third = screen.getByTestId(`ph-day-${EID_BLOCK[2]}`)
+    const tip = within(third).getByRole('tooltip', { hidden: true })
+    const text = squash(tip.textContent)
+    expect(text).toContain(BLOCK_NAME)
+    expect(text).toContain(displayed(EID_BLOCK[2]))
+    expect(text).toMatch(/اليوم\s*3\s*من\s*6/)
+    // The block id is an internal key — it stays in the list row, not in the hover card.
+    expect(text).not.toContain(BLOCK_ID)
+    expect(text).toMatch(/أنماط متأثرة:\s*4/)
+    expect(within(tip).getByText(displayed(EID_BLOCK[2])).closest('.num')).toBeTruthy()
+
+    // A single day carries no block line, and the archived Fitr row is not a PH day at all.
+    const single = within(screen.getByTestId(`ph-day-${KING_BIRTHDAY_DATE}`)).getByRole('tooltip', { hidden: true })
+    expect(squash(single.textContent)).toContain(KING_BIRTHDAY_NAME)
+    expect(squash(single.textContent)).not.toMatch(/اليوم\s*\d+\s*من/)
+    expect(screen.queryByTestId(`ph-day-${ESTIMATED_FITR_DATE}`)).toBeNull()
   })
 
   it('shows how many live patterns each DAY actually affects (PD-66)', async () => {

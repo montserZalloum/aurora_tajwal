@@ -17,8 +17,9 @@ import { createClientService, createCommercialContractService } from './index.js
 import { notFoundOn404, writeContextFrom } from './support.js'
 
 /**
- * `GET /clients?status=&q=` · `POST /clients` · `PUT /clients/{id}` ·
- * `POST /clients/{id}/archive` · `GET /clients/{id}/commercial-contracts` (spec §4).
+ * `GET /clients?status=&q=&include_archived=` · `POST /clients` · `PUT /clients/{id}` ·
+ * `POST /clients/{id}/archive` · `POST /clients/{id}/unarchive` ·
+ * `GET /clients/{id}/commercial-contracts` (spec §4).
  *
  * The server owns the page window and full-set count for both org lists. A 404 is thrown
  * from the "does not exist" message the service raises rather than a bare 500, the same
@@ -86,5 +87,17 @@ export class ClientController {
   @Post(':id/archive')
   async archive(@Param('id') id: string, @Req() req: HttpRequest): Promise<ClientRow> {
     return await notFoundOn404(() => createClientService().archive(id, writeContextFrom(req)))
+  }
+
+  /**
+   * The way back from `archive`, under the SAME permission — the authority that may
+   * archive a client may restore it (the rule A-13's `reactivate` states for accounts and
+   * `JobTitleController.unarchive` for titles). Clears `archived_at`; the audit trail
+   * records an `activate`.
+   */
+  @RequirePermission('org.client.archive')
+  @Post(':id/unarchive')
+  async unarchive(@Param('id') id: string, @Req() req: HttpRequest): Promise<ClientRow> {
+    return await notFoundOn404(() => createClientService().unarchive(id, writeContextFrom(req)))
   }
 }

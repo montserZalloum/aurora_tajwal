@@ -149,6 +149,15 @@ export class PgJobTitleService implements JobTitleService {
     })
   }
 
+  async unarchive(id: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<JobTitleRow> {
+    return inTransaction(async () => {
+      const repo = new RowRepository('job_title')
+      const raw = await repo.unarchive(id, input.reason, ctx)
+      const [headcount, gradeCount] = await Promise.all([headcountFor('job_title_id', id), gradeCountFor(id)])
+      return toJobTitleRow(raw, headcount, gradeCount)
+    })
+  }
+
   async grades(jobTitleId: string, query: LookupListQuery = {}): Promise<GradeRow[]> {
     const { where, values } = whereFor(query, ['job_title_id = $1'], 1)
     const { rows } = await appPool().query<Record<string, unknown>>(
@@ -205,11 +214,34 @@ export class PgJobTitleService implements JobTitleService {
     })
   }
 
-  async archiveGrade(gradeId: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<GradeRow> {
+  async archiveGrade(jobTitleId: string, gradeId: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<GradeRow> {
     return inTransaction(async () => {
+      await assertGradeUnderTitle(jobTitleId, gradeId)
       const repo = new RowRepository('grade')
       const raw = await repo.archive(gradeId, input.reason, ctx)
       return toGradeRow(raw, await headcountFor('grade_id', gradeId))
     })
   }
+
+  async unarchiveGrade(jobTitleId: string, gradeId: string, input: ArchiveLookupInput, ctx: WriteContext): Promise<GradeRow> {
+    return inTransaction(async () => {
+      await assertGradeUnderTitle(jobTitleId, gradeId)
+      const repo = new RowRepository('grade')
+      const raw = await repo.unarchive(gradeId, input.reason, ctx)
+      return toGradeRow(raw, await headcountFor('grade_id', gradeId))
+    })
+  }
+}
+
+/**
+ * The path names the title and the grade; a grade under a different title is not this
+ * route's row. Worded «does not exist» so `notFoundOn404` (kernel/org/support.ts) turns
+ * it into the 404 it is, rather than the 500 a bare `not found` becomes.
+ */
+async function assertGradeUnderTitle(jobTitleId: string, gradeId: string): Promise<void> {
+  const { rows } = await appPool().query(
+    'SELECT 1 FROM grade WHERE id = $1 AND job_title_id = $2',
+    [gradeId, jobTitleId],
+  )
+  if (rows.length === 0) throw new Error(`grade ${gradeId} does not exist under job_title ${jobTitleId}`)
 }

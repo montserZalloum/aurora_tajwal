@@ -75,7 +75,7 @@ const UNIQUE_VIOLATION = '23505'
 const CHECK_VIOLATION = '23514'
 
 /** A page big enough for the whole population, so a short page cannot hide a row. */
-const WHOLE_SET = { page: 1, limit: 50 }
+const WHOLE_SET = { limit: 50, offset: 0 }
 
 /** The control pair's shared travel document. A real id signal, deliberately weak. */
 const SHARED_PASSPORT = 'P9911223'
