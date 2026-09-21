@@ -252,7 +252,12 @@ function useLookupLifecycle(
   return useMutation(
     {
       mutationFn: ({ id, reason }: { id: string; reason: string | null }) =>
-        api.post<LookupRow>(`/lookups/${kind}/${id}/${verb}`, { reason } satisfies ArchiveLookupInput),
+        // Two literal paths, not `/${verb}`: the wired-routes gate (api/test/gates/p1)
+        // reads these templates statically and can only match a segment it can see.
+        api.post<LookupRow>(
+          verb === 'archive' ? `/lookups/${kind}/${id}/archive` : `/lookups/${kind}/${id}/unarchive`,
+          { reason } satisfies ArchiveLookupInput,
+        ),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: ['lookups', kind] })
       },
@@ -399,7 +404,10 @@ function useTitleLifecycle(verb: 'archive' | 'unarchive'): UseMutationResult<Job
   return useMutation(
     {
       mutationFn: ({ id, reason }: ArchiveArgs) =>
-        api.post<JobTitleRow>(`/job-titles/${id}/${verb}`, { reason } satisfies ArchiveLookupInput),
+        api.post<JobTitleRow>(
+          verb === 'archive' ? `/job-titles/${id}/archive` : `/job-titles/${id}/unarchive`,
+          { reason } satisfies ArchiveLookupInput,
+        ),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: ['job-titles'] })
       },
@@ -429,7 +437,12 @@ function useGradeLifecycle(
   return useMutation(
     {
       mutationFn: ({ id, reason }: ArchiveArgs) =>
-        api.post<GradeRow>(`/job-titles/${jobTitleId}/grades/${id}/${verb}`, { reason } satisfies ArchiveLookupInput),
+        api.post<GradeRow>(
+          verb === 'archive'
+            ? `/job-titles/${jobTitleId}/grades/${id}/archive`
+            : `/job-titles/${jobTitleId}/grades/${id}/unarchive`,
+          { reason } satisfies ArchiveLookupInput,
+        ),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: ['job-titles'] })
       },
