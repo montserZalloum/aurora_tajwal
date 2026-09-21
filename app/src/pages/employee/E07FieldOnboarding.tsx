@@ -1,4 +1,5 @@
 import { useRef, useState, type ComponentType } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Camera, IdCard, FileText, Award, UserSquare2, CheckCircle2, Send, ClipboardCheck,
   WifiOff, Pencil, ChevronLeft, ChevronRight, ShieldCheck, XCircle, AlertTriangle,
@@ -6,7 +7,7 @@ import {
 import type { DocumentKind, OcrSuggestionField } from '@tajwal/contracts'
 import { cn } from '../../lib/utils'
 import { fmtDateTime } from '../../lib/format'
-import { Page } from '../../ui/Page'
+import { Page, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { Badge } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
@@ -15,9 +16,12 @@ import { Modal } from '../../ui/Modal'
 import { Num, Code } from '../../ui/Num'
 import { refusalOf } from '../../lib/api-errors'
 import { useOnline } from '../../pwa/online'
+import { useMe } from '../../api/auth'
+import { useDocuments } from '../../api/identity'
 import {
-  useApproveOnboarding, useCreateOnboarding, useOcrSuggest, useRejectOnboarding, useSites,
-  useSubmitOnboarding, useUpdateOnboarding, useUploadOnboardingDocument,
+  useApproveOnboarding, useCreateOnboarding, useOcrSuggest, useOnboardingDraft,
+  useOnboardingDrafts, useRejectOnboarding, useSites, useSubmitOnboarding,
+  useUpdateOnboarding, useUploadOnboardingDocument,
   type OcrSuggestions, type OnboardingApproval, type OnboardingDraft, type PersonDocument,
 } from '../../api/onboarding'
 import type { ScreenDef } from '../../nav/screens'
@@ -94,6 +98,41 @@ const STEPS: { n: 1 | 2 | 3 | 4; label: string }[] = [
   { n: 4, label: 'الاعتماد' },
 ]
 
+/**
+ * The review view's four states, the words the server's `status` enum means to a
+ * reviewer. `in_progress` and `submitted` are drafts; `approved` and `rejected` are
+ * HR's answers, and each renders its own callout with NO action controls except the
+ * one whose grant the signed-in user actually holds.
+ */
+const DRAFT_STATUS_LABEL: Record<OnboardingDraft['status'], string> = {
+  in_progress: 'لم تُرسل للاعتماد بعد',
+  submitted: 'بانتظار الاعتماد',
+  approved: 'اعتُمدت',
+  rejected: 'مرفوضة',
+}
+
+const DRAFT_STATUS_TONE: Record<OnboardingDraft['status'], 'slate' | 'amber' | 'emerald' | 'red'> = {
+  in_progress: 'slate',
+  submitted: 'amber',
+  approved: 'emerald',
+  rejected: 'red',
+}
+
+/**
+ * `onboardingDraftSchema` carries `person_name_ar` and `site_id` but not the hire
+ * date or the minted master job number. Both are read defensively off the row so the
+ * review view shows each the day the API starts sending it and never invents one.
+ */
+type DraftWithExtras = OnboardingDraft & {
+  hire_date?: string | null
+  master_job_number?: string | null
+}
+
+/** `DocumentKind` → the capture tile's Arabic label; an unknown kind keeps its code. */
+function documentLabel(kind: string): string {
+  return DOC_TILES.find((tile) => tile.id === kind)?.label ?? kind
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
 
@@ -133,12 +172,60 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const approveDraft = useApproveOnboarding()
   const rejectDraft = useRejectOnboarding()
 
+  // ── the URL is the source of truth for "which draft is open" ────────────────
+  const [searchParams, setSearchParams] = useSearchParams()
+  const draftParam = searchParams.get('draft')
+  // A session that arrived at `?draft=` (a notification link, a refresh) starts on the
+  // review view, and the queue's own row click moves it there. A draft the engineer
+  // submits gets the param written for the NEXT load (so a refresh keeps it open)
+  // WITHOUT switching the view out from under him mid-session — which is why
+  // `reviewing` is state and not `Boolean(draftParam)` recomputed every render.
+  const [reviewing, setReviewing] = useState(Boolean(draftParam))
+  const [captureRevealed, setCaptureRevealed] = useState(false)
+  const [rejectTarget, setRejectTarget] = useState<string | null>(null)
+
+  // `useMe` is how a page gates an ACTION on a grant (A-2's `org.site.create` is the
+  // precedent): the route's own permission (`identity.onboarding.read`) only opens the
+  // screen. The API still refuses a caller without the grant; this stops the screen
+  // drawing a button that would 403.
+  const me = useMe()
+  const permissions = me.data?.permissions ?? []
+  const canApproveDraft = permissions.includes('identity.onboarding.approve')
+  const canRejectDraft = permissions.includes('identity.onboarding.reject')
+  const canCreateDraft = permissions.includes('identity.onboarding.create')
+
+  const showReview = reviewing && !!draftParam
+  const showQueue = !showReview && canApproveDraft && !captureRevealed
+  // `me` is already in the query cache by the time this page mounts (`ScreenGate` read
+  // it to open the route), so the grants are known on the first render in the app.
+  const showCapture = !showReview && !showQueue
+
+  const reviewDraft = useOnboardingDraft(showReview ? draftParam ?? undefined : undefined)
+  const reviewDocuments = useDocuments(showReview ? reviewDraft.data?.person_id : undefined)
+  const queue = useOnboardingDrafts('submitted', undefined, { enabled: showQueue })
+
   const siteRows = sites.data?.rows ?? []
   const siteName = siteRows.find((s) => s.id === siteId)?.name_ar ?? ''
+  const siteNameById = (id: string) => siteRows.find((s) => s.id === id)?.name_ar ?? id
   const suggestions = ocr?.fields ?? []
   const weak = suggestions.filter((f) => f.confidence < LOW_CONFIDENCE && !corrected[f.field])
   const submitted = draft?.status === 'submitted' || draft?.status === 'approved' || draft?.status === 'rejected'
   const idDocument = documents.id_passport
+
+  // ── review view data ────────────────────────────────────────────────────────
+  const reviewed = reviewDraft.data ?? null
+  const reviewExtras = reviewed as DraftWithExtras | null
+  const reviewHireDate = reviewExtras?.hire_date ?? null
+  const reviewOcr = reviewed?.ocr_suggestions?.fields ?? []
+  const reviewDocumentRows = reviewDocuments.data?.rows ?? []
+  const queueRows = queue.data?.rows ?? []
+  const queueTotal = queue.data?.total_row_count ?? 0
+  // The number an approval mints, whether this session watched it happen (`approval`)
+  // or the row already carried it when the review opened.
+  const reviewJobNumber =
+    approval && approval.draft.id === reviewed?.id
+      ? approval.masterJobNumber
+      : reviewExtras?.master_job_number ?? null
 
   /**
    * One draft per man, whatever the tablet does with a double tap. The in-flight promise
@@ -150,6 +237,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const existing = draftIdRef.current
     if (existing) return Promise.resolve(existing)
     if (creating.current) return creating.current
+    // `createOnboardingSchema` requires all three; sending an empty one buys a 422 whose
+    // envelope names the path but whose Arabic is the generic «فشل التحقق» — so name the
+    // box here, before the round trip, where the engineer can still fill it.
+    const missing = !nameAr.trim() ? 'الاسم الكامل' : !hireDate ? 'تاريخ المباشرة' : !siteId ? 'الموقع' : null
+    if (missing) {
+      setNotice(`أدخل «${missing}» قبل التصوير أو المتابعة`)
+      return Promise.reject(new Error(`missing ${missing}`))
+    }
     const pending = createDraft
       .mutateAsync({
         site_id: siteId,
@@ -277,12 +372,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       .then((sent) => {
         setDraft(sent)
         setNotice(null)
+        // Write the deep link for the NEXT load. `replace` so the engineer's own
+        // submission does not add a history entry that a back-tap has to cross — and
+        // `reviewing` stays false, so the view he is standing on does not change.
+        setSearchParams({ draft: sent.id }, { replace: true })
       })
       .catch((error: unknown) => setNotice(refusalOf(error)))
   }
 
-  function approve() {
-    const draftId = draftIdRef.current
+  /** The queue row / notification link: open that draft's review view and record it in the URL. */
+  function openDraft(id: string) {
+    setReviewing(true)
+    setSearchParams({ draft: id })
+  }
+
+  /** 404 on a stale link, or an explicit back-tap: drop the param and leave the review. */
+  function backToTheQueue() {
+    setReviewing(false)
+    setSearchParams({})
+  }
+
+  /**
+   * The SAME approve for the capture flow's fourth step and the review view — lifted
+   * out of the step so both paths post the identical empty body to the identical
+   * route with the identical idempotency handling. The id is passed in rather than
+   * read off `draftIdRef`, because the review view's draft never lived on a tablet.
+   */
+  function approve(draftId: string | null) {
     if (!draftId) return
     setNotice(null)
     approveDraft
@@ -294,8 +410,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       .catch((error: unknown) => setNotice(refusalOf(error)))
   }
 
+  function openReject(draftId: string | null) {
+    if (!draftId) return
+    setReason('')
+    setReasonError(null)
+    setRejectTarget(draftId)
+    setRejectOpen(true)
+  }
+
   function confirmReject() {
-    const draftId = draftIdRef.current
+    const draftId = rejectTarget ?? draftIdRef.current
     // §5.8 and `requireReason`: it trims before it measures, because a single space
     // satisfies `min(3)` once padded and tells the man on site exactly as much as nothing.
     if (reason.trim().length < 3) {
@@ -315,6 +439,224 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const primaryLabel = step === 4 ? 'إرسال للاعتماد' : 'التالي'
+
+  /**
+   * The deep-link / queue review of ONE draft, loaded from the server rather than
+   * from the capture wizard's memory. The action row below is drawn from `me`'s
+   * grants alone: a user without `identity.onboarding.approve` reads the file and
+   * sees no approve button, and no request for one is ever sent.
+   */
+  const backControl = (
+    <Button
+      variant="secondary"
+      touch
+      icon={<ChevronRight className="w-4 h-4" />}
+      onClick={backToTheQueue}
+    >
+      العودة إلى قائمة الانتظار
+    </Button>
+  )
+
+  const reviewPanel = (
+    <Card
+      title="مراجعة التسجيل"
+      icon={<ClipboardCheck className="w-3.5 h-3.5" />}
+      refId="FR-EMP-8"
+      actions={reviewed ? <Badge tone={DRAFT_STATUS_TONE[reviewed.status]} dot>{DRAFT_STATUS_LABEL[reviewed.status]}</Badge> : undefined}
+    >
+      {reviewDraft.isPending && (
+        <EmptyState icon={<ClipboardCheck className="w-5 h-5" />} title="جارٍ تحميل المسودة…" />
+      )}
+
+      {reviewDraft.isError && (
+        reviewDraft.error.status === 404 ? (
+          <Callout
+            tone="red"
+            icon={<AlertTriangle className="w-3.5 h-3.5" />}
+            title="المسودة غير موجودة أو حُذفت"
+          >
+            <div className="mt-2">{backControl}</div>
+          </Callout>
+        ) : (
+          <>
+            <Callout tone="red" icon={<XCircle className="w-3.5 h-3.5" />}>
+              {refusalOf(reviewDraft.error)}
+            </Callout>
+            <div className="mt-3">{backControl}</div>
+          </>
+        )
+      )}
+
+      {reviewed && (
+        <>
+          {reviewed.status === 'in_progress' && (
+            <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم تُرسل للاعتماد بعد">
+              المسودة ما زالت قيد التعبئة على الجهاز؛ لا يمكن اعتمادها قبل أن يرسلها المهندس من الموقع.
+            </Callout>
+          )}
+          {reviewed.status === 'submitted' && (
+            <Callout tone="blue" icon={<Send className="w-3.5 h-3.5" />} title="بانتظار اعتماد الموارد البشرية">
+              أُرسلت بتاريخ <Code>{reviewed.submitted_at ? fmtDateTime(reviewed.submitted_at) : '—'}</Code>. الاعتماد هو ما يمنح الرقم الوظيفي وينقل الشخص إلى «تحت التجربة».
+            </Callout>
+          )}
+          {reviewed.status === 'approved' && (
+            <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />} title="اعتُمدت">
+              {reviewJobNumber ? (
+                <>الرقم الوظيفي الرئيسي — مُنِح بالاعتماد: <Code className="text-blue-700 font-bold">{reviewJobNumber}</Code></>
+              ) : (
+                <>اعتُمدت بتاريخ <Code>{reviewed.reviewed_at ? fmtDateTime(reviewed.reviewed_at) : '—'}</Code>.</>
+              )}
+            </Callout>
+          )}
+          {reviewed.status === 'rejected' && (
+            <Callout tone="red" icon={<XCircle className="w-3.5 h-3.5" />} title="رُفض الملف المؤقت">
+              {reviewed.rejection_reason
+                ? <>سبب الرفض كما سجّلته الموارد البشرية: {reviewed.rejection_reason}</>
+                : 'رُفض الملف دون سبب مسجّل.'}
+            </Callout>
+          )}
+
+          <div className="grid grid-cols-4 gap-3 mt-3">
+            <Stat label="الاسم" value={reviewed.person_name_ar ?? reviewed.person_id} />
+            <Stat label="الموقع" value={siteNameById(reviewed.site_id)} />
+            <Stat label="تاريخ المباشرة" value={reviewHireDate ? <Code>{reviewHireDate}</Code> : '—'} />
+            <Stat label="أُرسلت في" value={reviewed.submitted_at ? <Code>{fmtDateTime(reviewed.submitted_at)}</Code> : '—'} />
+          </div>
+
+          {reviewOcr.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-slate-100">
+              <div className="micro mb-1">قراءة OCR — تُعرض ولا تُقرِّر (INV-8)</div>
+              <div className="divide-y divide-slate-100">
+                {reviewOcr.map((f) => (
+                  <div key={f.field} className="flex items-center gap-3 py-1.5">
+                    <span className="w-40 shrink-0 text-sm font-semibold text-slate-700">{OCR_LABELS[f.field]}</span>
+                    <span className="flex-1 min-w-0">
+                      {OCR_IS_NUMERIC[f.field] ? (
+                        <Code className="text-sm font-bold text-slate-800">{f.value}</Code>
+                      ) : (
+                        <span className="text-sm font-bold text-slate-800">{f.value}</span>
+                      )}
+                    </span>
+                    <Badge tone={f.confidence < LOW_CONFIDENCE ? 'red' : 'slate'}>
+                      ثقة <Num value={f.confidence} kind="int" suffix="%" />
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-3 pt-3 border-t border-slate-100">
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <span className="micro">الوثائق المرفوعة</span>
+              <Num value={reviewDocumentRows.length} kind="int" />
+            </div>
+            {reviewDocuments.isPending ? (
+              <span className="text-[11px] text-slate-400">جارٍ التحميل…</span>
+            ) : reviewDocumentRows.length === 0 ? (
+              <span className="text-[11px] text-slate-400">لا توجد وثائق مرفوعة</span>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {reviewDocumentRows.map((doc) => (
+                  <Badge key={doc.id} tone="emerald" dot>
+                    {documentLabel(doc.kind)} · <Code>{fmtDateTime(doc.uploaded_at)}</Code>
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {reviewed.status === 'submitted' && (canApproveDraft || canRejectDraft) && (
+            <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100">
+              {canApproveDraft && (
+                <Button
+                  variant="primary"
+                  touch
+                  icon={<ShieldCheck className="w-4 h-4" />}
+                  onClick={() => approve(reviewed.id)}
+                  disabled={!online || approveDraft.isPending}
+                >
+                  اعتماد ومنح الرقم الوظيفي
+                </Button>
+              )}
+              {canRejectDraft && (
+                <Button
+                  variant="danger"
+                  touch
+                  icon={<XCircle className="w-4 h-4" />}
+                  onClick={() => openReject(reviewed.id)}
+                  disabled={!online}
+                >
+                  رفض مع بيان السبب
+                </Button>
+              )}
+              <span className="text-[11px] text-slate-500">
+                الاعتماد هو ما يمنح الرقم الوظيفي وينقل الشخص إلى «تحت التجربة» — لا يختاره الطرف الطالب.
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-100">
+            {backControl}
+          </div>
+        </>
+      )}
+    </Card>
+  )
+
+  /** HR's pending-approval queue: submitted drafts only, newest-first as the server sent them. */
+  const queuePanel = (
+    <Card
+      title="بانتظار الاعتماد"
+      icon={<ClipboardCheck className="w-3.5 h-3.5" />}
+      refId="FR-EMP-8"
+      bodyClass="p-0"
+      actions={<Badge tone="amber" dot><Num value={queueTotal} kind="int" /> تسجيل</Badge>}
+      footer={
+        <span className="flex items-center gap-1.5">
+          عرض <Num value={queueRows.length} kind="int" /> من أصل <Num value={queueTotal} kind="int" /> تسجيل
+        </span>
+      }
+    >
+      {canCreateDraft && (
+        <div className="px-3 py-2 border-b border-slate-100">
+          <Button
+            variant="secondary"
+            touch
+            icon={<Camera className="w-4 h-4" />}
+            onClick={() => setCaptureRevealed(true)}
+          >
+            تسجيل جديد
+          </Button>
+        </div>
+      )}
+      {queue.isPending ? (
+        <EmptyState icon={<ClipboardCheck className="w-5 h-5" />} title="جارٍ تحميل التسجيلات…" />
+      ) : queueRows.length === 0 ? (
+        <EmptyState icon={<CheckCircle2 className="w-5 h-5" />} title="لا توجد تسجيلات بانتظار الاعتماد" />
+      ) : (
+        <div className="divide-y divide-slate-100">
+          {queueRows.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              onClick={() => openDraft(row.id)}
+              className="w-full text-right flex items-center gap-3 px-3 py-2.5 min-h-[52px] transition hover:bg-slate-50"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-slate-800 truncate">{row.person_name_ar ?? row.person_id}</span>
+                <span className="block text-[11px] text-slate-500 truncate">{siteNameById(row.site_id)}</span>
+              </span>
+              <span className="num text-[11px] text-slate-500 shrink-0">
+                {row.submitted_at ? fmtDateTime(row.submitted_at) : '—'}
+              </span>
+              <ChevronLeft className="w-4 h-4 text-slate-400 shrink-0" />
+            </button>
+          ))}
+        </div>
+      )}
+    </Card>
+  )
 
   return (
     <Page screen={screen} icon={<Camera className="w-4 h-4" />}>
@@ -340,6 +682,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
+      {showReview && reviewPanel}
+      {showQueue && queuePanel}
+
+      {showCapture && (
+        <>
       {/* step indicator — big, one primary action per step (DS-54) */}
       <div className="shrink-0 flex items-stretch gap-2">
         {STEPS.map((s) => {
@@ -604,7 +951,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     variant="primary"
                     touch
                     icon={<ShieldCheck className="w-4 h-4" />}
-                    onClick={approve}
+                    onClick={() => approve(draftIdRef.current)}
                     disabled={!online || approveDraft.isPending}
                   >
                     اعتماد ومنح الرقم الوظيفي
@@ -613,7 +960,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     variant="danger"
                     touch
                     icon={<XCircle className="w-4 h-4" />}
-                    onClick={() => { setReason(''); setReasonError(null); setRejectOpen(true) }}
+                    onClick={() => openReject(draftIdRef.current)}
                     disabled={!online}
                   >
                     رفض مع بيان السبب
@@ -650,6 +997,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Button>
         )}
       </div>
+        </>
+      )}
 
       <Modal
         open={rejectOpen}

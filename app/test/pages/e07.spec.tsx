@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import E07FieldOnboarding from '../../src/pages/employee/E07FieldOnboarding'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
@@ -124,6 +124,8 @@ type ApiOcrSuggestions = {
 type ApiOnboardingDraft = {
   id: string
   person_id: string
+  /** The queue's own label snapshot (`onboardingDraftSchema`); absent on the capture row. */
+  person_name_ar?: string | null
   site_id: string
   submitted_by: string
   submitted_at: string | null
@@ -161,6 +163,39 @@ const draftSubmitted: ApiOnboardingDraft = {
   ...draftInProgress,
   status: 'submitted',
   submitted_at: SUBMITTED_AT,
+}
+
+/**
+ * The row HR's queue lists: the draft plus the `person_name_ar` snapshot the server
+ * projects for the review queue (`onboardingDraftSchema`). The capture flow never
+ * needed that label, which is why it is an override here and not on `draftSubmitted`.
+ */
+const SUBMITTED_ROW: ApiOnboardingDraft = { ...draftSubmitted, person_name_ar: NAME_ON_THE_ID }
+
+/**
+ * `GET /api/auth/me` — the two sessions this screen distinguishes (`matrix.ts`).
+ *
+ * The ENGINEER holds `create`/`submit`/`read`: no `approve`, so E-7 opens on the
+ * capture flow and the queue is never asked for. HR holds `approve`/`reject`/`read`
+ * (and `create`, so the brief's «تسجيل جديد» secondary control still appears): E-7
+ * opens on the pending-approval card, which is what a reviewer needs first.
+ */
+const ME_ENGINEER = {
+  user: { id: ENGINEER, login: 'field@tajwal.jo', display_name: 'مهندس ميداني' },
+  realm: 'staff' as const,
+  roles: ['site_engineer'],
+  permissions: ['identity.onboarding.create', 'identity.onboarding.submit', 'identity.onboarding.read'],
+  scopes: [],
+  field_visibility: {},
+}
+
+const ME_HR = {
+  user: { id: HR, login: 'hr@tajwal.jo', display_name: 'موارد بشرية' },
+  realm: 'staff' as const,
+  roles: ['hr_officer'],
+  permissions: ['identity.onboarding.read', 'identity.onboarding.approve', 'identity.onboarding.reject', 'identity.onboarding.create'],
+  scopes: [],
+  field_visibility: {},
 }
 
 const REJECTION_REASON = 'صورة الهوية غير واضحة — أعد التقاط الوجه الأمامي'
@@ -267,6 +302,15 @@ const REASON_REQUIRED = {
   trace_id: '01TRACE00000000000000E072',
 }
 
+/** `onboarding.service.ts`: a `?draft=` link to a draft that has since been removed. 404. */
+const DRAFT_NOT_FOUND = {
+  code: 'NotFound',
+  message_ar: 'المسودة غير موجودة',
+  message_en: `onboarding draft ${DRAFT} was not found`,
+  details: { draft_id: DRAFT },
+  trace_id: '01TRACE00000000000000E074',
+}
+
 /** `createOnboardingSchema` refusing a hire date that is not `yyyy-MM-dd` (case A10). */
 const HIRE_DATE_REQUIRED = {
   code: 'ValidationFailed',
@@ -366,6 +410,7 @@ let fetchMock: ReturnType<typeof vi.fn>
 beforeEach(() => {
   routes = []
   calls = []
+  lastLocation = ''
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
@@ -416,6 +461,9 @@ afterEach(() => {
 
 /** The happy path end to end: one draft, two photographs, one reading, one approval. */
 function serveTheWholeFlow() {
+  // The engineer's own session: no `identity.onboarding.approve`, so the capture flow
+  // opens (and stays open after a submission) rather than HR's queue.
+  serve('GET', /^\/api\/auth\/me$/, { body: ME_ENGINEER })
   serve('POST', /^\/api\/onboarding$/, { body: draftInProgress })
   serve('GET', new RegExp(`^/api/onboarding/${DRAFT}$`), { body: draftInProgress })
   serve('POST', new RegExp(`^/api/onboarding/${DRAFT}/documents$`), (_match, init) => ({
@@ -446,6 +494,67 @@ function mount() {
       </MemoryRouter>
     </QueryClientProvider>,
   )
+}
+
+/**
+ * The URL, observed from inside the router. The deep link's whole point is that
+ * `?draft=` survives a refresh, so the cases that click a queue row or submit a
+ * draft have to read the location the app actually navigated to — not just a fetch
+ * that happened to fire.
+ */
+let lastLocation = ''
+
+function LocationProbe() {
+  const location = useLocation()
+  lastLocation = `${location.pathname}${location.search}`
+  return null
+}
+
+/** Mount E-7 at an arbitrary entry (the deep-link cases), with the URL observable. */
+function mountAt(initial: string) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[initial]}>
+        <LocationProbe />
+        <E07FieldOnboarding screen={E7} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+/**
+ * Let the page stop moving before asserting that NOTHING was sent — `waitFor` on an
+ * empty request log resolves on its first poll, before a mutation it was meant to
+ * catch has run (`a02.spec.tsx`'s own note). Used by the permission case.
+ */
+async function settle() {
+  for (let i = 0; i < 3; i += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  }
+}
+
+/**
+ * The routes the review view needs: a session, the draft row, its documents and the
+ * site catalogue. Later `serve` registrations win, so a case can override any half.
+ */
+function serveReview({
+  me = ME_HR,
+  draft = SUBMITTED_ROW,
+  documents = [documentOfKind('id_passport'), documentOfKind('photo')],
+}: {
+  me?: typeof ME_HR | typeof ME_ENGINEER
+  draft?: ApiOnboardingDraft
+  documents?: ReturnType<typeof documentOfKind>[]
+} = {}) {
+  serve('GET', /^\/api\/auth\/me$/, { body: me })
+  serve('GET', new RegExp(`^/api/onboarding/${DRAFT}$`), { body: draft })
+  serve('GET', new RegExp(`^/api/persons/${PERSON}/documents`), { body: listOf(documents) })
+  serve('GET', /^\/api\/sites(\?|$)/, { body: listOf(SITE_ROWS) })
 }
 
 // ── reading the page ────────────────────────────────────────────────────────
@@ -580,9 +689,17 @@ function setOnline(value: boolean) {
  * best-effort — a missing field is not reported here but by the assertions on what the
  * create request actually carried, which is where the reader can see what was wrong.
  */
-function fillWhatCreateNeeds() {
+async function fillWhatCreateNeeds() {
   setValue(controlFor(/الاسم/, 'input'), NAME_AS_HEARD)
   setValue(controlFor(/تاريخ (المباشرة|التعيين)|المباشرة/, 'input'), HIRE_DATE)
+  // The options come from `GET /api/sites`; a `change` fired before they exist leaves the
+  // select at «— اختر —» and `site_id` goes out as '' — which the page now refuses locally.
+  await waitFor(() =>
+    expect(
+      controlFor(/الموقع/, 'select')?.querySelector(`option[value="${SITE_CHOSEN}"]`),
+      'the site options never arrived from GET /api/sites',
+    ).not.toBeNull(),
+  )
   setValue(controlFor(/الموقع/, 'select'), SITE_CHOSEN)
 }
 
@@ -612,7 +729,7 @@ async function captureBothDocuments() {
 
 /** Step 1 complete: the draft exists on the server and both documents are on the volume. */
 async function toTheCapturedState() {
-  fillWhatCreateNeeds()
+  await fillWhatCreateNeeds()
   await captureBothDocuments()
   await waitFor(() =>
     expect(
@@ -756,7 +873,7 @@ describe('the draft is created on the server, not in the wizard', () => {
     serveTheWholeFlow()
     mount()
 
-    fillWhatCreateNeeds()
+    await fillWhatCreateNeeds()
     beginRegistration()
 
     const [create] = await waitFor(() => {
@@ -776,7 +893,7 @@ describe('the draft is created on the server, not in the wizard', () => {
     // sheets kept it INSIDE the name string, so nobody could compute end of service. It
     // crosses the wire as `yyyy-MM-dd` however the field displays it — `dateString`
     // accepts nothing else, and «03/09/2026» is a 422.
-    expect(typeof body['site_id'], 'the draft was created with no site').toBe('string')
+    expect(body['site_id'], 'the draft was created with no site').toBe(SITE_CHOSEN)
     expect(String(body['name_ar'] ?? '').trim().length, 'the draft was created with no name')
       .toBeGreaterThan(0)
     expect(
@@ -823,7 +940,7 @@ describe('the draft is created on the server, not in the wizard', () => {
     serve('POST', /^\/api\/onboarding$/, { status: 422, body: HIRE_DATE_REQUIRED })
     mount()
 
-    fillWhatCreateNeeds()
+    await fillWhatCreateNeeds()
     beginRegistration()
 
     // The refusal is the user's to read, in his own language. A create that fails
@@ -894,7 +1011,7 @@ describe('photographing a document', () => {
     })
     mount()
 
-    fillWhatCreateNeeds()
+    await fillWhatCreateNeeds()
     capture(/الهوية/, photograph('scan.zip', 'application/zip'))
 
     // spec §7 and `assertUploadable`: image and PDF only, 10 MB. The refusal is checked
@@ -1363,5 +1480,242 @@ describe('the tablet in the field', () => {
       primaries.length,
       'the view offers more than one primary action; DS-54 allows one',
     ).toBeLessThanOrEqual(1)
+  })
+})
+
+// ── the permissions that split E-7's two audiences (identity.onboarding.*) ───
+
+/**
+ * HR's pending-approval queue and the engineer's capture flow behind one route: the
+ * grants decide which the user opens on. `me` is mocked per case precisely because
+ * the SCREEN's behaviour is the thing under test — the route's own permission
+ * (`identity.onboarding.read`) lets both in, and only the action grants differ.
+ */
+
+/** The queue row that carries a given name. */
+function queueRowFor(name: string): HTMLButtonElement {
+  const label = screen.getAllByText(name).find((el) => el.closest('button'))
+  if (!label) throw new Error(`no queue row carries «${name}» — the queue is not reading the API`)
+  return label.closest('button') as HTMLButtonElement
+}
+
+describe('the permission decides which view E-7 opens on', () => {
+  it('shows HR the submitted draft with its name, site and submitted time', async () => {
+    serveReview()
+    serve('GET', /^\/api\/onboarding\?.*status=submitted/, { body: listOf([SUBMITTED_ROW]) })
+    mount()
+
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText(NAME_ON_THE_ID).length,
+        'HR never saw the submitted row — the queue is not reading GET /api/onboarding?status=submitted',
+      ).toBeGreaterThan(0),
+    )
+    expect(
+      callsTo('GET', /^\/api\/onboarding\?.*status=submitted/).length,
+      'the queue asked for the wrong status: only `submitted` rows are HR\'s to answer',
+    ).toBeGreaterThan(0)
+    // The site NAME comes from GET /api/sites by the row's site_id — NOT from a draft
+    // column that does not exist (`onboardingDraftSchema` carries `site_id` only).
+    expect(screen.getAllByText('سمنترا').length, 'the queue row shows an id where a site name belongs').toBeGreaterThan(0)
+    expect(pageText(), 'the submitted date-time the server sent is not on the row').toContain('03/09/2026')
+    expect(pageText(), 'the queue never states how many registrations it holds (INV-9)').toMatch(/من أصل/)
+  })
+
+  it('shows the engineer the capture flow and never asks for the queue', async () => {
+    serveTheWholeFlow()
+    mount()
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText('الاسم الكامل').length,
+        'the engineer did not get the capture flow — the queue is being shown to a user without approve',
+      ).toBeGreaterThan(0),
+    )
+    expect(screen.queryAllByText('بانتظار الاعتماد'), 'a queue card is on screen for a user without approve').toHaveLength(0)
+    await settle()
+    expect(
+      callsTo('GET', /status=submitted/),
+      'the queue was fetched for a user without identity.onboarding.approve',
+    ).toHaveLength(0)
+  })
+})
+
+describe('the ?draft= deep link', () => {
+  it('opens the review view when a queue row is clicked, and records the id in the URL', async () => {
+    serveReview()
+    serve('GET', /^\/api\/onboarding\?.*status=submitted/, { body: listOf([SUBMITTED_ROW]) })
+    mountAt(E7.path)
+
+    fireEvent.click(await waitFor(() => queueRowFor(NAME_ON_THE_ID)))
+
+    await waitFor(() =>
+      expect(
+        lastLocation,
+        'clicking a queue row did not put `?draft=` into the URL — a refresh would lose the draft',
+      ).toContain(`draft=${DRAFT}`),
+    )
+    await waitFor(() =>
+      expect(
+        callsTo('GET', new RegExp(`^/api/onboarding/${DRAFT}$`)).length,
+        'the review view opened without loading the draft from GET /api/onboarding/{id}',
+      ).toBeGreaterThan(0),
+    )
+    expect(
+      screen.queryAllByRole('button', { name: /^اعتماد/ }).length,
+      'HR opened a submitted draft and has no approve control',
+    ).toBeGreaterThan(0)
+  })
+
+  it('loads the draft and its documents on a cold mount, and keeps it open on a refresh', async () => {
+    serveReview()
+    mountAt(`${E7.path}?draft=${DRAFT}`)
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', new RegExp(`^/api/onboarding/${DRAFT}$`)).length,
+        'mounting at `?draft=` never called GET /api/onboarding/{id}',
+      ).toBeGreaterThan(0),
+    )
+    await waitFor(() =>
+      expect(
+        callsTo('GET', new RegExp(`^/api/persons/${PERSON}/documents`)).length,
+        'the review view never loaded the draft person\'s documents',
+      ).toBeGreaterThan(0),
+    )
+    await waitFor(() =>
+      expect(screen.queryAllByText(NAME_ON_THE_ID).length, 'the deep-linked draft is not on screen').toBeGreaterThan(0),
+    )
+
+    // A refresh: a brand-new mount at the same URL. The URL is the source of truth, so
+    // the draft opens again with no prior interaction in this session.
+    cleanup()
+    mountAt(`${E7.path}?draft=${DRAFT}`)
+    await waitFor(() =>
+      expect(screen.queryAllByText(NAME_ON_THE_ID).length, 'a refresh lost the deep-linked draft').toBeGreaterThan(0),
+    )
+  })
+
+  it('offers no action to a user without identity.onboarding.approve, and sends no approval', async () => {
+    serveReview({ me: ME_ENGINEER })
+    mountAt(`${E7.path}?draft=${DRAFT}`)
+
+    await waitFor(() =>
+      expect(screen.queryAllByText(NAME_ON_THE_ID).length, 'the deep-linked draft is not on screen').toBeGreaterThan(0),
+    )
+    expect(
+      screen.queryAllByRole('button', { name: /اعتماد|رفض/ }).length,
+      'a user without the grant was shown an approve/reject control — the button would 403',
+    ).toBe(0)
+    await settle()
+    expect(callsTo('POST', /\/approve$/), 'an approval was sent by a user without the grant').toHaveLength(0)
+    expect(callsTo('POST', /\/reject$/), 'a rejection was sent by a user without the grant').toHaveLength(0)
+  })
+
+  it('after an approval the queue row is gone and the review carries the new status', async () => {
+    let served = false
+    serveReview()
+    serve('GET', /^\/api\/onboarding\?.*status=submitted/, () => {
+      const body = served ? listOf([]) : listOf([SUBMITTED_ROW])
+      served = true
+      return { body }
+    })
+    serve('POST', new RegExp(`^/api/onboarding/${DRAFT}/approve$`), { body: APPROVAL })
+    mountAt(E7.path)
+
+    fireEvent.click(await waitFor(() => queueRowFor(NAME_ON_THE_ID)))
+    await waitFor(() => expect(callsTo('GET', new RegExp(`^/api/onboarding/${DRAFT}$`)).length).toBeGreaterThan(0))
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^اعتماد/ })))
+    await waitFor(() => expect(callsTo('POST', /\/approve$/).length).toBeGreaterThan(0))
+
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText(MASTER_JOB_NUMBER).length,
+        'the approved review did not render the master job number the server minted',
+      ).toBeGreaterThan(0),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /العودة إلى قائمة الانتظار/ }))
+    await waitFor(() => expect(lastLocation, 'the way back did not clear `?draft=`').not.toContain('draft='))
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText('لا توجد تسجيلات بانتظار الاعتماد').length,
+        'the approved draft is still in the pending queue — the list was not invalidated',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('after a rejection the queue row is gone and the review shows the reason', async () => {
+    let served = false
+    serveReview()
+    serve('GET', /^\/api\/onboarding\?.*status=submitted/, () => {
+      const body = served ? listOf([]) : listOf([SUBMITTED_ROW])
+      served = true
+      return { body }
+    })
+    serve('POST', new RegExp(`^/api/onboarding/${DRAFT}/reject$`), { body: draftRejected })
+    mountAt(E7.path)
+
+    fireEvent.click(await waitFor(() => queueRowFor(NAME_ON_THE_ID)))
+    await waitFor(() => expect(callsTo('GET', new RegExp(`^/api/onboarding/${DRAFT}$`)).length).toBeGreaterThan(0))
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^رفض/ })))
+    await waitFor(() => expect(screen.getAllByRole('textbox').length).toBeGreaterThan(0))
+    answerReasonPrompt(REJECTION_REASON)
+    await waitFor(() => expect(callsTo('POST', /\/reject$/).length).toBeGreaterThan(0))
+
+    await waitFor(() =>
+      expect(
+        pageText(),
+        'the rejected review does not show the reason HR gave',
+      ).toContain(REJECTION_REASON),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /العودة إلى قائمة الانتظار/ }))
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText('لا توجد تسجيلات بانتظار الاعتماد').length,
+        'the rejected draft is still in the pending queue',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('a stale link shows a not-found callout and a way back, and an approved draft shows no controls', async () => {
+    serveReview()
+    serve('GET', new RegExp(`^/api/onboarding/${DRAFT}$`), { status: 404, body: DRAFT_NOT_FOUND })
+    mountAt(`${E7.path}?draft=${DRAFT}`)
+
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText('المسودة غير موجودة أو حُذفت').length,
+        'a 404 on GET /api/onboarding/{id} did not say the draft is gone',
+      ).toBeGreaterThan(0),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /العودة إلى قائمة الانتظار/ }))
+    await waitFor(() => expect(lastLocation, 'the way back did not clear the dead `?draft=`').not.toContain('draft='))
+
+    // The same URL, but the row is now approved: the data renders, the actions do not.
+    cleanup()
+    serveReview({ draft: { ...SUBMITTED_ROW, status: 'approved', reviewed_by: HR, reviewed_at: '2026-09-03T13:22:00.000Z' } })
+    mountAt(`${E7.path}?draft=${DRAFT}`)
+    await waitFor(() => expect(screen.queryAllByText(NAME_ON_THE_ID).length).toBeGreaterThan(0))
+    expect(pageText(), 'the approved view does not state that it was approved').toMatch(/اعتُمدت/)
+    expect(
+      screen.queryAllByRole('button', { name: /اعتماد|رفض/ }).length,
+      'an already-approved draft still offers approve/reject controls',
+    ).toBe(0)
+  })
+
+  it('writes ?draft= into the URL when the engineer submits his own draft', async () => {
+    serveTheWholeFlow()
+    mountAt(E7.path)
+
+    await submitTheDraft()
+
+    await waitFor(() =>
+      expect(
+        lastLocation,
+        'the engineer\'s own submission did not record `?draft=` — a refresh would drop the draft he just sent',
+      ).toContain(`draft=${DRAFT}`),
+    )
   })
 })

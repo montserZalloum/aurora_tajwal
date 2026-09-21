@@ -553,3 +553,10 @@ export function createIdentifierService(): IdentifierService {
 export { createContractService } from './contract.factories.js'
 export { createContractCohortSource, createIdentityResolver } from './resolve.factories.js'
 export { createMergeService, moverRegistry } from './merge.factories.js'
+
+// The E-7 onboarding-submitted hook point, re-exported from the module's own
+// `onboarding/` barrel so the workflow module's subscription reaches it through
+// this one import — the same public surface `deviceAlertHooks` has on
+// `operations/attendance/index.ts` (workflow → identity, CONVENTIONS §1).
+export { onboardingSubmittedHooks } from './onboarding/onboarding-hooks.js'
+export type { OnboardingSubmittedEvent } from './onboarding/onboarding-hooks.js'

@@ -1,4 +1,6 @@
+import { onboardingSubmittedHooks, type OnboardingSubmittedEvent } from '../../../kernel/identity/index.js'
 import { deviceAlertHooks, type DeviceAlertEvent } from '../../../operations/attendance/index.js'
+import type { Tx } from '../../../platform/db/tx.js'
 import { createNotificationRouter } from '../notifications.factories.js'
 import { resolveActiveRoleHoldersInScope } from './router.js'
 
@@ -64,4 +66,70 @@ export function registerNotificationSubscriptions(): void {
       )
     }
   })
+
+  /**
+   * E-7 — an onboarding draft SUBMITTED is an assignment into HR's review queue
+   * (spec §2.4; `assignment` is the `NOTIFICATION_KINDS` member `notifyLeaveDecider`
+   * in `employee-portal.service.ts` also reads a submission as, since there is no
+   * dedicated "waiting for a person" kind).
+   *
+   * THE ARROW IS WORKFLOW → IDENTITY, never the reverse (CONVENTIONS §1):
+   * `kernel/identity`'s `submit()` runs `onboardingSubmittedHooks` inside its own
+   * transaction and this module registers the consumer at boot, so identity never
+   * imports `surfaces/workflow`. The `tx` travels on the event, so the
+   * `notification` row commits or rolls back with the draft that caused it.
+   *
+   * THE DEDUPE KEY CARRIES `submitted_at` ON PURPOSE. A draft HR rejected is
+   * RE-submitted by the engineer — that is the whole point of telling him what to
+   * re-photograph — and the second submission must notify HR AGAIN, so the key has
+   * to differ between two submissions of one draft. It must not differ for the SAME
+   * submission, so a retry is skipped by the router's own dedupe
+   * (`notification_dedupe`, PD-456). `id + submitted_at` is exactly that pair.
+   *
+   * `link` is the app's E-7 review destination: `/employee/field-onboarding?draft=`.
+   * This file is the first producer to write one.
+   */
+  onboardingSubmittedHooks.register(
+    'workflow_notifications_onboarding',
+    async (event: OnboardingSubmittedEvent) => {
+      const { draft } = event
+      const personNameAr =
+        draft.person_name_ar ?? (await readPersonNameAr(event.tx, draft.person_id))
+      const siteNameAr = await readSiteNameAr(event.tx, draft.site_id)
+      await createNotificationRouter().notify(
+        {
+          kind: 'assignment',
+          severity: 'info',
+          entity: { type: 'onboarding_draft', id: draft.id },
+          recipients: { roleCode: 'hr', scope: { kind: 'site', ref: draft.site_id } },
+          titleAr: 'تسجيل ميداني جديد بانتظار اعتماد الموارد البشرية',
+          bodyAr: `سُجّل «${personNameAr}» في موقع «${siteNameAr}» ميدانياً وبانتظار الاعتماد ومنح الرقم الوظيفي`,
+          dedupeKey: `assignment:onboarding_draft:${draft.id}:${draft.submitted_at}`,
+          link: `/employee/field-onboarding?draft=${draft.id}`,
+        },
+        event.tx,
+      )
+    },
+  )
+}
+
+/** `site.name_ar` for the notification body. The site is NOT NULL on the draft
+ *  (0104), so a miss here is a defect; the id is a last resort that still names a
+ *  place rather than dropping the alert. */
+async function readSiteNameAr(tx: Tx, siteId: string): Promise<string> {
+  const { rows } = await tx.query<{ name_ar: string }>(
+    'SELECT name_ar FROM site WHERE id = $1',
+    [siteId],
+  )
+  return rows[0]?.name_ar ?? siteId
+}
+
+/** `person.name_ar` — the DRAFT's `person_name_ar` snapshot is the primary
+ *  source; this is the fallback for a row whose label snapshot came back empty. */
+async function readPersonNameAr(tx: Tx, personId: string): Promise<string> {
+  const { rows } = await tx.query<{ name_ar: string }>(
+    'SELECT name_ar FROM person WHERE id = $1',
+    [personId],
+  )
+  return rows[0]?.name_ar ?? personId
 }

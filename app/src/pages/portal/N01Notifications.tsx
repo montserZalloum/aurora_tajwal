@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Bell, Inbox, TrendingUp, XCircle, Lock, WifiOff, FileWarning, CalendarClock,
   UserCheck, UserX, CalendarX, Wallet, PackageCheck, Mail, CheckCheck, ExternalLink, MailX,
@@ -203,13 +204,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         icon={selected ? KIND_META[selected.kind].icon : undefined}
         footer={
           selected?.link ? (
-            <a
-              href={selected.link}
-              data-link={selected.link}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
-            >
-              <ExternalLink className="w-3.5 h-3.5" /> الانتقال إلى المرجع
-            </a>
+            // An in-app path (starting with `/`) is a route, not a document: a bare
+            // `<a href>` would make the browser do a full page load and throw away
+            // the SPA session, so it goes through react-router. Anything absolute
+            // (a provider's URL) keeps the plain anchor.
+            selected.link.startsWith('/') ? (
+              <Link
+                to={selected.link}
+                data-link={selected.link}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
+              >
+                <ExternalLink className="w-3.5 h-3.5" /> الانتقال إلى المرجع
+              </Link>
+            ) : (
+              <a
+                href={selected.link}
+                data-link={selected.link}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
+              >
+                <ExternalLink className="w-3.5 h-3.5" /> الانتقال إلى المرجع
+              </a>
+            )
           ) : (
             <Button variant="secondary" onClick={() => setSelected(null)}>إغلاق</Button>
           )

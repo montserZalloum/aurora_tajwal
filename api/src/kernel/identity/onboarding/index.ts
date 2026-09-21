@@ -459,3 +459,12 @@ export {
   createUnresolvedBadgeService,
 } from './onboarding.factories.js'
 export { createMobilizationService } from './mobilization.factories.js'
+
+// ------------------------------------------------------------------ hooks
+//
+// The onboarding-submitted hook point (E-7, spec §2.4/§2.11). `submit()` runs it
+// inside its own transaction; `surfaces/workflow/notifications/subscriptions.ts`
+// registers the notification consumer at boot (workflow → identity, CONVENTIONS §1).
+
+export { onboardingSubmittedHooks } from './onboarding-hooks.js'
+export type { OnboardingSubmittedEvent } from './onboarding-hooks.js'

@@ -117,17 +117,25 @@ const KEYS = {
 
 // ── reads ─────────────────────────────────────────────────────────────────
 
-/** `GET /onboarding?status=` — HR's review queue. `total_row_count` spans the set (INV-9). */
+/**
+ * `GET /onboarding?status=` — HR's review queue. `total_row_count` spans the set (INV-9).
+ *
+ * `options.enabled` lets E-7 keep the queue request off the wire until the
+ * signed-in user actually holds `identity.onboarding.approve` and the capture flow
+ * is closed; it is additive and defaults on, so the two-argument callers are
+ * unchanged.
+ */
 export function useOnboardingDrafts(
   status?: OnboardingStatus,
   page: PageParams = OPTION_PAGE,
+  options?: { enabled?: boolean },
 ): UseQueryResult<ListResponse<OnboardingDraft>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const result = useQuery<ListResponse<OnboardingDraft>, ApiError>(
     {
       queryKey: KEYS.drafts(status, page),
       queryFn: () => api.get<ListResponse<OnboardingDraft>>(`/onboarding${qs({ status }, page)}`),
-      enabled: hasProvider,
+      enabled: hasProvider && (options?.enabled ?? true),
       placeholderData: keepPreviousData,
     },
     client,

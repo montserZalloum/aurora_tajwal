@@ -34,6 +34,7 @@ import type {
 } from './index.js'
 import { auditAs } from './onboarding.audit.js'
 import { requireReason, wrongState } from './onboarding.errors.js'
+import { onboardingSubmittedHooks } from './onboarding-hooks.js'
 import {
   approveDraft,
   insertDraftPerson,
@@ -301,6 +302,12 @@ export class PgOnboardingService implements OnboardingService {
         before,
         after,
       })
+      // The handover's other half: the draft is now waiting for HR, and the
+      // notification centre is told so on THIS transaction — a consumer that
+      // throws rolls the submit back (hooks.ts's own contract), so a submit can
+      // never commit without its alert. The arrow is registered by the workflow
+      // module at boot; identity owns the hook point only (CONVENTIONS §1).
+      await onboardingSubmittedHooks.run({ tx, draft: after, actorUserAccountId: by })
       return after
     })
   }

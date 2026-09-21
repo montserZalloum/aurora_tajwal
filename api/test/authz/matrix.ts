@@ -1141,14 +1141,16 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   },
   // E-7 is a Touch screen used by a site engineer standing next to the man. That is
   // the whole point of field onboarding, so the site roles create and submit.
+  // `super_admin` creates and submits too (21 Sep, owner decision: the admin account
+  // walking E-7 met a 403 on `POST /onboarding`); approval stays HR's alone below.
   'identity.onboarding.create': {
-    super_admin: D, project_manager: D, site_manager: A, site_supervisor: A,
+    super_admin: A, project_manager: D, site_manager: A, site_supervisor: A,
     department_head: A, hr: A, payroll_accountant: D, external_client_rep: D,
     internal_auditor: D, data_entry: A,
     external_client_admin: D, employee_self_service: D,
   },
   'identity.onboarding.submit': {
-    super_admin: D, project_manager: D, site_manager: A, site_supervisor: A,
+    super_admin: A, project_manager: D, site_manager: A, site_supervisor: A,
     department_head: A, hr: A, payroll_accountant: D, external_client_rep: D,
     internal_auditor: D, data_entry: A,
     external_client_admin: D, employee_self_service: D,
@@ -1194,8 +1196,10 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
     internal_auditor: A, data_entry: A,
     external_client_admin: D, employee_self_service: D,
   },
+  // `super_admin` uploads for the same reason it creates and submits a draft (21 Sep,
+  // with `identity.onboarding.create`): E-7 cannot be walked without the photographs.
   'identity.document.upload': {
-    super_admin: D, project_manager: D, site_manager: A, site_supervisor: A,
+    super_admin: A, project_manager: D, site_manager: A, site_supervisor: A,
     department_head: A, hr: A, payroll_accountant: D, external_client_rep: D,
     internal_auditor: D, data_entry: A,
     external_client_admin: D, employee_self_service: D,

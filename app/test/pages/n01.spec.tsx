@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NotificationRow, NotificationsResponse } from '@tajwal/contracts'
 import N01Notifications from '../../src/pages/portal/N01Notifications'
@@ -86,6 +86,12 @@ const ROW_ESCALATION = notification({
   dedupe_key: 'n01-test-dedupe-3',
 })
 
+/** An in-app deep link — the API lane's `/employee/field-onboarding?draft=<id>` shape. */
+const ROW_DEEP_LINK = notification({
+  link: '/employee/field-onboarding?draft=D1',
+  title_ar: 'مسودة بانتظار الاعتماد',
+})
+
 const LIST_RESPONSE: NotificationsResponse = {
   rows: [ROW_UNREAD, ROW_READ, ROW_ESCALATION],
   total_row_count: 200, // NOT rows.length (3) — INV-9
@@ -112,6 +118,7 @@ let fetchMock: ReturnType<typeof vi.fn>
 beforeEach(() => {
   routes = []
   calls = []
+  lastLocation = ''
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
@@ -151,6 +158,15 @@ function serveN1(list: NotificationsResponse = LIST_RESPONSE) {
   serve('POST', /^\/api\/notifications\/read-all$/, { status: 200, body: { updated: 2 } })
 }
 
+/** The URL, observed from inside the router — the deep-link case's whole subject. */
+let lastLocation = ''
+
+function LocationProbe() {
+  const location = useLocation()
+  lastLocation = `${location.pathname}${location.search}`
+  return null
+}
+
 function mount() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
@@ -158,6 +174,7 @@ function mount() {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[N1.path]}>
+        <LocationProbe />
         <N01Notifications screen={N1} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -338,5 +355,37 @@ describe('N-1 drawer deep-links to the served row\'s link field', () => {
       ).toBeTruthy()
     })
     expect(document.body.textContent).toContain('بند طابور المراجعة')
+  })
+})
+
+// ── an in-app link must not leave the SPA (the `?draft=` deep link) ──────────
+
+describe('N-1 navigates in-app links through the router', () => {
+  it('routes an `/employee/field-onboarding?draft=` link to that exact location', async () => {
+    // A plain `<a href>` on an internal path does a FULL document load and throws away
+    // the SPA session (and the `?draft=` query with it). The centre has to hand an
+    // in-app path to react-router; only an absolute/external URL stays a bare anchor.
+    serveN1({ rows: [ROW_DEEP_LINK], total_row_count: 1, totals: { unread_count: 1 } })
+    mount()
+    await awaitListRead()
+
+    await waitFor(() => {
+      const row = screen.queryAllByText(ROW_DEEP_LINK.title_ar).find((el) => el.closest('button'))
+      if (!row) throw new Error('no served row rendered yet for the deep-link notification')
+      fireEvent.click(row.closest('button') ?? row)
+    })
+
+    await waitFor(() => {
+      const link = document.querySelector(`[data-link="${ROW_DEEP_LINK.link}"]`)
+      if (!link) throw new Error('the drawer never exposes the deep link')
+      fireEvent.click(link)
+    })
+
+    await waitFor(() =>
+      expect(
+        lastLocation,
+        'the in-app link did not navigate the router to the exact draft location',
+      ).toBe(ROW_DEEP_LINK.link),
+    )
   })
 })
