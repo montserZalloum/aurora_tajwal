@@ -361,7 +361,7 @@ type World = { contractId: string; patternId: string; days: DaySpec[] }
 async function buildJuly(): Promise<World> {
   const org = await seedOrgFixture()
   const shifts = await seedShiftTypesFixture()
-  await seedHolidayFixture({ dates: [PH_DATE], unconfirmed: false })
+  await seedHolidayFixture({ dates: [PH_DATE] })
 
   const days = weekdayMonth(JULY, {
     hours: 8,

@@ -691,7 +691,6 @@ describe('writer-triggers-classification · the §2.9 writers actually dispatch 
       block_id: null,
       length_days: 1,
       day_index: 1,
-      unconfirmed: false,
     })
     expectAccepted(response, 'POST /holidays')
 
@@ -731,7 +730,6 @@ describe('writer-triggers-classification · the §2.9 writers actually dispatch 
       block_id: null,
       length_days: 1,
       day_index: 1,
-      unconfirmed: false,
     })
     expectAccepted(created, 'POST /holidays (recognition fixture)')
     const holidayId = (created.body as { id?: string }).id
@@ -810,7 +808,6 @@ describe('writer-triggers-classification · the §2.9 writers actually dispatch 
       block_id: null,
       length_days: 1,
       day_index: 1,
-      unconfirmed: false,
     })
     expectAccepted(created, 'POST /holidays (archive fixture)')
     const holidayId = (created.body as { id?: string }).id

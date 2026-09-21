@@ -137,7 +137,6 @@ function holidayBody(calendarId: string, date: string): CreateHolidayInput {
     block_id: null,
     length_days: 1,
     day_index: 1,
-    unconfirmed: false,
   }
 }
 
@@ -153,7 +152,7 @@ type World = {
 async function buildWorld(): Promise<World> {
   const org = await seedOrgFixture()
   const shifts = await seedShiftTypesFixture({ siteId: org.siteId })
-  const calendar = await seedHolidayFixture({ dates: [], unconfirmed: false })
+  const calendar = await seedHolidayFixture({ dates: [] })
   const julyDays = weekdayMonth(JULY, { hours: 8, restWeekdays: [FRIDAY], shiftTypeId: shifts.officeId })
   const pattern = await seedPatternFixture({
     siteId: org.siteId,

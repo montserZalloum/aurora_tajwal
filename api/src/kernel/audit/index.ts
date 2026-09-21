@@ -46,6 +46,17 @@ export type AuditAction =
    * word why 0107 added `merge`.
    */
   | 'flip'
+  /**
+   * A-8 (migration 0610, PD-482). Confirming or unconfirming a holiday BLOCK — the rows
+   * sharing a `block_id`, or the single row whose `block_id` IS NULL. It is a governance
+   * act and neither a create nor an update: the holiday's dates, name and payroll effect
+   * are all unchanged, and what is being recorded is that a person said «this calendar is
+   * the customer's». One event is written per holiday ROW of the block, with the row's own
+   * `before`/`after` confirmation stamps and the actor, so the block reads as a set of
+   * facts and not as one row that happened to be named.
+   */
+  | 'confirm'
+  | 'unconfirm'
 
 export type AuditEvent = {
   id: string

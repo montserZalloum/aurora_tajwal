@@ -45,6 +45,9 @@ export const AUDIT_ACTIONS = [
   'suspend',
   'deactivate',
   'flip',
+  /** A-8 (migration 0610, PD-482): a holiday BLOCK confirmed / unconfirmed by explicit act. */
+  'confirm',
+  'unconfirm',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 export const AUDIT_ACTION_LABEL_AR = {
@@ -67,6 +70,8 @@ export const AUDIT_ACTION_LABEL_AR = {
   suspend: 'تعليق',
   deactivate: 'تعطيل',
   flip: 'قلب الروستر',
+  confirm: 'تأكيد',
+  unconfirm: 'إلغاء تأكيد',
 } as const satisfies Record<AuditAction, string>
 
 /** Entity values currently emitted by the API audit writers. */

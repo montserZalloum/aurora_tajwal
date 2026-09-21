@@ -129,8 +129,8 @@ async function seedSplitWorld(suffix: string): Promise<SplitWorld> {
   // Two real holiday rows — one per orientation — plus the pattern-day conversion
   // `HolidayService` performs (PD-66). Distinct calendar `n` values keep the holiday ids
   // from colliding; each date is a single-day block.
-  await seedHolidayFixture({ n: 1, dates: [CROSS_IN_HOLIDAY], unconfirmed: false })
-  await seedHolidayFixture({ n: 2, dates: [CROSS_OUT_ENTRY], unconfirmed: false })
+  await seedHolidayFixture({ n: 1, dates: [CROSS_IN_HOLIDAY] })
+  await seedHolidayFixture({ n: 2, dates: [CROSS_OUT_ENTRY] })
   for (const holidayDate of [CROSS_IN_HOLIDAY, CROSS_OUT_ENTRY]) {
     await ownerPool().query(
       `UPDATE pattern_day pd

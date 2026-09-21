@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   createHolidayCalendarSchema,
   createHolidaySchema,
+  holidayConfirmationSchema,
   listHolidayCalendarsQuerySchema,
   listHolidaysQuerySchema,
   putHolidayRecognitionSchema,
@@ -9,6 +10,9 @@ import {
   type CreateHolidayCalendarInput,
   type CreateHolidayInput,
   type HolidayCalendarRow,
+  type HolidayConfirmationInput,
+  type HolidayConfirmationResponse,
+  type HolidayImpact,
   type HolidayRow,
   type ListHolidayCalendarsQuery,
   type ListHolidaysQuery,
@@ -25,9 +29,11 @@ import { createHolidayService } from './index.js'
 
 /**
  * `GET/POST /holiday-calendars` · `GET/POST/PUT /holidays` ·
- * `PUT /holidays/{id}/recognition` · `POST /holidays/{id}/archive`
+ * `PUT /holidays/{id}/recognition` · `POST /holidays/{id}/archive` ·
+ * `POST /holidays/confirm` · `POST /holidays/unconfirm` · `GET /holidays/{id}/impact`
  * (phase-2 spec §4; P2-T07's own endpoint table — `spec.md` §4 lists no archive route
- * and `HolidayService` had no `archive` method before this task; PD-86).
+ * and `HolidayService` had no `archive` method before this task; PD-86; the confirmation
+ * trio is A-8's, PD-482).
  *
  * Split into two controllers, one per resource, rather than one `@Controller()` with a
  * blank prefix: `/holiday-calendars` and `/holidays` are two different nouns and this
@@ -75,6 +81,17 @@ export class HolidayController {
   }
 
   /**
+   * A-8's impact of changing this holiday's block — the warning before an edit, an archive
+   * or an unconfirm. Declared BEFORE `GET :id` so a literal `impact` can never be mistaken
+   * for an id (Nest matches declaration order).
+   */
+  @RequirePermission('rostering.holiday.read')
+  @Get(':id/impact')
+  async impact(@Param('id') id: string, @Req() req: HttpRequest): Promise<HolidayImpact> {
+    return await notFoundOn404(() => createHolidayService().impact(id, requestScope(req)))
+  }
+
+  /**
    * `HolidayService` has no `get(id)` — its interface (`index.ts`, fixed before this
    * task started) only exposes `list()`. This routes through it with an `id` filter
    * rather than widening the interface, which is not on this task's Change list.
@@ -100,6 +117,31 @@ export class HolidayController {
     @Req() req: HttpRequest,
   ): Promise<HolidayRow> {
     return await createHolidayService().create(body, writeContextFrom(req))
+  }
+
+  /**
+   * A-8 (PD-482). Confirmation is per BLOCK and by explicit act. Declared BEFORE the
+   * `:id` routes so `confirm`/`unconfirm` are never matched as an id; both are bulk-native
+   * and all-or-nothing. `rostering.holiday.write` — the existing write right, no new one.
+   */
+  @RequirePermission('rostering.holiday.write')
+  @HttpCode(200)
+  @Post('confirm')
+  async confirm(
+    @Body(zodBody(holidayConfirmationSchema)) body: HolidayConfirmationInput,
+    @Req() req: HttpRequest,
+  ): Promise<HolidayConfirmationResponse> {
+    return await notFoundOn404(() => createHolidayService().confirm(body, writeContextFrom(req)))
+  }
+
+  @RequirePermission('rostering.holiday.write')
+  @HttpCode(200)
+  @Post('unconfirm')
+  async unconfirm(
+    @Body(zodBody(holidayConfirmationSchema)) body: HolidayConfirmationInput,
+    @Req() req: HttpRequest,
+  ): Promise<HolidayConfirmationResponse> {
+    return await notFoundOn404(() => createHolidayService().unconfirm(body, writeContextFrom(req)))
   }
 
   @RequirePermission('rostering.holiday.write')

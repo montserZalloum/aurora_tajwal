@@ -385,7 +385,7 @@ type CreatedBlock = { calendarId: string; holidays: Map<string, string> }
 
 /** `POST /holiday-calendars` once, then `POST /holidays` six times — one row per DAY (BR-22). */
 async function createBlock(agent: Agent): Promise<CreatedBlock> {
-  const calendar = await agent.post('/api/holiday-calendars').send({ year: YEAR, unconfirmed: true })
+  const calendar = await agent.post('/api/holiday-calendars').send({ year: YEAR })
   expect(calendar.status, calendar.text).toBe(201)
   const calendarId = (calendar.body as HolidayCalendarRow).id
 
@@ -398,8 +398,8 @@ async function createBlock(agent: Agent): Promise<CreatedBlock> {
       block_id: BLOCK_ID,
       length_days: MAY_PH_BLOCK.length,
       day_index: index + 1,
-      // «أنا ما حدّدت العطل بالسنة» (third meeting §9): no annual calendar has been delivered.
-      unconfirmed: true,
+      // «أنا ما حدّدت العطل بالسنة» (third meeting §9): no annual calendar has been delivered,
+      // so no confirmation is posted — the row starts `confirmed_at IS NULL` (PD-482).
     })
     expect(response.status, response.text).toBe(201)
     holidays.set(date, (response.body as HolidayRow).id)
@@ -610,9 +610,13 @@ describe('case B7 · one calendar, one block, six days', () => {
     expect(body.rows.at(0)?.id).toBe(block.calendarId)
     expect(body.rows.at(0)?.holiday_count, 'one row per DAY of the block (BR-22)').toBe(6)
     expect(
-      body.rows.at(0)?.unconfirmed,
-      'the customer has not delivered the annual calendar — «أنا ما حدّدت العطل بالسنة»',
-    ).toBe(true)
+      body.rows.at(0)?.confirmation_status,
+      'the customer has not delivered the annual calendar — «أنا ما حدّدت العطل بالسنة»: the ' +
+        'derived status is `unconfirmed`, with six active days in ONE block and none confirmed ' +
+        '(PD-482)',
+    ).toBe('unconfirmed')
+    expect(body.rows.at(0)?.block_count, 'the six days share one block id, so ONE block').toBe(1)
+    expect(body.rows.at(0)?.confirmed_block_count, 'and not one of them is confirmed').toBe(0)
 
     const { rows } = await ownerPool().query<{
       date: string
@@ -646,7 +650,7 @@ describe('case B7 · one calendar, one block, six days', () => {
   it('refuses a second 2026 calendar — the case is one calendar, not one per client', async () => {
     await createBlock(agent)
 
-    const second = await agent.post('/api/holiday-calendars').send({ year: YEAR, unconfirmed: true })
+    const second = await agent.post('/api/holiday-calendars').send({ year: YEAR })
     expect(
       second.status,
       'holiday_calendar_one_per_year: a client that disagrees about a holiday gets a ' +

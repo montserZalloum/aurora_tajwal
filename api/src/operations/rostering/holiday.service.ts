@@ -1,13 +1,18 @@
 import { ulid } from 'ulid'
-import type {
-  CreateHolidayCalendarInput,
-  CreateHolidayInput,
-  HolidayListTotals,
-  HolidayCalendarRow,
-  HolidayRow,
-  ListHolidayCalendarsQuery,
-  ListHolidaysQuery,
-  PutHolidayRecognitionInput,
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type CreateHolidayCalendarInput,
+  type CreateHolidayInput,
+  type HolidayConfirmationInput,
+  type HolidayConfirmationResponse,
+  type HolidayImpact,
+  type HolidayListTotals,
+  type HolidayCalendarRow,
+  type HolidayRow,
+  type ListHolidayCalendarsQuery,
+  type ListHolidaysQuery,
+  type PutHolidayRecognitionInput,
 } from '@tajwal/contracts'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
@@ -21,6 +26,8 @@ import {
   withUniqueMapped,
   type Queryable,
 } from './calendar-support.js'
+import { HolidayInPaidPayroll } from './holiday-errors.js'
+import { holidayBlockImpact, holidayDateImpact } from './holiday-impact.js'
 import { holidayRecognitionHooks } from './holiday-hooks.js'
 import type { HolidayService, ListResult } from './index.js'
 import { drainRefreshQueue } from './projections/drain.js'
@@ -53,7 +60,9 @@ import { drainRefreshQueue } from './projections/drain.js'
 
 const HOLIDAY_COLUMNS = `
   h.id, hc.legal_entity_id, h.calendar_id, to_char(h.date, 'YYYY-MM-DD') AS date,
-  h.name_ar, h.block_id, h.length_days, h.day_index, h.unconfirmed,
+  h.name_ar, h.block_id, h.length_days, h.day_index,
+  h.confirmed_at::text AS confirmed_at, h.confirmed_by,
+  cu.display_name AS confirmed_by_display_name,
   h.created_by, h.created_at::text AS created_at, h.archived_at::text AS archived_at,
   COALESCE(
     (SELECT jsonb_agg(jsonb_build_object(
@@ -72,7 +81,10 @@ const HOLIDAY_COLUMNS = `
 
 async function readHolidayRow(queryable: Queryable, id: string): Promise<HolidayRow> {
   const { rows } = await queryable.query<HolidayRow>(
-    `SELECT ${HOLIDAY_COLUMNS} FROM holiday h JOIN holiday_calendar hc ON hc.id = h.calendar_id
+    `SELECT ${HOLIDAY_COLUMNS}
+       FROM holiday h
+       JOIN holiday_calendar hc ON hc.id = h.calendar_id
+       LEFT JOIN user_account cu ON cu.id = h.confirmed_by
       WHERE h.id = $1`,
     [id],
   )
@@ -124,11 +136,16 @@ class HolidayCalendarRepository extends Repository<HolidayCalendarRow> {
         async () => {
           const id = ulid()
           const { rows } = await tx.query<HolidayCalendarRow>(
-            `INSERT INTO holiday_calendar (id, year, unconfirmed, created_by)
-             VALUES ($1, $2, $3, $4)
-             RETURNING id, legal_entity_id, year, unconfirmed, created_by,
-                       created_at::text AS created_at, 0 AS holiday_count`,
-            [id, input.year, input.unconfirmed, ctx.actorId],
+            // A brand-new calendar has no holidays, so the derived status is a literal:
+            // `unconfirmed` with zero blocks. The derivation lives in `calendars()` (and
+            // nowhere else) because a calendar only acquires blocks over time.
+            `INSERT INTO holiday_calendar (id, year, created_by)
+             VALUES ($1, $2, $3)
+             RETURNING id, legal_entity_id, year, created_by,
+                       created_at::text AS created_at, 0 AS holiday_count,
+                       0 AS block_count, 0 AS confirmed_block_count,
+                       'unconfirmed'::text AS confirmation_status`,
+            [id, input.year, ctx.actorId],
           )
           return onlyRow(rows, 'holiday calendar', id)
         },
@@ -150,10 +167,13 @@ class HolidayRepository extends Repository<HolidayRow> {
         async () => {
           const id = ulid()
           const legalEntityId = await readCalendarLegalEntityId(tx, input.calendar_id)
+          // `confirmed_at`/`confirmed_by` take their defaults (NULL): a new holiday starts
+          // unconfirmed, whatever the calendar's other blocks are — confirmation is earned
+          // by an explicit act (POST /holidays/confirm), never inherited.
           await tx.query(
             `INSERT INTO holiday
-               (id, calendar_id, date, name_ar, block_id, length_days, day_index, unconfirmed, created_by)
-             VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, $9)`,
+               (id, calendar_id, date, name_ar, block_id, length_days, day_index, created_by)
+             VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8)`,
             [
               id,
               input.calendar_id,
@@ -162,7 +182,6 @@ class HolidayRepository extends Repository<HolidayRow> {
               input.block_id,
               input.length_days,
               input.day_index,
-              input.unconfirmed,
               ctx.actorId,
             ],
           )
@@ -204,10 +223,13 @@ class HolidayRepository extends Repository<HolidayRow> {
             const beforeLegalEntityId = await readCalendarLegalEntityId(tx, before.calendar_id)
             await revertPatternDaysFromHoliday(tx, beforeLegalEntityId, before.date)
           }
+          // D7: an edit keeps the block's confirmation exactly as it is. `confirmed_at`/
+          // `confirmed_by` are deliberately absent from this SET — only the two explicit
+          // actions move them, and a rename is not one of them.
           await tx.query(
             `UPDATE holiday
                 SET calendar_id = $2, date = $3::date, name_ar = $4, block_id = $5,
-                    length_days = $6, day_index = $7, unconfirmed = $8
+                    length_days = $6, day_index = $7
               WHERE id = $1`,
             [
               id,
@@ -217,7 +239,6 @@ class HolidayRepository extends Repository<HolidayRow> {
               input.block_id,
               input.length_days,
               input.day_index,
-              input.unconfirmed,
             ],
           )
           await convertPatternDaysToHoliday(tx, legalEntityId, input.date)
@@ -300,6 +321,43 @@ class HolidayRepository extends Repository<HolidayRow> {
       return await readHolidayRow(tx, id)
     })
   }
+
+  /**
+   * The confirmation write of every member of the blocks that actually MOVE — the service
+   * has already resolved the blocks, refused the archived ones, run the paid-payroll lock
+   * and dropped the blocks already in the target state. ONE `UPDATE` over every member id
+   * so `now()` is a single instant shared by all of them (test «the same `confirmed_at`»),
+   * and `writeAuditedMany` writes ONE `audit_event` per ROW with its own `before`/`after`
+   * and the actor (D4).
+   */
+  async setConfirmed(
+    before: readonly HolidayRow[],
+    confirmed: boolean,
+    ctx: WriteContext,
+  ): Promise<HolidayRow[]> {
+    if (before.length === 0) return []
+    const ids = before.map((row) => row.id)
+    return await this.writeAuditedMany(
+      { ...ctx, action: confirmed ? 'confirm' : 'unconfirm' },
+      async (tx) => {
+        await tx.query(
+          `UPDATE holiday
+              SET confirmed_at = CASE WHEN $2::boolean THEN now() ELSE NULL END,
+                  confirmed_by = CASE WHEN $2::boolean THEN $3 ELSE NULL END
+            WHERE id = ANY($1::text[])`,
+          [ids, confirmed, ctx.actorId],
+        )
+        const written: Array<{ row: HolidayRow; before: Record<string, unknown> }> = []
+        for (const previous of before) {
+          written.push({
+            row: await readHolidayRow(tx, previous.id),
+            before: previous as unknown as Record<string, unknown>,
+          })
+        }
+        return written
+      },
+    )
+  }
 }
 
 // ------------------------------------------------------------------------- the service
@@ -367,16 +425,45 @@ async function missingRecognitionWarnings(
   }))
 }
 
+/**
+ * A block's identity within a calendar (D1): the `block_id` when there is one, the row's
+ * own id when there is not — so a `block_id IS NULL` row is a block of one.
+ */
+function confirmationBlockKey(row: { calendar_id: string; block_id: string | null; id: string }): string {
+  return `${row.calendar_id}\u0000${row.block_id ?? row.id}`
+}
+
 export class PgHolidayService implements HolidayService {
   private readonly calendarRepo = new HolidayCalendarRepository()
   private readonly holidays = new HolidayRepository()
 
   async calendars(ctx: ScopeContext, query: ListHolidayCalendarsQuery): Promise<ListResult<HolidayCalendarRow>> {
+    // D2: the status is DERIVED, never stored. `block_count` counts DISTINCT
+    // `COALESCE(block_id, id)` over the calendar's ACTIVE rows — a six-day Eid run is ONE
+    // block, a `block_id IS NULL` row is a block of its own — and `confirmed_block_count`
+    // the same over the confirmed ones. `unconfirmed` when nothing is confirmed (including
+    // a calendar with no holidays at all), `confirmed` when every block is, `partial`
+    // otherwise. Archived rows do not count: an archived block is not a block anybody has
+    // to confirm.
     const base = {
-      text: `SELECT id, legal_entity_id, year, unconfirmed, created_by, created_at::text AS created_at,
+      text: `SELECT id, legal_entity_id, year, created_by, created_at::text AS created_at,
+                    blocks.block_count, blocks.confirmed_block_count,
+                    CASE
+                      WHEN blocks.confirmed_block_count = 0 THEN 'unconfirmed'
+                      WHEN blocks.confirmed_block_count = blocks.block_count THEN 'confirmed'
+                      ELSE 'partial'
+                    END AS confirmation_status,
                     (SELECT count(*)::int FROM holiday h
                        WHERE h.calendar_id = holiday_calendar.id AND h.archived_at IS NULL) AS holiday_count
                FROM holiday_calendar
+               CROSS JOIN LATERAL (
+                 SELECT count(DISTINCT COALESCE(h.block_id, h.id))::int AS block_count,
+                        count(DISTINCT CASE WHEN h.confirmed_at IS NOT NULL
+                                            THEN COALESCE(h.block_id, h.id) END)::int
+                          AS confirmed_block_count
+                   FROM holiday h
+                  WHERE h.calendar_id = holiday_calendar.id AND h.archived_at IS NULL
+               ) AS blocks
               WHERE ($1::int IS NULL OR year = $1)`,
       values: [query.year ?? null],
     }
@@ -404,6 +491,7 @@ export class PgHolidayService implements HolidayService {
       text: `SELECT ${HOLIDAY_COLUMNS}
                FROM holiday h
                JOIN holiday_calendar hc ON hc.id = h.calendar_id
+               LEFT JOIN user_account cu ON cu.id = h.confirmed_by
               WHERE ($1::text IS NULL OR h.id = $1)
                 AND ($2::int IS NULL OR hc.year = $2)
                 AND ($3::text IS NULL OR h.calendar_id = $3)`,
@@ -449,9 +537,29 @@ export class PgHolidayService implements HolidayService {
     return await readHolidayRow(appPool(), id)
   }
 
+  /**
+   * D6's lock, asked of the block the row is on right now. `payroll_paid` and nothing
+   * softer — rosters, classification and an unpaid slip are warned about and recomputed.
+   */
+  private async assertBlockUnlocked(queryable: Queryable, holidayId: string): Promise<void> {
+    const impact = await holidayBlockImpact(queryable, [holidayId])
+    if (impact.locked) throw new HolidayInPaidPayroll(impact)
+  }
+
   async update(id: string, input: CreateHolidayInput, ctx: WriteContext): Promise<HolidayRow> {
     const before = await this.getOrThrow(id)
-    return inTransaction(() => this.holidays.update(id, input, ctx, before))
+    return await inTransaction(async (tx) => {
+      // D6: the CURRENT block, and — when the date or the calendar moves — the NEW date as
+      // if it were a one-day block. The money question is about the month the holiday lands
+      // in, which may be a different one from the month it is leaving.
+      await this.assertBlockUnlocked(tx, before.id)
+      if (before.date !== input.date || before.calendar_id !== input.calendar_id) {
+        const targetEntity = await readCalendarLegalEntityId(tx, input.calendar_id)
+        const impact = await holidayDateImpact(tx, targetEntity, [input.date])
+        if (impact.locked) throw new HolidayInPaidPayroll(impact)
+      }
+      return await this.holidays.update(id, input, ctx, before)
+    })
   }
 
   async setRecognition(
@@ -465,6 +573,152 @@ export class PgHolidayService implements HolidayService {
 
   async archive(id: string, ctx: WriteContext): Promise<HolidayRow> {
     const before = await this.getOrThrow(id)
-    return inTransaction(() => this.holidays.archive(id, ctx, before))
+    return await inTransaction(async (tx) => {
+      if (before.archived_at !== null) {
+        // Idempotent, and the lock is deliberately NOT asked: archiving an already-archived
+        // row is a no-op, and a paid block that was archived before the lock existed must
+        // not become un-archivable (D6).
+        return await this.holidays.archive(id, ctx, before)
+      }
+      await this.assertBlockUnlocked(tx, before.id)
+      return await this.holidays.archive(id, ctx, before)
+    })
   }
+
+  async confirm(input: HolidayConfirmationInput, ctx: WriteContext): Promise<HolidayConfirmationResponse> {
+    return await this.setConfirmation(input, true, ctx)
+  }
+
+  async unconfirm(input: HolidayConfirmationInput, ctx: WriteContext): Promise<HolidayConfirmationResponse> {
+    return await this.setConfirmation(input, false, ctx)
+  }
+
+  /**
+   * `POST /holidays/confirm` and `POST /holidays/unconfirm` — the explicit act. Any member
+   * id selects its WHOLE block; duplicates within a block are fine; an unknown id is a 404.
+   * All-or-nothing inside ONE transaction: a block already in the target state is SKIPPED
+   * (no UPDATE, no audit row), an archived block refuses the whole request with 409, and an
+   * unconfirm refuses with `HolidayInPaidPayroll` when any selected block is in paid
+   * payroll. Confirming is never locked (D6).
+   */
+  private async setConfirmation(
+    input: HolidayConfirmationInput,
+    confirmed: boolean,
+    ctx: WriteContext,
+  ): Promise<HolidayConfirmationResponse> {
+    return await inTransaction(async (tx) => {
+      const requested = [...new Set(input.holiday_ids)]
+      const seeds = (
+        await tx.query<ConfirmationBlockRow>(
+          `SELECT h.id, h.calendar_id, h.block_id,
+                  to_char(h.date, 'YYYY-MM-DD') AS date, h.archived_at::text AS archived_at
+             FROM holiday h WHERE h.id = ANY($1::text[])`,
+          [requested],
+        )
+      ).rows
+      const found = new Set(seeds.map((row) => row.id))
+      const missing = requested.find((id) => !found.has(id))
+      if (missing !== undefined) throw new Error(`holiday ${missing} does not exist`)
+
+      const selected = new Set(seeds.map(confirmationBlockKey))
+      const blockIds = [
+        ...new Set(
+          seeds.map((row) => row.block_id).filter((blockId): blockId is string => blockId !== null),
+        ),
+      ]
+      const nullBlockIds = seeds.filter((row) => row.block_id === null).map((row) => row.id)
+
+      const members = (
+        await tx.query<ConfirmationBlockRow>(
+          `SELECT h.id, h.calendar_id, h.block_id,
+                  to_char(h.date, 'YYYY-MM-DD') AS date, h.archived_at::text AS archived_at
+             FROM holiday h
+            WHERE h.block_id = ANY($1::text[]) OR h.id = ANY($2::text[])
+            ORDER BY h.date`,
+          [blockIds, nullBlockIds],
+        )
+      ).rows.filter((row) => selected.has(confirmationBlockKey(row)))
+
+      // D3: an archived block is refused as a whole. A block's members are written
+      // together, so any archived member means the block left the editable calendar.
+      if (members.some((row) => row.archived_at !== null)) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ValidationFailed,
+          status: 409,
+          messageAr: 'العطلة مؤرشفة — لا تأكيد ولا إلغاء تأكيد لعطلة مؤرشفة',
+          messageEn: 'the holiday block is archived; an archived block can be neither confirmed nor unconfirmed',
+          details: { holiday_ids: requested },
+        })
+      }
+
+      const memberIdsByBlock = new Map<string, string[]>()
+      for (const row of members) {
+        const key = confirmationBlockKey(row)
+        const held = memberIdsByBlock.get(key)
+        if (held) held.push(row.id)
+        else memberIdsByBlock.set(key, [row.id])
+      }
+
+      const current = new Map<string, HolidayRow>()
+      for (const row of members) current.set(row.id, await readHolidayRow(tx, row.id))
+
+      const changedBlocks: string[][] = []
+      for (const ids of memberIdsByBlock.values()) {
+        const isConfirmed = ids.every((id) => (current.get(id)?.confirmed_at ?? null) !== null)
+        if (confirmed === isConfirmed) continue
+        if (!confirmed) {
+          // D6: unconfirming is locked by paid payroll, every selected block, before any
+          // write — confirming is never refused by it.
+          const impact = await holidayBlockImpact(tx, ids)
+          if (impact.locked) throw new HolidayInPaidPayroll(impact)
+        }
+        changedBlocks.push(ids)
+      }
+
+      const before: HolidayRow[] = []
+      for (const ids of changedBlocks) {
+        for (const id of ids) {
+          const row = current.get(id)
+          if (row) before.push(row)
+        }
+      }
+      await this.holidays.setConfirmed(before, confirmed, ctx)
+
+      const after = new Map(current)
+      for (const row of before) after.set(row.id, await readHolidayRow(tx, row.id))
+
+      const rows = members
+        .map((row) => after.get(row.id))
+        .filter((row): row is HolidayRow => row !== undefined)
+        .toSorted(
+          (a, b) => a.date.localeCompare(b.date) || a.day_index - b.day_index || a.id.localeCompare(b.id),
+        )
+      return { rows }
+    })
+  }
+
+  /**
+   * `GET /holidays/{id}/impact` — the WHOLE block of `{id}`, live. Tenancy first: a holiday
+   * outside the caller's `data_scope` is a holiday that does not exist (404), never a 403.
+   */
+  async impact(id: string, ctx: ScopeContext): Promise<HolidayImpact> {
+    const base = {
+      text: `SELECT h.id FROM holiday h JOIN holiday_calendar hc ON hc.id = h.calendar_id
+              WHERE h.id = $1`,
+      values: [id],
+    }
+    const scopedQuery = scoped(base, ctx, { legal_entity: 'hc.legal_entity_id' })
+    const { rows } = await appPool().query(scopedQuery.text, scopedQuery.values)
+    if (rows.length === 0) throw new Error(`holiday ${id} does not exist`)
+    return await holidayBlockImpact(appPool(), [id])
+  }
+}
+
+/** One holiday row as the confirmation path needs it before the full row is read. */
+type ConfirmationBlockRow = {
+  id: string
+  calendar_id: string
+  block_id: string | null
+  date: string
+  archived_at: string | null
 }

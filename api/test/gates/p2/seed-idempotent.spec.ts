@@ -279,17 +279,34 @@ describe('phase-2 gate · the unconfirmed tags and what the rostering seed loads
 
       const { rows: calendars } = await ownerPool().query<{
         year: number
-        unconfirmed: boolean
-      }>('SELECT year, unconfirmed FROM holiday_calendar ORDER BY year')
+        block_count: string
+        confirmed_block_count: string
+      }>(
+        // PD-482: confirmation is per BLOCK now and the calendar's status is DERIVED, so the
+        // seed's intent («no annual calendar has been delivered») is `confirmed_at IS NULL`
+        // on every day. A 2026 calendar presented as settled is one nobody will ever ask the
+        // customer about; this is the assertion that it is not.
+        `SELECT c.year,
+                count(DISTINCT COALESCE(h.block_id, h.id))::text AS block_count,
+                count(DISTINCT CASE WHEN h.confirmed_at IS NOT NULL
+                                    THEN COALESCE(h.block_id, h.id) END)::text
+                  AS confirmed_block_count
+           FROM holiday_calendar c
+           LEFT JOIN holiday h ON h.calendar_id = c.id AND h.archived_at IS NULL
+          GROUP BY c.year
+          ORDER BY c.year`,
+      )
 
       expect(
         calendars.map((row) => row.year),
         'spec §6 seeds the 2026 calendar from HOLIDAYS_2026',
       ).toContain(UNCONFIRMED_CALENDAR_YEAR)
+      const seeded = calendars.find((row) => row.year === UNCONFIRMED_CALENDAR_YEAR)
+      expect(Number(seeded?.block_count ?? '0'), 'the six Eid days are ONE block').toBeGreaterThan(0)
       expect(
-        calendars.find((row) => row.year === UNCONFIRMED_CALENDAR_YEAR)?.unconfirmed,
+        Number(seeded?.confirmed_block_count ?? '0'),
         'a 2026 calendar presented as settled is one nobody will ever ask the customer about',
-      ).toBe(true)
+      ).toBe(0)
 
       const holidays = await count(
         `SELECT count(*)::text AS n
@@ -303,10 +320,10 @@ describe('phase-2 gate · the unconfirmed tags and what the rostering seed loads
         await count(
           `SELECT count(*)::text AS n
              FROM holiday h JOIN holiday_calendar c ON c.id = h.calendar_id
-            WHERE c.year = $1 AND h.unconfirmed = false`,
+            WHERE c.year = $1 AND h.confirmed_at IS NOT NULL`,
           [UNCONFIRMED_CALENDAR_YEAR],
         ),
-        'every day of an undelivered calendar carries the flag, not just the calendar row',
+        'every day of an undelivered calendar is unconfirmed, not just the calendar row',
       ).toBe(0)
 
       // FR-FRI-11's second level, from `HOLIDAYS_2026[].recognisedBy`. Without it B7's two

@@ -17,6 +17,9 @@ import type {
   GenerateInput,
   GenerateSummary,
   HolidayCalendarRow,
+  HolidayConfirmationInput,
+  HolidayConfirmationResponse,
+  HolidayImpact,
   HolidayRow,
   ImportDeclarationInput,
   ListAssignmentsQuery,
@@ -241,6 +244,20 @@ export interface HolidayService {
    * that somebody once thought it was a holiday. `POST /holidays/{id}/archive`.
    */
   archive(id: string, ctx: WriteContext): Promise<HolidayRow>
+  /**
+   * A-8 (PD-482). Confirmation is per BLOCK and only ever by an explicit act: any member id
+   * selects its whole block, the blocks are written together in one transaction and each
+   * row gets its own audit event. `POST /holidays/confirm` never refuses for paid payroll —
+   * confirming cannot undo money — while `POST /holidays/unconfirm` is locked by it.
+   */
+  confirm(input: HolidayConfirmationInput, ctx: WriteContext): Promise<HolidayConfirmationResponse>
+  unconfirm(input: HolidayConfirmationInput, ctx: WriteContext): Promise<HolidayConfirmationResponse>
+  /**
+   * How far a change to the block of `{id}` has already travelled — the warning A-8 shows
+   * before an edit, an archive or an unconfirm, and the detail payload of
+   * `HolidayInPaidPayroll`. Computed live, never stored. `GET /holidays/{id}/impact`.
+   */
+  impact(id: string, ctx: ScopeContext): Promise<HolidayImpact>
 }
 
 export interface DeclarationService {

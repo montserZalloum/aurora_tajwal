@@ -928,7 +928,14 @@ export type SeedHolidayOptions = {
   dates?: readonly string[]
   nameAr?: string
   blockId?: string | null
-  unconfirmed?: boolean
+  /**
+   * Confirms the whole block: every day carries the same `confirmed_at = now()` and a real
+   * `user_account.id` in `confirmed_by`. Default false — the new model's unconfirmed state,
+   * which is what the seeded 2026 calendar is.
+   */
+  confirmed?: boolean
+  /** The confirming account. A fresh one is minted when `confirmed` and this is omitted. */
+  confirmedBy?: string
   /** `client_holiday_recognition` rows to write alongside. */
   recognitions?: ReadonlyArray<{
     commercialContractId: string
@@ -937,13 +944,34 @@ export type SeedHolidayOptions = {
   }>
 }
 
+let holidayConfirmerSeq = 0
+
+/**
+ * A real `user_account` id for `holiday.confirmed_by`'s FK. `holiday_confirmation_pair`
+ * makes the moment and the author move together, and the author is an account — a fixture
+ * cannot write 'fixture' into that column and still be telling the truth (migration 0610's
+ * backfill leaves such rows unconfirmed for exactly this reason).
+ */
+async function holidayConfirmer(): Promise<string> {
+  holidayConfirmerSeq += 1
+  const id = fixtureId('HCFM', holidayConfirmerSeq)
+  await ownerPool().query(
+    `INSERT INTO user_account (id, realm, login, display_name, status, created_by)
+     VALUES ($1, 'staff', $2, $2, 'active', 'fixture')
+     ON CONFLICT DO NOTHING`,
+    [id, `holiday-confirmer-${holidayConfirmerSeq}`],
+  )
+  return id
+}
+
 /**
  * A holiday calendar and one row per day of a block (spec §1.4).
  *
  * The default is the six days the corpus actually marks, 2026-05-25 to 2026-05-30, as a
  * single block — because 48 h of Eid lump is six eight-hour days and a five-day calendar
- * cannot produce it. The calendar is `unconfirmed` by default: the customer has not
- * delivered one («أنا ما حدّدت العطل بالسنة», third meeting §9).
+ * cannot produce it. The block is UNCONFIRMED by default: the customer has not delivered a
+ * calendar («أنا ما حدّدت العطل بالسنة», third meeting §9), and in the new model that is
+ * `confirmed_at IS NULL`, which the calendar derives as `unconfirmed` (PD-482).
  */
 export async function seedHolidayFixture(
   options: SeedHolidayOptions = {},
@@ -952,13 +980,14 @@ export async function seedHolidayFixture(
   const dates = [...(options.dates ?? MAY_PH_BLOCK)].toSorted()
   const year = options.year ?? Number(dates[0]?.slice(0, 4) ?? 2026)
   const calendarId = fixtureId('HYR', year - 2000)
-  const unconfirmed = options.unconfirmed ?? true
+  const confirmed = options.confirmed ?? false
+  const confirmedBy = confirmed ? options.confirmedBy ?? (await holidayConfirmer()) : null
 
   await ownerPool().query(
-    `INSERT INTO holiday_calendar (id, year, unconfirmed, created_by)
-     VALUES ($1, $2, $3, 'fixture')
+    `INSERT INTO holiday_calendar (id, year, created_by)
+     VALUES ($1, $2, 'fixture')
      ON CONFLICT (id) DO NOTHING`,
-    [calendarId, year, unconfirmed],
+    [calendarId, year],
   )
 
   const blockId =
@@ -973,8 +1002,10 @@ export async function seedHolidayFixture(
     const id = fixtureId('HDAY', n * 100 + index)
     await ownerPool().query(
       `INSERT INTO holiday
-         (id, calendar_id, date, name_ar, block_id, length_days, day_index, unconfirmed, created_by)
-       VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, 'fixture')
+         (id, calendar_id, date, name_ar, block_id, length_days, day_index,
+          confirmed_at, confirmed_by, created_by)
+       VALUES ($1, $2, $3::date, $4, $5, $6, $7,
+               CASE WHEN $8::boolean THEN now() ELSE NULL END, $9, 'fixture')
        ON CONFLICT (calendar_id, date) DO NOTHING`,
       [
         id,
@@ -984,7 +1015,8 @@ export async function seedHolidayFixture(
         blockId,
         dates.length,
         index + 1,
-        unconfirmed,
+        confirmed,
+        confirmedBy,
       ],
     )
     holidayIds.push(id)

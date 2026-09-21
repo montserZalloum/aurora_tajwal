@@ -134,7 +134,7 @@ async function buildWorld(): Promise<World> {
   // A calendar with no holidays in it. `seedHolidayFixture` defaults to the corpus's
   // six-day May block; an empty `dates` gives the bare 2026 calendar row that
   // `POST /api/holidays` needs a `calendar_id` for, and nothing else.
-  const calendar = await seedHolidayFixture({ dates: [], unconfirmed: false })
+  const calendar = await seedHolidayFixture({ dates: [] })
 
   const julyDays = weekdayMonth(JULY, {
     hours: 8,
@@ -195,7 +195,6 @@ function holidayBody(calendarId: string, date: string): CreateHolidayInput {
     block_id: null,
     length_days: 1,
     day_index: 1,
-    unconfirmed: false,
   }
 }
 
@@ -690,7 +689,6 @@ describe('phase-2 gate · generating into a year whose holidays already exist', 
     // The calendar is populated BEFORE anything is generated — the order this test exists for.
     const calendar = await seedHolidayFixture({
       dates: [WORKING_HOLIDAY, RESTING_HOLIDAY],
-      unconfirmed: false,
     })
     calendarId = calendar.calendarId
     ;({ agent } = await app.asStaff())

@@ -19,10 +19,17 @@ import {
  * recognition. `loadSpecialPeriods()` — Ramadan and the prototype's three `SPECIAL_MONTHS`,
  * re-expressed as dated windows (spec §6, §1.4, §2.5; migration 0200).
  *
- * BOTH HALVES SHIP `unconfirmed = true` WHERE THE CORPUS DOES NOT SETTLE THE NUMBER. The
- * whole 2026 calendar («أنا ما حدّدت العطل بالسنة», third meeting §9) and every special-period
- * window on a pattern length outside 12 h → 9 h and 8 h → 6 h (س7) — the two are independent
- * flags on independent tables and neither substitutes for the other.
+ * BOTH HALVES SHIP «unconfirmed» WHERE THE CORPUS DOES NOT SETTLE THE NUMBER, in each
+ * table's own vocabulary. The 2026 holiday calendar («أنا ما حدّدت العطل بالسنة», third
+ * meeting §9) is expressed as `holiday.confirmed_at IS NULL` — the new model's default, and
+ * the state the calendar is DERIVED as `unconfirmed` from (migration 0610, PD-482) — while
+ * every special-period window on a pattern length outside 12 h → 9 h and 8 h → 6 h carries
+ * `special_period_adjustment.unconfirmed` (س7). The two are independent facts on independent
+ * tables and neither substitutes for the other.
+ *
+ * A confirmed act cannot be seeded: `holiday.confirmed_by` references a real `user_account`,
+ * and `SEED_ACTOR` is not one. That is deliberate — the backfill in 0610 leaves the seeded
+ * calendar unconfirmed for exactly this reason.
  */
 
 // ------------------------------------------------------------------ loadCalendar()
@@ -86,8 +93,10 @@ function expandHolidays(): ExpandedHoliday[] {
 
 async function insertCalendar(): Promise<void> {
   await appPool().query(
-    `INSERT INTO holiday_calendar (id, legal_entity_id, year, unconfirmed, created_by)
-     VALUES ($1, default_legal_entity_id(), $2, true, $3)
+    // No confirmation is seeded: `confirmed_at` defaults NULL, which is what makes the
+    // calendar DERIVE as `unconfirmed` («أنا ما حدّدت العطل بالسنة», third meeting §9).
+    `INSERT INTO holiday_calendar (id, legal_entity_id, year, created_by)
+     VALUES ($1, default_legal_entity_id(), $2, $3)
      ON CONFLICT (id) DO NOTHING`,
     [holidayCalendarId(CALENDAR_YEAR), CALENDAR_YEAR, SEED_ACTOR],
   )
@@ -99,9 +108,11 @@ async function insertHolidayDays(expanded: readonly ExpandedHoliday[]): Promise<
   for (const { days } of expanded) {
     for (const day of days) {
       await pool.query(
+        // `confirmed_at`/`confirmed_by` take their NULL defaults — every day of the
+        // undelivered calendar is unconfirmed, exactly as the calendar row is.
         `INSERT INTO holiday
-           (id, calendar_id, date, name_ar, block_id, length_days, day_index, unconfirmed, created_by)
-         VALUES ($1, $2, $3::date, $4, $5, $6, $7, true, $8)
+           (id, calendar_id, date, name_ar, block_id, length_days, day_index, created_by)
+         VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8)
          ON CONFLICT (id) DO NOTHING`,
         [day.id, calendarId, day.date, day.nameAr, day.blockId, day.lengthDays, day.dayIndex, SEED_ACTOR],
       )
