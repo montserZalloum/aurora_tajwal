@@ -27,6 +27,7 @@ import {
   useUnconfirmHolidays,
 } from '../../api/rostering'
 import type { BillingTreatment, HolidayImpact, HolidayRow } from '../../api/rostering'
+import type { CommercialContractRow } from '../../api/org'
 import type { ApiError } from '../../api/client'
 import { useClients, useCommercialContractsOfClients } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
@@ -69,6 +70,22 @@ const emptyHolidayForm: NewHolidayForm = { date: '', name: '', days: '1' }
  * keys its selection on this value and sends one representative id per block.
  */
 const blockKeyOf = (holiday: HolidayRow): string => holiday.block_id ?? holiday.id
+
+/**
+ * The version of a contract chain live on a date — `[valid_from, valid_to)`, PD-39's
+ * half-open convention. `undefined` when the date is outside every version: the client had
+ * no contract that day and has nothing to recognise on it.
+ */
+function versionOn(versions: readonly CommercialContractRow[], date: string): CommercialContractRow | undefined {
+  return versions.find((v) => v.valid_from <= date && (v.valid_to === null || date < v.valid_to))
+}
+
+/**
+ * The first answer a cell records when the client has no `client_holiday_recognition` row
+ * yet: ticking means «recognised», billed as a holiday — the treatment the operator can
+ * change the moment the select appears. Nothing is written until the tick.
+ */
+const FIRST_ANSWER_TREATMENT: BillingTreatment = 'as_holiday'
 
 /** `error.details` is `Record<string, unknown>` — narrow `paid_period_refs` before reading it. */
 function paidPeriodRefs(error: ApiError): string[] {
@@ -247,6 +264,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const { byId: contractsById } = useCommercialContractsOfClients(clientIds)
   const contracts = useMemo(() => [...contractsById.values()], [contractsById])
   const clientOfContract = (clientId: string) => clients.find((c) => c.id === clientId)
+  // ONE column per contract, not per contract ROW. A-1 never edits a started contract — a
+  // change is a new version row with the same `(client_id, code)`, linked by `supersedes`
+  // (0101) — so a client with a renewal has two rows and would otherwise get two columns.
+  // Recognition is keyed on the ROW (`client_holiday_recognition.commercial_contract_id`),
+  // so each cell resolves to the version live on the HOLIDAY'S date and reads/writes that.
+  const contractChains = useMemo(() => {
+    const byKey = new Map<string, CommercialContractRow[]>()
+    for (const contract of contracts) {
+      const key = `${contract.client_id}|${contract.code}`
+      const held = byKey.get(key)
+      if (held) held.push(contract)
+      else byKey.set(key, [contract])
+    }
+    return [...byKey.entries()].map(([key, versions]) => ({
+      key,
+      versions: versions.toSorted((a, b) => a.valid_from.localeCompare(b.valid_from)),
+    }))
+  }, [contracts])
 
   const createCalendar = useCreateHolidayCalendar()
   const createHoliday = useCreateHoliday()
@@ -264,11 +299,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const totalDays = calendar?.holiday_count ?? 0
 
-  const contractRates = contracts.map((contract) => {
+  const contractRates = contractChains.map(({ versions }) => {
+    const contract = versions.at(-1) ?? versions[0]!
     const client = clientOfContract(contract.client_id)
-    const answered = liveRows.filter((h) =>
-      h.recognitions.some((r) => r.commercial_contract_id === contract.id && r.recognised),
-    ).length
+    const answered = liveRows.filter((h) => {
+      const version = versionOn(versions, h.date)
+      return version !== undefined && h.recognitions.some((r) => r.commercial_contract_id === version.id && r.recognised)
+    }).length
     const pct = liveRows.length ? Math.round((answered / liveRows.length) * 100) : 0
     return { contract, client, answered, pct }
   })
@@ -463,12 +500,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
   }
 
-  function toggleRecognition(holiday: HolidayRow, contractId: string, entry: HolidayRow['recognitions'][number]) {
+  function toggleRecognition(
+    holiday: HolidayRow,
+    contractId: string,
+    entry: HolidayRow['recognitions'][number] | undefined,
+  ) {
     setRecognition.mutate({
       id: holiday.id,
       body: {
         recognitions: [
-          { commercial_contract_id: contractId, recognised: !entry.recognised, billing_treatment: entry.billing_treatment },
+          {
+            commercial_contract_id: contractId,
+            recognised: !(entry?.recognised ?? false),
+            billing_treatment: entry?.billing_treatment ?? FIRST_ANSWER_TREATMENT,
+          },
         ],
       },
     })
@@ -591,54 +636,69 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
       ),
     },
-    ...contracts.map((contract): Col<HolidayRow> => {
-      const client = clientOfContract(contract.client_id)
+    ...contractChains.map(({ key, versions }): Col<HolidayRow> => {
+      const latest = versions.at(-1) ?? versions[0]!
+      const client = clientOfContract(latest.client_id)
       return {
-        key: contract.id,
+        key,
         header: (
           <div className="flex flex-col items-center gap-0.5">
             <span className="font-bold text-slate-700">{client?.name_ar ?? 'عقد تجاري'}</span>
-            <Code>{contract.code}</Code>
+            <Code>{latest.code}</Code>
+            {versions.length > 1 && (
+              <span className="text-[9px] text-slate-400"><Num value={versions.length} kind="int" /> إصدارات</span>
+            )}
           </div>
         ),
         align: 'center',
         render: (h) => {
-          const entry = h.recognitions.find((r) => r.commercial_contract_id === contract.id)
-          if (entry) {
-            return (
-              <div className="flex flex-col items-center gap-1">
-                <input
-                  type="checkbox"
-                  checked={entry.recognised}
-                  onChange={() => toggleRecognition(h, contract.id, entry)}
-                  className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
-                  title={`${client?.name_ar ?? '—'} — ${entry.recognised ? 'معترف' : 'غير معترف'}`}
-                />
-                {/* `billing_treatment` is HOW a recognised holiday is billed; a day the client
-                    does not recognise is an ordinary day for that client and has nothing to
-                    choose. The stored value stays (the column is NOT NULL) and comes back the
-                    moment the box is ticked again. */}
-                {entry.recognised ? (
-                  <select
-                    value={entry.billing_treatment}
-                    aria-label={`المعاملة الفوترية — ${client?.name_ar ?? '—'}`}
-                    onChange={(e) => changeTreatment(h, contract.id, entry, e.target.value as BillingTreatment)}
-                    className="text-[9px] border border-slate-200 rounded px-0.5 py-0.5 bg-white cursor-pointer"
-                  >
-                    {BILLING_TREATMENTS.map((t) => (
-                      <option key={t} value={t}>{TREATMENT_LABELS[t]}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <span className="text-[9px] text-slate-400">غير معترف</span>
+          const version = versionOn(versions, h.date)
+          if (!version) {
+            // The client had no contract on this day — nothing to recognise, nothing to bill.
+            return <span className="text-slate-300" title="خارج مدة العقد">—</span>
+          }
+          const entry = h.recognitions.find((r) => r.commercial_contract_id === version.id)
+          const warned = !entry && warnedPairs.has(`${h.id}|${version.id}`)
+          const recognised = entry?.recognised ?? false
+          return (
+            <div className="flex flex-col items-center gap-1">
+              {/* Every cell inside the contract's dates has a box, answered or not — the
+                  matrix is where the FIRST answer is recorded, not only where an existing
+                  one is flipped. A cell with no row is unticked and says so; ticking it
+                  writes the first row (DD-8's direction, billed as a holiday). */}
+              <input
+                type="checkbox"
+                checked={recognised}
+                onChange={() => toggleRecognition(h, version.id, entry)}
+                className={cn(
+                  'w-3.5 h-3.5 rounded text-blue-600 focus:ring-1 focus:ring-blue-500 cursor-pointer',
+                  entry ? 'border-slate-300' : 'border-amber-400 border-dashed',
                 )}
-              </div>
-            )
-          }
-          if (warnedPairs.has(`${h.id}|${contract.id}`)) {
-            return <Badge tone="amber">غير محدد</Badge>
-          }
-          return <span className="text-slate-300">—</span>
+                aria-label={`${client?.name_ar ?? '—'} — ${fmtDate(h.date)}`}
+                title={`${client?.name_ar ?? '—'} — ${entry ? (recognised ? 'معترف' : 'غير معترف') : 'لم يُجب العميل بعد'}`}
+              />
+              {/* `billing_treatment` is HOW a recognised holiday is billed; a day the client
+                  does not recognise is an ordinary day for that client and has nothing to
+                  choose. The stored value stays (the column is NOT NULL) and comes back the
+                  moment the box is ticked again. */}
+              {entry && recognised && (
+                <select
+                  value={entry.billing_treatment}
+                  aria-label={`المعاملة الفوترية — ${client?.name_ar ?? '—'}`}
+                  onChange={(e) => changeTreatment(h, version.id, entry, e.target.value as BillingTreatment)}
+                  className="text-[9px] border border-slate-200 rounded px-0.5 py-0.5 bg-white cursor-pointer"
+                >
+                  {BILLING_TREATMENTS.map((t) => (
+                    <option key={t} value={t}>{TREATMENT_LABELS[t]}</option>
+                  ))}
+                </select>
+              )}
+              {entry && !recognised && <span className="text-[9px] text-slate-400">غير معترف</span>}
+              {/* The gap is REPORTED where the server reported it (a contract with staff on
+                  this date and no answer), never inferred from an unticked box. */}
+              {warned && <Badge tone="amber">غير محدد</Badge>}
+            </div>
+          )
         },
       }
     }),
@@ -867,6 +927,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="space-y-1 text-[11px] text-slate-500">
                 <div>الأثر الداخلي في الرواتب <b>ملزم</b> لكل عميل بغض النظر عن هذا الجدول؛ هذا العمود هو <b>الفوترة</b> فقط.</div>
                 <div>الخلية «غير محدد» تعني عدم وجود إجابة من العميل — تُحسم افتراضياً حسب <RefTag>DD-8</RefTag> بأن العطلة <b>معترف</b> بها حتى يُقرَّر غير ذلك تجارياً.</div>
+                <div>العقد ذو الإصدارات المتعددة يظهر <b>مرة واحدة</b>؛ كل خانة تتبع الإصدار الساري في تاريخ العطلة، و«—» تعني أن التاريخ خارج مدة العقد.</div>
                 <RowCount n={activeCount} label="عطلة" />
               </div>
             }

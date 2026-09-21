@@ -1634,6 +1634,87 @@ describe('one calendar, two conventions — the matrix is contracts × holidays'
     )
   })
 
+  it('shows a renewed contract ONCE, and each cell follows the version live on the holiday’s date', async () => {
+    // A-1 never edits a started contract: a renewal is a NEW ROW with the same
+    // `(client_id, code)`, linked by `supersedes_commercial_contract_id` (0101). Recognition
+    // is keyed on the ROW, so a client with two versions used to get two columns — and a
+    // cell on the wrong one. Here النور's CNT-2026-052 runs 2026-01-01 → 2026-05-28 as v1
+    // and 2026-05-28 → open as v2, so the six-day Eid block straddles the boundary.
+    const NOOR_ID = '01JCLIENT000000000000NOOR'
+    const NOOR_CODE = 'CNT-2026-052'
+    const NOOR_V1 = '01JCONTRACT00000000NOOR001'
+    const NOOR_V2 = '01JCONTRACT00000000NOOR002'
+    const noor: ClientRow = { ...MAINT, id: NOOR_ID, code: 'CL-52', name_ar: 'شركة النور للصناعات الكيماوية', name_en: 'Al Noor Chemicals' }
+    const v1: CommercialContractRow = { ...MAINT_CONTRACT, id: NOOR_V1, client_id: NOOR_ID, code: NOOR_CODE, valid_from: '2026-02-01', valid_to: '2026-05-28' }
+    const v2: CommercialContractRow = { ...v1, id: NOOR_V2, valid_from: '2026-05-28', valid_to: null, supersedes_commercial_contract_id: NOOR_V1 }
+    serveSeededState()
+    serve('GET', /^\/api\/clients$/, { body: listOf([...CLIENT_ROWS, noor]) })
+    serve('GET', /^\/api\/clients\/([^/]+)\/commercial-contracts$/, (_req, match) => ({
+      body: listOf(match[1] === NOOR_ID ? [v2, v1] : (CONTRACTS_BY_CLIENT[match[1] ?? ''] ?? [])),
+    }))
+    mount()
+    await waitFor(() => rowFor(matrixCard(), EID_BLOCK[0]))
+    await waitFor(() => expect(columnIndex(matrixCard(), NOOR_CODE)).toBeGreaterThan(0))
+
+    // ONE column for the two rows, and the header says there are two versions.
+    const headers = Array.from(matrixCard().querySelectorAll('th')).filter((th) => (th.textContent ?? '').includes(NOOR_CODE))
+    expect(headers, 'a renewed contract is shown once per version row').toHaveLength(1)
+    expect(squash(headers[0]?.textContent)).toMatch(/2 إصدارات/)
+
+    // King's birthday (30 Jan) is before v1 started: no contract that day, nothing to answer.
+    const before = matrixCell(KING_BIRTHDAY_DATE, NOOR_CODE)
+    expect(checkboxIn(before), 'a box is offered for a day the client had no contract').toBeNull()
+    expect(squash(before.textContent)).toBe('—')
+
+    // 25 May is v1's; 28 May is v2's (half-open: v1 ends the day v2 begins). Ticking each
+    // writes against ITS version — the row recognition is keyed on.
+    fireEvent.click(requiredCheckbox(matrixCell(EID_BLOCK[0], NOOR_CODE), 'the cell inside v1 has no box'))
+    let puts = await waitFor(() => {
+      const requests = callsTo('PUT', /\/recognition$/)
+      if (requests.length < 1) throw new Error('ticking the v1 cell sent nothing')
+      return requests
+    })
+    expect((puts[0]?.body?.['recognitions'] as HolidayRow['recognitions'])[0]?.commercial_contract_id).toBe(NOOR_V1)
+
+    fireEvent.click(requiredCheckbox(matrixCell(EID_BLOCK[3], NOOR_CODE), 'the cell inside v2 has no box'))
+    puts = await waitFor(() => {
+      const requests = callsTo('PUT', /\/recognition$/)
+      if (requests.length < 2) throw new Error('ticking the v2 cell sent nothing')
+      return requests
+    })
+    expect((puts[1]?.body?.['recognitions'] as HolidayRow['recognitions'])[0]?.commercial_contract_id).toBe(NOOR_V2)
+  })
+
+  it('records a FIRST answer on a cell that has no row yet — ticking writes recognised, billed as a holiday', async () => {
+    await mountAndWait()
+
+    // The silent contract's cell is «غير محدد» and USED to be dead: the matrix could flip an
+    // existing answer but never record the first one, so a contract with no rows — and a
+    // client with no staff on the date, whose cells were plain «—» — had no way in at all.
+    const silent = matrixCell(EID_BLOCK[0], SILENT_CODE)
+    expect(squash(silent.textContent)).toMatch(/غير محدد/)
+    const box = requiredCheckbox(silent, 'an unanswered cell offers no way to answer')
+    expect(box.checked, 'an unanswered cell is drawn as an answer').toBe(false)
+    expect(silent.querySelector('select'), 'a treatment select before there is anything to bill').toBeNull()
+
+    fireEvent.click(box)
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', /\/recognition$/)
+      if (requests.length === 0) throw new Error('the first answer sent nothing')
+      return requests
+    })
+    const sent = (put?.body?.['recognitions'] ?? []) as HolidayRow['recognitions']
+    expect(sent).toEqual([
+      { commercial_contract_id: SILENT_CONTRACT_ID, recognised: true, billing_treatment: 'as_holiday' },
+    ])
+    // Once the server holds the row the gap is gone: no «غير محدد», the select appears.
+    await waitFor(() => {
+      const cell = matrixCell(EID_BLOCK[0], SILENT_CODE)
+      expect(squash(cell.textContent)).not.toMatch(/غير محدد/)
+      expect(cell.querySelector('select')).not.toBeNull()
+    })
+  })
+
   it('sends the billing treatment as the API enum, never as its Arabic label', async () => {
     await mountAndWait()
 
