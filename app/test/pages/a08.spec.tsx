@@ -7,6 +7,7 @@ import type {
   ClientRow,
   CommercialContractRow,
   HolidayCalendarRow,
+  HolidayImpact,
   HolidayRow,
 } from '@tajwal/contracts'
 import A08Holidays from '../../src/pages/admin/A08Holidays'
@@ -45,10 +46,13 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   turned an open question into an answer, silently, in the direction that happens to be
  *   cheaper to display.
  *
- * And the flag on top of all four: the 2026 calendar ships `unconfirmed` — «أنا ما حدّدت
- * العطل بالسنة» (third meeting §9) — on the CALENDAR and on the DAY. A calendar presented
- * as settled is one nobody will ever ask the customer about, and this one is the input to
- * `pattern_day.day_kind`, to المطلوب, and to every client's invoice.
+ * And the flag on top of all four: CONFIRMATION IS PER BLOCK, BY AN EXPLICIT ACT (A-8
+ * redesign, migration 0610). The 2026 calendar ships unconfirmed — «أنا ما حدّدت العطل
+ * بالسنة» (third meeting §9) — and a BLOCK (the rows sharing a `block_id`, or the single
+ * row whose `block_id` is null) is confirmed or unconfirmed as one unit. The calendar's
+ * status is DERIVED from its active blocks; a calendar presented as settled is one nobody
+ * will ever ask the customer about, and this one is the input to `pattern_day.day_kind`,
+ * to المطلوب, and to every client's invoice.
  *
  * This file automates the A-8 half of gate.md §3 check 10 — *«toggle a client's recognition
  * of one holiday; R-7 for that client's employee on the billing face changes; the payroll
@@ -80,8 +84,9 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *
  *   Every payload is the shape the server really sends. `HolidayRow` and
  *   `HolidayCalendarRow` come from `@tajwal/contracts` rather than being retyped, so
- *   `affected_pattern_count`, `unconfirmed`, `archived_at` and the `recognitions[]` array
- *   are the fields `holiday.service.ts` actually selects. Both holiday endpoints answer in
+ *   `affected_pattern_count`, `confirmed_at`, `confirmation_status`, `block_count`,
+ *   `archived_at` and the `recognitions[]` array are the fields `holiday.service.ts`
+ *   actually selects. Both holiday endpoints answer in
  *   the `{rows, total_row_count, totals}` envelope (CONVENTIONS §4, INV-9) — and
  *   `GET /holidays` carries a FOURTH key, `warnings`, which `HolidayController.list`
  *   declares as `ListResponse<HolidayRow> & { warnings: unknown[] }`. Three phase-2 specs
@@ -108,8 +113,12 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * ## New surface this file NAMES (the prototype has none of it, so these names are part of
  * the specification the wiring lane builds to)
  *
- *   «تقويم غير مؤكد» — the calendar-level `unconfirmed` badge, beside the year control.
- *   «غير مؤكدة» — the per-day `unconfirmed` badge, in the holiday row.
+ *   «تقويم غير مؤكد» / «تقويم مؤكد جزئياً» / «تقويم مؤكد» — the calendar's DERIVED
+ *   `confirmation_status` badge beside the year control, with `<confirmed>/<block>` كتلة.
+ *   «مؤكدة» / «غير مؤكدة» — the per-BLOCK confirmation badge, on every row of the block,
+ *   with the audit line «أكّدها <name> · <date>» under a confirmed one.
+ *   «تأكيد العطلة» / «إلغاء التأكيد» / «تأكيد المحدد» — the three explicit acts: one block,
+ *   the reverse of one block, and every selected block in a single bulk request.
  *   «اليوم ٣ من ٦» rendered with Latin digits (`اليوم 3 من 6`) — `day_index` of
  *   `length_days`, on every row of a block.
  *   «مؤرشفة» — an archived holiday, still listed (INV-10) and no longer counted.
@@ -359,6 +368,10 @@ const FULLY_ANSWERED: HolidayRow['recognitions'] = [
   { commercial_contract_id: SILENT_CONTRACT_ID, recognised: true, billing_treatment: 'as_holiday' },
 ]
 
+const CONFIRMED_AT = '2026-01-02T06:30:00.000Z'
+const CONFIRMED_BY = '01JUSER000000000000STAFF'
+const CONFIRMED_BY_NAME = 'سامر العلي'
+
 const holidayRow = (
   over: Partial<HolidayRow> & { id: string; date: string; name_ar: string },
 ): HolidayRow => ({
@@ -366,7 +379,11 @@ const holidayRow = (
   block_id: null,
   length_days: 1,
   day_index: 1,
-  unconfirmed: false,
+  // Confirmation is a whole-BLOCK fact, identical on every member. The default fixture is
+  // confirmed; the unconfirmed rows (the Eid block, the archived estimate) override it.
+  confirmed_at: CONFIRMED_AT,
+  confirmed_by: CONFIRMED_BY,
+  confirmed_by_display_name: CONFIRMED_BY_NAME,
   // The LIVE count of patterns carrying a `public_holiday` day on this date, recomputed on
   // every read (`calendar-support.ts#affectedPatternCountOn`) — never stored.
   affected_pattern_count: 4,
@@ -381,16 +398,17 @@ const KING_BIRTHDAY = holidayRow({
   id: HOL_KING_ID,
   date: KING_BIRTHDAY_DATE,
   name_ar: KING_BIRTHDAY_NAME,
-  // The one day of 2026 the customer HAS confirmed. Everything else in this calendar is a
-  // guess, and the difference has to be visible per DAY, not only per year.
-  unconfirmed: false,
+  // The one 2026 block the customer HAS confirmed. Everything else in this calendar is a
+  // guess, and the difference has to be visible per BLOCK, not only per year.
 })
 
 const ESTIMATED_FITR = holidayRow({
   id: HOL_FITR_ID,
   date: ESTIMATED_FITR_DATE,
   name_ar: ESTIMATED_FITR_NAME,
-  unconfirmed: true,
+  confirmed_at: null,
+  confirmed_by: null,
+  confirmed_by_display_name: null,
   archived_at: '2026-02-11T08:30:00.000Z',
   affected_pattern_count: 0,
   recognitions: [],
@@ -404,7 +422,10 @@ const EID_BLOCK_ROWS: HolidayRow[] = EID_BLOCK.map((date, index) =>
     block_id: BLOCK_ID,
     length_days: EID_BLOCK.length,
     day_index: index + 1,
-    unconfirmed: true,
+    // The whole block is unconfirmed as ONE unit: every member carries the same null.
+    confirmed_at: null,
+    confirmed_by: null,
+    confirmed_by_display_name: null,
     // PD-66: a holiday converts a WORK day only. The Friday inside the block is a rest day
     // in the eight-hour `M` patterns and stays `rest`, so only the sixteen-hour guard
     // pattern — which works Fridays — carries a `public_holiday` on it.
@@ -440,8 +461,12 @@ const SEEDED_CALENDARS: HolidayCalendarRow[] = [
     legal_entity_id: 'TAJWAL',
     year: YEAR,
     // «أنا ما حدّدت العطل بالسنة» (third meeting §9). `HOLIDAYS_2026` stands in and the seed
-    // tags the whole calendar (spec §6, gate.md §2's `seed-idempotent` row).
-    unconfirmed: true,
+    // tags the whole calendar (spec §6, gate.md §2's `seed-idempotent` row). Two active
+    // blocks — the king's birthday (confirmed) and the six-day Eid run (unconfirmed) — so
+    // the derived status is `partial`.
+    confirmation_status: 'partial',
+    block_count: 2,
+    confirmed_block_count: 1,
     // Seven live rows out of the eight `GET /holidays` returns — the archived one is not one
     // of the year's holidays and the server has already excluded it.
     holiday_count: 7,
@@ -452,7 +477,9 @@ const SEEDED_CALENDARS: HolidayCalendarRow[] = [
     id: CAL_2027_ID,
     legal_entity_id: 'TAJWAL',
     year: CONFIRMED_YEAR,
-    unconfirmed: false,
+    confirmation_status: 'confirmed',
+    block_count: 2,
+    confirmed_block_count: 2,
     holiday_count: 2,
     created_by: 'seed',
     created_at: '2026-08-30T06:00:00.000Z',
@@ -461,7 +488,9 @@ const SEEDED_CALENDARS: HolidayCalendarRow[] = [
     id: CAL_2028_ID,
     legal_entity_id: 'TAJWAL',
     year: EMPTY_YEAR,
-    unconfirmed: true,
+    confirmation_status: 'unconfirmed',
+    block_count: 0,
+    confirmed_block_count: 0,
     holiday_count: 0,
     created_by: 'seed',
     created_at: '2026-09-01T06:00:00.000Z',
@@ -540,6 +569,41 @@ const holidayListOf = (rows: readonly HolidayRow[]) => {
     warnings: warningsFor(rows),
   }
 }
+
+/** A BLOCK: the rows sharing a `block_id`, or the single row whose `block_id` is null. */
+const blockKey = (holiday: HolidayRow) => holiday.block_id ?? holiday.id
+
+/** The block key behind every sent id — the server expands any member id to its whole block. */
+function touchedBlocks(ids: readonly string[]): Set<string> {
+  const touched = new Set<string>()
+  for (const id of ids) {
+    const row = holidays.find((holiday) => holiday.id === id)
+    if (row) touched.add(blockKey(row))
+  }
+  return touched
+}
+
+/** Every member row of every touched block — the `HolidayConfirmationResponse.rows` set. */
+const membersOf = (touched: ReadonlySet<string>) =>
+  holidays.filter((holiday) => touched.has(blockKey(holiday)))
+
+/** The quiet impact: no live pattern, no classification, no payslip. A test overrides it. */
+const NO_IMPACT: HolidayImpact = {
+  block_id: null,
+  holiday_ids: [],
+  dates: [],
+  tier: 'none',
+  affected_pattern_count: 0,
+  affected_contract_count: 0,
+  classified_day_count: 0,
+  unpaid_payslip_count: 0,
+  paid_payslip_count: 0,
+  paid_period_refs: [],
+  locked: false,
+}
+
+/** The impact the dialog should read, with only the fields a case cares about overridden. */
+const impactFixture = (over: Partial<HolidayImpact>): HolidayImpact => ({ ...NO_IMPACT, ...over })
 
 /** The 404 `notFoundOn404` translates a service's "does not exist" into. */
 const notFound = (entity: string, id: string) => ({
@@ -693,7 +757,9 @@ function serveSeededState() {
       id: `01JCALENDAR00000000000${year}`,
       legal_entity_id: 'TAJWAL',
       year,
-      unconfirmed: Boolean(req.body?.['unconfirmed']),
+      confirmation_status: 'unconfirmed',
+      block_count: 0,
+      confirmed_block_count: 0,
       holiday_count: 0,
       created_by: 'staff',
       created_at: new Date().toISOString(),
@@ -737,7 +803,10 @@ function serveSeededState() {
       block_id: (req.body?.['block_id'] as string | null | undefined) ?? null,
       length_days: Number(req.body?.['length_days'] ?? 1),
       day_index: Number(req.body?.['day_index'] ?? 1),
-      unconfirmed: Boolean(req.body?.['unconfirmed']),
+      // A new holiday is created UNCONFIRMED; only an explicit act confirms it.
+      confirmed_at: null,
+      confirmed_by: null,
+      confirmed_by_display_name: null,
       affected_pattern_count: 0,
       recognitions: [],
       created_by: 'staff',
@@ -791,6 +860,51 @@ function serveSeededState() {
         : calendar,
     )
     return { body: archived }
+  })
+
+  // Confirmation is per BLOCK, by an explicit act. Both routes expand any member id to its
+  // whole block, stamp every member in one step and answer `{ rows }` — every member of
+  // every touched block, which is the contract's `HolidayConfirmationResponse`.
+  serve('POST', /^\/api\/holidays\/confirm$/, (req) => {
+    const ids = (req.body?.['holiday_ids'] as string[] | undefined) ?? []
+    const touched = touchedBlocks(ids)
+    holidays = holidays.map((holiday) =>
+      touched.has(blockKey(holiday)) && holiday.archived_at === null
+        ? {
+            ...holiday,
+            confirmed_at: '2026-09-20T09:30:00.000Z',
+            confirmed_by: CONFIRMED_BY,
+            confirmed_by_display_name: CONFIRMED_BY_NAME,
+          }
+        : holiday,
+    )
+    return { body: { rows: membersOf(touched) } }
+  })
+
+  serve('POST', /^\/api\/holidays\/unconfirm$/, (req) => {
+    const ids = (req.body?.['holiday_ids'] as string[] | undefined) ?? []
+    const touched = touchedBlocks(ids)
+    holidays = holidays.map((holiday) =>
+      touched.has(blockKey(holiday))
+        ? { ...holiday, confirmed_at: null, confirmed_by: null, confirmed_by_display_name: null }
+        : holiday,
+    )
+    return { body: { rows: membersOf(touched) } }
+  })
+
+  // `GET /holidays/{id}/impact` is computed live over the whole block of `{id}`. The default
+  // is the quiet tier (`none`, never locked); a test overrides it with `serve(...)`.
+  serve('GET', /^\/api\/holidays\/([^/]+)\/impact$/, (_req, match) => {
+    const row = holidays.find((holiday) => holiday.id === match[1])
+    const members = row ? holidays.filter((holiday) => blockKey(holiday) === blockKey(row)) : []
+    return {
+      body: {
+        ...NO_IMPACT,
+        block_id: row?.block_id ?? null,
+        holiday_ids: members.map((holiday) => holiday.id),
+        dates: members.map((holiday) => holiday.date),
+      } satisfies HolidayImpact,
+    }
   })
 
   // The matrix's columns. There is no bare `GET /commercial-contracts` —
@@ -1014,11 +1128,17 @@ function fieldControl(label: RegExp, root: HTMLElement = document.body): HTMLEle
   return control
 }
 
-/** Walk a confirmation step if the screen offers one, so the tests assert what reaches the
- *  server rather than the shape of the dialogue. */
-function confirmIfAsked() {
-  const [confirm] = screen.queryAllByRole('button', { name: /تأكيد|نعم، / })
-  if (confirm) fireEvent.click(confirm)
+/**
+ * Confirm the open impact dialog's primary act, once its impact has loaded. The dialog keeps
+ * the button DISABLED while the impact is in flight or the block is locked behind paid
+ * payroll, so the click has to wait for `disabled === false` — that is the safety the case
+ * asserts, not a timing convenience.
+ */
+async function confirmImpact(name: RegExp) {
+  const dialog = openDialog()
+  const button = within(dialog).getByRole('button', { name })
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(button)
 }
 
 /** Wait until the year's holidays are on screen — every case starts from there. */
@@ -1031,8 +1151,25 @@ async function mountAndWait(path = A8.path) {
       'A-8 never asked for GET /api/holidays — it is still reading HOLIDAYS_2026',
     ).toBeGreaterThan(0),
   )
+  // TWO reads: the paged list AND the bounded calendar projection the year grid renders from.
+  // The block selection resolves its representative ids against the projection, so a case
+  // that ticks a block has to wait for it too.
+  await waitFor(() => expect(callsTo('GET', /^\/api\/holidays$/).length).toBeGreaterThan(1))
   await waitFor(() => rowFor(listCard(), EID_BLOCK[0]))
 }
+
+/** Mount after mutating the seeded arrays — the stub reads them at fetch time. */
+async function mountAfter(mutate: () => void) {
+  serveSeededState()
+  mutate()
+  mount()
+  await waitFor(() => expect(callsTo('GET', /^\/api\/holidays$/).length).toBeGreaterThan(1))
+  await waitFor(() => rowFor(listCard(), EID_BLOCK[0]))
+}
+
+/** The block-selection checkbox of a list row, located the way a user points at it. */
+const selectCheckbox = (row: HTMLElement, name: string) =>
+  within(row).getByRole('checkbox', { name: `تحديد ${name}` }) as HTMLInputElement
 
 // ── the calendar (GET /holiday-calendars, GET /holidays?year=) ───────────────
 
@@ -1158,25 +1295,32 @@ describe('the calendar is a year on the server, not a module-level array', () =>
     ).toHaveLength(7)
   })
 
-  it('shows the calendar’s unconfirmed flag, and a confirmed year carries none', async () => {
+  it('derives the calendar’s confirmation badge from its active blocks', async () => {
     await mountAndWait()
 
-    // «أنا ما حدّدت العطل بالسنة» (third meeting §9). The 2026 calendar is seeded
-    // `unconfirmed` end to end and every number downstream of it — `day_kind`, المطلوب, the
-    // client's invoice — is provisional because of it. A calendar presented as settled is
-    // one nobody will ever ask the customer about.
-    expect(pageText(), 'the year is provisional and the screen does not say so').toMatch(
-      /تقويم غير مؤكد/,
+    // «أنا ما حدّدت العطل بالسنة» (third meeting §9). 2026 has two active blocks — the king's
+    // birthday (confirmed) and the six-day Eid run (unconfirmed) — so the DERIVED status is
+    // `partial`, never stored. A calendar presented as settled is one nobody will ever ask
+    // the customer about, and every number downstream of it is provisional.
+    expect(pageText(), 'a partly-confirmed year is not being shown as such').toMatch(
+      /تقويم مؤكد جزئياً/,
     )
+    expect(pageText(), 'the block counts beside the badge are missing').toMatch(/1\/2 كتلة/)
 
-    // The control: 2027 IS confirmed, and the same screen must say nothing. A badge painted
-    // unconditionally would pass the assertion above and teach the operator to ignore it.
+    // The control: 2027 IS fully confirmed, and the same screen must NOT say partial. A badge
+    // painted unconditionally would pass the assertion above and teach the operator to
+    // ignore it.
     fireEvent.change(yearSelect(), { target: { value: String(CONFIRMED_YEAR) } })
     await waitFor(() => expect(rowFor(listCard(), '2027-01-01')).toBeTruthy())
+    expect(pageText()).toMatch(/تقويم مؤكد/)
     expect(
-      screen.queryAllByText(/تقويم غير مؤكد/),
-      'a confirmed calendar is being shown as unconfirmed',
+      screen.queryAllByText(/تقويم مؤكد جزئياً/),
+      'a fully confirmed calendar is being shown as partly confirmed',
     ).toHaveLength(0)
+
+    // And an empty year is unconfirmed rather than confirmed-by-vacuity.
+    fireEvent.change(yearSelect(), { target: { value: String(EMPTY_YEAR) } })
+    await waitFor(() => expect(pageText()).toMatch(/تقويم غير مؤكد/))
   })
 })
 
@@ -1271,22 +1415,25 @@ describe('a block is six rows, not one row with a length', () => {
     ).toBe('1')
   })
 
-  it('flags the unconfirmed DAYS, and only those', async () => {
+  it('flags the unconfirmed BLOCKS, and only those', async () => {
     await mountAndWait()
 
-    // The flag lives on the DAY as well as on the year (`holiday.unconfirmed`, migration
-    // 0200) because that is how the calendar gets settled: the customer answers one date at
-    // a time. The king's birthday is the one 2026 date that has been confirmed; the six
-    // visible block days have not. The archived estimate is hidden by the default projection.
-    const flagged = dataRows(listCard()).filter((row) => /غير مؤكد/.test(row.textContent ?? ''))
+    // The flag lives on the BLOCK (migration 0610): every member of the six-day Eid run
+    // carries the same `confirmed_at` (null here), and the king's birthday is the one 2026
+    // block the customer has confirmed. A per-ROW flag that could differ inside a block
+    // would let a six-day holiday be half-confirmed, which the contract forbids. The
+    // archived estimate is hidden by the default active projection.
+    const flagged = dataRows(listCard()).filter((row) => /غير مؤكدة/.test(row.textContent ?? ''))
     expect(
       flagged,
-      'the per-day unconfirmed flag is not coming from the row — six visible days carry it',
+      'the unconfirmed flag is not coming from the block — six visible days carry it',
     ).toHaveLength(6)
-    expect(
-      squash(rowFor(listCard(), KING_BIRTHDAY_DATE).textContent),
-      'the one confirmed day of 2026 is being shown as unconfirmed',
-    ).not.toMatch(/غير مؤكد/)
+
+    const king = squash(rowFor(listCard(), KING_BIRTHDAY_DATE).textContent)
+    expect(king, 'the one confirmed block of 2026 is being shown as unconfirmed').not.toMatch(
+      /غير مؤكدة/,
+    )
+    expect(king, 'the confirmed row does not say who confirmed it and when').toMatch(/أكّدها/)
   })
 })
 
@@ -1591,7 +1738,9 @@ describe('a holiday is archived, never deleted', () => {
         'PD-86 gives A-8 the only route out of a holiday entered in error',
       ),
     )
-    confirmIfAsked()
+    // Archival now passes through the impact warning (a paid month is locked); the primary
+    // act is the dialog's «أرشفة», disabled until the impact has loaded.
+    await confirmImpact(/أرشفة/)
 
     const [archive] = await waitFor(() => {
       const posts = callsTo('POST', /\/archive$/)
@@ -1691,11 +1840,16 @@ describe('what the customer finally answers is entered as rows', () => {
     // its `<input>` holds is answered with a 422 that names a field the user filled in
     // correctly.
     expect(post?.body?.['year'], 'the year was posted as a string, not an integer').toBe(NEW_YEAR)
+    // The calendar has no confirmation flag of its own: its status is DERIVED from its
+    // blocks, so the create body is `{ year }` and nothing else.
     expect(
-      typeof post?.body?.['unconfirmed'],
-      'the create payload cannot say the year is unconfirmed — and every calendar this ' +
-        'customer has given us so far is',
-    ).toBe('boolean')
+      Object.keys(post?.body ?? {}),
+      'the new-calendar payload carries a flag the contract no longer has',
+    ).toEqual(['year'])
+    expect(
+      (form.querySelectorAll('input[type="checkbox"]')).length,
+      'the new-calendar dialog still offers a confirmation checkbox',
+    ).toBe(0)
     expect(idempotencyKeyOf(post!)).toBeTruthy()
 
     // The calendar list is the source of truth for which years exist, so the mutation
@@ -1706,5 +1860,283 @@ describe('what the customer finally answers is entered as rows', () => {
         'the new year never appeared in the year control — the calendars were not re-read',
       ).toContain(String(NEW_YEAR)),
     )
+  })
+})
+
+// ── confirmation is per block, by explicit act (A-8 redesign, migration 0610) ─
+//
+// A BLOCK — the rows sharing a `block_id`, or the single row whose `block_id` is null — is
+// confirmed or unconfirmed as ONE unit by an explicit act. The calendar's status is DERIVED
+// from its active blocks; nothing here is a per-row toggle, and nothing confirms implicitly.
+// The screen sends one representative id per block and lets the server expand it. Every case
+// below asserts the exact request (method, path, body) through the fetch stub and the state
+// the stub's reply re-renders — because the failure mode this guards is a screen that looks
+// confirmed while the server still holds the old value.
+
+describe('confirmation is per block, by explicit act', () => {
+  it('confirms one unconfirmed single day with an explicit POST /holidays/confirm', async () => {
+    await mountAfter(() => {
+      // A single-day block (`block_id` null) nobody has confirmed yet.
+      holidays = holidays.map((holiday) =>
+        holiday.id === HOL_KING_ID
+          ? { ...holiday, confirmed_at: null, confirmed_by: null, confirmed_by_display_name: null }
+          : holiday,
+      )
+    })
+
+    const row = rowFor(listCard(), KING_BIRTHDAY_DATE)
+    expect(squash(row.textContent), 'the day was not unconfirmed to begin with').toMatch(/غير مؤكدة/)
+
+    fireEvent.click(rowAction(row, /تأكيد العطلة/, 'confirmation is one block at a time'))
+
+    const [post] = await waitFor(() => {
+      const requests = callsTo('POST', /^\/api\/holidays\/confirm$/)
+      if (requests.length === 0) throw new Error('the confirm control sent nothing')
+      return requests
+    })
+    // The body names the row the operator acted on; the server expands it to its whole block.
+    expect(post?.body).toEqual({ holiday_ids: [HOL_KING_ID] })
+    expect(idempotencyKeyOf(post!), 'confirmation went out without an Idempotency-Key').toBeTruthy()
+
+    // The list is re-read and shows the server's new state, audit line included.
+    await waitFor(() =>
+      expect(
+        squash(rowFor(listCard(), KING_BIRTHDAY_DATE).textContent),
+        'the confirmed row still shows as unconfirmed',
+      ).not.toMatch(/غير مؤكدة/),
+    )
+    expect(squash(rowFor(listCard(), KING_BIRTHDAY_DATE).textContent)).toContain(CONFIRMED_BY_NAME)
+  })
+
+  it('confirms two selected blocks in ONE request, one id per block', async () => {
+    await mountAndWait()
+
+    fireEvent.click(selectCheckbox(rowFor(listCard(), EID_BLOCK[2]), BLOCK_NAME))
+    fireEvent.click(selectCheckbox(rowFor(listCard(), KING_BIRTHDAY_DATE), KING_BIRTHDAY_NAME))
+
+    const confirmButton = screen.getByRole('button', { name: /تأكيد المحدد/ })
+    expect(squash(confirmButton.textContent), 'the selected count is not shown').toContain('(2)')
+    fireEvent.click(confirmButton)
+
+    const [post] = await waitFor(() => {
+      const requests = callsTo('POST', /^\/api\/holidays\/confirm$/)
+      if (requests.length === 0) throw new Error('«تأكيد المحدد» sent nothing')
+      return requests
+    })
+    // ONE request and exactly two ids — one representative per block, and the FIRST active
+    // day of the block (day 3 of six ticks the block; the server expands the same day 1 id).
+    expect(callsTo('POST', /^\/api\/holidays\/confirm$/)).toHaveLength(1)
+    expect(post?.body).toEqual({ holiday_ids: [HOL_KING_ID, holidayIdOf(EID_BLOCK[0])] })
+
+    // A successful bulk act clears the selection.
+    await waitFor(() =>
+      expect(
+        squash(screen.getByRole('button', { name: /تأكيد المحدد/ }).textContent),
+        'the selection survived the bulk act',
+      ).toContain('(0)'),
+    )
+  })
+
+  it('renders the calendar confirmation status and creates with { year } only', async () => {
+    await mountAfter(() => {
+      calendars = calendars.map((calendar) =>
+        calendar.id === CAL_2026_ID
+          ? { ...calendar, confirmation_status: 'partial', block_count: 3, confirmed_block_count: 1 }
+          : calendar,
+      )
+    })
+
+    // `partial` is DERIVED from the active blocks — 1 of 3 confirmed — and the counts ride
+    // beside the badge, not in the checked state of any control.
+    expect(pageText()).toMatch(/تقويم مؤكد جزئياً/)
+    expect(pageText()).toMatch(/1\/3 كتلة/)
+
+    fireEvent.change(yearSelect(), { target: { value: String(CONFIRMED_YEAR) } })
+    await waitFor(() => expect(pageText()).toMatch(/تقويم مؤكد/))
+    expect(screen.queryAllByText(/تقويم مؤكد جزئياً/)).toHaveLength(0)
+
+    fireEvent.change(yearSelect(), { target: { value: String(EMPTY_YEAR) } })
+    await waitFor(() => expect(pageText()).toMatch(/تقويم غير مؤكد/))
+
+    fireEvent.click(actionButton(/تقويم سنة جديدة/, 'spec §5 gives A-8 a calendar per year'))
+    const form = openDialog()
+    expect(
+      form.querySelectorAll('input[type="checkbox"]').length,
+      'the new-calendar dialog still offers a confirmation checkbox',
+    ).toBe(0)
+    fireEvent.change(fieldControl(/السنة/, form), { target: { value: String(NEW_YEAR) } })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+    const [post] = await waitFor(() => {
+      const requests = callsTo('POST', /^\/api\/holiday-calendars$/)
+      if (requests.length === 0) throw new Error('the new-calendar form sent nothing')
+      return requests
+    })
+    expect(post?.body).toEqual({ year: NEW_YEAR })
+  })
+
+  it('warns with the block impact before unconfirming, then unconfirms', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/holidays\/([^/]+)\/impact$/, {
+      body: impactFixture({
+        tier: 'rosters',
+        affected_pattern_count: 5,
+        affected_contract_count: 3,
+      }),
+    })
+    mount()
+    await waitFor(() => rowFor(listCard(), KING_BIRTHDAY_DATE))
+
+    fireEvent.click(
+      rowAction(rowFor(listCard(), KING_BIRTHDAY_DATE), /إلغاء التأكيد/, 'the reverse act warns first'),
+    )
+    const dialog = openDialog()
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /^\/api\/holidays\/[^/]+\/impact$/).length,
+        'the impact dialog never asked the server what the block affects',
+      ).toBeGreaterThan(0),
+    )
+    await waitFor(() => expect(squash(dialog.textContent)).toMatch(/حوّلت أيام أنماط/))
+    expect(squash(dialog.textContent)).toMatch(/تنبيه أثر/)
+    expect(squash(dialog.textContent)).toMatch(/5 نمط، 3 عقد/)
+    // `rosters` is warned about in amber, never locked.
+    expect(
+      dialog.querySelector('.bg-amber-50'),
+      'the rosters impact is not shown in an amber callout',
+    ).toBeTruthy()
+
+    const primary = within(dialog).getByRole('button', { name: /إلغاء التأكيد/ })
+    expect((primary as HTMLButtonElement).disabled, 'the warned act is offered without a click').toBe(
+      false,
+    )
+    fireEvent.click(primary)
+
+    const [post] = await waitFor(() => {
+      const requests = callsTo('POST', /^\/api\/holidays\/unconfirm$/)
+      if (requests.length === 0) throw new Error('the unconfirm act sent nothing')
+      return requests
+    })
+    expect(post?.body).toEqual({ holiday_ids: [HOL_KING_ID] })
+    await waitFor(() =>
+      expect(squash(rowFor(listCard(), KING_BIRTHDAY_DATE).textContent)).toMatch(/غير مؤكدة/),
+    )
+  })
+
+  it('locks a block behind paid payroll and refuses to unconfirm it', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/holidays\/([^/]+)\/impact$/, {
+      body: impactFixture({
+        tier: 'payroll_paid',
+        locked: true,
+        paid_payslip_count: 12,
+        paid_period_refs: ['2026-05'],
+      }),
+    })
+    mount()
+    await waitFor(() => rowFor(listCard(), KING_BIRTHDAY_DATE))
+
+    fireEvent.click(
+      rowAction(rowFor(listCard(), KING_BIRTHDAY_DATE), /إلغاء التأكيد/, 'the reverse act warns first'),
+    )
+    const dialog = openDialog()
+    await waitFor(() => expect(squash(dialog.textContent)).toMatch(/مقفلة برواتب مدفوعة/))
+    expect(squash(dialog.textContent)).toMatch(/بعد الدفع المسار هو الفروقات/)
+    expect(
+      dialog.querySelector('.bg-red-50'),
+      'the lock is not shown in a red callout',
+    ).toBeTruthy()
+
+    const primary = within(dialog).getByRole('button', { name: /إلغاء التأكيد/ })
+    expect((primary as HTMLButtonElement).disabled, 'an act is offered on a paid block').toBe(true)
+    // Nothing was sent: the disabled button is the whole refusal.
+    expect(callsTo('POST', /^\/api\/holidays\/unconfirm$/), 'a locked block was unconfirmed').toHaveLength(0)
+  })
+
+  it('shows the server’s 409 HolidayInPaidPayroll and the months it names', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/holidays\/([^/]+)\/impact$/, { body: impactFixture({ tier: 'none' }) })
+    serve('POST', /^\/api\/holidays\/unconfirm$/, {
+      status: 409,
+      body: {
+        code: 'HolidayInPaidPayroll',
+        message_ar: 'العطلة داخلة في رواتب مدفوعة',
+        message_en: 'the block is locked behind paid payroll',
+        details: { paid_period_refs: ['2026-05'] },
+        trace_id: '01JTRACE00000000000000409',
+      },
+    })
+    mount()
+    await waitFor(() => rowFor(listCard(), KING_BIRTHDAY_DATE))
+
+    fireEvent.click(
+      rowAction(rowFor(listCard(), KING_BIRTHDAY_DATE), /إلغاء التأكيد/, 'the reverse act warns first'),
+    )
+    await confirmImpact(/إلغاء التأكيد/)
+
+    await waitFor(() =>
+      expect(
+        pageText(),
+        'the server refused the unconfirm and the user was not told why',
+      ).toMatch(/العطلة داخلة في رواتب مدفوعة/),
+    )
+    expect(pageText(), 'the refusal does not name the paid month').toMatch(/2026-05/)
+  })
+
+  it('treats a six-day block as one unit, whichever day is acted on', async () => {
+    await mountAndWait()
+
+    // Ticking day 3 ticks the whole block: six checkboxes, one block key.
+    fireEvent.click(selectCheckbox(rowFor(listCard(), EID_BLOCK[2]), BLOCK_NAME))
+    for (const date of EID_BLOCK) {
+      expect(
+        selectCheckbox(rowFor(listCard(), date), BLOCK_NAME).checked,
+        `${date} is not ticked along with its block`,
+      ).toBe(true)
+    }
+
+    // Acting on day 6 sends DAY 6's id; the server expands it and the reply confirms all six.
+    fireEvent.click(
+      rowAction(
+        rowFor(listCard(), EID_BLOCK[5]),
+        /تأكيد العطلة/,
+        'the block is the unit of confirmation',
+      ),
+    )
+    const [post] = await waitFor(() => {
+      const requests = callsTo('POST', /^\/api\/holidays\/confirm$/)
+      if (requests.length === 0) throw new Error('the block did not confirm')
+      return requests
+    })
+    expect(post?.body).toEqual({ holiday_ids: [holidayIdOf(EID_BLOCK[5])] })
+    for (const date of EID_BLOCK) {
+      await waitFor(() =>
+        expect(
+          squash(rowFor(listCard(), date).textContent),
+          `${date} did not follow its block into confirmation`,
+        ).not.toMatch(/غير مؤكدة/),
+      )
+    }
+  })
+
+  it('shows who confirmed the block and when, falling back to the account id', async () => {
+    await mountAfter(() => {
+      holidays = holidays.map((holiday) =>
+        holiday.block_id === BLOCK_ID
+          ? {
+              ...holiday,
+              confirmed_at: '2026-05-31T07:00:00.000Z',
+              confirmed_by: '01JUSER0000000000000042',
+              confirmed_by_display_name: null,
+            }
+          : holiday,
+      )
+    })
+
+    // The display name when the read carries one …
+    expect(squash(rowFor(listCard(), KING_BIRTHDAY_DATE).textContent)).toContain(CONFIRMED_BY_NAME)
+    // … the account id when it does not.
+    const blockRow = squash(rowFor(listCard(), EID_BLOCK[0]).textContent)
+    expect(blockRow).toContain('01JUSER0000000000000042')
+    expect(blockRow).toContain(displayed('2026-05-31'))
   })
 })
