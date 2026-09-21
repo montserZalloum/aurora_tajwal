@@ -530,7 +530,7 @@ function serveSeededState() {
   serve('GET', /^\/api\/clients\/[^/]+\/commercial-contracts(\?|$)/, { body: listOf([]) })
   serve('GET', /^\/api\/price-lists(\?|$)/, { body: listOf([]) })
   serve('GET', /^\/api\/clients\/CL-01\/commercial-contracts(\?|$)/, { body: listOf(CEM_CONTRACTS_ON_FILE) })
-  serve('GET', new RegExp(`^/api/price-lists\\?contract=${CEM_CONTRACT}$`), { body: listOf(CEM_PRICE_LISTS_ON_FILE) })
+  serve('GET', new RegExp(`^/api/price-lists\\?contract=${CEM_CONTRACT}(&|$)`), { body: listOf(CEM_PRICE_LISTS_ON_FILE) })
 }
 
 function mount() {

@@ -297,6 +297,22 @@ const listOf = <T,>(rows: T[], totalRowCount = rows.length, totals: Record<strin
   totals,
 })
 
+/** The totals `WorkPackageController.list` would compute over exactly these rows — for the
+ *  stateful stubs, whose row set changes mid-test. */
+function totalsOf(rows: WorkPackageRow[]) {
+  const byClient: Record<string, { count: number; budget_total: string; consumed_total: string }> = {}
+  let budget = 0
+  for (const row of rows) {
+    const amount = Number(row.budget ?? 0)
+    budget += amount
+    const entry = byClient[row.client_id] ?? { count: 0, budget_total: '0.0000', consumed_total: '0.0000' }
+    entry.count += 1
+    entry.budget_total = (Number(entry.budget_total) + amount).toFixed(4)
+    byClient[row.client_id] = entry
+  }
+  return { budget_total: budget.toFixed(4), consumed_total: '0.0000', remaining_total: budget.toFixed(4), by_client: byClient }
+}
+
 /** `permission.guard.ts`'s refusal, envelope and Arabic message verbatim. */
 const PERMISSION_DENIED = {
   code: 'PermissionDenied',
@@ -1187,7 +1203,10 @@ describe('creating a package', () => {
   function serveCreateStateful() {
     serveSeededState()
     let extra: WorkPackageRow[] = []
-    serve('GET', /^\/api\/work-packages(\?|$)/, () => ({ body: listOf([...extra, ...PACKAGES]) }))
+    serve('GET', /^\/api\/work-packages(\?|$)/, () => {
+      const rows = [...extra, ...PACKAGES]
+      return { body: listOf(rows, rows.length, totalsOf(rows)) }
+    })
     serve('POST', /^\/api\/work-packages$/, (_match, init) => {
       const row = { ...newPackageRow, ...bodyOf(init), id: NEW_WP } as WorkPackageRow
       extra = [row]

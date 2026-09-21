@@ -143,7 +143,7 @@ beforeEach(() => {
     )
   })
   vi.stubGlobal('fetch', fetchMock)
-  serve('GET', /^\/api\/roles$/, {
+  serve('GET', /^\/api\/roles(\?|$)/, {
     body: { rows: [{ id: ROLE_ESC_ID, code: ROLE_ESC_CODE, name_ar: ROLE_ESC_NAME }], total_row_count: 1, totals: {} },
   })
 })

@@ -988,6 +988,7 @@ describe('T-5 import list pagination (§8)', () => {
       callsTo('GET', /^\/api\/imports(?:\?|$)/).some((call) => new URL(call.url, 'http://localhost').search === '?page=2&limit=50'),
       'the import pager did not request page=2',
     ).toBe(true)
-    await waitFor(() => expect(document.body.textContent ?? '').toContain('IMPORT-PAGE-51'))
+    // The batch is named by its source file (the names programme keeps batch ids off the table).
+    await waitFor(() => expect(document.body.textContent ?? '').toContain('page-51.xlsx'))
   })
 })
