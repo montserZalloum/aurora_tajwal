@@ -2510,7 +2510,93 @@ network latency measures the machine: the same tree measured 17.8 s and 32 s on 
 the statement log, not the stopwatch, said why. **Measure the shape, not the clock**, and
 **walk the screen, not the route.**
 
-## Where the next session resumes (phase 7 — billing)
+## Where the next session resumes (phase 7 — WAVE 1: T05 · T06 · T07 · T08)
+
+> **Phase 7 wave 0 is CLOSED (22 Sep 2026, `fff4d99` on main).** Schema 0701–0710, the billing seam
+> (contracts, `api/src/money/billing/index.ts` interfaces, one `*.factories.ts` per task whose `createX()`
+> throws `owedBy(…, 'P7-Tnn')`, and `amounts.ts` — the ONE file with billing's three `truncate()` calls),
+> the K1–K6 fixtures (AMCO's 31 signed daily sheets transcribed with IN/OUT/JOB), and 133 failing tests.
+> The closing run from an EMPTY database: lint/lint:money/typecheck clean, contracts 301, api 6,692 passed +
+> 106 failed, app 1,516 passed + 19 failed — every failure a new phase-7 test red for its owing task
+> (T05 9 · T06 14 · T07 41 · T08 4 · T09 7 · T10 2 · T11 11 · T12 5 · T17 7 · phase-4 source halt 6 ·
+> b01…b07 19), zero regressions.
+>
+> **Read first:** the phase folder; `DECISIONS.md` PD-483…PD-497 (phase 7's binding rulings — they
+> OVERRIDE spec.md where they differ); the full rulings with their evidence in
+> `~/projects/corex-customers/tajwal-p7-work/P7-RULINGS.md` (R-1…R-22 + «Amendments»; quote them verbatim
+> into briefs). Briefs and lane reports of wave 0: `tajwal-p7-work/briefs/`, `tajwal-p7-work/lanes/` —
+> reuse the skeletons (`t04-common.md` is the rule set for test lanes; `laneA1-schema.md` for code lanes).
+>
+> **Model policy (the owner's, 22 Sep):** implementation and exploration → OpenCode
+> `opencode-go/deepseek-v4.1-flash --variant high`; on its rate limit → `opencode-go/kimi-k3 --variant high`;
+> then Codex `gpt-5.6-luna` effort max. The orchestrator (Opus) rules, reviews every diff (money code line by
+> line), and commits; up to 3 Opus review subagents when needed. What worked in wave 0: an adversarial Opus
+> pass over the rulings BEFORE briefing (6 of 14 were wrong) and a second Opus pass over each money diff
+> (26 defects in all-green DDL).
+>
+> **Mechanics:** one worktree per lane under `tajwal-p7-work/` (`git worktree add … -b issues/p7-<lane>
+> issues/p7-billing`, copy the root `.env`, `pnpm install --prefer-offline --frozen-lockfile`, `pnpm exec tsc -b`);
+> one DB per lane `CREATE DATABASE tajwal_test_p7<lane> TEMPLATE tajwal_test_p7w0` (migrated through 0710);
+> relay `nohup node ~/.codex/skills/opencode-delegate/scripts/relay.mjs --brief … --cd <wt> --model … --variant
+> high --timeout 3h --out-dir tajwal-p7-work/lanes/<lane> … & disown`, 15 s between launches; deltas by
+> `--session <id>` from `result.json`; watch `result.json` with a Monitor. **Never trust a lane's "typecheck: no
+> errors"** — `rtk` masks tsc output and vitest never typechecks: run
+> `NO_COLOR=1 pnpm -C api exec tsc -p tsconfig.json --noEmit --pretty false | grep "error TS"` yourself.
+> Classify a full run with `vitest run --reporter=json --outputFile=…` + `tajwal-p7-work/runs/classify.py`
+> (its right-reason regex misses «T13/T14/T15 owes» in the app specs — read those by eye). A lane's
+> `pgrep vitest` wait loop matches its own shell; tell lanes to use `ps -axo pid,command | grep "[v]itest.mjs run"`.
+> Integration branch: `issues/p7-billing` (worktree `tajwal-p7-work/wt-p7`); merge reviewed lane branches into
+> it, run the full gate there from an empty DB, then fast-forward main (check overlap with the live tree's
+> dirty files first — another session edits main's checkout).
+>
+> **Wave 1 — four lanes, each makes its owedBy tests green (grep the red table by task id):**
+> - **T05 pricing** (`pricing.factories.ts` → `money/billing/pricing/*`): the §2.2 chain (person → contract
+>   billing_rate × `billing_class_multipliers` — no key = step 2 does not apply → department override →
+>   price list in force on the day → none); `rate_source` recorded; a missing rate = a HELD line with NULL
+>   rate/exact/amount, `rate_source = 'none'`, and a `billing_no_rate` queue item (PD-495) — never 0.0000;
+>   R-2's held twin for unauthorised OT. Specs: rate-precedence, no-rate-fails-loudly, K3's rate part, K2's
+>   system-rate case.
+> - **T06 sources + writer** (`classification.factories.ts`, `operations/classification/sources/*`): register
+>   `checkout_threshold` (R-18/PD-487: holiday weekdays → all holiday; else basic = min(actual, regular_hours),
+>   OT = the rest) and `calendar`; retire the phase-4 pin `gates/p4/continuity-guard-all-sources.spec.ts:81`
+>   with a note; the writer MAPS the persisted `day_classification` (PD-483) with R-3's classes (PD-485); the
+>   signed-sheet parser («6:30» → 6.5 h, «6.3» refused by name); `CheckoutBandCrossCheck`; the completeness
+>   pairing (checkout_threshold ⇔ billing_ot by_checkout_time, `regular_hours` required). Specs: K4 (the
+>   51 × 31 × 3 AMCO grid — the big one), source-continuity-property, checkout-hhmm-parsing. NOTE: registering
+>   the sources changes PAYROLL for a contract that resolves them (PD-483) — the documented design.
+> - **T07 invoices + templates + non-labor** (`invoices.factories.ts`, routes `/invoices*`,
+>   `/invoice-templates*`, `/non-labor-*`; map SQLSTATE P7001 → `InvoiceImmutable` 409): preview applies
+>   nothing; draft/regenerate (void + re-insert invoice_lines); issue in ONE transaction (number from
+>   `document_number_sequence`, stamp the lines BEFORE `status = issued`, tax and grand_total through
+>   `amounts.ts`, `issued_snapshot`); an invoice row aggregates lines of ONE unit_rate; K4's
+>   `billing_invoice_basis` preview; K6's non-billable exclusion; cancel; supersede. Largest lane (41 reds):
+>   consider splitting non-labor + templates into a second lane.
+>   **OPEN — the owner decides before T07 is briefed:** supersede must ISSUE a full credit note and open a
+>   replacement draft in one transaction (spec §2.6; `supersede-one-transaction.spec.ts:77` expects the credit
+>   note `issued`), but 0704's `credit_note` CHECKs require `approved_by` (≠ `prepared_by`) on an issued note.
+>   (a) [recommended] supersede is requested by one user and APPROVED by a second, and the approval executes
+>   the one transaction (credit note issued with prepared_by = requester, approved_by = approver); or
+>   (b) the supersede's credit note is exempt from the second approver because the supersede itself is the
+>   sensitive reasoned act (a CHECK exception keyed on the supersede link). Pick one, record it as a PD, then brief.
+> - **T08 quotations** (`quotations.factories.ts`, routes `/quotations*`): draft → sent → accepted | rejected |
+>   expired | superseded; only drafts editable (409); accept needs `accepted_evidence_key` (422) and runs
+>   preview → confirm → write: title/grade AND person `price_list_item` rows (`person_id`, PD-494) into a new
+>   dated price-list version (or a draft contract for a new client), never touching `employment_contract.billing_rate`.
+> - Then wave 2 (T09 run — adds `0711_billing_run.sql`, R-15; T10 corrections/credit notes; T11
+>   profitability/coverage; T12 reconciliation), wave 3 (screens T13–T16 — B-5 rename, B-7 page, A-1's
+>   editable billing terms and template picker per PD-492 — and T17 seeds), then the gate T18.
+>
+> **Walk the gate in a browser from wave 1** (the phase-6 lesson: the suite was green while records never
+> entered a chain). The old Playwright kit lived in a retired scratchpad — rebuild it per the
+> `browser-walk-mechanics` memory note.
+>
+> **Add to gate.md §6 (client review) when T18 writes client-review.md:** PD-483's payroll consequence;
+> PD-487 (AMCO OT = hours beyond 8; the bands as cross-check); PD-485's rest-day → OT-Holiday; PD-496's
+> coverage definition; PD-492's A-1 as the writer of the commercial terms. gate.md's K1–K3 wording is
+> corrected by the data (K1's «pasted» rates are implied AM÷AH quotients; K2's salaries are stored nowhere;
+> K3's AG/AH are pasted constants) — see `fixtures.spec.ts` and the K-spec headers.
+
+## Where the previous sessions resumed (kept as history — phase 7 opening)
 
 > **Phase 6 is DONE (19 Sep 2026, `e8a09b2`, gate GREEN — `docs/handoffs/2026-09-19-p6-gate.md`).**
 > Start phase 7 from `docs/phases/phase-7-billing/` (README → spec → tasks → gate) under ORCHESTRATION §6:
