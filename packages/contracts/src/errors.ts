@@ -480,6 +480,53 @@ export const DOMAIN_ERROR_CODES = {
    * calendar the money was computed from. Confirming is never refused by this code.
    */
   HolidayInPaidPayroll: 'HolidayInPaidPayroll',
+
+  // ---------------------------------------------------------------- phase 7
+  //
+  // Billing's refusals and holds (spec §2.2, §2.6, §2.7, §4). `AmbiguousRuleResolution`
+  // above is REUSED for the rate resolver's tie — it is the same engine, the same halt.
+  // `NoBillingRate` is the §2.2 step-5 outcome: the line is HELD, never priced at zero;
+  // it is a route refusal only when a caller asks to price a line that has no rate.
+
+  /**
+   * §2.2 precedence steps 1–4 resolved nothing for (contract, title, class, date). 409.
+   * The line is HELD with `hold_reason = 'no_rate'` and a `billing_no_rate` queue item —
+   * never a `0.0000` (PRD §5.8, «silent-zero must be impossible»).
+   */
+  NoBillingRate: 'NoBillingRate',
+  /**
+   * A write against an issued/credited/superseded invoice, or its lines. 409. The API
+   * maps SQLSTATE `P7001` (the INV-19 triggers) to this code; corrections are NEW rows
+   * (§2.7), never edits of the original.
+   */
+  InvoiceImmutable: 'InvoiceImmutable',
+  /**
+   * A credit-note approval by the preparer. 422. `credit_note_second_approver`
+   * (`approved_by <> prepared_by`, 0704) is the schema half; this is the refusal a form
+   * binds to the approver field (§6.6 B-6).
+   */
+  SecondApproverRequired: 'SecondApproverRequired',
+  /**
+   * `POST /invoices/{id}/issue` when the contract's approval chain has a client station
+   * that has not passed and the caller lacks `billing.invoice.issue_without_client_approval`
+   * (FR-WFL-4). 409 — the delay hits the invoice, never payroll.
+   */
+  ClientApprovalOutstanding: 'ClientApprovalOutstanding',
+  /**
+   * `POST /invoices/{id}/issue` with one or more source lines still `held` (INV-21). 409,
+   * `details.count` names how many. A held line is never aggregated into an invoice.
+   */
+  HeldLines: 'HeldLines',
+  /**
+   * `POST /invoices/{id}/issue` while a `midnight_ph_choice` or `unauthorised_overtime`
+   * queue item is open for a source record (spec §2.6). 409.
+   */
+  OpenQueueItems: 'OpenQueueItems',
+  /**
+   * `PUT /billing/lines/{id}/billable` (or a title override) against a line that is no
+   * longer a draft. 409 — once invoiced the change is a correction (§2.5, §2.7).
+   */
+  UseCorrection: 'UseCorrection',
 } as const
 
 /**
@@ -677,6 +724,162 @@ export class NegativeNet extends DomainError {
         'the person\'s summed net across sibling slips is negative (INV-12); the person ' +
         'halts into review_queue(negative_net) until a reasoned decision is recorded',
       details: { person_id: args.personId, period: args.period, summed_net: args.summedNet },
+    })
+  }
+}
+
+// ------------------------------------------------------------------ phase 7
+//
+// Billing's refusals and holds (spec §2.2, §2.6, §2.7, §4), each a `DomainError` with
+// `message_ar`/`message_en` exactly as the phase-5 set above. `AmbiguousRuleResolution`
+// is REUSED for the rate resolver's tie — same engine, same halt, no second code.
+
+/**
+ * §2.2 steps 1–4 resolved nothing. A HOLD, not a zero: the line keeps its class and its
+ * quantity and is written `status = held, hold_reason = 'no_rate', billable = false`, with
+ * a `billing_no_rate` queue item. Thrown only when a caller asks to price a line that has
+ * no rate — the run itself holds the line.
+ */
+export class NoBillingRate extends DomainError {
+  constructor(args: {
+    commercialContractId: string
+    billingTitleId: string | null
+    hourClass: string
+    workDate: string
+  }) {
+    super({
+      code: DOMAIN_ERROR_CODES.NoBillingRate,
+      status: 409,
+      messageAr:
+        'لا يوجد سعر بيع لهذا البند وصنف الساعة — يُحتجز السطر ولا يُسعَّر بصفر (PRD §5.8)',
+      messageEn:
+        'no sale rate resolves for this (contract, title, hour class, date); the line is ' +
+        'held with hold_reason = no_rate and a billing_no_rate queue item — never a zero',
+      details: {
+        commercial_contract_id: args.commercialContractId,
+        billing_title_id: args.billingTitleId,
+        hour_class: args.hourClass,
+        work_date: args.workDate,
+      },
+    })
+  }
+}
+
+/**
+ * A write against an issued (or later) invoice or its lines (INV-19). The API maps
+ * SQLSTATE `P7001` — every INV-19 trigger in 0704 — to this code. The remedy is a
+ * correction: a NEW adjusting line onto a credit note or the next period's invoice (§2.7).
+ */
+export class InvoiceImmutable extends DomainError {
+  constructor(args: { invoiceId: string; status?: string; reason?: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.InvoiceImmutable,
+      status: 409,
+      messageAr:
+        'الفاتورة صادرة — لا تُعدَّل؛ التغيير مساره إشعار دائن أو تسوية الفترة التالية (INV-19)',
+      messageEn:
+        'the invoice is issued (or later) and immutable (INV-19); a later change is a ' +
+        'credit note or a next-period adjustment, never an edit',
+      details: {
+        invoice_id: args.invoiceId,
+        ...(args.status ? { status: args.status } : {}),
+        ...(args.reason ? { reason: args.reason } : {}),
+      },
+    })
+  }
+}
+
+/** A credit-note approval by its preparer (spec §1.2, §6.6 B-6). 422. */
+export class SecondApproverRequired extends DomainError {
+  constructor(args: { preparedBy: string; approvedBy: string; creditNoteId?: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.SecondApproverRequired,
+      status: 422,
+      messageAr: 'المعتمِد يجب أن يكون شخصاً مختلفاً عن مُعِدّ الإشعار الدائن (فصل المهام)',
+      messageEn:
+        'the second approver must be a different person from the credit note preparer ' +
+        '(segregation of duties, §6.6 B-6)',
+      details: {
+        prepared_by: args.preparedBy,
+        approved_by: args.approvedBy,
+        ...(args.creditNoteId ? { credit_note_id: args.creditNoteId } : {}),
+      },
+    })
+  }
+}
+
+/** The contract's client-approval station has not passed and the caller cannot override (FR-WFL-4). 409. */
+export class ClientApprovalOutstanding extends DomainError {
+  constructor(args: { commercialContractId: string; invoiceId?: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.ClientApprovalOutstanding,
+      status: 409,
+      messageAr:
+        'محطة موافقة العميل لم تُعتمد بعد — لا تُصدر الفاتورة دون صلاحية تجاوز الموافقة',
+      messageEn:
+        'the contract\'s client-approval station has not passed; the invoice cannot issue ' +
+        'without billing.invoice.issue_without_client_approval (FR-WFL-4)',
+      details: {
+        commercial_contract_id: args.commercialContractId,
+        ...(args.invoiceId ? { invoice_id: args.invoiceId } : {}),
+      },
+    })
+  }
+}
+
+/** One or more source lines are still `held` at issue time (INV-21, spec §2.6). 409. */
+export class HeldLines extends DomainError {
+  constructor(args: { count: number; holdReasons?: readonly string[]; invoiceId?: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.HeldLines,
+      status: 409,
+      messageAr: `لا يمكن إصدار الفاتورة — ${args.count} سطراً محتجزاً ينتظر الحل (INV-21)`,
+      messageEn:
+        `the invoice cannot issue while ${args.count} held line(s) wait to be resolved ` +
+        '(INV-21)',
+      details: {
+        count: args.count,
+        ...(args.holdReasons ? { hold_reasons: args.holdReasons } : {}),
+        ...(args.invoiceId ? { invoice_id: args.invoiceId } : {}),
+      },
+    })
+  }
+}
+
+/** A `midnight_ph_choice` or `unauthorised_overtime` queue item is open for a source record (spec §2.6). 409. */
+export class OpenQueueItems extends DomainError {
+  constructor(args: { count: number; kinds?: readonly string[]; invoiceId?: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.OpenQueueItems,
+      status: 409,
+      messageAr: `لا يمكن إصدار الفاتورة — ${args.count} بند مراجعة مفتوح على سجلاتها`,
+      messageEn:
+        `the invoice cannot issue while ${args.count} review-queue item(s) are open for ` +
+        'its source records',
+      details: {
+        count: args.count,
+        ...(args.kinds ? { kinds: args.kinds } : {}),
+        ...(args.invoiceId ? { invoice_id: args.invoiceId } : {}),
+      },
+    })
+  }
+}
+
+/** An in-place edit of a non-draft line. 409 — once invoiced the change is a correction (§2.5, §2.7). */
+export class UseCorrection extends DomainError {
+  constructor(args: { billingLineId: string; status?: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.UseCorrection,
+      status: 409,
+      messageAr:
+        'السطر لم يعد مسوّدة — التعديل بعد الفوترة مساره تسوية مرتبطة بالسطر الأصلي (INV-19)',
+      messageEn:
+        'the line is no longer a draft; after invoicing the path is a correction that ' +
+        'adjusts the original, never an edit (INV-19)',
+      details: {
+        billing_line_id: args.billingLineId,
+        ...(args.status ? { status: args.status } : {}),
+      },
     })
   }
 }

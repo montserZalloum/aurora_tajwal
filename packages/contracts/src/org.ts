@@ -60,6 +60,10 @@ import {
   validitySchema,
 } from './common.js'
 import { pageQuerySchema } from './pagination.js'
+// The two 0701 commercial-parameter vocabularies live with the billing module's enums
+// (spec §A.1). Type-only, so this does not make `org` depend on billing at runtime — the
+// reverse (billing reads `HOUR_CLASSES`/`CORRECTION_POLICIES` from here) is the value edge.
+import type { BillingInvoiceBasis, CostBasis } from './billing/enums.js'
 
 // ------------------------------------------------------------------- closed sets
 
@@ -290,6 +294,26 @@ export type CommercialContractRow = {
   /** Reserved for phase 7 (third meeting §4.4). No reader in phases 1–6. */
   quotation_id: string | null
   correction_policy: CorrectionPolicy | null
+  /**
+   * The seven commercial parameters phase 7's billing reads, added by migration 0701
+   * (R-10). A-1 (the commercial side) is the writer; a successor carries them forward
+   * (`commercial-contract.service.ts`). `billing_class_multipliers` is a JSON object of
+   * decimal STRINGS (`{"overtime":"1.2500"}`), never JS numbers (INV-5); a class with no
+   * key means §2.2 step 2 does not apply to it — never an implied 1.0.
+   *
+   * OPTIONAL in this hand-written type only: `CommercialContractRow` is also built as an
+   * object literal by the A-1/A-3/A-4/A-8/R-9 screen fixtures (`app/test`), which predate
+   * 0701 and are out of this task's scope. A row READ through the service's `COLUMNS`
+   * always carries them (all NOT NULL with defaults in the DDL); the DDL, not this type,
+   * is the nullability authority.
+   */
+  bills_rest_pay?: boolean
+  billing_class_multipliers?: Record<string, string>
+  cost_basis?: CostBasis
+  tax_rate?: string
+  currency?: string
+  billing_invoice_basis?: BillingInvoiceBasis
+  billing_terms_unconfirmed?: boolean
   status: ClientStatus
   created_by: string | null
   created_at: string

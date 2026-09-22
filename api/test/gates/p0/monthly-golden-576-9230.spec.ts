@@ -452,6 +452,14 @@ const DECLARED_TRUNCATIONS = [
     scale: 2,
     why: 'settlement.net_payable — truncate(net, 2); T13 settle() (0510)',
   },
+  // R-6 / PD-17 (amended): billing's three truncations, all in the ONE file
+  // `src/money/billing/amounts.ts` — the line amount (4), the tax (4) and the document
+  // grand total (3). One list entry for the one file; the per-call count is inv-06's job.
+  {
+    site: 'src/money/billing/',
+    scale: 4,
+    why: 'billing line amount / tax / grand_total — amounts.ts, the ONE billing money file (R-6, PD-17)',
+  },
 ] as const
 
 async function typescriptFilesUnder(dir: string): Promise<string[]> {
@@ -503,6 +511,12 @@ describe('phase-0 gate · INV-6 truncation points', () => {
       ).join('; ')}); T06's is live and T13's is not yet landed, so the total is 1 today ` +
         'and will be 2 after T13. A new site needs a gate row, not a merge.',
     ).toBeGreaterThanOrEqual(1)
-    expect(total, 'no more than the two declared phase-5 sites may exist').toBeLessThanOrEqual(2)
+    // R-6 raised the ceiling from 2 to 5: phase 5's two sites plus billing's three
+    // (`src/money/billing/amounts.ts`: line amount 4 dp, tax 4 dp, grand total 3 dp —
+    // PD-17 as amended). A sixth call still needs a gate row, not a merge.
+    expect(
+      total,
+      'no more than the two phase-5 sites plus billing’s three (PD-17, R-6) may exist',
+    ).toBeLessThanOrEqual(5)
   })
 })

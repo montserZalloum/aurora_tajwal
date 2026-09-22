@@ -1,0 +1,13 @@
+import { owedBy } from './not-implemented.js'
+import type { BillingClassificationWriter } from './index.js'
+
+/**
+ * P7-T06 — `billing_classification`, written as a MAPPING of the persisted
+ * `day_classification` row for every source (R-1).
+ *
+ * Until the lane lands, the factory THROWS and names the task that owes it.
+ */
+
+export function createBillingClassificationWriter(): BillingClassificationWriter {
+  return owedBy('BillingClassificationWriter', 'P7-T06')
+}

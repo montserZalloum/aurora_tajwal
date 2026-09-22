@@ -96,15 +96,22 @@ export type { IamGrantKind, IamSensitiveAction } from './iam.js'
 export {
   AmbiguousRuleResolution,
   BlockingItems,
+  ClientApprovalOutstanding,
   ContinuityViolation,
   DOMAIN_ERROR_CODES,
   DomainError,
+  HeldLines,
+  InvoiceImmutable,
   NegativeNet,
+  NoBillingRate,
   NoRuleResolves,
+  OpenQueueItems,
   PeriodClosed,
   RosterExceedsNominal,
   SameActor,
+  SecondApproverRequired,
   TaxBracketsMissing,
+  UseCorrection,
 } from './errors.js'
 export type { DomainErrorCode, ErrorEnvelope, FieldError } from './errors.js'
 
@@ -785,3 +792,19 @@ export * from './payroll/index.js'
 // gate rather than naming second codes for the same two refusals.
 
 export * from './workflow/index.js'
+
+// ------------------------------------------------------------------ phase 7
+//
+// Billing (phase-7 spec §1, §2 and §4): the closed vocabularies migrations 0701–0708
+// CHECK against, the row schemas mirroring those tables column for column (including the
+// `invoice_template.layout` JSONB and the R-6 money columns), and the wire schemas of
+// every billing route. Money and rates cross the wire as decimal STRINGS, durations as
+// integer SECONDS (INV-5); every list states its `total_row_count` and `totals` (INV-9).
+//
+// Note what is NOT here: no resolver, no pricer, no truncation. `api/src/money/billing`
+// owns the §2.2 rate precedence, the §2.3 bucket-to-class mapping and the ONE
+// `amounts.ts` truncation file (R-6); this module describes only the shapes it reads and
+// writes, exactly as the classification and payroll modules did before their services
+// existed.
+
+export * from './billing/index.js'
