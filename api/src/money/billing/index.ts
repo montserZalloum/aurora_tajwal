@@ -1,4 +1,5 @@
 import type {
+  ClassificationSourceParameters,
   BillingClassificationRow,
   BillingCorrectionChooseRequest,
   BillingCorrectionResponse,
@@ -244,6 +245,20 @@ export interface BillingClassificationWriter {
  * of the pure `firstPass`), returns INTEGER SECONDS, and refuses decimal notation by name rather than
  * reading «6.3» as 6 h 18 min or as 6.3 h.
  */
+/**
+ * T06 — R-18's cross-check. `checkout_threshold` prices overtime as the actual hours beyond `regular_hours`;
+ * the contract's `checkout_bands` / `night_bands` state the same schedule by checkout time and are kept as a
+ * CROSS-CHECK: a day whose band overtime differs from the computed overtime (AMCO July, day 4 worker #25:
+ * IN 09:00 OUT 19:00 — computed 1 h, band 2 h) is listed on B-5's consolidation card, never priced.
+ * Pure; seconds in, seconds out.
+ */
+export interface CheckoutBandCrossCheck {
+  check(
+    day: { in_at: string; out_at: string; actual_seconds: number; entry_date: string },
+    params: ClassificationSourceParameters,
+  ): { computed_overtime_seconds: number; band_overtime_seconds: number; agrees: boolean }
+}
+
 export interface SignedSheetParser {
   parseDuration(text: string, params: { time_parsing: 'hh:mm'; partial_hour_unit: string }): number
 }

@@ -649,16 +649,42 @@ export const RECONCILIATION_FINDINGS = [
 export type ReconciliationFinding = (typeof RECONCILIATION_FINDINGS)[number]
 export const reconciliationFinding = z.enum(RECONCILIATION_FINDINGS)
 
+/**
+ * One row of an external statement (spec §2.13). The customer's parallel statements are not one shape:
+ * Maint's Sheet1 prices a flat rate per worker (K1), GAS/Cementra's restate a wage scale ÷ 248 (K2), JPMC's
+ * price a department at one rate and add the overtime hours on top of a total that already holds them
+ * (K3, AR = (AG + AH) × rate). So a row carries its COMPONENTS where the statement has them — regular and
+ * overtime hours, their rates and amounts — and its totals always; the classifier's findings
+ * (`worker_rate_in_billing` is an OT amount ÷ OT hours, `ot_double_counted` is AG + AH) need both. Every
+ * number is a decimal string exactly as the sheet stores it (INV-5); `row_ref` is the sheet's own row
+ * reference so a finding can point back at it.
+ */
 export const reconciliationStatementRowSchema = z.strictObject({
-  person_ref: z.string().min(1),
+  row_ref: z.string().min(1),
+  /** The worker's reference as the statement prints it; NULL when the sheet has none (K2 has six). */
+  person_ref: z.string().min(1).nullable(),
+  name: z.string().nullable(),
+  department: z.string().nullable(),
+  regular_hours: moneyString.nullable(),
+  overtime_hours: moneyString.nullable(),
+  /** The total hours the row bills (or pays). */
   hours: moneyString,
-  rate: moneyString,
+  regular_rate: moneyString.nullable(),
+  overtime_rate: moneyString.nullable(),
+  /** A single flat rate, when the statement states one rate for the row. */
+  rate: moneyString.nullable(),
+  regular_amount: moneyString.nullable(),
+  overtime_amount: moneyString.nullable(),
+  /** The row's total amount. */
   amount: moneyString,
 })
 export type ReconciliationStatementRow = z.infer<typeof reconciliationStatementRowSchema>
 
 export const reconciliationStatementSchema = z.strictObject({
+  /** What the statement is (e.g. «Maint_Salary_5_2026.xlsx › Sheet1») — the report names it. */
+  source_label: z.string().min(1),
   site_id: id.optional(),
+  commercial_contract_id: id.optional(),
   period: periodString,
   rows: z.array(reconciliationStatementRowSchema).min(1),
 })
@@ -666,9 +692,13 @@ export type ReconciliationStatement = z.infer<typeof reconciliationStatementSche
 
 export const reconciliationFindingRowSchema = z.strictObject({
   row_index: count,
+  /** The statement row's own `row_ref`. */
+  row_ref: z.string().min(1),
   finding: reconciliationFinding,
   billed_hours: moneyString.nullable(),
   paid_hours: moneyString.nullable(),
+  /** The rate the finding is about (`worker_rate_in_billing`'s pasted worker rate, K1). */
+  rate: moneyString.nullable(),
   detail: z.string().nullable(),
 })
 export type ReconciliationFindingRow = z.infer<typeof reconciliationFindingRowSchema>
