@@ -1,5 +1,5 @@
 import { owedBy } from './not-implemented.js'
-import type { BillingClassificationWriter } from './index.js'
+import type { BillingClassificationWriter, SignedSheetParser } from './index.js'
 
 /**
  * P7-T06 — `billing_classification`, written as a MAPPING of the persisted
@@ -10,4 +10,8 @@ import type { BillingClassificationWriter } from './index.js'
 
 export function createBillingClassificationWriter(): BillingClassificationWriter {
   return owedBy('BillingClassificationWriter', 'P7-T06')
+}
+
+export function createSignedSheetParser(): SignedSheetParser {
+  return owedBy('SignedSheetParser', 'P7-T06')
 }

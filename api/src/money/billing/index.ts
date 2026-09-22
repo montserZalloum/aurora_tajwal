@@ -236,6 +236,18 @@ export interface BillingClassificationWriter {
   ): Promise<BillingClassificationRow[]>
 }
 
+/**
+ * T06 — the signed-daily-sheet duration parser (spec §2.4, gate `checkout-hhmm-parsing`). The paper
+ * writes durations in `hh:mm` notation, and AMCO's July sheets carry three cells written «6.3» for six
+ * and a half hours — the 0.6 h defect. The parser reads a duration under the contract's
+ * `classification_source.time_parsing` and `partial_hour_unit` (R-4: parameters of THIS parser, never
+ * of the pure `firstPass`), returns INTEGER SECONDS, and refuses decimal notation by name rather than
+ * reading «6.3» as 6 h 18 min or as 6.3 h.
+ */
+export interface SignedSheetParser {
+  parseDuration(text: string, params: { time_parsing: 'hh:mm'; partial_hour_unit: string }): number
+}
+
 /* ─────────────────────────────────────────────────────── T07 · documents */
 
 /** T07 — invoices: preview, draft, regenerate, issue, cancel, supersede, read (§2.6). */
