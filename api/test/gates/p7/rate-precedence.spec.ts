@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest'
+import { createRateResolver } from '../../../src/money/billing/index.js'
+import { seedEngineSubject } from '../../fixtures/p7/engine-world.js'
+import { ownerPool } from '../../setup.js'
+
+/**
+ * `docs/phases/phase-7-billing/gate.md:28`
+ *
+ *   > the five steps of `spec.md` §2.2 in order, each with `rate_source` recorded
+ *
+ * OWED BY: **P7-T05** (`createRateResolver`).
+ *
+ * WHAT THIS PINS — spec §2.2's precedence chain, in order:
+ *   1. `price_list_item` with `person_id = p`            → `rate_source = 'person'`
+ *   2. `employment_contract.billing_rate` (× the contract's `billing_class_multipliers`
+ *      for a premium class)                               → `'contract_rate'`
+ *   3. `price_list_item` of `department.price_list_override_id` → `'department'`
+ *   4. `price_list_item` of the contract's price list    → `'price_list'`
+ *   5. none                                              → HELD, `hold_reason = 'no_rate'`
+ *      (spec §2.2 step 5, PRD §5.8 «silent-zero must be impossible»)
+ *
+ * RED TODAY: every case's first line is `createRateResolver()`, which throws
+ * `owedBy('RateResolver', 'P7-T05')`.
+ */
+
+const WORK_DATE = '2026-07-06'
+
+async function insertPriceItem(options: {
+  id: string
+  priceListId: string
+  billingTitleId: string
+  gradeId: string
+  hourClass: string
+  unitRate: string
+  personId?: string | null
+}): Promise<void> {
+  await ownerPool().query(
+    `INSERT INTO price_list_item
+       (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom, person_id)
+     VALUES ($1, $2, $3, $4, $5, $6::numeric, 'hour', $7)`,
+    [
+      options.id,
+      options.priceListId,
+      options.billingTitleId,
+      options.gradeId,
+      options.hourClass,
+      options.unitRate,
+      options.personId ?? null,
+    ],
+  )
+}
+
+describe('P7 gate · sale-rate precedence (gate.md:28, spec §2.2)', () => {
+  it('step 1 — a person-specific price_list_item wins, rate_source = person', async () => {
+    // RED HERE: owedBy('RateResolver', 'P7-T05').
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 11 })
+    const gradeId = subject.lookups.gradeIds[2]
+    await insertPriceItem({
+      id: 'PLIT-P7T04A-PERSON',
+      priceListId: subject.lookups.priceListId,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      unitRate: '9.0000',
+      personId: subject.person.id,
+    })
+
+    const resolved = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({ rate_source: 'person', unit_rate: '9.0000' })
+  })
+
+  it('step 2 — employment_contract.billing_rate outranks the price list (× multiplier for a premium class)', async () => {
+    // RED HERE: owedBy('RateResolver', 'P7-T05').
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 12, billingRate: '4.0000' })
+    const gradeId = subject.lookups.gradeIds[2]
+    await ownerPool().query(
+      `UPDATE commercial_contract SET billing_class_multipliers = '{"overtime":"1.2500"}'::jsonb
+        WHERE id = $1`,
+      [subject.org.commercialContractId],
+    )
+
+    const regular = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(regular).toMatchObject({ rate_source: 'contract_rate', unit_rate: '4.0000' })
+
+    const overtime = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'overtime',
+      workDate: WORK_DATE,
+    })
+    // 4.0000 × 1.2500 — never an implied 1.0 (R-10)
+    expect(overtime).toMatchObject({ rate_source: 'contract_rate', unit_rate: '5.0000' })
+  })
+
+  it('step 3 — department.price_list_override_id outranks the contract price list', async () => {
+    // RED HERE: owedBy('RateResolver', 'P7-T05').
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 13 })
+    const gradeId = subject.lookups.gradeIds[2]
+    await ownerPool().query(
+      `INSERT INTO price_list
+         (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
+       VALUES ('PL-P7T04A-DEPT', $1, $2, 'PL-DEPT', '2026-01-01'::date, 'draft', 'p7-t04a')`,
+      [subject.org.legalEntityId, subject.org.commercialContractId],
+    )
+    await insertPriceItem({
+      id: 'PLIT-P7T04A-DEPT',
+      priceListId: 'PL-P7T04A-DEPT',
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      unitRate: '7.0000',
+    })
+    await ownerPool().query(`UPDATE department SET price_list_override_id = $2 WHERE id = $1`, [
+      subject.org.openDepartmentId,
+      'PL-P7T04A-DEPT',
+    ])
+
+    const resolved = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({ rate_source: 'department', unit_rate: '7.0000' })
+  })
+
+  it('step 4 — the contract price list is the normal case', async () => {
+    // RED HERE: owedBy('RateResolver', 'P7-T05').
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 14 })
+    const gradeId = subject.lookups.gradeIds[2]
+
+    const resolved = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({ rate_source: 'price_list', unit_rate: '2.5000' })
+  })
+
+  it('step 5 — no rate holds the line, never a zero', async () => {
+    // RED HERE: owedBy('RateResolver', 'P7-T05').
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 15 })
+    const gradeId = subject.lookups.gradeIds[2]
+
+    const resolved = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      // no price_list_item carries this class — the contract price list has regular/overtime/rest_pay only
+      hourClass: 'holiday_unworked',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({ hold_reason: 'no_rate' })
+    expect('unit_rate' in resolved, 'a no-rate resolution carries NO rate').toBe(false)
+  })
+})
