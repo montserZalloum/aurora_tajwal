@@ -1,0 +1,263 @@
+import { Dec } from '@tajwal/contracts'
+import { describe, expect, it } from 'vitest'
+import {
+  createBillingLineService,
+  createBillingRunService,
+  createReconciliationClassifier,
+} from '../../../src/money/billing/index.js'
+import { readerContext } from '../../fixtures/p7/analysis-world.js'
+import {
+  insertBillingLine,
+  maintPaidHours,
+  maintWorkers,
+  periodDays,
+  readSystemLineAmounts,
+  seedAnalysisWorld,
+  seedAttendanceSubject,
+  seedRunRecords,
+  statementOf,
+} from '../../fixtures/p7/analysis-world.js'
+
+/**
+ * Phase-7 exit gate, `docs/phases/phase-7-billing/gate.md:11` (K1) and
+ * `docs/requirements.md:598` — `api/test/cases/k/k1-maint-sale-rate-statement.spec.ts`.
+ *
+ * K1 is Maint Sheet1: the SAME 43 workers/refs as the salary sheet, flat 2.50 (Helper) /
+ * 3.125 (Technician), no deductions; five billed≠paid hour gaps; ايهاب البايض billed but not
+ * on payroll. The fixture is `api/test/fixtures/p7/maint-2026-05-sheet1.json`; the paid hours
+ * it names come from `api/test/corpus/units/05-maint/inputs.json`. The golden facts themselves
+ * (2.4690, the corpus source of the paid hours, the pasted 1.0483 / 1.1290) are pinned in
+ * `api/test/fixtures/p7/fixtures.spec.ts`; this file EXERCISES the system and does not restate
+ * them.
+ *
+ * THE DATA CORRECTS gate.md IN FOUR PLACES (binding; kept here as FACT, sourced to the fixture):
+ *   · «pasted 1.0483 / 1.1290» are NOT cells: they are the implied AM ÷ AH quotients on rows
+ *     15 and 27 (`golden.worker_rate_in_billing[].rate_exact`).
+ *   · One K1 row is priced 2.4690, not 2.50/3.125: خالد عيد, row 15
+ *     (`golden.other_rates['2.4690'] = 1`); AL 616.84 ÷ AG 249.83 = 2.469039…
+ *   · The five gaps are `golden.billed_vs_paid_hours` (billed AG vs the corpus's Σ ÷ 3600).
+ *   · The 43rd worker, ايهاب البايض (ref 92806, 8 h → 20 JD), is absent from the corpus.
+ *
+ * TWO HALVES, TWO OWED TASKS:
+ *   · CLASSIFIER (T12) — the verdict, the five gaps, `billed_without_contract`,
+ *     `worker_rate_in_billing` with `finding.rate` = 1.0483 / 1.1290 on rows 15 / 27.
+ *     `createReconciliationClassifier()` throws today.
+ *   · PRICING (T09) — «the system's billing lines for the 43 workers equal the statement's
+ *     amounts for every row whose hours match»: arrange the Maint world and run
+ *     `createBillingRunService().start`. That call is what makes this half red today.
+ *
+ * The statement is the WIDENED `reconciliationStatementRowSchema` (one sheet row → one
+ * statement row, components in `regular_*` / `overtime_*`, `row_ref` = the sheet's row number).
+ */
+
+const PERIOD = '2026-05'
+
+/** The five gaps, from `golden.billed_vs_paid_hours` (billed AG → corpus paid). */
+const FIVE_GAPS: ReadonlyArray<{ billed: string; paid: string }> = [
+  { billed: '214.5', paid: '222.5' },
+  { billed: '249.83', paid: '236.5' },
+  { billed: '288.66', paid: '258' },
+  { billed: '200.5', paid: '232.5' },
+  { billed: '277.08', paid: '251.75' },
+]
+
+const CLASSIFIER_CTX = { actorId: 'p7-t04-k1', actorRole: 'system', realm: 'staff' as const, requestId: 'p7-t04-k1' }
+
+/** The paid seconds for a worker, from the corpus's paid hours. */
+function paidSecondsOf(paidHours: string): number {
+  return Number(new Dec(paidHours).mul(3600).toFixed(0))
+}
+
+/** The fixture's 42 workers on payroll, with the corpus's paid seconds and their grade. */
+function workersForWorld() {
+  const paid = maintPaidHours()
+  return maintWorkers()
+    .filter((worker) => paid.has(worker.ref))
+    .map((worker) => {
+      const rate = new Dec(worker.basicAmount).div(worker.basicHours)
+      // 30 helpers at 2.50 and 12 technicians at 3.125 — `golden.flat_rates`.
+      const gradeIndex = rate.gte(new Dec('2.8')) ? (1 as const) : (0 as const)
+      return {
+        ref: worker.ref,
+        nameAr: worker.name,
+        paidSeconds: paidSecondsOf(paid.get(worker.ref)!),
+        gradeIndex,
+      }
+    })
+}
+
+const MAINT_RATES = [
+  { gradeIndex: 0 as const, rate: '2.5000' },
+  { gradeIndex: 1 as const, rate: '3.1250' },
+]
+
+/** The Maint May world + statement: the arrange both halves share. */
+async function arrangeMaint() {
+  const world = await seedAnalysisWorld({
+    clientCode: 'MAINT',
+    period: PERIOD,
+    rates: MAINT_RATES,
+    workers: workersForWorld(),
+    uncontracted: [{ ref: '92806', nameAr: 'ايهاب حسن رضوان البايض' }],
+  })
+  const statement = statementOf(maintWorkers(), {
+    siteId: world.org.siteId,
+    period: PERIOD,
+    sourceLabel: 'Maint_Salary_5_2026.xlsx › Sheet1',
+    commercialContractId: world.org.commercialContractId,
+  })
+  return { world, statement }
+}
+
+describe('K1 · Maint May 2026 — the statement is a sale-rate statement', () => {
+  it('the classifier returns sale_rate_statement and lists the five billed_vs_paid_hours gaps', async () => {
+    const { statement } = await arrangeMaint()
+
+    const result = await createReconciliationClassifier().classify(statement)
+
+    expect(result.verdict).toBe('sale_rate_statement')
+
+    const gaps = result.findings.filter((finding) => finding.finding === 'billed_vs_paid_hours')
+    expect(
+      gaps.map((finding) => `${finding.billed_hours}→${finding.paid_hours}`).toSorted(),
+      'the five billed≠paid hour gaps (golden.billed_vs_paid_hours)',
+    ).toEqual(FIVE_GAPS.map((gap) => `${gap.billed}→${gap.paid}`).toSorted())
+  })
+
+  it('flags ايهاب البايض (ref 92806, 8 h) as billed_without_contract', async () => {
+    const { statement } = await arrangeMaint()
+
+    const result = await createReconciliationClassifier().classify(statement)
+
+    const withoutContract = result.findings.filter(
+      (finding) => finding.finding === 'billed_without_contract',
+    )
+    expect(withoutContract).toHaveLength(1)
+    const finding = withoutContract[0]!
+    expect(finding.billed_hours, 'golden.billed_without_contract.hours.value = 8').toBe('8')
+    expect(finding.paid_hours, 'no payroll row exists for him').toBeNull()
+    expect(finding.detail ?? '', 'the finding names the reference it could not match').toContain('92806')
+  })
+
+  it('flags the implied OT rates 1.0483 / 1.1290 as worker_rate_in_billing on rows 15 and 27', async () => {
+    const { statement } = await arrangeMaint()
+
+    const result = await createReconciliationClassifier().classify(statement)
+
+    const byRow = new Map(
+      result.findings
+        .filter((finding) => finding.finding === 'worker_rate_in_billing')
+        .map((finding) => [finding.row_ref, finding]),
+    )
+    expect(byRow.get('15')?.rate, 'row 15: AM 10.09 ÷ AH 9.625 = 1.048311…').toBe('1.0483')
+    expect(byRow.get('27')?.rate, 'row 27: AM 28.93 ÷ AH 25.625 = 1.128975…').toBe('1.1290')
+  })
+
+  it('the system\'s billing lines equal the statement\'s amounts for every row whose hours match', async () => {
+    const { world, statement } = await arrangeMaint()
+    // The records the run prices (spec §2.1: `status = approved`). 8 h per worker-day.
+    await seedRunRecords({
+      contractIds: [...world.byRef.values()].map((entry) => entry.contractId),
+      period: PERIOD,
+      secondsPerDay: 8 * 3600,
+      days: await periodDays(PERIOD),
+    })
+
+    // RED HERE: `BillingRunService is not implemented yet — P7-T09 owes it`.
+    const { run_id } = await createBillingRunService().start(
+      { scope: { commercial_contract_id: world.org.commercialContractId }, period: PERIOD },
+      CLASSIFIER_CTX,
+    )
+    expect(run_id, 'the run has an id').toBeTruthy()
+
+    const system = await readSystemLineAmounts({
+      commercialContractId: world.org.commercialContractId,
+      period: PERIOD,
+    })
+
+    // The rows whose billed hours equal the system's hours: their amounts must match. A
+    // mismatch is a priced figure the statement disagrees with, which is the gate's subject.
+    let compared = 0
+    for (const row of statement.rows) {
+      if (row.person_ref === null) continue
+      const entry = system.get(row.person_ref)
+      if (!entry) continue
+      const statementHours = new Dec(row.hours)
+      const systemHours = new Dec(entry.quantitySeconds).div(3600)
+      if (!statementHours.eq(systemHours)) continue
+      compared += 1
+      expect(
+        new Dec(entry.amount).toFixed(4),
+        `${row.person_ref} (${row.name ?? ''}): the statement bills ${row.amount}, the system priced ${entry.amount}`,
+      ).toBe(new Dec(row.regular_amount ?? row.amount).toFixed(4))
+    }
+    expect(compared, 'at least one row has matching hours and was compared').toBeGreaterThan(0)
+
+    // The run's own counts, read through the service (INV-9: server-side row counts).
+    const run = await createBillingRunService().get(
+      await readerContext(PERIOD),
+      run_id,
+    )
+    expect(run.counts.records, 'the run states the records it read').toBeGreaterThan(0)
+    expect(run.counts.lines_by_hour_class.regular ?? 0).toBeGreaterThan(0)
+
+    // The lines the run wrote are readable through the B-1 surface.
+    const lines = await createBillingLineService().list(await readerContext(PERIOD), {
+      contract: world.org.commercialContractId,
+      period: PERIOD,
+      page: 1,
+      limit: 200,
+    })
+    expect(lines.total_row_count, 'the run produced billing lines').toBeGreaterThan(0)
+  })
+})
+
+/**
+ * The K1 schema clause (gate.md:11's last clause), ALREADY ENFORCED by 0703's
+ * `billing_line_subject_by_kind`. This case is EXPECTED GREEN today; its falsification is
+ * the sabotage proof in the lane report (the CHECK dropped inside a transaction → red,
+ * rolled back → green).
+ */
+describe('K1 · an attendance-sourced billing_line without employment_contract_id is refused', () => {
+  it('rejects the row with 23514 (0703 billing_line_subject_by_kind)', async () => {
+    const world = await seedAnalysisWorld({
+      clientCode: 'MAINT',
+      period: PERIOD,
+      rates: [{ gradeIndex: 0, rate: '2.5000' }],
+      workers: workersForWorld().slice(0, 1),
+    })
+    const worker = [...world.byRef.values()][0]!
+    const subject = await seedAttendanceSubject({
+      employmentContractId: worker.contractId,
+      personId: worker.personId,
+      departmentId: world.org.openDepartmentId,
+      entryDate: `${PERIOD}-01`,
+      period: PERIOD,
+    })
+
+    await expect(
+      insertBillingLine({
+        id: 'K1-NO-CONTRACT',
+        source_kind: 'attendance',
+        attendance_record_id: subject.attendanceRecordId,
+        billing_classification_id: subject.billingClassificationId,
+        employment_contract_id: null,
+        person_id: worker.personId,
+        entry_date: `${PERIOD}-01`,
+        period_of_work: PERIOD,
+        work_package_id: world.org.workPackageId,
+        commercial_contract_id: world.org.commercialContractId,
+        department_id: world.org.openDepartmentId,
+        billing_title_id: world.lookups.billingTitleId,
+        hour_class: 'regular',
+        classification_source: 'roster_comparison',
+        quantity_seconds: 28800,
+        uom: 'hour',
+        unit_rate: '2.5000',
+        rate_source: 'price_list',
+        exact_amount: '20.0000',
+        amount: '20.0000',
+      }),
+    ).rejects.toMatchObject({ code: '23514' })
+  })
+})
