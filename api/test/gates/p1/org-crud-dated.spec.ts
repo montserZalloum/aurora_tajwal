@@ -429,6 +429,58 @@ describe('A-1 · commercial contract successor rows do not overlap', () => {
     expect(only(rows, 'overlap probe').overlaps, 'zero overlapping days').toBe(false)
   })
 
+  it('E16: carries the seven phase-7 commercial parameters onto the successor', async () => {
+    // The A-1 AMEND (createSuccessor) inserts a fresh row; before E16 it named none of the
+    // seven columns migration 0701 adds, so every amendment silently reset tax, currency
+    // and the invoice basis to their shipped defaults.
+    await ownerPool().query(
+      `UPDATE commercial_contract
+          SET bills_rest_pay = true,
+              billing_class_multipliers = '{"overtime":"1.2500"}'::jsonb,
+              cost_basis = 'gross',
+              tax_rate = 0.1500,
+              currency = 'USD',
+              billing_invoice_basis = 'signed_sheet',
+              billing_terms_unconfirmed = false
+        WHERE id = $1`,
+      [org.commercialContractId],
+    )
+
+    const service = createCommercialContractService()
+    const { successor } = await service.createSuccessor(
+      org.commercialContractId,
+      commercialContractSuccessorSchema.parse({
+        effective_from: renewalOn,
+        correction_policy: 'credit_note',
+      }),
+      CTX,
+    )
+
+    const { rows } = await ownerPool().query<{
+      bills_rest_pay: boolean
+      billing_class_multipliers: Record<string, string>
+      cost_basis: string
+      tax_rate: string
+      currency: string
+      billing_invoice_basis: string
+      billing_terms_unconfirmed: boolean
+    }>(
+      `SELECT bills_rest_pay, billing_class_multipliers, cost_basis, tax_rate::text AS tax_rate,
+              currency, billing_invoice_basis, billing_terms_unconfirmed
+         FROM commercial_contract WHERE id = $1`,
+      [successor.id],
+    )
+    expect(rows[0], 'the amendment carried every 0701 parameter from the predecessor').toMatchObject({
+      bills_rest_pay: true,
+      billing_class_multipliers: { overtime: '1.2500' },
+      cost_basis: 'gross',
+      tax_rate: '0.1500',
+      currency: 'USD',
+      billing_invoice_basis: 'signed_sheet',
+      billing_terms_unconfirmed: false,
+    })
+  })
+
   it('leaves exactly one version live on any day, including the boundary', async () => {
     const service = createCommercialContractService()
     const { predecessor, successor } = await service.createSuccessor(

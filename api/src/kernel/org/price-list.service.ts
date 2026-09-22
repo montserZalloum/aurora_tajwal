@@ -217,8 +217,12 @@ export class PgPriceListService implements PriceListService {
 
   async items(id: string): Promise<PriceListItemRow[]> {
     const { rows } = await appPool().query<PriceListItemRow>(
+      // R-9: the A-4 matrix is the TITLE rows only. A person-specific item
+      // (`price_list_item.person_id`, migration 0707) is a real rate but it is not a cell
+      // of the matrix, so it is filtered out here — otherwise A-4 would show it as a
+      // duplicate of the title cell and an apply would archive it.
       `SELECT ${ITEM_COLUMNS} FROM price_list_item
-        WHERE price_list_id = $1 AND archived_at IS NULL
+        WHERE price_list_id = $1 AND person_id IS NULL AND archived_at IS NULL
         ORDER BY billing_title_id, grade_id, hour_class`,
       [id],
     )
@@ -237,7 +241,7 @@ export class PgPriceListService implements PriceListService {
       select: `i.id, i.price_list_id, i.billing_title_id, i.grade_id, i.hour_class,
         i.unit_rate::text AS unit_rate, i.uom`,
       from: 'price_list_item i',
-      where: 'i.price_list_id = $1 AND i.archived_at IS NULL',
+      where: 'i.price_list_id = $1 AND i.person_id IS NULL AND i.archived_at IS NULL',
       values: [id],
       orderBy: ['billing_title_id ASC', 'grade_id ASC', 'hour_class ASC', 'id ASC'],
       aggregates: {
@@ -343,11 +347,15 @@ export class PgPriceListService implements PriceListService {
 
       // Every item copied — an empty clone would silently price the next period at
       // nothing, and phase 7 reports a missing cell as a billing gap, never a zero.
+      // R-9: `person_id` travels in BOTH the row and the md5 primary key, so a
+      // person-specific item is copied beside its title cell without a key collision
+      // (the live index is NULLS NOT DISTINCT over the five columns, 0707).
       await tx.query(
         `INSERT INTO price_list_item
-           (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom)
-           SELECT md5($2 || ':' || billing_title_id || ':' || grade_id || ':' || hour_class),
-                  $2, billing_title_id, grade_id, hour_class, unit_rate, uom
+           (id, price_list_id, billing_title_id, grade_id, hour_class, person_id, unit_rate, uom)
+           SELECT md5($2 || ':' || billing_title_id || ':' || grade_id || ':' || hour_class
+                      || ':' || COALESCE(person_id, '')),
+                  $2, billing_title_id, grade_id, hour_class, person_id, unit_rate, uom
              FROM price_list_item
             WHERE price_list_id = $1 AND archived_at IS NULL`,
         [id, newId],
@@ -436,20 +444,24 @@ export class PgPriceListService implements PriceListService {
 
       for (const changed of diff.changed) {
         await tx.query(
+          // R-9: `person_id IS NULL` so an A-4 apply never rewrites a person-specific
+          // item that happens to share the title × grade × hour-class of a matrix cell.
           `UPDATE price_list_item
               SET unit_rate = $5::numeric, uom = $6
             WHERE price_list_id = $1 AND billing_title_id = $2 AND grade_id = $3
-              AND hour_class = $4 AND archived_at IS NULL`,
+              AND hour_class = $4 AND person_id IS NULL AND archived_at IS NULL`,
           [id, changed.billing_title_id, changed.grade_id, changed.hour_class, changed.unit_rate_after, uomOf(changed)],
         )
       }
 
       for (const removed of diff.removed) {
         await tx.query(
+          // R-9: the same predicate on the archive write — a removed matrix cell must not
+          // archive a person row standing beside it.
           `UPDATE price_list_item
               SET archived_at = now()
             WHERE price_list_id = $1 AND billing_title_id = $2 AND grade_id = $3
-              AND hour_class = $4 AND archived_at IS NULL`,
+              AND hour_class = $4 AND person_id IS NULL AND archived_at IS NULL`,
           [id, removed.billing_title_id, removed.grade_id, removed.hour_class],
         )
       }

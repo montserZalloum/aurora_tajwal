@@ -45,7 +45,26 @@ const COLUMNS = `id, legal_entity_id, client_id, code,
   price_list_id, invoice_template_id, holiday_recognition_policy_id,
   special_month_billing_face, billable_default, client_approval_enabled,
   external_reverify_days, supersedes_commercial_contract_id, quotation_id,
-  correction_policy, status, created_by, created_at::text AS created_at`
+  correction_policy, status, created_by, created_at::text AS created_at,
+  bills_rest_pay, billing_class_multipliers, cost_basis, tax_rate::text AS tax_rate,
+  currency, billing_invoice_basis, billing_terms_unconfirmed`
+
+/**
+ * The seven phase-7 commercial parameters (migration 0701). `CommercialContractRow`
+ * (packages/contracts) does not declare them yet, so they are read through this local
+ * shape. E16: an amendment that omitted them would silently reset tax, currency and the
+ * invoice basis to their shipped defaults on EVERY new version, so `createSuccessor` reads
+ * them off the predecessor and carries them onto the successor.
+ */
+type CommercialContractBillingTerms = {
+  bills_rest_pay: boolean
+  billing_class_multipliers: Record<string, string>
+  cost_basis: string
+  tax_rate: string
+  currency: string
+  billing_invoice_basis: string
+  billing_terms_unconfirmed: boolean
+}
 
 /** `JobDeps.clock` for the (currently throwing) `ExternalUserService` — see the file note. */
 const SYSTEM_CLOCK = { now: () => new Date() }
@@ -188,6 +207,11 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
     const correctionPolicy = input.correction_policy !== undefined ? input.correction_policy : predecessor.correction_policy
     const status = input.status ?? predecessor.status
 
+    // E16: the seven 0701 commercial parameters follow the predecessor. `predecessor` was
+    // read through COLUMNS, which now names them; the cast is only because the shared row
+    // type has not declared them yet (packages/contracts is another lane's).
+    const terms = predecessor as unknown as CommercialContractBillingTerms
+
     const successor = await this.writeAudited({ ...ctx, action: 'create' }, async (tx) =>
       withOverlapMapped(
         'commercial_contract',
@@ -198,8 +222,11 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
                (id, client_id, code, valid_from, valid_to, price_list_id, invoice_template_id,
                 special_month_billing_face, billable_default, client_approval_enabled,
                 external_reverify_days, correction_policy, status,
-                supersedes_commercial_contract_id, created_by)
-             VALUES ($1, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                supersedes_commercial_contract_id, created_by,
+                bills_rest_pay, billing_class_multipliers, cost_basis, tax_rate, currency,
+                billing_invoice_basis, billing_terms_unconfirmed)
+             VALUES ($1, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+                     $15, $16, $17::jsonb, $18, $19::numeric, $20, $21, $22)
              RETURNING ${COLUMNS}`,
             [
               id,
@@ -217,6 +244,13 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
               status,
               predecessor.id,
               ctx.actorId,
+              terms.bills_rest_pay,
+              JSON.stringify(terms.billing_class_multipliers ?? {}),
+              terms.cost_basis,
+              terms.tax_rate,
+              terms.currency,
+              terms.billing_invoice_basis,
+              terms.billing_terms_unconfirmed,
             ],
           )
           return onlyRow(rows, 'commercial contract', id)

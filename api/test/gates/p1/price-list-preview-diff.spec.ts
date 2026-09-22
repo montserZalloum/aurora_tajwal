@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createPriceListService } from '../../../src/kernel/org/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { fixtureId } from '../../fixtures/p0/index.js'
-import { ORG_VALID_FROM, type LookupsFixture, seedLookupsFixture } from '../../fixtures/p1/index.js'
+import { ORG_VALID_FROM, type LookupsFixture, seedLookupsFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -603,5 +603,82 @@ describe('A-4 · clone is the only way to change an active list, and it carries 
       ratesByClass(await storedItems(active.priceListId))['regular'],
       'and the priced-and-invoiced original still says what it always said',
     ).toBe(SEEDED.regular)
+  })
+})
+
+describe('A-4 · a person-specific item is not a matrix cell (R-9, migration 0707)', () => {
+  let lookups: LookupsFixture
+
+  beforeEach(async () => {
+    lookups = await seedLookupsFixture()
+  })
+
+  it('hides a person row from both matrix reads, leaves it alone on an apply, and copies it on a clone', async () => {
+    // R-9 (orchestrator rulings v2): `price_list_item.person_id` (0707) widens the live
+    // index, and A-4 must learn to ignore person rows. The person row carries the class
+    // `editedMatrix` REMOVES (`rest_pay`), so the archive predicate (`person_id IS NULL`)
+    // is actually exercised: without it, the apply would archive the person row too.
+    const person = await seedPersonFixture({ n: 501 })
+    const personItemId = fixtureId('PLITPERSON', 1)
+    await ownerPool().query(
+      `INSERT INTO price_list_item
+         (id, price_list_id, billing_title_id, grade_id, hour_class, person_id, unit_rate, uom)
+       VALUES ($1, $2, $3, $4, 'rest_pay', $5, $6::numeric, 'hour')`,
+      [
+        personItemId,
+        lookups.priceListId,
+        lookups.billingTitleId,
+        lookups.gradeIds[2],
+        person.id,
+        '9.0000',
+      ],
+    )
+
+    const service = createPriceListService()
+
+    // (1) BOTH matrix reads are the TITLE cells only — no person row.
+    const matrix = await service.items(lookups.priceListId)
+    expect(matrix.map((item) => item.hour_class).sort()).toEqual([
+      'overtime',
+      'regular',
+      'rest_pay',
+    ])
+    expect(matrix, 'the person row is not a fourth cell').toHaveLength(3)
+
+    const page = await service.itemsPage(lookups.priceListId, { page: 1, limit: 50, offset: 0 })
+    expect(page.total_row_count, 'itemsPage counts only the title matrix').toBe(3)
+    expect(page.rows, 'and returns only the title matrix').toHaveLength(3)
+
+    // (2) The clone copies the person row WITHOUT a primary-key collision: the source still
+    // holds a title `rest_pay` cell AND a person `rest_pay` row, and the clone holds both.
+    const clone = await service.clone(
+      lookups.priceListId,
+      clonePriceListSchema.parse({ valid_from: '2027-01-01' }),
+      CTX,
+    )
+    const cloned = await ownerPool().query<{ person_id: string | null; unit_rate: string }>(
+      `SELECT person_id, unit_rate::text AS unit_rate
+         FROM price_list_item
+        WHERE price_list_id = $1 AND archived_at IS NULL AND hour_class = 'rest_pay'
+        ORDER BY person_id NULLS FIRST`,
+      [clone.id],
+    )
+    expect(cloned.rows, 'a title rest_pay and a person rest_pay coexist in the clone').toHaveLength(
+      2,
+    )
+    expect(cloned.rows[0]?.person_id).toBeNull()
+    expect(cloned.rows[1]?.person_id).toBe(person.id)
+    expect(cloned.rows[1]?.unit_rate).toBe('9.0000')
+
+    // (3) An apply drops the title `rest_pay` cell and reprices `regular`, but the person
+    // `rest_pay` row is neither rewritten nor archived (`person_id IS NULL` predicates).
+    await service.replaceItems(lookups.priceListId, editedMatrix(lookups), 'apply', CTX)
+    const after = await ownerPool().query<{ archived_at: string | null; unit_rate: string }>(
+      `SELECT archived_at::text AS archived_at, unit_rate::text AS unit_rate
+         FROM price_list_item WHERE id = $1`,
+      [personItemId],
+    )
+    expect(after.rows[0]?.archived_at, 'a person row survives an A-4 apply untouched').toBeNull()
+    expect(after.rows[0]?.unit_rate).toBe('9.0000')
   })
 })

@@ -671,6 +671,100 @@ const PHASE_5_MOVERS: readonly Mover[] = [
   }),
 ]
 
+/**
+ * Phase 7's movers (P7-T01). Four billing tables key on a person, and every one is a claim
+ * about the man that must follow him through a merge — the classification output his record
+ * produced (`billing_classification`), the line the invoice aggregated (`billing_line`), a
+ * person-specific quoted rate (`price_list_item.person_id`, spec §1.3/§2.11) and a
+ * person-specific quotation line (`quotation_line`). The gate
+ * (`gates/p1/movers-registered.spec.ts`, FR-EMP-5) discovers these four from the catalog,
+ * and registering them here is what keeps a merge from silently leaving billing rows
+ * pointing at an archived person.
+ *
+ * Three take the ordinary `tableMover`. `price_list_item` does not: its LIVE cell is UNIQUE
+ * per (list, title, grade, hour_class, person) NULLS NOT DISTINCT (0707), so a merge whose
+ * two files each hold a PERSON price for the SAME cell would violate it. Which of the two
+ * quoted rates is the man's is a real merge decision, so it is REFUSED with 409
+ * `MergeConflict` (PD-55, the person-month precedent above) — never a silent repoint and
+ * never a raw constraint failure.
+ */
+const PRICE_LIST_PERSON_COLLISION_SQL = `
+  SELECT m.price_list_id || ':' || m.billing_title_id || ':' || m.grade_id || ':' || m.hour_class AS cell
+    FROM price_list_item m
+    JOIN price_list_item s
+      ON s.person_id = $2
+     AND s.price_list_id = m.price_list_id
+     AND s.billing_title_id = m.billing_title_id
+     AND s.grade_id = m.grade_id
+     AND s.hour_class = m.hour_class
+     AND s.archived_at IS NULL
+   WHERE m.person_id = $1
+     AND m.archived_at IS NULL
+   ORDER BY 1
+`
+
+const priceListItemMover: Mover = (() => {
+  const plain = tableMover({
+    entity: 'price_list_items',
+    table: 'price_list_item',
+    personColumn: 'person_id',
+    conflicts: async (mergedPersonId, survivorPersonId) => {
+      const { rows } = await appPool().query<{ cell: string }>(
+        PRICE_LIST_PERSON_COLLISION_SQL,
+        [mergedPersonId, survivorPersonId],
+      )
+      if (rows.length === 0) return []
+      return [
+        {
+          reason:
+            'person-specific price: both files hold a rate for the same price-list cell — ' +
+            'reconcile the two rates, then merge',
+          sample: rows.slice(0, SAMPLE_LIMIT).map((row) => row.cell),
+        },
+      ]
+    },
+  })
+  return {
+    ...plain,
+    async move(mergedPersonId, survivorPersonId, tx): Promise<number> {
+      const { rows } = await tx.query<{ cell: string }>(PRICE_LIST_PERSON_COLLISION_SQL, [
+        mergedPersonId,
+        survivorPersonId,
+      ])
+      if (rows.length > 0) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.MergeConflict,
+          status: 409,
+          messageAr:
+            'لا يمكن دمج الملفّين: الرجلان يحملان سعراً شخصياً للخلية نفسها في قائمة الأسعار — ' +
+            'سوِّ السعرين ثم أعد الدمج',
+          messageEn:
+            'these two files cannot be merged: both carry a person-specific rate for the same ' +
+            'price-list cell. Reconcile the two rates, then merge',
+          details: {
+            survivor: survivorPersonId,
+            merged: mergedPersonId,
+            constraint: 'price_list_item_live',
+            entries: rows.map((row) => row.cell),
+          },
+        })
+      }
+      return plain.move(mergedPersonId, survivorPersonId, tx)
+    },
+  }
+})()
+
+const PHASE_7_MOVERS: readonly Mover[] = [
+  tableMover({
+    entity: 'billing_classifications',
+    table: 'billing_classification',
+    personColumn: 'person_id',
+  }),
+  tableMover({ entity: 'billing_lines', table: 'billing_line', personColumn: 'person_id' }),
+  priceListItemMover,
+  tableMover({ entity: 'quotation_lines', table: 'quotation_line', personColumn: 'person_id' }),
+]
+
 class InMemoryMoverRegistry implements MoverRegistry {
   /** Keyed by table, which is what makes the second registration for one table a throw. */
   private readonly movers = new Map<string, Mover>()
@@ -716,6 +810,7 @@ for (const mover of PHASE_2_MOVERS) REGISTRY.register(mover)
 for (const mover of PHASE_3_MOVERS) REGISTRY.register(mover)
 for (const mover of PHASE_4_MOVERS) REGISTRY.register(mover)
 for (const mover of PHASE_5_MOVERS) REGISTRY.register(mover)
+for (const mover of PHASE_7_MOVERS) REGISTRY.register(mover)
 
 export function registry(): MoverRegistry {
   return REGISTRY
