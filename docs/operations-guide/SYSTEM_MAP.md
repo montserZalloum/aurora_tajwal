@@ -63,8 +63,10 @@ PEOPLE (per hire)                                  ◄── Phase 2 of this gui
   no «new employee» form on the desktop
   → employee file completed (E-2: SS, disbursement channel, documents)
   → employment contract(s) (E-3: site [+ department], title, نوع الدوام,
-    pay rate, billing rate, OT eligibility, [from, to); one primary per person;
-    amend = close + successor; move = close + new)
+    pay rate in the unit نوع الدوام dictates, OT eligibility, [from, to);
+    one primary per person; amend = close + successor; move = close + new;
+    the client's sale rate is NOT entered here — it belongs to A-1/A-4 and
+    shows on E-3 read-only)
   → device registered per site (A-15) → badge mapped from the unresolved-badge
     queue (E-4; a never-seen badge cannot be mapped from any screen)
   → duplicates merged onto the survivor (E-5) → financial account (E-6, read-only

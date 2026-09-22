@@ -407,6 +407,69 @@ export async function findOverlappingContracts(
   return rows
 }
 
+export type ContractOverlapDbRow = {
+  /** The row the badge hangs on — one of the ids the caller handed in. */
+  subject_id: string
+  id: string
+  same_site: boolean
+  site_id: string
+  site_name_ar: string | null
+  department_name_ar: string | null
+  job_title_ar: string | null
+  effective_from: string
+  effective_to: string | null
+}
+
+/**
+ * `findOverlappingContracts` asked of a whole PAGE at once — the same `&&` over
+ * `daterange(effective_from, effective_to, '[)')`, the same "other contract of the same
+ * person", and the same site comparison that decides A2's shape from A3's. It exists
+ * because E-3's row badge must come off the STORED rows on every read, and a read that
+ * asked the single-row function once per row would put a query per contract on the list
+ * path.
+ *
+ * The `&&` and not an `as_of` test, deliberately: two rows can be live on the SAME day
+ * without either being live on the day the operator happens to be looking at, and a
+ * badge that appeared only while you stood on the right date is the disappearing warning
+ * this replaces.
+ *
+ * `scoped()` binds the OTHER contract (`c`) and not the anchor: the anchor arrives from a
+ * query that was already scoped, and an overlap in a legal entity the caller cannot read
+ * must not be nameable through a row he can.
+ */
+export async function findOverlapsForContracts(
+  queryable: Queryable,
+  contractIds: readonly string[],
+  ctx: ScopeContext,
+): Promise<ContractOverlapDbRow[]> {
+  if (contractIds.length === 0) return []
+  const base = {
+    text: `SELECT anchor.id AS subject_id, c.id,
+                  (c.site_id = anchor.site_id) AS same_site,
+                  c.site_id, s.name_ar AS site_name_ar,
+                  d.name_ar AS department_name_ar, jt.name_ar AS job_title_ar,
+                  c.effective_from::text AS effective_from,
+                  c.effective_to::text AS effective_to
+             FROM employment_contract anchor
+             JOIN employment_contract c
+               ON c.person_id = anchor.person_id
+              AND c.id <> anchor.id
+              AND daterange(c.effective_from, c.effective_to, '[)')
+                  && daterange(anchor.effective_from, anchor.effective_to, '[)')
+             LEFT JOIN site s ON s.id = c.site_id
+             LEFT JOIN department d ON d.id = c.department_id
+             LEFT JOIN job_title jt ON jt.id = c.job_title_id
+            WHERE anchor.id = ANY($1::text[])`,
+    values: [[...contractIds]] as unknown[],
+  }
+  const query = scoped(base, ctx, SCOPE_COLUMNS)
+  const { rows } = await queryable.query<ContractOverlapDbRow>(
+    `${query.text} ORDER BY anchor.id, c.effective_from, c.id`,
+    query.values,
+  )
+  return rows
+}
+
 /** The row `employment_contract_no_same_post_overlap` refused, read back so the 409 can name it. */
 export async function findSamePostOverlap(
   queryable: Queryable,

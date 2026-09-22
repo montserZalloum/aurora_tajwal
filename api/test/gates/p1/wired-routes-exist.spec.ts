@@ -50,8 +50,13 @@ const EXTRACTED_AT_LEAST = 40
  * `api.get<T>('/persons')`, `api.post(`/persons/${id}/contracts`, …)`, and the `postMultipart`
  * / `postForm` variants the multipart uploads use. The method is captured because
  * `GET /users` and `POST /users/invite` are different questions about the same noun.
+ *
+ * `getFile` is listed BEFORE `get` and folded onto it below. It is the client's byte
+ * reader (`app/src/api/client.ts`) — a document scan is a `GET` like any other — and
+ * leaving it out would have made the one route in this application that serves bytes the
+ * one route nothing here checks exists.
  */
-const CALL = /\b(?:api|client)\.(get|post|put|patch|del|delete)\b\s*(?:<[^>]*>)?\s*\(\s*(['"`])([^'"`]+)\2/g
+const CALL = /\b(?:api|client)\.(getFile|get|post|put|patch|del|delete)\b\s*(?:<[^>]*>)?\s*\(\s*(['"`])([^'"`]+)\2/g
 const MULTIPART = /\b(?:postMultipart|postForm)\s*(?:<[^>]*>)?\s*\(\s*(['"`])([^'"`]+)\1/g
 
 type Call = { method: string; path: string; file: string }
@@ -96,7 +101,8 @@ function callsIn(file: string): Call[] {
   const name = file.split('/').pop() ?? file
   const found: Call[] = []
   for (const match of source.matchAll(CALL)) {
-    const verb = match[1] === 'del' ? 'delete' : (match[1] as string)
+    const alias = match[1] as string
+    const verb = alias === 'del' ? 'delete' : alias === 'getFile' ? 'get' : alias
     found.push({ method: verb, path: normalise(match[3] as string), file: name })
   }
   for (const match of source.matchAll(MULTIPART)) {

@@ -240,6 +240,13 @@ export const personDocumentSchema = z.object({
   id,
   person_id: id,
   kind: z.enum(DOCUMENT_KINDS),
+  /**
+   * What the person who filed it called it (migration 0612). Six kinds are six drawers
+   * and not six labels — «شهادة السلامة» and «رخصة القيادة» are both `certificate` — so a
+   * table keyed on the kind alone shows one word twice. Null on every row written before
+   * the column existed, and nothing invents one from the file name.
+   */
+  title: z.string().min(1).max(200).nullable().default(null),
   /** The ObjectStore key. The bytes live on a volume the database disk never sees. */
   object_key: z.string().min(1).max(512),
   content_type: z.string().min(3).max(120),
@@ -268,6 +275,18 @@ export type PersonDocumentsQuery = z.infer<typeof personDocumentsQuerySchema>
  */
 export const uploadDocumentSchema = z.strictObject({
   kind: z.enum(DOCUMENT_KINDS),
+  /**
+   * Optional, and trimmed to null when the field was left blank. The parts of a multipart
+   * body arrive as STRINGS, so an untouched input reaches here as `''` and not as an
+   * absent key — and `''` would fail `person_document_title_not_blank` two layers down,
+   * as a 500 on a field the operator simply did not fill in.
+   */
+  title: z
+    .string()
+    .max(200)
+    .nullable()
+    .default(null)
+    .transform((value) => value?.trim() || null),
   /** Set for an id or a certificate that expires; the E-2 file warns before the date. */
   expires_on: dateString.nullable().default(null),
 })

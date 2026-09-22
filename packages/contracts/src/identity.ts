@@ -45,7 +45,10 @@ import {
   PAY_RATE_KINDS,
   type AttendanceType,
   type PayRateKind,
+  PAY_RATE_KIND_LABEL_AR,
   dateString,
+  overtimeEligibilityAllowed,
+  requiredPayRateKind,
   id,
   nameAr,
   nameEn,
@@ -53,6 +56,7 @@ import {
   reasonText,
   validitySchema,
 } from './common.js'
+import type { FieldError } from './errors.js'
 import { pageQuerySchema } from './pagination.js'
 
 // ------------------------------------------------------------------ closed sets
@@ -314,6 +318,50 @@ export type UpdateIdentifierValidityInput = z.infer<typeof updateIdentifierValid
 // ---------------------------------------------------------- employment contract
 
 /**
+ * The two cross-field rules the client settled in the call of 21 Sep, in the one place
+ * both the pipe and the service read them from.
+ *
+ * They are NOT a `CHECK` on `employment_contract`. A constraint is retroactive by
+ * construction — it would have to be true of every row already written, and the seed
+ * alone carries مقطوع contracts with `overtime_eligible = true`. The client asked for the
+ * rule on new and amended contracts with the historical rows reported, not corrected, so
+ * the rule lives where writes pass and the table keeps its history.
+ *
+ * `path` is a field the form can bind: E-3 puts the refusal under the box that is wrong,
+ * never as a form-wide «تعذّر الحفظ» over eleven inputs.
+ */
+export function contractShapeIssues(contract: {
+  attendance_type: AttendanceType
+  pay_rate_kind: PayRateKind
+  overtime_eligible: boolean
+}): FieldError[] {
+  const issues: FieldError[] = []
+  const required = requiredPayRateKind(contract.attendance_type)
+  if (required !== undefined && contract.pay_rate_kind !== required) {
+    issues.push({
+      path: 'pay_rate_kind',
+      code: 'pay_rate_kind_mismatch',
+      message_ar:
+        `عقد «${contract.attendance_type}» يُسعَّر لكل ` +
+        `${PAY_RATE_KIND_LABEL_AR[required]} وليس لكل ` +
+        `${PAY_RATE_KIND_LABEL_AR[contract.pay_rate_kind]}`,
+      message_en:
+        `a ${contract.attendance_type} contract is priced per ${required}, not per ` +
+        `${contract.pay_rate_kind}`,
+    })
+  }
+  if (contract.overtime_eligible && !overtimeEligibilityAllowed(contract.attendance_type)) {
+    issues.push({
+      path: 'overtime_eligible',
+      code: 'overtime_not_allowed_for_attendance_type',
+      message_ar: `عقد «${contract.attendance_type}» غير مؤهل للعمل الإضافي`,
+      message_en: `a ${contract.attendance_type} contract is never eligible for overtime`,
+    })
+  }
+  return issues
+}
+
+/**
  * `POST /persons/{id}/contracts`. Many concurrent contracts per person is the NORMAL case
  * (FR-EMP-2), not an exception: عتويل holds two at one site with different titles (A2) and
  * زيد holds a شهري and a يوميات at two sites on the same day (A3). Only a same
@@ -361,6 +409,9 @@ export const createContractSchema = z
         message: 'the range is half-open [from, to): effective_to must be after effective_from',
         path: ['effective_to'],
       })
+    }
+    for (const issue of contractShapeIssues(contract)) {
+      ctx.addIssue({ code: 'custom', message: issue.message_en, path: [issue.path] })
     }
   })
 export type CreateContractInput = z.infer<typeof createContractSchema>
@@ -666,6 +717,54 @@ export type PersonIdentifierRow = {
 }
 
 /**
+ * The two overlaps that are LEGAL and therefore REPORTED rather than refused, and the
+ * SAME closed set a contract write answers with in `warnings[]`
+ * (`CONTRACT_WARNING_CODES`, `api/src/kernel/identity/index.ts`, whose member list is
+ * this one). It lives here because the two now have two lifetimes and one meaning: the
+ * warning is what the server says at the moment of the save, and `overlaps[]` below is
+ * what the stored rows still say a month later — E-3's amber strip disappears on the
+ * next reload and the row badge does not, and a reviewer who was told two different
+ * words for one fact will reconcile them by believing neither.
+ *
+ * A same (site, department, title) overlap is deliberately NOT a member: that one is a
+ * data-entry error and comes back as a 409 from
+ * `employment_contract_no_same_post_overlap`, never as a code a row may carry.
+ */
+export const CONTRACT_OVERLAP_CODES = ['overlap_same_site', 'overlap_other_site'] as const
+export type ContractOverlapCode = (typeof CONTRACT_OVERLAP_CODES)[number]
+
+/**
+ * The badge's own words. Here rather than in the app for `PAY_RATE_KIND_LABEL_AR`'s
+ * reason: the API's warning sentence and the screen's badge describe one overlap, so
+ * «نفس الموقع» has to mean «نفس الموقع» in both.
+ */
+export const CONTRACT_OVERLAP_LABEL_AR = {
+  overlap_same_site: 'عقد متداخل — نفس الموقع',
+  overlap_other_site: 'عقد متداخل — موقع آخر',
+} as const satisfies Record<ContractOverlapCode, string>
+
+/**
+ * ONE other contract of the same person whose `[from, to)` intersects this row's —
+ * `overlaps[]`'s element, and the answer to «مع أي عقد؟». It names the other row the way
+ * a human reads a contract (site, department, title, period) and not by id alone,
+ * because the id is a wire key and the reviewer is looking at a man's file.
+ *
+ * FR-EMP-2: many concurrent contracts per person is the NORMAL case. This is an
+ * INDICATOR, never a defect list — عتويل (A2) carries two of these permanently and
+ * nothing about his file is wrong.
+ */
+export type ContractOverlapRef = {
+  contract_id: string
+  code: ContractOverlapCode
+  site_id: string
+  site_name_ar: string | null
+  department_name_ar: string | null
+  job_title_ar: string | null
+  effective_from: string
+  effective_to: string | null
+}
+
+/**
  * `GET /persons/{id}/contracts?as_of=`. Both rates are decimal strings and both are
  * maskable. `tags` is joined from `tag_membership(subject_kind = 'contract')` at query
  * time: the PRD's `tags[]` array column was deliberately not created, because a
@@ -703,6 +802,13 @@ export type EmploymentContractRow = {
   closed_reason_code_id: string | null
   tags: readonly string[]
   created_at: string
+  /**
+   * Every OTHER stored contract of this person whose period intersects this row's,
+   * computed from the rows on disk at READ time rather than carried over from a write's
+   * `warnings[]` — which is what lets E-3's row badge survive a reload. Absent (not `[]`)
+   * on the read paths that do not compute it, so «no overlap» and «not asked» stay apart.
+   */
+  overlaps?: readonly ContractOverlapRef[]
   _masked?: MaskedMap<MaskableContractField>
 }
 

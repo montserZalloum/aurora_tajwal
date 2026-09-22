@@ -117,6 +117,63 @@ export const PAY_RATE_KINDS = ['monthly', 'daily', 'hourly'] as const
 export type PayRateKind = (typeof PAY_RATE_KINDS)[number]
 
 /**
+ * The unit as the operator reads it — «أجر لكل يوم». It lives here and not in the app
+ * because a refusal the API writes («يُسعَّر لكل شهر») and a label the screen draws have
+ * to use the same word, or the operator is told the rate is wrong in vocabulary the form
+ * never showed him.
+ */
+export const PAY_RATE_KIND_LABEL_AR = {
+  monthly: 'شهر',
+  daily: 'يوم',
+  hourly: 'ساعة',
+} as const satisfies Record<PayRateKind, string>
+
+/**
+ * How the attendance type denominates the rate — the client's own rule, given in the
+ * call of 21 Sep: «ما رح يكون شهري ويكون ريته يومي». A شهري man is priced per month and
+ * a يوميات man per day, and the roster he happens to work (4x4, 6x1, 12x2, 7x7) changes
+ * neither: «بس ستل الريت واحد».
+ *
+ * `مقطوع` IS DELIBERATELY ABSENT, and the absence is the point. The client confirmed
+ * three of the four units and was never asked the fourth, so nothing here decides it —
+ * a lump-sum contract may carry any of the three kinds and this map says so by having
+ * no key for it. The codebase had already guessed twice and disagreed with itself
+ * (E-3's browser map said `monthly`, the seed generator said `ساعة`), which is what a
+ * guess written down in two places always becomes. When the client answers, ONE key
+ * lands here and every consumer follows.
+ */
+export const PAY_RATE_KIND_FOR_ATTENDANCE_TYPE = {
+  'شهري': 'monthly',
+  'يوميات': 'daily',
+  'شفتات': 'hourly',
+} as const satisfies Partial<Record<AttendanceType, PayRateKind>>
+
+/**
+ * The kind an attendance type REQUIRES, or `undefined` where the client has not ruled.
+ * `undefined` means "any of the three is legal here", never "default to something".
+ */
+export function requiredPayRateKind(attendanceType: AttendanceType): PayRateKind | undefined {
+  return (PAY_RATE_KIND_FOR_ATTENDANCE_TYPE as Partial<Record<AttendanceType, PayRateKind>>)[
+    attendanceType
+  ]
+}
+
+/**
+ * `مقطوع` is never eligible for overtime — «في إشي اسمه مقطوع عندي مش مسموح له عمل
+ * إضافي». A lump sum is agreed for the work, not for the hours, so there is no hour to
+ * pay extra for. The other three are eligible or not by the operator's choice.
+ *
+ * Enforced on WRITES only. Rows that predate the ruling are left exactly as they are:
+ * `overtime_eligible` is read by phase-3 classification and phase-5 payroll, so a
+ * back-fill re-prices closed months and is the client's decision, not a migration's.
+ */
+export const LUMP_SUM_ATTENDANCE_TYPE = 'مقطوع' satisfies AttendanceType
+
+export function overtimeEligibilityAllowed(attendanceType: AttendanceType): boolean {
+  return attendanceType !== LUMP_SUM_ATTENDANCE_TYPE
+}
+
+/**
  * Jordan's statutory social-security rates, as EXACT DECIMAL STRINGS (P1-FIX-25).
  *
  * They lived in `packages/seed-data` as JavaScript numbers — `0.0750` — which is fine for

@@ -244,7 +244,7 @@ describe('E-7 · a document lands in the ObjectStore and in person_document', ()
     const file = idPhoto()
     const document = await onboarding.uploadDocument(
       draft.id,
-      { kind: 'id_passport', expires_on: '2031-01-01' },
+      { kind: 'id_passport', title: null, expires_on: '2031-01-01' },
       file,
       ACTOR,
     )
@@ -300,7 +300,7 @@ describe('E-7 · a document lands in the ObjectStore and in person_document', ()
     const file = idPhoto()
     const document = await onboarding.uploadDocument(
       draft.id,
-      { kind: 'id_passport', expires_on: null },
+      { kind: 'id_passport', title: null, expires_on: null },
       file,
       ACTOR,
     )
@@ -372,7 +372,7 @@ describe('the OCR stub fills the form and decides nothing', () => {
     const draft = await onboarding.create(newDraftInput(fixture), ACTOR)
     const document = await onboarding.uploadDocument(
       draft.id,
-      { kind: 'id_passport', expires_on: null },
+      { kind: 'id_passport', title: null, expires_on: null },
       idPhoto(),
       ACTOR,
     )
@@ -419,7 +419,7 @@ describe('the OCR stub fills the form and decides nothing', () => {
     const draft = await onboarding.create(newDraftInput(fixture), ACTOR)
     const document = await onboarding.uploadDocument(
       draft.id,
-      { kind: 'id_passport', expires_on: null },
+      { kind: 'id_passport', title: null, expires_on: null },
       idPhoto(),
       ACTOR,
     )

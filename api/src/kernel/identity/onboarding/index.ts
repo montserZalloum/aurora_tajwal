@@ -297,6 +297,22 @@ export interface MobilizationService {
 // -------------------------------------------------- P1-T10: documents and money out
 
 /**
+ * The bytes behind one `person_document`, on their way back out to a browser.
+ *
+ * `fileName` is decided HERE and not at the screen, because there are two honest
+ * candidates and only the server can see both: the TITLE a human typed (0612) and the
+ * `stored_object.original_name` the browser sent. A screen that guessed would name every
+ * saved file `scan0007.pdf` on the day somebody had already taken the trouble to call it
+ * «شهادة السلامة العامة».
+ */
+export type DocumentContent = {
+  bytes: Uint8Array
+  /** The STORED object's type, off the ledger row. A file extension is not evidence. */
+  contentType: string
+  fileName: string
+}
+
+/**
  * `person_document` (spec §1.3, §4). Reads of a person's documents are audited like
  * every other person read (§7.3) — the list of what a man's file contains is itself
  * information about him.
@@ -320,6 +336,27 @@ export interface DocumentService {
     file: UploadedFile,
     by: string,
   ): Promise<PersonDocument>
+
+  /**
+   * WHO the document belongs to. The one call a controller may make BEFORE it has
+   * decided the caller is allowed to see this man at all: `DocumentService` takes an
+   * actor and not a `ScopeContext`, so §2.7's predicate is applied by the controller
+   * through the scoped person reader, and it needs the person id to apply it. Reading
+   * the bytes first and scoping afterwards would be the same leak with the disk I/O
+   * already done.
+   */
+  owner(documentId: string): Promise<string>
+
+  /**
+   * `GET /documents/{id}/content` — the bytes themselves, out of the ObjectStore.
+   *
+   * Audited as a read of the PERSON (§7.3), for the reason `listPage` is: knowing WHICH
+   * documents a man's file holds is information about him, and holding his passport scan
+   * in your browser is more of it, not less. The list endpoint has been audited since
+   * P1-T10a while the bytes could not be fetched at all; now that they can, the heavier
+   * of the two reads must not be the unrecorded one.
+   */
+  content(documentId: string, by: string): Promise<DocumentContent>
 
   /** `POST /documents/{id}/verify` — a human confirms the scan is what it claims to be. */
   verify(documentId: string, by: string): Promise<PersonDocument>

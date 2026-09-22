@@ -3,6 +3,10 @@ import {
   DomainError,
   MOBILIZATION_MAX_BACKDATE_DAYS,
   MOBILIZATION_PAY_RATE_KIND,
+  PAY_RATE_KIND_LABEL_AR,
+  overtimeEligibilityAllowed,
+  requiredPayRateKind,
+  type AttendanceType,
   type CommitMobilizationBatchInput,
   type CreateMobilizationBatchInput,
   type FieldError,
@@ -106,6 +110,45 @@ function validationFailed(fields: readonly FieldError[], messageEn: string): Dom
     messageEn,
     details: { fields: [...fields] },
   })
+}
+
+/**
+ * A mobilization sheet carries ONE rate column and §2.4 says what it means: a DAILY
+ * rate. The client's rule of 21 Sep says a شهري man is priced per month and a شفتات man
+ * per hour — so a batch declared شهري or شفتات is a sheet of daily numbers about to be
+ * written as monthly or hourly ones, and the man's pay would be off by the length of a
+ * month.
+ *
+ * Neither available answer is «store it anyway». Re-denominating the column silently
+ * multiplies a wage; storing it per day writes the pair the client says cannot exist. So
+ * the batch is refused, and refused at PREVIEW — the reason `no_pay_rate` gives for
+ * living in the preview vocabulary (CONVENTIONS §4) applies unchanged here: an operator
+ * who approved 456 outcomes must not meet a different answer at commit.
+ *
+ * `مقطوع` passes. The client has not ruled its unit, `requiredPayRateKind` returns
+ * `undefined` for it, and a lump-sum batch keeps writing `MOBILIZATION_PAY_RATE_KIND`
+ * exactly as it did before this rule existed.
+ */
+function assertSheetDenomination(attendanceType: AttendanceType): void {
+  const required = requiredPayRateKind(attendanceType)
+  if (required === undefined || required === MOBILIZATION_PAY_RATE_KIND) return
+  throw validationFailed(
+    [
+      {
+        path: 'attendance_type',
+        code: 'sheet_rate_denomination_mismatch',
+        message_ar:
+          `كشف المباشرات يحمل أجراً يومياً، وعقد «${attendanceType}» يُسعَّر لكل ` +
+          `${PAY_RATE_KIND_LABEL_AR[required]} — لا يمكن مباشرة هذا الكشف بهذا نوع الدوام`,
+        message_en:
+          `a mobilization sheet carries a daily rate, but a ${attendanceType} contract is ` +
+          `priced per ${required}; mobilize this crew with a يوميات batch or capture the ` +
+          `contracts on E-3`,
+      },
+    ],
+    `mobilization batch attendance type ${attendanceType} requires a ${required} rate, ` +
+      `and the sheet's rate column is ${MOBILIZATION_PAY_RATE_KIND}`,
+  )
 }
 
 function notFound(batchId: string): Error {
@@ -247,6 +290,7 @@ export class PgMobilizationService implements MobilizationService {
     asOf: BusinessDate,
   ): Promise<MobilizationPreview> {
     assertUniqueRowNumbers(input.rows)
+    assertSheetDenomination(input.attendance_type)
 
     return inTransaction(async (tx) => {
       const snapshot = await loadSnapshot(tx, input.rows, asOf)
@@ -330,6 +374,9 @@ export class PgMobilizationService implements MobilizationService {
       }
 
       const stored = storedPreviewOf(batch)
+      // Again at commit, for a batch previewed before the rule existed: the stored
+      // preview is replayed here, not rebuilt, so `create()`'s guard never ran on it.
+      assertSheetDenomination(stored.attendance_type)
       const rows = await readBatchRows(tx, batchId)
 
       // The population as it stands NOW, decided again with the SAME as-of. If the answer
@@ -422,7 +469,10 @@ export class PgMobilizationService implements MobilizationService {
             pay_rate: requireDailyRate(row),
             billing_title_id: null,
             billing_rate: null,
-            overtime_eligible: true,
+            // Was an unconditional `true`. مقطوع is never eligible (client, 21 Sep), and
+            // `ContractService.create` now refuses the pair — so a مقطوع batch that kept
+            // sending `true` would fail at commit with the preview already approved.
+            overtime_eligible: overtimeEligibilityAllowed(stored.attendance_type),
             // A man this batch created holds exactly one contract, so it is his primary and
             // `person.primary_contract_id` has a target (FR-EMP-15 step 4). A man who was
             // already on the books keeps whichever contract he had already made primary —

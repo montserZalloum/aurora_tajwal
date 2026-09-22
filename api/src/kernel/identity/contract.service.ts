@@ -1,8 +1,10 @@
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  contractShapeIssues,
   type AmendContractInput,
   type CloseContractInput,
+  type ContractOverlapRef,
   type CreateContractInput,
   type EmploymentContractRow,
   type FieldError,
@@ -26,6 +28,7 @@ import {
   clearOtherPrimaries,
   closeContractRow,
   findOverlappingContracts,
+  findOverlapsForContracts,
   findSamePostOverlap,
   insertContract,
   listContracts,
@@ -66,7 +69,9 @@ import {
  *   the reviewer's question and "an overlap exists" answers nobody.
  *
  *   **Everything wider than that is legal** and comes back in `warnings[]` (FR-EMP-2). A
- *   warning never blocks a save.
+ *   warning never blocks a save. The same overlap is ALSO carried on every read of the
+ *   person's file, as `overlaps[]` on the row (`withOverlaps`), because a warning that
+ *   exists only in the save's response has told nobody who opens the file tomorrow.
  *
  * Money is a decimal STRING from the driver to the wire and back (INV-5). Nothing here
  * adds, rounds or parses a rate; `pay_rate` is carried, never computed.
@@ -107,6 +112,28 @@ function draftPersonRefusal(personId: string): DomainError {
     ],
     `person ${personId} is a draft and cannot hold an employment contract (FR-EMP-8); ` +
       'approve the onboarding draft first',
+  )
+}
+
+/**
+ * The client's two cross-field rules (call of 21 Sep), refused HERE and not only at the
+ * validation pipe. `createContractSchema` catches the HTTP callers; E-8's bulk
+ * mobilization builds a `CreateContractInput` in process and hands it straight to
+ * `create()`, so a rule that lived only in the pipe would hold for the one contract HR
+ * types and not for the four hundred a mobilization sheet writes.
+ *
+ * `contractShapeIssues` is the rule; this function is only the refusal it becomes.
+ */
+function assertContractShape(shape: {
+  attendance_type: Parameters<typeof contractShapeIssues>[0]['attendance_type']
+  pay_rate_kind: Parameters<typeof contractShapeIssues>[0]['pay_rate_kind']
+  overtime_eligible: boolean
+}): void {
+  const issues = contractShapeIssues(shape)
+  if (issues.length === 0) return
+  throw validationFailed(
+    issues,
+    issues.map((issue) => issue.message_en).join('; '),
   )
 }
 
@@ -163,6 +190,52 @@ async function warningsFor(
         ? 'يوجد عقد آخر ساري لنفس الشخص على نفس الموقع في نفس الفترة'
         : 'يوجد عقد آخر ساري لنفس الشخص على موقع آخر في نفس الفترة',
   }))
+}
+
+/**
+ * `warningsFor` made PERSISTENT: the same overlap, read off the stored rows every time
+ * the person's file is read, so E-3's row badge is still there a month later.
+ *
+ * The two are deliberately not merged. `warningsFor` answers ONE write about the row it
+ * just produced and is the strip that says «حُفظ العقد ومعه هذا»; this answers a READ
+ * about a page of rows and is the badge that says «هذا العقد متداخل». They share the
+ * predicate (`daterange(…, '[)') &&`, other contract, same person) and the site test that
+ * separates A2's shape from A3's — `findOverlapsForContracts` is `findOverlappingContracts`
+ * over a whole page — and they must never be allowed to disagree about what an overlap is.
+ *
+ * `overlaps` is set on a row only when it HAS one. An empty array on every other row would
+ * be a promise this field is computed everywhere, and the org-side `list()` and the single
+ * `read()` do not compute it.
+ */
+async function withOverlaps(
+  rows: EmploymentContractRow[],
+  ctx: ScopeContext,
+): Promise<EmploymentContractRow[]> {
+  if (rows.length === 0) return rows
+  const found = await findOverlapsForContracts(appPool(), rows.map((row) => row.id), ctx)
+  if (found.length === 0) return rows
+  const bySubject = new Map<string, ContractOverlapRef[]>()
+  for (const other of found) {
+    const refs = bySubject.get(other.subject_id) ?? []
+    refs.push({
+      contract_id: other.id,
+      // The SAME distinction `warningsFor` draws, and for the same reason: the reviewer's
+      // next question after «نفس الموقع» is «هل المسميان مختلفان؟» and after «موقع آخر»
+      // it is «من أي موقع يُدفع له؟».
+      code: other.same_site ? 'overlap_same_site' : 'overlap_other_site',
+      site_id: other.site_id,
+      site_name_ar: other.site_name_ar,
+      department_name_ar: other.department_name_ar,
+      job_title_ar: other.job_title_ar,
+      effective_from: other.effective_from,
+      effective_to: other.effective_to,
+    })
+    bySubject.set(other.subject_id, refs)
+  }
+  return rows.map((row) => {
+    const refs = bySubject.get(row.id)
+    return refs ? { ...row, overlaps: refs } : row
+  })
 }
 
 /** §2.7's two exemptions: `super_admin`, and the man reading his own file. */
@@ -282,7 +355,7 @@ export class PgContractService implements ContractService {
     const on = asOf ?? today()
     const rows = await listContractsForPerson(appPool(), personId, on, ctx)
     await auditContractRead(ctx, personId, rows.map((row) => row.id))
-    return rows.map((row) => projected(row, ctx))
+    return withOverlaps(rows.map((row) => projected(row, ctx)), ctx)
   }
 
   async forPersonPage(
@@ -295,7 +368,7 @@ export class PgContractService implements ContractService {
     const result = await listContractsForPersonPage(appPool(), personId, on, ctx, page)
     await auditContractRead(ctx, personId, result.rows.map((row) => row.id))
     return {
-      rows: result.rows.map((row) => projected(row, ctx)),
+      rows: await withOverlaps(result.rows.map((row) => projected(row, ctx)), ctx),
       total_row_count: result.totalRowCount,
       totals: { active_count: result.activeCount },
     }
@@ -336,6 +409,7 @@ export class PgContractService implements ContractService {
       const status = await readPersonStatus(tx, personId)
       if (status === undefined) throw new Error(`person ${personId} does not exist`)
       if (status === 'draft') throw draftPersonRefusal(personId)
+      assertContractShape(input)
 
       const id = ulid()
       if (input.is_primary) await clearOtherPrimaries(tx, personId, null)
@@ -471,6 +545,18 @@ export class PgContractService implements ContractService {
         )
       }
 
+      // The MERGED successor is what the rule applies to, not the `changes` object:
+      // an amendment that names only `attendance_type` inherits the predecessor's
+      // `pay_rate_kind`, and «شهري at a daily rate» is exactly the pair that inheritance
+      // produces. Computed and checked BEFORE the close, so a refused amendment leaves
+      // the predecessor open rather than relying on the rollback to reopen it.
+      const fields = successorFieldsFrom(predecessor, input.changes)
+      assertContractShape({
+        attendance_type: fields.attendanceType,
+        pay_rate_kind: fields.payRateKind,
+        overtime_eligible: fields.overtimeEligible,
+      })
+
       // ONE date on both rows: `effective_to` is the first day NOT covered and
       // `effective_from` is the first day covered, so the same value is «cleanly split».
       // The close runs FIRST — the successor may carry the same title, and the exclusion
@@ -478,7 +564,6 @@ export class PgContractService implements ContractService {
       await closeContractRow(tx, contractId, input.effective_from, null)
 
       const successorId = ulid()
-      const fields = successorFieldsFrom(predecessor, input.changes)
       try {
         await insertContract(tx, {
           ...fields,

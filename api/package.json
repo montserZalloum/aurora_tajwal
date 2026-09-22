@@ -12,7 +12,8 @@
     "perf": "vitest run --config vitest.perf.config.ts",
     "db:migrate": "tsx src/platform/db/migrate.cli.ts",
     "db:reset": "tsx src/platform/db/reset.cli.ts",
-    "db:seed": "tsx db/seed/index.ts"
+    "db:seed": "tsx db/seed/index.ts",
+    "report:contract-shape": "tsx db/report-contract-shape-violations.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.3",

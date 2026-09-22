@@ -1,3 +1,14 @@
+import {
+  CONTRACT_OVERLAP_LABEL_AR,
+  overtimeEligibilityAllowed,
+  requiredPayRateKind,
+  type AttendanceType,
+  type ContractOverlapCode,
+  type ContractOverlapRef,
+  type PayRateKind,
+} from '@tajwal/contracts'
+import { fmtDate } from '../../../lib/format'
+
 /**
  * E-3's pure logic, lifted out of `../E03ContractLinking.tsx` so the month-axis
  * clipping and the two request-body builders are testable without a DOM. NOTHING
@@ -5,11 +16,42 @@
  * (`mutate`, `onSuccess`, the reason guard). Every coercion and every comparison is
  * byte-identical to the code that lived in the page — the DOM-level spec
  * (`app/test/pages/e03.spec.tsx`) is the proof nothing moved semantically.
+ *
+ * Two things this file no longer does, both on the client's instruction of 21 Sep:
+ *
+ *   **It does not carry a billing rate.** «بالعقد نفسه الـ HR ما له دخل يحط قديش بايع
+ *   البوزيشن» — the sale price belongs to the commercial side (A-1's commercial
+ *   contract, A-4's price list), and E-3 is HR's screen. The COLUMN survives, because
+ *   phase 7's precedence chain still reads it and `field_visibility` already masks it
+ *   for `hr`; what ends here is HR typing it. The create body sends `null` and the
+ *   amendment never names the key, so an amendment made on this screen leaves whatever
+ *   the commercial side set exactly where it was.
+ *
+ *   **It does not guess a rate unit.** `requiredPayRateKind` answers for the three the
+ *   client ruled and returns `undefined` for مقطوع, which he was never asked about. The
+ *   form asks the operator in that one case rather than picking for him — the old local
+ *   map picked `monthly`, the seed generator picked `ساعة`, and neither had been told.
  */
 
-/** `pay_rate_kind` follows the attendance type: a يوميات contract is priced per day. */
-export const RATE_KIND_OF: Record<string, 'monthly' | 'daily' | 'hourly'> = {
-  'شهري': 'monthly', 'يوميات': 'daily', 'شفتات': 'hourly', 'مقطوع': 'monthly',
+/** The unit a مقطوع contract falls back to when the operator has not touched the select. */
+export const LUMP_SUM_DEFAULT_RATE_KIND: PayRateKind = 'monthly'
+
+/**
+ * The unit the form must SEND, and whether the operator may choose it. A ruled type
+ * locks the unit; مقطوع leaves it open.
+ */
+export function payRateKindFor(attendanceType: string, chosen: PayRateKind): PayRateKind {
+  return requiredPayRateKind(attendanceType as AttendanceType) ?? chosen
+}
+
+/** True where the client has ruled, so the unit is shown and not offered. */
+export function payRateKindIsLocked(attendanceType: string): boolean {
+  return requiredPayRateKind(attendanceType as AttendanceType) !== undefined
+}
+
+/** `مقطوع` is never eligible for overtime; the other three are the operator's choice. */
+export function overtimeAllowedFor(attendanceType: string): boolean {
+  return overtimeEligibilityAllowed(attendanceType as AttendanceType)
 }
 
 /** Clip a contract's `[from, to)` to the page's `year` month axis; open-ended runs to year end. */
@@ -28,7 +70,8 @@ export type AddForm = {
   job_title_id: string
   attendance_type: string
   pay_rate: string
-  billing_rate: string
+  /** Only ever read for مقطوع; the ruled three overwrite it in `toCreateBody`. */
+  pay_rate_kind: PayRateKind
   effective_from: string
   effective_to: string
   overtime_eligible: boolean
@@ -36,12 +79,18 @@ export type AddForm = {
 }
 
 /**
- * The `POST /persons/{id}/contracts` body: empty strings become `null` on the three
- * optional fields, and `pay_rate_kind` follows the attendance type, defaulting to
- * `'hourly'` for a type the lookup does not know. Overlap is never decided here —
- * the server alone refuses, with a 409 on the dates.
+ * The `POST /persons/{id}/contracts` body: empty strings become `null` on the two
+ * optional fields, and `pay_rate_kind` follows the attendance type wherever the client
+ * has ruled it. Overlap is never decided here — the server alone refuses, with a 409 on
+ * the dates — and neither is the rate unit: the server re-checks the same rule through
+ * `contractShapeIssues`, so a stale browser cannot post a pair the model forbids.
+ *
+ * `billing_rate` is `null`, always. It is sent rather than omitted because
+ * `createContractSchema` defaults the key to `null` anyway, and an explicit null is the
+ * screen SAYING it set no sale price rather than having forgotten the field.
  */
 export function toCreateBody(form: AddForm) {
+  const attendanceType = form.attendance_type
   return {
     site_id: form.site_id,
     department_id: form.department_id || null,
@@ -49,14 +98,14 @@ export function toCreateBody(form: AddForm) {
     job_title_id: form.job_title_id,
     grade_id: null,
     contract_type_id: null,
-    attendance_type: form.attendance_type as 'شهري',
+    attendance_type: attendanceType as 'شهري',
     effective_from: form.effective_from,
     effective_to: form.effective_to || null,
-    pay_rate_kind: RATE_KIND_OF[form.attendance_type] ?? 'hourly',
+    pay_rate_kind: payRateKindFor(attendanceType, form.pay_rate_kind),
     pay_rate: form.pay_rate,
     billing_title_id: null,
-    billing_rate: form.billing_rate || null,
-    overtime_eligible: form.overtime_eligible,
+    billing_rate: null,
+    overtime_eligible: form.overtime_eligible && overtimeAllowedFor(attendanceType),
     is_primary: form.is_primary,
     pay_model_override_id: null,
     device_work_code: null,
@@ -64,13 +113,72 @@ export function toCreateBody(form: AddForm) {
 }
 
 /**
- * An amendment's `changes`: only the rates the operator actually typed travel,
+ * An amendment's `changes`: only the pay rate the operator actually typed travels,
  * trimmed — an untouched field is absent from the object, so the successor row keeps
- * the value the closed row carried.
+ * the value the closed row carried. The sale rate is not among the fields this screen
+ * may name at all (client, 21 Sep), which is why an amendment made here can never
+ * disturb it.
  */
-export function toAmendChanges(form: { pay_rate: string; billing_rate: string }): Record<string, unknown> {
+export function toAmendChanges(form: { pay_rate: string }): Record<string, unknown> {
   const changes: Record<string, unknown> = {}
   if (form.pay_rate.trim()) changes.pay_rate = form.pay_rate.trim()
-  if (form.billing_rate.trim()) changes.billing_rate = form.billing_rate.trim()
   return changes
+}
+
+/**
+ * The row's standing «عقد متداخل» indicator, derived from `overlaps[]` — the OTHER stored
+ * contracts the READ returned, never from the previous save's `warnings[]`. That is the
+ * whole point of it: the amber strip is gone on the next reload and this is not.
+ *
+ * FR-EMP-2 first: an overlap here is NORMAL, not a defect. عتويل (A2) carries one
+ * permanently and زيد (A3) two, and nothing about either file is wrong — so the badge
+ * reports and never accuses, and it blocks nothing. The screen has no branch that reads it.
+ *
+ * `code` is the WIDEST of the overlaps this row has, and «widest» means another site:
+ * A3's «من أي موقع يُدفع له؟» is the bigger question and a row that has both kinds must
+ * ask it. One badge, not one per overlapping contract — a man on four posts would
+ * otherwise carry three badges saying the same word, and the count plus the tooltip
+ * already answer «كم؟» and «مع أي عقد؟».
+ *
+ * Returns `null` for the two cases that are NOT the same and must not render alike:
+ * `overlaps` absent (a read path that does not compute it — the org-side list, the single
+ * contract read) and `overlaps` empty (computed, and this row has none).
+ */
+export type OverlapIndicator = {
+  code: ContractOverlapCode
+  label: string
+  count: number
+  /** The `title=` line: one row per overlapping contract, «مع أي عقد؟» answered in full. */
+  detail: string
+}
+
+export function overlapIndicatorFor(contract: {
+  overlaps?: readonly ContractOverlapRef[]
+}): OverlapIndicator | null {
+  const overlaps = contract.overlaps
+  if (!overlaps || overlaps.length === 0) return null
+  const code: ContractOverlapCode = overlaps.some((o) => o.code === 'overlap_other_site')
+    ? 'overlap_other_site'
+    : 'overlap_same_site'
+  return {
+    code,
+    label: CONTRACT_OVERLAP_LABEL_AR[code],
+    count: overlaps.length,
+    detail: overlaps.map(describeOverlap).join('\n'),
+  }
+}
+
+/**
+ * One overlapping contract as a human reads a contract — «المسمى · الموقع · القسم · من
+ * 01/01/2026 إلى 30/06/2026». The id is deliberately absent: it is a wire key, the
+ * reviewer is looking at a man's file, and every part that makes the row identifiable to
+ * him is already here. An open period says so in words rather than trailing off.
+ */
+function describeOverlap(overlap: ContractOverlapRef): string {
+  const post = [overlap.job_title_ar, overlap.site_name_ar, overlap.department_name_ar]
+    .filter(Boolean).join(' · ')
+  const period = overlap.effective_to
+    ? `من ${fmtDate(overlap.effective_from)} إلى ${fmtDate(overlap.effective_to)}`
+    : `من ${fmtDate(overlap.effective_from)} — مستمر`
+  return post ? `${post} — ${period}` : period
 }

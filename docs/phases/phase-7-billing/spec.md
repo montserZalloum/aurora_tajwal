@@ -238,12 +238,14 @@ For a line `(contract c, person p, title t, grade g, hour class h, work date d, 
 | Step | Source | When it applies |
 |---|---|---|
 | 1 | `price_list_item` with `person_id = p` and `(t, g, h)` in the contract's price list in force on `d` | a person-specific quoted rate (third meeting §4.4) |
-| 2 | `employment_contract.billing_rate` (phase 1) for class `regular`; premium classes = that rate × the contract's `billing_class_multipliers` parameter | a hand-set rate on the contract |
+| 2 | `employment_contract.billing_rate` (phase 1) for class `regular`; premium classes = that rate × the contract's `billing_class_multipliers` parameter | a hand-set rate on the contract — **set by the commercial side, never by HR** (see the note below) |
 | 3 | `price_list_item` of `department.price_list_override_id` (phase 1) for `(t, g, h)` | department-priced clients — **K3** (الشيديه 1.129, صيانة القشاط 1.169) |
 | 4 | `price_list_item` of the contract's `price_list` for `(t, g, h)` in force on `d` | the normal case |
 | 5 | none | **fail loudly**: line `status = held, hold_reason = no_rate`, queue item `billing_no_rate` (phase 3's queue with `blocks_close = false`), never a zero (PRD §5.8 "silent-zero must be impossible") |
 
 `rate_source` records the step. Price lists are effective-dated: `valid_from ≤ d < next.valid_from`; a rate change mid-month prices each day at its own rate (DD-9's payroll convention is mirrored: the effective day at the old rate).
+
+**Who owns step 2.** `employment_contract.billing_rate` is a COMMERCIAL value that happens to live on the employment-contract row. The owner settled this in the call of 21 September 2026 — «بالعقد نفسه الـ HR ما له دخل يحط قديش بايع البوزيشن» — and E-3, which is HR's screen, no longer offers the field on either the add or the amend dialogue: it posts `billing_rate: null` on create and never names the key in an amendment, so an HR amendment carries whatever the commercial side set onto the successor row untouched. The column keeps its place in this chain, and `field_visibility` already masks it for `hr` (`api/test/authz/matrix.ts`). Anything that writes step 2's value therefore belongs to the contracts and finance side — the commercial contract (A-1), the price list (A-4), or quotation acceptance (§2.11) — and a new writer for it is a decision to take there, not on E-3.
 
 The billing title is the contract's `billing_title_id` (which may differ from the internal title — "Expact Housekeeping"). **K5 exception**: a per-record title override (`billing_title_override_reason`, evidence = the signed daily sheet's JOB column) prices that day at the SV title; it is an `override` in the phase-0 sense (reasoned, approved, ledgered), never a silent swap.
 
@@ -355,7 +357,7 @@ Per `(contract, department, period)`: `coverage_pct = delivered_hours ÷ declare
 
 ### 2.11 Quotations (third meeting §4.4)
 
-`draft → sent → accepted | rejected | expired`; `superseded` when a later quotation for the same client replaces it. Only drafts are editable (locked state otherwise, DS-59). **Accept** requires evidence (`accepted_evidence_key`, the signed offer) and runs as: preview (the `price_list_item` rows that will be created or amended, per title/grade/person/hour class, with the contract and price list they land in) → confirm → write, all audited and sensitive. A quotation that targets a new client creates the commercial contract in `draft` for phase 1's A-1 to complete; one that targets an existing contract adds a new dated price list version. The person lines set `price_list_item.person_id`; nothing touches `employment_contract.billing_rate` silently (the HR user sees the proposal on E-3 as a pending change).
+`draft → sent → accepted | rejected | expired`; `superseded` when a later quotation for the same client replaces it. Only drafts are editable (locked state otherwise, DS-59). **Accept** requires evidence (`accepted_evidence_key`, the signed offer) and runs as: preview (the `price_list_item` rows that will be created or amended, per title/grade/person/hour class, with the contract and price list they land in) → confirm → write, all audited and sensitive. A quotation that targets a new client creates the commercial contract in `draft` for phase 1's A-1 to complete; one that targets an existing contract adds a new dated price list version. The person lines set `price_list_item.person_id`; nothing touches `employment_contract.billing_rate` silently. That value is the commercial side's (see «Who owns step 2» in §2.2) and E-3 has no field for it, so an acceptance that would change it shows the change in its own preview — the one the contracts user confirms here — and never as a pending change on an HR screen.
 
 ### 2.12 Profitability (`FR-BIL-7`, §5.7.4)
 

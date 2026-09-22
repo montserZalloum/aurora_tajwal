@@ -17,6 +17,7 @@ export type PersonDocumentDbRow = {
   id: string
   person_id: string
   kind: DocumentKind
+  title: string | null
   object_key: string
   content_type: string
   uploaded_by: string
@@ -29,7 +30,7 @@ export type PersonDocumentDbRow = {
 }
 
 const DOCUMENT_COLUMNS = `
-  pd.id, pd.person_id, pd.kind, pd.object_key, pd.content_type, pd.uploaded_by,
+  pd.id, pd.person_id, pd.kind, pd.title, pd.object_key, pd.content_type, pd.uploaded_by,
   pd.uploaded_at, pd.verified_by, pd.verified_at, pd.ocr_fields,
   pd.expires_on::text AS expires_on, pd.archived_at
 `
@@ -44,6 +45,7 @@ export function mapPersonDocument(row: PersonDocumentDbRow): PersonDocument {
     id: row.id,
     person_id: row.person_id,
     kind: row.kind,
+    title: row.title,
     object_key: row.object_key,
     content_type: row.content_type,
     uploaded_by: row.uploaded_by,
@@ -60,6 +62,8 @@ export type InsertDocumentInput = {
   id: string
   personId: string
   kind: DocumentKind
+  /** What a human called it, or null. Never the file name — `stored_object` has that. */
+  title: string | null
   objectKey: string
   /** The PART's own header, taken from the stored object — a client's claim is not it. */
   contentType: string
@@ -70,12 +74,13 @@ export type InsertDocumentInput = {
 export async function insertDocument(tx: Tx, input: InsertDocumentInput): Promise<void> {
   await tx.query(
     `INSERT INTO person_document
-       (id, person_id, kind, object_key, content_type, uploaded_by, expires_on)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::date)`,
+       (id, person_id, kind, title, object_key, content_type, uploaded_by, expires_on)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date)`,
     [
       input.id,
       input.personId,
       input.kind,
+      input.title,
       input.objectKey,
       input.contentType,
       input.uploadedBy,
@@ -100,6 +105,72 @@ export async function readDocumentRowOrThrow(
   id: string,
 ): Promise<PersonDocumentDbRow> {
   const row = await readDocumentRow(queryable, id)
+  if (!row) throw new Error(`person document ${id} does not exist`)
+  return row
+}
+
+/**
+ * WHO a document belongs to, and nothing else.
+ *
+ * `DocumentService` takes an actor and not a `ScopeContext`, so §2.7's data-scope
+ * predicate is applied in the controller by reading the person through the scoped
+ * reader — which means the controller needs the person id BEFORE it may look at
+ * anything else about the row. That is this query, and it is deliberately the narrowest
+ * one in this file: a man outside the caller's scope must be a 404, and a helper that
+ * also handed back the object key would make the wrong order of the two steps look
+ * harmless.
+ */
+export async function readDocumentPersonIdOrThrow(
+  queryable: Queryable,
+  id: string,
+): Promise<string> {
+  const { rows } = await queryable.query<{ person_id: string }>(
+    'SELECT person_id FROM person_document WHERE id = $1',
+    [id],
+  )
+  const personId = rows[0]?.person_id
+  if (!personId) throw new Error(`person document ${id} does not exist`)
+  return personId
+}
+
+/**
+ * What `GET /documents/{id}/content` needs once the caller has been scoped: the key the
+ * bytes live under, the two names a downloaded file could honestly carry, and the person
+ * the audit event names.
+ *
+ * `stored_object` is JOINED rather than read in a second round trip because the row and
+ * the ledger entry are one fact in two tables — `person_document.object_key` REFERENCES
+ * `stored_object(key)`, so the join cannot miss — and because the alternative is a window
+ * in which the document exists and its provenance does not.
+ */
+export type DocumentContentDbRow = {
+  person_id: string
+  object_key: string
+  content_type: string
+  title: string | null
+  /** The file name the browser sent at upload. A claim about the upload, not about the document. */
+  original_name: string | null
+}
+
+export async function readDocumentContentRow(
+  queryable: Queryable,
+  id: string,
+): Promise<DocumentContentDbRow | undefined> {
+  const { rows } = await queryable.query<DocumentContentDbRow>(
+    `SELECT pd.person_id, pd.object_key, pd.content_type, pd.title, so.original_name
+       FROM person_document pd
+       JOIN stored_object so ON so.key = pd.object_key
+      WHERE pd.id = $1`,
+    [id],
+  )
+  return rows[0]
+}
+
+export async function readDocumentContentRowOrThrow(
+  queryable: Queryable,
+  id: string,
+): Promise<DocumentContentDbRow> {
+  const row = await readDocumentContentRow(queryable, id)
   if (!row) throw new Error(`person document ${id} does not exist`)
   return row
 }

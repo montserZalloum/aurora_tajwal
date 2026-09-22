@@ -285,7 +285,12 @@ export type {
 
 export {
   ATTENDANCE_TYPES,
+  LUMP_SUM_ATTENDANCE_TYPE,
   PAY_RATE_KINDS,
+  PAY_RATE_KIND_FOR_ATTENDANCE_TYPE,
+  PAY_RATE_KIND_LABEL_AR,
+  overtimeEligibilityAllowed,
+  requiredPayRateKind,
   SS_EMPLOYEE_RATE,
   SS_EMPLOYER_RATE,
   SS_MIN_DAYS,
@@ -464,6 +469,8 @@ export type {
 } from './lookups.js'
 
 export {
+  CONTRACT_OVERLAP_CODES,
+  CONTRACT_OVERLAP_LABEL_AR,
   CONTRACT_STATUSES,
   contractListQuerySchema,
   IDENTIFIER_KINDS,
@@ -477,6 +484,7 @@ export {
   amendContractSchema,
   closeContractSchema,
   contractChangesSchema,
+  contractShapeIssues,
   createContractSchema,
   createIdentifierSchema,
   createPersonSchema,
@@ -497,6 +505,8 @@ export type {
   CloseContractInput,
   ContractChanges,
   ContractListQueryInput,
+  ContractOverlapCode,
+  ContractOverlapRef,
   ContractStatus,
   CreateContractInput,
   CreateIdentifierInput,

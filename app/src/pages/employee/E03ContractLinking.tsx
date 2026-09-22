@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   GitMerge, PlusCircle, Star, Ban, Edit3, ShieldCheck, DollarSign,
-  CalendarRange, Info, AlertTriangle, CheckCircle2,
+  CalendarRange, Info, AlertTriangle, CheckCircle2, Layers,
 } from 'lucide-react'
 import { Page, Control } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -16,6 +16,7 @@ import { Modal } from '../../ui/Modal'
 import { SearchSelect, type SearchSelectOption } from '../../ui/SearchSelect'
 import { cn } from '../../lib/utils'
 import { fmtDate } from '../../lib/format'
+import { PAY_RATE_KINDS, type PayRateKind } from '@tajwal/contracts'
 import {
   PAY_RATE_KIND_AR,
   useAmendContract, useCloseContract, useContracts, useCreateContract, usePerson,
@@ -28,7 +29,10 @@ import { useTags } from '../../api/tags'
 import { fieldErrorFor, messageOf } from '../../lib/api-errors'
 import { dayAfter, todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
-import { RATE_KIND_OF, monthRange, toAmendChanges, toCreateBody, type AddForm } from './E03/logic'
+import {
+  LUMP_SUM_DEFAULT_RATE_KIND, monthRange, overlapIndicatorFor, overtimeAllowedFor,
+  payRateKindFor, payRateKindIsLocked, toAmendChanges, toCreateBody, type AddForm,
+} from './E03/logic'
 import { usePage } from '../../api/query-plumbing'
 
 /**
@@ -47,6 +51,14 @@ import { usePage } from '../../api/query-plumbing'
  *   contracts at one site with different titles (A2) and زيد a شهري and a يوميات at two
  *   departments (A3). A browser that refuses those has re-implemented a rule the schema
  *   deliberately does not have, and both cases become unsaveable through this screen.
+ *
+ *   **The amber strip and the row's «عقد متداخل» badge are ONE fact with two lifetimes.**
+ *   The strip is the server's answer to THIS save and is gone on the next reload; the
+ *   badge comes off `overlaps[]` on every row the read returns, so the man who opens the
+ *   file a month later is told the same thing the man who saved it was. The badge is
+ *   never computed from `warnings` and never latched in state — a state copy would
+ *   survive exactly as long as the strip did and be wrong about every row the operator
+ *   did not just write.
  *
  *   **An amendment is a CLOSE PLUS A SUCCESSOR** out of one transaction, and the two
  *   rows share ZERO days. `effective_from` is the FIRST DAY AT THE NEW VALUE, so the
@@ -75,7 +87,7 @@ const AMEND_REASON_ERROR_ID = 'e3-amend-reason-error'
 
 const emptyAddForm = (): AddForm => ({
   site_id: '', department_id: '', job_title_id: '', attendance_type: 'يوميات',
-  pay_rate: '', billing_rate: '', effective_from: '', effective_to: '',
+  pay_rate: '', pay_rate_kind: LUMP_SUM_DEFAULT_RATE_KIND, effective_from: '', effective_to: '',
   overtime_eligible: true, is_primary: false,
 })
 
@@ -84,7 +96,6 @@ type AmendForm = {
   memo_date: string
   effective_from: string
   pay_rate: string
-  billing_rate: string
   reason: string
 }
 
@@ -187,7 +198,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       memo_date: '',
       effective_from: '',
       pay_rate: '',
-      billing_rate: '',
       reason: '',
     })
   }
@@ -253,6 +263,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const addOverlap = createContract.isError ? createContract.error : null
   const addDateInvalid = !!addOverlap
+  // The unit the body will actually carry — derived for the three ruled types, the
+  // operator's own choice for مقطوع. The label reads from the SAME function the request
+  // builder uses, so «أجر لكل يوم» can never disagree with `pay_rate_kind`.
+  const addRateKind = addForm
+    ? payRateKindFor(addForm.attendance_type, addForm.pay_rate_kind)
+    : LUMP_SUM_DEFAULT_RATE_KIND
   const overlappingContractId =
     typeof addOverlap?.details?.overlapping_contract_id === 'string'
       ? addOverlap.details.overlapping_contract_id
@@ -280,17 +296,32 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
     {
       key: 'id', header: 'العقد', width: '180px',
-      render: (c) => (
+      render: (c) => {
+        // Derived from the row the SERVER just sent, not from `warnings` — which is why
+        // it is still here after a reload, and why it is computed per render rather than
+        // latched in state.
+        const overlap = overlapIndicatorFor(c)
+        return (
         <div>
           <div className="flex items-center gap-1.5">
             <span className={cn('font-bold', c.is_primary ? 'text-blue-700' : 'text-slate-700')}>{contractLabel(c)}</span>
             {c.status !== 'active' && <Badge tone="slate">{c.status === 'ended' ? 'منتهٍ' : 'معلّق'}</Badge>}
+            {overlap && (
+              <span title={overlap.detail} aria-label={`${overlap.label} — ${overlap.detail}`}>
+                <Badge tone="amber">
+                  <Layers className="w-2.5 h-2.5" />
+                  <span>{overlap.label}</span>
+                  {overlap.count > 1 && <Num value={overlap.count} kind="int" />}
+                </Badge>
+              </span>
+            )}
           </div>
           {c.supersedes_contract_id && (
             <div className="text-[10px] text-slate-400">يلي {contractLabel(rows.find((candidate) => candidate.id === c.supersedes_contract_id))}</div>
           )}
         </div>
-      ),
+        )
+      },
     },
     {
       key: 'att', header: 'نوع الدوام', align: 'center', width: '90px',
@@ -577,29 +608,65 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="bg-blue-50/50 border border-blue-200 rounded p-2 space-y-2">
                 <span className="text-[10px] font-bold text-blue-900 block">طرف الموظف والراتب</span>
                 <Field label="نوع الدوام" required>
-                  <Select value={addForm.attendance_type} onChange={(e) => setAddForm({ ...addForm, attendance_type: e.target.value })}>
+                  <Select
+                    value={addForm.attendance_type}
+                    onChange={(e) => {
+                      const attendance_type = e.target.value
+                      // مقطوع is never eligible, and the server refuses the pair. Clearing
+                      // it HERE means the box the operator ticked visibly unticks itself
+                      // instead of the save coming back 422 about a box that still looks on.
+                      setAddForm({
+                        ...addForm,
+                        attendance_type,
+                        overtime_eligible:
+                          addForm.overtime_eligible && overtimeAllowedFor(attendance_type),
+                      })
+                    }}
+                  >
                     {ATT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                   </Select>
                 </Field>
                 <Field
-                  label={`ريت أجر الموظف (JOD/${PAY_RATE_KIND_AR[RATE_KIND_OF[addForm.attendance_type] ?? 'hourly'] ?? '—'})`}
+                  label={`ريت أجر الموظف (JOD/${PAY_RATE_KIND_AR[addRateKind] ?? '—'})`}
                   required
                   hint="نصّ عشري كما يخزّنه العمود — لا يُحوَّل إلى رقم في المتصفح"
                 >
                   <Input numeric value={addForm.pay_rate} onChange={(e) => setAddForm({ ...addForm, pay_rate: e.target.value })} />
                 </Field>
+                {/* The three the client ruled denominate themselves and the label says so.
+                    مقطوع he was never asked about, so the operator states it rather than
+                    the form guessing — the guess is what put `monthly` in one file and
+                    `ساعة` in another. */}
+                {!payRateKindIsLocked(addForm.attendance_type) && (
+                  <Field label="وحدة الأجر" required hint="«مقطوع» لم يُحسم بعد — حدّدها بنفسك">
+                    <Select
+                      value={addForm.pay_rate_kind}
+                      aria-label="وحدة الأجر"
+                      onChange={(e) => setAddForm({ ...addForm, pay_rate_kind: e.target.value as PayRateKind })}
+                    >
+                      {PAY_RATE_KINDS.map((k) => (
+                        <option key={k} value={k}>{PAY_RATE_KIND_AR[k] ?? k}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                )}
               </div>
               <div className="bg-purple-50/50 border border-purple-200 rounded p-2 space-y-2">
-                <span className="text-[10px] font-bold text-purple-900 block">طرف العميل والفوترة (BR-15)</span>
-                <Field label="ريت الفوترة للعميل" required>
-                  <Input numeric value={addForm.billing_rate} onChange={(e) => setAddForm({ ...addForm, billing_rate: e.target.value })} />
-                </Field>
-                <div className="pt-3">
-                  <Checkbox
-                    label="مؤهل للعمل الإضافي"
-                    checked={addForm.overtime_eligible}
-                    onChange={(e) => setAddForm({ ...addForm, overtime_eligible: e.target.checked })}
-                  />
+                <span className="text-[10px] font-bold text-purple-900 block">أهلية العمل الإضافي</span>
+                <Checkbox
+                  label="مؤهل للعمل الإضافي"
+                  checked={addForm.overtime_eligible}
+                  disabled={!overtimeAllowedFor(addForm.attendance_type)}
+                  onChange={(e) => setAddForm({ ...addForm, overtime_eligible: e.target.checked })}
+                />
+                {!overtimeAllowedFor(addForm.attendance_type) && (
+                  <div className="text-[10px] text-purple-900">
+                    «{addForm.attendance_type}» مبلغ متفق عليه عن العمل لا عن الساعات، فلا عمل إضافي عليه.
+                  </div>
+                )}
+                <div className="text-[10px] text-slate-500 pt-2 border-t border-purple-200">
+                  سعر البيع للعميل لا يُدخَل من هنا: هو في العقد التجاري وقائمة الأسعار (A-1، A-4)،
+                  ويراه فريق العقود والمالية.
                 </div>
               </div>
             </div>
@@ -716,9 +783,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Field label="ريت أجر الموظف الجديد" hint="اتركه فارغاً إذا لم يتغيّر">
                 <Input numeric value={amendForm.pay_rate} onChange={(e) => setAmendForm({ ...amendForm, pay_rate: e.target.value })} />
               </Field>
-              <Field label="ريت الفوترة الجديد" hint="اتركه فارغاً إذا لم يتغيّر">
-                <Input numeric value={amendForm.billing_rate} onChange={(e) => setAmendForm({ ...amendForm, billing_rate: e.target.value })} />
-              </Field>
+              <Callout tone="slate" icon={<Info className="w-4 h-4" />} title="سعر البيع ليس من هنا">
+                ريت الفوترة للعميل يُدار من العقد التجاري وقائمة الأسعار (A-1، A-4)، ولا يُعدَّل من ملف
+                الموظف. التعديل هنا لا يمسّه.
+              </Callout>
             </div>
 
             <Field label="السبب" required hint="التعديل إجراء حسّاس يُسجَّل في محضر التدقيق (spec §7)">

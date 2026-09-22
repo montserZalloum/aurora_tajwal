@@ -1087,6 +1087,7 @@ export type DocumentFixture = {
   id: string
   personId: string
   kind: DocumentKind
+  title: string | null
   /** The ObjectStore key. `person_document` stores the key, never the bytes (PD-2). */
   objectKey: string
 }
@@ -1096,6 +1097,8 @@ export type SeedDocumentOptions = {
   id?: string
   personId?: string
   kind?: DocumentKind
+  /** What a human called it (migration 0612). Null by default: most historical rows have none. */
+  title?: string | null
   objectKey?: string
   contentType?: string
   uploadedBy?: string
@@ -1133,16 +1136,19 @@ export async function seedDocumentFixture(
     uploadedBy,
   })
 
+  const title = options.title ?? null
+
   await ownerPool().query(
     `INSERT INTO person_document
-       (id, person_id, kind, object_key, content_type, uploaded_by, verified_by, verified_at,
-        expires_on)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7::text IS NULL THEN NULL ELSE now() END,
-             $8::date)`,
+       (id, person_id, kind, title, object_key, content_type, uploaded_by, verified_by,
+        verified_at, expires_on)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $8::text IS NULL THEN NULL ELSE now() END,
+             $9::date)`,
     [
       id,
       personId,
       kind,
+      title,
       objectKey,
       contentType,
       uploadedBy,
@@ -1151,7 +1157,7 @@ export async function seedDocumentFixture(
     ],
   )
 
-  return { id, personId, kind, objectKey }
+  return { id, personId, kind, title, objectKey }
 }
 
 export type SightingFixture = {

@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   UserSquare2, FileText, ShieldCheck, CreditCard, Fingerprint, Paperclip,
   Save, CheckCircle2, AlertTriangle, UserCheck, Building2, Tag, Upload, GitMerge,
+  Download, FilePlus2,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -14,11 +15,11 @@ import { Button } from '../../ui/Button'
 import { SideTabs, type TabDef } from '../../ui/Tabs'
 import { Num, Code } from '../../ui/Num'
 import { fmtDate } from '../../lib/format'
-import { SS_EMPLOYEE_RATE, SS_EMPLOYER_RATE } from '@tajwal/contracts'
+import { DOCUMENT_KINDS, SS_EMPLOYEE_RATE, SS_EMPLOYER_RATE, type DocumentKind } from '@tajwal/contracts'
 import {
   DISBURSEMENT_CHANNEL_AR, DOCUMENT_KIND_AR, IDENTIFIER_KIND_AR, PAY_RATE_KIND_AR,
   PERSON_STATUS_AR, isMasked,
-  useContracts, useDisbursement, useDocuments, useIdentifiers, usePerson,
+  useContracts, useDisbursement, useDocumentDownload, useDocuments, useIdentifiers, usePerson,
   useSiteCatalogue, useUpdatePerson, useUploadDocument, useUpsertDisbursement,
   type EmploymentContractRow, type PersonDocument, type PersonIdentifierRow,
   type PersonStatus,
@@ -26,6 +27,7 @@ import {
 import { useMe } from '../../api/auth'
 import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
+import { saveFile } from '../../lib/save-file'
 import { useTags } from '../../api/tags'
 import { SCREENS, type ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
@@ -116,6 +118,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const updatePerson = useUpdatePerson(personId)
   const saveDisbursement = useUpsertDisbursement(personId)
   const uploadDocument = useUploadDocument(personId)
+  const downloadDocument = useDocumentDownload()
 
   // `identity.contract.read` is E-3's own route permission (`nav/screens.ts`), narrower
   // than what opens THIS screen — a role that can read a man's file may still lack it
@@ -123,6 +126,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // always 403s is not a link, so it is gated the same way A-2 gates «موقع جديد».
   const meQuery = useMe()
   const canManageContracts = meQuery.data?.permissions.includes('identity.contract.read') ?? false
+  // `identity.document.read` opens the tab; uploading is a separate grant the matrix
+  // withholds from `internal_auditor` and from every external role. A control that always
+  // 403s is not a control, and the same rule gates «موقع جديد» in A-2 and E-3 above.
+  const canUploadDocuments = meQuery.data?.permissions.includes('identity.document.upload') ?? false
 
   const [activeTab, setActiveTab] = useState('basic')
   const [saved, setSaved] = useState(false)
@@ -256,10 +263,67 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  /**
+   * What the operator is filing, before it is filed. The kind starts EMPTY on purpose: it
+   * used to be hard-coded to `other`, so a year of passports, birth certificates and
+   * safety cards all arrived in the same drawer and the column that was supposed to tell
+   * them apart said «أخرى» four hundred times. An empty select that refuses to submit
+   * asks the question once; a default answers it wrongly and never asks.
+   */
+  const [documentDraft, setDocumentDraft] = useState<{
+    title: string
+    kind: DocumentKind | ''
+    expires_on: string
+  }>({ title: '', kind: '', expires_on: '' })
+  const [documentFile, setDocumentFile] = useState<File | null>(null)
+
+  function setDocumentField<K extends keyof typeof documentDraft>(
+    key: K,
+    value: (typeof documentDraft)[K],
+  ) {
+    setDocumentDraft((current) => ({ ...current, [key]: value }))
+  }
+
   function onFilePicked(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    uploadDocument.mutate({ file, kind: 'other' })
+    const file = e.target.files?.[0] ?? null
+    setDocumentFile(file)
+    // The file name is a starting point for the title and never the title itself: it is
+    // offered in an editable field, so what gets stored is still something a human
+    // agreed to. An operator who has already typed a name keeps it.
+    if (file && !documentDraft.title) setDocumentField('title', file.name.replace(/\.[^.]+$/, ''))
+  }
+
+  const canSubmitDocument = !!documentFile && documentDraft.kind !== '' && !uploadDocument.isPending
+
+  function submitDocument() {
+    if (!documentFile || documentDraft.kind === '') return
+    uploadDocument.mutate(
+      {
+        file: documentFile,
+        kind: documentDraft.kind,
+        title: documentDraft.title.trim() || null,
+        expires_on: documentDraft.expires_on || null,
+      },
+      {
+        onSuccess: () => {
+          setDocumentDraft({ title: '', kind: '', expires_on: '' })
+          setDocumentFile(null)
+          if (fileRef.current) fileRef.current.value = ''
+        },
+      },
+    )
+  }
+
+  /**
+   * The bytes, then the browser's «save as». The name comes from the RESPONSE's
+   * `Content-Disposition` — the server decides between the title somebody typed and the
+   * file name the browser sent at upload — and the fallback here is only for a proxy that
+   * stripped the header.
+   */
+  function downloadRow(row: PersonDocument) {
+    downloadDocument.mutate(row.id, {
+      onSuccess: (file) => saveFile(file.blob, file.fileName ?? row.title ?? row.id),
+    })
   }
 
   const contractRows = contracts.data?.rows ?? []
@@ -365,6 +429,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   ]
 
   const documentCols: Col<PersonDocument>[] = [
+    {
+      key: 'title', header: 'اسم الوثيقة',
+      // Null on every row filed before the column existed (migration 0612). A dash, not a
+      // second printing of the kind that is already in the next column.
+      render: (d) => (d.title ? <span className="font-bold text-slate-800">{d.title}</span> : <span className="text-slate-300">—</span>),
+    },
     { key: 'kind', header: 'نوع الوثيقة', render: (d) => <span className="font-semibold text-slate-700">{DOCUMENT_KIND_AR[d.kind] ?? '—'}</span> },
     { key: 'at', header: 'تاريخ الرفع', render: (d) => <Code>{fmtDate(d.uploaded_at)}</Code> },
     {
@@ -374,6 +444,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'status', header: 'التوثيق', align: 'center',
       render: (d) => (d.verified_at ? <Badge tone="emerald">موثَّقة</Badge> : <Badge tone="amber">بانتظار التوثيق</Badge>),
+    },
+    {
+      key: 'file', header: 'الملف', align: 'center', width: '110px',
+      // The row has listed an ObjectStore key since P1-T10a and served nobody the bytes
+      // behind it: the file said a passport scan was on record and there was no way to
+      // look at it. `identity.document.read` — the permission that returned this row — is
+      // the same one the download needs, so a row that is visible is a row that opens.
+      render: (d) => (
+        <Button
+          variant="ghost"
+          icon={<Download className="w-3 h-3" />}
+          aria-label={`تنزيل ${d.title ?? DOCUMENT_KIND_AR[d.kind] ?? 'الوثيقة'}`}
+          disabled={downloadDocument.isPending && downloadDocument.variables === d.id}
+          onClick={() => downloadRow(d)}
+        >
+          تنزيل
+        </Button>
+      ),
     },
   ]
 
@@ -802,30 +890,70 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
               {activeTab === 'documents' && (
                 <>
+                  {canUploadDocuments && (
+                    <Card title="إضافة وثيقة" icon={<FilePlus2 className="w-3.5 h-3.5" />} refId="FR-EMP-8 / §7">
+                      <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+                        <Field label="اسم الوثيقة" hint="اختياري — يُقترح من اسم الملف ويمكن تعديله">
+                          <Input
+                            aria-label="اسم الوثيقة"
+                            value={documentDraft.title}
+                            maxLength={200}
+                            onChange={(e) => setDocumentField('title', e.target.value)}
+                          />
+                        </Field>
+                        <Field label="نوع الوثيقة" required>
+                          <Select
+                            aria-label="نوع الوثيقة"
+                            value={documentDraft.kind}
+                            onChange={(e) => setDocumentField('kind', e.target.value as DocumentKind | '')}
+                          >
+                            <option value="">— اختر النوع —</option>
+                            {DOCUMENT_KINDS.map((kind) => (
+                              <option key={kind} value={kind}>{DOCUMENT_KIND_AR[kind] ?? kind}</option>
+                            ))}
+                          </Select>
+                        </Field>
+                        <Field label="تنتهي في" hint="للهوية والشهادات التي لها تاريخ انتهاء">
+                          <Input
+                            type="date"
+                            aria-label="تاريخ انتهاء الوثيقة"
+                            value={documentDraft.expires_on}
+                            onChange={(e) => setDocumentField('expires_on', e.target.value)}
+                          />
+                        </Field>
+                        <Field label="الملف" required hint="صورة أو PDF، بحد أقصى ١٠ ميغابايت">
+                          <input
+                            ref={fileRef}
+                            type="file"
+                            aria-label="ملف الوثيقة"
+                            accept="image/*,application/pdf"
+                            className="fld cursor-pointer py-1 file:ms-2 file:text-[10px]"
+                            onChange={onFilePicked}
+                          />
+                        </Field>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-2">
+                        <span className="text-[10px] text-slate-500">
+                          {documentFile
+                            ? `الملف المختار: ${documentFile.name}`
+                            : 'لم يُختَر ملف بعد'}
+                        </span>
+                        <Button
+                          variant="primary"
+                          icon={<Upload className="w-3 h-3" />}
+                          disabled={!canSubmitDocument}
+                          onClick={submitDocument}
+                        >
+                          رفع الوثيقة
+                        </Button>
+                      </div>
+                    </Card>
+                  )}
+
                   <Card
                     title="الوثائق المرفقة"
                     icon={<Paperclip className="w-3.5 h-3.5" />}
                     refId="FR-EMP-8"
-                    actions={
-                      <>
-                        <input
-                          ref={fileRef}
-                          type="file"
-                          aria-label="ملف الوثيقة"
-                          accept="image/*,application/pdf"
-                          className="sr-only"
-                          onChange={onFilePicked}
-                        />
-                        <Button
-                          variant="secondary"
-                          icon={<Upload className="w-3 h-3" />}
-                          onClick={() => fileRef.current?.click()}
-                          disabled={uploadDocument.isPending}
-                        >
-                          إضافة وثيقة
-                        </Button>
-                      </>
-                    }
                     bodyClass="p-0"
                     footer={(
                       <span className="flex items-center justify-between gap-2">
@@ -847,6 +975,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   {uploadDocument.isError && (
                     <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم تُرفع الوثيقة">
                       {messageOf(uploadDocument.error)}
+                    </Callout>
+                  )}
+
+                  {downloadDocument.isError && (
+                    <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تنزيل الوثيقة">
+                      {messageOf(downloadDocument.error)}
                     </Callout>
                   )}
 

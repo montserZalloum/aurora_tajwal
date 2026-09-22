@@ -1,7 +1,9 @@
+import { CONTRACT_OVERLAP_CODES } from '@tajwal/contracts'
 import type {
   AmendContractInput,
   AttendanceType,
   CloseContractInput,
+  ContractOverlapCode,
   CreateContractInput,
   CreateIdentifierInput,
   CreatePersonInput,
@@ -214,9 +216,14 @@ export interface IdentifierService {
  * Overlaps that are LEGAL and therefore reported rather than refused. A same
  * (site, department, title) overlap is not in this set: that one is a data-entry error and
  * comes back as a 409 from `employment_contract_no_same_post_overlap`, never as a warning.
+ *
+ * The member list is `CONTRACT_OVERLAP_CODES` and not a second copy of it: the write's
+ * `warnings[]` and the read's `overlaps[]` (`EmploymentContractRow`) report the SAME
+ * overlap, one at the moment of the save and one for as long as the rows live, and two
+ * hand-kept copies of one vocabulary drift on the day a third kind is added.
  */
-export const CONTRACT_WARNING_CODES = ['overlap_same_site', 'overlap_other_site'] as const
-export type ContractWarningCode = (typeof CONTRACT_WARNING_CODES)[number]
+export const CONTRACT_WARNING_CODES = CONTRACT_OVERLAP_CODES
+export type ContractWarningCode = ContractOverlapCode
 
 /**
  * E-3's amber `Callout`. It names the OTHER contract rather than saying "an overlap
@@ -274,6 +281,11 @@ export interface ContractService {
    * `GET /persons/{id}/contracts?as_of=`. Every contract live on the date, with its site,
    * department, title, grade, attendance type, rates, OT eligibility and contract tags
    * joined from `tag_membership` at query time. `asOf` defaults to today.
+   *
+   * These two read paths, and only these two, also carry `overlaps[]` — the OTHER stored
+   * contracts of the same man whose period intersects the row's. It is computed from the
+   * rows on disk, so E-3's «عقد متداخل» badge is the same the day after the save as it was
+   * during it; `warnings[]` on the write is the same fact with a one-response lifetime.
    */
   forPerson(
     personId: string,

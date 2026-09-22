@@ -10,6 +10,7 @@ import {
 import type {
   AttendanceType,
   CreateContractInput,
+  DocumentKind,
   DisbursementProfile,
   EmploymentContractRow,
   MaskablePersonField,
@@ -29,7 +30,8 @@ import type {
   UnresolvedBadgeSighting,
   UpsertDisbursementProfileInput,
 } from '@tajwal/contracts'
-import { api, ApiError } from './client'
+import { PAY_RATE_KIND_LABEL_AR } from '@tajwal/contracts'
+import { api, ApiError, type DownloadedFile } from './client'
 import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
@@ -747,16 +749,28 @@ export function useUpsertDisbursement(
  * (`./client.ts`), which sends the FormData WITHOUT a `content-type` header so the
  * browser writes the multipart boundary itself.
  */
+export type UploadDocumentVars = {
+  file: File
+  kind: DocumentKind
+  /** What a human called it. Omitted when blank — the server stores null, never `''`. */
+  title?: string | null
+  expires_on?: string | null
+}
+
 export function useUploadDocument(
   personId: string | undefined,
-): UseMutationResult<PersonDocument, ApiError, { file: File; kind: string; expires_on?: string | null }> {
+): UseMutationResult<PersonDocument, ApiError, UploadDocumentVars> {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ file, kind, expires_on }: { file: File; kind: string; expires_on?: string | null }) => {
+      mutationFn: ({ file, kind, title, expires_on }: UploadDocumentVars) => {
         const form = new FormData()
         form.append('file', file)
         form.append('kind', kind)
+        // Appended only when they carry something. Every part of a multipart body is a
+        // STRING, so an empty input sent as a part arrives as `''` and not as an absent
+        // key — which is a blank title and a `''::date` where the caller meant «none».
+        if (title) form.append('title', title)
         if (expires_on) form.append('expires_on', expires_on)
         return api.postMultipart<PersonDocument>(`/persons/${personId}/documents`, form)
       },
@@ -764,6 +778,23 @@ export function useUploadDocument(
         void client.invalidateQueries({ queryKey: ['persons', personId, 'documents'] })
       },
     },
+    client,
+  )
+}
+
+/**
+ * `GET /documents/{id}/content` — the bytes behind a row of the E-2 documents table.
+ *
+ * A MUTATION although it reads, and deliberately: it is an act somebody performs on a
+ * row, it writes an `audit_event` naming who took a man's passport scan (§7.3), and it
+ * must not be cached, retried on focus or re-run on a remount. `useQuery` would do all
+ * three, and a 10 MB scan held in the query cache for every row a clerk has clicked is
+ * the browser paying for an answer nobody asked twice.
+ */
+export function useDocumentDownload(): UseMutationResult<DownloadedFile, ApiError, string> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    { mutationFn: (documentId: string) => api.getFile(`/documents/${documentId}/content`) },
     client,
   )
 }
@@ -990,11 +1021,12 @@ export const IDENTIFIER_KIND_AR: Record<string, string> = {
   national_id: 'الرقم الوطني',
 }
 
-export const PAY_RATE_KIND_AR: Record<string, string> = {
-  monthly: 'شهر',
-  daily: 'يوم',
-  hourly: 'ساعة',
-}
+/**
+ * Re-exported, not re-typed. The API writes refusals in these same words («يُسعَّر لكل
+ * شهر»), so the label the form draws and the sentence the server sends have to come out
+ * of one object or the operator is corrected in vocabulary the screen never used.
+ */
+export const PAY_RATE_KIND_AR: Record<string, string> = PAY_RATE_KIND_LABEL_AR
 
 export const DISBURSEMENT_CHANNEL_AR: Record<string, string> = {
   bank: 'حوالة بنكية',

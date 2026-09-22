@@ -240,6 +240,39 @@ const successorDaily = contractRow({
   supersedes_contract_id: C_DAILY,
 })
 
+/**
+ * `overlaps[]` — the SAME overlap `warnings[]` reports, read off the stored rows by
+ * `withOverlaps()` on every `GET /persons/{id}/contracts` (`contract.service.ts`).
+ *
+ * It is a separate fixture from `SAME_SITE_WARNING` below on purpose, because the two
+ * have separate LIFETIMES and that is the whole subject of the last block in this file:
+ * the warning answers one save and is gone on the next reload, this is on the row every
+ * time it is read. A screen that derived the badge from the save's response would pass
+ * every case built on a POST and fail the one that only ever does a GET.
+ */
+const suctionOverlapsPacking: NonNullable<ApiContractRow['overlaps']> = [{
+  contract_id: C_MONTHLY,
+  code: 'overlap_same_site',
+  site_id: CEM,
+  site_name_ar: SITE_NAME_AR,
+  department_name_ar: PACKING_NAME_AR,
+  job_title_ar: LABOURER_NAME_AR,
+  effective_from: '2026-01-01',
+  effective_to: null,
+}]
+
+/** زيد's other half of A3: the same man, the same days, ANOTHER site. */
+const packingOverlapsSuction: NonNullable<ApiContractRow['overlaps']> = [{
+  contract_id: C_DAILY,
+  code: 'overlap_other_site',
+  site_id: 'ST-PHOS',
+  site_name_ar: 'موقع الفوسفات',
+  department_name_ar: SUCTION_NAME_AR,
+  job_title_ar: OPERATOR_NAME_AR,
+  effective_from: '2026-01-01',
+  effective_to: '2026-06-30',
+}]
+
 /** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`). */
 const listOf = <T,>(rows: readonly T[], totalRowCount = rows.length) => ({
   rows,
@@ -586,7 +619,6 @@ async function fillThirdContract({ department }: { department: string }) {
   await waitFor(() => setControl(/المسمى/, JT_OPERATOR), { timeout: 1000 })
   setControl(/نوع الدوام/, 'شفتات')
   setControl(/ريت أجر الموظف/, '2.2500')
-  setControl(/ريت الفوترة/, '3.1000')
   setControl(/ساري من تاريخ/, '2026-05-01')
 }
 
@@ -827,7 +859,13 @@ describe('adding a third contract', () => {
     // until somebody asks how many places were agreed (A2's rate-authority conflict).
     expect(typeof body.pay_rate, 'the rate was sent as a number').toBe('string')
     expect(body.pay_rate).toBe('2.2500')
-    expect(typeof body.billing_rate).toBe('string')
+    // The client's ruling of 21 Sep: «بالعقد نفسه الـ HR ما له دخل يحط قديش بايع
+    // البوزيشن». HR states no sale price, so the body carries an explicit null — the
+    // key is SENT rather than omitted, because a screen that silently drops the field
+    // and a screen that means "no price" are indistinguishable at the repository.
+    expect(body.billing_rate).toBeNull()
+    // شفتات is one of the three the client ruled, so the unit is derived and never typed.
+    expect(body.pay_rate_kind).toBe('hourly')
     // Mandatory on the contract and never a tag (PD-10, third meeting §5.4).
     expect(body.attendance_type).toBe('شفتات')
     expect(body.effective_from).toBe('2026-05-01')
@@ -969,7 +1007,222 @@ describe('adding a third contract', () => {
   })
 })
 
+// ── the overlap indicator that SURVIVES a reload ────────────────────────────
+//
+// The amber strip above is the server's answer to ONE save and lives in `useState`; it
+// is gone the moment the operator refreshes, walks the as-of date, or opens the file
+// tomorrow. FR-EMP-2 makes that a real gap rather than a cosmetic one: many concurrent
+// contracts per person is the NORMAL case, so the reviewer who needs to know that زيد's
+// شهري row is not the whole story is precisely the one arriving a month later.
+//
+// So the row carries `overlaps[]`, computed by the server from the STORED rows on every
+// read. Every case below mounts the screen on a plain GET and never posts anything —
+// which is the only arrangement in which "derived from the save response" fails.
+
+describe('the overlap indicator is derived from the stored contracts', () => {
+  function serveOverlappingRows() {
+    serveSeededState()
+    serve('GET', CONTRACTS_PATH, {
+      body: listOf([
+        { ...packing, overlaps: packingOverlapsSuction },
+        { ...suction, overlaps: suctionOverlapsPacking },
+      ]),
+    })
+  }
+
+  it('badges an overlapping row on a first load, with no save anywhere', async () => {
+    serveOverlappingRows()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    // Nothing was written. If the badge needs a POST to appear, this is where it dies.
+    expect(callsTo('POST', CONTRACTS_PATH)).toHaveLength(0)
+    expect(within(row(C_MONTHLY)).getByText(/عقد متداخل/)).toBeTruthy()
+    expect(within(row(C_DAILY)).getByText(/عقد متداخل/)).toBeTruthy()
+  })
+
+  it('tells A3 apart from A2 on the row, in the vocabulary the warning uses', async () => {
+    serveOverlappingRows()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    // «من أي موقع يُدفع له؟» is the question زيد's cross-site pair raises …
+    expect(within(row(C_MONTHLY)).getByText('عقد متداخل — موقع آخر')).toBeTruthy()
+    // … and «هل المسميان مختلفان؟» the one عتويل's same-site pair raises.
+    expect(within(row(C_DAILY)).getByText('عقد متداخل — نفس الموقع')).toBeTruthy()
+  })
+
+  it('answers «مع أي عقد؟» with the other post and its period, not with an id', async () => {
+    serveOverlappingRows()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    const badge = within(row(C_MONTHLY)).getByText(/عقد متداخل/).closest('[title]')
+    const detail = badge?.getAttribute('title') ?? ''
+    expect(detail).toContain('موقع الفوسفات')
+    expect(detail).toContain(OPERATOR_NAME_AR)
+    expect(detail).toContain(`من ${fmtDate('2026-01-01')} إلى ${fmtDate('2026-06-30')}`)
+    // The id is a wire key. A reviewer reading a man's file has no use for it, and the
+    // list already refuses to print one anywhere else (`row()`).
+    expect(detail).not.toContain(C_DAILY)
+  })
+
+  it('is advisory: the row keeps both of its actions', async () => {
+    serveOverlappingRows()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    // The badge REPORTS. عتويل's file is not broken and زيد's is not either, so nothing
+    // on an overlapping row may be disabled or withheld because of it (FR-EMP-2).
+    const actions = within(row(C_MONTHLY)).queryAllByRole('button', { name: /تعديل|إنهاء|إغلاق/ })
+    expect(actions.length).toBeGreaterThanOrEqual(2)
+    for (const action of actions) expect((action as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('badges nothing when the server reports no overlap, however the dates look', async () => {
+    // `packing` and `suction` are both live on 2026-01-01 onwards and share every day.
+    // The browser is not allowed to notice: liveness on a date is not overlap (a row
+    // can be `ended`, or outside the reader's scope), and a badge the client invented
+    // points at a contract the reviewer cannot go and look at.
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    expect(
+      screen.queryAllByText(/عقد متداخل/),
+      'the screen computed an overlap the server did not report',
+    ).toHaveLength(0)
+  })
+
+  it('survives the reload that clears the amber strip', async () => {
+    let saved = false
+    serveSeededState()
+    serve('GET', CONTRACTS_PATH, () => ({
+      body: listOf(saved
+        ? [packing, suction, { ...third, overlaps: suctionOverlapsPacking }]
+        : [packing, suction]),
+    }))
+    serve('POST', CONTRACTS_PATH, () => {
+      saved = true
+      return { body: { contract: third, warnings: [SAME_SITE_WARNING] } }
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAdd()
+    await fillThirdContract({ department: 'DP-CEM-LAB' })
+    clickButton(/تثبيت/)
+
+    await screen.findByText(SAME_SITE_WARNING.message_ar)
+    await waitFor(() => row(C_THIRD))
+
+    // The reload: a fresh mount, one GET, no save response in sight. The strip is gone
+    // by construction — it lived in the unmounted tree's state — and the badge is not.
+    cleanup()
+    mount(`?person=${ZAID}`)
+    await waitFor(() => row(C_THIRD))
+    expect(screen.queryAllByText(SAME_SITE_WARNING.message_ar)).toHaveLength(0)
+    expect(within(row(C_THIRD)).getByText(/عقد متداخل/)).toBeTruthy()
+  })
+})
+
 // ── amending a rate (gate.md §3 check 3, third clause · A8 · DD-9) ──────────
+
+// ── the client's ruling of 21 Sep: HR's half of the contract, and only HR's half ──
+
+describe('the sale rate is not on HR\'s screen', () => {
+  it('offers no box for the client\'s billing rate when adding a contract', async () => {
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAdd()
+    // «بالعقد نفسه الـ HR ما له دخل يحط قديش بايع البوزيشن» — the price the position is
+    // sold at belongs to the commercial contract (A-1) and the price list (A-4), and the
+    // authorisation matrix already masks `employment_contract.billing_rate` for `hr`. A
+    // box that demands a number the same role is then forbidden to read back is the
+    // contradiction this removes.
+    expect(() => control(/ريت الفوترة/)).toThrow()
+    // The pay side is untouched: HR still states what the MAN is paid.
+    expect(() => control(/ريت أجر الموظف/)).not.toThrow()
+  })
+
+  it('offers no box for the client\'s billing rate when amending one', async () => {
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAmend(C_DAILY)
+    expect(() => control(/ريت الفوترة/)).toThrow()
+    expect(() => control(/ريت أجر الموظف/)).not.toThrow()
+  })
+})
+
+describe('the rate unit and overtime follow the attendance type', () => {
+  it('derives the unit for the three the client ruled and never asks for it', async () => {
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAdd()
+    // شهري ⇒ per month, يوميات ⇒ per day, شفتات ⇒ per hour. «ما رح يكون شهري ويكون ريته
+    // يومي»: the unit is not a second decision the operator can get wrong, so the form
+    // states it in the rate's own label and offers no control for it.
+    for (const [attendanceType, unit] of [['شهري', 'شهر'], ['يوميات', 'يوم'], ['شفتات', 'ساعة']]) {
+      setControl(/نوع الدوام/, attendanceType as string)
+      expect(() => control(/وحدة الأجر/)).toThrow()
+      expect(control(/ريت أجر الموظف/).closest('div')?.parentElement?.textContent ?? '')
+        .toContain(`JOD/${unit}`)
+    }
+  })
+
+  it('asks for the unit on مقطوع, which the client has not ruled', async () => {
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAdd()
+    setControl(/نوع الدوام/, 'مقطوع')
+    // The one cell nobody has answered. E-3's own map used to say `monthly` and the seed
+    // generator said `ساعة` — two written-down guesses that disagreed. Until the client
+    // rules, the operator states it and the form records what he said.
+    expect(() => control(/وحدة الأجر/)).not.toThrow()
+  })
+
+  it('refuses overtime on a مقطوع contract and posts it as ineligible', async () => {
+    serveSeededState()
+    serve('POST', CONTRACTS_PATH, { body: { contract: third, warnings: [] } })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAdd()
+    await waitFor(() => setControl(/^الموقع/, CEM), { timeout: 1000 })
+    await waitFor(() => setControl(/القسم/, 'DP-CEM-LAB'), { timeout: 1000 })
+    await waitFor(() => setControl(/المسمى/, JT_OPERATOR), { timeout: 1000 })
+    setControl(/نوع الدوام/, 'مقطوع')
+    setControl(/ريت أجر الموظف/, '2.2500')
+    setControl(/ساري من تاريخ/, '2026-05-01')
+
+    // «في إشي اسمه مقطوع عندي مش مسموح له عمل إضافي». The box starts ticked for the
+    // other three, so switching to مقطوع has to untick it ON SCREEN — a box that still
+    // looks ticked while the body says false is the screen lying about what it sent.
+    const overtime = control(/مؤهل للعمل الإضافي/) as HTMLInputElement
+    expect(overtime.checked).toBe(false)
+    expect(overtime.disabled).toBe(true)
+
+    clickButton(/تثبيت/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', CONTRACTS_PATH)
+      if (posts.length === 0) throw new Error('the add-contract form sent nothing')
+      return posts
+    })
+    const body = bodyOf(post)
+    expect(body.attendance_type).toBe('مقطوع')
+    expect(body.overtime_eligible).toBe(false)
+  })
+})
 
 describe('amending a rate', () => {
   it('derives the first day at the new rate from the memo date as memo + 1 day', async () => {
@@ -1047,6 +1300,12 @@ describe('amending a rate', () => {
     // rather than a silent strip — a stripped key is an amendment the user believes
     // he made and the successor row does not carry.
     expect(changes).not.toHaveProperty('site_id')
+    // The sale rate is not HR's to amend (client, 21 Sep). An amendment from this screen
+    // must leave `billing_rate` untouched, and `successorFieldsFrom` copies the
+    // predecessor's value for every key `changes` does not name — so the ABSENCE of the
+    // key is what carries the commercial side's number onto the successor row.
+    expect(changes).not.toHaveProperty('billing_rate')
+    expect(changes).not.toHaveProperty('billing_title_id')
 
     // spec §7 lists a contract amendment among the sensitive operations, and
     // `identity.contract.amend` is in SENSITIVE_PERMISSIONS. A blank string would

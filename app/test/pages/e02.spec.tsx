@@ -363,6 +363,7 @@ const documentsForAtwil: PersonDocument[] = [
     id: DOC_ID_SCAN,
     person_id: ATWIL,
     kind: 'id_passport',
+    title: 'جواز السفر ٢٠٣١',
     object_key: 'person/01PERSON000000000000ATWIL/id-scan.jpg',
     content_type: 'image/jpeg',
     uploaded_by: HR,
@@ -377,6 +378,8 @@ const documentsForAtwil: PersonDocument[] = [
     id: DOC_CONTRACT_SCAN,
     person_id: ATWIL,
     kind: 'contract_scan',
+    // Filed before migration 0612 existed. Nothing invents a title for it.
+    title: null,
     object_key: 'person/01PERSON000000000000ATWIL/contract.pdf',
     content_type: 'application/pdf',
     uploaded_by: HR,
@@ -409,7 +412,12 @@ const ME_HR = {
   user: { id: HR, login: 'hr@tajwal.jo', display_name: 'موارد بشرية' },
   realm: 'staff',
   roles: ['hr'],
-  permissions: ['identity.person.read', 'identity.contract.read'],
+  permissions: [
+    'identity.person.read', 'identity.contract.read',
+    // `matrix.ts`: hr holds both. Reading the documents is what opens the tab and what
+    // the download needs; uploading is the separate grant `internal_auditor` lacks.
+    'identity.document.read', 'identity.document.upload',
+  ],
   scopes: [],
   field_visibility: {},
 }
@@ -423,7 +431,17 @@ const ME_EXTERNAL_CLIENT_REP = {
 
 // ── the fetch stub ──────────────────────────────────────────────────────────
 
-type Reply = { status?: number; body: unknown }
+type Reply = {
+  status?: number
+  body: unknown
+  /**
+   * Response headers beyond `content-type: application/json`. One route in this screen
+   * does not answer in JSON at all — `GET /documents/{id}/content` sends the bytes with
+   * the name to save them under in `Content-Disposition` — and a stub that could only
+   * produce JSON would have made that route untestable here.
+   */
+  headers?: Record<string, string>
+}
 type Route = {
   method: string
   path: RegExp
@@ -439,6 +457,9 @@ function serve(method: string, path: RegExp, reply: Route['reply']) {
 }
 
 let fetchMock: ReturnType<typeof vi.fn>
+/** The `download` name of every anchor the page clicked — one per saved file. */
+let saved: string[] = []
+let savedTypes: string[] = []
 
 beforeEach(() => {
   routes = []
@@ -451,15 +472,15 @@ beforeEach(() => {
     for (const route of routes) {
       const match = route.path.exec(url)
       if (!match || route.method !== method) continue
-      const { status = 200, body } = typeof route.reply === 'function' ? route.reply(match, init) : route.reply
+      const { status = 200, body, headers } = typeof route.reply === 'function' ? route.reply(match, init) : route.reply
       // A response FACTORY, not a shared response: a body stream can be consumed
       // once, and a real `fetch` hands back a fresh object per call
       // (`app/test/api-client.spec.ts`). Two components reading the same query
       // must not make the second one look broken.
       return Promise.resolve(
-        new Response(JSON.stringify(body), {
+        new Response(typeof body === 'string' ? body : JSON.stringify(body), {
           status,
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', ...headers },
         }),
       )
     }
@@ -479,12 +500,33 @@ beforeEach(() => {
     )
   })
   vi.stubGlobal('fetch', fetchMock)
+
+  // jsdom implements neither half of the object-URL API and does not navigate, so the
+  // three lines `saveFile` needs to hand a blob to the browser have to be supplied here.
+  // What is ASSERTED is the `download` attribute — the name the operator's file is saved
+  // under is the whole point of the header the server sends, and it is the one part of a
+  // download a test can see.
+  saved = []
+  savedTypes = []
+  // Assigned onto the real `URL` rather than stubbed over it: react-router calls
+  // `new URL(...)`, so a replacement object that is not a constructor takes the router
+  // down with it.
+  URL.createObjectURL = (blob: Blob) => {
+    savedTypes.push(blob.type)
+    return 'blob:e02-spec'
+  }
+  URL.revokeObjectURL = () => undefined
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    saved.push(this.download)
+  })
 })
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  Reflect.deleteProperty(URL, 'createObjectURL')
+  Reflect.deleteProperty(URL, 'revokeObjectURL')
 })
 
 const PERSON = new RegExp(`^/api/persons/${ATWIL}(\\?|$)`)
@@ -492,6 +534,8 @@ const CONTRACTS = new RegExp(`^/api/persons/${ATWIL}/contracts(\\?|$)`)
 const IDENTIFIERS = new RegExp(`^/api/persons/${ATWIL}/identifiers(\\?|$)`)
 const DISBURSEMENT = new RegExp(`^/api/persons/${ATWIL}/disbursement(\\?|$)`)
 const DOCUMENTS = new RegExp(`^/api/persons/${ATWIL}/documents(\\?|$)`)
+/** `GET /documents/{id}/content` — the bytes, not a row. Keyed on the DOCUMENT's id. */
+const DOCUMENT_CONTENT = /^\/api\/documents\/[^/]+\/content(\?|$)/
 const BANKS = /^\/api\/lookups\/banks(\?|$)/
 const EXCHANGE_HOUSES = /^\/api\/lookups\/exchange-houses(\?|$)/
 const ME = /^\/api\/auth\/me$/
@@ -652,6 +696,13 @@ function contractRow(rate: string): HTMLElement {
   return row
 }
 
+/** The document row carrying a given name or kind label. */
+function documentRow(label: string): HTMLElement {
+  const row = screen.queryAllByRole('row').find((candidate) => rowText(candidate).includes(label))
+  if (!row) throw new Error(`E-2 lists no document matching «${label}»`)
+  return row
+}
+
 /**
  * The identifier row carrying a given chain value (`TB121`, `12`, the job number).
  *
@@ -690,12 +741,25 @@ function identifierKindShown(row: HTMLElement): string {
   return row.textContent ?? ''
 }
 
+/** The control labelled `name`, whichever kind of control the layout used for it. */
+function control(name: RegExp): HTMLElement | undefined {
+  return screen.queryAllByLabelText(name)[0]
+}
+
 /**
  * Hand the page a file however it asks for one. A file picker if there is one, the upload
  * control otherwise, and a confirmation step if the approved layout adds one — so the
  * assertions below are about the REQUEST that leaves, not about the shape of the dialogue.
+ *
+ * The METADATA is filled in the same spirit. `kind` is passed because the form refuses to
+ * submit without one, which is the point of the field: this screen used to send
+ * `kind: 'other'` for every upload from a man's file, so the column that tells a passport
+ * from a safety card said «أخرى» for all of them.
  */
-function uploadDocument(file: File) {
+function uploadDocument(
+  file: File,
+  meta: { kind?: string; title?: string; expires_on?: string } = {},
+) {
   const picker = document.querySelector<HTMLInputElement>('input[type="file"]')
   if (picker) {
     Object.defineProperty(picker, 'files', {
@@ -704,9 +768,21 @@ function uploadDocument(file: File) {
     })
     fireEvent.change(picker)
   } else {
-    const [control] = screen.queryAllByRole('button', { name: /رفع وثيقة|إضافة وثيقة/ })
-    if (control) fireEvent.click(control)
+    const [opener] = screen.queryAllByRole('button', { name: /رفع وثيقة|إضافة وثيقة/ })
+    if (opener) fireEvent.click(opener)
   }
+
+  const kindField = control(/نوع الوثيقة/)
+  if (kindField) fireEvent.change(kindField, { target: { value: meta.kind ?? 'certificate' } })
+  if (meta.title !== undefined) {
+    const titleField = control(/اسم الوثيقة/)
+    if (titleField) fireEvent.change(titleField, { target: { value: meta.title } })
+  }
+  if (meta.expires_on !== undefined) {
+    const expiryField = control(/تاريخ انتهاء|تنتهي في/)
+    if (expiryField) fireEvent.change(expiryField, { target: { value: meta.expires_on } })
+  }
+
   const [confirm] = screen.queryAllByRole('button', { name: /^(تأكيد|رفع)/ })
   if (confirm) fireEvent.click(confirm)
 }
@@ -1435,6 +1511,7 @@ describe('the documents', () => {
       id: '01DOCUMENT00000000ATWIL03',
       person_id: ATWIL,
       kind: 'certificate',
+      title: 'شهادة السلامة العامة',
       object_key: 'person/01PERSON000000000000ATWIL/safety-certificate.pdf',
       content_type: 'application/pdf',
       uploaded_by: HR,
@@ -1481,6 +1558,168 @@ describe('the documents', () => {
         'the document list was not re-read after the upload',
       ).toBeGreaterThan(readsBefore),
     )
+  })
+
+  it('files the document under the type and the name the operator chose', async () => {
+    serveAsHr()
+    serve('POST', DOCUMENTS, { body: { ...documentsForAtwil[0], id: '01DOCUMENT00000000ATWIL04' } })
+    mount()
+    await waitForPerson()
+    openTab('documents')
+    await waitFor(() => expect(callsTo('GET', DOCUMENTS).length).toBeGreaterThan(0))
+
+    uploadDocument(new File(['scan'], 'IMG_20260921_113044.jpg', { type: 'image/jpeg' }), {
+      kind: 'id_passport',
+      title: 'جواز السفر ٢٠٣١',
+      expires_on: '2031-05-01',
+    })
+
+    const [post] = await waitFor(() => {
+      const requests = callsTo('POST', DOCUMENTS)
+      if (requests.length === 0) throw new Error('the upload form sent nothing')
+      return requests
+    })
+    const form = post?.init.body as FormData
+
+    // The three fields the table already shows, collected where the row is created. This
+    // screen used to send `kind: 'other'` for every upload no matter what the file was —
+    // a drawer labelled «أخرى» with the passports, the birth certificates and the safety
+    // cards all in it, and no way to tell them apart short of opening the bytes.
+    expect(form.get('kind'), 'the upload is still hard-coded to «other»').toBe('id_passport')
+    expect(form.get('title')).toBe('جواز السفر ٢٠٣١')
+    expect(form.get('expires_on')).toBe('2031-05-01')
+    expect(form.get('file')).toBeInstanceOf(File)
+  })
+
+  it('refuses to upload until a type is chosen, and offers every type in the reference set', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+    openTab('documents')
+    await waitFor(() => expect(callsTo('GET', DOCUMENTS).length).toBeGreaterThan(0))
+
+    const kindField = control(/نوع الوثيقة/)
+    expect(kindField, 'there is nowhere to choose the document type').toBeTruthy()
+
+    // Every kind `DOCUMENT_KINDS` closes over, in Arabic — the reference set the API
+    // already holds, not a second list invented for this form.
+    const options = Array.from((kindField as HTMLSelectElement).options).map((o) => o.textContent)
+    for (const label of ['هوية / جواز', 'صورة شخصية', 'شهادة ميلاد', 'شهادة مهنية', 'نسخة العقد', 'أخرى']) {
+      expect(options, `«${label}» is missing from the document type list`).toContain(label)
+    }
+    // Nothing is preselected: a default answers the question wrongly and never asks it.
+    expect((kindField as HTMLSelectElement).value).toBe('')
+
+    const picker = document.querySelector<HTMLInputElement>('input[type="file"]')
+    Object.defineProperty(picker, 'files', {
+      configurable: true,
+      value: { 0: new File(['x'], 'x.pdf', { type: 'application/pdf' }), length: 1, item: () => null },
+    })
+    fireEvent.change(picker as HTMLInputElement)
+    const [confirm] = screen.queryAllByRole('button', { name: /^رفع/ })
+    fireEvent.click(confirm as HTMLElement)
+
+    expect(
+      callsTo('POST', DOCUMENTS).length,
+      'a file with no type was filed anyway — which is how everything becomes «أخرى»',
+    ).toBe(0)
+  })
+
+  it('shows the name on the row, and a dash where nobody typed one', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+    openTab('documents')
+    await waitFor(() => expect(callsTo('GET', DOCUMENTS).length).toBeGreaterThan(0))
+
+    await waitFor(() => expect(pageText()).toContain('جواز السفر ٢٠٣١'))
+    // The contract scan predates the column. The kind is not reprinted in its place: two
+    // columns saying «نسخة العقد» reads as a defect, and a dash is the honest answer.
+    const row = await waitFor(() => documentRow('نسخة العقد'))
+    expect(rowText(row)).toContain('—')
+  })
+
+  it('downloads the bytes from GET /documents/{id}/content under the name the server gives', async () => {
+    serveAsHr()
+    serve('GET', DOCUMENT_CONTENT, {
+      body: 'JPEG-BYTES',
+      headers: {
+        'content-type': 'image/jpeg',
+        'content-disposition': `attachment; filename="passport.jpg"; filename*=UTF-8''${encodeURIComponent('جواز السفر ٢٠٣١.jpg')}`,
+      },
+    })
+    mount()
+    await waitForPerson()
+    openTab('documents')
+    await waitFor(() => expect(callsTo('GET', DOCUMENTS).length).toBeGreaterThan(0))
+
+    const row = await waitFor(() => documentRow('جواز السفر ٢٠٣١'))
+    const [action] = within(row).queryAllByRole('button', { name: /تنزيل/ })
+    expect(
+      action,
+      'the row lists an uploaded document and offers no way to open it — which was the state of this screen',
+    ).toBeTruthy()
+    fireEvent.click(action as HTMLElement)
+
+    const [request] = await waitFor(() => {
+      const requests = callsTo('GET', DOCUMENT_CONTENT)
+      if (requests.length === 0) throw new Error('the download control asked the server for nothing')
+      return requests
+    })
+    // The document's own id, not the storage key: the key names a path on a volume and is
+    // never in front of the operator (asserted above), so it cannot be what a click sends.
+    expect(request?.url).toContain(`/api/documents/${DOC_ID_SCAN}/content`)
+    expect(request?.init.credentials, 'the session cookie was not sent with the download').toBe('include')
+
+    // Saved under the RESPONSE's name. The server is the only party that can see both
+    // candidates — the title a human typed and the file name the browser sent at upload —
+    // so the screen does not guess between them.
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]).toBe('جواز السفر ٢٠٣١.jpg')
+    // The bytes reached the browser as the type the STORE recorded, not as the JSON every
+    // other route on this screen answers with.
+    expect(savedTypes[0]).toBe('image/jpeg')
+  })
+
+  it('shows the refusal when the download is not allowed, and saves nothing', async () => {
+    serveAsHr()
+    serve('GET', DOCUMENT_CONTENT, { status: 403, body: PERMISSION_DENIED })
+    mount()
+    await waitForPerson()
+    openTab('documents')
+    await waitFor(() => expect(callsTo('GET', DOCUMENTS).length).toBeGreaterThan(0))
+
+    const row = await waitFor(() => documentRow('جواز السفر ٢٠٣١'))
+    fireEvent.click(within(row).queryAllByRole('button', { name: /تنزيل/ })[0] as HTMLElement)
+
+    // The refusal arrives as the one error envelope and is rendered as Arabic prose. A
+    // link to the same route would have opened the envelope's JSON in a browser tab.
+    await waitFor(() => expect(pageText()).toContain(PERMISSION_DENIED.message_ar))
+    expect(saved, 'a refused download still handed the browser a file').toHaveLength(0)
+  })
+
+  it('offers no upload form to a reader who may not upload', async () => {
+    serveAsHr()
+    serve('GET', ME, {
+      body: {
+        ...ME_HR,
+        roles: ['internal_auditor'],
+        // `matrix.ts`: the auditor reads documents and uploads none.
+        permissions: ['identity.person.read', 'identity.document.read'],
+      },
+    })
+    mount()
+    await waitForPerson()
+    openTab('documents')
+    await waitFor(() => expect(callsTo('GET', DOCUMENTS).length).toBeGreaterThan(0))
+
+    expect(
+      screen.queryAllByRole('button', { name: /^رفع/ }),
+      'the upload control is offered to an account whose every upload would be a 403',
+    ).toHaveLength(0)
+    // The list — and the download on each row — is his to read, and stays.
+    await waitFor(() => expect(pageText()).toContain('جواز السفر ٢٠٣١'))
+    expect(screen.queryAllByRole('button', { name: /تنزيل/ }).length).toBeGreaterThan(0)
   })
 })
 

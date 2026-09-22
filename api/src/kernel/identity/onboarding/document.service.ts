@@ -7,12 +7,14 @@ import {
 import { ulid } from 'ulid'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
-import type { DocumentService, ObjectStore, UploadedFile } from './index.js'
+import type { DocumentContent, DocumentService, ObjectStore, UploadedFile } from './index.js'
 import {
   archiveDocument,
   insertDocument,
   listDocumentRowsPage,
   mapPersonDocument,
+  readDocumentContentRowOrThrow,
+  readDocumentPersonIdOrThrow,
   readDocumentRowOrThrow,
   verifyDocument,
 } from './document.repository.js'
@@ -105,6 +107,9 @@ export async function writePersonDocument(
       id,
       personId,
       kind: input.kind,
+      // What a human called it, or null. Never derived from the file name: inventing a
+      // title would be the server claiming somebody said something.
+      title: input.title,
       objectKey: stored.key,
       // The STORE's answer, not the caller's: the stored object is the fact.
       contentType: stored.contentType,
@@ -123,6 +128,37 @@ export async function writePersonDocument(
     })
     return document
   })
+}
+
+/** Path separators, quotes and control characters out; whitespace collapsed. */
+function safeFileNamePart(value: string): string {
+  // eslint-disable-next-line no-control-regex
+  return value.replaceAll(/[\u0000-\u001f\u007f"\\/]/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * What a saved file should be called: the TITLE somebody typed, else the name the browser
+ * sent, else the document's own id.
+ *
+ * The title wins because it is the only one of the three a person chose on purpose. The
+ * extension is carried over from the original name when the title has none of its own —
+ * a file called «جواز السفر» with no suffix is one Windows opens with a shrug, and the
+ * operator did not mean to strip it by naming the row.
+ *
+ * Everything a path separator or a control character could do to a `Content-Disposition`
+ * header is removed rather than escaped. The value is quoted AND sent again as RFC 5987
+ * `filename*`, and a name that cannot survive both spellings is not worth a header
+ * injection.
+ */
+export function documentFileName(
+  title: string | null,
+  originalName: string | null,
+  documentId: string,
+): string {
+  const cleanOriginal = safeFileNamePart(originalName ?? '')
+  const extension = /\.([A-Za-z0-9]{1,8})$/.exec(cleanOriginal)?.[0] ?? ''
+  const chosen = safeFileNamePart(title ?? '') || cleanOriginal || documentId
+  return chosen.toLowerCase().endsWith(extension.toLowerCase()) ? chosen : `${chosen}${extension}`
 }
 
 export class PgDocumentService implements DocumentService {
@@ -164,6 +200,44 @@ export class PgDocumentService implements DocumentService {
     by: string,
   ): Promise<PersonDocument> {
     return writePersonDocument(this.deps, personId, input, file, by)
+  }
+
+  async owner(documentId: string): Promise<string> {
+    return readDocumentPersonIdOrThrow(appPool(), documentId)
+  }
+
+  /**
+   * The bytes, and the audit event that says who took them.
+   *
+   * The ORDER is the whole method. The row is read first, so a document that does not
+   * exist is a 404 before anything touches the volume; the audit is written BEFORE the
+   * bytes are returned, so a read that succeeded cannot be one the trail missed. The
+   * file name is decided here from the two candidates the server can see — the title a
+   * human typed, then the name the browser sent, then the id, which is never pretty and
+   * is never wrong.
+   *
+   * The content type comes off the `stored_object` ledger through the store's own
+   * `get()`, not off `person_document.content_type`: they are written from the same part
+   * header in one transaction, and when they ever disagree the ledger is the fact — it is
+   * what the bytes on the volume were recorded as.
+   */
+  async content(documentId: string, by: string): Promise<DocumentContent> {
+    const row = await readDocumentContentRowOrThrow(appPool(), documentId)
+    const stored = await this.deps.objects.get(row.object_key)
+
+    await auditAs(appPool(), by, {
+      entityType: 'person',
+      entityId: row.person_id,
+      action: 'read',
+      before: null,
+      after: { document_id: documentId, object_key: row.object_key },
+    })
+
+    return {
+      bytes: stored.bytes,
+      contentType: stored.contentType,
+      fileName: documentFileName(row.title, row.original_name, documentId),
+    }
   }
 
   /** A human confirms the scan is what it claims to be. Nothing else sets `verified_at`. */
