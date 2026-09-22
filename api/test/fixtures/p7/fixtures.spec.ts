@@ -4,6 +4,14 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+/** An indexed read that must exist — `noUncheckedIndexedAccess` makes the absence explicit, and a
+ *  missing key fails with its name instead of a TypeError on `undefined`. */
+function must<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(`fixture is missing ${what}`)
+  return value
+}
+
+
 /**
  * `fixtures.spec.ts` — the phase-7 parallel-statement fixtures (`docs/phases/
  * phase-7-billing/spec.md` §6) and the Maint client roster plan (K1–K3, K6,
@@ -178,11 +186,11 @@ describe('p7 fixtures — manifest pins every committed file', () => {
   })
 
   it.each([...EXTRACTED, ...AUTHORED])('%s sha256 matches manifest.json', (name) => {
-    expect(sha256(name)).toBe(manifest.files[name].sha256)
+    expect(sha256(name)).toBe(must(manifest.files[name], name).sha256)
   })
 
   it.each([...EXTRACTED])('%s is an extracted fixture citing its workbook', (name) => {
-    const entry = manifest.files[name]
+    const entry = must(manifest.files[name], name)
     expect(entry.authored).toBe(false)
     expect(entry.extractor_version).toBe(manifest.extractor_version)
     expect(entry.sources?.length ?? 0).toBeGreaterThan(0)
@@ -194,7 +202,7 @@ describe('p7 fixtures — manifest pins every committed file', () => {
   })
 
   it.each([...AUTHORED])('%s is an authored fixture', (name) => {
-    expect(manifest.files[name].authored).toBe(true)
+    expect(must(manifest.files[name], name).authored).toBe(true)
   })
 })
 
@@ -292,10 +300,10 @@ describe('K2 — GAS / Cementra legacy wage-scale recalc', () => {
 
   it('carries the rates 1.000 / 1.048 / 1.129, which equal 248/260/280 ÷ 248 (the salaries themselves are not stored)', () => {
     const scale = Object.fromEntries(fixture.golden.rate_scale.map((r) => [r.rate, r]))
-    expect(scale['1.000']).toMatchObject({ present: true, division: '248/248', salary: '248' })
-    expect(scale['1.048']).toMatchObject({ present: true, division: '260/248', salary: '260' })
-    expect(scale['1.129']).toMatchObject({ present: true, division: '280/248', salary: '280' })
-    expect(scale['1.048'].where.length).toBeGreaterThan(0)
+    expect(must(scale['1.000'], 'scale 1.000')).toMatchObject({ present: true, division: '248/248', salary: '248' })
+    expect(must(scale['1.048'], 'scale 1.048')).toMatchObject({ present: true, division: '260/248', salary: '260' })
+    expect(must(scale['1.129'], 'scale 1.129')).toMatchObject({ present: true, division: '280/248', salary: '280' })
+    expect(must(scale['1.048'], 'scale 1.048').where.length).toBeGreaterThan(0)
   })
 
   it('records that the 248/260/280 salaries are not on Sheet1', () => {
@@ -314,8 +322,8 @@ describe('K3 — JPMC / Shadeeh department-rate snapshots', () => {
 
   it('prices each department flat: 1.129 (الشيديه) / 1.169 (صيانة القشاط)', () => {
     const rates = fixture.golden.department_rates
-    expect(Object.keys(rates['الشيديه'])).toEqual(['1.129'])
-    expect(Object.keys(rates['صيانة القشاط'])).toEqual(['1.169'])
+    expect(Object.keys(must(rates['الشيديه'], 'rates الشيديه'))).toEqual(['1.129'])
+    expect(Object.keys(must(rates['صيانة القشاط'], 'rates صيانة القشاط'))).toEqual(['1.169'])
   })
 
   it('flags the AG + AH construction that double-counts overtime', () => {
@@ -377,10 +385,10 @@ describe('special period — both billing faces (§2.8)', () => {
 
   it('bills 10 (gap 0.0000) on bill_original and 7.5 (gap −2.5) on accept_adjustment', () => {
     const byFace = Object.fromEntries(fixture.expected.map((e) => [e.billing_face, e]))
-    expect(byFace['bill_original'].billing_face_hours_per_day).toBe('10')
-    expect(byFace['bill_original'].gap_hours_per_record).toBe('0.0000')
-    expect(byFace['accept_adjustment'].billing_face_hours_per_day).toBe('7.5')
-    expect(byFace['accept_adjustment'].gap_hours_per_record).toBe('-2.5')
+    expect(must(byFace['bill_original'], 'bill_original').billing_face_hours_per_day).toBe('10')
+    expect(must(byFace['bill_original'], 'bill_original').gap_hours_per_record).toBe('0.0000')
+    expect(must(byFace['accept_adjustment'], 'accept_adjustment').billing_face_hours_per_day).toBe('7.5')
+    expect(must(byFace['accept_adjustment'], 'accept_adjustment').gap_hours_per_record).toBe('-2.5')
   })
 })
 
@@ -395,13 +403,13 @@ describe('corrections after issuance (§2.7)', () => {
 
   it('records a flip re-opening two named days, a rejected day and a فروقات override', () => {
     const byCause = Object.fromEntries(fixture.corrections.map((c) => [c.cause, c]))
-    expect(byCause['attendance_reopened'].source_ref.flip_reopens).toEqual([
+    expect(must(byCause['attendance_reopened'], 'attendance_reopened').source_ref.flip_reopens).toEqual([
       '2026-07-10',
       '2026-07-11',
     ])
-    expect(byCause['day_rejected'].source_ref.rejected).toEqual(['2026-07-14'])
-    expect(byCause['manual'].source_ref.override).toBe('فروقات')
-    expect(byCause['manual'].source_ref.line_type).toBe('difference_positive')
+    expect(must(byCause['day_rejected'], 'day_rejected').source_ref.rejected).toEqual(['2026-07-14'])
+    expect(must(byCause['manual'], 'manual').source_ref.override).toBe('فروقات')
+    expect(must(byCause['manual'], 'manual').source_ref.line_type).toBe('difference_positive')
   })
 
   it('gives before/after hours per hour class for every record', () => {
