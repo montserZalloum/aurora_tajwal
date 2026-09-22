@@ -75,10 +75,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [tagFilter, setTagFilter] = useState('all')
   const [openId, setOpenId] = useState<string | null>(null)
   const [lookupNumber, setLookupNumber] = useState<string>()
+  const committedQuery = useRef('')
 
+  // Reset the page only when the TERM changes. `resetPage` is a new function every time
+  // the URL changes (react-router's setSearchParams closes over the current search), so
+  // a paging click re-runs this effect — without the guard, 300 ms after «next» the
+  // timer fired resetPage() and threw the user back to page 1.
   useEffect(() => {
+    const nextQuery = query.trim()
     const timer = window.setTimeout(() => {
-      setDebouncedQuery(query.trim())
+      if (committedQuery.current === nextQuery) return
+      committedQuery.current = nextQuery
+      setDebouncedQuery(nextQuery)
       resetPage()
     }, SEARCH_DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
