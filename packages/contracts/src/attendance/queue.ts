@@ -42,7 +42,7 @@ import type {
  *     is what `SubjectRefByQueueKind` and `SUBJECT_REF_KEYS` below are for.
  *
  *  3. `resolution_kind` is validated PER KIND (PD-112, PD-116; gate.md: resolving with the
- *     wrong kind → 422). The mapping lives in `enums.ts` as a twenty-row table, and
+ *     wrong kind → 422). The mapping lives in `enums.ts` as a twenty-eight-row table, and
  *     `admissibleResolutionKinds()` below is the ONE reader of it: the 422 checks it, the
  *     detail response ships it, and T-7's action bar renders from what it shipped. A
  *     resolution vocabulary that is merely documented is a vocabulary the first integration
@@ -172,9 +172,29 @@ export type SubjectRefByQueueKind = {
   ss_pot_divergence: { person_id: string; period: string }
   /** PHASE 5, provisional. H3's withheld-vs-vouchered gap, one per cycle reconciliation. */
   advance_reconciliation_gap: { pay_cycle_id: string }
+  /** PHASE 7, provisional. §2.2 step 5: one held line with NO sale rate. The LINE is the
+   *  subject — a rate is set per (title, grade, hour class), and two lines missing a rate
+   *  are two decisions. `grade_id` is present-and-null for a line with no grade rather than
+   *  omitted: the key set must not vary between two sightings of the same subject, and a
+   *  nullable VALUE in a present key is the one shape the digest stays stable on. */
+  billing_no_rate: {
+    billing_line_id: string
+    commercial_contract_id: string
+    billing_title_id: string
+    grade_id: string | null
+    hour_class: string
+    entry_date: string
+  }
+  /** PHASE 7, provisional. §2.7: a `client_choice` correction awaiting the commercial
+   *  owner's choice, one per correction. */
+  billing_correction_choice: {
+    billing_correction_id: string
+    commercial_contract_id: string
+    period_of_work: string
+  }
 }
 
-/** Any subject, for the one place that holds all twenty at once — the row type, which
+/** Any subject, for the one place that holds all twenty-eight at once — the row type, which
  *  carries `kind` in its own field and cannot narrow the union from inside the JSON. */
 export type SubjectRef = SubjectRefByQueueKind[QueueKind]
 
@@ -220,6 +240,15 @@ export const SUBJECT_REF_KEYS = {
   cycle_window_breach: ['pay_cycle_id', 'attendance_record_id'],
   ss_pot_divergence: ['person_id', 'period'],
   advance_reconciliation_gap: ['pay_cycle_id'],
+  billing_no_rate: [
+    'billing_line_id',
+    'commercial_contract_id',
+    'billing_title_id',
+    'grade_id',
+    'hour_class',
+    'entry_date',
+  ],
+  billing_correction_choice: ['billing_correction_id', 'commercial_contract_id', 'period_of_work'],
 } as const satisfies { [K in QueueKind]: readonly (keyof SubjectRefByQueueKind[K])[] }
 
 /** The exact, complete key set `subject_ref` must carry for a kind — no more, no fewer.
@@ -235,7 +264,7 @@ export function isQueueKind(value: string): value is QueueKind {
 }
 
 /** True for the kinds whose detectors ship in THIS phase; the rest arrive with their phase.
- *  The rail still draws all twenty — a kind with no detector shows `detector_shipped: false`
+ *  The rail still draws all twenty-eight — a kind with no detector shows `detector_shipped: false`
  *  so a zero reads as «not yet looked for» and not as «cleared». */
 export function isPhase3QueueKind(kind: QueueKind): boolean {
   return (PHASE_3_QUEUE_KINDS as readonly QueueKind[]).includes(kind)
@@ -250,7 +279,7 @@ export function isPhase3QueueKind(kind: QueueKind): boolean {
  * `foreign_candidate`, BOTH versions for `sync_conflict` — §2.15's «never last-writer-wins
  * on money-bearing data» is only checkable if both are on the item).
  *
- * Typing it per kind would freeze twenty detector outputs in a contracts package that
+ * Typing it per kind would freeze twenty-eight detector outputs in a contracts package that
  * phases 4 and 5 also write to, and every widening would be a breaking change to a payload
  * nobody validates. It is rendered by kind-specific components; it is never summed, never
  * filtered on, and never the basis of a decision the server did not already record.
@@ -705,7 +734,7 @@ export type ReviewQueueKindRailEntry = {
    *  to abolish, wearing the server's clothes. Null here is a row for §3's completeness
    *  report, and the rail draws it as «لا توجد قاعدة». */
   queue_sla_rule_id: string | null
-  /** False for the five kinds whose detectors belong to phases 4 and 5. The rail draws them
+  /** False for the kinds whose detectors belong to phases 4, 5 and 7. The rail draws them
    *  greyed, because a `0` next to a kind nobody is looking for reads as «clear». */
   detector_shipped: boolean
 }
@@ -718,7 +747,7 @@ export type ReviewQueueKindRailEntry = {
  * `kinds` so T-7 renders in one round-trip, and typed separately because the rail is also
  * what A-19 and P-11 read.
  *
- * THE RAIL IS COUNTED ACROSS ALL TWENTY KINDS. It is filtered by the caller's SCOPE (site,
+ * THE RAIL IS COUNTED ACROSS ALL TWENTY-EIGHT KINDS. It is filtered by the caller's SCOPE (site,
  * department, data scope) and by nothing else — in particular NOT by the `kind` filter that
  * produced the rows beside it. A rail that honoured its own selection would empty every
  * bar but the one the user just clicked.

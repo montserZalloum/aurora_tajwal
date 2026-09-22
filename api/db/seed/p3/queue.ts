@@ -965,6 +965,14 @@ function makeBuilders(pools: Pools): Record<QueueKind, (kindIndex: number, i: nu
     advance_recovery: () => {
       throw new Error('review queue seed: advance_recovery has no phase-3 detector')
     },
+    // Phase 7's two (spec §2.2 step 5, §2.7; migration 0709) — the billing run raises them;
+    // this loader never visits them either.
+    billing_no_rate: () => {
+      throw new Error('review queue seed: billing_no_rate has no phase-3 detector')
+    },
+    billing_correction_choice: () => {
+      throw new Error('review queue seed: billing_correction_choice has no phase-3 detector')
+    },
   }
 }
 

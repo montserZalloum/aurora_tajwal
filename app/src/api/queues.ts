@@ -113,6 +113,9 @@ export const QUEUE_KIND_AR: Record<QueueKind, string> = {
   cycle_window_breach: 'حضور خارج نافذة الدورة',
   ss_pot_divergence: 'فارق وعاء الضمان عن الأجر',
   advance_reconciliation_gap: 'فجوة مطابقة السلف',
+  // phase 7 (spec §2.2 step 5, §2.7) — raised by the billing run
+  billing_no_rate: 'بند بلا سعر بيع',
+  billing_correction_choice: 'تصحيح فاتورة بانتظار اختيار العميل',
 }
 
 // ── query keys ───────────────────────────────────────────────────────────────

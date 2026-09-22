@@ -417,6 +417,9 @@ export type DiffReason = (typeof DIFF_REASONS)[number]
  * order migration 0500 appends them to the database CHECK). Parallel to
  * `PHASE_3_QUEUE_KINDS` (attendance) and `CLASSIFICATION_QUEUE_KINDS` (classification):
  * a reader can ask which phase shipped a detector without diffing the master list.
+ * Phase 7's two billing kinds are the same idea from the other money module —
+ * `BILLING_QUEUE_KINDS` in `billing/enums.ts`, not here, because they are the billing
+ * run's and this file is the payroll module's.
  */
 export const PAYROLL_QUEUE_KINDS = [
   'negative_net',

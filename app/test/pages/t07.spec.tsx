@@ -545,8 +545,9 @@ describe('the kind rail draws one button per kind the CONTRACT declares — twen
     // Canary: the number this test is built on. If the enum itself moves off
     // twenty, this fails here first, loudly, rather than the count below
     // silently comparing 17 against some other wrong number.
-    // Twenty through phase 4; phase 5 (P5-T02, spec §3) appended six payroll kinds — twenty-six.
-    expect(QUEUE_KINDS_CONTRACT.length, 'enums.ts QUEUE_KINDS moved off twenty-six').toBe(26)
+    // Twenty through phase 4; phase 5 (P5-T02, spec §3) appended six payroll kinds; phase 7
+    // (T04s, spec §2.2 step 5 / §2.7) appended the billing run's two — twenty-eight.
+    expect(QUEUE_KINDS_CONTRACT.length, 'enums.ts QUEUE_KINDS moved off twenty-eight').toBe(28)
 
     expect(
       railKindButtons().length,
@@ -556,7 +557,7 @@ describe('the kind rail draws one button per kind the CONTRACT declares — twen
   })
 })
 
-describe('eleven of the twenty-six are greyed — the phase-4/5 kinds PHASE_3_QUEUE_KINDS does not cover (gate.md §3a row 7)', () => {
+describe('thirteen of the twenty-eight are greyed — the phase-4/5/7 kinds PHASE_3_QUEUE_KINDS does not cover (gate.md §3a row 7)', () => {
   it('disables exactly as many rail buttons as there are non-phase-3 kinds, not zero', async () => {
     mount()
     await awaitList()
@@ -566,8 +567,9 @@ describe('eleven of the twenty-six are greyed — the phase-4/5 kinds PHASE_3_QU
     // stay fifteen (enums.ts:232-248) so "5" below is not a number this file invented.
     expect(PHASE_3_QUEUE_KINDS.length, 'enums.ts:232-248\'s PHASE_3_QUEUE_KINDS moved off fifteen').toBe(15)
     // Five through phase 4 (three phase-4 + two phase-5 placeholders); eleven once P5-T02
-    // registered phase 5's six payroll kinds. Their detectors are owed by the payroll lanes.
-    expect(expectedDisabledCount).toBe(11)
+    // registered phase 5's six payroll kinds; thirteen once phase 7 (T04s) added the billing
+    // run's two. Their detectors are owed by the payroll and billing lanes.
+    expect(expectedDisabledCount).toBe(13)
 
     // Not WHICH five — see the header boundary on why no per-kind mapping is
     // asserted. `detector_shipped: false` renders `disabled` (queue.ts:664-666:

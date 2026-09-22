@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { QueueKind } from '../attendance/enums.js'
 import { CLASSIFICATION_SOURCES } from '../classification/source.js'
 // REUSED, never redeclared. `HOUR_CLASSES` is phase 1's A-4 price-list matrix axis
 // (`org.ts:99`) and the DDL's `billing_line.hour_class` CHECK lists exactly the same six
@@ -305,6 +306,23 @@ export const BILLING_INVOICE_BASIS_LABEL_AR = {
   computed: 'محسوبة من النظام',
   signed_sheet: 'كشف موقّع',
 } as const satisfies Record<BillingInvoiceBasis, string>
+
+// --------------------------------------------------------------------- review queue
+
+/**
+ * Phase-7 spec §2.2 step 5 and §2.7 — the two review-queue kinds the billing run raises,
+ * in `QUEUE_KINDS` order (the exact order migration 0709 appends them to the database
+ * CHECK). Parallel to `PHASE_3_QUEUE_KINDS` (attendance), `CLASSIFICATION_QUEUE_KINDS`
+ * (classification) and `PAYROLL_QUEUE_KINDS` (payroll): a reader can ask which phase a
+ * kind's detector belongs to without diffing the master list. BOTH are
+ * `blocks_close = false` — a missing sale rate or a pending client choice bites at the
+ * INVOICE (§2.6), never at the payroll close.
+ */
+export const BILLING_QUEUE_KINDS = [
+  'billing_no_rate',
+  'billing_correction_choice',
+] as const satisfies readonly QueueKind[]
+export type BillingQueueKind = (typeof BILLING_QUEUE_KINDS)[number]
 
 // `HOUR_CLASSES`/`HourClass` are deliberately NOT re-exported here: `org.ts` already
 // exports them from the same root barrel, and a second `export *` of the same name is the

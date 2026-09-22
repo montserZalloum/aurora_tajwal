@@ -26,6 +26,7 @@ import {
   RESOLUTION_KINDS_BY_QUEUE_KIND,
 } from '../src/attendance/enums.js'
 import { PAYROLL_QUEUE_KINDS } from '../src/payroll/enums.js'
+import { BILLING_QUEUE_KINDS } from '../src/billing/enums.js'
 
 /**
  * Phase 5, P5-T02 — the versioned rule-template parameter schemas (spec §3).
@@ -278,8 +279,8 @@ describe('phase 5 · strict refusal of an unknown parameter', () => {
 })
 
 describe('phase 5 · queue kinds (spec §3)', () => {
-  it('QUEUE_KINDS has 26 entries and the six phase-5 ones', () => {
-    expect(QUEUE_KINDS).toHaveLength(26)
+  it('QUEUE_KINDS has 28 entries, the six phase-5 ones and the two phase-7 billing ones', () => {
+    expect(QUEUE_KINDS).toHaveLength(28)
     expect([...PAYROLL_QUEUE_KINDS]).toEqual([
       'negative_net',
       'tax_brackets_missing',
@@ -288,6 +289,9 @@ describe('phase 5 · queue kinds (spec §3)', () => {
       'ss_pot_divergence',
       'advance_reconciliation_gap',
     ])
+    // Phase 7 (spec §2.2 step 5, §2.7) appended the billing run's two, both non-blocking.
+    expect([...BILLING_QUEUE_KINDS]).toEqual(['billing_no_rate', 'billing_correction_choice'])
+    expect([...QUEUE_KINDS].slice(-2)).toEqual([...BILLING_QUEUE_KINDS])
   })
 
   it('every queue kind has a resolution list', () => {

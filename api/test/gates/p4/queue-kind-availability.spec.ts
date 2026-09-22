@@ -44,7 +44,8 @@ const EXPECTED_SHIPPED: readonly QueueKind[] = [
   ...LANDED_CLASSIFICATION_KINDS,
 ]
 
-/** The kinds no phase has shipped yet — still drawn, still greyed (three from phases 3–4, six from phase 5). */
+/** The kinds no phase has shipped yet — still drawn, still greyed (three from phases 3–4, six from
+ *  phase 5, two from phase 7). */
 const EXPECTED_UNSHIPPED: readonly QueueKind[] = [
   'cross_statement_duplicate',
   'negative_rest_gap',
@@ -57,6 +58,10 @@ const EXPECTED_UNSHIPPED: readonly QueueKind[] = [
   'cycle_window_breach',
   'ss_pot_divergence',
   'advance_reconciliation_gap',
+  // phase 7's two (spec §2.2 step 5, §2.7, T04s): registered in the contracts and the 0709
+  // CHECK, detectors owed by the billing lanes (T05, T10). Unshipped until they land.
+  'billing_no_rate',
+  'billing_correction_choice',
 ]
 
 describe('GET /api/review-queue — T-7 category availability (P4-FIX-07)', () => {
@@ -70,7 +75,7 @@ describe('GET /api/review-queue — T-7 category availability (P4-FIX-07)', () =
     await app.close()
   })
 
-  it('reports exactly the landed detectors shipped and the three not-yet-shipped kinds unshipped', async () => {
+  it('reports exactly the landed detectors shipped and the not-yet-shipped kinds unshipped', async () => {
     const { agent } = await app.asStaff()
     const response = await agent.get('/api/review-queue')
     expect(response.status, response.text).toBe(200)
@@ -91,7 +96,7 @@ describe('GET /api/review-queue — T-7 category availability (P4-FIX-07)', () =
     expect(observed).toEqual(expected)
 
     // The same fact stated as the exact shipped/unshipped sets, so the intent is legible
-    // without reading the diff: the two classification kinds ship, the three not-yet-shipped
+    // without reading the diff: the two classification kinds ship, the not-yet-shipped
     // kinds do not.
     const shipped = body.kinds
       .filter((entry) => entry.detector_shipped)
@@ -110,6 +115,8 @@ describe('GET /api/review-queue — T-7 category availability (P4-FIX-07)', () =
       'negative_rest_gap',
       'advance_recovery',
     ])
-    expect(EXPECTED_UNSHIPPED).toHaveLength(9)
+    // Eleven through phase 5 (three phases 3–4, six phase 5); phase 7's two billing kinds
+    // (T04s) make it thirteen.
+    expect(EXPECTED_UNSHIPPED).toHaveLength(11)
   })
 })

@@ -200,13 +200,17 @@ export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number]
 // ──────────────────────────────────────────────────────── review queue
 
 /**
- * Twenty-six kinds. Phase 3 ships eleven; `midnight_ph_choice`,
+ * Twenty-eight kinds. Phase 3 ships eleven; `midnight_ph_choice`,
  * `unauthorised_overtime` and `cross_statement_duplicate` are phase 4's; phase 5 adds
  * `negative_rest_gap` and `advance_recovery` plus the six §3 registers —
  * `negative_net`, `tax_brackets_missing`, `roster_exceeds_nominal`,
  * `cycle_window_breach`, `ss_pot_divergence` and `advance_reconciliation_gap` (migration
- * 0500 appends the same six to the database CHECK). All reuse this table, this API and
- * this screen.
+ * 0500 appends the same six to the database CHECK). Phase 7 adds `billing_no_rate`
+ * (spec §2.2 step 5 — a line with no sale rate is HELD, never priced at zero) and
+ * `billing_correction_choice` (spec §2.7 — a `client_choice` correction waits for the
+ * commercial owner); migration 0709 appends the same two, both `blocks_close = false`
+ * because the invoice, not the payroll close, is where they bite. All reuse this table,
+ * this API and this screen.
  */
 export const QUEUE_KINDS = [
   'unpaired_punch',
@@ -235,6 +239,9 @@ export const QUEUE_KINDS = [
   'cycle_window_breach',
   'ss_pot_divergence',
   'advance_reconciliation_gap',
+  // phase 7 (spec §2.2 step 5, §2.7) — raised by the billing run
+  'billing_no_rate',
+  'billing_correction_choice',
 ] as const
 export type QueueKind = (typeof QUEUE_KINDS)[number]
 
@@ -266,6 +273,8 @@ export const QUEUE_KIND_LABEL_AR = {
   cycle_window_breach: 'حضور خارج نافذة الدورة',
   ss_pot_divergence: 'فارق وعاء الضمان عن الأجر',
   advance_reconciliation_gap: 'فجوة مطابقة السلف',
+  billing_no_rate: 'بند بلا سعر بيع',
+  billing_correction_choice: 'تصحيح فاتورة بانتظار اختيار العميل',
 } as const satisfies Record<QueueKind, string>
 
 // `PAYROLL_QUEUE_KINDS` (the six phase-5 kinds) lives in `payroll/enums.ts`, beside
@@ -402,6 +411,14 @@ export const RESOLUTION_KINDS_BY_QUEUE_KIND = {
   cycle_window_breach: ['acknowledged', 'corrected'],
   ss_pot_divergence: ['acknowledged'],
   advance_reconciliation_gap: ['acknowledged', 'corrected'],
+  // Phase 7 (spec §2.2 step 5, §2.7). Both are settled OUTSIDE the queue: the commercial
+  // owner sets the missing rate (A-1/A-4) or chooses the correction route
+  // (`POST /billing/corrections/{id}/choose`), and the billing line / correction row carries
+  // the change. No billing-specific `resolution_ref` key exists yet, so the queue resolution
+  // is the acknowledgement — `corrected` would demand an `attendance_adjustment_id` that a
+  // billing finding has no such row for.
+  billing_no_rate: ['acknowledged'],
+  billing_correction_choice: ['acknowledged'],
 } as const satisfies Record<QueueKind, readonly ResolutionKind[]>
 
 // ───────────────────────────────────────────────── overtime authorisation
