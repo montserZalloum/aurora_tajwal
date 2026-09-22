@@ -129,7 +129,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const auditQuery = useAccountingPeriodAudit(periodId, { page: auditPage.page, limit: auditPage.limit })
   // P5-FIX-17: the reopen reason is the payroll domain's RC-P02 «إعادة فتح شهر مقفل» (no
   // `period` domain is seeded, so the list was empty and the reopen unreachable).
-  // P6-FIX-06: the close OVERRIDE reason is its own domain — `reason_code(domain = 'close')`
+  // P6-FIX-08: the close OVERRIDE reason is its own domain — `reason_code(domain = 'close')`
   // (spec §3) is seeded by `db/seed/p6/reason-codes.ts`; the PD-190 workaround that reused
   // this payroll read for the override modal is gone.
   const reopenReasonCodesQuery = useReasonCodes('payroll')

@@ -41,7 +41,7 @@ export async function loadWorkflowReasonCodes(): Promise<void> {
 
 /**
  * The `domain = 'close'` reason-code vocabulary the close OVERRIDE requires (phase-6
- * spec §3: «Close override reasons use `reason_code(domain = close)`»; P6-FIX-06) and
+ * spec §3: «Close override reasons use `reason_code(domain = close)`»; P6-FIX-08) and
  * which no seed shipped before: the close-override path resolved its own default under
  * `domain = 'payroll'` (`money/payroll/close/periods.service.ts`) and P-11's override
  * modal reused the reopen read for the same reason — the PD-190 workaround, now gone.

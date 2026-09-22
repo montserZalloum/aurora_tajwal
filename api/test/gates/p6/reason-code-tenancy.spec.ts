@@ -4,7 +4,7 @@ import { ownerPool } from '../../setup.js'
 import { createTestApp, seedSecondLegalEntity, type SecondLegalEntity, type TestApp } from '../../support/app.js'
 
 /**
- * `gates/p6/reason-code-tenancy.spec.ts` — P6-FIX-05.
+ * `gates/p6/reason-code-tenancy.spec.ts` — P6-FIX-07.
  *
  * `GET /api/reason-codes` built its WHERE from `domain` and (external realm only)
  * `retired_at IS NULL` alone (`reason-code.controller.ts`), so a session in legal entity
@@ -60,13 +60,13 @@ async function seedForeignReasonCode(entityId: string, id: string, code: string)
   return id
 }
 
-describe('P6-FIX-05 — GET /api/reason-codes is scoped to the caller\'s legal entity', () => {
+describe('P6-FIX-07 — GET /api/reason-codes is scoped to the caller\'s legal entity', () => {
   it('case 1 — a session of the FIRST entity never reads a second entity\'s reason code, and total_row_count excludes it', async () => {
-    const ownId = await seedReasonCode({ domain: 'payroll', code: 'P6FIX05OWN' })
+    const ownId = await seedReasonCode({ domain: 'payroll', code: 'P6FIX07OWN' })
     const second: SecondLegalEntity = await seedSecondLegalEntity()
-    const foreignId = 'P6-FIX-05-FOREIGN-REASON'
+    const foreignId = 'P6-FIX-07-FOREIGN-REASON'
     try {
-      await seedForeignReasonCode(second.id, foreignId, 'P6FIX05FOREIGN')
+      await seedForeignReasonCode(second.id, foreignId, 'P6FIX07FOREIGN')
 
       const { agent: staff } = await app.asStaffWith(['audit.reason_code.read'])
       const res = listOf(await staff.get('/api/reason-codes').query({ domain: 'payroll' }))
@@ -86,11 +86,11 @@ describe('P6-FIX-05 — GET /api/reason-codes is scoped to the caller\'s legal e
   })
 
   it('case 2 — positive control: a session of the SECOND entity DOES read that code (the row exists; case 1 is about scope)', async () => {
-    const ownId = await seedReasonCode({ domain: 'payroll', code: 'P6FIX05OWN2' })
+    const ownId = await seedReasonCode({ domain: 'payroll', code: 'P6FIX07OWN2' })
     const second: SecondLegalEntity = await seedSecondLegalEntity()
-    const foreignId = 'P6-FIX-05-FOREIGN-REASON-2'
+    const foreignId = 'P6-FIX-07-FOREIGN-REASON-2'
     try {
-      await seedForeignReasonCode(second.id, foreignId, 'P6FIX05FOREIGN2')
+      await seedForeignReasonCode(second.id, foreignId, 'P6FIX07FOREIGN2')
 
       const { agent: secondStaff } = await app.asStaffOf(second.id)
       const res = listOf(await secondStaff.get('/api/reason-codes').query({ domain: 'payroll' }))

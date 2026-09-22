@@ -388,10 +388,10 @@ describe('P-11 an «override» control per blocker posts POST .../override-block
     expect((confirm as HTMLButtonElement).disabled).toBe(false)
   })
 
-  // P6-FIX-06: the close OVERRIDE's reason vocabulary is `reason_code(domain = close)` (spec
+  // P6-FIX-08: the close OVERRIDE's reason vocabulary is `reason_code(domain = close)` (spec
   // §3), seeded by `db/seed/p6/reason-codes.ts` — the PD-190 workaround that reused the
   // reopen read (domain=payroll) is gone. The reopen read itself stays on payroll.
-  it('reads the override reasons from domain=close (P6-FIX-06), and reopen stays on payroll', async () => {
+  it('reads the override reasons from domain=close (P6-FIX-08), and reopen stays on payroll', async () => {
     serveLanded()
     serveP6(ME_PAYROLL_WITH_OVERRIDE)
     mount()
@@ -399,7 +399,7 @@ describe('P-11 an «override» control per blocker posts POST .../override-block
     await waitFor(() => {
       expect(
         callsTo('GET', /\/api\/reason-codes\?.*domain=close/).length,
-        'the override modal must read the close domain (P6-FIX-06)',
+        'the override modal must read the close domain (P6-FIX-08)',
       ).toBeGreaterThan(0)
       expect(
         callsTo('GET', /\/api\/reason-codes\?.*domain=payroll/).length,

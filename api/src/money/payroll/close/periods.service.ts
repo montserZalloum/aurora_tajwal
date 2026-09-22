@@ -319,7 +319,7 @@ export type OverrideBlockerResponse = {
 /**
  * PD-460 — the reserved reason for a blocker override when the caller names no
  * `reason_code_id` (only a `note`): the close domain's `RC-CL1` («إقفال الشهر رغم
- * وجود بنود معلّقة»), seeded by `db/seed/p6/reason-codes.ts` (P6-FIX-06), self-healed
+ * وجود بنود معلّقة»), seeded by `db/seed/p6/reason-codes.ts` (P6-FIX-08), self-healed
  * here rather than imported — `api/src` never depends on `api/db/seed` (that tree is
  * test/dev tooling), and a fresh environment where nobody ran the seed still needs this
  * row to exist the first time somebody overrides a blocker without picking a code.

@@ -21,7 +21,7 @@ import { loadWalk } from './walk.js'
  *   5. notifications  — independent; illustrative N-1 rows.
  *   6. workflow reason codes — independent (P6-FIX-04); `walk.ts`'s own reject uses
  *                      one of these codes, so it must run before the walk layer.
- *   7. close reason codes — independent (P6-FIX-06); the close-override path
+ *   7. close reason codes — independent (P6-FIX-08); the close-override path
  *                      (`periods.service.ts`) and P-11's override modal read
  *                      `domain = 'close'` (spec §3).
  *   8. the walk layer — LAST: submits/approves real attendance records into the JPMC
