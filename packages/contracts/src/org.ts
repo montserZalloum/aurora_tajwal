@@ -78,8 +78,10 @@ export type SpecialMonthBillingFace = (typeof SPECIAL_MONTH_BILLING_FACES)[numbe
 /**
  * PRD-INV-19 / DD-18. Phase 7 owns the behaviour; `null` on a contract means "not stated
  * here, fall back to the rule", which is why the field is nullable everywhere below.
+ * Phase 7 appends `client_choice` (the commercial owner picks per correction, B-6) to the
+ * two landed values; the order of the landed pair is unchanged.
  */
-export const CORRECTION_POLICIES = ['credit_note', 'next_period_adjustment'] as const
+export const CORRECTION_POLICIES = ['credit_note', 'next_period_adjustment', 'client_choice'] as const
 export type CorrectionPolicy = (typeof CORRECTION_POLICIES)[number]
 
 export const WORK_PACKAGE_STATUSES = ['active', 'completed', 'suspended'] as const
