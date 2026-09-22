@@ -1,0 +1,68 @@
+{
+  "authored": true,
+  "contract_settings": {
+    "accept_adjustment": "the client accepts the special-period reduction (spec's bill_reduced)",
+    "bill_original": "«لا دخل لي، أنا أحاسبكم على العشر ساعات» — bill the full pattern hours"
+  },
+  "expected": [
+    {
+      "billing_face": "bill_original",
+      "billing_face_hours_per_day": "10",
+      "gap_expression_per_record": "10 − 10 = 0.0000",
+      "gap_hours_per_record": "0.0000",
+      "gap_value_per_record": "0.0000",
+      "payroll_face_hours_per_day": "10"
+    },
+    {
+      "billing_face": "accept_adjustment",
+      "billing_face_hours_per_day": "7.5",
+      "gap_expression_per_record": "7.5 − 10 = −2.5",
+      "gap_hours_per_record": "-2.5",
+      "gap_value_per_record": "-2.5 × regular_sale_rate",
+      "payroll_face_hours_per_day": "10"
+    }
+  ],
+  "fixture": "special-period",
+  "generator": "tools/fixtures/p7/extract.py",
+  "generator_version": "p7-extract/1",
+  "golden": {
+    "accept_adjustment": {
+      "billed": "7.5",
+      "gap_hours": "-2.5"
+    },
+    "bill_original": {
+      "billed": "10",
+      "gap_hours": "0.0000"
+    },
+    "billing_face_values": [
+      "accept_adjustment",
+      "bill_original"
+    ],
+    "pattern_hours_per_day": "10",
+    "special_period_ratio": "0.75"
+  },
+  "note": "A 10 h pattern inside a special-period window with ratio 0.75, on both faces of commercial_contract.special_period_billing_face. spec §2.8's `bill_reduced` is the LANDED value `accept_adjustment` (migration 0200, PD-62); `bill_original` is the other landed value.",
+  "pattern": {
+    "code": "SP-10",
+    "hours_per_day": "10",
+    "note": "the gate's 10 h pattern"
+  },
+  "sources": [
+    "docs/phases/phase-7-billing/spec.md:336",
+    "docs/phases/phase-7-billing/gate.md:29",
+    "api/db/migrations/0200_rostering.sql:534",
+    "api/db/migrations/0200_rostering.sql:657",
+    "api/db/migrations/0200_rostering.sql:578"
+  ],
+  "special_period": {
+    "adjust_kind": "ratio",
+    "adjust_value": "0.75",
+    "name_ar": "فترة خاصة",
+    "note": "the two confirmed ratio-0.75 mappings in 0200 are 12 h → 9 h and 8 h → 6 h; a 10 h pattern × 0.75 = 7.5 h carries `unconfirmed`",
+    "scope_kind": "client",
+    "unconfirmed": true,
+    "valid_from": "2026-06-15",
+    "valid_to": "2026-07-15"
+  },
+  "unit": "special-period-gap-both-faces"
+}

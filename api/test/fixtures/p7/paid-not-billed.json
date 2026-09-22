@@ -1,0 +1,63 @@
+{
+  "authored": true,
+  "fixture": "paid-not-billed",
+  "generator": "tools/fixtures/p7/extract.py",
+  "generator_version": "p7-extract/1",
+  "golden": {
+    "billable": false,
+    "hours": [
+      "2",
+      "7",
+      "10",
+      "8"
+    ],
+    "records": 4,
+    "unbilled_cost_row_count": 4
+  },
+  "note": "«على حساب الشركة»: hours the client refused and the company paid — the origins of the per-record billable flag and the cost-transfer option.",
+  "period": "2026-05",
+  "records": [
+    {
+      "billable": false,
+      "cost_charged_to": "home",
+      "hour_class": "regular",
+      "hours": "2",
+      "id": "p7b-k6-1",
+      "note": "rejected hours kept on the worker's home department"
+    },
+    {
+      "billable": false,
+      "cost_charged_to": "home",
+      "hour_class": "regular",
+      "hours": "7",
+      "id": "p7b-k6-2",
+      "note": "rejected hours kept on the worker's home department"
+    },
+    {
+      "billable": false,
+      "cost_charged_to": "benefiting",
+      "hour_class": "regular",
+      "hours": "10",
+      "id": "p7b-k6-3",
+      "note": "a permanent worker joining the shutdown: paid, not billed, cost transferred to the benefiting department"
+    },
+    {
+      "billable": false,
+      "cost_charged_to": "benefiting",
+      "hour_class": "regular",
+      "hours": "8",
+      "id": "p7b-k6-4",
+      "note": "benefiting-department transfer"
+    }
+  ],
+  "sources": [
+    "docs/requirements.md:603",
+    "docs/requirements.md:256",
+    "docs/PRD.md:1931",
+    "docs/second-meeting/تحليل الاجتماع الثاني — 15 آب 2026.md:63",
+    "docs/second-meeting/وثيقة المتطلبات — نسخة العميل v3.md:200",
+    "docs/phases/phase-7-billing/gate.md:16",
+    "docs/phases/phase-7-billing/spec.md:303"
+  ],
+  "unit": "K6"
+}

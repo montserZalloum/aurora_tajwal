@@ -1,0 +1,84 @@
+{
+  "extractor_version": "p7-extract/1",
+  "files": {
+    "corrections.json": {
+      "authored": true,
+      "sha256": "0dc78b3a7f19750bba4fa21e9f911c4ce85eb45a86b3a898e30a28085bbce4b8"
+    },
+    "gas-cementra-2026-05-sheet1.json": {
+      "authored": false,
+      "extractor_version": "p7-extract/1",
+      "sha256": "701d3e4f8a87b24b78c5f9d8e102a6848c3e07f5d69f9edf9b342be7468524a1",
+      "sources": [
+        {
+          "path": "docs/files-sent-from-them/GAS_Salary_5_2026.xlsx",
+          "sheet": "Sheet1",
+          "workbook": "GAS_Salary_5_2026.xlsx",
+          "workbook_sha256": "1d4704552e071131038ad9678cd9b44e953446e671989b7a15e8739492222142"
+        },
+        {
+          "path": "docs/files-sent-from-them/Cementra Salary_5_2026.xlsx",
+          "sheet": "Sheet1",
+          "workbook": "Cementra Salary_5_2026.xlsx",
+          "workbook_sha256": "76c2eee04b31a390e280097f6cdc06c553392133af29a3fde4c252d64d61ce6b"
+        }
+      ]
+    },
+    "jpmc-2026-07-sheet1.json": {
+      "authored": false,
+      "extractor_version": "p7-extract/1",
+      "sha256": "0d79612bae161287407387cb939d8e9c40a41e88660e68844016b7c10468e677",
+      "sources": [
+        {
+          "path": "docs/files-sent-from-them/JPMC & Shadeeh Salary_7_2026.xlsx",
+          "sheet": "Sheet1",
+          "workbook": "JPMC & Shadeeh Salary_7_2026.xlsx",
+          "workbook_sha256": "f3385f968e041956ac7d39d9a66d160b74aba3d6a9f5f5ceaa830d38809fd362"
+        },
+        {
+          "path": "docs/files-sent-from-them/JPMC & Shadeeh Salary_7_2026.xlsx",
+          "sheet": "Sheet1 (2)",
+          "workbook": "JPMC & Shadeeh Salary_7_2026.xlsx",
+          "workbook_sha256": "f3385f968e041956ac7d39d9a66d160b74aba3d6a9f5f5ceaa830d38809fd362"
+        }
+      ]
+    },
+    "maint-2026-05-client-plan.json": {
+      "authored": false,
+      "extractor_version": "p7-extract/1",
+      "sha256": "b3e30023b942be8b7e983410a261353bbd615ccb46e3ac69df7a305b98c63bb9",
+      "sources": [
+        {
+          "note": "The client's roster plan (D/N/OFF codes, duty strings «12*2» / «6*1», MHD codes), read-only; the payroll face is the SALARY sheet.",
+          "path": "docs/files-sent-from-them/Maint_Salary_5_2026.xlsx",
+          "sheet": "May 2026 MHD Maint. MP (2)",
+          "workbook": "Maint_Salary_5_2026.xlsx",
+          "workbook_sha256": "935bba8e916a5d2c88770ee3c3392004ce1cf07f25d6833d71037fd8c8a41b6d"
+        }
+      ]
+    },
+    "maint-2026-05-sheet1.json": {
+      "authored": false,
+      "extractor_version": "p7-extract/1",
+      "sha256": "2e54faa65dac136df60ead619bbbe945892fc29dfab71c68c57453b7a39498d8",
+      "sources": [
+        {
+          "note": "Customer workbook: read-only extraction input, never copied, never committed (CONVENTIONS §7). The JSON is the test input.",
+          "path": "docs/files-sent-from-them/Maint_Salary_5_2026.xlsx",
+          "sheet": "Sheet1",
+          "workbook": "Maint_Salary_5_2026.xlsx",
+          "workbook_sha256": "935bba8e916a5d2c88770ee3c3392004ce1cf07f25d6833d71037fd8c8a41b6d"
+        }
+      ]
+    },
+    "paid-not-billed.json": {
+      "authored": true,
+      "sha256": "adc1b7c06f68380526eab281820425ed5f998aa996b0ffa4273de90f154ad68e"
+    },
+    "special-period.json": {
+      "authored": true,
+      "sha256": "cc77367a1c9ab9848d7bcfedee1fbdb372b0fcadfbfc53009e96cf7127e3bbc2"
+    }
+  },
+  "generator": "tools/fixtures/p7/extract.py"
+}

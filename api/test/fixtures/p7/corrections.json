@@ -1,0 +1,155 @@
+{
+  "authored": true,
+  "corrections": [
+    {
+      "cause": "attendance_reopened",
+      "policy": "credit_note",
+      "records": [
+        {
+          "after": {
+            "overtime": "4",
+            "overtime_holiday": "0",
+            "regular": "8"
+          },
+          "before": {
+            "overtime": "2",
+            "overtime_holiday": "0",
+            "regular": "8"
+          },
+          "delta": {
+            "overtime": "2",
+            "overtime_holiday": "0",
+            "regular": "0"
+          },
+          "entry_date": "2026-07-10",
+          "period_of_work": "2026-07",
+          "person": "أحمد علي"
+        },
+        {
+          "after": {
+            "overtime": "0",
+            "overtime_holiday": "0",
+            "regular": "10"
+          },
+          "before": {
+            "overtime": "0",
+            "overtime_holiday": "10",
+            "regular": "0"
+          },
+          "delta": {
+            "overtime": "0",
+            "overtime_holiday": "-10",
+            "regular": "10"
+          },
+          "entry_date": "2026-07-11",
+          "period_of_work": "2026-07",
+          "person": "أحمد علي"
+        }
+      ],
+      "source_ref": {
+        "flip_reopens": [
+          "2026-07-10",
+          "2026-07-11"
+        ]
+      }
+    },
+    {
+      "cause": "day_rejected",
+      "policy": "next_period_adjustment",
+      "records": [
+        {
+          "after": {
+            "overtime": "0",
+            "overtime_holiday": "0",
+            "regular": "0"
+          },
+          "before": {
+            "overtime": "0",
+            "overtime_holiday": "0",
+            "regular": "8"
+          },
+          "delta": {
+            "overtime": "0",
+            "overtime_holiday": "0",
+            "regular": "-8"
+          },
+          "entry_date": "2026-07-14",
+          "period_of_work": "2026-07",
+          "person": "سمير محمد"
+        }
+      ],
+      "source_ref": {
+        "rejected": [
+          "2026-07-14"
+        ]
+      }
+    },
+    {
+      "cause": "manual",
+      "policy": "next_period_adjustment",
+      "records": [
+        {
+          "after": {
+            "overtime": "0",
+            "overtime_holiday": "0",
+            "regular": "10"
+          },
+          "before": {
+            "overtime": "0",
+            "overtime_holiday": "0",
+            "regular": "8"
+          },
+          "delta": {
+            "overtime": "0",
+            "overtime_holiday": "0",
+            "regular": "2"
+          },
+          "entry_date": "2026-07-31",
+          "line_type": "difference_positive",
+          "period_of_work": "2026-07",
+          "person": "خالد عيد"
+        }
+      ],
+      "source_ref": {
+        "line_type": "difference_positive",
+        "override": "فروقات"
+      }
+    }
+  ],
+  "fixture": "corrections",
+  "generator": "tools/fixtures/p7/extract.py",
+  "generator_version": "p7-extract/1",
+  "golden": {
+    "correction_causes": [
+      "attendance_reopened",
+      "day_rejected",
+      "manual"
+    ],
+    "difference_override": {
+      "delta_regular": "2",
+      "line_type": "difference_positive"
+    },
+    "flip_reopens_days": [
+      "2026-07-10",
+      "2026-07-11"
+    ],
+    "invoice_period": "2026-07",
+    "record_count": 4,
+    "rejected_day": "2026-07-14"
+  },
+  "invoice": {
+    "contract": "CORPUS-P7",
+    "number": "INV-2026-0007",
+    "period": "2026-07",
+    "status": "issued",
+    "work_package": "WP-1"
+  },
+  "note": "An issued invoice's period, then the three correction causes (spec §2.7): a flip re-opening two named days, a rejected day, and a فروقات override. L’s originals never change; adjustments are new lines carrying adjusts_billing_line_id and period_of_work = the work's month.",
+  "sources": [
+    "docs/phases/phase-7-billing/spec.md:313",
+    "docs/phases/phase-7-billing/gate.md:20",
+    "docs/phases/phase-7-billing/gate.md:21",
+    "docs/phases/phase-7-billing/gate.md:22"
+  ],
+  "unit": "correction-*"
+}
