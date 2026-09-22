@@ -49,23 +49,6 @@ const COLUMNS = `id, legal_entity_id, client_id, code,
   bills_rest_pay, billing_class_multipliers, cost_basis, tax_rate::text AS tax_rate,
   currency, billing_invoice_basis, billing_terms_unconfirmed`
 
-/**
- * The seven phase-7 commercial parameters (migration 0701). `CommercialContractRow`
- * (packages/contracts) does not declare them yet, so they are read through this local
- * shape. E16: an amendment that omitted them would silently reset tax, currency and the
- * invoice basis to their shipped defaults on EVERY new version, so `createSuccessor` reads
- * them off the predecessor and carries them onto the successor.
- */
-type CommercialContractBillingTerms = {
-  bills_rest_pay: boolean
-  billing_class_multipliers: Record<string, string>
-  cost_basis: string
-  tax_rate: string
-  currency: string
-  billing_invoice_basis: string
-  billing_terms_unconfirmed: boolean
-}
-
 /** `JobDeps.clock` for the (currently throwing) `ExternalUserService` — see the file note. */
 const SYSTEM_CLOCK = { now: () => new Date() }
 
@@ -207,10 +190,10 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
     const correctionPolicy = input.correction_policy !== undefined ? input.correction_policy : predecessor.correction_policy
     const status = input.status ?? predecessor.status
 
-    // E16: the seven 0701 commercial parameters follow the predecessor. `predecessor` was
-    // read through COLUMNS, which now names them; the cast is only because the shared row
-    // type has not declared them yet (packages/contracts is another lane's).
-    const terms = predecessor as unknown as CommercialContractBillingTerms
+    // E16: the seven 0701 commercial parameters follow the predecessor. `predecessor` is
+    // read through COLUMNS, which names them, and `CommercialContractRow` now declares
+    // them (packages/contracts), so no local shape or cast is needed.
+    const terms = predecessor
 
     const successor = await this.writeAudited({ ...ctx, action: 'create' }, async (tx) =>
       withOverlapMapped(

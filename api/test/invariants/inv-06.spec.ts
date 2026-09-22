@@ -61,6 +61,25 @@ const DECLARED_TRUNCATIONS = [
     scale: 2,
     why: 'settlement.net_payable — truncate(net, 2) ONCE, INV-6 second site (0510:90-93)',
   },
+  // R-6 / PD-17 (amended): billing declares its own sites, ALL of them in the ONE file
+  // `src/money/billing/amounts.ts`, exactly three textual calls. The list carries three
+  // entries for the one file so the count-per-site equals the calls — the walker's total
+  // must equal this list's length (`:103-114`).
+  {
+    site: 'src/money/billing/',
+    scale: 4,
+    why: 'billing_line.amount — truncate(exact_amount, 4), amounts.lineAmount (0703, R-6)',
+  },
+  {
+    site: 'src/money/billing/',
+    scale: 4,
+    why: 'invoice.tax — truncate(total × tax_rate, 4), amounts.taxAmount (0704, R-6)',
+  },
+  {
+    site: 'src/money/billing/',
+    scale: 3,
+    why: 'invoice.grand_total — truncate(total + tax, 3), amounts.grandTotal (DD-10, R-6)',
+  },
 ] as const
 
 const API_DIR = fileURLToPath(new URL('../../', import.meta.url))
@@ -83,7 +102,7 @@ function code(source: string): string {
 }
 
 describe('INV-6 · truncation is declared and Math.round/toFixed never touch money', () => {
-  it('calls truncate() only at the two phase-5 sites, and exactly twice (RED: phase-0 dry-run sites still exist)', async () => {
+  it('calls truncate() only at the declared sites — five across phases 5 and 7', async () => {
     const files = await typescriptFilesUnder(API_SRC)
     const callSites: Array<{ file: string; calls: number }> = []
     for (const file of files) {
@@ -103,7 +122,7 @@ describe('INV-6 · truncation is declared and Math.round/toFixed never touch mon
     const total = callSites.reduce((sum, site) => sum + site.calls, 0)
     expect(
       total,
-      `INV-6 declares ${DECLARED_TRUNCATIONS.length} truncations in phase 5 (${DECLARED_TRUNCATIONS.map(
+      `INV-6 declares ${DECLARED_TRUNCATIONS.length} truncations across phases 5 and 7 (${DECLARED_TRUNCATIONS.map(
         (point) => `${point.scale} dp: ${point.why}`,
       ).join('; ')}). A new one needs a gate row, not a merge.`,
     ).toBe(DECLARED_TRUNCATIONS.length)
