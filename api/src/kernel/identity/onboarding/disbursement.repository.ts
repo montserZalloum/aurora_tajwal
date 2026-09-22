@@ -15,6 +15,10 @@ import type { Queryable } from '../person.repository.js'
  *
  * `valid_from` and `valid_to` are cast `::text`: they are business DATES, and pg's
  * default parser would hand them back as instants at UTC midnight.
+ *
+ * `swift` and `exchange_house` are columns this file WRITES and never reads a payload
+ * for: the service derives both from the chosen reference row (0611), so the two fields
+ * that decide where money lands are a copy of the catalogue, not of a form.
  */
 
 export type DisbursementProfileDbRow = {
@@ -25,6 +29,7 @@ export type DisbursementProfileDbRow = {
   iban: string | null
   swift: string | null
   account_name_en: string | null
+  exchange_house_id: string | null
   exchange_house: string | null
   wallet_provider: string | null
   wallet_phone: string | null
@@ -34,7 +39,7 @@ export type DisbursementProfileDbRow = {
 
 const PROFILE_COLUMNS = `
   dp.id, dp.person_id, dp.channel, dp.bank_id, dp.iban, dp.swift, dp.account_name_en,
-  dp.exchange_house, dp.wallet_provider, dp.wallet_phone,
+  dp.exchange_house_id, dp.exchange_house, dp.wallet_provider, dp.wallet_phone,
   dp.valid_from::text AS valid_from, dp.valid_to::text AS valid_to
 `
 
@@ -47,6 +52,7 @@ export function mapDisbursementProfile(row: DisbursementProfileDbRow): Disbursem
     iban: row.iban,
     swift: row.swift,
     account_name_en: row.account_name_en,
+    exchange_house_id: row.exchange_house_id,
     exchange_house: row.exchange_house,
     wallet_provider: row.wallet_provider,
     wallet_phone: row.wallet_phone,
@@ -176,6 +182,8 @@ export type InsertProfileInput = {
   iban: string | null
   swift: string | null
   accountNameEn: string | null
+  exchangeHouseId: string | null
+  /** DERIVED from the house's catalogue row by the service, never taken from a payload. */
   exchangeHouse: string | null
   walletProvider: string | null
   walletPhone: string | null
@@ -187,9 +195,9 @@ export type InsertProfileInput = {
 export async function insertProfile(tx: Tx, input: InsertProfileInput): Promise<void> {
   await tx.query(
     `INSERT INTO person_disbursement_profile
-       (id, person_id, channel, bank_id, iban, swift, account_name_en, exchange_house,
-        wallet_provider, wallet_phone, valid_from, valid_to, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::date, $12::date, $13)`,
+       (id, person_id, channel, bank_id, iban, swift, account_name_en, exchange_house_id,
+        exchange_house, wallet_provider, wallet_phone, valid_from, valid_to, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::date, $13::date, $14)`,
     [
       input.id,
       input.personId,
@@ -198,6 +206,7 @@ export async function insertProfile(tx: Tx, input: InsertProfileInput): Promise<
       input.iban,
       input.swift,
       input.accountNameEn,
+      input.exchangeHouseId,
       input.exchangeHouse,
       input.walletProvider,
       input.walletPhone,

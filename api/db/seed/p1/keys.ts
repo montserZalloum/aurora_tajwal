@@ -50,6 +50,7 @@ export const workPackageId = (code: string): string => seedId('work_package', co
 export const nationalityId = (code: string): string => seedId('nationality', code)
 export const contractTypeId = (code: string): string => seedId('contract_type', code)
 export const bankId = (code: string): string => seedId('bank', code)
+export const exchangeHouseId = (code: string): string => seedId('exchange_house', code)
 export const allowanceTypeId = (code: string): string => seedId('allowance_type', code)
 export const settlementCategoryId = (code: string): string => seedId('settlement_category', code)
 export const nonLaborKindId = (code: string): string => seedId('non_labor_kind', code)

@@ -8,7 +8,7 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 /**
  * A-6 «القوائم المرجعية» against the real API (spec §4 and §5).
  *
- * The screen is the six lookup tables the rest of the system chooses from — one
+ * The screen is the lookup tables the rest of the system chooses from — one
  * `SideTabs` entry per lookup, `useLookup(kind)` behind each (spec §5's A-6 bullet).
  * What it exists to prove is one sentence from `packages/contracts/src/lookups.ts`:
  * *everything a screen offers as a dropdown lives in a table with its own editor*.
@@ -96,7 +96,7 @@ function screenDef(id: string): ScreenDef {
 
 const A6 = screenDef('A-6')
 
-// ── the six kinds, as URL segments ──────────────────────────────────────────
+// ── the kinds, as URL segments ──────────────────────────────────────────────
 //
 // `LOOKUP_KINDS` in `packages/contracts/src/lookups.ts`, copied rather than imported
 // for the same reason the row types below are: this file is the specification the
@@ -107,6 +107,7 @@ const LOOKUP_KINDS = [
   'nationalities',
   'contract-types',
   'banks',
+  'exchange-houses',
   'allowance-types',
   'settlement-categories',
   'non-labor-kinds',
@@ -260,6 +261,28 @@ const CREATED_BANK: BankRow = {
 }
 
 /**
+ * `exchange_house` — the seventh table (0611), and §7-7's argument applied to the channel
+ * case I1 puts 346 of 456 shutdown rows on. Same shape as `nationality`: a code, two
+ * names, an archive flag and the count.
+ *
+ * «مركز الشرق» is archived with THREE profiles still pointing at it — the state INV-10
+ * exists for. The row stays, those three men keep being paid, and what is refused is the
+ * NEXT reference: E-2 must stop offering it.
+ */
+const EXCHANGE_HOUSES: NamedRow[] = [
+  { id: 'aa1b2c3d4e5f60718293a4b5c6', code: 'EXH-ALW', name_ar: 'العلاونة للصرافة', name_en: null, archived_at: null, usage_count: 346 },
+  { id: 'bb2c3d4e5f60718293a4b5c6d7', code: 'EXH-KHL', name_ar: 'الخالدي للصرافة', name_en: 'Khalidi Exchange', archived_at: null, usage_count: 0 },
+  {
+    id: 'cc3d4e5f60718293a4b5c6d7e8',
+    code: 'EXH-SHQ',
+    name_ar: 'مركز الشرق للصرافة',
+    name_en: null,
+    archived_at: '2026-03-04T09:00:00.000Z',
+    usage_count: 3,
+  },
+]
+
+/**
  * `allowance_type` — PD-47's catalogue, both halves of it.
  *
  * There is NO amount column. Phase 5 prices allowances through the
@@ -368,6 +391,7 @@ const CATALOGUE: Record<LookupKind, AnyLookupRow[]> = {
   nationalities: NATIONALITIES,
   'contract-types': CONTRACT_TYPES,
   banks: BANKS,
+  'exchange-houses': EXCHANGE_HOUSES,
   'allowance-types': ALLOWANCE_TYPES,
   'settlement-categories': SETTLEMENT_CATEGORIES,
   'non-labor-kinds': NON_LABOR_KINDS,
@@ -481,7 +505,7 @@ afterEach(() => {
 const wantsArchived = (url: string) => /[?&]include_archived=true/.test(url)
 
 /**
- * The seeded catalogue on all six segments.
+ * The seeded catalogue on every segment.
  *
  * The reply reads the URL off `match.input` so ONE route answers both the default list
  * and the widened one — which is the behaviour under test in the PD-43 case: the same
@@ -673,15 +697,16 @@ describe('the lookup rail', () => {
     serveCatalogue()
     mount()
 
-    // spec §5: *one `SideTabs` entry per lookup → `useLookup(kind)`*. Six tables, six
-    // segments, one controller — `/lookups/{kind}` is indexed by the URL segment
-    // (`LOOKUP_KINDS`), which is what lets a seventh lookup be a row in a const instead
-    // of a seventh screen. The tab labels are the approved ones; what is asserted is
-    // that each one reaches its OWN endpoint, because a rail where two tabs read the
-    // same list is a rail where one of them is lying about what it is showing.
+    // spec §5: *one `SideTabs` entry per lookup → `useLookup(kind)`*. One table, one
+    // segment, one controller — `/lookups/{kind}` is indexed by the URL segment
+    // (`LOOKUP_KINDS`), which is what let «شركات الصرافة» (0611) be a row in a const
+    // instead of a seventh screen. The tab labels are the approved ones; what is
+    // asserted is that each one reaches its OWN endpoint, because a rail where two tabs
+    // read the same list is a rail where one of them is lying about what it is showing.
     await showTab(/الجنسيات/, 'nationalities')
     await showTab(/أنواع العقود/, 'contract-types')
     await showTab(/البنوك/, 'banks')
+    await showTab(/شركات الصرافة/, 'exchange-houses')
     await showTab(/أنواع البدلات/, 'allowance-types')
     await showTab(/فئات التسويات/, 'settlement-categories')
     await showTab(/البنود غير العمالية/, 'non-labor-kinds')

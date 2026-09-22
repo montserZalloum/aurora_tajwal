@@ -115,9 +115,23 @@ export const disbursementProfileSchema = z.object({
   /** A lookup id, never free text — §7-7, asserted by `gates/p1/lookups.spec.ts`. */
   bank_id: id.nullable().default(null),
   iban: ibanString.nullable().default(null),
+  /**
+   * DERIVED from `bank.swift` when the row was written, never typed (0611). It is on the
+   * read shape and not on the write shape for the reason `valid_to` is: the server owns
+   * it. `null` is ordinary — several local banks are paid by IBAN alone and their lookup
+   * row carries no BIC, which phase 5's `bankChannelDataSchema` already allows.
+   */
   swift: beneficiarySwift.nullable().default(null),
   /** The beneficiary name as the bank holds it, which is often not the person's `name_en`. */
   account_name_en: nameEn,
+  /** A lookup id, for the reason `bank_id` is one (0611) — I1 pays 346 of 456 men here. */
+  exchange_house_id: id.nullable().default(null),
+  /**
+   * The house's name as of THIS row, derived from `exchange_house_id` the way `swift` is
+   * derived from the bank. Phase 5 copies it into `payment_instruction.channel_data` and
+   * never re-reads it (PD-375), so a house renamed in June must not rewrite May's file.
+   * Rows written before 0611 carry the text with no id and keep resolving.
+   */
   exchange_house: z.string().min(1).max(200).nullable().default(null),
   wallet_provider: z.string().min(1).max(120).nullable().default(null),
   wallet_phone: walletPhone.nullable().default(null),
@@ -136,15 +150,24 @@ export type DisbursementHistoryQuery = z.infer<typeof disbursementHistoryQuerySc
  * predecessor at the same date (`[from, to)`, so zero overlapping days). There is no
  * `valid_to`: an operator who could set one could also leave a gap, and a gap is a
  * settlement with no payment channel.
+ *
+ * TWO OF THE READ SHAPE'S FIELDS ARE ABSENT HERE AND THAT IS THE POINT (0611). `swift`
+ * and `exchange_house` are DERIVED by the service from the chosen reference row —
+ * `bank.swift` and `exchange_house.name_ar` — so the two instrument fields that decide
+ * where money lands cannot be typed, transposed, or typed twice two different ways
+ * (§7-7, L8's NBSP-polluted BICs). The payload names the REFERENCE; the server writes
+ * the coordinates. A body that still carries `swift` or `exchange_house` has them
+ * stripped and then refused on the field the form must fix — `bank_id` or
+ * `exchange_house_id` — rather than silently stored.
  */
 export const upsertDisbursementProfileSchema = z
   .object({
     channel: z.enum(DISBURSEMENT_CHANNELS),
     bank_id: id.nullable().default(null),
     iban: ibanString.nullable().default(null),
-    swift: beneficiarySwift.nullable().default(null),
     account_name_en: nameEn,
-    exchange_house: z.string().min(1).max(200).nullable().default(null),
+    /** The house from the catalogue. Its NAME is derived server-side, never sent (0611). */
+    exchange_house_id: id.nullable().default(null),
     wallet_provider: z.string().min(1).max(120).nullable().default(null),
     wallet_phone: walletPhone.nullable().default(null),
     /** The day the new channel starts. The predecessor is closed here, not deleted. */
@@ -156,14 +179,13 @@ export const upsertDisbursementProfileSchema = z
     if (profile.channel === 'bank') {
       if (!profile.bank_id) missing('bank_id', 'a bank transfer needs a bank from the lookup')
       if (!profile.iban) missing('iban', 'a bank transfer needs an IBAN')
-      if (!profile.swift) missing('swift', 'a bank transfer needs a SWIFT code')
     }
     if (profile.channel === 'wallet') {
       if (!profile.wallet_provider) missing('wallet_provider', 'a wallet needs its provider')
       if (!profile.wallet_phone) missing('wallet_phone', 'a wallet needs the phone it is held on')
     }
-    if (profile.channel === 'exchange_house' && !profile.exchange_house) {
-      missing('exchange_house', 'an exchange-house transfer needs the house')
+    if (profile.channel === 'exchange_house' && !profile.exchange_house_id) {
+      missing('exchange_house_id', 'an exchange-house transfer needs the house from the lookup')
     }
   })
 export type UpsertDisbursementProfileInput = z.infer<typeof upsertDisbursementProfileSchema>

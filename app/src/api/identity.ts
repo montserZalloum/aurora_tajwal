@@ -440,7 +440,11 @@ export function useDisbursement(
   return useQuery(
     {
       queryKey: KEYS.disbursement(personId),
-      queryFn: () => api.get<ProjectedDisbursement | null>(`/persons/${personId}/disbursement`),
+      // A person with no channel yet is `null`, and Nest sends that as an EMPTY body —
+      // which `api.get` hands back as `undefined`, the one value react-query refuses.
+      // Normalize it here so the screen's `data === null` empty state is reachable.
+      queryFn: async () =>
+        (await api.get<ProjectedDisbursement | null>(`/persons/${personId}/disbursement`)) ?? null,
       enabled: hasProvider && !!personId,
     },
     client,

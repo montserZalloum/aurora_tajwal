@@ -7,14 +7,16 @@
  * Requirements §7-7 makes banks a LOOKUP rather than free text for a concrete
  * reason: a bank name typed twice, two different ways, is a payment file that
  * bounces on a spelling — and the same argument covers nationalities, contract
- * types, allowance types, settlement categories and non-labour kinds.
+ * types, EXCHANGE HOUSES, allowance types, settlement categories and non-labour
+ * kinds.
  *
- * The six differ by three or four fields and share every rule that matters, so each
+ * The seven differ by three or four fields and share every rule that matters, so each
  * is declared once and then indexed by its URL segment in `LOOKUP_CREATE_SCHEMAS`,
  * `LOOKUP_UPDATE_SCHEMAS` and `LOOKUP_ROW_SCHEMAS` — the move
  * `TEMPLATE_PARAMETER_SCHEMAS` makes for rule kinds. One controller then serves the
  * whole `/lookups/{kind}` family and the A-6 screen iterates `LOOKUP_KINDS` instead
- * of importing six modules; a seventh lookup is a row in a const, not a new file.
+ * of importing seven modules; an eighth lookup is a row in a const, not a new file —
+ * `exchange-houses` was exactly that, added in 0611 without a controller or a service.
  *
  * Two invariants shape the rest:
  *
@@ -217,6 +219,31 @@ export const settlementCategoryRowSchema = createSettlementCategorySchema.extend
 )
 export type SettlementCategoryRow = z.infer<typeof settlementCategoryRowSchema>
 
+// ---------------------------------------------------------- exchange house
+
+/**
+ * «شركات الصرافة» — the seventh lookup, and it exists for the reason `bank` does.
+ *
+ * The exchange house shipped as free text on `person_disbursement_profile`, against the
+ * channel case I1 puts 346 of 456 shutdown rows on and case I6 puts 141,220 JOD through
+ * with no coordinates at all. A house typed into a form cannot be archived when the
+ * branch closes, cannot be counted before somebody archives it, and cannot be corrected
+ * anywhere but row by row. Same columns as `nationality`: there is nothing a house
+ * carries that a code and two names do not say.
+ */
+export const createExchangeHouseSchema = z.object({
+  code,
+  name_ar: nameAr,
+  name_en: nameEn,
+})
+export type CreateExchangeHouseInput = z.infer<typeof createExchangeHouseSchema>
+
+export const updateExchangeHouseSchema = createExchangeHouseSchema.omit({ code: true })
+export type UpdateExchangeHouseInput = z.infer<typeof updateExchangeHouseSchema>
+
+export const exchangeHouseRowSchema = createExchangeHouseSchema.extend(lookupRowMetaSchema.shape)
+export type ExchangeHouseRow = z.infer<typeof exchangeHouseRowSchema>
+
 // --------------------------------------------------------- non-labour kind
 
 /**
@@ -246,6 +273,7 @@ export const LOOKUP_KINDS = [
   'nationalities',
   'contract-types',
   'banks',
+  'exchange-houses',
   'allowance-types',
   'settlement-categories',
   'non-labor-kinds',
@@ -299,6 +327,7 @@ export const LOOKUP_ENTITY_BY_KIND: Record<LookupKind, string> = {
   nationalities: 'nationality',
   'contract-types': 'contract_type',
   banks: 'bank',
+  'exchange-houses': 'exchange_house',
   'allowance-types': 'allowance_type',
   'settlement-categories': 'settlement_category',
   'non-labor-kinds': 'non_labor_kind',
@@ -309,6 +338,7 @@ export const LOOKUP_CREATE_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   nationalities: createNationalitySchema,
   'contract-types': createContractTypeSchema,
   banks: createBankSchema,
+  'exchange-houses': createExchangeHouseSchema,
   'allowance-types': createAllowanceTypeSchema,
   'settlement-categories': createSettlementCategorySchema,
   'non-labor-kinds': createNonLaborKindSchema,
@@ -319,6 +349,7 @@ export const LOOKUP_UPDATE_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   nationalities: updateNationalitySchema,
   'contract-types': updateContractTypeSchema,
   banks: updateBankSchema,
+  'exchange-houses': updateExchangeHouseSchema,
   'allowance-types': updateAllowanceTypeSchema,
   'settlement-categories': updateSettlementCategorySchema,
   'non-labor-kinds': updateNonLaborKindSchema,
@@ -329,6 +360,7 @@ export const LOOKUP_ROW_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   nationalities: nationalityRowSchema,
   'contract-types': contractTypeRowSchema,
   banks: bankRowSchema,
+  'exchange-houses': exchangeHouseRowSchema,
   'allowance-types': allowanceTypeRowSchema,
   'settlement-categories': settlementCategoryRowSchema,
   'non-labor-kinds': nonLaborKindRowSchema,

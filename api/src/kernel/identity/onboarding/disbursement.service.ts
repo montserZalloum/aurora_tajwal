@@ -40,24 +40,40 @@ import { auditAs } from './onboarding.audit.js'
  * CHECK people work around. The schema's `superRefine` catches an HTTP payload; this
  * catches every other caller, and there will be one.
  *
- * **A bank is a LOOKUP and never free text** (requirements §7-7). `assertReferenceable`
- * is the lookups module's own refusal, called here because this is the module that writes
- * the foreign key — one spelling of `ArchivedReference` (PD-43), not a second.
+ * **A bank is a LOOKUP and never free text** (requirements §7-7), and since 0611 so is
+ * the exchange house — the channel case I1 puts 346 of 456 shutdown rows on and case I6
+ * puts 141,220 JOD through with no coordinates at all. `assertReferenceable` is the
+ * lookups module's own refusal, called here because this is the module that writes the
+ * foreign key — one spelling of `ArchivedReference` (PD-43), not a second.
+ *
+ * **The coordinates are DERIVED from the reference row, never typed** (0611). `swift`
+ * comes off `bank.swift` and `exchange_house` off `exchange_house.name_ar`, both read
+ * inside the same transaction that writes the profile. An operator choosing a bank has
+ * already said everything the BIC says, and asking them to say it again in a second field
+ * is how L8's NBSP-polluted SWIFT codes and the corpus's twelve spellings of three banks
+ * got in. The payload therefore cannot carry either field: it names the reference, and
+ * the server writes the coordinates.
  */
 
-/** Per-channel required fields (spec §4, `upsertDisbursementProfileSchema`'s own list). */
+/**
+ * Per-channel required fields (spec §4, `upsertDisbursementProfileSchema`'s own list).
+ *
+ * `swift` is NOT here any more (0611). It is derived from `bank.swift` below, so a rule
+ * requiring it of the payload would refuse what the server is about to supply — and a
+ * bank paid by IBAN alone has no BIC to supply at all. What the bank channel requires is
+ * the bank itself: `bank_id` is how the SWIFT gets found.
+ */
 const REQUIRED_BY_CHANNEL: Record<string, ReadonlyArray<{ field: string; messageEn: string; messageAr: string }>> = {
   bank: [
     { field: 'bank_id', messageEn: 'a bank transfer needs a bank from the lookup', messageAr: 'التحويل البنكي يحتاج بنكًا من القائمة' },
     { field: 'iban', messageEn: 'a bank transfer needs an IBAN', messageAr: 'التحويل البنكي يحتاج رقم آيبان' },
-    { field: 'swift', messageEn: 'a bank transfer needs a SWIFT code', messageAr: 'التحويل البنكي يحتاج رمز سويفت' },
   ],
   wallet: [
     { field: 'wallet_provider', messageEn: 'a wallet needs its provider', messageAr: 'المحفظة تحتاج اسم المزوّد' },
     { field: 'wallet_phone', messageEn: 'a wallet needs the phone it is held on', messageAr: 'المحفظة تحتاج رقم الهاتف المرتبط بها' },
   ],
   exchange_house: [
-    { field: 'exchange_house', messageEn: 'an exchange-house transfer needs the house', messageAr: 'الحوالة تحتاج اسم شركة الصرافة' },
+    { field: 'exchange_house_id', messageEn: 'an exchange-house transfer needs the house from the lookup', messageAr: 'الحوالة تحتاج اختيار شركة الصرافة من القائمة' },
   ],
 }
 
@@ -86,14 +102,20 @@ function assertChannelFields(input: UpsertDisbursementProfileInput): void {
 }
 
 /**
- * The bank exists and may still be referenced. Archived is 409 `ArchivedReference` — the
- * row stays and every existing reference keeps resolving (INV-10); what is refused is a
- * NEW one, because a screen that keeps offering a bank nobody may be paid through is the
- * screen that created the problem archiving exists to solve (PD-43).
+ * The bank exists, may still be referenced, and — since 0611 — WHAT ITS BIC IS. Archived
+ * is 409 `ArchivedReference`: the row stays and every existing reference keeps resolving
+ * (INV-10); what is refused is a NEW one, because a screen that keeps offering a bank
+ * nobody may be paid through is the screen that created the problem archiving exists to
+ * solve (PD-43).
+ *
+ * The SWIFT comes back rather than being read from the payload so that the BIC on a man's
+ * profile is a copy of the catalogue's and cannot be anything else. `null` is a real
+ * answer: several local banks are paid by IBAN alone, and phase 5's
+ * `bankChannelDataSchema` marks `swift` nullish for exactly that.
  */
-async function assertBankIsUsable(queryable: Tx, bankId: string): Promise<void> {
-  const { rows } = await queryable.query<{ archived_at: Date | null }>(
-    'SELECT archived_at FROM bank WHERE id = $1',
+async function resolveBank(queryable: Tx, bankId: string): Promise<{ swift: string | null }> {
+  const { rows } = await queryable.query<{ swift: string | null }>(
+    'SELECT swift FROM bank WHERE id = $1',
     [bankId],
   )
   const row = rows[0]
@@ -118,6 +140,45 @@ async function assertBankIsUsable(queryable: Tx, bankId: string): Promise<void> 
   // The lookups module owns this refusal; calling it keeps one envelope rather than a
   // second one spelled the same way by accident.
   await createLookupService().assertReferenceable('banks', [bankId])
+  return { swift: row.swift }
+}
+
+/**
+ * The house exists, may still be referenced, and — the point of the call — WHAT IT IS
+ * CALLED. Same two refusals as a bank (0611): a house that is not in the catalogue is a
+ * 422 on `exchange_house_id`, an archived one is the lookups module's own 409.
+ *
+ * The name comes back because the profile stores it beside the id. That is not a second
+ * source of truth: phase 5 copies the coordinates into `payment_instruction.channel_data`
+ * at creation and never re-reads them (PD-375), so the row has to carry the name that was
+ * true on the day it was written, exactly as it carries the BIC that was.
+ */
+async function resolveExchangeHouse(queryable: Tx, houseId: string): Promise<{ nameAr: string }> {
+  const { rows } = await queryable.query<{ name_ar: string }>(
+    'SELECT name_ar FROM exchange_house WHERE id = $1',
+    [houseId],
+  )
+  const row = rows[0]
+  if (!row) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'شركة الصرافة المحددة غير موجودة في القائمة',
+      messageEn: `exchange house ${houseId} does not exist`,
+      details: {
+        fields: [
+          {
+            path: 'exchange_house_id',
+            code: 'unknown',
+            message_en: `exchange house ${houseId} does not exist`,
+            message_ar: 'شركة الصرافة المحددة غير موجودة في القائمة',
+          },
+        ],
+      },
+    })
+  }
+  await createLookupService().assertReferenceable('exchange-houses', [houseId])
+  return { nameAr: row.name_ar }
 }
 
 export class PgDisbursementService implements DisbursementService {
@@ -157,7 +218,24 @@ export class PgDisbursementService implements DisbursementService {
     assertChannelFields(input)
 
     return inTransaction(async (tx) => {
-      if (input.bank_id !== null) await assertBankIsUsable(tx, input.bank_id)
+      // The two instrument fields the payload does NOT carry, taken off the catalogue row
+      // the operator chose (0611). `swift` is whatever the bank's own row says, including
+      // `null` for a bank paid by IBAN alone; the house's name is its `name_ar`.
+      const swift = input.bank_id !== null ? (await resolveBank(tx, input.bank_id)).swift : null
+
+      // The house is stored ONLY on the channel that uses it, and this is not tidiness.
+      // `usage_count` — the number the archive dialog is decided on — counts the profiles
+      // whose `exchange_house_id` is this house, and a form that carried a stale id
+      // through a switch to «حوالة بنكية» would tell an operator that a branch nobody
+      // has been paid through in a year still has eight men on it.
+      //
+      // `bank_id` is deliberately NOT narrowed the same way: a cheque is drawn on a bank
+      // and a cheque profile naming one is a real use of it, which is why the bank's
+      // registry entry counts every profile that ever named it (lookup-catalogue.service
+      // .ts). A bank transfer naming an exchange house is never a use of the house.
+      const exchangeHouseId = input.channel === 'exchange_house' ? input.exchange_house_id : null
+      const exchangeHouse =
+        exchangeHouseId !== null ? (await resolveExchangeHouse(tx, exchangeHouseId)).nameAr : null
 
       // A row that already STARTS on this day cannot be succeeded on it: `[from, to)`
       // with from = to is a zero-length period the table's own CHECK refuses, and
@@ -188,9 +266,10 @@ export class PgDisbursementService implements DisbursementService {
         channel: input.channel,
         bankId: input.bank_id,
         iban: input.iban,
-        swift: input.swift,
+        swift,
         accountNameEn: input.account_name_en,
-        exchangeHouse: input.exchange_house,
+        exchangeHouseId,
+        exchangeHouse,
         walletProvider: input.wallet_provider,
         walletPhone: input.wallet_phone,
         validFrom: input.valid_from,

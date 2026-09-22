@@ -33,6 +33,13 @@ export type ScreenDef = {
    * either; the api's screen-permissions spec checks both against the matrix.
    */
   alsoPermission?: string
+  /**
+   * E-2 only: the file page has no meaning without a person id, so it is never a
+   * destination in its own right — E-1's table (and the merge/onboarding flows that
+   * also hand it an id) are. Keeping it out of `navTree()` keeps it out of the sidebar
+   * without touching its route, which E-1's row click and F3 lookup still target.
+   */
+  hideFromNav?: boolean
   titleAr: string
   summary: string
   module: ModuleKey
@@ -81,7 +88,7 @@ export const SCREENS: ScreenDef[] = [
 
   // ── E — Employee & contracts (10) ──────────────────────────────────────────
   { id: 'E-1', permission: 'identity.person.read', titleAr: 'سجل الموظفين', summary: 'الرقم الوظيفي الموحد، الاسم، المواقع، النوع، الحالة — F3 بحث بالرقم الوظيفي', module: 'employee', group: 'ملفات الموظفين', device: 'desktop', phase: 'P1', icon: 'Users', path: '/employee/list', component: p('employee', 'E01EmployeeList') },
-  { id: 'E-2', permission: 'identity.person.read', titleAr: 'ملف الموظف', summary: 'الهوية، الرقم الوطني، الجنسية، تاريخ التعيين، بيانات الصرف، أجر التأمين المسجّل، إعفاء البصمة، التاغات والوثائق', module: 'employee', group: 'ملفات الموظفين', device: 'desktop', phase: 'P1', icon: 'UserSquare2', path: '/employee/file', component: p('employee', 'E02EmployeeFile') },
+  { id: 'E-2', permission: 'identity.person.read', hideFromNav: true, titleAr: 'ملف الموظف', summary: 'الهوية، الرقم الوطني، الجنسية، تاريخ التعيين، بيانات الصرف، أجر التأمين المسجّل، إعفاء البصمة، التاغات والوثائق', module: 'employee', group: 'ملفات الموظفين', device: 'desktop', phase: 'P1', icon: 'UserSquare2', path: '/employee/file', component: p('employee', 'E02EmployeeFile') },
   { id: 'E-3', permission: 'identity.contract.read', titleAr: 'ربط وإدارة العقود المتعددة', summary: 'كل العقود المتزامنة جنباً إلى جنب: المدد، الرواتب، أسعار البيع، أنواع الدوام، أهلية الإضافي؛ وتحذيرات التداخل', module: 'employee', group: 'ملفات الموظفين', device: 'desktop', phase: 'P1', icon: 'GitMerge', path: '/employee/contracts', component: p('employee', 'E03ContractLinking') },
   { id: 'E-4', permission: 'identity.unresolved_badge.read', titleAr: 'ربط معرّفات البصمة', summary: 'البطاقة × الجهاز/الموقع ← الرقم الوظيفي مع فترات الصلاحية؛ والبطاقات غير المحلولة', module: 'employee', group: 'الهوية والربط', device: 'desktop', phase: 'P1', icon: 'Fingerprint', path: '/employee/id-mapping', component: p('employee', 'E04IdMapping') },
   { id: 'E-5', permission: 'identity.merge.read', titleAr: 'دمج السجلات المكرّرة', summary: 'أزواج المرشحين (لا مطابقة بالاسم وحده أبداً)، معاينة ما سينتقل، التنفيذ بسبب موثّق', module: 'employee', group: 'الهوية والربط', device: 'desktop', phase: 'P1', icon: 'Combine', path: '/employee/duplicates', component: p('employee', 'E05DuplicateMerge') },
@@ -160,7 +167,7 @@ export const SCREEN_BY_ID = Object.fromEntries(SCREENS.map((s) => [s.id, s])) as
 export function navTree() {
   const out: { module: ModuleKey; label: string; icon: string; groups: { label: string; screens: ScreenDef[] }[] }[] = []
   for (const key of Object.keys(MODULES) as ModuleKey[]) {
-    const mine = SCREENS.filter((s) => s.module === key)
+    const mine = SCREENS.filter((s) => s.module === key && !s.hideFromNav)
     const groups: { label: string; screens: ScreenDef[] }[] = []
     for (const s of mine) {
       let g = groups.find((x) => x.label === s.group)

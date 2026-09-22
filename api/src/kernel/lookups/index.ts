@@ -3,9 +3,11 @@ import type {
   ArchiveLookupInput,
   BankRow,
   ContractTypeRow,
+  ExchangeHouseRow,
   CreateAllowanceTypeInput,
   CreateBankInput,
   CreateContractTypeInput,
+  CreateExchangeHouseInput,
   CreateGradeInput,
   CreateJobTitleGradeRateInput,
   CreateJobTitleInput,
@@ -23,6 +25,7 @@ import type {
   UpdateAllowanceTypeInput,
   UpdateBankInput,
   UpdateContractTypeInput,
+  UpdateExchangeHouseInput,
   UpdateGradeInput,
   UpdateJobTitleInput,
   UpdateNationalityInput,
@@ -33,21 +36,22 @@ import type { WriteContext } from '../../platform/db/repository.js'
 import type { PageWindow } from '../../platform/http/pagination.js'
 
 /**
- * kernel/lookups — the six A-6 lookups, the job titles and grades under them, and the
+ * kernel/lookups — the seven A-6 lookups, the job titles and grades under them, and the
  * effective-dated DEFAULT rates a new contract form is prefilled from (`FR-EMP-6`;
  * phase-1 spec §1.4 and §4; migration `0102_lookups_and_price_lists.sql`).
  *
  * Signatures fixed in P1-T02 so the gate specs can import the module today; the bodies
  * land in P1-T04.
  *
- * **One service over six tables, not six services.** The six differ by three or four
+ * **One service over seven tables, not seven services.** They differ by three or four
  * columns and share every rule that matters, so `LookupService` is generic in
  * `K extends LookupKind` and the per-kind types are three maps below. Contracts already
  * indexes the payload SCHEMAS by the same key (`LOOKUP_CREATE_SCHEMAS` and its two
- * siblings) so one controller can validate all six; those maps are `ZodTypeAny`-valued
- * and therefore carry no per-kind TYPE, which is the half that is missing here. A
- * seventh lookup is then a row in a const plus a line in each map — never a new file, and
- * never six near-identical interfaces that drift one method at a time.
+ * siblings) so one controller can validate all of them; those maps are `ZodTypeAny`-valued
+ * and therefore carry no per-kind TYPE, which is the half that is missing here. An
+ * eighth lookup is then a row in a const plus a line in each map — never a new file, and
+ * never seven near-identical interfaces that drift one method at a time. `exchange-houses`
+ * (0611) is the proof: a table, three schemas, three lines here, and no new service.
  *
  * Two invariants shape the rest:
  *
@@ -66,7 +70,9 @@ import type { PageWindow } from '../../platform/http/pagination.js'
  *
  * `bank` is the reason the family exists at all (requirements §7-7, PRD §3.2.6): a
  * lookup, never free text, with a validated `swift`, because a bank name typed twice two
- * different ways is a payment file that bounces on a spelling.
+ * different ways is a payment file that bounces on a spelling. `exchange_house` joined it
+ * in 0611 on the same argument against a larger number (I1: 346 of 456 shutdown rows;
+ * I6: 141,220 JOD with no coordinates at all).
  *
  * Writes take a `WriteContext` for the same reason kernel/org's do: `Repository.
  * writeAudited` needs the actor, role, realm and request id to put the `audit_event` in
@@ -106,6 +112,7 @@ export type LookupRowByKind = {
   nationalities: NationalityRow
   'contract-types': ContractTypeRow
   banks: BankRow
+  'exchange-houses': ExchangeHouseRow
   'allowance-types': AllowanceTypeRow
   'settlement-categories': SettlementCategoryRow
   'non-labor-kinds': NonLaborKindRow
@@ -116,6 +123,7 @@ export type LookupCreateByKind = {
   nationalities: CreateNationalityInput
   'contract-types': CreateContractTypeInput
   banks: CreateBankInput
+  'exchange-houses': CreateExchangeHouseInput
   'allowance-types': CreateAllowanceTypeInput
   'settlement-categories': CreateSettlementCategoryInput
   'non-labor-kinds': CreateNonLaborKindInput
@@ -131,6 +139,7 @@ export type LookupUpdateByKind = {
   nationalities: UpdateNationalityInput
   'contract-types': UpdateContractTypeInput
   banks: UpdateBankInput
+  'exchange-houses': UpdateExchangeHouseInput
   'allowance-types': UpdateAllowanceTypeInput
   'settlement-categories': UpdateSettlementCategoryInput
   'non-labor-kinds': UpdateNonLaborKindInput

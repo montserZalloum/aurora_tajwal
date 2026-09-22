@@ -115,8 +115,19 @@ export const BANKS = [
 
 export const DISBURSEMENT_CHANNELS = ['حوالة بنكية', 'شركة صرافة', 'محفظة إلكترونية', 'نقداً — أمين الصندوق', 'شيك', 'موقف — أمانات'] as const
 
-/** How the unbanked — most of the foreign workforce — actually get paid. */
-export const EXCHANGE_HOUSES = ['العلاونة للصرافة', 'الخالدي للصرافة', 'مركز الشرق للصرافة'] as const
+/**
+ * How the unbanked — most of the foreign workforce — actually get paid.
+ *
+ * Coded like `BANKS` since 0611, because the house is a reference row now and not a
+ * string: I1 puts 346 of 456 shutdown men on this channel and I6 puts 141,220 JOD
+ * through it with no coordinates at all, which is the same argument §7-7 makes for
+ * banks. The codes are what the seed keys its ids on, so a re-seed picks the same row.
+ */
+export const EXCHANGE_HOUSES = [
+  { code: 'EXH-ALW', name: 'العلاونة للصرافة' },
+  { code: 'EXH-KHL', name: 'الخالدي للصرافة' },
+  { code: 'EXH-SHQ', name: 'مركز الشرق للصرافة' },
+] as const
 
 export type ReasonCode = { code: string; label: string; applies: string; requiresDoc: boolean }
 

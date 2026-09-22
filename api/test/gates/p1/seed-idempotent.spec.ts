@@ -6,6 +6,7 @@ import {
   CLIENTS,
   DUPLICATE_CANDIDATES,
   EMPLOYEES,
+  EXCHANGE_HOUSES,
   JOB_TITLES,
   NATIONALITIES,
   PRICE_LISTS,
@@ -445,6 +446,21 @@ describe('phase-1 gate · what the phase-1 seed loads (spec §6)', () => {
     expect(
       await count('SELECT count(*)::text AS n FROM person_disbursement_profile'),
     ).toBeGreaterThanOrEqual(CORPUS.persons)
+
+    // 0611: every exchange-house profile names a catalogue row, not a string. The seed
+    // writes the id with the name; `linkSeededExchangeHouses()` is what repairs a
+    // database seeded before the column existed, and a re-seed that skipped it would
+    // leave the count at zero here while the names still read correctly on screen.
+    expect(await count('SELECT count(*)::text AS n FROM exchange_house')).toBe(
+      EXCHANGE_HOUSES.length,
+    )
+    expect(
+      await count(
+        'SELECT count(*)::text AS n FROM person_disbursement_profile ' +
+          "WHERE channel = 'exchange_house' AND exchange_house_id IS NULL",
+      ),
+      'an exchange-house profile names its house in prose only',
+    ).toBe(0)
 
     // §6: the job number is a `person_identifier(internal_reference)` as well as a column,
     // and every badge is a `client_badge` scoped to its device serial — so all four chains

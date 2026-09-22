@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   DisbursementProfile,
@@ -85,6 +85,7 @@ function screenDef(id: string): ScreenDef {
 }
 
 const E2 = screenDef('E-2')
+const E3 = screenDef('E-3')
 
 // ── the fixture: عتويل علي سالم, case A2 ─────────────────────────────────────
 //
@@ -309,12 +310,37 @@ const disbursementForHr: DisbursementProfile = {
   iban: 'JO94CBJO0010000000000131000302',
   swift: 'CBJOJOAX',
   account_name_en: 'ATWIL ALI SALEM',
+  exchange_house_id: null,
   exchange_house: null,
   wallet_provider: null,
   wallet_phone: null,
   valid_from: '2026-05-01',
   valid_to: null,
 }
+
+/**
+ * `GET /api/lookups/banks` and `/lookups/exchange-houses` — the two catalogues the
+ * disbursement tab picks from (§7-7, 0611).
+ *
+ * The SWIFT on `AHLI` here deliberately DIFFERS from the one on the profile above
+ * (`CBJOJOAX`): the BIC the screen must show is the one on the bank the operator has
+ * chosen, not the one the last save happened to store, and a fixture where the two agree
+ * cannot tell those apart. The second bank carries no BIC at all, which is an ordinary
+ * row — several local banks are paid by IBAN alone.
+ */
+const BANK_AHLI = '01BANK000000000000000AHLI'
+const BANK_NOBIC = '01BANK00000000000000NOBIC'
+const HOUSE_ALAWNEH = '01EXCH00000000000000ALAWN'
+
+const banksCatalogue = [
+  { id: BANK_AHLI, code: 'AHLI', name_ar: 'البنك الأهلي الأردني', name_en: 'Jordan Ahli Bank', swift: 'JONBJOAX', archived_at: null, usage_count: 3 },
+  { id: BANK_NOBIC, code: 'JOPB', name_ar: 'بنك بلا سويفت', name_en: null, swift: null, archived_at: null, usage_count: 0 },
+]
+
+const exchangeHousesCatalogue = [
+  { id: HOUSE_ALAWNEH, code: 'EXH-ALW', name_ar: 'العلاونة للصرافة', name_en: null, archived_at: null, usage_count: 12 },
+  { id: '01EXCH0000000000000KHALDI', code: 'EXH-KHL', name_ar: 'الخالدي للصرافة', name_en: null, archived_at: null, usage_count: 0 },
+]
 
 /**
  * The projected shape a supervisory role gets. `_masked` is not on `DisbursementProfile`
@@ -372,6 +398,27 @@ const PERMISSION_DENIED = {
   message_en: 'this action requires one of: identity.person.read, portals.person.read',
   details: { required: ['identity.person.read', 'portals.person.read'] },
   trace_id: '01TRACE00000000000000E021',
+}
+
+// ── the session, for the «إدارة العقود» link into E-3 (`matrix.ts`) ──────────
+//
+// Mirrors `MeResponse` (`app/src/api/auth.ts`), the same shape `a02.spec.tsx` already
+// stubs `GET /api/auth/me` with. `hr` holds `identity.contract.read` (`matrix.ts`);
+// `external_client_rep` does not — the exact gap the link must not paper over.
+const ME_HR = {
+  user: { id: HR, login: 'hr@tajwal.jo', display_name: 'موارد بشرية' },
+  realm: 'staff',
+  roles: ['hr'],
+  permissions: ['identity.person.read', 'identity.contract.read'],
+  scopes: [],
+  field_visibility: {},
+}
+
+const ME_EXTERNAL_CLIENT_REP = {
+  ...ME_HR,
+  user: { id: '01USER0000000000000ECR01', login: 'rep@client.jo', display_name: 'مندوب العميل' },
+  roles: ['external_client_rep'],
+  permissions: ['identity.person.read'],
 }
 
 // ── the fetch stub ──────────────────────────────────────────────────────────
@@ -445,6 +492,9 @@ const CONTRACTS = new RegExp(`^/api/persons/${ATWIL}/contracts(\\?|$)`)
 const IDENTIFIERS = new RegExp(`^/api/persons/${ATWIL}/identifiers(\\?|$)`)
 const DISBURSEMENT = new RegExp(`^/api/persons/${ATWIL}/disbursement(\\?|$)`)
 const DOCUMENTS = new RegExp(`^/api/persons/${ATWIL}/documents(\\?|$)`)
+const BANKS = /^\/api\/lookups\/banks(\?|$)/
+const EXCHANGE_HOUSES = /^\/api\/lookups\/exchange-houses(\?|$)/
+const ME = /^\/api\/auth\/me$/
 
 /** The file as HR sees it: everything visible, both contracts live, a bank channel. */
 function serveAsHr() {
@@ -453,6 +503,9 @@ function serveAsHr() {
   serve('GET', IDENTIFIERS, { body: identifiersResponse })
   serve('GET', DISBURSEMENT, { body: disbursementForHr })
   serve('GET', DOCUMENTS, { body: documentsResponse })
+  serve('GET', BANKS, { body: listOf(banksCatalogue) })
+  serve('GET', EXCHANGE_HOUSES, { body: listOf(exchangeHousesCatalogue) })
+  serve('GET', ME, { body: ME_HR })
 }
 
 /** The same file as a site supervisor: the sensitive keys come back as `'•••'`. */
@@ -470,11 +523,21 @@ function serveAsSupervisor() {
  * not break this spec either. Both are supplied and both resolve to the same person, so
  * these tests constrain the DATA and not the plumbing that carries the id.
  */
+let location = ''
+
+function LocationProbe() {
+  const current = useLocation()
+  location = `${current.pathname}${current.search}`
+  return null
+}
+
 function mount(personId: string = ATWIL) {
+  location = ''
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`${E2.path}/${personId}?id=${personId}`]}>
+        <LocationProbe />
         <Routes>
           <Route path={`${E2.path}/:id`} element={<E02EmployeeFile screen={E2} />} />
           <Route path={E2.path} element={<E02EmployeeFile screen={E2} />} />
@@ -1155,6 +1218,187 @@ describe('the disbursement channel', () => {
   })
 })
 
+// ── the bank and the house are CHOSEN, never typed (§7-7, 0611) ─────────────
+//
+// The corpus's payment column holds twelve spellings of three banks mixed in with two
+// payment STATUSES, and «موقف للمخالصة» turns up in the IBAN column as well
+// (`FR-PAY-17`(a)). The remediation is one line — «free-text bank names replaced by a
+// bank lookup» — and it is worth nothing if the screen that writes the profile still
+// offers a text box. These four assert the screen's half of it: the two coordinates that
+// decide where money lands are picked from a catalogue, and the two that are DERIVED
+// from the picked row (the BIC, the house's name) are shown and never sent.
+
+describe('the bank and the exchange house come from the reference lists', () => {
+  /** The `<select>` inside the field whose label matches. */
+  function selectIn(label: RegExp): HTMLSelectElement {
+    const [select] = Array.from(fieldBox(label).querySelectorAll<HTMLSelectElement>('select'))
+    if (!select) throw new Error(`the field ${label} offers no list to choose from`)
+    return select
+  }
+
+  async function openDisbursement() {
+    mount()
+    await waitForPerson()
+    openTab('disbursement')
+    await waitFor(() => expect(callsTo('GET', DISBURSEMENT).length).toBeGreaterThan(0))
+  }
+
+  it('offers the banks the catalogue holds, and saves the chosen one as bank_id', async () => {
+    serveAsHr()
+    serve('PUT', DISBURSEMENT, { body: { ...disbursementForHr, valid_from: '2026-09-01' } })
+    await openDisbursement()
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', BANKS).length,
+        'E-2 never read GET /api/lookups/banks — the bank is still free text or hard-coded',
+      ).toBeGreaterThan(0),
+    )
+
+    const bank = await waitFor(() => {
+      const select = selectIn(/^\s*البنك/)
+      if (select.options.length < 2) throw new Error('the bank list is still empty')
+      return select
+    })
+    expect(
+      Array.from(bank.options).map((option) => option.textContent?.trim()),
+      'the bank list is not the catalogue the server sent',
+    ).toContain('البنك الأهلي الأردني')
+
+    fireEvent.change(bank, { target: { value: BANK_AHLI } })
+    save()
+
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', DISBURSEMENT)
+      if (requests.length === 0) throw new Error('the bank transfer was never sent')
+      return requests
+    })
+    const body = JSON.parse(String(put?.init.body ?? '{}')) as Record<string, unknown>
+
+    // The save that used to fail: the screen had no bank picker at all, so `bank_id` was
+    // whatever the loaded row carried — `null` for a man with no channel yet — and every
+    // bank transfer came back 422 on a field the form did not contain.
+    expect(body.bank_id, 'the chosen bank did not reach the payload').toBe(BANK_AHLI)
+    expect(body.channel).toBe('bank')
+  })
+
+  it('derives the SWIFT from the chosen bank, shows it, and never sends it', async () => {
+    serveAsHr()
+    serve('PUT', DISBURSEMENT, { body: { ...disbursementForHr, valid_from: '2026-09-01' } })
+    await openDisbursement()
+
+    const bank = await waitFor(() => {
+      const select = selectIn(/^\s*البنك/)
+      if (select.options.length < 2) throw new Error('the bank list is still empty')
+      return select
+    })
+    fireEvent.change(bank, { target: { value: BANK_AHLI } })
+
+    // The catalogue's BIC for the bank chosen NOW — not `CBJOJOAX`, which is the one the
+    // last save stored against whichever bank was chosen then.
+    await waitFor(() =>
+      expect(fieldText(/سويفت|SWIFT/), 'the BIC shown is not the chosen bank\'s').toContain(
+        'JONBJOAX',
+      ),
+    )
+
+    // And nothing to type it into. An input here could only offer to disagree with the
+    // catalogue, which is what L8's NBSP-polluted SWIFT codes are.
+    expect(
+      editableControlsIn(/سويفت|SWIFT/),
+      'the SWIFT is editable — it is derived from the bank row, not typed',
+    ).toHaveLength(0)
+
+    save()
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', DISBURSEMENT)
+      if (requests.length === 0) throw new Error('the bank transfer was never sent')
+      return requests
+    })
+    const body = JSON.parse(String(put?.init.body ?? '{}')) as Record<string, unknown>
+    expect(body, 'the payload carries a SWIFT; the server derives it').not.toHaveProperty('swift')
+  })
+
+  it('says so when the chosen bank has no BIC, rather than showing an empty box', async () => {
+    serveAsHr()
+    await openDisbursement()
+
+    const bank = await waitFor(() => {
+      const select = selectIn(/^\s*البنك/)
+      if (select.options.length < 2) throw new Error('the bank list is still empty')
+      return select
+    })
+    fireEvent.change(bank, { target: { value: BANK_NOBIC } })
+
+    // `bank.swift` is nullable and phase 5's `bankChannelDataSchema` marks it nullish:
+    // a bank paid by IBAN alone is an ordinary row, not a half-filled form.
+    await waitFor(() => expect(fieldText(/سويفت|SWIFT/)).toMatch(/الآيبان|لا يحمل/))
+    expect(fieldText(/سويفت|SWIFT/)).not.toContain('JONBJOAX')
+  })
+
+  it('says the saved bank was archived, rather than showing an empty picker', async () => {
+    // INV-10 / PD-43: archiving a bank keeps every existing profile resolving and stops
+    // the bank being OFFERED. The row is therefore not in the default list, and a select
+    // bound to it reads empty on a file that plainly has a bank — which an operator can
+    // only read as "nothing is recorded". `assertReferenceable` would refuse the id on
+    // the next save anyway, so the screen has to say which of the two states this is.
+    serveAsHr()
+    serve('GET', BANKS, { body: listOf(banksCatalogue.filter((bank) => bank.id !== BANK_AHLI)) })
+    await openDisbursement()
+
+    await waitFor(() => expect(callsTo('GET', BANKS).length).toBeGreaterThan(0))
+    await waitFor(() =>
+      expect(fieldText(/^\s*البنك/), 'the archived bank is shown as an empty choice').toMatch(
+        /أُرشف/,
+      ),
+    )
+  })
+
+  it('picks the exchange house from the catalogue and sends its id, not its name', async () => {
+    serveAsHr()
+    serve('PUT', DISBURSEMENT, {
+      body: { ...disbursementForHr, channel: 'exchange_house', valid_from: '2026-09-01' },
+    })
+    await openDisbursement()
+
+    const channel = await waitFor(() => selectIn(/قناة الصرف المعتمدة/))
+    fireEvent.change(channel, { target: { value: 'exchange_house' } })
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', EXCHANGE_HOUSES).length,
+        'E-2 never read GET /api/lookups/exchange-houses — the house is still free text',
+      ).toBeGreaterThan(0),
+    )
+
+    const house = await waitFor(() => {
+      const select = selectIn(/شركة الصرافة/)
+      if (select.options.length < 2) throw new Error('the exchange-house list is still empty')
+      return select
+    })
+    expect(Array.from(house.options).map((option) => option.textContent?.trim())).toContain(
+      'العلاونة للصرافة',
+    )
+
+    fireEvent.change(house, { target: { value: HOUSE_ALAWNEH } })
+    save()
+
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', DISBURSEMENT)
+      if (requests.length === 0) throw new Error('the exchange-house transfer was never sent')
+      return requests
+    })
+    const body = JSON.parse(String(put?.init.body ?? '{}')) as Record<string, unknown>
+
+    // I6: 141,220 JOD left through this channel with no coordinates at all. A name in a
+    // text box is how that column got there; an id is what can be archived and counted.
+    expect(body.exchange_house_id, 'the chosen house did not reach the payload').toBe(HOUSE_ALAWNEH)
+    expect(body, 'the payload carries the house NAME; the server derives it').not.toHaveProperty(
+      'exchange_house',
+    )
+  })
+})
+
 // ── the documents (FR-EMP-8, spec §4, §7) ───────────────────────────────────
 
 describe('the documents', () => {
@@ -1291,5 +1535,66 @@ describe('closed sets render as Arabic', () => {
         token,
       )
     }
+  })
+})
+
+// ── the link into E-3 («إدارة العقود») ──────────────────────────────────────
+//
+// The user asked in the field for how to reach E-3 from E-2 and found nothing wired.
+// This link is that fix: it reuses E-3's own route (`nav/screens.ts`) rather than
+// building a second contracts UI, carries the open person forward as `?person=`, and
+// is gated on E-3's own route permission (`identity.contract.read`) — narrower than
+// what opens E-2 itself, so a session that can read the file may still lack it
+// (`matrix.ts`: external_client_rep, employee_self_service).
+
+describe('the link into E-3 («إدارة العقود»)', () => {
+  it('a session holding identity.contract.read sees «إدارة العقود» and it opens E-3 for this man', async () => {
+    serveAsHr()
+    mount()
+    await waitForPerson()
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', ME).length,
+        'E-2 never asked for GET /api/auth/me — the link cannot be reading a permission it never fetched',
+      ).toBeGreaterThan(0),
+    )
+
+    const [link] = await waitFor(() => {
+      const buttons = screen.queryAllByRole('button', { name: /إدارة العقود/ })
+      if (buttons.length === 0) {
+        throw new Error('a session holding identity.contract.read does not see «إدارة العقود»')
+      }
+      return buttons
+    })
+
+    fireEvent.click(link!)
+
+    // Reuses E-3's own registered route and carries the CURRENT person forward — not a
+    // new contracts screen, and not a link that drops the man the operator had open.
+    await waitFor(() =>
+      expect(location, 'the link did not open E-3').toContain(E3.path),
+    )
+    expect(location).toContain(`person=${ATWIL}`)
+  })
+
+  it('a session without identity.contract.read does not render «إدارة العقود», and still sees the file', async () => {
+    serveAsHr()
+    serve('GET', ME, { body: ME_EXTERNAL_CLIENT_REP })
+    mount()
+    await waitForPerson()
+
+    await waitFor(() =>
+      expect(callsTo('GET', ME).length, 'E-2 never asked for GET /api/auth/me').toBeGreaterThan(0),
+    )
+    await waitFor(() => contractRow('1.2500'))
+
+    expect(
+      screen.queryAllByRole('button', { name: /إدارة العقود/ }),
+      'a session without identity.contract.read still sees «إدارة العقود» — a link that always 403s is not a link',
+    ).toHaveLength(0)
+
+    // The rest of the file, including the contracts list itself, stays unconditional.
+    expect(contractRow('1.2500')).toBeTruthy()
   })
 })

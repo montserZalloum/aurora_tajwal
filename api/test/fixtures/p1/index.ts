@@ -452,6 +452,8 @@ export type LookupsFixture = {
   nationalityIds: readonly [string, string]
   contractTypeIds: readonly [string, string]
   bankIds: readonly [string, string]
+  /** «شركات الصرافة» (0611) — the second is the one specs archive. */
+  exchangeHouseIds: readonly [string, string]
   allowanceTypeIds: readonly [string, string]
   settlementCategoryIds: readonly [string, string]
   nonLaborKindIds: readonly [string, string]
@@ -505,6 +507,7 @@ export async function seedLookupsFixture(
   const nationalityIds = [fixtureId('NATN', 1), fixtureId('NATN', 2)] as const
   const contractTypeIds = [fixtureId('CTYP', 1), fixtureId('CTYP', 2)] as const
   const bankIds = [fixtureId('BANK', 1), fixtureId('BANK', 2)] as const
+  const exchangeHouseIds = [fixtureId('EXCH', 1), fixtureId('EXCH', 2)] as const
   const allowanceTypeIds = [fixtureId('ATYP', 1), fixtureId('ATYP', 2)] as const
   const settlementCategoryIds = [fixtureId('SCAT', 1), fixtureId('SCAT', 2)] as const
   const nonLaborKindIds = [fixtureId('NKND', 1), fixtureId('NKND', 2)] as const
@@ -537,6 +540,17 @@ export async function seedLookupsFixture(
             ($2, 'ARAB', 'البنك العربي', 'Arab Bank', 'ARABJOAX')
      ON CONFLICT DO NOTHING`,
     [bankIds[0], bankIds[1]],
+  )
+
+  // 0611: the house is a lookup for the reason the bank is one — I1 puts 346 of 456
+  // shutdown rows on this channel and I6 puts 141,220 JOD through it with no coordinates
+  // at all, which is §7-7's argument against a larger number than the banks'.
+  await ownerPool().query(
+    `INSERT INTO exchange_house (id, code, name_ar, name_en)
+     VALUES ($1, 'ALAWNEH', 'العلاونة للصرافة', 'Alawneh Exchange'),
+            ($2, 'KHALDI', 'الخالدي للصرافة', NULL)
+     ON CONFLICT DO NOTHING`,
+    [exchangeHouseIds[0], exchangeHouseIds[1]],
   )
 
   const allowanceKinds: readonly AllowanceTypeKind[] = ['allowance', 'bonus']
@@ -667,6 +681,7 @@ export async function seedLookupsFixture(
     nationalityIds,
     contractTypeIds,
     bankIds,
+    exchangeHouseIds,
     allowanceTypeIds,
     settlementCategoryIds,
     nonLaborKindIds,
@@ -1020,6 +1035,8 @@ export type SeedDisbursementOptions = {
   walletPhone?: string | null
   validFrom?: string
   validTo?: string | null
+  /** The catalogue row (0611). The TEXT below is the snapshot the service derives. */
+  exchangeHouseId?: string | null
 }
 
 /**
@@ -1042,9 +1059,9 @@ export async function seedDisbursementFixture(
 
   await ownerPool().query(
     `INSERT INTO person_disbursement_profile
-       (id, person_id, channel, bank_id, iban, swift, account_name_en, exchange_house,
-        wallet_provider, wallet_phone, valid_from, valid_to, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::date, $12::date, $13)`,
+       (id, person_id, channel, bank_id, iban, swift, account_name_en, exchange_house_id,
+        exchange_house, wallet_provider, wallet_phone, valid_from, valid_to, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::date, $13::date, $14)`,
     [
       id,
       personId,
@@ -1053,6 +1070,7 @@ export async function seedDisbursementFixture(
       options.iban ?? (channel === 'bank' ? `JO94AHLI${String(n).padStart(22, '0')}` : null),
       options.swift ?? (channel === 'bank' ? 'JONBJOAX' : null),
       options.accountNameEn ?? (channel === 'bank' ? 'FIXTURE WORKER' : null),
+      options.exchangeHouseId ?? null,
       options.exchangeHouse ?? null,
       options.walletProvider ?? null,
       options.walletPhone ?? null,

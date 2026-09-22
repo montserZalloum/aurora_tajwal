@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Users, Search, AlertTriangle, ArrowLeft, Info, Layers } from 'lucide-react'
+import { Users, Search, AlertTriangle, ArrowLeft, Info, Layers, GitMerge } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -19,6 +19,7 @@ import { messageOf } from '../../lib/api-errors'
 import { SCREENS, type ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
 import { OPTION_PAGE } from '../../api/query-plumbing'
+import { useMe } from '../../api/auth'
 
 /**
  * E-1 «سجل الموظفين» — wired to `GET /api/persons` (spec §5).
@@ -56,6 +57,7 @@ const STATUS_TONE: Record<PersonStatus, Tone> = {
 const STATUS_OPTIONS: PersonStatus[] = ['active', 'probation', 'suspended', 'archived', 'draft']
 
 const E2_PATH = SCREENS.find((entry) => entry.id === 'E-2')?.path ?? '/employee/file'
+const E3_PATH = SCREENS.find((entry) => entry.id === 'E-3')?.path ?? '/employee/contracts'
 
 /** How long the box waits before it asks. `GET /persons` writes ONE audited read per
  *  REQUEST (§2.7, §7.3): a box that queries per character turns «who looked this man
@@ -76,6 +78,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [lookupNumber, setLookupNumber] = useState<string>()
   const committedQuery = useRef('')
+
+  // `identity.contract.read` is E-3's own route permission (`nav/screens.ts`), narrower
+  // than what opens this list — a role that can read the register may still lack it, so
+  // the drawer's link into E-3 is gated the same way, not shown to a 403.
+  const meQuery = useMe()
+  const canManageContracts = meQuery.data?.permissions.includes('identity.contract.read') ?? false
 
   // Reset the page only when the TERM changes. `resetPage` is a new function every time
   // the URL changes (react-router's setSearchParams closes over the current search), so
@@ -352,13 +360,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         title={selected?.name_ar ?? ''}
         icon={<Users className="w-4 h-4" />}
         footer={
-          <Button
-            variant="ghost"
-            icon={<ArrowLeft className="w-3.5 h-3.5" />}
-            onClick={() => selected && nav(`${E2_PATH}?id=${selected.id}`)}
-          >
-            فتح الملف الكامل
-          </Button>
+          <>
+            {canManageContracts && (
+              <Button
+                variant="secondary"
+                icon={<GitMerge className="w-3.5 h-3.5" />}
+                onClick={() => selected && nav(`${E3_PATH}?person=${selected.id}`)}
+              >
+                إدارة العقود
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              icon={<ArrowLeft className="w-3.5 h-3.5" />}
+              onClick={() => selected && nav(`${E2_PATH}?id=${selected.id}`)}
+            >
+              فتح الملف الكامل
+            </Button>
+          </>
         }
       >
         {selected && (

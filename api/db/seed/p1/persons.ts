@@ -19,6 +19,7 @@ import {
   departmentId,
   disbursementProfileId,
   employmentContractId,
+  exchangeHouseId,
   gradeId,
   jobTitleId,
   nationalityId,
@@ -177,6 +178,7 @@ type DisbursementRow = {
   bankId: string | null
   iban: string | null
   swift: string | null
+  exchangeHouseId: string | null
   exchangeHouse: string | null
   walletPhone: string | null
   validFrom: string
@@ -326,14 +328,14 @@ export async function insertDisbursementProfiles(
   if (rows.length === 0) return
   await appPool().query(
     `INSERT INTO person_disbursement_profile
-       (id, person_id, channel, bank_id, iban, swift, exchange_house, wallet_phone,
-        valid_from, created_by)
-     SELECT r.id, r.person_id, r.channel, r.bank_id, r.iban, r.swift, r.exchange_house,
-            r.wallet_phone, r.valid_from::date, $10
+       (id, person_id, channel, bank_id, iban, swift, exchange_house_id, exchange_house,
+        wallet_phone, valid_from, created_by)
+     SELECT r.id, r.person_id, r.channel, r.bank_id, r.iban, r.swift, r.exchange_house_id,
+            r.exchange_house, r.wallet_phone, r.valid_from::date, $11
        FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
-                   $7::text[], $8::text[], $9::text[])
-            AS r(id, person_id, channel, bank_id, iban, swift, exchange_house, wallet_phone,
-                 valid_from)
+                   $7::text[], $8::text[], $9::text[], $10::text[])
+            AS r(id, person_id, channel, bank_id, iban, swift, exchange_house_id,
+                 exchange_house, wallet_phone, valid_from)
      ON CONFLICT DO NOTHING`,
     [
       rows.map((row) => row.id),
@@ -342,6 +344,7 @@ export async function insertDisbursementProfiles(
       rows.map((row) => row.bankId),
       rows.map((row) => row.iban),
       rows.map((row) => row.swift),
+      rows.map((row) => row.exchangeHouseId),
       rows.map((row) => row.exchangeHouse),
       rows.map((row) => row.walletPhone),
       rows.map((row) => row.validFrom),
@@ -378,6 +381,13 @@ export async function insertTagMemberships(rows: readonly MembershipRow[]): Prom
 
 // ------------------------------------------------------------------ the population
 
+/** The house this man is paid through, by position — stable across a re-seed. */
+function houseOf(index: number): (typeof EXCHANGE_HOUSES)[number] {
+  const house = EXCHANGE_HOUSES[index % EXCHANGE_HOUSES.length]
+  if (!house) throw new Error('seed-data EXCHANGE_HOUSES is empty')
+  return house
+}
+
 function disbursementOf(employee: Employee, index: number): DisbursementRow {
   const channel = CHANNEL[employee.channel]
   if (!channel) throw new Error(`seed-data EMPLOYEES: unmapped channel ${employee.channel}`)
@@ -392,10 +402,10 @@ function disbursementOf(employee: Employee, index: number): DisbursementRow {
     swift: channel === 'bank' ? (bankSwiftByName.get(employee.bank) ?? null) : null,
     // The corpus records «شركة صرافة» without naming the house; the three the client
     // uses are `EXCHANGE_HOUSES`, assigned by position so a re-seed picks the same one.
-    exchangeHouse:
-      channel === 'exchange_house'
-        ? (EXCHANGE_HOUSES[index % EXCHANGE_HOUSES.length] ?? null)
-        : null,
+    // Both columns are written for the reason the service writes both (0611): the id is
+    // the reference, the name is the snapshot a filed payment file carries.
+    exchangeHouseId: channel === 'exchange_house' ? exchangeHouseId(houseOf(index).code) : null,
+    exchangeHouse: channel === 'exchange_house' ? houseOf(index).name : null,
     walletPhone: channel === 'wallet' ? employee.phone : null,
     validFrom: employee.hireDate,
   }

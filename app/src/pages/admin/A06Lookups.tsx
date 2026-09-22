@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  List, Globe2, FileSignature, Landmark, Wallet, Scale, Boxes,
+  List, Globe2, FileSignature, Landmark, Banknote, Wallet, Scale, Boxes,
   Plus, Pencil, Archive, ArchiveRestore, CheckCircle2, ShieldAlert, AlertTriangle, EyeOff,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
@@ -25,9 +25,12 @@ import { usePage } from '../../api/query-plumbing'
 /**
  * A-6 «القوائم المرجعية» — wired to `kernel/lookups` (spec §4 and §5's A-6 bullet).
  *
- * Six tables, six URL segments, one controller and one editor: everything a screen offers
- * as a dropdown lives in a table with its own editor, because a bank name typed twice two
- * different ways is a payment file that bounces on a spelling (requirements §7-7).
+ * Seven tables, seven URL segments, one controller and one editor: everything a screen
+ * offers as a dropdown lives in a table with its own editor, because a bank name typed
+ * twice two different ways is a payment file that bounces on a spelling (§7-7). The
+ * seventh is «شركات الصرافة» (0611), which shipped as free text on the employee file
+ * against the channel case I1 puts 346 of 456 shutdown rows on — and it cost a row in
+ * `DOMAINS` and one line in `payloadFor`, which is the whole argument for one editor.
  *
  * Three rules shape everything below.
  *
@@ -76,6 +79,11 @@ const DOMAINS: DomainMeta[] = [
     kind: 'banks', label: 'البنوك', icon: <Landmark className="w-3.5 h-3.5" />,
     refId: '§7-7', nameLabel: 'البنك', countLabel: 'بنك', hasNameEn: true,
     note: 'قائمة مرجعية مغلقة — لا يُسمح بإدخال اسم بنك كنص حر عند تعريف قناة الصرف أو الآيبان.',
+  },
+  {
+    kind: 'exchange-houses', label: 'شركات الصرافة', icon: <Banknote className="w-3.5 h-3.5" />,
+    refId: '§7-7', nameLabel: 'شركة الصرافة', countLabel: 'شركة صرافة', hasNameEn: true,
+    note: 'قائمة مرجعية مغلقة — تُختار من ملف الموظف (E-2) عند اعتماد قناة «حوالة عبر شركة صرافة»، ولا تُكتب بنص حر.',
   },
   {
     kind: 'allowance-types', label: 'أنواع البدلات والاستقطاعات', icon: <Wallet className="w-3.5 h-3.5" />,
@@ -152,6 +160,7 @@ function payloadFor(domain: DomainMeta, form: FormState): LookupCreateInput {
       return { ...base, name_en: form.name_en.trim() || null, swift: form.swift.trim() || null }
     case 'nationalities':
     case 'contract-types':
+    case 'exchange-houses':
       return { ...base, name_en: form.name_en.trim() || null }
     case 'allowance-types':
       return { ...base, kind: form.kind, taxable: form.taxable, prorated: form.prorated }
@@ -366,7 +375,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           {domain.kind === 'banks' && (
             <Callout tone="amber" title="البنوك قائمة مرجعية مغلقة" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
-              لا يُسمح بإدخال اسم بنك كنص حر عند تعريف قناة الصرف أو الآيبان لأي موظف — يجب الاختيار من هذه القائمة فقط، ورمز البنك الدولي مُتحقَّق منه في الخادم.
+              لا يُسمح بإدخال اسم بنك كنص حر عند تعريف قناة الصرف أو الآيبان لأي موظف — يجب الاختيار من هذه القائمة فقط، ورمز البنك الدولي مُتحقَّق منه في الخادم. ورمز السويفت المسجَّل هنا هو ما يُكتب على ملف الموظف عند اختيار البنك؛ لا يُدخله المستخدم في شاشة الموظف.
+            </Callout>
+          )}
+
+          {domain.kind === 'exchange-houses' && (
+            <Callout tone="amber" title="شركات الصرافة قائمة مرجعية مغلقة" icon={<ShieldAlert className="w-3.5 h-3.5" />}>
+              قناة «الحوالة عبر شركة صرافة» تُختار من هذه القائمة في ملف الموظف (E-2) ولا تُكتب بنص حر؛ ويُحفظ اسم الشركة كما هو وقت الحفظ مع سجل الصرف، فتبقى تعليمة دفع سابقة مفهومة حتى لو عُدِّل الاسم هنا لاحقاً.
             </Callout>
           )}
 

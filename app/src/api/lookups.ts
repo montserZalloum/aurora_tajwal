@@ -12,6 +12,7 @@ import type {
   ArchiveLookupInput,
   BankRow,
   ContractTypeRow,
+  ExchangeHouseRow,
   CreateGradeInput,
   CreateJobTitleGradeRateInput,
   CreateJobTitleInput,
@@ -33,7 +34,7 @@ import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from 
 import type { ListResponse } from './query-plumbing'
 
 /**
- * Hooks over `kernel/lookups` (spec §1.4, §4 and §5's A-5/A-6 bullets) — the six A-6
+ * Hooks over `kernel/lookups` (spec §1.4, §4 and §5's A-5/A-6 bullets) — the seven A-6
  * lookup tables, the job titles and grades under them, and the effective-dated DEFAULT
  * rates A-5's matrix reads.
  *
@@ -73,6 +74,7 @@ export type {
   ArchiveLookupInput,
   BankRow,
   ContractTypeRow,
+  ExchangeHouseRow,
   GradeRow,
   JobTitleGradeRateRow,
   JobTitleRow,
@@ -114,6 +116,7 @@ export type LookupRowByKind = {
   nationalities: NationalityRow
   'contract-types': ContractTypeRow
   banks: BankRow
+  'exchange-houses': ExchangeHouseRow
   'allowance-types': AllowanceTypeRow
   'settlement-categories': SettlementCategoryRow
   'non-labor-kinds': NonLaborKindRow
@@ -172,13 +175,17 @@ const KEYS = {
     ['job-titles', id, 'rates', asOf ?? 'history'] as const,
 }
 
-// ── the six lookups (spec §4, `GET|POST|PUT /lookups/{kind}[/{id}]`) ────────
+// ── the lookups (spec §4, `GET|POST|PUT /lookups/{kind}[/{id}]`) ───────────
 
 /**
- * `GET /lookups/{kind}` — one hook for all six segments (spec §5's A-6 bullet: *one
- * `SideTabs` entry per lookup → `useLookup(kind)`*), because the six differ by three or
- * four columns and share every rule that matters. A seventh lookup is a row in
- * `LOOKUP_KINDS`, not a seventh hook.
+ * `GET /lookups/{kind}` — one hook for every segment (spec §5's A-6 bullet: *one
+ * `SideTabs` entry per lookup → `useLookup(kind)`*), because they differ by three or
+ * four columns and share every rule that matters. An eighth lookup is a row in
+ * `LOOKUP_KINDS`, not an eighth hook — `exchange-houses` (0611) needed no hook at all.
+ *
+ * Called without `page`/`limit` it asks for `OPTION_PAGE`, which is what a form wants: a
+ * picker reads the catalogue, not a page of it. E-2's bank and exchange-house selects are
+ * exactly that caller.
  *
  * Archived rows are EXCLUDED unless `includeArchived` is set (PD-43): the default list is
  * the set of values a form may still offer, and a screen that keeps offering a bank nobody

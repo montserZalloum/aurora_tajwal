@@ -1,6 +1,7 @@
 import {
   ALLOWANCE_TYPES,
   BANKS,
+  EXCHANGE_HOUSES,
   JOB_TITLES,
   NATIONALITIES,
   NON_LABOR,
@@ -14,6 +15,7 @@ import {
   bankId,
   contractTypeId,
   decimal,
+  exchangeHouseId,
   gradeId,
   jobTitleGradeRateId,
   jobTitleId,
@@ -23,8 +25,8 @@ import {
 } from './keys.js'
 
 /**
- * Step 2 of the phase-1 seed: the six A-6 lookups, the contract types, the job titles,
- * their grades and their effective-dated DEFAULT rates (spec §6, migration 0102).
+ * Step 2 of the phase-1 seed: the seven A-6 lookups, the contract types, the job titles,
+ * their grades and their effective-dated DEFAULT rates (spec §6, migrations 0102/0611).
  *
  * Every lookup here is a table with an editor rather than a dropdown in a component,
  * for the reason requirements §7-7 gives about banks: a name typed twice, two ways, is
@@ -159,6 +161,44 @@ async function seedBanks(): Promise<void> {
   }
 }
 
+/**
+ * «شركات الصرافة» (0611). The same shape as the banks above, for the same reason: the
+ * house was free text until the channel with 346 of 456 shutdown rows on it (I1) and
+ * 141,220 JOD of uncoordinated payments through it (I6) made that indefensible.
+ */
+async function seedExchangeHouses(): Promise<void> {
+  const pool = appPool()
+  for (const house of EXCHANGE_HOUSES) {
+    await pool.query(
+      `INSERT INTO exchange_house (id, code, name_ar) VALUES ($1, $2, $3)
+       ON CONFLICT DO NOTHING`,
+      [exchangeHouseId(house.code), house.code, house.name],
+    )
+  }
+}
+
+/**
+ * The repair half of 0611, and it lives here because the mapping it needs — which
+ * catalogue row a historical free-text string means — is knowledge this file has and a
+ * migration does not.
+ *
+ * `insertDisbursementProfiles` is `ON CONFLICT DO NOTHING`, so a database seeded before
+ * 0611 keeps its profile rows untouched on the next seed: the id would be there, and the
+ * new column would stay NULL forever. Matching on the exact name is the whole rule — a
+ * string that is not one of the three houses above is left alone with its text, which
+ * still resolves and still pays, and is repaired the next time somebody saves that man's
+ * channel through E-2.
+ */
+async function linkSeededExchangeHouses(): Promise<void> {
+  await appPool().query(
+    `UPDATE person_disbursement_profile p
+        SET exchange_house_id = e.id
+       FROM exchange_house e
+      WHERE p.exchange_house_id IS NULL
+        AND p.exchange_house = e.name_ar`,
+  )
+}
+
 async function seedAllowanceTypes(): Promise<void> {
   const pool = appPool()
   for (const type of ALLOWANCE_TYPES) {
@@ -262,8 +302,13 @@ export async function loadLookups(): Promise<void> {
   await seedNationalities()
   await seedContractTypes()
   await seedBanks()
+  await seedExchangeHouses()
   await seedAllowanceTypes()
   await seedSettlementCategories()
   await seedNonLaborKinds()
   await seedJobTitles()
+  // After the houses exist AND after nothing else writes profiles in this step: the
+  // persons step runs later and writes `exchange_house_id` itself, so this only ever
+  // repairs rows that predate 0611.
+  await linkSeededExchangeHouses()
 }

@@ -23,10 +23,10 @@ import { dateOrNull, RowRepository } from './repository.js'
 
 /**
  * `LookupService` and `LookupReferenceRegistry` (`kernel/lookups/index.ts`) over the
- * six A-6 tables (migration 0102). One implementation, config-driven, for the reason
- * the interface's own doc comment gives: the six differ by three or four columns and
- * share every rule that matters — a seventh lookup is a row in `LOOKUP_CONFIG` below,
- * never a seventh service.
+ * seven A-6 tables (migrations 0102 and 0611). One implementation, config-driven, for the
+ * reason the interface's own doc comment gives: they differ by three or four columns and
+ * share every rule that matters — an eighth lookup is a row in `LOOKUP_CONFIG` below,
+ * never an eighth service. `exchange-houses` cost exactly that: three lines and a table.
  */
 
 type LookupConfig = {
@@ -43,6 +43,10 @@ const LOOKUP_CONFIG: Record<LookupKind, LookupConfig> = {
     createColumns: ['code', 'name_ar', 'name_en'],
   },
   banks: { table: LOOKUP_ENTITY_BY_KIND.banks, createColumns: ['code', 'name_ar', 'name_en', 'swift'] },
+  'exchange-houses': {
+    table: LOOKUP_ENTITY_BY_KIND['exchange-houses'],
+    createColumns: ['code', 'name_ar', 'name_en'],
+  },
   'allowance-types': {
     table: LOOKUP_ENTITY_BY_KIND['allowance-types'],
     createColumns: ['code', 'name_ar', 'kind', 'taxable', 'prorated'],
@@ -92,6 +96,16 @@ const REFERENCES: readonly LookupReference[] = [
     table: 'employment_contract',
     column: 'contract_type_id',
     liveWhere: "status = 'active'",
+  },
+  {
+    kind: 'exchange-houses',
+    table: 'person_disbursement_profile',
+    column: 'exchange_house_id',
+    // Every profile that ever named this house counts, for `banks`' reason below. Rows
+    // written before 0611 carry the house as text with no id and are NOT counted: the
+    // count is what an archive decision is taken on, and a string this registry cannot
+    // join on is not a reference it can honestly claim to have found.
+    liveWhere: null,
   },
   {
     kind: 'banks',

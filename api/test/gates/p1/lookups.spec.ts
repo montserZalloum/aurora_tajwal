@@ -6,6 +6,7 @@ import {
   upsertDisbursementProfileSchema,
 } from '@tajwal/contracts'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { createDisbursementService } from '../../../src/kernel/identity/onboarding/index.js'
 import {
   createLookupReferenceRegistry,
   createLookupService,
@@ -452,5 +453,264 @@ describe('A-6 · one registry defines what a "use" is', () => {
     const arab = banks.find((bank) => bank.code === 'ARAB')
     expect(arab?.usage_count).toBe(2)
     expect(banks.find((bank) => bank.code === 'AHLI')?.usage_count).toBe(0)
+  })
+})
+
+
+// ── §7-7 applied twice more: the BIC and the house (0611) ──────────────────
+//
+// The bank became a lookup because a name typed twice two different ways is a payment
+// file that bounces. Two fields on the same row were still typed after that:
+//
+//   · the SWIFT, which is what the payment file actually carries, and which L8 shows
+//     arriving NBSP-polluted — correct on screen, wrong on the wire;
+//   · the exchange house, free text against the channel I1 puts 346 of 456 shutdown rows
+//     on and I6 puts 141,220 JOD through with no coordinates at all.
+//
+// Both are now derived from, or chosen from, the catalogue. The claim under test is not
+// "the form has a select" — it is that the SERVICE writes the catalogue's value whatever
+// the caller sends, because the form is one caller and the importer, the seed and phase
+// 3's replay are the others.
+
+describe('§7-7 · the coordinates are derived from the catalogue, never typed', () => {
+  let lookups: LookupsFixture
+  let personId: string
+
+  beforeEach(async () => {
+    lookups = await seedLookupsFixture()
+    personId = (await seedPersonFixture({ n: 5 })).id
+  })
+
+  const bankTransfer = (overrides: Record<string, unknown> = {}) =>
+    upsertDisbursementProfileSchema.parse({
+      channel: 'bank',
+      bank_id: lookups.bankIds[0],
+      iban: 'JO94CBJO0010000000000131000302',
+      account_name_en: 'ATWIL ALI SALEM',
+      valid_from: ORG_VALID_FROM,
+      ...overrides,
+    })
+
+  it('saves a bank transfer that names only the bank, and stores the bank\'s own BIC', async () => {
+    // The save that could not succeed before: the payload has no `swift` key at all, and
+    // the only bank-shaped thing in it is the id. What lands on the row is `bank.swift`.
+    const saved = await createDisbursementService().upsert(personId, bankTransfer(), CTX.actorId)
+
+    expect(saved.bank_id).toBe(lookups.bankIds[0])
+    expect(saved.swift, 'the BIC is not the one on the chosen bank\'s catalogue row').toBe(
+      AHLI_SWIFT,
+    )
+
+    // Read back through the service, so the assertion is about the ROW and not about the
+    // object the write happened to return.
+    const live = await createDisbursementService().get(personId, ORG_VALID_FROM)
+    expect(live?.swift).toBe(AHLI_SWIFT)
+  })
+
+  it('ignores a SWIFT a caller sends anyway, and writes the catalogue\'s', async () => {
+    // A client that keeps sending the old field must not be able to put a BIC on a man\'s
+    // profile that the bank does not have — which is the whole failure L8 records, and
+    // the reason this is enforced in the service and not only in the form.
+    const forged = { ...bankTransfer(), swift: 'WRONGJOA' } as Parameters<
+      ReturnType<typeof createDisbursementService>['upsert']
+    >[1]
+
+    const saved = await createDisbursementService().upsert(personId, forged, CTX.actorId)
+    expect(saved.swift, 'a typed BIC reached the row').toBe(AHLI_SWIFT)
+  })
+
+  it('leaves the BIC null for a bank paid by IBAN alone, rather than refusing the save', async () => {
+    // `bank.swift` is nullable and phase 5\'s `bankChannelDataSchema` marks it nullish:
+    // several local banks are paid by IBAN alone. Requiring a SWIFT of the PAYLOAD — which
+    // is what the schema used to do — made those banks unusable the moment the operator
+    // stopped being allowed to invent one.
+    const noBic = fixtureId('BANKNOBIC', 1)
+    await ownerPool().query(
+      `INSERT INTO bank (id, code, name_ar, swift) VALUES ($1, 'NOBIC', 'بنك بلا سويفت', NULL)
+       ON CONFLICT DO NOTHING`,
+      [noBic],
+    )
+
+    const saved = await createDisbursementService().upsert(
+      personId,
+      bankTransfer({ bank_id: noBic }),
+      CTX.actorId,
+    )
+    expect(saved.bank_id).toBe(noBic)
+    expect(saved.swift).toBeNull()
+  })
+
+  it('takes the exchange house from the catalogue and stores its name as a snapshot', async () => {
+    const saved = await createDisbursementService().upsert(
+      personId,
+      upsertDisbursementProfileSchema.parse({
+        channel: 'exchange_house',
+        exchange_house_id: lookups.exchangeHouseIds[0],
+        valid_from: ORG_VALID_FROM,
+      }),
+      CTX.actorId,
+    )
+
+    expect(saved.exchange_house_id).toBe(lookups.exchangeHouseIds[0])
+    // The NAME is derived, for the reason the BIC is: phase 5 copies the coordinates into
+    // `payment_instruction.channel_data` at creation and never re-reads them (PD-375), so
+    // the row has to carry the name that was true the day it was written.
+    expect(saved.exchange_house).toBe('العلاونة للصرافة')
+  })
+
+  it('refuses an exchange-house transfer that names its house in prose', () => {
+    // The corpus column\'s own failure mode, one channel over. A house typed where the id
+    // belongs must not parse, and the form must be told WHICH input is wrong.
+    const named = upsertDisbursementProfileSchema.safeParse({
+      channel: 'exchange_house',
+      exchange_house: 'العلاونة للصرافة',
+      valid_from: ORG_VALID_FROM,
+    })
+    expect(named.success, 'a house named in prose is not a house').toBe(false)
+    const paths = named.success ? [] : named.error.issues.map((issue) => issue.path.join('.'))
+    expect(paths).toContain('exchange_house_id')
+  })
+
+  it('refuses a NEW reference to an archived house, and keeps the existing one resolving', async () => {
+    const lookupService = createLookupService()
+    const disbursement = createDisbursementService()
+
+    // A man already paid through the house that is about to be retired.
+    const existing = await disbursement.upsert(
+      personId,
+      upsertDisbursementProfileSchema.parse({
+        channel: 'exchange_house',
+        exchange_house_id: lookups.exchangeHouseIds[1],
+        valid_from: ORG_VALID_FROM,
+      }),
+      CTX.actorId,
+    )
+
+    await lookupService.archive(
+      'exchange-houses',
+      lookups.exchangeHouseIds[1],
+      archiveLookupSchema.parse({ reason: 'أُغلق الفرع' }),
+      { ...CTX, reason: 'أُغلق الفرع' },
+    )
+
+    // INV-10, both halves. The row stays and the man keeps being paid…
+    const live = await disbursement.get(personId, ORG_VALID_FROM)
+    expect(live?.id).toBe(existing.id)
+    expect(live?.exchange_house).toBe('الخالدي للصرافة')
+
+    // …and the NEXT reference is refused, with the id in the envelope.
+    const second = await seedPersonFixture({ n: 6 })
+    const error = await refused(() =>
+      disbursement.upsert(
+        second.id,
+        upsertDisbursementProfileSchema.parse({
+          channel: 'exchange_house',
+          exchange_house_id: lookups.exchangeHouseIds[1],
+          valid_from: ORG_VALID_FROM,
+        }),
+        CTX.actorId,
+      ),
+    )
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.ArchivedReference)
+    expect(error.status).toBe(409)
+    expect(stringsIn(error.details)).toContain(lookups.exchangeHouseIds[1])
+  })
+
+  it('refuses a house that is not in the catalogue at all, pointing at exchange_house_id', async () => {
+    const error = await refused(() =>
+      createDisbursementService().upsert(
+        personId,
+        upsertDisbursementProfileSchema.parse({
+          channel: 'exchange_house',
+          exchange_house_id: fixtureId('EXCHGHOST', 1),
+          valid_from: ORG_VALID_FROM,
+        }),
+        CTX.actorId,
+      ),
+    )
+    expect(error.status).toBe(422)
+    expect(stringsIn(error.details)).toContain('exchange_house_id')
+  })
+
+  it('does not book a house against a channel that is not paid through one', async () => {
+    // A form that has just switched «شركة صرافة» → «حوالة بنكية» still holds the house it
+    // was showing a moment ago. The row must not keep it: `usage_count` counts the
+    // profiles pointing at a house, and it is the number the archive dialog is decided
+    // on — a branch that closed last year must not read eight men still on it.
+    const saved = await createDisbursementService().upsert(
+      personId,
+      bankTransfer({ exchange_house_id: lookups.exchangeHouseIds[0] }),
+      CTX.actorId,
+    )
+
+    expect(saved.channel).toBe('bank')
+    expect(saved.exchange_house_id, 'a bank transfer booked a use of an exchange house').toBeNull()
+    expect(saved.exchange_house).toBeNull()
+
+    const house = (await createLookupService().list('exchange-houses')).find(
+      (row) => row.id === lookups.exchangeHouseIds[0],
+    )
+    expect(house?.usage_count, 'the archive dialog would count a bank transfer as a use').toBe(0)
+  })
+
+  /**
+   * The behaviour 0611 must NOT have changed. One channel live on any day, a change is a
+   * successor, and the predecessor is closed at the successor\'s own `valid_from` — which
+   * is what lets phase 5 read the profile that was live on a settlement date.
+   */
+  it('still writes a dated successor, leaving both rows readable as-of their own days', async () => {
+    const disbursement = createDisbursementService()
+
+    const first = await disbursement.upsert(personId, bankTransfer(), CTX.actorId)
+    const second = await disbursement.upsert(
+      personId,
+      upsertDisbursementProfileSchema.parse({
+        channel: 'exchange_house',
+        exchange_house_id: lookups.exchangeHouseIds[0],
+        valid_from: '2026-03-01',
+      }),
+      CTX.actorId,
+    )
+
+    expect(second.id, 'the successor overwrote its predecessor').not.toBe(first.id)
+
+    // February still pays into the bank, with the BIC that was true in February.
+    const inFebruary = await disbursement.get(personId, '2026-02-15')
+    expect(inFebruary?.id).toBe(first.id)
+    expect(inFebruary?.channel).toBe('bank')
+    expect(inFebruary?.swift).toBe(AHLI_SWIFT)
+
+    // March pays through the house. `[from, to)`: 03-01 belongs to the successor, and the
+    // predecessor\'s last covered day is 02-28 — zero overlapping days and zero gap.
+    const onTheDay = await disbursement.get(personId, '2026-03-01')
+    expect(onTheDay?.id).toBe(second.id)
+    expect(onTheDay?.channel).toBe('exchange_house')
+
+    const { rows } = await ownerPool().query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM person_disbursement_profile WHERE person_id = $1`,
+      [personId],
+    )
+    expect(Number(only(rows, 'profile count').count), 'the chain is two rows, not one').toBe(2)
+  })
+
+  it('still refuses a second profile starting on a day one already starts on', async () => {
+    const disbursement = createDisbursementService()
+    await disbursement.upsert(personId, bankTransfer(), CTX.actorId)
+
+    const error = await refused(() =>
+      disbursement.upsert(
+        personId,
+        upsertDisbursementProfileSchema.parse({
+          channel: 'exchange_house',
+          exchange_house_id: lookups.exchangeHouseIds[0],
+          valid_from: ORG_VALID_FROM,
+        }),
+        CTX.actorId,
+      ),
+    )
+    // A channel change is a successor from a LATER date, never an edit of the row that
+    // already starts today — `[from, to)` with from = to is a zero-length period.
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.DatedRowStarted)
+    expect(error.status).toBe(409)
   })
 })

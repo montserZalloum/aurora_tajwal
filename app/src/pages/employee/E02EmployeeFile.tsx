@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   UserSquare2, FileText, ShieldCheck, CreditCard, Fingerprint, Paperclip,
   Save, CheckCircle2, AlertTriangle, UserCheck, Building2, Tag, Upload, GitMerge,
@@ -23,11 +23,13 @@ import {
   type EmploymentContractRow, type PersonDocument, type PersonIdentifierRow,
   type PersonStatus,
 } from '../../api/identity'
+import { useMe } from '../../api/auth'
 import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
 import { useTags } from '../../api/tags'
-import type { ScreenDef } from '../../nav/screens'
+import { SCREENS, type ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
+import { useLookup } from '../../api/lookups'
 import {
   CHANNELS, EMPTY_DISBURSEMENT, asPercent, editableValue, makePersonForm,
   toDisbursementBody, toPersonBody,
@@ -60,6 +62,8 @@ import {
  * `audit_event` the gate counts (§2.7, §7.3), so the man is read once when the file is
  * opened and not again when somebody glances at the documents.
  */
+
+const E3_PATH = SCREENS.find((entry) => entry.id === 'E-3')?.path ?? '/employee/contracts'
 
 const STATUS_TONE: Record<PersonStatus, Tone> = {
   draft: 'slate', probation: 'amber', active: 'emerald', suspended: 'red', archived: 'slate',
@@ -94,6 +98,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const params = useParams()
   const [search] = useSearchParams()
   const personId = params.id ?? search.get('id') ?? search.get('person') ?? undefined
+  const nav = useNavigate()
 
   const asOf = useMemo(() => todayIso(), [])
   const contractsPage = usePage('contracts')
@@ -111,6 +116,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const updatePerson = useUpdatePerson(personId)
   const saveDisbursement = useUpsertDisbursement(personId)
   const uploadDocument = useUploadDocument(personId)
+
+  // `identity.contract.read` is E-3's own route permission (`nav/screens.ts`), narrower
+  // than what opens THIS screen — a role that can read a man's file may still lack it
+  // (external_client_rep, employee_self_service, `matrix.ts`). A link into E-3 that
+  // always 403s is not a link, so it is gated the same way A-2 gates «موقع جديد».
+  const meQuery = useMe()
+  const canManageContracts = meQuery.data?.permissions.includes('identity.contract.read') ?? false
 
   const [activeTab, setActiveTab] = useState('basic')
   const [saved, setSaved] = useState(false)
@@ -138,15 +150,48 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       channel: row.channel,
       bank_id: row.bank_id,
       iban: editableValue(row.iban) ?? '',
-      swift: row.swift ?? '',
       account_name_en: row.account_name_en ?? '',
-      exchange_house: row.exchange_house ?? '',
+      exchange_house_id: row.exchange_house_id,
       wallet_provider: row.wallet_provider ?? '',
       wallet_phone: editableValue(row.wallet_phone) ?? '',
       valid_from: asOf,
     }
   }, [disbursement.data, asOf])
   const profile: DisbursementForm = { ...baseProfile, ...channelEdits }
+
+  /**
+   * The two reference lists this tab picks from (§7-7, 0611). Unpaged on purpose: a
+   * picker reads the catalogue, not a page of it, and `useLookup` without `page` asks
+   * for `OPTION_PAGE` and reports `truncated` if even that was not the whole of it.
+   *
+   * Archived rows are excluded by default (PD-43) — a bank nobody may be paid through is
+   * precisely what must stop being offered. That leaves one state the select cannot show
+   * on its own: a profile still POINTING at an archived row. The list does not contain
+   * it, so the control reads empty while the file plainly has a bank on it, and
+   * `assertReferenceable` would refuse the id anyway. `referenceRetired` below is that
+   * state, said out loud, rather than a blank the operator has to guess at.
+   */
+  const banks = useLookup('banks')
+  const exchangeHouses = useLookup('exchange-houses')
+  const selectedBank = useMemo(
+    () => (banks.data?.rows ?? []).find((bank) => bank.id === profile.bank_id),
+    [banks.data, profile.bank_id],
+  )
+  const bankRetired = Boolean(banks.data && profile.bank_id && !selectedBank)
+  const houseRetired = Boolean(
+    exchangeHouses.data &&
+      profile.exchange_house_id &&
+      !exchangeHouses.data.rows.some((house) => house.id === profile.exchange_house_id),
+  )
+  /**
+   * The BIC the save will actually store: the catalogue's, for the bank chosen right now
+   * — not the one on the loaded profile, which belongs to whichever bank was chosen last
+   * time. Falling back to the saved row keeps the field honest while the list is still
+   * loading, and `null` is a real answer for a bank paid by IBAN alone.
+   */
+  const derivedSwift = selectedBank
+    ? (selectedBank.swift ?? null)
+    : (profile.bank_id === disbursement.data?.bank_id ? (disbursement.data?.swift ?? null) : null)
 
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) =>
     setEdits({ personId, person: { ...personEdits, [key]: value }, channel: channelEdits })
@@ -500,6 +545,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     icon={<Building2 className="w-3.5 h-3.5" />}
                     refId="FR-EMP-2 / PD-33"
                     bodyClass="p-0"
+                    actions={
+                      canManageContracts && personId ? (
+                        <Button
+                          variant="secondary"
+                          icon={<GitMerge className="w-3 h-3" />}
+                          onClick={() => nav(`${E3_PATH}?person=${personId}`)}
+                        >
+                          إدارة العقود
+                        </Button>
+                      ) : undefined
+                    }
                     footer={
                       <span className="flex items-center justify-between gap-2">
                         <RowCount n={contracts.data?.total_row_count ?? 0} label="عقد" />
@@ -596,15 +652,57 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   </div>
 
                   {profile.channel === 'bank' && (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-2.5 bg-slate-50 border border-slate-200 rounded">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-2.5 bg-slate-50 border border-slate-200 rounded">
+                      <Field
+                        label="البنك"
+                        required
+                        hint="من القائمة المرجعية (A-6) — لا يُقبل اسم بنك مكتوباً بنص حر"
+                      >
+                        <Select
+                          value={profile.bank_id ?? ''}
+                          onChange={(e) => setChannelField('bank_id', e.target.value || null)}
+                          className="font-bold"
+                        >
+                          <option value="">— اختر البنك —</option>
+                          {banks.data?.rows.map((bank) => (
+                            <option key={bank.id} value={bank.id}>{bank.name_ar}</option>
+                          ))}
+                        </Select>
+                        {banks.truncated && (
+                          <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — راجع دليل البنوك في A-6</span>
+                        )}
+                        {banks.error && (
+                          <span className="mt-1 block text-[10px] text-red-700">تعذّر تحميل دليل البنوك — لا تحفظ تحويلاً بنكياً قبل ظهور القائمة</span>
+                        )}
+                        {bankRetired && (
+                          <span className="mt-1 block text-[10px] text-amber-700">
+                            البنك المسجَّل على هذا الملف أُرشف ولم يعد يُطرح للاختيار — الصرف السابق يبقى صالحاً، وأي حفظ جديد يحتاج بنكاً من القائمة.
+                          </span>
+                        )}
+                      </Field>
+
+                      {/*
+                        Derived, never typed (0611). The BIC the server will store is the
+                        one on the chosen bank's catalogue row; an input here could only
+                        offer to disagree with it, and L8's NBSP-polluted SWIFT codes are
+                        what that offer looks like once it has been taken.
+                      */}
+                      <ReadOnly
+                        label="رمز السويفت (SWIFT/BIC)"
+                        value={
+                          derivedSwift
+                            ? <Code>{derivedSwift}</Code>
+                            : profile.bank_id
+                              ? <span className="text-[11px] text-slate-500">لا يحمل هذا البنك رمز سويفت — يُصرف بالآيبان وحده</span>
+                              : null
+                        }
+                      />
+
                       <SensitiveField label="رقم الآيبان (IBAN)" value={disbursement.data ? disbursement.data.iban : ''}>
                         {() => (
                           <Input numeric value={profile.iban} onChange={(e) => setChannelField('iban', e.target.value)} dir="ltr" className="text-left" />
                         )}
                       </SensitiveField>
-                      <Field label="رمز السويفت (SWIFT/BIC)">
-                        <Input value={profile.swift} onChange={(e) => setChannelField('swift', e.target.value)} dir="ltr" className="text-left" />
-                      </Field>
                       <Field label="اسم المستفيد كما لدى البنك">
                         <Input value={profile.account_name_en} onChange={(e) => setChannelField('account_name_en', e.target.value)} dir="ltr" className="text-left" />
                       </Field>
@@ -625,16 +723,54 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   )}
 
                   {profile.channel === 'exchange_house' && (
-                    <div className="p-2.5 bg-blue-50/50 border border-blue-200 rounded">
-                      <Field label="شركة الصرافة" required>
-                        <Input value={profile.exchange_house} onChange={(e) => setChannelField('exchange_house', e.target.value)} />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-2.5 bg-blue-50/50 border border-blue-200 rounded">
+                      <Field
+                        label="شركة الصرافة"
+                        required
+                        hint="من القائمة المرجعية (A-6) — الاسم يُحفظ مع السجل كما هو وقت الحفظ"
+                      >
+                        <Select
+                          value={profile.exchange_house_id ?? ''}
+                          onChange={(e) => setChannelField('exchange_house_id', e.target.value || null)}
+                          className="font-bold"
+                        >
+                          <option value="">— اختر شركة الصرافة —</option>
+                          {exchangeHouses.data?.rows.map((house) => (
+                            <option key={house.id} value={house.id}>{house.name_ar}</option>
+                          ))}
+                        </Select>
+                        {exchangeHouses.truncated && (
+                          <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — راجع دليل شركات الصرافة في A-6</span>
+                        )}
+                        {exchangeHouses.error && (
+                          <span className="mt-1 block text-[10px] text-red-700">تعذّر تحميل دليل شركات الصرافة — لا تحفظ حوالة قبل ظهور القائمة</span>
+                        )}
+                        {houseRetired && (
+                          <span className="mt-1 block text-[10px] text-amber-700">
+                            شركة الصرافة المسجَّلة{disbursement.data?.exchange_house ? ` «${disbursement.data.exchange_house}»` : ''} أُرشفت ولم تعد تُطرح للاختيار — الصرف السابق يبقى صالحاً، وأي حفظ جديد يحتاج شركة من القائمة.
+                          </span>
+                        )}
                       </Field>
+
+                      {/*
+                        A row written before 0611 names its house in prose and carries no
+                        id. It keeps paying and it keeps resolving; what it cannot do is
+                        stay that way through the next save, and showing the operator the
+                        string on file is how they know which row to pick.
+                      */}
+                      {disbursement.data?.exchange_house && !disbursement.data.exchange_house_id && (
+                        <ReadOnly
+                          label="المسجَّل حالياً (نص حر)"
+                          value={<span className="text-[11px] text-amber-800">{disbursement.data.exchange_house} — اختر ما يقابلها من القائمة</span>}
+                        />
+                      )}
                     </div>
                   )}
 
                   <p className="text-[10px] text-slate-500">
-                    دليل البنوك يُقرأ من شاشة المراجع (A-6) في مهمة أخرى؛ يُحمل رمز البنك المسجَّل كما هو مع
-                    كل حفظ حتى تُوصَل تلك الشاشة.
+                    البنك وشركة الصرافة قائمتان مرجعيتان تُحرَّران من شاشة المراجع (A-6). رمز السويفت واسم شركة
+                    الصرافة يُشتقّان من الصفّ المختار عند الحفظ ولا يُكتبان هنا — فما يُخزَّن على ملف الموظف نسخة
+                    من الدليل لا من النموذج.
                   </p>
                 </Card>
               )}

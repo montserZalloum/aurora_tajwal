@@ -141,15 +141,45 @@ describe('toPersonBody', () => {
 // ── toDisbursementBody ───────────────────────────────────────────────────────
 
 describe('toDisbursementBody', () => {
-  it('coerces the six empty strings to null', () => {
+  it('coerces the empty strings to null', () => {
     const body = toDisbursementBody({ ...EMPTY_DISBURSEMENT, channel: 'bank' }, '2026-09-19')
     expect(body.iban).toBeNull()
-    expect(body.swift).toBeNull()
     expect(body.account_name_en).toBeNull()
-    expect(body.exchange_house).toBeNull()
     expect(body.wallet_provider).toBeNull()
     expect(body.wallet_phone).toBeNull()
     expect(body.bank_id).toBeNull()
+    expect(body.exchange_house_id).toBeNull()
+  })
+
+  /**
+   * 0611. The BIC and the house's name are the server's to write, off the reference row
+   * the body names — so a body that carried either could only offer to disagree with the
+   * catalogue, and `upsertDisbursementProfileSchema` no longer has a key for one. The
+   * assertion is on the KEYS, not on the values: a builder that sent `swift: null` would
+   * satisfy every value-level check and still be sending the field.
+   */
+  it('sends the reference and never the derived coordinates', () => {
+    const body = toDisbursementBody(
+      {
+        ...EMPTY_DISBURSEMENT,
+        channel: 'bank',
+        bank_id: '01JBANKAHLI0000000000000001',
+        iban: 'JO94CBJO0010000000000131000302',
+      },
+      '2026-09-19',
+    )
+    expect(Object.keys(body)).not.toContain('swift')
+    expect(Object.keys(body)).not.toContain('exchange_house')
+    expect(body.bank_id).toBe('01JBANKAHLI0000000000000001')
+  })
+
+  it('sends the chosen house by id, for an exchange-house transfer', () => {
+    const body = toDisbursementBody(
+      { ...EMPTY_DISBURSEMENT, channel: 'exchange_house', exchange_house_id: '01JEXHALW000000000000000001' },
+      '2026-09-19',
+    )
+    expect(body.exchange_house_id).toBe('01JEXHALW000000000000000001')
+    expect(Object.keys(body)).not.toContain('exchange_house')
   })
   it('falls back to today when valid_from is unset, and keeps it when set', () => {
     expect(toDisbursementBody({ ...EMPTY_DISBURSEMENT, channel: 'cash' }, '2026-09-19').valid_from).toBe('2026-09-19')

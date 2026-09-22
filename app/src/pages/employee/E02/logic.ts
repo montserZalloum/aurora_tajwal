@@ -53,21 +53,29 @@ export function makePersonForm(person: PersonRow): PersonForm {
   }
 }
 
+/**
+ * What the operator may actually decide about a channel.
+ *
+ * `swift` and the house's NAME are absent, and that is the shape of the rule rather than
+ * an omission (0611): both are derived by the server from the reference row — `bank.swift`
+ * and `exchange_house.name_ar` — so a form that held them could only offer to disagree
+ * with the catalogue. The form names the REFERENCE (`bank_id`, `exchange_house_id`); the
+ * page still DISPLAYS the derived BIC, read-only, from the chosen bank's own row.
+ */
 export type DisbursementForm = {
   channel: string
   bank_id: string | null
   iban: string
-  swift: string
   account_name_en: string
-  exchange_house: string
+  exchange_house_id: string | null
   wallet_provider: string
   wallet_phone: string
   valid_from: string
 }
 
 export const EMPTY_DISBURSEMENT: DisbursementForm = {
-  channel: '', bank_id: null, iban: '', swift: '', account_name_en: '',
-  exchange_house: '', wallet_provider: '', wallet_phone: '', valid_from: '',
+  channel: '', bank_id: null, iban: '', account_name_en: '',
+  exchange_house_id: null, wallet_provider: '', wallet_phone: '', valid_from: '',
 }
 
 /**
@@ -116,15 +124,19 @@ export function toPersonBody(form: PersonForm): Record<string, unknown> {
  * The `PUT /persons/{id}/disbursement` body: empty strings become `null`, and an
  * unset `valid_from` falls back to the day the page is saved — the caller passes
  * `todayIso()`, so this builder stays pure.
+ *
+ * `swift` and `exchange_house` are NOT sent and the schema no longer accepts them
+ * (0611). The two fields that decide where the money lands are copied by the server off
+ * the bank and the house the body names, so nothing this form can do puts a BIC on a
+ * man's profile that the catalogue does not hold.
  */
 export function toDisbursementBody(profile: DisbursementForm, today: string) {
   return {
     channel: profile.channel as (typeof CHANNELS)[number],
     bank_id: profile.bank_id,
     iban: profile.iban || null,
-    swift: profile.swift || null,
     account_name_en: profile.account_name_en || null,
-    exchange_house: profile.exchange_house || null,
+    exchange_house_id: profile.exchange_house_id,
     wallet_provider: profile.wallet_provider || null,
     wallet_phone: profile.wallet_phone || null,
     valid_from: profile.valid_from || today,
