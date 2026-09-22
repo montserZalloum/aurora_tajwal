@@ -37,6 +37,10 @@ import { seedId } from './ids.js'
  * schema (Zod fills the new keys from their defaults). `pay_model.monthly` stays at
  * v1 (PD-359); the five other pay-model codes are NEW CODES at v1.
  *
+ * PHASE 7 (R-4). The four billing kinds whose schema changed get their phase-7 version
+ * beside the frozen superseded one: `classification_source` v3 (phase 4's v2 is now
+ * frozen), and `billing_ot`, `billing_recognition` and `correction_policy` each at v2.
+ *
  * `code` is `'monthly'` for `pay_model.monthly` (matching `P0_IMPLEMENTED_TEMPLATE`),
  * `'default'` for the other non-pay-model kinds, and each of `PAY_MODEL_CODES` for the
  * pay models. `implementation_key` is `MonthlyPayModel` only for `monthly`; every other
@@ -93,9 +97,13 @@ const PAY_MODEL_NAME_AR: Record<PayModelCode, string> = {
  * mutation migration 0006 forbids.
  *
  * `classification_source` v1 is the schema before `standard_day_hours` / `checkout_bands`
- * / `weekday_as_holiday` were added (phase 4). The eleven phase-5 v1 schemas are the
- * pre-phase-5 surface, obtained with `z.toJSONSchema()` BEFORE the Zod schemas were
- * widened — byte-for-byte what a database seeded by the phase-0 code holds.
+ * / `weekday_as_holiday` were added (phase 4) and v2 is the phase-4 shape before phase 7
+ * pinned the band/override element shapes and added `night_bands`, `regular_hours`,
+ * `calendar_base`, `partial_hour_unit` and `time_parsing`. `billing_ot`,
+ * `billing_recognition` and `correction_policy` v1 are the pre-phase-7 one-value enums.
+ * The eleven phase-5 v1 schemas are the pre-phase-5 surface, obtained with
+ * `z.toJSONSchema()` BEFORE the Zod schemas were widened — byte-for-byte what a database
+ * seeded by the phase-0 code holds.
  */
 const HISTORICAL_TEMPLATE_SCHEMAS: Partial<Record<RuleKind, Record<number, unknown>>> = {
   classification_source: {
@@ -111,6 +119,84 @@ const HISTORICAL_TEMPLATE_SCHEMAS: Partial<Record<RuleKind, Record<number, unkno
         },
         enabled: { type: 'boolean', default: true },
       },
+      additionalProperties: false,
+    },
+    2: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        source: {
+          default: 'roster_comparison',
+          type: 'string',
+          enum: ['roster_comparison', 'checkout_threshold', 'calendar'],
+        },
+        standard_day_hours: {
+          default: null,
+          anyOf: [{ type: 'string', pattern: '^\\d+(\\.\\d{1,4})?$' }, { type: 'null' }],
+        },
+        checkout_bands: { default: [], type: 'array', items: {} },
+        weekday_as_holiday: {
+          default: [],
+          type: 'array',
+          items: { type: 'integer', minimum: 1, maximum: 7 },
+        },
+      },
+      required: [
+        'enabled',
+        'source',
+        'standard_day_hours',
+        'checkout_bands',
+        'weekday_as_holiday',
+      ],
+      additionalProperties: false,
+    },
+  },
+  billing_ot: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        source: {
+          default: 'from_classification',
+          type: 'string',
+          enum: ['from_classification'],
+        },
+      },
+      required: ['enabled', 'source'],
+      additionalProperties: false,
+    },
+  },
+  billing_recognition: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        public_holiday: {
+          default: 'recognised',
+          type: 'string',
+          enum: ['recognised', 'not_recognised'],
+        },
+      },
+      required: ['enabled', 'public_holiday'],
+      additionalProperties: false,
+    },
+  },
+  correction_policy: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        policy: {
+          default: 'next_period_adjustment',
+          type: 'string',
+          enum: ['next_period_adjustment'],
+        },
+      },
+      required: ['enabled', 'policy'],
       additionalProperties: false,
     },
   },

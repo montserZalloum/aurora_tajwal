@@ -24,8 +24,9 @@ import { ownerPool } from '../../setup.js'
  * The first case builds an ISOLATED PRE-P4-SHAPED database — the frozen v1, the four
  * deterministic profile drafts whose classification_source rules point at v1 with the old
  * parameters, and an ACTIVE system set whose rule points at v1 — then runs the real
- * `seedThrough('p0')` and proves the existing deterministic rule rows converge to v2 while
- * the active history stays on v1. No `db:reset` anywhere.
+ * `seedThrough('p0')` and proves the existing deterministic rule rows converge to the
+ * CURRENT version (v3 since phase 7, after v2 was frozen) while the active history stays
+ * on v1. No `db:reset` anywhere.
  *
  * The pre-P4 HEAD is `fc06555`: v1 carried exactly `{enabled, source}`.
  */
@@ -33,6 +34,7 @@ import { ownerPool } from '../../setup.js'
 const KIND = 'classification_source'
 const V1_ID = templateIdFor(KIND, 1)
 const V2_ID = templateIdFor(KIND, 2)
+const V3_ID = templateIdFor(KIND, 3)
 const PROFILES = ['PHOSPHATE', 'MAINT', 'GOLDEN', 'SHUTDOWN'] as const
 const SYSTEM_SET_ID = seedId('rule_set', 'system-v1')
 const OLD_PARAMS = { enabled: true, source: 'roster_comparison' }
@@ -167,7 +169,7 @@ describe('P4-T02 · classification_source upgrades an existing pre-P4 database, 
     // migration-owned legal entity, which survives truncation.
   })
 
-  it('converges existing deterministic profile rules to v2, leaving the ACTIVE system set on v1', async () => {
+  it('converges existing deterministic profile rules to the current version, leaving the ACTIVE system set on v1', async () => {
     await seedPreP4State()
 
     // The real seed path. Before the versioned evolution this threw
@@ -176,7 +178,7 @@ describe('P4-T02 · classification_source upgrades an existing pre-P4 database, 
     await seedThrough('p0')
 
     const rows = await templateRows()
-    expect(rows.map((row) => row.version)).toEqual([1, 2])
+    expect(rows.map((row) => row.version)).toEqual([1, 2, 3])
     // v1 is the SAME row, with the SAME schema — never mutated into v2.
     expect(rows[0]?.id).toBe(V1_ID)
     expect(rows[0]?.properties).toEqual(['enabled', 'source'])
@@ -185,12 +187,18 @@ describe('P4-T02 · classification_source upgrades an existing pre-P4 database, 
     expect(rows[1]?.id).toBe(V2_ID)
     expect(rows[1]?.supersedes).toBe(V1_ID)
     expect(rows[1]?.properties).toContain('standard_day_hours')
+    // v3 is the phase-7 current version, superseding the frozen v2 and pinning the shapes
+    // phase 4 reserved.
+    expect(rows[2]?.id).toBe(V3_ID)
+    expect(rows[2]?.supersedes).toBe(V2_ID)
+    expect(rows[2]?.properties).toContain('night_bands')
+    expect(rows[2]?.properties).toContain('date_overrides')
 
-    // The EXISTING deterministic profile rule rows (same ids) now point at v2.
+    // The EXISTING deterministic profile rule rows (same ids) now point at the CURRENT version.
     const rules = await profileClassificationRules()
     expect(rules.map((rule) => rule.code).toSorted()).toEqual([...PROFILES].toSorted())
     for (const rule of rules) {
-      expect(rule.template_id, `${rule.code} must converge to v2`).toBe(V2_ID)
+      expect(rule.template_id, `${rule.code} must converge to the current version`).toBe(V3_ID)
     }
     // BR-20 (§2.5): Shutdown declares 12 h; the other three keep the template's own null.
     expect(rules.find((rule) => rule.code === 'SHUTDOWN')?.parameters.standard_day_hours).toBe(

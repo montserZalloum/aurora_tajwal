@@ -48,6 +48,12 @@ const PARAMS: ClassificationSourceParameters = {
   source: 'calendar',
   standard_day_hours: null,
   checkout_bands: [],
+  night_bands: [],
+  regular_hours: null,
+  calendar_base: 'roster_comparison',
+  date_overrides: [],
+  partial_hour_unit: '0.1',
+  time_parsing: 'hh:mm',
   weekday_as_holiday: [],
 }
 

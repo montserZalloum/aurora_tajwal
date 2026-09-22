@@ -213,7 +213,7 @@ describe('phase-0 gate · the four shipped site profiles', () => {
           SET parameter_schema = jsonb_set(
                 parameter_schema, '{properties,standard_day_hours}',
                 '{"type":"string","default":null}'::jsonb)
-        WHERE kind = 'classification_source' AND template_version = 2`,
+        WHERE kind = 'classification_source' AND template_version = 3`,
     )
 
     const reported = await unfilledParameters(ruleSetId)

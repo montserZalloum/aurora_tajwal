@@ -91,6 +91,7 @@ const FACE_LABEL_AR: Record<SpecialMonthBillingFace, string> = {
 const CORRECTION_LABEL_AR: Record<string, string> = {
   credit_note: 'إشعار دائن',
   next_period_adjustment: 'تسوية في الفترة التالية',
+  client_choice: 'حسب اختيار العميل في كل حالة',
 }
 
 /** `price_list.status`, the words A-4 uses for the same three states. */
