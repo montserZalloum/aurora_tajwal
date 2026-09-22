@@ -128,13 +128,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const runsQuery = usePayrollRuns({ period: periodRef ?? undefined }, { enabled: !!periodRef })
   const auditQuery = useAccountingPeriodAudit(periodId, { page: auditPage.page, limit: auditPage.limit })
   // P5-FIX-17: the reopen reason is the payroll domain's RC-P02 «إعادة فتح شهر مقفل» (no
-  // `period` domain is seeded, so the list was empty and the reopen unreachable). PD-190:
-  // spec §3 says a close override's reason is `reason_code(domain = close)`, but no
-  // `close` domain is seeded anywhere — `close/periods.service.ts:329,336,341` and
-  // `db/seed/p5/reason-codes.ts:53` both resolve the override's own default (RC-P07)
-  // under `domain = 'payroll'`. The override modal below reuses THIS read rather than
-  // opening a second one for a domain nothing serves.
-  const reasonCodesQuery = useReasonCodes('payroll')
+  // `period` domain is seeded, so the list was empty and the reopen unreachable).
+  // P6-FIX-06: the close OVERRIDE reason is its own domain — `reason_code(domain = 'close')`
+  // (spec §3) is seeded by `db/seed/p6/reason-codes.ts`; the PD-190 workaround that reused
+  // this payroll read for the override modal is gone.
+  const reopenReasonCodesQuery = useReasonCodes('payroll')
+  const overrideReasonCodesQuery = useReasonCodes('close')
 
   // P6-T15 — the session's own role vs. the governing close_policy (spec §1.3, PD-455,
   // PD-471). `GET /roles` resolves the session's role CODES (`MeResponse.roles`, PD-29)
@@ -170,7 +169,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const approve = useApproveClosePeriod()
   const reopen = useReopenPeriod()
 
-  const reasonCodes = reasonCodesQuery.data?.rows ?? []
+  const reopenReasonCodes = reopenReasonCodesQuery.data?.rows ?? []
+  const overrideReasonCodes = overrideReasonCodesQuery.data?.rows ?? []
   const overrideNoteTrimmed = overrideNote.trim()
   const overrideReady = overrideReasonCode !== '' || overrideNoteTrimmed.length >= 3
   const auditRows = auditQuery.data?.rows ?? []
@@ -301,7 +301,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
         <Field label="سبب إعادة الفتح" required hint="رمز سبب من القاموس المغلق (FR-WFL-5) — إلزامي.">
           <Select value={reopenReasonCode} onChange={(e) => setReopenReasonCode(e.target.value)}>
-            {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
+            {reopenReasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
           </Select>
         </Field>
         <Field label="ملاحظة (اختياري)">
@@ -338,7 +338,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Field label="سبب التجاوز" hint="من قاموس أسباب الرواتب — يشترط سبباً أو ملاحظة.">
           <Select aria-label="سبب التجاوز" value={overrideReasonCode} onChange={(e) => setOverrideReasonCode(e.target.value)}>
             <option value="">— بلا سبب —</option>
-            {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
+            {overrideReasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
           </Select>
         </Field>
         <Field label="ملاحظة" hint="إلزامية إن لم يُختر سبب — ثلاثة أحرف على الأقل بعد المسح.">

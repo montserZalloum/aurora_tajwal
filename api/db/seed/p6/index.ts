@@ -3,7 +3,7 @@ import { loadClosePolicies } from './close-policies.js'
 import { loadDelegations } from './delegations.js'
 import { loadExternal } from './external.js'
 import { loadNotifications } from './notifications.js'
-import { loadWorkflowReasonCodes } from './reason-codes.js'
+import { loadCloseReasonCodes, loadWorkflowReasonCodes } from './reason-codes.js'
 import { loadWalk } from './walk.js'
 
 /**
@@ -21,7 +21,10 @@ import { loadWalk } from './walk.js'
  *   5. notifications  — independent; illustrative N-1 rows.
  *   6. workflow reason codes — independent (P6-FIX-04); `walk.ts`'s own reject uses
  *                      one of these codes, so it must run before the walk layer.
- *   7. the walk layer — LAST: submits/approves real attendance records into the JPMC
+ *   7. close reason codes — independent (P6-FIX-06); the close-override path
+ *                      (`periods.service.ts`) and P-11's override modal read
+ *                      `domain = 'close'` (spec §3).
+ *   8. the walk layer — LAST: submits/approves real attendance records into the JPMC
  *                       chain `loadChains()` created, using the supervisor role
  *                       `loadDelegations()` granted.
  *
@@ -36,6 +39,7 @@ export async function seedPhase6(options: { walk?: boolean } = {}): Promise<void
   await loadClosePolicies()
   await loadNotifications()
   await loadWorkflowReasonCodes()
+  await loadCloseReasonCodes()
   // PD-418's shape, carried into phase 6: the walk layer drives real workflow
   // services (submit/act/reject) whose ids and instants are the runtime's, not the
   // seed's — a caller comparing the derived seed without it (a future

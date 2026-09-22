@@ -318,31 +318,31 @@ export type OverrideBlockerResponse = {
 
 /**
  * PD-460 — the reserved reason for a blocker override when the caller names no
- * `reason_code_id` (only a `note`): `db/seed/p5/reason-codes.ts`'s `RC-P07`
- * ("تجاوز بند حاجب للإقفال"), self-healed here rather than imported — `api/src`
- * never depends on `api/db/seed` (that tree is test/dev tooling), and a fresh
- * environment where nobody ran the seed still needs this row to exist the first
- * time somebody overrides a blocker without picking a code.
+ * `reason_code_id` (only a `note`): the close domain's `RC-CL1` («إقفال الشهر رغم
+ * وجود بنود معلّقة»), seeded by `db/seed/p6/reason-codes.ts` (P6-FIX-06), self-healed
+ * here rather than imported — `api/src` never depends on `api/db/seed` (that tree is
+ * test/dev tooling), and a fresh environment where nobody ran the seed still needs this
+ * row to exist the first time somebody overrides a blocker without picking a code.
  */
 async function ensureOverrideBlockerReasonCode(): Promise<string> {
   const pool = appPool()
   const existing = await pool.query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE domain = 'payroll' AND code = 'RC-P07'`,
+    `SELECT id FROM reason_code WHERE domain = 'close' AND code = 'RC-CL1'`,
   )
   const found = existing.rows[0]
   if (found) return found.id
   const id = ulid()
   await pool.query(
     `INSERT INTO reason_code (id, domain, code, name_ar, requires_note, requires_approval)
-     VALUES ($1, 'payroll', 'RC-P07', 'تجاوز بند حاجب للإقفال', true, true)
+     VALUES ($1, 'close', 'RC-CL1', 'إقفال الشهر رغم وجود بنود معلّقة', true, true)
      ON CONFLICT (domain, code) DO NOTHING`,
     [id],
   )
   const after = await pool.query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE domain = 'payroll' AND code = 'RC-P07'`,
+    `SELECT id FROM reason_code WHERE domain = 'close' AND code = 'RC-CL1'`,
   )
   const row = after.rows[0]
-  if (!row) throw new Error('override-blocker: could not resolve or create the default reason code RC-P07')
+  if (!row) throw new Error('override-blocker: could not resolve or create the default reason code RC-CL1')
   return row.id
 }
 
@@ -359,7 +359,7 @@ async function ensureOverrideBlockerReasonCode(): Promise<string> {
  *
  * The reason is mandatory (`reason_code_id` OR `note`, else 422 `ReasonRequired`) —
  * NOT `reason_code_id` alone: M8 case 3/6 pass `reason_code_id: null` with a `note`
- * and expect success, so a note-only override resolves to the reserved RC-P07 code
+ * and expect success, so a note-only override resolves to the reserved RC-CL1 code
  * with the note as the free-text reason.
  *
  * Tenancy: `loadPeriodScoped` makes a foreign-entity period the same does-not-exist a

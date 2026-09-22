@@ -14,10 +14,10 @@ import { requestScope } from '../../platform/http/session.guard.js'
  * reason vocabulary (migration 0004): a free-text reason cannot be counted,
  * reported on, or compared across two hundred exceptions (INV-8).
  *
- * `reason_code` carries no `legal_entity_id`-scoped business meaning beyond the
- * default row every table gets (CONVENTIONS §3), and reading the catalogue is
- * not a read of person-identifying data (spec §2.7), so this controller does
- * no field-visibility projection and no audit-on-read.
+ * The catalogue is per legal entity (`reason_code.legal_entity_id`, 0004:62): a
+ * session reads its own entity's vocabulary, never a sibling's (P6-FIX-05).
+ * Reading the catalogue is not a read of person-identifying data (spec §2.7),
+ * so this controller does no field-visibility projection and no audit-on-read.
  */
 
 const createReasonCodeSchema = z.object({
@@ -57,6 +57,10 @@ export class ReasonCodeController {
    * rows — a narrowing, never a wider read. A staff session (`audit.reason_code
    * .read`) is unaffected; this is the external realm's one legitimate reason-
    * code read.
+   *
+   * The caller's legal entity is ALWAYS a predicate (P6-FIX-05), for the count
+   * and the rows alike: `reason_code.legal_entity_id` is `NOT NULL` (0004:62), so
+   * an unscoped list would hand a session in entity B entity A's vocabulary.
    */
   @RequirePermission('audit.reason_code.read', 'portals.client.act')
   @Get()
@@ -72,6 +76,8 @@ export class ReasonCodeController {
       values.push(domain)
       conditions.push(`domain = $${values.length}`)
     }
+    values.push(principal.legalEntityId)
+    conditions.push(`legal_entity_id = $${values.length}`)
     if (isExternal) {
       conditions.push('retired_at IS NULL')
     }
