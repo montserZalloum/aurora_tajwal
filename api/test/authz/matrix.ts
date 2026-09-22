@@ -428,6 +428,48 @@ export const PERMISSIONS = [
   'portals.external_admin.invite',
   'portals.external_admin.reverify',
   'portals.external_admin.offboard',
+
+  // ------------------------------------------------------------ phase 7 ----
+  // billing — one code per route family of spec §4, the matrix the phase-7 seed
+  // generates `permission` rows from (R-14, `seed/access-control.ts`). The module is
+  // `billing` for every one of them (invoice.*, quotation.*, profitability.* are
+  // BILLING's documents, not separate modules), and `permissionRealm()` derives the
+  // realm from that module: `EXTERNAL_PERMISSION_MODULES` is `{ portals }`, so the
+  // external realm can hold NONE of these however the grid below is written — the
+  // mechanical half of gate.md:36's «the external realm gets 403 on every /billing/*,
+  // /invoices/*, /quotations/*, /profitability* route».
+  //
+  // WHO OWNS THE MONEY. `project_manager` is «THE commercial owner», scoped to the
+  // client, since phase 6 (`commercialOwnersOf`, `api/src/kernel/iam`, used by
+  // `api/src/surfaces/workflow/escalation.job.ts:341`). Issue, credit, supersede,
+  // accept-quotation and choose-correction are therefore super_admin + project_manager
+  // ONLY (the binding ruling quoted in this lane's brief); the reads are as wide as each
+  // role's job needs and no wider (site roles read lines with amounts MASKED by the
+  // field grid below; payroll reads lines and profitability; the auditor reads
+  // everything and writes nothing; hr, data_entry, employee_self_service and the whole
+  // external realm see nothing billing).
+  'billing.billing_line.read',
+  'billing.billing_line.set_billable',
+  'billing.billing_line.override_title',
+  'billing.run.start',
+  'billing.invoice.manage',
+  'billing.invoice.issue',
+  'billing.invoice.issue_without_client_approval',
+  'billing.invoice.supersede',
+  'billing.credit_note.manage',
+  'billing.credit_note.approve',
+  'billing.correction.read',
+  'billing.correction.choose',
+  'billing.non_labor_item.manage',
+  'billing.invoice_template.manage',
+  'billing.quotation.view',
+  'billing.quotation.manage',
+  'billing.quotation.accept',
+  'billing.profitability.read',
+  'billing.profitability.compute',
+  'billing.coverage.read',
+  'billing.billing_sheet.read',
+  'billing.reconciliation.classify',
 ] as const
 
 export type PermissionCode = (typeof PERMISSIONS)[number]
@@ -509,6 +551,26 @@ export const SENSITIVE_PERMISSIONS = [
   'workflow.approval.batch',
   'workflow.close_policy.update',
   'portals.external_admin.offboard',
+  // Phase 7 (spec §7 security, §2.6, §2.7, §2.11). Each releases or reverses money on a
+  // document the client will be billed from, and each is irreversible by editing a draft:
+  //   · `billing.invoice.issue` — assigns the legal entity's sequence number, freezes the
+  //     lines and the snapshot; spec §2.6 bolds it «sensitive, reason optional, audited».
+  //   · `billing.invoice.issue_without_client_approval` — overrides an unpassed client
+  //     station (FR-WFL-4): the invoice moves without the client's signature.
+  //   · `billing.invoice.supersede` — a full credit note + a replacement, atomically.
+  //   · `billing.credit_note.manage` / `billing.credit_note.approve` — the two hands of a
+  //     correction on an issued invoice (the CHECK still forbids one ACTOR doing both).
+  //   · `billing.quotation.accept` — writes price_list_item rows (and may set the person
+  //     rate the commercial side owns); evidence is mandatory and the write is audited.
+  //   · `billing.correction.choose` — routes a detected Δ to a credit note or the next
+  //     period; nothing happens before the choice.
+  'billing.correction.choose',
+  'billing.credit_note.approve',
+  'billing.credit_note.manage',
+  'billing.invoice.issue',
+  'billing.invoice.issue_without_client_approval',
+  'billing.invoice.supersede',
+  'billing.quotation.accept',
 ] as const satisfies readonly PermissionCode[]
 
 export type PermissionExpectation = 'allow' | 'deny'
@@ -2259,6 +2321,174 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
     internal_auditor: D, data_entry: D,
     external_client_admin: A, employee_self_service: D,
   },
+
+  // -------------------------------------------------------------- phase 7 --
+  //
+  // THE COMMERCIAL OWNER IS `project_manager` (scoped to the client), the ruling phase 6
+  // landed in `commercialOwnersOf` (`api/src/kernel/iam`,
+  // `api/src/surfaces/workflow/escalation.job.ts:341`). Issue, credit, supersede,
+  // accept-quotation and choose-correction are therefore super_admin + project_manager
+  // ONLY — no site role, no payroll, no auditor. The reads are as wide as each role's job
+  // needs and no wider; the field grid below masks amounts for the site roles and HIDES
+  // every one of these fields from the external realm.
+
+  // B-1 and B-5: the line list and the billing sheet by classification source. Site roles
+  // READ their lines (what the client is being billed for is operational fact); the money
+  // COLUMNS on those rows are masked for them by `FIELD_GRID`, not by this read code.
+  'billing.billing_line.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'billing.billing_sheet.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // The commercial reads. Payroll reads lines and profitability (the accountant
+  // reconciles the invoice against the cost); the auditor reads everything and writes
+  // nothing; no site role and no entry role.
+  'billing.correction.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'billing.quotation.view': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'billing.profitability.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'billing.coverage.read': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // A read-only tool: it classifies an external statement against the system's own
+  // numbers and writes nothing, so the auditor may run it.
+  'billing.reconciliation.classify': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // The accountant's operational writes: start a run, draft/regenerate/cancel an invoice,
+  // recompute profitability. None of them issues or reverses money, so the commercial-only
+  // ruling does not reach them, and payroll's own precedent (`payroll.run.compute`) grants
+  // the accountant the compute path.
+  'billing.run.start': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'billing.invoice.manage': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'billing.profitability.compute': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // The billable flag and the K5 title override change what the client is charged, on a
+  // DRAFT line, with a reason (and, for K5, the signed sheet as evidence). Commercial.
+  'billing.billing_line.set_billable': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'billing.billing_line.override_title': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // SENSITIVE. The invoice lifecycle's irrevocable half (spec §2.6, §7 security).
+  'billing.invoice.issue': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // SENSITIVE. FR-WFL-4's override: issue without the client station's approval.
+  'billing.invoice.issue_without_client_approval': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // SENSITIVE. A full credit note plus a replacement draft, in one transaction.
+  'billing.invoice.supersede': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // SENSITIVE. The two hands of a correction on an issued invoice. BOTH rows sit with the
+  // commercial pair at ROLE level; the separation the CHECK enforces is between ACTORS
+  // (`approved_by <> prepared_by`, spec §1.2), which a role grid cannot express.
+  'billing.credit_note.manage': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'billing.credit_note.approve': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // SENSITIVE. Routing a detected Δ to a credit note or the next period (spec §2.7).
+  'billing.correction.choose': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // The non-labor catalogue and the invoice template are COMMERCIAL configuration
+  // (spec §6: «templates and parameters are configuration»), owned with super_admin.
+  'billing.non_labor_item.manage': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'billing.invoice_template.manage': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // B-7. Preparing and sending a quotation is the commercial side's; accepting it (which
+  // writes the price basis) is SENSITIVE and the same pair.
+  'billing.quotation.manage': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'billing.quotation.accept': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
 }
 
 export type PermissionRow = {
@@ -2375,6 +2605,68 @@ export const SENSITIVE_FIELDS = [
     entity: 'person_disbursement_profile',
     field: 'wallet_phone',
   },
+  // Phase 7 (spec §5 last bullet): «`billing_line.unit_rate`, `amount` and every cost
+  // figure are `masked` for site roles and `hidden` for the external realm». The same
+  // rule that makes `employment_contract.billing_rate` a row applies: the margin is
+  // visible the moment BOTH the cost rate and the sale amount are, and `project()`
+  // fails open (PD-25), so the row has to exist before the column is served.
+  { key: 'billing_line.unit_rate', entity: 'billing_line', field: 'unit_rate' },
+  { key: 'billing_line.amount', entity: 'billing_line', field: 'amount' },
+  // The profitability snapshot's money columns: the revenue/cost decomposition and the
+  // three explanatory lines (special-period gap, roster variance, coverage gap) plus the
+  // unbilled cost and the corrections posted against the period.
+  { key: 'profitability_snapshot.revenue', entity: 'profitability_snapshot', field: 'revenue' },
+  {
+    key: 'profitability_snapshot.labour_cost',
+    entity: 'profitability_snapshot',
+    field: 'labour_cost',
+  },
+  {
+    key: 'profitability_snapshot.non_labour_cost',
+    entity: 'profitability_snapshot',
+    field: 'non_labour_cost',
+  },
+  { key: 'profitability_snapshot.margin', entity: 'profitability_snapshot', field: 'margin' },
+  {
+    key: 'profitability_snapshot.special_month_gap',
+    entity: 'profitability_snapshot',
+    field: 'special_month_gap',
+  },
+  {
+    key: 'profitability_snapshot.roster_variance',
+    entity: 'profitability_snapshot',
+    field: 'roster_variance',
+  },
+  {
+    key: 'profitability_snapshot.coverage_gap',
+    entity: 'profitability_snapshot',
+    field: 'coverage_gap',
+  },
+  {
+    key: 'profitability_snapshot.unbilled_cost',
+    entity: 'profitability_snapshot',
+    field: 'unbilled_cost',
+  },
+  {
+    key: 'profitability_snapshot.corrections_applied',
+    entity: 'profitability_snapshot',
+    field: 'corrections_applied',
+  },
+  // The coverage-commitment snapshot's two money figures (the gap's value and the
+  // overtime-cover margin) — §2.10's profit answers.
+  {
+    key: 'coverage_commitment_snapshot.gap_value',
+    entity: 'coverage_commitment_snapshot',
+    field: 'gap_value',
+  },
+  {
+    key: 'coverage_commitment_snapshot.ot_cover_margin',
+    entity: 'coverage_commitment_snapshot',
+    field: 'ot_cover_margin',
+  },
+  // The non-labor catalogue: the contracted rate and the cost rate behind it.
+  { key: 'non_labor_item.unit_rate', entity: 'non_labor_item', field: 'unit_rate' },
+  { key: 'non_labor_item.cost_rate', entity: 'non_labor_item', field: 'cost_rate' },
 ] as const
 
 export type SensitiveFieldKey = (typeof SENSITIVE_FIELDS)[number]['key']
@@ -2495,6 +2787,107 @@ const FIELD_GRID: Record<SensitiveFieldKey, Record<RoleCode, FieldVisibility>> =
     department_head: H, hr: M, payroll_accountant: V, external_client_rep: H,
     internal_auditor: M, data_entry: H,
     external_client_admin: H, employee_self_service: V,
+  },
+
+  // ------------------------------------------------------- phase-7 additions
+  // Spec §5's last bullet, one row per money figure. `masked` for the site roles means
+  // they see the line, its hours and its class, and «•••» where the rate or the amount
+  // would be — the margin between `pay_rate` and a sale rate is commercial information,
+  // and the site needs to know a line EXISTS without reading what it is worth. The
+  // external realm is `hidden`, not masked: a masked amount still tells the client
+  // Tajwal records one (the `person.national_id` reasoning, applied to money).
+  // `employee_self_service` is HIDDEN, not `visible`: unlike the person fields above,
+  // billing has no `person_id = me` scope to make a sale rate the employee's own — it is
+  // the CLIENT's price.
+  'billing_line.unit_rate': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'billing_line.amount': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'profitability_snapshot.revenue': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'profitability_snapshot.labour_cost': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'profitability_snapshot.non_labour_cost': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'profitability_snapshot.margin': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'profitability_snapshot.special_month_gap': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'profitability_snapshot.roster_variance': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'profitability_snapshot.coverage_gap': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'profitability_snapshot.unbilled_cost': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'profitability_snapshot.corrections_applied': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'coverage_commitment_snapshot.gap_value': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'coverage_commitment_snapshot.ot_cover_margin': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'non_labor_item.unit_rate': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'non_labor_item.cost_rate': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
   },
 }
 

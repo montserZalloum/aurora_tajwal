@@ -225,7 +225,7 @@ describe('a cold offline start (P3-T37; PD-446; PRD §7.2)', () => {
 })
 
 describe('the screen registry carries a permission per screen', () => {
-  it('gives all 82 screens a permission code', () => {
+  it('gives all 83 screens a permission code', () => {
     // A screen with no permission is a screen the sidebar cannot filter, which means
     // it is shown to everyone.
     const missing = SCREENS.filter((s) => !s.permission)
@@ -233,7 +233,8 @@ describe('the screen registry carries a permission per screen', () => {
       missing.map((s) => s.id),
       'every screen needs a permission before the sidebar can hide anything',
     ).toEqual([])
-    expect(SCREENS).toHaveLength(82)
+    // 82 → 83 in P7-T04: the registry gains B-7 (quotations, spec §5). Its page lands in T16.
+    expect(SCREENS).toHaveLength(83)
   })
 
   it('uses the module.entity.action shape the permission table enforces', () => {

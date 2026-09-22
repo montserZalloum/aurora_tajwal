@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   MASKED_VALUE,
   buildScopeContext,
@@ -8,7 +8,9 @@ import {
   type ScopeContext,
 } from '../../src/kernel/iam/index.js'
 import { fixtureId, seedUser } from '../fixtures/p0/index.js'
+import { externalAgent, seedExternalRepFixture } from '../fixtures/p1/index.js'
 import { ownerPool } from '../setup.js'
+import { createTestApp, type TestApp } from '../support/app.js'
 import {
   FIELD_MATRIX,
   OVERRIDE_APPROVAL_PERMISSIONS,
@@ -68,6 +70,24 @@ const BIRTH_DATE = '1988-04-12'
 const BILLING_RATE = '3.4000'
 const WALLET_PHONE = '0790000001'
 
+// Phase 7 (spec §5). One distinguishable secret per money key, so a projection that
+// leaks one can never be mistaken for one that leaks another.
+const LINE_UNIT_RATE = '3.1250'
+const LINE_AMOUNT = '576.9230'
+const PROF_REVENUE = '12900.0000'
+const PROF_LABOUR_COST = '8123.0000'
+const PROF_NON_LABOUR_COST = '451.2500'
+const PROF_MARGIN = '4325.7500'
+const PROF_SPECIAL_GAP = '-127.5000'
+const PROF_ROSTER_VAR = '88.1250'
+const PROF_COVERAGE_GAP = '42.0000'
+const PROF_UNBILLED = '310.5000'
+const PROF_CORRECTIONS = '-55.2500'
+const COVERAGE_GAP_VALUE = '175.0000'
+const COVERAGE_OT_MARGIN = '64.7500'
+const NON_LABOR_UNIT_RATE = '12.5000'
+const NON_LABOR_COST_RATE = '9.7500'
+
 const SECRET_TEXT: Record<string, string> = {
   'person.national_id': NATIONAL_ID,
   'person.ss_registered_wage': SS_WAGE,
@@ -78,6 +98,21 @@ const SECRET_TEXT: Record<string, string> = {
   'employment_contract.billing_rate': BILLING_RATE,
   'person_disbursement_profile.iban': IBAN,
   'person_disbursement_profile.wallet_phone': WALLET_PHONE,
+  'billing_line.unit_rate': LINE_UNIT_RATE,
+  'billing_line.amount': LINE_AMOUNT,
+  'profitability_snapshot.revenue': PROF_REVENUE,
+  'profitability_snapshot.labour_cost': PROF_LABOUR_COST,
+  'profitability_snapshot.non_labour_cost': PROF_NON_LABOUR_COST,
+  'profitability_snapshot.margin': PROF_MARGIN,
+  'profitability_snapshot.special_month_gap': PROF_SPECIAL_GAP,
+  'profitability_snapshot.roster_variance': PROF_ROSTER_VAR,
+  'profitability_snapshot.coverage_gap': PROF_COVERAGE_GAP,
+  'profitability_snapshot.unbilled_cost': PROF_UNBILLED,
+  'profitability_snapshot.corrections_applied': PROF_CORRECTIONS,
+  'coverage_commitment_snapshot.gap_value': COVERAGE_GAP_VALUE,
+  'coverage_commitment_snapshot.ot_cover_margin': COVERAGE_OT_MARGIN,
+  'non_labor_item.unit_rate': NON_LABOR_UNIT_RATE,
+  'non_labor_item.cost_rate': NON_LABOR_COST_RATE,
 }
 
 /**
@@ -129,6 +164,53 @@ const SOURCE_ROWS: Record<SensitiveEntity, { row: Record<string, unknown>; neigh
       wallet_phone: WALLET_PHONE,
     },
     neighbour: 'channel',
+  },
+  // Phase 7. The billing module's money rows. Each carries every sensitive field on its
+  // entity plus one ordinary neighbour that must survive the projection, so a projection
+  // that masks or hides the money never proves itself by emptying the row.
+  billing_line: {
+    row: {
+      id: 'BILLINE-0001',
+      hour_class: 'overtime',
+      quantity: '184.5000',
+      unit_rate: LINE_UNIT_RATE,
+      amount: LINE_AMOUNT,
+    },
+    neighbour: 'hour_class',
+  },
+  profitability_snapshot: {
+    row: {
+      id: 'PROFSNAP-0001',
+      cost_basis: 'gross_plus_employer_ss',
+      revenue: PROF_REVENUE,
+      labour_cost: PROF_LABOUR_COST,
+      non_labour_cost: PROF_NON_LABOUR_COST,
+      margin: PROF_MARGIN,
+      special_month_gap: PROF_SPECIAL_GAP,
+      roster_variance: PROF_ROSTER_VAR,
+      coverage_gap: PROF_COVERAGE_GAP,
+      unbilled_cost: PROF_UNBILLED,
+      corrections_applied: PROF_CORRECTIONS,
+    },
+    neighbour: 'cost_basis',
+  },
+  coverage_commitment_snapshot: {
+    row: {
+      id: 'COVSNAP-0001',
+      coverage_pct: '93.7500',
+      gap_value: COVERAGE_GAP_VALUE,
+      ot_cover_margin: COVERAGE_OT_MARGIN,
+    },
+    neighbour: 'coverage_pct',
+  },
+  non_labor_item: {
+    row: {
+      id: 'NLITEM-0001',
+      code: 'NL-004',
+      unit_rate: NON_LABOR_UNIT_RATE,
+      cost_rate: NON_LABOR_COST_RATE,
+    },
+    neighbour: 'code',
   },
 }
 
@@ -310,8 +392,21 @@ describe('the authorisation matrix is well formed', () => {
     // (separate from the ordinary act, spec §2.5), close-policy ownership, and the client's
     // own admin offboarding a rep — each irreversible without the reason PD-454 makes
     // mandatory the same way §7.3 already does for every other row here.
+    //
+    // Phase 7 adds seven (this lane, P7-T04): issue, issue-without-client-approval,
+    // supersede, credit-note manage and approve, accept-quotation and choose-correction.
+    // Each releases or reverses money on a document the client is billed from (spec §7
+    // security, §2.6, §2.7, §2.11), and each is in the same file's GRID as
+    // super_admin + project_manager only.
     expect(SENSITIVE_PERMISSIONS.toSorted()).toEqual([
       'audit.override.approve',
+      'billing.correction.choose',
+      'billing.credit_note.approve',
+      'billing.credit_note.manage',
+      'billing.invoice.issue',
+      'billing.invoice.issue_without_client_approval',
+      'billing.invoice.supersede',
+      'billing.quotation.accept',
       'classification.midnight_ph.decide',
       'disbursement.file.recall',
       'iam.external.offboard',
@@ -431,7 +526,7 @@ describe('the authorisation matrix is well formed', () => {
     expect(seen.size).toBe(FIELD_MATRIX.length)
   })
 
-  it('covers PRD §7.3\u2019s four maskable fields and phase 1\u2019s five new columns', () => {
+  it('covers PRD §7.3\u2019s four maskable fields, phase 1\u2019s five new columns and phase 7\u2019s money figures', () => {
     // `project()` fails OPEN (PD-25): a sensitive column with no row here is readable
     // by everyone. So this list is not documentation — it is the thing that has to grow
     // in the same change as the migration that adds the column, and this assertion is
@@ -446,6 +541,22 @@ describe('the authorisation matrix is well formed', () => {
       'employment_contract.billing_rate',
       'person_disbursement_profile.iban',
       'person_disbursement_profile.wallet_phone',
+      // Phase 7, spec §5's last bullet: the line's rate and amount, and every cost figure.
+      'billing_line.unit_rate',
+      'billing_line.amount',
+      'profitability_snapshot.revenue',
+      'profitability_snapshot.labour_cost',
+      'profitability_snapshot.non_labour_cost',
+      'profitability_snapshot.margin',
+      'profitability_snapshot.special_month_gap',
+      'profitability_snapshot.roster_variance',
+      'profitability_snapshot.coverage_gap',
+      'profitability_snapshot.unbilled_cost',
+      'profitability_snapshot.corrections_applied',
+      'coverage_commitment_snapshot.gap_value',
+      'coverage_commitment_snapshot.ot_cover_margin',
+      'non_labor_item.unit_rate',
+      'non_labor_item.cost_rate',
     ])
   })
 
@@ -607,4 +718,99 @@ describe('the external realm cannot be widened by configuration', () => {
       ).toBe(false)
     }
   })
+})
+
+// ------------------------------------------------- the external realm over the wire
+//
+// gate.md:36 requires more than `can()` returning false: «the `external` realm gets 403
+// on every `/billing/*`, `/invoices/*`, `/quotations/*`, `/profitability*` route». The
+// realm check in `can()` is only half of it — the other half is that a real external
+// SESSION, driven over HTTP through the real guard chain, is refused. `support/app.ts`'s
+// `as()` opens a STAFF session (its own comment), so the probe uses
+// `seedExternalRepFixture` + `externalAgent` (`fixtures/p1/index.ts`), which is the only
+// correct way to carry an external session (PRD §7.3's realm law is checked on the
+// session before roles are consulted).
+//
+// TODAY NO BILLING CONTROLLER EXISTS (T07–T12 register them), so every one of these
+// answers 404 and this block is red by design. That is the RIGHT red: the case fails by
+// name of the task that owes the route, not by asserting today's 404 as if it were the
+// contract. When T07–T12 land, a 403 is the only acceptable answer.
+const BILLING_ROUTE_PREFIXES = ['billing', 'invoices', 'quotations', 'profitability'] as const
+
+type RouteProbe = { method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; path: string }
+
+const EXTERNAL_REALM_ROUTES: readonly RouteProbe[] = [
+  // /billing/*
+  { method: 'GET', path: '/api/billing/lines' },
+  { method: 'GET', path: '/api/billing/lines/LINE-1' },
+  { method: 'PUT', path: '/api/billing/lines/LINE-1/billable' },
+  { method: 'PUT', path: '/api/billing/lines/LINE-1/title-override' },
+  { method: 'POST', path: '/api/billing/runs' },
+  { method: 'GET', path: '/api/billing/runs/RUN-1' },
+  { method: 'GET', path: '/api/billing/corrections' },
+  { method: 'POST', path: '/api/billing/corrections/COR-1/choose' },
+  { method: 'POST', path: '/api/billing/reconciliation/classify' },
+  // /invoices/*
+  { method: 'POST', path: '/api/invoices/preview' },
+  { method: 'POST', path: '/api/invoices' },
+  { method: 'GET', path: '/api/invoices' },
+  { method: 'GET', path: '/api/invoices/INV-1' },
+  { method: 'GET', path: '/api/invoices/INV-1/preview.html' },
+  { method: 'POST', path: '/api/invoices/INV-1/regenerate' },
+  { method: 'POST', path: '/api/invoices/INV-1/issue' },
+  { method: 'POST', path: '/api/invoices/INV-1/cancel' },
+  { method: 'POST', path: '/api/invoices/INV-1/supersede' },
+  { method: 'POST', path: '/api/invoices/INV-1/credit-notes' },
+  // /quotations/*
+  { method: 'GET', path: '/api/quotations' },
+  { method: 'POST', path: '/api/quotations' },
+  { method: 'POST', path: '/api/quotations/QUO-1/accept/preview' },
+  { method: 'POST', path: '/api/quotations/QUO-1/accept' },
+  // /profitability*
+  { method: 'GET', path: '/api/profitability?scope_kind=client&scope_ref=CL-1&from=2026-07&to=2026-07' },
+  { method: 'POST', path: '/api/profitability/compute' },
+]
+
+describe('the external realm gets 403 on every billing route (gate.md:36)', () => {
+  let app: TestApp
+
+  beforeAll(async () => {
+    app = await createTestApp()
+  })
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  it('pins the four route families the gate row names and nothing outside them', () => {
+    for (const route of EXTERNAL_REALM_ROUTES) {
+      const pathOnly = route.path.split('?')[0] ?? ''
+      const module = pathOnly.replace(/^\/api\//, '').split('/')[0] ?? ''
+      expect(BILLING_ROUTE_PREFIXES, `${route.path} is outside the gate's four families`).toContain(
+        module,
+      )
+    }
+  })
+
+  it.each(EXTERNAL_REALM_ROUTES)(
+    '$method $path → 403 for an external-realm session',
+    async ({ method, path }) => {
+      const rep = await seedExternalRepFixture()
+      const agent = await externalAgent(app, rep)
+      const response = await agent[method.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete'](
+        path,
+      )
+
+      if (response.status === 404 || response.status === 501 || response.status === 502) {
+        throw new Error(
+          `no billing controller answers ${method} ${path} (${response.status}) — P7-T07…T12 owe ` +
+            `these routes; gate.md:36's external-realm 403 cannot be reached until they land.`,
+        )
+      }
+      expect(
+        response.status,
+        `${method} ${path} must answer 403 for an external-realm session (gate.md:36), not ${response.status}`,
+      ).toBe(403)
+    },
+  )
 })

@@ -59,13 +59,12 @@ const LANDED_PHASES = new Set(['P0', 'P1', 'P2', 'P3', 'P5'])
  * pass: a code on a LANDED phase's screen belongs in `matrix.ts` or is simply wrong.
  */
 const KNOWN_UNBACKED: readonly string[] = [
-  // phase 7 — billing
-  'billing.amco_sheet.read',
-  'billing.billing_line.read',
-  'billing.credit_note.manage',
-  'billing.invoice.manage',
-  'billing.non_labor_item.manage',
-  'billing.profitability.read',
+  // phase 7 — billing LANDED its permission surface in P7-T04: the six B-screen codes
+  // (`billing.billing_line.read`, `billing.invoice.manage`, `billing.non_labor_item.manage`,
+  // `billing.profitability.read`, `billing.credit_note.manage`, and
+  // `billing.amco_sheet.read` → `billing.billing_sheet.read`) are now in `matrix.ts`, and
+  // B-7's `billing.quotation.view` was added there with it. The phase-7 block is deleted
+  // from this list on purpose — that is the tripwire's other direction.
   // phase 8 — reporting and migration
   'payroll.opening_balance.manage',
   'reporting.exception.read',
@@ -107,9 +106,11 @@ describe('every screen is gated on a permission that exists', () => {
     }
   })
 
-  it('read all 82 screens out of screens.ts — the floor under every claim below', () => {
+  it('read all 83 screens out of screens.ts — the floor under every claim below', () => {
     // Without this, a regex that matched nothing would prove every screen correct.
-    expect(screens.length, 'app/src/nav/screens.ts declares 82 screens (auth-boundary.spec.tsx)').toBe(82)
+    // 82 → 83 in P7-T04: the registry gains B-7 (quotations, spec §5), whose page
+    // (`B07Quotations.tsx`) is T16's.
+    expect(screens.length, 'app/src/nav/screens.ts declares 83 screens after P7-T04').toBe(83)
     expect(
       [...new Set(screens.map((screen) => screen.phase))].toSorted(),
       'every phase that has screens is represented. Phase 4 has none of its own, and one ' +
