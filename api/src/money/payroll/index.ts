@@ -913,6 +913,7 @@ export * from './transfers.factories.js'
 export * from './close.factories.js'
 export * from './overrides.factories.js'
 export * from './cycles.factories.js'
+export { readPaidSecondsByPerson } from './paid-hours.reads.js'
 
 // The types the factory files return, re-exported so a controller imports them from the
 // barrel in the same statement as the factory. `owedBy` is re-exported so a lane's own
