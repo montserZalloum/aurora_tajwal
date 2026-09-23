@@ -1,3 +1,4 @@
+import { Dec } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
 import { createRateResolver } from '../../../src/money/billing/index.js'
 import { seedEngineSubject } from '../../fixtures/p7/engine-world.js'
@@ -112,8 +113,12 @@ describe('P7 gate · sale-rate precedence (gate.md:28, spec §2.2)', () => {
       hourClass: 'overtime',
       workDate: WORK_DATE,
     })
-    // 4.0000 × 1.2500 — never an implied 1.0 (R-10)
-    expect(overtime).toMatchObject({ rate_source: 'contract_rate', unit_rate: '5.0000' })
+    // 4.0000 × 1.2500 — never an implied 1.0 (R-10). The rate is an EXACT decimal (NUMERIC(40,20),
+    // R-6): compared by value, never by its string scale — a pinned '5.0000' once invited the
+    // resolver to pad zeros to match it (wave-1 review, 23 Sep 2026).
+    expect(overtime).toMatchObject({ rate_source: 'contract_rate' })
+    const overtimeRate = 'unit_rate' in overtime ? overtime.unit_rate : null
+    expect(overtimeRate !== null && new Dec(overtimeRate).eq('5'), `unit_rate ${overtimeRate} = 5`).toBe(true)
   })
 
   it('step 3 — department.price_list_override_id outranks the contract price list', async () => {
@@ -124,7 +129,7 @@ describe('P7 gate · sale-rate precedence (gate.md:28, spec §2.2)', () => {
     await ownerPool().query(
       `INSERT INTO price_list
          (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
-       VALUES ('PL-P7T04A-DEPT', $1, $2, 'PL-DEPT', '2026-01-01'::date, 'draft', 'p7-t04a')`,
+       VALUES ('PL-P7T04A-DEPT', $1, $2, 'PL-DEPT', '2026-01-01'::date, 'active', 'p7-t04a')`,
       [subject.org.legalEntityId, subject.org.commercialContractId],
     )
     await insertPriceItem({
@@ -170,6 +175,29 @@ describe('P7 gate · sale-rate precedence (gate.md:28, spec §2.2)', () => {
       workDate: WORK_DATE,
     })
     expect(resolved).toMatchObject({ rate_source: 'price_list', unit_rate: '2.5000' })
+  })
+
+  it('a DRAFT price list never prices, even in force on the day (the control for step 4)', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 16 })
+    const gradeId = subject.lookups.gradeIds[2]
+    // The same world as step 4, with the list put back to draft: an unapproved list is a
+    // proposal, not a price (wave-1 ruling on «in force»; A-4's activate is the approval).
+    await ownerPool().query(`UPDATE price_list SET status = 'draft' WHERE id = $1`, [
+      subject.lookups.priceListId,
+    ])
+
+    const resolved = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({ hold_reason: 'no_rate' })
   })
 
   it('step 5 — no rate holds the line, never a zero', async () => {

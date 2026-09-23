@@ -112,7 +112,11 @@ export async function seedDocumentsWorld(
   options: SeedDocumentsWorldOptions = {},
 ): Promise<DocumentsWorld> {
   const org = await seedOrgFixture()
-  const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+  const lookups = await seedLookupsFixture({
+    commercialContractId: org.commercialContractId,
+    // A draft list never prices (the wave-1 ruling on «in force»): the priced world's list is active.
+    priceListStatus: 'active',
+  })
 
   if (options.correctionPolicy !== undefined) {
     await ownerPool().query(
