@@ -11,16 +11,19 @@ import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import { insertIdentifier } from '../identifier.repository.js'
 import { readPersonRowOrThrow } from '../person.repository.js'
+import type { Tx } from '../../../platform/db/tx.js'
 import type { UnresolvedBadgeService } from './index.js'
 import { auditAs } from './onboarding.audit.js'
 import { requireReason, wrongState } from './onboarding.errors.js'
 import {
+  listCoveredOpenSightingRows,
   listSightingRows,
   lockSightingRow,
   mapSighting,
   readSightingRowOrThrow,
   resolveSighting,
 } from './unresolved-badge.repository.js'
+import type { IdentifierCoverage } from './unresolved-badge.repository.js'
 
 /**
  * `UnresolvedBadgeService` — E-4's unresolved badges (P1-T10a, spec §1.3 and §4).
@@ -72,6 +75,33 @@ function assertOpen(id: string, status: string, action: string): void {
   })
 }
 
+/**
+ * Closes every still-open sighting fully covered by a newly-created resolver identifier.
+ * The caller is already inside the identifier transaction, so the sighting update and
+ * its audit are committed or rolled back with the identifier itself. `excludeSightingId`
+ * is used by E-4's map action: that endpoint owns its current row's one human-action
+ * audit, while this shared pass closes any other covered rows.
+ */
+export async function closeCoveredOpenBadgeSightings(
+  tx: Tx,
+  identifier: IdentifierCoverage,
+  by: string,
+  excludeSightingId?: string,
+): Promise<void> {
+  const rows = await listCoveredOpenSightingRows(tx, identifier, excludeSightingId)
+  for (const row of rows) {
+    await resolveSighting(tx, row.id, { status: 'mapped', personId: identifier.person_id, by })
+    const after = mapSighting(await readSightingRowOrThrow(tx, row.id))
+    await auditAs(tx, by, {
+      entityType: 'unresolved_badge_sighting',
+      entityId: row.id,
+      action: 'update',
+      before: mapSighting(row),
+      after: { ...after, identifier_id: identifier.id },
+    })
+  }
+}
+
 export class PgUnresolvedBadgeService implements UnresolvedBadgeService {
   async list(query: UnresolvedBadgeListQuery): Promise<{
     rows: UnresolvedBadgeSighting[]
@@ -121,6 +151,22 @@ export class PgUnresolvedBadgeService implements UnresolvedBadgeService {
         source: MAPPED_IDENTIFIER_SOURCE,
         createdBy: by,
       })
+
+      await closeCoveredOpenBadgeSightings(
+        tx,
+        {
+          id: identifierId,
+          person_id: input.person_id,
+          kind: MAPPED_IDENTIFIER_KIND,
+          value: row.raw_badge,
+          scope_device_serial: row.device_serial,
+          scope_site_id: null,
+          valid_from: input.valid_from,
+          valid_to: null,
+        },
+        by,
+        id,
+      )
 
       await resolveSighting(tx, id, { status: 'mapped', personId: input.person_id, by })
       const after = mapSighting(await readSightingRowOrThrow(tx, id))

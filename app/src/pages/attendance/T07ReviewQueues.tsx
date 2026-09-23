@@ -1,8 +1,9 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import {
   ListChecks, ShieldAlert, Clock3, CheckCircle2, PauseCircle, ArrowUpRight,
-  ChevronRight, Scale, Users, AlertTriangle,
+  ChevronRight, Scale, Users, AlertTriangle, Link2,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import {
   Hours,
   QUEUE_KINDS,
@@ -227,7 +228,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function assignItem(item: ReviewQueueItemDetail, assignee: string) {
     assignMutation.mutate(
       { id: item.id, body: { assignee } },
-      { onSuccess: (result) => notify(`تم تعيين البند إلى ${result.item.assigned_to_name_ar ?? assignee}`) },
+      { onSuccess: (result) => notify(`تم إسناد البند إلى ${result.item.assigned_to_name_ar ?? assignee}`) },
     )
   }
 
@@ -571,6 +572,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
                   {/* P4-T11 — the classification kinds render their own payloads above;
                       a kind without a renderer keeps the generic priced-candidates card. */}
+                  {/* PD-504 — an unknown badge is settled on E-4, not here: the mapping makes the
+                      identifier, a rerun of the batch attributes the punches and closes this item. */}
+                  {detail.kind === 'unknown_badge' && (
+                    <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="كيف يُحل هذا البند">
+                      اربط البطاقة بالموظف من شاشة{' '}
+                      <Link to="/employee/id-mapping" className="font-bold underline">ربط معرّفات البصمة</Link>
+                      {' '}(«بطاقات غير محلولة»)، ثم أعد تشغيل الدفعة من{' '}
+                      <Link to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>
+                      . يُغلق البند تلقائياً حين تُنسب كل بصماته.
+                    </Callout>
+                  )}
+
                   {!PayloadRenderer && detail.candidates && (
                     <Card title="اختيار الاحتساب المُسعّر" icon={<Scale className="w-3.5 h-3.5" />} refId="BR-5 / BR-5a">
                       <div className="grid grid-cols-1 gap-2">
@@ -605,7 +618,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Card title="الإجراءات" icon={<Users className="w-3.5 h-3.5" />}>
                     <div className="flex flex-wrap items-end gap-2">
                       <Field
-                        label="تعيين لمستخدم"
+                        label="المكلَّف بالمراجعة"
                         className="w-44"
                         hint={usersQuery.isPending ? 'جارٍ تحميل دليل المستخدمين…' : usersQuery.isError ? 'تعذّر تحميل دليل المستخدمين' : undefined}
                       >

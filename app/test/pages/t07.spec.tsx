@@ -48,7 +48,7 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * the row from the list, a defer changes `status` and nothing else (PD-155). The
  * catalogue reads the wired screen makes (`GET /api/users`, `GET /api/sites`, `GET
  * /api/reason-codes?domain=`) are served from the same stub, PD-286's pattern, and the
- * lookups that depend on them are awaited (the enabled «تعيين لمستخدم» select, the
+ * lookups that depend on them are awaited (the enabled «المكلَّف بالمراجعة» select, the
  * enabled «تأكيد التأجيل» button — PD-291). Every `describe`/`it` title and every
  * assertion's TEXT is exactly what the pre-wiring file carried; only the plumbing
  * around them became async.
@@ -650,12 +650,12 @@ describe('an overdue item is marked "متأخر" and names its kind\'s escalatio
 })
 
 describe('assign reflects the chosen name back into the item\'s own row (gate.md §3 item 7)', () => {
-  it('changing the "تعيين لمستخدم" select updates that row, not another one', async () => {
+  it('changing the "المكلَّف بالمراجعة" select updates that row, not another one', async () => {
     mount()
     await awaitList()
     fireEvent.click(rowAt(OVERDUE_IDX))
 
-    const select = await selectNear('تعيين لمستخدم')
+    const select = await selectNear('المكلَّف بالمراجعة')
     const current = select.value
     // Option VALUES are user ids now (the wired select posts `assign {assignee}`) —
     // and the row's «المكلَّف» cell renders the assigned user's display NAME, so

@@ -449,6 +449,7 @@ afterEach(() => {
 })
 
 const IDENTIFIERS = (personId: string) => new RegExp(`^/api/persons/${personId}/identifiers`)
+const PERSON_DETAIL = (personId: string) => new RegExp(`^/api/persons/${personId}$`)
 const UNRESOLVED = /^\/api\/identity\/unresolved-badges(\?|$)/
 const PERSON_SEARCH = /^\/api\/persons(\?|$)/
 
@@ -459,7 +460,7 @@ const PERSON_SEARCH = /^\/api\/persons(\?|$)/
 function serveSeededState() {
   serve('GET', /^\/api\/sites(\?|$)/, { body: listOf(SITES) })
   serve('GET', PERSON_SEARCH, { body: listOf([personRow(HUSSAM)]) })
-  serve('GET', new RegExp(`^/api/persons/${HUSSAM.id}$`), {
+  serve('GET', PERSON_DETAIL(HUSSAM.id), {
     body: {
       id: HUSSAM.id,
       legal_entity_id: 'TAJWAL',
@@ -484,12 +485,8 @@ function serveSeededState() {
   })
   serve('GET', IDENTIFIERS(HUSSAM.id), { body: chainsList() })
   serve('GET', UNRESOLVED, { body: listOf(OPEN_QUEUE) })
-  // `POST /persons/{id}/identifiers` — adding a chain by hand. Served so the route
-  // exists for whoever adds the control; no case below exercises it, because on THIS
-  // screen the same row is created by the map action, server-side, with the sighting's
-  // own device scope (`PgUnresolvedBadgeService.map` → `insertIdentifier`). Recorded
-  // rather than smuggled in: if the wiring lane adds a manual «إضافة معرّف» form, its
-  // 409 on a live duplicate in the same scope needs a case of its own.
+  // `POST /persons/{id}/identifiers` — the pre-import mapping action. The manual cases
+  // below override this response to inspect the exact body and the refusal state.
   serve('POST', IDENTIFIERS(HUSSAM.id), { body: CHAIN_BADGE_ATTARAT })
 }
 
@@ -708,6 +705,12 @@ function openAction(badge: string, name: RegExp, hint: string): HTMLElement {
   return dialog()
 }
 
+function openManualMapping(): HTMLElement {
+  const button = screen.getByRole('button', { name: 'ربط بطاقة بموظف' })
+  fireEvent.click(button)
+  return dialog()
+}
+
 // ── the four parallel chains (case A1, as a screen) ─────────────────────────
 
 describe("one man's identifier chains come from GET /api/persons/{id}/identifiers", () => {
@@ -721,6 +724,16 @@ describe("one man's identifier chains come from GET /api/persons/{id}/identifier
     // instead has already loaded what it is not allowed to show.
     const [request] = callsTo('GET', IDENTIFIERS(HUSSAM.id))
     expect(request?.url).toBe(`/api/persons/${HUSSAM.id}/identifiers?page=1&limit=500`)
+  })
+
+  it('does not read the person file when opened by route id without a dialog', async () => {
+    serveSeededState()
+    mount(`?person=${HUSSAM.id}`)
+
+    await waitFor(() =>
+      expect(callsTo('GET', IDENTIFIERS(HUSSAM.id)).length).toBeGreaterThan(0),
+    )
+    expect(callsTo('GET', PERSON_DETAIL(HUSSAM.id)).length).toBe(0)
   })
 
   it('shows one row per chain per period — four kinds, and TB121 twice', async () => {
@@ -795,6 +808,19 @@ describe("one man's identifier chains come from GET /api/persons/{id}/identifier
     // entered; «مستمر» is the answer to «until when does this badge resolve to him».
     const live = chainRow('TB121', ATTARAT_DEVICE)
     expect(within(live).getByText('مستمر')).toBeTruthy()
+  })
+
+  it('reads existing mappings as employee → value → type → scope → validity', async () => {
+    serveSeededState()
+    await showChainsOf()
+
+    const row = await waitFor(() => chainRow('TB121', ATTARAT_DEVICE))
+    expect(row.textContent).toContain(HUSSAM.name_ar)
+    expect(row.textContent).toContain(HUSSAM.master_job_number)
+    expect(row.textContent).toContain('بطاقة دخول تابعة للعميل')
+    expect(row.textContent).toContain(ATTARAT_DEVICE)
+    expect(row.textContent).toContain('01/05/2026')
+    expect(row.textContent).toContain('مستمر')
   })
 
   it('renders every identifier value as the exact Latin string the server sent', async () => {
@@ -872,6 +898,31 @@ describe("one man's identifier chains come from GET /api/persons/{id}/identifier
       rowsIn(chainsCard()).length,
       'the badge map is still rendering the whole seeded population',
     ).toBeLessThan(12)
+  })
+
+  it('finds a man by NAME from the toolbar, and makes the human choose between namesakes', async () => {
+    // Case A5 again: a name finds people but is not a key (INV-8). Two «سامي العموش»
+    // come back; neither is picked for the operator, each is offered with its job
+    // number, and the chains asked for are the chosen man's — by id.
+    serveSeededState()
+    serve('GET', PERSON_SEARCH, { body: listOf([personRow(SAMI_A), personRow(SAMI_B)]) })
+    serve('GET', IDENTIFIERS(SAMI_B.id), { body: chainsList([]) })
+    mount()
+
+    const box = screen.getByLabelText('بحث برقم وظيفي أو اسم')
+    fireEvent.change(box, { target: { value: 'سامي' } })
+    fireEvent.keyDown(box, { key: 'Enter', code: 'Enter' })
+
+    const choice = await waitFor(() => screen.getByLabelText('اختيار الموظف من نتائج البحث'))
+    expect(paramsOf(callsTo('GET', PERSON_SEARCH).at(-1)?.url ?? '').get('q')).toBe('سامي')
+    expect(within(choice).getByText(`${SAMI_A.name_ar} — ${SAMI_A.master_job_number}`)).toBeTruthy()
+    expect(within(choice).getByText(`${SAMI_B.name_ar} — ${SAMI_B.master_job_number}`)).toBeTruthy()
+    expect(callsTo('GET', IDENTIFIERS(SAMI_A.id))).toHaveLength(0)
+    expect(callsTo('GET', IDENTIFIERS(SAMI_B.id))).toHaveLength(0)
+
+    fireEvent.change(choice, { target: { value: SAMI_B.id } })
+    await waitFor(() => expect(callsTo('GET', IDENTIFIERS(SAMI_B.id)).length).toBeGreaterThan(0))
+    expect(callsTo('GET', IDENTIFIERS(SAMI_A.id))).toHaveLength(0)
   })
 })
 
@@ -1200,6 +1251,9 @@ describe('mapping an unresolved badge to a person', () => {
     // date that was chosen, and it says so on the row.
     expect(chain.textContent).toContain('03/09/2026')
     expect(within(chain).getByText('مستمر')).toBeTruthy()
+    // PD-504: the mapping moves no punch — the operator is sent to T-5 to rerun the batch.
+    expect(screen.getByText('رُبطت البطاقة 7741')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'وحدة استيراد البصمة' }).getAttribute('href')).toBe('/attendance/import')
   })
 
   it('keeps the badge in the queue and shows the API\'s message when the map is refused', async () => {
@@ -1232,6 +1286,116 @@ describe('mapping an unresolved badge to a person', () => {
     // The evidence survives the refusal. A sighting that vanishes optimistically is 41
     // punches nobody will ever look at again.
     expect(queueRow('7741')).toBeTruthy()
+    expect(screen.queryByText('رُبطت البطاقة 7741'), 'a refused map sends nobody to rerun anything').toBeNull()
+  })
+})
+
+// ── pre-import mapping (Part B) ────────────────────────────────────────────
+
+describe('adding a mapping before an import', () => {
+  it('posts the selected employee, badge kind, device scope and validity to the existing identifier route', async () => {
+    serveSeededState()
+    serve('POST', IDENTIFIERS(HUSSAM.id), () => ({
+      body: {
+        ...CHAIN_BADGE_ATTARAT,
+        value: 'PRE-IMPORT-7741',
+        valid_from: '2026-09-23',
+      },
+    }))
+    await showChainsOf()
+
+    const modal = openManualMapping()
+    const value = within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة')
+    fireEvent.change(value, { target: { value: 'PRE-IMPORT-7741' } })
+    fireEvent.change(within(modal).getByLabelText('جهاز البطاقة'), { target: { value: ATTARAT_DEVICE } })
+    fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-23' } })
+
+    const kind = within(modal).getByLabelText('نوع المعرّف') as HTMLSelectElement
+    const labels = Array.from(kind.options).map((option) => option.textContent ?? '')
+    expect(labels).toEqual(['بطاقة دخول على جهاز محدد', 'معرّف ساعة البصمة على مستوى موقع'])
+    expect(labels.join(' ')).not.toMatch(/الرقم الوظيفي الموحد|internal_reference/)
+
+    fireEvent.click(within(modal).getByRole('button', { name: 'حفظ الربط' }))
+    const [posted] = await waitFor(() => {
+      const requests = callsTo('POST', IDENTIFIERS(HUSSAM.id))
+      if (requests.length === 0) throw new Error('the pre-import mapping sent no POST')
+      return requests
+    })
+    expect(posted?.url).toBe(`/api/persons/${HUSSAM.id}/identifiers`)
+    expect(headerOf(posted?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+    expect(bodyOf(posted?.init ?? {})).toEqual({
+      kind: 'client_badge',
+      value: 'PRE-IMPORT-7741',
+      scope_device_serial: ATTARAT_DEVICE,
+      scope_site_id: null,
+      valid_from: '2026-09-23',
+      valid_to: null,
+      source: 'e4_manual_mapping',
+    })
+  })
+
+  it('shows success guidance, refreshes the queue, and switches the chain view to the chosen employee', async () => {
+    const mapping: ApiIdentifier = {
+      ...CHAIN_BADGE_ATTARAT,
+      id: '01IDENTPREIMPORTSAMI000001',
+      person_id: SAMI_B.id,
+      value: 'PRE-IMPORT-SAMI',
+    }
+    serveSeededState()
+    serve('GET', PERSON_SEARCH, { body: listOf([personRow(SAMI_B)]) })
+    serve('GET', IDENTIFIERS(SAMI_B.id), { body: chainsList([mapping]) })
+    serve('POST', IDENTIFIERS(SAMI_B.id), { body: mapping })
+    mount()
+
+    const modal = openManualMapping()
+    const employeeSearch = within(modal).getByLabelText('بحث موظف بالاسم أو الرقم الوظيفي')
+    fireEvent.change(employeeSearch, { target: { value: SAMI_B.master_job_number } })
+    fireEvent.keyDown(employeeSearch, { key: 'Enter', code: 'Enter' })
+    await waitFor(() => within(dialog()).getByText(SAMI_B.master_job_number))
+    chooseCandidate(SAMI_B)
+    fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: mapping.value } })
+    fireEvent.change(within(modal).getByLabelText('جهاز البطاقة'), { target: { value: ATTARAT_DEVICE } })
+    fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-23' } })
+
+    const before = calls.length
+    fireEvent.click(within(modal).getByRole('button', { name: 'حفظ الربط' }))
+
+    await waitFor(() =>
+      expect(screen.getByText(`رُبط المعرّف ${mapping.value} بالموظف ${SAMI_B.name_ar}`)).toBeTruthy(),
+    )
+    expect(screen.getByText(/أي استيراد لاحق على الجهاز ATR-DEV-01 سيُحل مباشرة لهذا الموظف/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'وحدة استيراد البصمة' }).getAttribute('href')).toBe('/attendance/import')
+    await waitFor(() =>
+      expect(callsTo('GET', IDENTIFIERS(SAMI_B.id)).length).toBeGreaterThan(0),
+    )
+    await waitFor(() => expect(chainRow(mapping.value, ATTARAT_DEVICE).textContent).toContain(SAMI_B.name_ar))
+    await waitFor(() =>
+      expect(callsTo('GET', UNRESOLVED, before).length).toBeGreaterThan(0),
+    )
+  })
+
+  it('shows a server conflict in the open dialog and never offers the job-number kind', async () => {
+    serveSeededState()
+    serve('POST', IDENTIFIERS(HUSSAM.id), {
+      status: 409,
+      body: {
+        code: 'IdentifierConflict',
+        message_ar: 'البطاقة مرتبطة بموظف آخر ضمن نفس الجهاز والفترة.',
+        message_en: 'the badge is already assigned',
+        details: { reason: 'overlapping_owner' },
+      },
+    })
+    await showChainsOf()
+
+    const modal = openManualMapping()
+    fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: 'DUP-7741' } })
+    fireEvent.change(within(modal).getByLabelText('جهاز البطاقة'), { target: { value: ATTARAT_DEVICE } })
+    fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-23' } })
+    fireEvent.click(within(modal).getByRole('button', { name: 'حفظ الربط' }))
+
+    await waitFor(() => expect(screen.getAllByText('البطاقة مرتبطة بموظف آخر ضمن نفس الجهاز والفترة.').length).toBeGreaterThan(0))
+    expect(dialog()).toBeTruthy()
+    expect(within(dialog()).getByDisplayValue('DUP-7741')).toBeTruthy()
   })
 })
 
@@ -1404,5 +1568,35 @@ describe('correcting a chain', () => {
       CHAIN_BADGE_ATTARAT.valid_from,
     )
     expect(body['valid_to']).toBe('2026-09-30')
+  })
+
+  const openValidityOf = async () => {
+    const row = await waitFor(() => chainRow('TB121', ATTARAT_DEVICE))
+    fireEvent.click(actionOn(row, /تعديل|الصلاحية/, 'the chain row offers no validity action'))
+    return dialog()
+  }
+
+  it('names whose chain is being corrected, from the search that found him', async () => {
+    serveSeededState()
+    await showChainsOf()
+    const before = calls.length
+
+    const modal = await openValidityOf()
+    const owner = within(modal).getByText('الموظف').parentElement!
+    expect(owner.textContent).toContain(HUSSAM.name_ar)
+    expect(owner.textContent).toContain(HUSSAM.master_job_number)
+    // The search row already carried the name — no audited GET /persons/{id} for it.
+    expect(callsTo('GET', new RegExp(`^/api/persons/${HUSSAM.id}$`), before)).toHaveLength(0)
+  })
+
+  it('reads the name once when the man was opened from the route', async () => {
+    serveSeededState()
+    mount(`?person=${HUSSAM.id}`)
+    const modal = await openValidityOf()
+
+    await waitFor(() =>
+      expect(within(modal).getByText('الموظف').parentElement!.textContent).toContain(HUSSAM.name_ar),
+    )
+    expect(callsTo('GET', new RegExp(`^/api/persons/${HUSSAM.id}$`))).toHaveLength(1)
   })
 })

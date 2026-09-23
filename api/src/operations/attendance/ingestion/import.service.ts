@@ -27,6 +27,7 @@ import type {
 } from '@tajwal/contracts'
 import type { IngestContext, PairingRule, PunchSourceRunner, Resolution } from '../index.js'
 import { raiseQueueItems, type QueueItemSla, type QueueItemWrite } from '../index.js'
+import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import type { ObjectStore, UploadedFile } from '../../../kernel/identity/onboarding/index.js'
 import { createLocalVolumeObjectStore } from '../../../platform/object-store/index.js'
@@ -681,6 +682,162 @@ function queueItemForVerdict(
   return null
 }
 
+/** The month an `unknown_badge` ticket's subject names — `queueItemForVerdict`'s
+ *  `on.slice(0, 7)` in SQL, with the fallback `assembleQuarantined`'s own join uses. */
+const PUNCH_PERIOD_SQL =
+  `to_char(coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date), 'YYYY-MM')`
+
+/**
+ * E-4's evidence (Q-18, PD-504). One `unresolved_badge_sighting` per `(raw_badge,
+ * device_serial)` — 0104's UNIQUE — so a badge's second batch, or a rerun, updates the row it
+ * already has and never adds one. Only an OPEN sighting moves: a mapped, foreign or dismissed
+ * one is a human decision this pass does not undo (the T-7 ticket is what still surfaces a
+ * later unknown punch on it). Dates and count are read from EVERY live `unknown_badge`
+ * quarantine on the pair, never incremented — a rerun over the same punches changes nothing —
+ * and `LEAST`/`GREATEST` keep whatever the row already knew. `site_id` is the device's: E-4's
+ * mapping is scoped to the device, so the device's site is the sighting's.
+ */
+async function upsertUnknownBadgeSightings(tx: Tx, batchId: string, legalEntityId: string): Promise<void> {
+  const { rows } = await tx.query<{
+    raw_badge: string
+    device_serial: string
+    site_id: string | null
+    first_seen_at: Date
+    last_seen_at: Date
+    punch_count: number
+  }>(
+    `SELECT pe.raw_badge, pe.device_serial, d.site_id,
+            min(pe.punched_at) AS first_seen_at, max(pe.punched_at) AS last_seen_at,
+            count(*)::int AS punch_count
+       FROM punch_event pe
+       LEFT JOIN device d ON d.serial = pe.device_serial
+      WHERE pe.legal_entity_id = $2
+        AND pe.resolution_status = 'quarantined' AND pe.resolution_reason = 'unknown_badge'
+        AND (pe.raw_badge, pe.device_serial) IN (
+              SELECT raw_badge, device_serial FROM punch_event
+               WHERE import_batch_id = $1
+                 AND resolution_status = 'quarantined' AND resolution_reason = 'unknown_badge')
+      GROUP BY pe.raw_badge, pe.device_serial, d.site_id`,
+    [batchId, legalEntityId],
+  )
+  if (rows.length === 0) return
+  await tx.query(
+    `INSERT INTO unresolved_badge_sighting AS u
+            (id, raw_badge, device_serial, site_id, first_seen_at, last_seen_at, punch_count)
+     SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[],
+                          $5::timestamptz[], $6::timestamptz[], $7::int[])
+     ON CONFLICT (raw_badge, device_serial) DO UPDATE
+        SET site_id = coalesce(u.site_id, EXCLUDED.site_id),
+            first_seen_at = LEAST(u.first_seen_at, EXCLUDED.first_seen_at),
+            last_seen_at = GREATEST(u.last_seen_at, EXCLUDED.last_seen_at),
+            punch_count = GREATEST(u.punch_count, EXCLUDED.punch_count)
+      WHERE u.status = 'open'`,
+    [
+      rows.map(() => ulid()),
+      rows.map((row) => row.raw_badge),
+      rows.map((row) => row.device_serial),
+      rows.map((row) => row.site_id),
+      rows.map((row) => row.first_seen_at),
+      rows.map((row) => row.last_seen_at),
+      rows.map((row) => row.punch_count),
+    ],
+  )
+}
+
+/**
+ * INV-18's other half (PD-504): an open `unknown_badge` ticket is closed once NO punch of its
+ * subject — `(raw_badge, device_serial, period)`, in any batch — is still quarantined as
+ * `unknown_badge`, AND an identifier now claims one of them. The resolution is
+ * `mapped_identifier` naming that `person_identifier` (RESOLUTION_REF_FIELD), resolved by whoever
+ * ran the pass and audited the way a T-7 action is. A subject with even one punch still
+ * quarantined — a mapping whose `valid_from` does not reach it — keeps its ticket.
+ */
+async function closeResolvedUnknownBadgeItems(
+  tx: Tx,
+  batchId: string,
+  legalEntityId: string,
+  writeCtx: WriteContext,
+): Promise<void> {
+  const { rows } = await tx.query<{ id: string; before: Record<string, unknown>; identifier_id: string }>(
+    `SELECT q.id, to_jsonb(q) AS before, claim.identifier_id
+       FROM review_queue_item q
+       CROSS JOIN LATERAL (
+         SELECT pi.id AS identifier_id
+           FROM punch_event pe
+           JOIN device d ON d.serial = pe.device_serial
+           JOIN person_identifier pi
+             ON pi.kind IN ('client_badge', 'biotime_id')
+            AND pi.person_id = pe.person_id
+            AND pi.value = pe.raw_badge
+            AND (pi.scope_device_serial = pe.device_serial OR pi.scope_site_id = d.site_id)
+            AND pi.valid_from <= coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date)
+            AND (
+              pi.valid_to IS NULL
+              OR coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date) < pi.valid_to
+            )
+          WHERE pe.legal_entity_id = q.legal_entity_id
+            AND pe.raw_badge = q.subject_ref ->> 'raw_badge'
+            AND pe.device_serial = q.subject_ref ->> 'device_serial'
+            AND ${PUNCH_PERIOD_SQL} = q.subject_ref ->> 'period'
+            AND pe.resolution_status = 'resolved'
+          ORDER BY pe.punched_at DESC, pi.valid_from DESC
+          LIMIT 1
+       ) claim
+      WHERE q.legal_entity_id = $2
+        AND q.kind = 'unknown_badge'
+        AND q.status <> 'resolved'
+        AND (q.subject_ref ->> 'raw_badge', q.subject_ref ->> 'device_serial') IN (
+              SELECT raw_badge, device_serial FROM punch_event WHERE import_batch_id = $1)
+        AND NOT EXISTS (
+              SELECT 1 FROM punch_event pe
+               WHERE pe.legal_entity_id = q.legal_entity_id
+                 AND pe.raw_badge = q.subject_ref ->> 'raw_badge'
+                 AND pe.device_serial = q.subject_ref ->> 'device_serial'
+                 AND ${PUNCH_PERIOD_SQL} = q.subject_ref ->> 'period'
+                 AND pe.resolution_status = 'quarantined'
+                 AND pe.resolution_reason = 'unknown_badge')
+      FOR UPDATE OF q`,
+    [batchId, legalEntityId],
+  )
+  if (rows.length === 0) return
+  const { rows: closed } = await tx.query<{ id: string; after: Record<string, unknown> }>(
+    `UPDATE review_queue_item q
+        SET status = 'resolved',
+            resolution_kind = 'mapped_identifier',
+            resolution_ref = jsonb_build_object('person_identifier_id', c.identifier_id),
+            resolution_note = $3,
+            resolved_by = $4,
+            resolved_at = now()
+       FROM unnest($1::text[], $2::text[]) AS c(id, identifier_id)
+      WHERE q.id = c.id
+      RETURNING q.id, to_jsonb(q) AS after`,
+    [
+      rows.map((row) => row.id),
+      rows.map((row) => row.identifier_id),
+      'رُبطت البطاقة بموظف ونُسبت بصماتها عند إعادة معالجة الدفعة',
+      writeCtx.actorId,
+    ],
+  )
+  const beforeById = new Map(rows.map((row) => [row.id, row.before]))
+  await createAuditWriter().writeMany(
+    closed.map((row) => ({
+      actorId: writeCtx.actorId,
+      actorRole: writeCtx.actorRole,
+      realm: writeCtx.realm,
+      entityType: 'review_queue_item',
+      entityId: row.id,
+      action: 'update' as const,
+      before: beforeById.get(row.id) ?? null,
+      after: row.after,
+      reason: writeCtx.reason ?? null,
+      reasonCodeId: null,
+      ip: writeCtx.ip ?? null,
+      station: writeCtx.station ?? null,
+      requestId: writeCtx.requestId,
+    })),
+  )
+}
+
 /**
  * §2.4/BR-5 — the resolution pass PD-176 wires: one `ResolutionService.resolve()` call per
  * punch the batch holds, AFTER `clean()` and BEFORE `pair()` (PD-284, correcting this file's
@@ -758,8 +915,15 @@ function queueItemForVerdict(
  * re-resolution updates the set rather than counting a second time; `import_batch` has no
  * `foreign_candidates` column (checked 0300 and 0307 — neither adds one), so that count is not
  * persisted, per this delta's own instruction.
+ * `unknown_badge` evidence also lands in E-4's `unresolved_badge_sighting`, and a ticket whose
+ * punches all resolved is closed — both in the final transaction below (PD-504).
  */
-async function resolveBatch(batchId: string, legalEntityId: string, siteId: string | null): Promise<void> {
+async function resolveBatch(
+  batchId: string,
+  legalEntityId: string,
+  siteId: string | null,
+  writeCtx: WriteContext,
+): Promise<void> {
   const [streams, params, events] = await Promise.all([
     // ALL punches, not kept-only: stages 2/3 below resolve the `discarded_noise` ones too
     // (P3-T25). Stage 1's machine still runs over a kept-only in-memory filter, exactly the
@@ -935,6 +1099,8 @@ async function resolveBatch(batchId: string, legalEntityId: string, siteId: stri
 
   await inTransaction(async (tx) => {
     if (items.length > 0) await raiseQueueItems(tx, items, slaFor)
+    await upsertUnknownBadgeSightings(tx, batchId, legalEntityId)
+    await closeResolvedUnknownBadgeItems(tx, batchId, legalEntityId, writeCtx)
     await tx.query('UPDATE import_batch SET quarantined_count = $2 WHERE id = $1', [batchId, quarantinedCount])
 
     // PD-284's consequence, found by the second review: `CleaningEngine.clean()` computes
@@ -1545,7 +1711,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     // re-upload, never a silently short one).
     try {
       await createCleaningEngine().clean(ingested.batch.id)
-      await resolveBatch(ingested.batch.id, ingested.batch.legal_entity_id, ingested.batch.site_id)
+      await resolveBatch(ingested.batch.id, ingested.batch.legal_entity_id, ingested.batch.site_id, writeCtx)
       await createPairingService().pair(ingested.batch.id, PIPELINE_PAIRING_RULE)
       // Stations C and D, over every pair this run created that names a person.
       await attributeAndPay(ingested.batch.id, ingested.batch.legal_entity_id)
@@ -1974,15 +2140,16 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
    * pass, even over a fixture-seeded batch with no `cleaning_action` history); (g) the
    * finaliser clears a stale failure text (review A finding 3:
    * `import_batch_failed_has_reason` is one-directional) or the `'failed'`-with-error catch,
-   * `upload()`'s own vocabulary. `_writeCtx` carries no write this sequence makes:
-   * `clean()`/`resolveBatch()`/`pair()`/`attributeAndPay()` write no actor column of their
-   * own (matching `upload()`'s identical calls), and `import_batch.imported_by` names the
-   * ORIGINAL import, never the rerun.
+   * `upload()`'s own vocabulary. `writeCtx` is the actor of one write only: the
+   * `unknown_badge` tickets `resolveBatch()` closes once their punches resolve (PD-504).
+   * `clean()`/`pair()`/`attributeAndPay()` write no actor column of their own (matching
+   * `upload()`'s identical calls), and `import_batch.imported_by` names the ORIGINAL import,
+   * never the rerun.
    */
   async function rerun(
     id: string,
     input: RerunImportInput,
-    _writeCtx: WriteContext,
+    writeCtx: WriteContext,
     scope: ScopeContext,
   ): Promise<ImportRerunResult> {
     const pool = appPool()
@@ -2190,7 +2357,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
 
       await createCleaningEngine().clean(id, nextRunNo)
       // Step 3: resolution over the kept stream, PD-284's order.
-      await resolveBatch(id, batch.legal_entity_id, batch.site_id)
+      await resolveBatch(id, batch.legal_entity_id, batch.site_id, writeCtx)
       // Step 4: idempotent by PD-168 — a second call reconciles onto the same rows.
       await createPairingService().pair(id, PIPELINE_PAIRING_RULE)
       // Step 5: attribution and payable, `upload()`'s own loop.

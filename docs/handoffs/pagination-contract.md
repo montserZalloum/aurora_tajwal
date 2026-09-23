@@ -1,7 +1,8 @@
 # Pagination — the system-wide contract (20 Sep 2026)
 
 Status: DECIDED by the orchestrator after the read-only exploration lane's inventory
-(121 list endpoints, 85 list screens). Every implementation lane codes to this document.
+(121 list endpoints, 85 list screens — 122 endpoints as of 22 Sep, when
+`GET /devices/badges` landed). Every implementation lane codes to this document.
 Where this document and an existing file disagree, this document wins; where this
 document is silent, CONVENTIONS §4 (INV-9) wins.
 
@@ -154,6 +155,7 @@ child and surfaces `truncated` if any child overflows.
 | `GET /users/external` | `active_count`, `suspended_count`, `invited_count`, `due_soon_count` |
 | `GET /review-queue` | existing totals; `blocks_close` becomes a server filter |
 | `GET /devices/health` | existing + `breaching_count`, `by_site: { [site_id]: { total, breaching } }` |
+| `GET /devices/badges` — LANDED 22 Sep | `live`, `ended`, `by_device_serial: { [serial]: count }`. The register's own pattern, already built rather than owed: A15's «عدد البطاقات» column and «بطاقات مسجّلة» KPI read these instead of counting `packages/seed-data` rows. `by_device_serial` spans the `site`-narrowed estate and is NEVER narrowed by the `device` filter (INV-9) — that is what lets one call fill a per-row column the page never fetched the rows for. |
 | `GET /persons/:id/contracts` | `active_count` |
 | `GET /persons/:id/identifiers` | `live_count` |
 | `GET /persons/:id/financial-account` (installments) | `posted_count` |

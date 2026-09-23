@@ -1,6 +1,6 @@
 # Progress Log
 
-Read this first in every new session. It says what is done, what is not, and exactly where to continue. **The latest session block is at the bottom (Session 3, 2026-09-21 — Phase 3 done; resume with its «Recommended next phase»).** Earlier blocks are history; where they conflict, the later block wins.
+Read this first in every new session. It says what is done, what is not, and exactly where to continue. **The latest session block is at the bottom (Session 4, 2026-09-22 — Phase 4 done; resume with its «Recommended next phase»).** Earlier blocks are history; where they conflict, the later block wins.
 
 > **Language rule (set by the owner on 2026-09-19): every HTML training page is written in Arabic (`<html lang="ar" dir="rtl">`).** The trainees are Arabic speakers. UI labels are quoted verbatim; Latin codes, identifiers and ISO dates are wrapped in `<code>` or `<bdi class="n">` so they render left-to-right inside Arabic text. The agent-facing Markdown files (this file, INDEX, SYSTEM_MAP, GLOSSARY, OPEN_QUESTIONS, NOTES, CHANGELOG) stay in English.
 
@@ -180,3 +180,79 @@ Q-28…Q-42 in `OPEN_QUESTIONS.md`. Most consequential for operations: the three
 - Special period «رمضان 2027» 2027-02-08 → 2027-03-09 (inclusive last day on the form), site NUR, pattern `NUR-OPS-A`, payroll ratio 0.75, billing per contract.
 - CL-08's declaration for NUR-OPS / 2026-11 (D / N / OFF, «12*2», heads) loaded by the system team (Q-30), re-import confirmed and D mapped to `NUR-OPS-A`; R-10 shows NUR-OPS.
 - Phase 4 resumes here: the first attendance days of October 2026 at NUR — Mahmoud's punches on NUR-DEV-01 (badge 1181), the daily sheet pre-filled from `NUR-OPS-A`, the crew's first day 2026-11-01 without badges (manual sheet), the transition day 2026-11-15.
+
+---
+
+## Session 4 — 2026-09-22 — Phase 4: Attendance capture (+ Phases 1–3 brought back in line)
+
+# Current State
+
+Phases 1–4 are **Documented** (none Verified — no browser walk yet). Latest completed phase: **Phase 4 — «التقاط الحضور: من البصمة والتعبئة المقترحة إلى الكشف اليومي الموقَّع»** (`phases/phase-04/`, index + 10 lessons + NOTES.md). Next: **Phase 5 — review queues, adjustments and overtime authorisation** (brief below).
+
+### Completed in this session
+
+- **Staleness audit** of Phases 1–3 against the product commits since 2026-09-21 19:30 (763c17f E-7 HR queue + super-admin drafting; 9499a6d E-1 paging; e40db95 seventh A-6 list «شركات الصرافة» + E-2 bank/exchange-house pickers with derived SWIFT; 907a96a نوع الدوام decides the pay unit, document title/type/expiry, «عقد متداخل» badge, E-8 refuses شهري/شفتات sheets). Correction lane applied every HTML/NOTES row; the orchestrator updated OPEN_QUESTIONS / GLOSSARY / SYSTEM_MAP / INDEX. Uncommitted A-15/E-4 work in the tree (enrolled-badge panel, live site list, E-4 name search) was deliberately NOT taught — re-audit Phase 2 lesson 05 when it lands.
+- **Phase 3 arithmetic corrected:** Mahmoud's transition day 2026-11-15 is 0 + 12 (cut-over 18:00), not 6 + 6 — that date is the first N12 night of NUR-OPS-A (index 14 of the 28-day cycle anchored 2026-10-04).
+- **Phase 4 researched and written.** Research: four read-only lanes (R1 T-1/T-2/T-3/T-4/T-9; R2 T-5/T-6; R3 T-10/T-11/T-12/A-20; R4 T-13/T-14/alerts/role matrix) — every report spot-checked (5/5 pointers each, list in `phases/phase-04/NOTES.md`). Writers: four lanes + a NOTES lane, then orchestrator review and fixes. Lessons: 01 attendance map · 02 importing punch files (T-5) · 03 punch inspector (T-6) · 04 daily sheet, suggested fill, out-of-roster, signing (T-2) · 05 weekly sheet (T-3) + monthly grid (T-1: legend, totals, F2, Ctrl+D, paste) · 06 employee month (T-4) + signed sheet (T-9) · 07 offline capture + sync (T-10/T-11) · 08 device health (T-12) + travel matrix (A-20) + A-15 health KPIs · 09 T-13/T-14 + alerts raised at capture · 10 checklist and daily routine.
+- Tracking files: OPEN_QUESTIONS (Q-19/Q-21 narrowed, Q-20 widened, Q-26 note, new Q-44…Q-52), GLOSSARY (+27 Phase 4 terms, +5 Phase 2 terms, 5 corrected), SYSTEM_MAP (attendance stage rewritten, «CLEANING & REVIEW» split out, 5 dependency rows), INDEX, README, CHANGELOG; Phase 3 → 4 navigation wired.
+
+### Previously completed
+
+Phase 1 (19 Sep): orientation, login/shell, roles & users, client + commercial contract, sites/departments, titles/grades, reference lists, work packages/price lists, holiday calendar, onboarding checklist. Phase 2 (20 Sep): how a person enters (E-7/E-8 only), field onboarding, employee file, employment contracts, devices & badges, bulk mobilisation, merge, people checklist. Phase 3 (21 Sep): shift types, cycles/patterns/yearly plan, assignments, flip + transition days, المطلوب + holidays, special periods, client declaration + variance, roster checklist. Details: CHANGELOG.md and each phase's NOTES.md.
+
+### Partially covered
+
+- T-7 review queues, T-8 adjustments, A-17 overtime authorisations: Phase 4 only names what lands there (kinds, blocking flags) and hands over. The adjustment modal/F2 fields are described in lessons 04/05, the decision workflow is Phase 5.
+- Classification buckets (أساسي / إض. مفوَّض / إض. غ.مفوَّض / راحة / عطلة) appear on T-1/T-4/T-9 but are explained only as «computed centrally, — until classified»; classification belongs to Phase 7 (payroll) or a dedicated section.
+- Screenshots: placeholders only; no browser walk (Phase 4 = Documented, not Verified).
+
+### Not yet covered
+
+Phases 5–11 in `INDEX.md`: review queues/adjustments/OT authorisation (T-7, T-8, A-17), approval chains & portals (A-14, A-19, C-1, C-2, S-1, N-1), payroll (A-7, P-1…P-13, E-10), close/reopen, shutdown cycles, employee portal/delegations, rules engine (A-9…A-12, A-16). Billing and reporting are not built.
+
+### Recommended next phase
+
+**Phase 5 — Resolving what capture raised: the review queues (T-7), adjustments to existing records (T-8) and overtime authorisations (A-17).** Start from the Phase 4 end state below. Scope: T-7 «إجراءات تحت التحقق» — every queue kind a Phase-4 admin saw arrive (unknown_badge / ambiguous_badge / foreign_candidate / department_string_mismatch from import; unpaired_punch / orphan_out / over_20h_span from pairing; over_16h / over_24h person-day; attribution_ambiguous; geographic_implausibility; sync_conflict and stale_reference_disagreement from the tablet; cross_statement_duplicate; roster_mismatch; unauthorised_overtime), their resolution kinds (`RESOLUTION_KINDS_BY_QUEUE_KIND` in `packages/contracts/src/attendance/enums.ts:373-405`), SLA/due/escalation (queue_sla), which kinds block the month close (only unauthorised_overtime and negative_rest_gap), who may act (`attendance.queue.manage`); T-8 «إدخال التعديلات والتجاوزات» — from → to, adjustment kinds «تصحيح» / «تقدير (BR-16)» / «إصلاح» (and the system-only «سماح»), reason codes RC-01…RC-06 with requires_note/requires_doc, the discretion ceiling from grace_policy, correcting a SIGNED day («طلب استرجاع رسمي» — find out what that is), who may (not مشرف الموقع); A-17 «تفويضات العمل الإضافي» — scope, period, hour cap, document, reason, requester ≠ authoriser, the «غير المفوَّض» list, how an authorisation closes an unauthorised_overtime item. Continue the example: resolve visitor badge 1190 (acknowledge as foreign/visitor — never map), close Mahmoud's 2026-10-21 unpaired entry (the missing exit — T-6 could not), decide the 2026-10-11 extra 2 hours (overtime authorisation vs correction), سارة's adjustment of 2026-10-09 (the late bus, 11 h → 12 h?) with a reason code, and the T-11 conflict path if one arises. Stop before approval chains / client portal (Phase 6). Readers to dispatch: (1) T-7 + `api/src/operations/attendance/queues/**` + queue gates (queue-actions, queue-sla-*, review-queue-reads, queue-uniqueness-per-entity); (2) T-8 + `grid/manual-entry.service.ts` adjustments + t08-falsifiers + grace-vs-discretion + the reason catalogue; (3) A-17 + `authorisation/**` + overtime-routes + authorisation-document-required + classification's unauthorised_overtime item; (4) staleness audit of Phases 1–4 vs commits since 2026-09-22 21:00 (and whether the uncommitted A-15/E-4 work landed).
+
+### Why this comes next
+
+Phase 4 ends with real open items (a quarantined visitor badge, an entry without an exit, extra hours on a short Sunday, an existing record that needs raising) which capture screens deliberately cannot resolve; approval chains (Phase 6) and payroll (Phase 7) consume records only after these are cleared, and unauthorised overtime blocks the month close.
+
+### Do not repeat
+
+- Do not re-read T-1…T-6, T-9…T-14, A-20 or `api/src/operations/attendance/{grid,ingestion,cleaning,offline,devices}` / `api/src/surfaces/sync/` for labels and rules — `phases/phase-04/NOTES.md` holds them with pointers.
+- Do not re-investigate Q-44…Q-51 unless `git log --since="2026-09-22 21:00" -- app/src/pages/attendance app/src/pwa api/src/operations/attendance api/src/surfaces/sync app/src/pages/admin/A20TravelMatrix.tsx` shows changes.
+- Do not re-audit Phases 1–3 beyond a `git log --since="2026-09-22 21:00" -- app/src/pages api/src packages/contracts` check (commit 2024b26 of 22 Sep, payroll close + reason codes, was not guide-relevant).
+- Do not re-derive the lifecycle or built/not-built boundary — `SYSTEM_MAP.md`.
+
+### Important discoveries (attendance rules)
+
+1. Punches enter ONLY by importing a file on T-5 (BioTime export text/xlsx, FILO xls, CSV) — device pull is a stub, no schedule (Q-45). The whole pipeline runs at upload: cleaning (same-direction duplicate ≤ 3 min folded, IN/OUT noise ≤ 5 min set aside, nothing deleted) → badge identification (unknown/ambiguous → quarantined + review item; imports do not feed E-4, Q-18) → pairing (oldest plausible IN within 20 h; > 20 h flagged, never auto-closed) → one record per contract × ENTRY day (the IN punch's Amman day; nights once, with a crescent) → payable hours. Same file twice = «الملف مكرّر», no new batch; unknown device serial = whole batch «فشلت» (English message). Rerun re-processes the batch's stored punches with a reason — the tool after a badge identifier is added.
+2. A record's source: «آلي» device / «يدوي» typed / «مقترح» confirmed suggestion / «مرحّل» (legend only; nothing produces it). Blank ≠ zero; an existing record cannot be blanked.
+3. The suggestion = the roster hours of a WORK day (transition override first); rest days and public holidays suggest nothing; it is pre-loaded into EMPTY cells of T-2/T-10 only (T-3 tooltip, T-1 Ctrl+D) and writes nothing until confirmed; a device record always wins.
+4. Everything is per DEPARTMENT: T-1/T-2/T-3/T-9 and the offline slice select the contract's department, so department-less contracts (the E-8 crew) cannot be captured anywhere (Q-20); they are visible read-only on T-4 and T-13.
+5. Capture (empty cell, accept suggestion, accept out-of-roster, sign) = مدير النظام/مدير المشروع/مدير الموقع/مشرف الموقع/رئيس القسم. Changing an EXISTING record = adjustment (kind + reason + note) = the same minus مشرف الموقع. Import = مدير النظام/مدير المشروع/مدير الموقع. T-6 = those + مشرف الموقع (not رئيس القسم). A-20 = مدير النظام/مدير المشروع. HR/payroll/auditor read. Buttons are not hidden; the server refuses with «ليست لديك صلاحية لهذا الإجراء».
+6. Out-of-roster day: flagged violet, pays nothing until «قبول خارج الروستر»; acceptance is irreversible and never clears the flag.
+7. Signing (T-2 «اعتماد وتوقيع الكشف اليومي» / T-10): open → «موقَّع من المشرف» with the logged-in account (no signer choice, no note on T-2); the day's cells lock; a second signature → «تم توقيع هذا الكشف مسبقًا»; no un-sign; later changes are adjustments. Open review items do not block signing (Q-49). Nothing writes «موقَّع من العميل» / «مقفل» (Q-48); T-9 prints «القالب الافتراضي» with both blocks, the client block always «بانتظار التوقيع»; the client signs paper. T-3 has no signing.
+8. Offline: prepare the reference slice on T-11 while online (fresh 7 days, warning from day 5; stale ⇒ greyed suggestion, empty field, record «يدوي», re-check on sync); T-10 signs locally into the outbox; ONLY «مزامنة الآن» on T-11 sends (Q-44); resend is idempotent; a central record for the same day ⇒ conflict, nothing overwritten, resolved on T-11 («اعتماد المحلي» / «اعتماد الخادم», needs the queue permission); rejected receipts are final; never clear the tablet's browser data; the recorded signer is the account that syncs.
+9. T-12 readings: «سليم» / «تحذير» / «صامت» (> 6 h strictly) / «بانتظار بيانات الدخول» (every device now) / «لم يُسحب بعد»; «إعلام الآن», alert-rule saving and silence alerts do not work (Q-45). A-20: symmetric minutes per site pair, blank «غير مقيَّم» ≠ 0, preview then save; its grid lists demo sites only — NUR missing (Q-50).
+10. T-13: per contract-month, roster (pattern) vs declared vs actual payable; two findings (actual − roster, actual − declared), tolerance default 4 h strictly, per view only; the pattern-vs-declared gap is the margin; «لم يُصرَّح» ≠ 0; its queue items are not generated (Q-46). T-14: day by day, days left-to-right, roster seconds vs payable, blank = no record, red ring > 4 h.
+11. Capture-time alerts go to the review queue and never block, except unauthorised overtime (raised by classification) and a negative rest gap, which block the month close. T-1's over-hours counter is always zero (Q-51); T-4 shows the >16 h / >24 h alerts.
+12. Every attendance screen opens on the demo period (August 2026 / 2026-08-18); the trainee must move the picker.
+13. D12 (handover 12:00) blocks carry 6-hour halves on the Sunday a block starts (12:00–18:00) and on the Sunday after it ends (06:00–12:00); N12 (handover 18:00 = start) and D8 (07:00 = start) have no halves.
+
+### Uncertainties
+
+Q-44…Q-52 (new) plus Q-18, Q-20 in `OPEN_QUESTIONS.md`. Most consequential for operations: the crew cannot be captured (Q-20), sync is manual (Q-44), no device pull (Q-45), client signature not recorded (Q-48), signing not blocked by open items (Q-49).
+
+### Training example state
+
+- Everything from Session 3's state still holds (client CL-08, CNT-2026-052, site NUR, departments, price list, work package, holidays, shift types, cycles, patterns, flip, special period «رمضان 2027», CL-08 declaration for NUR-OPS / 2026-11), with the correction: Mahmoud's R-11 row for 2026-11-15 reads 0 + 12, cut-over 18:00.
+- **New user:** عمر الخطيب — مشرف الموقع at NUR (created on A-13 by the super admin, data scope NUR).
+- **Mahmoud's roster calendar (NUR-OPS-A, anchor 2026-10-04):** 10-05…10-10 D12 12 h; 10-11 (Sun) 6 h leaving half; 10-12…10-17 rest; 10-18…10-24 N12 12 h (counted on the start day); 10-25…10-31 rest; 11-01 (Sun) 6 h arriving half; 11-02…11-07 12 h; 11-08 (Sun) 6 h; 11-09…11-14 rest; 11-15 transition 12 h (0 + 12); 11-16 → D8 8 h daily; 2026-12-25 PH (nothing suggested).
+- **Attendance captured (NUR-OPS, October–November 2026):** batch «NUR-DEV-01_2026-10-05.txt» imported by سارة on 2026-10-06 08:30 («مكتملة»; Mahmoud IN 05:55 / OUT 18:04 → record آلي ≈ 12 h; visitor badge **1190** at 09:12 quarantined «محجوز» → open review item, NOT mapped); 10-06 no punches → suggestion 12 accepted by عمر (مقترح); 10-07 device unplugged → عمر typed 12 on T-1 (يدوي); 10-09 record ≈ 11 h (late bus) — عمر's adjustment attempt refused; the adjustment decision is waiting for سارة (Phase 5); 10-11 device IN 05:58 / OUT 14:02 → ≈ 8 h on a 6-hour roster day, extra hours undecided (Phase 5); 10-13 rest day called in 07:00–15:05 → out-of-roster **accepted** by عمر; 10-18 first night IN 17:58 → OUT 10-19 06:02, one record on 10-18 with a crescent; **10-21 IN 17:55 with no OUT → unpaired, open review item** (T-6 cannot close it); 10-22 double IN 17:50/17:52 → later one «مطوية كتكرار»; NUR-OPS daily sheets signed by عمر («موقَّع من المشرف»), printed on T-9 and signed on paper by خالد منصور (system client block «بانتظار التوقيع»).
+- **Offline:** tablet prepared on T-11 on 2026-11-01 (site NUR); 2026-11-02 captured on T-10 without signal (NUR-DEV-01 down after a gatehouse power cut), Mahmoud 12 h (مقترح), signed locally, sent with «مزامنة الآن» at 16:00 — outbox 0, sheet signed.
+- **Devices:** NUR-DEV-01 reads «بانتظار بيانات الدخول» on T-12 (no pull credentials); A-20 cannot hold NUR pairs (Q-50, hand-off).
+- **Comparisons:** T-13 2026-11 shows Mahmoud's row and 12 crew rows «تعارض» (department «—», «لم يُصرَّح», no actual); T-14 employee level shows 11-15 roster 12.
+- **Crew:** still no attendance captured in the system (Q-20); visible read-only on T-4/T-13.
+- **Phase 5 resumes here:** open items = visitor badge 1190 (quarantine), Mahmoud's 10-21 unpaired entry, 10-11's extra ~2 h beyond the roster, 10-09's pending adjustment by سارة, and the crew decision (Q-20, owner).
