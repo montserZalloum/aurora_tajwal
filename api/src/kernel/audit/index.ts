@@ -145,6 +145,8 @@ export interface OverrideService {
     reasonCodeId: string
     note?: string
     proposedBy: string
+    /** Billing supplies this so the override and its ledger entry stay tenant-local. */
+    legalEntityId?: string | null
   }): Promise<Override>
   approve(id: string, by: string, reason: string): Promise<Override>
   reject(id: string, by: string, reason: string): Promise<Override>
@@ -383,6 +385,7 @@ export function createAuditWriter(): AuditWriter {
 
 type OverrideDbRow = {
   id: string
+  legal_entity_id: string
   subject_ref: Record<string, unknown>
   computed_value: unknown
   applied_value: unknown
@@ -396,7 +399,7 @@ type OverrideDbRow = {
 
 /** The columns `Override` needs — `RETURNING` this list keeps every branch in sync. */
 const OVERRIDE_COLUMNS =
-  'id, subject_ref, computed_value, applied_value, money_effect, reason_code_id, note, ' +
+  'id, legal_entity_id, subject_ref, computed_value, applied_value, money_effect, reason_code_id, note, ' +
   'status, proposed_by, approved_by'
 
 function mapOverride(row: OverrideDbRow): Override {
@@ -480,9 +483,10 @@ export function createOverrideService(): OverrideService {
       return inTransaction(async (tx) => {
         const { rows } = await tx.query<OverrideDbRow>(
           `INSERT INTO "override"
-             (id, subject_ref, computed_value, applied_value, money_effect,
+             (id, legal_entity_id, subject_ref, computed_value, applied_value, money_effect,
               reason_code_id, note, proposed_by)
-           VALUES ($1, $2::jsonb, $3::jsonb, $4::jsonb, $5, $6, $7, $8)
+           VALUES ($1, COALESCE($9::text, default_legal_entity_id()), $2::jsonb, $3::jsonb,
+                   $4::jsonb, $5, $6, $7, $8)
            RETURNING ${OVERRIDE_COLUMNS}`,
           [
             id,
@@ -493,6 +497,7 @@ export function createOverrideService(): OverrideService {
             input.reasonCodeId,
             input.note ?? null,
             input.proposedBy,
+            input.legalEntityId ?? null,
           ],
         )
         const row = rows[0]

@@ -913,6 +913,12 @@ export * from './transfers.factories.js'
 export * from './close.factories.js'
 export * from './overrides.factories.js'
 export * from './cycles.factories.js'
+export {
+  createCurrentPayrollPeriodRead,
+  type CurrentPayrollHolidayAllowance,
+  type CurrentPayrollPeriodRead,
+  type CurrentPayrollPrice,
+} from './payslip-line.reads.js'
 export { readPaidSecondsByPerson } from './paid-hours.reads.js'
 export {
   readProfitabilityPayrollCosts,

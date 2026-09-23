@@ -14,6 +14,7 @@ import {
   type LookupsFixture,
   type OrgFixture,
 } from '../p1/index.js'
+import { seedDayClassificationRows } from './engine-world.js'
 import {
   seedAccountingPeriodFixture,
   seedPayrollRuleLayer,
@@ -21,6 +22,7 @@ import {
   seedPayslipFixture,
 } from '../p5/index.js'
 import { seedAttendanceMonthFixture, seedAttendanceRecordFixture } from '../p3/index.js'
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { ownerPool } from '../../setup.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 
@@ -488,7 +490,181 @@ export async function seedRunRecords(options: {
     days: options.days,
     payable: true,
   })
+  const { rows: people } = await ownerPool().query<{ person_id: string }>(
+    `SELECT DISTINCT person_id
+       FROM employment_contract
+      WHERE id = ANY($1::text[])`,
+    [options.contractIds],
+  )
+  for (const person of people.toSorted((left, right) => left.person_id.localeCompare(right.person_id))) {
+    await createClassificationRunner().run(
+      { scope: 'person', ref: person.person_id, period: options.period },
+      { actorId: 'p7-t09-fixture', actorRole: 'system', realm: 'staff', requestId: 'p7-t09-fixture' },
+    )
+  }
+  // PD-452: only the landed workflow's approved status is eligible for billing;
+  // seedAttendanceMonthFixture deliberately creates captured records, so this fixture
+  // completes the subject after phase 4 writes its persisted day classifications.
+  await ownerPool().query(
+    `UPDATE attendance_record
+        SET status = 'approved'
+      WHERE employment_contract_id = ANY($1::text[])
+        AND entry_date >= $2::date
+        AND entry_date < ($2::date + INTERVAL '1 month')`,
+    [options.contractIds, `${options.period}-01`],
+  )
   return recordCount
+}
+
+/**
+ * K1's pricing subject: the statement's AG regular hours are persisted in phase 4's
+ * `day_classification`, spread across May's 31 approved records. This deliberately seeds
+ * the phase-4 output with the statement's AG seconds (as `engine-world.seedDayClassificationRows`
+ * does), never a billing line; T09 must write the billing classification and price the subject.
+ * PD-452 leaves billing eligible only at `approved`.
+ */
+export async function seedK1StatementRecords(options: {
+  world: AnalysisWorld
+  statement: ReconciliationStatement
+  period: string
+}): Promise<void> {
+  const contractIds = [...options.world.byRef.values()].map((entry) => entry.contractId)
+  const days = await periodDays(options.period)
+  // The analysis world is also used by classifier-only cases and leaves this optional phase-1
+  // relation empty. The billing scope needs the same commercial work package as the world.
+  await ownerPool().query(
+    `UPDATE employment_contract
+        SET work_package_id = $2
+      WHERE id = ANY($1::text[])`,
+    [contractIds, options.world.org.workPackageId],
+  )
+  await seedAttendanceMonthFixture({
+    contractIds,
+    period: options.period,
+    secondsPerDay: 0,
+    days,
+    payable: true,
+  })
+  const statementByRef = new Map(
+    options.statement.rows
+      .filter((row) => row.person_ref !== null && options.world.byRef.has(row.person_ref))
+      .map((row) => [row.person_ref!, row]),
+  )
+  const { rows: records } = await ownerPool().query<{
+    id: string
+    employment_contract_id: string
+    person_id: string
+    entry_date: string
+    person_ref: string
+  }>(
+    `SELECT ar.id, ar.employment_contract_id, ar.person_id, ar.entry_date::text AS entry_date,
+            p.master_job_number AS person_ref
+       FROM attendance_record ar
+       JOIN person p ON p.id = ar.person_id
+      WHERE ar.employment_contract_id = ANY($1::text[])
+        AND ar.entry_date >= $2::date
+        AND ar.entry_date < ($2::date + INTERVAL '1 month')
+      ORDER BY ar.employment_contract_id, ar.entry_date`,
+    [contractIds, `${options.period}-01`],
+  )
+
+  const recordsByContract = new Map<string, typeof records>()
+  for (const record of records) {
+    const bucket = recordsByContract.get(record.employment_contract_id) ?? []
+    bucket.push(record)
+    recordsByContract.set(record.employment_contract_id, bucket)
+  }
+  const payableRows: Array<{ id: string; payable_seconds: number }> = []
+  for (const [ref, worker] of options.world.byRef) {
+    const statementRow = statementByRef.get(ref)
+    if (!statementRow) throw new Error(`seedK1StatementRecords: no statement row for ${ref}`)
+    const workerRecords = recordsByContract.get(worker.contractId) ?? []
+    if (workerRecords.length !== days.length) {
+      throw new Error(
+        `seedK1StatementRecords: ${ref} has ${workerRecords.length} records, expected ${days.length}`,
+      )
+    }
+    const regularHours = statementRow.regular_hours
+    if (regularHours === null) throw new Error(`seedK1StatementRecords: no AG hours for ${ref}`)
+    const totalSeconds = BigInt(new Dec(regularHours).mul(3600).toFixed(0))
+    const perDay = totalSeconds / BigInt(days.length)
+    const remainder = totalSeconds % BigInt(days.length)
+    for (const [index, record] of workerRecords.entries()) {
+      payableRows.push({
+        id: record.id,
+        payable_seconds: Number(perDay + (BigInt(index) < remainder ? 1n : 0n)),
+      })
+    }
+  }
+
+  // PD-452: captured is evidence, not billing input; the workflow's approval path leaves
+  // the record at approved, which is the only status the billing run selects.  The payable
+  // layer setting is the same guard used by phase 3's fixture, so this helper changes only
+  // the phase-3 subject before the phase-4 runner reads it.
+  const client = await ownerPool().connect()
+  try {
+    await client.query('BEGIN')
+    await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+    await client.query(
+      `UPDATE attendance_record ar
+          SET status = 'approved', payable_seconds = input.payable_seconds
+         FROM jsonb_to_recordset($1::jsonb) AS input(id text, payable_seconds int)
+        WHERE ar.id = input.id
+          AND ar.employment_contract_id = ANY($2::text[])`,
+      [JSON.stringify(payableRows), contractIds],
+    )
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+
+  const { rows: ruleRows } = await ownerPool().query<{ id: string; version: number }>(
+    `SELECT rs.id, rs.version
+       FROM rule_set rs
+       JOIN rule r ON r.rule_set_id = rs.id
+      WHERE rs.kind = 'system'
+        AND rs.status = 'active'
+        AND r.kind = 'classification_source'
+        AND rs.effective_from <= $1::date
+        AND (rs.effective_to IS NULL OR $1::date < rs.effective_to)
+      ORDER BY rs.version DESC, rs.id DESC
+      LIMIT 1`,
+    [`${options.period}-01`],
+  )
+  const ruleSet = ruleRows[0]
+  if (!ruleSet) throw new Error('seedK1StatementRecords: no active classification rule set')
+  const dayRows = records.flatMap((record) => {
+    const statementRow = statementByRef.get(record.person_ref)
+    if (!statementRow?.regular_hours) return []
+    const workerRecords = recordsByContract.get(record.employment_contract_id) ?? []
+    const totalSeconds = BigInt(new Dec(statementRow.regular_hours).mul(3600).toFixed(0))
+    const perDay = totalSeconds / BigInt(days.length)
+    const remainder = totalSeconds % BigInt(days.length)
+    const index = workerRecords.findIndex((candidate) => candidate.id === record.id)
+    const basicSeconds = Number(perDay + (BigInt(index) < remainder ? 1n : 0n))
+    return [{
+      id: `K1-DC-${record.id}`,
+      attendanceRecordId: record.id,
+      employmentContractId: record.employment_contract_id,
+      personId: record.person_id,
+      entryDate: record.entry_date,
+      rosterSeconds: basicSeconds,
+      rosterDayKind: 'work' as const,
+      basicSeconds,
+      overtimeSeconds: 0,
+      restDaySeconds: 0,
+      holidaySeconds: 0,
+      authorisedOvertimeSeconds: 0,
+      unauthorisedOvertimeSeconds: 0,
+      classificationSource: 'roster_comparison' as const,
+      ruleSetId: ruleSet.id,
+      ruleSetVersion: ruleSet.version,
+    }]
+  })
+  await seedDayClassificationRows(dayRows)
 }
 
 /** The period's approved attendance records must exist before `BillingRunService.start`. */
@@ -500,9 +676,10 @@ export async function periodDays(period: string): Promise<number[]> {
 
 /**
  * Read the system's own billing from `billing_line` for one contract and period, keyed by
- * the person's `master_job_number` (the statement's reference). Returns per-reference the
- * total quantity seconds and total amount across the line's hour classes — the figure K1's
- * pricing half compares to the statement row whose hours match.
+ * the person's `master_job_number` (the statement's reference). The reported amount is the
+ * sum of stored `amount`, the billed figure. R-6 intentionally truncates each billing line
+ * at four decimals, so this read compares the statement with the amount the invoice would
+ * actually take rather than the hidden exact product.
  *
  * The line is the run's OUTCOME; this reads it, it never writes one.
  */
@@ -519,7 +696,7 @@ export async function readSystemLineAmounts(options: {
     ref: string
     hour_class: string
     quantity_seconds: number
-    amount: string
+    amount: string | null
   }>(
     `SELECT p.master_job_number AS ref, l.hour_class, l.quantity_seconds, l.amount::text AS amount
        FROM billing_line l
@@ -535,6 +712,12 @@ export async function readSystemLineAmounts(options: {
     { quantitySeconds: number; amount: string; byClass: Record<string, { quantitySeconds: number; amount: string }> }
   >()
   for (const row of rows) {
+    if (row.amount === null) {
+      throw new Error(
+        `readSystemLineAmounts: unpriced ${row.ref}/${row.hour_class} ` +
+          `(${row.quantity_seconds} seconds) appeared in the K1 billing subject`,
+      )
+    }
     const entry =
       byRef.get(row.ref) ??
       { quantitySeconds: 0, amount: '0', byClass: {} as Record<string, { quantitySeconds: number; amount: string }> }

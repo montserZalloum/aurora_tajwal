@@ -360,9 +360,9 @@ export async function seedAttendanceDays(options: {
         `INSERT INTO attendance_record
            (id, person_id, employment_contract_id, site_id, department_id, entry_date,
             captured_at, device_seconds, payable_seconds, source_flag, manual_in_at, manual_out_at,
-            billable, cost_charged_to_department_id, created_by)
+            billable, cost_charged_to_department_id, status, created_by)
          VALUES ($1, $2, $3, $4, $5, $6::date, $7::timestamptz, $8, $9, $10,
-                 $11::timestamptz, $12::timestamptz, $13, $14, $15)
+                 $11::timestamptz, $12::timestamptz, $13, $14, $15, $16)
          ON CONFLICT (person_id, employment_contract_id, entry_date) DO NOTHING`,
         [
           id,
@@ -379,6 +379,9 @@ export async function seedAttendanceDays(options: {
           day.outAt ?? null,
           day.billable ?? true,
           day.costChargedToDepartmentId ?? null,
+          // PD-452: a billing run prices approved records only; this helper creates
+          // the already-approved subject that the workflow's approve path leaves.
+          'approved',
           'p7-t04a-fixture',
         ],
       )

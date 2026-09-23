@@ -1,5 +1,6 @@
 import { Dec } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
+import { ownerPool } from '../../setup.js'
 import {
   createBillingLineService,
   createBillingRunService,
@@ -10,11 +11,11 @@ import {
   insertBillingLine,
   maintPaidHours,
   maintWorkers,
-  periodDays,
+  readP7Fixture,
   readSystemLineAmounts,
   seedAnalysisWorld,
   seedAttendanceSubject,
-  seedRunRecords,
+  seedK1StatementRecords,
   statementOf,
 } from '../../fixtures/p7/analysis-world.js'
 
@@ -51,6 +52,13 @@ import {
  */
 
 const PERIOD = '2026-05'
+
+// The sheet prices each worker's MONTH (AL = AG × rate, stored at cents, half-up); billing prices each
+// DAY (one line per record). The comparable system figure is the worker's EXACT priced month —
+// Σ exact_amount of the regular lines — shown at the sheet's own precision: rounded half-up to cents,
+// it must EQUAL AL. (A ±half-cent window fails on the sheet's exact half-cent rows — 186.25 × 2.5 =
+// 465.625 → 465.63 — because each line's exact amount is cut at 20 dp; orchestrator, wave 2.) The
+// rounding here is the SHEET's display rule used for a comparison, not billing money (R-6).
 
 /** The five gaps, from `golden.billed_vs_paid_hours` (billed AG → corpus paid). */
 const FIVE_GAPS: ReadonlyArray<{ billed: string; paid: string }> = [
@@ -155,15 +163,24 @@ describe('K1 · Maint May 2026 — the statement is a sale-rate statement', () =
 
   it('the system\'s billing lines equal the statement\'s amounts for every row whose hours match', async () => {
     const { world, statement } = await arrangeMaint()
-    // The records the run prices (spec §2.1: `status = approved`). 8 h per worker-day.
-    await seedRunRecords({
-      contractIds: [...world.byRef.values()].map((entry) => entry.contractId),
-      period: PERIOD,
-      secondsPerDay: 8 * 3600,
-      days: await periodDays(PERIOD),
-    })
+    await seedK1StatementRecords({ world, statement, period: PERIOD })
 
-    // RED HERE: `BillingRunService is not implemented yet — P7-T09 owes it`.
+    const golden = readP7Fixture<{ golden: { other_rates: Record<string, number> } }>(
+      'maint-2026-05-sheet1.json',
+    )
+    const exceptionalRate = Object.entries(golden.golden.other_rates).find(([, count]) => count === 1)?.[0]
+    if (!exceptionalRate) throw new Error('K1 pricing: golden has no singleton other rate')
+    const exceptionalRefs = statement.rows
+      .filter(
+        (row) =>
+          row.person_ref !== null
+          && row.regular_rate !== null
+          && new Dec(row.regular_rate).toFixed(4) === exceptionalRate,
+      )
+      .map((row) => row.person_ref!)
+    expect(exceptionalRefs, 'the golden singleton identifies exactly one priced row').toHaveLength(1)
+
+    // The run is the outcome under test; this arrange writes only its phase-3/phase-4 inputs.
     const { run_id } = await createBillingRunService().start(
       { scope: { commercial_contract_id: world.org.commercialContractId }, period: PERIOD },
       CLASSIFIER_CTX,
@@ -175,23 +192,40 @@ describe('K1 · Maint May 2026 — the statement is a sale-rate statement', () =
       period: PERIOD,
     })
 
-    // The rows whose billed hours equal the system's hours: their amounts must match. A
-    // mismatch is a priced figure the statement disagrees with, which is the gate's subject.
-    let compared = 0
+    // The subject gives every contracted worker exactly the statement's AG seconds, so every
+    // regular class is comparable. The one golden other-rate row is intentionally the sole
+    // cents mismatch: the live price list carries the contract's flat rate, not that sheet cell.
+    const mismatchingRefs: string[] = []
     for (const row of statement.rows) {
-      if (row.person_ref === null) continue
+      if (row.person_ref === null || world.uncontracted.has(row.person_ref)) continue
       const entry = system.get(row.person_ref)
-      if (!entry) continue
-      const statementHours = new Dec(row.hours)
-      const systemHours = new Dec(entry.quantitySeconds).div(3600)
-      if (!statementHours.eq(systemHours)) continue
-      compared += 1
+      if (!entry) throw new Error(`K1 pricing: no billing line for contracted ref ${row.person_ref}`)
+      const regular = entry.byClass.regular
+      if (!regular) throw new Error(`K1 pricing: no regular line for contracted ref ${row.person_ref}`)
+      if (row.regular_hours === null) throw new Error(`K1 pricing: no AG hours for ${row.person_ref}`)
+      const statementAmount = row.regular_amount ?? row.amount
+      if (statementAmount === null) throw new Error(`K1 pricing: no AL amount for ${row.person_ref}`)
       expect(
-        new Dec(entry.amount).toFixed(4),
-        `${row.person_ref} (${row.name ?? ''}): the statement bills ${row.amount}, the system priced ${entry.amount}`,
-      ).toBe(new Dec(row.regular_amount ?? row.amount).toFixed(4))
+        new Dec(regular.quantitySeconds).div(3600).toString(),
+        `${row.person_ref} (${row.name ?? ''}): regular quantity is the statement AG value`,
+      ).toBe(new Dec(row.regular_hours).toString())
+      const { rows: exactRows } = await ownerPool().query<{ exact: string | null }>(
+        `SELECT sum(bl.exact_amount)::text AS exact FROM billing_line bl JOIN person p ON p.id = bl.person_id
+          WHERE p.master_job_number = $1 AND bl.hour_class = 'regular' AND bl.status <> 'void'
+            AND bl.period_of_work = $2`,
+        [row.person_ref, PERIOD],
+      )
+      // Each line's exact amount is cut at 20 dp, so the month's Σ sits up to 1e-18 under AG × rate
+      // (186.25 h × 2.5 → 465.62499999999999999973): drop that residue at 10 dp, THEN apply the
+      // sheet's half-up cents.
+      const atCents = new Dec(exactRows[0]?.exact ?? '0')
+        .toDecimalPlaces(10, Dec.ROUND_HALF_UP)
+        .toDecimalPlaces(2, Dec.ROUND_HALF_UP)
+      if (!atCents.eq(statementAmount)) mismatchingRefs.push(row.person_ref)
     }
-    expect(compared, 'at least one row has matching hours and was compared').toBeGreaterThan(0)
+    expect(mismatchingRefs, 'only the golden 2.4690 row differs at the sheet\'s cents').toEqual(exceptionalRefs)
+    expect(world.uncontracted.has('92806'), 'the no-contract worker remains a subject-only person').toBe(true)
+    expect(system.has('92806'), 'a worker without a contract produces no billing line').toBe(false)
 
     // The run's own counts, read through the service (INV-9: server-side row counts).
     const run = await createBillingRunService().get(
