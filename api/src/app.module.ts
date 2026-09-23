@@ -35,6 +35,7 @@ import { BillingCatalogModule } from './money/billing/billing-catalog.module.js'
 import { BillingInvoiceModule } from './money/billing/billing-invoice.module.js'
 import { BillingReconciliationModule } from './money/billing/billing-reconciliation.module.js'
 import { BillingProfitabilityModule } from './money/billing/billing-profitability.module.js'
+import { BillingCorrectionsModule } from './money/billing/billing-corrections.module.js'
 import { SyncModule } from './surfaces/sync/sync.module.js'
 import { WorkflowModule } from './surfaces/workflow/workflow.module.js'
 import { PortalsModule } from './surfaces/portals/portals.module.js'
@@ -180,6 +181,7 @@ import { EventsController } from './platform/sse.js'
     BillingInvoiceModule,
     BillingReconciliationModule,
     BillingProfitabilityModule,
+    BillingCorrectionsModule,
     WorkflowModule,
     PortalsModule,
   ],
