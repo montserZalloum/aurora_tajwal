@@ -513,10 +513,11 @@ describe('phase-0 gate · INV-6 truncation points', () => {
     ).toBeGreaterThanOrEqual(1)
     // R-6 raised the ceiling from 2 to 5: phase 5's two sites plus billing's three
     // (`src/money/billing/amounts.ts`: line amount 4 dp, tax 4 dp, grand total 3 dp —
-    // PD-17 as amended). A sixth call still needs a gate row, not a merge.
+    // PD-17 as amended) — and R-29 / PD-505's two profitability cuts in the same file (the usage
+    // cost amount 4 dp, the coverage ratio 4 dp). An eighth call still needs a gate row, not a merge.
     expect(
       total,
-      'no more than the two phase-5 sites plus billing’s three (PD-17, R-6) may exist',
-    ).toBeLessThanOrEqual(5)
+      'no more than the two phase-5 sites plus billing’s five (PD-17, R-6, R-29) may exist',
+    ).toBeLessThanOrEqual(7)
   })
 })

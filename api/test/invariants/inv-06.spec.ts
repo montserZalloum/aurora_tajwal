@@ -80,6 +80,18 @@ const DECLARED_TRUNCATIONS = [
     scale: 3,
     why: 'invoice.grand_total — truncate(total + tax, 3), amounts.grandTotal (DD-10, R-6)',
   },
+  // R-29 / PD-505 (phase 7 wave 2): profitability's two NUMERIC(18,4)/NUMERIC(8,4) cuts, in the
+  // same ONE billing money file — a usage cost that is not already a 4-dp amount, and a coverage ratio.
+  {
+    site: 'src/money/billing/',
+    scale: 4,
+    why: 'non_labour_cost — truncate(quantity × cost_rate, 4), amounts.costAmount (0708, R-29)',
+  },
+  {
+    site: 'src/money/billing/',
+    scale: 4,
+    why: 'coverage_pct — truncate(delivered ÷ declared, 4), amounts.ratioPct (0708 NUMERIC(8,4), R-29)',
+  },
 ] as const
 
 const API_DIR = fileURLToPath(new URL('../../', import.meta.url))
@@ -102,7 +114,7 @@ function code(source: string): string {
 }
 
 describe('INV-6 · truncation is declared and Math.round/toFixed never touch money', () => {
-  it('calls truncate() only at the declared sites — five across phases 5 and 7', async () => {
+  it('calls truncate() only at the declared sites — seven across phases 5 and 7', async () => {
     const files = await typescriptFilesUnder(API_SRC)
     const callSites: Array<{ file: string; calls: number }> = []
     for (const file of files) {
