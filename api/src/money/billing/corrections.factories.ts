@@ -1,5 +1,7 @@
-import { owedBy } from './not-implemented.js'
 import type { CorrectionDetector, CorrectionService, CreditNoteService } from './index.js'
+import { createCorrectionDetectorImpl } from './corrections/detector.js'
+import { createCorrectionServiceImpl } from './corrections/service.js'
+import { createCreditNoteServiceImpl } from './corrections/credit-note.service.js'
 
 /**
  * P7-T10 — corrections after issuance: the detector, the B-6 list/routing and credit
@@ -8,17 +10,16 @@ import type { CorrectionDetector, CorrectionService, CreditNoteService } from '.
  * Routes `BillingCorrectionModule` registers: `GET /billing/corrections`,
  * `POST /billing/corrections/{id}/choose`, `POST /credit-notes/{id}/approve|issue|void`.
  *
- * Until the lane lands, each factory THROWS and names the task that owes it.
  */
 
 export function createCorrectionDetector(): CorrectionDetector {
-  return owedBy('CorrectionDetector', 'P7-T10')
+  return createCorrectionDetectorImpl()
 }
 
 export function createCorrectionService(): CorrectionService {
-  return owedBy('CorrectionService', 'P7-T10')
+  return createCorrectionServiceImpl()
 }
 
 export function createCreditNoteService(): CreditNoteService {
-  return owedBy('CreditNoteService', 'P7-T10')
+  return createCreditNoteServiceImpl()
 }

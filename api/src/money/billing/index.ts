@@ -408,8 +408,16 @@ export interface BillingLineService {
  * T10 — the detector: one `billing_correction` per invoiced line whose source changed
  * (spec §2.7). Runs inside every billing run and on the events that re-open work.
  */
+export type CorrectionDetectionResult = {
+  correction_ids: string[]
+  blocked_record_ids: string[]
+  blocked_count: number
+  skipped_record_ids: string[]
+  skipped_count: number
+}
+
 export interface CorrectionDetector {
-  detect(ctx: WriteContext): Promise<{ correction_ids: string[] }>
+  detect(ctx: WriteContext): Promise<CorrectionDetectionResult>
 }
 
 /** T10 — the B-6 correction list and the `client_choice` routing (§2.7). */

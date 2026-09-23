@@ -919,6 +919,7 @@ export {
   type CurrentPayrollPeriodRead,
   type CurrentPayrollPrice,
 } from './payslip-line.reads.js'
+export { readPaidSecondsByPerson } from './paid-hours.reads.js'
 
 // The types the factory files return, re-exported so a controller imports them from the
 // barrel in the same statement as the factory. `owedBy` is re-exported so a lane's own
