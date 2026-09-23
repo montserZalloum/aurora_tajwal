@@ -1,0 +1,2133 @@
+import {
+  BillingRunCreateRequest,
+  BillingRunCreateResponse,
+  BillingRunResponse,
+  BillingRunScope,
+  AmbiguousRuleResolution,
+  NoRuleResolves,
+  type BillingClassificationRow,
+  type ResolutionTraceStep,
+  type TargetingSubject,
+  billingRecognitionParameters,
+  billingRunCountsSchema,
+  billingRunResponseSchema,
+  type BillingRunCounts,
+  type BillingRunStatus,
+} from "@tajwal/contracts";
+import {
+  raiseQueueItems,
+  resolveQueueSlaForEntity,
+  type QueueItemSla,
+  type QueueItemWrite,
+} from "../../../operations/attendance/index.js";
+import {
+  billingRunClientApprovalHooks,
+  type BillingRunClientApprovalEvent,
+  createBillingClassificationWriter,
+  createLinePricer,
+  createRateResolver,
+  lineAmount,
+  type BillingLineDraft,
+  type LinePricerContext,
+  type BillingRunService,
+} from "../index.js";
+import { createCurrentPayrollPeriodRead, type CurrentPayrollPeriodRead } from "../../payroll/index.js";
+import { NotFoundException } from "@nestjs/common";
+import { appPool } from "../../../platform/db/pool.js";
+import { onCommit, withTransaction, type Tx } from "../../../platform/db/tx.js";
+import { publishEvent } from "../../../platform/sse.js";
+import { scoped } from "../../../kernel/iam/index.js";
+import { createResolver } from "../../../kernel/rules/index.js";
+import type { ScopeContext } from "../../../kernel/iam/index.js";
+import type { WriteContext } from "../../../platform/db/repository.js";
+import {
+  canonical,
+  entityFromWrite,
+  insertTrace,
+  newId,
+  newTraceId,
+  snapshotHash,
+  type BillingWriteContext,
+} from "./shared.js";
+import { lockBillingContractPeriod } from "./lock.js";
+
+type DbClient = Tx;
+
+export type AttendanceCandidate = {
+  id: string;
+  legal_entity_id: string;
+  entry_date: string;
+  status: string;
+  version: number;
+  source: string | null;
+  manual_reason: string | null;
+  manual_in_at: string | null;
+  manual_out_at: string | null;
+  payable_seconds: number | null;
+  billable: boolean;
+  cost_charged_to_department_id: string | null;
+  employment_contract_id: string;
+  employment_billing_rate: string | null;
+  work_package_id: string | null;
+  commercial_contract_id: string;
+  commercial_contract_price_list_id: string | null;
+  commercial_contract_billing_class_multipliers: Record<string, unknown>;
+  billing_title_id: string | null;
+  grade_id: string | null;
+  person_id: string;
+  site_id: string;
+  department_id: string | null;
+  client_id: string | null;
+  bills_rest_pay: boolean;
+  contract_currency: string;
+};
+
+type ExistingOverride = {
+  attendanceRecordId: string;
+  titleId: string | null;
+  billableByHourClass: Record<string, {
+    billable: boolean;
+    costChargedToDepartmentId: string | null | undefined;
+  }>;
+  evidenceKey: string;
+  note: string;
+};
+
+type BillingNoRateQueueItem = QueueItemWrite<'billing_no_rate'>;
+
+type Classification = BillingClassificationRow;
+
+type RunInput = {
+  request: BillingRunCreateRequest;
+  context: BillingWriteContext;
+  actorId: string;
+  runId: string;
+  /** The worker owns an already-created running row; start() never uses this path. */
+  computeExisting: boolean;
+};
+
+type RunRow = {
+  id: string;
+  legal_entity_id: string;
+  scope_kind: ScopeKind;
+  scope_ref: string;
+  period: string;
+  input_snapshot: string;
+  status: "running" | "complete" | "failed" | "void";
+  counts: unknown;
+  job_id: string | null;
+  trace_id: string | null;
+  started_at: Date;
+  finished_at: Date | null;
+  created_by: string;
+};
+
+const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function assertPeriod(period: string): void {
+  if (!PERIOD_PATTERN.test(period)) {
+    throw new Error(`Invalid billing period: ${period}`);
+  }
+}
+
+function periodStart(period: string): string {
+  return `${period}-01`;
+}
+
+type ScopeKind = "commercial_contract" | "work_package" | "site" | "department";
+
+function scopeKind(scope: BillingRunScope): ScopeKind {
+  if (scope.commercial_contract_id) return "commercial_contract";
+  if (scope.work_package_id) return "work_package";
+  if (scope.site_id) return "site";
+  return "department";
+}
+
+function scopeRef(scope: BillingRunScope): string {
+  const kind = scopeKind(scope);
+  return scope[`${kind}_id` as keyof BillingRunScope] as string;
+}
+
+function responseScope(kind: ScopeKind, ref: string): BillingRunScope {
+  return { [`${kind}_id`]: ref } as BillingRunScope;
+}
+
+function apiStatus(status: RunRow["status"]): BillingRunStatus {
+  return status === "complete" ? "completed" : status;
+}
+
+function asString(value: unknown): string | null {
+  return value === null || value === undefined ? null : String(value);
+}
+
+function scopePredicate(scope: BillingRunScope): string {
+  switch (scopeKind(scope)) {
+    case "commercial_contract":
+      return "cc.id = $4";
+    case "work_package":
+      return "COALESCE(ar.work_package_id, ec.work_package_id) = $4";
+    case "site":
+      return "ar.site_id = $4";
+    case "department":
+      return "COALESCE(ar.department_id, ec.department_id) = $4";
+  }
+}
+
+function contractInputScopePredicate(scope: BillingRunScope): string {
+  switch (scopeKind(scope)) {
+    case 'commercial_contract':
+      return 'TRUE'
+    case 'work_package':
+      return 'ec.work_package_id = $3'
+    case 'site':
+      return 'ec.site_id = $3'
+    case 'department':
+      return 'ec.department_id = $3'
+  }
+}
+
+/** Only special-period rows that can reach this run's subjects belong in its snapshot. */
+function specialPeriodScopePredicate(scope: BillingRunScope): string {
+  const employmentScope = scopeKind(scope) === 'commercial_contract'
+    ? 'wp.commercial_contract_id = ANY($3::text[])'
+    : scopeKind(scope) === 'work_package'
+      ? 'ec.work_package_id = $4'
+      : scopeKind(scope) === 'site'
+        ? 'ec.site_id = $4'
+        : 'ec.department_id = $4'
+  return `(
+    (spa.scope_kind = 'legal_entity' AND spa.scope_ref = $1)
+    OR (spa.scope_kind = 'client' AND spa.scope_ref IN (
+      SELECT cc.client_id
+        FROM commercial_contract cc
+       WHERE cc.legal_entity_id = $1 AND cc.id = ANY($3::text[])
+    ))
+    OR (spa.scope_kind = 'site' AND spa.scope_ref IN (
+      SELECT DISTINCT ec.site_id
+        FROM employment_contract ec
+        JOIN work_package wp ON wp.id = ec.work_package_id
+       WHERE ec.legal_entity_id = $1 AND ${employmentScope}
+    ))
+    OR (spa.scope_kind = 'department' AND spa.scope_ref IN (
+      SELECT DISTINCT ec.department_id
+        FROM employment_contract ec
+        JOIN work_package wp ON wp.id = ec.work_package_id
+       WHERE ec.legal_entity_id = $1 AND ${employmentScope}
+    ))
+  )`
+}
+
+function nonLaborSnapshotScopePredicate(scope: BillingRunScope): string {
+  switch (scopeKind(scope)) {
+    case 'commercial_contract':
+      return 'nlu.commercial_contract_id = $3'
+    case 'work_package':
+      return 'nlu.work_package_id = $3'
+    case 'site':
+      return `EXISTS (
+        SELECT 1 FROM employment_contract usage_ec
+         WHERE usage_ec.legal_entity_id = $1
+           AND usage_ec.work_package_id = nlu.work_package_id
+           AND usage_ec.site_id = $3
+      )`
+    case 'department':
+      return `EXISTS (
+        SELECT 1 FROM employment_contract usage_ec
+         WHERE usage_ec.legal_entity_id = $1
+           AND usage_ec.work_package_id = nlu.work_package_id
+           AND usage_ec.department_id = $3
+      )`
+  }
+}
+
+async function assertScopeBelongsToEntity(
+  tx: DbClient,
+  entityId: string,
+  scope: BillingRunScope,
+): Promise<void> {
+  const kind = scopeKind(scope)
+  const reference = scopeRef(scope)
+  const table = kind === 'commercial_contract'
+    ? 'commercial_contract'
+    : kind === 'work_package'
+      ? 'work_package'
+      : kind
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id FROM ${table} WHERE id = $1 AND legal_entity_id = $2 LIMIT 1`,
+    [reference, entityId],
+  )
+  if (!rows[0]) throw new NotFoundException('billing run scope not found')
+}
+
+async function loadAttendance(
+  tx: DbClient,
+  entityId: string,
+  request: BillingRunCreateRequest,
+): Promise<AttendanceCandidate[]> {
+  const start = periodStart(request.period);
+  const { rows } = await tx.query<AttendanceCandidate>(
+    `
+      SELECT ar.id,
+             ar.legal_entity_id,
+             ar.entry_date::text AS entry_date,
+             ar.status,
+             ar.version,
+             ar.source_flag AS source,
+             NULL::text AS manual_reason,
+             to_char(ar.manual_in_at AT TIME ZONE 'UTC',
+               'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS manual_in_at,
+             to_char(ar.manual_out_at AT TIME ZONE 'UTC',
+               'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS manual_out_at,
+             ar.payable_seconds,
+             ar.billable,
+             ar.cost_charged_to_department_id,
+             ec.id AS employment_contract_id,
+             ec.billing_rate::text AS employment_billing_rate,
+             COALESCE(ar.work_package_id, ec.work_package_id) AS work_package_id,
+             wp.commercial_contract_id,
+             cc.price_list_id AS commercial_contract_price_list_id,
+             CASE
+               WHEN ec.billing_title_id IS NOT NULL THEN ec.billing_title_id
+               -- Phase-1 FR-BIL-1 makes a job title a billing title only when its
+               -- is_billing_title flag is true; otherwise the resolver receives no
+               -- billing title and the sale-rate path stays a no-rate hold.
+               WHEN billing_job_title.is_billing_title THEN ec.job_title_id
+               ELSE NULL
+             END AS billing_title_id,
+             ec.grade_id,
+             ar.person_id,
+             ar.site_id,
+             ar.department_id,
+             cc.client_id,
+             cc.bills_rest_pay,
+             cc.billing_class_multipliers AS commercial_contract_billing_class_multipliers,
+             cc.currency AS contract_currency
+      FROM attendance_record ar
+      JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+      JOIN job_title billing_job_title ON billing_job_title.id = ec.job_title_id
+      LEFT JOIN work_package wp ON wp.id = COALESCE(ar.work_package_id, ec.work_package_id)
+      JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
+      WHERE ar.legal_entity_id = $1
+        AND ar.entry_date >= $2::date
+        AND ar.entry_date < ($3::date + INTERVAL '1 month')
+        AND ar.status = 'approved'
+        AND ${scopePredicate(request.scope)}
+        AND cc.valid_from <= ar.entry_date
+        AND (cc.valid_to IS NULL OR ar.entry_date < cc.valid_to)
+      ORDER BY ar.id ASC
+    `,
+    [entityId, start, start, scopeRef(request.scope)],
+  );
+  return rows;
+}
+
+async function loadClassifications(tx: DbClient, entityId: string, ids: string[]): Promise<Classification[]> {
+  if (ids.length === 0) return [];
+  const { rows } = await tx.query<Classification>(
+    `
+      SELECT id, legal_entity_id, attendance_record_id, employment_contract_id, person_id,
+             entry_date::text AS entry_date, source_code, face, actual_seconds,
+             regular_seconds, overtime_seconds, overtime_holiday_seconds,
+             held_overtime_seconds, rule_set_id, rule_set_version, trace_id,
+             superseded_at, computed_at
+      FROM billing_classification
+      WHERE legal_entity_id = $1
+        AND attendance_record_id = ANY($2::text[])
+        AND superseded_at IS NULL
+    `,
+    [entityId, ids],
+  );
+  return rows;
+}
+
+async function loadOverrides(tx: DbClient, entityId: string, ids: string[]): Promise<ExistingOverride[]> {
+  if (ids.length === 0) return [];
+  const { rows } = await tx.query<{ subject_ref: unknown; applied_value: unknown }>(
+    `
+      SELECT subject_ref, applied_value
+      FROM "override"
+      WHERE legal_entity_id = $1
+        AND status = 'applied'
+        AND subject_ref->>'attendance_record_id' = ANY($2::text[])
+      ORDER BY applied_at DESC, id DESC
+    `,
+    [entityId, ids],
+  );
+  const byAttendance = new Map<string, ExistingOverride>();
+  const seenTitles = new Set<string>();
+  const seenBillable = new Set<string>();
+  for (const row of rows) {
+    const subject = (row.subject_ref ?? {}) as Record<string, unknown>;
+    const attendanceRecordId = asString(subject.attendance_record_id);
+    if (!attendanceRecordId) continue;
+    const applied = (row.applied_value ?? {}) as Record<string, unknown>;
+    const current = byAttendance.get(attendanceRecordId) ?? {
+      attendanceRecordId,
+      titleId: null,
+      billableByHourClass: {},
+      evidenceKey: 'billing-title-override',
+      note: 'billing title override',
+    };
+    const titleId = asString(applied.billing_title_id);
+    if (titleId !== null && !seenTitles.has(attendanceRecordId)) {
+      current.titleId = titleId;
+      current.evidenceKey = asString(applied.evidence_key) ?? current.evidenceKey;
+      current.note = asString(applied.note) ?? current.note;
+      seenTitles.add(attendanceRecordId);
+    }
+    if (typeof applied.billable === 'boolean') {
+      // Delta C4: billable is a decision for one priced class, not for the whole
+      // attendance record.  The '*' fallback reads pre-delta rows only.
+      const hourClass = asString(subject.hour_class) ?? asString(applied.hour_class) ?? '*';
+      const key = `${attendanceRecordId}:${hourClass}`;
+      if (!seenBillable.has(key)) {
+        current.billableByHourClass[hourClass] = {
+          billable: applied.billable,
+          costChargedToDepartmentId: Object.prototype.hasOwnProperty.call(applied, 'cost_charged_to_department_id')
+            ? applied.cost_charged_to_department_id === null
+              ? null
+              : asString(applied.cost_charged_to_department_id)
+            : undefined,
+        };
+        seenBillable.add(key);
+      }
+    }
+    byAttendance.set(attendanceRecordId, current);
+  }
+  return [...byAttendance.values()].toSorted((left, right) => left.attendanceRecordId.localeCompare(right.attendanceRecordId));
+}
+
+async function loadSnapshotInputs(
+  tx: DbClient,
+  entityId: string,
+  request: BillingRunCreateRequest,
+  candidates: AttendanceCandidate[],
+  overrides: ExistingOverride[],
+  blockedIds: string[],
+  payrollRead: CurrentPayrollPeriodRead,
+): Promise<Record<string, unknown>> {
+  const scopedContractIds = await loadContractIdsForScope(tx, entityId, request.scope, request.period);
+  const contractIds = [...new Set([
+    ...scopedContractIds,
+    ...candidates.map((candidate) => candidate.commercial_contract_id),
+  ])].toSorted();
+  const attendanceIds = candidates.map((candidate) => candidate.id).toSorted();
+  const dayClassificationRows =
+    attendanceIds.length === 0
+      ? []
+      : (
+          await tx.query(
+            `SELECT id, attendance_record_id, entry_date::text AS entry_date, classification_source,
+                    actual_seconds, basic_seconds, authorised_overtime_seconds,
+                    unauthorised_overtime_seconds, holiday_seconds, rest_day_seconds,
+                    ph_allowance_seconds, roster_day_kind, rule_set_id, rule_set_version,
+                    computed_by_run_id
+             FROM day_classification
+             WHERE legal_entity_id = $1 AND attendance_record_id = ANY($2::text[])
+             ORDER BY attendance_record_id, id`,
+            [entityId, attendanceIds],
+          )
+        ).rows;
+  const ruleIds = [...new Set(dayClassificationRows.map((row) => row.rule_set_id).filter(Boolean))];
+  const [ruleSets, rules, prices, specialPeriods, recognition, usages, nonLaborItems] = await Promise.all([
+    ruleIds.length === 0
+      ? Promise.resolve([])
+      : tx
+          .query(
+            `SELECT id, kind, version, status, effective_from, effective_to, version_hash
+             FROM rule_set
+             WHERE legal_entity_id = $1 AND id = ANY($2::text[])
+             ORDER BY id`,
+            [entityId, ruleIds],
+          )
+          .then((result: { rows: unknown[] }) => result.rows),
+    ruleIds.length === 0
+      ? Promise.resolve([])
+      : tx
+          .query(
+            `SELECT r.id, r.rule_set_id, r.kind, r.targeting, r.priority, r.scope_level,
+                    r.template_id, r.parameters,
+                    to_char(r.archived_at AT TIME ZONE 'UTC',
+                      'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS archived_at
+             FROM rule r
+             JOIN rule_set rs ON rs.id = r.rule_set_id AND rs.legal_entity_id = $1
+             WHERE r.rule_set_id = ANY($2::text[])
+               AND r.archived_at IS NULL
+             ORDER BY r.id`,
+            [entityId, ruleIds],
+          )
+          .then((result: { rows: unknown[] }) => result.rows),
+    contractIds.length === 0
+      ? Promise.resolve([])
+      : tx
+          .query(
+            `SELECT pl.id, pl.commercial_contract_id, pl.code, pl.status,
+                    pl.valid_from::text AS valid_from, pl.valid_to::text AS valid_to,
+                    pli.id AS item_id, pli.billing_title_id, pli.grade_id, pli.person_id,
+                    pli.hour_class, pli.uom, pli.unit_rate::text AS unit_rate,
+                    to_char(pli.archived_at AT TIME ZONE 'UTC',
+                      'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS archived_at,
+                    pli.unconfirmed
+             FROM price_list pl
+             LEFT JOIN price_list_item pli ON pli.price_list_id = pl.id
+             WHERE pl.legal_entity_id = $1
+               AND pl.commercial_contract_id = ANY($2::text[])
+               AND pl.status <> 'draft'
+               AND pl.valid_from < ($3::date + INTERVAL '1 month')
+               AND (pl.valid_to IS NULL OR $3::date < pl.valid_to)
+             ORDER BY pl.id, pli.id`,
+            [entityId, contractIds, periodStart(request.period)],
+          )
+          .then((result: { rows: unknown[] }) => result.rows),
+    tx
+      .query(
+        `SELECT spa.id, spa.scope_kind, spa.scope_ref, spa.valid_from::text AS valid_from,
+                spa.valid_to::text AS valid_to, spa.adjust_kind, spa.adjust_value,
+                spa.billing_adjust_kind, spa.billing_adjust_value, spa.roster_pattern_id
+         FROM special_period_adjustment spa
+         WHERE spa.legal_entity_id = $1
+           AND spa.valid_from < ($2::date + INTERVAL '1 month')
+           AND $2::date < spa.valid_to
+           AND spa.archived_at IS NULL
+           AND ${specialPeriodScopePredicate(request.scope)}
+         ORDER BY id`,
+        scopeKind(request.scope) === 'commercial_contract'
+          ? [entityId, periodStart(request.period), contractIds]
+          : [entityId, periodStart(request.period), contractIds, scopeRef(request.scope)],
+      )
+      .then((result: { rows: unknown[] }) => result.rows),
+    tx
+      .query(
+        `SELECT chr.holiday_id, chr.commercial_contract_id, chr.recognised, chr.billing_treatment,
+                h.date::text AS holiday_date
+         FROM client_holiday_recognition chr
+         JOIN holiday h ON h.id = chr.holiday_id
+         JOIN holiday_calendar hc ON hc.id = h.calendar_id
+         JOIN commercial_contract cc ON cc.id = chr.commercial_contract_id
+         WHERE cc.legal_entity_id = $1
+           AND chr.commercial_contract_id = ANY($2::text[])
+           AND h.date >= $3::date
+           AND h.date < ($3::date + INTERVAL '1 month')
+         ORDER BY chr.commercial_contract_id, h.date, chr.holiday_id`,
+        [entityId, contractIds, periodStart(request.period)],
+      )
+      .then((result: { rows: unknown[] }) => result.rows),
+    tx
+      .query(
+        `SELECT nlu.id, nlu.non_labor_item_id, nlu.commercial_contract_id, nlu.work_package_id,
+                nlu.used_on::text AS used_on, nlu.quantity::text AS quantity,
+                to_char(nlu.voided_at AT TIME ZONE 'UTC',
+                  'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS voided_at,
+                CASE
+                  WHEN nlu.billing_line_id IS NULL THEN 'unlinked'
+                  WHEN usage_line.run_id IS NULL THEN 't07b'
+                  ELSE 'run'
+                END AS billing_owner,
+                nli.unit_rate::text AS item_unit_rate,
+                nli.valid_from::text AS item_valid_from, nli.valid_to::text AS item_valid_to
+         FROM non_labor_usage nlu
+         JOIN non_labor_item nli ON nli.id = nlu.non_labor_item_id
+         LEFT JOIN billing_line usage_line
+           ON usage_line.id = nlu.billing_line_id
+          AND usage_line.legal_entity_id = nlu.legal_entity_id
+         WHERE nlu.legal_entity_id = $1
+           AND nlu.used_on >= $2::date
+           AND nlu.used_on < ($2::date + INTERVAL '1 month')
+                AND ${nonLaborSnapshotScopePredicate(request.scope)}
+                AND nlu.voided_at IS NULL
+                AND (nlu.billing_line_id IS NULL OR usage_line.run_id IS NOT NULL)
+         ORDER BY nlu.id`,
+        [entityId, periodStart(request.period), scopeRef(request.scope)],
+      )
+      .then((result: { rows: unknown[] }) => result.rows),
+    contractIds.length === 0
+      ? Promise.resolve([])
+      : tx
+          .query(
+            `SELECT nli.id, nli.commercial_contract_id, nli.code, nli.kind_id, nli.uom,
+                    nli.unit_rate::text AS unit_rate, nli.cost_rate::text AS cost_rate,
+                    nli.valid_from::text AS valid_from, nli.valid_to::text AS valid_to,
+                    to_char(nli.retired_at AT TIME ZONE 'UTC',
+                      'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS retired_at
+               FROM non_labor_item nli
+              WHERE nli.legal_entity_id = $1
+                AND nli.commercial_contract_id = ANY($2::text[])
+                AND nli.valid_from < ($3::date + INTERVAL '1 month')
+                AND (nli.valid_to IS NULL OR $3::date < nli.valid_to)
+              ORDER BY nli.commercial_contract_id, nli.id`,
+            [entityId, contractIds, periodStart(request.period)],
+          )
+          .then((result: { rows: unknown[] }) => result.rows),
+  ]);
+
+  const [contractInputs, openMidnightChoices] = await Promise.all([
+    contractIds.length === 0
+      ? Promise.resolve([])
+      : tx.query(
+          `SELECT ec.id AS employment_contract_id, ec.billing_rate::text AS billing_rate,
+                  ec.billing_title_id, ec.job_title_id, billing_job_title.is_billing_title,
+                  ec.grade_id, ec.work_package_id, ec.department_id,
+                  ec.effective_from::text AS effective_from, ec.effective_to::text AS effective_to,
+                  cc.id AS commercial_contract_id, cc.price_list_id, cc.bills_rest_pay,
+                  cc.billing_class_multipliers,
+                  d.price_list_override_id
+             FROM employment_contract ec
+             JOIN job_title billing_job_title ON billing_job_title.id = ec.job_title_id
+             JOIN work_package wp ON wp.id = ec.work_package_id
+             JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
+             LEFT JOIN department d ON d.id = ec.department_id
+            WHERE ec.legal_entity_id = $1 AND cc.id = ANY($2::text[])
+              AND ec.effective_from < ($${scopeKind(request.scope) === 'commercial_contract' ? 3 : 4}::date + INTERVAL '1 month')
+              AND (ec.effective_to IS NULL OR $${scopeKind(request.scope) === 'commercial_contract' ? 3 : 4}::date < ec.effective_to)
+              AND ${contractInputScopePredicate(request.scope)}
+            ORDER BY ec.id`,
+          scopeKind(request.scope) === 'commercial_contract'
+            ? [entityId, contractIds, periodStart(request.period)]
+            : [entityId, contractIds, scopeRef(request.scope), periodStart(request.period)],
+        ).then((result: { rows: unknown[] }) => result.rows),
+    attendanceIds.length === 0
+      ? Promise.resolve([])
+      : tx.query(
+          `SELECT subject_ref->>'attendance_record_id' AS attendance_record_id,
+                  kind, status, evidence
+             FROM review_queue_item
+            WHERE legal_entity_id = $1
+              AND kind = 'midnight_ph_choice'
+              AND status NOT IN ('resolved', 'void')
+              AND subject_ref->>'attendance_record_id' = ANY($2::text[])
+            ORDER BY attendance_record_id, id`,
+          [entityId, attendanceIds],
+        ).then((result: { rows: unknown[] }) => result.rows),
+  ]);
+
+  const snapshotContracts = contractInputs as Array<{
+    employment_contract_id: string
+    commercial_contract_id: string
+  }>;
+  const payrollInputs = await Promise.all(
+    contractIds.toSorted().map(async (commercialContractId) => {
+      const employmentIds = snapshotContracts
+        .filter((contract) => contract.commercial_contract_id === commercialContractId)
+        .map((contract) => contract.employment_contract_id)
+        .toSorted();
+      return Promise.all(
+        [...new Set(employmentIds)].map(async (employmentContractId) => ({
+          employment_contract_id: employmentContractId,
+          rest_entitlement_seconds: await payrollRead.restEntitlementSeconds({
+            legalEntityId: entityId,
+            employmentContractId,
+            period: request.period,
+          }),
+          holiday_allowance: await payrollRead.holidayAllowance({
+            legalEntityId: entityId,
+            employmentContractId,
+            period: request.period,
+          }),
+        })),
+      );
+    }),
+  ).then((groups) => groups.flat());
+  const billingRecognitionRules = contractIds.length === 0
+    ? []
+    : (
+        await tx.query(
+          `SELECT rs.id AS rule_set_id, rs.version AS rule_set_version, rs.status,
+                  rs.effective_from::text AS effective_from, rs.effective_to::text AS effective_to,
+                  rs.version_hash, r.id, r.kind, r.targeting, r.priority, r.scope_level,
+                  r.template_id, r.parameters,
+                  to_char(r.archived_at AT TIME ZONE 'UTC',
+                    'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS archived_at
+             FROM rule_set rs
+             JOIN rule r ON r.rule_set_id = rs.id
+            WHERE rs.legal_entity_id = $1
+              AND rs.kind = 'system'
+              AND rs.status IN ('active', 'superseded')
+              AND rs.effective_from <= $2::date
+              AND (rs.effective_to IS NULL OR $2::date < rs.effective_to)
+              AND r.kind = 'billing_recognition'
+              AND r.archived_at IS NULL
+            ORDER BY rs.id, r.id`,
+          [entityId, periodStart(request.period)],
+        )
+      ).rows;
+  const resolvedRuleSets = contractIds.length === 0
+    ? []
+    : (
+        await tx.query(
+          `SELECT rs.id AS rule_set_id, rs.kind AS rule_set_kind, rs.version AS rule_set_version,
+                  rs.status, rs.effective_from::text AS effective_from,
+                  rs.effective_to::text AS effective_to, rs.version_hash,
+                  r.id AS rule_id, r.kind, r.targeting, r.priority, r.scope_level,
+                  r.template_id, r.parameters
+             FROM rule_set rs
+             JOIN rule r ON r.rule_set_id = rs.id
+            WHERE rs.legal_entity_id = $1
+              AND rs.status IN ('active', 'superseded')
+              AND rs.effective_from < ($2::date + INTERVAL '1 month')
+              AND (rs.effective_to IS NULL OR $2::date < rs.effective_to)
+              AND r.kind IN ('classification_source', 'correction_policy')
+              AND r.archived_at IS NULL
+            ORDER BY rs.id, r.id`,
+          [entityId, periodStart(request.period)],
+        )
+      ).rows;
+
+  return canonical({
+    version: 3,
+    scope: request.scope,
+    period: request.period,
+    attendance: candidates.toSorted((left, right) => left.id.localeCompare(right.id)).map((candidate) => ({
+      id: candidate.id,
+      entry_date: candidate.entry_date,
+      status: candidate.status,
+      source: candidate.source,
+      manual_reason: candidate.manual_reason,
+      manual_in_at: candidate.manual_in_at,
+      manual_out_at: candidate.manual_out_at,
+      payable_seconds: candidate.payable_seconds,
+      billable: candidate.billable,
+      cost_charged_to_department_id: candidate.cost_charged_to_department_id,
+      employment_contract_id: candidate.employment_contract_id,
+      work_package_id: candidate.work_package_id,
+      commercial_contract_id: candidate.commercial_contract_id,
+      employment_billing_rate: candidate.employment_billing_rate,
+      billing_title_id: candidate.billing_title_id,
+      grade_id: candidate.grade_id,
+      department_id: candidate.department_id,
+      site_id: candidate.site_id,
+      bills_rest_pay: candidate.bills_rest_pay,
+      billing_class_multipliers: candidate.commercial_contract_billing_class_multipliers,
+    })),
+    day_classification: dayClassificationRows,
+    rules: { rule_sets: ruleSets, rules },
+    price_lists: prices,
+    special_periods: specialPeriods,
+    recognition,
+    non_labor_usages: usages,
+    non_labor_items: nonLaborItems,
+    contracts: contractInputs,
+    payroll: payrollInputs,
+    billing_recognition_rules: billingRecognitionRules,
+    resolved_rule_sets: resolvedRuleSets,
+    title_and_billable_overrides: overrides,
+    open_midnight_ph_choices: openMidnightChoices,
+    client_approval: { blocked: [...blockedIds].toSorted() },
+    // These are intentionally excluded: employee names, client labels, and other
+    // presentation fields cannot change a billing line.
+    excluded: ["display_names", "audit_rows", "workflow_history"],
+    attendance_ids: attendanceIds,
+  }) as Record<string, unknown>;
+}
+
+async function loadExistingInvoiced(tx: DbClient, entityId: string, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const { rows } = await tx.query<{ attendance_record_id: string }>(
+    `SELECT DISTINCT attendance_record_id
+     FROM billing_line
+     WHERE legal_entity_id = $1
+       AND attendance_record_id = ANY($2::text[])
+       AND adjusts_billing_line_id IS NULL
+       AND status = 'invoiced'`,
+    [entityId, ids],
+  );
+  return new Set(rows.map((row) => row.attendance_record_id));
+}
+
+async function loadClassifiedAttendanceIds(tx: DbClient, entityId: string, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const { rows } = await tx.query<{ attendance_record_id: string }>(
+    `SELECT attendance_record_id
+       FROM day_classification
+      WHERE legal_entity_id = $1
+        AND attendance_record_id = ANY($2::text[])
+      ORDER BY attendance_record_id`,
+    [entityId, ids],
+  );
+  return new Set(rows.map((row) => row.attendance_record_id));
+}
+
+async function voidDraftLines(
+  tx: DbClient,
+  entityId: string,
+  attendanceIdsToReprice: string[],
+  candidateIds: string[],
+  scope: BillingRunScope,
+  period: string,
+): Promise<Set<string>> {
+  const oldRunIds = new Set<string>();
+  const scopeKindValue = scopeKind(scope);
+  const scopeRefValue = scopeRef(scope);
+  const previousRuns = await tx.query<{ id: string }>(
+    `SELECT id
+       FROM billing_run
+      WHERE legal_entity_id = $1 AND scope_kind = $2 AND scope_ref = $3 AND period = $4
+      ORDER BY id`,
+    [entityId, scopeKindValue, scopeRefValue, period],
+  );
+  const previousRunIds = previousRuns.rows.map((row) => row.id);
+  const historicalAttendance = previousRunIds.length === 0
+    ? []
+    : (
+        await tx.query<{ attendance_record_id: string }>(
+          `SELECT DISTINCT attendance_record_id
+             FROM billing_line
+            WHERE legal_entity_id = $1
+              AND run_id = ANY($2::text[])
+              AND source_kind = 'attendance'
+              AND attendance_record_id IS NOT NULL
+              AND adjusts_billing_line_id IS NULL`,
+          [entityId, previousRunIds],
+        )
+      ).rows.map((row) => row.attendance_record_id);
+  const candidateSet = new Set(candidateIds);
+  const attendanceIds = [...new Set([
+    ...attendanceIdsToReprice,
+    ...historicalAttendance.filter((id) => !candidateSet.has(id)),
+  ])];
+  if (attendanceIds.length > 0) {
+    const { rows } = await tx.query<{ run_id: string | null }>(
+      `UPDATE billing_line bl
+          SET status = 'void'
+        WHERE bl.legal_entity_id = $1
+          AND bl.attendance_record_id = ANY($2::text[])
+          AND bl.adjusts_billing_line_id IS NULL
+          AND bl.status IN ('draft','held')
+          AND NOT EXISTS (
+            SELECT 1 FROM billing_line invoiced
+             WHERE invoiced.legal_entity_id = bl.legal_entity_id
+               AND invoiced.attendance_record_id = bl.attendance_record_id
+               AND invoiced.adjusts_billing_line_id IS NULL
+               AND invoiced.status = 'invoiced'
+          )
+        RETURNING bl.run_id, bl.non_labor_usage_id`,
+      [entityId, attendanceIds],
+    );
+    for (const row of rows) if (row.run_id) oldRunIds.add(row.run_id);
+  }
+
+  const manualPredicates: string[] = [
+    `bl.legal_entity_id = $1`,
+    `bl.period_of_work = $2`,
+    `bl.run_id IS NOT NULL`,
+    `bl.adjusts_billing_line_id IS NULL`,
+    `bl.status IN ('draft','held')`,
+  ];
+  const manualValues: unknown[] = [entityId, period];
+  const addManualScope = (predicate: string, value: string) => {
+    manualValues.push(value);
+    manualPredicates.push(predicate.replaceAll('$SCOPE', `$${manualValues.length}`));
+  };
+  if (scopeKindValue === 'commercial_contract') addManualScope(`bl.commercial_contract_id = $SCOPE`, scopeRefValue);
+  else if (scopeKindValue === 'work_package') addManualScope(`bl.work_package_id = $SCOPE`, scopeRefValue);
+  else if (scopeKindValue === 'department') addManualScope(
+    `(
+       EXISTS (
+         SELECT 1 FROM employment_contract scoped_ec
+          WHERE scoped_ec.id = bl.employment_contract_id AND scoped_ec.department_id = $SCOPE
+       )
+       OR (
+         bl.source_kind = 'non_labor' AND EXISTS (
+           SELECT 1 FROM employment_contract usage_ec
+            WHERE usage_ec.work_package_id = bl.work_package_id AND usage_ec.department_id = $SCOPE
+         )
+       )
+     )`,
+    scopeRefValue,
+  );
+  else addManualScope(
+    `(
+       EXISTS (
+         SELECT 1 FROM employment_contract scoped_ec
+          WHERE scoped_ec.id = bl.employment_contract_id AND scoped_ec.site_id = $SCOPE
+       )
+       OR (
+         bl.source_kind = 'non_labor' AND EXISTS (
+           SELECT 1 FROM employment_contract usage_ec
+            WHERE usage_ec.work_package_id = bl.work_package_id AND usage_ec.site_id = $SCOPE
+         )
+       )
+     )`,
+    scopeRefValue,
+  );
+  if (scopeKindValue === 'site' || scopeKindValue === 'department') {
+    manualPredicates.push(`bl.source_kind <> 'lump_sum'`);
+  }
+  const manual = await tx.query<{ id: string; run_id: string | null; non_labor_usage_id: string | null }>(
+    `UPDATE billing_line bl
+        SET status = 'void'
+      WHERE ${manualPredicates.join(' AND ')}
+        AND bl.source_kind IN ('rest_pay','holiday_unworked','lump_sum','non_labor')
+        AND NOT EXISTS (
+          SELECT 1 FROM billing_line invoiced
+           WHERE invoiced.legal_entity_id = bl.legal_entity_id
+             AND invoiced.source_kind = bl.source_kind
+             AND invoiced.employment_contract_id IS NOT DISTINCT FROM bl.employment_contract_id
+             AND invoiced.commercial_contract_id = bl.commercial_contract_id
+             AND invoiced.period_of_work = bl.period_of_work
+             AND (
+               bl.source_kind <> 'non_labor'
+               OR invoiced.non_labor_usage_id IS NOT DISTINCT FROM bl.non_labor_usage_id
+             )
+             AND invoiced.adjusts_billing_line_id IS NULL
+             AND invoiced.status = 'invoiced'
+        )
+      RETURNING bl.id, bl.run_id, bl.non_labor_usage_id`,
+    manualValues,
+  );
+  const runCreatedUsageIds = manual.rows
+    .filter((row) => row.non_labor_usage_id !== null)
+    .map((row) => row.non_labor_usage_id as string);
+  if (runCreatedUsageIds.length > 0) {
+    await tx.query(
+      `UPDATE non_labor_usage
+          SET billing_line_id = NULL
+        WHERE legal_entity_id = $1 AND id = ANY($2::text[])
+          AND billing_line_id = ANY($3::text[])`,
+      [entityId, runCreatedUsageIds, manual.rows.map((row) => row.id)],
+    );
+  }
+  for (const row of manual.rows) if (row.run_id) oldRunIds.add(row.run_id);
+  return oldRunIds;
+}
+
+function asPricingContext(
+  candidate: AttendanceCandidate,
+  classification: Classification,
+  override: ExistingOverride | undefined,
+): LinePricerContext {
+  const billingTitleId = override?.titleId ?? candidate.billing_title_id;
+  if (billingTitleId === null) {
+    throw new Error(`billing record ${candidate.id} has no billing title`);
+  }
+  return {
+    commercialContractId: candidate.commercial_contract_id,
+    personId: candidate.person_id,
+    employmentContractId: candidate.employment_contract_id,
+    billingTitleId,
+    gradeId: candidate.grade_id,
+    workPackageId: candidate.work_package_id,
+    departmentId: candidate.department_id,
+    periodOfWork: classification.entry_date.slice(0, 7),
+    priceListId: candidate.commercial_contract_price_list_id,
+    billingTitleOverrideId: override?.titleId ?? null,
+    billingTitleOverrideReason: override?.titleId ? `${override.evidenceKey}: ${override.note}` : null,
+  };
+}
+
+async function payrollTraceStep(
+  payrollRead: CurrentPayrollPeriodRead,
+  candidate: AttendanceCandidate,
+  hourClass: string,
+): Promise<ResolutionTraceStep> {
+  const row = await payrollRead.priceFor({
+    legalEntityId: candidate.legal_entity_id,
+    employmentContractId: candidate.employment_contract_id,
+    period: candidate.entry_date.slice(0, 7),
+    hourClass,
+  });
+  return {
+    kind: "formula",
+    label: "payroll price",
+    from: row ? `payslip_line:${row.id}` : "payroll:not-recorded",
+    value: row?.unitRate ?? row?.amount ?? "not-recorded",
+    unit: "money",
+  };
+}
+
+async function insertBillingLine(
+  tx: DbClient,
+  entityId: string,
+  runId: string,
+  traceId: string,
+  candidate: AttendanceCandidate | null,
+  draft: BillingLineDraft,
+  titleOverrideReason: string | null = null,
+  nonLaborUsageId: string | null = null,
+  costChargedToDepartmentId: string | null | undefined = undefined,
+): Promise<Record<string, unknown>> {
+  const id = newId();
+  const row = await tx.query<Record<string, unknown>>(
+    `INSERT INTO billing_line (
+       id, legal_entity_id, source_kind, attendance_record_id, billing_classification_id,
+       person_id, employment_contract_id, entry_date, period_of_work, work_package_id,
+       commercial_contract_id, department_id, billing_title_id, grade_id, hour_class,
+       classification_source, quantity_seconds, quantity, uom, unit_rate, rate_source,
+       price_list_item_id, non_labor_usage_id, exact_amount, amount, billable,
+       cost_charged_to_department_id, billing_title_override_reason, hold_reason,
+       invoice_id, adjusts_billing_line_id, credit_note_id, status, trace_id, run_id
+     ) VALUES (
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,
+       $24,$25,$26,$27,$28,$29,NULL,NULL,NULL,$30,$31,$32
+     ) RETURNING *`,
+    [
+      id,
+      entityId,
+      draft.source_kind,
+      draft.attendance_record_id ?? candidate?.id ?? null,
+      draft.billing_classification_id,
+      draft.person_id ?? candidate?.person_id ?? null,
+      draft.employment_contract_id ?? candidate?.employment_contract_id ?? null,
+      draft.entry_date ?? candidate?.entry_date ?? null,
+      draft.period_of_work,
+      draft.work_package_id ?? candidate?.work_package_id ?? null,
+      draft.commercial_contract_id ?? candidate?.commercial_contract_id ?? "",
+      draft.department_id ?? candidate?.department_id ?? null,
+      draft.billing_title_id,
+      draft.grade_id ?? candidate?.grade_id ?? null,
+      draft.hour_class,
+      draft.classification_source,
+      draft.quantity_seconds,
+      draft.quantity,
+      draft.uom,
+      draft.unit_rate,
+      draft.rate_source,
+      draft.price_list_item_id,
+      nonLaborUsageId,
+      draft.exact_amount,
+      draft.amount,
+      draft.billable,
+      costChargedToDepartmentId === undefined
+        ? candidate?.cost_charged_to_department_id ?? null
+        : costChargedToDepartmentId,
+      titleOverrideReason,
+      draft.hold_reason,
+      draft.status,
+      traceId,
+      runId,
+    ],
+  );
+  const inserted = row.rows[0];
+  if (!inserted) throw new Error(`billing_line ${id} was not inserted`);
+  return inserted;
+}
+
+function noRateQueueItemForLine(
+  entityId: string,
+  line: Record<string, unknown>,
+  draft: BillingLineDraft,
+  period: string,
+): BillingNoRateQueueItem {
+  return {
+    kind: 'billing_no_rate',
+    legalEntityId: entityId,
+    subjectRef: {
+      billing_line_id: String(line.id),
+      commercial_contract_id: String(draft.commercial_contract_id),
+      // A non-labor line has no billing title by design; the queue key still has
+      // the closed subject shape required by 0302/SUBJECT_REF_KEYS.
+      billing_title_id: draft.billing_title_id ?? 'non_labor',
+      grade_id: draft.grade_id,
+      hour_class: draft.hour_class,
+      entry_date: String(draft.entry_date ?? `${period}-01`),
+    },
+    evidence: {
+      attendance_record_id: draft.attendance_record_id,
+      employment_contract_id: draft.employment_contract_id,
+      hold_reason: draft.hold_reason,
+      line_status: draft.status,
+    },
+    period,
+  };
+}
+
+async function billingNoRateSla(tx: DbClient, entityId: string): Promise<QueueItemSla> {
+  const entity = await tx.query<{ code: string }>('SELECT code FROM legal_entity WHERE id = $1', [entityId]);
+  const code = entity.rows[0]?.code;
+  const resolved = code === undefined ? null : await resolveQueueSlaForEntity(code, 'billing_no_rate');
+  if (resolved === null) {
+    return { dueAfterHours: null, escalatesToRoleId: null, blocksClose: false, queueSlaRuleId: null };
+  }
+  const role = await tx.query<{ id: string }>('SELECT id FROM role WHERE code = $1', [resolved.sla.escalates_to_role]);
+  return {
+    dueAfterHours: resolved.sla.due_after_hours,
+    escalatesToRoleId: role.rows[0]?.id ?? null,
+    blocksClose: false,
+    queueSlaRuleId: resolved.ruleId,
+  };
+}
+
+async function writeNoRateQueueItems(
+  tx: DbClient,
+  entityId: string,
+  items: readonly BillingNoRateQueueItem[],
+): Promise<void> {
+  if (items.length === 0) return;
+  const sla = await billingNoRateSla(tx, entityId);
+  await raiseQueueItems(tx, items, () => sla);
+}
+
+async function createAttendanceLines(
+  tx: DbClient,
+  entityId: string,
+  runId: string,
+  candidates: AttendanceCandidate[],
+  classifications: Classification[],
+  overrides: ExistingOverride[],
+  midnightChoiceIds: ReadonlySet<string>,
+  payrollRead: CurrentPayrollPeriodRead,
+): Promise<{ lineIds: string[]; noRate: number; held: number }> {
+  const classificationById = new Map(classifications.map((classification) => [classification.attendance_record_id, classification]));
+  const overrideById = new Map(overrides.map((override) => [override.attendanceRecordId, override]));
+  const pricer = createLinePricer();
+  const lineIds: string[] = [];
+  const noRateQueueItems: BillingNoRateQueueItem[] = [];
+  let noRate = 0;
+  let held = 0;
+
+  for (const candidate of candidates) {
+    const classification = classificationById.get(candidate.id);
+    if (!classification) continue;
+    const override = overrideById.get(candidate.id);
+    if (candidate.billing_title_id === null && override?.titleId === null) {
+      // A 0703 billing line must carry a real title.  A missing contract/job
+      // billing title is a data gap, not a rate gap: no billing_no_rate item is
+      // raised because that queue subject is an existing billing line.
+      continue;
+    }
+    const context = asPricingContext(candidate, classification, override);
+    const result = await pricer.price(classification, context);
+    const traceSteps: ResolutionTraceStep[] = [
+      {
+        kind: "input",
+        label: "classification source",
+        from: `billing_classification:${classification.id}`,
+        value: classification.source_code,
+        unit: "seconds",
+      },
+    ];
+    const recordLineIds: string[] = [];
+    const traceId = newTraceId();
+    for (const originalDraft of result) {
+      const draft: BillingLineDraft = { ...originalDraft };
+      if (midnightChoiceIds.has(candidate.id) && draft.hold_reason === null) {
+        draft.hold_reason = 'midnight_choice_pending';
+        draft.status = 'held';
+        draft.billable = false;
+        draft.trace_steps = [
+          ...draft.trace_steps,
+          {
+            kind: 'parameter',
+            label: 'midnight PH choice pending',
+            from: 'review_queue_item:midnight_ph_choice',
+            value: 'false',
+            unit: 'boolean',
+          },
+        ];
+      }
+      const billableOverride = override?.billableByHourClass[draft.hour_class]
+        ?? override?.billableByHourClass['*'];
+      if (billableOverride !== undefined) {
+        draft.billable = draft.status === 'held' ? false : billableOverride.billable;
+      }
+      const costOverride = billableOverride?.costChargedToDepartmentId;
+      const line = await insertBillingLine(
+        tx,
+        entityId,
+        runId,
+        traceId,
+        candidate,
+        draft,
+        override?.titleId ? `${override.evidenceKey}: ${override.note}` : null,
+        null,
+        costOverride,
+      );
+      lineIds.push(String(line.id));
+      recordLineIds.push(String(line.id));
+      if (line.status === "held") held += 1;
+      if (line.hold_reason === "no_rate") {
+        noRate += 1;
+        noRateQueueItems.push(noRateQueueItemForLine(entityId, line, draft, candidate.entry_date.slice(0, 7)));
+      }
+      traceSteps.push({
+        kind: "formula",
+        label: "billing price",
+        from: draft.price_list_item_id ?? draft.rate_source ?? "held",
+        value: JSON.stringify({ hour_class: draft.hour_class, unit_rate: draft.unit_rate, amount: draft.amount }),
+        unit: "money",
+      });
+      traceSteps.push(...draft.trace_steps);
+      traceSteps.push(await payrollTraceStep(payrollRead, candidate, draft.hour_class));
+      if (draft.hold_reason) {
+        traceSteps.push({
+          kind: "parameter",
+          label: "held class",
+          from: draft.hold_reason,
+          value: String(draft.billable),
+          unit: "boolean",
+        });
+      }
+    }
+    await insertTrace(
+      tx,
+      traceId,
+      { attendance_record_id: candidate.id },
+      { line_ids: recordLineIds },
+      traceSteps,
+      classification.rule_set_id ?? "billing",
+      classification.rule_set_version ?? 1,
+    );
+  }
+  await writeNoRateQueueItems(tx, entityId, noRateQueueItems);
+  return { lineIds, noRate, held };
+}
+
+type ManualSubject = {
+  legal_entity_id: string;
+  employment_contract_id: string | null;
+  person_id: string | null;
+  work_package_id: string | null;
+  commercial_contract_id: string;
+  department_id: string | null;
+  billing_title_id: string | null;
+  grade_id: string | null;
+  price_list_id: string | null;
+  entry_date: string | null;
+}
+
+function manualLineDraft(
+  sourceKind: 'rest_pay' | 'holiday_unworked' | 'lump_sum' | 'non_labor',
+  hourClass: BillingLineDraft['hour_class'],
+  subject: ManualSubject,
+  period: string,
+  quantitySeconds: number | null,
+  quantity: string | null,
+  rate: Awaited<ReturnType<ReturnType<typeof createRateResolver>['resolve']>>,
+  priceListItemId: string | null,
+): BillingLineDraft {
+  const priced = 'unit_rate' in rate;
+  const money = priced
+    ? lineAmount({ quantitySeconds, quantity, unitRate: rate.unit_rate })
+    : null;
+  return {
+    source_kind: sourceKind,
+    attendance_record_id: null,
+    billing_classification_id: null,
+    person_id: subject.person_id,
+    employment_contract_id: subject.employment_contract_id,
+    entry_date: subject.entry_date,
+    period_of_work: period,
+    work_package_id: subject.work_package_id,
+    commercial_contract_id: subject.commercial_contract_id,
+    department_id: subject.department_id,
+    billing_title_id: sourceKind === 'non_labor' ? null : subject.billing_title_id,
+    grade_id: sourceKind === 'non_labor' ? null : subject.grade_id,
+    hour_class: hourClass,
+    classification_source: 'none',
+    quantity_seconds: quantitySeconds,
+    quantity,
+    uom: quantitySeconds === null ? (sourceKind === 'lump_sum' ? 'month' : 'unit') : 'hour',
+    unit_rate: priced ? rate.unit_rate : null,
+    rate_source: priced ? rate.rate_source : 'none',
+    price_list_item_id: priced ? (rate.price_list_item_id ?? priceListItemId) : priceListItemId,
+    exact_amount: money?.exactAmount ?? null,
+    amount: money?.amount ?? null,
+    billable: priced,
+    hold_reason: priced ? null : 'no_rate',
+    status: priced ? 'draft' : 'held',
+    trace_steps: rate.trace_steps,
+  };
+}
+
+async function loadContractIdsForScope(
+  tx: DbClient,
+  entityId: string,
+  scope: BillingRunScope,
+  period?: string,
+): Promise<string[]> {
+  const kind = scopeKind(scope);
+  const reference = scopeRef(scope);
+  const query = kind === 'commercial_contract'
+    ? {
+        text: `SELECT id AS commercial_contract_id
+                 FROM commercial_contract
+                WHERE id = $1 AND legal_entity_id = $2`,
+        values: [reference, entityId],
+      }
+    : kind === 'work_package'
+      ? {
+          text: `SELECT commercial_contract_id
+                   FROM work_package
+                  WHERE id = $1 AND legal_entity_id = $2
+                    AND commercial_contract_id IS NOT NULL`,
+          values: [reference, entityId],
+        }
+      : period === undefined
+        ? {
+            text: `SELECT DISTINCT wp.commercial_contract_id
+                     FROM employment_contract ec
+                     JOIN work_package wp ON wp.id = ec.work_package_id
+                    WHERE ec.legal_entity_id = $1
+                      AND ec.${kind === 'site' ? 'site_id' : 'department_id'} = $2
+                      AND wp.commercial_contract_id IS NOT NULL`,
+            values: [entityId, reference],
+          }
+        : {
+            text: `SELECT DISTINCT scoped.commercial_contract_id
+                     FROM (
+                       SELECT wp.commercial_contract_id
+                     FROM employment_contract ec
+                     JOIN work_package wp ON wp.id = ec.work_package_id
+                    WHERE ec.legal_entity_id = $1
+                      AND ec.${kind === 'site' ? 'site_id' : 'department_id'} = $2
+                      AND ec.effective_from < ($3::date + INTERVAL '1 month')
+                      AND (ec.effective_to IS NULL OR $3::date < ec.effective_to)
+                      AND wp.commercial_contract_id IS NOT NULL
+                       UNION
+                       SELECT scoped_wp.commercial_contract_id
+                         FROM attendance_record ar
+                         JOIN employment_contract ar_ec ON ar_ec.id = ar.employment_contract_id
+                         JOIN work_package scoped_wp
+                           ON scoped_wp.id = COALESCE(ar.work_package_id, ar_ec.work_package_id)
+                        WHERE ar.legal_entity_id = $1
+                          AND ar.entry_date >= $3::date
+                          AND ar.entry_date < ($3::date + INTERVAL '1 month')
+                          AND ar_ec.effective_from < ($3::date + INTERVAL '1 month')
+                          AND (ar_ec.effective_to IS NULL OR $3::date < ar_ec.effective_to)
+                          AND ${kind === 'site'
+                            ? 'ar.site_id = $2'
+                            : 'COALESCE(ar.department_id, ar_ec.department_id) = $2'}
+                          AND scoped_wp.commercial_contract_id IS NOT NULL
+                     ) scoped`,
+            values: [entityId, reference, periodStart(period)],
+          };
+  const { rows } = await tx.query<{ commercial_contract_id: string | null }>(query.text, query.values);
+  return rows
+    .map((row) => row.commercial_contract_id)
+    .filter((id): id is string => id !== null);
+}
+
+/**
+ * Billing-line uniqueness is per contract-day, so scope locks are per commercial contract
+ * rather than per run scope.  The sorted order makes a contract scope and a site/department
+ * scope safe to overlap without a deadlock (delta item 18).
+ */
+async function lockScopeContracts(
+  tx: DbClient,
+  entityId: string,
+  scope: BillingRunScope,
+  period: string,
+): Promise<string[]> {
+  const contractIds = [...new Set((await loadContractIdsForScope(tx, entityId, scope, period)).toSorted())];
+  for (const commercialContractId of contractIds) {
+    await lockBillingContractPeriod(tx, entityId, commercialContractId, period);
+  }
+  return contractIds;
+}
+
+type RecognitionSubject = ManualSubject & {
+  legal_entity_code: string
+  client_id: string | null
+  site_id: string | null
+  contract_type_id: string | null
+  attendance_type: string | null
+  job_title_id: string | null
+};
+
+async function missingHolidayRecognition(subject: RecognitionSubject, entryDate: string): Promise<boolean> {
+  const target: TargetingSubject = {
+    legal_entity: subject.legal_entity_code,
+    client: subject.client_id ?? undefined,
+    commercial_contract: subject.commercial_contract_id,
+    site: subject.site_id ?? undefined,
+    department: subject.department_id ?? undefined,
+    contract_type: subject.contract_type_id ?? undefined,
+    attendance_type: subject.attendance_type ?? undefined,
+    job_title: subject.job_title_id ?? undefined,
+    grade: subject.grade_id ?? undefined,
+    person_id: subject.person_id ?? undefined,
+    tags: [],
+    date: entryDate,
+  };
+  try {
+    const resolution = await createResolver().resolve('billing_recognition', target, entryDate);
+    const parameters = billingRecognitionParameters.parse(resolution.parameters);
+    if (parameters.public_holiday === 'not_recognised') return false;
+    if (parameters.public_holiday === 'special') return parameters.bill_unworked;
+    return true;
+  } catch (error) {
+    if (!(error instanceof NoRuleResolves)) throw error;
+    // DD-8: a silent contract recognises a calendar public holiday.
+    return true;
+  }
+}
+
+async function createAdditionalLines(
+  tx: DbClient,
+  entityId: string,
+  runId: string,
+  period: string,
+  scope: BillingRunScope,
+  scopeContractIds: readonly string[],
+  payrollRead: CurrentPayrollPeriodRead,
+): Promise<{ noBillingTitle: number; unmatchedHolidaySeconds: number }> {
+  const contractIds = [...new Set(scopeContractIds)].toSorted();
+  if (contractIds.length === 0) return { noBillingTitle: 0, unmatchedHolidaySeconds: 0 };
+  const resolver = createRateResolver();
+  const noRateQueueItems: BillingNoRateQueueItem[] = [];
+  const noBillingTitleContracts = new Set<string>();
+  const noBillingTitleCommercialContracts = new Set<string>();
+  let unmatchedHolidaySeconds = 0n;
+  const scopeContractPredicate = (() => {
+    switch (scopeKind(scope)) {
+      case 'commercial_contract': return 'cc.id = $3';
+      case 'work_package': return 'ec.work_package_id = $3';
+      case 'site': return 'ec.site_id = $3';
+      case 'department': return 'ec.department_id = $3';
+    }
+  })();
+  const subjectRows = await tx.query<RecognitionSubject & {
+    legal_entity_code: string
+    client_id: string | null
+    site_id: string | null
+    contract_type_id: string | null
+    attendance_type: string | null
+    job_title_id: string | null
+    bills_rest_pay: boolean
+  }>(
+    `SELECT le.code AS legal_entity_code, cc.client_id,
+            ec.site_id, ec.contract_type_id, ec.attendance_type, ec.job_title_id,
+            ec.id AS employment_contract_id, ec.person_id, ec.work_package_id,
+            cc.id AS commercial_contract_id, ec.department_id,
+            CASE
+              WHEN ec.billing_title_id IS NOT NULL THEN ec.billing_title_id
+              -- Same phase-1 FR-BIL-1 rule as the run candidate read above.
+              WHEN billing_job_title.is_billing_title THEN ec.job_title_id
+              ELSE NULL
+            END AS billing_title_id,
+            ec.grade_id, cc.price_list_id, NULL::text AS entry_date,
+            cc.bills_rest_pay, cc.legal_entity_id
+       FROM employment_contract ec
+       JOIN job_title billing_job_title ON billing_job_title.id = ec.job_title_id
+       JOIN work_package wp ON wp.id = ec.work_package_id
+       JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
+       JOIN legal_entity le ON le.id = cc.legal_entity_id
+      WHERE cc.legal_entity_id = $1
+        AND cc.id = ANY($2::text[])
+        AND ${scopeContractPredicate}
+        AND ec.effective_from < ($4::date + INTERVAL '1 month')
+        AND (ec.effective_to IS NULL OR $4::date < ec.effective_to)
+      ORDER BY ec.id`,
+    [entityId, contractIds, scopeRef(scope), periodStart(period)],
+  );
+  const writeManual = async (
+    kind: 'rest_pay' | 'holiday_unworked' | 'lump_sum' | 'non_labor',
+    hourClass: BillingLineDraft['hour_class'],
+    subject: ManualSubject,
+    quantitySeconds: number | null,
+    quantity: string | null,
+    rate: Awaited<ReturnType<ReturnType<typeof createRateResolver>['resolve']>>,
+    priceListItemId: string | null,
+    traceId: string,
+    usageId: string | null = null,
+  ) => {
+    const draft = manualLineDraft(kind, hourClass, subject, period, quantitySeconds, quantity, rate, priceListItemId);
+    const line = await insertBillingLine(tx, entityId, runId, traceId, null, draft, null, usageId);
+    if (draft.hold_reason === 'no_rate') noRateQueueItems.push(noRateQueueItemForLine(entityId, line, draft, period));
+    await insertTrace(
+      tx,
+      traceId,
+      { ...(usageId === null ? { employment_contract_id: subject.employment_contract_id } : { non_labor_usage_id: usageId }), period },
+      { billing_line_id: String(line.id) },
+      draft.trace_steps,
+      'billing',
+      1,
+    );
+    return line;
+  };
+
+  for (const subject of subjectRows.rows) {
+    if (subject.billing_title_id === null) {
+      noBillingTitleContracts.add(String(subject.employment_contract_id));
+      noBillingTitleCommercialContracts.add(subject.commercial_contract_id);
+    }
+    if (!subject.bills_rest_pay) continue;
+    if (subject.billing_title_id === null) {
+      // No billing title means no legal billing-line subject.  It is not a
+      // billing_no_rate queue item: that queue is about an already-written line.
+      continue;
+    }
+    const entitledSeconds = await payrollRead.restEntitlementSeconds({
+      legalEntityId: entityId,
+      employmentContractId: String(subject.employment_contract_id),
+      period,
+    });
+    if (entitledSeconds <= 0) continue;
+    const alreadyInvoiced = await tx.query(
+      `SELECT 1 FROM billing_line
+        WHERE legal_entity_id = $1 AND employment_contract_id = $2
+          AND source_kind = 'rest_pay' AND period_of_work = $3
+          AND adjusts_billing_line_id IS NULL AND status = 'invoiced'
+        LIMIT 1`,
+      [entityId, subject.employment_contract_id, period],
+    );
+    if (alreadyInvoiced.rows[0]) continue;
+    const rate = await resolver.resolve({
+      commercialContractId: subject.commercial_contract_id,
+      priceListId: subject.price_list_id,
+      departmentId: subject.department_id,
+      personId: subject.person_id,
+      billingTitleId: subject.billing_title_id ?? '',
+      gradeId: subject.grade_id,
+      hourClass: 'rest_pay',
+      workDate: `${period}-01`,
+    });
+    await writeManual(
+      'rest_pay',
+      'rest_pay',
+      subject,
+      entitledSeconds,
+      null,
+      rate,
+      null,
+      newTraceId(),
+    );
+  }
+
+  const recognitionRows = await tx.query<{
+    commercial_contract_id: string
+    holiday_date: string
+    recognised: boolean
+    billing_treatment: 'as_worked' | 'as_holiday' | 'not_billed'
+  }>(
+    `SELECT chr.commercial_contract_id, h.date::text AS holiday_date,
+            chr.recognised, chr.billing_treatment
+       FROM client_holiday_recognition chr
+       JOIN holiday h ON h.id = chr.holiday_id
+       JOIN commercial_contract cc
+         ON cc.id = chr.commercial_contract_id
+        AND cc.legal_entity_id = $3
+      WHERE chr.commercial_contract_id = ANY($1::text[])
+        AND h.date >= $2::date AND h.date < ($2::date + INTERVAL '1 month')
+      ORDER BY chr.commercial_contract_id, h.date, chr.holiday_id`,
+    [contractIds, `${period}-01`, entityId],
+  );
+  const recognitionByContractDate = new Map(
+    recognitionRows.rows.map((row) => [`${row.commercial_contract_id}:${row.holiday_date}`, row]),
+  );
+
+  for (const subject of subjectRows.rows) {
+    const allowances = await payrollRead.holidayAllowance({
+      legalEntityId: entityId,
+      employmentContractId: String(subject.employment_contract_id),
+      period,
+    });
+    const unmatchedForSubject = allowances[0]?.unmatchedSeconds ?? 0;
+    unmatchedHolidaySeconds += BigInt(String(unmatchedForSubject));
+    if (subject.billing_title_id === null) {
+      continue;
+    }
+    let totalSeconds = 0n;
+    let recognisedAny = false;
+    const datedTotalSeconds = allowances
+      .filter((allowance) => allowance.holidayDate !== null)
+      .reduce((sum, allowance) => sum + BigInt(String(allowance.quantitySeconds)), 0n);
+    const payrollTotalSeconds = BigInt(String(allowances[0]?.aggregateSeconds ?? 0));
+    const capToPayrollAggregate = datedTotalSeconds > payrollTotalSeconds;
+    let remainingAllowanceSeconds = allowances.reduce(
+      (sum, allowance) => sum + BigInt(String(allowance.quantitySeconds)),
+      0n,
+    );
+    if (capToPayrollAggregate) remainingAllowanceSeconds = payrollTotalSeconds;
+    for (const allowance of allowances) {
+      if (allowance.holidayDate === null) continue;
+      const recognition = allowance.holidayDate === null
+        ? undefined
+        : recognitionByContractDate.get(`${subject.commercial_contract_id}:${allowance.holidayDate}`);
+      let bill = true;
+      if (recognition !== undefined) {
+        bill = recognition.recognised && recognition.billing_treatment === 'as_holiday';
+        // `as_worked` is billed by the attendance class, never as an unworked
+        // allowance line (spec §2.8/R-3).
+      } else if (allowance.holidayDate !== null) {
+        bill = await missingHolidayRecognition(subject, allowance.holidayDate);
+      }
+      if (bill) {
+        recognisedAny = true;
+        const quantitySeconds = BigInt(String(allowance.quantitySeconds));
+        // When payroll's aggregate and its dated rows disagree, the dated
+        // rows are the only billable evidence.  Never let an over-large dated
+        // sum bill more than the payroll aggregate; the unmatched part is
+        // reported on the run trace (delta 14).
+        const billableSeconds = capToPayrollAggregate
+          ? quantitySeconds < remainingAllowanceSeconds
+            ? quantitySeconds
+            : remainingAllowanceSeconds
+          : quantitySeconds;
+        totalSeconds += billableSeconds;
+        if (capToPayrollAggregate) {
+          remainingAllowanceSeconds = remainingAllowanceSeconds > billableSeconds
+            ? remainingAllowanceSeconds - billableSeconds
+            : 0n;
+        }
+      }
+    }
+    if (!recognisedAny || totalSeconds === 0n) continue;
+    const alreadyInvoiced = await tx.query(
+      `SELECT 1 FROM billing_line
+        WHERE legal_entity_id = $1 AND employment_contract_id = $2
+          AND source_kind = 'holiday_unworked' AND period_of_work = $3
+          AND adjusts_billing_line_id IS NULL AND status = 'invoiced'
+        LIMIT 1`,
+      [entityId, subject.employment_contract_id, period],
+    );
+    if (alreadyInvoiced.rows[0]) continue;
+    const rate = await resolver.resolve({
+      commercialContractId: subject.commercial_contract_id,
+      priceListId: subject.price_list_id,
+      departmentId: subject.department_id,
+      personId: subject.person_id,
+      billingTitleId: subject.billing_title_id ?? '',
+      gradeId: subject.grade_id,
+      hourClass: 'holiday_unworked',
+      workDate: `${period}-01`,
+    });
+    await writeManual(
+      'holiday_unworked',
+      'holiday_unworked',
+      subject,
+      Number(totalSeconds),
+      null,
+      rate,
+      null,
+      newTraceId(),
+    );
+  }
+
+  if (scopeKind(scope) === 'commercial_contract' || scopeKind(scope) === 'work_package') {
+    const lumpSums = await tx.query<ManualSubject & {
+      price_list_item_id: string
+      hour_class: BillingLineDraft['hour_class']
+      unit_rate: string
+      lineage_code: string
+    }>(
+      `SELECT cc.legal_entity_id, NULL::text AS employment_contract_id, NULL::text AS person_id,
+              CASE WHEN $4 = 'work_package' THEN $5::text ELSE NULL::text END AS work_package_id,
+              cc.id AS commercial_contract_id, NULL::text AS department_id,
+              pli.billing_title_id, pli.grade_id, pl.id AS price_list_id, NULL::text AS entry_date,
+              pointer.code AS lineage_code,
+              pli.id AS price_list_item_id, pli.hour_class, pli.unit_rate::text AS unit_rate
+         FROM commercial_contract cc
+         JOIN price_list pointer ON pointer.id = cc.price_list_id
+         JOIN price_list pl
+           ON pl.legal_entity_id = cc.legal_entity_id
+          AND pl.commercial_contract_id = cc.id
+          AND pl.code = pointer.code
+          AND pl.status <> 'draft'
+          AND pl.valid_from < ($3::date + INTERVAL '1 month')
+          AND (pl.valid_to IS NULL OR $3::date < pl.valid_to)
+         JOIN price_list_item pli ON pli.price_list_id = pl.id
+        WHERE cc.legal_entity_id = $1
+          AND cc.id = ANY($2::text[])
+          AND pli.uom = 'month'
+          AND pli.person_id IS NULL
+          AND pli.archived_at IS NULL
+          AND ($4 = 'commercial_contract' OR EXISTS (
+            SELECT 1 FROM work_package scoped_wp
+             WHERE scoped_wp.id = $5 AND scoped_wp.commercial_contract_id = cc.id
+          ))
+          AND NOT EXISTS (
+            SELECT 1 FROM billing_line existing
+             WHERE existing.legal_entity_id = $1
+               AND existing.commercial_contract_id = cc.id
+               AND existing.source_kind = 'lump_sum'
+               AND existing.period_of_work = $6
+               AND existing.price_list_item_id = pli.id
+               AND existing.adjusts_billing_line_id IS NULL
+               AND existing.status = 'invoiced'
+          )
+        ORDER BY cc.id, pli.id`,
+      [entityId, contractIds, `${period}-01`, scopeKind(scope), scopeRef(scope), period],
+    );
+    const inForceLineages = new Map<string, Set<string>>();
+    for (const row of lumpSums.rows) {
+      const listIds = inForceLineages.get(row.commercial_contract_id) ?? new Set<string>();
+      listIds.add(String(row.price_list_id));
+      inForceLineages.set(row.commercial_contract_id, listIds);
+    }
+    for (const [commercialContractId, listIds] of inForceLineages) {
+      const sorted = [...listIds].toSorted();
+      if (sorted.length > 1) {
+        throw new AmbiguousRuleResolution({
+          kind: 'price_list_lineage',
+          subject: { commercial_contract_id: commercialContractId, period },
+          rules: [sorted[0]!, sorted[1]!],
+        });
+      }
+    }
+    for (const row of lumpSums.rows) {
+      if (noBillingTitleCommercialContracts.has(row.commercial_contract_id)) {
+        // A monthly price-list item supplies a rate, but it cannot supply the
+        // missing billing-title subject required by 0703.  Skip the manual line
+        // and do not raise billing_no_rate: that queue is for an existing held
+        // billing line, not a contract with no billable title.
+        continue;
+      }
+      // The resolver's normal cell lookup is hour-class based.  A lump sum is
+      // explicitly the selected `uom = month` cell, so carry this row's rate
+      // directly after the R-25 lineage/date query above (delta item 15).
+      const rate = {
+        unit_rate: row.unit_rate,
+        rate_source: 'price_list' as const,
+        price_list_item_id: row.price_list_item_id,
+        trace_steps: [{
+          kind: 'formula' as const,
+          label: 'monthly price-list item',
+          from: `price_list_item:${row.price_list_item_id}`,
+          value: row.unit_rate,
+          unit: 'money',
+        }],
+      };
+      await writeManual(
+        'lump_sum',
+        row.hour_class,
+        row,
+        null,
+        '1',
+        rate,
+        row.price_list_item_id,
+        newTraceId(),
+      );
+    }
+    // A contract without an in-force monthly item has no lump-sum subject.  It
+    // is not a no-rate line: the monthly item itself carries the lump rate.
+  }
+
+  const usageScope = (() => {
+    switch (scopeKind(scope)) {
+      case 'commercial_contract': return 'nlu.commercial_contract_id = $3';
+      case 'work_package': return 'nlu.work_package_id = $3';
+      case 'site': return `EXISTS (SELECT 1 FROM employment_contract usage_ec
+        WHERE usage_ec.work_package_id = nlu.work_package_id AND usage_ec.site_id = $3)`;
+      case 'department': return `EXISTS (SELECT 1 FROM employment_contract usage_ec
+        WHERE usage_ec.work_package_id = nlu.work_package_id AND usage_ec.department_id = $3)`;
+    }
+  })();
+  const usages = await tx.query<ManualSubject & {
+    usage_id: string
+    non_labor_item_id: string
+    quantity: string
+    used_on: string
+  }>(
+    `SELECT nlu.id AS usage_id, nlu.non_labor_item_id, nlu.quantity::text AS quantity,
+            nlu.used_on::text AS used_on, nlu.legal_entity_id,
+            NULL::text AS employment_contract_id, NULL::text AS person_id,
+            nlu.work_package_id, nlu.commercial_contract_id, NULL::text AS department_id,
+            NULL::text AS billing_title_id, NULL::text AS grade_id, NULL::text AS price_list_id,
+            nlu.used_on::text AS entry_date
+       FROM non_labor_usage nlu
+      WHERE nlu.legal_entity_id = $1
+        AND nlu.commercial_contract_id = ANY($2::text[])
+        AND nlu.period = $4
+        AND ${usageScope}
+        AND nlu.billing_line_id IS NULL
+        AND nlu.voided_at IS NULL
+      ORDER BY nlu.id`,
+    [entityId, contractIds, scopeRef(scope), period],
+  );
+  for (const row of usages.rows) {
+    const rate = await resolver.resolve({
+      commercialContractId: row.commercial_contract_id,
+      priceListId: null,
+      departmentId: null,
+      personId: null,
+      billingTitleId: '',
+      gradeId: null,
+      hourClass: 'non_labor',
+      workDate: row.used_on,
+      nonLaborItemId: row.non_labor_item_id,
+    });
+    const line = await writeManual(
+      'non_labor',
+      'non_labor',
+      row,
+      null,
+      row.quantity,
+      rate,
+      null,
+      newTraceId(),
+      row.usage_id,
+    );
+    await tx.query(
+      `UPDATE non_labor_usage SET billing_line_id = $2
+       WHERE id = $1 AND legal_entity_id = $3 AND billing_line_id IS NULL`,
+      [row.usage_id, line.id, entityId],
+    );
+  }
+  await writeNoRateQueueItems(tx, entityId, noRateQueueItems);
+  return {
+    noBillingTitle: noBillingTitleContracts.size + noBillingTitleCommercialContracts.size,
+    unmatchedHolidaySeconds: Number(unmatchedHolidaySeconds),
+  };
+}
+
+async function loadCounts(tx: DbClient, entityId: string, runId: string, recordCount: number): Promise<BillingRunCounts> {
+  const { rows } = await tx.query<{
+    hour_class: string;
+    line_count: string;
+    held_count: string;
+    no_rate_count: string;
+    amount: string;
+  }>(
+    `SELECT hour_class,
+            COUNT(*)::text AS line_count,
+            COUNT(*) FILTER (WHERE status = 'held')::text AS held_count,
+            COUNT(*) FILTER (WHERE hold_reason = 'no_rate')::text AS no_rate_count,
+            COALESCE(SUM(amount) FILTER (WHERE status <> 'void' AND billable), 0)::text AS amount
+     FROM billing_line
+     WHERE legal_entity_id = $1 AND run_id = $2 AND status <> 'void'
+     GROUP BY hour_class`,
+    [entityId, runId],
+  );
+  const linesByClass = Object.fromEntries(rows.map((row) => [row.hour_class, Number(row.line_count)]));
+  const held = rows.reduce((sum, row) => sum + Number(row.held_count), 0);
+  const noRate = rows.reduce((sum, row) => sum + Number(row.no_rate_count), 0);
+  return billingRunCountsSchema.parse({ records: recordCount, lines_by_hour_class: linesByClass, held, no_rate: noRate });
+}
+
+async function markOldRunsVoid(
+  tx: DbClient,
+  entityId: string,
+  oldRunIds: Set<string>,
+  currentRunId: string,
+  scope: BillingRunScope,
+  period: string,
+): Promise<void> {
+  const ids = [...oldRunIds].filter((id) => id !== currentRunId);
+  if (ids.length === 0) return;
+  await tx.query(
+    `UPDATE billing_run
+     SET status = 'void', finished_at = now()
+     WHERE legal_entity_id = $1 AND id = ANY($2::text[])
+       AND scope_kind = $3 AND scope_ref = $4 AND period = $5
+       AND status <> 'void'`,
+    [entityId, ids, scopeKind(scope), scopeRef(scope), period],
+  );
+}
+
+async function runInsideTransaction(input: RunInput): Promise<BillingRunCreateResponse> {
+  const { request, context, actorId, runId, computeExisting } = input;
+  assertPeriod(request.period);
+
+  let computeFailed = false;
+  let computeError: unknown;
+  const result = await withTransaction(async (tx) => {
+    const entityId = await entityFromWrite(tx, context);
+    await assertScopeBelongsToEntity(tx, entityId, request.scope);
+    // The lock is acquired before the snapshot read.  It serialises overlapping
+    // scopes on the same commercial contract and makes the snapshot/idempotency
+    // decision and one-price writes one ordered critical section (delta item 18).
+    const scopeContractIds = await lockScopeContracts(tx, entityId, request.scope, request.period);
+    const candidates = await loadAttendance(tx, entityId, request);
+    const candidateIds = candidates.map((candidate) => candidate.id);
+    const existingOverrides = await loadOverrides(tx, entityId, candidateIds);
+    const approvalEvent: BillingRunClientApprovalEvent = {
+      tx,
+      records: candidates.map((candidate) => ({
+        legalEntityId: entityId,
+        departmentId: candidate.department_id ?? "",
+        siteId: candidate.site_id ?? "",
+        clientId: candidate.client_id ?? "",
+        workPackageId: candidate.work_package_id,
+        entryDate: candidate.entry_date,
+        attendanceRecordId: candidate.id,
+      })),
+    };
+    const approvalResults = await billingRunClientApprovalHooks.run(approvalEvent);
+    const blockedIds = new Set(approvalResults.flatMap((result) => result.outstandingAttendanceRecordIds));
+    const payrollRead = createCurrentPayrollPeriodRead(tx);
+    const snapshotInput = await loadSnapshotInputs(
+      tx,
+      entityId,
+      request,
+      candidates,
+      existingOverrides,
+      [...blockedIds],
+      payrollRead,
+    );
+    const inputSnapshot = snapshotHash(snapshotInput);
+    let runTraceId = newTraceId();
+
+    if (computeExisting) {
+      // The worker receives the row claimed by the enqueue path.  Payroll's
+      // worker reuses that row (`run/service.ts:260-265`); billing must not
+      // attempt a second INSERT with the same primary key.
+      const claimed = await tx.query<RunRow>(
+        `SELECT id, legal_entity_id, scope_kind, scope_ref, trim(period) AS period,
+                input_snapshot, status, counts, job_id, trace_id, started_at, finished_at, created_by
+           FROM billing_run
+          WHERE id = $1 AND legal_entity_id = $2
+          FOR UPDATE`,
+        [runId, entityId],
+      );
+      const row = claimed.rows[0];
+      if (!row) throw new NotFoundException('billing run worker row not found');
+      if (
+        row.scope_kind !== scopeKind(request.scope)
+        || row.scope_ref !== scopeRef(request.scope)
+        || row.period !== request.period
+      ) {
+        throw new Error('billing worker row does not match its requested scope');
+      }
+      if (row.status === 'complete') {
+        return { run_id: row.id, job_id: row.job_id ?? row.id };
+      }
+      if (row.status !== 'running') {
+        throw new Error(`billing worker cannot compute a ${row.status} run`);
+      }
+      runTraceId = row.trace_id ?? newTraceId();
+      await tx.query(
+        `UPDATE billing_run
+            SET input_snapshot = $2, trace_id = COALESCE(trace_id, $3)
+          WHERE id = $1 AND legal_entity_id = $4`,
+        [runId, inputSnapshot, runTraceId, entityId],
+      );
+    }
+
+    const existing = await tx.query<{ id: string; job_id: string | null; status: RunRow['status'] }>(
+      `SELECT id, job_id, status
+       FROM billing_run
+       WHERE legal_entity_id = $1
+         AND scope_kind = $2
+         AND scope_ref = $3
+         AND period = $4
+         AND input_snapshot = $5
+         AND status IN ('running', 'complete')
+       LIMIT 1`,
+      [entityId, scopeKind(request.scope), scopeRef(request.scope), request.period, inputSnapshot],
+    );
+    if (!computeExisting && existing.rows[0]) {
+      return { run_id: existing.rows[0].id, job_id: existing.rows[0].job_id ?? existing.rows[0].id };
+    }
+
+    if (!computeExisting && !existing.rows[0]) {
+      const inserted = await tx.query<{ id: string }>(
+        `INSERT INTO billing_run (
+           id, legal_entity_id, scope_kind, scope_ref, period, input_snapshot, status,
+           counts, job_id, trace_id, started_at, created_by
+         ) VALUES ($1,$2,$3,$4,$5,$6,'running','{}'::jsonb,$1,$7,now(),$8)
+           ON CONFLICT (scope_kind, scope_ref, period, input_snapshot)
+             WHERE status NOT IN ('void', 'failed')
+           DO NOTHING
+         RETURNING id`,
+        [runId, entityId, scopeKind(request.scope), scopeRef(request.scope), request.period, inputSnapshot, runTraceId, actorId],
+      );
+      if (!inserted.rows[0]) {
+        const winner = await tx.query<{ id: string; job_id: string | null }>(
+          `SELECT id, job_id
+             FROM billing_run
+            WHERE legal_entity_id = $1 AND scope_kind = $2 AND scope_ref = $3
+              AND period = $4 AND input_snapshot = $5 AND status IN ('running', 'complete')
+            LIMIT 1`,
+          [entityId, scopeKind(request.scope), scopeRef(request.scope), request.period, inputSnapshot],
+        );
+        if (winner.rows[0]) {
+          return { run_id: winner.rows[0].id, job_id: winner.rows[0].job_id ?? winner.rows[0].id };
+        }
+        throw new Error('billing run insert conflicted without a live winner');
+      }
+    }
+    await tx.query('SAVEPOINT billing_run_compute');
+    try {
+      const invoiced = await loadExistingInvoiced(tx, entityId, candidateIds);
+      const repriceIds = candidates.filter((candidate) => !invoiced.has(candidate.id)).map((candidate) => candidate.id);
+      const oldRunIds = await voidDraftLines(
+        tx,
+        entityId,
+        repriceIds,
+        candidateIds,
+        request.scope,
+        request.period,
+      );
+      await markOldRunsVoid(tx, entityId, oldRunIds, runId, request.scope, request.period);
+
+      const classifiedIds = await loadClassifiedAttendanceIds(tx, entityId, candidateIds);
+      const priceCandidates = candidates.filter((candidate) =>
+        !blockedIds.has(candidate.id)
+        && !invoiced.has(candidate.id)
+        && classifiedIds.has(candidate.id));
+      const priceIds = priceCandidates.map((candidate) => candidate.id);
+      if (priceIds.length > 0) {
+        const writer = createBillingClassificationWriter();
+        const writerContext = { ...context, legalEntityId: entityId } as WriteContext;
+        await writer.writeFor(priceIds, writerContext);
+        const currentClassifications = await loadClassifications(tx, entityId, priceIds);
+        const openMidnightChoiceIds = new Set(
+          (snapshotInput.open_midnight_ph_choices as Array<{ attendance_record_id: string }>).map(
+            (row) => row.attendance_record_id,
+          ),
+        );
+        await createAttendanceLines(
+          tx,
+          entityId,
+          runId,
+          priceCandidates,
+          currentClassifications,
+          existingOverrides,
+          openMidnightChoiceIds,
+          payrollRead,
+        );
+      }
+      const additional = await createAdditionalLines(
+        tx,
+        entityId,
+        runId,
+        request.period,
+        request.scope,
+        scopeContractIds,
+        payrollRead,
+      );
+
+      const counts = await loadCounts(tx, entityId, runId, candidates.length);
+      const unclassifiedCount = candidates.filter((candidate) => !classifiedIds.has(candidate.id)).length;
+      await insertTrace(
+        tx,
+        runTraceId,
+        { billing_run_id: runId },
+        {
+          records: candidates.length,
+          client_station_blocked: blockedIds.size,
+          invoiced_originals: invoiced.size,
+          unclassified: unclassifiedCount,
+          no_billing_title: candidates.filter((candidate) => candidate.billing_title_id === null).length
+            + additional.noBillingTitle,
+          holiday_unmatched_seconds: additional.unmatchedHolidaySeconds,
+        },
+        [
+          { kind: 'formula', label: 'billing run selected records', from: 'attendance_record.status=approved', value: String(candidates.length), unit: 'records' },
+          { kind: 'parameter', label: 'client station blocked', from: 'client approval hook', value: String(blockedIds.size), unit: 'records' },
+          { kind: 'parameter', label: 'invoiced original excluded', from: 'R-27', value: String(invoiced.size), unit: 'records' },
+          { kind: 'parameter', label: 'missing day classification excluded', from: 'day_classification', value: String(unclassifiedCount), unit: 'records' },
+        ],
+        'billing-run',
+        1,
+      );
+      await tx.query(
+        `UPDATE billing_run
+         SET status = 'complete', counts = $2::jsonb, finished_at = now()
+         WHERE id = $1 AND legal_entity_id = $3`,
+        [runId, JSON.stringify(counts), entityId],
+      );
+      onCommit(tx, () => publishEvent({
+        kind: "billing_run_progress",
+        run_id: runId,
+        done: candidates.length,
+        total: candidates.length,
+        status: "completed",
+      }));
+      return { run_id: runId, job_id: runId };
+    } catch (error) {
+      await tx.query('ROLLBACK TO SAVEPOINT billing_run_compute');
+      await tx.query(
+        `UPDATE billing_run
+            SET status = 'failed', finished_at = now()
+          WHERE id = $1 AND legal_entity_id = $2 AND status = 'running'`,
+        [runId, entityId],
+      );
+      onCommit(tx, () => publishEvent({
+        kind: "billing_run_progress",
+        run_id: runId,
+        done: 0,
+        total: candidates.length,
+        status: "failed",
+      }));
+      computeFailed = true;
+      computeError = error;
+      return { run_id: runId, job_id: runId };
+    }
+  });
+  if (computeFailed) throw computeError;
+  return result;
+}
+
+async function markBillingRunFailed(runId: string, legalEntityId?: string): Promise<void> {
+  await appPool().query(
+    `UPDATE billing_run
+        SET status = 'failed', finished_at = now()
+      WHERE id = $1
+        AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())
+        AND status = 'running'`,
+    [runId, legalEntityId ?? null],
+  );
+}
+
+function contextForRun(context: ScopeContext | WriteContext): BillingWriteContext {
+  return context as BillingWriteContext;
+}
+
+export function createBillingRunService(): BillingRunService {
+  return {
+    async start(input, context) {
+      const actorId = (context as WriteContext).actorId ?? "system";
+      const runId = newId();
+      try {
+        return await runInsideTransaction({
+          request: input,
+          context: contextForRun(context),
+          actorId,
+          runId,
+          computeExisting: false,
+        });
+      } catch (error) {
+        await markBillingRunFailed(runId, contextForRun(context).legalEntityId);
+        throw error;
+      }
+    },
+
+    async get(context, runId): Promise<BillingRunResponse> {
+      const query = scoped(
+        {
+          text: `SELECT id, legal_entity_id, scope_kind, scope_ref, period, input_snapshot, status,
+                  counts, job_id, trace_id, started_at, finished_at, created_by
+           FROM billing_run
+           WHERE id = $1`,
+          values: [runId],
+        },
+        context,
+        { legal_entity: "billing_run.legal_entity_id" },
+      );
+      const result = await appPool().query<RunRow>(query.text, query.values);
+      const row = result.rows[0];
+      if (!row) throw new NotFoundException("billing run not found");
+      const counts = billingRunCountsSchema.parse(row.counts ?? {
+        records: 0,
+        lines_by_hour_class: {},
+        held: 0,
+        no_rate: 0,
+      });
+      return billingRunResponseSchema.parse({
+        run_id: row.id,
+        status: apiStatus(row.status),
+        period: row.period,
+        scope: responseScope(row.scope_kind, row.scope_ref),
+        counts,
+        job_id: row.job_id ?? row.id,
+        trace_id: row.trace_id,
+      });
+    },
+  };
+}
+
+export async function runBillingJob(data: { runId: string; request: BillingRunCreateRequest; context: BillingWriteContext }): Promise<void> {
+  // Copied from payroll's `api/src/money/payroll/run/job.ts:27-46`: its handler calls the SAME
+  // compute path as the synchronous route and its register function owns queue/worker setup.
+  // `registerBillingRunJob()` is the billing async registration; the route remains awaitable
+  // for the test/application path while a queued worker can finish a row it already claimed.
+  try {
+    await runInsideTransaction({
+      request: data.request,
+      context: data.context,
+      actorId: data.context.actorId ?? 'system',
+      runId: data.runId,
+      computeExisting: true,
+    });
+  } catch (error) {
+    await markBillingRunFailed(data.runId, data.context.legalEntityId);
+    throw error;
+  }
+}
+
+export {
+  asPricingContext,
+  insertBillingLine,
+  payrollTraceStep,
+};

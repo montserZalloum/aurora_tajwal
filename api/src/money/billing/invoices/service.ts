@@ -38,6 +38,7 @@ import { today } from '../../../platform/time.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { grandTotal, taxAmount } from '../amounts.js'
 import type { InvoiceService } from '../index.js'
+import { lockBillingContractPeriod } from '../run/lock.js'
 import {
   invoiceClientApprovalHooks,
   type InvoiceClientApprovalRecord,
@@ -1760,6 +1761,7 @@ export class PgInvoiceService implements InvoiceService {
     return inTransaction(async (tx) => {
       try {
         const invoice = await lockInvoice(tx, invoiceId, legalEntityOf(ctx))
+        await lockBillingContractPeriod(tx, invoice.legal_entity_id, invoice.commercial_contract_id, invoice.period)
         if (invoice.status !== 'draft') {
           throw new InvoiceImmutable({ invoiceId, status: invoice.status })
         }

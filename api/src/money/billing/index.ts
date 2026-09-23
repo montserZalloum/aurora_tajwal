@@ -506,7 +506,10 @@ export { grandTotal, lineAmount, taxAmount } from './amounts.js'
 // `surfaces/workflow/subscriptions/invoice-client-approval.ts` registers on this through the
 // barrel — the shape payroll's `closeHooks` set (`money/payroll/index.ts`, P6-T11b).
 export {
+  billingRunClientApprovalHooks,
   invoiceClientApprovalHooks,
+  type BillingRunClientApprovalEvent,
+  type BillingRunClientApprovalVerdict,
   type InvoiceClientApprovalEvent,
   type InvoiceClientApprovalRecord,
   type InvoiceClientApprovalVerdict,

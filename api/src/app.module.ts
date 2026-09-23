@@ -33,6 +33,7 @@ import { BillingQuotationModule } from './money/billing/billing-quotation.module
 import { DisbursementModule } from './money/disbursement/disbursement.module.js'
 import { BillingCatalogModule } from './money/billing/billing-catalog.module.js'
 import { BillingInvoiceModule } from './money/billing/billing-invoice.module.js'
+import { BillingRunModule } from './money/billing/billing-run.module.js'
 import { SyncModule } from './surfaces/sync/sync.module.js'
 import { WorkflowModule } from './surfaces/workflow/workflow.module.js'
 import { PortalsModule } from './surfaces/portals/portals.module.js'
@@ -176,6 +177,7 @@ import { EventsController } from './platform/sse.js'
     DisbursementModule,
     BillingCatalogModule,
     BillingInvoiceModule,
+    BillingRunModule,
     WorkflowModule,
     PortalsModule,
   ],

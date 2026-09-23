@@ -6,7 +6,10 @@ import { NotificationsController } from './notifications/notifications.controlle
 import { registerNotificationSubscriptions } from './notifications/subscriptions.js'
 import { registerCloseSubscriptions } from './subscriptions/close.js'
 import { registerEditReopenSubscriptions } from './subscriptions/edits.js'
-import { registerInvoiceClientApprovalSubscriptions } from './subscriptions/invoice-client-approval.js'
+import {
+  registerBillingRunClientApprovalSubscriptions,
+  registerInvoiceClientApprovalSubscriptions,
+} from './subscriptions/invoice-client-approval.js'
 import { registerSignSubscriptions } from './subscriptions/sign.js'
 
 /**
@@ -75,6 +78,7 @@ export class WorkflowModule implements OnModuleInit {
     registerEditReopenSubscriptions()
     registerCloseSubscriptions()
     registerInvoiceClientApprovalSubscriptions()
+    registerBillingRunClientApprovalSubscriptions()
     registerSignSubscriptions()
   }
 }

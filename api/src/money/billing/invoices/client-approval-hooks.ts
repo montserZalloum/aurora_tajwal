@@ -41,3 +41,21 @@ export const invoiceClientApprovalHooks = createHookRegistry<
   InvoiceClientApprovalEvent,
   InvoiceClientApprovalVerdict
 >('billing_invoice_client_approval')
+
+/**
+ * The run's sibling hook.  It intentionally uses the same record value and the same
+ * workflow-owned registration point as invoice issue: billing learns the verdict without
+ * importing the workflow surface (W2-4 / CONVENTIONS §1).  A run needs the ids rather than
+ * only a count so it can exclude held-back records while still counting them.
+ */
+export type BillingRunClientApprovalVerdict = {
+  outstandingAttendanceRecordIds: string[]
+  approvedRefs: string[]
+}
+
+export type BillingRunClientApprovalEvent = InvoiceClientApprovalEvent
+
+export const billingRunClientApprovalHooks = createHookRegistry<
+  BillingRunClientApprovalEvent,
+  BillingRunClientApprovalVerdict
+>('billing_run_client_approval')
