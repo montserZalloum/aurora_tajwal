@@ -1,13 +1,7 @@
-import { owedBy } from './not-implemented.js'
 import type { ReconciliationClassifier } from './index.js'
+import { createReconciliationClassifierImpl } from './reconciliation/classifier.js'
 
-/**
- * P7-T12 — the parallel-statement reconciliation classifier (FR-BIL-8, spec §2.13). A
- * read-only tool: it never writes billing lines.
- *
- * Until the lane lands, the factory THROWS and names the task that owes it.
- */
-
+/** P7-T12 — the read-only parallel-statement classifier. */
 export function createReconciliationClassifier(): ReconciliationClassifier {
-  return owedBy('ReconciliationClassifier', 'P7-T12')
+  return createReconciliationClassifierImpl()
 }
