@@ -1,3 +1,4 @@
+import { Dec } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
 import { SecondApproverRequired, createInvoiceService } from '../../../src/money/billing/index.js'
 import { ownerPool } from '../../setup.js'
@@ -41,7 +42,9 @@ import {
  * - **Negative controls.** The requester's own approval is refused and leaves every row where it
  *   was; a rejected request leaves the invoice issued.
  * - **Pins sourced.** gate.md:24, spec §2.6 (spec.md:310), 0704 (`credit_note_second_approver`,
- *   `invoice_superseded_names_replacement`, `invoice_immutable_when_issued`), 0711, R-23.
+ *   `invoice_superseded_names_replacement`, `invoice_immutable_when_issued`), 0711, 0712 (signed
+ *   credit-note lines), R-23 and its amendments (P7-RULINGS.md: only an issued invoice; the credit
+ *   note is the exact negation at the original's tax rate; re-bill lines are labour, not adjustments).
  */
 
 const HOUR = 3600
@@ -159,6 +162,52 @@ describe('supersede-one-transaction — requested by one user, executed by a sec
     )
     expect(originals, 'the original aggregated lines').toBeGreaterThan(0)
     expect(credited, 'a full credit note credits every aggregated line').toBe(originals)
+  })
+
+  it('the credit note is exactly minus the original, and the replacement re-bills the same figures (R-23 amended)', async () => {
+    const { world, original } = await requested()
+
+    const result = await createInvoiceService().approveSupersede(
+      original.invoice.id,
+      {},
+      writeContext(world.approverUserId, 'approve'),
+    )
+
+    // Signed lines at the ORIGINAL's tax rate; truncation toward zero is symmetric, so the credit
+    // is the exact negation (0712 lets the lines be signed).
+    expect(new Dec(result.credit_note.total).eq(new Dec(original.invoice.total).neg())).toBe(true)
+    expect(new Dec(result.credit_note.tax).eq(new Dec(original.invoice.tax).neg())).toBe(true)
+    expect(
+      new Dec(result.credit_note.grand_total).eq(new Dec(original.invoice.grand_total).neg()),
+      `credit ${result.credit_note.grand_total} = −${original.invoice.grand_total}`,
+    ).toBe(true)
+    // The replacement aggregates the re-bill lines as labour, never as adjustments (§1.2).
+    const replacement = result.replacement_invoice
+    if (!replacement) throw new Error('supersede: no replacement was opened')
+    expect(new Dec(replacement.total).eq(new Dec(original.invoice.total))).toBe(true)
+    expect(new Dec(replacement.subtotal_adjustments).isZero()).toBe(true)
+    expect(replacement.line_row_count).toBe(original.invoice.line_row_count)
+  })
+
+  it('a draft invoice cannot be superseded (409): only an issued one can (R-23 amended)', async () => {
+    const world = await worldWithLines()
+    const draft = await createInvoiceService().createDraft(
+      {
+        commercial_contract_id: world.org.commercialContractId,
+        work_package_id: world.org.workPackageId,
+        period: DOC_PERIOD,
+      },
+      writeContext(world.readerUserId),
+    )
+    const reasonId = await seedBillingReason('SUPERSEDE')
+
+    await expect(
+      createInvoiceService().supersede(
+        draft.invoice.id,
+        { reason_code_id: reasonId },
+        writeContext(world.readerUserId, 'supersede a draft'),
+      ),
+    ).rejects.toMatchObject({ status: 409 })
   })
 
   it('the requester cannot approve their own supersede, and nothing moves', async () => {
