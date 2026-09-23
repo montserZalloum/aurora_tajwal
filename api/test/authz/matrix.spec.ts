@@ -760,6 +760,8 @@ const EXTERNAL_REALM_ROUTES: readonly RouteProbe[] = [
   { method: 'POST', path: '/api/invoices/INV-1/issue' },
   { method: 'POST', path: '/api/invoices/INV-1/cancel' },
   { method: 'POST', path: '/api/invoices/INV-1/supersede' },
+  { method: 'POST', path: '/api/invoices/INV-1/supersede/approve' },
+  { method: 'POST', path: '/api/invoices/INV-1/supersede/reject' },
   { method: 'POST', path: '/api/invoices/INV-1/credit-notes' },
   // /quotations/*
   { method: 'GET', path: '/api/quotations' },

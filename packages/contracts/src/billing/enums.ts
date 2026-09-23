@@ -164,6 +164,15 @@ export const CREDIT_NOTE_STATUSES = [
   'void',
 ] as const
 export type CreditNoteStatus = (typeof CREDIT_NOTE_STATUSES)[number]
+
+/**
+ * `credit_note.purpose` (0711, R-23/PD-498): a correction's credit note (P7-T10, R-16) or the FULL
+ * credit note of a supersede — requested by one user, issued by a second in the supersede's one
+ * transaction.
+ */
+export const CREDIT_NOTE_PURPOSES = ['correction', 'supersede'] as const
+export type CreditNotePurpose = (typeof CREDIT_NOTE_PURPOSES)[number]
+export const creditNotePurpose = z.enum(CREDIT_NOTE_PURPOSES)
 export const creditNoteStatus = z.enum(CREDIT_NOTE_STATUSES)
 export const CREDIT_NOTE_STATUS_LABEL_AR = {
   draft: 'مسوّدة',

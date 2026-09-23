@@ -145,6 +145,7 @@ const CREDIT_NOTE = {
   invoice_id: 'INV-1',
   number: null,
   status: 'draft',
+  purpose: 'correction',
   reason_code_id: 'RC-1',
   note: null,
   prepared_by: 'U-1',

@@ -264,12 +264,24 @@ export const invoiceSupersedeRequestSchema = z.strictObject({
 })
 export type InvoiceSupersedeRequest = z.infer<typeof invoiceSupersedeRequestSchema>
 
-/** `POST /invoices/{id}/supersede` — a full credit note and a replacement draft, atomically. */
+/**
+ * The supersede, two hands (R-23/PD-498 — the owner's ruling of 23 Sep 2026):
+ *   · `POST /invoices/{id}/supersede` — the REQUEST: the full credit note in
+ *     `pending_second_approval` (`purpose = 'supersede'`, prepared_by = the requester, no lines yet);
+ *     `replacement_invoice` is null and the invoice is still `issued`.
+ *   · `POST /invoices/{id}/supersede/approve` — a DIFFERENT user; ONE transaction issues the credit
+ *     note with its lines (approved_by = the approver), opens the replacement draft and moves the
+ *     original to `superseded`, linked both ways (spec §2.6).
+ *   · `POST /invoices/{id}/supersede/reject` — voids the pending request; the invoice is untouched.
+ */
 export const invoiceSupersedeResponseSchema = z.strictObject({
   credit_note: creditNoteRowSchema,
-  replacement_invoice: invoiceRowSchema,
+  replacement_invoice: invoiceRowSchema.nullable(),
 })
 export type InvoiceSupersedeResponse = z.infer<typeof invoiceSupersedeResponseSchema>
+
+export const invoiceSupersedeDecisionRequestSchema = z.strictObject({ reason: reasonText.optional() })
+export type InvoiceSupersedeDecisionRequest = z.infer<typeof invoiceSupersedeDecisionRequestSchema>
 
 export const invoicesListQuerySchema = z.strictObject({
   client: id.optional(),

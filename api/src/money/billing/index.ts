@@ -32,6 +32,7 @@ import type {
   InvoiceResponse,
   InvoicesListQuery,
   InvoicesListResponse,
+  InvoiceSupersedeDecisionRequest,
   InvoiceSupersedeRequest,
   InvoiceSupersedeResponse,
   InvoiceTemplateResponse,
@@ -272,9 +273,25 @@ export interface InvoiceService {
   regenerate(invoiceId: string, ctx: WriteContext): Promise<InvoiceResponse>
   issue(invoiceId: string, input: InvoiceIssueRequest, ctx: WriteContext): Promise<InvoiceResponse>
   cancel(invoiceId: string, input: InvoiceCancelRequest, ctx: WriteContext): Promise<InvoiceResponse>
+  /**
+   * The supersede is two hands (R-23/PD-498): `supersede` is the REQUEST (the full credit note,
+   * `pending_second_approval`, `purpose = 'supersede'`, no lines; `replacement_invoice` null);
+   * `approveSupersede` — by a user other than the requester, else `SecondApproverRequired` — runs
+   * spec §2.6's one transaction; `rejectSupersede` voids the pending request.
+   */
   supersede(
     invoiceId: string,
     input: InvoiceSupersedeRequest,
+    ctx: WriteContext,
+  ): Promise<InvoiceSupersedeResponse>
+  approveSupersede(
+    invoiceId: string,
+    input: InvoiceSupersedeDecisionRequest,
+    ctx: WriteContext,
+  ): Promise<InvoiceSupersedeResponse>
+  rejectSupersede(
+    invoiceId: string,
+    input: InvoiceSupersedeDecisionRequest,
     ctx: WriteContext,
   ): Promise<InvoiceSupersedeResponse>
   get(ctx: ScopeContext, invoiceId: string): Promise<InvoiceResponse>
