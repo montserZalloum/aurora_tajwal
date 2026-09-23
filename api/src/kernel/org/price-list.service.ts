@@ -534,7 +534,7 @@ export class PgPriceListService implements PriceListService {
           `INSERT INTO price_list
              (id, legal_entity_id, commercial_contract_id, code, valid_from, valid_to,
               status, cloned_from_id, created_by)
-           VALUES ($1, $2, $3, $4, $5::date, NULL, 'active', $6, $7)
+           VALUES ($1, $2, $3, $4, $5::date, $6::date, 'active', $7, $8)
            RETURNING ${PRICE_LIST_COLUMNS}`,
           [
             newId,
@@ -542,6 +542,7 @@ export class PgPriceListService implements PriceListService {
             commercialContractId,
             code,
             input.valid_from,
+            input.valid_to,
             source?.id ?? null,
             ctx.actorId,
           ],

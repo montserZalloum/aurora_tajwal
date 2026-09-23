@@ -13,6 +13,7 @@ import {
 import { ownerPool } from '../../setup.js'
 
 const SOURCE_VALID_FROM = '2026-01-01'
+const SOURCE_VALID_TO = '2026-12-31'
 const ACCEPT_VALID_FROM = `${DOC_PERIOD}-01`
 
 async function seedSentQuotation(
@@ -65,14 +66,14 @@ async function expectDomainStatus(attempt: Promise<unknown>, status: number): Pr
   throw new Error(`expected a DomainError with status ${status}`)
 }
 
-describe('quotation acceptance Delta 1 — R-24 dated versions and A-4 activation', () => {
+describe('quotation acceptance Delta 2 — R-24 dated versions and A-4 activation', () => {
   it('creates an active successor, supersedes its source, and leaves exactly one version on each side of the boundary', async () => {
     const world = await seedDocumentsWorld()
     await ownerPool().query(
       `UPDATE price_list
-          SET valid_from = $2::date, status = 'active'
+          SET valid_from = $2::date, valid_to = $3::date, status = 'active'
         WHERE id = $1`,
-      [world.lookups.priceListId, SOURCE_VALID_FROM],
+      [world.lookups.priceListId, SOURCE_VALID_FROM, SOURCE_VALID_TO],
     )
     const quotationId = await seedSentQuotation(world, {
       commercialContractId: world.org.commercialContractId,
@@ -102,7 +103,11 @@ describe('quotation acceptance Delta 1 — R-24 dated versions and A-4 activatio
     const source = versions.find((row) => row.valid_from === SOURCE_VALID_FROM)
     const successor = versions.find((row) => row.valid_from === ACCEPT_VALID_FROM)
     expect(source).toMatchObject({ status: 'superseded', valid_to: ACCEPT_VALID_FROM })
-    expect(successor).toMatchObject({ status: 'active', valid_to: null, cloned_from_id: source?.id })
+    expect(successor).toMatchObject({
+      status: 'active',
+      valid_to: SOURCE_VALID_TO,
+      cloned_from_id: source?.id,
+    })
 
     const { rows: onBoundary } = await ownerPool().query<{ count: string }>(
       `SELECT count(*)::text AS count
@@ -152,6 +157,100 @@ describe('quotation acceptance Delta 1 — R-24 dated versions and A-4 activatio
       expect.arrayContaining([
         expect.objectContaining({ contract_ids: expect.arrayContaining([world.org.commercialContractId, secondContractId]) }),
       ]),
+    )
+    expect(await quoteStatus(quotationId)).toBe('sent')
+  })
+
+  it('uses the named in-force contract when a client has two contracts', async () => {
+    const world = await seedDocumentsWorld()
+    const secondContractId = nextDocId('CMCAC')
+    const secondPriceListId = nextDocId('PLCAC')
+    await insertRow('commercial_contract', {
+      id: secondContractId,
+      legal_entity_id: world.org.legalEntityId,
+      client_id: world.org.clientId,
+      code: 'CMC-SECOND-NAMED',
+      valid_from: SOURCE_VALID_FROM,
+      status: 'active',
+      created_by: world.readerUserId,
+    })
+    await insertRow('price_list', {
+      id: secondPriceListId,
+      legal_entity_id: world.org.legalEntityId,
+      commercial_contract_id: secondContractId,
+      code: 'PL-SECOND-NAMED',
+      valid_from: SOURCE_VALID_FROM,
+      status: 'active',
+      created_by: world.readerUserId,
+    })
+    await ownerPool().query('UPDATE commercial_contract SET price_list_id = $2 WHERE id = $1', [
+      secondContractId,
+      secondPriceListId,
+    ])
+    const quotationId = await seedSentQuotation(world, { commercialContractId: secondContractId })
+
+    const accepted = await createQuotationService().accept(
+      quotationId,
+      { accepted_evidence_key: 'objects/signed-quotation.pdf', accepted_by_contact: 'مدير العميل' },
+      writeContext(world.readerUserId, 'accept named contract quotation'),
+    )
+
+    expect(accepted.quotation.status).toBe('accepted')
+    const { rows } = await ownerPool().query<{
+      id: string
+      cloned_from_id: string | null
+      commercial_contract_id: string
+      status: string
+    }>(
+      `SELECT id, cloned_from_id, commercial_contract_id, status
+         FROM price_list
+        WHERE commercial_contract_id = $1
+          AND id <> $2`,
+      [secondContractId, secondPriceListId],
+    )
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      cloned_from_id: secondPriceListId,
+      commercial_contract_id: secondContractId,
+      status: 'active',
+    })
+  })
+
+  it('rejects a named contract belonging to another client with 422', async () => {
+    const world = await seedDocumentsWorld()
+    const otherClientId = nextDocId('COTAC')
+    const otherContractId = nextDocId('CMOAC')
+    await insertRow('client', {
+      id: otherClientId,
+      legal_entity_id: world.org.legalEntityId,
+      code: 'CST-OTHER-QUOTATION',
+      name_ar: 'عميل آخر للعرض',
+      status: 'active',
+      created_by: world.readerUserId,
+    })
+    await insertRow('commercial_contract', {
+      id: otherContractId,
+      legal_entity_id: world.org.legalEntityId,
+      client_id: otherClientId,
+      code: 'CMC-OTHER-QUOTATION',
+      valid_from: SOURCE_VALID_FROM,
+      status: 'active',
+      created_by: world.readerUserId,
+    })
+    const quotationId = await seedSentQuotation(world, { commercialContractId: otherContractId })
+
+    const error = await expectDomainStatus(
+      createQuotationService().accept(
+        quotationId,
+        { accepted_evidence_key: 'objects/signed-quotation.pdf', accepted_by_contact: 'مدير العميل' },
+        writeContext(world.readerUserId, 'accept another client contract'),
+      ),
+      422,
+    )
+
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.ValidationFailed)
+    expect(error.details.fields).toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'contract_not_in_force' })]),
     )
     expect(await quoteStatus(quotationId)).toBe('sent')
   })

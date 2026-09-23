@@ -88,6 +88,7 @@ type AcceptancePlan = {
   contractId: string
   sourcePriceListId: string | null
   priceListCode: string | null
+  priceListValidTo: string | null
   items: PriceListAcceptanceItem[]
 }
 
@@ -287,6 +288,36 @@ async function ensureClient(
     [clientId, legalEntityId],
   )
   if (!rows[0]) throw notFound('client', clientId)
+}
+
+async function ensureCommercialContractForClient(
+  tx: Queryable,
+  commercialContractId: string | null | undefined,
+  clientId: string,
+  legalEntityId: string | null,
+): Promise<void> {
+  if (commercialContractId === null || commercialContractId === undefined) return
+  const { rows } = await tx.query<{ id: string; client_id: string }>(
+    `SELECT id, client_id
+       FROM commercial_contract
+      WHERE id = $1
+        AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())`,
+    [commercialContractId, legalEntityId],
+  )
+  const contract = rows[0]
+  if (!contract) throw notFound('commercial contract', commercialContractId)
+  if (contract.client_id === clientId) return
+  throw validationFailed(
+    `commercial contract ${commercialContractId} must belong to quotation client ${clientId}`,
+    [
+      {
+        path: 'commercial_contract_id',
+        code: 'contract_client_mismatch',
+        message_ar: 'العقد التجاري يجب أن يخص عميل العرض',
+        message_en: 'the commercial contract must belong to the quotation client',
+      },
+    ],
+  )
 }
 
 async function ensurePeople(
@@ -618,6 +649,7 @@ async function buildAcceptancePlan(
     contractId: contract.id,
     sourcePriceListId: source?.id ?? null,
     priceListCode: source?.code ?? contract.price_list_code ?? contract.code,
+    priceListValidTo: source === null ? contract.valid_to : source.valid_to,
     items,
   }
 }
@@ -674,14 +706,20 @@ export class PgQuotationService implements QuotationService {
     const quotationId = ulid()
     return inTransaction(async (tx) => {
       await ensureClient(tx, input.client_id, legalEntityId)
+      await ensureCommercialContractForClient(
+        tx,
+        input.commercial_contract_id,
+        input.client_id,
+        legalEntityId,
+      )
       await ensurePeople(tx, input.lines, legalEntityId)
       const { rows } = await tx.query<QuotationDbRow>(
         `INSERT INTO quotation
            (id, legal_entity_id, client_id, status, title_ar, valid_from, valid_to,
-            currency, tax_rate, prepared_by, notes)
+            currency, tax_rate, prepared_by, notes, commercial_contract_id)
          VALUES ($1, COALESCE($2::text, default_legal_entity_id()), $3, 'draft', $4,
                  $5::date, $6::date, COALESCE($7, 'JOD'), COALESCE($8::numeric, 0.1600),
-                 $9, $10)
+                 $9, $10, $11)
          RETURNING ${quotationColumns('quotation')}`,
         [
           quotationId,
@@ -694,6 +732,7 @@ export class PgQuotationService implements QuotationService {
           input.tax_rate ?? null,
           ctx.actorId,
           input.notes ?? null,
+          input.commercial_contract_id ?? null,
         ],
       )
       const row = rows[0]
@@ -722,14 +761,20 @@ export class PgQuotationService implements QuotationService {
       const current = await loadLockedQuotation(tx, quotationId, legalEntityId)
       if (current.quotation.status !== 'draft') throw stateConflict(current.quotation, 'draft')
       await ensureClient(tx, input.client_id, current.quotation.legal_entity_id)
+      await ensureCommercialContractForClient(
+        tx,
+        input.commercial_contract_id,
+        input.client_id,
+        current.quotation.legal_entity_id,
+      )
       await ensurePeople(tx, input.lines, current.quotation.legal_entity_id)
 
       const { rows } = await tx.query<QuotationDbRow>(
         `UPDATE quotation
             SET client_id = $2, title_ar = $3, valid_from = $4::date, valid_to = $5::date,
                 currency = COALESCE($6, currency), tax_rate = COALESCE($7::numeric, tax_rate),
-                notes = $8
-          WHERE id = $1 AND legal_entity_id = $9 AND status = 'draft'
+                notes = $8, commercial_contract_id = $9
+          WHERE id = $1 AND legal_entity_id = $10 AND status = 'draft'
           RETURNING ${quotationColumns('quotation')}`,
         [
           quotationId,
@@ -740,6 +785,7 @@ export class PgQuotationService implements QuotationService {
           input.currency ?? null,
           input.tax_rate ?? null,
           input.notes ?? null,
+          input.commercial_contract_id ?? null,
           current.quotation.legal_entity_id,
         ],
       )
@@ -931,6 +977,7 @@ export class PgQuotationService implements QuotationService {
         plan.sourcePriceListId,
         {
           valid_from: current.quotation.valid_from,
+          valid_to: plan.priceListValidTo,
           items: plan.items,
           commercial_contract_id: plan.contractId,
           code: plan.priceListCode ?? undefined,

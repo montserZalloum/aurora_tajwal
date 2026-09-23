@@ -328,6 +328,7 @@ export type PriceListAcceptanceItem = {
 
 export type PriceListAcceptanceInput = {
   valid_from: string
+  valid_to: string | null
   items: readonly PriceListAcceptanceItem[]
   /** Required only when an acceptance creates a contract's first list. */
   commercial_contract_id?: string
