@@ -1,5 +1,6 @@
 import { owedBy } from './not-implemented.js'
 import type { InvoiceService, InvoiceTemplateService, NonLaborService } from './index.js'
+import { createPgInvoiceService } from './invoices/service.js'
 
 /**
  * P7-T07 — invoices, invoice templates and non-labor items/usage (spec §1.2, §2.6, §2.11,
@@ -16,7 +17,7 @@ import type { InvoiceService, InvoiceTemplateService, NonLaborService } from './
  */
 
 export function createInvoiceService(): InvoiceService {
-  return owedBy('InvoiceService', 'P7-T07')
+  return createPgInvoiceService()
 }
 
 export function createInvoiceTemplateService(): InvoiceTemplateService {
