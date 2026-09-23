@@ -7,6 +7,7 @@ import type { CohortSource, CompletenessChecker, CompletenessReport, Completenes
 import { loadCandidatesByKind, missingDefaultParams, rankCandidates, type Resolution } from './candidates.js'
 import { otRuleFindings } from './br3-checks.js'
 import {
+  classificationBillingFindings,
   leavePolicyFindings,
   leaveTypeFindings,
   vacuousFindings,
@@ -88,6 +89,8 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         const otRuleResolutions: Resolution[] = []
         const leavePolicyResolutions: Resolution[] = []
         const correctionPolicyResolutions: Resolution[] = []
+        const classificationSourceResolutions: Resolution[] = []
+        const billingOtResolutions: Resolution[] = []
 
         for (const kind of RULE_KINDS) {
           const candidates = candidatesByKind.get(kind) ?? []
@@ -120,6 +123,8 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
             // PRD-INV-19: which commercial contracts actually resolved one, so
             // additional-checks.ts can name the ones that did not (phase 1, spec §2.6).
             if (kind === 'correction_policy') correctionPolicyResolutions.push({ cohort, winner })
+            if (kind === 'classification_source') classificationSourceResolutions.push({ cohort, winner })
+            if (kind === 'billing_ot') billingOtResolutions.push({ cohort, winner })
           }
         }
 
@@ -128,6 +133,13 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         // for (candidates.ts, groupByWinningRule) — see br3-checks.ts's header.
         rows.push(...otRuleFindings(ruleSetId, otRuleResolutions))
         rows.push(...leavePolicyFindings(ruleSetId, leavePolicyResolutions))
+        rows.push(
+          ...classificationBillingFindings(
+            ruleSetId,
+            classificationSourceResolutions,
+            billingOtResolutions,
+          ),
+        )
 
         // Phase-5 spec §3 (P5-T08): the TIER TABLE is the site's configuration, so the
         // phase-0 rule-parameter check above is not enough. Every `leave_type` of every

@@ -257,7 +257,12 @@ export interface CheckoutBandCrossCheck {
   check(
     day: { in_at: string; out_at: string; actual_seconds: number; entry_date: string },
     params: ClassificationSourceParameters,
-  ): { computed_overtime_seconds: number; band_overtime_seconds: number; agrees: boolean }
+  ): {
+    computed_overtime_seconds: number
+    band_overtime_seconds: number
+    agrees: boolean
+    cross_checkable: boolean
+  }
 }
 
 export interface SignedSheetParser {
