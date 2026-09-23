@@ -466,3 +466,96 @@ describe('phase-0 gate · INV-16 · acknowledging a warning does not clear an er
     expect(stored?.error_count, 'and it changed nothing about the error').toBeGreaterThan(0)
   })
 })
+
+describe('phase-7 gate · classification source and billing OT pairing', () => {
+  async function seedPairingWorld(options: {
+    source: string
+    regularHours: string | null
+    billingSource?: string
+    setSuffix: string
+  }): Promise<{ setId: string; author: string }> {
+    const templates = await seedTemplates()
+    const author = await seedUser({
+      id: fixtureId(`STAFFPAIR${options.setSuffix}`, 1),
+      login: `pairing-author-${options.setSuffix.toLowerCase()}`,
+    })
+    const rules = baseRules(templates).filter(
+      ({ kind }) => kind !== 'classification_source' && kind !== 'billing_ot',
+    )
+    rules.push({
+      id: fixtureId(`RSRC${options.setSuffix}`, 2),
+      kind: 'classification_source',
+      targeting: target('legal_entity', 'eq', 'TAJWAL'),
+      scopeLevel: SCOPE_LEVELS.system,
+      priority: 0,
+      templateId: templates.get('classification_source')!.id,
+      parameters: {
+        enabled: true,
+        source: options.source,
+        regular_hours: options.regularHours,
+      },
+    })
+    if (options.billingSource !== undefined) {
+      rules.push({
+        id: fixtureId(`RBILL${options.setSuffix}`, 3),
+        kind: 'billing_ot',
+        targeting: target('legal_entity', 'eq', 'TAJWAL'),
+        scopeLevel: SCOPE_LEVELS.system,
+        priority: 0,
+        templateId: templates.get('billing_ot')!.id,
+        parameters: {
+          enabled: true,
+          source: options.billingSource,
+        },
+      })
+    }
+
+    const { id: setId } = await seedDraftRuleSet({
+      id: fixtureId(`SETPAIR${options.setSuffix}`, 4),
+      name: 'classification source and billing OT pairing',
+      createdBy: author.id,
+      rules,
+    })
+    return { setId, author: author.id }
+  }
+
+  it('requires regular_hours and by_checkout_time for checkout_threshold', async () => {
+    const world = await seedPairingWorld({
+      source: 'checkout_threshold',
+      regularHours: null,
+      billingSource: 'from_classification',
+      setSuffix: 'CT',
+    })
+    const report = await checkerOver([COHORT_GAS]).check(world.setId, PERIOD, world.author)
+
+    expect(errorsOf(report).map((row) => row.code).toSorted()).toEqual(
+      ['checkout_threshold_regular_hours_missing', 'classification_billing_ot_mismatch'].toSorted(),
+    )
+  })
+
+  it('requires checkout_threshold for billing by_checkout_time', async () => {
+    const world = await seedPairingWorld({
+      source: 'roster_comparison',
+      regularHours: null,
+      billingSource: 'by_checkout_time',
+      setSuffix: 'OT',
+    })
+    const report = await checkerOver([COHORT_GAS]).check(world.setId, PERIOD, world.author)
+
+    expect(errorsOf(report).map((row) => row.code)).toEqual(['classification_billing_ot_mismatch'])
+  })
+
+  it('reports a missing billing_ot resolution for checkout_threshold', async () => {
+    const world = await seedPairingWorld({
+      source: 'checkout_threshold',
+      regularHours: '8',
+      setSuffix: 'MISSING',
+    })
+    const report = await checkerOver([COHORT_GAS]).check(world.setId, PERIOD, world.author)
+
+    expect(errorsOf(report).map((row) => row.code)).toContain('classification_billing_ot_mismatch')
+    expect(
+      errorsOf(report).find((row) => row.code === 'classification_billing_ot_mismatch')?.kind,
+    ).toBe('classification_source')
+  })
+})

@@ -72,8 +72,11 @@ describe('K3 · the department price-list override prices every hour class (spec
       })
       expect(resolution, `${hourClass}: the department override is precedence step 3`).toMatchObject({
         rate_source: 'department',
-        unit_rate: '1.129',
       })
+      // By VALUE: the statement writes 1.129, NUMERIC(18,4) stores 1.1290 — the same rate. A string
+      // pin here once invited the resolver to trim zeros to match it (wave-1 review, 23 Sep 2026).
+      const rate = 'unit_rate' in resolution ? resolution.unit_rate : null
+      expect(rate !== null && new Dec(rate).eq('1.129'), `${hourClass}: unit_rate ${rate} = 1.129`).toBe(true)
     }
   })
 })

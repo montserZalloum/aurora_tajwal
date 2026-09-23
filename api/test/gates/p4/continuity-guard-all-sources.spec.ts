@@ -78,12 +78,12 @@ describe('continuity-guard-all-sources · the guard is common to every source (s
     expect(() => guard.check(INPUT, SUMMING)).not.toThrow()
   })
 
-  it('names the winning key on the row (registry resolves it; unregistered keys halt)', () => {
-    // RED: the registry factory throws `owedBy(…, 'P4-T04')` before `forKey` is reached.
+  it('names the winning key on the row (phase-7 sources are registered; unknown keys still halt)', () => {
+    // R-1 / PD-483: T06 registers the phase-7 source map entries; an UNKNOWN key remains
+    // a halt rather than a fallback.
     const registry = createClassificationSourceRegistry()
     expect(registry.forKey('roster_comparison').key).toBe('roster_comparison')
-    // `checkout_threshold` and `calendar` have no implementation in this phase: an
-    // unregistered key is a halt, never a fallback (spec §2.2).
-    expect(() => registry.forKey('calendar')).toThrow()
+    expect(registry.forKey('calendar').key).toBe('calendar')
+    expect(() => registry.forKey('unknown' as ClassificationSource['key'])).toThrow()
   })
 })

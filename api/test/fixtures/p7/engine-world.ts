@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Buckets, ClassificationSourceParameters, DayInput } from '@tajwal/contracts'
+import { Dec, type Buckets, type ClassificationSourceParameters, type DayInput } from '@tajwal/contracts'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
 import {
@@ -114,12 +114,15 @@ export function loadAmcoDailySheets(): AmcoSheets {
 export function loadAmcoCorpusCellTotals(): { reg: string; ot: string; oth: string } {
   const path = join(DIR, '..', '..', 'corpus', 'units', '07-amco-housekeeping', 'expected.json')
   const data = JSON.parse(readFileSync(path, 'utf8')) as { cells: Record<string, string> }
+  // Hours are summed as decimals (INV-5), never JS numbers, and returned in Dec's canonical
+  // form so they compare with AMCO_GOLDEN's strings ('2071', '8655.5') — the wave-0 version
+  // summed Numbers and printed toFixed(1), which answered '2071.0' (wave-1 review, 23 Sep 2026).
   const sum = (suffix: string): string => {
-    let total = 0
+    let total = new Dec(0)
     for (const [key, value] of Object.entries(data.cells)) {
-      if (key.endsWith(`:${suffix}`)) total += Number(value)
+      if (key.endsWith(`:${suffix}`)) total = total.plus(value)
     }
-    return total.toFixed(1)
+    return total.toString()
   }
   return { reg: sum('REG'), ot: sum('OT'), oth: sum('OTH') }
 }
@@ -290,7 +293,12 @@ export async function seedEngineSubject(options: {
 } = {}): Promise<EngineSubject> {
   const n = options.n ?? 1
   const org = await seedOrgFixture({ n })
-  const lookups = await seedLookupsFixture({ n, commercialContractId: org.commercialContractId })
+  const lookups = await seedLookupsFixture({
+    n,
+    commercialContractId: org.commercialContractId,
+    // A draft list never prices (the wave-1 ruling on «in force»): the priced world's list is active.
+    priceListStatus: 'active',
+  })
   const person = await seedPersonFixture({ n, nameAr: options.nameAr })
   const contract = await seedContractFixture({
     n,
@@ -491,7 +499,7 @@ export async function seedDayClassificationRows(
         row.ruleSetVersion,
         row.classificationSource,
         `p7t04a-${row.id}`,
-        `RUN-P7T04A`,
+        runId,
       ],
     )
   }

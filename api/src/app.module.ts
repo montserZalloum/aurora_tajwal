@@ -29,6 +29,7 @@ import { PayrollSsTaxModule } from './money/payroll/payroll-ss-tax.module.js'
 import { PayrollTransferModule } from './money/payroll/payroll-transfer.module.js'
 import { PayrollOverrideModule } from './money/payroll/payroll-override.module.js'
 import { PayCycleModule } from './money/payroll/pay-cycle.module.js'
+import { BillingQuotationModule } from './money/billing/billing-quotation.module.js'
 import { DisbursementModule } from './money/disbursement/disbursement.module.js'
 import { BillingInvoiceModule } from './money/billing/billing-invoice.module.js'
 import { SyncModule } from './surfaces/sync/sync.module.js'
@@ -170,6 +171,7 @@ import { EventsController } from './platform/sse.js'
     PayrollTransferModule,
     PayrollOverrideModule,
     PayCycleModule,
+    BillingQuotationModule,
     DisbursementModule,
     BillingInvoiceModule,
     WorkflowModule,
