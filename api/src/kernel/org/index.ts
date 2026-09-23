@@ -311,6 +311,30 @@ export type PriceListItemsDiff = {
   unchangedCount: number
 }
 
+/**
+ * The billing quotation acceptance seam: a new dated version carries the existing
+ * list and then applies the title/grade and person-specific rows in one transaction.
+ * `person_id` is deliberately part of this API; it is the distinction R-9 adds to
+ * the live price-list key and must not be flattened into A-4's matrix.
+ */
+export type PriceListAcceptanceItem = {
+  billing_title_id: string
+  grade_id: string
+  person_id: string | null
+  hour_class: PriceListItemRow['hour_class']
+  unit_rate: string
+  uom: string
+}
+
+export type PriceListAcceptanceInput = {
+  valid_from: string
+  items: readonly PriceListAcceptanceItem[]
+  /** Required only when an acceptance creates a contract's first list. */
+  commercial_contract_id?: string
+  /** The lineage code for a first list; existing versions keep the source code. */
+  code?: string
+}
+
 export interface PriceListService {
   listPage(query: PriceListListQuery, page: PageWindow): Promise<{
     rows: PriceListRow[]
@@ -340,6 +364,12 @@ export interface PriceListService {
    * keeps the code it came from — `(code, valid_from)` is what tells two versions apart.
    */
   clone(id: string, input: ClonePriceListInput, ctx: WriteContext): Promise<PriceListRow>
+  /** Clone a dated source (or create the first version) and apply quotation rows. */
+  cloneAndApply(
+    id: string | null,
+    input: PriceListAcceptanceInput,
+    ctx: WriteContext,
+  ): Promise<PriceListRow>
   /**
    * The whole matrix in one payload. `mode: 'preview'` computes the diff and writes
    * nothing; `mode: 'apply'` writes it and returns the same diff, so the client can show
