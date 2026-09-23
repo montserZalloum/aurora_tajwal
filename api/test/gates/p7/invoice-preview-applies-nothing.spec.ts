@@ -99,7 +99,12 @@ describe('invoice-preview-applies-nothing — the preview is a read (gate.md:25)
     expect(overtime.length).toBe(1)
     expect(overtime[0]?.source_line_count).toBe(1)
 
-    expect(preview.line_row_count, 'INV-9: the overall row count').toBe(preview.lines.length)
+    // INV-9 (0704: «the number of billing lines aggregated»): the BILLING lines behind the
+    // rows — 2 regular + 1 overtime — never the count of invoice rows (wave-1 review).
+    expect(preview.line_row_count, 'INV-9: the billing lines aggregated').toBe(
+      preview.lines.reduce((sum, line) => sum + line.source_line_count, 0),
+    )
+    expect(preview.line_row_count).toBe(3)
     expect(preview.blockers, 'a clean world has no blocker').toEqual([])
   })
 

@@ -1,5 +1,5 @@
-import { owedBy } from './not-implemented.js'
 import type { InvoiceService, InvoiceTemplateService, NonLaborService } from './index.js'
+import { createPgInvoiceService } from './invoices/service.js'
 import { PgNonLaborService } from './non-labor/non-labor.service.js'
 import { PgInvoiceTemplateService } from './templates/invoice-template.service.js'
 
@@ -13,12 +13,10 @@ import { PgInvoiceTemplateService } from './templates/invoice-template.service.j
  * `GET /invoices/{id}/preview.html`, `POST /invoices/{id}/credit-notes`, the credit-note
  * transitions, `GET/POST/PUT /invoice-templates`, and `GET/POST/PUT /non-labor-items` +
  * `/non-labor-usage`.
- *
- * Until the lane lands, each factory THROWS and names the task that owes it.
  */
 
 export function createInvoiceService(): InvoiceService {
-  return owedBy('InvoiceService', 'P7-T07')
+  return createPgInvoiceService()
 }
 
 export function createInvoiceTemplateService(): InvoiceTemplateService {
