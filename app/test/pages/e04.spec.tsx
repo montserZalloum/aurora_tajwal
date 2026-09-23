@@ -530,8 +530,8 @@ function pageText(): string {
  * wiring lane resolves the person there instead it arrives at the same request, and
  * because a screen where the only way in is a hand-edited URL is not a screen.
  */
-async function showChainsOf(person = HUSSAM) {
-  mount(`?person=${person.id}`)
+async function showChainsOf(person = HUSSAM, suffix = '') {
+  mount(`?person=${person.id}${suffix}`)
   const [box] = screen.queryAllByRole('textbox')
   if (box) {
     fireEvent.change(box, { target: { value: person.master_job_number } })
@@ -1069,6 +1069,50 @@ describe('the unresolved-badge queue comes from GET /api/identity/unresolved-bad
     expect(row.textContent, 'the raw ISO instant is being rendered').not.toMatch(/\d{4}-\d{2}-\d{2}T/)
     expect(row.textContent).toMatch(/\d{2}\/\d{2}\/2026/)
   })
+
+  it('focuses the requested badge on its requested device, highlights it, and can clear the focus', async () => {
+    const sameBadgeOnAnotherDevice = {
+      ...S_7741,
+      id: '01SIGHTING7741OTHERDEVICE',
+      device_serial: CEM_DEVICE,
+      site_id: CEM.id,
+    }
+    serveSeededState()
+    serve('GET', UNRESOLVED, () => ({ body: listOf([S_7741, sameBadgeOnAnotherDevice]) }))
+    mount(`?badge=${S_7741.raw_badge}&device=${S_7741.device_serial}`)
+
+    const row = await waitFor(() => queueRow(S_7741.raw_badge))
+    expect(row.textContent).toContain(S_7741.device_serial)
+    expect(row.textContent).not.toContain(CEM_DEVICE)
+    expect(row.className).toContain('bg-amber')
+    expect(screen.getByText(/تم التركيز على البطاقة/)).toBeTruthy()
+
+    const focusedRequest = callsTo('GET', UNRESOLVED).find((call) => {
+      const params = paramsOf(call.url)
+      return params.get('status') === 'all'
+    })
+    expect(paramsOf(focusedRequest?.url ?? '').get('raw_badge')).toBe(S_7741.raw_badge)
+    expect(paramsOf(focusedRequest?.url ?? '').get('device_serial')).toBe(S_7741.device_serial)
+    expect(rowsIn(queueCard()).filter((candidate) => (candidate.textContent ?? '').includes('7741'))).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'عرض الطابور كاملاً' }))
+    await waitFor(() => {
+      const requests = callsTo('GET', UNRESOLVED)
+      const cleared = requests.find((call) => paramsOf(call.url).get('status') === 'open' && !paramsOf(call.url).get('raw_badge'))
+      if (!cleared) throw new Error('clearing the badge focus did not reload the open queue')
+      expect(rowsIn(queueCard()).filter((candidate) => (candidate.textContent ?? '').includes('7741'))).toHaveLength(2)
+    })
+  })
+
+  it('explains when the focused sighting is missing instead of leaving an empty queue unexplained', async () => {
+    serveSeededState()
+    serve('GET', UNRESOLVED, { body: listOf([]) })
+    mount('?badge=NOT-THERE&device=JPMC-DEV-02')
+
+    await waitFor(() =>
+      expect(screen.getByText('لا توجد بطاقة غير محلولة بهذا الرقم على هذا الجهاز.')).toBeTruthy(),
+    )
+  })
 })
 
 // ── mapping a badge to a person (gate.md §3.4) ──────────────────────────────
@@ -1345,7 +1389,7 @@ describe('adding a mapping before an import', () => {
     serve('GET', PERSON_SEARCH, { body: listOf([personRow(SAMI_B)]) })
     serve('GET', IDENTIFIERS(SAMI_B.id), { body: chainsList([mapping]) })
     serve('POST', IDENTIFIERS(SAMI_B.id), { body: mapping })
-    mount()
+    mount(`?returnTo=%2Fattendance%2Fimport%3Fbatch%3D01IMPORTRETURN01`)
 
     const modal = openManualMapping()
     const employeeSearch = within(modal).getByLabelText('بحث موظف بالاسم أو الرقم الوظيفي')
@@ -1364,7 +1408,7 @@ describe('adding a mapping before an import', () => {
       expect(screen.getByText(`رُبط المعرّف ${mapping.value} بالموظف ${SAMI_B.name_ar}`)).toBeTruthy(),
     )
     expect(screen.getByText(/أي استيراد لاحق على الجهاز ATR-DEV-01 سيُحل مباشرة لهذا الموظف/)).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'وحدة استيراد البصمة' }).getAttribute('href')).toBe('/attendance/import')
+    expect(screen.getByRole('link', { name: 'العودة إلى الدفعة' }).getAttribute('href')).toBe('/attendance/import?batch=01IMPORTRETURN01')
     await waitFor(() =>
       expect(callsTo('GET', IDENTIFIERS(SAMI_B.id)).length).toBeGreaterThan(0),
     )
@@ -1396,6 +1440,24 @@ describe('adding a mapping before an import', () => {
     await waitFor(() => expect(screen.getAllByText('البطاقة مرتبطة بموظف آخر ضمن نفس الجهاز والفترة.').length).toBeGreaterThan(0))
     expect(dialog()).toBeTruthy()
     expect(within(dialog()).getByDisplayValue('DUP-7741')).toBeTruthy()
+  })
+
+  it.each([
+    ['//evil', '%2F%2Fevil'],
+    ['https://evil.example', 'https%3A%2F%2Fevil.example'],
+  ])('ignores a malicious returnTo value (%s)', async (_label, encoded) => {
+    serveSeededState()
+    await showChainsOf(HUSSAM, `&returnTo=${encoded}`)
+
+    const modal = openManualMapping()
+    fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: 'SAFE-RETURN-TEST' } })
+    fireEvent.change(within(modal).getByLabelText('جهاز البطاقة'), { target: { value: ATTARAT_DEVICE } })
+    fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-23' } })
+    fireEvent.click(within(modal).getByRole('button', { name: 'حفظ الربط' }))
+
+    await waitFor(() => expect(screen.getByText('رُبط المعرّف SAFE-RETURN-TEST بالموظف حسام الزغبي')).toBeTruthy())
+    expect(screen.getByRole('link', { name: 'وحدة استيراد البصمة' }).getAttribute('href')).toBe('/attendance/import')
+    expect(screen.queryByRole('link', { name: 'العودة إلى الدفعة' })).toBeNull()
   })
 })
 

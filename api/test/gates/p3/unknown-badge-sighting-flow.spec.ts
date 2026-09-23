@@ -148,6 +148,13 @@ describe('unknown badge → E-4 sighting → map → rerun → ticket closed (PD
     expect(listed.status, listed.text).toBe(200)
     const ours = (listed.body as { rows: UnresolvedBadgeSighting[] }).rows.filter((row) => row.raw_badge === BADGE)
     expect(ours.map((row) => [row.id, row.device_serial, row.status])).toEqual([[rows[0]?.id, DEVICE_SERIAL, 'open']])
+
+    const focused = await agent
+      .get('/api/identity/unresolved-badges')
+      .query({ raw_badge: BADGE, device_serial: DEVICE_SERIAL, status: 'open' })
+    expect(focused.status, focused.text).toBe(200)
+    expect(focused.body.rows).toHaveLength(1)
+    expect(focused.body.rows[0]).toMatchObject({ id: rows[0]?.id, raw_badge: BADGE, device_serial: DEVICE_SERIAL, status: 'open' })
   })
 
   it('a second batch and a rerun on the same badge/device never add a second sighting; the count is the live one', async () => {
@@ -228,6 +235,14 @@ describe('unknown badge → E-4 sighting → map → rerun → ticket closed (PD
     )
     expect(Number(audits[0]?.n), 'the close is audited like a T-7 resolve').toBe(1)
     expect((await sightings())[0]?.status, 'a mapped sighting is never reopened by the rerun').toBe('mapped')
+
+    const allStatuses = await agent
+      .get('/api/identity/unresolved-badges')
+      .query({ raw_badge: BADGE, device_serial: DEVICE_SERIAL, status: 'all' })
+    expect(allStatuses.status, allStatuses.text).toBe(200)
+    expect(allStatuses.body.rows).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: sighting.id, status: 'mapped', resolved_person_id: world.worker.id })]),
+    )
   })
 
   it('a mapping whose valid_from does not reach a punch leaves that punch quarantined and its ticket open (INV-18)', async () => {
