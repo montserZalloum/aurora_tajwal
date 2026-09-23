@@ -1,6 +1,6 @@
 import { Dec } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
-import { createCoverageService } from '../../../src/money/billing/index.js'
+import { createCoverageService, createProfitabilityService } from '../../../src/money/billing/index.js'
 import { seedDeclarationFixture } from '../../fixtures/p2/index.js'
 import { seedPayrollMonthFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import { readerContext } from '../../fixtures/p7/analysis-world.js'
@@ -86,6 +86,17 @@ async function seedCoverageWorld() {
       { declaredShiftCode: '6*1', declaredHeadcount: ON_6X1, mappedPatternId: null },
     ],
   })
+  // Wave-2 fixture fix (R-29): the coverage snapshot is written by a commercial_contract
+  // compute, never by the read (GET never writes). The arrange computes, then the cases read.
+  await createProfitabilityService().compute(
+    {
+      scope_kind: 'commercial_contract',
+      scope_ref: month.org.commercialContractId,
+      from: `${PERIOD}-01`,
+      to: '2026-06-01',
+    },
+    { actorId: 'p7-t04', actorRole: 'system', realm: 'staff' as const, requestId: 'p7-t04-cov' },
+  )
   return { month, deliveredSeconds: records.length * 43200 }
 }
 

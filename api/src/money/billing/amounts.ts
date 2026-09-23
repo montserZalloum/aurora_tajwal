@@ -76,6 +76,26 @@ export function lineAmount(input: LineAmountInput): LineAmount {
   return { exactAmount: exactAmount.toString(), amount: amount.toString() }
 }
 
+/**
+ * A non-labour usage amount is a billing amount, even though it has no billing
+ * line yet. Keep its product in this module so it follows the same toward-zero
+ * 4-dp rule as a line amount (R-29).
+ */
+export function costAmount(quantity: string, rate: string): string {
+  return new Dec(quantity).mul(new Dec(rate)).toDecimalPlaces(4, Dec.ROUND_DOWN).toString()
+}
+
+/**
+ * Coverage is stored as a ratio in the unit declared by 0708, not as a
+ * percentage multiplied by 100. It is still truncated in the one billing
+ * amounts module so PostgreSQL cannot round the NUMERIC(8,4) value up.
+ */
+export function ratioPct(numerator: string | number, denominator: string | number): string {
+  const denominatorDec = new Dec(denominator)
+  if (denominatorDec.isZero()) throw new RangeError('ratioPct: denominator must not be zero')
+  return new Dec(numerator).div(denominatorDec).toDecimalPlaces(4, Dec.ROUND_DOWN).toString()
+}
+
 /** `tax = truncate(total × taxRate, 4)` — INV-6's billing tax site (R-6). */
 export function taxAmount(total: string, taxRate: string): string {
   return truncate(new Dec(total).mul(new Dec(taxRate)), 4).toString()
