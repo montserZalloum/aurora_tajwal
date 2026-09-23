@@ -500,3 +500,14 @@ export { owedBy } from './not-implemented.js'
 // The ONE billing money file's functions are re-exported so a lane prices through the
 // barrel and never re-implements a truncation (R-6).
 export { grandTotal, lineAmount, taxAmount } from './amounts.js'
+
+/* ───────────────────────────────── the issue's client-approval registry (WFL → BIL) */
+//
+// `surfaces/workflow/subscriptions/invoice-client-approval.ts` registers on this through the
+// barrel — the shape payroll's `closeHooks` set (`money/payroll/index.ts`, P6-T11b).
+export {
+  invoiceClientApprovalHooks,
+  type InvoiceClientApprovalEvent,
+  type InvoiceClientApprovalRecord,
+  type InvoiceClientApprovalVerdict,
+} from './invoices/client-approval-hooks.js'

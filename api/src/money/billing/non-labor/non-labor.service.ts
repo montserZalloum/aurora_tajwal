@@ -186,16 +186,29 @@ async function assertWorkPackage(
   packageId: string,
   contractId: string,
   entityId: string | null,
+  usedOn: string,
 ): Promise<void> {
-  const { rows } = await tx.query<{ id: string }>(
-    `SELECT id
+  const { rows } = await tx.query<{ id: string; in_force: boolean }>(
+    `SELECT id,
+            (valid_from <= $4::date AND (valid_to IS NULL OR $4::date < valid_to)) AS in_force
        FROM work_package
       WHERE id = $1
         AND commercial_contract_id = $2
         AND legal_entity_id = COALESCE($3::text, default_legal_entity_id())`,
-    [packageId, contractId, entityId],
+    [packageId, contractId, entityId, usedOn],
   )
-  if (!rows[0]) throw notFound('work package', packageId)
+  const row = rows[0]
+  if (!row) throw notFound('work package', packageId)
+  // PD-39's half-open [valid_from, valid_to): a usage outside its package's dates would
+  // write a billing line no invoice for that period can take (the invoice checks the
+  // package too) — refuse it at the door (wave-1 HTTP walk, 23 Sep 2026).
+  if (!row.in_force) {
+    throw validation(`work package ${packageId} is not in force on ${usedOn}`, {
+      fields: [
+        { path: 'work_package_id', code: 'not_in_force', message_en: 'the work package is not in force on used_on' },
+      ],
+    })
+  }
 }
 
 async function assertReasonCode(
@@ -571,7 +584,7 @@ export class PgNonLaborService implements NonLaborService {
         })
       }
       const contractId = String(inForce.commercial_contract_id)
-      await assertWorkPackage(tx, input.work_package_id, contractId, entityId)
+      await assertWorkPackage(tx, input.work_package_id, contractId, entityId, input.used_on)
 
       // `unit_rate` is accepted by the wire contract for compatibility, but the dated
       // catalog row is authoritative: step 4b never resolves a non-labor price from the

@@ -31,7 +31,6 @@ import {
 import type pg from 'pg'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { scoped, type ScopeContext as IamScopeContext, type ScopeKind } from '../../../kernel/iam/index.js'
-import { createChainService } from '../../../surfaces/workflow/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { inTransaction, type Tx, withTransaction } from '../../../platform/db/tx.js'
@@ -39,6 +38,10 @@ import { today } from '../../../platform/time.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { grandTotal, taxAmount } from '../amounts.js'
 import type { InvoiceService } from '../index.js'
+import {
+  invoiceClientApprovalHooks,
+  type InvoiceClientApprovalRecord,
+} from './client-approval-hooks.js'
 
 type Queryable = Pick<pg.Pool | pg.PoolClient, 'query'>
 
@@ -905,48 +908,35 @@ async function clientApprovalCheck(
   runner: Queryable,
   rows: readonly SourceDbRow[],
 ): Promise<ClientApprovalCheck> {
-  const records = new Map<string, SourceDbRow>()
+  const records = new Map<string, InvoiceClientApprovalRecord>()
   for (const row of rows) {
-    if (row.attendance_record_id !== null && row.entry_date !== null && !records.has(row.attendance_record_id)) {
-      records.set(row.attendance_record_id, row)
-    }
-  }
-  const chain = createChainService()
-  let outstanding = 0
-  const approvedRefs: string[] = []
-  for (const row of records.values()) {
     if (
-      row.site_id === null
-      || row.department_id === null
+      row.attendance_record_id === null
       || row.entry_date === null
-      || row.attendance_record_id === null
+      || row.site_id === null
+      || row.department_id === null
+      || records.has(row.attendance_record_id)
     ) continue
-    try {
-      const resolved = await chain.resolve({
-        legalEntityId: row.legal_entity_id,
-        departmentId: row.department_id,
-        siteId: row.site_id,
-        clientId: row.client_id,
-        workPackageId: row.work_package_id,
-        entryDate: row.entry_date,
-      }, runner as Tx)
-      const station = resolved.stations.find(
-        (candidate) => candidate.station_kind === 'client_rep' && candidate.gates.includes('invoice'),
-      )
-      if (!station) continue
-      const { rows: approvals } = await runner.query<{ id: string; state: string }>(
-        'SELECT id, state FROM client_approval WHERE attendance_record_id = $1 AND station_id = $2',
-        [row.attendance_record_id, station.id],
-      )
-      const approval = approvals[0]
-      if (!approval || approval.state !== 'approved') outstanding += 1
-      else approvedRefs.push(approval.id)
-    } catch (error) {
-      if (error instanceof DomainError && error.code === DOMAIN_ERROR_CODES.ChainNotResolved) continue
-      throw error
-    }
+    records.set(row.attendance_record_id, {
+      attendanceRecordId: row.attendance_record_id,
+      legalEntityId: row.legal_entity_id,
+      departmentId: row.department_id,
+      siteId: row.site_id,
+      clientId: row.client_id,
+      workPackageId: row.work_package_id,
+      entryDate: row.entry_date,
+    })
   }
-  return { outstanding, approvedRefs }
+  // The chain and the client station are the workflow surface's; it answers through
+  // billing's own registry (client-approval-hooks.ts — the arrow is WFL → BIL).
+  const verdicts = await invoiceClientApprovalHooks.run({
+    tx: runner as Tx,
+    records: [...records.values()],
+  })
+  return {
+    outstanding: verdicts.reduce((sum, verdict) => sum + verdict.outstanding, 0),
+    approvedRefs: verdicts.flatMap((verdict) => verdict.approvedRefs),
+  }
 }
 
 function draftStaleError(invoiceId: string): DomainError {

@@ -148,6 +148,48 @@ describe('non-labor usage — dated item pricing and retirement', () => {
     ).rejects.toMatchObject({ status: 409 })
   })
 
+  it("refuses a usage outside its work package's dates (PD-39 half-open) and writes no line", async () => {
+    // Found by the wave-1 HTTP walk: a usage after the package ended was accepted, and the
+    // invoice (which checks the package) could then never take its line.
+    const world = await seedDocumentsWorld()
+    const service = createNonLaborService()
+    await ownerPool().query(
+      `UPDATE work_package SET valid_from = '2026-07-01', valid_to = '2026-07-15' WHERE id = $1`,
+      [world.org.workPackageId],
+    )
+    const item = await service.createItem(
+      {
+        commercial_contract_id: world.org.commercialContractId,
+        code: 'PACKAGE-BOUND',
+        kind_id: world.lookups.nonLaborKindIds[0],
+        description_ar: 'معدات مرتبطة بحزمة',
+        uom: 'unit',
+        unit_rate: '5.0000',
+        valid_from: '2026-07-01',
+      },
+      writeContext(world.readerUserId, 'seed item'),
+    )
+
+    const inside = await service.recordUsage(
+      { non_labor_item_id: item.item.id, work_package_id: world.org.workPackageId, used_on: '2026-07-10', quantity: '1.0000' },
+      writeContext(world.readerUserId, 'inside the package'),
+    )
+    expect(inside.usage.billing_line_id).not.toBeNull()
+
+    // 07-15 is the package's first day NOT covered ([from, to)).
+    await expect(
+      service.recordUsage(
+        { non_labor_item_id: item.item.id, work_package_id: world.org.workPackageId, used_on: '2026-07-15', quantity: '1.0000' },
+        writeContext(world.readerUserId, 'after the package ended'),
+      ),
+    ).rejects.toMatchObject({ status: 422 })
+    const { rows } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM billing_line WHERE source_kind = 'non_labor' AND work_package_id = $1`,
+      [world.org.workPackageId],
+    )
+    expect(rows[0]?.n, 'only the in-package usage wrote a line').toBe('1')
+  })
+
   it('answers 404 for an unknown item id', async () => {
     const world = await seedDocumentsWorld()
     const service = createNonLaborService()

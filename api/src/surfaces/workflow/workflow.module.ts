@@ -6,6 +6,7 @@ import { NotificationsController } from './notifications/notifications.controlle
 import { registerNotificationSubscriptions } from './notifications/subscriptions.js'
 import { registerCloseSubscriptions } from './subscriptions/close.js'
 import { registerEditReopenSubscriptions } from './subscriptions/edits.js'
+import { registerInvoiceClientApprovalSubscriptions } from './subscriptions/invoice-client-approval.js'
 import { registerSignSubscriptions } from './subscriptions/sign.js'
 
 /**
@@ -59,6 +60,11 @@ import { registerSignSubscriptions } from './subscriptions/sign.js'
  * reasoning. `POST /approvals/submit` (`ApprovalController`, this module's own route) is
  * the OTHER producer spec §2.2 names — a route, not a subscription, so it needs no entry
  * here.
+ *
+ * P7 wave 1 (FR-WFL-4, CONVENTIONS §1 — the arrow is `WFL → BIL`): `onModuleInit` ADDITIVELY
+ * also registers the invoice issue's client-approval blocker on `money/billing`'s
+ * `invoiceClientApprovalHooks` (`subscriptions/invoice-client-approval.ts`). Same name-keyed
+ * replace-on-reconstruct reasoning.
  */
 @Module({
   controllers: [ApprovalController, NotificationsController, EscalationController, ClosePolicyController],
@@ -68,6 +74,7 @@ export class WorkflowModule implements OnModuleInit {
     registerNotificationSubscriptions()
     registerEditReopenSubscriptions()
     registerCloseSubscriptions()
+    registerInvoiceClientApprovalSubscriptions()
     registerSignSubscriptions()
   }
 }
