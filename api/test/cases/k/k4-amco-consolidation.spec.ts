@@ -24,6 +24,13 @@ import {
 } from '../../fixtures/p7/engine-world.js'
 import { activateSeededRuleSet, seedDraftRuleSet, target } from '../../fixtures/p0/index.js'
 import { seedOvertimeAuthorizationFixture, withAttendanceSettings } from '../../fixtures/p3/index.js'
+import {
+  addAttendanceDay,
+  countRows,
+  scopeContext,
+  seedDocumentsWorld,
+  writeContext,
+} from '../../fixtures/p7/documents-world.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -324,30 +331,43 @@ describe('K4 · AMCO 2026-07 consolidation through checkout_threshold (gate.md:1
     })
   })
 
-  it('the invoice basis parameter selects which figure the preview shows', async () => {
-    // RED HERE: owedBy('InvoiceService', 'P7-T07').
-    const invoiceService = createInvoiceService()
-    const subject = await seedEngineSubject({ n: 52 })
+  it('the invoice basis: computed previews the system figure; signed_sheet refuses loudly (R-26)', async () => {
+    // R-26: no table stores a signed-sheet total yet (the paper's 12,484.9 h lives only in the
+    // fixture), so a contract whose basis is `signed_sheet` must be REFUSED — never priced from
+    // the computed figure behind the parameter's back. The T04 version of this case compared
+    // `preview.grand_total` (money) with an hours golden on a world with no lines.
+    const world = await seedDocumentsWorld({ names: ['ماهر كفنيّ'] })
+    const person = world.people[0]
+    if (!person) throw new Error('K4 case 5: the fixture seeded no person')
+    await addAttendanceDay(world, person.id, '2026-07-02', [
+      { hour_class: 'regular', seconds: 8 * HOUR },
+      { hour_class: 'overtime', seconds: 3 * HOUR },
+    ])
+    const request = {
+      commercial_contract_id: world.org.commercialContractId,
+      work_package_id: world.org.workPackageId,
+      period: '2026-07',
+    }
+
+    const computed = await createInvoiceService().preview(request, scopeContext(world.org))
+    expect(computed.line_row_count, 'computed: the preview aggregates the lines').toBe(2)
+
     await ownerPool().query(
       `UPDATE commercial_contract SET billing_invoice_basis = 'signed_sheet',
               billing_terms_unconfirmed = true WHERE id = $1`,
-      [subject.org.commercialContractId],
+      [world.org.commercialContractId],
     )
-    const preview = await invoiceService.preview(
-      { commercial_contract_id: subject.org.commercialContractId, period: '2026-07' },
-      {
-        principal: {
-          userAccountId: 'p7-t04a',
-          realm: 'staff',
-          roles: ['commercial_owner'],
-          permissions: [],
-          legalEntityId: subject.org.legalEntityId,
-        },
-        scopes: [{ kind: 'legal_entity', ref: subject.org.legalEntityId }],
-        asOf: '2026-07-31',
-      },
-    )
-    // `signed_sheet` selects the paper's 12,484.9; `computed` the system's 12,485.5.
-    expect(preview.grand_total).toBe(AMCO_GOLDEN.signed_paper_total_hours)
+    await expect(
+      createInvoiceService().preview(request, scopeContext(world.org)),
+    ).rejects.toMatchObject({ status: 409 })
+    await expect(
+      createInvoiceService().createDraft(request, writeContext(world.readerUserId)),
+    ).rejects.toMatchObject({ status: 409 })
+    expect(
+      await countRows('SELECT count(*)::text AS count FROM invoice WHERE commercial_contract_id = $1', [
+        world.org.commercialContractId,
+      ]),
+      'a refused basis writes no invoice',
+    ).toBe(0)
   })
 })
