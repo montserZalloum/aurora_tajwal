@@ -5,8 +5,11 @@ import {
   type BillingClassificationRow,
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
+import { createTraceStore } from '../../../kernel/rules/index.js'
 import { Repository, type WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { rosterDays } from '../../../operations/rostering/index.js'
+import { billingFaceSplit, type BillingFaceSplitDay } from './billing-face.js'
 
 type BillingWriteContext = WriteContext & { legalEntityId?: string }
 
@@ -16,14 +19,16 @@ type DayClassificationDbRow = {
   employment_contract_id: string
   person_id: string
   entry_date: string
+  roster_seconds: number | null
+  roster_day_kind: BillingFaceSplitDay['roster_day_kind']
   actual_seconds: number
   basic_seconds: number
   rest_day_seconds: number
   holiday_seconds: number
   authorised_overtime_seconds: number
   unauthorised_overtime_seconds: number
-  rule_set_id: string | null
-  rule_set_version: number | null
+  rule_set_id: string
+  rule_set_version: number
   trace_id: string | null
   classification_source: BillingClassificationRow['source_code']
 }
@@ -144,19 +149,79 @@ export function buildBillingClassificationWriter(): BillingClassificationWriterS
 
         const currentRows = await loadCurrentBillingClassifications(tx, legalEntityId, orderedIds)
         const currentByRecord = new Map(currentRows.map((row) => [row.attendance_record_id, row]))
+        const billingRosterByDay = await loadBillingRosterByDay(tx, dayRows)
+        const traceStore = createTraceStore()
         const resultByRecord = new Map<string, BillingClassificationRow>()
 
         for (const attendanceRecordId of orderedIds) {
           const day = dayByRecord.get(attendanceRecordId)
           if (!day) throw new Error(`day_classification ${attendanceRecordId} vanished during mapping`)
           const current = currentByRecord.get(attendanceRecordId)
-          const mapped = mappingOf(day, legalEntityId)
+          const billingRosterSeconds = billingRosterByDay.get(dayKey(day)) ?? null
+          const split = billingFaceSplit(day, billingRosterSeconds)
+          const mapped = mappingOf(day, legalEntityId, split)
 
           // R-13: a retry of the same persisted classification is a no-op, not a new
           // live row. A changed day remains append-only evidence below.
-          if (current && mappingUnchanged(current, mapped)) {
+          if (
+            current &&
+            mappingUnchangedIgnoringTrace(current, mapped) &&
+            (split.split || current.trace_id === mapped.trace_id)
+          ) {
             resultByRecord.set(attendanceRecordId, mapBillingClassification(current))
             continue
+          }
+
+          if (split.split) {
+            mapped.trace_id = await traceStore.record({
+              subject: {
+                attendance_record_id: day.attendance_record_id,
+                employment_contract_id: day.employment_contract_id,
+                entry_date: day.entry_date,
+                source: 'billing_face',
+              },
+              producedValue: {
+                payroll_face: {
+                  roster_seconds: day.roster_seconds,
+                  regular_seconds: day.basic_seconds,
+                  overtime_seconds: day.authorised_overtime_seconds,
+                  held_overtime_seconds: day.unauthorised_overtime_seconds,
+                },
+                billing_face: {
+                  roster_seconds: billingRosterSeconds,
+                  regular_seconds: split.regular_seconds,
+                  overtime_seconds: split.overtime_seconds,
+                  held_overtime_seconds: split.held_overtime_seconds,
+                },
+              },
+              steps: [
+                {
+                  kind: 'input',
+                  label: 'payroll-face roster seconds',
+                  from: `day_classification:${day.attendance_record_id}`,
+                  value: String(day.roster_seconds),
+                  unit: 'seconds',
+                },
+                {
+                  kind: 'input',
+                  label: 'billing-face roster seconds',
+                  from: `rostering_day:${day.employment_contract_id}:${day.entry_date}`,
+                  value: String(billingRosterSeconds),
+                  unit: 'seconds',
+                },
+                {
+                  kind: 'formula',
+                  label: 'R-28 billing-face split',
+                  from: 'billingFaceSplit',
+                  value: String(split.regular_seconds),
+                  unit: 'seconds',
+                  expr:
+                    'regular_b = min(basic + authorised_overtime + unauthorised_overtime, billing_roster)',
+                },
+              ],
+              ruleSetId: day.rule_set_id,
+              ruleSetVersion: day.rule_set_version,
+            })
           }
 
           if (current) await repository.supersede(ctx, current, legalEntityId)
@@ -187,7 +252,8 @@ async function loadDayClassifications(
 ): Promise<DayClassificationDbRow[]> {
   const { rows } = await tx.query<DayClassificationDbRow>(
     `SELECT legal_entity_id, attendance_record_id, employment_contract_id, person_id,
-            entry_date::text AS entry_date, actual_seconds, basic_seconds, rest_day_seconds,
+            entry_date::text AS entry_date, roster_seconds, roster_day_kind,
+            actual_seconds, basic_seconds, rest_day_seconds,
             holiday_seconds, authorised_overtime_seconds, unauthorised_overtime_seconds,
             rule_set_id, rule_set_version, trace_id, classification_source
        FROM day_classification
@@ -197,6 +263,24 @@ async function loadDayClassifications(
     [legalEntityId, attendanceRecordIds],
   )
   return rows
+}
+
+function dayKey(day: Pick<DayClassificationDbRow, 'employment_contract_id' | 'entry_date'>): string {
+  return `${day.employment_contract_id}:${day.entry_date}`
+}
+
+async function loadBillingRosterByDay(
+  tx: Tx,
+  days: readonly DayClassificationDbRow[],
+): Promise<Map<string, number>> {
+  const contractIds = [...new Set(days.map((day) => day.employment_contract_id))]
+  const dates = days.map((day) => day.entry_date).toSorted()
+  const from = dates[0]
+  const to = dates.at(-1)
+  if (!from || !to) return new Map()
+
+  const roster = await rosterDays(contractIds, from, to, 'billing', tx)
+  return new Map(roster.map((day) => [`${day.employment_contract_id}:${day.date}`, day.roster_seconds]))
 }
 
 async function loadCurrentBillingClassifications(
@@ -217,7 +301,11 @@ async function loadCurrentBillingClassifications(
   return rows
 }
 
-function mappingOf(day: DayClassificationDbRow, legalEntityId: string): NewBillingClassification {
+function mappingOf(
+  day: DayClassificationDbRow,
+  legalEntityId: string,
+  split: ReturnType<typeof billingFaceSplit>,
+): NewBillingClassification {
   return {
     id: '',
     legal_entity_id: legalEntityId,
@@ -228,17 +316,20 @@ function mappingOf(day: DayClassificationDbRow, legalEntityId: string): NewBilli
     source_code: day.classification_source,
     face: 'billing',
     actual_seconds: day.actual_seconds,
-    regular_seconds: day.basic_seconds,
-    overtime_seconds: day.authorised_overtime_seconds,
-    overtime_holiday_seconds: day.holiday_seconds + day.rest_day_seconds,
-    held_overtime_seconds: day.unauthorised_overtime_seconds,
+    regular_seconds: split.regular_seconds,
+    overtime_seconds: split.overtime_seconds,
+    overtime_holiday_seconds: split.overtime_holiday_seconds,
+    held_overtime_seconds: split.held_overtime_seconds,
     rule_set_id: day.rule_set_id,
     rule_set_version: day.rule_set_version,
     trace_id: day.trace_id,
   }
 }
 
-function mappingUnchanged(current: BillingClassificationDbRow, mapped: NewBillingClassification): boolean {
+function mappingUnchangedIgnoringTrace(
+  current: BillingClassificationDbRow,
+  mapped: NewBillingClassification,
+): boolean {
   return (
     current.legal_entity_id === mapped.legal_entity_id &&
     current.attendance_record_id === mapped.attendance_record_id &&
@@ -253,8 +344,7 @@ function mappingUnchanged(current: BillingClassificationDbRow, mapped: NewBillin
     current.overtime_holiday_seconds === mapped.overtime_holiday_seconds &&
     current.held_overtime_seconds === mapped.held_overtime_seconds &&
     current.rule_set_id === mapped.rule_set_id &&
-    current.rule_set_version === mapped.rule_set_version &&
-    current.trace_id === mapped.trace_id
+    current.rule_set_version === mapped.rule_set_version
   )
 }
 

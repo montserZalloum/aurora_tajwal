@@ -2,7 +2,7 @@ import { Dec, truncate, type DecimalValue } from '@tajwal/contracts'
 
 /**
  * PD-17 AS AMENDED BY R-6 — the ONE billing money file. Every truncation in
- * `api/src/money/billing` lives here, in exactly THREE textual calls to the package's
+ * `api/src/money/billing` lives here, in exactly FIVE textual calls to the package's
  * single truncation function:
  *
  *   1. `lineAmount`    — `billing_line.amount = truncate(exact_amount, 4)` (scale 4),
@@ -11,6 +11,10 @@ import { Dec, truncate, type DecimalValue } from '@tajwal/contracts'
  *   2. `taxAmount`     — `invoice.tax = truncate(total × tax_rate, 4)` (scale 4).
  *   3. `grandTotal`    — `invoice.grand_total = truncate(total + tax, 3)` (scale 3, the
  *                        JOD document scale, DD-10).
+ *   4. `costAmount`    — non-labour usage cost is a stored 4-dp money amount, so its
+ *                        quantity × cost-rate product is truncated here before summing.
+ *   5. `ratioPct`      — coverage's ratio is stored in `NUMERIC(8,4)`; truncate the
+ *                        exact ratio here so PostgreSQL cannot round it up.
  *
  * WHY THE EXACT PRODUCT IS KEPT (`exact_amount NUMERIC(40,20)`). PostgreSQL rounds
  * HALF-UP on insert into `NUMERIC(18,4)` — the defect the phase-5 corpus harness caught
@@ -74,6 +78,26 @@ export function lineAmount(input: LineAmountInput): LineAmount {
   const exactAmount = exact.toDecimalPlaces(EXACT_SCALE, Dec.ROUND_DOWN)
   const amount = truncate(exactAmount, 4)
   return { exactAmount: exactAmount.toString(), amount: amount.toString() }
+}
+
+/**
+ * A non-labour usage amount is a billing amount, even though it has no billing
+ * line yet. Keep its product in this module so it follows the same toward-zero
+ * 4-dp rule as a line amount (R-29).
+ */
+export function costAmount(quantity: string, rate: string): string {
+  return truncate(new Dec(quantity).mul(new Dec(rate)), 4).toString()
+}
+
+/**
+ * Coverage is stored as a ratio in the unit declared by 0708, not as a
+ * percentage multiplied by 100. It is still truncated in the one billing
+ * amounts module so PostgreSQL cannot round the NUMERIC(8,4) value up.
+ */
+export function ratioPct(numerator: string | number, denominator: string | number): string {
+  const denominatorDec = new Dec(denominator)
+  if (denominatorDec.isZero()) throw new RangeError('ratioPct: denominator must not be zero')
+  return truncate(new Dec(numerator).div(denominatorDec), 4).toString()
 }
 
 /** `tax = truncate(total × taxRate, 4)` — INV-6's billing tax site (R-6). */
