@@ -527,10 +527,25 @@ export async function reopenDay(
       byBucket.unauthorised_overtime,
     ],
   )
-  await ownerPool().query('UPDATE attendance_record SET payable_seconds = $2 WHERE id = $1', [
-    row.record_id,
-    actualSeconds,
-  ])
+  // PD-110: `payable_seconds` is written only by the payable layer; the fixture stands in for
+  // its recompute with the p3 fixtures' own escape (attendance-records.ts:210-218) — one
+  // client, one transaction, `tajwal.payable_recompute` on. A bare UPDATE was refused by the
+  // trigger and stopped every correction spec before T10's seam (wave-1 review).
+  const client = await ownerPool().connect()
+  try {
+    await client.query('BEGIN')
+    await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+    await client.query('UPDATE attendance_record SET payable_seconds = $2 WHERE id = $1', [
+      row.record_id,
+      actualSeconds,
+    ])
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
 
   await writeClassificationsViaWriter([row.record_id], ctx)
   void person
