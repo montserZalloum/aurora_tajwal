@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createBillingClassificationWriter, createBillingLineService, createBillingRunService, createInvoiceService, createNonLaborService } from '../../../src/money/billing/index.js'
+import { createBillingLineService, createBillingRunService, createInvoiceService, createNonLaborService } from '../../../src/money/billing/index.js'
 import { seedDraftRuleSet, seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
 import { seedHolidayFixture } from '../../fixtures/p2/index.js'
 import { seedContractFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
@@ -1032,12 +1032,8 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
         WHERE attendance_record_id = $1`,
       [record.id],
     )
-    await ownerPool().query(
-      `UPDATE attendance_record SET status = 'reopened' WHERE id = $1`,
-      [record.id],
-    )
-    // Re-opened phase-4 input must be mapped by T06 before the run's post-commit detector reads it.
-    await createBillingClassificationWriter().writeFor([record.id], writeCtx())
+    // Mutate phase-4 directly: this regression proves the run itself refreshes T06
+    // before its post-commit detector reads the invoiced record.
     const second = await runService.start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       issuerContext,
@@ -1068,6 +1064,14 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       [record.id],
     )
     expect(detected).toHaveLength(1)
+    const { rows: correctionDelta } = await ownerPool().query<{ hour_class: string; quantity_seconds: string }>(
+      `SELECT bl.hour_class, bl.quantity_seconds::text
+         FROM billing_correction bc
+         JOIN billing_line bl ON bl.id = bc.adjusting_billing_line_id
+        WHERE bc.id = $1`,
+      [detected[0]!.id],
+    )
+    expect(correctionDelta.map((line) => `${line.hour_class}:${line.quantity_seconds}`)).toEqual(['regular:-3600'])
     const { rows: detectorTrace } = await ownerPool().query<{ produced_value: { correction_detection: { correction_ids: string[] } } }>(
       'SELECT produced_value FROM resolution_trace WHERE id = $1',
       [traceId],

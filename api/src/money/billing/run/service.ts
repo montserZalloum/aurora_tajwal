@@ -366,6 +366,10 @@ async function loadOverrides(tx: DbClient, entityId: string, ids: string[]): Pro
       WHERE legal_entity_id = $1
         AND status = 'applied'
         AND subject_ref->>'attendance_record_id' = ANY($2::text[])
+        -- Correction detector overrides record the frozen Δ in the audit spine;
+        -- they are not billing title/billable decisions and must not perturb a
+        -- later identical run's input snapshot.
+        AND subject_ref->>'billing_correction_id' IS NULL
       ORDER BY applied_at DESC, id DESC
     `,
     [entityId, ids],
@@ -2050,15 +2054,22 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
       await markOldRunsVoid(tx, entityId, oldRunIds, runId, request.scope, request.period);
 
       const classifiedIds = await loadClassifiedAttendanceIds(tx, entityId, candidateIds);
+      const classifyIds = candidates
+        .filter((candidate) => !blockedIds.has(candidate.id) && classifiedIds.has(candidate.id))
+        .map((candidate) => candidate.id);
+      if (classifyIds.length > 0) {
+        // R-27: an invoiced original is excluded from PRICING, not from the T06
+        // mapping.  The detector reads the refreshed billing_classification row.
+        const writer = createBillingClassificationWriter();
+        const writerContext = { ...context, legalEntityId: entityId } as WriteContext;
+        await writer.writeFor(classifyIds, writerContext);
+      }
       const priceCandidates = candidates.filter((candidate) =>
         !blockedIds.has(candidate.id)
         && !invoiced.has(candidate.id)
         && classifiedIds.has(candidate.id));
       const priceIds = priceCandidates.map((candidate) => candidate.id);
       if (priceIds.length > 0) {
-        const writer = createBillingClassificationWriter();
-        const writerContext = { ...context, legalEntityId: entityId } as WriteContext;
-        await writer.writeFor(priceIds, writerContext);
         const currentClassifications = await loadClassifications(tx, entityId, priceIds);
         const openMidnightChoiceIds = new Set(
           (snapshotInput.open_midnight_ph_choices as Array<{ attendance_record_id: string }>).map(
