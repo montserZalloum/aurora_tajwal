@@ -27,6 +27,12 @@ export type UnresolvedBadgeSightingDbRow = {
   resolved_at: Date | string | null
 }
 
+/** The identifier facts the resolver uses when deciding whether a sighting is covered. */
+export type IdentifierCoverage = Pick<
+  import('../identifier.repository.js').IdentifierDbRow,
+  'id' | 'person_id' | 'kind' | 'value' | 'scope_device_serial' | 'scope_site_id' | 'valid_from' | 'valid_to'
+>
+
 const SIGHTING_COLUMNS = `
   ub.id, ub.raw_badge, ub.device_serial, ub.site_id, ub.first_seen_at, ub.last_seen_at,
   ub.punch_count, ub.status, ub.resolved_person_id, ub.resolved_by, ub.resolved_at
@@ -108,6 +114,65 @@ export async function listSightingRows(
     },
   })
   return { rows: response.rows, total: response.total_row_count }
+}
+
+/**
+ * Finds open E-4 sightings that a newly-created resolver identifier fully covers.
+ *
+ * Scope deliberately mirrors `resolve.ts`'s `(device OR site)` predicate, narrowed by
+ * the two resolver kinds' write contracts. The two local-date checks use the sighting's
+ * recorded first/last stamps, and the punch check is stricter: when live unknown-badge
+ * evidence has an `entry_date_provisional`, that resolver date (with the same Asia/Amman
+ * fallback) must also lie inside the identifier's half-open validity range.
+ */
+export async function listCoveredOpenSightingRows(
+  tx: Tx,
+  identifier: IdentifierCoverage,
+  excludeSightingId?: string,
+): Promise<UnresolvedBadgeSightingDbRow[]> {
+  if (identifier.kind !== 'client_badge' && identifier.kind !== 'biotime_id') return []
+
+  const { rows } = await tx.query<UnresolvedBadgeSightingDbRow>(
+    `SELECT ${SIGHTING_COLUMNS}
+       FROM unresolved_badge_sighting ub
+       JOIN device d ON d.serial = ub.device_serial
+      WHERE ub.status = 'open'
+        AND ($7::text IS NULL OR ub.id <> $7)
+        AND ub.raw_badge = $1
+        AND (
+          ($2::text = 'client_badge' AND ub.device_serial = $3)
+          OR ($2::text = 'biotime_id' AND d.site_id = $4)
+        )
+        AND $5::date <= (ub.first_seen_at AT TIME ZONE 'Asia/Amman')::date
+        AND ($6::date IS NULL OR (ub.last_seen_at AT TIME ZONE 'Asia/Amman')::date < $6::date)
+        AND NOT EXISTS (
+          SELECT 1
+            FROM punch_event pe
+           WHERE pe.raw_badge = ub.raw_badge
+             AND pe.device_serial = ub.device_serial
+             AND pe.resolution_status = 'quarantined'
+             AND pe.resolution_reason = 'unknown_badge'
+             AND (
+               coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date) < $5::date
+               OR (
+                 $6::date IS NOT NULL
+                 AND $6::date <= coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date)
+               )
+             )
+        )
+      ORDER BY ub.id
+      FOR UPDATE OF ub`,
+    [
+      identifier.value,
+      identifier.kind,
+      identifier.scope_device_serial,
+      identifier.scope_site_id,
+      identifier.valid_from,
+      identifier.valid_to,
+      excludeSightingId ?? null,
+    ],
+  )
+  return rows
 }
 
 /**
