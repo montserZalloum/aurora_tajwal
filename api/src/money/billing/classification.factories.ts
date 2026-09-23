@@ -1,5 +1,7 @@
-import { owedBy } from './not-implemented.js'
 import type { BillingClassificationWriter, CheckoutBandCrossCheck, SignedSheetParser } from './index.js'
+import { checkoutBandCrossCheck } from './classification/band-cross-check.js'
+import { buildBillingClassificationWriter } from './classification/writer.js'
+import { signedSheetParser } from './classification/signed-sheet-parser.js'
 
 /**
  * P7-T06 — `billing_classification`, written as a MAPPING of the persisted
@@ -9,13 +11,13 @@ import type { BillingClassificationWriter, CheckoutBandCrossCheck, SignedSheetPa
  */
 
 export function createBillingClassificationWriter(): BillingClassificationWriter {
-  return owedBy('BillingClassificationWriter', 'P7-T06')
+  return buildBillingClassificationWriter()
 }
 
 export function createSignedSheetParser(): SignedSheetParser {
-  return owedBy('SignedSheetParser', 'P7-T06')
+  return signedSheetParser
 }
 
 export function createCheckoutBandCrossCheck(): CheckoutBandCrossCheck {
-  return owedBy('CheckoutBandCrossCheck', 'P7-T06')
+  return checkoutBandCrossCheck
 }

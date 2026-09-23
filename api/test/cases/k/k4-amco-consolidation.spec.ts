@@ -1,5 +1,6 @@
+import { SCOPE_LEVELS, type Buckets, type DayInput } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
-import type { Buckets, DayInput } from '@tajwal/contracts'
+import { seedRuleTemplates, templateId } from '../../../db/seed/templates.js'
 import {
   createClassificationRunner,
   createClassificationSourceRegistry,
@@ -17,12 +18,12 @@ import {
   loadAmcoCorpusCellTotals,
   loadAmcoDailySheets,
   seedAttendanceDays,
-  seedDayClassificationRows,
   seedEngineSubject,
   writeCtx,
   type AmcoRow,
 } from '../../fixtures/p7/engine-world.js'
-import { seedDraftRuleSet } from '../../fixtures/p0/index.js'
+import { activateSeededRuleSet, seedDraftRuleSet, target } from '../../fixtures/p0/index.js'
+import { seedOvertimeAuthorizationFixture, withAttendanceSettings } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -93,6 +94,9 @@ describe('K4 · AMCO 2026-07 consolidation through checkout_threshold (gate.md:1
     const totals = { basic: 0, overtime: 0, holiday: 0 }
     for (const day of sheets.days) {
       for (const row of day.rows) {
+        // The sheet's one UNMATCHED row (day 1, off, no employee number — the fixture's
+        // `unmatched` list) is not one of the 51; counting it answered 52 (wave-1 review).
+        if (row.employee_no === null) continue
         persons.add(row.employee_no)
         if (row.off) continue
         const input: DayInput = {
@@ -170,63 +174,154 @@ describe('K4 · AMCO 2026-07 consolidation through checkout_threshold (gate.md:1
   })
 
   it('phase 4’s real classification and the billing writer reproduce the xlsx day by day', async () => {
-    // RED HERE: owedBy('BillingClassificationWriter', 'P7-T06').
-    const writer = createBillingClassificationWriter()
-    const subject = await seedEngineSubject({ n: 51 })
-    const rules = await seedDraftRuleSet({})
-    const seeded = await seedAttendanceDays({
-      contract: subject.contract,
-      days: [
-        { date: '2026-07-02', payableSeconds: 11 * HOUR },
-        { date: '2026-07-03', payableSeconds: 10 * HOUR },
-        { date: '2026-07-06', payableSeconds: 10 * HOUR },
-      ],
+    // R-1/R-2/R-18: seed only the attendance subject and live rule/authorisation inputs; phase
+    // 4's runner must produce the persisted classification, and the billing writer must map
+    // its four buckets without re-running either classification pass.
+    await withAttendanceSettings({ otAuthorizationGateFrom: '2026-07-01' }, async () => {
+      const writer = createBillingClassificationWriter()
+      const subject = await seedEngineSubject({ n: 51 })
+      await seedRuleTemplates()
+      const legalEntityTarget = target('legal_entity', 'eq', 'TAJWAL')
+      const rules = await seedDraftRuleSet({
+        id: 'RS-P7T06-AMCO',
+        name: 'P7-T06 checkout threshold classification',
+        rules: [
+          {
+            id: 'RULE-P7T06-SOURCE',
+            kind: 'classification_source',
+            targeting: legalEntityTarget,
+            scopeLevel: SCOPE_LEVELS.system,
+            templateId: templateId('classification_source'),
+            parameters: AMCO_CHECKOUT_PARAMS,
+          },
+          {
+            id: 'RULE-P7T06-BILLING-OT',
+            kind: 'billing_ot',
+            targeting: legalEntityTarget,
+            scopeLevel: SCOPE_LEVELS.system,
+            templateId: templateId('billing_ot'),
+            parameters: { enabled: true, source: 'by_checkout_time' },
+          },
+          {
+            id: 'RULE-P7T06-MIDNIGHT',
+            kind: 'midnight_ph',
+            targeting: legalEntityTarget,
+            scopeLevel: SCOPE_LEVELS.system,
+            templateId: templateId('midnight_ph'),
+            parameters: { enabled: true, split: 'split_at_midnight', bucket_source: 'overtime_first' },
+          },
+          {
+            id: 'RULE-P7T06-OT-AUTH',
+            kind: 'ot_authorization',
+            targeting: legalEntityTarget,
+            scopeLevel: SCOPE_LEVELS.system,
+            templateId: templateId('ot_authorization'),
+            parameters: { enabled: true, mode: 'required', threshold_hours_per_period: '0.0000' },
+          },
+          {
+            id: 'RULE-P7T06-OT',
+            kind: 'ot_rule',
+            targeting: legalEntityTarget,
+            scopeLevel: SCOPE_LEVELS.system,
+            templateId: templateId('ot_rule'),
+            parameters: {
+              enabled: true,
+              basic_denominator: '1.0000',
+              premium_denominator: '1.0000',
+              basic_hourly: '1.0000',
+              premium_flat_hourly: '1.2500',
+            },
+          },
+          {
+            id: 'RULE-P7T06-REST',
+            kind: 'rest_day_multiplier',
+            targeting: legalEntityTarget,
+            scopeLevel: SCOPE_LEVELS.system,
+            templateId: templateId('rest_day_multiplier'),
+            parameters: { enabled: true, multiplier: '1.2500' },
+          },
+          {
+            id: 'RULE-P7T06-PH',
+            kind: 'ph_multiplier',
+            targeting: legalEntityTarget,
+            scopeLevel: SCOPE_LEVELS.system,
+            templateId: templateId('ph_multiplier'),
+            parameters: { enabled: true, multiplier: '1.5000' },
+          },
+          {
+            id: 'RULE-P7T06-QUALIFYING',
+            kind: 'qualifying_day',
+            targeting: legalEntityTarget,
+            scopeLevel: SCOPE_LEVELS.system,
+            templateId: templateId('qualifying_day'),
+            parameters: { enabled: true, rule: 'any_basic_hours' },
+          },
+        ],
+      })
+      await activateSeededRuleSet(rules.id, { effectiveFrom: '2026-01-01' })
+
+      const seeded = await seedAttendanceDays({
+        contract: subject.contract,
+        days: [
+          { date: '2026-07-02', payableSeconds: 11 * HOUR },
+          { date: '2026-07-03', payableSeconds: 10 * HOUR },
+          { date: '2026-07-06', payableSeconds: 10 * HOUR },
+        ],
+      })
+      await seedOvertimeAuthorizationFixture({
+        departmentId: subject.org.openDepartmentId,
+        fromDate: '2026-07-02',
+        toDate: '2026-07-02',
+        hoursCeiling: '3.0000',
+      })
+
+      await createClassificationRunner().run(
+        { scope: 'contract', ref: subject.contract.id, period: '2026-07' },
+        writeCtx(),
+      )
+
+      const rows = await writer.writeFor(
+        seeded.map((record) => record.id),
+        writeCtx(),
+      )
+      expect(rows).toHaveLength(seeded.length)
+
+      const expected = {
+        '2026-07-02': {
+          regular_seconds: 28_800,
+          overtime_seconds: 10_800,
+          overtime_holiday_seconds: 0,
+          held_overtime_seconds: 0,
+        },
+        '2026-07-03': {
+          regular_seconds: 0,
+          overtime_seconds: 0,
+          overtime_holiday_seconds: 36_000,
+          held_overtime_seconds: 0,
+        },
+        '2026-07-06': {
+          regular_seconds: 28_800,
+          overtime_seconds: 0,
+          overtime_holiday_seconds: 0,
+          held_overtime_seconds: 7_200,
+        },
+      } as const
+      for (const row of rows) {
+        expect(row.source_code).toBe('checkout_threshold')
+        expect({
+          regular_seconds: row.regular_seconds,
+          overtime_seconds: row.overtime_seconds,
+          overtime_holiday_seconds: row.overtime_holiday_seconds,
+          held_overtime_seconds: row.held_overtime_seconds,
+        }).toEqual(expected[row.entry_date as keyof typeof expected])
+        expect(
+          row.regular_seconds +
+            row.overtime_seconds +
+            row.overtime_holiday_seconds +
+            row.held_overtime_seconds,
+        ).toBe(row.actual_seconds)
+      }
     })
-    await seedDayClassificationRows(
-      seeded.map((record, index) => ({
-        id: `DC-P7T04A-AMCO-${index}`,
-        attendanceRecordId: record.id,
-        employmentContractId: subject.contract.id,
-        personId: subject.person.id,
-        entryDate: record.entryDate,
-        rosterSeconds: 10 * HOUR,
-        rosterDayKind: 'work' as const,
-        // R-1: the day's buckets as phase 4 persisted them (regular 8, authorised OT 2).
-        basicSeconds: 8 * HOUR,
-        overtimeSeconds: 2 * HOUR,
-        restDaySeconds: 0,
-        holidaySeconds: record.entryDate === '2026-07-03' ? 8 * HOUR : 0,
-        authorisedOvertimeSeconds: record.entryDate === '2026-07-03' ? 0 : 2 * HOUR,
-        unauthorisedOvertimeSeconds: 0,
-        classificationSource: 'checkout_threshold' as const,
-        ruleSetId: rules.id,
-        ruleSetVersion: 1,
-      })),
-    )
-
-    // Phase 4's REAL classification entry (the runner), over the AMCO contract. Today it
-    // throws `UnregisteredClassificationSourceError` — the right red for K4's source half.
-    const runner = createClassificationRunner()
-    await runner.run(
-      { scope: 'contract', ref: subject.contract.id, period: '2026-07' },
-      writeCtx(),
-    )
-
-    const rows = await writer.writeFor(
-      seeded.map((record) => record.id),
-      writeCtx(),
-    )
-    expect(rows).toHaveLength(seeded.length)
-    for (const row of rows) {
-      expect(row.source_code).toBe('checkout_threshold')
-      expect(
-        row.regular_seconds + row.overtime_seconds + row.overtime_holiday_seconds + row.held_overtime_seconds,
-      ).toBe(row.actual_seconds)
-    }
-    const friday = rows.find((row) => row.entry_date === '2026-07-03')
-    expect(friday?.overtime_holiday_seconds).toBe(8 * HOUR)
-    expect(friday?.regular_seconds).toBe(0)
-    expect(friday?.overtime_seconds).toBe(0)
   })
 
   it('the invoice basis parameter selects which figure the preview shows', async () => {

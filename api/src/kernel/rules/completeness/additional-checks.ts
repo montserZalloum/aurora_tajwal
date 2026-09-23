@@ -292,6 +292,106 @@ export function leaveTypeFindings(
 }
 
 /**
+ * R-4 / phase-7 spec §3: the two rule kinds form one contract-level choice. A
+ * `checkout_threshold` source is valid only with `billing_ot = by_checkout_time`, and
+ * the reciprocal pairing is rejected as well. R-18 also makes `regular_hours` mandatory
+ * for that source. Findings are per cleanly resolved cohort so a scope-specific override
+ * cannot hide behind a system-level rule.
+ */
+export function classificationBillingFindings(
+  setId: string,
+  classificationSourceResolutions: readonly Resolution[],
+  billingOtResolutions: readonly Resolution[],
+): CompletenessRow[] {
+  const rows: CompletenessRow[] = []
+  const sources = new Map(classificationSourceResolutions.map((resolution) => [resolution.cohort, resolution]))
+  const billingOt = new Map(billingOtResolutions.map((resolution) => [resolution.cohort, resolution]))
+  const cohorts = new Set([...sources.keys(), ...billingOt.keys()])
+
+  for (const cohort of cohorts) {
+    const sourceResolution = sources.get(cohort)
+    const billingOtResolution = billingOt.get(cohort)
+    if (!sourceResolution) continue
+
+    const sourceParameters = mergedParameters(
+      sourceResolution.winner.parameters,
+      sourceResolution.winner.parameterSchema,
+    )
+    const source = sourceParameters.source
+    const sourceCohort = scopeTruncatedCohort(cohort, sourceResolution.winner.scopeLevel)
+
+    if (!billingOtResolution) {
+      if (source === 'checkout_threshold') {
+        rows.push({
+          severity: 'error',
+          code: 'classification_billing_ot_mismatch',
+          kind: 'classification_source',
+          cohort: sourceCohort,
+          rules: [sourceResolution.winner.id],
+          parameter: 'source',
+          message_ar:
+            'مصدر التصنيف checkout_threshold يحتاج إلى قاعدة billing_ot = by_checkout_time؛ لم تُحل قاعدة billing_ot لهذه المجموعة',
+          fix_link: fixLink(setId, sourceResolution.winner.id, 'source'),
+        })
+      }
+      continue
+    }
+
+    const billingOtParameters = mergedParameters(
+      billingOtResolution.winner.parameters,
+      billingOtResolution.winner.parameterSchema,
+    )
+    const billingSource = billingOtParameters.source
+    const rules = [sourceResolution.winner.id, billingOtResolution.winner.id].toSorted()
+
+    if (source === 'checkout_threshold' && sourceParameters.regular_hours == null) {
+      rows.push({
+        severity: 'error',
+        code: 'checkout_threshold_regular_hours_missing',
+        kind: 'classification_source',
+        cohort: sourceCohort,
+        rules: [sourceResolution.winner.id],
+        parameter: 'regular_hours',
+        message_ar:
+          'مصدر التصنيف checkout_threshold يحتاج إلى regular_hours؛ بدونه لا يمكن تثبيت كمية الإضافي التي يحددها R-18',
+        fix_link: fixLink(setId, sourceResolution.winner.id, 'regular_hours'),
+      })
+    }
+
+    if (source === 'checkout_threshold' && billingSource !== 'by_checkout_time') {
+      rows.push({
+        severity: 'error',
+        code: 'classification_billing_ot_mismatch',
+        kind: 'classification_source',
+        cohort: sourceCohort,
+        rules,
+        parameter: 'source',
+        message_ar:
+          'مصدر checkout_threshold يجب أن يقترن بقاعدة billing_ot = by_checkout_time؛ السعران يقرآن من التصنيف نفسه',
+        fix_link: fixLink(setId, sourceResolution.winner.id, 'source'),
+      })
+      continue
+    }
+
+    if (billingSource === 'by_checkout_time' && source !== 'checkout_threshold') {
+      rows.push({
+        severity: 'error',
+        code: 'classification_billing_ot_mismatch',
+        kind: 'billing_ot',
+        cohort: scopeTruncatedCohort(cohort, billingOtResolution.winner.scopeLevel),
+        rules,
+        parameter: 'source',
+        message_ar:
+          'قاعدة billing_ot = by_checkout_time تحتاج إلى مصدر تصنيف checkout_threshold؛ لا يمكن فصل القاعدتين',
+        fix_link: fixLink(setId, billingOtResolution.winner.id, 'source'),
+      })
+    }
+  }
+
+  return rows
+}
+
+/**
  * The bullets whose data arrives later than P0: `commercial_contract`/`correction_policy`
  * (wired in phase 1, below), `price_list_item` and `queue_item` (phase 6 workflow),
  * `ss_allocation`'s multi-contract signal, and `overtime_eligible` (phase 3

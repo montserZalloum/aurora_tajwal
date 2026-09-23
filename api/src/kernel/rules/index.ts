@@ -225,6 +225,8 @@ export type CompletenessCode =
   | 'missing_queue_sla'
   | 'ss_allocation_not_unique'
   | 'missing_ot_authorization'
+  | 'classification_billing_ot_mismatch'
+  | 'checkout_threshold_regular_hours_missing'
 
 export type CompletenessRow = {
   severity: CompletenessSeverity
