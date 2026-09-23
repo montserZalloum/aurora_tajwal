@@ -587,7 +587,7 @@ export type ProfitabilityReadQuery = z.infer<typeof profitabilityReadQuerySchema
 export const profitabilityDecompositionRowSchema = z.strictObject({
   scope_ref: id,
   period: periodString,
-  amount: moneyString,
+  amount: profitabilitySnapshotRowSchema.shape.special_month_gap,
   row_count: count,
   trace_id: id.nullable(),
 })

@@ -131,6 +131,53 @@ async function seedProfitabilityWorld() {
   return { org, contract, invoiceId }
 }
 
+async function seedTwoDepartmentPayrollWorld() {
+  const base = await seedProfitabilityWorld()
+  const secondDepartmentId = fixtureId('DEPTPROF', 2)
+  await ownerPool().query(
+    `INSERT INTO department
+       (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+     VALUES ($1, $2, $3, 'DEP-PROF-B', 'قسم الربحية الثاني', '2026-01-01'::date, 'p7-t04')`,
+    [secondDepartmentId, base.org.legalEntityId, base.org.siteId],
+  )
+  const secondPerson = await seedPersonFixture({ n: 2 })
+  const lookups = await seedLookupsFixture({ commercialContractId: base.org.commercialContractId })
+  const secondContract = await seedContractFixture({
+    n: 2,
+    personId: secondPerson.id,
+    siteId: base.org.siteId,
+    departmentId: secondDepartmentId,
+    jobTitleId: lookups.jobTitleIds[0],
+    gradeId: lookups.gradeIds[0],
+    billingTitleId: lookups.billingTitleId,
+  })
+  const accountingPeriodId = (
+    await seedAccountingPeriodFixture({ departmentId: secondDepartmentId, yearMonth: WORK_PERIOD })
+  ).id
+  const payrollRunId = (
+    await seedPayrollRunFixture({
+      accountingPeriodId,
+      versionKind: 'payment',
+      sequence: 2,
+    })
+  ).id
+  await seedPayslipFixture({
+    payrollRunId,
+    personId: secondPerson.id,
+    contractId: secondContract.id,
+    periodRef: WORK_PERIOD,
+    gross: '2000.0000',
+    deductions: '0.0000',
+    net: '2000.0000',
+    isPrimary: true,
+    lines: [
+      { lineType: 'basic', hourClass: 'basic', quantitySeconds: 28800, exactAmount: '2000.0000' },
+      { lineType: 'ss_employer_display', exactAmount: '285.0000' },
+    ],
+  })
+  return { ...base, secondContract }
+}
+
 describe('gate · profitability decomposition (T11, §2.12)', () => {
   it('margin = revenue − labour_cost − non_labour_cost exactly, and revenue follows period_of_work', async () => {
     const { org } = await seedProfitabilityWorld()
@@ -209,5 +256,82 @@ describe('gate · profitability decomposition (T11, §2.12)', () => {
       new Dec(ssRow!.labour_cost).eq(new Dec(GROSS).add(EMPLOYER_SS)),
       'gross_plus_employer_ss adds the ss_employer_display share (0504:97)',
     ).toBe(true)
+  })
+
+  it('selects the current payroll run per contract across departments', async () => {
+    const { org } = await seedTwoDepartmentPayrollWorld()
+    const service = createProfitabilityService()
+    await service.compute(
+      { scope_kind: 'commercial_contract', scope_ref: org.commercialContractId, from: FROM, to: TO },
+      CTX,
+    )
+    const read = await service.read(
+      await readerContext(WORK_PERIOD),
+      { scope_kind: 'commercial_contract', scope_ref: org.commercialContractId, from: FROM, to: TO },
+    )
+    const snapshot = read.rows.find((row) => row.period === WORK_PERIOD)
+    expect(snapshot, 'a two-department snapshot exists').toBeTruthy()
+    expect(new Dec(snapshot!.labour_cost).eq(new Dec(GROSS).add(EMPLOYER_SS).add('2000').add('285'))).toBe(true)
+    expect(snapshot!.payroll_run_ids).toHaveLength(2)
+  })
+
+  it('computes and reads a client scope by document client id', async () => {
+    const { org, contract } = await seedProfitabilityWorld()
+    await ownerPool().query(
+      'UPDATE employment_contract SET effective_to = $2::date WHERE id = $1',
+      [contract.id, '2026-04-30'],
+    )
+    const service = createProfitabilityService()
+    await service.compute(
+      { scope_kind: 'client', scope_ref: org.clientId, from: FROM, to: TO },
+      CTX,
+    )
+    const read = await service.read(
+      await readerContext(WORK_PERIOD),
+      { scope_kind: 'client', scope_ref: org.clientId, from: FROM, to: TO },
+    )
+    const snapshot = read.rows.find((row) => row.period === WORK_PERIOD)
+    expect(snapshot, 'the client-scoped snapshot exists').toBeTruthy()
+    expect(new Dec(snapshot!.revenue).eq(REVENUE)).toBe(true)
+  })
+
+  it('keeps commercial-document components when no employment contract is in force', async () => {
+    const { org, contract } = await seedProfitabilityWorld()
+    await ownerPool().query(
+      'UPDATE employment_contract SET effective_to = $2::date WHERE id = $1',
+      [contract.id, '2026-04-30'],
+    )
+    const service = createProfitabilityService()
+    await service.compute(
+      { scope_kind: 'commercial_contract', scope_ref: org.commercialContractId, from: FROM, to: TO },
+      CTX,
+    )
+    const read = await service.read(
+      await readerContext(WORK_PERIOD),
+      { scope_kind: 'commercial_contract', scope_ref: org.commercialContractId, from: FROM, to: TO },
+    )
+    const snapshot = read.rows.find((row) => row.period === WORK_PERIOD)
+    expect(snapshot, 'the contract-scoped snapshot exists').toBeTruthy()
+    expect(new Dec(snapshot!.revenue).eq(REVENUE)).toBe(true)
+    expect(new Dec(snapshot!.non_labour_cost).eq(NON_LABOUR)).toBe(true)
+    expect(new Dec(snapshot!.labour_cost).isZero()).toBe(true)
+  })
+
+  it('treats yyyy-MM HTTP bounds as inclusive months', async () => {
+    const { org } = await seedProfitabilityWorld()
+    const service = createProfitabilityService()
+    await service.compute(
+      { scope_kind: 'commercial_contract', scope_ref: org.commercialContractId, from: '2026-01', to: '2026-12' },
+      CTX,
+    )
+    const read = await service.read(
+      await readerContext(WORK_PERIOD),
+      { scope_kind: 'commercial_contract', scope_ref: org.commercialContractId, from: '2026-01', to: '2026-12' },
+    )
+    expect(read.rows).toHaveLength(12)
+    expect(read.rows.map((row) => row.period)).toEqual([
+      '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06',
+      '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12',
+    ])
   })
 })

@@ -19,6 +19,8 @@ import {
   seedPersonFixture,
 } from '../../fixtures/p1/index.js'
 import { readerContext } from '../../fixtures/p7/analysis-world.js'
+import { writeClassificationsViaWriter, writeContext } from '../../fixtures/p7/documents-world.js'
+import { ownerPool } from '../../setup.js'
 
 /**
  * Phase-7 exit gate, `docs/phases/phase-7-billing/gate.md:29` — T11, spec §2.8, FR-ROS-5a(c)(d),
@@ -61,7 +63,11 @@ const CTX = { actorId: 'p7-t04', actorRole: 'system', realm: 'staff' as const, r
 async function seedSpecialPeriodWorld() {
   await seedPayrollRuleLayer()
   const org = await seedOrgFixture()
-  const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+  // Wave-2 fixture fix: a draft list never prices (R-25); the gap is priced at the list IN FORCE.
+  const lookups = await seedLookupsFixture({
+    commercialContractId: org.commercialContractId,
+    priceListStatus: 'active',
+  })
   // A TEN-hour pattern: `seedRosterCoverFixture` only knows 8/12/16, so the pattern is built
   // by hand from `weekdayMonth` — the gate's own 10 h shape (special-period.json's SP-10).
   const shifts = await seedShiftTypesFixture({ siteId: org.siteId })
@@ -80,7 +86,8 @@ async function seedSpecialPeriodWorld() {
     siteId: org.siteId,
     departmentId: org.openDepartmentId,
     jobTitleId: lookups.jobTitleIds[0],
-    gradeId: lookups.gradeIds[0],
+    // Wave-2 fixture fix: the p1 catalogue prices gradeIds[2] only — the priced grade.
+    gradeId: lookups.gradeIds[2],
     billingTitleId: lookups.billingTitleId,
   })
   await seedAssignmentFixture({
@@ -116,10 +123,29 @@ async function seedSpecialPeriodWorld() {
 /** The regular sale rate the price list carries (seedLookupsFixture: 2.5000). */
 const REGULAR_SALE_RATE = '2.5000'
 
+/**
+ * Wave-2 fixture fix (R-29): billing's input is the PERSISTED live `billing_classification`
+ * (R-1) — in production the billing run writes it through T06's writer. The arrange writes it
+ * the same way (the writer, never a hand-written row) AFTER the face/window it must reflect.
+ */
+async function writeBillingClassifications(contractId: string, period: string): Promise<void> {
+  const { rows } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM attendance_record
+      WHERE employment_contract_id = $1 AND entry_date >= $2::date
+        AND entry_date < ($2::date + INTERVAL '1 month')`,
+    [contractId, `${period}-01`],
+  )
+  await writeClassificationsViaWriter(
+    rows.map((row) => row.id),
+    writeContext('p7-t04'),
+  )
+}
+
 describe('gate · the special-period gap on both billing faces (T11, §2.8, R-8)', () => {
   it('bill_original bills the full 10 h and posts a 0.0000 gap', async () => {
-    const { org, recordCount } = await seedSpecialPeriodWorld()
+    const { org, contract, recordCount } = await seedSpecialPeriodWorld()
     await setSpecialPeriodBillingFace(org.commercialContractId, 'bill_original')
+    await writeBillingClassifications(contract.id, PERIOD)
 
     const service = createProfitabilityService()
     await service.compute(
@@ -141,8 +167,9 @@ describe('gate · the special-period gap on both billing faces (T11, §2.8, R-8)
   })
 
   it('accept_adjustment bills 7.5 and posts −2.5 h × the regular sale rate per record', async () => {
-    const { org, recordCount } = await seedSpecialPeriodWorld()
+    const { org, contract, recordCount } = await seedSpecialPeriodWorld()
     await setSpecialPeriodBillingFace(org.commercialContractId, 'accept_adjustment')
+    await writeBillingClassifications(contract.id, PERIOD)
 
     const service = createProfitabilityService()
     await service.compute(
@@ -172,10 +199,15 @@ describe('gate · the special-period gap on both billing faces (T11, §2.8, R-8)
     expect(new Dec(line!.amount).eq(expected)).toBe(true)
   })
 
-  it('continuity holds on both faces: the billing-face hours plus the gap equal the payroll face', async () => {
-    for (const face of ['bill_original', 'accept_adjustment'] as const) {
-      const { org } = await seedSpecialPeriodWorld()
+  // Wave-2 fixture fix: one world per face — the wave-0 loop re-seeded the fixed-id world twice in
+  // ONE test (person_pkey); `it.each` gives each face the per-test truncation (setup.ts).
+  it.each(['bill_original', 'accept_adjustment'] as const)(
+    'continuity holds on the %s face: the billing-face hours plus the gap equal the payroll face',
+    async (face) => {
+    {
+      const { org, contract } = await seedSpecialPeriodWorld()
       await setSpecialPeriodBillingFace(org.commercialContractId, face)
+      await writeBillingClassifications(contract.id, PERIOD)
 
       const service = createProfitabilityService()
       await service.compute(
