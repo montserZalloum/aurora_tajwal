@@ -1745,16 +1745,16 @@ describe('closed sets render as Arabic', () => {
     const badge = await waitFor(() => identifierRow('TB121'))
 
     // The chain is labelled by what its kind MEANS, in the vocabulary the approved layout
-    // already uses («كود كرت العميل», «BioTime Device ID (ساعة البصمة)»). Read off the
+    // already uses («بطاقة دخول تابعة للعميل», «معرّف جهاز البصمة»). Read off the
     // SELECTED option, not the row: every option of the prototype's kind select is in the
     // DOM of every row, so "the words are in there somewhere" proves nothing.
     expect(identifierKindShown(badge), 'the client badge is not labelled as one').toMatch(
-      /كرت العميل|Badge/,
+      /بطاقة دخول تابعة للعميل|كرت العميل|Badge/,
     )
     expect(
       identifierKindShown(identifierRow('12')),
       'the BioTime chain is not labelled as one',
-    ).toMatch(/ساعة البصمة|BioTime/)
+    ).toMatch(/معرّف جهاز البصمة|ساعة البصمة|BioTime/)
 
     openTab('documents')
     await waitFor(() => expect(callsTo('GET', DOCUMENTS).length).toBeGreaterThan(0))

@@ -1,7 +1,9 @@
-import type {
-  CreateIdentifierInput,
-  PersonIdentifierRow,
-  UpdateIdentifierValidityInput,
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type CreateIdentifierInput,
+  type PersonIdentifierRow,
+  type UpdateIdentifierValidityInput,
 } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
@@ -10,24 +12,21 @@ import type { ScopeContext } from '../iam/index.js'
 import type { IdentifierService } from './index.js'
 import {
   insertIdentifier,
+  assertIdentifierWriteAllowed,
   listIdentifiersFor,
   listIdentifiersForPage,
   mapIdentifierRow,
   readIdentifierRowOrThrow,
   updateIdentifierValidity,
 } from './identifier.repository.js'
+import { readPersonRowOrThrow } from './person.repository.js'
 
 /**
  * `IdentifierService` — the four parallel chains (P1-T05, spec §1.2, migration 0103).
  *
- * `create()` and `updateValidity()` let `person_identifier_one_live_owner`'s
- * exclusion violation (SQLSTATE `23P01`) surface un-translated on a live duplicate
- * within the same `(kind, value, scope, period)` — 0103's own comment on the
- * constraint, and `a01-four-id-chains.spec.ts`'s own probes assert the SQLSTATE
- * directly rather than through this service. A future task may want a named
- * `DomainError` for it; none of `DOMAIN_ERROR_CODES` fits today without stretching
- * a code meant for something else, and inventing a new one is outside this file's
- * module (`packages/contracts` is untouched by P1-T05).
+ * Resolver-visible writes are checked against the resolver's device/site OR semantics
+ * before the database insert. The database exclusion remains the race-safe backstop,
+ * and both paths return the same named `IdentifierConflict` refusal.
  */
 export class PgIdentifierService implements IdentifierService {
   async listFor(personId: string, ctx: ScopeContext): Promise<PersonIdentifierRow[]> {
@@ -54,6 +53,21 @@ export class PgIdentifierService implements IdentifierService {
     ctx: ScopeContext,
   ): Promise<PersonIdentifierRow> {
     return inTransaction(async (tx) => {
+      // FR-EMP-8, as E-4's sighting map already refuses it (unresolved-badge.service.ts): a
+      // badge the resolver matches must not attribute punches to a person nobody approved.
+      // Only the resolver's kinds — the job-number chain is not a badge.
+      if (input.kind === 'client_badge' || input.kind === 'biotime_id') {
+        const person = await readPersonRowOrThrow(tx, personId)
+        if (person.status === 'draft' || person.status === 'archived') {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 422,
+            messageAr: 'لا يمكن ربط بصمة بشخص مسودة أو مؤرشف',
+            messageEn: `person ${personId} is ${person.status} and cannot take a badge`,
+            details: { person_id: personId, status: person.status },
+          })
+        }
+      }
       const id = await insertIdentifier(tx, {
         personId,
         kind: input.kind,
@@ -94,6 +108,15 @@ export class PgIdentifierService implements IdentifierService {
   ): Promise<PersonIdentifierRow> {
     return inTransaction(async (tx) => {
       const before = await readIdentifierRowOrThrow(tx, id)
+      await assertIdentifierWriteAllowed(tx, {
+        personId: before.person_id,
+        kind: before.kind,
+        value: before.value,
+        scopeDeviceSerial: before.scope_device_serial,
+        scopeSiteId: before.scope_site_id,
+        validFrom: input.valid_from,
+        validTo: input.valid_to,
+      }, id)
       await updateIdentifierValidity(tx, id, input.valid_from, input.valid_to)
       const after = await readIdentifierRowOrThrow(tx, id)
 

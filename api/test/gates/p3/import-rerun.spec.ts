@@ -372,11 +372,24 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
     expect(record?.source_flag, '0301:50-51').toBe('آلي')
     expect(record?.payable_seconds ?? 0, 'step 5: payable moved off the DEFAULT 0').toBeGreaterThan(0)
 
-    // A rerun resolves PUNCHES, not tickets: the first run's item is exactly as it was.
-    const itemsAfter = await ownerPool().query<{ id: string; status: string }>(
-      `SELECT id, status FROM review_queue_item WHERE kind = 'unknown_badge' ORDER BY id`,
+    // PD-504: once no punch of its subject is still quarantined, the rerun closes the SAME
+    // ticket as `mapped_identifier`, naming the identifier that now claims the punches — it
+    // no longer stays open over resolved punches (`unknown-badge-sighting-flow.spec.ts`).
+    const { rows: claimed } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM person_identifier WHERE person_id = $1 AND kind = 'biotime_id' AND value = $2`,
+      [world.worker.id, BADGE],
     )
-    expect(itemsAfter.rows).toEqual(itemsBefore.rows)
+    const itemsAfter = await ownerPool().query<{ id: string; status: string; resolution_kind: string | null; resolution_ref: unknown }>(
+      `SELECT id, status, resolution_kind, resolution_ref FROM review_queue_item WHERE kind = 'unknown_badge' ORDER BY id`,
+    )
+    expect(itemsAfter.rows).toEqual(
+      itemsBefore.rows.map((item) => ({
+        id: item.id,
+        status: 'resolved',
+        resolution_kind: 'mapped_identifier',
+        resolution_ref: { person_identifier_id: claimed[0]?.id },
+      })),
+    )
   })
 
   it('CASE 2 — a second rerun over a resolved batch is idempotent: still one pair, one record (PD-168, pairing.service.ts:42-56; record-upsert.ts:74), and a run_no = 3 pass is itemised', async () => {

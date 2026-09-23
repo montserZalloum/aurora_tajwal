@@ -10,6 +10,7 @@ import {
 import type {
   AttendanceType,
   CreateContractInput,
+  CreateIdentifierInput,
   DocumentKind,
   DisbursementProfile,
   EmploymentContractRow,
@@ -62,6 +63,7 @@ export type { ListResponse }
 
 export type {
   AttendanceType,
+  CreateIdentifierInput,
   DisbursementProfile,
   EmploymentContractRow,
   MergeCandidateRow,
@@ -801,6 +803,25 @@ export function useDocumentDownload(): UseMutationResult<DownloadedFile, ApiErro
 
 // ── mutations: identifiers and the badge queue (E-4) ────────────────────────
 
+/** `POST /persons/{id}/identifiers` — the pre-import mapping action on E-4. */
+export function useCreateIdentifier(
+  personId: string | undefined,
+): UseMutationResult<PersonIdentifierRow, ApiError, CreateIdentifierInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateIdentifierInput) => {
+        if (!personId) return Promise.reject(new Error('a person is required to create an identifier'))
+        return api.post<PersonIdentifierRow>(`/persons/${personId}/identifiers`, body)
+      },
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.identifiers(personId) })
+      },
+    },
+    client,
+  )
+}
+
 /**
  * `PUT /identifiers/{id}` — VALIDITY ONLY. A badge's kind, value or scope are never
  * edited in place: doing so rewrites the history of every punch already resolved
@@ -1015,8 +1036,8 @@ export const PERSON_STATUS_AR: Record<PersonStatus, string> = {
 
 export const IDENTIFIER_KIND_AR: Record<string, string> = {
   internal_reference: 'الرقم الوظيفي الموحد',
-  client_badge: 'كود كرت العميل (Client Badge)',
-  biotime_id: 'معرّف ساعة البصمة (BioTime)',
+  client_badge: 'بطاقة دخول تابعة للعميل',
+  biotime_id: 'معرّف جهاز البصمة',
   statement_serial: 'مسلسل كشف خارجي',
   national_id: 'الرقم الوطني',
 }

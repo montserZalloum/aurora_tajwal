@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Fingerprint, AlertTriangle, UserPlus, ShieldAlert, CheckCircle2, Link2, Building2, Ban, CalendarRange,
 } from 'lucide-react'
@@ -10,20 +10,22 @@ import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
-import { Field, Input, Textarea, Stat } from '../../ui/Field'
+import { Field, Input, Select, Textarea, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { cn } from '../../lib/utils'
 import { fmtDate } from '../../lib/format'
 import {
   IDENTIFIER_KIND_AR,
-  useDismissBadgeSighting, useIdentifiers, useMapBadgeSighting, useMarkBadgeForeign,
-  usePerson, usePersons, useSiteCatalogue, useUnresolvedBadges, useUpdateIdentifierValidity,
+  useCreateIdentifier, useDismissBadgeSighting, useIdentifiers, useMapBadgeSighting,
+  useMarkBadgeForeign, usePerson, usePersons, useSiteCatalogue, useUnresolvedBadges,
+  useUpdateIdentifierValidity,
+  type CreateIdentifierInput,
   type PersonIdentifierRow, type UnresolvedBadgeSighting,
 } from '../../api/identity'
 import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
-import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
+import { OPTION_PAGE, useAmbientClient, usePage } from '../../api/query-plumbing'
 
 /**
  * E-4 «ربط معرّفات البصمة» — wired to `GET /persons/{id}/identifiers` and
@@ -57,6 +59,11 @@ const MAP_HINT = 'إسناد إلى موظف'
 const FOREIGN_HINT = 'بطاقة شركة أخرى'
 const DISMISS_HINT = 'استبعاد البطاقة'
 const VALIDITY_HINT = 'تعديل فترة الصلاحية'
+const ADD_MAPPING_HINT = 'ربط بطاقة بموظف'
+
+type ManualIdentifierKind = 'client_badge' | 'biotime_id'
+type KnownEmployee = { id: string; name_ar: string; master_job_number: string | null }
+type MappingSuccess = { value: string; employeeName: string; scopeLabel: string }
 
 type MapDialog = { sighting: UnresolvedBadgeSighting }
 type NoteDialog = { sighting: UnresolvedBadgeSighting }
@@ -69,8 +76,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [toolbarQuery, setToolbarQuery] = useState('')
   const [toolbarSubmitted, setToolbarSubmitted] = useState('')
   const [toolbarPickedId, setToolbarPickedId] = useState<string>()
+  const [selectedPersonId, setSelectedPersonId] = useState<string>()
+  const [knownEmployee, setKnownEmployee] = useState<KnownEmployee>()
   const [siteFilter, setSiteFilter] = useState('all')
   const { page, limit, setPage, resetPage } = usePage()
+  const { client } = useAmbientClient()
 
   const sites = useSiteCatalogue()
   const toolbarSearch = usePersons(
@@ -89,17 +99,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     toolbarMatches.length === 1
       ? toolbarMatches[0]!.id
       : toolbarMatches.some((p) => p.id === toolbarPickedId) ? toolbarPickedId : undefined
-  const personId = searchedPersonId ?? routePersonId
+  const personId = selectedPersonId ?? searchedPersonId ?? routePersonId
 
   const chains = useIdentifiers(personId, OPTION_PAGE)
   const queue = useUnresolvedBadges(siteFilter === 'all' ? undefined : siteFilter, 'open', { page, limit })
 
   const mapSighting = useMapBadgeSighting(personId)
+  /** PD-504 — the badge just mapped: its quarantined punches wait for a rerun of their batch. */
+  const [mappedBadge, setMappedBadge] = useState<string | null>(null)
+  const [mappingSuccess, setMappingSuccess] = useState<MappingSuccess | null>(null)
   const markForeign = useMarkBadgeForeign(personId)
   const dismissSighting = useDismissBadgeSighting(personId)
   const updateValidity = useUpdateIdentifierValidity(personId)
 
   const [mapDialog, setMapDialog] = useState<MapDialog | null>(null)
+  const [addDialog, setAddDialog] = useState(false)
   const [foreignDialog, setForeignDialog] = useState<NoteDialog | null>(null)
   const [dismissDialog, setDismissDialog] = useState<NoteDialog | null>(null)
   const [validityDialog, setValidityDialog] = useState<ValidityDialog | null>(null)
@@ -112,16 +126,40 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [reason, setReason] = useState('')
   const [validTo, setValidTo] = useState('')
 
-  /**
-   * Whose chain the validity dialog is correcting. The toolbar search already carries
-   * the name; a man opened from the route is read once, and only when the dialog opens
-   * — `GET /persons/{id}` is audited (§2.7).
-   */
-  const searchedPerson = toolbarMatches.find((p) => p.id === personId)
-  const openedPerson = usePerson(validityDialog && !searchedPerson ? personId : undefined)
-  const chainOwner = searchedPerson ?? openedPerson.data
+  const [manualPickerQuery, setManualPickerQuery] = useState('')
+  const [manualPickerSubmitted, setManualPickerSubmitted] = useState('')
+  const [manualCandidateId, setManualCandidateId] = useState<string>()
+  const [manualKind, setManualKind] = useState<ManualIdentifierKind>('client_badge')
+  const [manualValue, setManualValue] = useState('')
+  const [manualDeviceSerial, setManualDeviceSerial] = useState('')
+  const [manualSiteId, setManualSiteId] = useState('')
+  const [manualValidFrom, setManualValidFrom] = useState('')
+  const [manualValidTo, setManualValidTo] = useState('')
 
   const picker = usePersons({ q: pickerSubmitted || undefined, ...OPTION_PAGE }, { enabled: !!pickerSubmitted })
+  const manualPicker = usePersons(
+    { q: manualPickerSubmitted || undefined, ...OPTION_PAGE },
+    { enabled: !!manualPickerSubmitted },
+  )
+  const manualCandidates = manualPicker.data?.rows ?? []
+  const manualSelectedPerson = manualCandidates.find((person) => person.id === manualCandidateId)
+
+  /**
+   * `GET /persons/{id}` is an audited person-file read (§2.7). Keep it lazy: a route-open
+   * E-4 can render the identifier rows without auditing a person read, and toolbar/picker
+   * results already carry the employee label. Only the dialogs that need a fallback name
+   * enable this query; a disabled React Query v5 query remains pending forever, so the table
+   * renders «—» until a known name is available instead of showing a fake loading state.
+   */
+  const searchedPerson = toolbarMatches.find((p) => p.id === personId)
+  const manualChainOwner = manualSelectedPerson?.id === personId ? manualSelectedPerson : undefined
+  const knownChainOwner = searchedPerson ?? manualChainOwner ?? (knownEmployee?.id === personId ? knownEmployee : undefined)
+  const needsPersonFile =
+    !!personId && (validityDialog !== null || addDialog) && knownChainOwner === undefined
+  const openedPerson = usePerson(needsPersonFile ? personId : undefined)
+  const chainOwner = knownChainOwner ?? openedPerson.data
+  const manualEmployee = manualSelectedPerson ?? (chainOwner?.id === manualCandidateId ? chainOwner : undefined)
+  const createIdentifier = useCreateIdentifier(manualCandidateId)
 
   const siteNames = useMemo(() => {
     const byId = new Map<string, string>()
@@ -143,6 +181,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setMapDialog({ sighting })
   }
 
+  function openAddMapping() {
+    createIdentifier.reset()
+    setManualPickerQuery('')
+    setManualPickerSubmitted('')
+    setManualCandidateId(personId)
+    setManualKind('client_badge')
+    setManualValue('')
+    setManualDeviceSerial('')
+    setManualSiteId('')
+    setManualValidFrom(todayIso())
+    setManualValidTo('')
+    setAddDialog(true)
+  }
+
   function openForeign(sighting: UnresolvedBadgeSighting) {
     markForeign.reset()
     setNote('')
@@ -162,6 +214,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const chainCols: Col<PersonIdentifierRow>[] = [
+    {
+      key: 'employee', header: 'الموظف', width: '180px',
+      render: () => (
+        chainOwner ? (
+          <div className="min-w-0">
+            <div className="font-semibold text-slate-700 truncate">{chainOwner.name_ar}</div>
+            <Code className="text-[10px] text-slate-500 font-normal">{chainOwner.master_job_number ?? '—'}</Code>
+          </div>
+        ) : <span className="text-slate-300">—</span>
+      ),
+    },
     {
       key: 'kind', header: 'نوع السلسلة', width: '210px',
       render: (r) => <span className="font-semibold text-slate-700">{IDENTIFIER_KIND_AR[r.kind] ?? r.kind}</span>,
@@ -244,6 +307,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               onChange={(e) => setToolbarQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && toolbarQuery.trim()) {
+                  setSelectedPersonId(undefined)
+                  setKnownEmployee(undefined)
                   setToolbarSubmitted(toolbarQuery.trim())
                   setToolbarPickedId(undefined)
                 }
@@ -260,7 +325,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Control label="النتائج">
                 <ControlSelect
                   value={toolbarPickedId ?? ''}
-                  onChange={(e) => setToolbarPickedId(e.target.value || undefined)}
+                  onChange={(e) => {
+                    setSelectedPersonId(undefined)
+                    setKnownEmployee(undefined)
+                    setToolbarPickedId(e.target.value || undefined)
+                  }}
                   aria-label="اختيار الموظف من نتائج البحث"
                 >
                   <option value="">اختر من {toolbarMatches.length} نتيجة…</option>
@@ -282,6 +351,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       }
     >
+      {mappedBadge && (
+        <Callout className="shrink-0" tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} title={`رُبطت البطاقة ${mappedBadge}`}>
+          بصماتها المحجوزة لا تُنسب للموظف حتى تُعاد معالجة دفعتها: افتح{' '}
+          <Link to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>
+          {' '}واختر الدفعة ثم «إعادة تشغيل الدفعة». يُغلق بند المراجعة تلقائياً بعدها.
+        </Callout>
+      )}
+      {mappingSuccess && (
+        <Callout
+          className="shrink-0"
+          tone="emerald"
+          icon={<CheckCircle2 className="w-4 h-4" />}
+          title={`رُبط المعرّف ${mappingSuccess.value} بالموظف ${mappingSuccess.employeeName}`}
+        >
+          أي استيراد لاحق على {mappingSuccess.scopeLabel} سيُحل مباشرة لهذا الموظف، ولا يحتاج إلى إعادة تشغيل.
+          أما البصمات المحجوزة مسبقاً لنفس المعرّف فتحتاج إلى إعادة تشغيل دفعتها من{' '}
+          <Link to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>.
+        </Callout>
+      )}
       {queue.isError && (
         <Callout className="shrink-0" tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم يُحمَّل طابور البطاقات">
           {messageOf(queue.error)}
@@ -318,14 +406,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         تفرَّد البطاقة ضمن (النوع، النطاق، الفترة) لا على مستوى النظام: قد تعود الأرقام نفسها لأشخاص
         مختلفين على أجهزة مختلفة، ومعرّفات ساعة البصمة فضاء منفصل عن الأرقام الوظيفية. لذلك يظهر
         النطاق بجانب كل قيمة، ويُغلق الصفّ ويُفتح صفّ جديد عند إعادة تسليم البطاقة — ولا يُحرَّر رقم
-        بطاقة في مكانه أبداً، فذلك يعيد كتابة تاريخ كل بصمة حُلَّت عبره.
+        بطاقة في مكانه أبداً، فذلك يعيد كتابة تاريخ كل بصمة حُلَّت عبره. معرّف البطاقة أو البصمة
+        ليس الرقم الوظيفي: قد يتطابق الرقمان مصادفة، لكن إدخال أحدهما هنا لا يغيّر الآخر.
       </Callout>
 
       <Card
         className="shrink-0"
-        title="خريطة البطاقات ← الجهاز/الموقع ← الرقم الوظيفي"
+        title="خريطة البطاقات — المعرّفات المرتبطة بالموظف والقيمة والنوع والنطاق والصلاحية"
         icon={<Link2 className="w-3.5 h-3.5" />}
         refId="FR-EMP-1"
+        actions={
+          <Button
+            variant="primary"
+            icon={<UserPlus className="w-3.5 h-3.5" />}
+            aria-label={ADD_MAPPING_HINT}
+            onClick={openAddMapping}
+          >
+            {ADD_MAPPING_HINT}
+          </Button>
+        }
         bodyClass="p-0"
         footer={<RowCount n={chains.data?.total_row_count ?? 0} label="معرّف" />}
       >
@@ -370,6 +469,239 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         />
       </Card>
 
+      {/* ── pre-import mapping: create a resolver-visible identifier ────── */}
+      <Modal
+        open={addDialog}
+        onClose={() => setAddDialog(false)}
+        title="ربط بطاقة بموظف قبل الاستيراد"
+        icon={<UserPlus className="w-4 h-4 text-blue-400" />}
+        refId="POST /persons/{id}/identifiers"
+        width="max-w-3xl"
+        footer={
+          <>
+            <span className="text-[10px] text-slate-500 ml-auto">
+              لا يتغير الرقم الوظيفي بهذا الإجراء.
+            </span>
+            <Button variant="secondary" onClick={() => setAddDialog(false)}>إلغاء</Button>
+            <Button
+              variant="primary"
+              icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+              disabled={
+                !manualCandidateId ||
+                !manualValue.trim() ||
+                !manualValidFrom ||
+                (manualKind === 'client_badge' ? !manualDeviceSerial : !manualSiteId) ||
+                createIdentifier.isPending
+              }
+              onClick={() => {
+                if (
+                  !manualCandidateId ||
+                  !manualValue.trim() ||
+                  !manualValidFrom ||
+                  (manualKind === 'client_badge' ? !manualDeviceSerial : !manualSiteId)
+                ) return
+                const body: CreateIdentifierInput = {
+                  kind: manualKind,
+                  value: manualValue.trim(),
+                  scope_device_serial: manualKind === 'client_badge' ? manualDeviceSerial : null,
+                  scope_site_id: manualKind === 'biotime_id' ? manualSiteId : null,
+                  valid_from: manualValidFrom,
+                  valid_to: manualValidTo || null,
+                  source: 'e4_manual_mapping',
+                }
+                createIdentifier.mutate(body, {
+                  onSuccess: () => {
+                    const selectedEmployee = manualEmployee
+                    const employeeName = selectedEmployee?.name_ar ?? 'الموظف المختار'
+                    if (selectedEmployee) {
+                      setKnownEmployee({
+                        id: selectedEmployee.id,
+                        name_ar: selectedEmployee.name_ar,
+                        master_job_number: selectedEmployee.master_job_number,
+                      })
+                    }
+                    setSelectedPersonId(manualCandidateId)
+                    setMappingSuccess({
+                      value: body.value,
+                      employeeName,
+                      scopeLabel:
+                        manualKind === 'client_badge'
+                          ? `الجهاز ${manualDeviceSerial}`
+                          : `الموقع ${siteNames.get(manualSiteId) ?? manualSiteId}`,
+                    })
+                    void client.invalidateQueries({ queryKey: ['unresolved-badges'] })
+                    setAddDialog(false)
+                  },
+                })
+              }}
+            >
+              حفظ الربط
+            </Button>
+          </>
+        }
+      >
+        {addDialog && (
+          <>
+            {createIdentifier.isError && (
+              <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الربط">
+                {messageOf(createIdentifier.error)}
+              </Callout>
+            )}
+
+            <Callout tone="blue" icon={<Fingerprint className="w-4 h-4" />} title="البطاقة ليست الرقم الوظيفي">
+              معرّف البطاقة أو البصمة مستقل عن الرقم الوظيفي. قد تحمل القيمتان الأرقام نفسها،
+              لكن إدخال البطاقة هنا لا يغيّر الرقم الوظيفي، وتغيير الرقم الوظيفي لا يغيّر هذه البطاقة.
+            </Callout>
+
+            <Field
+              label="الموظف"
+              required
+              hint="ابحث بالاسم أو الرقم الوظيفي ثم اختر الموظف من النتائج. الرقم الوظيفي للبحث فقط، وليس نوع المعرّف الذي سيُحفظ."
+            >
+              <Input
+                value={manualPickerQuery}
+                aria-label="بحث موظف بالاسم أو الرقم الوظيفي"
+                placeholder="اكتب الاسم أو الرقم الوظيفي ثم Enter"
+                onChange={(e) => setManualPickerQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && manualPickerQuery.trim()) {
+                    setManualPickerSubmitted(manualPickerQuery.trim())
+                  }
+                }}
+              />
+            </Field>
+
+            {manualEmployee && (
+              <Callout tone="emerald" title="الموظف المختار">
+                <span className="flex items-center gap-2">
+                  <span>{manualEmployee.name_ar}</span>
+                  <Code className="font-normal">{manualEmployee.master_job_number ?? '—'}</Code>
+                </span>
+              </Callout>
+            )}
+
+            <div>
+              <div className="text-[10px] font-bold text-slate-500 mb-1">نتائج الموظفين</div>
+              <div className="space-y-1 max-h-40 overflow-y-auto">
+                {manualCandidates.length === 0 && (
+                  <div className="text-[11px] text-slate-400 p-2">ابحث ثم اختر موظفاً.</div>
+                )}
+                {manualCandidates.map((p) => (
+                  <label
+                    key={p.id}
+                    className={cn(
+                      'flex items-center gap-2 border rounded p-2 cursor-pointer transition',
+                      manualCandidateId === p.id ? 'border-blue-400 bg-blue-50' : 'border-slate-200 hover:bg-slate-50',
+                    )}
+                    onClick={() => setManualCandidateId(p.id)}
+                  >
+                    <input
+                      type="radio"
+                      name="e4-manual-candidate"
+                      checked={manualCandidateId === p.id}
+                      onChange={() => setManualCandidateId(p.id)}
+                      className="w-3.5 h-3.5 text-blue-600"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                        <span>{p.name_ar}</span>
+                        <Code className="text-slate-500 font-normal">{p.master_job_number ?? '—'}</Code>
+                      </div>
+                      <div className="text-[10px] text-slate-500 flex flex-wrap gap-1">
+                        {p.sites.map((id) => <span key={id}>{siteNames.get(id) ?? id}</span>)}
+                      </div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="نوع المعرّف" required>
+                <Select
+                  aria-label="نوع المعرّف"
+                  value={manualKind}
+                  onChange={(e) => {
+                    const kind = e.target.value as ManualIdentifierKind
+                    setManualKind(kind)
+                    setManualDeviceSerial('')
+                    setManualSiteId('')
+                  }}
+                >
+                  <option value="client_badge">بطاقة دخول على جهاز محدد</option>
+                  <option value="biotime_id">معرّف ساعة البصمة على مستوى موقع</option>
+                </Select>
+              </Field>
+              <Field
+                label="قيمة البطاقة أو معرّف البصمة"
+                required
+                hint="هذه القيمة ليست الرقم الوظيفي، حتى لو تطابقت معه."
+              >
+                <Input
+                  aria-label="قيمة البطاقة أو معرّف البصمة"
+                  value={manualValue}
+                  onChange={(e) => setManualValue(e.target.value)}
+                  placeholder="أدخل القيمة كما يرسلها الجهاز"
+                />
+              </Field>
+            </div>
+
+            {manualKind === 'client_badge' ? (
+              <Field
+                label="رقم الجهاز"
+                required
+                hint="أدخل الرقم التسلسلي كما هو مسجّل على الجهاز؛ بطاقة الدخول تُطابق عليه فقط."
+              >
+                <Input
+                  aria-label="جهاز البطاقة"
+                  value={manualDeviceSerial}
+                  onChange={(e) => setManualDeviceSerial(e.target.value)}
+                  placeholder="مثال: ATR-DEV-01"
+                />
+              </Field>
+            ) : (
+              <Field
+                label="الموقع"
+                required
+                hint="معرّف ساعة البصمة يُطابق على أجهزة هذا الموقع."
+              >
+                <Select
+                  aria-label="موقع معرّف البصمة"
+                  value={manualSiteId}
+                  onChange={(e) => setManualSiteId(e.target.value)}
+                >
+                  <option value="">اختر الموقع…</option>
+                  {(sites.data?.rows ?? []).map((site) => (
+                    <option key={site.id} value={site.id}>{site.name_ar}</option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="سريان من" required hint="يبدأ المطابقة من هذا التاريخ.">
+                <Input
+                  type="date"
+                  numeric
+                  aria-label="سريان من للربط الجديد"
+                  value={manualValidFrom}
+                  onChange={(e) => setManualValidFrom(e.target.value)}
+                />
+              </Field>
+              <Field label="سريان حتى (اختياري)" hint="اتركه فارغاً ليستمر الربط.">
+                <Input
+                  type="date"
+                  numeric
+                  aria-label="سريان حتى للربط الجديد"
+                  value={manualValidTo}
+                  onChange={(e) => setManualValidTo(e.target.value)}
+                />
+              </Field>
+            </div>
+          </>
+        )}
+      </Modal>
+
       {/* ── map a sighting to a person ─────────────────────────────────── */}
       <Modal
         open={!!mapDialog}
@@ -391,7 +723,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 if (!mapDialog || !candidateId || !validFrom) return
                 mapSighting.mutate(
                   { sightingId: mapDialog.sighting.id, person_id: candidateId, valid_from: validFrom },
-                  { onSuccess: () => setMapDialog(null) },
+                  { onSuccess: (sighting) => { setMappedBadge(sighting.raw_badge); setMapDialog(null) } },
                 )
               }}
             >

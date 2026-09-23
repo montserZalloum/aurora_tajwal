@@ -132,6 +132,10 @@ export const DOMAIN_ERROR_CODES = {
    * than attributed to whichever row sorted first.
    */
   AmbiguousBadge: 'AmbiguousBadge',
+  /** A resolver-visible identifier overlaps another identifier for the same value/scope/period. 409. */
+  IdentifierConflict: 'IdentifierConflict',
+  /** A resolver-visible identifier was submitted with the wrong scope shape. 422. */
+  IdentifierScopeInvalid: 'IdentifierScopeInvalid',
 
   // ---------------------------------------------------------------- phase 2
   //
