@@ -78,6 +78,7 @@ type SourceDbRow = {
   department_id: string | null
   site_id: string | null
   billing_title_id: string | null
+  billing_title_override_reason: string | null
   grade_id: string | null
   hour_class: string
   classification_source: string
@@ -94,11 +95,15 @@ type SourceDbRow = {
   billable: boolean
   hold_reason: string | null
   invoice_id: string | null
+  billing_correction_id: string | null
+  carried_correction_id: string | null
   status: 'draft' | 'held' | 'invoiced' | 'void'
   trace_id: string | null
   run_id: string | null
   description_ar: string | null
   adjusted_invoice_status: RawInvoiceStatus | null
+  adjusted_billing_correction_id: string | null
+  adjusted_carried_correction_id: string | null
 }
 
 type RawInvoiceStatus = 'draft' | 'issued' | 'credited' | 'superseded' | 'cancelled'
@@ -449,12 +454,15 @@ function sourceSelect(): string {
     'bl.entry_date::text AS entry_date, bl.period_of_work::text AS period_of_work,',
     'bl.work_package_id, bl.commercial_contract_id, cc.client_id,',
     'bl.department_id, ar.site_id,',
-    'bl.billing_title_id, bl.grade_id, bl.hour_class, bl.classification_source,',
+    'bl.billing_title_id, bl.billing_title_override_reason, bl.grade_id, bl.hour_class, bl.classification_source,',
     'bl.quantity_seconds, bl.quantity, bl.uom, bl.unit_rate, bl.rate_source,',
     'bl.price_list_item_id, bl.non_labor_usage_id, nlu.non_labor_item_id,',
-    'bl.exact_amount, bl.amount, bl.billable, bl.hold_reason, bl.invoice_id, bl.status,',
+    'bl.exact_amount, bl.amount, bl.billable, bl.hold_reason, bl.invoice_id,',
+    'bl.billing_correction_id, bl.carried_correction_id, bl.status,',
     'bl.trace_id, bl.run_id, COALESCE(nli.description_ar, jt.name_ar) AS description_ar,',
-    'adjusted_i.status AS adjusted_invoice_status',
+    'adjusted_i.status AS adjusted_invoice_status,',
+    'adjusted_bl.billing_correction_id AS adjusted_billing_correction_id,',
+    'adjusted_bl.carried_correction_id AS adjusted_carried_correction_id',
     'FROM billing_line bl',
     'JOIN commercial_contract cc ON cc.id = bl.commercial_contract_id',
     'LEFT JOIN attendance_record ar ON ar.id = bl.attendance_record_id',
@@ -475,6 +483,7 @@ async function loadSourceRows(
     workPackageId?: string | null
     legalEntityId?: string
     invoiceId?: string | null
+    supersedesInvoiceId?: string | null
     forUpdate?: boolean
   },
 ): Promise<SourceDbRow[]> {
@@ -483,13 +492,44 @@ async function loadSourceRows(
     args.period,
     args.workPackageId ?? null,
     args.invoiceId ?? null,
+    args.supersedesInvoiceId ?? null,
   ]
   const conditions = [
     'bl.commercial_contract_id = $1',
-    'bl.period_of_work = $2',
     '($3::text IS NULL OR bl.work_package_id = $3)',
     "bl.status <> 'void'",
-    '(bl.invoice_id IS NULL OR bl.invoice_id = $4)',
+    `bl.credit_note_id IS NULL AND (
+       (bl.period_of_work = $2 AND bl.invoice_id IS NULL
+        AND bl.billing_correction_id IS NULL AND bl.carried_correction_id IS NULL)
+               OR (
+                 bl.billing_correction_id IS NOT NULL
+                 AND EXISTS (
+                   SELECT 1 FROM billing_correction bc
+                   WHERE bc.id = bl.billing_correction_id
+                     AND bc.commercial_contract_id = $1
+                     AND bc.work_package_id IS NOT DISTINCT FROM $3::text
+                      AND (
+                        bc.target_invoice_id = $4
+                OR (
+                  $4::text IS NULL
+                  AND bc.target_invoice_id IS NULL
+                  AND bc.target_credit_note_id IS NULL
+                  AND bc.status = 'routed'
+                  AND bc.policy_applied = 'next_period_adjustment'
+                  AND bc.period_of_work < $2
+                )
+              )
+         )
+       )
+       OR (
+         $5::text IS NOT NULL
+         AND bl.source_kind = 'adjustment'
+         AND bl.carried_correction_id IS NOT NULL
+         AND bl.credit_note_id IS NULL
+         AND bl.invoice_id IS NULL
+         AND adjusted_bl.invoice_id = $5
+       )
+     )`,
   ]
   if (args.legalEntityId !== undefined) {
     values.push(args.legalEntityId)
@@ -513,6 +553,7 @@ function eligible(row: SourceDbRow): boolean {
 }
 
 function aggregationBucket(row: SourceDbRow): AggregateLine['bucket'] {
+  if (row.billing_correction_id !== null || row.carried_correction_id !== null) return 'adjustment'
   if (row.source_kind === 'non_labor') return 'non_labor'
   if (row.source_kind === 'adjustment') {
     // Supersede re-bills remain `adjustment` source rows for auditability, but the
@@ -1042,6 +1083,19 @@ async function assertNoOpenCorrections(
         AND cn.legal_entity_id = $2
         AND cn.purpose = 'correction'
         AND cn.status IN ('draft', 'pending_second_approval', 'approved')
+      UNION ALL
+     SELECT bc.id, 'billing_correction' AS source, bc.status
+       FROM billing_correction bc
+      WHERE bc.target_invoice_id = $1
+        AND bc.legal_entity_id = $2
+        AND bc.status NOT IN ('applied', 'void')
+      UNION ALL
+     SELECT bc.id, 'billing_correction' AS source, bc.status
+       FROM billing_correction bc
+       JOIN credit_note cn ON cn.id = bc.target_credit_note_id
+      WHERE cn.invoice_id = $1
+        AND cn.legal_entity_id = $2
+        AND bc.status NOT IN ('applied', 'void')
       LIMIT 1`,
     [invoiceId, legalEntityId],
   )
@@ -1062,7 +1116,7 @@ async function assertNoOpenCorrections(
   })
 }
 
-async function nextDocumentNumber(
+export async function nextDocumentNumber(
   tx: Tx,
   legalEntityId: string,
   docKind: 'invoice' | 'credit_note',
@@ -1254,6 +1308,8 @@ async function aggregateDraftScope(
   tx: Tx,
   input: InvoicePreviewRequest,
   contract: ContractDbRow,
+  invoiceId: string | null = null,
+  supersedesInvoiceId: string | null = null,
 ): Promise<{ sourceRows: SourceDbRow[]; templateId: string | null; aggregation: Aggregation }> {
   await assertWorkPackage(tx, input.work_package_id, contract, input.period, contract.legal_entity_id)
   const sourceRows = await loadSourceRows(tx, {
@@ -1261,7 +1317,8 @@ async function aggregateDraftScope(
     period: input.period,
     workPackageId: input.work_package_id,
     legalEntityId: contract.legal_entity_id,
-    invoiceId: null,
+    invoiceId,
+    supersedesInvoiceId,
   })
   const templateId = await resolveTemplateId(
     tx,
@@ -1277,6 +1334,60 @@ async function aggregateDraftScope(
     templateId,
     aggregation: applyPresentationGrouping(aggregateRows(sourceRows, contract.tax_rate), layout),
   }
+}
+
+/** A next-period draft becomes the document that owns waiting correction lines. */
+async function claimWaitingCorrections(
+  tx: Tx,
+  args: {
+    invoiceId: string
+    commercialContractId: string
+    workPackageId: string | null
+    period: string
+    legalEntityId: string
+  },
+): Promise<number> {
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT bc.id
+       FROM billing_correction bc
+      WHERE bc.legal_entity_id = $1
+        AND bc.commercial_contract_id = $2
+        AND bc.work_package_id IS NOT DISTINCT FROM $3::text
+        AND bc.period_of_work < $4
+        AND bc.policy_applied = 'next_period_adjustment'
+        AND bc.status = 'routed'
+        AND bc.target_invoice_id IS NULL
+        AND bc.target_credit_note_id IS NULL
+      ORDER BY bc.period_of_work, bc.id
+      FOR UPDATE`,
+    [
+      args.legalEntityId,
+      args.commercialContractId,
+      args.workPackageId,
+      args.period,
+    ],
+  )
+  let claimed = 0
+  for (const correction of rows) {
+    const result = await tx.query(
+      `UPDATE billing_correction
+          SET target_invoice_id = $2
+        WHERE id = $1 AND legal_entity_id = $3 AND target_invoice_id IS NULL`,
+      [correction.id, args.invoiceId, args.legalEntityId],
+    )
+    if (result.rowCount !== 1) continue
+    await tx.query(
+      `UPDATE billing_line
+          SET invoice_id = $2
+        WHERE billing_correction_id = $1
+          AND legal_entity_id = $3
+          AND status = 'draft'
+          AND invoice_id IS NULL`,
+      [correction.id, args.invoiceId, args.legalEntityId],
+    )
+    claimed += 1
+  }
+  return claimed
 }
 
 async function lockPendingSupersede(
@@ -1328,12 +1439,12 @@ async function insertAdjustmentBillingLine(
     'INSERT INTO billing_line ' +
       '(id, legal_entity_id, source_kind, attendance_record_id, billing_classification_id, person_id, ' +
       'employment_contract_id, entry_date, period_of_work, work_package_id, commercial_contract_id, ' +
-      'department_id, billing_title_id, grade_id, hour_class, classification_source, quantity_seconds, ' +
+      'department_id, billing_title_id, billing_title_override_reason, grade_id, hour_class, classification_source, quantity_seconds, ' +
       'quantity, uom, unit_rate, rate_source, price_list_item_id, non_labor_usage_id, exact_amount, ' +
       'amount, billable, hold_reason, invoice_id, adjusts_billing_line_id, credit_note_id, status, ' +
-      'trace_id, run_id) ' +
-      "VALUES ($1, $2, 'adjustment', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, " +
-      '$16, $17, $18, $19, $20, $21, $22, $23, $24, true, NULL, $25, $26, $27, $28, $29, $30)',
+      'trace_id, run_id, billing_correction_id, carried_correction_id) ' +
+      "VALUES ($1, $2, 'adjustment', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, " +
+      '$17, $18, $19, $20, $21, $22, $23, $24, $25, true, NULL, $26, $27, $28, $29, $30, $31, NULL, $32)',
     [
       args.id,
       original.legal_entity_id,
@@ -1347,6 +1458,7 @@ async function insertAdjustmentBillingLine(
       original.commercial_contract_id,
       original.department_id,
       original.billing_title_id,
+      original.billing_title_override_reason,
       original.grade_id,
       original.hour_class,
       original.classification_source,
@@ -1365,6 +1477,7 @@ async function insertAdjustmentBillingLine(
       args.status,
       original.trace_id,
       original.run_id,
+      original.billing_correction_id ?? original.carried_correction_id,
     ],
   )
 }
@@ -1712,20 +1825,35 @@ export class PgInvoiceService implements InvoiceService {
           workPackageId: input.work_package_id ?? null,
           legalEntityId: contract.legal_entity_id,
         })
-        const { aggregation, templateId } = await aggregateDraftScope(tx, input, contract)
-        if (aggregation.lines.length === 0) {
-          throw nothingToInvoiceError(contract.id, input.period)
-        }
         const invoiceId = ulid()
+        const initial = await aggregateDraftScope(tx, input, contract, invoiceId)
         await insertDraftInvoice(tx, {
           id: invoiceId,
           contract,
           workPackageId: input.work_package_id ?? null,
           period: input.period,
-          templateId,
-          aggregation,
+          templateId: initial.templateId,
+          aggregation: initial.aggregation,
           createdBy: ctx.actorId,
         })
+        const claimedCorrections = await claimWaitingCorrections(tx, {
+          invoiceId,
+          commercialContractId: contract.id,
+          workPackageId: input.work_package_id ?? null,
+          period: input.period,
+          legalEntityId: contract.legal_entity_id,
+        })
+        if (claimedCorrections === 0 && initial.aggregation.lines.length === 0) {
+          throw nothingToInvoiceError(contract.id, input.period)
+        }
+        if (claimedCorrections > 0) {
+          const { aggregation } = await aggregateDraftScope(tx, input, contract, invoiceId)
+          if (aggregation.lines.length === 0) {
+            throw nothingToInvoiceError(contract.id, input.period)
+          }
+          await replaceDraftInvoiceLines(tx, invoiceId, contract.legal_entity_id, aggregation)
+          await updateInvoiceAmounts(tx, invoiceId, aggregation, contract.tax_rate, contract.currency)
+        }
         const response = await loadInvoiceResponse(tx, invoiceId, contract.legal_entity_id)
         await auditInvoice(ctx, invoiceId, 'create', response.invoice as unknown as Record<string, unknown>)
         return response
@@ -1744,7 +1872,13 @@ export class PgInvoiceService implements InvoiceService {
         }
         const contract = await loadContractForWrite(tx, invoiceInputFromRow(invoice), legalEntityOf(ctx))
         assertComputedBasis(contract)
-        const { aggregation } = await aggregateDraftScope(tx, invoiceInputFromRow(invoice), contract)
+        const { aggregation } = await aggregateDraftScope(
+          tx,
+          invoiceInputFromRow(invoice),
+          contract,
+          invoiceId,
+          invoice.supersedes_invoice_id,
+        )
         await replaceDraftInvoiceLines(tx, invoiceId, contract.legal_entity_id, aggregation)
         await updateInvoiceAmounts(tx, invoiceId, aggregation, contract.tax_rate, contract.currency)
         const response = await loadInvoiceResponse(tx, invoiceId, contract.legal_entity_id)
@@ -1770,7 +1904,8 @@ export class PgInvoiceService implements InvoiceService {
           period: invoice.period,
           workPackageId: invoice.work_package_id,
           legalEntityId: contract.legal_entity_id,
-          invoiceId: null,
+          invoiceId,
+          supersedesInvoiceId: invoice.supersedes_invoice_id,
           forUpdate: true,
         })
         const heldRows = sourceRows.filter((row) => row.status === 'held')
@@ -1822,6 +1957,19 @@ export class PgInvoiceService implements InvoiceService {
             'WHERE legal_entity_id = $1 AND id = ANY($3::text[])',
           [contract.legal_entity_id, invoiceId, eligibleRows.map((row) => row.id)],
         )
+        const correctionIds = [...new Set(
+          eligibleRows
+            .map((row) => row.billing_correction_id)
+            .filter((value): value is string => value !== null),
+        )]
+        if (correctionIds.length > 0) {
+          await tx.query(
+            `UPDATE billing_correction
+                SET status = 'applied'
+              WHERE legal_entity_id = $1 AND id = ANY($2::text[])`,
+            [contract.legal_entity_id, correctionIds],
+          )
+        }
         const effectiveCtx = issueContext(ctx, input)
         const issuedSnapshot = aggregationSnapshot(aggregation, {
           number,
@@ -1875,6 +2023,36 @@ export class PgInvoiceService implements InvoiceService {
         const invoice = await lockInvoice(tx, invoiceId, legalEntityOf(ctx))
         if (invoice.status !== 'draft') {
           throw new InvoiceImmutable({ invoiceId, status: invoice.status })
+        }
+        if (invoice.supersedes_invoice_id !== null) {
+          throw new InvoiceImmutable({
+            invoiceId,
+            status: invoice.status,
+            reason: 'replacement_draft_cannot_be_cancelled',
+          })
+        }
+        const { rows: claimedCorrections } = await tx.query<{ id: string }>(
+          `SELECT id FROM billing_correction
+            WHERE legal_entity_id = $1 AND target_invoice_id = $2
+              AND status = 'routed'
+            FOR UPDATE`,
+          [invoice.legal_entity_id, invoiceId],
+        )
+        for (const correction of claimedCorrections) {
+          await tx.query(
+            `UPDATE billing_correction
+                SET target_invoice_id = NULL, policy_applied = 'next_period_adjustment'
+              WHERE id = $1 AND legal_entity_id = $2`,
+            [correction.id, invoice.legal_entity_id],
+          )
+          await tx.query(
+            `UPDATE billing_line
+                SET invoice_id = NULL
+              WHERE billing_correction_id = $1
+                AND legal_entity_id = $2
+                AND status = 'draft'`,
+            [correction.id, invoice.legal_entity_id],
+          )
         }
         await tx.query(
           "UPDATE invoice SET status = 'cancelled', cancelled_by = $2, cancelled_at = now(), " +
@@ -2040,7 +2218,7 @@ export class PgInvoiceService implements InvoiceService {
         )
         assertComputedBasis(replacementContract)
         const { aggregation: replacementAggregation, templateId: replacementTemplateId } =
-          await aggregateDraftScope(tx, invoiceInputFromRow(invoice), replacementContract)
+          await aggregateDraftScope(tx, invoiceInputFromRow(invoice), replacementContract, replacementId, invoiceId)
         await insertDraftInvoice(tx, {
           id: replacementId,
           contract: replacementContract,
@@ -2051,6 +2229,30 @@ export class PgInvoiceService implements InvoiceService {
           createdBy: ctx.actorId,
           supersedesInvoiceId: invoiceId,
         })
+        const claimedCorrections = await claimWaitingCorrections(tx, {
+          invoiceId: replacementId,
+          commercialContractId: replacementContract.id,
+          workPackageId: invoice.work_package_id,
+          period: invoice.period,
+          legalEntityId: invoice.legal_entity_id,
+        })
+        if (claimedCorrections > 0) {
+          const { aggregation } = await aggregateDraftScope(
+            tx,
+            invoiceInputFromRow(invoice),
+            replacementContract,
+            replacementId,
+            invoiceId,
+          )
+          await replaceDraftInvoiceLines(tx, replacementId, invoice.legal_entity_id, aggregation)
+          await updateInvoiceAmounts(
+            tx,
+            replacementId,
+            aggregation,
+            replacementContract.tax_rate,
+            replacementContract.currency,
+          )
+        }
         const replacement = await loadInvoiceResponse(tx, replacementId, invoice.legal_entity_id)
         const issuedNote = await loadCreditNote(tx, pending.id, invoice.legal_entity_id)
         const decisionContext = input.reason === undefined ? ctx : { ...ctx, reason: input.reason }
