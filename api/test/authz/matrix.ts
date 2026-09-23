@@ -300,6 +300,8 @@ export const PERMISSIONS = [
   'attendance.adjustment.create',
   'attendance.punch.manage',
   'attendance.import.run',
+  'attendance.import_template.read',
+  'attendance.import_template.manage',
   'attendance.queue.manage',
   'attendance.ot_authorisation.manage',
   'attendance.device.manage',
@@ -1662,6 +1664,20 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   // to (PD-141: the device wins over the request). It is never destructive — a batch is
   // reversed by a compensating batch, never deleted (§5.3.7) — but it is not a clerical act.
   'attendance.import.run': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // T-5's template catalogue: read-only auditors may inspect and download samples, while
+  // mutation remains with the same operators who may run a real import.
+  'attendance.import_template.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'attendance.import_template.manage': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
     internal_auditor: D, data_entry: D,

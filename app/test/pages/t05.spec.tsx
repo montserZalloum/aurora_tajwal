@@ -3,12 +3,16 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
+  AuthMeResponse,
   CleaningReportResponse,
   CleaningSummary,
   DeviceListResponse,
   DeviceRow,
   ImportBatchListResponse,
   ImportBatchRow,
+  ImportPreviewRow,
+  ImportTemplateListResponse,
+  ImportTemplateRow,
   ImportResult,
   PunchEventRow,
   QuarantinedPunch,
@@ -190,6 +194,7 @@ function importBatchRow(
     legal_entity_id: 'TAJWAL',
     source_file_key: null,
     source_file_name: null,
+    template_version_id: null,
     device_id: null,
     site_id: null,
     imported_by: IMPORTED_BY,
@@ -576,6 +581,92 @@ const T05_SITE_ROW: SiteRow = {
   created_at: '2020-01-01T00:00:00+03:00',
 }
 
+const T05_TEMPLATE: ImportTemplateRow = {
+  id: '01TEMPLATE000000000000BIO1',
+  legal_entity_id: 'TAJWAL',
+  name: 'BioTime — نموذج T-5',
+  is_system: true,
+  status: 'active',
+  created_by: null,
+  created_at: '2026-08-01T00:00:00.000Z',
+  updated_by: null,
+  updated_at: '2026-08-01T00:00:00.000Z',
+  archived_by: null,
+  archived_at: null,
+  current_version: {
+    id: '01TEMPLATEVERSION000000BIO1',
+    template_id: '01TEMPLATE000000000000BIO1',
+    version_no: 1,
+    reader_mode: 'biotime',
+    source_kind: 'biotime_export',
+    file_type: 'xlsx',
+    delimiter: null,
+    has_header: true,
+    header_row: 1,
+    sheet_name: 'Transaction',
+    sheet_index: null,
+    date_format: null,
+    time_format: null,
+    datetime_format: null,
+    mappings: [],
+    state_mapping: [],
+    created_by: null,
+    created_at: '2026-08-01T00:00:00.000Z',
+  },
+}
+
+function previewRow(overrides: Partial<ImportPreviewRow> = {}): ImportPreviewRow {
+  return {
+    id: '01PREVIEW000000000000T051',
+    legal_entity_id: 'TAJWAL',
+    template_id: T05_TEMPLATE.id,
+    template_version_id: T05_TEMPLATE.current_version.id,
+    source_file_name: 'Transaction_July_2026.xlsx',
+    source_file_key: 'import-previews/01PREVIEW000000000000T051',
+    checksum: 'sha256:t05-preview',
+    device_id: JULY_DEVICE_ID,
+    site_id: T05_SITE_ROW.id,
+    status: 'ready',
+    expires_at: '2026-08-02T00:00:00.000Z',
+    created_by: IMPORTED_BY,
+    created_at: '2026-08-01T00:00:00.000Z',
+    confirmed_batch_id: null,
+    duplicate_of_batch_id: null,
+    columns: [{ source_column: 'Badge', mapped_target: 'raw_badge', mapped_target_label_ar: 'معرّف البطاقة', sample_values: ['A-100'], unmapped: false }],
+    preview_rows: [{
+      source_row_no: 2,
+      source: { Badge: 'A-100' },
+      mapped: { raw_badge: 'A-100', punched_at_local: '2026-07-01 08:00', punch_state: 'check_in', device_serial: 'PHOS-AM-01', site_id: T05_SITE_ROW.id },
+      valid: true,
+      errors: [],
+    }],
+    summary: {
+      rows: 1,
+      valid: 1,
+      invalid: 0,
+      missing_required_fields: 0,
+      unknown_or_unmapped_columns: 0,
+      parse_errors: 0,
+      warnings: [],
+      errors: [],
+      can_confirm: true,
+    },
+    ...overrides,
+  }
+}
+
+function t05Me(permissions: string[]): AuthMeResponse {
+  return {
+    user: { id: IMPORTED_BY, login: 't05-operator', display_name: 'مشغل T-5' },
+    realm: 'staff',
+    roles: ['attendance_operator'],
+    role_names_ar: ['مشغل الدوام'],
+    permissions,
+    scopes: [],
+    field_visibility: {},
+  }
+}
+
 function mount() {
   // PD-286: the upload dialogue's device/site pickers, served BEFORE render — `serve`
   // unshifts, so these land AHEAD of the routes a test registered before calling mount().
@@ -587,6 +678,9 @@ function mount() {
     } satisfies DeviceListResponse,
   }))
   serve('GET', /^\/api\/sites(\?|$)/, () => ({ body: { rows: [T05_SITE_ROW], total_row_count: 1, totals: {} } }))
+  serve('GET', /^\/api\/import-templates(\?|$)/, () => ({
+    body: { rows: [T05_TEMPLATE], total_row_count: 1 } satisfies ImportTemplateListResponse,
+  }))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -608,7 +702,7 @@ function callsTo(method: string, pattern: RegExp) {
 /** Open the upload modal only if it is not already open — `uploadFile` re-opens it for a
  *  second upload in the "same file again" test, once `submitUpload` has closed it. */
 function openUploadModalIfClosed() {
-  if (screen.queryAllByRole('button', { name: /^بدء المعالجة/ }).length === 0) {
+  if (screen.queryAllByRole('button', { name: /^معاينة/ }).length === 0) {
     fireEvent.click(screen.getByRole('button', { name: /رفع ملف/ }))
   }
 }
@@ -620,7 +714,7 @@ function openUploadModalIfClosed() {
  * that leaves, not about the shape of the upload dialogue.
  */
 /**
- * PD-291's rule applied to the upload (P3-T16, orchestrator): «بدء المعالجة» is DISABLED until
+ * PD-291's rule applied to the preview (P3-T16, orchestrator): «معاينة» is DISABLED until
  * the device/site catalogue (served by `mount()`) has landed, so the helper waits for the enabled
  * button before tapping — a tap on a disabled button is not an upload.
  */
@@ -635,9 +729,9 @@ async function uploadFile(file: File) {
     fireEvent.change(picker)
   }
   const start = await waitFor(() => {
-    const [button] = screen.queryAllByRole('button', { name: /^بدء المعالجة/ }) as HTMLButtonElement[]
-    if (!button) throw new Error('the upload modal offers no «بدء المعالجة» button')
-    if (button.disabled) throw new Error('«بدء المعالجة» is still disabled — the device/site catalogue has not landed (PD-291)')
+    const [button] = screen.queryAllByRole('button', { name: /^معاينة/ }) as HTMLButtonElement[]
+    if (!button) throw new Error('the upload modal offers no «معاينة» button')
+    if (button.disabled) throw new Error('«معاينة» is still disabled — the device/site catalogue has not landed (PD-291)')
     return button
   })
   fireEvent.click(start)
@@ -743,9 +837,10 @@ describe('the landed prototype (CONVENTIONS §6:98)', () => {
 // polling rewrite below did not quietly grow one back.
 
 describe('upload → progress by polling the cleaning report (PD-292 — the owner chose polling over SSE)', () => {
-  it('posts multipart to POST /api/imports and polls GET /api/imports/{id}/cleaning-report for the returned batch until its status is terminal', async () => {
+  it('previews multipart, confirms the preview, then polls the returned batch until its status is terminal', async () => {
     serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([]) }))
-    serve('POST', /^\/api\/imports$/, () => ({
+    serve('POST', /^\/api\/import-previews$/, () => ({ body: previewRow() }))
+    serve('POST', /^\/api\/import-previews\/[^/?]+\/confirm$/, () => ({
       body: {
         result: 'accepted',
         batch: julyBatch({ status: 'received', cleaning_report: {} }),
@@ -758,28 +853,25 @@ describe('upload → progress by polling the cleaning report (PD-292 — the own
     await uploadFile(new File(['fixture bytes'], 'Transaction_July_2026.xlsx', { type: XLSX_MIME }))
 
     const [post] = await waitFor(() => {
-      const requests = callsTo('POST', /^\/api\/imports$/)
+      const requests = callsTo('POST', /^\/api\/import-previews$/)
       if (requests.length === 0) {
         throw new Error(
-          'the upload control sent nothing — T05ImportConsole.tsx:122-138 (submitUpload) is ' +
-            'still fabricating a batch locally instead of POSTing the file',
+          'the upload control sent no preview request — T05ImportConsole.tsx submitUpload is still bypassing the preview boundary',
         )
       }
       return requests
     })
 
-    // spec.md:433: `multipart {file, source_kind, device_id?, site_id?}` — never JSON, because
-    // the bytes go to the ObjectStore (AD-3) and a base64 field would put a large export
-    // through the same connection the row is written on (e02.spec.tsx's identical reasoning
-    // for E-2's document upload).
+    // Preview is multipart and carries the selected template plus the device authority; the
+    // server stores the exact bytes and confirm never sends client-built rows.
     expect(
       post?.init.body instanceof FormData,
       'the file never left the browser — the request was not multipart',
     ).toBe(true)
     const body = post?.init.body as FormData
     expect(body.get('file'), 'no file part on the request').toBeInstanceOf(File)
-    expect(body.get('source_kind')).toBe('biotime_export')
-    expect(body.get('device_id'), 'no device named — createImportSchema requires one for biotime_export (punch.ts:110-120)').toBeTruthy()
+    expect(body.get('template_id')).toBe(T05_TEMPLATE.id)
+    expect(body.get('device_id'), 'no device named — the system BioTime template is device scoped').toBeTruthy()
 
     // CONVENTIONS §4:73 — every mutating endpoint accepts Idempotency-Key.
     expect(
@@ -787,8 +879,11 @@ describe('upload → progress by polling the cleaning report (PD-292 — the own
       'no Idempotency-Key — a double-click on a slow line would open two batches',
     ).toBeTruthy()
 
+    fireEvent.click(await screen.findByRole('button', { name: 'تأكيد وبدء الاستيراد' }))
+    await waitFor(() => expect(callsTo('POST', /^\/api\/import-previews\/[^/?]+\/confirm$/).length).toBeGreaterThan(0))
+
     // PD-292: progress is POLLED, never SSE. The accepted batch's own cleaning report is
-    // asked for at least once.
+    // asked for at least once after confirm.
     await waitFor(() => {
       if (callsTo('GET', new RegExp(`^/api/imports/${JULY_BATCH_ID}/cleaning-report`)).length === 0) {
         throw new Error('the console never polled the cleaning report for the accepted batch (PD-292)')
@@ -807,9 +902,10 @@ describe('upload the same file again (spec.md:227,433)', () => {
   it('shows the duplicate result and adds no second batch row', async () => {
     const existing = julyBatch()
     serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([existing]) }))
-    serve('POST', /^\/api\/imports$/, () => ({
-      // spec.md:433 — "checksum duplicate → 200 with result: duplicate"; `job_id` is null
-      // because the original job already finished (`punch.ts:295-296`).
+    serve('POST', /^\/api\/import-previews$/, () => ({ body: previewRow({ duplicate_of_batch_id: existing.id }) }))
+    serve('POST', /^\/api\/import-previews\/[^/?]+\/confirm$/, () => ({
+      // The stored preview is confirmed through the same import execution path; the response
+      // is the existing batch with `result: duplicate`, never a second local row.
       body: { result: 'duplicate', batch: existing, job_id: null } satisfies ImportResult,
     }))
 
@@ -825,10 +921,12 @@ describe('upload the same file again (spec.md:227,433)', () => {
     await uploadFile(new File(['identical bytes'], 'Transaction_July_2026.xlsx', { type: XLSX_MIME }))
 
     await waitFor(() => {
-      if (callsTo('POST', /^\/api\/imports$/).length === 0) {
-        throw new Error('the re-upload sent nothing — T-5 never asked the server about the second file')
+      if (callsTo('POST', /^\/api\/import-previews$/).length === 0) {
+        throw new Error('the re-upload sent no preview — T-5 never asked the server to inspect the second file')
       }
     })
+    fireEvent.click(await screen.findByRole('button', { name: 'تأكيد وبدء الاستيراد' }))
+    await waitFor(() => expect(callsTo('POST', /^\/api\/import-previews\/[^/?]+\/confirm$/).length).toBeGreaterThan(0))
 
     // gate.md:133 — "upload it again → «مكرّر», no new batch." The shadda (ّ) between
     // the repeated ر is made OPTIONAL in the pattern: it is a distinct combining codepoint
@@ -856,6 +954,56 @@ describe('upload the same file again (spec.md:227,433)', () => {
       screen.getAllByRole('row').length,
       'a batch row appeared after a duplicate upload — result: duplicate must add nothing local',
     ).toBe(rowsBefore)
+  })
+})
+
+describe('T-5 template navigation and preview panel', () => {
+  it('shows the template-management header action only with the template read permission', async () => {
+    serve('GET', /^\/api\/auth\/me$/, () => ({ body: t05Me(['attendance.import.run', 'attendance.import_template.read']) }))
+    serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([]) }))
+    mount()
+    expect(await screen.findByRole('button', { name: 'إدارة قوالب الاستيراد' })).toBeTruthy()
+  })
+
+  it('renders preview summary, mapping, row errors, and disables confirm when can_confirm is false', async () => {
+    const invalid = previewRow({
+      preview_rows: [{
+        ...previewRow().preview_rows[0]!,
+        valid: false,
+        errors: [{ code: 'date_parse_error', message_ar: 'تعذر قراءة التاريخ في الصف 17', message_en: 'date parse failed', source_row_no: 17 }],
+      }],
+      summary: {
+        rows: 1,
+        valid: 0,
+        invalid: 1,
+        missing_required_fields: 0,
+        unknown_or_unmapped_columns: 1,
+        parse_errors: 1,
+        warnings: [],
+        errors: [{ code: 'date_parse_error', message_ar: 'تعذر قراءة التاريخ في الصف 17', message_en: 'date parse failed', source_row_no: 17 }],
+        can_confirm: false,
+      },
+    })
+    serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([]) }))
+    serve('POST', /^\/api\/import-previews$/, () => ({ body: invalid }))
+    mount()
+    await uploadFile(new File(['bad'], 'Transaction_July_2026.xlsx', { type: XLSX_MIME }))
+    await waitFor(() => expect(screen.getAllByText(/تعذر قراءة التاريخ في الصف 17/).length).toBeGreaterThan(0))
+    expect(screen.getByText('أعمدة غير مربوطة')).toBeTruthy()
+    expect(screen.getByText('Badge ← معرّف البطاقة')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'تأكيد وبدء الاستيراد' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(callsTo('POST', /^\/api\/import-previews\/[^/?]+\/confirm$/)).toHaveLength(0)
+  })
+
+  it('shows the server Arabic validation message at the preview boundary', async () => {
+    serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([]) }))
+    serve('POST', /^\/api\/import-previews$/, () => ({
+      status: 422,
+      body: { code: 'ImportTemplatePreviewInvalid', message_ar: 'الملف لا يطابق القالب المختار', message_en: 'the file does not match the selected template' },
+    }))
+    mount()
+    await uploadFile(new File(['wrong'], 'Transaction_July_2026.xlsx', { type: XLSX_MIME }))
+    expect(await screen.findByText('الملف لا يطابق القالب المختار')).toBeTruthy()
   })
 })
 

@@ -91,6 +91,7 @@ export function multipartPart(part: MultipartPart | undefined): UploadedFile {
 /** The repositories throw `… does not exist` for a row that is not there — translated to a
  *  404 the same way `kernel/identity/onboarding/onboarding.http.ts`'s `notFound` does. */
 export function notFoundOn404(error: unknown): never {
+  if (error instanceof DomainError) throw error
   if (error instanceof Error && error.message.includes('does not exist')) {
     throw new NotFoundException(error.message)
   }

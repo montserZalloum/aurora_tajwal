@@ -16,6 +16,7 @@ import type {
   ImportResult,
   ImportRerunResult,
   ImportSourceKind,
+  ImportTemplateVersionRow,
   ImportWarning,
   ListImportsQuery,
   PunchEventRow,
@@ -49,6 +50,8 @@ import { queueItemSubject } from '../queues/subject-label.js'
 import { parseBioTimeText, type ParsedFile } from './biotime-export.parser.js'
 import { parseFiloXlsFile } from './filo-xls.parser.js'
 import { isOoxmlWorkbook, parseBioTimeWorkbook } from './biotime-export-xlsx.reader.js'
+import { readTemplateFile } from './import-template-reader.js'
+import { readTemplateVersion } from './import-template.repository.js'
 
 /**
  * `ingestion/import.service.ts` — the station-A writer behind `PunchSourceRunner.ingest()`
@@ -173,11 +176,35 @@ function applyDeclaredWindow(
  * the existing UTF-8 text path exactly as before. `csv_upload` is UNCHANGED by this: it
  * never sniffs bytes and never reaches the workbook reader.
  */
-function parseImportFile(sourceKind: ImportSourceKind, bytes: Uint8Array | Buffer): ParsedFile {
+function parseImportFile(
+  sourceKind: ImportSourceKind,
+  bytes: Uint8Array | Buffer,
+  templateVersion?: ImportTemplateVersionRow,
+  fileName?: string,
+  selectedDeviceSerial?: string | null,
+): ParsedFile {
+  if (templateVersion) {
+    return readTemplateFile(
+      templateVersion,
+      bytes,
+      fileName ?? `attendance-import.${templateVersion.file_type}`,
+      selectedDeviceSerial ?? null,
+    ).parsed
+  }
   if (sourceKind === 'csv_upload') return parseCsvUpload(bytes)
   if (sourceKind === 'filo_xls') return parseFiloXlsFile(Buffer.from(bytes))
   if (sourceKind === 'biotime_export' && isOoxmlWorkbook(bytes)) return parseBioTimeWorkbook(Buffer.from(bytes))
   return { ...parseBioTimeText(Buffer.from(bytes).toString('utf8')) }
+}
+
+function importTemplateVersionNotFound(id: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ImportTemplateVersionNotFound,
+    status: 404,
+    messageAr: 'إصدار قالب الاستيراد غير موجود',
+    messageEn: `attendance import template version ${id} does not exist`,
+    details: { id },
+  })
 }
 
 const ZERO_CLEANING_SUMMARY: CleaningSummary = {
@@ -206,6 +233,7 @@ type ImportBatchDbRow = {
   id: string
   legal_entity_id: string
   source_kind: ImportSourceKind
+  template_version_id: string | null
   source_file_key: string | null
   source_file_name: string | null
   device_id: string | null
@@ -236,7 +264,7 @@ function mapBatchRow(row: ImportBatchDbRow): ImportBatchRow {
   return { ...row, label }
 }
 
-const BATCH_COLUMNS = `id, legal_entity_id, source_kind, source_file_key, source_file_name,
+const BATCH_COLUMNS = `id, legal_entity_id, source_kind, template_version_id, source_file_key, source_file_name,
   device_id, site_id, imported_by, imported_at::text AS imported_at,
   window_start::text AS window_start, window_end::text AS window_end,
   row_count, physical_rows, inserted_count, quarantined_count, status, checksum,
@@ -421,6 +449,7 @@ type UpsertBatchParams = {
   isRetry: boolean
   legalEntityId: string
   sourceKind: ImportSourceKind
+  templateVersionId: string | null
   sourceFileKey: string | null
   sourceFileName: string | null
   deviceId: string | null
@@ -464,7 +493,7 @@ async function upsertBatchRow(tx: Tx, p: UpsertBatchParams): Promise<BatchWriteO
          source_file_key = $2, source_file_name = $3, device_id = $4, site_id = $5,
          imported_by = $6, imported_at = now(), window_start = $7::date, window_end = $8::date,
          row_count = $9, physical_rows = $10, inserted_count = $11, quarantined_count = 0,
-         status = $12, warnings = $13::jsonb, error = $14, job_id = $15
+         status = $12, warnings = $13::jsonb, error = $14, job_id = $15, template_version_id = $16
        WHERE id = $1
        RETURNING ${BATCH_COLUMNS}`,
       [
@@ -483,6 +512,7 @@ async function upsertBatchRow(tx: Tx, p: UpsertBatchParams): Promise<BatchWriteO
         JSON.stringify(p.warnings),
         p.error,
         p.jobId,
+        p.templateVersionId,
       ],
     )
     const row = rows[0]
@@ -494,9 +524,9 @@ async function upsertBatchRow(tx: Tx, p: UpsertBatchParams): Promise<BatchWriteO
     `INSERT INTO import_batch
        (id, legal_entity_id, source_kind, source_file_key, source_file_name, device_id,
         site_id, imported_by, window_start, window_end, row_count, physical_rows,
-        inserted_count, quarantined_count, status, checksum, warnings, error, job_id)
+        inserted_count, quarantined_count, status, checksum, warnings, error, job_id, template_version_id)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10::date, $11, $12, $13, 0, $14, $15,
-             $16::jsonb, $17, $18)
+             $16::jsonb, $17, $18, $19)
      ON CONFLICT (legal_entity_id, checksum) WHERE checksum IS NOT NULL DO NOTHING
      RETURNING ${BATCH_COLUMNS}`,
     [
@@ -518,6 +548,7 @@ async function upsertBatchRow(tx: Tx, p: UpsertBatchParams): Promise<BatchWriteO
       JSON.stringify(p.warnings),
       p.error,
       p.jobId,
+      p.templateVersionId,
     ],
   )
   const row = rows[0]
@@ -1419,6 +1450,7 @@ export type ImportService = {
     file: UploadedFile,
     writeCtx: WriteContext,
     legalEntityId: string,
+    templateVersionId?: string | null,
   ): Promise<ImportResult>
   cleaningReport(batchId: string, ctx: ScopeContext): Promise<CleaningReportResponse>
   list(ctx: ScopeContext, query: ListImportsQuery): Promise<ImportBatchListResponse>
@@ -1499,6 +1531,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
             isRetry,
             legalEntityId: ctx.legalEntityId,
             sourceKind: ctx.sourceKind,
+            templateVersionId: ctx.templateVersionId ?? null,
             sourceFileKey: ctx.sourceFileKey ?? null,
             sourceFileName: ctx.sourceFileName ?? null,
             deviceId: ctx.deviceId ?? null,
@@ -1525,6 +1558,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
         isRetry,
         legalEntityId: ctx.legalEntityId,
         sourceKind: ctx.sourceKind,
+        templateVersionId: ctx.templateVersionId ?? null,
         sourceFileKey: ctx.sourceFileKey ?? null,
         sourceFileName: ctx.sourceFileName ?? null,
         deviceId: ctx.deviceId ?? null,
@@ -1607,6 +1641,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     file: UploadedFile,
     writeCtx: WriteContext,
     legalEntityId: string,
+    templateVersionId?: string | null,
   ): Promise<ImportResult> {
     const checksum = createHash('sha256').update(file.bytes).digest('hex')
 
@@ -1644,7 +1679,31 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     // PD-341: one dispatch for every file-backed source_kind, FILO's landed BIFF8 reader
     // included. A structural FILO refusal arrives as `batch_error` and is answered by the
     // SAME 'failed'-batch vocabulary below that a malformed BioTime/CSV file gets.
-    const parsed = parseImportFile(input.source_kind, file.bytes)
+    const templateVersion = templateVersionId
+      ? await readTemplateVersion(appPool(), templateVersionId, legalEntityId)
+      : undefined
+    if (templateVersionId && !templateVersion) {
+      throw importTemplateVersionNotFound(templateVersionId)
+    }
+    if (templateVersion && templateVersion.source_kind !== input.source_kind) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 422,
+        messageAr: 'القالب المختار لا يطابق نوع مصدر الاستيراد',
+        messageEn: 'the selected template does not match the import source kind',
+      })
+    }
+    const parsed = parseImportFile(
+      input.source_kind,
+      file.bytes,
+      templateVersion ?? undefined,
+      file.originalName ?? undefined,
+      templateVersion ? deviceRow?.serial ?? null : null,
+    )
+    const parserError =
+      parsed.batch_error && templateVersion
+        ? 'الملف لا يطابق القالب المختار'
+        : parsed.batch_error
 
     const ctx: IngestContext = {
       legalEntityId,
@@ -1653,6 +1712,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
       checksum,
       sourceFileKey: stored.key,
       sourceFileName: file.originalName,
+      templateVersionId: templateVersionId ?? null,
       siteId: input.site_id ?? null,
       declaredWindow: parsed.result.declared_window,
       warnings: parsed.result.warnings,
@@ -1660,7 +1720,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
       write: writeCtx,
     }
 
-    if (parsed.batch_error) {
+    if (parserError) {
       return inTransaction(async (tx) => {
         const batchId = retryBatchId ?? ulid()
         const jobId = ulid()
@@ -1670,6 +1730,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
           isRetry,
           legalEntityId,
           sourceKind: input.source_kind,
+          templateVersionId: templateVersionId ?? null,
           sourceFileKey: stored.key,
           sourceFileName: file.originalName,
           deviceId: deviceRow?.id ?? null,
@@ -1683,7 +1744,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
           status: 'failed',
           checksum,
           warnings: [],
-          error: parsed.batch_error,
+          error: parserError,
           jobId,
         })
         if (outcome.kind === 'duplicate') return { result: 'duplicate' as const, batch: outcome.row, job_id: null }
@@ -2195,11 +2256,26 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     } | null = null
     if (input.reparse) {
       const stored = await objects.get(batch.source_file_key as string)
+      const pinnedTemplateVersion = batch.template_version_id
+        ? await readTemplateVersion(pool, batch.template_version_id, batch.legal_entity_id)
+        : undefined
+      if (batch.template_version_id && !pinnedTemplateVersion) {
+        throw importTemplateVersionNotFound(batch.template_version_id)
+      }
+      const pinnedDevice = pinnedTemplateVersion && batch.device_id
+        ? await getDeviceById(pool, batch.device_id, batch.legal_entity_id)
+        : null
       // PD-318: the batch's OWN source_kind parser, through the ONE dispatch `upload()`
       // shares. A FILO structural refusal arrives as `batch_error` exactly like a malformed
       // BioTime/CSV file's, and the 422 `parse_failed` envelope below answers it before any
       // batch/punch write (PD-341).
-      const parsed = parseImportFile(batch.source_kind, stored.bytes)
+      const parsed = parseImportFile(
+        batch.source_kind,
+        stored.bytes,
+        pinnedTemplateVersion ?? undefined,
+        batch.source_file_name ?? undefined,
+        pinnedDevice?.serial ?? null,
+      )
       if (parsed.batch_error) {
         throw new DomainError({
           code: DOMAIN_ERROR_CODES.ValidationFailed,

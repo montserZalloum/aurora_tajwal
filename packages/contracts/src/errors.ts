@@ -41,6 +41,14 @@ export const DOMAIN_ERROR_CODES = {
   IdempotencyKeyConflict: 'IdempotencyKeyConflict',
   /** A payload failed its schema — targeting, parameters, scope_level. 422 with per-field details. */
   ValidationFailed: 'ValidationFailed',
+  ImportTemplateImmutable: 'ImportTemplateImmutable',
+  ImportTemplateNotFound: 'ImportTemplateNotFound',
+  ImportTemplateVersionNotFound: 'ImportTemplateVersionNotFound',
+  ImportTemplateArchived: 'ImportTemplateArchived',
+  ImportPreviewNotFound: 'ImportPreviewNotFound',
+  ImportPreviewExpired: 'ImportPreviewExpired',
+  ImportPreviewClaimed: 'ImportPreviewClaimed',
+  ImportPreviewInvalid: 'ImportPreviewInvalid',
   /** activate() while a completeness WARNING is still unacknowledged. 409. */
   WarningsUnacknowledged: 'WarningsUnacknowledged',
   /** Wrong login or password. 401 — deliberately indistinguishable between the two. */

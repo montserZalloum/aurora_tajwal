@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
-  Import, UploadCloud, RotateCcw, Download, CheckCircle2, AlertTriangle, PackageSearch, Wrench, Copy,
+  Import, UploadCloud, RotateCcw, Download, CheckCircle2, AlertTriangle, PackageSearch, Wrench, Copy, FileSpreadsheet,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -18,7 +19,6 @@ import {
   useImports,
   useInvalidateImports,
   useRerunImport,
-  useUploadImport,
   type CleaningRuleGroup,
   type ImportBatchRow,
   type ImportSourceKind,
@@ -26,8 +26,11 @@ import {
   type QuarantinedPunch,
   type ResolutionStatus,
 } from '../../api/imports'
+import type { ImportPreviewRow } from '../../api/import-templates'
+import { useConfirmImportPreview, useCreateImportPreview, useImportTemplates } from '../../api/import-templates'
 import { useDevices } from '../../api/devices'
 import { useSites } from '../../api/org'
+import { useMe } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { fmtDateTime } from '../../lib/format'
 import { useFlash } from '../../lib/use-flash'
@@ -89,9 +92,6 @@ const SOURCE_KIND_LABEL: Record<ImportSourceKind, string> = {
   csv_upload: 'رفع CSV',
   manual: 'يدوي',
 }
-/** `createImportSchema.source_kind` — the three a human can upload a FILE for (`punch.ts:65-69`). */
-const UPLOADABLE_SOURCE_KINDS: readonly ImportSourceKind[] = ['biotime_export', 'filo_xls', 'csv_upload']
-
 const RESOLUTION_STATUS_LABEL: Record<ResolutionStatus, string> = {
   unresolved: 'غير محسوم',
   resolved: 'محسوم',
@@ -136,6 +136,9 @@ function batchLabel(batch: ImportBatchRow): string {
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const invalidateImports = useInvalidateImports()
+  const navigate = useNavigate()
+  const meQuery = useMe()
+  const canReadTemplates = meQuery.data?.permissions.includes('attendance.import_template.read') === true
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tab, setTab] = useState('quarantine')
@@ -143,14 +146,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const [uploadOpen, setUploadOpen] = useState(false)
   const [uploadFile, setUploadFile] = useState<File | null>(null)
-  const [uploadSourceKind, setUploadSourceKind] = useState<ImportSourceKind>('biotime_export')
+  const [uploadTemplateId, setUploadTemplateId] = useState('')
   const [uploadDeviceId, setUploadDeviceId] = useState('')
   const [uploadSiteId, setUploadSiteId] = useState('')
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [duplicateBatch, setDuplicateBatch] = useState<ImportBatchRow | null>(null)
-  /** Set by the confirm click; the effect below fires the real request once the
-   *  device/site catalogue the payload needs has actually landed (it may still be
-   *  in flight at the moment of the click — the confirm click is not a wait). */
+  const [preview, setPreview] = useState<ImportPreviewRow | null>(null)
+  const [previewError, setPreviewError] = useState<string | null>(null)
 
   const [rerunOpen, setRerunOpen] = useState(false)
   const [rerunReason, setRerunReason] = useState('')
@@ -197,62 +199,99 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const deviceNameBySerial = new Map(devices.map((device) => [device.serial, device.name]))
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
-  const needsDevice = uploadSourceKind === 'biotime_export' || uploadSourceKind === 'filo_xls'
-  const effectiveDeviceId = uploadDeviceId || devices[0]?.id || ''
-  const effectiveSiteId = uploadSiteId || sites[0]?.id || ''
+  const templatesQuery = useImportTemplates()
+  const activeTemplates = useMemo(
+    () => (templatesQuery.data?.rows ?? []).filter((template) => template.status === 'active'),
+    [templatesQuery.data?.rows],
+  )
+  const selectedTemplate = activeTemplates.find((template) => template.id === uploadTemplateId) ?? activeTemplates[0] ?? null
+  const selectedVersion = selectedTemplate?.current_version ?? null
+  const hasDeviceMapping = selectedVersion?.reader_mode === 'biotime_csv' || selectedVersion?.mappings.some((mapping) => mapping.target_field === 'device_serial') || false
+  const needsDevice = selectedVersion !== null && (
+    selectedVersion.reader_mode === 'biotime' ||
+    selectedVersion.reader_mode === 'filo' ||
+    !hasDeviceMapping
+  )
+  const effectiveDeviceId = uploadDeviceId || (needsDevice ? devices[0]?.id || '' : '')
+  const effectiveSiteId = uploadSiteId || (!needsDevice ? sites[0]?.id || '' : '')
 
   // ── the writes ────────────────────────────────────────────────────────────
-  const uploadMutation = useUploadImport()
+  const previewMutation = useCreateImportPreview()
+  const confirmMutation = useConfirmImportPreview()
   const rerunMutation = useRerunImport()
 
   function openUploadModal() {
     setUploadOpen(true)
     setUploadFile(null)
-    setUploadSourceKind('biotime_export')
+    setUploadTemplateId(activeTemplates[0]?.id ?? '')
     setUploadDeviceId('')
     setUploadSiteId('')
     setUploadError(null)
     setDuplicateBatch(null)
+    setPreview(null)
+    setPreviewError(null)
   }
 
   function onFileInputChange(e: React.ChangeEvent<HTMLInputElement>) {
     setUploadFile(e.target.files?.[0] ?? null)
   }
 
-  /** PD-291's rule, applied to the upload: «بدء المعالجة» is DISABLED until the device (or site)
-   *  catalogue has landed — no intent is queued, the POST is sent from a tap that happened after. */
-  const catalogueReady = needsDevice ? !!effectiveDeviceId : !!effectiveSiteId
+  /** PD-291's rule, applied to the preview: no request is sent until the authority catalogue
+   *  and the selected template have landed. A generic template may use a selected device or
+   *  a site; when both exist, the device is the authority and the site is omitted. */
+  const catalogueReady = !!selectedTemplate && (needsDevice ? !!effectiveDeviceId : !!effectiveDeviceId || !!effectiveSiteId)
   const catalogueHint = catalogueReady
     ? null
-    : (needsDevice ? devicesQuery : sitesQuery).isError
-      ? 'تعذّر تحميل دليل ' + (needsDevice ? 'الأجهزة' : 'المواقع')
-      : 'جارٍ تحميل الدليل…'
+    : !selectedTemplate
+      ? templatesQuery.isError ? 'تعذّر تحميل قوالب الاستيراد' : 'جارٍ تحميل القوالب…'
+      : (needsDevice ? devicesQuery : sitesQuery).isError
+        ? 'تعذّر تحميل دليل ' + (needsDevice ? 'الأجهزة' : 'المواقع')
+        : 'جارٍ تحميل الدليل…'
 
   function submitUpload() {
-    if (uploadMutation.isPending || !catalogueReady) return
+    if (previewMutation.isPending || !catalogueReady || !selectedTemplate) return
     if (!uploadFile) { setUploadError('اختر ملفاً أولاً'); return }
     setUploadError(null)
     setDuplicateBatch(null)
-    const form = new FormData()
-    form.set('file', uploadFile)
-    form.set('source_kind', uploadSourceKind)
-    if (needsDevice) form.set('device_id', effectiveDeviceId)
-    else form.set('site_id', effectiveSiteId)
-    uploadMutation.mutate(form, {
+    previewMutation.mutate({
+      file: uploadFile,
+      template_id: selectedTemplate.id,
+      ...(effectiveDeviceId ? { device_id: effectiveDeviceId } : {}),
+      ...(!effectiveDeviceId && effectiveSiteId ? { site_id: effectiveSiteId } : {}),
+    }, {
       onSuccess: (result) => {
-        if (result.result === 'accepted') {
-          setUploadOpen(false)
-          setSelectedId(result.batch.id)
-          setTab('quarantine')
-          showToast(`تم رفع ${uploadFile.name} — جارٍ التحليل والتنظيف`)
-        } else {
-          // §5.3.7 — checksum duplicate: no new batch, a NEW notice for the operator — and the
-          // same bytes are not offered for a second «بدء المعالجة» under a fresh key.
+        setUploadOpen(false)
+        setPreview(result)
+        setPreviewError(null)
+      },
+      onError: (err) => setUploadError(err.messageAr || err.messageEn || 'تعذّرت معاينة الملف'),
+    })
+  }
+
+  function cancelPreview() {
+    setPreview(null)
+    setPreviewError(null)
+    setUploadFile(null)
+  }
+
+  function confirmPreview() {
+    if (!preview || !preview.summary.can_confirm || confirmMutation.isPending) return
+    setPreviewError(null)
+    confirmMutation.mutate(preview.id, {
+      onSuccess: (result) => {
+        setPreview(null)
+        setUploadFile(null)
+        setSelectedId(result.batch.id)
+        setTab('quarantine')
+        if (result.result === 'duplicate') {
           setDuplicateBatch(result.batch)
-          setUploadFile(null)
+          showToast('الملف مكرّر — تم اختيار الدفعة الموجودة مسبقاً')
+        } else {
+          setDuplicateBatch(null)
+          showToast(`تم تأكيد ${result.batch.source_file_name ?? 'الملف'} — جارٍ التحليل والتنظيف`)
         }
       },
-      onError: (err) => setUploadError(err.messageAr || err.messageEn || 'تعذّر رفع الملف'),
+      onError: (err) => setPreviewError(err.messageAr || err.messageEn || 'تعذّر بدء الاستيراد'),
     })
   }
 
@@ -337,9 +376,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     <Page
       screen={screen}
       icon={<Import className="w-4 h-4" />}
-      actions={<Button variant="primary" icon={<UploadCloud className="w-3.5 h-3.5" />} onClick={openUploadModal}>رفع ملف</Button>}
+      actions={<div className="flex items-center gap-2">
+        {canReadTemplates && <Button variant="secondary" onClick={() => navigate('/attendance/import-templates')}>إدارة قوالب الاستيراد</Button>}
+        <Button variant="primary" icon={<UploadCloud className="w-3.5 h-3.5" />} onClick={openUploadModal}>رفع ملف</Button>
+      </div>}
     >
       {toast && <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>{toast}</Callout>}
+
+      {duplicateBatch && (
+        <Callout tone="amber" icon={<Copy className="w-3.5 h-3.5" />} title="الملف مكرّر">
+          الملف مكرّر — تم اختيار الدفعة الموجودة مسبقاً: {batchLabel(duplicateBatch)}.
+        </Callout>
+      )}
 
       {listError && (
         <Callout tone="red" title="تعذّر تحميل دفعات الاستيراد" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
@@ -440,15 +488,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <Modal
         open={uploadOpen} onClose={() => setUploadOpen(false)} title="رفع ملف بصمة جديد" icon={<UploadCloud className="w-4 h-4" />} refId="FR-ATT-2"
-        footer={<><Button variant="secondary" onClick={() => setUploadOpen(false)}>إلغاء</Button><Button variant="primary" onClick={submitUpload} disabled={uploadMutation.isPending || !catalogueReady} title={catalogueHint ?? undefined}>{uploadMutation.isPending ? 'جارٍ الرفع…' : catalogueHint ? `بدء المعالجة — ${catalogueHint}` : 'بدء المعالجة'}</Button></>}
+        footer={<><Button variant="secondary" onClick={() => setUploadOpen(false)}>إلغاء</Button><Button variant="primary" onClick={submitUpload} disabled={previewMutation.isPending || !uploadFile || !catalogueReady} title={catalogueHint ?? undefined}>{previewMutation.isPending ? 'جارٍ إعداد المعاينة…' : catalogueHint ? `معاينة — ${catalogueHint}` : 'معاينة'}</Button></>}
       >
+        <Field label="القالب" required hint="قوالب النظام تظهر أولاً، والقالب المختار يحدد بنية الملف وقواعد الجهاز/الموقع.">
+          <Select value={selectedTemplate?.id ?? ''} onChange={(event) => { setUploadTemplateId(event.target.value); setUploadDeviceId(''); setUploadSiteId(''); setUploadError(null) }} disabled={templatesQuery.isPending || activeTemplates.length === 0}>
+            {activeTemplates.map((template) => <option key={template.id} value={template.id}>{template.name} — {template.is_system ? 'نظامي' : 'مخصص'} · {template.current_version.file_type.toUpperCase()}</option>)}
+          </Select>
+        </Field>
         <Field label="الملف" required>
           <input type="file" onChange={onFileInputChange} className="fld" />
-        </Field>
-        <Field label="نوع المصدر" required>
-          <Select value={uploadSourceKind} onChange={(e) => setUploadSourceKind(e.target.value as ImportSourceKind)}>
-            {UPLOADABLE_SOURCE_KINDS.map((k) => <option key={k} value={k}>{SOURCE_KIND_LABEL[k]}</option>)}
-          </Select>
         </Field>
         {needsDevice ? (
           <Field label="الجهاز المصدر" required>
@@ -457,21 +505,57 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Select>
           </Field>
         ) : (
-          <Field label="الموقع" required>
-            <Select value={effectiveSiteId} onChange={(e) => setUploadSiteId(e.target.value)}>
-              {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
-            </Select>
-          </Field>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <Field label="الجهاز (اختياري — له الأولوية)" hint="اختر جهازاً إذا كان الملف يحدد الرقم التسلسلي؛ وإلا اختر موقعاً.">
+              <Select value={uploadDeviceId} onChange={(e) => setUploadDeviceId(e.target.value)}>
+                <option value="">بدون جهاز محدد</option>
+                {devices.map((d) => <option key={d.id} value={d.id}>{d.name} — {d.serial}</option>)}
+              </Select>
+            </Field>
+            <Field label="الموقع (بديل الجهاز)" required={!uploadDeviceId}>
+              <Select value={effectiveSiteId} onChange={(e) => setUploadSiteId(e.target.value)} disabled={!!uploadDeviceId}>
+                <option value="">اختر موقعاً</option>
+                {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+              </Select>
+            </Field>
+          </div>
         )}
-        <Callout tone="blue" icon={<PackageSearch className="w-3.5 h-3.5" />}>النافذة تمتد عمداً لليوم التالي لالتقاط الشفتات الليلية العابرة لمنتصف الليل — §5.3.1.</Callout>
-        {duplicateBatch && (
-          <Callout tone="amber" icon={<Copy className="w-3.5 h-3.5" />} title="الملف مكرّر">
-            الملف مكرّر — {batchLabel(duplicateBatch)} محمَّلة مسبقاً.
-          </Callout>
-        )}
+        <Callout tone="blue" icon={<PackageSearch className="w-3.5 h-3.5" />}>ستُقرأ المعاينة كاملة دون إنشاء أي بصمات أو دفعة. بعد مراجعة الصفوف اضغط «تأكيد وبدء الاستيراد».</Callout>
         {uploadError && (
-          <Callout tone="red" title="تعذّر رفع الملف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>{uploadError}</Callout>
+          <Callout tone="red" title="تعذّرت معاينة الملف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>{uploadError}</Callout>
         )}
+      </Modal>
+
+      <Modal
+        open={preview !== null}
+        onClose={cancelPreview}
+        title="معاينة استيراد البصمة"
+        icon={<PackageSearch className="w-4 h-4" />}
+        width="max-w-6xl"
+        footer={<><Button variant="secondary" onClick={cancelPreview}>إلغاء</Button><Button variant="success" onClick={confirmPreview} disabled={!preview?.summary.can_confirm || confirmMutation.isPending}>{confirmMutation.isPending ? 'جارٍ بدء الاستيراد…' : 'تأكيد وبدء الاستيراد'}</Button></>}
+      >
+        {preview && <>
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
+            <KpiCard label="الصفوف" value={preview.summary.rows} tone="slate" />
+            <KpiCard label="صالحة" value={preview.summary.valid} tone="emerald" />
+            <KpiCard label="غير صالحة" value={preview.summary.invalid} tone="red" />
+            <KpiCard label="حقول مطلوبة مفقودة" value={preview.summary.missing_required_fields} tone="amber" />
+            <KpiCard label="أعمدة غير مربوطة" value={preview.summary.unknown_or_unmapped_columns} tone="purple" />
+            <KpiCard label="أخطاء القراءة" value={preview.summary.parse_errors} tone="red" />
+          </div>
+          {preview.duplicate_of_batch_id && <Callout tone="amber" icon={<Copy className="w-3.5 h-3.5" />} title="تنبيه تكرار">يتطابق هذا الملف مع دفعة موجودة: <Code>{preview.duplicate_of_batch_id}</Code>. سيظهر الرد الحالي كتكرار دون إنشاء دفعة ثانية.</Callout>}
+          {previewError && <Callout tone="red" title="تعذّر تأكيد المعاينة" icon={<AlertTriangle className="w-3.5 h-3.5" />}>{previewError}</Callout>}
+          {!preview.summary.can_confirm && <Callout tone="amber" title="لا يمكن التأكيد بعد">صحّح أخطاء الصفوف أو أعد رفع الملف بعد اختيار قالب يطابق بنيته.</Callout>}
+          {preview.summary.errors.length > 0 && <Callout tone="red" title="ملخص أخطاء الملف"><ul className="list-disc pr-5 space-y-0.5">{preview.summary.errors.map((error, index) => <li key={`${error.code}-${index}`}>{error.message_ar}{error.source_row_no ? ` — الصف ${error.source_row_no}` : ''}</li>)}</ul></Callout>}
+
+          <Card title="الأعمدة والربط" icon={<FileSpreadsheet className="w-3.5 h-3.5" />} dense>
+            <div className="flex flex-wrap gap-2">{preview.columns.map((column) => <Badge key={column.source_column} tone={column.unmapped ? 'amber' : 'blue'}>{column.source_column} ← {column.mapped_target_label_ar ?? 'غير مستخدم'}</Badge>)}</div>
+          </Card>
+
+          <Card title="أول 10 صفوف" icon={<FileSpreadsheet className="w-3.5 h-3.5" />} dense>
+            <div className="overflow-auto"><table className="w-full border-collapse text-[10px]"><thead><tr className="bg-slate-50 border-b border-slate-200"><th className="p-2 text-right">الصف</th><th className="p-2 text-right">البطاقة</th><th className="p-2 text-right">التاريخ والوقت</th><th className="p-2 text-right">الحالة</th><th className="p-2 text-right">الجهاز/الموقع</th><th className="p-2 text-right">الأخطاء</th></tr></thead><tbody>{preview.preview_rows.map((row) => <tr key={row.source_row_no} className="border-b border-slate-100"><td className="p-2 num">{row.source_row_no}</td><td className="p-2 num">{row.mapped.raw_badge ?? '—'}</td><td className="p-2 num">{row.mapped.punched_at_local ?? '—'}</td><td className="p-2">{row.mapped.punch_state ?? '—'}</td><td className="p-2 num">{row.mapped.device_serial ?? row.mapped.site_id ?? '—'}</td><td className="p-2 text-red-700">{row.errors.length ? row.errors.map((error) => <div key={error.code + (error.source_column ?? '')}>{error.message_ar}{error.source_row_no ? ` — الصف ${error.source_row_no}` : ''}</div>) : <span className="text-emerald-700">سليم</span>}</td></tr>)}</tbody></table></div>
+          </Card>
+        </>}
       </Modal>
 
       <Modal
