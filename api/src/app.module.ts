@@ -30,6 +30,7 @@ import { PayrollTransferModule } from './money/payroll/payroll-transfer.module.j
 import { PayrollOverrideModule } from './money/payroll/payroll-override.module.js'
 import { PayCycleModule } from './money/payroll/pay-cycle.module.js'
 import { DisbursementModule } from './money/disbursement/disbursement.module.js'
+import { BillingCatalogModule } from './money/billing/billing-catalog.module.js'
 import { SyncModule } from './surfaces/sync/sync.module.js'
 import { WorkflowModule } from './surfaces/workflow/workflow.module.js'
 import { PortalsModule } from './surfaces/portals/portals.module.js'
@@ -170,6 +171,7 @@ import { EventsController } from './platform/sse.js'
     PayrollOverrideModule,
     PayCycleModule,
     DisbursementModule,
+    BillingCatalogModule,
     WorkflowModule,
     PortalsModule,
   ],
