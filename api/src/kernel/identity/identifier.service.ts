@@ -10,6 +10,7 @@ import { inTransaction } from '../../platform/db/tx.js'
 import { createAuditWriter } from '../audit/index.js'
 import type { ScopeContext } from '../iam/index.js'
 import type { IdentifierService } from './index.js'
+import { closeCoveredOpenBadgeSightings } from './onboarding/unresolved-badge.service.js'
 import {
   insertIdentifier,
   assertIdentifierWriteAllowed,
@@ -80,6 +81,8 @@ export class PgIdentifierService implements IdentifierService {
         createdBy: ctx.principal.userAccountId,
       })
       const row = await readIdentifierRowOrThrow(tx, id)
+
+      await closeCoveredOpenBadgeSightings(tx, row, ctx.principal.userAccountId)
 
       await createAuditWriter().write({
         actorId: ctx.principal.userAccountId,

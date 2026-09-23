@@ -16,6 +16,9 @@ const DAY_2 = '2026-08-06'
 const PERIOD = '2026-08'
 const DEVICE_SERIAL = 'E4-MAP-DEV-01'
 const BADGE = 'E4-MAP-960002'
+const OTHER_DEVICE_SERIAL = 'E4-MAP-DEV-02'
+const OTHER_SITE_DEVICE_SERIAL = 'E4-MAP-DEV-03'
+const RERUN_REASON = 'أُضيف المعرّف بعد الحجر — إعادة تشغيل الدفعة'
 
 async function seedWorld() {
   const org = await seedOrgFixture()
@@ -32,11 +35,16 @@ async function seedWorld() {
   return { org, first, second, device }
 }
 
-function clientBadge(value: string, validFrom = DAY_1, validTo: string | null = null): CreateIdentifierInput {
+function clientBadge(
+  value: string,
+  validFrom = DAY_1,
+  validTo: string | null = null,
+  deviceSerial = DEVICE_SERIAL,
+): CreateIdentifierInput {
   return {
     kind: 'client_badge',
     value,
-    scope_device_serial: DEVICE_SERIAL,
+    scope_device_serial: deviceSerial,
     scope_site_id: null,
     valid_from: validFrom,
     valid_to: validTo,
@@ -60,10 +68,56 @@ async function createMapping(agent: Agent, personId: string, body: CreateIdentif
   return agent.post(`/api/persons/${personId}/identifiers`).send(body)
 }
 
-async function upload(agent: Agent, deviceId: string): Promise<string> {
+type BadgeSighting = {
+  id: string
+  status: string
+  resolved_person_id: string | null
+}
+
+async function sightingsForBadge(): Promise<BadgeSighting[]> {
+  const { rows } = await ownerPool().query<BadgeSighting>(
+    `SELECT id, status, resolved_person_id
+       FROM unresolved_badge_sighting
+      WHERE raw_badge = $1 AND device_serial = $2`,
+    [BADGE, DEVICE_SERIAL],
+  )
+  return rows
+}
+
+type BadgeTicket = {
+  id: string
+  status: string
+  resolution_kind: string | null
+  resolution_ref: Record<string, string> | null
+}
+
+async function ticketsForBadge(): Promise<BadgeTicket[]> {
+  const { rows } = await ownerPool().query<BadgeTicket>(
+    `SELECT id, status, resolution_kind, resolution_ref
+       FROM review_queue_item
+      WHERE kind = 'unknown_badge'
+        AND subject_ref ->> 'raw_badge' = $1
+        AND subject_ref ->> 'device_serial' = $2
+      ORDER BY detected_at`,
+    [BADGE, DEVICE_SERIAL],
+  )
+  return rows
+}
+
+async function quarantinedPunchCount(batchId: string): Promise<number> {
+  const { rows } = await ownerPool().query<{ count: string }>(
+    `SELECT count(*)::text AS count
+       FROM punch_event
+      WHERE import_batch_id = $1 AND resolution_status = 'quarantined'`,
+    [batchId],
+  )
+  return Number(rows[0]?.count ?? 0)
+}
+
+async function upload(agent: Agent, deviceId: string, deviceSerial = DEVICE_SERIAL): Promise<string> {
   const file = buildCsvUploadFixture([
-    { biotime_id: BADGE, date: DAY_1, time: '07:02', punch_state: 'Check In', serial: DEVICE_SERIAL },
-    { biotime_id: BADGE, date: DAY_1, time: '15:05', punch_state: 'Check Out', serial: DEVICE_SERIAL },
+    { biotime_id: BADGE, date: DAY_1, time: '07:02', punch_state: 'Check In', serial: deviceSerial },
+    { biotime_id: BADGE, date: DAY_1, time: '15:05', punch_state: 'Check Out', serial: deviceSerial },
   ])
   const response = await agent
     .post('/api/imports')
@@ -74,6 +128,11 @@ async function upload(agent: Agent, deviceId: string): Promise<string> {
   const batchId = (response.body as { batch?: { id?: string } }).batch?.id
   if (!batchId) throw new Error('the import did not return a batch id')
   return batchId
+}
+
+async function rerun(agent: Agent, batchId: string): Promise<void> {
+  const response = await agent.post(`/api/imports/${batchId}/rerun`).send({ reason: RERUN_REASON })
+  expect(response.status, response.text).toBe(200)
 }
 
 describe('E-4 pre-import badge mapping (Part B)', () => {
@@ -164,6 +223,123 @@ describe('E-4 pre-import badge mapping (Part B)', () => {
       [BADGE, DEVICE_SERIAL],
     )
     expect(reviewItems[0]?.count).toBe('0')
+  })
+
+  it('manual mapping closes a covered sighting, but leaves T-7 and punches until rerun', async () => {
+    const world = await seedWorld()
+    const { agent, userAccountId } = await app.asStaff()
+    const batchId = await upload(agent, world.device.id)
+
+    const [sighting] = await sightingsForBadge()
+    if (!sighting) throw new Error('the import did not create an open sighting')
+    const [ticket] = await ticketsForBadge()
+    if (!ticket) throw new Error('the import did not create an open T-7 item')
+
+    const mapped = await createMapping(agent, world.first.id, clientBadge(BADGE))
+    expect(mapped.status, mapped.text).toBe(201)
+
+    const { rows: mappedRows } = await ownerPool().query<{
+      status: string
+      resolved_person_id: string | null
+      resolved_by: string | null
+      resolved_at: Date | null
+    }>(
+      `SELECT status, resolved_person_id, resolved_by, resolved_at
+         FROM unresolved_badge_sighting WHERE id = $1`,
+      [sighting.id],
+    )
+    expect(mappedRows[0]).toMatchObject({
+      status: 'mapped',
+      resolved_person_id: world.first.id,
+      resolved_by: userAccountId,
+    })
+    expect(mappedRows[0]?.resolved_at).not.toBeNull()
+
+    const { rows: sightingAudits } = await ownerPool().query<{ identifier_id: string; person_id: string }>(
+      `SELECT after ->> 'identifier_id' AS identifier_id, after ->> 'resolved_person_id' AS person_id
+         FROM audit_event
+        WHERE entity_type = 'unresolved_badge_sighting'
+          AND entity_id = $1 AND action = 'update' AND after ->> 'status' = 'mapped'`,
+      [sighting.id],
+    )
+    expect(sightingAudits).toEqual([{ identifier_id: mapped.body.id, person_id: world.first.id }])
+
+    expect((await ticketsForBadge()).map((row) => row.status)).toEqual(['open'])
+    expect(await quarantinedPunchCount(batchId)).toBe(2)
+
+    await rerun(agent, batchId)
+    expect(await quarantinedPunchCount(batchId)).toBe(0)
+    const rerunPunches = await ownerPool().query<{
+      person_id: string | null
+      resolution_status: string
+      resolution_reason: string | null
+    }>(
+      `SELECT person_id, resolution_status, resolution_reason
+         FROM punch_event
+        WHERE import_batch_id = $1
+        ORDER BY punched_at`,
+      [batchId],
+    )
+    expect(rerunPunches.rows).toEqual([
+      { person_id: world.first.id, resolution_status: 'resolved', resolution_reason: 'matched_identifier' },
+      { person_id: world.first.id, resolution_status: 'resolved', resolution_reason: 'matched_identifier' },
+    ])
+    expect((await ticketsForBadge()).map((row) => row.status)).toEqual(['resolved'])
+    expect((await ticketsForBadge())[0]).toMatchObject({
+      resolution_kind: 'mapped_identifier',
+      resolution_ref: { person_identifier_id: mapped.body.id },
+    })
+    expect((await sightingsForBadge())[0]?.status).toBe('mapped')
+    expect(ticket.id).toBeTruthy()
+  })
+
+  it('leaves a sighting open when a manual mapping starts too late or names another device', async () => {
+    const world = await seedWorld()
+    const otherOrg = await seedOrgFixture({ n: 2 })
+    const otherSiteDevice = await ensureDeviceFixture(OTHER_SITE_DEVICE_SERIAL, { siteId: otherOrg.siteId })
+    const { agent } = await app.asStaff()
+    await upload(agent, world.device.id)
+
+    const late = await createMapping(agent, world.first.id, clientBadge(BADGE, DAY_2))
+    expect(late.status, late.text).toBe(201)
+    expect((await sightingsForBadge())[0]?.status).toBe('open')
+
+    const otherDeviceMapping = await createMapping(
+      agent,
+      world.second.id,
+      clientBadge(BADGE, DAY_1, null, otherSiteDevice.serial),
+    )
+    expect(otherDeviceMapping.status, otherDeviceMapping.text).toBe(201)
+    expect((await sightingsForBadge())[0]?.status).toBe('open')
+  })
+
+  it('closes all open site-scoped sightings on that site, but not another site', async () => {
+    const world = await seedWorld()
+    const otherOrg = await seedOrgFixture({ n: 2 })
+    const sameSiteDevice = await ensureDeviceFixture(OTHER_DEVICE_SERIAL, { siteId: world.org.siteId })
+    const otherSiteDevice = await ensureDeviceFixture(OTHER_SITE_DEVICE_SERIAL, { siteId: otherOrg.siteId })
+    const { agent } = await app.asStaff()
+
+    await upload(agent, world.device.id)
+    await upload(agent, sameSiteDevice.id, sameSiteDevice.serial)
+    await upload(agent, otherSiteDevice.id, otherSiteDevice.serial)
+
+    const mapped = await createMapping(agent, world.first.id, siteBioTime(BADGE, world.org.siteId))
+    expect(mapped.status, mapped.text).toBe(201)
+
+    const { rows } = await ownerPool().query<{ device_serial: string; site_id: string; status: string }>(
+      `SELECT s.device_serial, d.site_id, s.status
+         FROM unresolved_badge_sighting s
+         JOIN device d ON d.serial = s.device_serial
+        WHERE s.raw_badge = $1
+        ORDER BY s.device_serial`,
+      [BADGE],
+    )
+    expect(rows).toEqual([
+      { device_serial: DEVICE_SERIAL, site_id: world.org.siteId, status: 'mapped' },
+      { device_serial: OTHER_DEVICE_SERIAL, site_id: world.org.siteId, status: 'mapped' },
+      { device_serial: OTHER_SITE_DEVICE_SERIAL, site_id: otherOrg.siteId, status: 'open' },
+    ])
   })
 
   it('refuses duplicates, overlapping owners, and overlapping device/site scopes, but allows succession', async () => {
@@ -265,7 +441,7 @@ describe('E-4 pre-import badge mapping (Part B)', () => {
 
     // A site-scoped BioTime row is legal by itself. It becomes a conflict only when
     // E-4 tries to add the device-scoped client badge that the same punch would match.
-    const siteMapping = await createMapping(agent, world.second.id, siteBioTime(BADGE, world.org.siteId))
+    const siteMapping = await createMapping(agent, world.second.id, siteBioTime(BADGE, world.org.siteId, DAY_2))
     expect(siteMapping.status).toBe(201)
 
     const mapped = await agent

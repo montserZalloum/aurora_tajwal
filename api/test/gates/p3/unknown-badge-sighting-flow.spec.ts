@@ -191,6 +191,16 @@ describe('unknown badge → E-4 sighting → map → rerun → ticket closed (PD
     expect(identifiers[0]).toMatchObject({ scope_device_serial: DEVICE_SERIAL, scope_site_id: null, valid_from: DAY_1 })
     const identifierId = identifiers[0]?.id
 
+    const { rows: sightingAudits } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n
+         FROM audit_event
+        WHERE entity_type = 'unresolved_badge_sighting' AND entity_id = $1
+          AND action = 'update' AND after ->> 'status' = 'mapped'
+          AND after ->> 'identifier_id' = $2`,
+      [sighting.id, identifierId],
+    )
+    expect(Number(sightingAudits[0]?.n), 'the map action audits its own sighting exactly once').toBe(1)
+
     // The mapping alone moves no punch, so the ticket (a month-close blocker) stays open.
     expect((await tickets()).map((t) => t.status), 'punches still quarantined until the rerun').toEqual(['open'])
 
