@@ -1,19 +1,13 @@
-import { owedBy } from './not-implemented.js'
 import type { LinePricer, RateResolver } from './index.js'
+import { createLinePricerImpl } from './pricing/line-pricer.js'
+import { createRateResolverImpl } from './pricing/rate-resolver.js'
 
-/**
- * P7-T05 — the sale-rate precedence chain (spec §2.2) and the classification-to-line
- * mapper (spec §2.3).
- *
- * Until the lane lands, both factories THROW and name the task that owes them — a factory
- * that returned a plausible empty object would let a caller answer for a service nobody
- * has written (`not-implemented.ts`).
- */
+/** P7-T05 — the §2.2 rate chain and §2.3 classification-to-line mapper. */
 
 export function createRateResolver(): RateResolver {
-  return owedBy('RateResolver', 'P7-T05')
+  return createRateResolverImpl()
 }
 
 export function createLinePricer(): LinePricer {
-  return owedBy('LinePricer', 'P7-T05')
+  return createLinePricerImpl(createRateResolverImpl())
 }

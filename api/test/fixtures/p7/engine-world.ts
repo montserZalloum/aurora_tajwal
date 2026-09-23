@@ -290,7 +290,12 @@ export async function seedEngineSubject(options: {
 } = {}): Promise<EngineSubject> {
   const n = options.n ?? 1
   const org = await seedOrgFixture({ n })
-  const lookups = await seedLookupsFixture({ n, commercialContractId: org.commercialContractId })
+  const lookups = await seedLookupsFixture({
+    n,
+    commercialContractId: org.commercialContractId,
+    // A draft list never prices (the wave-1 ruling on «in force»): the priced world's list is active.
+    priceListStatus: 'active',
+  })
   const person = await seedPersonFixture({ n, nameAr: options.nameAr })
   const contract = await seedContractFixture({
     n,

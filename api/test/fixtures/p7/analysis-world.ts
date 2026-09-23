@@ -248,7 +248,11 @@ export async function seedAnalysisWorld(
 ): Promise<AnalysisWorld> {
   await seedPayrollRuleLayer()
   const org = await seedOrgFixture({ n: options.n, clientCode: options.clientCode })
-  const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+  const lookups = await seedLookupsFixture({
+    commercialContractId: org.commercialContractId,
+    // A draft list never prices (the wave-1 ruling on «in force»): the priced world's list is active.
+    priceListStatus: 'active',
+  })
 
   // The A-4 matrix cells the statement's rates must match (K1's 2.50 helper / 3.125 technician,
   // K3's department rates). `price_list_item_live` keys on (list, title, grade, hour_class), so
