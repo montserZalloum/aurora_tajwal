@@ -16,7 +16,13 @@ import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import { createAuditWriter } from '../audit/index.js'
 import { onlyRow } from './support.js'
-import type { PriceListItemsDiff, PriceListListQuery, PriceListService, PriceListWriteMode } from './index.js'
+import type {
+  PriceListAcceptanceInput,
+  PriceListItemsDiff,
+  PriceListListQuery,
+  PriceListService,
+  PriceListWriteMode,
+} from './index.js'
 
 /**
  * `PriceListService` (`kernel/org/index.ts`) — price lists and their items
@@ -86,6 +92,95 @@ function assertDraft(row: { id: string; status: string }): void {
       messageAr: 'قائمة الأسعار هذه لم تعد مسودة، ولا يمكن تعديلها — استنسخها لتغيير سعر',
       messageEn: `price list ${row.id} is ${row.status} and immutable; clone it to change a rate`,
       details: { price_list_id: row.id, status: row.status },
+    })
+  }
+}
+
+function priceListNotFound(id: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 404,
+    messageAr: 'قائمة الأسعار غير موجودة',
+    messageEn: `price list ${id} does not exist`,
+    details: { price_list_id: id },
+  })
+}
+
+function commercialContractNotFound(id: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 404,
+    messageAr: 'العقد التجاري غير موجود',
+    messageEn: `commercial contract ${id} does not exist`,
+    details: { commercial_contract_id: id },
+  })
+}
+
+/**
+ * Close the predecessor of an activating clone. Both A-4 activation and quotation
+ * acceptance use this helper so a version can never become active while leaving its
+ * predecessor open (R-24, and `kernel/org/index.ts`'s A-4 contract).
+ */
+async function supersedePriceListSource(
+  tx: Tx,
+  sourceId: string,
+  legalEntityId: string,
+  newValidFrom: string,
+): Promise<void> {
+  const { rows } = await tx.query<PriceListRow>(
+    `SELECT ${PRICE_LIST_COLUMNS}
+       FROM price_list
+      WHERE id = $1 AND legal_entity_id = $2
+      FOR UPDATE`,
+    [sourceId, legalEntityId],
+  )
+  const source = rows[0]
+  if (!source) throw priceListNotFound(sourceId)
+  if (source.status === 'draft') {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.DatedRowStarted,
+      status: 409,
+      messageAr: 'لا يمكن تفعيل نسخة قائمة أسعار مصدرها مسودة',
+      messageEn: `price list ${sourceId} is a draft and cannot be superseded by an active version`,
+      details: { source_price_list_id: sourceId, status: source.status },
+    })
+  }
+  if (
+    source.valid_from >= newValidFrom ||
+    (source.valid_to !== null && newValidFrom >= source.valid_to)
+  ) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.DatedRowStarted,
+      status: 409,
+      messageAr: 'يجب أن تبدأ نسخة قائمة الأسعار الجديدة بعد النسخة المصدر وهي سارية',
+      messageEn:
+        `price list ${sourceId} must be in force and have valid_from strictly before ` +
+        `${newValidFrom}`,
+      details: {
+        source_price_list_id: sourceId,
+        source_valid_from: source.valid_from,
+        source_valid_to: source.valid_to,
+        new_valid_from: newValidFrom,
+      },
+    })
+  }
+
+  const updated = await tx.query(
+    `UPDATE price_list
+        SET valid_to = $2::date, status = 'superseded'
+      WHERE id = $1 AND legal_entity_id = $3 AND status <> 'draft'
+        AND valid_from < $2::date
+        AND (valid_to IS NULL OR $2::date < valid_to)
+      RETURNING id`,
+    [sourceId, newValidFrom, legalEntityId],
+  )
+  if (!updated.rows[0]) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.DatedRowStarted,
+      status: 409,
+      messageAr: 'لم تعد قائمة الأسعار المصدر متاحة للتبديل',
+      messageEn: `price list ${sourceId} changed before its active successor was committed`,
+      details: { source_price_list_id: sourceId, new_valid_from: newValidFrom },
     })
   }
 }
@@ -318,6 +413,14 @@ export class PgPriceListService implements PriceListService {
               details: { price_list_id: id },
             })
           }
+          if (input.status === 'active' && current.cloned_from_id !== null) {
+            await supersedePriceListSource(
+              tx,
+              current.cloned_from_id,
+              current.legal_entity_id,
+              input.valid_from,
+            )
+          }
           return row
         },
       )
@@ -360,6 +463,137 @@ export class PgPriceListService implements PriceListService {
             WHERE price_list_id = $1 AND archived_at IS NULL`,
         [id, newId],
       )
+
+      return created as unknown as PriceListRow
+    })
+  }
+
+  /**
+   * Quotation acceptance's A-4 seam (spec §2.11, PD-494, R-24). The source is read under
+   * the caller's legal entity, the new ACTIVE dated version is audited, all live source
+   * rows are copied (including person rows), and the quotation's rows are applied before
+   * the source is superseded in the same transaction. A null source creates the contract's
+   * first version. The ordinary matrix methods remain person-blind.
+   */
+  async cloneAndApply(
+    id: string | null,
+    input: PriceListAcceptanceInput,
+    ctx: WriteContext,
+  ): Promise<PriceListRow> {
+    const entityId = (ctx as WriteContext & { legalEntityId?: string }).legalEntityId ?? null
+    const newId = ulid()
+
+    return inTransaction(async (tx) => {
+      let source: PriceListRow | null = null
+      let legalEntityId: string
+      let commercialContractId: string
+      let code: string
+
+      if (id !== null) {
+        const { rows: sourceRows } = await tx.query<PriceListRow>(
+          `SELECT ${PRICE_LIST_COLUMNS}
+             FROM price_list
+            WHERE id = $1
+              AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())
+            FOR SHARE`,
+          [id, entityId],
+        )
+        source = sourceRows[0] ?? null
+        if (!source) throw priceListNotFound(id)
+        legalEntityId = source.legal_entity_id
+        commercialContractId = source.commercial_contract_id
+        code = source.code
+      } else {
+        if (!input.commercial_contract_id || !input.code) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 422,
+            messageAr: 'بيانات قائمة الأسعار الأولى غير مكتملة',
+            messageEn: 'a first price-list version needs a commercial contract and code',
+            details: { commercial_contract_id: input.commercial_contract_id ?? null },
+          })
+        }
+        const { rows: contractRows } = await tx.query<{ id: string; legal_entity_id: string }>(
+          `SELECT id, legal_entity_id
+             FROM commercial_contract
+            WHERE id = $1
+              AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())
+            FOR SHARE`,
+          [input.commercial_contract_id, entityId],
+        )
+        const contract = contractRows[0]
+        if (!contract) throw commercialContractNotFound(input.commercial_contract_id)
+        legalEntityId = contract.legal_entity_id
+        commercialContractId = contract.id
+        code = input.code
+      }
+
+      const writer = new PriceListWriter()
+      const created = await writer.write({ ...ctx, action: 'create', entityId: newId }, async () => {
+        const { rows } = await tx.query(
+          `INSERT INTO price_list
+             (id, legal_entity_id, commercial_contract_id, code, valid_from, valid_to,
+              status, cloned_from_id, created_by)
+           VALUES ($1, $2, $3, $4, $5::date, NULL, 'active', $6, $7)
+           RETURNING ${PRICE_LIST_COLUMNS}`,
+          [
+            newId,
+            legalEntityId,
+            commercialContractId,
+            code,
+            input.valid_from,
+            source?.id ?? null,
+            ctx.actorId,
+          ],
+        )
+        const row = rows[0]
+        if (!row) throw new Error('price list acceptance clone returned no row')
+        return row
+      })
+
+      if (source !== null) {
+        await tx.query(
+          `INSERT INTO price_list_item
+             (id, price_list_id, billing_title_id, grade_id, hour_class, person_id,
+              unit_rate, uom, unconfirmed)
+           SELECT md5($2 || ':' || billing_title_id || ':' || grade_id || ':' || hour_class
+                      || ':' || COALESCE(person_id, '')),
+                  $2, billing_title_id, grade_id, hour_class, person_id, unit_rate, uom,
+                  unconfirmed
+             FROM price_list_item
+            WHERE price_list_id = $1 AND archived_at IS NULL`,
+          [source.id, newId],
+        )
+      }
+
+      for (const item of input.items) {
+        await tx.query(
+          `INSERT INTO price_list_item
+           (id, price_list_id, billing_title_id, grade_id, hour_class, person_id,
+            unit_rate, uom, unconfirmed)
+           VALUES (
+             md5($1 || ':' || $2 || ':' || $3 || ':' || $4 || ':' || COALESCE($5, '')),
+             $1, $2, $3, $4, $5, $6::numeric, $7, false)
+           ON CONFLICT (price_list_id, billing_title_id, grade_id, hour_class, person_id)
+             WHERE archived_at IS NULL
+           DO UPDATE SET unit_rate = EXCLUDED.unit_rate,
+                         uom = EXCLUDED.uom,
+                         unconfirmed = false`,
+          [
+            newId,
+            item.billing_title_id,
+            item.grade_id,
+            item.hour_class,
+            item.person_id,
+            item.unit_rate,
+            item.uom,
+          ],
+        )
+      }
+
+      if (source !== null) {
+        await supersedePriceListSource(tx, source.id, legalEntityId, input.valid_from)
+      }
 
       return created as unknown as PriceListRow
     })
