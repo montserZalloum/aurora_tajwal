@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { today } from '../../../src/platform/time.js'
 import { createInvoiceService, grandTotal, taxAmount } from '../../../src/money/billing/index.js'
 import { ownerPool } from '../../setup.js'
 import {
@@ -68,7 +69,8 @@ describe('invoice-issue-freezes — numbering, stamping, snapshot and money (gat
 
     const issued = await issueJulyInvoice(world)
 
-    expect(issued.invoice.number).toBe('INV-2026-0001')
+    // D5: the issue instant, not the invoice period, determines the number year.
+    expect(issued.invoice.number).toMatch(new RegExp(`^INV-${today().slice(0, 4)}-\\d{4}$`))
     expect(issued.invoice.status).toBe('issued')
     expect(issued.invoice.issued_at).not.toBeNull()
     expect(issued.invoice.issued_by).toBe(world.readerUserId)

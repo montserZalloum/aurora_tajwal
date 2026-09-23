@@ -28,7 +28,10 @@ import { RequirePermission } from '../../../platform/http/permission.guard.js'
 import { requestScope } from '../../../platform/http/session.guard.js'
 import { zodBody } from '../../../platform/http/validation.pipe.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
+import { appPool } from '../../../platform/db/pool.js'
+import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { createInvoiceService } from '../invoices.factories.js'
+import { contractScopeColumns, invoiceScopeColumns } from './service.js'
 
 @Controller('invoices')
 export class InvoiceController {
@@ -38,7 +41,9 @@ export class InvoiceController {
     @Body(zodBody(invoicePreviewRequestSchema)) body: InvoicePreviewRequest,
     @Req() request: HttpRequest,
   ) {
-    return notFound(() => createInvoiceService().preview(body, requestScope(request)))
+    const scope = requestScope(request)
+    await assertContractInScope(body, scope)
+    return createInvoiceService().preview(body, scope)
   }
 
   @RequirePermission('billing.invoice.manage')
@@ -47,7 +52,8 @@ export class InvoiceController {
     @Body(zodBody(invoicePreviewRequestSchema)) body: InvoicePreviewRequest,
     @Req() request: HttpRequest,
   ) {
-    return notFound(() => createInvoiceService().createDraft(body, writeContextFor(request)))
+    await assertContractInScope(body, requestScope(request))
+    return createInvoiceService().createDraft(body, writeContextFor(request))
   }
 
   @RequirePermission('billing.invoice.manage')
@@ -66,7 +72,9 @@ export class InvoiceController {
     @Param('invoiceId') invoiceId: string,
     @Req() request: HttpRequest,
   ) {
-    return notFound(() => createInvoiceService().previewHtml(requestScope(request), invoiceId))
+    const scope = requestScope(request)
+    await assertInvoiceInScope(invoiceId, scope)
+    return createInvoiceService().previewHtml(scope, invoiceId)
   }
 
   @RequirePermission('billing.invoice.manage')
@@ -75,7 +83,9 @@ export class InvoiceController {
     @Param('invoiceId') invoiceId: string,
     @Req() request: HttpRequest,
   ) {
-    return notFound(() => createInvoiceService().get(requestScope(request), invoiceId))
+    const scope = requestScope(request)
+    await assertInvoiceInScope(invoiceId, scope)
+    return createInvoiceService().get(scope, invoiceId)
   }
 
   @RequirePermission('billing.invoice.manage')
@@ -84,7 +94,8 @@ export class InvoiceController {
     @Param('invoiceId') invoiceId: string,
     @Req() request: HttpRequest,
   ) {
-    return notFound(() => createInvoiceService().regenerate(invoiceId, writeContextFor(request)))
+    await assertInvoiceInScope(invoiceId, requestScope(request))
+    return createInvoiceService().regenerate(invoiceId, writeContextFor(request))
   }
 
   @RequirePermission('billing.invoice.issue')
@@ -94,7 +105,8 @@ export class InvoiceController {
     @Body(zodBody(invoiceIssueRequestSchema)) body: InvoiceIssueRequest,
     @Req() request: HttpRequest,
   ) {
-    return notFound(() => createInvoiceService().issue(invoiceId, body, writeContextFor(request)))
+    await assertInvoiceInScope(invoiceId, requestScope(request))
+    return createInvoiceService().issue(invoiceId, body, writeContextFor(request))
   }
 
   @RequirePermission('billing.invoice.manage')
@@ -104,7 +116,8 @@ export class InvoiceController {
     @Body(zodBody(invoiceCancelRequestSchema)) body: InvoiceCancelRequest,
     @Req() request: HttpRequest,
   ) {
-    return notFound(() => createInvoiceService().cancel(invoiceId, body, writeContextFor(request)))
+    await assertInvoiceInScope(invoiceId, requestScope(request))
+    return createInvoiceService().cancel(invoiceId, body, writeContextFor(request))
   }
 
   @RequirePermission('billing.invoice.supersede')
@@ -114,7 +127,8 @@ export class InvoiceController {
     @Body(zodBody(invoiceSupersedeRequestSchema)) body: InvoiceSupersedeRequest,
     @Req() request: HttpRequest,
   ) {
-    return notFound(() => createInvoiceService().supersede(invoiceId, body, writeContextFor(request)))
+    await assertInvoiceInScope(invoiceId, requestScope(request))
+    return createInvoiceService().supersede(invoiceId, body, writeContextFor(request))
   }
 
   @RequirePermission('billing.invoice.supersede')
@@ -124,9 +138,8 @@ export class InvoiceController {
     @Body(zodBody(invoiceSupersedeDecisionRequestSchema)) body: InvoiceSupersedeDecisionRequest,
     @Req() request: HttpRequest,
   ) {
-    return notFound(() =>
-      createInvoiceService().approveSupersede(invoiceId, body, writeContextFor(request)),
-    )
+    await assertInvoiceInScope(invoiceId, requestScope(request))
+    return createInvoiceService().approveSupersede(invoiceId, body, writeContextFor(request))
   }
 
   @RequirePermission('billing.invoice.supersede')
@@ -136,21 +149,44 @@ export class InvoiceController {
     @Body(zodBody(invoiceSupersedeDecisionRequestSchema)) body: InvoiceSupersedeDecisionRequest,
     @Req() request: HttpRequest,
   ) {
-    return notFound(() =>
-      createInvoiceService().rejectSupersede(invoiceId, body, writeContextFor(request)),
-    )
+    await assertInvoiceInScope(invoiceId, requestScope(request))
+    return createInvoiceService().rejectSupersede(invoiceId, body, writeContextFor(request))
   }
 }
 
-async function notFound<T>(run: () => Promise<T>): Promise<T> {
-  try {
-    return await run()
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('does not exist')) {
-      throw new NotFoundException(error.message)
-    }
-    throw error
-  }
+async function assertInvoiceInScope(invoiceId: string, ctx: ScopeContext): Promise<void> {
+  const query = scoped(
+    {
+      text: 'SELECT i.id FROM invoice i WHERE i.id = $1',
+      values: [invoiceId],
+    },
+    ctx,
+    invoiceScopeColumns(ctx),
+  )
+  const { rows } = await appPool().query<{ id: string }>(query.text, query.values)
+  if (!rows[0]) throw new NotFoundException('invoice is not in the caller scope')
+}
+
+async function assertContractInScope(
+  input: InvoicePreviewRequest,
+  ctx: ScopeContext,
+): Promise<void> {
+  const query = scoped(
+    {
+      text:
+        'SELECT cc.id FROM commercial_contract cc ' +
+        'LEFT JOIN work_package wp ON wp.id = $2::text ' +
+        'WHERE cc.id = $1 ' +
+        'AND cc.valid_from < ($3::date + INTERVAL \'1 month\') ' +
+        'AND (cc.valid_to IS NULL OR cc.valid_to > $3::date) ' +
+        'AND ($2::text IS NULL OR wp.commercial_contract_id = cc.id)',
+      values: [input.commercial_contract_id, input.work_package_id ?? null, input.period + '-01'],
+    },
+    ctx,
+    contractScopeColumns(ctx, 'cc', 'wp.id'),
+  )
+  const { rows } = await appPool().query<{ id: string }>(query.text, query.values)
+  if (!rows[0]) throw new NotFoundException('commercial contract is not in the caller scope')
 }
 
 function writeContextFor(request: HttpRequest): WriteContext & {

@@ -11,6 +11,7 @@ import {
   SecondApproverRequired,
   Money,
   invoicePreviewResponseSchema,
+  invoicePreviewLineSchema,
   invoiceRowSchema,
   invoiceLineRowSchema,
   creditNoteRowSchema,
@@ -34,6 +35,7 @@ import { createChainService } from '../../../surfaces/workflow/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { inTransaction, type Tx, withTransaction } from '../../../platform/db/tx.js'
+import { today } from '../../../platform/time.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { grandTotal, taxAmount } from '../amounts.js'
 import type { InvoiceService } from '../index.js'
@@ -93,7 +95,10 @@ type SourceDbRow = {
   trace_id: string | null
   run_id: string | null
   description_ar: string | null
+  adjusted_invoice_status: RawInvoiceStatus | null
 }
+
+type RawInvoiceStatus = 'draft' | 'issued' | 'credited' | 'superseded' | 'cancelled'
 
 type AggregateLine = {
   billing_title_id: string | null
@@ -212,8 +217,6 @@ function legalEntityOf(ctx: WriteContext): string | undefined {
 function permissionOf(ctx: WriteContext, permission: string): boolean {
   const extended = writeContextOf(ctx)
   return extended.permissions?.includes(permission) === true
-    || ctx.actorRole === 'super_admin'
-    || ctx.actorRole === 'project_manager'
 }
 
 function pgCode(error: unknown): string | undefined {
@@ -251,11 +254,15 @@ function mapScopeConflict(error: unknown, invoiceId: string): never {
 function mapSupersedeConflict(error: unknown, invoiceId: string): never {
   if (
     pgCode(error) === 'P7001'
-    || (pgCode(error) === '23505' && pgConstraint(error) === 'credit_note_one_open_supersede')
+    || pgCode(error) === '23505'
   ) {
     throw new InvoiceImmutable({
       invoiceId,
-      reason: pgCode(error) === 'P7001' ? 'INV-19' : 'one open supersede request',
+      reason: pgCode(error) === 'P7001'
+        ? 'INV-19'
+        : pgConstraint(error) === 'credit_note_one_open_supersede'
+          ? 'one open supersede request'
+          : pgConstraint(error) ?? 'unique constraint',
     })
   }
   throw error
@@ -289,33 +296,36 @@ function negative(value: string): string {
   return new Dec(value).neg().toString()
 }
 
-function absolute(value: string): string {
-  return new Dec(value).abs().toString()
+function integerSeconds(value: DecimalValue | string): number {
+  const text = new Dec(value).toString()
+  if (!/^-?\d+$/.test(text)) throw new RangeError(`Expected integer seconds, received ${text}`)
+  return Number(BigInt(text))
 }
 
 function hasScope(ctx: IamScopeContext, kind: string): boolean {
   return ctx.scopes.some((scope) => scope.kind === kind)
 }
 
-function sourceScopeColumns(ctx: IamScopeContext): Partial<Record<ScopeKind, string>> {
-  const columns: Partial<Record<ScopeKind, string>> = { legal_entity: 'bl.legal_entity_id' }
-  if (hasScope(ctx, 'client')) columns.client = 'cc.client_id'
-  if (hasScope(ctx, 'site')) columns.site = 'ar.site_id'
-  if (hasScope(ctx, 'department')) columns.department = 'bl.department_id'
-  if (hasScope(ctx, 'work_package')) columns.work_package = 'bl.work_package_id'
+export function invoiceScopeColumns(
+  ctx: IamScopeContext,
+  alias = 'i',
+): Partial<Record<ScopeKind, string>> {
+  const columns: Partial<Record<ScopeKind, string>> = { legal_entity: `${alias}.legal_entity_id` }
+  if (hasScope(ctx, 'client')) columns.client = `${alias}.client_id`
+  if (hasScope(ctx, 'work_package')) columns.work_package = `${alias}.work_package_id`
   return columns
 }
 
-function invoiceScopeColumns(ctx: IamScopeContext): Partial<Record<ScopeKind, string>> {
-  const columns: Partial<Record<ScopeKind, string>> = { legal_entity: 'i.legal_entity_id' }
-  if (hasScope(ctx, 'client')) columns.client = 'i.client_id'
-  if (hasScope(ctx, 'work_package')) columns.work_package = 'i.work_package_id'
-  return columns
-}
-
-function contractScopeColumns(ctx: IamScopeContext): Partial<Record<ScopeKind, string>> {
-  const columns: Partial<Record<ScopeKind, string>> = { legal_entity: 'cc.legal_entity_id' }
-  if (hasScope(ctx, 'client')) columns.client = 'cc.client_id'
+export function contractScopeColumns(
+  ctx: IamScopeContext,
+  alias = 'cc',
+  workPackageColumn?: string,
+): Partial<Record<ScopeKind, string>> {
+  const columns: Partial<Record<ScopeKind, string>> = { legal_entity: `${alias}.legal_entity_id` }
+  if (hasScope(ctx, 'client')) columns.client = `${alias}.client_id`
+  if (hasScope(ctx, 'work_package') && workPackageColumn !== undefined) {
+    columns.work_package = workPackageColumn
+  }
   return columns
 }
 
@@ -326,9 +336,48 @@ function contractSelect(): string {
     'cc.valid_from::text AS valid_from, cc.valid_to::text AS valid_to',
     'FROM commercial_contract cc',
     'WHERE cc.id = $1',
-    'AND cc.valid_from <= $2::date',
-    'AND (cc.valid_to IS NULL OR $2::date < cc.valid_to)',
+    'AND cc.valid_from < ($2::date + INTERVAL \'1 month\')',
+    'AND (cc.valid_to IS NULL OR cc.valid_to > $2::date)',
   ].join(' ')
+}
+
+function resourceNotFound(resource: string, id: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 404,
+    messageAr: `${resource} ${id} غير موجود`,
+    messageEn: `${resource} ${id} does not exist`,
+    details: { resource, id, reason: 'not_found' },
+  })
+}
+
+function resourceNotInForce(resource: string, id: string, period: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: `${resource} ${id} ليس سارياً في فترة الفاتورة ${period}`,
+    messageEn: `${resource} ${id} is not in force for invoice period ${period}`,
+    details: { resource, id, period, reason: 'not_in_force' },
+  })
+}
+
+function nothingToInvoiceError(
+  contractId: string,
+  period: string,
+  invoiceId?: string,
+): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: 'لا توجد بنود لفوترتها لهذا النطاق والفترة',
+    messageEn: 'nothing to invoice for this scope and period',
+    details: {
+      commercial_contract_id: contractId,
+      period,
+      ...(invoiceId ? { invoice_id: invoiceId } : {}),
+      reason: 'nothing_to_invoice',
+    },
+  })
 }
 
 async function loadContractForRead(
@@ -346,7 +395,7 @@ async function loadContractForRead(
   )
   const { rows } = await runner.query<ContractDbRow>(query.text, query.values)
   const row = rows[0]
-  if (!row) throw new Error('commercial contract ' + input.commercial_contract_id + ' does not exist')
+  if (!row) throw resourceNotFound('commercial contract', input.commercial_contract_id)
   return row
 }
 
@@ -363,7 +412,7 @@ async function loadContractForWrite(
     values,
   )
   const row = rows[0]
-  if (!row) throw new Error('commercial contract ' + input.commercial_contract_id + ' does not exist')
+  if (!row) throw resourceNotFound('commercial contract', input.commercial_contract_id)
   return row
 }
 
@@ -378,12 +427,16 @@ async function assertWorkPackage(
   const values: unknown[] = [workPackageId, contract.id, period + '-01']
   const entityClause = legalEntityId === undefined ? '' : 'AND wp.legal_entity_id = $4'
   if (legalEntityId !== undefined) values.push(legalEntityId)
-  const { rows } = await runner.query<{ id: string }>(
-    'SELECT wp.id FROM work_package wp WHERE wp.id = $1 AND wp.commercial_contract_id = $2 ' +
-      'AND wp.valid_from <= $3::date AND (wp.valid_to IS NULL OR $3::date < wp.valid_to) ' + entityClause,
+  const { rows } = await runner.query<{ id: string; in_force: boolean }>(
+    'SELECT wp.id, ' +
+      '(wp.valid_from < ($3::date + INTERVAL \'1 month\') ' +
+      'AND (wp.valid_to IS NULL OR wp.valid_to > $3::date)) AS in_force ' +
+      'FROM work_package wp WHERE wp.id = $1 AND wp.commercial_contract_id = $2 ' + entityClause,
     values,
   )
-  if (!rows[0]) throw new Error('work package ' + workPackageId + ' does not exist')
+  const row = rows[0]
+  if (!row) throw resourceNotFound('work package', workPackageId)
+  if (!row.in_force) throw resourceNotInForce('work package', workPackageId, period)
 }
 
 function sourceSelect(): string {
@@ -397,11 +450,14 @@ function sourceSelect(): string {
     'bl.quantity_seconds, bl.quantity, bl.uom, bl.unit_rate, bl.rate_source,',
     'bl.price_list_item_id, bl.non_labor_usage_id, nlu.non_labor_item_id,',
     'bl.exact_amount, bl.amount, bl.billable, bl.hold_reason, bl.invoice_id, bl.status,',
-    'bl.trace_id, bl.run_id, COALESCE(nli.description_ar, jt.name_ar) AS description_ar',
+    'bl.trace_id, bl.run_id, COALESCE(nli.description_ar, jt.name_ar) AS description_ar,',
+    'adjusted_i.status AS adjusted_invoice_status',
     'FROM billing_line bl',
     'JOIN commercial_contract cc ON cc.id = bl.commercial_contract_id',
     'LEFT JOIN attendance_record ar ON ar.id = bl.attendance_record_id',
     'LEFT JOIN work_package wp ON wp.id = bl.work_package_id',
+    'LEFT JOIN billing_line adjusted_bl ON adjusted_bl.id = bl.adjusts_billing_line_id',
+    'LEFT JOIN invoice adjusted_i ON adjusted_i.id = adjusted_bl.invoice_id',
     'LEFT JOIN non_labor_usage nlu ON nlu.id = bl.non_labor_usage_id',
     'LEFT JOIN non_labor_item nli ON nli.id = nlu.non_labor_item_id',
     'LEFT JOIN job_title jt ON jt.id = bl.billing_title_id',
@@ -416,7 +472,6 @@ async function loadSourceRows(
     workPackageId?: string | null
     legalEntityId?: string
     invoiceId?: string | null
-    ctx?: IamScopeContext
     forUpdate?: boolean
   },
 ): Promise<SourceDbRow[]> {
@@ -437,11 +492,10 @@ async function loadSourceRows(
     values.push(args.legalEntityId)
     conditions.push('bl.legal_entity_id = $' + values.length)
   }
-  const base = {
+  const query = {
     text: sourceSelect() + ' WHERE ' + conditions.join(' AND '),
     values,
   }
-  const query = args.ctx ? scoped(base, args.ctx, sourceScopeColumns(args.ctx)) : base
   const text = args.forUpdate ? query.text + ' FOR UPDATE OF bl' : query.text
   const { rows } = await runner.query<SourceDbRow>(text, query.values)
   return rows
@@ -457,7 +511,16 @@ function eligible(row: SourceDbRow): boolean {
 
 function aggregationBucket(row: SourceDbRow): AggregateLine['bucket'] {
   if (row.source_kind === 'non_labor') return 'non_labor'
-  if (row.source_kind === 'adjustment') return 'adjustment'
+  if (row.source_kind === 'adjustment') {
+    // Supersede re-bills remain `adjustment` source rows for auditability, but the
+    // replacement document presents them in the original labour/non-labour bucket.
+    // Next-period corrections keep their adjustment subtotal because their parent
+    // invoice is still issued/credited rather than superseded.
+    if (row.adjusted_invoice_status === 'superseded') {
+      return row.non_labor_item_id === null ? 'labor' : 'non_labor'
+    }
+    return 'adjustment'
+  }
   return 'labor'
 }
 
@@ -484,7 +547,10 @@ function aggregateRows(rows: readonly SourceDbRow[], taxRate: string): Aggregati
       existing.line.source_line_count += 1
       existing.amount = existing.amount.add(new Dec(row.amount ?? '0'))
       if (row.uom === 'hour') {
-        existing.line.quantity_seconds = (existing.line.quantity_seconds ?? 0) + (row.quantity_seconds ?? 0)
+        existing.line.quantity_seconds = integerSeconds(
+          new Dec(String(existing.line.quantity_seconds ?? 0))
+            .add(new Dec(String(row.quantity_seconds ?? 0))),
+        )
       } else {
         existing.quantity = (existing.quantity ?? new Dec(0)).add(new Dec(row.quantity ?? '0'))
       }
@@ -492,11 +558,11 @@ function aggregateRows(rows: readonly SourceDbRow[], taxRate: string): Aggregati
     }
     const bucket = aggregationBucket(row)
     const line: AggregateLine = {
-      billing_title_id: row.source_kind === 'non_labor' ? null : row.billing_title_id,
-      grade_id: row.source_kind === 'non_labor' ? null : row.grade_id,
+      billing_title_id: bucket === 'non_labor' ? null : row.billing_title_id,
+      grade_id: bucket === 'non_labor' ? null : row.grade_id,
       hour_class: row.hour_class,
-      non_labor_item_id: row.source_kind === 'non_labor' ? row.non_labor_item_id : null,
-      description_ar: row.description_ar ?? (row.source_kind === 'non_labor' ? 'بند غير عمالي' : 'بند عمالة'),
+      non_labor_item_id: bucket === 'non_labor' ? row.non_labor_item_id : null,
+      description_ar: row.description_ar ?? (bucket === 'non_labor' ? 'بند غير عمالي' : 'بند عمالة'),
       quantity_seconds: row.uom === 'hour' ? (row.quantity_seconds ?? 0) : null,
       quantity: row.uom === 'hour' ? null : money4(row.quantity ?? '0'),
       uom: row.uom,
@@ -534,6 +600,7 @@ function aggregateRows(rows: readonly SourceDbRow[], taxRate: string): Aggregati
   const subtotalAdjustments = moneySum(lines.filter((line) => line.bucket === 'adjustment').map((line) => line.amount))
   const total = money4(new Dec(subtotalLabor).add(subtotalNonLabor).add(subtotalAdjustments))
   const tax = taxAmount(total, taxRate)
+  const lineRowCount = lines.reduce((count, line) => count + line.source_line_count, 0)
   return {
     lines,
     subtotalLabor,
@@ -542,7 +609,7 @@ function aggregateRows(rows: readonly SourceDbRow[], taxRate: string): Aggregati
     total,
     tax,
     grand_total: grandTotal(total, tax),
-    lineRowCount: lines.length,
+    lineRowCount,
   }
 }
 
@@ -563,17 +630,35 @@ function previewLine(line: AggregateLine): Record<string, unknown> {
   }
 }
 
-function aggregationSnapshot(aggregation: Aggregation): Record<string, unknown> {
+function aggregationSnapshot(
+  aggregation: Aggregation,
+  args: {
+    number: string
+    issuedAt: Date
+    taxRate: string
+    currency: string
+    templateId: string | null
+    templateLayout: InvoiceLayout
+  },
+): Record<string, unknown> {
   return {
+    number: args.number,
+    issued_at: args.issuedAt.toISOString(),
+    issue_date: today(args.issuedAt),
     lines: aggregation.lines.map(previewLine),
     subtotals: {
       labor: aggregation.subtotalLabor,
       non_labor: aggregation.subtotalNonLabor,
       adjustments: aggregation.subtotalAdjustments,
     },
+    total: aggregation.total,
+    tax_rate: args.taxRate,
     tax: aggregation.tax,
+    currency: args.currency,
     grand_total: aggregation.grand_total,
     line_row_count: aggregation.lineRowCount,
+    template_id: args.templateId,
+    template_layout: args.templateLayout,
   }
 }
 
@@ -626,7 +711,7 @@ async function loadInvoiceResponse(
     values,
   )
   const invoiceRow = invoiceResult.rows[0]
-  if (!invoiceRow) throw new Error('invoice ' + invoiceId + ' does not exist')
+  if (!invoiceRow) throw resourceNotFound('invoice', invoiceId)
   const { rows: lineRows } = await runner.query<RawInvoiceLineRow>(
     'SELECT il.* FROM invoice_line il WHERE il.invoice_id = $1 ' +
       (legalEntityId === undefined ? '' : 'AND il.legal_entity_id = $2 ') +
@@ -732,7 +817,7 @@ async function loadCreditNote(
     values,
   )
   const row = rows[0]
-  if (!row) throw new Error('credit note ' + creditNoteId + ' does not exist')
+  if (!row) throw resourceNotFound('credit note', creditNoteId)
   return row
 }
 
@@ -864,13 +949,126 @@ async function clientApprovalCheck(
   return { outstanding, approvedRefs }
 }
 
-function noLinesError(invoiceId: string): DomainError {
+function draftStaleError(invoiceId: string): DomainError {
   return new DomainError({
     code: DOMAIN_ERROR_CODES.ValidationFailed,
     status: 409,
-    messageAr: 'لا يمكن إصدار فاتورة بلا بنود قابلة للفوترة',
-    messageEn: 'an invoice with no billable lines cannot be issued',
-    details: { invoice_id: invoiceId, reason: 'no_lines' },
+    messageAr: 'تغيّرت البنود المصدرية — أعد توليد مسودة الفاتورة قبل الإصدار',
+    messageEn: 'draft is stale — regenerate it',
+    details: { invoice_id: invoiceId, reason: 'draft_stale' },
+  })
+}
+
+function comparableRate(value: string): string {
+  return new Dec(value).toString()
+}
+
+function aggregateLineCompareKey(line: AggregateLine): string {
+  return [
+    line.bucket,
+    line.billing_title_id ?? '',
+    line.grade_id ?? '',
+    line.hour_class,
+    line.non_labor_item_id ?? '',
+    comparableRate(line.unit_rate),
+    line.uom,
+    line.period_of_work,
+  ].join('|')
+}
+
+function invoiceLineCompareKey(
+  line: RawInvoiceLineRow | InvoiceResponse['lines'][number],
+  bucket: AggregateLine['bucket'],
+): string {
+  return [
+    bucket,
+    line.billing_title_id ?? '',
+    line.grade_id ?? '',
+    line.hour_class ?? '',
+    line.non_labor_item_id ?? '',
+    comparableRate(line.unit_rate),
+    line.uom,
+    line.period_of_work,
+  ].join('|')
+}
+
+function sameDecimal(left: string, right: string): boolean {
+  return new Dec(left).toString() === new Dec(right).toString()
+}
+
+function draftMatchesAggregation(
+  draft: InvoiceResponse,
+  aggregation: Aggregation,
+  contract: ContractDbRow,
+): boolean {
+  if (draft.invoice.tax_rate === null || !sameDecimal(draft.invoice.tax_rate, contract.tax_rate)) {
+    return false
+  }
+  if (draft.invoice.currency !== contract.currency) return false
+  if (draft.invoice.line_row_count !== aggregation.lineRowCount) return false
+  if (!sameDecimal(draft.invoice.subtotal_labor, aggregation.subtotalLabor)) return false
+  if (!sameDecimal(draft.invoice.subtotal_non_labor, aggregation.subtotalNonLabor)) return false
+  if (!sameDecimal(draft.invoice.subtotal_adjustments, aggregation.subtotalAdjustments)) return false
+  if (!sameDecimal(draft.invoice.total, aggregation.total)) return false
+  if (!sameDecimal(draft.invoice.tax, aggregation.tax)) return false
+  if (!sameDecimal(draft.invoice.grand_total, aggregation.grand_total)) return false
+  if (draft.lines.length !== aggregation.lines.length) return false
+
+  const remaining = [...aggregation.lines]
+  for (const actual of draft.lines) {
+    const actualIndex = remaining.findIndex((expected) => {
+      if (aggregateLineCompareKey(expected) !== invoiceLineCompareKey(actual, expected.bucket)) {
+        return false
+      }
+      return expected.quantity_seconds === actual.quantity_seconds
+        && (expected.quantity === null
+          ? actual.quantity === null
+          : actual.quantity !== null && sameDecimal(expected.quantity, actual.quantity))
+        && sameDecimal(expected.amount, actual.amount)
+        && expected.source_line_count === actual.source_line_count
+    })
+    if (actualIndex < 0) return false
+    remaining.splice(actualIndex, 1)
+  }
+  return remaining.length === 0
+}
+
+async function assertNoOpenCorrections(
+  tx: Tx,
+  invoiceId: string,
+  legalEntityId: string,
+): Promise<void> {
+  const { rows } = await tx.query<{ id: string; source: string; status: string }>(
+    `SELECT bc.id, 'billing_correction' AS source, bc.status
+       FROM billing_correction bc
+       JOIN billing_line bl ON bl.id = bc.original_billing_line_id
+      WHERE bl.invoice_id = $1
+        AND bc.legal_entity_id = $2
+        AND bc.status NOT IN ('applied', 'void')
+      UNION ALL
+     SELECT cn.id, 'credit_note' AS source, cn.status
+       FROM credit_note cn
+      WHERE cn.invoice_id = $1
+        AND cn.legal_entity_id = $2
+        AND cn.purpose = 'correction'
+        AND cn.status IN ('draft', 'pending_second_approval', 'approved')
+      LIMIT 1`,
+    [invoiceId, legalEntityId],
+  )
+  const row = rows[0]
+  if (!row) return
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: 'للفواتير تصحيح مفتوح — أغلق التصحيح قبل الاستبدال',
+    messageEn: 'the invoice has an open correction; close it before superseding',
+    details: {
+      invoice_id: invoiceId,
+      correction_id: row.id,
+      correction_source: row.source,
+      correction_status: row.status,
+      reason: 'open_correction',
+    },
   })
 }
 
@@ -915,18 +1113,180 @@ async function resolveTemplateId(
   const explicit = requestedTemplateId !== undefined
   const templateId = explicit ? requestedTemplateId : contractTemplateId
   if (templateId === null || templateId === undefined) return null
-  const { rows } = await runner.query<{ id: string }>(
-    `SELECT t.id FROM invoice_template t
+  const { rows } = await runner.query<{
+    id: string
+    in_force: boolean
+    applies_to_contract: boolean
+  }>(
+    `SELECT t.id,
+        (t.valid_from < ($4::date + INTERVAL '1 month')
+         AND (t.valid_to IS NULL OR t.valid_to > $4::date)) AS in_force,
+        (t.commercial_contract_id IS NULL OR t.commercial_contract_id = $3) AS applies_to_contract
+       FROM invoice_template t
       WHERE t.id = $1
-        AND t.legal_entity_id = $2
-        AND (t.commercial_contract_id IS NULL OR t.commercial_contract_id = $3)
-        AND t.valid_from <= $4::date
-        AND (t.valid_to IS NULL OR $4::date < t.valid_to)`,
+        AND t.legal_entity_id = $2`,
     [templateId, legalEntityId, contractId, period + '-01'],
   )
-  if (rows[0]) return rows[0].id
-  if (explicit) throw new Error('invoice template ' + templateId + ' does not exist')
+  const row = rows[0]
+  if (!row) {
+    if (explicit) throw resourceNotFound('invoice template', templateId)
+    return null
+  }
+  if (row.in_force && row.applies_to_contract) return row.id
+  if (explicit) throw resourceNotInForce('invoice template', templateId, period)
   return null
+}
+
+type InvoiceLayout = ReturnType<typeof invoiceTemplateLayoutSchema.parse>
+
+function invoiceBasisUnavailable(contract: ContractDbRow): DomainError {
+  return new DomainError({
+    // The contracts package has no phase-7-specific basis code yet. Keep this a named,
+    // structured 409 in the closed error union until that package owns one.
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: `أساس الفاتورة ${contract.billing_invoice_basis} غير مدعوم — لا توجد مجاميع كشف موقّع مسجّلة`,
+    messageEn:
+      `billing invoice basis '${contract.billing_invoice_basis}' is unavailable: ` +
+      'no signed-sheet totals are recorded',
+    details: {
+      commercial_contract_id: contract.id,
+      billing_invoice_basis: contract.billing_invoice_basis,
+      reason: 'signed_sheet_totals_not_recorded',
+    },
+  })
+}
+
+function assertComputedBasis(contract: ContractDbRow): void {
+  if (contract.billing_invoice_basis !== 'computed') throw invoiceBasisUnavailable(contract)
+}
+
+function invoiceScopeConflict(
+  contractId: string,
+  period: string,
+  requestedWorkPackageId: string | null,
+  existingWorkPackageId: string | null,
+): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: 'لا يمكن إنشاء فاتورة شاملة مع فاتورة لحزمة عمل في الفترة نفسها أو العكس',
+    messageEn:
+      'a whole-contract invoice and a per-work-package invoice cannot both be live for the same period',
+    details: {
+      commercial_contract_id: contractId,
+      period,
+      requested_work_package_id: requestedWorkPackageId,
+      existing_work_package_id: existingWorkPackageId,
+      reason: 'invoice_scope_overlap',
+    },
+  })
+}
+
+async function assertDraftScopeAvailable(
+  tx: Tx,
+  args: {
+    contractId: string
+    period: string
+    workPackageId: string | null
+    legalEntityId: string
+  },
+): Promise<void> {
+  // Lock the contract so two opposite-scope drafts cannot pass this application-level
+  // cross-NULL check concurrently; the DDL's unique index only sees exact scopes.
+  await tx.query(
+    'SELECT id FROM commercial_contract WHERE id = $1 AND legal_entity_id = $2 FOR UPDATE',
+    [args.contractId, args.legalEntityId],
+  )
+  const { rows } = await tx.query<{ work_package_id: string | null }>(
+    `SELECT work_package_id FROM invoice
+       WHERE legal_entity_id = $1
+         AND commercial_contract_id = $2
+         AND period = $3
+         AND status IN ('draft', 'issued', 'credited')
+       FOR UPDATE`,
+    [args.legalEntityId, args.contractId, args.period],
+  )
+  const conflicting = rows.find((row) => (args.workPackageId === null) !== (row.work_package_id === null))
+  if (conflicting) {
+    throw invoiceScopeConflict(
+      args.contractId,
+      args.period,
+      args.workPackageId,
+      conflicting.work_package_id,
+    )
+  }
+}
+
+async function loadTemplateLayout(
+  runner: Queryable,
+  templateId: string | null,
+  legalEntityId: string,
+): Promise<InvoiceLayout> {
+  if (templateId === null) return invoiceTemplateLayoutSchema.parse({})
+  const { rows } = await runner.query<{ layout: unknown }>(
+    'SELECT t.layout FROM invoice_template t WHERE t.id = $1 AND t.legal_entity_id = $2',
+    [templateId, legalEntityId],
+  )
+  return invoiceTemplateLayoutSchema.parse(rows[0]?.layout ?? {})
+}
+
+function presentationGroupKey(line: AggregateLine, grouping: InvoiceLayout['grouping']): string {
+  const subject = [
+    line.bucket,
+    line.non_labor_item_id ?? '',
+    line.billing_title_id ?? '',
+    line.grade_id ?? '',
+  ].join('|')
+  return grouping === 'by_title' ? subject : subject + '|' + line.hour_class
+}
+
+function applyPresentationGrouping(aggregation: Aggregation, layout: InvoiceLayout): Aggregation {
+  const lines = [...aggregation.lines].toSorted((left, right) => {
+    const leftKey = [
+      presentationGroupKey(left, layout.grouping),
+      left.unit_rate,
+      left.period_of_work,
+      left.uom,
+    ].join('|')
+    const rightKey = [
+      presentationGroupKey(right, layout.grouping),
+      right.unit_rate,
+      right.period_of_work,
+      right.uom,
+    ].join('|')
+    return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0
+  })
+  return { ...aggregation, lines }
+}
+
+async function aggregateDraftScope(
+  tx: Tx,
+  input: InvoicePreviewRequest,
+  contract: ContractDbRow,
+): Promise<{ sourceRows: SourceDbRow[]; templateId: string | null; aggregation: Aggregation }> {
+  await assertWorkPackage(tx, input.work_package_id, contract, input.period, contract.legal_entity_id)
+  const sourceRows = await loadSourceRows(tx, {
+    commercialContractId: input.commercial_contract_id,
+    period: input.period,
+    workPackageId: input.work_package_id,
+    legalEntityId: contract.legal_entity_id,
+    invoiceId: null,
+  })
+  const templateId = await resolveTemplateId(
+    tx,
+    input.template_id,
+    contract.invoice_template_id,
+    contract.id,
+    input.period,
+    contract.legal_entity_id,
+  )
+  const layout = await loadTemplateLayout(tx, templateId, contract.legal_entity_id)
+  return {
+    sourceRows,
+    templateId,
+    aggregation: applyPresentationGrouping(aggregateRows(sourceRows, contract.tax_rate), layout),
+  }
 }
 
 async function lockPendingSupersede(
@@ -954,10 +1314,6 @@ async function lockPendingSupersede(
   return row
 }
 
-function absoluteSeconds(value: number): number {
-  return Number(new Dec(String(value)).abs().toString())
-}
-
 async function insertAdjustmentBillingLine(
   tx: Tx,
   original: SourceDbRow,
@@ -977,7 +1333,7 @@ async function insertAdjustmentBillingLine(
     ? null
     : args.amountSign === 1
       ? original.quantity_seconds
-      : Number(new Dec(String(original.quantity_seconds)).neg().toString())
+      : integerSeconds(new Dec(String(original.quantity_seconds)).neg())
   await tx.query(
     'INSERT INTO billing_line ' +
       '(id, legal_entity_id, source_kind, attendance_record_id, billing_classification_id, person_id, ' +
@@ -1039,15 +1395,8 @@ async function buildPreview(
   ctx: IamScopeContext,
 ): Promise<{ contract: ContractDbRow; sourceRows: SourceDbRow[]; aggregation: Aggregation; blockers: PreviewBlockerKind[] }> {
   const contract = await loadContractForRead(tx, input, ctx)
-  await assertWorkPackage(tx, input.work_package_id, contract, input.period, ctx.principal.legalEntityId)
-  const sourceRows = await loadSourceRows(tx, {
-    commercialContractId: input.commercial_contract_id,
-    period: input.period,
-    workPackageId: input.work_package_id,
-    legalEntityId: ctx.principal.legalEntityId,
-    ctx,
-  })
-  const aggregation = aggregateRows(sourceRows, contract.tax_rate)
+  assertComputedBasis(contract)
+  const { sourceRows, aggregation } = await aggregateDraftScope(tx, input, contract)
   const blockers: PreviewBlockerKind[] = []
   const heldRows = sourceRows.filter((row) => row.status === 'held')
   if (heldRows.length > 0) {
@@ -1128,44 +1477,131 @@ function htmlEscape(value: string): string {
     .replaceAll('\'', '&#39;')
 }
 
+type InvoiceRenderLine = Pick<InvoicePreviewResponse['lines'][number],
+  | 'billing_title_id'
+  | 'grade_id'
+  | 'hour_class'
+  | 'non_labor_item_id'
+  | 'description_ar'
+  | 'quantity_seconds'
+  | 'quantity'
+  | 'uom'
+  | 'unit_rate'
+  | 'amount'
+  | 'period_of_work'
+  | 'source_line_count'
+>
+
+type InvoiceRenderDocument = {
+  id: string
+  number: string | null
+  total: string
+  tax: string
+  grand_total: string
+  lines: readonly InvoiceRenderLine[]
+}
+
+function displayHours(line: InvoiceRenderLine): string {
+  if (line.uom !== 'hour' || line.quantity_seconds === null) return line.quantity ?? ''
+  return new Dec(String(line.quantity_seconds)).div(new Dec('3600')).toString()
+}
+
+function renderGroupKey(line: InvoiceRenderLine, grouping: InvoiceLayout['grouping']): string {
+  const title = [line.non_labor_item_id ?? '', line.billing_title_id ?? '', line.grade_id ?? ''].join('|')
+  return grouping === 'by_title' ? title : title + '|' + (line.hour_class ?? '')
+}
+
 function renderInvoiceHtml(
-  response: InvoiceResponse,
-  layout: ReturnType<typeof invoiceTemplateLayoutSchema.parse>,
+  document: InvoiceRenderDocument,
+  layout: InvoiceLayout,
 ): string {
   const columns = layout.columns.length > 0
     ? layout.columns
     : ['description_ar', 'hour_class', 'quantity', 'unit_rate', 'amount']
   const sectionTitle = layout.sections.map((section) => section.title_ar).join(' · ')
   const header = sectionTitle === '' ? 'فاتورة' : sectionTitle
-  const rows = response.lines.map((line) => {
-    const cells = columns.map((column) => {
-      const value = column === 'description_ar'
-        ? line.description_ar
-        : column === 'quantity'
-          ? (line.quantity ?? (line.quantity_seconds === null ? '' : String(line.quantity_seconds)))
-          : column === 'unit_rate'
-            ? line.unit_rate
-            : column === 'amount'
-              ? line.amount
-              : column === 'hour_class'
-                ? (line.hour_class ?? '')
-                : ''
-      return '<td>' + htmlEscape(String(value)) + '</td>'
+  const grouped = new Map<string, InvoiceRenderLine[]>()
+  for (const line of document.lines) {
+    const key = renderGroupKey(line, layout.grouping)
+    const group = grouped.get(key)
+    if (group) group.push(line)
+    else grouped.set(key, [line])
+  }
+  const rows = [...grouped.entries()].map(([key, lines]) => {
+    const rendered = lines.map((line) => {
+      const cells = columns.map((column) => {
+        const value = column === 'description_ar'
+          ? line.description_ar
+          : column === 'quantity'
+            ? displayHours(line)
+            : column === 'unit_rate'
+              ? line.unit_rate
+              : column === 'amount'
+                ? line.amount
+                : column === 'hour_class'
+                  ? (line.hour_class ?? '')
+                  : ''
+        return '<td>' + htmlEscape(String(value)) + '</td>'
+      }).join('')
+      return '<tr>' + cells + '</tr>'
     }).join('')
-    return '<tr>' + cells + '</tr>'
+    return '<tbody data-group-key="' + htmlEscape(key) + '">' + rendered + '</tbody>'
   }).join('')
   const footer = layout.footer_text === null ? '' : '<footer>' + htmlEscape(layout.footer_text) + '</footer>'
   return '<!doctype html><html lang="' + htmlEscape(layout.language) + '"><head>' +
     '<meta charset="utf-8"><title>' + htmlEscape(header) + '</title>' +
     '</head><body><h1>' + htmlEscape(header) + '</h1>' +
-    '<p>' + htmlEscape(response.invoice.number ?? response.invoice.id) + '</p>' +
-    '<table><thead><tr>' +
+    '<p>' + htmlEscape(document.number ?? document.id) + '</p>' +
+    '<table data-grouping="' + htmlEscape(layout.grouping) + '"><thead><tr>' +
     columns.map((column) => '<th>' + htmlEscape(column) + '</th>').join('') +
-    '</tr></thead><tbody>' + rows + '</tbody></table>' +
-    '<p>الإجمالي: ' + htmlEscape(response.invoice.total) +
-    ' · الضريبة: ' + htmlEscape(response.invoice.tax) +
-    ' · الإجمالي النهائي: ' + htmlEscape(response.invoice.grand_total) + '</p>' +
+    '</tr></thead>' + rows + '</table>' +
+    '<p>الإجمالي: ' + htmlEscape(document.total) +
+    ' · الضريبة: ' + htmlEscape(document.tax) +
+    ' · الإجمالي النهائي: ' + htmlEscape(document.grand_total) + '</p>' +
     footer + '</body></html>'
+}
+
+function liveRenderDocument(response: InvoiceResponse): InvoiceRenderDocument {
+  return {
+    id: response.invoice.id,
+    number: response.invoice.number,
+    total: response.invoice.total,
+    tax: response.invoice.tax,
+    grand_total: response.invoice.grand_total,
+    lines: response.lines,
+  }
+}
+
+function snapshotRenderDocument(
+  response: InvoiceResponse,
+): { document: InvoiceRenderDocument; layout: InvoiceLayout } | null {
+  const snapshot = response.invoice.issued_snapshot
+  if (snapshot === null) return null
+  const rawLines = snapshot.lines
+  if (!Array.isArray(rawLines)) throw new Error('issued invoice snapshot has no lines')
+  const number = snapshot.number
+  const total = snapshot.total
+  const tax = snapshot.tax
+  const grandTotalValue = snapshot.grand_total
+  if (
+    typeof number !== 'string'
+    || typeof total !== 'string'
+    || typeof tax !== 'string'
+    || typeof grandTotalValue !== 'string'
+  ) {
+    throw new Error('issued invoice snapshot is missing its document figures')
+  }
+  return {
+    document: {
+      id: response.invoice.id,
+      number,
+      total,
+      tax,
+      grand_total: grandTotalValue,
+      lines: rawLines.map((line) => invoicePreviewLineSchema.parse(line)),
+    },
+    layout: invoiceTemplateLayoutSchema.parse(snapshot.template_layout ?? {}),
+  }
 }
 
 async function insertDraftInvoice(
@@ -1237,7 +1673,7 @@ async function lockInvoice(
     values,
   )
   const row = rows[0]
-  if (!row) throw new Error('invoice ' + invoiceId + ' does not exist')
+  if (!row) throw resourceNotFound('invoice', invoiceId)
   return row
 }
 
@@ -1279,23 +1715,17 @@ export class PgInvoiceService implements InvoiceService {
     return inTransaction(async (tx) => {
       try {
         const contract = await loadContractForWrite(tx, input, legalEntityOf(ctx))
-        await assertWorkPackage(tx, input.work_package_id, contract, input.period, legalEntityOf(ctx))
-        const sourceRows = await loadSourceRows(tx, {
-          commercialContractId: input.commercial_contract_id,
+        assertComputedBasis(contract)
+        await assertDraftScopeAvailable(tx, {
+          contractId: contract.id,
           period: input.period,
-          workPackageId: input.work_package_id,
-          legalEntityId: legalEntityOf(ctx),
-          invoiceId: null,
+          workPackageId: input.work_package_id ?? null,
+          legalEntityId: contract.legal_entity_id,
         })
-        const aggregation = aggregateRows(sourceRows, contract.tax_rate)
-        const templateId = await resolveTemplateId(
-          tx,
-          input.template_id,
-          contract.invoice_template_id,
-          contract.id,
-          input.period,
-          contract.legal_entity_id,
-        )
+        const { aggregation, templateId } = await aggregateDraftScope(tx, input, contract)
+        if (aggregation.lines.length === 0) {
+          throw nothingToInvoiceError(contract.id, input.period)
+        }
         const invoiceId = ulid()
         await insertDraftInvoice(tx, {
           id: invoiceId,
@@ -1323,15 +1753,8 @@ export class PgInvoiceService implements InvoiceService {
           throw new InvoiceImmutable({ invoiceId, status: invoice.status })
         }
         const contract = await loadContractForWrite(tx, invoiceInputFromRow(invoice), legalEntityOf(ctx))
-        await assertWorkPackage(tx, invoice.work_package_id, contract, invoice.period, legalEntityOf(ctx))
-        const sourceRows = await loadSourceRows(tx, {
-          commercialContractId: invoice.commercial_contract_id,
-          period: invoice.period,
-          workPackageId: invoice.work_package_id,
-          legalEntityId: contract.legal_entity_id,
-          invoiceId: null,
-        })
-        const aggregation = aggregateRows(sourceRows, contract.tax_rate)
+        assertComputedBasis(contract)
+        const { aggregation } = await aggregateDraftScope(tx, invoiceInputFromRow(invoice), contract)
         await replaceDraftInvoiceLines(tx, invoiceId, contract.legal_entity_id, aggregation)
         await updateInvoiceAmounts(tx, invoiceId, aggregation, contract.tax_rate, contract.currency)
         const response = await loadInvoiceResponse(tx, invoiceId, contract.legal_entity_id)
@@ -1351,6 +1774,7 @@ export class PgInvoiceService implements InvoiceService {
           throw new InvoiceImmutable({ invoiceId, status: invoice.status })
         }
         const contract = await loadContractForWrite(tx, invoiceInputFromRow(invoice), legalEntityOf(ctx))
+        assertComputedBasis(contract)
         const sourceRows = await loadSourceRows(tx, {
           commercialContractId: invoice.commercial_contract_id,
           period: invoice.period,
@@ -1385,30 +1809,60 @@ export class PgInvoiceService implements InvoiceService {
             invoiceId,
           })
         }
-        const aggregation = aggregateRows(sourceRows, contract.tax_rate)
-        if (aggregation.lines.length === 0) throw noLinesError(invoiceId)
+        const templateLayout = await loadTemplateLayout(tx, invoice.template_id, contract.legal_entity_id)
+        const aggregation = applyPresentationGrouping(
+          aggregateRows(sourceRows, contract.tax_rate),
+          templateLayout,
+        )
+        if (aggregation.lines.length === 0) {
+          throw nothingToInvoiceError(contract.id, invoice.period, invoiceId)
+        }
+        const draft = await loadInvoiceResponse(tx, invoiceId, contract.legal_entity_id)
+        if (!draftMatchesAggregation(draft, aggregation, contract)) {
+          throw draftStaleError(invoiceId)
+        }
         const eligibleRows = sourceRows.filter(eligible)
-        if (eligibleRows.length === 0) throw noLinesError(invoiceId)
-        const issueYear = invoice.period.slice(0, 4)
+        const issuedClock = await tx.query<{ issued_at: Date }>('SELECT now() AS issued_at')
+        const issuedAt = issuedClock.rows[0]?.issued_at
+        if (!issuedAt) throw new Error('issue clock did not return an issued_at instant')
+        const issueYear = today(issuedAt).slice(0, 4)
         const number = await nextDocumentNumber(tx, contract.legal_entity_id, 'invoice', issueYear, 'INV')
-        await replaceDraftInvoiceLines(tx, invoiceId, contract.legal_entity_id, aggregation)
-        await updateInvoiceAmounts(tx, invoiceId, aggregation, contract.tax_rate, contract.currency)
         await tx.query(
           "UPDATE billing_line SET invoice_id = $2, status = 'invoiced' " +
             'WHERE legal_entity_id = $1 AND id = ANY($3::text[])',
           [contract.legal_entity_id, invoiceId, eligibleRows.map((row) => row.id)],
         )
         const effectiveCtx = issueContext(ctx, input)
+        const issuedSnapshot = aggregationSnapshot(aggregation, {
+          number,
+          issuedAt,
+          taxRate: contract.tax_rate,
+          currency: contract.currency,
+          templateId: invoice.template_id,
+          templateLayout,
+        })
         await tx.query(
-          "UPDATE invoice SET status = 'issued', number = $2, issued_at = now(), issued_by = $3, " +
-            'issued_snapshot = $4::jsonb, client_approval_ref = $5 ' +
+          "UPDATE invoice SET status = 'issued', number = $2, issued_at = $6, issued_by = $3, " +
+            'subtotal_labor = $7, subtotal_non_labor = $8, subtotal_adjustments = $9, ' +
+            'total = $10, tax_rate = $11, tax = $12, currency = $13, grand_total = $14, ' +
+            'line_row_count = $15, issued_snapshot = $4::jsonb, client_approval_ref = $5 ' +
             'WHERE id = $1',
           [
             invoiceId,
             number,
             ctx.actorId,
-            JSON.stringify(aggregationSnapshot(aggregation)),
+            JSON.stringify(issuedSnapshot),
             approvals.approvedRefs[0] ?? null,
+            issuedAt,
+            aggregation.subtotalLabor,
+            aggregation.subtotalNonLabor,
+            aggregation.subtotalAdjustments,
+            aggregation.total,
+            contract.tax_rate,
+            aggregation.tax,
+            contract.currency,
+            aggregation.grand_total,
+            aggregation.lineRowCount,
           ],
         )
         const response = await loadInvoiceResponse(tx, invoiceId, contract.legal_entity_id)
@@ -1461,9 +1915,10 @@ export class PgInvoiceService implements InvoiceService {
     return inTransaction(async (tx) => {
       try {
         const invoice = await lockInvoice(tx, invoiceId, legalEntityOf(ctx))
-        if (invoice.status !== 'issued' && invoice.status !== 'credited') {
+        if (invoice.status !== 'issued') {
           throw new InvoiceImmutable({ invoiceId, status: invoice.status, reason: 'supersede requires an issued invoice' })
         }
+        await assertNoOpenCorrections(tx, invoiceId, invoice.legal_entity_id)
         const creditNoteId = ulid()
         await tx.query(
           'INSERT INTO credit_note ' +
@@ -1506,9 +1961,10 @@ export class PgInvoiceService implements InvoiceService {
     return inTransaction(async (tx) => {
       try {
         const invoice = await lockInvoice(tx, invoiceId, legalEntityOf(ctx))
-        if (invoice.status !== 'issued' && invoice.status !== 'credited') {
+        if (invoice.status !== 'issued') {
           throw new InvoiceImmutable({ invoiceId, status: invoice.status, reason: 'supersede requires an issued invoice' })
         }
+        await assertNoOpenCorrections(tx, invoiceId, invoice.legal_entity_id)
         const pending = await lockPendingSupersede(tx, invoiceId, invoice.legal_entity_id)
         if (pending.prepared_by === ctx.actorId) {
           throw new SecondApproverRequired({
@@ -1523,10 +1979,9 @@ export class PgInvoiceService implements InvoiceService {
             ' ORDER BY bl.id FOR UPDATE OF bl',
           [invoiceId, invoice.legal_entity_id],
         )
-        const creditTotal = moneySum(originalRows.map((row) => absolute(row.amount ?? '0')))
+        const creditTotal = moneySum(originalRows.map((row) => negative(row.amount ?? '0')))
         const creditTax = taxAmount(creditTotal, invoice.tax_rate)
         const creditGrandTotal = grandTotal(creditTotal, creditTax)
-        const positiveRows: SourceDbRow[] = []
         for (const original of originalRows) {
           const negativeLineId = ulid()
           await insertAdjustmentBillingLine(tx, original, {
@@ -1548,11 +2003,13 @@ export class PgInvoiceService implements InvoiceService {
               negativeLineId,
               original.billing_title_id,
               original.hour_class,
-              original.quantity_seconds === null ? null : absoluteSeconds(original.quantity_seconds),
-              original.quantity === null ? null : absolute(original.quantity),
+              original.quantity_seconds === null
+                ? null
+                : integerSeconds(new Dec(String(original.quantity_seconds)).neg()),
+              original.quantity === null ? null : negative(original.quantity),
               original.uom,
               original.unit_rate,
-              absolute(original.amount ?? '0'),
+              negative(original.amount ?? '0'),
               original.period_of_work,
             ],
           )
@@ -1564,56 +2021,42 @@ export class PgInvoiceService implements InvoiceService {
             creditNoteId: null,
             status: 'draft',
           })
-          positiveRows.push({
-            ...original,
-            id: positiveLineId,
-            source_kind: 'adjustment',
-            quantity_seconds: original.quantity_seconds,
-            quantity: original.quantity,
-            exact_amount: absolute(original.exact_amount ?? original.amount ?? '0'),
-            amount: absolute(original.amount ?? '0'),
-            billable: true,
-            hold_reason: null,
-            invoice_id: null,
-            status: 'draft',
-          })
         }
+        const approvalClock = await tx.query<{ approved_at: Date }>('SELECT now() AS approved_at')
+        const approvedAt = approvalClock.rows[0]?.approved_at
+        if (!approvedAt) throw new Error('approval clock did not return an approved_at instant')
         const creditNumber = await nextDocumentNumber(
           tx,
           invoice.legal_entity_id,
           'credit_note',
-          invoice.period.slice(0, 4),
+          today(approvedAt).slice(0, 4),
           'CN',
         )
         await tx.query(
-          "UPDATE credit_note SET status = 'issued', number = $2, approved_by = $3, approved_at = now(), " +
-            'issued_at = now(), issued_by = $3, total = $4, tax = $5, grand_total = $6 ' +
+          "UPDATE credit_note SET status = 'issued', number = $2, approved_by = $3, approved_at = $7, " +
+            'issued_at = $7, issued_by = $3, total = $4, tax = $5, grand_total = $6 ' +
             'WHERE id = $1',
-          [pending.id, creditNumber, ctx.actorId, creditTotal, creditTax, creditGrandTotal],
+          [pending.id, creditNumber, ctx.actorId, creditTotal, creditTax, creditGrandTotal, approvedAt],
         )
         const replacementId = ulid()
         await tx.query(
           "UPDATE invoice SET status = 'superseded', superseded_by_invoice_id = $2 WHERE id = $1",
           [invoiceId, replacementId],
         )
-        const replacementContract: ContractDbRow = {
-          id: invoice.commercial_contract_id,
-          legal_entity_id: invoice.legal_entity_id,
-          client_id: invoice.client_id,
-          invoice_template_id: invoice.template_id,
-          tax_rate: invoice.tax_rate,
-          currency: invoice.currency,
-          billing_invoice_basis: 'computed',
-          valid_from: invoice.period + '-01',
-          valid_to: null,
-        }
-        const replacementAggregation = aggregateRows(positiveRows, invoice.tax_rate)
+        const replacementContract = await loadContractForWrite(
+          tx,
+          invoiceInputFromRow(invoice),
+          invoice.legal_entity_id,
+        )
+        assertComputedBasis(replacementContract)
+        const { aggregation: replacementAggregation, templateId: replacementTemplateId } =
+          await aggregateDraftScope(tx, invoiceInputFromRow(invoice), replacementContract)
         await insertDraftInvoice(tx, {
           id: replacementId,
           contract: replacementContract,
           workPackageId: invoice.work_package_id,
           period: invoice.period,
-          templateId: invoice.template_id,
+          templateId: replacementTemplateId,
           aggregation: replacementAggregation,
           createdBy: ctx.actorId,
           supersedesInvoiceId: invoiceId,
@@ -1639,7 +2082,7 @@ export class PgInvoiceService implements InvoiceService {
           replacement_invoice: replacement.invoice,
         }
       } catch (error) {
-        mapInvoiceWriteError(error, invoiceId)
+        mapSupersedeConflict(error, invoiceId)
       }
     })
   }
@@ -1695,7 +2138,7 @@ export class PgInvoiceService implements InvoiceService {
         invoiceScopeColumns(ctx),
       )
       const { rows } = await tx.query<{ id: string }>(query.text, query.values)
-      if (!rows[0]) throw new Error('invoice ' + invoiceId + ' does not exist')
+      if (!rows[0]) throw resourceNotFound('invoice', invoiceId)
       return loadInvoiceResponse(tx, invoiceId, ctx.principal.legalEntityId)
     })
   }
@@ -1738,21 +2181,32 @@ export class PgInvoiceService implements InvoiceService {
 
   async previewHtml(ctx: IamScopeContext, invoiceId: string): Promise<string> {
     return withTransaction(async (tx) => {
-      const response = await this.get(ctx, invoiceId)
-      let layout = invoiceTemplateLayoutSchema.parse({})
-      if (response.invoice.template_id !== null) {
-        const templateQuery = scoped(
-          {
-            text: 'SELECT t.layout FROM invoice_template t WHERE t.id = $1',
-            values: [response.invoice.template_id],
-          },
-          ctx,
-          { legal_entity: 't.legal_entity_id' },
-        )
-        const { rows } = await tx.query<{ layout: unknown }>(templateQuery.text, templateQuery.values)
-        if (rows[0]) layout = invoiceTemplateLayoutSchema.parse(rows[0].layout)
+      const query = scoped(
+        {
+          text: 'SELECT i.id FROM invoice i WHERE i.id = $1',
+          values: [invoiceId],
+        },
+        ctx,
+        invoiceScopeColumns(ctx),
+      )
+      const { rows } = await tx.query<{ id: string }>(query.text, query.values)
+      if (!rows[0]) throw resourceNotFound('invoice', invoiceId)
+      const response = await loadInvoiceResponse(tx, invoiceId, ctx.principal.legalEntityId)
+      if (response.invoice.status === 'issued'
+        || response.invoice.status === 'credited'
+        || response.invoice.status === 'superseded') {
+        const snapshot = snapshotRenderDocument(response)
+        if (snapshot === null) {
+          throw new Error('issued invoice is missing its issued_snapshot')
+        }
+        return renderInvoiceHtml(snapshot.document, snapshot.layout)
       }
-      return renderInvoiceHtml(response, layout)
+      const layout = await loadTemplateLayout(
+        tx,
+        response.invoice.template_id,
+        ctx.principal.legalEntityId,
+      )
+      return renderInvoiceHtml(liveRenderDocument(response), layout)
     })
   }
 }
