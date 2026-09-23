@@ -14,7 +14,7 @@ export type ProfitabilityPayrollCost = {
   gross_cost: string
   employer_ss_cost: string
   overtime_amount: string
-  overtime_unit_rates: string[]
+  overtime_lines: Array<{ seconds: number | null; unit_rate: string | null }>
   overtime_seconds: number
   payslip_line_count: number
   payroll_run_ids: string[]
@@ -25,7 +25,7 @@ type PayrollCostDbRow = {
   gross_cost: string
   employer_ss_cost: string
   overtime_amount: string
-  overtime_unit_rates: string[]
+  overtime_lines: Array<{ seconds: number | null; unit_rate: string | null }>
   overtime_seconds: string
   payslip_line_count: string
   payroll_run_ids: string[]
@@ -50,17 +50,23 @@ export async function readProfitabilityPayrollCosts(
 
   const { rows } = await queryable(tx).query<PayrollCostDbRow>(
     `WITH current_runs AS (
-           SELECT DISTINCT ON (r.accounting_period_id)
-                  r.id, r.accounting_period_id
+           SELECT DISTINCT ON (ps.employment_contract_id)
+                  ps.employment_contract_id, r.id AS payroll_run_id
              FROM payroll_run r
              JOIN accounting_period ap
                ON ap.id = r.accounting_period_id
               AND ap.legal_entity_id = r.legal_entity_id
+             JOIN payslip ps
+               ON ps.payroll_run_id = r.id
+              AND ps.legal_entity_id = r.legal_entity_id
             WHERE r.legal_entity_id = $1
               AND ap.year_month = $3
               AND r.pay_cycle_id IS NULL
               AND r.status IN ('completed', 'frozen')
-            ORDER BY r.accounting_period_id,
+              AND ps.employment_contract_id = ANY($2::text[])
+              AND ps.period_ref = $3
+              AND ps.status <> 'halted'
+            ORDER BY ps.employment_contract_id,
                      CASE r.version_kind
                        WHEN 'payment' THEN 3
                        WHEN 'post_audit' THEN 2
@@ -77,13 +83,22 @@ export async function readProfitabilityPayrollCosts(
                     AS employer_ss_cost,
                   COALESCE(SUM(pl.amount) FILTER (WHERE pl.line_type = 'overtime'), 0)::text
                     AS overtime_amount,
-                  MAX(pl.unit_rate::text) FILTER (WHERE pl.line_type = 'overtime')
-                    AS overtime_unit_rate,
+                  COALESCE(
+                    jsonb_agg(
+                      jsonb_build_object('seconds', pl.quantity_seconds, 'unit_rate', pl.unit_rate::text)
+                      ORDER BY pl.id
+                    ) FILTER (
+                      WHERE pl.line_type = 'overtime' AND pl.quantity_seconds IS NOT NULL
+                    ),
+                    '[]'::jsonb
+                  ) AS overtime_lines,
                   COALESCE(SUM(pl.quantity_seconds) FILTER (WHERE pl.line_type = 'overtime'), 0)::text
                     AS overtime_seconds,
                   COUNT(pl.id)::text AS payslip_line_count
              FROM payslip ps
-             JOIN current_runs cr ON cr.id = ps.payroll_run_id
+             JOIN current_runs cr
+               ON cr.payroll_run_id = ps.payroll_run_id
+              AND cr.employment_contract_id = ps.employment_contract_id
              LEFT JOIN payslip_line pl
                ON pl.payslip_id = ps.id
               AND pl.legal_entity_id = ps.legal_entity_id
@@ -99,14 +114,16 @@ export async function readProfitabilityPayrollCosts(
               SUM(employer_ss_cost::numeric)::text AS employer_ss_cost,
               SUM(overtime_amount::numeric)::text AS overtime_amount,
               COALESCE(
-                array_agg(DISTINCT overtime_unit_rate)
-                  FILTER (WHERE overtime_unit_rate IS NOT NULL),
-                ARRAY[]::text[]
-              ) AS overtime_unit_rates,
+                jsonb_agg(line.value ORDER BY line.ordinality)
+                  FILTER (WHERE line.value IS NOT NULL),
+                '[]'::jsonb
+              ) AS overtime_lines,
               SUM(overtime_seconds::numeric)::text AS overtime_seconds,
               SUM(payslip_line_count::numeric)::text AS payslip_line_count,
               array_agg(DISTINCT payroll_run_id ORDER BY payroll_run_id) AS payroll_run_ids
          FROM payslip_totals
+         LEFT JOIN LATERAL jsonb_array_elements(payslip_totals.overtime_lines)
+           WITH ORDINALITY AS line(value, ordinality) ON true
         GROUP BY employment_contract_id
         ORDER BY employment_contract_id`,
     [input.legalEntityId, [...input.contractIds], input.period],
@@ -117,7 +134,10 @@ export async function readProfitabilityPayrollCosts(
     gross_cost: new Dec(row.gross_cost).toString(),
     employer_ss_cost: new Dec(row.employer_ss_cost).toString(),
     overtime_amount: new Dec(row.overtime_amount).toString(),
-    overtime_unit_rates: row.overtime_unit_rates.map((rate) => new Dec(rate).toString()),
+    overtime_lines: row.overtime_lines.map((line) => ({
+      seconds: line.seconds === null ? null : Number(line.seconds),
+      unit_rate: line.unit_rate === null ? null : new Dec(line.unit_rate).toString(),
+    })),
     overtime_seconds: Number(row.overtime_seconds),
     payslip_line_count: Number(row.payslip_line_count),
     payroll_run_ids: row.payroll_run_ids,
@@ -140,6 +160,7 @@ export type ProfitabilityPayrollRate = {
   payslip_id: string
   payroll_run_id: string
   hour_class: string
+  quantity_seconds: number | null
   unit_rate: string | null
   gross: string
   employer_ss_cost: string
@@ -150,6 +171,7 @@ type PayrollRateDbRow = {
   payslip_id: string
   payroll_run_id: string
   hour_class: string
+  quantity_seconds: number | null
   unit_rate: string | null
   gross: string
   employer_ss_cost: string
@@ -164,17 +186,23 @@ export async function readProfitabilityPayrollRates(
 
   const { rows } = await queryable(tx).query<PayrollRateDbRow>(
     `WITH current_runs AS (
-           SELECT DISTINCT ON (r.accounting_period_id)
-                  r.id, r.accounting_period_id
+           SELECT DISTINCT ON (ps.employment_contract_id)
+                  ps.employment_contract_id, r.id AS payroll_run_id
              FROM payroll_run r
              JOIN accounting_period ap
                ON ap.id = r.accounting_period_id
               AND ap.legal_entity_id = r.legal_entity_id
+             JOIN payslip ps
+               ON ps.payroll_run_id = r.id
+              AND ps.legal_entity_id = r.legal_entity_id
             WHERE r.legal_entity_id = $1
               AND ap.year_month = $3
               AND r.pay_cycle_id IS NULL
               AND r.status IN ('completed', 'frozen')
-            ORDER BY r.accounting_period_id,
+              AND ps.employment_contract_id = ANY($2::text[])
+              AND ps.period_ref = $3
+              AND ps.status <> 'halted'
+            ORDER BY ps.employment_contract_id,
                      CASE r.version_kind
                        WHEN 'payment' THEN 3
                        WHEN 'post_audit' THEN 2
@@ -194,11 +222,14 @@ export async function readProfitabilityPayrollRates(
               ps.id AS payslip_id,
               ps.payroll_run_id,
               pl.hour_class,
+              pl.quantity_seconds,
               pl.unit_rate::text AS unit_rate,
               ps.gross::text AS gross,
               COALESCE(es.employer_ss_cost, '0') AS employer_ss_cost
          FROM payslip ps
-         JOIN current_runs cr ON cr.id = ps.payroll_run_id
+         JOIN current_runs cr
+           ON cr.payroll_run_id = ps.payroll_run_id
+          AND cr.employment_contract_id = ps.employment_contract_id
          JOIN payslip_line pl
            ON pl.payslip_id = ps.id
           AND pl.legal_entity_id = ps.legal_entity_id
@@ -218,6 +249,7 @@ export async function readProfitabilityPayrollRates(
     payslip_id: row.payslip_id,
     payroll_run_id: row.payroll_run_id,
     hour_class: row.hour_class,
+    quantity_seconds: row.quantity_seconds === null ? null : Number(row.quantity_seconds),
     unit_rate: row.unit_rate === null ? null : new Dec(row.unit_rate).toString(),
     gross: new Dec(row.gross).toString(),
     employer_ss_cost: new Dec(row.employer_ss_cost).toString(),

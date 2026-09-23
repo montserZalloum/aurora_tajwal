@@ -92,6 +92,17 @@ async function seedRosterVarianceWorld() {
       { declaredShiftCode: '6*1', declaredHeadcount: 15, mappedPatternId: null },
     ],
   })
+  // Wave-2 fixture fix: the gate's Maint case is «8 h + OT» cover the client asked for — the
+  // 4 h a day are AUTHORISED overtime; the payroll month fixture leaves them unauthorised
+  // (held, R-2), which no roster variance may count. Authorise them on the phase-4 subject
+  // before billing classifies it.
+  await ownerPool().query(
+    `UPDATE day_classification
+        SET authorised_overtime_seconds = authorised_overtime_seconds + unauthorised_overtime_seconds,
+            unauthorised_overtime_seconds = 0
+      WHERE employment_contract_id = $1`,
+    [month.contract.id],
+  )
   await writeBillingClassifications(month.contract.id, PERIOD)
   return { month }
 }

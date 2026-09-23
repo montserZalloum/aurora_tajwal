@@ -21,6 +21,7 @@ function writeContextFor(request: HttpRequest) {
     realm: scope.principal.realm,
     requestId: request.requestId,
     legalEntityId: scope.principal.legalEntityId,
+    scopeContext: scope,
   } as const
 }
 

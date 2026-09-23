@@ -38,12 +38,16 @@ import { costAmount, lineAmount, ratioPct } from '../amounts.js'
 import { billingFaceSplit } from '../classification/billing-face.js'
 import type { BillingFaceSplitDay } from '../classification/billing-face.js'
 
-type BillingWriteContext = WriteContext & { legalEntityId?: string }
+type BillingWriteContext = WriteContext & {
+  legalEntityId?: string
+  scopeContext?: ScopeContext
+}
 type Queryable = Pick<pg.Pool | pg.PoolClient, 'query'>
 
 type PeriodWindow = {
   from: string
   to: string
+  toExclusive: string
   months: string[]
 }
 
@@ -59,6 +63,8 @@ type ScopeContract = {
   pay_rate: string
   pay_rate_kind: 'monthly' | 'daily' | 'hourly'
   cost_basis: CostBasis
+  special_period_billing_face: 'accept_adjustment' | 'bill_original'
+  ambiguous_contract: boolean
 }
 
 type Scope = {
@@ -99,7 +105,7 @@ type CostResult = {
   amount: DecimalValue
   rowCount: number
   payrollRunIds: string[]
-  overtimeByContract: Map<string, { unitRates: string[]; seconds: number }>
+  overtimeByContract: Map<string, Array<{ seconds: number | null; unit_rate: string | null }>>
 }
 
 type NonLaborResult = {
@@ -272,20 +278,34 @@ function lastDayOf(period: string): string {
 function periodWindow(fromValue: string, toValue: string): PeriodWindow {
   const from = periodOf(fromValue)
   const to = periodOf(toValue)
-  if (from > to) {
+  const fullDateRange =
+    /^\d{4}-\d{2}-\d{2}$/.test(fromValue) && /^\d{4}-\d{2}-\d{2}$/.test(toValue)
+  if (fullDateRange ? fromValue > toValue : from > to) {
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.ValidationFailed,
       status: 422,
       messageAr: 'بداية الفترة يجب ألا تتجاوز نهايتها',
       messageEn: 'profitability from must be before or equal to to',
-      details: { from, to, bound: '[from, to)' },
+      details: {
+        from: fromValue,
+        to: toValue,
+        bound: fullDateRange ? '[from, to)' : '[from, to] months',
+      },
     })
   }
+  // HTTP carries inclusive yyyy-MM periods. Internal callers may pass full dates, where
+  // the ordinary PD-39 half-open date convention applies; the first day of the end month
+  // therefore excludes that month, while a later end date includes its month snapshot.
+  const toExclusive = !fullDateRange
+    ? monthAfter(to)
+    : fromValue === toValue
+      ? from
+      : toValue.slice(8) === '01'
+        ? to
+        : monthAfter(to)
   const months: string[] = []
   let cursor = from
-  // The API range is half-open for distinct endpoints. Equal endpoints are the
-  // useful single-month form used by the coverage/pay-not-billed contracts.
-  while (cursor < to || (cursor === from && from === to)) {
+  while (cursor < toExclusive) {
     months.push(cursor)
     cursor = monthAfter(cursor)
   }
@@ -298,7 +318,7 @@ function periodWindow(fromValue: string, toValue: string): PeriodWindow {
       details: { from, to, months: months.length, maximum_months: 36 },
     })
   }
-  return { from, to, months }
+  return { from, to, toExclusive, months }
 }
 
 function isoInstant(value: Date | string): string {
@@ -379,6 +399,7 @@ async function loadScope(
                    cc.id = wp.commercial_contract_id
                    OR (
                      wp.id IS NULL
+                     AND cc.client_id = s.client_id
                      AND NOT EXISTS (
                        SELECT 1
                          FROM commercial_contract concurrent_cc
@@ -402,26 +423,45 @@ async function loadScope(
         return `LEFT JOIN work_package wp
                   ON wp.id = ec.work_package_id
                  AND wp.legal_entity_id = ec.legal_entity_id
-                JOIN commercial_contract cc
-                  ON cc.legal_entity_id = ec.legal_entity_id
-                 AND (
-                   cc.id = wp.commercial_contract_id
-                   OR (
-                     wp.id IS NULL
-                     AND cc.client_id = s.client_id
-                     AND NOT EXISTS (
-                       SELECT 1
-                         FROM commercial_contract concurrent_cc
-                        WHERE concurrent_cc.client_id = cc.client_id
-                          AND concurrent_cc.legal_entity_id = cc.legal_entity_id
-                          AND concurrent_cc.id <> cc.id
-                          AND concurrent_cc.valid_from < $4::date
-                          AND (concurrent_cc.valid_to IS NULL OR $3::date < concurrent_cc.valid_to)
+                JOIN LATERAL (
+                  SELECT candidate.*
+                    FROM commercial_contract candidate
+                   WHERE candidate.legal_entity_id = ec.legal_entity_id
+                     AND (
+                       candidate.id = wp.commercial_contract_id
+                       OR (
+                         wp.id IS NULL
+                         AND candidate.client_id = s.client_id
+                         AND candidate.valid_from < $4::date
+                         AND (candidate.valid_to IS NULL OR $3::date < candidate.valid_to)
+                       )
                      )
-                   )
-                 )`
+                   ORDER BY
+                     CASE
+                       WHEN wp.id IS NULL AND candidate.valid_from <= $3::date THEN 0
+                       ELSE 1
+                     END,
+                     candidate.valid_from DESC,
+                     candidate.id DESC
+                   LIMIT 1
+                ) cc ON true`
     }
   })()
+  const ambiguityExpression =
+    kind === 'client' || kind === 'site' || kind === 'department'
+      ? `(
+          wp.id IS NULL
+          AND EXISTS (
+            SELECT 1
+              FROM commercial_contract ambiguous_cc
+             WHERE ambiguous_cc.legal_entity_id = cc.legal_entity_id
+               AND ambiguous_cc.client_id = s.client_id
+               AND ambiguous_cc.id <> cc.id
+               AND ambiguous_cc.valid_from < $4::date
+               AND (ambiguous_cc.valid_to IS NULL OR $3::date < ambiguous_cc.valid_to)
+          )
+        )`
+      : 'false'
   const scopeWhere = (() => {
     switch (kind) {
       case 'client':
@@ -440,7 +480,8 @@ async function loadScope(
             cc.id AS commercial_contract_id,
             COALESCE(ec.billing_title_id, ec.job_title_id) AS billing_title_id,
             ec.grade_id, ec.pay_rate::text AS pay_rate, ec.pay_rate_kind,
-            cc.cost_basis
+            cc.cost_basis, cc.special_period_billing_face,
+            ${ambiguityExpression} AS ambiguous_contract
        FROM employment_contract ec
        JOIN site s
          ON s.id = ec.site_id
@@ -456,13 +497,30 @@ async function loadScope(
     [legalEntityId, ref, `${from}-01`, `${to}-01`],
   )
   const contracts = rows.map((row) => ({ ...row, cost_basis: row.cost_basis as CostBasis }))
+  let commercialContractIds = unique(contracts.map((row) => row.commercial_contract_id))
+  if (kind === 'commercial_contract') {
+    // A document can have revenue, non-labour usage and declarations even while no worker
+    // is in force for the period; keep the named commercial scope alive (R-29).
+    commercialContractIds = [ref]
+  } else if (kind === 'work_package') {
+    const { rows: packageRows } = await queryable(tx).query<{ commercial_contract_id: string | null }>(
+      `SELECT commercial_contract_id
+         FROM work_package
+        WHERE id = $1 AND legal_entity_id = $2`,
+      [ref, legalEntityId],
+    )
+    const packageContractId = packageRows[0]?.commercial_contract_id
+    commercialContractIds = packageContractId === undefined || packageContractId === null
+      ? []
+      : [packageContractId]
+  }
   return {
     kind,
     ref,
     legalEntityId,
     contracts,
     contractIds: contracts.map((row) => row.id),
-    commercialContractIds: unique(contracts.map((row) => row.commercial_contract_id)),
+    commercialContractIds,
     departmentIds: unique(
       contracts.flatMap((row) => (row.department_id === null ? [] : [row.department_id])),
     ),
@@ -485,6 +543,45 @@ function documentScopeCondition(
     case 'department':
       return `${alias}.commercial_contract_id = ANY(${placeholder}::text[])`
   }
+}
+
+/**
+ * Invoice fallbacks have document-level fields only. For site/department reads, keep the
+ * fallback inside the scope's dated worker population instead of treating every line of a
+ * contract invoice as belonging to the whole site (R-29). A billing_line-backed document
+ * uses the more precise line condition below and never reaches this branch.
+ */
+function fallbackDocumentScopeCondition(alias: string, scope: Scope): string {
+  const base = documentScopeCondition(alias, scope, '$3')
+  if (scope.kind !== 'site' && scope.kind !== 'department') return base
+  const scopePredicate =
+    scope.kind === 'site' ? 'ec_scope.site_id = $4' : 'ec_scope.department_id = $4'
+  return `${base}
+          AND EXISTS (
+            SELECT 1
+              FROM employment_contract ec_scope
+              JOIN site site_scope
+                ON site_scope.id = ec_scope.site_id
+               AND site_scope.legal_entity_id = ec_scope.legal_entity_id
+              JOIN commercial_contract cc_scope
+                ON cc_scope.id = ${alias}.commercial_contract_id
+               AND cc_scope.legal_entity_id = ec_scope.legal_entity_id
+              WHERE ec_scope.legal_entity_id = $1
+                AND ${scopePredicate}
+                AND ec_scope.effective_from < ($2::date + INTERVAL '1 month')
+                AND (ec_scope.effective_to IS NULL OR $2::date < ec_scope.effective_to)
+                AND cc_scope.valid_from < ($2::date + INTERVAL '1 month')
+                AND (cc_scope.valid_to IS NULL OR $2::date < cc_scope.valid_to)
+                AND (
+                  (${alias}.work_package_id IS NOT NULL
+                   AND ec_scope.work_package_id = ${alias}.work_package_id)
+                  OR (
+                    ${alias}.work_package_id IS NULL
+                    AND ec_scope.work_package_id IS NULL
+                    AND cc_scope.client_id = site_scope.client_id
+                  )
+                )
+          )`
 }
 
 function lineScopeCondition(alias: string, scope: Scope, placeholder = '$3'): string {
@@ -589,15 +686,43 @@ async function readAttendanceRows(
 
 async function readRosters(
   tx: Tx,
-  contractIds: readonly string[],
+  contracts: readonly ScopeContract[],
   from: string,
   to: string,
-): Promise<{ billing: Map<string, RosterDay> }> {
-  if (contractIds.length === 0) return { billing: new Map() }
-  const billingRows = await rosterDays(contractIds, from, to, 'billing', tx)
-  const key = (row: RosterDay): string => `${row.employment_contract_id}:${row.date}`
+): Promise<{ billing: Map<string, RosterDay>; specialPeriod: Map<string, RosterDay> }> {
+  if (contracts.length === 0) return { billing: new Map(), specialPeriod: new Map() }
+  const billOriginalIds = contracts
+    .filter((contract) => contract.special_period_billing_face === 'bill_original')
+    .map((contract) => contract.id)
+  // The billing projection is always the quantity source for coverage and the R-28
+  // evidence cross-check. On a bill_original contract phase 2 deliberately clears the
+  // billing projection's special-period marker, so the payroll projection supplies only
+  // the window marker; its roster seconds are never substituted for the billing face.
+  const billingRows = await rosterDays(
+    contracts.map((contract) => contract.id),
+    from,
+    to,
+    'billing',
+    tx,
+  )
+  const billing = new Map(billingRows.map((row) => [
+    `${row.employment_contract_id}:${row.date}`,
+    row,
+  ]))
+  const specialPeriod = new Map(
+    billingRows
+      .filter((row) => row.special_period !== null)
+      .map((row) => [`${row.employment_contract_id}:${row.date}`, row]),
+  )
+  if (billOriginalIds.length > 0) {
+    const payrollRows = await rosterDays(billOriginalIds, from, to, 'payroll', tx)
+    for (const row of payrollRows) {
+      if (row.special_period !== null) specialPeriod.set(`${row.employment_contract_id}:${row.date}`, row)
+    }
+  }
   return {
-    billing: new Map(billingRows.map((row) => [key(row), row])),
+    billing,
+    specialPeriod,
   }
 }
 
@@ -654,7 +779,11 @@ async function readDeclarations(
   scope: Scope,
   period: string,
 ): Promise<CoverageDeclaration[]> {
-  if (scope.commercialContractIds.length === 0) return []
+  if (
+    scope.commercialContractIds.length === 0 &&
+    scope.kind !== 'commercial_contract' &&
+    scope.kind !== 'work_package'
+  ) return []
   const { rows } = await tx.query<DeclarativeDbRow>(
     `SELECT crd.id, crd.department_id, crd.declared_headcount,
             crd.mapped_pattern_id,
@@ -690,34 +819,53 @@ async function readCoverageDeliveredRows(
   scope: Scope,
   period: string,
 ): Promise<CoverageDeliveredRow[]> {
-  if (scope.commercialContractIds.length === 0) return []
+  if (
+    scope.commercialContractIds.length === 0 &&
+    scope.kind !== 'commercial_contract' &&
+    scope.kind !== 'work_package'
+  ) return []
+  const contractCandidate =
+    scope.kind === 'commercial_contract'
+      ? 'cc_candidate.id = $3'
+      : 'cc_candidate.id = ANY($3::text[])'
+  const concurrentGuard = scope.kind === 'commercial_contract'
+    ? `AND NOT EXISTS (
+                       SELECT 1
+                         FROM commercial_contract concurrent_cc
+                        WHERE concurrent_cc.client_id = cc_candidate.client_id
+                          AND concurrent_cc.legal_entity_id = cc_candidate.legal_entity_id
+                          AND concurrent_cc.id <> cc_candidate.id
+                          AND concurrent_cc.valid_from < $2::date + INTERVAL '1 month'
+                          AND (concurrent_cc.valid_to IS NULL OR $2::date < concurrent_cc.valid_to)
+                     )`
+    : ''
+  const unassignedContract = `wp.id IS NULL
+                AND EXISTS (
+                  SELECT 1
+                    FROM commercial_contract cc_candidate
+                   WHERE cc_candidate.legal_entity_id = s.legal_entity_id
+                     AND ${contractCandidate}
+                     AND cc_candidate.client_id = s.client_id
+                     AND cc_candidate.valid_from < $2::date + INTERVAL '1 month'
+                     AND (cc_candidate.valid_to IS NULL OR $2::date < cc_candidate.valid_to)
+                     ${concurrentGuard}
+                )`
   const condition = (() => {
     switch (scope.kind) {
       case 'commercial_contract':
-        return `(wp.commercial_contract_id = $3 OR (
-                  wp.id IS NULL
-                  AND NOT EXISTS (
-                    SELECT 1
-                      FROM commercial_contract concurrent_cc
-                     WHERE concurrent_cc.client_id = s.client_id
-                       AND concurrent_cc.legal_entity_id = s.legal_entity_id
-                       AND concurrent_cc.id <> $3
-                       AND concurrent_cc.valid_from < $2::date + INTERVAL '1 month'
-                       AND (concurrent_cc.valid_to IS NULL OR $2::date < concurrent_cc.valid_to)
-                  )
-                ))`
+        return `(wp.commercial_contract_id = $3 OR ${unassignedContract})`
       case 'work_package':
         return 'wp.id = $3'
       case 'client':
-        return 'wp.commercial_contract_id = ANY($3::text[])'
+        return `(wp.commercial_contract_id = ANY($3::text[]) OR ${unassignedContract})`
       case 'site':
-        return `wp.commercial_contract_id = ANY($3::text[])
+        return `(wp.commercial_contract_id = ANY($3::text[]) OR ${unassignedContract})
                 AND COALESCE(ar.department_id, ec.department_id) IN (
                   SELECT d.id FROM department d
                    WHERE d.legal_entity_id = $1 AND d.site_id = $4
                 )`
       case 'department':
-        return `wp.commercial_contract_id = ANY($3::text[])
+        return `(wp.commercial_contract_id = ANY($3::text[]) OR ${unassignedContract})
                 AND COALESCE(ar.department_id, ec.department_id) = $4`
     }
   })()
@@ -730,7 +878,25 @@ async function readCoverageDeliveredRows(
   const deliveredCommercialContract =
     scope.kind === 'commercial_contract'
       ? 'COALESCE(wp.commercial_contract_id, $3)'
-      : 'wp.commercial_contract_id'
+      : scope.kind === 'work_package'
+        ? 'wp.commercial_contract_id'
+        : `COALESCE(
+            wp.commercial_contract_id,
+            (
+              SELECT cc_candidate.id
+                FROM commercial_contract cc_candidate
+               WHERE cc_candidate.legal_entity_id = s.legal_entity_id
+                 AND ${contractCandidate}
+                 AND cc_candidate.client_id = s.client_id
+                 AND cc_candidate.valid_from < $2::date + INTERVAL '1 month'
+                 AND (cc_candidate.valid_to IS NULL OR $2::date < cc_candidate.valid_to)
+               ORDER BY
+                 CASE WHEN cc_candidate.valid_from <= $2::date THEN 0 ELSE 1 END,
+                 cc_candidate.valid_from DESC,
+                 cc_candidate.id DESC
+               LIMIT 1
+            )
+          )`
   const { rows } = await tx.query<CoverageDeliveredRow>(
     `SELECT bc.attendance_record_id,
             ar.employment_contract_id, ar.person_id,
@@ -794,11 +960,16 @@ function payrollCostBasis(
 }
 
 async function readRevenue(tx: Tx, scope: Scope, period: string): Promise<RevenueResult> {
-  if (scope.commercialContractIds.length === 0) {
+  if (
+    scope.commercialContractIds.length === 0 &&
+    scope.kind !== 'commercial_contract' &&
+    scope.kind !== 'work_package' &&
+    scope.kind !== 'client'
+  ) {
     return { amount: new Dec(0), rowCount: 0, invoiceIds: [], creditNoteIds: [], corrections: new Dec(0) }
   }
   const documentCondition = (alias: string): string => {
-    if (scope.kind === 'client') return `${alias}.client_id = $4`
+    if (scope.kind === 'client') return `${alias}.client_id = $3`
     return documentScopeCondition(alias, scope, '$3')
   }
   const lineCondition = (() => {
@@ -807,7 +978,9 @@ async function readRevenue(tx: Tx, scope: Scope, period: string): Promise<Revenu
       case 'work_package':
         return lineScopeCondition('bl', scope, '$3')
       case 'client':
-        return `bl.commercial_contract_id = ANY($3::text[])`
+        // A client scope is document-owned. Its employment population may be empty while
+        // issued invoice/credit-note documents still belong to the client (R-29).
+        return 'TRUE'
       case 'site':
         return `bl.commercial_contract_id = ANY($3::text[])
                 AND bl.department_id IN (
@@ -819,30 +992,21 @@ async function readRevenue(tx: Tx, scope: Scope, period: string): Promise<Revenu
                 AND bl.department_id = $4`
     }
   })()
-  const scopeValues: unknown[] = [scope.legalEntityId, period, scopeParameter(scope)]
-  if (scope.kind === 'client' || scope.kind === 'site' || scope.kind === 'department') {
+  const scopeValues: unknown[] = [
+    scope.legalEntityId,
+    period,
+    scope.kind === 'client' ? scope.ref : scopeParameter(scope),
+  ]
+  if (scope.kind === 'site' || scope.kind === 'department') {
     scopeValues.push(scope.ref)
   }
-  const documentValues =
-    scope.kind === 'site' || scope.kind === 'department' ? scopeValues.slice(0, 3) : scopeValues
-  // TODO(P7-T10 merge): once 0714 is present, classify corrections by
-  // billing_correction_id / carried_correction_id. Until then the adjustment link
-  // plus the superseded-original guard excludes supersede ± copies.
+  const documentValues = scopeValues
   const { rows: billingRows } = await tx.query<RevenueDbRow>(
     `SELECT bl.period_of_work::text AS period_of_work, bl.amount::text AS amount,
             i.id AS invoice_id, cn.id AS credit_note_id,
             CASE
-              WHEN bl.source_kind = 'adjustment'
-               AND bl.adjusts_billing_line_id IS NOT NULL
-               AND NOT EXISTS (
-                 SELECT 1
-                   FROM billing_line adjusted
-                   JOIN invoice adjusted_invoice
-                     ON adjusted_invoice.id = adjusted.invoice_id
-                    AND adjusted_invoice.legal_entity_id = adjusted.legal_entity_id
-                  WHERE adjusted.id = bl.adjusts_billing_line_id
-                    AND adjusted_invoice.status = 'superseded'
-               )
+              WHEN bl.billing_correction_id IS NOT NULL
+                OR bl.carried_correction_id IS NOT NULL
               THEN 'correction'
               ELSE NULL
             END AS source_kind
@@ -877,7 +1041,7 @@ async function readRevenue(tx: Tx, scope: Scope, period: string): Promise<Revenu
         AND il.period_of_work = $2
         AND il.voided_at IS NULL
         AND i.status IN ('issued', 'credited', 'superseded')
-        AND ${documentCondition('i')}
+        AND ${fallbackDocumentScopeCondition('i', scope)}
         AND NOT EXISTS (
           SELECT 1 FROM billing_line bl
            WHERE bl.invoice_id = i.id
@@ -890,17 +1054,8 @@ async function readRevenue(tx: Tx, scope: Scope, period: string): Promise<Revenu
     `SELECT cnl.period_of_work::text AS period_of_work, cnl.amount::text AS amount,
             NULL::text AS invoice_id, cn.id AS credit_note_id,
             CASE
-              WHEN adjusted.source_kind = 'adjustment'
-               AND adjusted.adjusts_billing_line_id IS NOT NULL
-               AND NOT EXISTS (
-                 SELECT 1
-                   FROM billing_line original
-                   JOIN invoice original_invoice
-                     ON original_invoice.id = original.invoice_id
-                    AND original_invoice.legal_entity_id = original.legal_entity_id
-                  WHERE original.id = adjusted.adjusts_billing_line_id
-                    AND original_invoice.status = 'superseded'
-               )
+              WHEN adjusted.billing_correction_id IS NOT NULL
+                OR adjusted.carried_correction_id IS NOT NULL
               THEN 'correction'
               ELSE NULL
             END AS source_kind
@@ -918,7 +1073,7 @@ async function readRevenue(tx: Tx, scope: Scope, period: string): Promise<Revenu
         AND cnl.period_of_work = $2
         AND cnl.voided_at IS NULL
         AND cn.status = 'issued'
-        AND ${documentCondition('i')}
+        AND ${fallbackDocumentScopeCondition('i', scope)}
         AND NOT EXISTS (
           SELECT 1 FROM billing_line bl
            WHERE bl.credit_note_id = cn.id
@@ -948,7 +1103,6 @@ async function readRevenue(tx: Tx, scope: Scope, period: string): Promise<Revenu
 }
 
 async function readNonLabor(tx: Tx, scope: Scope, period: string): Promise<NonLaborResult> {
-  if (scope.commercialContractIds.length === 0) return { amount: new Dec(0), rowCount: 0 }
   const condition = lineScopeCondition('nlu', scope)
   const { rows } = await tx.query<NonLaborDbRow>(
     `SELECT nlu.quantity::text AS quantity, nli.cost_rate::text AS cost_rate
@@ -969,25 +1123,106 @@ async function readNonLabor(tx: Tx, scope: Scope, period: string): Promise<NonLa
   }
 }
 
+type PayrollRateSegment = {
+  seconds: number | null
+  unit_rate: string | null
+  gross?: string
+  employer_ss_cost?: string
+}
+
+type PayrollProduct = {
+  amount: DecimalValue | null
+  exactAmount: DecimalValue | null
+  coveredSeconds: number
+  missingRate: boolean
+  segments: readonly Record<string, unknown>[]
+}
+
+/**
+ * Price a slice of a payroll class against the payslip lines in their stored order. The
+ * offset makes a mid-period rate change consume the matching line instead of selecting an
+ * arbitrary MAX/text rate (R-29); all products still go through the billing amounts module.
+ */
+function payrollProduct(
+  seconds: number,
+  lines: readonly PayrollRateSegment[],
+  offset: number,
+  costBasis?: CostBasis,
+): PayrollProduct {
+  let lineStart = 0
+  let coveredSeconds = 0
+  let missingRate = false
+  let amount: DecimalValue | null = new Dec(0)
+  let exactAmount: DecimalValue | null = new Dec(0)
+  const segments: Record<string, unknown>[] = []
+  const targetEnd = offset + seconds
+
+  for (const line of lines) {
+    const lineSeconds = line.seconds ?? 0
+    const overlapStart = Math.max(offset, lineStart)
+    const overlapEnd = Math.min(targetEnd, lineStart + lineSeconds)
+    const overlap = overlapEnd > overlapStart ? overlapEnd - overlapStart : 0
+    if (overlap > 0) {
+      coveredSeconds += overlap
+      if (line.unit_rate === null) {
+        missingRate = true
+        segments.push({ seconds: overlap, reason: 'no_cost_rate' })
+      } else {
+        const product = lineAmount({ quantitySeconds: overlap, unitRate: line.unit_rate })
+        exactAmount = exactAmount!.add(product.exactAmount)
+        let lineCost = new Dec(product.amount)
+        if (
+          costBasis === 'gross_plus_employer_ss' &&
+          line.gross !== undefined &&
+          line.employer_ss_cost !== undefined &&
+          !new Dec(line.gross).isZero()
+        ) {
+          lineCost = lineCost.add(
+            costAmount(lineCost.toString(), new Dec(line.employer_ss_cost).div(line.gross).toString()),
+          )
+        }
+        amount = amount!.add(lineCost)
+        segments.push({
+          seconds: overlap,
+          unit_rate: line.unit_rate,
+          exact_amount: product.exactAmount,
+          amount: lineCost.toString(),
+        })
+      }
+    }
+    lineStart += lineSeconds
+    if (lineStart >= targetEnd) break
+  }
+
+  if (missingRate || coveredSeconds !== seconds) {
+    return { amount: null, exactAmount: null, coveredSeconds, missingRate: true, segments }
+  }
+  return { amount, exactAmount, coveredSeconds, missingRate: false, segments }
+}
+
 async function readUnbilled(
   tx: Tx,
   scope: Scope,
   period: string,
   contractsById: Map<string, ScopeContract>,
 ): Promise<UnbilledResult> {
-  if (scope.commercialContractIds.length === 0) {
+  if (
+    scope.commercialContractIds.length === 0 &&
+    scope.kind !== 'commercial_contract' &&
+    scope.kind !== 'work_package'
+  ) {
     return { amount: new Dec(0), rowCount: 0, traceDetails: [] }
   }
   const condition = lineScopeCondition('bl', scope)
   const departmentFilter = (() => {
     switch (scope.kind) {
       case 'site':
-        return `AND bl.cost_charged_to_department_id IN (
+        return `AND COALESCE(bl.cost_charged_to_department_id, ec.department_id) IN (
                   SELECT d.id FROM department d
                    WHERE d.legal_entity_id = $1 AND d.site_id = $4
                 )`
       case 'department':
-        return 'AND bl.cost_charged_to_department_id = $4'
+        return 'AND COALESCE(bl.cost_charged_to_department_id, ec.department_id) = $4'
       default:
         return ''
     }
@@ -998,10 +1233,17 @@ async function readUnbilled(
     `SELECT bl.id, bl.attendance_record_id, bl.employment_contract_id,
             bl.hour_class, bl.quantity_seconds, bl.cost_charged_to_department_id
        FROM billing_line bl
+       JOIN attendance_record ar
+         ON ar.id = bl.attendance_record_id
+        AND ar.legal_entity_id = bl.legal_entity_id
+       JOIN employment_contract ec
+         ON ec.id = bl.employment_contract_id
+        AND ec.legal_entity_id = bl.legal_entity_id
       WHERE bl.legal_entity_id = $1
         AND bl.period_of_work = $2
         AND bl.source_kind = 'attendance'
         AND bl.billable = false
+        AND ar.billable = false
         AND bl.hold_reason IS NULL
         AND bl.status IN ('draft', 'held', 'invoiced')
         AND bl.attendance_record_id IS NOT NULL
@@ -1026,6 +1268,7 @@ async function readUnbilled(
   let amount = new Dec(0)
   const records = new Set<string>()
   const traceDetails: Record<string, unknown>[] = []
+  const consumedByClass = new Map<string, number>()
   for (const row of rows) {
     const contract = contractsById.get(row.employment_contract_id)
     if (!contract) continue
@@ -1036,32 +1279,43 @@ async function readUnbilled(
         : row.hour_class === 'overtime'
           ? 'overtime'
           : 'holiday'
-    const rate = (ratesByClass.get(`${row.employment_contract_id}:${payrollHourClass}`) ?? []).find(
-      (candidate) => candidate.unit_rate !== null,
+    const rateKey = `${row.employment_contract_id}:${payrollHourClass}`
+    const rates = ratesByClass.get(rateKey) ?? []
+    const offset = consumedByClass.get(rateKey) ?? 0
+    const product = payrollProduct(
+      row.quantity_seconds,
+      rates.map((rate) => ({
+        seconds: rate.quantity_seconds,
+        unit_rate: rate.unit_rate,
+        gross: rate.gross,
+        employer_ss_cost: rate.employer_ss_cost,
+      })),
+      offset,
+      contract.cost_basis,
     )
-    if (rate?.unit_rate === null || rate === undefined) {
+    consumedByClass.set(rateKey, offset + row.quantity_seconds)
+    if (product.amount === null) {
       traceDetails.push({
         attendance_record_id: row.attendance_record_id,
         billing_line_id: row.id,
         reason: 'no_cost_rate',
         hour_class: row.hour_class,
+        payroll_hour_class: payrollHourClass,
+        priced_seconds: product.coveredSeconds,
+        components: product.segments,
       })
       continue
     }
-    const line = lineAmount({ quantitySeconds: row.quantity_seconds, unitRate: rate.unit_rate })
-    let cost = new Dec(line.amount)
-    if (contract.cost_basis === 'gross_plus_employer_ss' && !new Dec(rate.gross).isZero()) {
-      cost = cost.add(costAmount(line.amount, new Dec(rate.employer_ss_cost).div(rate.gross).toString()))
-    }
-    amount = amount.add(cost)
+    amount = amount.add(product.amount)
     traceDetails.push({
       attendance_record_id: row.attendance_record_id,
       billing_line_id: row.id,
       hour_class: row.hour_class,
       payroll_hour_class: payrollHourClass,
       quantity_seconds: row.quantity_seconds,
-      unit_rate: rate.unit_rate,
-      amount: cost.toString(),
+      amount: product.amount.toString(),
+      exact_amount: product.exactAmount?.toString() ?? null,
+      components: product.segments,
     })
   }
   return { amount, rowCount: records.size, traceDetails }
@@ -1088,7 +1342,10 @@ async function readPayrollCosts(
     overtimeByContract: new Map(
       rows.map((row) => [
         row.employment_contract_id,
-        { unitRates: row.overtime_unit_rates, seconds: row.overtime_seconds },
+        row.overtime_lines.map((line) => ({
+          seconds: line.seconds,
+          unit_rate: line.unit_rate,
+        })),
       ]),
     ),
   }
@@ -1106,7 +1363,7 @@ async function computeSpecialMonthGap(
   scope: Scope,
   period: string,
   rows: readonly AttendanceAnalysisRow[],
-  rosters: { billing: Map<string, RosterDay> },
+  rosters: { billing: Map<string, RosterDay>; specialPeriod: Map<string, RosterDay> },
   resolver: ReturnType<typeof createRateResolver>,
   rateCache: Map<string, DecimalValue | null>,
   rule: TraceRule | null,
@@ -1114,10 +1371,11 @@ async function computeSpecialMonthGap(
   let amount = new Dec(0)
   let rowCount = 0
   const traceDetails: Record<string, unknown>[] = []
+  const contractsById = new Map(scope.contracts.map((contract) => [contract.id, contract]))
   for (const row of rows) {
     const key = `${row.employment_contract_id}:${row.entry_date}`
     const billingRoster = rosters.billing.get(key)
-    if (billingRoster?.special_period === null || billingRoster === undefined) continue
+    if (billingRoster === undefined || !rosters.specialPeriod.has(key)) continue
     rowCount += 1
     // R-28's one pure split is retained as an evidence cross-check. The persisted
     // billing row is the priced fact (R-29); this call never supplies the quantity.
@@ -1127,6 +1385,9 @@ async function computeSpecialMonthGap(
         attendance_record_id: row.attendance_record_id,
         reason: 'missing_billing_classification',
         formula_regular_seconds: faceCheck.regular_seconds,
+        ...(contractsById.get(row.employment_contract_id)?.ambiguous_contract
+          ? { resolution_warning: 'ambiguous_contract' }
+          : {}),
       })
       continue
     }
@@ -1150,6 +1411,9 @@ async function computeSpecialMonthGap(
         persisted_regular_seconds: row.billing_regular_seconds,
         unit_rate: regularRate.toString(),
         exact_amount: product.exactAmount,
+        ...(contractsById.get(row.employment_contract_id)?.ambiguous_contract
+          ? { resolution_warning: 'ambiguous_contract' }
+          : {}),
       })
     } else {
       traceDetails.push({
@@ -1157,6 +1421,9 @@ async function computeSpecialMonthGap(
         gap_seconds: gapSeconds,
         reason: 'no_rate',
         hour_class: 'regular',
+        ...(contractsById.get(row.employment_contract_id)?.ambiguous_contract
+          ? { resolution_warning: 'ambiguous_contract' }
+          : {}),
       })
     }
   }
@@ -1191,6 +1458,7 @@ async function computeRosterVariance(
   let amount = new Dec(0)
   let rowCount = 0
   const traceDetails: Record<string, unknown>[] = []
+  const consumedOvertimeByContract = new Map<string, number>()
   for (const row of rows) {
     if (row.department_id === null || !mappedDepartments.has(row.department_id)) continue
     const seconds = billingOvertimeSecondsOf(row)
@@ -1213,29 +1481,35 @@ async function computeRosterVariance(
         overtime_seconds: seconds,
         reason: 'no_rate',
         hour_class: 'overtime',
+        ...(contract.ambiguous_contract ? { resolution_warning: 'ambiguous_contract' } : {}),
       })
       continue
     }
     const payrollRate = payrollCosts.overtimeByContract.get(contract.id)
-    const costRate = payrollRate?.unitRates[0]
-    if (costRate === undefined) {
+    const offset = consumedOvertimeByContract.get(contract.id) ?? 0
+    const costProduct = payrollProduct(seconds, payrollRate ?? [], offset)
+    consumedOvertimeByContract.set(contract.id, offset + seconds)
+    if (costProduct.exactAmount === null) {
       traceDetails.push({
         attendance_record_id: row.attendance_record_id,
         overtime_seconds: seconds,
         reason: 'no_cost_rate',
+        priced_seconds: costProduct.coveredSeconds,
+        components: costProduct.segments,
+        ...(contract.ambiguous_contract ? { resolution_warning: 'ambiguous_contract' } : {}),
       })
       continue
     }
     const saleProduct = lineAmount({ quantitySeconds: seconds, unitRate: saleRate.toString() })
-    const costProduct = lineAmount({ quantitySeconds: seconds, unitRate: costRate })
     amount = amount.add(saleProduct.exactAmount).sub(costProduct.exactAmount)
     traceDetails.push({
       attendance_record_id: row.attendance_record_id,
       overtime_seconds: seconds,
       sale_unit_rate: saleRate.toString(),
-      cost_unit_rate: costRate,
+      cost_components: costProduct.segments,
       sale_exact_amount: saleProduct.exactAmount,
-      cost_exact_amount: costProduct.exactAmount,
+      cost_exact_amount: costProduct.exactAmount.toString(),
+      ...(contract.ambiguous_contract ? { resolution_warning: 'ambiguous_contract' } : {}),
     })
   }
   void tx
@@ -1259,13 +1533,19 @@ async function computeCoverage(
   rule: TraceRule | null,
 ): Promise<CoverageComputation> {
   void rows
+  const contractsById = new Map(scope.contracts.map((contract) => [contract.id, contract]))
   const contractsByDepartment = new Map<string, ScopeContract[]>()
   const billingRosterSecondsByContract = new Map<string, number>()
+  const firstBillingDateByContract = new Map<string, string>()
   for (const roster of rosters.billing.values()) {
     billingRosterSecondsByContract.set(
       roster.employment_contract_id,
       (billingRosterSecondsByContract.get(roster.employment_contract_id) ?? 0) + roster.roster_seconds,
     )
+    const firstDate = firstBillingDateByContract.get(roster.employment_contract_id)
+    if (firstDate === undefined || roster.date < firstDate) {
+      firstBillingDateByContract.set(roster.employment_contract_id, roster.date)
+    }
   }
   for (const contract of scope.contracts) {
     if (contract.department_id === null) continue
@@ -1367,6 +1647,7 @@ async function computeCoverage(
       rosterSeconds: number
       deliveredSeconds: number
       sampleDate: string
+      ambiguousContract: boolean
     }>()
     for (const contract of departmentContracts) {
       workers.set(contract.id, {
@@ -1377,7 +1658,8 @@ async function computeCoverage(
         gradeId: contract.grade_id,
         rosterSeconds: billingRosterSecondsByContract.get(contract.id) ?? 0,
         deliveredSeconds: 0,
-        sampleDate: `${period}-01`,
+        sampleDate: firstBillingDateByContract.get(contract.id) ?? `${period}-01`,
+        ambiguousContract: contract.ambiguous_contract,
       })
     }
     for (const row of departmentRows) {
@@ -1390,6 +1672,7 @@ async function computeCoverage(
         rosterSeconds: 0,
         deliveredSeconds: 0,
         sampleDate: row.entry_date,
+        ambiguousContract: false,
       }
       worker.deliveredSeconds += row.actual_seconds
       if (worker.sampleDate === `${period}-01`) worker.sampleDate = row.entry_date
@@ -1399,6 +1682,13 @@ async function computeCoverage(
     let exactGapValue: DecimalValue | null = null
     if (gapSeconds !== null) {
       const workerList = [...workers.values()]
+      if (workerList.length === 0) {
+        traceDetails.push({
+          department_id: departmentId,
+          gap_seconds: gapSeconds,
+          reason: 'no_worker_rate',
+        })
+      }
       const allocated = allocateSeconds(
         declaredSeconds ?? 0,
         workerList.map((worker) => ({ weight: worker.rosterSeconds })),
@@ -1421,6 +1711,7 @@ async function computeCoverage(
             gap_seconds: workerGap,
             reason: 'no_rate',
             hour_class: 'regular',
+            ...(worker.ambiguousContract ? { resolution_warning: 'ambiguous_contract' } : {}),
           })
           continue
         }
@@ -1432,6 +1723,7 @@ async function computeCoverage(
           gap_seconds: workerGap,
           unit_rate: regularRate.toString(),
           exact_amount: product.exactAmount,
+          ...(worker.ambiguousContract ? { resolution_warning: 'ambiguous_contract' } : {}),
         })
       }
       if (exactGapValue !== null) gapValue = gapValue.add(exactGapValue)
@@ -1439,7 +1731,9 @@ async function computeCoverage(
 
     let otCoverMargin = new Dec(0)
     const otTraceDetails: Record<string, unknown>[] = []
+    const consumedCoverageOvertimeByContract = new Map<string, number>()
     for (const row of departmentRows) {
+      if (row.overtime_seconds <= 0) continue
       const saleRate = await saleRateFor(resolver, rateCache, {
         commercialContractId: row.commercial_contract_id,
         departmentId,
@@ -1450,26 +1744,37 @@ async function computeCoverage(
         hourClass: 'overtime',
       })
       const payrollRate = payrollCosts.overtimeByContract.get(row.employment_contract_id)
-      const costRate = payrollRate?.unitRates[0]
-      if (row.overtime_seconds <= 0) continue
-      if (saleRate === null || costRate === undefined) {
+      const offset = consumedCoverageOvertimeByContract.get(row.employment_contract_id) ?? 0
+      const costProduct = payrollProduct(row.overtime_seconds, payrollRate ?? [], offset)
+      consumedCoverageOvertimeByContract.set(
+        row.employment_contract_id,
+        offset + row.overtime_seconds,
+      )
+      if (saleRate === null || costProduct.exactAmount === null) {
         otTraceDetails.push({
           attendance_record_id: row.attendance_record_id,
           overtime_seconds: row.overtime_seconds,
           reason: saleRate === null ? 'no_rate' : 'no_cost_rate',
+          priced_seconds: costProduct.coveredSeconds,
+          cost_components: costProduct.segments,
+          ...(contractsById.get(row.employment_contract_id)?.ambiguous_contract
+            ? { resolution_warning: 'ambiguous_contract' }
+            : {}),
         })
         continue
       }
       const saleProduct = lineAmount({ quantitySeconds: row.overtime_seconds, unitRate: saleRate.toString() })
-      const costProduct = lineAmount({ quantitySeconds: row.overtime_seconds, unitRate: costRate })
       otCoverMargin = otCoverMargin.add(saleProduct.exactAmount).sub(costProduct.exactAmount)
       otTraceDetails.push({
         attendance_record_id: row.attendance_record_id,
         overtime_seconds: row.overtime_seconds,
         sale_unit_rate: saleRate.toString(),
-        cost_unit_rate: costRate,
+        cost_components: costProduct.segments,
         sale_exact_amount: saleProduct.exactAmount,
-        cost_exact_amount: costProduct.exactAmount,
+        cost_exact_amount: costProduct.exactAmount.toString(),
+        ...(contractsById.get(row.employment_contract_id)?.ambiguous_contract
+          ? { resolution_warning: 'ambiguous_contract' }
+          : {}),
       })
     }
 
@@ -1565,9 +1870,6 @@ async function readCoverageForScope(
   scope: Scope,
   period: string,
 ): Promise<CoverageComputation> {
-  if (scope.commercialContractIds.length === 0) {
-    return { rows: [], gapValue: new Dec(0), rowCount: 0, traceDetails: [] }
-  }
   const filters = [
     'cs.legal_entity_id = $1',
     'cs.commercial_contract_id = ANY($2::text[])',
@@ -1577,6 +1879,9 @@ async function readCoverageForScope(
   if (scope.kind === 'department') {
     values.push(scope.ref)
     filters.push(`cs.department_id = $${values.length}`)
+  } else if (scope.kind === 'work_package') {
+    values.push(scope.departmentIds)
+    filters.push(`cs.department_id = ANY($${values.length}::text[])`)
   } else if (scope.kind === 'site') {
     values.push(scope.ref)
     filters.push(
@@ -1634,6 +1939,11 @@ async function insertProfitabilitySnapshot(
   const costBasis =
     costBases.length === 1 ? (costBases[0] as CostBasis) : ('gross_plus_employer_ss' as CostBasis)
   const id = ulid()
+  const costBasisByContract = scope.contracts.map((contract) => ({
+    employment_contract_id: contract.id,
+    cost_basis: contract.cost_basis,
+    ...(contract.ambiguous_contract ? { resolution_warning: 'ambiguous_contract' } : {}),
+  }))
 
   const componentTrace = async (
     component: string,
@@ -1651,10 +1961,7 @@ async function insertProfitabilitySnapshot(
         amount: amount.toString(),
         row_count: rowCount,
         components: details,
-        cost_basis_by_contract: scope.contracts.map((contract) => ({
-          employment_contract_id: contract.id,
-          cost_basis: contract.cost_basis,
-        })),
+        cost_basis_by_contract: costBasisByContract,
       },
       [
         {
@@ -1713,10 +2020,7 @@ async function insertProfitabilitySnapshot(
         unbilled_cost: unbilledTraceId,
       },
       mixed_cost_basis: costBases.length > 1,
-      cost_basis_by_contract: scope.contracts.map((contract) => ({
-        employment_contract_id: contract.id,
-        cost_basis: contract.cost_basis,
-      })),
+      cost_basis_by_contract: costBasisByContract,
     },
     [
       {
@@ -1799,7 +2103,7 @@ async function computePeriod(
   tx: Tx,
   scope: Scope,
   period: string,
-  rosters: { billing: Map<string, RosterDay> },
+  rosters: { billing: Map<string, RosterDay>; specialPeriod: Map<string, RosterDay> },
 ): Promise<ProfitabilitySnapshotRow> {
   const rule = await activeTraceRule(tx, scope.legalEntityId)
   const rows = await readAttendanceRows(tx, scope, period)
@@ -1920,7 +2224,7 @@ async function latestProfitabilityRows(
 ): Promise<ProfitabilityReadRow[]> {
   const window = periodWindow(query.from, query.to)
   const from = window.from
-  const to = window.from === window.to ? monthAfter(window.to) : window.to
+  const to = window.toExclusive
   const base = {
     text: `SELECT DISTINCT ON (ps.period)
                   ps.id, ps.legal_entity_id, ps.scope_kind, ps.scope_ref, ps.period,
@@ -1932,11 +2236,9 @@ async function latestProfitabilityRows(
                   COALESCE(component_traces.component_trace_ids, '{}'::jsonb) AS component_trace_ids
              FROM profitability_snapshot ps
              LEFT JOIN LATERAL (
-               SELECT jsonb_object_agg(rt.subject_ref->>'component', rt.id) AS component_trace_ids
+               SELECT rt.produced_value->'component_trace_ids' AS component_trace_ids
                  FROM resolution_trace rt
-                WHERE rt.subject_ref->>'snapshot_id' = ps.id
-                  AND rt.subject_ref->>'scope' = ps.scope_ref
-                  AND rt.subject_ref->>'period' = ps.period::text
+                WHERE rt.id = ps.trace_id
              ) component_traces ON true
             WHERE ps.scope_kind = $1
               AND ps.scope_ref = $2
@@ -2047,6 +2349,16 @@ export function createProfitabilityServiceImpl() {
         const snapshots: ProfitabilitySnapshotRow[] = []
         const progress: Array<{ period: string; snapshotId: string }> = []
         const scopes: Array<{ period: string; scope: Scope }> = []
+        if (window.months.length === 0) {
+          await assertScope(
+            tx,
+            input.scope_kind,
+            input.scope_ref,
+            legalEntityId,
+            writeCtx.scopeContext,
+          )
+          return { job_id: jobId, snapshot_ids: [] }
+        }
         for (const period of window.months) {
           const scope = await loadScope(
             tx,
@@ -2055,15 +2367,17 @@ export function createProfitabilityServiceImpl() {
             legalEntityId,
             period,
             monthAfter(period),
+            writeCtx.scopeContext,
           )
           scopes.push({ period, scope })
         }
-        const rosterScopeContractIds = unique(scopes.flatMap(({ scope }) => scope.contractIds))
         const firstPeriod = window.months[0]!
         const lastPeriod = window.months.at(-1)!
         const rosters = await readRosters(
           tx,
-          rosterScopeContractIds,
+          scopes.flatMap(({ scope }) => scope.contracts).filter(
+            (contract, index, all) => all.findIndex((candidate) => candidate.id === contract.id) === index,
+          ),
           `${firstPeriod}-01`,
           lastDayOf(lastPeriod),
         )
