@@ -500,6 +500,7 @@ export type QuotationLineWrite = z.infer<typeof quotationLineWriteSchema>
 
 export const quotationCreateRequestSchema = z.strictObject({
   client_id: id,
+  commercial_contract_id: id.nullable().optional(),
   title_ar: z.string().min(1),
   valid_from: dateString,
   valid_to: dateString.nullable().optional(),
