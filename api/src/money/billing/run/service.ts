@@ -15,6 +15,7 @@ import {
   type BillingRunStatus,
 } from "@tajwal/contracts";
 import {
+  createQueueService,
   raiseQueueItems,
   resolveQueueSlaForEntity,
   type QueueItemSla,
@@ -24,6 +25,7 @@ import {
   billingRunClientApprovalHooks,
   type BillingRunClientApprovalEvent,
   createBillingClassificationWriter,
+  createCorrectionDetector,
   createLinePricer,
   createRateResolver,
   lineAmount,
@@ -120,6 +122,21 @@ type RunRow = {
   started_at: Date;
   finished_at: Date | null;
   created_by: string;
+};
+
+type BillingRunExecution = {
+  response: BillingRunCreateResponse;
+  legalEntityId: string;
+  detectorRecordIds: string[];
+  trace: {
+    id: string;
+    subject: Record<string, unknown>;
+    producedValue: Record<string, unknown>;
+    steps: ResolutionTraceStep[];
+    ruleSetId: string;
+    ruleSetVersion: number;
+  } | null;
+  totalRecords: number;
 };
 
 const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -642,7 +659,7 @@ async function loadSnapshotInputs(
             WHERE rs.legal_entity_id = $1
               AND rs.kind = 'system'
               AND rs.status IN ('active', 'superseded')
-              AND rs.effective_from <= $2::date
+              AND rs.effective_from < ($2::date + INTERVAL '1 month')
               AND (rs.effective_to IS NULL OR $2::date < rs.effective_to)
               AND r.kind = 'billing_recognition'
               AND r.archived_at IS NULL
@@ -733,6 +750,37 @@ async function loadExistingInvoiced(tx: DbClient, entityId: string, ids: string[
   return new Set(rows.map((row) => row.attendance_record_id));
 }
 
+async function loadInvoicedRecordIdsForScope(
+  tx: DbClient,
+  entityId: string,
+  scope: BillingRunScope,
+  period: string,
+): Promise<Set<string>> {
+  const predicate = (() => {
+    switch (scopeKind(scope)) {
+      case 'commercial_contract': return 'bl.commercial_contract_id = $3';
+      case 'work_package': return 'bl.work_package_id = $3';
+      case 'site': return 'ar.site_id = $3';
+      case 'department': return 'bl.department_id = $3';
+    }
+  })();
+  const { rows } = await tx.query<{ attendance_record_id: string }>(
+    `SELECT DISTINCT bl.attendance_record_id
+       FROM billing_line bl
+       LEFT JOIN attendance_record ar ON ar.id = bl.attendance_record_id
+      WHERE bl.legal_entity_id = $1
+        AND bl.period_of_work = $2
+        AND bl.source_kind = 'attendance'
+        AND bl.attendance_record_id IS NOT NULL
+        AND bl.adjusts_billing_line_id IS NULL
+        AND bl.status = 'invoiced'
+        AND ${predicate}
+      ORDER BY bl.attendance_record_id`,
+    [entityId, period, scopeRef(scope)],
+  );
+  return new Set(rows.map((row) => row.attendance_record_id));
+}
+
 async function loadClassifiedAttendanceIds(tx: DbClient, entityId: string, ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const { rows } = await tx.query<{ attendance_record_id: string }>(
@@ -753,39 +801,44 @@ async function voidDraftLines(
   candidateIds: string[],
   scope: BillingRunScope,
   period: string,
+  queueContext: BillingWriteContext,
 ): Promise<Set<string>> {
   const oldRunIds = new Set<string>();
   const scopeKindValue = scopeKind(scope);
   const scopeRefValue = scopeRef(scope);
-  const previousRuns = await tx.query<{ id: string }>(
-    `SELECT id
-       FROM billing_run
-      WHERE legal_entity_id = $1 AND scope_kind = $2 AND scope_ref = $3 AND period = $4
-      ORDER BY id`,
-    [entityId, scopeKindValue, scopeRefValue, period],
-  );
-  const previousRunIds = previousRuns.rows.map((row) => row.id);
-  const historicalAttendance = previousRunIds.length === 0
-    ? []
-    : (
-        await tx.query<{ attendance_record_id: string }>(
-          `SELECT DISTINCT attendance_record_id
-             FROM billing_line
-            WHERE legal_entity_id = $1
-              AND run_id = ANY($2::text[])
-              AND source_kind = 'attendance'
-              AND attendance_record_id IS NOT NULL
-              AND adjusts_billing_line_id IS NULL`,
-          [entityId, previousRunIds],
-        )
-      ).rows.map((row) => row.attendance_record_id);
+  const attendanceScope = (() => {
+    switch (scopeKindValue) {
+      case 'commercial_contract': return 'bl.commercial_contract_id = $3';
+      case 'work_package': return 'bl.work_package_id = $3';
+      case 'site': return 'ar.site_id = $3';
+      case 'department': return 'bl.department_id = $3';
+    }
+  })();
+  // Read the line's stored scope, not the current attendance status/package.  That
+  // is what lets a site/contract re-run retire a draft made by an earlier scope even
+  // after the record was reopened or moved out of the current candidate set.
+  const historicalAttendance = (
+    await tx.query<{ attendance_record_id: string }>(
+      `SELECT DISTINCT bl.attendance_record_id
+         FROM billing_line bl
+         LEFT JOIN attendance_record ar ON ar.id = bl.attendance_record_id
+        WHERE bl.legal_entity_id = $1
+          AND bl.period_of_work = $2
+          AND bl.source_kind = 'attendance'
+          AND bl.attendance_record_id IS NOT NULL
+          AND bl.adjusts_billing_line_id IS NULL
+          AND bl.status IN ('draft', 'held')
+          AND ${attendanceScope}`,
+      [entityId, period, scopeRefValue],
+    )
+  ).rows.map((row) => row.attendance_record_id);
   const candidateSet = new Set(candidateIds);
   const attendanceIds = [...new Set([
     ...attendanceIdsToReprice,
     ...historicalAttendance.filter((id) => !candidateSet.has(id)),
   ])];
   if (attendanceIds.length > 0) {
-    const { rows } = await tx.query<{ run_id: string | null }>(
+    const { rows } = await tx.query<{ id: string; run_id: string | null }>(
       `UPDATE billing_line bl
           SET status = 'void'
         WHERE bl.legal_entity_id = $1
@@ -799,10 +852,11 @@ async function voidDraftLines(
                AND invoiced.adjusts_billing_line_id IS NULL
                AND invoiced.status = 'invoiced'
           )
-        RETURNING bl.run_id, bl.non_labor_usage_id`,
+        RETURNING bl.id, bl.run_id, bl.non_labor_usage_id`,
       [entityId, attendanceIds],
     );
     for (const row of rows) if (row.run_id) oldRunIds.add(row.run_id);
+    await resolveBillingNoRateItems(tx, entityId, rows.map((row) => row.id), queueContext);
   }
 
   const manualPredicates: string[] = [
@@ -849,7 +903,10 @@ async function voidDraftLines(
      )`,
     scopeRefValue,
   );
-  if (scopeKindValue === 'site' || scopeKindValue === 'department') {
+  // R-30 makes the monthly lump subject commercial-contract scoped.  A
+  // work-package run may read the contract's people, but must not retire or
+  // create that contract-level line either.
+  if (scopeKindValue !== 'commercial_contract') {
     manualPredicates.push(`bl.source_kind <> 'lump_sum'`);
   }
   const manual = await tx.query<{ id: string; run_id: string | null; non_labor_usage_id: string | null }>(
@@ -874,6 +931,7 @@ async function voidDraftLines(
       RETURNING bl.id, bl.run_id, bl.non_labor_usage_id`,
     manualValues,
   );
+  await resolveBillingNoRateItems(tx, entityId, manual.rows.map((row) => row.id), queueContext);
   const runCreatedUsageIds = manual.rows
     .filter((row) => row.non_labor_usage_id !== null)
     .map((row) => row.non_labor_usage_id as string);
@@ -1056,6 +1114,37 @@ async function writeNoRateQueueItems(
   await raiseQueueItems(tx, items, () => sla);
 }
 
+export async function resolveBillingNoRateItems(
+  tx: DbClient,
+  entityId: string,
+  billingLineIds: readonly string[],
+  context: BillingWriteContext,
+): Promise<void> {
+  if (billingLineIds.length === 0) return;
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id
+       FROM review_queue_item
+      WHERE legal_entity_id = $1
+        AND kind = 'billing_no_rate'
+        AND status <> 'resolved'
+        AND subject_ref->>'billing_line_id' = ANY($2::text[])
+      ORDER BY id
+      FOR UPDATE`,
+    [entityId, billingLineIds],
+  );
+  // Reuse the house queue action so the transition, admissible resolution and
+  // audit event stay identical to a human acknowledgement. `resolve()` joins
+  // this run transaction through the platform's AsyncLocalStorage.
+  const queue = createQueueService();
+  for (const row of rows) {
+    await queue.resolve(
+      row.id,
+      { resolution_kind: 'acknowledged', resolution_ref: null, note: 'billing line was re-priced' },
+      { ...context, legalEntityId: entityId } as WriteContext,
+    );
+  }
+}
+
 async function createAttendanceLines(
   tx: DbClient,
   entityId: string,
@@ -1078,7 +1167,7 @@ async function createAttendanceLines(
     const classification = classificationById.get(candidate.id);
     if (!classification) continue;
     const override = overrideById.get(candidate.id);
-    if (candidate.billing_title_id === null && override?.titleId === null) {
+    if ((override?.titleId ?? candidate.billing_title_id) === null) {
       // A 0703 billing line must carry a real title.  A missing contract/job
       // billing title is a data gap, not a rate gap: no billing_no_rate item is
       // raised because that queue subject is an existing billing line.
@@ -1364,8 +1453,6 @@ async function createAdditionalLines(
   if (contractIds.length === 0) return { noBillingTitle: 0, unmatchedHolidaySeconds: 0 };
   const resolver = createRateResolver();
   const noRateQueueItems: BillingNoRateQueueItem[] = [];
-  const noBillingTitleContracts = new Set<string>();
-  const noBillingTitleCommercialContracts = new Set<string>();
   let unmatchedHolidaySeconds = 0n;
   const scopeContractPredicate = (() => {
     switch (scopeKind(scope)) {
@@ -1436,10 +1523,6 @@ async function createAdditionalLines(
   };
 
   for (const subject of subjectRows.rows) {
-    if (subject.billing_title_id === null) {
-      noBillingTitleContracts.add(String(subject.employment_contract_id));
-      noBillingTitleCommercialContracts.add(subject.commercial_contract_id);
-    }
     if (!subject.bills_rest_pay) continue;
     if (subject.billing_title_id === null) {
       // No billing title means no legal billing-line subject.  It is not a
@@ -1593,7 +1676,45 @@ async function createAdditionalLines(
     );
   }
 
-  if (scopeKind(scope) === 'commercial_contract' || scopeKind(scope) === 'work_package') {
+  if (scopeKind(scope) === 'commercial_contract') {
+    // R-30 chooses the lineage version in force on the FIRST day of the work
+    // month.  Check the versions independently of their items: two same-day
+    // versions are ambiguous even when one has no monthly cell yet.
+    const inForceLists = await tx.query<{
+      commercial_contract_id: string
+      price_list_id: string
+    }>(
+      `SELECT cc.id AS commercial_contract_id, pl.id AS price_list_id
+         FROM commercial_contract cc
+         JOIN price_list pointer ON pointer.id = cc.price_list_id
+         JOIN price_list pl
+           ON pl.legal_entity_id = cc.legal_entity_id
+          AND pl.commercial_contract_id = cc.id
+          AND pl.code = pointer.code
+          AND pl.status <> 'draft'
+          AND pl.valid_from <= $3::date
+          AND (pl.valid_to IS NULL OR $3::date < pl.valid_to)
+        WHERE cc.legal_entity_id = $1
+          AND cc.id = ANY($2::text[])
+        ORDER BY cc.id, pl.id`,
+      [entityId, contractIds, `${period}-01`],
+    )
+    const inForceLineages = new Map<string, Set<string>>()
+    for (const row of inForceLists.rows) {
+      const listIds = inForceLineages.get(row.commercial_contract_id) ?? new Set<string>()
+      listIds.add(row.price_list_id)
+      inForceLineages.set(row.commercial_contract_id, listIds)
+    }
+    for (const [commercialContractId, listIds] of inForceLineages) {
+      const sorted = [...listIds].toSorted()
+      if (sorted.length > 1) {
+        throw new AmbiguousRuleResolution({
+          kind: 'price_list_lineage',
+          subject: { commercial_contract_id: commercialContractId, period },
+          rules: [sorted[0]!, sorted[1]!],
+        })
+      }
+    }
     const lumpSums = await tx.query<ManualSubject & {
       price_list_item_id: string
       hour_class: BillingLineDraft['hour_class']
@@ -1613,7 +1734,7 @@ async function createAdditionalLines(
           AND pl.commercial_contract_id = cc.id
           AND pl.code = pointer.code
           AND pl.status <> 'draft'
-          AND pl.valid_from < ($3::date + INTERVAL '1 month')
+          AND pl.valid_from <= $3::date
           AND (pl.valid_to IS NULL OR $3::date < pl.valid_to)
          JOIN price_list_item pli ON pli.price_list_id = pl.id
         WHERE cc.legal_entity_id = $1
@@ -1621,10 +1742,6 @@ async function createAdditionalLines(
           AND pli.uom = 'month'
           AND pli.person_id IS NULL
           AND pli.archived_at IS NULL
-          AND ($4 = 'commercial_contract' OR EXISTS (
-            SELECT 1 FROM work_package scoped_wp
-             WHERE scoped_wp.id = $5 AND scoped_wp.commercial_contract_id = cc.id
-          ))
           AND NOT EXISTS (
             SELECT 1 FROM billing_line existing
              WHERE existing.legal_entity_id = $1
@@ -1638,30 +1755,7 @@ async function createAdditionalLines(
         ORDER BY cc.id, pli.id`,
       [entityId, contractIds, `${period}-01`, scopeKind(scope), scopeRef(scope), period],
     );
-    const inForceLineages = new Map<string, Set<string>>();
     for (const row of lumpSums.rows) {
-      const listIds = inForceLineages.get(row.commercial_contract_id) ?? new Set<string>();
-      listIds.add(String(row.price_list_id));
-      inForceLineages.set(row.commercial_contract_id, listIds);
-    }
-    for (const [commercialContractId, listIds] of inForceLineages) {
-      const sorted = [...listIds].toSorted();
-      if (sorted.length > 1) {
-        throw new AmbiguousRuleResolution({
-          kind: 'price_list_lineage',
-          subject: { commercial_contract_id: commercialContractId, period },
-          rules: [sorted[0]!, sorted[1]!],
-        });
-      }
-    }
-    for (const row of lumpSums.rows) {
-      if (noBillingTitleCommercialContracts.has(row.commercial_contract_id)) {
-        // A monthly price-list item supplies a rate, but it cannot supply the
-        // missing billing-title subject required by 0703.  Skip the manual line
-        // and do not raise billing_no_rate: that queue is for an existing held
-        // billing line, not a contract with no billable title.
-        continue;
-      }
       // The resolver's normal cell lookup is hour-class based.  A lump sum is
       // explicitly the selected `uom = month` cell, so carry this row's rate
       // directly after the R-25 lineage/date query above (delta item 15).
@@ -1755,7 +1849,10 @@ async function createAdditionalLines(
   }
   await writeNoRateQueueItems(tx, entityId, noRateQueueItems);
   return {
-    noBillingTitle: noBillingTitleContracts.size + noBillingTitleCommercialContracts.size,
+    // The no-title warning is record-scoped. Manual subjects have no attendance
+    // record and monthly items carry their own `uom = month` rate, so neither is
+    // a no-title or no-rate attendance finding.
+    noBillingTitle: 0,
     unmatchedHolidaySeconds: Number(unmatchedHolidaySeconds),
   };
 }
@@ -1804,7 +1901,7 @@ async function markOldRunsVoid(
   );
 }
 
-async function runInsideTransaction(input: RunInput): Promise<BillingRunCreateResponse> {
+async function runInsideTransaction(input: RunInput): Promise<BillingRunExecution> {
   const { request, context, actorId, runId, computeExisting } = input;
   assertPeriod(request.period);
 
@@ -1813,6 +1910,13 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunCreateRe
   const result = await withTransaction(async (tx) => {
     const entityId = await entityFromWrite(tx, context);
     await assertScopeBelongsToEntity(tx, entityId, request.scope);
+    const existingExecution = (id: string, jobId: string): BillingRunExecution => ({
+      response: { run_id: id, job_id: jobId },
+      legalEntityId: entityId,
+      detectorRecordIds: [],
+      trace: null,
+      totalRecords: 0,
+    });
     // The lock is acquired before the snapshot read.  It serialises overlapping
     // scopes on the same commercial contract and makes the snapshot/idempotency
     // decision and one-price writes one ordered critical section (delta item 18).
@@ -1869,7 +1973,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunCreateRe
         throw new Error('billing worker row does not match its requested scope');
       }
       if (row.status === 'complete') {
-        return { run_id: row.id, job_id: row.job_id ?? row.id };
+        return existingExecution(row.id, row.job_id ?? row.id);
       }
       if (row.status !== 'running') {
         throw new Error(`billing worker cannot compute a ${row.status} run`);
@@ -1896,7 +2000,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunCreateRe
       [entityId, scopeKind(request.scope), scopeRef(request.scope), request.period, inputSnapshot],
     );
     if (!computeExisting && existing.rows[0]) {
-      return { run_id: existing.rows[0].id, job_id: existing.rows[0].job_id ?? existing.rows[0].id };
+      return existingExecution(existing.rows[0].id, existing.rows[0].job_id ?? existing.rows[0].id);
     }
 
     if (!computeExisting && !existing.rows[0]) {
@@ -1921,7 +2025,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunCreateRe
           [entityId, scopeKind(request.scope), scopeRef(request.scope), request.period, inputSnapshot],
         );
         if (winner.rows[0]) {
-          return { run_id: winner.rows[0].id, job_id: winner.rows[0].job_id ?? winner.rows[0].id };
+          return existingExecution(winner.rows[0].id, winner.rows[0].job_id ?? winner.rows[0].id);
         }
         throw new Error('billing run insert conflicted without a live winner');
       }
@@ -1929,6 +2033,10 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunCreateRe
     await tx.query('SAVEPOINT billing_run_compute');
     try {
       const invoiced = await loadExistingInvoiced(tx, entityId, candidateIds);
+      const invoicedInScope = await loadInvoicedRecordIdsForScope(tx, entityId, request.scope, request.period);
+      const allInvoiced = new Set([...invoiced, ...invoicedInScope]);
+      const candidateSet = new Set(candidateIds);
+      const runRecordCount = candidates.length + [...allInvoiced].filter((id) => !candidateSet.has(id)).length;
       const repriceIds = candidates.filter((candidate) => !invoiced.has(candidate.id)).map((candidate) => candidate.id);
       const oldRunIds = await voidDraftLines(
         tx,
@@ -1937,6 +2045,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunCreateRe
         candidateIds,
         request.scope,
         request.period,
+        context,
       );
       await markOldRunsVoid(tx, entityId, oldRunIds, runId, request.scope, request.period);
 
@@ -1977,27 +2086,32 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunCreateRe
         payrollRead,
       );
 
-      const counts = await loadCounts(tx, entityId, runId, candidates.length);
+      const counts = await loadCounts(tx, entityId, runId, runRecordCount);
       const unclassifiedCount = candidates.filter((candidate) => !classifiedIds.has(candidate.id)).length;
+      const titleOverridesByRecord = new Map(existingOverrides.map((override) => [override.attendanceRecordId, override]));
+      const noBillingTitleCount = candidates.filter((candidate) =>
+        (titleOverridesByRecord.get(candidate.id)?.titleId ?? candidate.billing_title_id) === null,
+      ).length;
+      const producedValue = {
+        records: runRecordCount,
+        client_station_blocked: blockedIds.size,
+        invoiced_originals: allInvoiced.size,
+        unclassified: unclassifiedCount,
+        no_billing_title: noBillingTitleCount,
+        holiday_unmatched_seconds: additional.unmatchedHolidaySeconds,
+      };
+      const traceSteps: ResolutionTraceStep[] = [
+        { kind: 'formula', label: 'billing run selected records', from: 'attendance_record.status=approved', value: String(candidates.length), unit: 'records' },
+        { kind: 'parameter', label: 'client station blocked', from: 'client approval hook', value: String(blockedIds.size), unit: 'records' },
+        { kind: 'parameter', label: 'invoiced original excluded', from: 'R-27', value: String(allInvoiced.size), unit: 'records' },
+        { kind: 'parameter', label: 'missing day classification excluded', from: 'day_classification', value: String(unclassifiedCount), unit: 'records' },
+      ];
       await insertTrace(
         tx,
         runTraceId,
         { billing_run_id: runId },
-        {
-          records: candidates.length,
-          client_station_blocked: blockedIds.size,
-          invoiced_originals: invoiced.size,
-          unclassified: unclassifiedCount,
-          no_billing_title: candidates.filter((candidate) => candidate.billing_title_id === null).length
-            + additional.noBillingTitle,
-          holiday_unmatched_seconds: additional.unmatchedHolidaySeconds,
-        },
-        [
-          { kind: 'formula', label: 'billing run selected records', from: 'attendance_record.status=approved', value: String(candidates.length), unit: 'records' },
-          { kind: 'parameter', label: 'client station blocked', from: 'client approval hook', value: String(blockedIds.size), unit: 'records' },
-          { kind: 'parameter', label: 'invoiced original excluded', from: 'R-27', value: String(invoiced.size), unit: 'records' },
-          { kind: 'parameter', label: 'missing day classification excluded', from: 'day_classification', value: String(unclassifiedCount), unit: 'records' },
-        ],
+        producedValue,
+        traceSteps,
         'billing-run',
         1,
       );
@@ -2007,14 +2121,20 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunCreateRe
          WHERE id = $1 AND legal_entity_id = $3`,
         [runId, JSON.stringify(counts), entityId],
       );
-      onCommit(tx, () => publishEvent({
-        kind: "billing_run_progress",
-        run_id: runId,
-        done: candidates.length,
-        total: candidates.length,
-        status: "completed",
-      }));
-      return { run_id: runId, job_id: runId };
+      return {
+        response: { run_id: runId, job_id: runId },
+        legalEntityId: entityId,
+        detectorRecordIds: [...allInvoiced],
+        trace: {
+          id: runTraceId,
+          subject: { billing_run_id: runId },
+          producedValue,
+          steps: traceSteps,
+          ruleSetId: 'billing-run',
+          ruleSetVersion: 1,
+        },
+        totalRecords: runRecordCount,
+      };
     } catch (error) {
       await tx.query('ROLLBACK TO SAVEPOINT billing_run_compute');
       await tx.query(
@@ -2032,11 +2152,84 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunCreateRe
       }));
       computeFailed = true;
       computeError = error;
-      return { run_id: runId, job_id: runId };
+      return existingExecution(runId, runId);
     }
   });
   if (computeFailed) throw computeError;
   return result;
+}
+
+async function finishBillingRun(
+  execution: BillingRunExecution,
+  context: BillingWriteContext,
+): Promise<BillingRunCreateResponse> {
+  if (execution.trace === null) return execution.response;
+
+  let detection;
+  try {
+    // The detector is deliberately after the run transaction commits: the run's
+    // contract-period advisory locks are then released before its per-record
+    // correction locks are taken, so the two lock families cannot deadlock.
+    detection = await createCorrectionDetector().detect(
+      { ...context, legalEntityId: execution.legalEntityId } as WriteContext,
+      { attendanceRecordIds: execution.detectorRecordIds },
+    );
+  } catch (error) {
+    await markBillingRunFailed(execution.response.run_id, execution.legalEntityId);
+    publishEvent({
+      kind: 'billing_run_progress',
+      run_id: execution.response.run_id,
+      done: 0,
+      total: execution.totalRecords,
+      status: 'failed',
+    });
+    throw error;
+  }
+
+  const finalTraceId = newTraceId();
+  const producedValue = {
+    ...execution.trace.producedValue,
+    correction_detection: detection,
+  };
+  const steps: ResolutionTraceStep[] = [
+    ...execution.trace.steps,
+    {
+      kind: 'formula',
+      label: 'correction detector result',
+      from: 'billing_line.status=invoiced (R-27)',
+      value: JSON.stringify({
+        correction_ids: detection.correction_ids,
+        blocked_count: detection.blocked_count,
+        skipped_count: detection.skipped_count,
+      }),
+      unit: 'records',
+    },
+  ];
+  await withTransaction(async (tx) => {
+    await insertTrace(
+      tx,
+      finalTraceId,
+      execution.trace!.subject,
+      producedValue,
+      steps,
+      execution.trace!.ruleSetId,
+      execution.trace!.ruleSetVersion,
+    );
+    await tx.query(
+      `UPDATE billing_run
+          SET trace_id = $2
+        WHERE id = $1 AND legal_entity_id = $3 AND status = 'complete'`,
+      [execution.response.run_id, finalTraceId, execution.legalEntityId],
+    );
+  });
+  publishEvent({
+    kind: 'billing_run_progress',
+    run_id: execution.response.run_id,
+    done: execution.totalRecords,
+    total: execution.totalRecords,
+    status: 'completed',
+  });
+  return execution.response;
 }
 
 async function markBillingRunFailed(runId: string, legalEntityId?: string): Promise<void> {
@@ -2045,7 +2238,7 @@ async function markBillingRunFailed(runId: string, legalEntityId?: string): Prom
         SET status = 'failed', finished_at = now()
       WHERE id = $1
         AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())
-        AND status = 'running'`,
+        AND status IN ('running', 'complete')`,
     [runId, legalEntityId ?? null],
   );
 }
@@ -2060,13 +2253,14 @@ export function createBillingRunService(): BillingRunService {
       const actorId = (context as WriteContext).actorId ?? "system";
       const runId = newId();
       try {
-        return await runInsideTransaction({
+        const execution = await runInsideTransaction({
           request: input,
           context: contextForRun(context),
           actorId,
           runId,
           computeExisting: false,
         });
+        return await finishBillingRun(execution, contextForRun(context));
       } catch (error) {
         await markBillingRunFailed(runId, contextForRun(context).legalEntityId);
         throw error;
@@ -2113,13 +2307,14 @@ export async function runBillingJob(data: { runId: string; request: BillingRunCr
   // `registerBillingRunJob()` is the billing async registration; the route remains awaitable
   // for the test/application path while a queued worker can finish a row it already claimed.
   try {
-    await runInsideTransaction({
+    const execution = await runInsideTransaction({
       request: data.request,
       context: data.context,
       actorId: data.context.actorId ?? 'system',
       runId: data.runId,
       computeExisting: true,
     });
+    await finishBillingRun(execution, data.context);
   } catch (error) {
     await markBillingRunFailed(data.runId, data.context.legalEntityId);
     throw error;

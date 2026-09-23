@@ -280,7 +280,15 @@ async function loadBillingRosterByDay(
   if (!from || !to) return new Map()
 
   const roster = await rosterDays(contractIds, from, to, 'billing', tx)
-  return new Map(roster.map((day) => [`${day.employment_contract_id}:${day.date}`, day.roster_seconds]))
+  // `rosterDays` returns an explicit `source = none` row when no billing roster
+  // covers a day.  That is absence of a billing-face override, not zero roster
+  // seconds; treating it as zero would erase the seeded payroll classification
+  // in worlds that have no phase-2 roster projection.
+  return new Map(
+    roster
+      .filter((day) => day.source !== 'none')
+      .map((day) => [`${day.employment_contract_id}:${day.date}`, day.roster_seconds]),
+  )
 }
 
 async function loadCurrentBillingClassifications(

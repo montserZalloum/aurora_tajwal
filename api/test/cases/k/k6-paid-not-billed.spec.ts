@@ -62,6 +62,13 @@ const scopeCtx = (legalEntityId: string) => ({
 async function seedPaidNotBilled() {
   const subject = await seedEngineSubject({ n: 61 })
   const rules = await seedDraftRuleSet({})
+  // Wave-2 fixture fix: the p1 catalogue prices gradeIds[2] only while engine-world's contract carries
+  // gradeIds[0] — every line was held for no_rate, and a held line is not «paid but not billed» (R-29).
+  await ownerPool().query(
+    `INSERT INTO price_list_item (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom)
+     VALUES ('PLIT-P7-K6-regular', $1, $2, $3, 'regular', 2.5000, 'hour')`,
+    [subject.lookups.priceListId, subject.lookups.billingTitleId, subject.lookups.gradeIds[0]],
+  )
   const benefitingDepartmentId = 'DEPT-P7T04A-BENEFIT'
   await ownerPool().query(
     `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
@@ -152,6 +159,16 @@ describe('K6 · paid but not billed «على حساب الشركة» (gate.md:16
       writeCtx(),
     )
 
+    // Wave-2 fixture fix (R-29): a read serves the latest snapshot and never writes — compute first.
+    await profitability.compute(
+      {
+        scope_kind: 'commercial_contract',
+        scope_ref: subject.org.commercialContractId,
+        from: PERIOD,
+        to: PERIOD,
+      },
+      writeCtx(),
+    )
     const report = await profitability.read(scopeCtx(subject.org.legalEntityId), {
       scope_kind: 'commercial_contract',
       scope_ref: subject.org.commercialContractId,

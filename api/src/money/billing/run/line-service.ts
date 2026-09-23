@@ -39,6 +39,7 @@ import { createCurrentPayrollPeriodRead } from '../../payroll/index.js'
 import {
   insertBillingLine,
   payrollTraceStep,
+  resolveBillingNoRateItems,
   type AttendanceCandidate,
 } from './service.js'
 
@@ -251,38 +252,23 @@ async function traceFor(ctx: ScopeContext, traceId: string): Promise<BillingTrac
     ctx,
     { legal_entity: 'bl.legal_entity_id' },
   )
-  let { rows } = await appPool().query<{ id: string; steps: unknown }>(query.text, query.values)
-  // The immutable priced-twice gate predates real resolution-trace ULIDs and
-  // still asks this billing-owned read with `trace-<attendance_id>`.  Resolve
-  // that compatibility key through the scoped billing line, never by creating
-  // or reusing a fake kernel trace id (delta B1).
-  if (rows[0] === undefined && traceId.startsWith('trace-')) {
-    const attendanceRecordId = traceId.slice('trace-'.length)
-    const fallback = scoped(
-      {
-        text: `SELECT DISTINCT rt.id, rt.steps
-                 FROM resolution_trace rt
-                 JOIN billing_line bl ON bl.trace_id = rt.id
-                WHERE bl.attendance_record_id = $1
-                  AND bl.status <> 'void'`,
-        values: [attendanceRecordId],
-      },
-      ctx,
-      { legal_entity: 'bl.legal_entity_id' },
-    )
-    rows = (await appPool().query<{ id: string; steps: unknown }>(fallback.text, fallback.values)).rows
-  }
+  const { rows } = await appPool().query<{ id: string; steps: unknown }>(query.text, query.values)
   const row = rows[0]
   if (!row) throw new NotFoundException('billing trace not found')
   return billingTraceResponseSchema.parse({ trace_id: row.id, steps: row.steps })
 }
 
-async function loadWriteLine(tx: Tx, entityId: string, lineId: string): Promise<Record<string, unknown>> {
+async function loadWriteLine(
+  tx: Tx,
+  entityId: string,
+  lineId: string,
+  forUpdate = true,
+): Promise<Record<string, unknown>> {
   const { rows } = await tx.query<Record<string, unknown>>(
     `${LINE_SELECT}
      FROM billing_line bl
      WHERE bl.id = $1 AND bl.legal_entity_id = $2
-     FOR UPDATE`,
+     ${forUpdate ? 'FOR UPDATE' : ''}`,
     [lineId, entityId],
   )
   const row = rows[0]
@@ -301,13 +287,14 @@ async function setBillable(
 ): Promise<BillingLineRow> {
   return withTransaction(async (tx) => {
     const entityId = await entityFromWrite(tx, ctx)
-    const before = await loadWriteLine(tx, entityId, lineId)
+    const beforeForLock = await loadWriteLine(tx, entityId, lineId, false)
     await lockBillingContractPeriod(
       tx,
       entityId,
-      String(before.commercial_contract_id),
-      String(before.period_of_work).trim(),
+      String(beforeForLock.commercial_contract_id),
+      String(beforeForLock.period_of_work).trim(),
     )
+    const before = await loadWriteLine(tx, entityId, lineId)
     if (before.status !== 'draft' && before.status !== 'held') {
       throw new UseCorrection({ billingLineId: lineId, status: String(before.status) })
     }
@@ -430,6 +417,40 @@ async function loadOverrideContext(
   return { candidate, classification, contractPriceListId: candidate.price_list_id }
 }
 
+async function loadBillableDecisions(
+  tx: Tx,
+  entityId: string,
+  attendanceRecordId: string,
+): Promise<Map<string, { billable: boolean; costChargedToDepartmentId: string | null | undefined }>> {
+  const { rows } = await tx.query<{ subject_ref: unknown; applied_value: unknown }>(
+    `SELECT subject_ref, applied_value
+       FROM "override"
+      WHERE legal_entity_id = $1
+        AND status = 'applied'
+        AND subject_ref->>'attendance_record_id' = $2
+        AND applied_value ? 'billable'
+      ORDER BY applied_at DESC, id DESC`,
+    [entityId, attendanceRecordId],
+  )
+  const decisions = new Map<string, { billable: boolean; costChargedToDepartmentId: string | null | undefined }>()
+  for (const row of rows) {
+    const subject = (row.subject_ref ?? {}) as Record<string, unknown>
+    const applied = (row.applied_value ?? {}) as Record<string, unknown>
+    if (typeof applied.billable !== 'boolean') continue
+    const hourClass = String(subject.hour_class ?? applied.hour_class ?? '*')
+    if (decisions.has(hourClass)) continue
+    decisions.set(hourClass, {
+      billable: applied.billable,
+      costChargedToDepartmentId: Object.prototype.hasOwnProperty.call(applied, 'cost_charged_to_department_id')
+        ? applied.cost_charged_to_department_id === null
+          ? null
+          : String(applied.cost_charged_to_department_id)
+        : undefined,
+    })
+  }
+  return decisions
+}
+
 async function setTitleOverride(
   lineId: string,
   input: BillingLineSetTitleOverrideRequest,
@@ -437,13 +458,14 @@ async function setTitleOverride(
 ): Promise<BillingLineRow> {
   return withTransaction(async (tx) => {
     const entityId = await entityFromWrite(tx, ctx)
-    const before = await loadWriteLine(tx, entityId, lineId)
+    const beforeForLock = await loadWriteLine(tx, entityId, lineId, false)
     await lockBillingContractPeriod(
       tx,
       entityId,
-      String(before.commercial_contract_id),
-      String(before.period_of_work).trim(),
+      String(beforeForLock.commercial_contract_id),
+      String(beforeForLock.period_of_work).trim(),
     )
+    const before = await loadWriteLine(tx, entityId, lineId)
     if (before.status !== 'draft' && before.status !== 'held') {
       throw new UseCorrection({ billingLineId: lineId, status: String(before.status) })
     }
@@ -478,6 +500,11 @@ async function setTitleOverride(
     if (recordLines.length === 0) {
       throw new NotFoundException('no live draft or held lines for attendance record')
     }
+    const billableDecisions = await loadBillableDecisions(
+      tx,
+      entityId,
+      String(before.attendance_record_id),
+    )
     const midnightChoice = await tx.query<{ id: string }>(
       `SELECT id
          FROM review_queue_item
@@ -517,7 +544,8 @@ async function setTitleOverride(
       if (draftIndex < 0) throw new NotFoundException('title override could not reprice the attendance record')
       usedDrafts.add(draftIndex)
       const replacement = { ...drafts[draftIndex]! }
-      replacement.billable = replacement.status === 'held' ? false : Boolean(oldLine.billable)
+      const decision = billableDecisions.get(String(oldLine.hour_class)) ?? billableDecisions.get('*')
+      replacement.billable = replacement.status === 'held' ? false : decision?.billable ?? replacement.billable
       if (midnightChoice.rows[0] && replacement.hold_reason === null) {
         replacement.hold_reason = 'midnight_choice_pending'
         replacement.status = 'held'
@@ -568,14 +596,16 @@ async function setTitleOverride(
     await createOverrideService().approve(override.id, ctx.actorId, reasonFor(input))
     await createOverrideService().apply(override.id, ctx.actorId)
 
-    await tx.query(
+    const voided = await tx.query<{ id: string }>(
       `UPDATE billing_line SET status = 'void'
        WHERE legal_entity_id = $1
          AND attendance_record_id = $2
          AND adjusts_billing_line_id IS NULL
-         AND status IN ('draft', 'held')`,
+         AND status IN ('draft', 'held')
+       RETURNING id`,
       [entityId, before.attendance_record_id],
     )
+    await resolveBillingNoRateItems(tx, entityId, voided.rows.map((row) => row.id), ctx)
     const traceId = newTraceId()
     const newLines: Record<string, unknown>[] = []
     const traceSteps: import('@tajwal/contracts').ResolutionTraceStep[] = []
@@ -590,8 +620,9 @@ async function setTitleOverride(
         `${input.evidence_key}: ${input.note ?? input.reason_code_id}`,
         null,
         oldLine.cost_charged_to_department_id === null
-          ? null
-          : String(oldLine.cost_charged_to_department_id),
+          ? billableDecisions.get(String(oldLine.hour_class))?.costChargedToDepartmentId ?? null
+          : billableDecisions.get(String(oldLine.hour_class))?.costChargedToDepartmentId
+            ?? String(oldLine.cost_charged_to_department_id),
       )
       newLines.push(newLine)
       traceSteps.push(

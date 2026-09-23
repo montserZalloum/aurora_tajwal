@@ -1894,8 +1894,28 @@ export class PgInvoiceService implements InvoiceService {
   async issue(invoiceId: string, input: InvoiceIssueRequest, ctx: WriteContext): Promise<InvoiceResponse> {
     return inTransaction(async (tx) => {
       try {
+        // Take the same contract-period lock as billing runs before locking the
+        // invoice row.  This is the C3 ordering: learn the key with an unlocked
+        // read, then serialize invoice issue against setBillable/title-override
+        // and overlapping run writes before any row lock is held.
+        const lockTarget = await tx.query<{ legal_entity_id: string; commercial_contract_id: string; period: string }>(
+          `SELECT legal_entity_id, commercial_contract_id, trim(period) AS period
+             FROM invoice
+            WHERE id = $1
+              AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())`,
+          [invoiceId, legalEntityOf(ctx)],
+        )
+        if (lockTarget.rows[0]) {
+          await lockBillingContractPeriod(
+            tx,
+            lockTarget.rows[0].legal_entity_id,
+            lockTarget.rows[0].commercial_contract_id,
+            lockTarget.rows[0].period,
+          )
+        }
         const invoice = await lockInvoice(tx, invoiceId, legalEntityOf(ctx))
-        await lockBillingContractPeriod(tx, invoice.legal_entity_id, invoice.commercial_contract_id, invoice.period)
+        // `invoice` is re-read and locked after the advisory lock; a missing or
+        // cross-tenant invoice still follows lockInvoice's normal 404 path.
         if (invoice.status !== 'draft') {
           throw new InvoiceImmutable({ invoiceId, status: invoice.status })
         }

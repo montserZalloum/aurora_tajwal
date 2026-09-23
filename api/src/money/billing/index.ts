@@ -416,8 +416,13 @@ export type CorrectionDetectionResult = {
   skipped_count: number
 }
 
+export type CorrectionDetectionOptions = {
+  /** Limit the detector to the invoiced originals skipped by one billing run. */
+  attendanceRecordIds?: readonly string[]
+}
+
 export interface CorrectionDetector {
-  detect(ctx: WriteContext): Promise<CorrectionDetectionResult>
+  detect(ctx: WriteContext, options?: CorrectionDetectionOptions): Promise<CorrectionDetectionResult>
 }
 
 /** T10 — the B-6 correction list and the `client_choice` routing (§2.7). */

@@ -14,7 +14,7 @@ import {
   type LookupsFixture,
   type OrgFixture,
 } from '../p1/index.js'
-import { seedRosterCoverFixture } from '../p2/index.js'
+import { seedDayClassificationRows } from './engine-world.js'
 import {
   seedAccountingPeriodFixture,
   seedPayrollRuleLayer,
@@ -519,10 +519,9 @@ export async function seedRunRecords(options: {
 /**
  * K1's pricing subject: the statement's AG regular hours are persisted in phase 4's
  * `day_classification`, spread across May's 31 approved records. This deliberately seeds
- * the phase-4 output (as `engine-world.seedDayClassificationRows` does), never a billing
- * line; T09 must write the billing classification and price the subject. PD-452 leaves
- * billing eligible only at `approved`, so the captured rows from the attendance fixture are
- * promoted after the subject records are created.
+ * the phase-4 output with the statement's AG seconds (as `engine-world.seedDayClassificationRows`
+ * does), never a billing line; T09 must write the billing classification and price the subject.
+ * PD-452 leaves billing eligible only at `approved`.
  */
 export async function seedK1StatementRecords(options: {
   world: AnalysisWorld
@@ -546,11 +545,6 @@ export async function seedK1StatementRecords(options: {
     days,
     payable: true,
   })
-  // Give the runner the phase-2 work cover that makes roster_comparison's basic bucket
-  // meaningful. The 12-hour cover is above every statement AG slice after distribution;
-  // it produces basic_seconds = actual_seconds and no overtime.
-  await seedRosterCoverFixture({ contractIds, period: options.period, hours: 12 })
-
   const statementByRef = new Map(
     options.statement.rows
       .filter((row) => row.person_ref !== null && options.world.byRef.has(row.person_ref))
@@ -627,17 +621,50 @@ export async function seedK1StatementRecords(options: {
     client.release()
   }
 
-  // The phase-4 runner owns the persisted day_classification output.  In this subject the
-  // default roster_comparison standard day is at least each day's payable seconds, so its
-  // basic_seconds is exactly the distributed statement AG value and overtime stays zero.
-  for (const person of [...options.world.byRef.values()].toSorted((left, right) =>
-    left.personId.localeCompare(right.personId),
-  )) {
-    await createClassificationRunner().run(
-      { scope: 'person', ref: person.personId, period: options.period },
-      { actorId: 'p7-t09-k1-fixture', actorRole: 'system', realm: 'staff', requestId: 'p7-t09-k1-fixture' },
-    )
-  }
+  const { rows: ruleRows } = await ownerPool().query<{ id: string; version: number }>(
+    `SELECT rs.id, rs.version
+       FROM rule_set rs
+       JOIN rule r ON r.rule_set_id = rs.id
+      WHERE rs.kind = 'system'
+        AND rs.status = 'active'
+        AND r.kind = 'classification_source'
+        AND rs.effective_from <= $1::date
+        AND (rs.effective_to IS NULL OR $1::date < rs.effective_to)
+      ORDER BY rs.version DESC, rs.id DESC
+      LIMIT 1`,
+    [`${options.period}-01`],
+  )
+  const ruleSet = ruleRows[0]
+  if (!ruleSet) throw new Error('seedK1StatementRecords: no active classification rule set')
+  const dayRows = records.flatMap((record) => {
+    const statementRow = statementByRef.get(record.person_ref)
+    if (!statementRow?.regular_hours) return []
+    const workerRecords = recordsByContract.get(record.employment_contract_id) ?? []
+    const totalSeconds = BigInt(new Dec(statementRow.regular_hours).mul(3600).toFixed(0))
+    const perDay = totalSeconds / BigInt(days.length)
+    const remainder = totalSeconds % BigInt(days.length)
+    const index = workerRecords.findIndex((candidate) => candidate.id === record.id)
+    const basicSeconds = Number(perDay + (BigInt(index) < remainder ? 1n : 0n))
+    return [{
+      id: `K1-DC-${record.id}`,
+      attendanceRecordId: record.id,
+      employmentContractId: record.employment_contract_id,
+      personId: record.person_id,
+      entryDate: record.entry_date,
+      rosterSeconds: basicSeconds,
+      rosterDayKind: 'work' as const,
+      basicSeconds,
+      overtimeSeconds: 0,
+      restDaySeconds: 0,
+      holidaySeconds: 0,
+      authorisedOvertimeSeconds: 0,
+      unauthorisedOvertimeSeconds: 0,
+      classificationSource: 'roster_comparison' as const,
+      ruleSetId: ruleSet.id,
+      ruleSetVersion: ruleSet.version,
+    }]
+  })
+  await seedDayClassificationRows(dayRows)
 }
 
 /** The period's approved attendance records must exist before `BillingRunService.start`. */
@@ -650,9 +677,9 @@ export async function periodDays(period: string): Promise<number[]> {
 /**
  * Read the system's own billing from `billing_line` for one contract and period, keyed by
  * the person's `master_job_number` (the statement's reference). The reported amount is the
- * sum of `exact_amount`, not the sum of each daily `amount`: R-6 truncates each billing line
- * at four decimals, and summing those daily truncations would compound a storage artefact
- * before comparing with the sheet's cent-rounded AL figure.
+ * sum of stored `amount`, the billed figure. R-6 intentionally truncates each billing line
+ * at four decimals, so this read compares the statement with the amount the invoice would
+ * actually take rather than the hidden exact product.
  *
  * The line is the run's OUTCOME; this reads it, it never writes one.
  */
@@ -669,9 +696,9 @@ export async function readSystemLineAmounts(options: {
     ref: string
     hour_class: string
     quantity_seconds: number
-    exact_amount: string | null
+    amount: string | null
   }>(
-    `SELECT p.master_job_number AS ref, l.hour_class, l.quantity_seconds, l.exact_amount::text AS exact_amount
+    `SELECT p.master_job_number AS ref, l.hour_class, l.quantity_seconds, l.amount::text AS amount
        FROM billing_line l
        JOIN person p ON p.id = l.person_id
       WHERE l.commercial_contract_id = $1
@@ -685,7 +712,7 @@ export async function readSystemLineAmounts(options: {
     { quantitySeconds: number; amount: string; byClass: Record<string, { quantitySeconds: number; amount: string }> }
   >()
   for (const row of rows) {
-    if (row.exact_amount === null) {
+    if (row.amount === null) {
       throw new Error(
         `readSystemLineAmounts: unpriced ${row.ref}/${row.hour_class} ` +
           `(${row.quantity_seconds} seconds) appeared in the K1 billing subject`,
@@ -695,11 +722,11 @@ export async function readSystemLineAmounts(options: {
       byRef.get(row.ref) ??
       { quantitySeconds: 0, amount: '0', byClass: {} as Record<string, { quantitySeconds: number; amount: string }> }
     entry.quantitySeconds += row.quantity_seconds
-    entry.amount = new Dec(entry.amount).add(row.exact_amount).toString()
+    entry.amount = new Dec(entry.amount).add(row.amount).toString()
     const classCell =
       entry.byClass[row.hour_class] ?? { quantitySeconds: 0, amount: '0' }
     classCell.quantitySeconds += row.quantity_seconds
-    classCell.amount = new Dec(classCell.amount).add(row.exact_amount).toString()
+    classCell.amount = new Dec(classCell.amount).add(row.amount).toString()
     entry.byClass[row.hour_class] = classCell
     byRef.set(row.ref, entry)
   }

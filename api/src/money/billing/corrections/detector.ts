@@ -18,7 +18,12 @@ import { currentTx, inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { lineAmount } from '../amounts.js'
-import type { BillingLineDraft, CorrectionDetectionResult, CorrectionDetector } from '../index.js'
+import type {
+  BillingLineDraft,
+  CorrectionDetectionOptions,
+  CorrectionDetectionResult,
+  CorrectionDetector,
+} from '../index.js'
 import {
   createAppliedLedgerEntry,
   ensureCorrectionReason,
@@ -305,19 +310,25 @@ async function loadPricingContext(
   const { rows } = await tx.query<{
     billing_title_id: string | null
     job_title_id: string
+    is_billing_title: boolean
     grade_id: string | null
     department_id: string | null
     work_package_id: string | null
   }>(
-    `SELECT ec.billing_title_id, ec.job_title_id, ec.grade_id, ec.department_id, ec.work_package_id
+    `SELECT ec.billing_title_id, ec.job_title_id, jt.is_billing_title,
+            ec.grade_id, ec.department_id, ec.work_package_id
        FROM employment_contract ec
+       JOIN job_title jt ON jt.id = ec.job_title_id
       WHERE ec.id = $1 AND ec.legal_entity_id = $2
       LIMIT 1`,
     [classification.employment_contract_id, classification.legal_entity_id],
   )
   const row = rows[0]
   return {
-    billingTitleId: row?.billing_title_id ?? row?.job_title_id ?? fallback.billing_title_id ?? '',
+    billingTitleId: row?.billing_title_id
+      ?? (row?.is_billing_title ? row.job_title_id : null)
+      ?? fallback.billing_title_id
+      ?? '',
     gradeId: row?.grade_id ?? fallback.grade_id,
     departmentId: row?.department_id ?? fallback.department_id,
     workPackageId: row?.work_package_id ?? fallback.work_package_id,
@@ -1104,7 +1115,7 @@ export async function recomputeCorrection(
 }
 
 export class PgCorrectionDetector implements CorrectionDetector {
-  async detect(ctx: WriteContext): Promise<CorrectionDetectionResult> {
+  async detect(ctx: WriteContext, options: CorrectionDetectionOptions = {}): Promise<CorrectionDetectionResult> {
     const ownsTransaction = currentTx() === undefined
     let deadlockAttempt = 0
     while (true) {
@@ -1114,8 +1125,14 @@ export class PgCorrectionDetector implements CorrectionDetector {
       const legalEntityId = await resolveCallerLegalEntity(tx, writeCtx)
       const scopedCtx: CorrectionWriteContext = { ...writeCtx, legalEntityId }
       const subjects = await loadSubjectLines(tx, legalEntityId)
+      const selectedRecordIds = options.attendanceRecordIds === undefined
+        ? null
+        : new Set(options.attendanceRecordIds)
+      const selectedSubjects = selectedRecordIds === null
+        ? subjects
+        : subjects.filter((subject) => selectedRecordIds.has(subject.attendance_record_id))
       const grouped = new Map<string, SubjectLine[]>()
-      for (const subject of subjects) {
+      for (const subject of selectedSubjects) {
         const group = grouped.get(subject.attendance_record_id) ?? []
         group.push(subject)
         grouped.set(subject.attendance_record_id, group)

@@ -157,7 +157,10 @@ describe('P7 gate · priced twice, zero double entry (gate.md:18)', () => {
     expect(await payrollRowHash(), 'payroll tables are byte-identical').toBe(payrollHashBefore)
 
     // B-1's trace: the payroll price and the billing price are both visible on the line.
-    const trace = await lineService.trace(writeCtxScope(subject.org.legalEntityId), `trace-${record.id}`)
+    const trace = await lineService.trace(
+      writeCtxScope(subject.org.legalEntityId),
+      (await lineService.get(writeCtxScope(subject.org.legalEntityId), regularId)).line.trace_id!,
+    )
     expect(trace.steps.length).toBeGreaterThan(0)
   })
 })

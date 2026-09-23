@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createBillingLineService, createBillingRunService, createInvoiceService, createNonLaborService } from '../../../src/money/billing/index.js'
+import { createBillingClassificationWriter, createBillingLineService, createBillingRunService, createInvoiceService, createNonLaborService } from '../../../src/money/billing/index.js'
 import { seedDraftRuleSet, seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
 import { seedHolidayFixture } from '../../fixtures/p2/index.js'
 import { seedContractFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
@@ -195,6 +195,99 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     expect(trace[0]?.produced_value.unclassified).toBe(1)
   })
 
+  it('skips a record with no billing title but prices a titled record in the same contract', async () => {
+    const subject = await seedEngineSubject({ n: 123 })
+    const otherPerson = await seedPersonFixture({ n: 124 })
+    const otherContract = await seedContractFixture({
+      n: 124,
+      personId: otherPerson.id,
+      siteId: subject.org.siteId,
+      departmentId: subject.org.openDepartmentId,
+      workPackageId: subject.org.workPackageId,
+      jobTitleId: subject.lookups.jobTitleIds[0],
+      gradeId: subject.lookups.gradeIds[0],
+      billingTitleId: subject.lookups.billingTitleId,
+    })
+    await ownerPool().query(
+      'UPDATE employment_contract SET billing_title_id = NULL WHERE id = $1',
+      [subject.contract.id],
+    )
+    await priceItem({
+      id: 'PLIT-P7T09-NO-TITLE-REG',
+      priceListId: subject.lookups.priceListId,
+      titleId: subject.lookups.billingTitleId,
+      gradeId: subject.lookups.gradeIds[0],
+      hourClass: 'regular',
+      rate: '2.5000',
+    })
+    const rules = await seedDraftRuleSet({})
+    const [untitled] = await seedAttendanceDays({
+      contract: subject.contract,
+      days: [{ date: `${PERIOD}-12`, payableSeconds: 8 * HOUR }],
+    })
+    const [titled] = await seedAttendanceDays({
+      contract: otherContract,
+      days: [{ date: `${PERIOD}-12`, payableSeconds: 8 * HOUR }],
+    })
+    if (!untitled || !titled) throw new Error('run-line-kinds: missing no-title attendance')
+    await seedDayClassificationRows([
+      {
+        id: 'DC-P7T09-NO-TITLE',
+        attendanceRecordId: untitled.id,
+        employmentContractId: subject.contract.id,
+        personId: subject.person.id,
+        entryDate: untitled.entryDate,
+        rosterSeconds: 8 * HOUR,
+        rosterDayKind: 'work',
+        basicSeconds: 8 * HOUR,
+        overtimeSeconds: 0,
+        restDaySeconds: 0,
+        holidaySeconds: 0,
+        authorisedOvertimeSeconds: 0,
+        unauthorisedOvertimeSeconds: 0,
+        classificationSource: 'roster_comparison',
+        ruleSetId: rules.id,
+        ruleSetVersion: 1,
+      },
+      {
+        id: 'DC-P7T09-NO-TITLE-OTHER',
+        attendanceRecordId: titled.id,
+        employmentContractId: otherContract.id,
+        personId: otherPerson.id,
+        entryDate: titled.entryDate,
+        rosterSeconds: 8 * HOUR,
+        rosterDayKind: 'work',
+        basicSeconds: 8 * HOUR,
+        overtimeSeconds: 0,
+        restDaySeconds: 0,
+        holidaySeconds: 0,
+        authorisedOvertimeSeconds: 0,
+        unauthorisedOvertimeSeconds: 0,
+        classificationSource: 'roster_comparison',
+        ruleSetId: rules.id,
+        ruleSetVersion: 1,
+      },
+    ])
+
+    const run = await createBillingRunService().start(
+      { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
+      writeCtx(),
+    )
+    expect((await runCounts(run.run_id)).records).toBe(2)
+    const { rows: lines } = await ownerPool().query<{ attendance_record_id: string; status: string }>(
+      `SELECT attendance_record_id, status FROM billing_line
+        WHERE commercial_contract_id = $1 AND source_kind = 'attendance' AND status <> 'void'
+        ORDER BY attendance_record_id`,
+      [subject.org.commercialContractId],
+    )
+    expect(lines).toEqual([{ attendance_record_id: titled.id, status: 'draft' }])
+    const { rows: trace } = await ownerPool().query<{ produced_value: { no_billing_title: number } }>(
+      'SELECT produced_value FROM resolution_trace WHERE id = $1',
+      [await runTraceId(run.run_id)],
+    )
+    expect(trace[0]?.produced_value.no_billing_title).toBe(1)
+  })
+
   it('writes rest_pay once from the current payment payroll version', async () => {
     const { subject } = await seededDay({ n: 102, withClassification: false })
     await ownerPool().query('UPDATE commercial_contract SET bills_rest_pay = true WHERE id = $1', [subject.org.commercialContractId])
@@ -346,7 +439,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     )
   })
 
-  it('does not re-create a lump sum during a site run', async () => {
+  it('does not re-create a lump sum during work-package or site runs', async () => {
     const subject = await seedEngineSubject({ n: 120 })
     await priceItem({
       id: 'PLIT-P7T09-SITE-LUMP',
@@ -369,6 +462,10 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     )
     expect(before).toHaveLength(1)
     await service.start(
+      { scope: { work_package_id: subject.org.workPackageId }, period: PERIOD },
+      writeCtx(),
+    )
+    await service.start(
       { scope: { site_id: subject.org.siteId }, period: PERIOD },
       writeCtx(),
     )
@@ -378,6 +475,56 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       [subject.org.commercialContractId],
     )
     expect(after).toEqual([{ ...before[0], status: 'draft' }])
+  })
+
+  it('uses the first-day lump version when a successor starts mid-month', async () => {
+    const subject = await seedEngineSubject({ n: 125 })
+    const { rows: source } = await ownerPool().query<{ code: string }>(
+      'SELECT code FROM price_list WHERE id = $1',
+      [subject.lookups.priceListId],
+    )
+    const code = source[0]?.code
+    if (!code) throw new Error('run-line-kinds: missing mid-month source code')
+    await priceItem({
+      id: 'PLIT-P7T09-MIDMONTH-SOURCE',
+      priceListId: subject.lookups.priceListId,
+      titleId: subject.lookups.billingTitleId,
+      gradeId: subject.lookups.gradeIds[0],
+      hourClass: 'regular',
+      rate: '6.2500',
+      uom: 'month',
+    })
+    const successorId = 'PRCE-P7T09-MIDMONTH'
+    await ownerPool().query(
+      'UPDATE price_list SET valid_to = $2::date WHERE id = $1',
+      [subject.lookups.priceListId, `${PERIOD}-15`],
+    )
+    await ownerPool().query(
+      `INSERT INTO price_list
+         (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
+       VALUES ($1, $2, $3, $4, $5::date, 'active', 'p7-t09')`,
+      [successorId, subject.org.legalEntityId, subject.org.commercialContractId, code, `${PERIOD}-15`],
+    )
+    await priceItem({
+      id: 'PLIT-P7T09-MIDMONTH-SUCCESSOR',
+      priceListId: successorId,
+      titleId: subject.lookups.billingTitleId,
+      gradeId: subject.lookups.gradeIds[0],
+      hourClass: 'regular',
+      rate: '9.7500',
+      uom: 'month',
+    })
+
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
+      writeCtx(),
+    )
+    const { rows } = await ownerPool().query<{ amount: string; price_list_item_id: string | null }>(
+      `SELECT amount::text AS amount, price_list_item_id FROM billing_line
+        WHERE commercial_contract_id = $1 AND source_kind = 'lump_sum' AND status <> 'void'`,
+      [subject.org.commercialContractId],
+    )
+    expect(rows).toEqual([{ amount: '6.2500', price_list_item_id: 'PLIT-P7T09-MIDMONTH-SOURCE' }])
   })
 
   it('serialises overlapping scopes around rest pay and an invoice', async () => {
@@ -825,6 +972,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       writeCtx(),
     )
     expect(replacement.status).toBe('draft')
+    expect(replacement.billable, 'a title override that fixes no_rate uses the pricer default').toBe(true)
     expect(replacement.billing_title_id).toBe(substituteTitle)
     const { rows: old } = await ownerPool().query<{ status: string }>('SELECT status FROM billing_line WHERE id = $1', [oldLine.id])
     expect(old[0]?.status).toBe('void')
@@ -838,8 +986,8 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       writeCtx(),
     )
     expect(second.run_id).not.toBe(first.run_id)
-    const { rows: live } = await ownerPool().query<{ n: string; run_id: string | null; billing_title_id: string; hour_class: string; status: string }>(
-      `SELECT count(*) OVER ()::text AS n, run_id, billing_title_id, hour_class, status
+    const { rows: live } = await ownerPool().query<{ n: string; run_id: string | null; billing_title_id: string; hour_class: string; status: string; billable: boolean }>(
+      `SELECT count(*) OVER ()::text AS n, run_id, billing_title_id, hour_class, status, billable
         FROM billing_line
         WHERE attendance_record_id = $1 AND status <> 'void'
         ORDER BY hour_class`,
@@ -847,6 +995,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     )
     expect(live).toHaveLength(2)
     expect(live.every((line) => line.billing_title_id === substituteTitle && line.status === 'draft')).toBe(true)
+    expect(live.every((line) => line.billable)).toBe(true)
     expect(live.every((line) => line.run_id === second.run_id)).toBe(true)
     expect(live.map((line) => line.hour_class)).toEqual(['overtime', 'regular'])
   })
@@ -879,10 +1028,16 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     await createInvoiceService().issue(draft.invoice.id, {}, issuerContext)
     await ownerPool().query(
       `UPDATE day_classification
-          SET basic_seconds = 7 * 3600, actual_seconds = 7 * 3600
+          SET basic_seconds = 7 * 3600, actual_seconds = 7 * 3600, computed_at = now()
         WHERE attendance_record_id = $1`,
       [record.id],
     )
+    await ownerPool().query(
+      `UPDATE attendance_record SET status = 'reopened' WHERE id = $1`,
+      [record.id],
+    )
+    // Re-opened phase-4 input must be mapped by T06 before the run's post-commit detector reads it.
+    await createBillingClassificationWriter().writeFor([record.id], writeCtx())
     const second = await runService.start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       issuerContext,
@@ -890,7 +1045,9 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     expect(second.run_id).not.toBe(first.run_id)
     const { rows } = await ownerPool().query<{ status: string; n: string }>(
       `SELECT status, count(*)::text AS n FROM billing_line
-        WHERE attendance_record_id = $1 GROUP BY status`,
+        WHERE attendance_record_id = $1 AND source_kind = 'attendance'
+          AND adjusts_billing_line_id IS NULL
+        GROUP BY status`,
       [record.id],
     )
     expect(rows).toHaveLength(1)
@@ -903,6 +1060,32 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       [traceId],
     )
     expect(trace[0]?.produced_value.invoiced_originals).toBe(1)
+    const { rows: detected } = await ownerPool().query<{ id: string }>(
+      `SELECT bc.id FROM billing_correction bc
+        JOIN billing_line bl ON bl.id = bc.original_billing_line_id
+        WHERE bl.attendance_record_id = $1
+        ORDER BY id`,
+      [record.id],
+    )
+    expect(detected).toHaveLength(1)
+    const { rows: detectorTrace } = await ownerPool().query<{ produced_value: { correction_detection: { correction_ids: string[] } } }>(
+      'SELECT produced_value FROM resolution_trace WHERE id = $1',
+      [traceId],
+    )
+    expect(detectorTrace[0]?.produced_value.correction_detection.correction_ids).toEqual([detected[0]!.id])
+    const third = await runService.start(
+      { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
+      issuerContext,
+    )
+    expect(third.run_id).toBe(second.run_id)
+    const { rows: unchanged } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n
+         FROM billing_correction bc
+         JOIN billing_line bl ON bl.id = bc.original_billing_line_id
+        WHERE bl.attendance_record_id = $1`,
+      [record.id],
+    )
+    expect(unchanged[0]?.n).toBe('1')
   })
 
   it('voids lines and the old run when a record leaves the approved candidate set', async () => {
@@ -925,6 +1108,26 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     expect(lines.every((line) => line.status === 'void')).toBe(true)
     const { rows: oldRun } = await ownerPool().query<{ status: string }>('SELECT status FROM billing_run WHERE id = $1', [first.run_id])
     expect(oldRun[0]?.status).toBe('void')
+  })
+
+  it('voids a contract-run attendance line when a site run sees its record reopened', async () => {
+    const { subject, record } = await seededDay({ n: 126 })
+    const service = createBillingRunService()
+    await service.start(
+      { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
+      writeCtx(),
+    )
+    await ownerPool().query('UPDATE attendance_record SET status = \'reopened\' WHERE id = $1', [record.id])
+    await service.start(
+      { scope: { site_id: subject.org.siteId }, period: PERIOD },
+      writeCtx(),
+    )
+    const { rows } = await ownerPool().query<{ status: string }>(
+      `SELECT status FROM billing_line
+        WHERE attendance_record_id = $1 AND source_kind = 'attendance' AND adjusts_billing_line_id IS NULL`,
+      [record.id],
+    )
+    expect(rows).toEqual([{ status: 'void' }])
   })
 
   it('A → B → A opens a third run because the first run owns voided lines', async () => {

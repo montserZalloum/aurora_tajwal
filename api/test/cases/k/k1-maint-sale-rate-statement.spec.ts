@@ -1,5 +1,6 @@
 import { Dec } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
+import { ownerPool } from '../../setup.js'
 import {
   createBillingLineService,
   createBillingRunService,
@@ -52,11 +53,12 @@ import {
 
 const PERIOD = '2026-05'
 
-// The sheet stores AL at cents, while billing_line.amount is truncated at four decimals;
-// half a cent is therefore the right comparison window for the statement-side display.
-// The line exact_amount is stored at 20 decimal places; this epsilon admits the final
-// sub-cent quantisation around a mathematical half-cent without widening the cent window.
-const STATEMENT_CENT_TOLERANCE = new Dec('0.005000000000001')
+// The sheet prices each worker's MONTH (AL = AG × rate, stored at cents, half-up); billing prices each
+// DAY (one line per record). The comparable system figure is the worker's EXACT priced month —
+// Σ exact_amount of the regular lines — shown at the sheet's own precision: rounded half-up to cents,
+// it must EQUAL AL. (A ±half-cent window fails on the sheet's exact half-cent rows — 186.25 × 2.5 =
+// 465.625 → 465.63 — because each line's exact amount is cut at 20 dp; orchestrator, wave 2.) The
+// rounding here is the SHEET's display rule used for a comparison, not billing money (R-6).
 
 /** The five gaps, from `golden.billed_vs_paid_hours` (billed AG → corpus paid). */
 const FIVE_GAPS: ReadonlyArray<{ billed: string; paid: string }> = [
@@ -207,10 +209,21 @@ describe('K1 · Maint May 2026 — the statement is a sale-rate statement', () =
         new Dec(regular.quantitySeconds).div(3600).toString(),
         `${row.person_ref} (${row.name ?? ''}): regular quantity is the statement AG value`,
       ).toBe(new Dec(row.regular_hours).toString())
-      const difference = new Dec(regular.amount).sub(statementAmount).abs()
-      if (difference.gt(STATEMENT_CENT_TOLERANCE)) mismatchingRefs.push(row.person_ref)
+      const { rows: exactRows } = await ownerPool().query<{ exact: string | null }>(
+        `SELECT sum(bl.exact_amount)::text AS exact FROM billing_line bl JOIN person p ON p.id = bl.person_id
+          WHERE p.master_job_number = $1 AND bl.hour_class = 'regular' AND bl.status <> 'void'
+            AND bl.period_of_work = $2`,
+        [row.person_ref, PERIOD],
+      )
+      // Each line's exact amount is cut at 20 dp, so the month's Σ sits up to 1e-18 under AG × rate
+      // (186.25 h × 2.5 → 465.62499999999999999973): drop that residue at 10 dp, THEN apply the
+      // sheet's half-up cents.
+      const atCents = new Dec(exactRows[0]?.exact ?? '0')
+        .toDecimalPlaces(10, Dec.ROUND_HALF_UP)
+        .toDecimalPlaces(2, Dec.ROUND_HALF_UP)
+      if (!atCents.eq(statementAmount)) mismatchingRefs.push(row.person_ref)
     }
-    expect(mismatchingRefs, 'only the golden 2.4690 row differs beyond half a cent').toEqual(exceptionalRefs)
+    expect(mismatchingRefs, 'only the golden 2.4690 row differs at the sheet\'s cents').toEqual(exceptionalRefs)
     expect(world.uncontracted.has('92806'), 'the no-contract worker remains a subject-only person').toBe(true)
     expect(system.has('92806'), 'a worker without a contract produces no billing line').toBe(false)
 
