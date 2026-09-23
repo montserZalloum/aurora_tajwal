@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query'
 import type {
   CreateDeviceInput,
+  DeviceBadgeListResponse,
   DeviceConnection,
   DeviceHealthResponse,
   DeviceHealthQuery,
@@ -33,6 +34,7 @@ import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing
  */
 
 export type { DeviceHealthResponse, DeviceHealthRow, DeviceListResponse, DevicePullRow, DeviceRow, DeviceSilence } from '@tajwal/contracts'
+export type { DeviceBadgeListResponse, DeviceBadgeRow } from '@tajwal/contracts'
 export type { TravelMatrixResponse, TravelMatrixRow, TravelMatrixWriteResult } from '@tajwal/contracts'
 
 // ── query keys ───────────────────────────────────────────────────────────────
@@ -43,6 +45,13 @@ export type DeviceListParams = {
   site?: string
   connection?: DeviceConnection
   includeRetired?: boolean
+}
+export type DeviceBadgeParams = {
+  page?: number
+  limit?: number
+  /** A device SERIAL — the join `person_identifier` actually keys on. */
+  device?: string
+  site?: string
 }
 export type DeviceHealthParams = {
   page?: number
@@ -59,6 +68,8 @@ const KEYS = {
   list: (params: DeviceListParams) =>
     ['devices', 'list', params] as const,
   listAll: () => ['devices', 'list'] as const,
+  badges: (params: DeviceBadgeParams) => ['devices', 'badges', params] as const,
+  badgesAll: () => ['devices', 'badges'] as const,
   health: (params: DeviceHealthParams) => ['devices', 'health', params] as const,
   healthAll: () => ['devices', 'health'] as const,
   travelMatrix: (site: string | undefined) => ['travel-matrix', site ?? null] as const,
@@ -90,6 +101,40 @@ export function useDevices(
     {
       queryKey: KEYS.list(request),
       queryFn: () => api.get<DeviceListResponse>(`/devices${queryString}`),
+      enabled: hasProvider,
+      placeholderData: keepPreviousData,
+    },
+    client,
+  )
+  return { ...query, truncated: truncatedOf(query.data) }
+}
+
+/**
+ * `GET /devices/badges?device=&site=` — A-15's enrolled badges. ONE query answers three
+ * questions, which is why `device` is a parameter and not a path segment: `rows` are the
+ * selected device's badges, and `totals` span the site-narrowed estate whatever `device`
+ * says (INV-9, `device.ts`'s own note on this schema) — so `totals.by_device_serial` fills
+ * the «عدد البطاقات» column for every row on the page, and `live + ended` is the KPI.
+ *
+ * Before this landed, all three read `packages/seed-data`'s `EMPLOYEES`, which is why the
+ * panel showed plausible people who had nothing to do with the registry on screen.
+ */
+export function useDeviceBadges(
+  params: DeviceBadgeParams = {},
+): UseQueryResult<DeviceBadgeListResponse, ApiError> & { truncated: boolean } {
+  const { client, hasProvider } = useAmbientClient()
+  const paged = params.page !== undefined || params.limit !== undefined
+  const request = {
+    page: paged ? params.page ?? 1 : OPTION_PAGE.page,
+    limit: paged ? params.limit ?? 50 : OPTION_PAGE.limit,
+    device: params.device,
+    site: params.site,
+  }
+  const queryString = qs({ device: request.device, site: request.site }, request)
+  const query = useQuery<DeviceBadgeListResponse, ApiError>(
+    {
+      queryKey: KEYS.badges(request),
+      queryFn: () => api.get<DeviceBadgeListResponse>(`/devices/badges${queryString}`),
       enabled: hasProvider,
       placeholderData: keepPreviousData,
     },
@@ -193,6 +238,7 @@ export function useRetireDevice(): UseMutationResult<DeviceRow, ApiError, { id: 
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.listAll() })
         void client.invalidateQueries({ queryKey: KEYS.healthAll() })
+        void client.invalidateQueries({ queryKey: KEYS.badgesAll() })
       },
     },
     client,

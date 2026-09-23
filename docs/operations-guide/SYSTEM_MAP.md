@@ -1,6 +1,6 @@
 # Tajwal — Business System Map
 
-> A BUSINESS map, not a software map. It answers: what does the company do, which business areas exist in the system, how do they connect, and in what order must things be done. Updated as the guide grows. Last updated: 2026-09-21 (Phase 3).
+> A BUSINESS map, not a software map. It answers: what does the company do, which business areas exist in the system, how do they connect, and in what order must things be done. Updated as the guide grows. Last updated: 2026-09-22 (Phase 4).
 
 ## 1. What the business does
 
@@ -47,8 +47,9 @@ COMMERCIAL ONBOARDING (per client)                 ◄── Phase 1 of this gui
         │
         ▼
 REFERENCE DATA (once, then maintained)             ◄── Phase 1 of this guide
-  job titles & grades · lookups (nationalities, contract types, banks,
-  reason codes, allowance types, settlement categories …) · holiday calendar
+  job titles & grades · lookups — seven lists (nationalities, contract types,
+  banks, exchange houses, allowance types, settlement categories, non-labour
+  items; reason codes live in their own catalogue) · holiday calendar
         │
         ▼
 ACCESS (per person who uses the system)            ◄── Phase 1 of this guide
@@ -80,18 +81,36 @@ ROSTERS (per site/department/month)                ◄── Phase 3 of this gui
   CONTRACT ([from, to), department = the contract's, never overlapping; the
   FIRST segment of a worker is not on screen) → المطلوب and ساعات الروستر
   (derived, never typed; refreshed in the same transaction as every change)
-  → flip (preview → confirm, forward-only) writes the transition day (6 + 6 /
-  double / rest) → holidays turn work days into PH on save (confirmation is
+  → flip (preview → confirm, forward-only) writes the transition day (split at
+  the OUTGOING shift's handover — 6 + 6 for a 12:00 handover, 0 + 12 when the
+  handover is the window start — / double / rest) → holidays turn work days into PH on save (confirmation is
   governance; recognition is billing) → special periods (Ramadan) scale hours
   → the client's declaration (D/N/OFF, «12*2», heads; loaded by the system team)
   mapped to patterns → variance declared − employed (unpriced)
         │
         ▼
-ATTENDANCE (every day)
-  device pulls / imports / supervisor sheets (suggested fill from the roster,
-  edit exceptions only, sign) / offline capture
-  → review queues (unpaired punches, unknown badges, >16 h days, …)
-  → adjustments & overtime authorisations (always with a reason code)
+ATTENDANCE CAPTURE (every day)                    ◄── Phase 4 of this guide
+  punch files imported on T-5 (BioTime export / FILO / CSV — device pulls do
+  not bring punches in this version, Q-45) → cleaning (duplicates, noise; never
+  deletes) → badge identification (unknown/ambiguous → quarantined + review
+  item) → pairing IN/OUT (entry day = the IN punch's day; nights count once)
+  → one attendance RECORD per contract × entry day (source آلي)
+  and/or the supervisor's daily sheet per DEPARTMENT × day (T-2; the roster's
+  suggested fill pre-loaded into empty cells, confirmed → مقترح; typed → يدوي;
+  a device record wins; out-of-roster days pay nothing until accepted)
+  or the same on a tablet offline (T-10 → outbox → «مزامنة الآن» on T-11)
+  → SIGN the day (open → supervisor-signed; the day's cells lock; later changes
+    are adjustments) → printed signed sheet (T-9) signed by the client on paper
+  → read-only checks: per-employee month (T-4), roster vs actual (T-13/T-14),
+    device health (T-12)
+  Department-less contracts (the E-8 crew) cannot be captured anywhere (Q-20).
+        │
+        ▼
+CLEANING & REVIEW (every day)                      ◄── Phase 5 (next)
+  → review queues (unpaired punches, unknown badges, >16 h days, geographic
+    impossibility, sync conflicts, …) — T-7
+  → adjustments to existing records (reason code, ceilings) — T-8
+  → overtime authorisations — A-17 (unauthorised overtime blocks the close)
         │
         ▼
 APPROVAL (every day, per record)
@@ -131,11 +150,15 @@ BILLING (not built)  →  REPORTING (not built)
 | Flip a roster | Segments covering the effective date in the scope (otherwise the preview is empty), a pattern for the same site/department/year, an effective date ≥ today, a reason ≥ 3 characters; only super_admin / project_manager confirm (the configured authority); the preview must be the confirmer's own and younger than 30 minutes |
 | Declare a special period | A site (the screen always writes site scope), optionally one pattern, a window that does not overlap another window of the same scope/pattern; ratio > 0 or whole-second hours |
 | See a roster variance | The client's declaration rows for that contract × department × month (loaded by the system team, Q-30) mapped or not, and segments WITH a department |
-| Approve a field registration (E-7) | The draft was «أُرسل للاعتماد» in the same session; only الموارد البشرية may approve/reject; no queue exists to come back to |
+| Approve a field registration (E-7) | The draft was «أُرسل للاعتماد»; it waits in HR's «بانتظار الاعتماد» list (since 2026-09-21) and opens in «مراجعة التسجيل» from HR's own session or the notification link; only الموارد البشرية may approve/reject; a rejected draft cannot be resubmitted on screen (Q-52) |
 | Commit a mobilisation sheet (E-8) | A preview whose fingerprint still matches; every row has a national ID or passport, a known job title, a daily wage and a start date not older than 60 days; only الموارد البشرية may commit |
 | Merge two employee records (E-5) | A candidate pair produced by the duplicate scan (same national ID / passport / birth date + phone / badge — never a name alone), a fresh preview, a reason code and a note; HR only; irreversible |
 | See المطلوب (required hours) for a month | An assignment segment inside the contract's dates — it is derived, never entered; R-7 shows only 2026 (Q-36) |
-| Get a suggested fill on the daily sheet | The person's roster assignment for that day |
+| Import a punch file (T-5) | A registered device whose serial matches every row (otherwise the whole batch fails); the badge mapped to the person on that device for that day (otherwise the punch is quarantined; after mapping, rerun the batch); مدير النظام / مدير المشروع / مدير الموقع |
+| Get a suggested fill on the daily sheet | A roster segment for that contract covering the day with a WORK day (rest days and public holidays suggest nothing), a contract WITH a department (the sheet is per department), and no record already on that cell |
+| Change the hours of a day that already has a record | An adjustment (reason code, note) by مدير النظام / مدير المشروع / مدير الموقع / رئيس القسم — not مشرف الموقع; after the day is signed, only this way (Phase 5) |
+| Sign a daily sheet (T-2 / T-10) | The sheet for that department × day open (not already signed); the capture permission (مشرف الموقع and above); open review items do NOT block it (Q-49) |
+| Capture offline (T-10) | A reference slice downloaded for the tablet's site on T-11 while online (fresh 7 days); the worker's contract has a department; sending needs «مزامنة الآن» (Q-44) |
 | Submit attendance into approval | An approval chain configured for the department (or its site / client). With no chain the record is **skipped**, not blocked |
 | Have a client representative approve on the portal | An invitation (external user) tied to that client, and a client station in the chain |
 | Compute payroll for a department-month | Classified hours and an open accounting period |
@@ -144,8 +167,8 @@ BILLING (not built)  →  REPORTING (not built)
 
 ## 5. Who does what (roles at a glance)
 
-Detailed in Phase 1, lesson 3. In short: a **Super Admin** configures everything; **project / site managers** and **site supervisors** capture and sign attendance for their scope; **department heads** and **HR** approve stations; the **payroll accountant** runs, closes and disburses; **external client representatives** approve or reject on the portal only; **employees** see their own data on the employee portal. In the roster area (Phase 3) the **site manager (مدير الموقع)** builds the roster — shift types, cycles, generation, special periods, declaration import and mapping, splits and closes — and the **site supervisor** may split/close segments and preview flips; only the **project manager** (and super admin) confirms a flip and sets holiday recognition; HR shares holiday writing with them and reads the rest; the payroll accountant reads. In the people area (Phase 2) **HR (الموارد البشرية)** is the gatekeeper: it approves field registrations, commits mobilisation sheets, creates/amends/closes employment contracts (shared with the project manager), sets the primary contract, maps badges and merges duplicates; site managers and supervisors register people in the field and read; the super admin only reads here (and registers devices).
+Detailed in Phase 1, lesson 3. In short: a **Super Admin** configures everything; **project / site managers** and **site supervisors** capture and sign attendance for their scope (but import files and adjust existing records only from site manager upward); **department heads** and **HR** approve stations; the **payroll accountant** runs, closes and disburses; **external client representatives** approve or reject on the portal only; **employees** see their own data on the employee portal. In the roster area (Phase 3) the **site manager (مدير الموقع)** builds the roster — shift types, cycles, generation, special periods, declaration import and mapping, splits and closes — and the **site supervisor** may split/close segments and preview flips; only the **project manager** (and super admin) confirms a flip and sets holiday recognition; HR shares holiday writing with them and reads the rest; the payroll accountant reads. In the people area (Phase 2) **HR (الموارد البشرية)** is the gatekeeper: it approves field registrations, commits mobilisation sheets, creates/amends/closes employment contracts (shared with the project manager), sets the primary contract, maps badges and merges duplicates; site managers and supervisors register people in the field and read; the super admin reads the people screens, may create/submit E-7 drafts (since 2026-09-21), and registers devices.
 
 ## 6. Where the guide goes next
 
-Recommended training order (dependency order): Orientation & commercial setup (Phase 1, done) → People: employees, contracts, badges (Phase 2, done) → Rosters & required hours (Phase 3, done) → Attendance capture & the daily sheet (Phase 4, next) → Cleaning, review queues, adjustments & overtime authorisation (Phase 5) → Approval chains & the client portal (Phase 6) → Payroll cycle (Phase 7) → Month close & reopen (Phase 8) → Shutdown / free-date cycles (Phase 9) → Employee portal, delegations & notifications (Phase 10) → Billing & reporting (when built).
+Recommended training order (dependency order): Orientation & commercial setup (Phase 1, done) → People: employees, contracts, badges (Phase 2, done) → Rosters & required hours (Phase 3, done) → Attendance capture & the daily sheet (Phase 4, done) → Cleaning, review queues, adjustments & overtime authorisation (Phase 5, next) → Approval chains & the client portal (Phase 6) → Payroll cycle (Phase 7) → Month close & reopen (Phase 8) → Shutdown / free-date cycles (Phase 9) → Employee portal, delegations & notifications (Phase 10) → Billing & reporting (when built).

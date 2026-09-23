@@ -10,13 +10,13 @@ import { Button } from '../../ui/Button'
 import { Modal } from '../../ui/Modal'
 import { Field, Input, Select, Textarea } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
-import { SITES, siteById, EMPLOYEES, employeesBySite } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
 import { refusalOf } from '../../lib/api-errors'
 import { useFlash } from '../../lib/use-flash'
-import { useCreateDevice, useDeviceHealth, useDevices, useRetireDevice, type DeviceRow } from '../../api/devices'
-import { usePage } from '../../api/query-plumbing'
-import { useUnresolvedBadges } from '../../api/identity'
+import { useCreateDevice, useDeviceBadges, useDeviceHealth, useDevices, useRetireDevice, type DeviceBadgeRow, type DeviceRow } from '../../api/devices'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
+import { usePersons, useUnresolvedBadges } from '../../api/identity'
+import { useSites } from '../../api/org'
 import type { BadgeSource, DeviceConnection } from '@tajwal/contracts'
 
 /**
@@ -36,10 +36,30 @@ import type { BadgeSource, DeviceConnection } from '@tajwal/contracts'
  *   `device`; `POST /devices/{id}/retire` with a mandatory reason is the only
  *   way out, and a retired row stays visible — its punches remain evidence.
  *
+ *   EVERY SITE ON THIS SCREEN IS THE SERVER'S. The filter, the create dialog's
+ *   picker, the row chip's colour and the by-site health card all read
+ *   `GET /sites` through `useSites`. They read `packages/seed-data`'s `SITES`
+ *   until 22 Sep, and that was wrong twice over: the seed list is frozen at the
+ *   prototype's eight, so a site opened since (CL-08 «مصنع النور») could not be
+ *   chosen at all; and its ids are the prototype's own ('CEM', 'JPMC'), not the
+ *   ids `site.id` actually holds — so picking any option sent `?site=CEM`,
+ *   which `list.ts`'s `d.site_id = $1` matched against nothing, and the create
+ *   dialog posted a `site_id` the FK to `site(id)` would have refused.
+ *
+ *   THE ENROLLED BADGES ARE THE REGISTRY'S OWN, NOT THE SEED'S. «البطاقات
+ *   المسجّلة», «عدد البطاقات» and the «بطاقات مسجّلة» KPI all read
+ *   `GET /devices/badges` (`useDeviceBadges`), one call answering all three —
+ *   `rows` for the selected device, `totals` for the estate (INV-9). They read
+ *   `packages/seed-data`'s `EMPLOYEES` until 22 Sep, matched to devices by
+ *   SERIAL, so they showed real-looking people who had no relationship to the
+ *   registry on screen: the backend seed happens to reuse the prototype's
+ *   serials, which made the coincidence look like a wiring.
+ *
  * The unresolved-badge panel reads phase 1's landed
  * `GET /identity/unresolved-badges` through `useUnresolvedBadges`; the mapping
  * mechanics themselves belong to E-4 (`e04.spec.tsx`), so the panel's assign
- * action points there rather than re-implementing them.
+ * action points there rather than re-implementing them. Its candidate list is
+ * the register (`GET /persons`), narrowed to the sighting's own site.
  */
 
 const BADGE_SOURCE_AR: Record<BadgeSource, string> = {
@@ -48,6 +68,12 @@ const BADGE_SOURCE_AR: Record<BadgeSource, string> = {
   manual_upload: 'رفع يدوي',
 }
 const SOURCE_TONE: Record<BadgeSource, Tone> = { device: 'blue', hr_system: 'purple', manual_upload: 'amber' }
+/** `SiteRow.tone` is a free string the server stores (`org.ts:363`) and only the nine
+ *  `Badge` tones render — A-02 narrows it the same way, locally (`A02Sites.tsx:51`). */
+const SITE_TONES: Tone[] = ['slate', 'blue', 'emerald', 'red', 'amber', 'purple', 'orange', 'cyan', 'pink']
+const toneOf = (tone: string | null | undefined): Tone =>
+  SITE_TONES.includes((tone ?? '') as Tone) ? ((tone ?? 'slate') as Tone) : 'slate'
+
 const CONN_AR: Record<DeviceConnection, string> = {
   pull: 'سحب آلي',
   export_file: 'ملف تصدير',
@@ -55,19 +81,11 @@ const CONN_AR: Record<DeviceConnection, string> = {
   none: 'بلا اتصال',
 }
 
-/** E-4 style flattening: every badge ever issued, resolved back to its employee.
- *  Still seed-read: no endpoint exposes per-device enrolled badges yet, and the
- *  panel below is display-only (CONVENTIONS §6's unwired-part carve-out). */
-type EnrolledBadge = { badge: string; device: string; jobNo: string; name: string; jobTitle: string; from: string; to: string | null }
-const ALL_BADGES: EnrolledBadge[] = EMPLOYEES.flatMap((e) =>
-  e.badges.map((b) => ({ badge: b.badge, device: b.device, jobNo: e.jobNo, name: e.name, jobTitle: e.jobTitle, from: b.from, to: b.to })),
-)
-
 type FormState = { serial: string; name: string; model: string; siteId: string; location: string; source: BadgeSource; poll: number }
-const EMPTY_FORM: FormState = { serial: '', name: '', model: '', siteId: SITES[0].id, location: '', source: 'device', poll: 15 }
+const EMPTY_FORM: FormState = { serial: '', name: '', model: '', siteId: '', location: '', source: 'device', poll: 15 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [siteFilter, setSiteFilter] = useState<string>('الكل')
+  const [siteFilter, setSiteFilter] = useState<string>('')
   const [connectionFilter, setConnectionFilter] = useState<DeviceConnection | ''>('')
   const [includeRetired, setIncludeRetired] = useState(false)
   const [selectedSerial, setSelectedSerial] = useState<string | null>(null)
@@ -82,15 +100,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const devicesQuery = useDevices({
     page,
     limit,
-    site: siteFilter === 'الكل' ? undefined : siteFilter,
+    site: siteFilter || undefined,
     connection: connectionFilter || undefined,
     includeRetired,
   })
   const healthQuery = useDeviceHealth({
     page: 1,
     limit: 500,
-    site: siteFilter === 'الكل' ? undefined : siteFilter,
+    site: siteFilter || undefined,
   })
+  // The site catalogue is `GET /sites`, never `packages/seed-data`'s frozen eight: a site
+  // opened after the prototype was written has no seed row, and — worse — the seed ids
+  // ('CEM', 'JPMC') are not the ids the server stores, so every option built from them
+  // filtered `d.site_id = 'CEM'` to nothing and posted a `site_id` no FK could accept.
+  const sitesQuery = useSites(OPTION_PAGE)
+  const sites = sitesQuery.data?.rows ?? []
+  const siteOf = (id: string) => sites.find((s) => s.id === id)
+  // One register read for the whole panel: a per-sighting `usePersons({ site })` would be a
+  // hook inside `sightings.map`. `PersonListRow.sites` (identity.ts:661) is every site the
+  // person holds a live contract at, which is exactly the candidate question asked here.
+  const personsQuery = usePersons(OPTION_PAGE)
+  const persons = personsQuery.data?.rows ?? []
   const unresolvedQuery = useUnresolvedBadges(undefined, 'open')
   const createDevice = useCreateDevice()
   const retireDevice = useRetireDevice()
@@ -101,12 +131,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const healthBySite = Object.entries(healthTotals?.by_site ?? {})
   const sightings = unresolvedQuery.data?.rows ?? []
   const selected = rows.find((r) => r.serial === selectedSerial) ?? rows[0]
-  const badgesOfSelected = selected ? ALL_BADGES.filter((b) => b.device === selected.serial) : []
+  // ONE call for three answers: `rows` are the SELECTED device's badges — `selected`, not
+  // `selectedSerial`, because the table highlights the first row until the operator clicks
+  // one and the panel's own title says whose badges these are. `totals` span the
+  // site-narrowed estate whatever `device` says (INV-9), so the «عدد البطاقات» column reads
+  // for every row on the page and the KPI for the estate, both out of this same reply.
+  const badgesQuery = useDeviceBadges({ site: siteFilter || undefined, device: selected?.serial })
+  const badgesOfSelected = badgesQuery.data?.rows ?? []
+  const badgeTotals = badgesQuery.data?.totals
 
   const { message: confirm, flash } = useFlash()
 
+  // The catalogue may still be in flight when the dialog opens, so the selected site is
+  // «what the operator picked, else the first the server sent» — the same shape T-5 uses
+  // for its own device/site pickers (`T05ImportConsole.tsx:203`).
+  const formSiteId = form.siteId || sites[0]?.id || ''
+
   function submitDevice() {
-    if (!form.serial.trim() || !form.model.trim() || !form.location.trim()) return
+    if (!form.serial.trim() || !form.model.trim() || !form.location.trim() || !formSiteId) return
     setNotice(null)
     // `createDeviceSchema` in full, snake_case (R-24/PD-159): every field the
     // strictObject knows, nothing the form happened to call it locally. `name`
@@ -117,7 +159,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         serial: form.serial.trim().toUpperCase(),
         name: form.name.trim() || form.location.trim(),
         model: form.model.trim(),
-        site_id: form.siteId,
+        site_id: formSiteId,
         location: form.location.trim(),
         badge_source: form.source,
         connection: 'pull',
@@ -131,7 +173,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           setModalOpen(false)
           setForm(EMPTY_FORM)
           setSelectedSerial(created.serial)
-          flash(`تمت إضافة الجهاز ${created.name} — الرقم التسلسلي ${created.serial} — وربطه بموقع ${siteById(created.site_id).name}`)
+          flash(`تمت إضافة الجهاز ${created.name} — الرقم التسلسلي ${created.serial} — وربطه بموقع ${created.site_name_ar}`)
         },
         onError: (error) => setNotice(refusalOf(error)),
       },
@@ -171,7 +213,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'device', header: 'الجهاز', sticky: true, width: '190px',
       render: (r) => (<div><div className="font-bold text-slate-800">{r.name}</div><div className="text-[10px] text-slate-500"><Code>الرقم التسلسلي: {r.serial}</Code>{r.model ? ` — ${r.model}` : ''}</div></div>),
     },
-    { key: 'site', header: 'الموقع', render: (r) => <Badge tone={siteById(r.site_id).tone}>{r.site_name_ar}</Badge> },
+    { key: 'site', header: 'الموقع', render: (r) => <Badge tone={toneOf(siteOf(r.site_id)?.tone)}>{r.site_name_ar}</Badge> },
     { key: 'loc', header: 'الموضع الفعلي', render: (r) => <span className="text-slate-600">{r.location ?? '—'}</span> },
     { key: 'enrolled', header: 'تاريخ التسجيل', render: (r) => <Code>{fmtDate(r.enrolled_at)}</Code> },
     { key: 'source', header: 'مصدر إسناد البطاقة', sub: 'FR-ATT-10', render: (r) => <Badge tone={SOURCE_TONE[r.badge_source]}>{BADGE_SOURCE_AR[r.badge_source]}</Badge> },
@@ -180,14 +222,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'conn', header: 'الاتصال',
       render: (r) => (<span className="inline-flex items-center gap-1 text-slate-600"><Radio className="w-3 h-3" /><span className="text-[11px] font-semibold">{CONN_AR[r.connection]}</span><Code className="text-[10px] text-slate-400">{r.ip ?? '—'}</Code></span>),
     },
-    { key: 'badges', header: 'عدد البطاقات', numeric: true, render: (r) => <Num value={ALL_BADGES.filter((b) => b.device === r.serial).length} kind="int" tone="muted" /> },
+    // INV-9: `by_device_serial` counts over the site-narrowed estate, so this is the whole
+    // truth for the row and not a count of whatever the panel happens to have fetched. A
+    // serial with no enrolled badge is absent from the map, which is the zero it reads as.
+    { key: 'badges', header: 'عدد البطاقات', numeric: true, render: (r) => <Num value={badgeTotals?.by_device_serial[r.serial] ?? 0} kind="int" tone="muted" /> },
   ]
 
-  const badgeCols: Col<EnrolledBadge>[] = [
-    { key: 'badge', header: 'البطاقة', render: (b) => <Code className="font-bold">{b.badge}</Code> },
-    { key: 'emp', header: 'الموظف', render: (b) => (<div><div className="font-bold text-slate-800">{b.name}</div><div className="text-[10px] text-slate-500"><Code>{b.jobNo}</Code> — {b.jobTitle}</div></div>) },
-    { key: 'from', header: 'من تاريخ', render: (b) => <Code>{fmtDate(b.from)}</Code> },
-    { key: 'to', header: 'إلى تاريخ', render: (b) => b.to ? <Code>{fmtDate(b.to)}</Code> : <Badge tone="emerald">ساري</Badge> },
+  const badgeCols: Col<DeviceBadgeRow>[] = [
+    { key: 'badge', header: 'البطاقة', render: (b) => <Code className="font-bold">{b.value}</Code> },
+    {
+      // `job_title_ar` is null when the man holds no live contract at THIS device's site —
+      // a badge outliving the contract that justified it, which is a state worth seeing and
+      // not a gap to paper over (`DeviceBadgeRow.job_title_ar`'s own note).
+      key: 'emp', header: 'الموظف',
+      render: (b) => (<div><div className="font-bold text-slate-800">{b.person_name_ar}</div><div className="text-[10px] text-slate-500"><Code>{b.master_job_number ?? '—'}</Code>{b.job_title_ar ? ` — ${b.job_title_ar}` : ' — لا عقد ساري في هذا الموقع'}</div></div>),
+    },
+    { key: 'from', header: 'من تاريخ', render: (b) => <Code>{fmtDate(b.valid_from)}</Code> },
+    { key: 'to', header: 'إلى تاريخ', render: (b) => b.valid_to ? <Code>{fmtDate(b.valid_to)}</Code> : <Badge tone="emerald">ساري</Badge> },
   ]
 
   return (
@@ -199,8 +250,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="flex items-center gap-1 bg-slate-50 border border-slate-300 rounded px-2 py-1">
               <span className="text-[10px] text-slate-500 font-semibold">الموقع:</span>
             <select value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }} className="text-xs font-bold bg-transparent border-0 focus:ring-0 text-slate-800 p-0 cursor-pointer">
-              <option value="الكل">كل المواقع</option>
-              {SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              <option value="">كل المواقع</option>
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </select>
           </div>
           <div className="flex items-center gap-1 bg-slate-50 border border-slate-300 rounded px-2 py-1">
@@ -238,7 +289,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           tone="blue"
           context={<span><Num value={totals?.active ?? 0} kind="int" /> نشط · <Num value={totals?.retired ?? 0} kind="int" /> متقاعد</span>}
         />
-        <KpiCard label="بطاقات مسجّلة" value={<Num value={ALL_BADGES.length} kind="int" />} icon={<UserCheck2 className="w-4 h-4" />} tone="emerald" context="عبر كل الأجهزة" />
+        <KpiCard
+          label="بطاقات مسجّلة"
+          value={<Num value={(badgeTotals?.live ?? 0) + (badgeTotals?.ended ?? 0)} kind="int" />}
+          icon={<UserCheck2 className="w-4 h-4" />}
+          tone="emerald"
+          context={<span><Num value={badgeTotals?.live ?? 0} kind="int" /> سارية · <Num value={badgeTotals?.ended ?? 0} kind="int" /> منتهية</span>}
+        />
         <KpiCard label="بطاقات بلا مالك" value={<Num value={unresolvedQuery.data?.total_row_count ?? 0} kind="int" tone={(unresolvedQuery.data?.total_row_count ?? 0) ? 'bad' : 'good'} />} icon={<ShieldQuestion className="w-4 h-4" />} tone="red" context="تحتاج إسناداً — FR-ATT-10" />
         <KpiCard label="أجهزة بلا بيانات اعتماد" value={<Num value={totals?.without_credentials ?? 0} kind="int" tone={(totals?.without_credentials ?? 0) ? 'bad' : 'auto'} />} icon={<Radio className="w-4 h-4" />} tone="amber" context="راجع T-12 لصحة الأجهزة" />
         <KpiCard label="أجهزة تتجاوز حد الصمت" value={<Num value={healthTotals?.breaching_count ?? 0} kind="int" tone={(healthTotals?.breaching_count ?? 0) ? 'bad' : 'good'} />} icon={<ShieldQuestion className="w-4 h-4" />} tone="red" context="من قراءة صحة الأجهزة على الخادم" />
@@ -248,10 +305,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Card title="تجاوزات الصمت حسب الموقع" icon={<ShieldQuestion className="w-3.5 h-3.5" />} dense className="shrink-0">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
             {healthBySite.map(([siteId, siteTotals]) => {
-              const site = SITES.find((candidate) => candidate.id === siteId)
+              const site = siteOf(siteId)
               return (
                 <div key={siteId} className="border border-slate-200 rounded px-2 py-1.5 flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-semibold text-slate-600">{site?.name ?? siteId}</span>
+                  <span className="text-[10px] font-semibold text-slate-600">{site?.name_ar ?? siteId}</span>
                   <span className="text-[10px] num text-slate-500">
                     <Num value={siteTotals.breaching} kind="int" tone={siteTotals.breaching ? 'bad' : 'good'} /> / <Num value={siteTotals.total} kind="int" />
                   </span>
@@ -301,20 +358,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Button variant="danger" icon={<XCircle className="w-3.5 h-3.5" />} onClick={() => { setRetireReason(''); setRetireOpen(true) }}>إيقاف الجهاز</Button>
             ) : undefined
           }
-          footer={<RowCount n={badgesOfSelected.length} label="بطاقة" />}
+          footer={<RowCount n={badgesQuery.data?.total_row_count ?? 0} label="بطاقة" />}
         >
           {selected && selected.retired_at && (
             <Callout tone="slate" className="m-3" title="جهاز متقاعد">
               أُوقف بتاريخ <Code>{fmtDate(selected.retired_at)}</Code>{selected.notes ? ` — ${selected.notes}` : ''}. يبقى في السجل: بصماته السابقة واللاحقة تحلّل إلى موقعه كما كانت (INV-10).
             </Callout>
           )}
-          <DataTable cols={badgeCols} rows={badgesOfSelected} rowKey={(b, i) => `${b.badge}-${i}`} stickyHead={false} empty="لا بطاقات مسجّلة على هذا الجهاز" />
+          <DataTable
+            cols={badgeCols}
+            rows={badgesOfSelected}
+            rowKey={(b) => b.id}
+            stickyHead={false}
+            empty={badgesQuery.isError ? 'تعذّر تحميل البطاقات — أعد المحاولة' : 'لا بطاقات مسجّلة على هذا الجهاز'}
+          />
         </Card>
 
         <Card title="بطاقات مجهولة تحتاج مالكاً" icon={<ShieldQuestion className="w-3.5 h-3.5" />} refId="FR-ATT-10" className="min-h-0" bodyClass="min-h-0 overflow-auto space-y-2">
           {sightings.length === 0 && <p className="text-[11px] text-slate-400 text-center py-6">لا توجد بطاقات معلّقة — تم إسناد الكل</p>}
           {sightings.map((u) => {
-            const candidateList = u.site_id ? employeesBySite(u.site_id).slice(0, 4) : []
+            const siteId = u.site_id
+            const candidateList = siteId ? persons.filter((p) => p.sites.includes(siteId)).slice(0, 4) : []
             return (
               <div key={u.id} className="border border-amber-200 bg-amber-50/50 rounded p-2 flex items-center gap-2 flex-wrap">
                 <div className="min-w-0">
@@ -324,7 +388,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <div className="flex items-center gap-1.5 mr-auto">
                   <Select value={candidates[u.id] ?? ''} onChange={(e) => setCandidates((prev) => ({ ...prev, [u.id]: e.target.value }))} className="text-[11px] py-1">
                     <option value="">اختر موظفاً مرشّحاً…</option>
-                    {candidateList.map((c) => <option key={c.jobNo} value={c.name}>{c.name} — {c.jobNo}</option>)}
+                    {candidateList.map((c) => <option key={c.id} value={c.id}>{c.name_ar} — {c.master_job_number ?? '—'}</option>)}
                   </Select>
                   <Button variant="primary" disabled={!candidates[u.id]} onClick={() => flash('يُستكمل إسناد البطاقة من شاشة E-4 «البطاقات المجهولة»')}>إسناد</Button>
                 </div>
@@ -347,8 +411,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Field label="اسم الجهاز" hint="إن تُرك فارغاً يُسمّى بموضعه الفعلي"><Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="جهاز البوابة الرئيسية" /></Field>
           <Field label="الموديل" required><Input value={form.model} onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))} placeholder="ZKTeco iClock-880" /></Field>
           <Field label="الموقع — ربط الرقم التسلسلي بالموقع" required refId="FR-ATT-10">
-            <Select value={form.siteId} onChange={(e) => setForm((f) => ({ ...f, siteId: e.target.value }))}>
-              {SITES.map((s) => <option key={s.id} value={s.id}>{s.name} — {s.geo}</option>)}
+            <Select value={formSiteId} onChange={(e) => setForm((f) => ({ ...f, siteId: e.target.value }))}>
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}{s.geo_label ? ` — ${s.geo_label}` : ''}</option>)}
             </Select>
           </Field>
           <Field label="الموضع الفعلي" required><Input value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} placeholder="البوابة الرئيسية" /></Field>

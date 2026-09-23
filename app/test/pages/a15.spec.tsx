@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { retireDeviceSchema, type DeviceListResponse, type DeviceRow, type UnresolvedBadgeSighting } from '@tajwal/contracts'
+import { retireDeviceSchema, type DeviceBadgeListResponse, type DeviceBadgeRow, type DeviceListResponse, type DeviceRow, type PersonListRow, type SiteRow, type UnresolvedBadgeSighting } from '@tajwal/contracts'
 import A15Devices from '../../src/pages/admin/A15Devices'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -294,6 +294,142 @@ const QA_SIGHTING: UnresolvedBadgeSighting = {
   resolved_at: null,
 }
 
+/**
+ * `GET /api/sites` — the catalogue A-15 builds BOTH of its site pickers from as of the
+ * 22 Sep fix. It read `packages/seed-data`'s `SITES` before, whose ids ('CEM', 'JPMC')
+ * are the prototype's own and not the ones `site.id` holds; every option it rendered
+ * therefore filtered the registry to nothing and posted a `site_id` no FK would take.
+ *
+ * These two rows keep the fixture ids the device rows above already carry, so the
+ * `?site=CEM` and `site_id: 'CEM'` assertions below still say exactly what they said —
+ * only now the value they assert came off the wire instead of out of a frozen constant.
+ * The ORDER matters to one test: the create dialog defaults to the first row the server
+ * sent, which is why `QA_SITE_CEM` is first here.
+ */
+const QA_SITE_CEM: SiteRow = {
+  id: 'CEM',
+  legal_entity_id: 'TAJWAL',
+  client_id: 'CL-01',
+  code: 'CEM',
+  name_ar: 'سمنترا',
+  name_en: 'Cementra',
+  geo_label: 'الرشادية — الطفيلة',
+  geo_lat: null,
+  geo_lng: null,
+  timezone: 'Asia/Amman',
+  profile_id: null,
+  tone: 'blue',
+  archived_at: null,
+  created_by: null,
+  created_at: '2026-01-01T00:00:00+03:00',
+}
+
+const QA_SITE_JPMC: SiteRow = {
+  ...QA_SITE_CEM,
+  id: 'JPMC',
+  client_id: 'CL-02',
+  code: 'JPMC',
+  name_ar: 'الفوسفات — الشيدية',
+  name_en: 'JPMC Shadeeh',
+  geo_label: 'الشيدية — معان',
+  tone: 'emerald',
+}
+
+const QA_SITES: readonly SiteRow[] = [QA_SITE_CEM, QA_SITE_JPMC]
+
+/**
+ * `GET /api/devices/badges` — the enrolled badges A-15 shows in «البطاقات المسجّلة», counts
+ * in «عدد البطاقات» and totals in the «بطاقات مسجّلة» KPI. All three read `EMPLOYEES`
+ * (`packages/seed-data`) until 22 Sep, flattened and matched to devices by SERIAL.
+ *
+ * That seed match is why no test here caught it: the prototype's serials are
+ * `CEM-DEV-01`-shaped and this file's fixtures are `QA-DEV-01`-shaped, so the panel was
+ * simply always empty under the fixtures — while against the real registry, whose seed
+ * reuses the prototype's serials, it showed plausible people with no relationship to the
+ * row on screen. The KPI is the loud one: it rendered `ALL_BADGES.length`, a number in the
+ * hundreds, whatever the registry held.
+ *
+ * FOUR rows on TWO serials, one of them ENDED — so «ساري» and a closed period are both
+ * exercised, and so `totals` can be made to disagree with `rows.length` on purpose below.
+ */
+const BADGE_LIVE: DeviceBadgeRow = {
+  id: '01BADGE00000000000000QA1',
+  device_serial: 'QA-DEV-01',
+  value: 'QA-CARD-11',
+  kind: 'client_badge',
+  person_id: '01PERSON00000000000000QA',
+  person_name_ar: 'موظف الاختبار',
+  master_job_number: 'QA-1001',
+  job_title_ar: 'فني صيانة',
+  valid_from: '2026-01-01',
+  valid_to: null,
+  source: 'fixture',
+  created_at: '2026-01-01T08:00:00+03:00',
+}
+
+/** The handover: the SAME device, a period that CLOSED. `DeviceBadgeRow`'s own note — one
+ *  row per chain per period, never one per person — is what this row exists to hold. */
+const BADGE_ENDED: DeviceBadgeRow = {
+  ...BADGE_LIVE,
+  id: '01BADGE00000000000000QA2',
+  value: 'QA-CARD-12',
+  person_id: '01PERSON00000000000000QB',
+  person_name_ar: 'موظف الاختبار الثاني',
+  master_job_number: 'QA-1002',
+  /** Null is a REAL state: a badge outliving the contract that justified it. */
+  job_title_ar: null,
+  valid_from: '2025-03-01',
+  valid_to: '2026-02-28',
+}
+
+/** Two more on the OTHER serial — they never belong in the panel, and always in the totals. */
+const BADGE_OTHER_A: DeviceBadgeRow = {
+  ...BADGE_LIVE,
+  id: '01BADGE00000000000000QA3',
+  device_serial: 'QA-DEV-02',
+  value: 'QA-CARD-21',
+}
+const BADGE_OTHER_B: DeviceBadgeRow = {
+  ...BADGE_LIVE,
+  id: '01BADGE00000000000000QA4',
+  device_serial: 'QA-DEV-02',
+  value: 'QA-CARD-22',
+}
+
+const ALL_BADGE_ROWS: readonly DeviceBadgeRow[] = [BADGE_LIVE, BADGE_ENDED, BADGE_OTHER_A, BADGE_OTHER_B]
+
+/**
+ * INV-9 again, and the whole point of this shape: `device` narrows `rows` and NOTHING else.
+ * Computed from the fixtures — never hand-typed — so the totals cannot drift from the rows
+ * they describe, and so a screen recounting `rows` client-side gets 2 where 4 is the answer.
+ */
+const BADGE_TOTALS: DeviceBadgeListResponse['totals'] = {
+  live: ALL_BADGE_ROWS.filter((row) => row.valid_to === null).length,
+  ended: ALL_BADGE_ROWS.filter((row) => row.valid_to !== null).length,
+  by_device_serial: ALL_BADGE_ROWS.reduce<Record<string, number>>((acc, row) => {
+    acc[row.device_serial] = (acc[row.device_serial] ?? 0) + 1
+    return acc
+  }, {}),
+}
+
+/**
+ * `GET /api/persons` — the unresolved-badge panel's candidate list, which read
+ * `employeesBySite` (`packages/seed-data`) until the same fix. One row is enough: no test
+ * below asserts the select's contents, and serving the route is what keeps the panel from
+ * sitting on a 501 while the tests that DO assert the panel's badge run beside it.
+ * `sites` is every site the person holds a live contract at (`identity.ts:661`).
+ */
+const QA_PERSON: PersonListRow = {
+  id: '01PERSON00000000000000QA',
+  master_job_number: 'QA-1001',
+  name_ar: 'موظف الاختبار',
+  status: 'active',
+  sites: ['CEM'],
+  attendance_types: [],
+  tags: [],
+  merged: false,
+}
+
 // ── the fetch stub (PD-164 / A.6): every screen spec builds its own ─────────────────────
 
 type Reply = { status?: number; body: unknown }
@@ -362,6 +498,28 @@ function serveSeededState() {
   serve('GET', /^\/api\/identity\/unresolved-badges(?:\?.*)?$/, {
     body: { rows: [QA_SIGHTING], total_row_count: 1, totals: {} },
   })
+  serve('GET', /^\/api\/sites(?:\?.*)?$/, {
+    body: { rows: QA_SITES, total_row_count: QA_SITES.length, totals: {} },
+  })
+  serve('GET', /^\/api\/persons(?:\?.*)?$/, {
+    body: { rows: [QA_PERSON], total_row_count: 1, totals: {} },
+  })
+  serve('GET', /^\/api\/devices\/badges(?:\?(.*))?$/, (match) => {
+    const device = new URLSearchParams(match[1] ?? '').get('device')
+    const rows = device ? ALL_BADGE_ROWS.filter((row) => row.device_serial === device) : ALL_BADGE_ROWS
+    return { body: { rows, total_row_count: rows.length, totals: BADGE_TOTALS } }
+  })
+}
+
+/** The toolbar's site options, once `GET /api/sites` has landed — the create dialog's own
+ *  default is the first of them, so a test that opens the dialog must wait for this. */
+async function awaitSiteCatalogue() {
+  await waitFor(() =>
+    expect(
+      within(siteFilterSelect()).queryAllByRole('option').length,
+      'the site filter never grew past «كل المواقع» — GET /api/sites did not land',
+    ).toBeGreaterThan(1),
+  )
 }
 
 function mount() {
@@ -427,6 +585,32 @@ function siteFilterSelect(): HTMLElement {
   const chip = screen.getByText('الموقع:').closest('div')
   if (!chip) throw new Error('the site-filter chip has no wrapping element')
   return within(chip).getByRole('combobox')
+}
+
+/**
+ * The cell of `deviceRow(serial)` under the registry-table header whose text matches — the
+ * only way to read «عدد البطاقات» without matching whatever else on the row happens to be
+ * that number. Scoped to the registry's own `<table>` (the one carrying the serial), so the
+ * badge panel's table beside it cannot answer for it.
+ */
+function deviceCell(serial: string, header: string): string {
+  const row = deviceRow(serial)
+  const table = row.closest('table')
+  if (!table) throw new Error(`the row for ${serial} is not in a table`)
+  const headers = Array.from(table.querySelectorAll('thead th'))
+  const index = headers.findIndex((th) => (th.textContent ?? '').includes(header))
+  if (index < 0) throw new Error(`the registry table has no «${header}» column`)
+  const cell = row.querySelectorAll('td')[index]
+  if (!cell) throw new Error(`the row for ${serial} has no cell under «${header}»`)
+  return (cell.textContent ?? '').trim()
+}
+
+/** The badge panel — located by its own card title, which names the selected device. */
+function badgePanel(): HTMLElement {
+  const title = screen.getByText(/^البطاقات المسجّلة على /)
+  const card = title.closest('.card')
+  if (!card) throw new Error('the enrolled-badge panel has no card around its title')
+  return card as HTMLElement
 }
 
 /** The value cell of the KPI card whose label matches — robust to whatever number lands there. */
@@ -520,7 +704,10 @@ describe("INV-9: the registry totals are the server's totals, not a recount of t
     // `listDevicesQuerySchema.site` (`device.ts:173`) exists precisely so the toolbar's own
     // filter (never the unresolved-badge panel's per-sighting select, see `siteFilterSelect`
     // above) can scope the SERVER call, not merely a client array — `serveSeededState`
-    // answers `?site=CEM` with one row and the SAME totals.
+    // answers `?site=CEM` with one row and the SAME totals. The options are the SERVER's
+    // now (`GET /api/sites`), and jsdom drops a `change` to a value the select has no
+    // option for — so the catalogue has to have landed before the filter can be driven.
+    await awaitSiteCatalogue()
     fireEvent.change(siteFilterSelect(), { target: { value: 'CEM' } })
 
     await waitFor(() =>
@@ -567,11 +754,13 @@ describe('the serial is the join (device.ts:20-27) — creating a device sends i
     serveSeededState()
     mount()
 
+    // The dialog's site defaults to the first row `GET /api/sites` sent, so the catalogue
+    // has to be in hand before it opens — the screen reads no frozen `SITES[0]` any more.
+    await awaitSiteCatalogue()
     fireEvent.click(screen.getByRole('button', { name: 'إضافة جهاز' }))
     const dialog = openDialog()
-    // The site select's first option is CEM (`SITES[0]`, `A15Devices.tsx:56`) and is left
-    // at its default — the point of this test is the KEY the value travels under, not the
-    // value itself.
+    // That first option is CEM (`QA_SITES[0]`) and is left at its default — the point of
+    // this test is the KEY the value travels under, not the value itself.
     fireEvent.change(fieldControl(/^الرقم التسلسلي/, dialog), { target: { value: 'QA-DEV-99' } })
     fireEvent.change(fieldControl(/^الموديل/, dialog), { target: { value: 'ZKTeco iClock-880' } })
     fireEvent.change(fieldControl(/^الموضع الفعلي/, dialog), { target: { value: 'بوابة الاختبار' } })
@@ -692,6 +881,81 @@ describe('retirement, never deletion (INV-10, CONVENTIONS.md:61)', () => {
         "selecting the retired device did not open its own panel — it reads as gone, not retired",
       ).toBeGreaterThanOrEqual(2), // once in the table, once in the panel title
     )
+  })
+})
+
+// ── enrolled badges: GET /api/devices/badges, not packages/seed-data's EMPLOYEES ────────
+
+describe("the enrolled badges are GET /api/devices/badges, never packages/seed-data's EMPLOYEES (CONVENTIONS §6:98)", () => {
+  it('asks the server for the badges of the SELECTED device — the first row until one is clicked', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => deviceRow('QA-DEV-01'))
+
+    // `QA-DEV-01` is the first row of the PD-320 order the registry route answers with, and
+    // the table highlights it before anything is clicked — so the panel, whose title names
+    // the device, must have asked for THAT device and not for the estate.
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /^\/api\/devices\/badges\?.*device=QA-DEV-01/).length,
+        'A-15 never asked for GET /api/devices/badges?device=… — the panel is still reading the module-level ALL_BADGES',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it("shows the server's badge, its owner and its period — and follows the row the operator clicks", async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => deviceRow('QA-DEV-01'))
+
+    const panel = await waitFor(() => {
+      const found = badgePanel()
+      if (!within(found).queryByText(BADGE_LIVE.value)) throw new Error('the panel has not rendered the served badge yet')
+      return found
+    })
+    expect(within(panel).getByText(BADGE_LIVE.person_name_ar), 'the badge is on screen without the man it belongs to').toBeTruthy()
+    expect(within(panel).getByText('ساري'), 'the open-ended period does not read as «ساري»').toBeTruthy()
+    // The closed period is the handover — the row that proves this is one row per chain per
+    // PERIOD, and the one whose `job_title_ar` is null (no live contract at this site).
+    expect(within(panel).getByText(BADGE_ENDED.person_name_ar)).toBeTruthy()
+    expect(within(panel).getByText(/لا عقد ساري في هذا الموقع/), "a null job title is rendered as an absent contract, not as a blank").toBeTruthy()
+    // The OTHER serial's badges are served by the same route and must never be in this panel.
+    expect(
+      within(panel).queryAllByText(BADGE_OTHER_A.value),
+      "QA-DEV-02's badge is in QA-DEV-01's panel — the panel is filtering nothing",
+    ).toHaveLength(0)
+
+    // Clicking the other device re-asks for ITS badges: the panel is a server read, not a
+    // client partition of one list it fetched once.
+    fireEvent.click(deviceRow('QA-DEV-02'))
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /^\/api\/devices\/badges\?.*device=QA-DEV-02/).length,
+        'selecting another device did not re-ask the server for its badges',
+      ).toBeGreaterThan(0),
+    )
+    await waitFor(() => expect(within(badgePanel()).getByText(BADGE_OTHER_A.value)).toBeTruthy())
+  })
+
+  it('reads the column and the KPI from totals — never from the rows the panel happens to hold (INV-9)', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => deviceRow('QA-DEV-01'))
+    await waitFor(() => expect(within(badgePanel()).getByText(BADGE_LIVE.value)).toBeTruthy())
+
+    // The panel holds TWO rows (QA-DEV-01's). The estate holds FOUR. A screen counting what
+    // it fetched says 2 here; `totals.live + totals.ended` says 4, and 4 is the answer.
+    expect(
+      kpiValue('بطاقات مسجّلة'),
+      'the KPI counted the panel instead of reading totals — or is still reading ALL_BADGES.length',
+    ).toBe(String(BADGE_TOTALS.live + BADGE_TOTALS.ended))
+
+    // And the per-row column is `by_device_serial`, which answers for a device whose badges
+    // this page never fetched — QA-DEV-02's two, while QA-DEV-01 is the one selected.
+    expect(deviceCell('QA-DEV-02', 'عدد البطاقات'), "the column cannot answer for an unselected device — it is not reading by_device_serial").toBe(
+      String(BADGE_TOTALS.by_device_serial['QA-DEV-02']),
+    )
+    expect(deviceCell('QA-DEV-01', 'عدد البطاقات')).toBe(String(BADGE_TOTALS.by_device_serial['QA-DEV-01']))
   })
 })
 

@@ -10,8 +10,8 @@ Statuses: Not discovered · Discovered · Researching · Documented · Verified 
 | 01 | Getting started + onboarding a client commercially + reference data + access | Documented | [phases/phase-01/index.html](phases/phase-01/index.html) |
 | 02 | People: from a signed hire to a worker who can be rostered (E-1…E-8, A-15) | Documented | [phases/phase-02/index.html](phases/phase-02/index.html) |
 | 03 | Rosters and required hours: from the shift type to المطلوب (R-1…R-11, A-8's roster side) | Documented | [phases/phase-03/index.html](phases/phase-03/index.html) |
-| 04 | Attendance capture and the daily sheet (incl. offline, import, devices) | Discovered | — |
-| 05 | Cleaning, review queues, adjustments, overtime authorisation, mismatch reports | Discovered | — |
+| 04 | Attendance capture: from the punch and the suggested fill to the signed daily sheet (T-1…T-6, T-9…T-14, A-20, A-15 health) | Documented | [phases/phase-04/index.html](phases/phase-04/index.html) |
+| 05 | Review queues (T-7), adjustments (T-8), overtime authorisation (A-17) — resolving what capture raised | Discovered (next) | — |
 | 06 | Approval chains, client portal, queue SLAs, notifications | Discovered | — |
 | 07 | Payroll cycle (leave, advances, run, payslip, SS, settlements, transfers, disbursement) | Discovered | — |
 | 08 | Month close and reopen | Discovered | — |
@@ -35,14 +35,14 @@ Statuses: Not discovered · Discovered · Researching · Documented · Verified 
 | Sites | Edit a site | Not built (system team) | 01 | [05](phases/phase-01/05-sites-and-departments.html) |
 | Sites | Create, edit, close, reopen a department | Documented | 01 | [05](phases/phase-01/05-sites-and-departments.html) |
 | Reference | Add a job title, grades, dated default rates; archive / unarchive a title or grade (optional reason; grades stay live under an archived title) | Documented (updated 2026-09-21) | 01 | [06](phases/phase-01/06-job-titles-and-grades.html) |
-| Reference | Add / edit / archive / unarchive lookup values (6 lists) | Documented (updated 2026-09-21) | 01 | [07](phases/phase-01/07-reference-lists.html) |
+| Reference | Add / edit / archive / unarchive lookup values (7 lists — «شركات الصرافة» added 2026-09-22) | Documented (updated 2026-09-21) | 01 | [07](phases/phase-01/07-reference-lists.html) |
 | Commercial | Create a work package («حزمة عمل جديدة»: client, optional contract, name, PO, dates, budget cap, initial status), read packages, change package status | Documented (Q-03 resolved 2026-09-21; initial-status options Q-38) | 01 | [08](phases/phase-01/08-work-packages-and-price-lists.html) |
 | Commercial | Create a price list, add title × grade rows, edit a draft with preview, activate, copy to a new dated list | Documented (Q-04 resolved 2026-09-20) | 01 | [08](phases/phase-01/08-work-packages-and-price-lists.html) |
 | Reference | Create a year calendar, holidays/blocks, confirm / unconfirm a block (impact dialog, paid-payroll lock), archive / unarchive, per-contract recognition | Documented (rewritten 2026-09-21 for block confirmation; per-row block operations Q-35) | 01 | [09](phases/phase-01/09-holiday-calendar.html) |
 | Onboarding | End-to-end client onboarding checklist + verification + morning checks | Documented | 01 | [10](phases/phase-01/10-putting-it-together.html) |
 | People | Understand how a person enters the system, job numbers, statuses, who does what | Documented | 02 | [01](phases/phase-02/01-how-a-person-enters.html) |
-| People | Register a single hire in the field (E-7): photos → OCR → temporary file → HR approval / rejection | Documented (no queue/resume, Q-19) | 02 | [02](phases/phase-02/02-field-onboarding.html) |
-| People | Find a person (E-1) and complete the employee file (E-2): identity, SS, disbursement channel, documents | Documented (bank channel / nationality / status gaps, Q-16, Q-21) | 02 | [03](phases/phase-02/03-employee-file.html) |
+| People | Register a single hire in the field (E-7): photos → OCR → temporary file → HR approval / rejection | Documented (HR queue «بانتظار الاعتماد» + review view since 2026-09-21; rejected-draft resubmit off-screen, Q-52) | 02 | [02](phases/phase-02/02-field-onboarding.html) |
+| People | Find a person (E-1) and complete the employee file (E-2): identity, SS, disbursement channel, documents | Documented (bank/exchange-house pickers and document type/title/expiry since 2026-09-22; nationality / status gaps, Q-16, Q-21) | 02 | [03](phases/phase-02/03-employee-file.html) |
 | People | Create, amend (successor), close, set primary employment contract; concurrent contracts (E-3) — site/department/title chosen by name | Documented (no grade / contract-type / work-package field, Q-17 narrowed 2026-09-21) | 02 | [04](phases/phase-02/04-employment-contract.html) |
 | People | Register / retire a device (A-15); map, mark foreign, dismiss an unresolved badge; end a badge's validity (E-4) | Documented (a never-seen badge cannot be mapped from a screen, Q-18) | 02 | [05](phases/phase-02/05-devices-and-badges.html) |
 | People | Bulk mobilisation sheet (E-8): header, rows, preview, commit; what remains afterwards | Documented (department not written to contracts, Q-20) | 02 | [06](phases/phase-02/06-bulk-mobilisation.html) |
@@ -62,8 +62,19 @@ Statuses: Not discovered · Discovered · Researching · Documented · Verified 
 | Rosters | Preview / confirm the re-import of a client declaration, map codes to patterns, read the variance | Documented (declaration rows are loaded by the system team Q-30; R-10 loose ends Q-42) | 03 | [08](phases/phase-03/08-client-declaration-and-variance.html) |
 | Rosters | Enter a client declaration from a file / by hand | Not built on screen (Q-30) — system team | 03 | [08](phases/phase-03/08-client-declaration-and-variance.html) |
 | Rosters | Roster checklist, verification walk, hand-offs, morning / monthly checks | Documented | 03 | [09](phases/phase-03/09-roster-checklist.html) |
-| Attendance | Devices (health T-12), import console, monthly grid, daily/weekly sheet (suggested fill from the roster), per-employee month, offline capture & sync, signed sheet, roster/attendance mismatch T-13 | Discovered | 04 | — |
-| Attendance | Punch inspector, review queues (26 kinds), adjustments, OT authorisation, travel matrix, mismatch reports | Discovered | 05 | — |
+| Attendance | Understand the attendance chain (punch → pair → record → daily sheet → signature), sources, entry day, blank ≠ zero, who does what, the crew limitation | Documented | 04 | [01](phases/phase-04/01-attendance-concepts.html) |
+| Attendance | Import a punch file (T-5): upload, batch statuses, cleaning report, quarantine, duplicate file, failed batch, rerun after a badge is mapped | Documented (pull cannot bring punches Q-45; T-5 loose ends Q-47) | 04 | [02](phases/phase-04/02-importing-punches.html) |
+| Attendance | Inspect one person-day's punches (T-6), night shift on its entry day, manual pairing of two punches with a reason | Documented (an entry with no exit cannot be closed on T-6, Q-47) | 04 | [03](phases/phase-04/03-punch-inspector.html) |
+| Attendance | Daily department sheet (T-2): suggested fill, capture exceptions, accept out-of-roster, sign and lock the day | Documented (open items don't block signing Q-49; no signer/note Q-48; crew not capturable Q-20) | 04 | [04](phases/phase-04/04-daily-sheet-and-signing.html) |
+| Attendance | Weekly sheet (T-3) and monthly grid (T-1): legend, totals, F2 entry, Ctrl+D, paste from Excel, day detail | Documented (alert counter and export stubs Q-51) | 04 | [05](phases/phase-04/05-weekly-and-monthly-grid.html) |
+| Attendance | Per-employee month (T-4, read-only) and the printed signed sheet (T-9, two signature blocks) | Documented (client signature on paper only, default template Q-48) | 04 | [06](phases/phase-04/06-employee-month-and-signed-sheet.html) |
+| Attendance | Offline capture on a tablet (T-10) and sync status (T-11): prepare the slice, capture, sign locally, «مزامنة الآن», conflicts, rejected receipts, staleness | Documented (sending is manual Q-44) | 04 | [07](phases/phase-04/07-offline-capture-and-sync.html) |
+| Attendance | Device health (T-12) and the travel-time matrix (A-20); A-15's health KPIs | Documented (pull/silence not running Q-45; NUR missing from A-20 Q-50) | 04 | [08](phases/phase-04/08-device-health-and-travel-matrix.html) |
+| Attendance | Roster vs attendance: three-way comparison (T-13), day-by-day roster vs actual (T-14), alerts raised at capture and where they go | Documented (T-13 queue items not generated Q-46) | 04 | [09](phases/phase-04/09-roster-vs-actual.html) |
+| Attendance | Attendance checklist: setup at a site, daily routine by role, weekly/monthly checks, hand-offs, verification walk | Documented | 04 | [10](phases/phase-04/10-attendance-checklist.html) |
+| Attendance | Capture attendance for department-less contracts (the E-8 crew) | Not built on screen (Q-20) | 04 | [04](phases/phase-04/04-daily-sheet-and-signing.html) |
+| Attendance | Pull punches from a device; configure silence alert rules | Not working in this version (Q-45) | 04 | [08](phases/phase-04/08-device-health-and-travel-matrix.html) |
+| Review | Work the review queues (26 kinds: unpaired, unknown badge, >16 h, geographic, sync conflict, stale reference, roster mismatch …), adjustments to existing records (T-8), overtime authorisations (A-17) | Discovered | 05 | — |
 | Workflow | Approval chains, stations, client portal approve/reject, queue SLAs, notification centre | Discovered | 06 | — |
 | Payroll | Cycle dashboard, run/versions, payslip, leave, advances, settlements, SS, transfers, disbursement, held | Discovered | 07 | — |
 | Payroll | Propose/approve close, override blocker, reopen | Discovered | 08 | — |
@@ -106,7 +117,18 @@ Statuses: Not discovered · Discovered · Researching · Documented · Verified 
 | phases/phase-03/07-special-periods.html | 03 | Documented |
 | phases/phase-03/08-client-declaration-and-variance.html | 03 | Documented |
 | phases/phase-03/09-roster-checklist.html | 03 | Documented |
+| phases/phase-04/index.html | 04 | Documented |
+| phases/phase-04/01-attendance-concepts.html | 04 | Documented |
+| phases/phase-04/02-importing-punches.html | 04 | Documented |
+| phases/phase-04/03-punch-inspector.html | 04 | Documented |
+| phases/phase-04/04-daily-sheet-and-signing.html | 04 | Documented |
+| phases/phase-04/05-weekly-and-monthly-grid.html | 04 | Documented |
+| phases/phase-04/06-employee-month-and-signed-sheet.html | 04 | Documented |
+| phases/phase-04/07-offline-capture-and-sync.html | 04 | Documented |
+| phases/phase-04/08-device-health-and-travel-matrix.html | 04 | Documented |
+| phases/phase-04/09-roster-vs-actual.html | 04 | Documented |
+| phases/phase-04/10-attendance-checklist.html | 04 | Documented |
 
 ## Persistent files
 
-SYSTEM_MAP.md · GLOSSARY.md · OPEN_QUESTIONS.md · PROGRESS.md · CHANGELOG.md · phases/phase-01/NOTES.md · phases/phase-02/NOTES.md · phases/phase-03/NOTES.md
+SYSTEM_MAP.md · GLOSSARY.md · OPEN_QUESTIONS.md · PROGRESS.md · CHANGELOG.md · phases/phase-01/NOTES.md · phases/phase-02/NOTES.md · phases/phase-03/NOTES.md · phases/phase-04/NOTES.md

@@ -2,12 +2,14 @@ import type {
   AttendanceMetricsQuery,
   AttendanceMetricsResponse,
   CreateDeviceInput,
+  DeviceBadgeListResponse,
   DeviceAlertRuleListResponse,
   DeviceHealthQuery,
   DeviceHealthResponse,
   DeviceListResponse,
   DevicePullRow,
   DeviceRow,
+  ListDeviceBadgesQuery,
   ListDevicesQuery,
   PutAlertRulesInput,
   RetireDeviceInput,
@@ -18,6 +20,7 @@ import type { ScopeContext } from '../../../kernel/iam/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { DeviceService } from '../index.js'
 import { listAlertRules, putAlertRules } from './alert-rules.js'
+import { badges } from './badges.js'
 import { health } from './health.js'
 import { list } from './list.js'
 import { metrics } from './metrics.js'
@@ -34,6 +37,10 @@ import { createDevice, retireDevice, updateDevice } from './registry.js'
 export class PgDeviceService implements DeviceService {
   async list(ctx: ScopeContext, query: ListDevicesQuery): Promise<DeviceListResponse> {
     return list(ctx, query)
+  }
+
+  async badges(ctx: ScopeContext, query: ListDeviceBadgesQuery): Promise<DeviceBadgeListResponse> {
+    return badges(ctx, query)
   }
 
   async create(input: CreateDeviceInput, ctx: WriteContext): Promise<DeviceRow> {

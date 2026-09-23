@@ -29,7 +29,7 @@ Plain-language meanings of the terms the system and the company use. Arabic firs
 | **Premium inversion (انعكاس العلاوة)** | A premium hour class priced below the regular rate on the same row. Flagged, not refused. | Ph1 L8 | Price list |
 | **Billing title (مسمى فوتري)** | A job title the client is invoiced for; internal titles (داخلي) never appear on price lists. | Ph1 L6, L8 | Job title |
 | **Default rate (سعر افتراضي)** | A dated cost/sale rate per grade that only pre-fills a new employment contract. Never what actually pays or bills. | Ph1 L6, A-5 | Pay rate |
-| **Pay rate / billing rate** | On the employment contract: what Tajwal pays the worker / what the client is billed for that worker. (Phase 2.) | Ph2 | Default rate |
+| **Pay rate / billing rate** | On the employment contract: what Tajwal pays the worker / what the client is billed for that worker. (Phase 2.) Since 2026-09-22 the billing half is commercial (A-1 contract / A-4 price list): E-3 shows it read-only and masked by role; HR does not enter it («سعر البيع ليس من هنا»). | Ph2 | Default rate |
 | **Half-open range [from, to)** | The dating convention everywhere: the start day is included, the end day is not, so two versions never share a day. | Ph1 L4, L5, L6 | Successor |
 | **JOD** | Jordanian dinar; rates carry four decimals, stored exactly as typed. | all | — |
 | **Special-month billing face (وجه الفوترة للأشهر الخاصة)** | How a special month (Ramadan, annual maintenance) is billed: قيمة مقطوعة عن الشهر a lump sum, or نسبة من المطلوب a ratio of required hours. A contract term. | Ph1 L4 | Special month |
@@ -86,6 +86,11 @@ Plain-language meanings of the terms the system and the company use. Arabic firs
 | **Duplicate candidate (مرشّح دمج)** | Two live persons sharing a national ID, passport, birth date + phone, or a badge value — never a name alone. Scored; strong pairs are «بانتظار المراجعة», weaker ones «مرشّح ضعيف». | Ph2 L7, E-5 | Merge |
 | **Merge (دمج السجلات)** | Moving everything (contracts, identifiers, documents, later attendance and pay) onto the surviving record («السجل الباقي», which keeps its job number) and archiving the other; the old job number redirects. Preview → reason code + note → «تنفيذ الدمج نهائياً»; irreversible. | Ph2 L7 | Preview fingerprint |
 | **Financial account (الحساب المالي للموظف)** | Advances, deposits (أمانات), leave balances and the ledger per person. Read-only; written by the payroll phase — a new hire shows zeros. | Ph2 L8, E-6 | — |
+| **Onboarding review queue (بانتظار الاعتماد)** | Since 2026-09-21: HR's list of submitted E-7 drafts; a row opens «مراجعة التسجيل» where HR approves or rejects from its own session (or from the notification link). A rejected draft has no resubmit on screen (Q-52). | E-7 | Field onboarding |
+| **Document title (اسم الوثيقة)** | Optional name HR gives an uploaded document on E-2, beside «نوع الوثيقة» and «تنتهي في» (since 2026-09-22). | E-2 | Employee file |
+| **Derived payment coordinates** | On E-2 the bank and the exchange house are PICKED from A-6; the SWIFT code («رمز السويفت (SWIFT/BIC)») and the house name are filled by the system from that choice, never typed. | E-2, A-6 | Disbursement channel |
+| **Overlap badge (عقد متداخل)** | A persistent mark on an E-3 contract row that overlaps another contract: «عقد متداخل — نفس الموقع» or «عقد متداخل — موقع آخر». | E-3 | Employment contract |
+| **Sheet denomination rule** | A bulk mobilisation sheet (E-8) carries a DAILY rate, so a sheet whose «نوع الدوام» is شهري or شفتات is refused at preview and commit; يوميات and مقطوع pass. | E-8 | Attendance type |
 
 ## Reference lists
 
@@ -94,7 +99,7 @@ Plain-language meanings of the terms the system and the company use. Arabic firs
 | **Job title (مسمى وظيفي)** | A profession with a fixed code. | Ph1 L6 |
 | **Grade (درجة)** | A pay/skill tier inside one title; letters are not comparable across titles. | Ph1 L6 |
 | **Contract type (نوع العقد)** | دائم permanent · موسمي seasonal · مؤقت temporary · تدريب training. Different from attendance type. | Ph1 L7 |
-| **Attendance type** | شهري monthly · شفتات shifts · يوميات daily-wage · مقطوع lump-sum: the four pay formulas, a fixed field on the employment contract, not a lookup. | Ph1 L1, L7; Ph2 |
+| **Attendance type** | شهري monthly · شفتات shifts · يوميات daily-wage · مقطوع lump-sum: a fixed field on the employment contract (not a lookup) that DECIDES the pay unit — شهري ⇒ شهر, يوميات ⇒ يوم, شفتات ⇒ ساعة; مقطوع's unit is chosen with «وحدة الأجر» and it is never overtime-eligible. See the Phase 2 entry. |
 | **Allowance/deduction kind (نوع البدل / الاستقطاع)** | What a pay line is (بدل allowance · استرداد reimbursement · مكافأة bonus · استقطاع deduction) with tax and proration flags; carries no amount. | Ph1 L7 |
 | **Settlement category (فئة التسوية)** | A class of manual payroll correction with a direction (يُضاف + / يُخصم −). | Ph1 L7 |
 | **Non-labour kind (نوع البند غير العمالي)** | Materials, tools, equipment, scaffolding, refractories billed independently of hours. | Ph1 L7 |
@@ -129,12 +134,43 @@ Plain-language meanings of the terms the system and the company use. Arabic firs
 | **Client roster declaration (إعلان روستر العميل)** | The client's coverage commitment per commercial contract × department × month: a **declared shift code** (D / N / OFF), a **duty string** («12*2» = 12 hours × two shifts; the first number is the hours), heads. Loaded by the system team (Q-30); on screen: preview → «تأكيد الاستيراد», and **mapping** «يقابله النمط الداخلي» to an internal pattern. | R-9 | Variance |
 | **Roster variance (فروقات الروستر)** | Declared − employed, in heads (distinct contracts) and hours, per department and month; positive = the client asked for more than the roster staffs. «الأثر المسعّر» stays «—» until billing is built. Department-less segments are not counted. | R-10 | Declaration |
 
+## Attendance capture (Phase 4)
+
+| Term | Plain meaning | Where | Related |
+|---|---|---|---|
+| **Punch (بصمة)** | One read of a badge on a biometric device: badge value, device, instant, direction «دخول» / «خروج». Evidence — never edited; cleaning only marks it. | T-5, T-6 | Pair, Import batch |
+| **Import batch (دفعة استيراد)** | One uploaded punch file on T-5 («تصدير BioTime», «ملف FILO (xls)», «رفع CSV»); processed at once through cleaning → identification → pairing → attribution. The same file twice is recognised («الملف مكرّر») and creates nothing. Never deleted. | T-5 | Rerun, Cleaning report |
+| **Batch status (حالة الدفعة)** | «مكتملة» (processed, no warnings) · «مكتملة بتحذيرات» (some rows rejected, e.g. outside the file's declared window) · «فشلت» (e.g. an unregistered device serial — nothing processed). «مستلمة» / «قيد التحليل» / «قيد التنظيف» / «مُستبدلة» exist on screen but are practically never seen in this version. | T-5 | Q-47 |
+| **Cleaning report (تقرير التنظيف)** | What the system did to a batch, in counts and three tabs: «الصفوف المحجوزة», «الصفوف المُصلحة», «التكرارات المطوية». | T-5 | Quarantine |
+| **Quarantined punch (بصمة محجوزة / «محجوز»)** | A punch whose badge the system cannot tie to exactly one person on that day (unknown or ambiguous badge). It is kept, not paid, and opens a review-queue item (Phase 5). Imports do NOT feed E-4's unknown-badge list (Q-18). | T-5, T-6, T-7 | Badge resolution |
+| **Rerun (إعادة تشغيل الدفعة)** | Re-processing a batch's stored punches with a mandatory reason — used after a missing badge identifier was added so quarantined punches resolve. Same batch, new run; running it again changes nothing. | T-5 | Quarantine |
+| **Pair (اقتران / زوج)** | An IN punch matched to an OUT punch = one worked interval in exact seconds. Methods shown on T-6, e.g. «آلي — تسلسل الحالة», «يدوي — اقتران بصمتين». | T-6 | Unpaired punch |
+| **Collapsed duplicate / noise (مطوية كتكرار / مستبعدة كضجيج)** | Cleaning marks: the same direction twice within 3 minutes (the later one is folded), or an IN/OUT pair within 5 minutes (both set aside). Nothing is deleted. | T-5, T-6 | Cleaning report |
+| **Unpaired punch / orphan exit (بصمة غير مقترنة / خروج يتيم)** | An IN with no OUT (or the reverse): the day stays open and goes to the review queue; T-6 cannot close an IN without an OUT (Q-47). | T-5, T-6, T-7 | Pair |
+| **Attendance record (سجل الحضور)** | One contract × one entry day of hours: from a device pair (source «آلي»), a supervisor entry («يدوي») or an accepted suggestion («مقترح»). The grid shows its PAYABLE hours. | T-1…T-4, T-9 | Source flag |
+| **Source flag (المصدر)** | How a record came to exist: «آلي» device (solid underline) · «يدوي» typed by a supervisor (dashed) · «مقترح» the roster suggestion confirmed (dotted) · «مرحّل» from an earlier sheet (double — listed in the legend, nothing produces it in this version). «غير مسجل» on T-2 = no record. | T-1, T-2, T-9 | Suggested fill |
+| **Blank ≠ zero (فارغ ليس صفراً)** | An empty cell means «nobody recorded anything»; «0» means «recorded as zero hours». A blank is not an absence and an existing record cannot be blanked. | T-1…T-4, T-10, T-14 | Attendance record |
+| **Out-of-roster day (خارج الروستر)** | A record on a day the roster does not call a work day (violet). Its whole day pays nothing until a supervisor presses «قبول خارج الروستر»; acceptance cannot be undone. | T-1, T-2, T-4 | Suggested fill |
+| **Daily sheet (كشف الدوام اليومي)** | One department × one day. States: «مفتوح» → «موقَّع من المشرف» (the only transition this version writes); «موقَّع من العميل» and «مقفل» exist for later phases. Signing («اعتماد وتوقيع الكشف اليومي») locks the day's cells; corrections after that are formal adjustments (Phase 5). | T-2, T-9, T-10 | Signed sheet |
+| **Signed daily sheet (الكشف اليومي الموقَّع)** | The printable A4 view of a day's sheet with two signature blocks («تجوال — المشرف المسؤول», «العميل — المفوَّض بالاعتماد»); the client signs the paper; the system's client block stays pending (Q-48). | T-9 | Daily sheet |
+| **Adjustment vs manual entry (تعديل / إدخال يدوي)** | Typing hours into an EMPTY cell creates a record (capture roles incl. مشرف الموقع). Changing hours of an EXISTING record is an adjustment with «نوع التعديل» («تصحيح» / «تقدير (BR-16)» / «إصلاح»), a reason code and a note — not allowed to مشرف الموقع; taught in Phase 5. | T-1, T-2, T-3 | Reason code |
+| **Paste from Excel (اللصق من Excel)** | Pasting a block onto T-1: a preview matched by position («مطابق» / «تغيير» / «تعارض — مقفل» / «قيمة غير صالحة») that writes nothing, then «تطبيق … خلية متغيّرة» with a reason; refused if the month changed meanwhile. | T-1 | Adjustment |
+| **Reference slice (شريحة الروستر / البيانات المرجعية)** | The package of people, contracts, roster days, reason codes and leave days a tablet downloads for its site before going offline. Fresh for 7 days (warning from day 5); after that capture continues but suggestions are greyed and records are marked «يدوي». Department-less contracts are not in it. | T-10, T-11 | Outbox |
+| **Outbox (الصادر)** | The tablet's queue of signed offline work waiting to be sent. Sent only when someone presses «مزامنة الآن» on T-11 (Q-44); never clear the tablet's browser data while «عمق الصادر» > 0. | T-10, T-11 | Sync conflict |
+| **Sync conflict (تعارض مزامنة)** | An offline entry for a day someone already recorded centrally: nothing is overwritten ("never last-writer-wins"); both values wait on T-11 for «اعتماد المحلي» or «اعتماد الخادم». | T-11, T-7 | Outbox |
+| **Device health readings (صحة الأجهزة)** | «سليم» · «تحذير» (recent pull failures) · «صامت» (silent longer than the rule, default 6 h) · «بانتظار بيانات الدخول» (no pull credentials — every device in this version) · «لم يُسحب بعد» (a device that is never pulled). | T-12 | Q-45 |
+| **Travel-time matrix (مصفوفة أزمنة التنقّل)** | Minimum minutes between two sites; one value per pair (symmetric); blank = «غير مقيَّم» (not checked) ≠ 0. Feeds the «استحالة جغرافية» review item. | A-20 | Q-50 |
+| **Three-way comparison (المقارنة الثلاثية)** | T-13 per contract-month: roster hours (the pattern) vs the client's declared roster vs actual payable hours. Two findings only: actual − roster and actual − declared; beyond the tolerance (default 4 h, strictly more) = «تعارض». The pattern-vs-declared gap is the margin, not an error. «لم يُصرَّح» = nothing declared (≠ 0). | T-13 | T-14, R-10 |
+| **Roster vs actual (الروستر مقابل الفعلي)** | T-14: the same comparison day by day, per department or per employee, days left-to-right; a day beyond 4 h is ringed red; blank actual = no record. | T-14 | Three-way comparison |
+| **Person-day alerts (تنبيهات اليوم الشخصي)** | A person's hours on one entry day across all contracts: over 16 h and over 24 h raise review items; they never block. Only «عمل إضافي غير مفوَّض» and a negative rest gap block the month close. | T-4, T-7 | Review queue |
+| **Site supervisor (مشرف الموقع)** | The role that captures and signs daily sheets, inspects punches and runs the tablet — but cannot import files, change an existing record's hours, or register devices. Example: عمر الخطيب at NUR. | Phase 4 | Roles |
+
 ## Operations (introduced in Lesson 1; taught in later phases)
 
 | Term | Plain meaning |
 |---|---|
 | **المطلوب (required hours)** | The month's target hours: the segment's pattern days inside the contract's dates, transition-day overrides read first, public-holiday days excluded, special-period arithmetic applied. Derived, never typed (R-7 says «مشتق — غير مخزَّن»). See the Phase 3 section. |
-| **المقترح (suggested fill)** | Auto-filled attendance from the roster (a 12-hour-shift worker gets 12); the supervisor edits exceptions only. |
+| **المقترح (suggested fill)** | The roster's hours for a WORK day, pre-loaded into EMPTY cells of the daily sheet (T-2) and the offline sheet (T-10); rest days and public holidays suggest nothing; a device record always wins. Pre-loading writes nothing — the supervisor confirms (Enter / sign) and the record gets source «مقترح». Detailed in the Phase 4 section. |
 | **Roster / pattern (روستر / نمط)** | A named schedule of daily hours identified by code + site/department + period (yearly plan, monthly slice or date range); «مولَّد» from a cycle or «مؤلَّف». See the Phase 3 section. |
 | **Flip (قلب الروستر)** | Changing the pattern of a site / department / one contract from an effective date (forward-only): preview → confirm; closes the old segments, opens new ones, writes the transition day; re-opens approved days it touches once approval chains exist. See the Phase 3 section. |
 | **Review queue (طابور المراجعة)** | An item of doubt about attendance (unpaired punch, unknown badge, >16 h day …) with an owner, a deadline and escalation. |
@@ -142,7 +178,7 @@ Plain-language meanings of the terms the system and the company use. Arabic firs
 | **Approval chain / station (سلسلة الاعتماد / محطة)** | The ordered stops a record passes (supervisor → HR → payroll intake, optionally a client station). |
 | **Escalation (تصعيد)** | A queue item or station past its deadline routed to a configured role. |
 | **Continuity (الاستمرار)** | basic + overtime + rest-day + holiday hours = actual hours, always. |
-| **Entry day (يوم الدخول)** | The date all hours of a midnight-crossing shift belong to. |
+| **Entry day (يوم الدخول)** | The calendar day (Amman) of a shift's IN punch; all hours of a midnight-crossing shift belong to it and show once, with a crescent, on that day (Phase 4 lesson 03). |
 | **Paid rest allowance (بدل الراحة المدفوعة)** | The weekly-rest entitlement (legacy name: نسبة الجمعة Friday ratio). |
 | **Holiday allowance (بدل العطلة)** | 8 fixed hours per public holiday for eligible monthly staff. |
 | **Payslip (السلب)** | The detailed salary slip. |
@@ -153,7 +189,7 @@ Plain-language meanings of the terms the system and the company use. Arabic firs
 | **على راتبه** | Shutdown dues folded into the person's regular monthly payroll. |
 | **فروقات** | Salary-difference settlement lines, positive or negative. |
 | **نقل / لم ينقل** | Whether secondary-department hours were transferred into the main payroll. |
-| **Exchange house (العلاونة) / wallet (محفظة)** | Payment channels beside bank and cash. |
+| **Exchange house (العلاونة) / wallet (محفظة)** | Payment channels beside bank and cash. Since 2026-09-22 the exchange house is a reference list (A-6 «شركات الصرافة», the seventh list) chosen on E-2 with a picker, never typed; the chosen name is copied onto the disbursement row. |
 | **Registered SS wage (راتب الضمان)** | The social-security salary on record; may differ from actual pay. |
 | **Period close / reopen (إقفال / إعادة فتح)** | Two-step lock of a department-month (propose → approve by a different person); reopening needs a reason. |
 | **Notification centre (مركز الإشعارات)** | The only alert channel — no e-mail. |

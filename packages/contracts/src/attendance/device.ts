@@ -3,6 +3,7 @@ import { code, id, nameAr, periodString, reasonText } from '../common.js'
 import type { DeviceHealthListTotals } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import type { SecondsObject } from '../common.js'
+import type { IdentifierKind } from '../identity.js'
 import { badgeSource, deviceConnection, instantString } from './enums.js'
 import type {
   BadgeSource,
@@ -228,6 +229,83 @@ export type DeviceListResponse = {
     /** Polled devices with `has_credentials = false` — PRD §11.3's outstanding delivery. */
     without_credentials: number
     by_connection: Record<DeviceConnection, number>
+  }
+}
+
+/* ------------------------------------------------------------------------- badges */
+
+/**
+ * `GET /devices/badges?device=&site=` — which badges are enrolled on a device, and whose.
+ *
+ * THE SERIAL IS THE JOIN, here as everywhere in this file. `person_identifier` scopes a
+ * badge by `scope_device_serial` and NOT by a device id (`0103:106`, whose own comment
+ * says why: the BioTime export carries the serial, so the serial is what the estate can
+ * actually key on). `device` below is therefore the SERIAL, and `code` — the same type
+ * `deviceFields.serial` uses — is what it is validated as.
+ *
+ * WHY A LIST ACROSS THE ESTATE RATHER THAN `GET /devices/{id}/badges`. A-15 asks three
+ * questions of this data at once: which badges are on the device the operator selected
+ * (`rows`), how many are on EVERY device on the page («عدد البطاقات», a column), and how
+ * many exist across the estate (a KPI). A by-id route answers the first and forces a fetch
+ * per row for the second — so `totals` carries the other two, and `device` narrows only
+ * `rows`, exactly as `include_retired` narrows only `rows` on `GET /devices` (INV-9).
+ */
+export const listDeviceBadgesQuerySchema = z.strictObject({
+  /** A device SERIAL. Narrows `rows` and NEVER `totals`. */
+  device: code.optional(),
+  /** Narrows BOTH, like `GET /devices`'s own `site`. */
+  site: id.optional(),
+  ...pageQuerySchema.shape,
+})
+export type ListDeviceBadgesQuery = z.infer<typeof listDeviceBadgesQuerySchema>
+
+/**
+ * One enrolled badge — one `person_identifier` row whose scope names a device, with the
+ * person it belongs to resolved. ONE ROW PER CHAIN PER PERIOD, never one per person: a
+ * badge handed to somebody else last Tuesday is two rows on one serial, and collapsing
+ * them would erase the very handover the dates exist to record.
+ */
+export type DeviceBadgeRow = {
+  id: string
+  /** `person_identifier.scope_device_serial` — never null on a row this endpoint returns. */
+  device_serial: string
+  /** The badge as the hardware reports it. */
+  value: string
+  kind: IdentifierKind
+  person_id: string
+  /** Denormalised, for the same reason `DeviceRow.site_name_ar` is: the man is the point
+   *  of the row, and a panel that had to fetch him per badge would not be a panel. */
+  person_name_ar: string
+  master_job_number: string | null
+  /**
+   * The title on the person's live contract AT THIS DEVICE'S SITE, as of the caller's
+   * as-of date. Null when he holds none there — which is a real and readable state
+   * (a badge outliving the contract that justified it), not a missing join: one man may
+   * hold two contracts at two sites under two titles (FR-EMP-1, case A1), so «his title»
+   * unqualified has no answer and this endpoint does not invent one.
+   */
+  job_title_ar: string | null
+  /** Dates, not instants: `person_identifier.valid_from/valid_to` are DATE columns. */
+  valid_from: string
+  /** Null = still live. The panel's «ساري». */
+  valid_to: string | null
+  source: string | null
+  created_at: string
+}
+
+export type DeviceBadgeListResponse = {
+  rows: readonly DeviceBadgeRow[]
+  total_row_count: number
+  totals: {
+    /** `valid_to IS NULL` — live TODAY is the only «live» a registry screen means. */
+    live: number
+    ended: number
+    /**
+     * Per serial over the site-narrowed estate, NEVER narrowed by `device` (INV-9). A
+     * serial with no enrolled badge is ABSENT rather than zero: the keys are the badges
+     * that exist, and A-15 reads a missing key as the zero it is.
+     */
+    by_device_serial: Record<string, number>
   }
 }
 

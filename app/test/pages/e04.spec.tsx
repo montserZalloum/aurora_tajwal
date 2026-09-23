@@ -873,6 +873,31 @@ describe("one man's identifier chains come from GET /api/persons/{id}/identifier
       'the badge map is still rendering the whole seeded population',
     ).toBeLessThan(12)
   })
+
+  it('finds a man by NAME from the toolbar, and makes the human choose between namesakes', async () => {
+    // Case A5 again: a name finds people but is not a key (INV-8). Two «سامي العموش»
+    // come back; neither is picked for the operator, each is offered with its job
+    // number, and the chains asked for are the chosen man's — by id.
+    serveSeededState()
+    serve('GET', PERSON_SEARCH, { body: listOf([personRow(SAMI_A), personRow(SAMI_B)]) })
+    serve('GET', IDENTIFIERS(SAMI_B.id), { body: chainsList([]) })
+    mount()
+
+    const box = screen.getByLabelText('بحث برقم وظيفي أو اسم')
+    fireEvent.change(box, { target: { value: 'سامي' } })
+    fireEvent.keyDown(box, { key: 'Enter', code: 'Enter' })
+
+    const choice = await waitFor(() => screen.getByLabelText('اختيار الموظف من نتائج البحث'))
+    expect(paramsOf(callsTo('GET', PERSON_SEARCH).at(-1)?.url ?? '').get('q')).toBe('سامي')
+    expect(within(choice).getByText(`${SAMI_A.name_ar} — ${SAMI_A.master_job_number}`)).toBeTruthy()
+    expect(within(choice).getByText(`${SAMI_B.name_ar} — ${SAMI_B.master_job_number}`)).toBeTruthy()
+    expect(callsTo('GET', IDENTIFIERS(SAMI_A.id))).toHaveLength(0)
+    expect(callsTo('GET', IDENTIFIERS(SAMI_B.id))).toHaveLength(0)
+
+    fireEvent.change(choice, { target: { value: SAMI_B.id } })
+    await waitFor(() => expect(callsTo('GET', IDENTIFIERS(SAMI_B.id)).length).toBeGreaterThan(0))
+    expect(callsTo('GET', IDENTIFIERS(SAMI_A.id))).toHaveLength(0)
+  })
 })
 
 // ── the unresolved queue (gate.md §3.4, INV-9) ──────────────────────────────
@@ -1404,5 +1429,35 @@ describe('correcting a chain', () => {
       CHAIN_BADGE_ATTARAT.valid_from,
     )
     expect(body['valid_to']).toBe('2026-09-30')
+  })
+
+  const openValidityOf = async () => {
+    const row = await waitFor(() => chainRow('TB121', ATTARAT_DEVICE))
+    fireEvent.click(actionOn(row, /تعديل|الصلاحية/, 'the chain row offers no validity action'))
+    return dialog()
+  }
+
+  it('names whose chain is being corrected, from the search that found him', async () => {
+    serveSeededState()
+    await showChainsOf()
+    const before = calls.length
+
+    const modal = await openValidityOf()
+    const owner = within(modal).getByText('الموظف').parentElement!
+    expect(owner.textContent).toContain(HUSSAM.name_ar)
+    expect(owner.textContent).toContain(HUSSAM.master_job_number)
+    // The search row already carried the name — no audited GET /persons/{id} for it.
+    expect(callsTo('GET', new RegExp(`^/api/persons/${HUSSAM.id}$`), before)).toHaveLength(0)
+  })
+
+  it('reads the name once when the man was opened from the route', async () => {
+    serveSeededState()
+    mount(`?person=${HUSSAM.id}`)
+    const modal = await openValidityOf()
+
+    await waitFor(() =>
+      expect(within(modal).getByText('الموظف').parentElement!.textContent).toContain(HUSSAM.name_ar),
+    )
+    expect(callsTo('GET', new RegExp(`^/api/persons/${HUSSAM.id}$`))).toHaveLength(1)
   })
 })

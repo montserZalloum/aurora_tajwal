@@ -13,6 +13,7 @@ import type {
   DeviceAlertRuleListResponse,
   DeviceHealthQuery,
   DeviceHealthResponse,
+  DeviceBadgeListResponse,
   DeviceListResponse,
   DevicePullRow,
   DeviceRow,
@@ -24,6 +25,7 @@ import type {
   ImportSourceKind,
   ImportWarning,
   ListAuthorizationsQuery,
+  ListDeviceBadgesQuery,
   ListDevicesQuery,
   ManualEntryInput,
   MismatchQuery,
@@ -513,6 +515,8 @@ export interface SuggestService {
  *  deleted (INV-10): the serial keeps resolving punches and only T-12 stops watching it. */
 export interface DeviceService {
   list(ctx: ScopeContext, query: ListDevicesQuery): Promise<DeviceListResponse>
+  /** `GET /devices/badges` — which badges are enrolled on a device, and whose (A-15). */
+  badges(ctx: ScopeContext, query: ListDeviceBadgesQuery): Promise<DeviceBadgeListResponse>
   create(input: CreateDeviceInput, ctx: WriteContext): Promise<DeviceRow>
   update(id: string, input: UpdateDeviceInput, ctx: WriteContext): Promise<DeviceRow>
   retire(id: string, input: RetireDeviceInput, ctx: WriteContext): Promise<DeviceRow>

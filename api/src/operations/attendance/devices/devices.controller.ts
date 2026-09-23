@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req } from '@
 import {
   createDeviceSchema,
   deviceHealthQuerySchema,
+  listDeviceBadgesQuerySchema,
   listDevicesQuerySchema,
   putAlertRulesSchema,
   retireDeviceSchema,
@@ -9,11 +10,13 @@ import {
   updateDeviceSchema,
   type CreateDeviceInput,
   type DeviceAlertRuleListResponse,
+  type DeviceBadgeListResponse,
   type DeviceHealthQuery,
   type DeviceHealthResponse,
   type DeviceListResponse,
   type DevicePullRow,
   type DeviceRow,
+  type ListDeviceBadgesQuery,
   type ListDevicesQuery,
   type PutAlertRulesInput,
   type RetireDeviceInput,
@@ -91,6 +94,26 @@ export class DevicesController {
     @Req() request: HttpRequest,
   ): Promise<DeviceHealthResponse> {
     return await createDeviceService().health(requestScope(request), query)
+  }
+
+  /**
+   * `GET /devices/badges?device=&site=` (A-15's «البطاقات المسجّلة» panel). A LITERAL
+   * segment, so it is declared here with `health` and `alert-rules` and before any
+   * `:id`-shaped route, for the reason the header states (PD-328).
+   *
+   * The guard is A-15's own code alone. The answer carries person names, and every role
+   * that holds `attendance.device.manage` holds `identity.person.read` too — but the two
+   * codes cannot be required TOGETHER here: `@RequirePermission(a, b)` is an OR
+   * (`permission.guard.ts:49-56`), and writing both would WIDEN the door rather than
+   * narrow it, which is the opposite of what a reader of this line would assume.
+   */
+  @RequirePermission('attendance.device.manage')
+  @Get('badges')
+  async badges(
+    @Query(zodBody(listDeviceBadgesQuerySchema)) query: ListDeviceBadgesQuery,
+    @Req() request: HttpRequest,
+  ): Promise<DeviceBadgeListResponse> {
+    return await createDeviceService().badges(requestScope(request), query)
   }
 
   /** `GET /devices/alert-rules` (PD-330) — T-12 reads the applied rule beside A-15 editing

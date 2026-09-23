@@ -17,7 +17,7 @@ import { fmtDate } from '../../lib/format'
 import {
   IDENTIFIER_KIND_AR,
   useDismissBadgeSighting, useIdentifiers, useMapBadgeSighting, useMarkBadgeForeign,
-  usePersons, useSiteCatalogue, useUnresolvedBadges, useUpdateIdentifierValidity,
+  usePerson, usePersons, useSiteCatalogue, useUnresolvedBadges, useUpdateIdentifierValidity,
   type PersonIdentifierRow, type UnresolvedBadgeSighting,
 } from '../../api/identity'
 import { messageOf } from '../../lib/api-errors'
@@ -46,9 +46,11 @@ import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
  *   `GET /api/sites`. The prototype's `siteById()` answered `SITES[0]` for an id it did
  *   not know and would have labelled the whole queue «سمنترا» — plausibly, and wrongly.
  *
- * The person picker searches by JOB NUMBER and posts the ID. A name is not a key
- * (INV-8): «سامي العموش» is two men, and a picker offering «مرشحون من نفس الموقع» cannot
- * find the man whose badge was read at a site he holds no contract at (case A4).
+ * The person pickers search by JOB NUMBER or NAME and post the ID. A name finds people
+ * but is not a key (INV-8): «سامي العموش» is two men, so a search that matches more than
+ * one person offers the matches — each with its job number — and never picks for the
+ * user. A picker offering «مرشحون من نفس الموقع» cannot find the man whose badge was
+ * read at a site he holds no contract at (case A4).
  */
 
 const MAP_HINT = 'إسناد إلى موظف'
@@ -66,6 +68,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const [toolbarQuery, setToolbarQuery] = useState('')
   const [toolbarSubmitted, setToolbarSubmitted] = useState('')
+  const [toolbarPickedId, setToolbarPickedId] = useState<string>()
   const [siteFilter, setSiteFilter] = useState('all')
   const { page, limit, setPage, resetPage } = usePage()
 
@@ -77,12 +80,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   /**
    * Whose chains are on screen: the man the toolbar search resolved to, or the one the
-   * route named. The job number is the key a human has in his hand and it is unique
-   * (§2.2), so a search that returns exactly one row IS an answer; two rows are a
-   * question and neither of them is picked for him.
+   * route named. A search that returns exactly one row IS an answer; several rows (a
+   * shared name, a job-number prefix) are a question — the matches are offered and
+   * none of them is picked for him.
    */
+  const toolbarMatches = toolbarSearch.data?.rows ?? []
   const searchedPersonId =
-    toolbarSearch.data?.rows.length === 1 ? toolbarSearch.data.rows[0]!.id : undefined
+    toolbarMatches.length === 1
+      ? toolbarMatches[0]!.id
+      : toolbarMatches.some((p) => p.id === toolbarPickedId) ? toolbarPickedId : undefined
   const personId = searchedPersonId ?? routePersonId
 
   const chains = useIdentifiers(personId, OPTION_PAGE)
@@ -105,6 +111,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [note, setNote] = useState('')
   const [reason, setReason] = useState('')
   const [validTo, setValidTo] = useState('')
+
+  /**
+   * Whose chain the validity dialog is correcting. The toolbar search already carries
+   * the name; a man opened from the route is read once, and only when the dialog opens
+   * — `GET /persons/{id}` is audited (§2.7).
+   */
+  const searchedPerson = toolbarMatches.find((p) => p.id === personId)
+  const openedPerson = usePerson(validityDialog && !searchedPerson ? personId : undefined)
+  const chainOwner = searchedPerson ?? openedPerson.data
 
   const picker = usePersons({ q: pickerSubmitted || undefined, ...OPTION_PAGE }, { enabled: !!pickerSubmitted })
 
@@ -228,13 +243,36 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               value={toolbarQuery}
               onChange={(e) => setToolbarQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && toolbarQuery.trim()) setToolbarSubmitted(toolbarQuery.trim())
+                if (e.key === 'Enter' && toolbarQuery.trim()) {
+                  setToolbarSubmitted(toolbarQuery.trim())
+                  setToolbarPickedId(undefined)
+                }
               }}
-              placeholder="رقم وظيفي…"
-              aria-label="بحث برقم وظيفي"
+              placeholder="اسم أو رقم وظيفي…"
+              aria-label="بحث برقم وظيفي أو اسم"
               className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 w-40"
             />
           </Control>
+          {toolbarSubmitted && toolbarSearch.isSuccess && toolbarMatches.length !== 1 && (
+            toolbarMatches.length === 0 ? (
+              <span className="text-[11px] text-slate-400">لا يوجد موظف مطابق</span>
+            ) : (
+              <Control label="النتائج">
+                <ControlSelect
+                  value={toolbarPickedId ?? ''}
+                  onChange={(e) => setToolbarPickedId(e.target.value || undefined)}
+                  aria-label="اختيار الموظف من نتائج البحث"
+                >
+                  <option value="">اختر من {toolbarMatches.length} نتيجة…</option>
+                  {toolbarMatches.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name_ar} — {p.master_job_number ?? '—'}
+                    </option>
+                  ))}
+                </ControlSelect>
+              </Control>
+            )
+          )}
           <Control label="الموقع">
             <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }} aria-label="تصفية حسب الموقع">
               <option value="all">كل المواقع</option>
@@ -300,7 +338,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           totalRowCount={chains.data?.total_row_count}
           empty={
             !personId
-              ? 'ابحث برقم وظيفي لعرض سلاسل معرّفات الموظف'
+              ? 'ابحث برقم وظيفي أو اسم لعرض سلاسل معرّفات الموظف'
               : chains.isPending ? 'جارٍ التحميل…' : 'لا توجد معرّفات مسجَّلة لهذا الموظف'
           }
         />
@@ -380,11 +418,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Stat label="عدد البصمات" value={<Num value={mapDialog.sighting.punch_count} kind="int" />} />
             </div>
 
-            <Field label="بحث برقم وظيفي" hint="الرقم الوظيفي هو المفتاح — الاسم ليس مفتاحاً (INV-8)">
+            <Field label="بحث برقم وظيفي أو اسم" hint="الاسم يساعد في البحث لكنه ليس مفتاحاً — تحقّق من الرقم الوظيفي قبل الإسناد (INV-8)">
               <Input
                 value={pickerQuery}
-                aria-label="بحث برقم وظيفي"
-                placeholder="اكتب الرقم الوظيفي ثم Enter"
+                aria-label="بحث برقم وظيفي أو اسم"
+                placeholder="اكتب الرقم الوظيفي أو الاسم ثم Enter"
                 onChange={(e) => setPickerQuery(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && pickerQuery.trim()) setPickerSubmitted(pickerQuery.trim())
@@ -396,7 +434,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="text-[10px] font-bold text-slate-500 mb-1">نتائج البحث</div>
               <div className="space-y-1 max-h-56 overflow-y-auto">
                 {candidates.length === 0 && (
-                  <div className="text-[11px] text-slate-400 p-2">لا نتائج بعد — ابحث برقم وظيفي.</div>
+                  <div className="text-[11px] text-slate-400 p-2">لا نتائج بعد — ابحث برقم وظيفي أو اسم.</div>
                 )}
                 {candidates.map((p) => (
                   <label
@@ -572,6 +610,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {messageOf(updateValidity.error)}
               </Callout>
             )}
+            <Stat
+              label="الموظف"
+              value={
+                chainOwner ? (
+                  <span className="flex items-center gap-1.5">
+                    <span>{chainOwner.name_ar}</span>
+                    <Code className="text-slate-500 font-normal">{chainOwner.master_job_number ?? '—'}</Code>
+                  </span>
+                ) : openedPerson.isPending && personId ? 'جارٍ التحميل…' : '—'
+              }
+            />
             <Callout tone="slate" title="المدى فقط — لا النوع ولا القيمة ولا النطاق">
               إعادة تسليم البطاقة تُغلق هذه الفترة وتفتح فترة جديدة؛ تحرير الرقم في مكانه يعيد كتابة
               تاريخ كل بصمة حُلَّت عبر هذا الصفّ.
