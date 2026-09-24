@@ -47,18 +47,6 @@ describe('P7 gate · priced twice, zero double entry (gate.md:18)', () => {
     const lineService = createBillingLineService()
     const subject = await seedEngineSubject({ n: 31 })
     const rules = await seedDraftRuleSet({})
-    // Wave-2 fixture fix: the p1 catalogue prices gradeIds[2] only while engine-world's contract
-    // carries gradeIds[0], so every class resolved no_rate and T05 folded the held OT into the
-    // no-rate OT line. The gate needs regular and overtime to PRICE (only the unauthorised hour is
-    // held, R-2): price the contract's own grade at the catalogue's rates.
-    for (const [hourClass, unitRate] of [['regular', '2.5000'], ['overtime', '3.7500']] as const) {
-      await ownerPool().query(
-        `INSERT INTO price_list_item (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom)
-         VALUES ($1, $2, $3, $4, $5, $6::numeric, 'hour')`,
-        [`PLIT-P7-TWICE-${hourClass}`, subject.lookups.priceListId, subject.lookups.billingTitleId,
-          subject.lookups.gradeIds[0], hourClass, unitRate],
-      )
-    }
 
     const [record] = await seedAttendanceDays({
       contract: subject.contract,

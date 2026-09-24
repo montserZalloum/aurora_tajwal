@@ -53,28 +53,6 @@ async function seedRosterVarianceWorld() {
     `UPDATE price_list SET status = 'active' WHERE commercial_contract_id = $1 AND status = 'draft'`,
     [month.org.commercialContractId],
   )
-  // …and the payroll month's contract carries no billing title and gradeIds[0], while the p1
-  // catalogue prices (its billing title, gradeIds[2]) only: a billed contract carries the
-  // catalogue's billing title, and its own grade is priced at the catalogue's rates.
-  await ownerPool().query(
-    `UPDATE employment_contract ec SET billing_title_id = pli.billing_title_id
-       FROM price_list pl JOIN price_list_item pli ON pli.price_list_id = pl.id
-      WHERE ec.id = $1 AND pl.commercial_contract_id = $2 AND ec.billing_title_id IS NULL`,
-    [month.contract.id, month.org.commercialContractId],
-  )
-  const { rows: grades } = await ownerPool().query<{ grade_id: string; billing_title_id: string; price_list_id: string }>(
-    `SELECT ec.grade_id, ec.billing_title_id, pl.id AS price_list_id
-       FROM employment_contract ec JOIN price_list pl ON pl.commercial_contract_id = $2 AND pl.status = 'active'
-      WHERE ec.id = $1`,
-    [month.contract.id, month.org.commercialContractId],
-  )
-  for (const [hourClass, unitRate] of [['regular', '2.5000'], ['overtime', '3.7500']] as const) {
-    await ownerPool().query(
-      `INSERT INTO price_list_item (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom)
-       VALUES ($1, $2, $3, $4, $5, $6::numeric, 'hour') ON CONFLICT DO NOTHING`,
-      [`PLIT-P7-RV-${hourClass}`, grades[0]!.price_list_id, grades[0]!.billing_title_id, grades[0]!.grade_id, hourClass, unitRate],
-    )
-  }
   const { rows: patternRows } = await ownerPool().query<{ roster_pattern_id: string }>(
     'SELECT DISTINCT roster_pattern_id FROM pattern_assignment WHERE employment_contract_id = $1',
     [month.contract.id],
