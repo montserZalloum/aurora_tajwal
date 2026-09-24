@@ -1,6 +1,6 @@
 import { ulid } from 'ulid'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { HISTORICAL_TEMPLATE_SCHEMAS } from '../../../db/seed/templates.js'
+import { HISTORICAL_TEMPLATE_SCHEMAS, templateIdFor } from '../../../db/seed/templates.js'
 import { seedRoles } from '../../../db/seed/access-control.js'
 import {
   capturePayrollClassificationRefreshPairs,
@@ -11,10 +11,15 @@ import {
 } from '../../../src/operations/classification/index.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
+import type { RuleSpec } from '../../fixtures/p0/index.js'
 import { createEscalationJob } from '../../../src/surfaces/workflow/index.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
-import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
+import {
+  seedAttendanceRecordFixture,
+  seedAttendanceRuleLayer,
+  supersedeActiveSystemRuleSetFixture,
+} from '../../fixtures/p3/index.js'
 import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { seedStationActor } from '../../fixtures/p6/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
@@ -80,12 +85,15 @@ async function classificationItem(legalEntityId: string, departmentId: string, p
     blocks_close: boolean
     department_id: string | null
     period: string | null
+    due_hours: string | null
     evidence: Record<string, unknown>
     subject_ref: Record<string, unknown>
     status: string
   }>(
     `SELECT q.id, q.escalates_to_role_id, r.code AS role_code, q.blocks_close,
-            q.department_id, q.period, q.evidence, q.subject_ref, q.status
+            q.department_id, q.period,
+            EXTRACT(EPOCH FROM (q.due_at - q.detected_at)) / 3600 AS due_hours,
+            q.evidence, q.subject_ref, q.status
        FROM review_queue_item q
        LEFT JOIN role r ON r.id = q.escalates_to_role_id
       WHERE q.legal_entity_id = $1 AND q.kind = 'classification_missing'
@@ -94,6 +102,48 @@ async function classificationItem(legalEntityId: string, departmentId: string, p
     [legalEntityId, departmentId, period],
   )
   return rows
+}
+
+async function seedQueueSlaV2(legalEntityId: string): Promise<void> {
+  const { rows } = await ownerPool().query<{
+    kind: RuleSpec['kind']
+    targeting: Record<string, unknown>
+    priority: number
+    scope_level: number
+    template_id: string
+    parameters: Record<string, unknown>
+  }>(
+    `SELECT r.kind, r.targeting, r.priority, r.scope_level, r.template_id, r.parameters
+       FROM rule r JOIN rule_set rs ON rs.id = r.rule_set_id
+      WHERE rs.legal_entity_id = $1 AND rs.kind = 'system' AND rs.status = 'active'
+        AND r.archived_at IS NULL
+      ORDER BY r.sort_order, r.id`,
+    [legalEntityId],
+  )
+  if (!rows.some((row) => row.kind === 'queue_sla')) {
+    throw new Error(`expected an active queue_sla rule for entity ${legalEntityId}`)
+  }
+  const rules: RuleSpec[] = rows.map((row) => {
+    const parameters = row.parameters
+    const byKind = (parameters['by_kind'] ?? {}) as Record<string, unknown>
+    return {
+      kind: row.kind,
+      targeting: row.targeting as RuleSpec['targeting'],
+      priority: row.priority,
+      scopeLevel: row.scope_level as RuleSpec['scopeLevel'],
+      templateId: row.kind === 'queue_sla' ? templateIdFor('queue_sla', 2) : row.template_id,
+      parameters:
+        row.kind === 'queue_sla'
+          ? {
+              ...parameters,
+              by_kind: Object.fromEntries(
+                Object.entries(byKind).filter(([kind]) => kind !== 'classification_missing'),
+              ),
+            }
+          : parameters,
+    }
+  })
+  await supersedeActiveSystemRuleSetFixture(rules, { version: 2, effectiveFrom: '2026-01-01' })
 }
 
 async function addRequest(
@@ -151,6 +201,29 @@ describe('classification_missing queue item (PD-542)', () => {
     await seedRoles()
     await seedAttendanceRuleLayer()
     const world = await seedGapWorld(54201)
+    await seedQueueSlaV2(world.org.legalEntityId)
+    const { rows: v2RuleRows } = await ownerPool().query<{
+      template_version: number
+      has_classification_missing: boolean
+      has_notify_role: boolean
+    }>(
+      `SELECT template.template_version,
+              (r.parameters->'by_kind') ? 'classification_missing' AS has_classification_missing,
+              EXISTS (
+                SELECT 1 FROM jsonb_each(r.parameters->'by_kind') AS entry(kind, value)
+                 WHERE entry.value ? 'notify_role'
+              ) AS has_notify_role
+         FROM rule r JOIN rule_template template ON template.id = r.template_id
+         JOIN rule_set rs ON rs.id = r.rule_set_id
+        WHERE r.kind = 'queue_sla' AND template.id = $1
+          AND rs.legal_entity_id = $2 AND rs.kind = 'system' AND rs.status = 'active'`,
+      [templateIdFor('queue_sla', 2), world.org.legalEntityId],
+    )
+    expect(v2RuleRows).toEqual([{
+      template_version: 2,
+      has_classification_missing: false,
+      has_notify_role: false,
+    }])
     const ctx = systemContext(world.org.legalEntityId)
     const first = await reconcileClassificationCoverage(
       { legalEntityId: world.org.legalEntityId, departmentId: world.org.openDepartmentId, period: PERIOD },
@@ -172,6 +245,7 @@ describe('classification_missing queue item (PD-542)', () => {
       subject_ref: { department_id: world.org.openDepartmentId, period: PERIOD },
       evidence: { missing: 1, stale: 0, halted: 0 },
     })
+    expect(Number(rows[0]?.due_hours)).toBe(24)
   })
 
   it.each([
@@ -277,6 +351,7 @@ describe('classification_missing queue item (PD-542)', () => {
     await seedRoles()
     await seedAttendanceRuleLayer()
     const world = await seedGapWorld(54207)
+    await seedQueueSlaV2(world.org.legalEntityId)
     const payroll = await seedStationActor(app, {
       roleCode: 'payroll_accountant',
       scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],

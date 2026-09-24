@@ -14,6 +14,7 @@ import {
   queueItemSubject,
   resolveQueueSlaForEntity,
 } from '../../operations/attendance/index.js'
+import { CLASSIFICATION_MISSING_DEFAULTS } from '../../operations/classification/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
 import { toBusinessDate } from '../../platform/time.js'
@@ -208,18 +209,20 @@ async function sweepQueueKindBreaches(tx: Tx, asOf: string, day: string): Promis
             END AS entry_date_label,
             q.subject_ref->>'period' AS period,
             department.name_ar AS department_name_ar,
-            CASE WHEN rule.parameters ? 'by_kind'
-              THEN rule.parameters->'by_kind'->'classification_missing'->>'notify_role'
-              ELSE template.parameter_schema->'properties'->'by_kind'->'default'
-                   ->'classification_missing'->>'notify_role'
+            CASE WHEN q.kind = 'classification_missing' THEN
+              CASE
+                WHEN COALESCE(rule.parameters->'by_kind', '{}'::jsonb) ? 'classification_missing'
+                  THEN rule.parameters->'by_kind'->'classification_missing'->>'notify_role'
+                ELSE $2
+              END
+            ELSE NULL
             END AS notify_role_code
        FROM review_queue_item q
        LEFT JOIN person ON person.id = COALESCE(q.person_id, q.subject_ref->>'person_id')
        LEFT JOIN department ON department.id = q.department_id
        LEFT JOIN rule ON rule.id = q.queue_sla_rule_id AND rule.kind = 'queue_sla'
-       LEFT JOIN rule_template template ON template.id = rule.template_id
       WHERE q.id = ANY($1::text[])`,
-    [items.map((item) => item.id)],
+    [items.map((item) => item.id), CLASSIFICATION_MISSING_DEFAULTS.notifyRole],
   )
   const queueSubjects = new Map(queueSubjectRows.map((row) => [row.id, queueItemSubject(row)]))
   const queueRowsById = new Map(queueSubjectRows.map((row) => [row.id, row]))

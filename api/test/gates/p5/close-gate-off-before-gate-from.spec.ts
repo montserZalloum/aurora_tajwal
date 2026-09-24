@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createPayrollComputeJobHandler, createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
+import { seedRoles } from '../../../db/seed/access-control.js'
 import { ownerPool } from '../../setup.js'
 import {
   resetPayrollSettingsFixture,
@@ -58,6 +59,7 @@ describe('p5 gate · ot_authorization_gate_from turns the OT authorisation gate 
   })
 
   it('a May 2026 period (before the gate) prices all OT as authorised and records gate: off (historical) (RED: T05)', async () => {
+    await seedRoles()
     await seedPayrollRuleLayer()
     await seedPayrollSettingsFixture({ otAuthorizationGateFrom: GATE_FROM })
     const { rows: gate } = await ownerPool().query<{ gate: string | null }>(
@@ -99,6 +101,7 @@ describe('p5 gate · ot_authorization_gate_from turns the OT authorisation gate 
   })
 
   it('a September 2026 period (after the gate) blocks on unauthorised OT (RED: T05)', async () => {
+    await seedRoles()
     await seedPayrollRuleLayer()
     await seedPayrollSettingsFixture({ otAuthorizationGateFrom: GATE_FROM })
     const month = await seedPayrollMonthFixture({

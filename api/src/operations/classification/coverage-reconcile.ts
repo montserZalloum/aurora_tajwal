@@ -1,5 +1,6 @@
 import { ulid } from 'ulid'
 import type { WriteContext } from '../../platform/db/repository.js'
+import type { Tx } from '../../platform/db/tx.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
@@ -9,8 +10,65 @@ import {
   openQueueItemId,
   queueItemSlaFor,
 } from '../attendance/records/records-support.js'
+import type { QueueItemSla } from '../attendance/cleaning/review-queue-writer.js'
 import { readClassificationCoverage } from './coverage.js'
 import { classificationCoverageHooks } from './coverage-hooks.js'
+
+/**
+ * PD-542 — classification coverage is a payroll-close invariant, but databases already
+ * seeded with queue_sla v2 have no `classification_missing` entry to carry its owner, due
+ * time or visibility recipient. These defaults keep those historical rules from silently
+ * turning a missing month into a non-blocking department-head item; explicit per-kind owner
+ * and notify settings remain meaningful when a rule actually names this kind.
+ */
+export const CLASSIFICATION_MISSING_DEFAULTS = {
+  dueAfterHours: 24,
+  ownerRole: 'payroll_accountant',
+  blocksClose: true,
+  notifyRole: 'project_manager',
+} as const
+
+async function classificationMissingSla(
+  tx: Tx,
+  legalEntityCode: string,
+): Promise<QueueItemSla> {
+  const resolved = await queueItemSlaFor(tx, legalEntityCode, 'classification_missing')
+  const { rows: ruleRows } = resolved.queueSlaRuleId
+    ? await tx.query<{ kind_override: Record<string, unknown> | null }>(
+        `SELECT parameters->'by_kind'->'classification_missing' AS kind_override
+           FROM rule
+          WHERE id = $1 AND kind = 'queue_sla'`,
+        [resolved.queueSlaRuleId],
+      )
+    : { rows: [] as Array<{ kind_override: Record<string, unknown> | null }> }
+  const kindOverride = ruleRows[0]?.kind_override
+  const explicitEntry =
+    kindOverride !== null && typeof kindOverride === 'object' ? kindOverride : null
+  const explicitOwner =
+    explicitEntry && typeof explicitEntry['escalates_to_role'] === 'string'
+      ? explicitEntry['escalates_to_role']
+      : CLASSIFICATION_MISSING_DEFAULTS.ownerRole
+  const ownerCode = explicitOwner as string
+  const { rows: roleRows } = await tx.query<{ id: string }>(
+    'SELECT id FROM role WHERE code = $1',
+    [ownerCode],
+  )
+  const ownerRoleId = roleRows[0]?.id
+  if (!ownerRoleId) {
+    throw new Error(`classification coverage reconcile: no role row for ${ownerCode}`)
+  }
+
+  return {
+    ...resolved,
+    // A named kind may keep its resolved due time. A v2 rule with no entry gets PD-542's
+    // 24-hour classification deadline regardless of that rule's scalar queue default.
+    dueAfterHours: explicitEntry
+      ? resolved.dueAfterHours ?? CLASSIFICATION_MISSING_DEFAULTS.dueAfterHours
+      : CLASSIFICATION_MISSING_DEFAULTS.dueAfterHours,
+    escalatesToRoleId: ownerRoleId,
+    blocksClose: CLASSIFICATION_MISSING_DEFAULTS.blocksClose,
+  }
+}
 
 /**
  * PD-542 — reconcile the live payroll definition of one department-month into its durable
@@ -69,14 +127,45 @@ export async function reconcileClassificationCoverage(
     const subjectRef = { department_id: input.departmentId, period: input.period }
     const gap = coverage.missing + coverage.stale > 0
 
-    if (gap && inFlight) {
-      return { opened: false, resolved: false, inFlight: true, itemId: null }
-    }
-
     if (gap) {
+      const { rows: existingRows } = await tx.query<{ id: string }>(
+        `SELECT id
+           FROM review_queue_item
+          WHERE legal_entity_id = $1 AND kind = 'classification_missing'
+            AND department_id = $2 AND period = $3 AND status <> 'resolved'
+          ORDER BY detected_at, id
+          LIMIT 1
+          FOR UPDATE`,
+        [input.legalEntityId, input.departmentId, input.period],
+      )
+      const existingItemId = existingRows[0]?.id ?? null
+      if (!existingItemId && inFlight) {
+        return { opened: false, resolved: false, inFlight: true, itemId: null }
+      }
+
       const latestRequest = requestRows[0]
       const legalEntityCode = await legalEntityCodeById(tx, input.legalEntityId)
-      const sla = await queueItemSlaFor(tx, legalEntityCode, 'classification_missing')
+      const sla = await classificationMissingSla(tx, legalEntityCode)
+      if (existingItemId) {
+        // Historical v2 stamping could leave this kind owned by department_head and
+        // non-blocking. Repair both durable invariants the next time reconciliation sees it.
+        await tx.query(
+          `UPDATE review_queue_item
+              SET escalates_to_role_id = $2, blocks_close = $3, updated_at = now()
+            WHERE id = $1 AND status <> 'resolved'`,
+          [existingItemId, sla.escalatesToRoleId, sla.blocksClose],
+        )
+        return {
+          opened: false,
+          resolved: false,
+          inFlight,
+          itemId: existingItemId,
+        }
+      }
+
+      if (inFlight) {
+        return { opened: false, resolved: false, inFlight: true, itemId: null }
+      }
       const item = {
         kind: 'classification_missing' as const,
         subjectRef,
@@ -92,7 +181,23 @@ export async function reconcileClassificationCoverage(
         legalEntityId: input.legalEntityId,
       }
       const inserted = await raiseQueueItems(tx, [item], () => sla)
-      if (inserted === 0) return { opened: false, resolved: false, inFlight: false, itemId: null }
+      if (inserted === 0) {
+        const itemId = await openQueueItemId(
+          tx,
+          'classification_missing',
+          subjectRef,
+          input.legalEntityId,
+        )
+        if (itemId) {
+          await tx.query(
+            `UPDATE review_queue_item
+                SET escalates_to_role_id = $2, blocks_close = $3, updated_at = now()
+              WHERE id = $1 AND status <> 'resolved'`,
+            [itemId, sla.escalatesToRoleId, sla.blocksClose],
+          )
+        }
+        return { opened: false, resolved: false, inFlight: false, itemId }
+      }
 
       const itemId = await openQueueItemId(
         tx,
