@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * PD-CLASSCOV — the durable classification request queue's wire contract.
+ * PD-542 — the durable classification request queue's wire contract.
  * Import, badge replay and manual callers share the same scope/period row; the
  * attendance-owned producer does not import this module.
  */

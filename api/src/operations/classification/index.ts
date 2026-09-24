@@ -830,7 +830,7 @@ export {
   readClassificationCoverageGaps,
 }
 
-/** PD-CLASSCOV: refresh-generation snapshots consumed by its rule-pinned reclassification. */
+/** PD-542: refresh-generation snapshots consumed by its rule-pinned reclassification. */
 export {
   capturePayrollClassificationRefreshPairs,
   markPayrollClassificationRefreshPairsConsumed,

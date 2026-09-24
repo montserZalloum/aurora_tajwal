@@ -7,7 +7,7 @@ import { createClassificationRunnerPort } from './index.js'
 import { NoActiveRuleSetError } from './runner.js'
 
 /**
- * PD-CLASSCOV — the in-process consumer of `classification_request`.
+ * PD-542 — the in-process consumer of `classification_request`.
  *
  * There is no running pg-boss worker in this service. A module-level loop claims one row at
  * a time with `FOR UPDATE SKIP LOCKED`, so several API processes can share the table while
@@ -427,7 +427,7 @@ function positiveEnvNumber(name: string, fallback: number): number {
 }
 
 /**
- * PD-CLASSCOV leaves a seam here to reconcile classification coverage into a review-queue
+ * PD-542 leaves a seam here to reconcile classification coverage into a review-queue
  * item after the durable request state is updated.
  */
 async function afterClassificationRequestFinished(_row: ClassificationRequestRow): Promise<void> {

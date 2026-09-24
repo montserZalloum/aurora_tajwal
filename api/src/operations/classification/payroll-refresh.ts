@@ -6,7 +6,7 @@ import {
 import { currentTx } from '../../platform/db/tx.js'
 
 /**
- * PD-CLASSCOV's snapshot-pinned reclassification also serves the classification refresh
+ * PD-542's snapshot-pinned reclassification also serves the classification refresh
  * consumer (0405). Capture queue generations before the runner reads the roster, then
  * mark only those generations after successful classification. A concurrent later roster
  * write therefore remains outstanding under 0309's `queue.generation > consumed_generation`

@@ -2,7 +2,7 @@ import pg from 'pg'
 import { ulid } from 'ulid'
 
 /**
- * PD-CLASSCOV rollout backfill. Finds unclassified attendance records in periods that
+ * PD-542 rollout backfill. Finds unclassified attendance records in periods that
  * are not closed (or have no matching accounting period), then plans one request per
  * attendance-record department/contract × month. It is dry-run by default; pass `--apply`
  * to write. The connection is intentionally explicit so a casual invocation cannot fall

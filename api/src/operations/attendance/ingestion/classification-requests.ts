@@ -4,7 +4,7 @@ import { withTransaction } from '../../../platform/db/tx.js'
 import { createHookRegistry } from '../../../platform/hooks.js'
 
 /**
- * PD-CLASSCOV — import-side classification requests. This file owns the SQL
+ * PD-542 — import-side classification requests. This file owns the SQL
  * that turns the exact record ids Station D just paid into department × month
  * requests. Attendance deliberately has no import from `operations/classification`;
  * the classification module subscribes to the post-commit hook below.

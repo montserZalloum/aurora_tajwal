@@ -15,7 +15,7 @@ import { currentTx } from '../../platform/db/tx.js'
  * The shared SQL-backed coverage reader (0408, phase-4 §2.9; PD-436). Both the
  * summary and payroll consume the same contract/date facts. The reader joins an
  * ambient transaction when present so payroll sees its uncommitted reclassification.
- * PD-CLASSCOV keeps in-flight fields null until the classification request model is
+ * PD-542 keeps in-flight fields null until the classification request model is
  * available.
  */
 

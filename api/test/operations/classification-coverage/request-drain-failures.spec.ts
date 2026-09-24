@@ -11,7 +11,7 @@ import {
 } from '../../../src/operations/classification/request-drain.js'
 
 /**
- * PD-CLASSCOV — the durable request row records missing rules, bounds ordinary retries,
+ * PD-542 — the durable request row records missing rules, bounds ordinary retries,
  * recovers an abandoned claim, and gives specs an awaitable/testable drain without patching
  * module globals or closing an app while a background callback still owns its pool.
  */

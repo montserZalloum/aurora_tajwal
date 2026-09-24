@@ -1,4 +1,4 @@
--- 0408 · shared classification coverage (PD-CLASSCOV; phase-4 §2.9, PD-436)
+-- 0408 · shared classification coverage (PD-542; phase-4 §2.9, PD-436)
 --
 -- Coverage is defined on the contract's half-open employment interval, the same
 -- `effective_from <= d < effective_to` test as payroll's `isEmployedOn()` in

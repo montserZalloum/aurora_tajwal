@@ -4,7 +4,7 @@ import { createTestApp, type TestApp } from '../../support/app.js'
 import { seedPayrollMonthWithClassificationTie } from './payroll-classification-tie.fixture.js'
 
 /**
- * PD-CLASSCOV / PD-436: an unresolved classification tie blocks start before any payroll row
+ * PD-542 / PD-436: an unresolved classification tie blocks start before any payroll row
  * commits. The refusal is still recorded after the transaction rolls back.
  */
 describe('payroll run incomplete-classification gate', () => {

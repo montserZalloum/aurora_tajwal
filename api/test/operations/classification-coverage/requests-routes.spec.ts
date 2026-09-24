@@ -5,7 +5,7 @@ import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
- * PD-CLASSCOV — classification request reads and manual enqueue use the normal request
+ * PD-542 — classification request reads and manual enqueue use the normal request
  * scope and the same `classification.run.execute` permission as a direct classification run.
  */
 

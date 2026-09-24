@@ -8,7 +8,7 @@ import {
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
- * PD-CLASSCOV / phase-4 §2.9: payroll starts own a snapshot-pinned classification pass.
+ * PD-542 / phase-4 §2.9: payroll starts own a snapshot-pinned classification pass.
  * A month fixture with records but no day rows must be classified before payroll's
  * input reader can interpret absent rows as paid absences.
  */

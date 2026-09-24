@@ -270,7 +270,7 @@ async function classifyAndReadPayrollCoverage(
 }
 
 /**
- * PD-CLASSCOV owns a payroll-specific fallback reason. `reason_code` has a global
+ * PD-542 owns a payroll-specific fallback reason. `reason_code` has a global
  * `(domain, code)` uniqueness constraint, so an entity that cannot claim the base code
  * gets a stable entity-suffixed code while the reason itself remains entity-scoped.
  */

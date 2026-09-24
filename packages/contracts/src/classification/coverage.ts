@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { dateString, id, periodString } from '../common.js'
 
 /**
- * The shared classification coverage wire model (phase-4 §2.9, PD-CLASSCOV).
+ * The shared classification coverage wire model (phase-4 §2.9, PD-542).
  * `in_flight` stays null until the classification request model is available.
  * Durations/counts are record counts, and instants are canonical ISO-8601 strings.
  */

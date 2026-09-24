@@ -382,7 +382,7 @@ describe('the authorisation matrix is well formed', () => {
     // and re-opens every approved day it touched. FR-ROS-6 makes it forward-only precisely
     // because it cannot be undone by editing anything — the correction is another flip.
     //
-    // Phase 5 adds fourteen (P5-T03a plus PD-CLASSCOV's classification waiver; the earlier
+    // Phase 5 adds fourteen (P5-T03a plus PD-542's classification waiver; the earlier
     // thirteen-row assertion was a PD-190 deviation, recorded because the task's file
     // list named only `matrix.ts`/`screen-permissions.spec.ts` but this exact-list assertion
     // must move with `SENSITIVE_PERMISSIONS` or `pnpm gate` cannot be green):

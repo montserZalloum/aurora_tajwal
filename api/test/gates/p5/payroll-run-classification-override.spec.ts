@@ -16,7 +16,7 @@ import { createTestApp, seedSecondLegalEntity, type TestApp } from '../../suppor
 import { seedPayrollMonthWithClassificationTie } from './payroll-classification-tie.fixture.js'
 
 /**
- * PD-CLASSCOV / PRD §7.3: only governing roles may waive incomplete classification. A valid
+ * PD-542 / PRD §7.3: only governing roles may waive incomplete classification. A valid
  * waiver uses the same approve/apply audit state machine and exception ledger as other
  * sensitive payroll overrides, atomically with the run.
  */

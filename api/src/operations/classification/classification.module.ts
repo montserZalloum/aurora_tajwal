@@ -44,7 +44,7 @@ import { NoActiveRuleSetError, isLockedPeriodError, isSubjectHalt } from './runn
  * direction is classification → attendance (the allowed one): nothing under
  * `operations/attendance` imports this module.
  *
- * PD-CLASSCOV — device imports finish their own stations and enqueue durable
+ * PD-542 — device imports finish their own stations and enqueue durable
  * `classification_request` rows from attendance. This module consumes that separate
  * post-commit hook and schedules the table drainer outside the import request; a boot and
  * interval sweep also recover pending or crashed work. No classification function is called

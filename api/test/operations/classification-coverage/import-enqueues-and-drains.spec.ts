@@ -19,7 +19,7 @@ import { enqueueClassificationRequests } from '../../../src/operations/attendanc
 import { drainClassificationRequests } from '../../../src/operations/classification/request-drain.js'
 
 /**
- * PD-CLASSCOV — a real device import writes requests only after its stations have
+ * PD-542 — a real device import writes requests only after its stations have
  * committed, and the classification-side table consumer can finish them deterministically.
  * The upload, badge mapping and rerun all use HTTP so these assertions cover the production
  * call sites instead of a parallel test-only enqueue path.

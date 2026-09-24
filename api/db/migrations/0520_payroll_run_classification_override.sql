@@ -1,4 +1,4 @@
--- 0520 · link an exceptional classification waiver to its payroll run (PD-CLASSCOV)
+-- 0520 · link an exceptional classification waiver to its payroll run (PD-542)
 --
 -- The override row remains the governed decision and the exception ledger remains its
 -- immutable application record (0004/0009). This nullable FK only gives the run a direct
@@ -10,7 +10,7 @@ ALTER TABLE payroll_run
   ADD COLUMN classification_override_trace_id TEXT;
 
 COMMENT ON COLUMN payroll_run.classification_override_id IS
-  'PD-CLASSCOV: the applied exception that waived incomplete classification at start. NULL for '
+  'PD-542: the applied exception that waived incomplete classification at start. NULL for '
   'ordinary runs. The linked resolution_trace subject_ref carries the waived gap counts.';
 
 COMMENT ON COLUMN payroll_run.classification_override_trace_id IS

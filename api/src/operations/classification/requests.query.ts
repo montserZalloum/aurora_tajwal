@@ -13,7 +13,7 @@ import { withTransaction } from '../../platform/db/tx.js'
 import { scheduleClassificationRequestDrain } from './request-drain.js'
 
 /**
- * PD-CLASSCOV — scoped reads and the permission-gated manual enqueue surface for
+ * PD-542 — scoped reads and the permission-gated manual enqueue surface for
  * `classification_request`. The manual insert commits before its route schedules a drain,
  * so a runner can never observe an uncommitted queue row.
  */

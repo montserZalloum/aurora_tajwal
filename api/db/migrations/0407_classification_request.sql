@@ -1,4 +1,4 @@
--- 0407 — table-backed classification requests (PD-CLASSCOV).
+-- 0407 — table-backed classification requests (PD-542).
 --
 -- Device import finishes its own stations first, then writes one request per affected
 -- scope × month. The API process drains these rows in-process; pg-boss is not started in
@@ -72,7 +72,7 @@ END
 $$;
 
 COMMENT ON TABLE classification_request IS $comment$
-PD-CLASSCOV. Table-backed in-process queue for classification after import, manual
+PD-542. Table-backed in-process queue for classification after import, manual
 request and rollout backfill. Pending requests coalesce by legal entity, scope and period;
 source_ref is the first origin and source_refs contains every batch id that joined the
 pending request. The first source_kind and requested_by remain the audit attribution for the

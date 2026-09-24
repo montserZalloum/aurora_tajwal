@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { deriveClassificationCoverageStatus } from '../src/classification/coverage.js'
 
 /**
- * Phase 4 §2.9 / PD-CLASSCOV — coverage status is one shared, pure wire rule.
+ * Phase 4 §2.9 / PD-542 — coverage status is one shared, pure wire rule.
  * This table pins the order of the specified branches so mixed stale/missing facts
  * cannot be reinterpreted by one API reader.
  */
