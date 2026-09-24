@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
 import { payrollMonthsBack } from '../../api/payroll'
 import {
@@ -12,6 +13,7 @@ import {
   type AuditAction,
   type PayrollPeriodRow,
   type QueueKind,
+  type ClassificationRequestStatus,
 } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, EmptyState, Timeline } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -24,6 +26,7 @@ import { Field, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
 import { useReasonCodes } from '../../api/identity'
+import { useClassificationCoverage, useClassificationRequests } from '../../api/classification'
 import {
   useAccountingPeriodAudit,
   useApproveClosePeriod,
@@ -39,6 +42,7 @@ import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 import { QUEUE_KIND_AR } from '../../api/queues'
 import { Name } from '../../ui/Name'
 import { fmtDate, fmtDateTime } from '../../lib/format'
+import { ClassificationCoverageCallout } from '../attendance/ClassificationCoverageCallout'
 
 /**
  * P-11 «إقفال الفترة» — wired to the phase-5 `/payroll/periods` surface (spec §4,
@@ -92,6 +96,33 @@ const AUDIT_ACTION_TONE: Partial<Record<AuditAction, 'blue' | 'emerald' | 'red' 
   archive: 'red',
 }
 
+/** PD-542: the request queue's wire states are always presented in Arabic on P-11. */
+const CLASSIFICATION_REQUEST_LABEL_AR: Record<ClassificationRequestStatus, string> = {
+  pending: 'بانتظار الدور',
+  running: 'جارٍ التصنيف',
+  complete: 'مكتمل',
+  failed: 'فشل',
+}
+
+const CLASSIFICATION_REQUEST_TONE: Record<ClassificationRequestStatus, Tone> = {
+  pending: 'amber',
+  running: 'blue',
+  complete: 'emerald',
+  failed: 'red',
+}
+
+/** PD-542: halt JSON is best-effort evidence from the latest covering run. */
+function classificationHaltLabel(halt: Record<string, unknown> | null): string | null {
+  if (!halt) return null
+  const message = halt['message_ar'] ?? halt['messageAr']
+  if (typeof message === 'string' && message.trim() !== '') return message
+  const code = halt['code']
+  if (code === 'AmbiguousRuleResolution') return 'تعارض بين قواعد التصنيف'
+  if (code === 'NoRuleResolves') return 'لا توجد قاعدة تصنيف منطبقة'
+  if (code === 'NoActiveRuleSet') return 'لا توجد مجموعة قواعد تصنيف نشطة'
+  return 'توقّف التصنيف'
+}
+
 function periodKey(row: PayrollPeriodRow): string {
   return `${row.department_id}::${row.year_month}`
 }
@@ -107,7 +138,19 @@ function periodIdOf(row: PayrollPeriodRow): string {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [pickerWindow] = useState(() => payrollMonthsBack(3))
+  const [searchParams] = useSearchParams()
+  // PD-542: like A-12's `?set=`, read the notification context without rewriting the URL.
+  const linkedDepartment = searchParams.get('department')
+  const linkedPeriod = searchParams.get('period')
+  const linkedPeriodKey = linkedDepartment && linkedPeriod
+    ? `${linkedDepartment}::${linkedPeriod}`
+    : null
+  const linkedPeriodIsValid = /^\d{4}-(0[1-9]|1[0-2])$/.test(linkedPeriod ?? '')
+  const [pickerWindow] = useState(() =>
+    linkedPeriodIsValid && linkedPeriod
+      ? { from: linkedPeriod, to: linkedPeriod }
+      : payrollMonthsBack(3),
+  )
   const [selected, setSelected] = useState<string | null>(null)
   const [reopenOpen, setReopenOpen] = useState(false)
   const [reopenReasonCode, setReopenReasonCode] = useState('')
@@ -120,10 +163,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const periodsQuery = usePayrollPeriods({ ...pickerWindow, page: periodsPage.page, limit: periodsPage.limit })
   const periods = periodsQuery.data?.rows ?? []
-  const selectedRow = periods.find((row) => periodKey(row) === selected) ?? periods[0] ?? null
+  const selectedRow = periods.find((row) => periodKey(row) === (selected ?? linkedPeriodKey)) ?? periods[0] ?? null
   const periodId = selectedRow ? periodIdOf(selectedRow) : null
   const periodRef = selectedRow?.year_month ?? null
   const departmentId = selectedRow?.department_id
+
+  const classificationCoverageQuery = useClassificationCoverage(departmentId, periodRef ?? undefined)
+  const classificationRequestsQuery = useClassificationRequests(
+    { department: departmentId, period: periodRef ?? undefined },
+    { enabled: !!departmentId && !!periodRef },
+  )
+  const refreshClassification = useCallback(
+    () => Promise.all([classificationCoverageQuery.refetch(), classificationRequestsQuery.refetch()]),
+    [classificationCoverageQuery.refetch, classificationRequestsQuery.refetch],
+  )
+  const classificationCoverage = classificationCoverageQuery.data?.coverage
+  const classificationGaps = classificationCoverageQuery.data?.gaps ?? []
+  const haltedClassificationGaps = classificationGaps.filter((gap) => gap.halt !== null)
+  const haltSummary = [...new Set(haltedClassificationGaps.map((gap) => classificationHaltLabel(gap.halt)).filter((label): label is string => label !== null))]
+  const latestClassificationRequests = [...(classificationRequestsQuery.data?.rows ?? [])]
+    .toSorted((a, b) => Date.parse(b.requested_at) - Date.parse(a.requested_at))
+    .slice(0, 5)
+  const classificationReadForbidden = classificationCoverageQuery.error?.status === 403
+    || classificationRequestsQuery.error?.status === 403
 
   const runsQuery = usePayrollRuns({ period: periodRef ?? undefined }, { enabled: !!periodRef })
   const auditQuery = useAccountingPeriodAudit(periodId, { page: auditPage.page, limit: auditPage.limit })
@@ -218,6 +280,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   }
 
+  const classificationReadinessHref = departmentId && periodRef
+    ? `/payroll/close?department=${encodeURIComponent(departmentId)}&period=${encodeURIComponent(periodRef)}`
+    : '/payroll/close'
+  const blockerHref = (kind: QueueKind) => kind === 'classification_missing'
+    ? classificationReadinessHref
+    : `/attendance/queues?kind=${encodeURIComponent(kind)}`
+  const blockerLinkLabel = (kind: QueueKind) => kind === 'classification_missing'
+    ? 'افتح جاهزية التصنيف'
+    : 'حل في T-7'
+
   const blockingCols: Col<PayrollBlockingItems[number]>[] = [
     { key: 'kind', header: 'نوع الطابور', render: (item) => <span className="font-bold text-slate-800">{QUEUE_KIND_AR[item.kind as QueueKind]}</span> },
     { key: 'owner', header: 'المالك (الدور)', render: (item) => <span>{item.owner_role_name_ar ?? '—'}</span> },
@@ -228,10 +300,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       align: 'center',
       render: (item) => (
         <a
-          href={`/attendance/queues?kind=${encodeURIComponent(item.kind)}&queue_item_id=${encodeURIComponent(item.queue_item_id)}`}
+          href={item.kind === 'classification_missing'
+            ? blockerHref(item.kind)
+            : `${blockerHref(item.kind)}&queue_item_id=${encodeURIComponent(item.queue_item_id)}`}
           className="text-[10px] font-bold text-blue-700 underline"
         >
-          حل في T-7
+          {blockerLinkLabel(item.kind as QueueKind)}
         </a>
       ),
     },
@@ -427,6 +501,78 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </span>
               <RefTag>§7.3 · INV-14</RefTag>
             </div>
+            <div className="mt-1.5 border-t border-slate-200 pt-2 space-y-2" data-testid="classification-readiness-panel">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-800">
+                <span>جاهزية التصنيف</span>
+                <Code>{periodRef ?? '—'}</Code>
+              </div>
+              {classificationReadForbidden ? (
+                <Callout tone="slate" title="تفاصيل التصنيف">
+                  لا تملك صلاحية عرض تفاصيل التصنيف.
+                </Callout>
+              ) : classificationCoverageQuery.isPending ? (
+                <div className="text-[11px] text-slate-500">جارٍ تحميل جاهزية التصنيف…</div>
+              ) : classificationCoverageQuery.error ? (
+                <Callout tone="red" title="تعذّرت قراءة جاهزية التصنيف">
+                  {classificationCoverageQuery.error.messageAr || classificationCoverageQuery.error.messageEn}
+                </Callout>
+              ) : classificationCoverage ? (
+                <div className="space-y-2">
+                  <ClassificationCoverageCallout
+                    coverage={classificationCoverage}
+                    period={periodRef ?? ''}
+                    targets={departmentId ? [{ scope: 'department', ref: departmentId }] : []}
+                    onRefresh={refreshClassification}
+                  />
+                  {classificationCoverage.status === 'complete' && (
+                    <div className="flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[11px] font-bold text-emerald-700">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> التصنيف مكتمل
+                    </div>
+                  )}
+                  {classificationCoverage.status === 'empty' && (
+                    <div className="text-[11px] text-slate-500">لا سجلات دوام في هذا الشهر لهذا القسم.</div>
+                  )}
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-600">
+                    <span>سجلات <Num value={classificationCoverage.records} kind="int" /></span>
+                    <span>مصنَّفة <Num value={classificationCoverage.classified} kind="int" tone="good" /></span>
+                    <span>ناقصة <Num value={classificationCoverage.missing} kind="int" tone={classificationCoverage.missing ? 'bad' : 'muted'} /></span>
+                    <span>قديمة <Num value={classificationCoverage.stale} kind="int" tone={classificationCoverage.stale ? 'bad' : 'muted'} /></span>
+                    <span>متوقفة <Num value={classificationCoverage.halted} kind="int" tone={classificationCoverage.halted ? 'bad' : 'muted'} /></span>
+                  </div>
+                  {classificationCoverage.halted > 0 && (
+                    <div className="text-[10px] text-slate-600">
+                      أسباب التوقف: <Num value={classificationCoverage.halted} kind="int" /> يوم
+                      {haltSummary.length > 0 ? ` — ${haltSummary.join('، ')}` : ' — تفاصيل السبب غير متاحة'}.
+                    </div>
+                  )}
+                  <div className="text-[10px] text-slate-500">
+                    آخر تشغيل: {classificationCoverage.last_run_at ? <Code>{fmtDateTime(classificationCoverage.last_run_at)}</Code> : 'لا يوجد'}
+                  </div>
+                  <div className="border-t border-slate-100 pt-1.5 space-y-1">
+                    <div className="text-[10px] font-bold text-slate-700">أحدث طلبات التصنيف</div>
+                    {classificationRequestsQuery.isPending ? (
+                      <div className="text-[10px] text-slate-500">جارٍ تحميل الطلبات…</div>
+                    ) : classificationRequestsQuery.error ? (
+                      <div className="text-[10px] text-red-600">
+                        {classificationRequestsQuery.error.messageAr || classificationRequestsQuery.error.messageEn}
+                      </div>
+                    ) : latestClassificationRequests.length === 0 ? (
+                      <div className="text-[10px] text-slate-500">لا طلبات تصنيف لهذا القسم والشهر.</div>
+                    ) : (
+                      latestClassificationRequests.map((request) => (
+                        <div key={request.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px]">
+                          <Badge tone={CLASSIFICATION_REQUEST_TONE[request.status]}>{CLASSIFICATION_REQUEST_LABEL_AR[request.status]}</Badge>
+                          <Code>{fmtDateTime(request.finished_at ?? request.started_at ?? request.requested_at)}</Code>
+                          {(request.last_error || request.last_error_code) && (
+                            <span className="text-red-600">{request.last_error || request.last_error_code}</span>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </Card>
 
           <Card
@@ -452,7 +598,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </span>
                     <span className="flex items-center gap-2">
                       <Num value={item.count} kind="int" tone={item.count ? 'bad' : 'good'} bold />
-                      <a href={`/attendance/queues?kind=${encodeURIComponent(item.kind)}`} className="text-[10px] font-bold text-blue-700 underline">حل في T-7</a>
+                      <a href={blockerHref(item.kind)} className="text-[10px] font-bold text-blue-700 underline">{blockerLinkLabel(item.kind)}</a>
                     </span>
                   </div>
                 ))}
@@ -487,6 +633,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <span className="text-slate-500">— {item.subject ?? '—'}</span>
                     </span>
                     <span className="flex items-center gap-2">
+                      {item.kind === 'classification_missing' && (
+                        <Link to={classificationReadinessHref} className="text-[10px] font-bold text-blue-700 underline">
+                          افتح جاهزية التصنيف
+                        </Link>
+                      )}
                       {!canOverride && <Badge tone="slate" dot><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
                       <Button
                         variant="secondary"

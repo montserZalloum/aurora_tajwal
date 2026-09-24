@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query'
 import type {
   ClassificationDayResponse,
+  ClassificationCoverageResponse,
   ClassificationRequestListQuery,
   ClassificationRequestListResponse,
   ClassificationRequestRow,
@@ -169,6 +170,7 @@ export function useClassificationSummary(
 /** `GET /classification/requests?department=&period=` or `?batch=` — latest queue state. */
 export function useClassificationRequests(
   query: ClassificationRequestListQuery = {},
+  options: { enabled?: boolean } = {},
 ): UseQueryResult<ClassificationRequestListResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   const search = new URLSearchParams()
@@ -180,7 +182,31 @@ export function useClassificationRequests(
     {
       queryKey: KEYS.requests(query),
       queryFn: () => api.get<ClassificationRequestListResponse>(`/classification/requests${suffix ? `?${suffix}` : ''}`),
-      enabled: hasProvider,
+      enabled: hasProvider && (options.enabled ?? true),
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /classification/coverage?department=&period=` — P-11's scoped readiness read
+ * (PD-542). This stays under the shared `['classification']` prefix so the
+ * manual enqueue mutation invalidates it with the request and attendance views.
+ */
+export function useClassificationCoverage(
+  department: string | undefined,
+  period: string | undefined,
+): UseQueryResult<ClassificationCoverageResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const search = new URLSearchParams()
+  if (department) search.set('department', department)
+  if (period) search.set('period', period)
+  const suffix = search.toString()
+  return useQuery(
+    {
+      queryKey: ['classification', 'coverage', department ?? null, period ?? null],
+      queryFn: () => api.get<ClassificationCoverageResponse>(`/classification/coverage?${suffix}`),
+      enabled: hasProvider && !!department && !!period,
     },
     client,
   )
