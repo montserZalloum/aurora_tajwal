@@ -655,6 +655,10 @@ async function buildAcceptancePlan(
 }
 
 export class PgQuotationService implements QuotationService {
+  async get(ctx: ScopeContext, quotationId: string): Promise<QuotationResponse> {
+    return loadScopedQuotation(ctx, quotationId)
+  }
+
   async list(ctx: ScopeContext, query: QuotationsListQuery): Promise<QuotationsListResponse> {
     const conditions = ['q.legal_entity_id = $1']
     const values: unknown[] = [ctx.principal.legalEntityId]

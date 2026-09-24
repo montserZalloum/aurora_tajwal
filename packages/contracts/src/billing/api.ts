@@ -29,6 +29,7 @@ import {
   quotationLineRowSchema,
   quotationRowSchema,
 } from './rows.js'
+import { classificationSourceParameters } from '../rules/templates/classification_source.js'
 
 /**
  * The wire contracts of the billing module (phase-7 spec §4). One schema per route,
@@ -146,6 +147,21 @@ export const billingLinesListResponseSchema = ListResponseSchema(
   billingLinesListTotalsSchema,
 )
 export type BillingLinesListResponse = z.infer<typeof billingLinesListResponseSchema>
+
+/** `GET /billing/sheet/source` — the contract's resolved classification rule at period start. */
+export const billingSheetSourceQuerySchema = z.strictObject({
+  contract: id,
+  period: periodString,
+})
+export type BillingSheetSourceQuery = z.infer<typeof billingSheetSourceQuerySchema>
+
+export const billingSheetSourceResponseSchema = z.strictObject({
+  kind_source: classificationSourceParameters.shape.source,
+  parameters: classificationSourceParameters,
+  rule_id: id.nullable(),
+  rule_set_id: id.nullable(),
+})
+export type BillingSheetSourceResponse = z.infer<typeof billingSheetSourceResponseSchema>
 
 /** One step of a line's «Why this number» trace (PRD §4.5). */
 export const billingTraceStepSchema = z.strictObject({

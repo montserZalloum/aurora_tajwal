@@ -741,6 +741,8 @@ export type SyncStatusResponse = {
  */
 export const listDailySheetsQuerySchema = z
   .strictObject({
+    /** Keep the source sheet set to sites assigned to this client. */
+    client: id.optional(),
     department: id.optional(),
     site: id.optional(),
     /** One day — the spec's own `?date=`. Mutually exclusive with the range; see below. */
