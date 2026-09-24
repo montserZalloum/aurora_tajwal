@@ -231,6 +231,10 @@ function gridResponse(opts: {
     department_id: 'DEPT-JPMC-A',
     department_name_ar: 'التعدين — شفت A',
     period: MONTH,
+    classification_coverage: {
+      status: 'complete', records: 1, classified: 1, missing: 0, stale: 0, halted: 0,
+      in_flight: null, in_flight_error: null, last_run_at: null,
+    },
     days_in_month: DAYS_IN_MONTH,
     locked_days: [], // column lock has no phase-3 source (PD-143) — asserted, not tested here.
     groups: opts.groups,

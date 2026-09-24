@@ -34,6 +34,7 @@ import {
   sumNullableSeconds,
   type DailySheetStatus,
 } from './grid-support.js'
+import { readAttendanceClassificationCoverage } from './classification-coverage-reader.js'
 import { personMonth } from './person-month.service.js'
 
 /**
@@ -270,6 +271,16 @@ async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<G
     query.department,
     query.period,
   )
+  // Coverage follows the live contract population already chosen by `loadBuiltGridRows`
+  // (`ec.department_id`, the payroll definition). The shared 0408 SQL function keeps
+  // attendance independent from the classification operation (PD-542).
+  const { start, lastDay } = periodBounds(query.period)
+  const classificationCoverage = await readAttendanceClassificationCoverage({
+    ctx,
+    contractIds: built.map((row) => row.row.employment_contract_id),
+    from: start,
+    to: lastDay,
+  })
 
   const groups = buildGroups(built, query.exceptions_only)
 
@@ -317,6 +328,7 @@ async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<G
     department_id: query.department,
     department_name_ar: departmentNameAr,
     period: query.period,
+    classification_coverage: classificationCoverage.coverage,
     days_in_month: daysInMonth,
     locked_days: [],
     groups,

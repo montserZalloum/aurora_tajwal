@@ -189,6 +189,13 @@ async function seedReadWorld(suffix: string): Promise<ReadWorld> {
     )
   }
 
+  await ownerPool().query(
+    `UPDATE classification_run
+        SET status = 'complete', record_count = 2, finished_at = '2026-05-16T06:00:00Z'
+      WHERE id = $1`,
+    [runId],
+  )
+
   // The person-day layer for the same person: 2026-05-14 current, 2026-05-15 current, and a
   // SUPERSEDED 2026-05-15 evidence row (PD-347). The superseded row is the negative control
   // for the default `superseded_at IS NULL` filter.

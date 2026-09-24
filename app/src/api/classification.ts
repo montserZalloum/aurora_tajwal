@@ -238,9 +238,14 @@ export function useEnqueueClassification(): UseMutationResult<
         const search = new URLSearchParams({ scope: query.scope, ref: query.ref, period: query.period })
         return api.post<ClassificationRequestRow>(`/classification/requests?${search.toString()}`)
       },
-      onSuccess: () => {
-        void client.invalidateQueries({ queryKey: KEYS.all() })
-        void client.invalidateQueries({ queryKey: ['imports'] })
+      onSuccess: async () => {
+        // PD-542: attendance owns the coverage displayed on T-1/T-4, so the
+        // queued request must refresh those responses as well as classification reads.
+        await Promise.all([
+          client.invalidateQueries({ queryKey: KEYS.all() }),
+          client.invalidateQueries({ queryKey: ['imports'] }),
+          client.invalidateQueries({ queryKey: ['attendance'] }),
+        ])
       },
     },
     client,

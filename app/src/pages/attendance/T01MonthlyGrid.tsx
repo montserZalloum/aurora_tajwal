@@ -70,6 +70,10 @@ import { cn } from '../../lib/utils'
 import { dayOfWeekAr } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'
 import { useSiteDepartmentScope } from './site-department-scope'
+import {
+  ClassificationBucketCaveatBadge,
+  ClassificationCoverageCallout,
+} from './ClassificationCoverageCallout'
 
 /**
  * T-1 — شبكة الدوام الشهرية (موظف × يوم). PRD §6.4.1. WIRED (P3-T14):
@@ -429,6 +433,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // no server behind it, and useGrid is disabled until an id is chosen.
   const gridQuery = useGrid({ department: departmentId || undefined, period, exceptionsOnly })
   const grid = gridQuery.data ?? null
+  const classificationTargets = useMemo(
+    () => departmentId ? [{ scope: 'department' as const, ref: departmentId }] : [],
+    [departmentId],
+  )
 
   /**
    * Phase 4's classification totals are computed SERVER-SIDE over the full set (spec §4,
@@ -1062,6 +1070,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
             </div>
           </div>
+          <ClassificationCoverageCallout
+            coverage={grid.classification_coverage}
+            period={grid.period}
+            targets={classificationTargets}
+            forbidden={classificationQuery.error?.status === 403 || dayQuery.error?.status === 403}
+            onRefresh={gridQuery.refetch}
+          />
           {/*
             Phase-4 classification totals (spec §5): a DEPARTMENT row whose every value
             arrives on `GET /classification/summary`, computed server-side over the full
@@ -1085,6 +1100,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
             <div className="flex items-center gap-2 px-2 overflow-hidden" style={{ width: dim * m.DAY_W }}>
               <span className="text-[9px] font-bold text-blue-800">إجماليات التصنيف — محسوبة مركزياً (PRD-INV-9)</span>
+              <ClassificationBucketCaveatBadge coverage={grid.classification_coverage} />
               {classification ? (
                 <span className="text-[9px] text-slate-500">أيام مؤهلة: <span className="num font-bold">{classification.totals.qualifying_days}</span></span>
               ) : (

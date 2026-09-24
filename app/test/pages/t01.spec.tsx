@@ -365,6 +365,10 @@ function buildGridResponse(overrides: Partial<GridResponse> = {}): GridResponse 
     department_id: DEPARTMENT_ID,
     department_name_ar: DEPARTMENT_NAME,
     period: PERIOD,
+    classification_coverage: {
+      status: 'complete', records: 1, classified: 1, missing: 0, stale: 0, halted: 0,
+      in_flight: null, in_flight_error: null, last_run_at: null,
+    },
     days_in_month: 31,
     locked_days: [], // R-14/PD-143 — no phase-3 source; never non-empty in this file
     groups: [buildGroup()],

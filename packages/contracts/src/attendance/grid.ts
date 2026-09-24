@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { dateString, id, periodString, reasonText } from '../common.js'
 import type { AttendanceType, SecondsObject } from '../common.js'
+import type { ClassificationCoverage } from '../classification/coverage.js'
 import { pageQuerySchema } from '../pagination.js'
 import type {
   AttendanceDayKind,
@@ -397,6 +398,8 @@ export type GridResponse = {
   department_id: string
   department_name_ar: string
   period: string
+  /** 0408 coverage over the grid department's live contract-month set (PD-542). */
+  classification_coverage: ClassificationCoverage
   /** So the client stops deriving the month's length beside a payload that already knows it. */
   days_in_month: number
   /**

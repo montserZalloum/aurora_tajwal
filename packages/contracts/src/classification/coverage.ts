@@ -3,8 +3,11 @@ import { dateString, id, periodString } from '../common.js'
 
 /**
  * The shared classification coverage wire model (phase-4 §2.9, PD-542).
- * `in_flight` stays null until the classification request model is available.
- * Durations/counts are record counts, and instants are canonical ISO-8601 strings.
+ * `in_flight` reports covering work: any running request takes precedence over any
+ * pending request, then a failure from the latest row per scope × month (excluding
+ * `merged_into_pending`). Known request errors cross the wire as short operator-facing
+ * Arabic. `last_run_at` is the newest finished run that wrote these records. Counts are
+ * record counts; instants are canonical ISO-8601 strings from `Date.toISOString()`.
  */
 
 export const classificationCoverageStatusSchema = z.enum([
