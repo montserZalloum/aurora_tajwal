@@ -1,0 +1,297 @@
+import type { CreatedIdentifierRow, ImportRerunResult, MapBadgeSightingResult } from '@tajwal/contracts'
+import type { Agent } from 'supertest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  seedContractFixture,
+  seedIdentifierFixture,
+  seedOrgFixture,
+  seedPersonFixture,
+} from '../../fixtures/p1/index.js'
+import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { buildCsvUploadFixture, ensureDeviceFixture } from '../../fixtures/p3/index.js'
+import { ownerPool, truncateAll } from '../../setup.js'
+import { createTestApp, type TestApp } from '../../support/app.js'
+
+/**
+ * A new badge identifier re-resolves the quarantined punches it covers AT ONCE — only that
+ * badge's stream, in every batch holding one — so the person who maps a badge on E-4 (`hr`,
+ * `data_entry`: neither holds `attendance.import.run`) is never sent to T-5 to re-run a batch
+ * (`reprocessBadge`, `badge-mapped-hooks.ts`).
+ *
+ * The mapper here holds ONLY the E-4 codes: a 200 with resolved punches is the proof that the
+ * reprocess needs no import permission. The scoping falsifiers are three other badges in the
+ * same batch, each left in a state only an UNSCOPED station would change: B's identifier is
+ * written straight into `person_identifier` (resolution), C's punches are resolved behind the
+ * pipeline's back (pairing), D's pair already names its person (attribution).
+ */
+
+const PERIOD = '2026-08'
+const DAY_1 = '2026-08-05'
+const DAY_2 = '2026-08-06'
+const BADGE_A = '970001'
+const BADGE_B = '970002'
+/** Punches already resolved but not yet re-paired — only an UNSCOPED `pair()` would touch them. */
+const BADGE_C = '970003'
+/** A pair already carrying its person but not yet attributed — only an UNSCOPED
+ *  `attributeAndPay` would give it a contract. */
+const BADGE_D = '970004'
+const DEVICE_SERIAL = 'BMR-DEV-01'
+const E4_CODES = ['identity.unresolved_badge.read', 'identity.unresolved_badge.map']
+
+type PunchState = { raw_badge: string; person_id: string | null; resolution_status: string }
+
+async function punches(batchId: string): Promise<PunchState[]> {
+  const { rows } = await ownerPool().query<PunchState>(
+    `SELECT raw_badge, person_id, resolution_status FROM punch_event
+      WHERE import_batch_id = $1 AND cleaning_state = 'kept' ORDER BY raw_badge, punched_at`,
+    [batchId],
+  )
+  return rows
+}
+
+async function pairsOf(batchId: string, badge: string) {
+  const { rows } = await ownerPool().query<{ id: string; person_id: string | null; employment_contract_id: string | null }>(
+    `SELECT pp.id, pp.person_id, pp.employment_contract_id FROM punch_pair pp
+       JOIN punch_event pe ON pe.id = pp.in_event_id
+      WHERE pp.import_batch_id = $1 AND pe.raw_badge = $2 ORDER BY pp.in_at`,
+    [batchId, badge],
+  )
+  return rows
+}
+
+async function recordsOf(personId: string) {
+  const { rows } = await ownerPool().query<{ entry_date: string; device_seconds: number }>(
+    `SELECT entry_date::text AS entry_date, device_seconds FROM attendance_record
+      WHERE person_id = $1 ORDER BY entry_date`,
+    [personId],
+  )
+  return rows
+}
+
+async function batchStatus(batchId: string) {
+  const { rows } = await ownerPool().query<{ status: string; quarantined_count: number; error: string | null }>(
+    'SELECT status, quarantined_count, error FROM import_batch WHERE id = $1',
+    [batchId],
+  )
+  return rows[0]
+}
+
+async function ticketStatuses(badge: string): Promise<string[]> {
+  const { rows } = await ownerPool().query<{ status: string }>(
+    `SELECT status FROM review_queue_item
+      WHERE kind = 'unknown_badge' AND subject_ref ->> 'raw_badge' = $1 ORDER BY detected_at`,
+    [badge],
+  )
+  return rows.map((row) => row.status)
+}
+
+async function sightingId(badge: string): Promise<string> {
+  const { rows } = await ownerPool().query<{ id: string }>(
+    'SELECT id FROM unresolved_badge_sighting WHERE raw_badge = $1 AND device_serial = $2',
+    [badge, DEVICE_SERIAL],
+  )
+  const id = rows[0]?.id
+  if (!id) throw new Error(`precondition: the import wrote a sighting for ${badge}`)
+  return id
+}
+
+async function upload(agent: Agent, deviceId: string, day: string, badges: readonly string[]): Promise<string> {
+  const file = buildCsvUploadFixture(
+    badges.flatMap((badge) => [
+      { biotime_id: badge, date: day, time: '07:02', punch_state: 'Check In' as const, serial: DEVICE_SERIAL },
+      { biotime_id: badge, date: day, time: '15:05', punch_state: 'Check Out' as const, serial: DEVICE_SERIAL },
+    ]),
+  )
+  const response = await agent
+    .post('/api/imports')
+    .field('source_kind', 'csv_upload')
+    .field('device_id', deviceId)
+    .attach('file', file.buffer, file.filename)
+  expect(response.status, response.text).toBe(201)
+  const batchId = (response.body as { batch?: { id?: string } }).batch?.id
+  if (!batchId) throw new Error('upload named no batch')
+  return batchId
+}
+
+/** Two contracted, roster-covered workers at the site; neither has a badge identifier yet. */
+async function seedWorld() {
+  const org = await seedOrgFixture()
+  const a = await seedPersonFixture({ n: 1, nameAr: 'عامل أ' })
+  const b = await seedPersonFixture({ n: 2, nameAr: 'عامل ب' })
+  const contractA = await seedContractFixture({ n: 1, personId: a.id, siteId: org.siteId, departmentId: org.openDepartmentId })
+  const contractB = await seedContractFixture({ n: 2, personId: b.id, siteId: org.siteId, departmentId: org.openDepartmentId })
+  await seedRosterCoverFixture({ contractIds: [contractA.id, contractB.id], period: PERIOD, hours: 8 })
+  const device = await ensureDeviceFixture(DEVICE_SERIAL, { siteId: org.siteId })
+  return { org, a, b, device }
+}
+
+describe('mapping a badge re-resolves only its own quarantined punches, at once', () => {
+  let app: TestApp
+
+  beforeAll(async () => {
+    app = await createTestApp()
+  })
+
+  beforeEach(async () => {
+    await truncateAll()
+  })
+
+  afterAll(async () => {
+    await truncateAll()
+    await app?.close()
+  })
+
+  it('E-4 «ربط» by an account WITHOUT attendance.import.run resolves the badge, pairs and pays it, and closes its ticket — and touches no other badge', async () => {
+    const world = await seedWorld()
+    const { agent: importer } = await app.asStaff()
+    const { agent: mapper, userAccountId: mapperId } = await app.asStaffWith(E4_CODES)
+
+    const batchId = await upload(importer, world.device.id, DAY_1, [BADGE_A, BADGE_B, BADGE_C, BADGE_D])
+    expect((await punches(batchId)).map((p) => p.resolution_status)).toEqual(Array(8).fill('quarantined'))
+    expect(await batchStatus(batchId)).toMatchObject({ status: 'completed', quarantined_count: 8 })
+    const pairsBefore = await pairsOf(batchId, BADGE_A)
+    expect(pairsBefore, 'the quarantined shift is already paired, with nobody on it').toHaveLength(1)
+    expect(pairsBefore[0]?.person_id).toBeNull()
+
+    // BADGE_B now has an owner too, but written behind the hook's back: only a whole-batch
+    // re-run could pick it up. It must still be quarantined after BADGE_A's reprocess.
+    await seedIdentifierFixture({
+      n: 91,
+      personId: world.b.id,
+      value: BADGE_B,
+      scopeDeviceSerial: DEVICE_SERIAL,
+      validFrom: DAY_1,
+    })
+    for (const [n, value] of [[92, BADGE_C], [93, BADGE_D]] as const) {
+      await seedIdentifierFixture({ n, personId: world.b.id, value, scopeDeviceSerial: DEVICE_SERIAL, validFrom: DAY_1 })
+    }
+    await ownerPool().query(
+      `UPDATE punch_event SET person_id = $2, resolution_status = 'resolved', resolution_reason = 'matched_identifier'
+        WHERE import_batch_id = $1 AND raw_badge = ANY($3::text[])`,
+      [batchId, world.b.id, [BADGE_C, BADGE_D]],
+    )
+    await ownerPool().query(
+      `UPDATE punch_pair SET person_id = $2
+        WHERE import_batch_id = $1
+          AND in_event_id IN (SELECT id FROM punch_event WHERE import_batch_id = $1 AND raw_badge = $3)`,
+      [batchId, world.b.id, BADGE_D],
+    )
+
+    const response = await mapper
+      .post(`/api/identity/unresolved-badges/${await sightingId(BADGE_A)}/map`)
+      .send({ person_id: world.a.id, valid_from: DAY_1 })
+    expect([200, 201], response.text).toContain(response.status)
+    const body = response.body as MapBadgeSightingResult
+    expect(body.status).toBe('mapped')
+    expect(body.reprocess).toEqual({ punches_resolved: 2, batches_reprocessed: [batchId], batches_pending: [] })
+
+    expect(await punches(batchId)).toEqual([
+      { raw_badge: BADGE_A, person_id: world.a.id, resolution_status: 'resolved' },
+      { raw_badge: BADGE_A, person_id: world.a.id, resolution_status: 'resolved' },
+      { raw_badge: BADGE_B, person_id: null, resolution_status: 'quarantined' },
+      { raw_badge: BADGE_B, person_id: null, resolution_status: 'quarantined' },
+      { raw_badge: BADGE_C, person_id: world.b.id, resolution_status: 'resolved' },
+      { raw_badge: BADGE_C, person_id: world.b.id, resolution_status: 'resolved' },
+      { raw_badge: BADGE_D, person_id: world.b.id, resolution_status: 'resolved' },
+      { raw_badge: BADGE_D, person_id: world.b.id, resolution_status: 'resolved' },
+    ])
+
+    const pairsAfter = await pairsOf(batchId, BADGE_A)
+    expect(pairsAfter.map((p) => p.id), 'the SAME pair row, reconciled — never a second one').toEqual(pairsBefore.map((p) => p.id))
+    expect(pairsAfter[0]?.person_id).toBe(world.a.id)
+    expect(pairsAfter[0]?.employment_contract_id, 'attributed').not.toBeNull()
+    expect(await recordsOf(world.a.id)).toEqual([{ entry_date: DAY_1, device_seconds: 8 * 3600 + 3 * 60 }])
+
+    expect((await pairsOf(batchId, BADGE_B))[0]?.person_id, 'B is never resolved').toBeNull()
+    expect((await pairsOf(batchId, BADGE_C))[0]?.person_id, 'C is never re-paired').toBeNull()
+    expect((await pairsOf(batchId, BADGE_D))[0]?.employment_contract_id, 'D is never attributed').toBeNull()
+    expect(await recordsOf(world.b.id)).toEqual([])
+
+    expect(await batchStatus(batchId), 'the batch is back where it was, with the live count').toMatchObject({
+      status: 'completed',
+      quarantined_count: 2,
+      error: null,
+    })
+
+    expect(await ticketStatuses(BADGE_A)).toEqual(['resolved'])
+    expect(await ticketStatuses(BADGE_B)).toEqual(['open'])
+    const { rows: closers } = await ownerPool().query<{ resolved_by: string }>(
+      `SELECT resolved_by FROM review_queue_item WHERE kind = 'unknown_badge' AND subject_ref ->> 'raw_badge' = $1`,
+      [BADGE_A],
+    )
+    expect(closers[0]?.resolved_by, 'the mapper closed it').toBe(mapperId)
+
+    // A later whole-batch re-run agrees with the reprocess and picks BADGE_B up too.
+    const rerun = await importer.post(`/api/imports/${batchId}/rerun`).send({ reason: 'تحقق' })
+    expect(rerun.status, rerun.text).toBe(200)
+    expect((rerun.body as ImportRerunResult).batch.quarantined_count).toBe(0)
+    expect((await pairsOf(batchId, BADGE_A)).map((p) => p.id)).toEqual(pairsBefore.map((p) => p.id))
+    expect(await recordsOf(world.a.id)).toEqual([{ entry_date: DAY_1, device_seconds: 8 * 3600 + 3 * 60 }])
+  })
+
+  it('every batch holding the badge is reprocessed; a failed batch is left for T-5 and named pending', async () => {
+    const world = await seedWorld()
+    const { agent: importer } = await app.asStaff()
+    const { agent: mapper } = await app.asStaffWith(E4_CODES)
+
+    const first = await upload(importer, world.device.id, DAY_1, [BADGE_A])
+    const second = await upload(importer, world.device.id, DAY_2, [BADGE_A])
+    await ownerPool().query(`UPDATE import_batch SET status = 'failed', error = 'test' WHERE id = $1`, [second])
+
+    const response = await mapper
+      .post(`/api/identity/unresolved-badges/${await sightingId(BADGE_A)}/map`)
+      .send({ person_id: world.a.id, valid_from: DAY_1 })
+    expect([200, 201], response.text).toContain(response.status)
+    expect((response.body as MapBadgeSightingResult).reprocess).toEqual({
+      punches_resolved: 2,
+      batches_reprocessed: [first],
+      batches_pending: [second],
+    })
+    expect((await punches(first)).map((p) => p.resolution_status)).toEqual(['resolved', 'resolved'])
+    expect((await punches(second)).map((p) => p.resolution_status), 'a failed batch is never half-finished by a badge').toEqual([
+      'quarantined',
+      'quarantined',
+    ])
+    expect(await batchStatus(second)).toMatchObject({ status: 'failed', error: 'test' })
+  })
+
+  it('a mapping whose valid_from does not reach the punches resolves none of them', async () => {
+    const world = await seedWorld()
+    const { agent: importer } = await app.asStaff()
+    const { agent: mapper } = await app.asStaffWith(E4_CODES)
+    const batchId = await upload(importer, world.device.id, DAY_1, [BADGE_A])
+
+    const response = await mapper
+      .post(`/api/identity/unresolved-badges/${await sightingId(BADGE_A)}/map`)
+      .send({ person_id: world.a.id, valid_from: DAY_2 })
+    expect([200, 201], response.text).toContain(response.status)
+    expect((response.body as MapBadgeSightingResult).reprocess?.punches_resolved).toBe(0)
+    expect((await punches(batchId)).map((p) => p.resolution_status)).toEqual(['quarantined', 'quarantined'])
+    expect(await ticketStatuses(BADGE_A)).toEqual(['open'])
+    expect(await batchStatus(batchId)).toMatchObject({ status: 'completed', error: null })
+  })
+
+  it('a manual client_badge identifier on E-4 (POST /persons/{id}/identifiers) reprocesses the same way', async () => {
+    const world = await seedWorld()
+    const { agent: importer } = await app.asStaff()
+    const batchId = await upload(importer, world.device.id, DAY_1, [BADGE_A])
+
+    const response = await importer.post(`/api/persons/${world.a.id}/identifiers`).send({
+      kind: 'client_badge',
+      value: BADGE_A,
+      scope_device_serial: DEVICE_SERIAL,
+      scope_site_id: null,
+      valid_from: DAY_1,
+      valid_to: null,
+      source: 'e4_manual_mapping',
+    })
+    expect(response.status, response.text).toBe(201)
+    expect((response.body as CreatedIdentifierRow).reprocess).toEqual({
+      punches_resolved: 2,
+      batches_reprocessed: [batchId],
+      batches_pending: [],
+    })
+    expect((await punches(batchId)).map((p) => p.person_id)).toEqual([world.a.id, world.a.id])
+    expect(await ticketStatuses(BADGE_A)).toEqual(['resolved'])
+  })
+})

@@ -20,8 +20,9 @@ import {
   useMarkBadgeForeign, usePerson, usePersons, useSiteCatalogue, useUnresolvedBadges,
   useUpdateIdentifierValidity,
   type CreateIdentifierInput,
-  type PersonIdentifierRow, type UnresolvedBadgeSighting,
+  type BadgeReprocessOutcome, type PersonIdentifierRow, type UnresolvedBadgeSighting,
 } from '../../api/identity'
+import { useMe } from '../../api/auth'
 import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
@@ -63,8 +64,63 @@ const ADD_MAPPING_HINT = 'ربط بطاقة بموظف'
 
 type ManualIdentifierKind = 'client_badge' | 'biotime_id'
 type KnownEmployee = { id: string; name_ar: string; master_job_number: string | null }
-type MappingSuccess = { value: string; employeeName: string; scopeLabel: string; returnTo?: string }
-type MappedBadgeSuccess = { value: string; returnTo?: string }
+type MappingSuccess = {
+  value: string
+  employeeName: string
+  scopeLabel: string
+  reprocess: BadgeReprocessOutcome | null
+  returnTo?: string
+}
+type MappedBadgeSuccess = { value: string; reprocess: BadgeReprocessOutcome | null; returnTo?: string }
+
+/**
+ * What the mapping did to the badge's quarantined punches. The server re-resolves them the
+ * moment the mapping commits (`reprocessBadge`), so the person mapping — HR or data entry,
+ * who cannot open T-5 — is told the outcome rather than sent to re-run a batch. Only a batch
+ * the server could not reprocess (`batches_pending`, or `reprocess: null`) still needs T-5;
+ * the link is offered only to someone who can open it, and anyone else is told whom to ask.
+ */
+function ReprocessNote({
+  reprocess,
+  returnTo,
+  canRunImport,
+}: {
+  reprocess: BadgeReprocessOutcome | null
+  returnTo?: string
+  canRunImport: boolean
+}) {
+  const importLink = returnTo ? (
+    <Link to={returnTo} className="font-bold underline">العودة إلى الدفعة</Link>
+  ) : (
+    <Link to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>
+  )
+  const rerunAsk = canRunImport ? (
+    <>أعد تشغيلها من {importLink}.</>
+  ) : (
+    <>اطلب من مدير الموقع إعادة تشغيلها من وحدة استيراد البصمة.</>
+  )
+
+  if (reprocess === null) {
+    return <> لم تُنسب البصمات المحجوزة تلقائياً لهذا الربط — دفعاتها تحتاج إعادة تشغيل: {rerunAsk}</>
+  }
+  const resolved = reprocess.punches_resolved > 0
+    ? <> نُسبت {reprocess.punches_resolved} بصمة محجوزة لهذا الموظف تلقائياً.</>
+    : <> لا توجد بصمات محجوزة لهذه البطاقة ضمن فترة الصلاحية المختارة.</>
+  if (reprocess.batches_pending.length > 0) {
+    return (
+      <>
+        {resolved} {reprocess.batches_pending.length === 1 ? 'دفعة واحدة' : `${reprocess.batches_pending.length} دفعات`} لم
+        تُعالَج الآن (قيد المعالجة أو متعثّرة) وتحتاج إعادة تشغيل: {rerunAsk}
+      </>
+    )
+  }
+  return (
+    <>
+      {resolved} لا حاجة لإعادة تشغيل أي دفعة.
+      {canRunImport && returnTo && <> {importLink}</>}
+    </>
+  )
+}
 
 const SIGHTING_STATUS_LABEL: Record<Exclude<UnresolvedBadgeSighting['status'], 'open'>, string> = {
   mapped: 'مربوطة',
@@ -135,8 +191,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     badgeFocus ? { rawBadge: badgeFocus.badge, deviceSerial: badgeFocus.device } : {},
   )
 
+  const me = useMe()
+  const canRunImport = me.data?.permissions.includes('attendance.import.run') === true
   const mapSighting = useMapBadgeSighting(personId)
-  /** PD-504 — the badge just mapped: its quarantined punches wait for a rerun of their batch. */
+  /** The badge just mapped, and what the server's reprocess did to its quarantined punches. */
   const [mappedBadge, setMappedBadge] = useState<MappedBadgeSuccess | null>(null)
   const [mappingSuccess, setMappingSuccess] = useState<MappingSuccess | null>(null)
   const markForeign = useMarkBadgeForeign(personId)
@@ -410,13 +468,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     >
       {mappedBadge && (
         <Callout className="shrink-0" tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} title={`رُبطت البطاقة ${mappedBadge.value}`}>
-          بصماتها المحجوزة لا تُنسب للموظف حتى تُعاد معالجة دفعتها: افتح{' '}
-          {mappedBadge.returnTo ? (
-            <Link to={mappedBadge.returnTo} className="font-bold underline">العودة إلى الدفعة</Link>
-          ) : (
-            <Link to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>
-          )}
-          {' '}واختر الدفعة ثم «إعادة تشغيل الدفعة». يُغلق بند المراجعة تلقائياً بعدها.
+          <ReprocessNote reprocess={mappedBadge.reprocess} returnTo={mappedBadge.returnTo} canRunImport={canRunImport} />
         </Callout>
       )}
       {mappingSuccess && (
@@ -426,13 +478,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           icon={<CheckCircle2 className="w-4 h-4" />}
           title={`رُبط المعرّف ${mappingSuccess.value} بالموظف ${mappingSuccess.employeeName}`}
         >
-          أي استيراد لاحق على {mappingSuccess.scopeLabel} سيُحل مباشرة لهذا الموظف، ولا يحتاج إلى إعادة تشغيل.
-          أما البصمات المحجوزة مسبقاً لنفس المعرّف فتحتاج إلى إعادة تشغيل دفعتها من{' '}
-          {mappingSuccess.returnTo ? (
-            <Link to={mappingSuccess.returnTo} className="font-bold underline">العودة إلى الدفعة</Link>
-          ) : (
-            <Link to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>
-          )}.
+          أي استيراد لاحق على {mappingSuccess.scopeLabel} سيُحل مباشرة لهذا الموظف.
+          <ReprocessNote reprocess={mappingSuccess.reprocess} returnTo={mappingSuccess.returnTo} canRunImport={canRunImport} />
         </Callout>
       )}
       {queue.isError && (
@@ -595,7 +642,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   source: 'e4_manual_mapping',
                 }
                 createIdentifier.mutate(body, {
-                  onSuccess: () => {
+                  onSuccess: (created) => {
                     const selectedEmployee = manualEmployee
                     const employeeName = selectedEmployee?.name_ar ?? 'الموظف المختار'
                     if (selectedEmployee) {
@@ -609,6 +656,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     setMappingSuccess({
                       value: body.value,
                       employeeName,
+                      reprocess: created.reprocess ?? null,
                       returnTo,
                       scopeLabel:
                         manualKind === 'client_badge'
@@ -809,7 +857,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 if (!mapDialog || !candidateId || !validFrom) return
                 mapSighting.mutate(
                   { sightingId: mapDialog.sighting.id, person_id: candidateId, valid_from: validFrom },
-                  { onSuccess: (sighting) => { setMappedBadge({ value: sighting.raw_badge, returnTo }); setMapDialog(null) } },
+                  { onSuccess: (sighting) => { setMappedBadge({ value: sighting.raw_badge, reprocess: sighting.reprocess ?? null, returnTo }); setMapDialog(null) } },
                 )
               }}
             >

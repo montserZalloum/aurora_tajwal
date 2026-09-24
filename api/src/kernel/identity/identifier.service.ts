@@ -2,6 +2,7 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   type CreateIdentifierInput,
+  type CreatedIdentifierRow,
   type PersonIdentifierRow,
   type UpdateIdentifierValidityInput,
 } from '@tajwal/contracts'
@@ -10,6 +11,7 @@ import { inTransaction } from '../../platform/db/tx.js'
 import { createAuditWriter } from '../audit/index.js'
 import type { ScopeContext } from '../iam/index.js'
 import type { IdentifierService } from './index.js'
+import { reprocessAfterBadgeMapped } from './onboarding/badge-mapped-hooks.js'
 import { closeCoveredOpenBadgeSightings } from './onboarding/unresolved-badge.service.js'
 import {
   insertIdentifier,
@@ -52,8 +54,9 @@ export class PgIdentifierService implements IdentifierService {
     personId: string,
     input: CreateIdentifierInput,
     ctx: ScopeContext,
-  ): Promise<PersonIdentifierRow> {
-    return inTransaction(async (tx) => {
+    requestId = '',
+  ): Promise<CreatedIdentifierRow> {
+    const row = await inTransaction(async (tx) => {
       // FR-EMP-8, as E-4's sighting map already refuses it (unresolved-badge.service.ts): a
       // badge the resolver matches must not attribute punches to a person nobody approved.
       // Only the resolver's kinds — the job-number chain is not a badge.
@@ -100,8 +103,21 @@ export class PgIdentifierService implements IdentifierService {
         requestId: null,
       })
 
-      return mapIdentifierRow(row)
+      return row
     })
+
+    // AFTER the commit (`badge-mapped-hooks.ts`): a resolver kind re-resolves the punches it
+    // now covers at once; any other kind answers an empty outcome without running anything.
+    const reprocess = await reprocessAfterBadgeMapped({
+      identifier: row,
+      actor: {
+        actorId: ctx.principal.userAccountId,
+        actorRole: ctx.principal.roles[0] ?? '',
+        realm: ctx.principal.realm,
+        requestId,
+      },
+    })
+    return { ...mapIdentifierRow(row), reprocess }
   }
 
   async updateValidity(

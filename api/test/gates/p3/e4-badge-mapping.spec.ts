@@ -225,7 +225,7 @@ describe('E-4 pre-import badge mapping (Part B)', () => {
     expect(reviewItems[0]?.count).toBe('0')
   })
 
-  it('manual mapping closes a covered sighting, but leaves T-7 and punches until rerun', async () => {
+  it('manual mapping closes a covered sighting and re-resolves its punches at once; a later rerun agrees', async () => {
     const world = await seedWorld()
     const { agent, userAccountId } = await app.asStaff()
     const batchId = await upload(agent, world.device.id)
@@ -264,8 +264,11 @@ describe('E-4 pre-import badge mapping (Part B)', () => {
     )
     expect(sightingAudits).toEqual([{ identifier_id: mapped.body.id, person_id: world.first.id }])
 
-    expect((await ticketsForBadge()).map((row) => row.status)).toEqual(['open'])
-    expect(await quarantinedPunchCount(batchId)).toBe(2)
+    // The mapping re-resolved the badge's quarantined punches itself (`reprocessBadge`) and
+    // closed the T-7 ticket — no T-5 rerun needed.
+    expect(mapped.body.reprocess).toEqual({ punches_resolved: 2, batches_reprocessed: [batchId], batches_pending: [] })
+    expect((await ticketsForBadge()).map((row) => row.status)).toEqual(['resolved'])
+    expect(await quarantinedPunchCount(batchId)).toBe(0)
 
     await rerun(agent, batchId)
     expect(await quarantinedPunchCount(batchId)).toBe(0)

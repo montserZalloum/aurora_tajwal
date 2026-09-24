@@ -731,6 +731,31 @@ export const mapBadgeSightingSchema = z.strictObject({
 export type MapBadgeSightingInput = z.infer<typeof mapBadgeSightingSchema>
 
 /**
+ * What a new badge identifier did to the punches it now covers. Mapping a badge (E-4's
+ * «ربط», or a manual `client_badge`/`biotime_id` identifier) re-resolves that badge's
+ * quarantined punches at once — only that badge's stream in each batch that holds one —
+ * so the person who maps is never sent to T-5 to re-run a whole batch.
+ *
+ * `batches_pending` are batches that could NOT be reprocessed now (in flight, failed,
+ * superseded, or the pass itself failed) — they still need T-5's manual «إعادة تشغيل
+ * الدفعة». `null` on a response means the pass never ran (no attendance module in the
+ * process, or it crashed before naming a batch) and the punches are exactly as they were.
+ */
+export const badgeReprocessOutcomeSchema = z.object({
+  /** Punches that were `quarantined`/`foreign_candidate` before and are `resolved` now. */
+  punches_resolved: z.int().min(0),
+  batches_reprocessed: z.array(id),
+  batches_pending: z.array(id),
+})
+export type BadgeReprocessOutcome = z.infer<typeof badgeReprocessOutcomeSchema>
+
+/** `POST …/{id}/map`'s answer: the mapped sighting, plus what the mapping reprocessed. */
+export const mapBadgeSightingResultSchema = unresolvedBadgeSightingSchema.extend({
+  reprocess: badgeReprocessOutcomeSchema.nullable(),
+})
+export type MapBadgeSightingResult = z.infer<typeof mapBadgeSightingResultSchema>
+
+/**
  * `POST …/{id}/mark-foreign` — this badge is another company's, seen on our device. The
  * row stays `foreign_candidate` rather than being dismissed, because the same badge will
  * be back tomorrow and the count of how often is what gets a device moved.
