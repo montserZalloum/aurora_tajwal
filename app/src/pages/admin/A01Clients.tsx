@@ -11,6 +11,9 @@ import {
   CLIENT_STATUSES,
   SPECIAL_MONTH_BILLING_FACES,
   SPECIAL_MONTH_BILLING_FACE_LABEL_AR,
+  BILLING_INVOICE_BASIS_LABEL_AR,
+  COST_BASIS_LABEL_AR,
+  HOUR_CLASS_LABEL_AR,
 } from '@tajwal/contracts'
 import type {
   ClientStatus, CommercialContractSuccessorInput, PriceListRow, PriceListStatus, SpecialMonthBillingFace,
@@ -300,6 +303,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const chain = chainOf(contractsQuery.data?.rows ?? [])
   const live = chain.find((c) => c.valid_from <= today && (c.valid_to === null || today < c.valid_to))
   const current = live ?? chain[chain.length - 1]
+  const multiplierEntries = current?.billing_class_multipliers
+    ? Object.entries(current.billing_class_multipliers)
+    : undefined
   const started = current ? current.valid_from <= today : false
   /**
    * A first contract is offered only once the server has ANSWERED with an empty chain.
@@ -784,6 +790,64 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               الوجه بندٌ من بنود العقد: تغييره على عقد بدأ سريانه يكون بإصدار جديد للعقد لا بتبديله في مكانه. أما الأشهر الخاصة المرتبطة (رمضان، الصيانة السنوية) والفجوة بين وجه الرواتب ووجه الفوترة فتُحسب في المرحلة السابعة — FR-ROS-5a(d).
             </Callout>
           </Card>
+
+          {current && (
+            <Card title="معايير الفوترة" icon={<Percent className="w-3.5 h-3.5" />}>
+              <div className="grid grid-cols-2 gap-3">
+                <ReadOnly
+                  label="بدل الراحة الأسبوعية"
+                  value={current.bills_rest_pay === undefined ? 'غير محدد' : current.bills_rest_pay ? 'نعم' : 'لا'}
+                />
+                <ReadOnly
+                  label="مضاعفات الفوترة"
+                  value={multiplierEntries === undefined
+                    ? 'غير محدد'
+                    : multiplierEntries.length === 0
+                      ? 'بلا مضاعفات — الأسعار كما في قائمة الأسعار'
+                      : (
+                        <span className="flex flex-wrap gap-x-3 gap-y-1">
+                          {multiplierEntries.map(([hourClass, multiplier]) => (
+                            <span key={hourClass}>
+                              {HOUR_CLASS_LABEL_AR[hourClass as keyof typeof HOUR_CLASS_LABEL_AR] ?? 'فئة غير معروفة'}:
+                              {' '}<Num value={multiplier} kind="num" />
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                />
+                <ReadOnly
+                  label="وجه الفوترة للأشهر الخاصة"
+                  value={SPECIAL_MONTH_BILLING_FACE_LABEL_AR[current.special_month_billing_face]}
+                />
+                <ReadOnly
+                  label="نسبة الضريبة"
+                  value={current.tax_rate === undefined ? 'غير محدد' : <Num value={current.tax_rate} kind="num" />}
+                />
+                <ReadOnly
+                  label="العملة"
+                  value={current.currency === undefined ? 'غير محدد' : <Code>{current.currency}</Code>}
+                />
+                <ReadOnly
+                  label="أساس التكلفة"
+                  value={current.cost_basis === undefined ? 'غير محدد' : COST_BASIS_LABEL_AR[current.cost_basis]}
+                />
+                <ReadOnly
+                  label="أساس الفاتورة"
+                  value={current.billing_invoice_basis === undefined
+                    ? 'غير محدد'
+                    : BILLING_INVOICE_BASIS_LABEL_AR[current.billing_invoice_basis]}
+                />
+                <ReadOnly
+                  label="حالة الشروط التجارية"
+                  value={current.billing_terms_unconfirmed === undefined
+                    ? 'غير محدد'
+                    : <Badge tone={current.billing_terms_unconfirmed ? 'amber' : 'emerald'}>
+                      {current.billing_terms_unconfirmed ? 'غير مؤكدة' : 'مؤكدة'}
+                    </Badge>}
+                />
+              </div>
+            </Card>
+          )}
         </div>
       </div>
 

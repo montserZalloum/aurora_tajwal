@@ -1,3 +1,5 @@
+import { RULE_FIELD_LABEL_AR } from '@tajwal/contracts'
+
 /**
  * Reads the JSON Schema a `rule_template.parameter_schema` row carries (guardrail 1,
  * spec §1.2) and turns it into form fields — nothing here hard-codes a shape per
@@ -20,6 +22,8 @@ export type JsonSchemaProperty = {
   title?: string
   pattern?: string
   default?: unknown
+  enum?: string[]
+  items?: JsonSchemaObject
 }
 
 export type JsonSchemaObject = {
@@ -49,10 +53,10 @@ export function defaultsFromSchema(schema: Record<string, unknown> | undefined):
   return out
 }
 
-/** `min_hours` in `a10.spec.tsx`'s `TEMPLATE_V2` carries no `title` on purpose — the
- *  label falls back to the property name rather than the field silently vanishing. */
+/** `min_hours` in `a10.spec.tsx`'s `TEMPLATE_V2` carries no `title` on purpose — known
+ *  parameters use the contracts label, while other versioned fields retain their key. */
 export function fieldLabel(name: string, prop: JsonSchemaProperty): string {
-  return prop.title ?? name
+  return prop.title ?? RULE_FIELD_LABEL_AR[name as keyof typeof RULE_FIELD_LABEL_AR] ?? name
 }
 
 export function fieldKind(prop: JsonSchemaProperty): 'boolean' | 'integer' | 'number' | 'string' {

@@ -1,14 +1,39 @@
 import { RULE_KIND_LABEL_AR, type RuleKind } from './kinds.js'
 import { TARGETING_ATTR_LABEL_AR, type TargetingAttr } from './targeting.js'
 
-/** Fields the rule validator can name in a human-facing validation message. */
+/** Stable Arabic labels for rule fields and template parameters shown to users. */
 export const RULE_FIELD_LABEL_AR = {
   targeting: 'الاستهداف',
   scope_level: 'مستوى النطاق',
   kind: 'نوع القاعدة',
   templateId: 'القالب',
   parameters: 'المعاملات',
-} as const satisfies Record<'targeting' | 'scope_level' | 'kind' | 'templateId' | 'parameters', string>
+  at: 'وقت الانصراف',
+  ot_hours: 'ساعات الإضافي',
+  from: 'من',
+  to: 'إلى',
+  date: 'التاريخ',
+  hour_class: 'فئة الساعات',
+  checkout_bands: 'شرائح وقت الانصراف',
+  night_bands: 'شرائح الليل',
+  date_overrides: 'استثناءات بالتاريخ',
+} as const satisfies Record<
+  | 'targeting'
+  | 'scope_level'
+  | 'kind'
+  | 'templateId'
+  | 'parameters'
+  | 'at'
+  | 'ot_hours'
+  | 'from'
+  | 'to'
+  | 'date'
+  | 'hour_class'
+  | 'checkout_bands'
+  | 'night_bands'
+  | 'date_overrides',
+  string
+>
 
 /** All parameter keys emitted by the closed template schemas. */
 export const COMPLETENESS_PARAMETER_NAMES = [

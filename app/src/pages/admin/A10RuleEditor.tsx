@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import type { FieldValues, UseFormRegister } from 'react-hook-form'
+import type { Control, FieldValues, UseFormRegister, UseFormSetValue } from 'react-hook-form'
 import { useSearchParams } from 'react-router-dom'
 import {
   SlidersHorizontal, Target, ArrowUpDown, Calculator, Save, AlertTriangle, Lock, StickyNote,
@@ -83,7 +83,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   )
 
   const {
-    register, handleSubmit, watch, setValue, reset, setError, setFocus,
+    register, handleSubmit, watch, setValue, reset, setError, setFocus, control,
     formState: { errors },
   } = useForm<RuleFormValues>({ defaultValues: EMPTY_DEFAULTS })
 
@@ -304,6 +304,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <ParamsForm
                 template={selectedTemplate}
                 disabled={isLocked}
+                control={control as unknown as Control<FieldValues>}
+                setValue={setValue as unknown as UseFormSetValue<FieldValues>}
                 // The widening to FieldValues happens here, once and visibly: the fields
         // are generated from a schema that arrives at runtime, so this form's own
         // path union cannot describe them.
