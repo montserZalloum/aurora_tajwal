@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { ulid } from 'ulid'
 import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
 import type {
+  BadgeReprocessOutcome,
   CleaningActionKind,
   CleaningActionRow,
   CleaningReportResponse,
@@ -26,7 +27,7 @@ import type {
   QuarantinedPunch,
   RerunImportInput,
 } from '@tajwal/contracts'
-import type { IngestContext, PairingRule, PunchSourceRunner, Resolution } from '../index.js'
+import type { BatchStreamScope, IngestContext, PairingRule, PunchSourceRunner, Resolution } from '../index.js'
 import { raiseQueueItems, type QueueItemSla, type QueueItemWrite } from '../index.js'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
@@ -948,14 +949,20 @@ async function closeResolvedUnknownBadgeItems(
  * persisted, per this delta's own instruction.
  * `unknown_badge` evidence also lands in E-4's `unresolved_badge_sighting`, and a ticket whose
  * punches all resolved is closed — both in the final transaction below (PD-504).
+ *
+ * `scope` (`reprocessBadge`) narrows all three stages to the named badges' streams — each
+ * stream's stages read only that stream (stage 3's roster lookup is keyed per person), so
+ * the narrowed pass is the whole-batch pass for those streams. `quarantined_count` is then
+ * counted from the batch's live rows, since the pass itself saw only part of the batch.
  */
 async function resolveBatch(
   batchId: string,
   legalEntityId: string,
   siteId: string | null,
   writeCtx: WriteContext,
+  scope?: BatchStreamScope,
 ): Promise<void> {
-  const [streams, params, events] = await Promise.all([
+  const [allStreams, params, events] = await Promise.all([
     // ALL punches, not kept-only: stages 2/3 below resolve the `discarded_noise` ones too
     // (P3-T25). Stage 1's machine still runs over a kept-only in-memory filter, exactly the
     // input `{ keptOnly: true }` used to return.
@@ -963,6 +970,9 @@ async function resolveBatch(
     resolveCleaningParameters(batchId),
     loadPunchEventsForBatch(batchId, legalEntityId),
   ])
+  const streams = scope
+    ? new Map([...allStreams].filter(([badge]) => scope.rawBadges.has(badge)))
+    : allStreams
   const eventById = new Map(events.map((event) => [event.id, event]))
   const resolutionService = createResolutionService()
 
@@ -1132,7 +1142,17 @@ async function resolveBatch(
     if (items.length > 0) await raiseQueueItems(tx, items, slaFor)
     await upsertUnknownBadgeSightings(tx, batchId, legalEntityId)
     await closeResolvedUnknownBadgeItems(tx, batchId, legalEntityId, writeCtx)
-    await tx.query('UPDATE import_batch SET quarantined_count = $2 WHERE id = $1', [batchId, quarantinedCount])
+    if (scope) {
+      await tx.query(
+        `UPDATE import_batch
+            SET quarantined_count = (SELECT count(*) FROM punch_event
+                                      WHERE import_batch_id = $1 AND resolution_status = 'quarantined')
+          WHERE id = $1`,
+        [batchId],
+      )
+    } else {
+      await tx.query('UPDATE import_batch SET quarantined_count = $2 WHERE id = $1', [batchId, quarantinedCount])
+    }
 
     // PD-284's consequence, found by the second review: `CleaningEngine.clean()` computes
     // `punches_quarantined`/`foreign_candidates`/`department_string_mismatches` from
@@ -1199,11 +1219,19 @@ async function roleIdForCode(code: string): Promise<string | null> {
  * the right one to resolve the rule against (PD-122; mirrors `alerts.service.ts`'s own
  * `queueItemSlaFor` for `over_16h_person_day`/`over_24h_person_day`).
  */
-async function attributeAndPay(batchId: string, legalEntityId: string): Promise<void> {
+async function attributeAndPay(batchId: string, legalEntityId: string, scope?: BatchStreamScope): Promise<void> {
+  // A scoped pass (`reprocessBadge`) attributes only the pairs of the named badges' streams.
   const { rows: pairRows } = await appPool().query<{ id: string; person_id: string }>(
-    `SELECT id, person_id FROM punch_pair WHERE import_batch_id = $1 AND legal_entity_id = $2
-       AND person_id IS NOT NULL ORDER BY in_at`,
-    [batchId, legalEntityId],
+    `SELECT pp.id, pp.person_id FROM punch_pair pp
+      WHERE pp.import_batch_id = $1 AND pp.legal_entity_id = $2
+        AND pp.person_id IS NOT NULL
+        AND ($3::text[] IS NULL OR EXISTS (
+              SELECT 1 FROM punch_event pe
+               WHERE pe.import_batch_id = $1
+                 AND pe.id IN (pp.in_event_id, pp.out_event_id)
+                 AND pe.raw_badge = ANY($3::text[])))
+      ORDER BY pp.in_at`,
+    [batchId, legalEntityId, scope ? [...scope.rawBadges] : null],
   )
   const attribution = createAttributionService()
   const payable = createPayableService()
@@ -2476,6 +2504,114 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
   }
 
   return { ingest, upload, cleaningReport, list, get, rerun }
+}
+
+/** The identifier fields `reprocessBadge` reads — `kernel/identity`'s `IdentifierCoverage`,
+ *  restated so this file names no kernel-private type. */
+export type BadgeIdentifierCoverage = {
+  value: string
+  scope_device_serial: string | null
+  scope_site_id: string | null
+  valid_from: string
+  valid_to: string | null
+}
+
+/** The batch statuses a badge reprocess runs over. Narrower than `RERUNNABLE_STATUSES`: a
+ *  `failed` batch never finished its first pass, and only T-5's whole-batch re-run may
+ *  finish it — a one-badge pass over it would claim a completeness the batch does not have. */
+const BADGE_REPROCESSABLE_STATUSES: readonly ImportBatchRow['status'][] = ['completed', 'completed_with_warnings']
+
+/**
+ * A new badge identifier's consequence (`kernel/identity`'s `badgeMappedHooks`, registered by
+ * `AttendanceImportModule`): the punches it now covers are re-resolved at once, so the person
+ * who mapped the badge (`hr`, `data_entry` — neither holds `attendance.import.run`) is never
+ * sent to T-5 to re-run a whole batch.
+ *
+ * WHICH PUNCHES. Every `quarantined`/`foreign_candidate` punch whose `raw_badge` is the
+ * identifier's value, on its scope device or at its scope site — the resolver's own OR
+ * (`closeResolvedUnknownBadgeItems`' join) — within a day of its validity. The day of slack is
+ * the night shift: a punch's entry date can be the day before its local date (BR-5), and the
+ * resolver itself decides validity on the entry date, so a punch over-selected here simply
+ * resolves as it would on a re-run.
+ *
+ * WHAT RUNS, per batch holding one: PD-318's stations 3–5 (`resolveBatch` → `pair` →
+ * `attributeAndPay`) narrowed to that badge's stream (`BatchStreamScope`). Station B
+ * (`clean()`) is skipped: it never reads `person_id` (PD-167), so its verdicts on the stream
+ * cannot change. Pairs the stream already holds — formed while its punches were quarantined,
+ * with no person — take the person through `pair()`'s `ON CONFLICT (in_event_id) DO UPDATE`,
+ * and then an attendance record. PD-172 applies exactly as it does to the whole-batch re-run:
+ * a pair a now roster-aware machine would no longer form is not retired.
+ *
+ * THE BATCH IS CLAIMED for the pass as `rerun()` claims it (`status = 'cleaning'`, set under
+ * the row's lock), so a re-run or another reprocess can never interleave with
+ * it, and its previous status is put back after. A batch that is busy, `failed` or
+ * `superseded` is not touched and is named in `batches_pending` — T-5's re-run still covers
+ * it. A pass that fails part-way marks the batch `failed` with the error, as `rerun()` does,
+ * because its stream is then half-processed and only a whole-batch re-run is sound.
+ */
+export async function reprocessBadge(
+  identifier: BadgeIdentifierCoverage,
+  actor: WriteContext,
+): Promise<BadgeReprocessOutcome> {
+  const pool = appPool()
+  const { rows: candidates } = await pool.query<{ id: string; import_batch_id: string }>(
+    `SELECT pe.id, pe.import_batch_id
+       FROM punch_event pe
+       LEFT JOIN device d ON d.serial = pe.device_serial
+      WHERE pe.raw_badge = $1
+        AND (pe.device_serial = $2 OR d.site_id = $3)
+        AND pe.resolution_status IN ('quarantined', 'foreign_candidate')
+        AND pe.import_batch_id IS NOT NULL
+        AND (pe.punched_at AT TIME ZONE 'Asia/Amman')::date >= $4::date - 1
+        AND ($5::date IS NULL OR (pe.punched_at AT TIME ZONE 'Asia/Amman')::date <= $5::date)`,
+    [identifier.value, identifier.scope_device_serial, identifier.scope_site_id, identifier.valid_from, identifier.valid_to],
+  )
+  const outcome: BadgeReprocessOutcome = { punches_resolved: 0, batches_reprocessed: [], batches_pending: [] }
+  if (candidates.length === 0) return outcome
+
+  const scope: BatchStreamScope = { rawBadges: new Set([identifier.value]) }
+  const batchIds = [...new Set(candidates.map((row) => row.import_batch_id))].sort()
+  for (const batchId of batchIds) {
+    const claimed = await inTransaction(async (tx) => {
+      const { rows } = await tx.query<{ status: ImportBatchRow['status']; legal_entity_id: string; site_id: string | null }>(
+        'SELECT status, legal_entity_id, site_id FROM import_batch WHERE id = $1 FOR UPDATE',
+        [batchId],
+      )
+      const batch = rows[0]
+      if (!batch || !BADGE_REPROCESSABLE_STATUSES.includes(batch.status)) return null
+      await tx.query(`UPDATE import_batch SET status = 'cleaning' WHERE id = $1`, [batchId])
+      return batch
+    })
+    if (!claimed) {
+      outcome.batches_pending.push(batchId)
+      continue
+    }
+
+    try {
+      await resolveBatch(batchId, claimed.legal_entity_id, claimed.site_id, actor, scope)
+      await createPairingService().pair(batchId, PIPELINE_PAIRING_RULE, scope)
+      await attributeAndPay(batchId, claimed.legal_entity_id, scope)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      await pool.query(`UPDATE import_batch SET status = 'failed', error = $2 WHERE id = $1`, [
+        batchId,
+        `badge ${identifier.value} reprocess failed — re-run the batch: ${message}`,
+      ])
+      // eslint-disable-next-line no-console
+      console.error(error)
+      outcome.batches_pending.push(batchId)
+      continue
+    }
+    await pool.query('UPDATE import_batch SET status = $2 WHERE id = $1', [batchId, claimed.status])
+    outcome.batches_reprocessed.push(batchId)
+  }
+
+  const { rows: resolvedRows } = await pool.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM punch_event WHERE id = ANY($1::text[]) AND resolution_status = 'resolved'`,
+    [candidates.map((row) => row.id)],
+  )
+  outcome.punches_resolved = resolvedRows[0]?.n ?? 0
+  return outcome
 }
 
 /** `PunchSourceRunner`'s own body, for `ingestion.factories.ts` — a fresh service per call so

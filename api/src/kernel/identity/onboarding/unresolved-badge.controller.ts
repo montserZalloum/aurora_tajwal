@@ -6,6 +6,7 @@ import {
   unresolvedBadgeListQuerySchema,
   type DismissBadgeSightingInput,
   type MapBadgeSightingInput,
+  type MapBadgeSightingResult,
   type MarkForeignBadgeSightingInput,
   type UnresolvedBadgeSighting,
 } from '@tajwal/contracts'
@@ -47,7 +48,8 @@ export class UnresolvedBadgeController {
   /**
    * Creates a `person_identifier` scoped to the SIGHTING's own device with the validity a
    * human chooses — his choice and not `first_seen_at`, because a badge handed over last
-   * Tuesday must not silently claim the punches of the man who carried it before.
+   * Tuesday must not silently claim the punches of the man who carried it before. Once it
+   * commits, the punches the badge now covers are re-resolved (`reprocess` on the answer).
    */
   @RequirePermission('identity.unresolved_badge.map')
   @Post(':id/map')
@@ -55,13 +57,16 @@ export class UnresolvedBadgeController {
     @Param('id') id: string,
     @Body(zodBody(mapBadgeSightingSchema)) body: MapBadgeSightingInput,
     @Req() request: HttpRequest,
-  ): Promise<UnresolvedBadgeSighting> {
+  ): Promise<MapBadgeSightingResult> {
     try {
-      return await createUnresolvedBadgeService().map(
-        id,
-        body,
-        requestScope(request).principal.userAccountId,
-      )
+      const principal = requestScope(request).principal
+      return await createUnresolvedBadgeService().map(id, body, {
+        actorId: principal.userAccountId,
+        actorRole: principal.roles[0] ?? '',
+        realm: principal.realm,
+        requestId: request.requestId,
+        ip: request.ip,
+      })
     } catch (error) {
       notFound(error)
     }

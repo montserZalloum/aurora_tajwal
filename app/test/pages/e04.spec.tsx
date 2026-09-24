@@ -451,6 +451,23 @@ afterEach(() => {
 const IDENTIFIERS = (personId: string) => new RegExp(`^/api/persons/${personId}/identifiers`)
 const PERSON_DETAIL = (personId: string) => new RegExp(`^/api/persons/${personId}$`)
 const UNRESOLVED = /^\/api\/identity\/unresolved-badges(\?|$)/
+
+/** The signed-in account's permissions. Unserved, `useMe()` has no data — an account that
+ *  cannot open T-5, which is exactly HR's and data entry's position on E-4. */
+function serveMe(permissions: string[]) {
+  serve('GET', /^\/api\/auth\/me/, {
+    body: {
+      user: { id: '01USERE4', login: 'e4', display_name: 'E-4' },
+      realm: 'staff',
+      roles: [],
+      permissions,
+      scopes: [],
+      field_visibility: {},
+    },
+  })
+}
+
+const REPROCESSED = { punches_resolved: 2, batches_reprocessed: ['01IMPORTBATCH0000000000001'], batches_pending: [] }
 const PERSON_SEARCH = /^\/api\/persons(\?|$)/
 
 /**
@@ -1268,7 +1285,7 @@ describe('mapping an unresolved badge to a person', () => {
     serve('GET', IDENTIFIERS(HUSSAM.id), () => ({ body: mapped ? chainsList([...CHAINS, NEW_CHAIN]) : chainsList() }))
     serve('POST', new RegExp(`^/api/identity/unresolved-badges/${S_7741.id}/map$`), () => {
       mapped = true
-      return { body: { ...S_7741, status: 'mapped', resolved_person_id: HUSSAM.id } }
+      return { body: { ...S_7741, status: 'mapped', resolved_person_id: HUSSAM.id, reprocess: REPROCESSED } }
     })
 
     await showChainsOf()
@@ -1295,9 +1312,46 @@ describe('mapping an unresolved badge to a person', () => {
     // date that was chosen, and it says so on the row.
     expect(chain.textContent).toContain('03/09/2026')
     expect(within(chain).getByText('مستمر')).toBeTruthy()
-    // PD-504: the mapping moves no punch — the operator is sent to T-5 to rerun the batch.
+    // The server re-resolved the badge's quarantined punches the moment the mapping
+    // committed: the operator is told so, and is never sent to T-5 (which HR cannot open).
     expect(screen.getByText('رُبطت البطاقة 7741')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'وحدة استيراد البصمة' }).getAttribute('href')).toBe('/attendance/import')
+    expect(screen.getByText(/نُسبت 2 بصمة محجوزة لهذا الموظف تلقائياً/)).toBeTruthy()
+    expect(screen.getByText(/لا حاجة لإعادة تشغيل أي دفعة/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'وحدة استيراد البصمة' })).toBeNull()
+  })
+
+  it.each([
+    ['cannot open T-5', [], null],
+    ['can open T-5', ['attendance.import.run'], '/attendance/import'],
+  ] as const)('a batch the server could not reprocess is named — and an account that %s is told what to do', async (_label, permissions, href) => {
+    serveSeededState()
+    serveMe([...permissions])
+    serve('POST', new RegExp(`^/api/identity/unresolved-badges/${S_7741.id}/map$`), {
+      body: {
+        ...S_7741,
+        status: 'mapped',
+        resolved_person_id: HUSSAM.id,
+        reprocess: { punches_resolved: 0, batches_reprocessed: [], batches_pending: ['01IMPORTBUSY00000000000001'] },
+      },
+    })
+    await showChainsOf()
+    await waitFor(() => queueRow('7741'))
+    if (href) await waitFor(() => expect(callsTo('GET', /\/api\/auth\/me/).length).toBeGreaterThan(0))
+
+    openAction('7741', MAP_ACTION, OPEN_MAP_HINT)
+    searchPicker(HUSSAM.master_job_number)
+    await waitFor(() => within(dialog()).getAllByText(HUSSAM.master_job_number))
+    chooseCandidate(HUSSAM)
+    setValidFrom('2026-09-03')
+    confirmDialog()
+
+    await waitFor(() => expect(screen.getByText(/دفعة واحدة لم/)).toBeTruthy())
+    if (href) {
+      await waitFor(() => expect(screen.getByRole('link', { name: 'وحدة استيراد البصمة' }).getAttribute('href')).toBe(href))
+    } else {
+      expect(screen.getByText(/اطلب من مدير الموقع إعادة تشغيلها/)).toBeTruthy()
+      expect(screen.queryByRole('link', { name: 'وحدة استيراد البصمة' })).toBeNull()
+    }
   })
 
   it('keeps the badge in the queue and shows the API\'s message when the map is refused', async () => {
@@ -1344,6 +1398,7 @@ describe('adding a mapping before an import', () => {
         ...CHAIN_BADGE_ATTARAT,
         value: 'PRE-IMPORT-7741',
         valid_from: '2026-09-23',
+        reprocess: { punches_resolved: 0, batches_reprocessed: [], batches_pending: [] },
       },
     }))
     await showChainsOf()
@@ -1388,8 +1443,11 @@ describe('adding a mapping before an import', () => {
     serveSeededState()
     serve('GET', PERSON_SEARCH, { body: listOf([personRow(SAMI_B)]) })
     serve('GET', IDENTIFIERS(SAMI_B.id), { body: chainsList([mapping]) })
-    serve('POST', IDENTIFIERS(SAMI_B.id), { body: mapping })
+    serve('POST', IDENTIFIERS(SAMI_B.id), { body: { ...mapping, reprocess: REPROCESSED } })
+    // A site manager who came from T-5 (`returnTo`) can open it, so the way back is offered.
+    serveMe(['attendance.import.run'])
     mount(`?returnTo=%2Fattendance%2Fimport%3Fbatch%3D01IMPORTRETURN01`)
+    await waitFor(() => expect(callsTo('GET', /\/api\/auth\/me/).length).toBeGreaterThan(0))
 
     const modal = openManualMapping()
     const employeeSearch = within(modal).getByLabelText('بحث موظف بالاسم أو الرقم الوظيفي')
@@ -1408,6 +1466,7 @@ describe('adding a mapping before an import', () => {
       expect(screen.getByText(`رُبط المعرّف ${mapping.value} بالموظف ${SAMI_B.name_ar}`)).toBeTruthy(),
     )
     expect(screen.getByText(/أي استيراد لاحق على الجهاز ATR-DEV-01 سيُحل مباشرة لهذا الموظف/)).toBeTruthy()
+    expect(screen.getByText(/نُسبت 2 بصمة محجوزة لهذا الموظف تلقائياً/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'العودة إلى الدفعة' }).getAttribute('href')).toBe('/attendance/import?batch=01IMPORTRETURN01')
     await waitFor(() =>
       expect(callsTo('GET', IDENTIFIERS(SAMI_B.id)).length).toBeGreaterThan(0),
@@ -1447,7 +1506,11 @@ describe('adding a mapping before an import', () => {
     ['https://evil.example', 'https%3A%2F%2Fevil.example'],
   ])('ignores a malicious returnTo value (%s)', async (_label, encoded) => {
     serveSeededState()
+    serveMe(['attendance.import.run'])
+    // `reprocess: null` — the pass never ran, so the batch link is offered to this account.
+    serve('POST', IDENTIFIERS(HUSSAM.id), () => ({ body: { ...CHAIN_BADGE_ATTARAT, value: 'SAFE-RETURN-TEST', reprocess: null } }))
     await showChainsOf(HUSSAM, `&returnTo=${encoded}`)
+    await waitFor(() => expect(callsTo('GET', /\/api\/auth\/me/).length).toBeGreaterThan(0))
 
     const modal = openManualMapping()
     fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: 'SAFE-RETURN-TEST' } })

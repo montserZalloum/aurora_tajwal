@@ -3,6 +3,7 @@ import {
   DomainError,
   type DismissBadgeSightingInput,
   type MapBadgeSightingInput,
+  type MapBadgeSightingResult,
   type MarkForeignBadgeSightingInput,
   type UnresolvedBadgeListQuery,
   type UnresolvedBadgeSighting,
@@ -12,6 +13,8 @@ import { inTransaction } from '../../../platform/db/tx.js'
 import { insertIdentifier } from '../identifier.repository.js'
 import { readPersonRowOrThrow } from '../person.repository.js'
 import type { Tx } from '../../../platform/db/tx.js'
+import type { WriteContext } from '../../../platform/db/repository.js'
+import { reprocessAfterBadgeMapped } from './badge-mapped-hooks.js'
 import type { UnresolvedBadgeService } from './index.js'
 import { auditAs } from './onboarding.audit.js'
 import { requireReason, wrongState } from './onboarding.errors.js'
@@ -117,9 +120,10 @@ export class PgUnresolvedBadgeService implements UnresolvedBadgeService {
   async map(
     id: string,
     input: MapBadgeSightingInput,
-    by: string,
-  ): Promise<UnresolvedBadgeSighting> {
-    return inTransaction(async (tx) => {
+    actor: WriteContext,
+  ): Promise<MapBadgeSightingResult> {
+    const by = actor.actorId
+    const mapped = await inTransaction(async (tx) => {
       const row = await lockSightingRow(tx, id)
       assertOpen(id, row.status, 'map')
 
@@ -152,21 +156,17 @@ export class PgUnresolvedBadgeService implements UnresolvedBadgeService {
         createdBy: by,
       })
 
-      await closeCoveredOpenBadgeSightings(
-        tx,
-        {
-          id: identifierId,
-          person_id: input.person_id,
-          kind: MAPPED_IDENTIFIER_KIND,
-          value: row.raw_badge,
-          scope_device_serial: row.device_serial,
-          scope_site_id: null,
-          valid_from: input.valid_from,
-          valid_to: null,
-        },
-        by,
-        id,
-      )
+      const identifier: IdentifierCoverage = {
+        id: identifierId,
+        person_id: input.person_id,
+        kind: MAPPED_IDENTIFIER_KIND,
+        value: row.raw_badge,
+        scope_device_serial: row.device_serial,
+        scope_site_id: null,
+        valid_from: input.valid_from,
+        valid_to: null,
+      }
+      await closeCoveredOpenBadgeSightings(tx, identifier, by, id)
 
       await resolveSighting(tx, id, { status: 'mapped', personId: input.person_id, by })
       const after = mapSighting(await readSightingRowOrThrow(tx, id))
@@ -177,8 +177,13 @@ export class PgUnresolvedBadgeService implements UnresolvedBadgeService {
         before: mapSighting(row),
         after: { ...after, identifier_id: identifierId },
       })
-      return after
+      return { sighting: after, identifier }
     })
+
+    // AFTER the commit (`badge-mapped-hooks.ts`): the quarantined punches this badge now
+    // covers are re-resolved at once, so the mapper is never sent to T-5 to re-run a batch.
+    const reprocess = await reprocessAfterBadgeMapped({ identifier: mapped.identifier, actor })
+    return { ...mapped.sighting, reprocess }
   }
 
   async markForeign(
