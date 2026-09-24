@@ -66,3 +66,12 @@
 - `correction_policy`: `next_period_adjustment` كافتراضي عام؛ عمود العقد فارغ ويورثه (DD-18).
 - شروط الفوترة على العقود السبعة: الضريبة `0.1600`، العملة `JOD`، والأساس `computed`؛ `billing_terms_unconfirmed = true` يعلّم هذه القيم للمراجعة (DD-10).
 - سعر عامل الخدمة `JT-SV`، الدرجة `D`، `regular = 3.0000 JOD/ساعة`، مع `price_list_item.unconfirmed = true`.
+
+## Found by the gate walk (24 Sep 2026)
+
+| # | Item | What the system does now | Question for the owner |
+|---|---|---|---|
+| W1 | Who may edit the billing classification rules (A-10) | only payroll/HR hold `rules.rule.update`; a project manager sees the B-5 card but not the editor | should the commercial side edit bands/thresholds? |
+| W2 | The checkout-time profile | seeded as a draft; applying it on A-11 takes effect from the apply date | which sites use it, and from which date? |
+| W3 | A quotation's person-specific rate | shown in the acceptance preview; never as a pending change on an HR screen | confirm that is where it should be reviewed |
+| W4 | An internal-auditor login in the demo data | none seeded (U-152 is labelled auditor but is a super admin) | add one for the review sessions? |
