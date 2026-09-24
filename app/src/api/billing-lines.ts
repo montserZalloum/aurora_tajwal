@@ -1,8 +1,26 @@
-import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
-import type { BillingLinesListQuery, BillingLinesListResponse } from '@tajwal/contracts'
+import { useEffect } from 'react'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  type UseMutationResult,
+  type UseQueryResult,
+} from '@tanstack/react-query'
+import type {
+  BillingLineResponse,
+  BillingLineSetBillableRequest,
+  BillingLinesListQuery,
+  BillingLinesListResponse,
+  BillingRunCreateRequest,
+  BillingRunCreateResponse,
+  BillingRunResponse,
+  BillingRunStatus,
+} from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { BILLING_QUERY_ROOT } from './billing'
-import { useAmbientClient } from './query-plumbing'
+import { BILLING_QUERY_ROOT, invalidateBilling } from './billing'
+import { OPTION_PAGE, qs, useAmbientClient } from './query-plumbing'
+import type { ListResponse } from './query-plumbing'
+import type { ReasonCodeRow } from './identity'
 
 /**
  * The shared B-1 billing line read (R-32). T13 appends later billing-line hooks below this
@@ -52,4 +70,103 @@ export function useBillingLines(
     },
     client,
   )
+}
+
+const TERMINAL_BILLING_RUN_STATUSES: ReadonlySet<BillingRunStatus> = new Set([
+  'completed',
+  'failed',
+  'void',
+])
+
+/** `GET /billing/lines/{id}` — loaded only when the reader opens «لماذا هذا الرقم؟». */
+export function useBillingLine(lineId: string | null): UseQueryResult<BillingLineResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: [...BILLING_QUERY_ROOT, 'line', lineId],
+      queryFn: () => api.get<BillingLineResponse>(`/billing/lines/${lineId}`),
+      enabled: hasProvider && !!lineId,
+    },
+    client,
+  )
+}
+
+export type SetBillingLineBillableInput = {
+  lineId: string
+  body: BillingLineSetBillableRequest
+}
+
+/** The reason code is mandatory on the API write (spec §4). */
+export function useSetBillingLineBillable(): UseMutationResult<
+  BillingLineResponse['line'],
+  ApiError,
+  SetBillingLineBillableInput
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ lineId, body }) =>
+        api.put<BillingLineResponse['line']>(`/billing/lines/${lineId}/billable`, body),
+      onSuccess: () => invalidateBilling(client),
+    },
+    client,
+  )
+}
+
+/** `GET /reason-codes?domain=billing`, enabled only while the billable modal is open. */
+export function useBillingReasonCodes(enabled: boolean): UseQueryResult<ListResponse<ReasonCodeRow>, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs({ domain: 'billing' }, OPTION_PAGE)
+  return useQuery(
+    {
+      queryKey: [...BILLING_QUERY_ROOT, 'reason-codes', 'billing'],
+      queryFn: () => api.get<ListResponse<ReasonCodeRow>>(`/reason-codes${query}`),
+      enabled: hasProvider && enabled,
+    },
+    client,
+  )
+}
+
+/** `POST /billing/runs` — exactly one scope subject is required by the contract. */
+export function useStartBillingRun(): UseMutationResult<
+  BillingRunCreateResponse,
+  ApiError,
+  BillingRunCreateRequest
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body) => api.post<BillingRunCreateResponse>('/billing/runs', body),
+      onSuccess: () => invalidateBilling(client),
+    },
+    client,
+  )
+}
+
+/** `GET /billing/runs/{id}` polls while queued/running; PD-292 keeps progress off SSE. */
+export function useBillingRun(runId: string | null): UseQueryResult<BillingRunResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = useQuery(
+    {
+      queryKey: [...BILLING_QUERY_ROOT, 'run', runId],
+      queryFn: () => api.get<BillingRunResponse>(`/billing/runs/${runId}`),
+      enabled: hasProvider && !!runId,
+      refetchInterval: (current) => {
+        if (current.state.status === 'error') return false
+        const status = current.state.data?.status
+        return status && TERMINAL_BILLING_RUN_STATUSES.has(status) ? false : 500
+      },
+    },
+    client,
+  )
+
+  const terminalRunId = query.data && TERMINAL_BILLING_RUN_STATUSES.has(query.data.status)
+    ? query.data.run_id
+    : null
+
+  useEffect(() => {
+    if (terminalRunId) void invalidateBilling(client)
+  }, [client, terminalRunId])
+
+  return query
 }

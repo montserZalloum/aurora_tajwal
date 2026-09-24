@@ -3,9 +3,11 @@ import {
   HeldLines,
   Money,
   UseCorrection,
+  billingLineListRowSchema,
   billingLinesListResponseSchema,
   billingTraceResponseSchema,
   type BillingLineResponse,
+  type BillingLineListRow,
   type BillingLineRow,
   type BillingLineSetBillableRequest,
   type BillingLineSetTitleOverrideRequest,
@@ -32,6 +34,7 @@ import {
   insertTrace,
   mapBillingLine,
   newTraceId,
+  nullableString,
   type BillingWriteContext,
 } from './shared.js'
 import { lockBillingContractPeriod } from './lock.js'
@@ -98,12 +101,23 @@ function lineFromRow(row: Record<string, unknown>): BillingLineRow {
   return mapBillingLine(row)
 }
 
+function listLineFromRow(row: Record<string, unknown>): BillingLineListRow {
+  return billingLineListRowSchema.parse({
+    ...mapBillingLine(row),
+    person_name_ar: nullableString(row.person_name_ar),
+  })
+}
+
 function money4(value: unknown): string {
   return Money.of(String(value ?? '0'), 4).toString()
 }
 
 function projectLine(row: BillingLineRow, ctx: ScopeContext): BillingLineRow {
   return project('billing_line', row as unknown as Record<string, unknown>, ctx) as unknown as BillingLineRow
+}
+
+function projectListLine(row: BillingLineListRow, ctx: ScopeContext): BillingLineListRow {
+  return project('billing_line', row as unknown as Record<string, unknown>, ctx) as unknown as BillingLineListRow
 }
 
 function lineFromQuery(query: BillingLinesListQuery, values: unknown[]): string[] {
@@ -151,10 +165,11 @@ async function listFromScope(ctx: ScopeContext, query: BillingLinesListQuery): P
   const values: unknown[] = []
   const filters = lineFromQuery(query, values)
   const base = `
-    ${LINE_SELECT}
+    ${LINE_SELECT}, person.name_ar AS person_name_ar
     FROM billing_line bl
     JOIN commercial_contract cc ON cc.id = bl.commercial_contract_id
     LEFT JOIN attendance_record ar ON ar.id = bl.attendance_record_id
+    LEFT JOIN person ON person.id = bl.person_id AND person.legal_entity_id = bl.legal_entity_id
     ${filters.length > 0 ? `WHERE ${filters.join(' AND ')}` : ''}`
   const filtered = scoped({ text: base, values }, ctx, scopeColumns(ctx))
   const result = await pagedList(appPool(), {
@@ -182,7 +197,7 @@ async function listFromScope(ctx: ScopeContext, query: BillingLinesListQuery): P
       revenue: `to_char(COALESCE(SUM(amount::numeric) FILTER (WHERE status <> 'void' AND billable), 0), 'FM999999999999990.0000')`,
       unbilled: `to_char(COALESCE(SUM(amount::numeric) FILTER (WHERE status <> 'void' AND NOT billable), 0), 'FM999999999999990.0000')`,
     },
-    mapRow: lineFromRow,
+    mapRow: listLineFromRow,
     mapTotals: (raw) => ({
       by_hour_class: Object.fromEntries(
         Object.entries((raw.by_hour_class ?? {}) as Record<string, unknown>).map(([key, value]) => [key, money4(value)]),
@@ -200,11 +215,11 @@ async function listFromScope(ctx: ScopeContext, query: BillingLinesListQuery): P
   // house mask.  The mask is intentionally not a decimal string and must not be
   // forced through the wire row schema (PD-25).
   if (ctx.fieldVisibility?.billing_line?.amount === 'visible' || ctx.fieldVisibility?.billing_line?.amount === undefined) {
-    return { ...parsed, rows: parsed.rows.map((row) => projectLine(row, ctx)) }
+    return { ...parsed, rows: parsed.rows.map((row) => projectListLine(row, ctx)) }
   }
   return {
     ...parsed,
-    rows: parsed.rows.map((row) => projectLine(row, ctx)),
+    rows: parsed.rows.map((row) => projectListLine(row, ctx)),
     totals: {
       by_hour_class: Object.fromEntries(Object.keys(parsed.totals.by_hour_class).map((key) => [key, MASKED_VALUE])),
       by_cost_department: Object.fromEntries(Object.keys(parsed.totals.by_cost_department).map((key) => [key, MASKED_VALUE])),

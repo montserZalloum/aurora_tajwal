@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { dateString, id, moneyString, periodString, reasonText } from '../common.js'
+import { dateString, id, moneyString, nameAr, periodString, reasonText } from '../common.js'
 import { ListResponseSchema } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import {
@@ -141,8 +141,14 @@ export const billingLinesListTotalsSchema = z.strictObject({
 })
 export type BillingLinesListTotals = z.infer<typeof billingLinesListTotalsSchema>
 
+/** B-1 adds the tenant-scoped display name to the list row (spec §4; phase-5 list idiom). */
+export const billingLineListRowSchema = billingLineRowSchema.extend({
+  person_name_ar: nameAr.nullable().optional(),
+})
+export type BillingLineListRow = z.infer<typeof billingLineListRowSchema>
+
 export const billingLinesListResponseSchema = ListResponseSchema(
-  billingLineRowSchema,
+  billingLineListRowSchema,
   billingLinesListTotalsSchema,
 )
 export type BillingLinesListResponse = z.infer<typeof billingLinesListResponseSchema>
