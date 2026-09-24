@@ -1,7 +1,9 @@
 import type { PersonMonthResponse } from '@tajwal/contracts'
 import type { Agent } from 'supertest'
+import { ulid } from 'ulid'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createClassificationRunner } from '../../../src/operations/classification/index.js'
+import { drainClassificationRequests } from '../../../src/operations/classification/request-drain.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import {
   seedContractFixture,
@@ -75,11 +77,13 @@ const CTX: WriteContext = {
 }
 
 type World = {
+  legalEntityId: string
   personId: string
   contractA: string
   contractB: string
   contractC: string
   departmentId: string
+  closedDepartmentId: string
 }
 
 /**
@@ -126,6 +130,7 @@ async function seedWorld(run: boolean): Promise<World> {
     period: PERIOD,
     hours: 8,
   })
+  await markRosterCoverageCurrent([contractA.id, contractB.id, contractC.id])
 
   await seedAttendanceRecordFixture({
     employmentContractId: contractA.id,
@@ -158,12 +163,55 @@ async function seedWorld(run: boolean): Promise<World> {
   }
 
   return {
+    legalEntityId: org.legalEntityId,
     personId: person.id,
     contractA: contractA.id,
     contractB: contractB.id,
     contractC: contractC.id,
     departmentId: org.openDepartmentId,
+    closedDepartmentId: org.closedDepartmentId,
   }
+}
+
+/** PD-542: seed one queue lifecycle state directly to pin the coverage precedence. */
+async function insertClassificationRequest(input: {
+  world: World
+  scopeKind: 'department' | 'contract'
+  scopeRef: string
+  status: 'pending' | 'running' | 'complete' | 'failed'
+  errorCode?: string | null
+}): Promise<string> {
+  const id = `CRQ-P4-FIX17-${ulid()}`
+  const started = input.status === 'running' || input.status === 'complete' || input.status === 'failed'
+  const finished = input.status === 'complete' || input.status === 'failed'
+  await ownerPool().query(
+    `INSERT INTO classification_request
+       (id, legal_entity_id, scope_kind, scope_ref, period, status, source_kind,
+        requested_at, started_at, finished_at, last_error_code)
+     VALUES ($1, $2, $3, $4, $5, $6, 'manual', now(),
+             CASE WHEN $7::boolean THEN now() ELSE NULL END,
+             CASE WHEN $8::boolean THEN now() ELSE NULL END, $9)`,
+    [id, input.world.legalEntityId, input.scopeKind, input.scopeRef, PERIOD, input.status, started, finished, input.errorCode ?? null],
+  )
+  return id
+}
+
+/** PD-542: fixture assignments are direct, so record the current classification generation. */
+async function markRosterCoverageCurrent(contractIds: readonly string[]): Promise<void> {
+  await ownerPool().query(
+    `INSERT INTO rostering_refresh_consumption
+       (employment_contract_id, period, consumer, consumed_generation)
+     SELECT q.employment_contract_id, q.period, 'classification', q.generation
+       FROM rostering_projection_refresh_queue q
+      WHERE q.employment_contract_id = ANY($1::text[])
+        AND q.period = $2
+     ON CONFLICT (employment_contract_id, period, consumer) DO UPDATE
+       SET consumed_generation = GREATEST(
+             rostering_refresh_consumption.consumed_generation,
+             EXCLUDED.consumed_generation
+           )`,
+    [contractIds, PERIOD],
+  )
 }
 
 type DbBuckets = {
@@ -352,5 +400,100 @@ describe('person-month-buckets · T-4 per-contract buckets from day_classificati
     for (const field of FIVE) {
       expect(body.totals[field], `no classification exists, so the person total ${field} stays null`).toBeNull()
     }
+    expect(body.classification_coverage).toMatchObject({
+      status: 'none', records: 3, classified: 0, missing: 3, stale: 0, halted: 0,
+      in_flight: null, in_flight_error: null, last_run_at: null,
+    })
+    expect(stripOf(body, world.contractA).classification_coverage.status).toBe('none')
+  })
+
+  it('moves none → partial → complete as department requests drain, retaining ISO last_run_at', async () => {
+    const world = await seedWorld(false)
+    const before = await fetchMonth(world.personId, PERIOD)
+    expect(before.classification_coverage.status).toBe('none')
+
+    await insertClassificationRequest({
+      world,
+      scopeKind: 'department',
+      scopeRef: world.departmentId,
+      status: 'pending',
+    })
+    await drainClassificationRequests()
+
+    const partial = await fetchMonth(world.personId, PERIOD)
+    expect(partial.classification_coverage).toMatchObject({
+      status: 'partial', records: 3, classified: 2, missing: 1, in_flight: null,
+    })
+    expect(partial.classification_coverage.last_run_at).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/)
+    expect(stripOf(partial, world.contractA).classification_coverage.status).toBe('complete')
+    expect(stripOf(partial, world.contractC).classification_coverage.status).toBe('none')
+
+    await insertClassificationRequest({
+      world,
+      scopeKind: 'department',
+      scopeRef: world.closedDepartmentId,
+      status: 'pending',
+    })
+    await drainClassificationRequests()
+
+    const complete = await fetchMonth(world.personId, PERIOD)
+    expect(complete.classification_coverage).toMatchObject({
+      status: 'complete', records: 3, classified: 3, missing: 0, stale: 0, halted: 0,
+      in_flight: null,
+    })
+    expect(complete.classification_coverage.last_run_at).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/)
+  })
+
+  it('shows request precedence and the known Arabic failure for the person-month scope', async () => {
+    const world = await seedWorld(false)
+    const runningDepartment = await insertClassificationRequest({
+      world,
+      scopeKind: 'department',
+      scopeRef: world.departmentId,
+      status: 'running',
+    })
+    const pendingContract = await insertClassificationRequest({
+      world,
+      scopeKind: 'contract',
+      scopeRef: world.contractA,
+      status: 'pending',
+    })
+
+    const running = await fetchMonth(world.personId, PERIOD)
+    expect(running.classification_coverage.in_flight).toBe('running')
+
+    await ownerPool().query(
+      `UPDATE classification_request SET status = 'complete', finished_at = now() WHERE id = $1`,
+      [runningDepartment],
+    )
+    const pending = await fetchMonth(world.personId, PERIOD)
+    expect(pending.classification_coverage.in_flight).toBe('pending')
+
+    await ownerPool().query(
+      `UPDATE classification_request
+          SET status = 'failed', started_at = now(), finished_at = now(),
+              last_error_code = 'no_active_rule_set'
+        WHERE id = $1`,
+      [pendingContract],
+    )
+    const failed = await fetchMonth(world.personId, PERIOD)
+    expect(failed.classification_coverage).toMatchObject({
+      in_flight: 'failed',
+      in_flight_error: 'لا توجد مجموعة قواعد فعّالة لهذا الشهر',
+    })
+
+    await ownerPool().query(
+      `UPDATE classification_request SET status = 'complete' WHERE id = $1`,
+      [pendingContract],
+    )
+    await insertClassificationRequest({
+      world,
+      scopeKind: 'contract',
+      scopeRef: world.contractB,
+      status: 'failed',
+      errorCode: 'merged_into_pending',
+    })
+    const merged = await fetchMonth(world.personId, PERIOD)
+    expect(merged.classification_coverage.in_flight).toBeNull()
   })
 })

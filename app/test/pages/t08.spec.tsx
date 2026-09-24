@@ -590,6 +590,10 @@ const T8_GRID_RESPONSE: GridResponse = {
   department_id: T8_DEPARTMENT_ID,
   department_name_ar: DEPARTMENT_ROW.name_ar,
   period: '2026-08',
+  classification_coverage: {
+    status: 'complete', records: 1, classified: 1, missing: 0, stale: 0, halted: 0,
+    in_flight: null, in_flight_error: null, last_run_at: null,
+  },
   days_in_month: T8_DAYS_IN_MONTH,
   locked_days: [],
   groups: [T8_PERSON_GROUP],

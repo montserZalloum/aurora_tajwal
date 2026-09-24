@@ -105,6 +105,10 @@ const TOTALS: PersonMonthTotals = {
 
 const STRIP: PersonMonthContractStrip = {
   employment_contract_id: CONTRACT_ID,
+  classification_coverage: {
+    status: 'complete', records: DAYS, classified: DAYS, missing: 0, stale: 0, halted: 0,
+    in_flight: null, in_flight_error: null, last_run_at: null,
+  },
   job_title_ar: JOB_TITLE_AR,
   department_id: DEPARTMENT_ID,
   department_name_ar: DEPARTMENT_NAME_AR,
@@ -133,6 +137,10 @@ function buildMonthResponse(): PersonMonthResponse {
     job_no: JOB_NO,
     period: PERIOD,
     days_in_month: DAYS,
+    classification_coverage: {
+      status: 'complete', records: DAYS, classified: DAYS, missing: 0, stale: 0, halted: 0,
+      in_flight: null, in_flight_error: null, last_run_at: null,
+    },
     rows: [STRIP],
     total_row_count: 1,
     totals: TOTALS,

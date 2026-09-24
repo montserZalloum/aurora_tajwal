@@ -24,6 +24,10 @@ import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'
 import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE, ALERT_TONE } from './cell-styles'
+import {
+  ClassificationBucketCaveatBadge,
+  ClassificationCoverageCallout,
+} from './ClassificationCoverageCallout'
 
 /**
  * T-4 — شهر الموظف الواحد. One person, all their contracts, side by side —
@@ -109,6 +113,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the month, once the person is known ──────────────────────────────────
   const monthQuery = usePersonMonth(personId, period)
   const monthData = monthQuery.data ?? null
+  const classificationTargets = useMemo(
+    () => (monthData?.rows ?? []).map((row) => ({
+      scope: row.department_id === null ? 'contract' as const : 'department' as const,
+      ref: row.department_id ?? row.employment_contract_id,
+    })),
+    [monthData],
+  )
 
   /**
    * Phase 4's person-day layer (spec §4, §5): the statutory basic/overtime split and
@@ -302,6 +313,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       Arabic label stays outside it.
                     */}
                     <div data-testid="strip-buckets" className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
+                      <ClassificationBucketCaveatBadge coverage={row.classification_coverage} />
                       <span>أساسي {secondsCell(row.totals.basic)}</span>
                       <span>إض. مفوَّض {secondsCell(row.totals.ot_authorised)}</span>
                       <span>إض. غ.مفوَّض {secondsCell(row.totals.ot_unauthorised)}</span>
@@ -364,6 +376,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
           </Card>
 
+          <ClassificationCoverageCallout
+            coverage={monthData.classification_coverage}
+            period={monthData.period}
+            targets={classificationTargets}
+            forbidden={personDayQuery.error?.status === 403}
+            onRefresh={monthQuery.refetch}
+          />
+
           <Card title="إجماليات الشهر" icon={<CalendarDays className="w-3.5 h-3.5" />} refId="§2.12" dense bodyClass="p-2.5">
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">أيام مسجَّلة</div><Num kind="int" value={monthData.totals.recorded_days} bold className="text-base" /></div>
@@ -376,11 +396,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Field label="جهاز">{secondsCell(monthData.totals.device)}</Field>
               <Field label="فعلي (مدفوع)">{secondsCell(monthData.totals.payable)}</Field>
               <Field label="مطلوب">{secondsCell(monthData.totals.required)}</Field>
-              <Field label="أساسي">{secondsCell(monthData.totals.basic)}</Field>
-              <Field label="إض. مفوَّض">{secondsCell(monthData.totals.ot_authorised)}</Field>
-              <Field label="إض. غ.مفوَّض">{secondsCell(monthData.totals.ot_unauthorised)}</Field>
-              <Field label="راحة">{secondsCell(monthData.totals.rest)}</Field>
-              <Field label="عطلة">{secondsCell(monthData.totals.holiday)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">أساسي <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.basic)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">إض. مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.ot_authorised)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">إض. غ.مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.ot_unauthorised)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">راحة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.rest)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">عطلة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.holiday)}</Field>
             </div>
           </Card>
 
@@ -389,7 +409,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             concurrency check actually run. Rendered only when the server supplied rows —
             an unavailable or empty answer is never turned into a client-computed zero.
           */}
-          {personDayRows.length > 0 && (
+          {(personDayRows.length > 0 || personDayQuery.error?.status === 403) && (
             <Card
               title="التصنيف على مستوى الشخص-اليوم"
               icon={<UserCheck className="w-3.5 h-3.5" />}
@@ -397,6 +417,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               dense
               bodyClass="p-2.5 space-y-2"
             >
+              {personDayQuery.error?.status === 403 ? (
+                <Callout tone="slate" title="تفاصيل التصنيف">
+                  لا تملك صلاحية عرض تفاصيل التصنيف.
+                </Callout>
+              ) : (
               <div data-testid="person-day-classification" className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[10px] text-slate-500">الفحص المطبَّق:</span>
@@ -426,6 +451,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   ))}
                 </div>
               </div>
+              )}
             </Card>
           )}
         </>

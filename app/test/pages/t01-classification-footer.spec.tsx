@@ -75,6 +75,22 @@ const CLASSIFIED_DAY_ROWS = 42
 /** A third distinct number, so the day-row count cannot be confused with qualifying days. */
 const QUALIFYING_DAYS = 7
 
+function coverageState(
+  status: GridResponse['classification_coverage']['status'],
+): GridResponse['classification_coverage'] {
+  return {
+    status,
+    records: status === 'empty' ? 0 : 3,
+    classified: status === 'partial' ? 2 : status === 'none' ? 0 : 3,
+    missing: status === 'partial' ? 1 : status === 'none' ? 3 : 0,
+    stale: status === 'stale' ? 1 : 0,
+    halted: 0,
+    in_flight: null,
+    in_flight_error: null,
+    last_run_at: null,
+  }
+}
+
 const SITE_ROW: SiteRow = {
   id: SITE_ID,
   legal_entity_id: LEGAL_ENTITY_ID,
@@ -141,7 +157,7 @@ const GRID_TOTALS: GridTotals = {
   holiday: null,
 }
 
-function buildGridResponse(): GridResponse {
+function buildGridResponse(coverage = coverageState('complete')): GridResponse {
   const cells: readonly GridCell[] = Array.from({ length: DAYS }, (_, i) => ({
     ...BASE_CELL,
     day: i + 1,
@@ -176,6 +192,7 @@ function buildGridResponse(): GridResponse {
     department_id: DEPARTMENT_ID,
     department_name_ar: DEPARTMENT_NAME,
     period: PERIOD,
+    classification_coverage: coverage,
     days_in_month: DAYS,
     locked_days: [],
     groups: [group],
@@ -244,6 +261,7 @@ type Reply = { status?: number; body: unknown }
 type Route = { method: string; path: RegExp; reply: Reply }
 
 let routes: Route[] = []
+let calls: Array<{ method: string; url: string }> = []
 
 function serve(method: string, path: RegExp, reply: Reply) {
   routes.unshift({ method, path, reply })
@@ -255,11 +273,13 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-08-31T09:00:00Z'))
   routes = []
+  calls = []
   vi.stubGlobal(
     'fetch',
     vi.fn((input: unknown, init: RequestInit = {}) => {
       const url = String(input)
       const method = (init.method ?? 'GET').toUpperCase()
+      calls.push({ method, url })
       for (const route of routes) {
         if (route.method !== method || !route.path.test(url)) continue
         return Promise.resolve(
@@ -286,16 +306,47 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function mount({ withSummary = true }: { withSummary?: boolean } = {}) {
+function mount({
+  withSummary = true,
+  coverage = coverageState('complete'),
+  summaryStatus = 200,
+  permissions = [],
+}: {
+  withSummary?: boolean
+  coverage?: GridResponse['classification_coverage']
+  summaryStatus?: number
+  permissions?: string[]
+} = {}) {
   serve('GET', /^\/api\/sites(?:\?.*)?$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
   serve('GET', /^\/api\/sites\/[^/]+\/departments(?:\?.*)?$/, {
     body: { rows: [DEPARTMENT_ROW], total_row_count: 1, totals: {} },
   })
   serve('GET', /^\/api\/reason-codes/, { body: { rows: [], total_row_count: 0, totals: {} } })
-  serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+  serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse(coverage) })
+  serve('GET', /^\/api\/auth\/me$/, {
+    body: {
+      user: { id: '01USER0000000000P4FIX09', login: 'test', display_name: 'اختبار' },
+      realm: 'staff', roles: [], permissions, scopes: [], field_visibility: {},
+    },
+  })
+  serve('POST', /^\/api\/classification\/requests\?/, {
+    body: {
+      id: '01REQUEST000000000P4FIX09', legal_entity_id: LEGAL_ENTITY_ID,
+      scope_kind: 'department', scope_ref: DEPARTMENT_ID, period: PERIOD,
+      status: 'pending', source_kind: 'manual', source_ref: null, attempts: 0,
+      not_before: null, last_error_code: null, last_error: null, run_id: null,
+      requested_by: null, requested_at: '2026-08-31T09:00:00.000Z',
+      started_at: null, finished_at: null,
+    },
+  })
   // `withSummary: false` leaves the summary route unserved, so the hook 501s and the bar
   // must stay unavailable — never borrow the grid payload's contract count.
-  if (withSummary) serve('GET', /^\/api\/classification\/summary/, { body: buildSummaryResponse() })
+  if (withSummary) serve('GET', /^\/api\/classification\/summary/, {
+    status: summaryStatus,
+    body: summaryStatus === 200 ? buildSummaryResponse() : {
+      code: 'Forbidden', message_ar: 'لا تملك صلاحية عرض تفاصيل التصنيف.', message_en: 'Forbidden',
+    },
+  })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -304,6 +355,10 @@ function mount({ withSummary = true }: { withSummary?: boolean } = {}) {
       </MemoryRouter>
     </QueryClientProvider>,
   )
+}
+
+function callsTo(method: string, path: RegExp) {
+  return calls.filter((call) => call.method === method && path.test(call.url))
 }
 
 async function chooseDepartment(label: string) {
@@ -392,5 +447,40 @@ describe('P4-FIX-09 · the classification footer names classified day rows, neve
       within(bar).queryByText(/محسوب عن/),
       'the classification footer declared a row count borrowed from the grid payload',
     ).toBeNull()
+  })
+
+  it('shows the attendance coverage explanation and marks partial classification totals', async () => {
+    mount({ coverage: coverageState('partial') })
+    await chooseDepartment(DEPARTMENT_NAME)
+
+    const coverage = await waitFor(() => screen.getByTestId('classification-coverage-callouts'), { timeout: 500 })
+    expect(within(coverage).getByText('التصنيف ناقص: صُنِّف 2 من 3 يوم.')).toBeTruthy()
+    expect(within(screen.getByTestId('classification-totals')).getByText('ناقص')).toBeTruthy()
+  })
+
+  it('queues a manual classification with the selected department and month when permitted', async () => {
+    mount({
+      coverage: coverageState('none'),
+      permissions: ['classification.run.execute'],
+    })
+    await chooseDepartment(DEPARTMENT_NAME)
+    fireEvent.click(await screen.findByRole('button', { name: 'صنِّف الآن' }))
+
+    await waitFor(() => expect(callsTo('POST', /^\/api\/classification\/requests\?/)).toHaveLength(1), {
+      timeout: 500,
+    })
+    const request = new URL(callsTo('POST', /^\/api\/classification\/requests\?/)[0]!.url, window.location.origin)
+    expect(request.searchParams.get('scope')).toBe('department')
+    expect(request.searchParams.get('ref')).toBe(DEPARTMENT_ID)
+    expect(request.searchParams.get('period')).toBe(PERIOD)
+  })
+
+  it('keeps attendance coverage visible beside a 403 classification details message', async () => {
+    mount({ coverage: coverageState('partial'), summaryStatus: 403 })
+    await chooseDepartment(DEPARTMENT_NAME)
+
+    const callouts = await waitFor(() => screen.getByTestId('classification-coverage-callouts'), { timeout: 500 })
+    expect(within(callouts).getByText('التصنيف ناقص: صُنِّف 2 من 3 يوم.')).toBeTruthy()
+    expect(within(callouts).getByText('لا تملك صلاحية عرض تفاصيل التصنيف.')).toBeTruthy()
   })
 })

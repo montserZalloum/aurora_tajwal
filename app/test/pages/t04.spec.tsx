@@ -272,6 +272,10 @@ function buildRow(overrides: Partial<PersonMonthContractStrip> = {}): PersonMont
     employment_contract_id: CONTRACT_ID,
     job_title_ar: JOB_TITLE_AR,
     department_id: DEPARTMENT_ID,
+    classification_coverage: {
+      status: 'none', records: 1, classified: 0, missing: 1, stale: 0, halted: 0,
+      in_flight: null, in_flight_error: null, last_run_at: null,
+    },
     department_name_ar: DEPARTMENT_NAME_AR,
     site_id: SITE_ID,
     site_name_ar: SITE_NAME_AR,
@@ -338,6 +342,10 @@ function buildResponse(overrides: Partial<PersonMonthResponse> = {}): PersonMont
     job_no: JOB_NO,
     period: PERIOD,
     days_in_month: DAYS_IN_MONTH,
+    classification_coverage: {
+      status: 'none', records: 1, classified: 0, missing: 1, stale: 0, halted: 0,
+      in_flight: null, in_flight_error: null, last_run_at: null,
+    },
     rows: [buildRow()],
     total_row_count: 1,
     totals: totalsFor(),
