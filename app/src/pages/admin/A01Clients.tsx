@@ -10,6 +10,7 @@ import {
   updateCommercialContractSchema,
   CLIENT_STATUSES,
   SPECIAL_MONTH_BILLING_FACES,
+  SPECIAL_MONTH_BILLING_FACE_LABEL_AR,
 } from '@tajwal/contracts'
 import type {
   ClientStatus, CommercialContractSuccessorInput, PriceListRow, PriceListStatus, SpecialMonthBillingFace,
@@ -76,16 +77,6 @@ const STATUS_TONE: Record<ClientStatus, 'emerald' | 'amber' | 'slate'> = {
   active: 'emerald',
   renewing: 'amber',
   ended: 'slate',
-}
-
-/**
- * FR-ROS-5a(c). Deliberately NOT «قيمة ثابتة» / «نسبة مئوية»: those two were the labels
- * of a two-way switch this screen no longer offers, because the face is a term of a
- * contract that has started and changing it in place is a 409.
- */
-const FACE_LABEL_AR: Record<SpecialMonthBillingFace, string> = {
-  value: 'قيمة مقطوعة عن الشهر',
-  ratio: 'نسبة من المطلوب',
 }
 
 const CORRECTION_LABEL_AR: Record<string, string> = {
@@ -264,7 +255,7 @@ function ContractTermsFields({
       />
       <Field label="وجه الفوترة للأشهر الخاصة" refId="FR-ROS-5a(c)">
         <Select value={form.face} onChange={(e) => setForm({ ...form, face: e.target.value as SpecialMonthBillingFace })}>
-          {SPECIAL_MONTH_BILLING_FACES.map((f) => <option key={f} value={f}>{FACE_LABEL_AR[f]}</option>)}
+          {SPECIAL_MONTH_BILLING_FACES.map((f) => <option key={f} value={f}>{SPECIAL_MONTH_BILLING_FACE_LABEL_AR[f]}</option>)}
         </Select>
       </Field>
       <Field label="حالة التعاقد">
@@ -758,7 +749,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   body: (
                     <span>
                       {version.supersedes_commercial_contract_id ? 'يلي الإصدار السابق' : 'الإصدار الأول تحت هذا الرمز'}
-                      {' · '}وجه الشهر الخاص: {FACE_LABEL_AR[version.special_month_billing_face]}
+                      {' · '}وجه الشهر الخاص: {SPECIAL_MONTH_BILLING_FACE_LABEL_AR[version.special_month_billing_face]}
                       {' · '}اعتماد العميل: {version.client_approval_enabled ? 'مطلوب' : 'غير مطلوب'}
                     </span>
                   ),
@@ -787,7 +778,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Card title="وجه الفوترة للأشهر الخاصة" icon={<Percent className="w-3.5 h-3.5" />} refId="FR-ROS-5a(c)">
             <ReadOnly
               label="وجه الفوترة في هذا الإصدار"
-              value={current ? FACE_LABEL_AR[current.special_month_billing_face] : '—'}
+              value={current ? SPECIAL_MONTH_BILLING_FACE_LABEL_AR[current.special_month_billing_face] : '—'}
             />
             <Callout tone="slate" className="mt-2">
               الوجه بندٌ من بنود العقد: تغييره على عقد بدأ سريانه يكون بإصدار جديد للعقد لا بتبديله في مكانه. أما الأشهر الخاصة المرتبطة (رمضان، الصيانة السنوية) والفجوة بين وجه الرواتب ووجه الفوترة فتُحسب في المرحلة السابعة — FR-ROS-5a(d).

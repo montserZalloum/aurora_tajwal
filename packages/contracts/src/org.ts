@@ -78,6 +78,10 @@ export type ClientStatus = (typeof CLIENT_STATUSES)[number]
 /** FR-ROS-5a(c): whether a special month bills as a value or as a ratio of the period. */
 export const SPECIAL_MONTH_BILLING_FACES = ['value', 'ratio'] as const
 export type SpecialMonthBillingFace = (typeof SPECIAL_MONTH_BILLING_FACES)[number]
+export const SPECIAL_MONTH_BILLING_FACE_LABEL_AR = {
+  value: 'قيمة مقطوعة عن الشهر',
+  ratio: 'نسبة من المطلوب',
+} as const satisfies Record<SpecialMonthBillingFace, string>
 
 /**
  * PRD-INV-19 / DD-18. Phase 7 owns the behaviour; `null` on a contract means "not stated
@@ -320,6 +324,7 @@ export type CommercialContractRow = {
 }
 
 export const commercialContractListQuerySchema = z.strictObject({
+  client: id.optional(),
   as_of: dateString.optional(),
   ...pageQuerySchema.shape,
 })

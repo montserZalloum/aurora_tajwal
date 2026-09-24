@@ -336,6 +336,10 @@ describe('lane 2 · API kernel paged lists', () => {
       orderKey: 'id',
       totalsKeys: [],
     })
+    await expectPagedList(agent, '/api/commercial-contracts', {
+      orderKey: 'id',
+      totalsKeys: [],
+    })
     await expectPagedList(agent, `/api/commercial-contracts/${org.commercialContractId}/versions`, {
       orderKey: 'id',
       totalsKeys: [],

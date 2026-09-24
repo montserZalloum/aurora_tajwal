@@ -260,21 +260,31 @@ export class PgCommercialContractService implements CommercialContractService {
   async listPage(
     query: CommercialContractListQuery,
     page: PageWindow,
+    legalEntityId?: string,
   ): Promise<{
     rows: CommercialContractRow[]
     total_row_count: number
     totals: Record<string, never>
   }> {
-    const conditions = ['c.client_id = $1']
-    const values: unknown[] = [query.clientId]
+    const conditions: string[] = []
+    const values: unknown[] = []
+    if (query.clientId) {
+      values.push(query.clientId)
+      conditions.push(`c.client_id = $${values.length}`)
+    }
     if (query.asOf) {
       values.push(query.asOf)
-      conditions.push('c.valid_from <= $2::date AND (c.valid_to IS NULL OR $2::date < c.valid_to)')
+      const asOf = `$${values.length}::date`
+      conditions.push(`c.valid_from <= ${asOf} AND (c.valid_to IS NULL OR ${asOf} < c.valid_to)`)
+    }
+    if (legalEntityId !== undefined) {
+      values.push(legalEntityId)
+      conditions.push(`c.legal_entity_id = $${values.length}`)
     }
     const response = await pagedList<CommercialContractRow>(appPool(), {
       select: COLUMNS,
       from: 'commercial_contract c',
-      where: conditions.join(' AND '),
+      where: conditions.length > 0 ? conditions.join(' AND ') : undefined,
       values,
       orderBy: ['code ASC', 'valid_from ASC', 'id ASC'],
       page,

@@ -54,6 +54,13 @@ const queryBoolean = z.preprocess(
 export const BILLING_RUN_STATUSES = ['queued', 'running', 'completed', 'failed', 'void'] as const
 export type BillingRunStatus = (typeof BILLING_RUN_STATUSES)[number]
 export const billingRunStatus = z.enum(BILLING_RUN_STATUSES)
+export const BILLING_RUN_STATUS_LABEL_AR = {
+  queued: 'في قائمة الانتظار',
+  running: 'قيد الاحتساب',
+  completed: 'مكتمل',
+  failed: 'تعذّر الاحتساب',
+  void: 'ملغاة',
+} as const satisfies Record<BillingRunStatus, string>
 
 /** `POST /billing/runs`'s scope: exactly one of the four subjects (spec §2.1). */
 export const billingRunScopeSchema = z
@@ -550,6 +557,18 @@ export const quotationResponseSchema = z.strictObject({
 export type QuotationResponse = z.infer<typeof quotationResponseSchema>
 
 /** `POST /quotations/{id}/accept/preview` — every price-list row before any write (spec §2.11). */
+export const QUOTATION_ACCEPT_ACTIONS = ['create', 'amend'] as const
+export const QUOTATION_ACCEPT_CONTRACT_ACTIONS = ['create_contract', 'amend_contract', 'none'] as const
+export const QUOTATION_ACCEPT_ACTION_LABEL_AR = {
+  create: 'سعر جديد',
+  amend: 'تعديل سعر قائم',
+} as const satisfies Record<(typeof QUOTATION_ACCEPT_ACTIONS)[number], string>
+export const QUOTATION_ACCEPT_CONTRACT_ACTION_LABEL_AR = {
+  create_contract: 'إنشاء عقد تجاري',
+  amend_contract: 'تعديل العقد',
+  none: 'لا تغيير على العقد',
+} as const satisfies Record<(typeof QUOTATION_ACCEPT_CONTRACT_ACTIONS)[number], string>
+
 export const quotationAcceptPreviewRowSchema = z.strictObject({
   price_list_id: id,
   billing_title_id: id.nullable(),
@@ -557,13 +576,13 @@ export const quotationAcceptPreviewRowSchema = z.strictObject({
   person_id: id.nullable(),
   hour_class: hourClass.nullable(),
   unit_rate: moneyString,
-  action: z.enum(['create', 'amend']),
+  action: z.enum(QUOTATION_ACCEPT_ACTIONS),
 })
 export type QuotationAcceptPreviewRow = z.infer<typeof quotationAcceptPreviewRowSchema>
 
 export const quotationAcceptPreviewResponseSchema = z.strictObject({
   price_list_rows_to_create: z.array(quotationAcceptPreviewRowSchema),
-  contract_action: z.enum(['create_contract', 'amend_contract', 'none']),
+  contract_action: z.enum(QUOTATION_ACCEPT_CONTRACT_ACTIONS),
 })
 export type QuotationAcceptPreviewResponse = z.infer<typeof quotationAcceptPreviewResponseSchema>
 
