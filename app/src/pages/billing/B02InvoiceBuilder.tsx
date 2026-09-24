@@ -29,9 +29,10 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Callout, Card } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
-import { Field, Input, Select, Textarea } from '../../ui/Field'
+import { Field, Select, Textarea } from '../../ui/Field'
 import { Page, EmptyState } from '../../ui/Page'
 import { Modal } from '../../ui/Modal'
+import { MonthPicker } from '../../ui/MonthPicker'
 import { Code, Num } from '../../ui/Num'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -318,7 +319,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
             </Select>
           </Field>
           <Field label="الفترة" required>
-            <Input numeric type="month" value={period} onChange={(event) => setPeriod(event.target.value)} />
+            <MonthPicker value={period} onChange={setPeriod} />
           </Field>
           {templates.data && !templates.error && templates.data.rows.length > 0 && (
             <Field label="قالب الفاتورة">

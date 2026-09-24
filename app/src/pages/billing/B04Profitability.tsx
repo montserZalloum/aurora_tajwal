@@ -41,6 +41,7 @@ import { currentPeriod, shiftPeriod } from '../../lib/business-date'
 import { Button } from '../../ui/Button'
 import { Callout, Card, KpiCard } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { MonthPicker } from '../../ui/MonthPicker'
 import { Num } from '../../ui/Num'
 import { Control, ControlSelect, Page } from '../../ui/Page'
 import { Tabs } from '../../ui/Tabs'
@@ -466,12 +467,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </ControlSelect>
           </Control>
           <ScopeRefPicker kind={scopeKind} value={scopeRef} onChange={handleScopeRefChange} asOf={`${to}-01`} />
-          <Control label="من شهر">
-            <input aria-label="من شهر" type="month" value={from} max={to} onChange={(event) => handleFromChange(event.target.value)} className="text-xs bg-transparent border-0 focus:ring-0 p-0" />
-          </Control>
-          <Control label="إلى شهر">
-            <input aria-label="إلى شهر" type="month" value={to} min={from} onChange={(event) => handleToChange(event.target.value)} className="text-xs bg-transparent border-0 focus:ring-0 p-0" />
-          </Control>
+          <Control label="من شهر"><MonthPicker value={from} onChange={handleFromChange} /></Control>
+          <Control label="إلى شهر"><MonthPicker value={to} onChange={handleToChange} /></Control>
         </>
       )}
     >

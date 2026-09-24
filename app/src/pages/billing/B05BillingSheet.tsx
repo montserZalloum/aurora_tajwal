@@ -219,6 +219,12 @@ function BillingSheetData({ contract, clientName, period }: {
   const actualSeconds = dailyTotals?.actual?.seconds
   const sheetTotals = sheetQuery.data?.totals
   const peopleCount = sheetQuery.data?.total_row_count ?? 0
+  const hasSignedSheets = (sheetTotals?.signed_seconds ?? 0) > 0 || (signedCount ?? 0) > 0
+  const noSignedSheets =
+    sheetsQuery.data !== undefined &&
+    sheetQuery.data !== undefined &&
+    signedCount === 0 &&
+    sheetTotals?.signed_seconds === 0
 
   return (
     <>
@@ -265,7 +271,12 @@ function BillingSheetData({ contract, clientName, period }: {
           <RowCount n={sheetsQuery.data?.total_row_count ?? 0} label="كشف يومي" />
         </div>
         {sheetsQuery.isError && <p className="text-[10px] text-red-700 mt-2">تعذّر تحميل الكشوف اليومية</p>}
-        {sheetTotals && sheetTotals.difference_seconds !== 0 && (
+        {noSignedSheets && (
+          <p className="mt-2 border-t border-slate-200 pt-2 text-[11px] text-slate-600">
+            لا توجد كشوف موقّعة لهذه الفترة بعد
+          </p>
+        )}
+        {sheetTotals && hasSignedSheets && sheetTotals.difference_seconds !== 0 && (
           <div className="mt-2 border-t border-slate-200 pt-2 text-[11px] font-semibold text-amber-800">
             الفرق بين الوقت الموقّع والمحسوب: <Num value={hoursFromSeconds(sheetTotals.difference_seconds)} kind="hours" suffix=" ساعة" />
           </div>

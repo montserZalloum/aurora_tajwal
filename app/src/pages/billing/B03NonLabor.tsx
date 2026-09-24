@@ -17,6 +17,7 @@ import { Callout, Card, KpiCard } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
 import { Field, Input, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
+import { MonthPicker } from '../../ui/MonthPicker'
 import { Num } from '../../ui/Num'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Button } from '../../ui/Button'
@@ -260,15 +261,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {contracts.map((contract) => <option key={contract.id} value={contract.id}>{contract.code}</option>)}
             </ControlSelect>
           </Control>
-          <Control label="الفترة">
-            <input
-              aria-label="الفترة"
-              className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0"
-              type="month"
-              value={period}
-              onChange={(event) => setPeriod(event.target.value)}
-            />
-          </Control>
+          <Control label="الفترة"><MonthPicker value={period} onChange={setPeriod} /></Control>
         </>
       )}
     >

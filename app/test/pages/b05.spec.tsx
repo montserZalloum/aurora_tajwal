@@ -284,4 +284,47 @@ describe('B-5’s consolidation card reads phase 3’s signed daily sheets (spec
       }
     })
   })
+
+  it('hides the computed difference when no daily sheets have been signed', async () => {
+    serveBase()
+    serve('GET', /^\/api\/billing\/sheet(\?.*)?$/, {
+      body: {
+        rows: [
+          {
+            person_id: '01PERSON00000000000000B5',
+            person_name_ar: 'موظف كشف تجريبي',
+            cells: [{ entry_date: '2026-07-01', hour_class: 'regular', quantity_seconds: 750600, held: false }],
+          },
+        ],
+        total_row_count: 1,
+        totals: {
+          by_hour_class: { regular: 750600, overtime: 0, overtime_holiday: 0 },
+          computed_seconds: 750600,
+          signed_seconds: 0,
+          difference_seconds: -750600,
+        },
+      },
+    })
+    serve('GET', /^\/api\/daily-sheets(\?.*)?$/, {
+      body: {
+        rows: [],
+        total_row_count: 0,
+        totals: {
+          by_status: { draft: 0, supervisor_signed: 0, client_signed: 0, locked: 0 },
+          headcount: 0,
+          actual: { seconds: 0 },
+          exception_count: 0,
+        },
+      },
+    })
+    mount()
+    await settle()
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? '', 'the no-signed-sheets message is absent').toContain(
+        'لا توجد كشوف موقّعة لهذه الفترة بعد',
+      ),
+    )
+    expect(document.body.textContent ?? '').not.toContain('الفرق بين الوقت الموقّع والمحسوب')
+  })
 })
