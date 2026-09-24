@@ -185,6 +185,18 @@ function serveBase() {
     },
   })
   serve('GET', /^\/api\/work-packages(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
+  // Recompute is gated on billing.profitability.compute (internal_auditor reads but cannot compute).
+  serve('GET', /^\/api\/auth\/me$/, {
+    body: {
+      user: { id: 'U-1', login: 'u-1', display_name: 'مدير المشروع' },
+      realm: 'staff',
+      roles: ['project_manager'],
+      role_names_ar: ['مدير المشروع'],
+      permissions: ['billing.profitability.read', 'billing.profitability.compute', 'billing.coverage.read'],
+      scopes: [],
+      field_visibility: {},
+    },
+  })
 }
 
 function mount() {
