@@ -345,7 +345,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
             dense
             actions={(
               <div className="flex items-center gap-1.5">
-                <Button variant="primary" icon={<Calculator className="w-3.5 h-3.5" />} onClick={runPreview} disabled={!contractId || preview.isPending || !!issuedInvoice}>
+                <Button variant="primary" icon={<Calculator className="w-3.5 h-3.5" />} onClick={runPreview} disabled={!contractId || packages.isPending || templates.isLoading || preview.isPending || !!issuedInvoice}>
                   {preview.isPending ? 'جارٍ الاحتساب…' : 'احتساب'}
                 </Button>
                 <Button variant="success" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setIssueOpen(true)} disabled={!canIssue || !previewForCurrentScope || !!issuedInvoice || busy || draftTemplateMismatch}>
