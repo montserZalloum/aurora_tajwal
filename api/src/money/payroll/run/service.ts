@@ -493,6 +493,38 @@ async function writeClassificationRefusalAudit(
   })
 }
 
+/**
+ * PD-542: identify the first 200 refusal gaps on P-2 without an N+1 read.
+ * The contract ids came from this payroll run's already-scoped coverage query; the
+ * repeated legal-entity predicate keeps person names inside the same payroll boundary.
+ */
+async function readPayrollClassificationGapPeople(
+  tx: Tx,
+  legalEntityId: string,
+  gaps: readonly { employment_contract_id: string }[],
+): Promise<Map<string, { person_name_ar: string | null; job_no: string | null }>> {
+  const contractIds = [...new Set(gaps.map((gap) => gap.employment_contract_id))]
+  if (contractIds.length === 0) return new Map()
+  const { rows } = await tx.query<{
+    employment_contract_id: string
+    person_name_ar: string | null
+    job_no: string | null
+  }>(
+    `SELECT ec.id AS employment_contract_id,
+            p.name_ar AS person_name_ar,
+            p.master_job_number AS job_no
+       FROM employment_contract ec
+       JOIN person p ON p.id = ec.person_id
+      WHERE ec.legal_entity_id = $1
+        AND ec.id = ANY($2::text[])`,
+    [legalEntityId, contractIds],
+  )
+  return new Map(rows.map((row) => [row.employment_contract_id, {
+    person_name_ar: row.person_name_ar,
+    job_no: row.job_no,
+  }]))
+}
+
 export function createPayrollRunService() {
   return {
     async start(
@@ -570,12 +602,15 @@ export function createPayrollRunService() {
           const classified = await classifyAndReadPayrollCoverage(runId, ruleSet.id, ctx)
           const totalGaps = classified.coverage.missing + classified.coverage.stale
           if (totalGaps > 0) {
+            const gapPeople = await readPayrollClassificationGapPeople(tx, scope.legalEntityId, classified.gaps)
             const refusalDetails: ClassificationIncompleteDetails = {
               missing: classified.coverage.missing,
               stale: classified.coverage.stale,
               halted: classified.coverage.halted,
               gaps: classified.gaps.map((gap) => ({
                 contract: gap.employment_contract_id,
+                person_name_ar: gapPeople.get(gap.employment_contract_id)?.person_name_ar ?? null,
+                job_no: gapPeople.get(gap.employment_contract_id)?.job_no ?? null,
                 date: gap.entry_date,
                 gap: gap.gap,
                 halt: gap.halt,

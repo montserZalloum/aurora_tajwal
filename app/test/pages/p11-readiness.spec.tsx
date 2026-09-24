@@ -1,0 +1,274 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ClassificationCoverageResponse, ClassificationRequestRow } from '@tajwal/contracts'
+import P11Close from '../../src/pages/payroll/P11Close'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/** PD-542 · plan §E: P-11 readiness deep links, coverage states, and blocker routing. */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const P11 = screenDef('P-11')
+const DEPARTMENT_ID = '01DEPARTMENT000000000001'
+const OTHER_DEPARTMENT_ID = '01DEPARTMENT000000000002'
+const PERIOD_ID = '01ACCOUNTINGPERIOD000000001'
+const PERIOD = '2026-09'
+const DEEP_LINK_PERIOD = '2025-01'
+const LEDGER = '2026-09-25T06:00:00.000Z'
+
+type Reply = { status?: number; body: unknown }
+type Route = { method: string; path: RegExp; reply: Reply }
+let routes: Route[] = []
+let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+
+function serve(method: string, path: RegExp, reply: Reply) {
+  routes.unshift({ method, path, reply })
+}
+
+function requestRow(status: ClassificationRequestRow['status']): ClassificationRequestRow {
+  return {
+    id: '01CLASSIFICATIONREQUEST000001',
+    legal_entity_id: 'LE-1',
+    scope_kind: 'department',
+    scope_ref: DEPARTMENT_ID,
+    period: PERIOD,
+    status,
+    source_kind: 'manual',
+    source_ref: null,
+    attempts: status === 'failed' ? 2 : 1,
+    not_before: null,
+    last_error_code: status === 'failed' ? 'NoActiveRuleSet' : null,
+    last_error: status === 'failed' ? 'لا توجد مجموعة قواعد تصنيف نشطة' : null,
+    run_id: null,
+    requested_by: 'USER-1',
+    requested_at: LEDGER,
+    started_at: status === 'pending' ? null : LEDGER,
+    finished_at: status === 'complete' || status === 'failed' ? LEDGER : null,
+  }
+}
+
+function coverage(
+  status: ClassificationCoverageResponse['coverage']['status'],
+  inFlight: ClassificationCoverageResponse['coverage']['in_flight'] = null,
+): ClassificationCoverageResponse {
+  const complete = status === 'complete'
+  const empty = status === 'empty'
+  return {
+    coverage: {
+      status,
+      records: empty ? 0 : 2,
+      classified: complete ? 2 : 1,
+      missing: status === 'none' ? 2 : status === 'partial' ? 1 : 0,
+      stale: status === 'stale' ? 1 : 0,
+      halted: status === 'partial' || inFlight === 'failed' ? 1 : 0,
+      in_flight: inFlight,
+      in_flight_error: inFlight === 'failed' ? 'لا توجد مجموعة قواعد تصنيف نشطة' : null,
+      last_run_at: complete ? LEDGER : null,
+    },
+    contracts: [],
+    gaps: status === 'partial' ? [{
+      attendance_record_id: '01ATTENDANCERECORD00000001',
+      employment_contract_id: '01EMPLOYMENTCONTRACT000001',
+      entry_date: `${PERIOD}-04`,
+      gap: 'missing',
+      halt: { subject: 'PERSON-1', code: 'AmbiguousRuleResolution', rules: ['RULE-1', 'RULE-2'] },
+    }] : [],
+  }
+}
+
+function serveBase(options: {
+  coverage?: ClassificationCoverageResponse
+  coverageStatus?: number
+  requests?: ClassificationRequestRow[]
+  requestsStatus?: number
+  permissions?: string[]
+  classificationBlocker?: boolean
+} = {}) {
+  serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
+    body: {
+      rows: [
+        {
+          accounting_period_id: PERIOD_ID,
+          department_id: DEPARTMENT_ID,
+          year_month: PERIOD,
+          status: 'open',
+          blocking: options.classificationBlocker ? [{
+            kind: 'classification_missing',
+            owner_role: 'payroll_accountant',
+            owner_role_name_ar: 'محاسب الرواتب',
+            subject: '2026-09',
+            count: 1,
+          }] : [],
+          target_day: 5,
+          days_late: 0,
+          alert: false,
+        },
+        {
+          accounting_period_id: '01ACCOUNTINGPERIOD000000002',
+          department_id: OTHER_DEPARTMENT_ID,
+          year_month: '2026-08',
+          status: 'open',
+          blocking: [],
+          target_day: 5,
+          days_late: 0,
+          alert: false,
+        },
+      ],
+      total_row_count: 2,
+    },
+  })
+  serve('GET', /^\/api\/classification\/coverage\?department=.*&period=.*$/, {
+    status: options.coverageStatus,
+    body: options.coverage ?? coverage('none'),
+  })
+  serve('GET', /^\/api\/classification\/requests\?department=.*&period=.*$/, {
+    status: options.requestsStatus,
+    body: { rows: options.requests ?? [requestRow('pending')] },
+  })
+  serve('GET', /^\/api\/sites(\?.*)?$/, { body: { rows: [], total_row_count: 0 } })
+  serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
+    body: { rows: [], total_row_count: 0, totals: {} },
+  })
+  serve('GET', /^\/api\/payroll\/runs(\?.*)?$/, { body: { rows: [], total_row_count: 0 } })
+  serve('GET', /^\/api\/audit(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
+  serve('GET', /^\/api\/roles(\?.*)?$/, { body: { rows: [], total_row_count: 0 } })
+  serve('GET', /^\/api\/users(\?.*)?$/, { body: { rows: [], total_row_count: 0 } })
+  serve('GET', /^\/api\/auth\/me$/, {
+    body: {
+      user: { id: 'USER-1', login: 'payroll', display_name: 'محاسب الرواتب' },
+      realm: 'staff',
+      roles: ['payroll_accountant'],
+      permissions: options.permissions ?? ['classification.run.execute', 'payroll.period.read'],
+      scopes: [],
+      field_visibility: {},
+    },
+  })
+  serve('GET', /^\/api\/close-policies(\?.*)?$/, { body: { rows: [], total_row_count: 0 } })
+  serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD_ID}/close-blockers$`), {
+    body: { items: [], total_row_count: 0 },
+  })
+}
+
+function mount(initialPath = P11.path) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[initialPath]}>
+        <P11Close screen={P11} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  routes = []
+  calls = []
+  vi.stubGlobal('fetch', vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url, init })
+    const route = routes.find((candidate) => candidate.method === method && candidate.path.test(url))
+    const reply = route?.reply ?? {
+      status: 501,
+      body: { code: 'NoRouteInSpec', message_ar: `لا يوجد ردّ معرّف لهذا الطلب: ${method} ${url}`, message_en: 'No route in spec' },
+    }
+    return Promise.resolve(new Response(JSON.stringify(reply.body), {
+      status: reply.status ?? 200,
+      headers: { 'content-type': 'application/json' },
+    }))
+  }))
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('P-11 classification readiness (PD-542 · plan §E)', () => {
+  it('preselects the department × month named by the notification link', async () => {
+    serveBase({ coverage: coverage('complete') })
+    // The notification can point outside P-11's default recent-month picker window.
+    serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
+      body: {
+        rows: [{
+          accounting_period_id: PERIOD_ID,
+          department_id: DEPARTMENT_ID,
+          year_month: DEEP_LINK_PERIOD,
+          status: 'open',
+          blocking: [],
+          target_day: 5,
+          days_late: 0,
+          alert: false,
+        }],
+        total_row_count: 1,
+      },
+    })
+    mount(`${P11.path}?department=${DEPARTMENT_ID}&period=${DEEP_LINK_PERIOD}`)
+    const picker = await waitFor(() => {
+      const found = [...document.querySelectorAll('select')].find((select) =>
+        [...select.options].some((option) => option.value === `${DEPARTMENT_ID}::${DEEP_LINK_PERIOD}`),
+      )
+      if (!found) throw new Error('the department-month picker has no deep-linked row')
+      return found as HTMLSelectElement
+    })
+    await waitFor(() => expect(picker.value).toBe(`${DEPARTMENT_ID}::${DEEP_LINK_PERIOD}`))
+    expect(calls.some((call) => call.url.includes(`from=${DEEP_LINK_PERIOD}&to=${DEEP_LINK_PERIOD}`))).toBe(true)
+    expect(calls.some((call) => call.url.includes(`/classification/coverage?department=${DEPARTMENT_ID}&period=${DEEP_LINK_PERIOD}`))).toBe(true)
+  })
+
+  it.each([
+    ['none', null, 'لم يُصنَّف هذا الشهر بعد'],
+    ['partial', null, 'التصنيف ناقص:'],
+    ['partial', 'running', 'التصنيف قيد التنفيذ…'],
+    ['partial', 'failed', 'تعذّر التصنيف: لا توجد مجموعة قواعد تصنيف نشطة'],
+    ['complete', null, 'التصنيف مكتمل'],
+  ] as const)('renders the %s/%s readiness state', async (status, inFlight, expected) => {
+    serveBase({ coverage: coverage(status, inFlight) })
+    mount()
+    await waitFor(() => expect(document.body.textContent).toContain(expected))
+  })
+
+  it('shows counts, the latest request error/time, halt evidence, and a run action only with permission', async () => {
+    serveBase({
+      coverage: coverage('partial'),
+      requests: [requestRow('failed')],
+      permissions: ['classification.run.execute', 'payroll.period.read'],
+    })
+    mount()
+    await waitFor(() => expect(document.body.textContent).toContain('تعارض بين قواعد التصنيف'))
+    expect(document.body.textContent).toContain('سجلات')
+    expect(document.body.textContent).toContain('مصنَّفة')
+    expect(document.body.textContent).toContain('ناقصة')
+    expect(document.body.textContent).toContain('قديمة')
+    expect(document.body.textContent).toContain('متوقفة')
+    expect(document.body.textContent).toContain('لا توجد مجموعة قواعد تصنيف نشطة')
+    expect(document.body.textContent).toContain('25/09/2026')
+    expect(document.body.textContent).toContain('فشل')
+    expect(screen.getByRole('button', { name: 'صنِّف الآن' })).toBeTruthy()
+
+    cleanup()
+    routes = []
+    calls = []
+    serveBase({ coverage: coverage('partial'), permissions: ['payroll.period.read'] })
+    mount()
+    await waitFor(() => expect(document.body.textContent).toContain('التصنيف ناقص:'))
+    expect(screen.queryByRole('button', { name: 'صنِّف الآن' })).toBeNull()
+  })
+
+  it('shows the slate permission line on a 403 and routes classification blockers back to P-11', async () => {
+    serveBase({ coverageStatus: 403, requestsStatus: 403, classificationBlocker: true })
+    mount(`${P11.path}?department=${DEPARTMENT_ID}&period=${PERIOD}`)
+    await waitFor(() => expect(document.body.textContent).toContain('لا تملك صلاحية عرض تفاصيل التصنيف.'))
+    expect(document.body.textContent).toContain('تصنيف الشهر غير مكتمل')
+    const blockerLink = Array.from(document.querySelectorAll('a')).find((link) => link.textContent?.includes('افتح جاهزية التصنيف'))
+    expect(blockerLink?.getAttribute('href')).toBe(`/payroll/close?department=${DEPARTMENT_ID}&period=${PERIOD}`)
+    expect(blockerLink?.getAttribute('href')).not.toContain('/attendance/queues')
+  })
+})

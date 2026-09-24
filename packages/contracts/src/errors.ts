@@ -595,6 +595,8 @@ export type ClassificationIncompleteDetails = {
   halted: number
   gaps: Array<{
     contract: string
+    person_name_ar: string | null
+    job_no: string | null
     date: string
     gap: 'missing' | 'stale'
     halt: Record<string, unknown> | null

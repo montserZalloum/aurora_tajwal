@@ -57,6 +57,8 @@ const PAYROLL_REASON_CODES: readonly SeedReasonCode[] = [
   { code: 'RC-P10', nameAr: 'صافي سالب — تعليق موثّق', requiresNote: true, requiresApproval: true },
   // §2.18: a manual override of a payslip line.
   { code: 'RC-P11', nameAr: 'تجاوز يدوي لسطر قسيمة', requiresNote: true, requiresApproval: true },
+  // PD-542 · plan §E: the payroll-run refusal override is reasoned and requires approval.
+  { code: 'RC-P12', nameAr: 'احتساب الرواتب رغم نقص تصنيف أيام الدوام', requiresNote: true, requiresApproval: true },
 ]
 
 export async function loadPayrollReasonCodes(): Promise<void> {

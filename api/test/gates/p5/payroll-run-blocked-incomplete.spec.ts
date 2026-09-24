@@ -34,7 +34,12 @@ describe('payroll run incomplete-classification gate', () => {
     expect(details['total_gaps']).toBe(month.dayCount)
     const gaps = details['gaps'] as Array<Record<string, unknown>>
     expect(gaps).toHaveLength(month.dayCount)
-    expect(gaps[0]).toMatchObject({ contract: month.contract.id, gap: 'missing' })
+    expect(gaps[0]).toMatchObject({
+      contract: month.contract.id,
+      person_name_ar: month.person.nameAr,
+      job_no: month.person.masterJobNumber,
+      gap: 'missing',
+    })
     expect(gaps[0]?.['date']).toMatch(/^2026-05-/)
     expect(gaps[0]?.['halt']).toMatchObject({ code: 'AmbiguousRuleResolution' })
     expect((gaps[0]?.['halt'] as { rules: string[] }).rules).toHaveLength(2)
