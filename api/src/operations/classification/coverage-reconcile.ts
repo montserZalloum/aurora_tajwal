@@ -18,14 +18,22 @@ import { classificationCoverageHooks } from './coverage-hooks.js'
  * PD-542 — classification coverage is a payroll-close invariant, but databases already
  * seeded with queue_sla v2 have no `classification_missing` entry to carry its owner, due
  * time or visibility recipient. These defaults keep those historical rules from silently
- * turning a missing month into a non-blocking department-head item; explicit per-kind owner
- * and notify settings remain meaningful when a rule actually names this kind.
+ * turning a missing month into a non-blocking department-head item, and keep a sweep from
+ * alerting on the brief row-by-row import window. Explicit per-kind owner and notify settings
+ * remain meaningful when a rule actually names this kind (PD-542).
  */
+const requestedGraceMinutes = Number(process.env.CLASSIFICATION_MISSING_GRACE_MINUTES)
+
 export const CLASSIFICATION_MISSING_DEFAULTS = {
   dueAfterHours: 24,
   ownerRole: 'payroll_accountant',
   blocksClose: true,
   notifyRole: 'project_manager',
+  graceMinutes:
+    Number.isSafeInteger(requestedGraceMinutes) && requestedGraceMinutes > 0 &&
+    requestedGraceMinutes <= 2_147_483_647
+      ? requestedGraceMinutes
+      : 15,
 } as const
 
 async function classificationMissingSla(
@@ -82,11 +90,12 @@ async function classificationMissingSla(
  * classification rows still carry attendance attribution, so the reader receives the
  * contract ids and never a grid-selected department subset (0408, PD-436).
  *
- * A pending/running department or contract request is the only quiet interval: once it
- * completes, fails, or the periodic sweep sees the gap, this transaction either opens the
- * one idempotent item or resolves it. The notification hook runs only after the insert wins
- * the partial unique conflict and shares that transaction, so a rollback cannot announce a
- * ticket that does not exist (PD-542).
+ * Pending/running requests and an all-young gap with no failed latest request for its scope
+ * are quiet intervals. The latter covers imports that commit attendance pairs before
+ * enqueuing requests. A failed latest request bypasses the grace; a gap with an aged row and
+ * no active request is opened by the next sweep. The notification hook runs only after the
+ * insert wins the partial unique conflict and shares that transaction, so a rollback cannot
+ * announce a ticket that does not exist (PD-542).
  */
 export async function reconcileClassificationCoverage(
   input: { legalEntityId: string; departmentId: string; period: string },
@@ -116,22 +125,67 @@ export async function reconcileClassificationCoverage(
     const [{ coverage }, { rows: requestRows }] = await Promise.all([
       readClassificationCoverage({ contractIds, from, to }),
       tx.query<{
+        scope_kind: 'department' | 'contract'
+        scope_ref: string
         status: 'pending' | 'running' | 'complete' | 'failed'
         last_error_code: string | null
         last_error: string | null
       }>(
-        `SELECT status, last_error_code, last_error
-           FROM classification_request
-          WHERE legal_entity_id = $1 AND period = $2
-            AND ((scope_kind = 'department' AND scope_ref = $3)
-              OR (scope_kind = 'contract' AND scope_ref = ANY($4::text[])))
+        `WITH scoped_requests AS (
+           SELECT scope_kind, scope_ref, status, last_error_code, last_error,
+                  requested_at, id,
+                  ROW_NUMBER() OVER (
+                    PARTITION BY scope_kind, scope_ref
+                    ORDER BY requested_at DESC, id DESC
+                  ) AS scope_rank
+             FROM classification_request
+            WHERE legal_entity_id = $1 AND period = $2
+              AND ((scope_kind = 'department' AND scope_ref = $3)
+                OR (scope_kind = 'contract' AND scope_ref = ANY($4::text[])))
+         )
+         SELECT scope_kind, scope_ref, status, last_error_code, last_error
+           FROM scoped_requests
+          WHERE scope_rank = 1
           ORDER BY requested_at DESC, id DESC`,
         [input.legalEntityId, input.period, input.departmentId, contractIds],
       ),
     ])
-    const inFlight = requestRows.some((row) => row.status === 'pending' || row.status === 'running')
     const subjectRef = { department_id: input.departmentId, period: input.period }
     const gap = coverage.missing + coverage.stale > 0
+    const latestRequestsByScope = new Map<string, (typeof requestRows)[number]>()
+    for (const row of requestRows) {
+      const scopeKey = `${row.scope_kind}:${row.scope_ref}`
+      if (!latestRequestsByScope.has(scopeKey)) latestRequestsByScope.set(scopeKey, row)
+    }
+    const latestRequests = [...latestRequestsByScope.values()]
+    const latestRequest = requestRows[0]
+    const latestFailedRequest = latestRequests.find(
+      (row) => row.status === 'failed' && row.last_error_code !== 'merged_into_pending',
+    )
+    const requestInFlight = latestRequests.some((row) => row.status === 'pending' || row.status === 'running')
+    let allGapRecordsYoung = false
+
+    if (gap) {
+      const { rows: ageRows } = await tx.query<{
+        gap_records_seen: number
+        aged_records: number
+      }>(
+        `SELECT count(*)::int AS gap_records_seen,
+                count(*) FILTER (
+                  WHERE ar.updated_at <= now() - ($4::int * interval '1 minute')
+                )::int AS aged_records
+           FROM classification_coverage_gaps($1::text[], $2::date, $3::date) gap_row
+           JOIN attendance_record ar ON ar.id = gap_row.attendance_record_id`,
+        [contractIds, from, to, CLASSIFICATION_MISSING_DEFAULTS.graceMinutes],
+      )
+      // Fail open if the gap reader and aggregate coverage ever disagree. Every gap row must
+      // be represented and young before reconciliation treats the pair as still imported.
+      allGapRecordsYoung =
+        ageRows[0]?.gap_records_seen === coverage.missing + coverage.stale &&
+        ageRows[0]?.aged_records === 0
+    }
+    const graceInFlight = gap && allGapRecordsYoung && !latestFailedRequest
+    const inFlight = requestInFlight || graceInFlight
 
     if (gap) {
       const { rows: existingRows } = await tx.query<{ id: string }>(
@@ -149,7 +203,6 @@ export async function reconcileClassificationCoverage(
         return { opened: false, resolved: false, inFlight: true, itemId: null }
       }
 
-      const latestRequest = requestRows[0]
       const legalEntityCode = await legalEntityCodeById(tx, input.legalEntityId)
       const sla = await classificationMissingSla(tx, legalEntityCode)
       if (existingItemId) {
@@ -172,6 +225,7 @@ export async function reconcileClassificationCoverage(
       if (inFlight) {
         return { opened: false, resolved: false, inFlight: true, itemId: null }
       }
+      const evidenceRequest = latestFailedRequest ?? latestRequest
       const item = {
         kind: 'classification_missing' as const,
         subjectRef,
@@ -179,8 +233,8 @@ export async function reconcileClassificationCoverage(
           missing: coverage.missing,
           stale: coverage.stale,
           halted: coverage.halted,
-          last_error_code: latestRequest?.last_error_code ?? null,
-          last_error: latestRequest?.last_error ?? null,
+          last_error_code: evidenceRequest?.last_error_code ?? null,
+          last_error: evidenceRequest?.last_error ?? null,
         },
         departmentId: input.departmentId,
         period: input.period,

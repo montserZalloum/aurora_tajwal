@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { BlockingItems } from '@tajwal/contracts'
 import { createAccountingPeriodService } from '../../../src/money/payroll/index.js'
 import { overrideBlocker } from '../../../src/money/payroll/close/periods.service.js'
-import { reconcileClassificationCoverage } from '../../../src/operations/classification/index.js'
+import {
+  CLASSIFICATION_MISSING_DEFAULTS,
+  reconcileClassificationCoverage,
+} from '../../../src/operations/classification/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { templateIdFor } from '../../../db/seed/templates.js'
 import type { RuleSpec } from '../../fixtures/p0/index.js'
@@ -28,7 +31,10 @@ import { createTestApp, type TestApp } from '../../support/app.js'
 const PERIOD = '2026-08'
 const HOURS = 8 * 60 * 60
 
-async function seedGap(org: Awaited<ReturnType<typeof seedOrgFixture>>, n: number): Promise<void> {
+async function seedGap(
+  org: Awaited<ReturnType<typeof seedOrgFixture>>,
+  n: number,
+): Promise<Awaited<ReturnType<typeof seedAttendanceRecordFixture>>> {
   const person = await seedPersonFixture({ n, nameAr: `موظف إقفال ${n}` })
   const contract = await seedContractFixture({
     n,
@@ -38,7 +44,7 @@ async function seedGap(org: Awaited<ReturnType<typeof seedOrgFixture>>, n: numbe
     effectiveFrom: '2026-01-01',
   })
   await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8, restWeekdays: [] })
-  await seedAttendanceRecordFixture({
+  return seedAttendanceRecordFixture({
     employmentContractId: contract.id,
     departmentId: org.openDepartmentId,
     entryDate: `${PERIOD}-05`,
@@ -46,6 +52,27 @@ async function seedGap(org: Awaited<ReturnType<typeof seedOrgFixture>>, n: numbe
     payableSeconds: HOURS,
     timesUnknown: true,
   })
+}
+
+async function ageGapRecord(recordId: string): Promise<void> {
+  const client = await ownerPool().connect()
+  try {
+    await client.query('BEGIN')
+    await client.query('ALTER TABLE attendance_record DISABLE TRIGGER attendance_record_touch')
+    await client.query(
+      `UPDATE attendance_record
+          SET updated_at = now() - (($2::int) * interval '1 minute')
+        WHERE id = $1`,
+      [recordId, CLASSIFICATION_MISSING_DEFAULTS.graceMinutes + 1],
+    )
+    await client.query('ALTER TABLE attendance_record ENABLE TRIGGER attendance_record_touch')
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined)
+    throw error
+  } finally {
+    client.release()
+  }
 }
 
 async function seedQueueSlaV2(legalEntityId: string): Promise<void> {
@@ -133,7 +160,7 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
     await app?.close()
   })
 
-  it('propose-close blocks a synthetic item when no queue row exists', async () => {
+  it('propose-close blocks a young synthetic gap when no queue row exists', async () => {
     await seedRoles()
     await seedAttendanceRuleLayer()
     const org = await seedOrgFixture()
@@ -167,7 +194,8 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
     await seedAttendanceRuleLayer()
     const org = await seedOrgFixture()
     await seedQueueSlaV2(org.legalEntityId)
-    await seedGap(org, 54302)
+    const record = await seedGap(org, 54302)
+    await ageGapRecord(record.id)
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const staff = await app.asStaff()
     await reconcileClassificationCoverage(
@@ -328,7 +356,8 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
     await seedAttendanceRuleLayer()
     const org = await seedOrgFixture()
     await seedQueueSlaV2(org.legalEntityId)
-    await seedGap(org, 54306)
+    const record = await seedGap(org, 54306)
+    await ageGapRecord(record.id)
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const staff = await app.asStaff()
     const ctx = actorContext(staff.userAccountId, org.legalEntityId)

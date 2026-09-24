@@ -8,6 +8,7 @@ import {
   markPayrollClassificationRefreshPairsConsumed,
   reconcileClassificationCoverage,
   sweepClassificationCoverageGaps,
+  CLASSIFICATION_MISSING_DEFAULTS,
 } from '../../../src/operations/classification/index.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
@@ -150,19 +151,40 @@ async function addRequest(
   world: GapWorld,
   period: string,
   scope: { kind: 'department' | 'contract'; ref: string },
-  status: 'pending' | 'failed',
+  status: 'pending' | 'complete' | 'failed',
 ): Promise<void> {
   await ownerPool().query(
     `INSERT INTO classification_request
        (id, legal_entity_id, scope_kind, scope_ref, period, status, source_kind,
         attempts, started_at, finished_at, last_error_code, last_error)
      VALUES ($1, $2, $3, $4, $5, $6, 'manual', $7,
-             CASE WHEN $6 = 'failed' THEN now() ELSE NULL END,
-             CASE WHEN $6 = 'failed' THEN now() ELSE NULL END,
+             CASE WHEN $6 IN ('failed', 'complete') THEN now() ELSE NULL END,
+             CASE WHEN $6 IN ('failed', 'complete') THEN now() ELSE NULL END,
              CASE WHEN $6 = 'failed' THEN 'rule_failed' ELSE NULL END,
              CASE WHEN $6 = 'failed' THEN 'No classification rule matched' ELSE NULL END)`,
     [ulid(), world.org.legalEntityId, scope.kind, scope.ref, period, status, Number(status === 'failed')],
   )
+}
+
+async function ageGapRecord(recordId: string): Promise<void> {
+  const client = await ownerPool().connect()
+  try {
+    await client.query('BEGIN')
+    await client.query('ALTER TABLE attendance_record DISABLE TRIGGER attendance_record_touch')
+    await client.query(
+      `UPDATE attendance_record
+          SET updated_at = now() - (($2::int) * interval '1 minute')
+        WHERE id = $1`,
+      [recordId, CLASSIFICATION_MISSING_DEFAULTS.graceMinutes + 1],
+    )
+    await client.query('ALTER TABLE attendance_record ENABLE TRIGGER attendance_record_touch')
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined)
+    throw error
+  } finally {
+    client.release()
+  }
 }
 
 describe('classification_missing queue item (PD-542)', () => {
@@ -224,6 +246,7 @@ describe('classification_missing queue item (PD-542)', () => {
       has_classification_missing: false,
       has_notify_role: false,
     }])
+    await ageGapRecord(world.record.id)
     const ctx = systemContext(world.org.legalEntityId)
     const first = await reconcileClassificationCoverage(
       { legalEntityId: world.org.legalEntityId, departmentId: world.org.openDepartmentId, period: PERIOD },
@@ -276,6 +299,8 @@ describe('classification_missing queue item (PD-542)', () => {
     await seedAttendanceRuleLayer()
     const world = await seedGapWorld(54204)
     await addRequest(world, PERIOD, { kind: 'department', ref: world.org.openDepartmentId }, 'failed')
+    // A later success for another scope must not mask the department scope's latest failure.
+    await addRequest(world, PERIOD, { kind: 'contract', ref: world.contract.id }, 'complete')
     await reconcileClassificationCoverage(
       { legalEntityId: world.org.legalEntityId, departmentId: world.org.openDepartmentId, period: PERIOD },
       systemContext(world.org.legalEntityId),
@@ -293,6 +318,7 @@ describe('classification_missing queue item (PD-542)', () => {
     await seedRoles()
     await seedAttendanceRuleLayer()
     const world = await seedGapWorld(54205)
+    await ageGapRecord(world.record.id)
     await reconcileClassificationCoverage(
       { legalEntityId: world.org.legalEntityId, departmentId: world.org.openDepartmentId, period: PERIOD },
       systemContext(world.org.legalEntityId),
@@ -340,11 +366,45 @@ describe('classification_missing queue item (PD-542)', () => {
     const period = '2026-07'
     const world = await seedGapWorld(54206, period)
     await seedAccountingPeriodFixture({ departmentId: world.org.openDepartmentId, yearMonth: period })
+    const payroll = await seedStationActor(app, {
+      roleCode: 'payroll_accountant',
+      scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+    })
+    const manager = await seedStationActor(app, {
+      roleCode: 'project_manager',
+      scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+    })
+    const target = {
+      legalEntityId: world.org.legalEntityId,
+      departmentId: world.org.openDepartmentId,
+      period,
+    }
+    const young = await reconcileClassificationCoverage(target, systemContext(world.org.legalEntityId))
+    expect(young).toMatchObject({ opened: false, inFlight: true })
+    expect(await classificationItem(world.org.legalEntityId, world.org.openDepartmentId, period)).toEqual([])
+    const { rows: prematureNotifications } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM notification WHERE kind = 'classification_missing'`,
+    )
+    expect(prematureNotifications[0]?.count).toBe(0)
+
+    await ageGapRecord(world.record.id)
     const swept = await sweepClassificationCoverageGaps()
     const rows = await classificationItem(world.org.legalEntityId, world.org.openDepartmentId, period)
     expect(swept).toBeGreaterThanOrEqual(1)
     expect(rows).toHaveLength(1)
     expect(rows[0]?.role_code).toBe('payroll_accountant')
+    const { rows: agedNotifications } = await ownerPool().query<{
+      recipient_user_id: string
+      severity: string
+    }>(
+      `SELECT recipient_user_id, severity FROM notification
+        WHERE kind = 'classification_missing' ORDER BY recipient_user_id`,
+    )
+    expect(agedNotifications).toHaveLength(2)
+    expect(agedNotifications).toEqual(expect.arrayContaining([
+      expect.objectContaining({ recipient_user_id: payroll.userAccountId, severity: 'warning' }),
+      expect.objectContaining({ recipient_user_id: manager.userAccountId, severity: 'info' }),
+    ]))
   })
 
   it('notifies both roles once on open and escalates to notify_role with the close link', async () => {
@@ -360,6 +420,7 @@ describe('classification_missing queue item (PD-542)', () => {
       roleCode: 'project_manager',
       scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
     })
+    await ageGapRecord(world.record.id)
     const target = {
       legalEntityId: world.org.legalEntityId,
       departmentId: world.org.openDepartmentId,
