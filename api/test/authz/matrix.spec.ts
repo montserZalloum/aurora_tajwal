@@ -379,7 +379,8 @@ describe('the authorisation matrix is well formed', () => {
     // and re-opens every approved day it touched. FR-ROS-6 makes it forward-only precisely
     // because it cannot be undone by editing anything — the correction is another flip.
     //
-    // Phase 5 adds thirteen (P5-T03a; PD-190 deviation, recorded because the task's file
+    // Phase 5 adds fourteen (P5-T03a plus PD-CLASSCOV's classification waiver; the earlier
+    // thirteen-row assertion was a PD-190 deviation, recorded because the task's file
     // list named only `matrix.ts`/`screen-permissions.spec.ts` but this exact-list assertion
     // must move with `SENSITIVE_PERMISSIONS` or `pnpm gate` cannot be green):
     // reopen/override-blocker, the three override steps, transfer apply, advance write-off,
@@ -423,6 +424,7 @@ describe('the authorisation matrix is well formed', () => {
       'payroll.override.propose',
       'payroll.period.override_blocker',
       'payroll.period.reopen',
+      'payroll.run.override_classification',
       'payroll.settings.manage',
       'payroll.ss.manage_bounds',
       'payroll.ss.override',
@@ -518,6 +520,19 @@ describe('the authorisation matrix is well formed', () => {
     expect(proposers.size).toBeGreaterThan(0)
     expect(approvers.size).toBeGreaterThan(0)
     expect([...proposers].filter((role) => approvers.has(role))).toEqual([])
+  })
+
+  it('keeps classification-gap waivers with governing roles, never the payroll owner', () => {
+    expect(rolesAllowed('payroll.run.override_classification').toSorted()).toEqual([
+      'project_manager',
+      'super_admin',
+    ])
+    expect(
+      permissionRowsFor('payroll_accountant').find(
+        (row) => row.permission === 'payroll.run.override_classification',
+      )?.expect,
+    ).toBe('deny')
+    expect(SENSITIVE_PERMISSIONS).toContain('payroll.run.override_classification')
   })
 
   it('states every role against every sensitive field exactly once', () => {

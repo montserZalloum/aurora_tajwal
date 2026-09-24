@@ -201,6 +201,17 @@ function bucket(hours: string, seconds: number) {
 
 function buildSummaryResponse(): ClassificationSummaryResponse {
   return {
+    coverage: {
+      status: 'complete',
+      records: 1,
+      classified: 1,
+      missing: 0,
+      stale: 0,
+      halted: 0,
+      in_flight: null,
+      in_flight_error: null,
+      last_run_at: null,
+    },
     rows: [
       {
         employment_contract_id: CONTRACT_ID,

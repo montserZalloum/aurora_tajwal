@@ -325,6 +325,7 @@ export const PERMISSIONS = [
   // runs — spec §4 `POST/GET /payroll/runs*`, `GET /payslips/{id}*`,
   // `GET /persons/{id}/payslip` (P-2, P-3, P-4).
   'payroll.run.compute',
+  'payroll.run.override_classification',
   'payroll.run.read',
   'payroll.run.freeze',
   'payroll.payslip.read',
@@ -513,6 +514,9 @@ export const SENSITIVE_PERMISSIONS = [
   //     new run sequence; the reopen reason is the only record of WHY a closed month moved.
   //   · `payroll.period.override_blocker` — waves a blocking queue item through the close;
   //     the closed month can no longer be corrected by editing it.
+  //   · `payroll.run.override_classification` — permits a payroll run to proceed while its
+  //     source attendance classifications remain incomplete. `payroll_accountant` is denied:
+  //     that role owns the gap and cannot waive its own incomplete input.
   //   · `payroll.override.propose/approve/apply` — the three-step deviation from a computed
   //     number (BR-16, third meeting §5.2); apply writes the immutable ledger entry.
   //   · `payroll.transfer.apply` — moves hours/money between payroll objects and zeroes the
@@ -527,6 +531,7 @@ export const SENSITIVE_PERMISSIONS = [
   //   · `disbursement.file.recall` — after transmission; the money resurfaces as فروقات.
   'payroll.period.reopen',
   'payroll.period.override_blocker',
+  'payroll.run.override_classification',
   'payroll.override.propose',
   'payroll.override.approve',
   'payroll.override.apply',
@@ -1813,6 +1818,14 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   'payroll.run.compute': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // SENSITIVE segregation: only the governing roles may waive classification gaps;
+  // payroll_accountant owns those gaps and is explicitly denied the waiver.
+  'payroll.run.override_classification': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
     internal_auditor: D, data_entry: D,
     external_client_admin: D, employee_self_service: D,
   },

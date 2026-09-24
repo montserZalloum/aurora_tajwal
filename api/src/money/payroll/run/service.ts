@@ -1,5 +1,11 @@
 import { ulid } from 'ulid'
-import { NoRuleResolves } from '@tajwal/contracts'
+import {
+  ClassificationIncomplete,
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  NoRuleResolves,
+  type ClassificationIncompleteDetails,
+} from '@tajwal/contracts'
 import type {
   FreezePayrollRunResponse,
   PayrollRunPayslipsQuery,
@@ -13,13 +19,26 @@ import type {
   StartPayrollRunResponse,
 } from '@tajwal/contracts'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
+import { createAuditWriter, createOverrideService } from '../../../kernel/audit/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { withTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { PeriodClosed } from '../index.js'
+import {
+  capturePayrollClassificationRefreshPairs,
+  createClassificationRunner,
+  markPayrollClassificationRefreshPairsConsumed,
+  readClassificationCoverage,
+  readClassificationCoverageGaps,
+} from '../../../operations/classification/index.js'
 import { computeRun, ensureActor, markRunFailed } from './compute.js'
-import { computeInputsHash, readPayrollInputs, type PayrollInputs } from './inputs.js'
+import {
+  computeInputsHash,
+  readPayrollClassificationScope,
+  readPayrollInputs,
+  type PayrollInputs,
+} from './inputs.js'
 import { writePayrollInputSnapshot } from './snapshot.js'
 
 /**
@@ -167,95 +186,463 @@ async function resolveRuleSnapshot(
   return ruleSet
 }
 
+type PayrollStartContext = WriteContext & {
+  legalEntityId?: string
+  /** The HTTP principal's permission set, used for the second permission on overrides. */
+  permissions?: readonly string[]
+}
+
+function calendarMonths(from: string, to: string): string[] {
+  const months: string[] = []
+  let [year, month] = from.slice(0, 7).split('-').map(Number)
+  const end = to.slice(0, 7)
+  while (`${year}-${String(month).padStart(2, '0')}` <= end) {
+    months.push(`${year}-${String(month).padStart(2, '0')}`)
+    if (month === 12) {
+      year = year! + 1
+      month = 1
+    } else {
+      month = month! + 1
+    }
+  }
+  return months
+}
+
+/**
+ * Re-run the payroll's exact contracts against its frozen rule set, then measure coverage
+ * before `readPayrollInputs()` can turn an unclassified date into `hasRecord: false`.
+ */
+async function classifyAndReadPayrollCoverage(
+  runId: string,
+  ruleSetId: string,
+  ctx: WriteContext,
+): Promise<{
+  contractIds: string[]
+  coverage: Awaited<ReturnType<typeof readClassificationCoverage>>['coverage']
+  gaps: Awaited<ReturnType<typeof readClassificationCoverageGaps>>
+}> {
+  const payrollScope = await readPayrollClassificationScope(runId)
+  const { window, contractIds, departmentMismatchContractIds } = payrollScope
+  const periods = calendarMonths(window.periodStart, window.periodEnd)
+  const refreshPairs = await capturePayrollClassificationRefreshPairs(contractIds, periods)
+  const runner = createClassificationRunner()
+
+  if (contractIds.length > 0 && window.departmentId !== null) {
+    for (const period of periods) {
+      // Payroll selects by employment_contract.department_id; the runner's department
+      // scope selects attendance_record.department_id. Contract-scope the mismatch set so
+      // NULL and differently attributed records remain inside this run's guarantee.
+      await runner.runInTransaction(
+        { scope: 'department', ref: window.departmentId, period },
+        ruleSetId,
+        ctx,
+      )
+      for (const contractId of departmentMismatchContractIds) {
+        await runner.runInTransaction(
+          { scope: 'contract', ref: contractId, period },
+          ruleSetId,
+          ctx,
+        )
+      }
+    }
+  } else if (contractIds.length > 0) {
+    // A pay-cycle (or departmentless period) has no single safe department scope. One
+    // contract run per participant and month matches its pricing population exactly.
+    for (const period of periods) {
+      for (const contractId of contractIds) {
+        await runner.runInTransaction(
+          { scope: 'contract', ref: contractId, period },
+          ruleSetId,
+          ctx,
+        )
+      }
+    }
+  }
+
+  // Read-then-mark only the queue generations captured before classification. A roster
+  // write that races the run increments the generation and remains stale for this gate.
+  await markPayrollClassificationRefreshPairsConsumed(refreshPairs)
+
+  const input = { contractIds, from: window.periodStart, to: window.periodEnd }
+  const { coverage } = await readClassificationCoverage(input)
+  const gaps = await readClassificationCoverageGaps({ ...input, limit: 200 })
+  return { contractIds, coverage, gaps }
+}
+
+/**
+ * PD-CLASSCOV owns a payroll-specific fallback reason. `reason_code` has a global
+ * `(domain, code)` uniqueness constraint, so an entity that cannot claim the base code
+ * gets a stable entity-suffixed code while the reason itself remains entity-scoped.
+ */
+async function ensureClassificationOverrideReasonCode(
+  tx: Tx,
+  legalEntityId: string,
+): Promise<string> {
+  const baseCode = 'RC-P12'
+  const entityCode = `${baseCode}-${legalEntityId.slice(-8)}`
+  for (const code of [baseCode, entityCode]) {
+    const existing = await tx.query<{ id: string }>(
+      `SELECT id FROM reason_code
+        WHERE legal_entity_id = $1 AND domain = 'payroll' AND code = $2`,
+      [legalEntityId, code],
+    )
+    if (existing.rows[0]) return existing.rows[0].id
+    await tx.query(
+      `INSERT INTO reason_code
+         (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval)
+       VALUES ($1, $2, 'payroll', $3, 'احتساب الرواتب رغم نقص تصنيف أيام الدوام', true, true)
+       ON CONFLICT (domain, code) DO NOTHING`,
+      [ulid(), legalEntityId, code],
+    )
+    const after = await tx.query<{ id: string }>(
+      `SELECT id FROM reason_code
+        WHERE legal_entity_id = $1 AND domain = 'payroll' AND code = $2`,
+      [legalEntityId, code],
+    )
+    if (after.rows[0]) return after.rows[0].id
+  }
+  throw new Error(`payroll classification override: could not resolve reason for ${legalEntityId}`)
+}
+
+/** Resolve an explicit override reason inside the same legal entity, or create a fallback. */
+async function resolveClassificationOverrideReasonCode(args: {
+  tx: Tx
+  legalEntityId: string
+  reasonCodeId?: string
+  note: string | null
+  runId: string
+}): Promise<string> {
+  if (!args.reasonCodeId && !args.note) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ReasonRequired,
+      status: 422,
+      messageAr: 'سبب تجاوز نقص تصنيف أيام الرواتب مطلوب (رمز سبب أو ملاحظة)',
+      messageEn: 'classification override requires a reason_code_id or a non-empty note',
+      details: { payroll_run_id: args.runId },
+    })
+  }
+  if (!args.reasonCodeId) {
+    return ensureClassificationOverrideReasonCode(args.tx, args.legalEntityId)
+  }
+  const { rows } = await args.tx.query<{ id: string; requires_note: boolean }>(
+    `SELECT id, requires_note FROM reason_code WHERE id = $1 AND legal_entity_id = $2`,
+    [args.reasonCodeId, args.legalEntityId],
+  )
+  const reason = rows[0]
+  if (!reason) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'رمز السبب غير موجود في الكيان القانوني نفسه',
+      messageEn: 'reason_code_id does not resolve in the caller’s legal entity',
+      details: { reason_code_id: args.reasonCodeId, legal_entity_id: args.legalEntityId },
+    })
+  }
+  if (reason.requires_note && !args.note) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ReasonRequired,
+      status: 422,
+      messageAr: 'رمز السبب يتطلب ملاحظة توضيحية',
+      messageEn: 'the selected reason code requires a note',
+      details: { reason_code_id: args.reasonCodeId, payroll_run_id: args.runId },
+    })
+  }
+  return reason.id
+}
+
+/** Apply the exceptional waiver through the governed override state machine in Tx 1. */
+async function applyClassificationOverride(args: {
+  tx: Tx
+  runId: string
+  legalEntityId: string
+  accountingPeriodId: string | null
+  payCycleId: string | null
+  ruleSetId: string
+  ruleSetVersion: number
+  contractIds: string[]
+  coverage: Awaited<ReturnType<typeof readClassificationCoverage>>['coverage']
+  reasonCodeId: string
+  input: NonNullable<StartPayrollRunInput['classification_override']>
+  ctx: WriteContext
+}): Promise<string> {
+  const note = args.input.note?.trim() || null
+  const reasonText = note ?? 'تجاوز نقص تصنيف أيام الرواتب بناءً على موافقة مخولة'
+  const subjectRef = {
+    kind: 'payroll_run_classification',
+    ...(args.accountingPeriodId
+      ? { accounting_period_id: args.accountingPeriodId }
+      : { pay_cycle_id: args.payCycleId }),
+    missing: args.coverage.missing,
+    stale: args.coverage.stale,
+    halted: args.coverage.halted,
+    contract_ids: args.contractIds,
+  }
+  const overrideId = ulid()
+  await args.tx.query(
+    `INSERT INTO "override"
+       (id, legal_entity_id, subject_ref, computed_value, applied_value, money_effect,
+        reason_code_id, note, proposed_by, accounting_period_ref)
+     VALUES ($1, $2, $3::jsonb, $4::jsonb, $5::jsonb, NULL, $6, $7, $8, $9)`,
+    [
+      overrideId,
+      args.legalEntityId,
+      JSON.stringify(subjectRef),
+      JSON.stringify({ decision: 'classification_incomplete', missing: args.coverage.missing, stale: args.coverage.stale }),
+      JSON.stringify({ decision: 'classification_gaps_waived', missing: args.coverage.missing, stale: args.coverage.stale }),
+      args.reasonCodeId,
+      note,
+      args.ctx.actorId,
+      args.accountingPeriodId,
+    ],
+  )
+
+  // Both operations use inTransaction() and join Tx 1 through the shared AsyncLocalStorage;
+  // their audit events and the 0009 exception-ledger trigger roll back with the payroll run.
+  const overrideService = createOverrideService()
+  await overrideService.approve(overrideId, args.ctx.actorId, reasonText)
+  await overrideService.apply(overrideId, args.ctx.actorId)
+
+  const at = new Date()
+  const traceId = ulid(at.getTime())
+  const traceSteps = [
+    {
+      kind: 'override' as const,
+      label: 'Classification coverage gaps waived',
+      from: 'payroll_run.classification_override',
+      value: JSON.stringify({
+        missing: args.coverage.missing,
+        stale: args.coverage.stale,
+        halted: args.coverage.halted,
+      }),
+      unit: 'attendance_records',
+    },
+  ]
+  await args.tx.query(
+    `INSERT INTO resolution_trace
+       (id, computed_at, subject_ref, produced_value, steps,
+        rule_set_id, rule_set_version, legal_entity_id)
+     VALUES ($1, $2::timestamptz, $3::jsonb, $4::jsonb, $5::jsonb, $6, $7, $8)`,
+    [
+      traceId,
+      at.toISOString(),
+      JSON.stringify({ ...subjectRef, payroll_run_id: args.runId, override_id: overrideId }),
+      JSON.stringify({ classification_coverage: 'waived', missing: args.coverage.missing, stale: args.coverage.stale }),
+      JSON.stringify(traceSteps),
+      args.ruleSetId,
+      args.ruleSetVersion,
+      args.legalEntityId,
+    ],
+  )
+  await args.tx.query(
+    `UPDATE payroll_run
+        SET classification_override_id = $2,
+            classification_override_trace_id = $3
+      WHERE id = $1`,
+    [args.runId, overrideId, traceId],
+  )
+  return overrideId
+}
+
+async function writeClassificationRefusalAudit(
+  runId: string,
+  ctx: PayrollStartContext,
+  details: ClassificationIncompleteDetails,
+  error: unknown,
+): Promise<void> {
+  await createAuditWriter().write({
+    actorId: ctx.actorId,
+    actorRole: ctx.actorRole,
+    realm: ctx.realm,
+    entityType: 'payroll_run',
+    entityId: runId,
+    action: 'reject',
+    before: null,
+    after: {
+      start_refused: true,
+      code: error instanceof DomainError ? error.code : DOMAIN_ERROR_CODES.ClassificationIncomplete,
+      ...details,
+    },
+    reason: 'Payroll start refused because live attendance classification coverage is incomplete.',
+    reasonCodeId: null,
+    ip: ctx.ip ?? null,
+    station: ctx.station ?? null,
+    requestId: ctx.requestId,
+  })
+}
+
 export function createPayrollRunService() {
   return {
     async start(
       input: StartPayrollRunInput,
-      ctx: WriteContext & { legalEntityId?: string },
+      ctx: PayrollStartContext,
     ): Promise<StartPayrollRunResponse> {
       const runId = ulid()
       let inputs: PayrollInputs[] = []
+      const refusedCoverage: {
+        value: { details: ClassificationIncompleteDetails; error: unknown } | null
+      } = { value: null }
 
-      await withTransaction(async (tx) => {
-        const scope = await resolveSubjectScope(input, tx)
-        const ruleSet = await resolveRuleSnapshot(scope, tx)
-        const slot = await tx.query<{
-          sequence: number
-          id: string
-          status: string
-          input_snapshot_id: string | null
-        }>(
-          `SELECT sequence, id, status, input_snapshot_id FROM payroll_run
-            WHERE accounting_period_id IS NOT DISTINCT FROM $1
-              AND pay_cycle_id IS NOT DISTINCT FROM $2
-              AND version_kind = $3
-            ORDER BY sequence DESC LIMIT 1`,
-          [scope.accountingPeriodId, scope.payCycleId, input.version_kind],
-        )
-        const previous = slot.rows[0]
-        const sequence = (previous?.sequence ?? 0) + 1
-        const resumedFrom =
-          previous && (previous.status === 'failed' || previous.status === 'halted')
-            ? previous.id
-            : null
-
-        // Each version kind freezes the one before it (spec §2.17).
-        const preceding = PRECEDING_VERSION_KIND[input.version_kind]
-        if (preceding) {
-          await tx.query(
-            `UPDATE payroll_run SET frozen = true, status = 'frozen'
+      try {
+        await withTransaction(async (tx) => {
+          const scope = await resolveSubjectScope(input, tx)
+          const ruleSet = await resolveRuleSnapshot(scope, tx)
+          const slot = await tx.query<{
+            sequence: number
+            id: string
+            status: string
+            input_snapshot_id: string | null
+          }>(
+            `SELECT sequence, id, status, input_snapshot_id FROM payroll_run
               WHERE accounting_period_id IS NOT DISTINCT FROM $1
                 AND pay_cycle_id IS NOT DISTINCT FROM $2
-                AND version_kind = $3 AND status = 'completed'`,
-            [scope.accountingPeriodId, scope.payCycleId, preceding],
+                AND version_kind = $3
+              ORDER BY sequence DESC LIMIT 1`,
+            [scope.accountingPeriodId, scope.payCycleId, input.version_kind],
           )
-        }
+          const previous = slot.rows[0]
+          const sequence = (previous?.sequence ?? 0) + 1
+          const resumedFrom =
+            previous && (previous.status === 'failed' || previous.status === 'halted')
+              ? previous.id
+              : null
 
-        await ensureActor(tx, ctx.actorId, ctx.realm)
-        await tx.query(
-          `INSERT INTO payroll_run
-             (id, legal_entity_id, accounting_period_id, pay_cycle_id, version_kind, sequence,
-              status, rule_snapshot_id, rule_set_version, resumed_from_run_id, job_id, computed_by)
-           VALUES ($1, $2, $3, $4, $5, $6, 'queued', $7, $8, $9, $1, $10)`,
-          [
+          // Each version kind freezes the one before it (spec §2.17).
+          const preceding = PRECEDING_VERSION_KIND[input.version_kind]
+          if (preceding) {
+            await tx.query(
+              `UPDATE payroll_run SET frozen = true, status = 'frozen'
+                WHERE accounting_period_id IS NOT DISTINCT FROM $1
+                  AND pay_cycle_id IS NOT DISTINCT FROM $2
+                  AND version_kind = $3 AND status = 'completed'`,
+              [scope.accountingPeriodId, scope.payCycleId, preceding],
+            )
+          }
+
+          await ensureActor(tx, ctx.actorId, ctx.realm)
+          await tx.query(
+            `INSERT INTO payroll_run
+               (id, legal_entity_id, accounting_period_id, pay_cycle_id, version_kind, sequence,
+                status, rule_snapshot_id, rule_set_version, resumed_from_run_id, job_id, computed_by)
+             VALUES ($1, $2, $3, $4, $5, $6, 'queued', $7, $8, $9, $1, $10)`,
+            [
+              runId,
+              scope.legalEntityId,
+              scope.accountingPeriodId,
+              scope.payCycleId,
+              input.version_kind,
+              sequence,
+              ruleSet.id,
+              ruleSet.version,
+              resumedFrom,
+              ctx.actorId,
+            ],
+          )
+
+          // Reclassify and gate immediately before the input reader, inside this same Tx 1.
+          // A refusal rolls the inserted row, classifications and refresh marks back together.
+          const classified = await classifyAndReadPayrollCoverage(runId, ruleSet.id, ctx)
+          const totalGaps = classified.coverage.missing + classified.coverage.stale
+          if (totalGaps > 0) {
+            const refusalDetails: ClassificationIncompleteDetails = {
+              missing: classified.coverage.missing,
+              stale: classified.coverage.stale,
+              halted: classified.coverage.halted,
+              gaps: classified.gaps.map((gap) => ({
+                contract: gap.employment_contract_id,
+                date: gap.entry_date,
+                gap: gap.gap,
+                halt: gap.halt,
+              })),
+              total_gaps: totalGaps,
+              scope: {
+                accounting_period_id: scope.accountingPeriodId,
+                pay_cycle_id: scope.payCycleId,
+              },
+            }
+            if (!input.classification_override) {
+              const refusal = new ClassificationIncomplete(refusalDetails)
+              refusedCoverage.value = { details: refusalDetails, error: refusal }
+              throw refusal
+            }
+            if (!ctx.permissions?.includes('payroll.run.override_classification')) {
+              const refusal = new DomainError({
+                code: DOMAIN_ERROR_CODES.PermissionDenied,
+                status: 403,
+                messageAr: 'لا تملك صلاحية تجاوز نقص تصنيف أيام الرواتب',
+                messageEn: 'payroll.run.override_classification is required to waive classification gaps',
+                details: { permission: 'payroll.run.override_classification' },
+              })
+              refusedCoverage.value = { details: refusalDetails, error: refusal }
+              throw refusal
+            }
+            const note = input.classification_override.note?.trim() || null
+            let reasonCodeId: string
+            try {
+              reasonCodeId = await resolveClassificationOverrideReasonCode({
+                tx,
+                legalEntityId: scope.legalEntityId,
+                reasonCodeId: input.classification_override.reason_code_id,
+                note,
+                runId,
+              })
+            } catch (error) {
+              if (
+                error instanceof DomainError &&
+                (error.code === DOMAIN_ERROR_CODES.ReasonRequired ||
+                  error.code === DOMAIN_ERROR_CODES.ValidationFailed)
+              ) {
+                refusedCoverage.value = { details: refusalDetails, error }
+              }
+              throw error
+            }
+            await applyClassificationOverride({
+              tx,
+              runId,
+              legalEntityId: scope.legalEntityId,
+              accountingPeriodId: scope.accountingPeriodId,
+              payCycleId: scope.payCycleId,
+              ruleSetId: ruleSet.id,
+              ruleSetVersion: ruleSet.version,
+              contractIds: classified.contractIds,
+              coverage: classified.coverage,
+              reasonCodeId,
+              input: input.classification_override,
+              ctx,
+            })
+          }
+
+          inputs = await readPayrollInputs(runId, ctx)
+          const contentHash = computeInputsHash(inputs)
+
+          let snapshotId: string | null = null
+          if (resumedFrom && previous?.input_snapshot_id) {
+            const { rows } = await tx.query<{ content_hash: string }>(
+              `SELECT content_hash FROM payroll_input_snapshot WHERE id = $1`,
+              [previous.input_snapshot_id],
+            )
+            if (rows[0]?.content_hash === contentHash) snapshotId = previous.input_snapshot_id
+          }
+          if (!snapshotId) {
+            // The writer re-reads inside the same transaction; we hand it the read we already
+            // made so the hash cannot drift between the snapshot and the compute pass.
+            const written = await writePayrollInputSnapshot(runId, inputs, {
+              ...ctx,
+              legalEntityId: scope.legalEntityId,
+            })
+            snapshotId = written.snapshotId
+          }
+          await tx.query(`UPDATE payroll_run SET input_snapshot_id = $2 WHERE id = $1`, [
             runId,
-            scope.legalEntityId,
-            scope.accountingPeriodId,
-            scope.payCycleId,
-            input.version_kind,
-            sequence,
-            ruleSet.id,
-            ruleSet.version,
-            resumedFrom,
-            ctx.actorId,
-          ],
-        )
-
-        inputs = await readPayrollInputs(runId, ctx)
-        const contentHash = computeInputsHash(inputs)
-
-        let snapshotId: string | null = null
-        if (resumedFrom && previous?.input_snapshot_id) {
-          const { rows } = await tx.query<{ content_hash: string }>(
-            `SELECT content_hash FROM payroll_input_snapshot WHERE id = $1`,
-            [previous.input_snapshot_id],
-          )
-          if (rows[0]?.content_hash === contentHash) snapshotId = previous.input_snapshot_id
+            snapshotId,
+          ])
+        })
+      } catch (error) {
+        const refusal = refusedCoverage.value
+        if (refusal && refusal.error === error) {
+          await writeClassificationRefusalAudit(runId, ctx, refusal.details, error)
         }
-        if (!snapshotId) {
-          // The writer re-reads inside the same transaction; we hand it the read we already
-          // made so the hash cannot drift between the snapshot and the compute pass.
-          const written = await writePayrollInputSnapshot(runId, inputs, {
-            ...ctx,
-            legalEntityId: scope.legalEntityId,
-          })
-          snapshotId = written.snapshotId
-        }
-        await tx.query(`UPDATE payroll_run SET input_snapshot_id = $2 WHERE id = $1`, [
-          runId,
-          snapshotId,
-        ])
-      })
+        throw error
+      }
 
       try {
         await computeRun(runId, ctx, inputs)

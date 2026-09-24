@@ -11,7 +11,8 @@ import {
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import { scoped } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
-import { inTransaction } from '../../platform/db/tx.js'
+import { currentTx, inTransaction } from '../../platform/db/tx.js'
+import { readClassificationCoverage } from './coverage.js'
 
 /**
  * P4-T10 — the classification module's SERVER-SIDE reads (phase-4 spec §4).
@@ -133,6 +134,7 @@ export function buildClassificationSummaryService(): ClassificationSummaryServic
       ctx: ScopeContext,
       query: ClassificationSummaryQuery,
     ): Promise<ClassificationSummaryResponse> {
+      const database = currentTx() ?? appPool()
       // The scope filter (exactly one of department/contract/site) is ANDed on top
       // of the mandatory entity predicate `scoped()` appends. `scoped()` appends its
       // predicate at the END of the text, so the grouped/ordered projection wraps the
@@ -171,7 +173,45 @@ export function buildClassificationSummaryService(): ClassificationSummaryServic
         values: scopedDays.values,
       }
 
-      const { rows } = await appPool().query<SummaryAggregateRow>(statement.text, statement.values)
+      const { rows } = await database.query<SummaryAggregateRow>(statement.text, statement.values)
+
+      // Coverage uses the summary's whole contract scope, not only contracts that already
+      // have a classification row. The contract department is authoritative (payroll's
+      // selection, PD-436), while the SQL function clips individual attendance rows to
+      // the contract's live dates.
+      const periodStart = `${query.period}-01`
+      const [year, month] = query.period.split('-').map(Number)
+      const periodEnd = new Date(Date.UTC(year!, month!, 0)).toISOString().slice(0, 10)
+      const coverageScope = scoped(
+        {
+          text: `SELECT ec.id
+                   FROM employment_contract ec
+                  WHERE ec.effective_from <= $1::date
+                    AND (ec.effective_to IS NULL OR ec.effective_to > $2::date)
+                    AND ($3::text IS NULL OR ec.department_id = $3)
+                    AND ($4::text IS NULL OR ec.id = $4)
+                    AND ($5::text IS NULL OR ec.site_id = $5)
+                  `,
+          values: [
+            periodEnd,
+            periodStart,
+            query.department ?? null,
+            query.contract ?? null,
+            query.site ?? null,
+          ],
+        },
+        ctx,
+        { legal_entity: 'ec.legal_entity_id' },
+      )
+      const { rows: contracts } = await database.query<{ id: string }>(
+        `${coverageScope.text} ORDER BY ec.id`,
+        coverageScope.values,
+      )
+      const { coverage } = await readClassificationCoverage({
+        contractIds: contracts.map((contract) => contract.id),
+        from: periodStart,
+        to: periodEnd,
+      })
 
       const summaryRows: ClassificationSummaryRow[] = rows.map((row) => ({
         employment_contract_id: row.employment_contract_id,
@@ -201,6 +241,7 @@ export function buildClassificationSummaryService(): ClassificationSummaryServic
         rows: summaryRows,
         totals,
         total_row_count: rows.reduce((sum, row) => sum + row.row_count, 0),
+        coverage,
       }
     },
   }

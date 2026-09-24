@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { dateString, id, periodString } from '../common.js'
 import { bucketDistributionSchema, firstPassResultSchema } from './buckets.js'
+import { classificationCoverageSchema } from './coverage.js'
 import {
   classificationQueueKind,
   classificationRunScopeKind,
@@ -377,6 +378,7 @@ export const classificationSummaryResponseSchema = z.strictObject({
   rows: z.array(classificationSummaryRowSchema),
   totals: classificationSummaryBucketsSchema,
   total_row_count: z.int().nonnegative(),
+  coverage: classificationCoverageSchema,
 })
 export type ClassificationSummaryResponse = z.infer<typeof classificationSummaryResponseSchema>
 
