@@ -682,13 +682,16 @@ function mount() {
     body: { rows: [T05_TEMPLATE], total_row_count: 1 } satisfies ImportTemplateListResponse,
   }))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[T5.path]}>
         <T05ImportConsole screen={T5} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  // The batch list starts collapsed; every scenario here reads its rows.
+  fireEvent.click(screen.getByRole('button', { name: /دفعات الاستيراد/, expanded: false }))
+  return view
 }
 
 function headerOf(init: RequestInit, name: string): string | undefined {

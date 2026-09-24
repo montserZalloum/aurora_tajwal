@@ -24,6 +24,9 @@ cycle_definition(id, legal_entity_id, scope_site_id, scope_department_id NULL, c
                  transition_day_rule)      -- FR-ROS-6b: double_shift | enforced_rest | split_at_handover (default)
     transition_day_rule ∈ {double_shift, enforced_rest, split_at_handover}
     -- PLAN: the PRD's `scope_id` is split into site + optional department (BR-14 identity needs both).
+    -- PD-503 (Q-28): scope_department_id NULL = SITE-WIDE («كل أقسام الموقع»), always a stated
+    --       choice — the create/update body must carry the key; a department must be of the site;
+    --       the scope is fixed once live patterns were generated; generated patterns inherit it.
     --       `flipping` = the sequence alternates shift types cycle by cycle (A3/A4/B3/B4);
     --       `shift_sequence` holds the base cycle; the generator derives the flipped cycle.
 ```
@@ -42,6 +45,10 @@ roster_pattern(id, legal_entity_id, scope_site_id, scope_department_id NULL, cod
     -- BR-14: pattern identity = (name, site/department, month). Cross-file joins on a
     -- bare pattern name are invalid: M = 200 h at GAS but 168 h at Cementra/Maint (B1);
     -- KK = 31d/248h in May and 26d/208h in July at the SAME site (B2).
+    -- PD-503: scope_department_id NULL = SITE-WIDE. A department pattern serves that
+    -- department only; a site-wide one every department of its site (R-5, R-6, R-9,
+    -- `GET /patterns?department=`). The pattern's department is its SCOPE, never the
+    -- worker's — the worker's is the segment's/contract's `department_id`.
 
 pattern_day(roster_pattern_id, date, day_kind, seconds int NOT NULL,
             shift_type_id NULL, boundary_split bool DEFAULT false,
@@ -72,6 +79,8 @@ pattern_assignment(id, legal_entity_id, person_id, employment_contract_id, depar
     --       department_id = the assignment is per department — the same person in two
     --       departments has two contracts, two segments, two rosters, two computations.
     --       The segment's department must equal the contract's department (CHECK via trigger).
+    -- PD-503 (0311): the same trigger refuses a pattern of another site, and a department
+    --       pattern of another department; a site-wide pattern fits every department of its site.
 
 transition_day_override(id, legal_entity_id, employment_contract_id, date,
                         seconds int NOT NULL, day_kind, rule_applied,
@@ -105,6 +114,8 @@ flip_event(id, legal_entity_id, actor_id, authorised_role, decided_at, effective
 special_period_adjustment(id, legal_entity_id, scope_kind, scope_ref,
                           valid_from date, valid_to date,          -- PLAN: a dated WINDOW, not a month
                           roster_pattern_id NULL,                 -- NULL = every pattern in scope
+                          -- PD-505: scope_kind 'department' matches the WORKER's department
+                          -- (the contract's), never the pattern's scope_department_id
                           adjust_kind,            -- explicit_hours | ratio
                           adjust_value NUMERIC(10,4),  -- e.g. 0.75 (Ramadan default, NOT a rule)
                           billing_adjust_kind NULL, billing_adjust_value NULL,   -- PLAN: optional billing-face override
@@ -334,7 +345,7 @@ Envelope, idempotency, trace ids, pagination as `CONVENTIONS.md` §4. All under 
 | `GET/POST/PUT /cycles[/{id}]` | cycle definition | sequence validated against shift types; `transition_day_rule` |
 | **`POST /cycles/{id}/generate`** | `{from, to, period_kind: yearly_plan \| monthly_slice, crew_offsets?}` → patterns + **boundary-day splits** | idempotent per `(cycle, range, generator_version)`; returns the `pattern_day` summary per month (المطلوب preview per pattern) |
 | `POST /patterns/{id}/slices` | `{months[]}` → monthly slices from a yearly plan | |
-| **`GET /patterns?site=&department=&period=`** | list with `authored`, `generated_from`, `dedup_of`, per-period totals | `BR-14`: `period` is mandatory in the query |
+| **`GET /patterns?site=&department=&period=`** | list with `authored`, `generated_from`, `dedup_of`, per-period totals | `BR-14`: `period` is mandatory in the query; `department` = the department's own patterns **and** its site's site-wide ones (PD-503) |
 | `GET/POST/PUT /patterns[/{id}]` · `GET /patterns/{id}/days?from=&to=` · `PUT /patterns/{id}/days` (authored only) | | a generated pattern's days are read-only (409 `GeneratedPattern`) |
 | `GET /patterns/duplicates?site=&period=` · `POST /patterns/{id}/mark-duplicate-of/{other}` | | `FR-ROS-9` |
 | **`PUT /assignments`** | `{contract_id, department_id, pattern_id, valid_from, valid_to?, reason}` → segment(s) | **dated segment; overlap rejected** with `409 AssignmentOverlap {conflicting_segment}`; a date inside an existing segment splits it and returns both |

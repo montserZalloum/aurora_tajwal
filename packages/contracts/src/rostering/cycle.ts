@@ -4,6 +4,7 @@ import { pageQuerySchema } from '../pagination.js'
 
 export const listCyclesQuerySchema = z.strictObject({
   site: id.optional(),
+  /** The cycles this department may use: its own and its site's site-wide ones (PD-503). */
   department: id.optional(),
   ...pageQuerySchema.shape,
 })
@@ -56,7 +57,14 @@ export type CycleSegment = z.infer<typeof cycleSegmentSchema>
 export const createCycleSchema = z
   .object({
     scope_site_id: id,
-    scope_department_id: id.nullable().default(null),
+    /**
+     * Q-28. The cycle's scope is a CHOICE the caller states, never a default: a department
+     * of `scope_site_id`, or `null` for «كل أقسام الموقع» (site-wide). Every pattern and
+     * slice generated from the cycle inherits it (`generator/yearly-plan.ts`), and R-5/R-9
+     * offer a site-wide pattern to every department of its site (`patternFitsDepartment`).
+     * The key is required so a form with no scope field cannot silently mean site-wide.
+     */
+    scope_department_id: id.nullable(),
     code,
     name_ar: nameAr,
     name_en: nameEn,

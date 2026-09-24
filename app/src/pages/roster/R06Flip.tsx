@@ -123,16 +123,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const scopeKind: FlipScopeKind = scopeType === 'site' ? 'site' : scopeType === 'dept' ? 'department' : 'contract'
   const scopeRef = scopeType === 'site' ? effectiveSiteId : scopeType === 'dept' ? effectiveDeptId : effectiveContractId
 
-  // `GET /patterns` filters exactly on `(site, department, period)` (BR-14) — the month
-  // the flip is effective in is what the new pattern's identity is queried against.
+  // `GET /patterns` by `(site, department, period)` (BR-14) — the month the flip is effective
+  // in is what the new pattern's identity is queried against. PD-503: `department` answers
+  // the department's own patterns AND its site's site-wide ones. A SITE flip moves every
+  // department of the site at once, so only a site-wide pattern fits all of them; the
+  // server refuses any other (`new_pattern_id`, pattern_scope_mismatch).
   const period = effectiveDate.slice(0, 7)
   const patternsQuery = usePatterns({
     site: effectiveSiteId || undefined,
-    department: effectiveDeptId || undefined,
+    department: scopeType === 'site' ? undefined : effectiveDeptId || undefined,
     period,
     page: 1,
     limit: 500,
   })
+  const patternOptions = useMemo(
+    () => (patternsQuery.data?.rows ?? []).filter((p) => scopeType !== 'site' || p.scope_department_id === null),
+    [patternsQuery.data, scopeType],
+  )
   const patternsTruncated = (patternsQuery.data?.total_row_count ?? 0) > (patternsQuery.data?.rows.length ?? 0)
 
   const previewMutation = usePreviewFlip()
@@ -281,7 +288,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Field label="النمط الجديد" required>
                 <Select value={newPatternId} onChange={(e) => setNewPatternId(e.target.value)} className="min-h-[44px]">
                   <option value="">— اختر نمطاً —</option>
-                  {(patternsQuery.data?.rows ?? []).map((p) => (
+                  {patternOptions.map((p) => (
                     <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>
                   ))}
                 </Select>

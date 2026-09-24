@@ -15,11 +15,13 @@ import { Button } from '../../ui/Button'
 import { Field, Input, Select, Checkbox } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
 import { Modal } from '../../ui/Modal'
+import { ScreenHelp } from '../../ui/ScreenHelp'
+import { R08_HELP } from './R08SpecialMonths.help'
 import { fmtDate, MONTHS_AR } from '../../lib/format'
 import {
   ADJUST_KINDS,
   useCreateSpecialPeriod,
-  usePatterns,
+  usePatternsForMonths,
   useSpecialPeriods,
   useUpdateSpecialPeriod,
 } from '../../api/rostering'
@@ -171,23 +173,39 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
   function closeForm() { setFormOpen(false) }
 
-  const patternMonth = monthsTouchedBy(form.from, form.lastDay)[0] ?? ''
-  // Debounced: the picker's own query key would otherwise re-fire on every keystroke of
+  // Every month the window touches, not only its first: a pattern slice that starts on
+  // a later month of the window is still a pattern the window can be attached to.
+  const windowMonths = monthsTouchedBy(form.from, form.lastDay).join(',')
+  // Debounced: the picker's own query keys would otherwise re-fire on every keystroke of
   // the date fields (and again the instant a site is chosen right after) — a window's
   // range is typed a character at a time, and firing `GET /patterns` for each partial
   // date is a request for a month that was never really asked for.
-  const [pickerPeriod, setPickerPeriod] = useState('')
+  const [pickerMonths, setPickerMonths] = useState('')
   const [pickerSite, setPickerSite] = useState('')
   useEffect(() => {
     const timer = setTimeout(() => {
-      setPickerPeriod(patternMonth)
+      setPickerMonths(windowMonths)
       setPickerSite(form.siteId)
     }, 200)
     return () => clearTimeout(timer)
-  }, [patternMonth, form.siteId])
-  const patternsQuery = usePatterns({ period: pickerPeriod, site: pickerSite || undefined, page: 1, limit: 500 })
-  const formPatterns = patternsQuery.data?.rows ?? []
-  const patternsTruncated = (patternsQuery.data?.total_row_count ?? 0) > formPatterns.length
+  }, [windowMonths, form.siteId])
+  // The picker depends on the site: no site, no request. The row filter also covers the
+  // debounce gap, which would otherwise briefly show the PREVIOUS site's patterns.
+  const patternsQuery = usePatternsForMonths({
+    site: pickerSite,
+    months: pickerSite && pickerMonths ? pickerMonths.split(',') : [],
+  })
+  const formPatterns = form.siteId && windowMonths
+    ? patternsQuery.rows.filter((p) => p.scope_site_id === form.siteId)
+    : []
+  const patternsTruncated = patternsQuery.truncated
+  const patternHint = !form.siteId
+    ? 'اختر الموقع أولاً — القائمة تعرض أنماط الموقع المختار فقط'
+    : !windowMonths
+      ? 'حدّد تاريخ البداية وآخر يوم — القائمة تعرض أنماط الأشهر التي تغطيها النافذة'
+      : !patternsQuery.isLoading && formPatterns.length === 0
+        ? 'لا توجد أنماط لهذا الموقع في أشهر النافذة — فارغ = كل الأنماط ضمن النطاق'
+        : 'فارغ = كل الأنماط ضمن النطاق'
 
   function submit() {
     const payload = {
@@ -274,6 +292,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     <Page
       screen={screen}
       icon={<CalendarClock className="w-4 h-4" />}
+      help={<ScreenHelp content={R08_HELP} />}
       actions={
         <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreate}>إضافة نافذة خاصة</Button>
       }
@@ -340,13 +359,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Input type="date" numeric value={form.lastDay} onChange={(e) => setForm((f) => ({ ...f, lastDay: e.target.value }))} />
           </Field>
           <Field label="الموقع" required>
-            <Select value={form.siteId} onChange={(e) => setForm((f) => ({ ...f, siteId: e.target.value }))}>
+            <Select value={form.siteId} onChange={(e) => setForm((f) => ({ ...f, siteId: e.target.value, patternId: '' }))}>
               <option value="">— اختر —</option>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </Select>
           </Field>
-          <Field label="النمط" hint="فارغ = كل الأنماط ضمن النطاق">
-            <Select value={form.patternId} onChange={(e) => setForm((f) => ({ ...f, patternId: e.target.value }))}>
+          <Field label="النمط" hint={patternHint}>
+            <Select value={form.patternId} disabled={!form.siteId || !windowMonths} onChange={(e) => setForm((f) => ({ ...f, patternId: e.target.value }))}>
               <option value="">كل الأنماط</option>
               {formPatterns.map((p) => <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>)}
             </Select>

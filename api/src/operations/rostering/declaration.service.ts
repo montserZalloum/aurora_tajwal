@@ -1,10 +1,13 @@
-import type {
-  DeclarationImportPreview,
-  DeclarationRow,
-  ImportDeclarationInput,
-  ListDeclarationsQuery,
-  VarianceQuery,
-  VarianceRow,
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  patternFitsDepartment,
+  type DeclarationImportPreview,
+  type DeclarationRow,
+  type ImportDeclarationInput,
+  type ListDeclarationsQuery,
+  type VarianceQuery,
+  type VarianceRow,
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { createAuditWriter } from '../../kernel/audit/index.js'
@@ -135,6 +138,38 @@ class DeclarationRepository extends Repository<DeclarationDbRow> {
       return onlyRow(rows, 'client_roster_declaration', id)
     })
   }
+}
+
+/**
+ * PD-503: a declared code maps onto a pattern its department may use — one of the
+ * declaration department's own site, scoped to that department or site-wide. R-9's picker
+ * offers only those (`patternFitsDepartment`); this is the same rule for any other caller.
+ */
+async function assertPatternFitsDeclaration(patternId: string, departmentId: string): Promise<void> {
+  const { rows } = await appPool().query<{ scope_department_id: string | null; same_site: boolean }>(
+    `SELECT rp.scope_department_id, rp.scope_site_id = d.site_id AS same_site
+       FROM roster_pattern rp, department d
+      WHERE rp.id = $1 AND d.id = $2`,
+    [patternId, departmentId],
+  )
+  const pattern = rows[0]
+  if (!pattern) return // an unknown id is the foreign key's to refuse
+  if (pattern.same_site && patternFitsDepartment(pattern, departmentId)) return
+  const messageEn = `pattern ${patternId} is not a pattern of department ${departmentId} or of its whole site`
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: 'النمط المختار ليس لقسم هذا الإعلان ولا لكل أقسام موقعه',
+    messageEn: `request body failed validation: mapped_pattern_id: ${messageEn}`,
+    details: {
+      fields: [{
+        path: 'mapped_pattern_id',
+        code: 'pattern_scope_mismatch',
+        message_en: messageEn,
+        message_ar: 'النمط ليس لقسم الإعلان ولا لكل أقسام موقعه',
+      }],
+    },
+  })
 }
 
 /** One input row's shape, named once rather than re-derived at every call site below. */
@@ -363,6 +398,7 @@ export class PgDeclarationService implements DeclarationService {
   ): Promise<DeclarationRow> {
     const before = await readDeclarationDbRow(appPool(), id)
     if (!before) throw new Error(`client_roster_declaration ${id} does not exist`)
+    if (mappedPatternId !== null) await assertPatternFitsDeclaration(mappedPatternId, before.department_id)
 
     const after = await inTransaction(() => this.repo.setMapping(id, mappedPatternId, ctx, before))
     const codes = await patternCodeMap(appPool(), [after.mapped_pattern_id])

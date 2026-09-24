@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Clock, Plus, Pencil, AlertTriangle, LogOut } from 'lucide-react'
+import { Clock, Plus, Pencil, AlertTriangle, LogOut, LogIn } from 'lucide-react'
 import { boundarySplit, createShiftTypeSchema } from '@tajwal/contracts'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -10,7 +10,8 @@ import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Input, Select, Checkbox, ReadOnly } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
-import { useCreateShiftType, useRetireShiftType, useShiftTypes, useUpdateShiftType } from '../../api/rostering'
+import { HelpHint } from '../../ui/HelpHint'
+import { useCreateShiftType, useRetireShiftType, useShiftTypes, useUnretireShiftType, useUpdateShiftType } from '../../api/rostering'
 import type { ShiftTypeRow } from '../../api/rostering'
 import { useSites } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
@@ -114,6 +115,37 @@ function SplitHint({ start, end, handover }: { start: string; end: string; hando
   )
 }
 
+const HANDOVER_HELP = (
+  <>
+    <p>
+      «لحظة التسليم» هي اللحظة التي تُعتبر فيها المسؤولية قد انتقلت من الطاقم/الجدول
+      الخارج إلى الطاقم/الجدول الداخل، وذلك في «يوم الحد» فقط — أي يوم انتقال الدورة
+      من طاقم إلى آخر.
+    </p>
+    <p>
+      هي لا تحدد دوام الطاقم الداخل في أيامه العادية، فوقت دوامه اليومي المعتاد يبقى
+      كما هو محدد في نافذة الشفت.
+    </p>
+    <p className="font-bold">مثال:</p>
+    <p>
+      شفت من 07:00 صباحًا حتى 07:00 مساءً، ولحظة التسليم 07:00 مساءً ← كل الشفت في ذلك
+      اليوم يُنسب للطاقم الخارج، ولا شيء يُنسب للطاقم الداخل في ذلك اليوم بالذات.
+    </p>
+  </>
+)
+
+const BOUNDARY_RESULT_HELP = (
+  <>
+    <p><span className="font-bold">الساعات الخارجية:</span> عدد الساعات من بداية الشفت حتى لحظة التسليم، وتُنسب للطاقم الذي كان يعمل قبل التسليم.</p>
+    <p><span className="font-bold">الساعات الداخلية:</span> عدد الساعات من لحظة التسليم حتى نهاية الشفت، وتُنسب للطاقم الذي يبدأ العمل بعد التسليم.</p>
+    <p>هذا الحساب يهم فقط في «يوم الحد» — يوم انتقال الدورة بين طاقمين. في باقي أيام الدورة العادية يأخذ الطاقم كامل ساعات الشفت دون تقسيم.</p>
+    <p><span className="font-bold">تحويل كامل:</span> تظهر عندما تقع لحظة التسليم عند بداية الشفت أو نهايته تمامًا، فتذهب كل الساعات لطرف واحد بدل أن تُقسَّم بين الطرفين.</p>
+    <p className="font-bold">مثال:</p>
+    <p>شفت 07:00 – 19:00، لحظة التسليم 19:00 ← 12 ساعة خارجية + 0 ساعة داخلية (تحويل كامل).</p>
+    <p>شفت 07:00 – 19:00، لحظة التسليم 13:00 ← 6 ساعات خارجية + 6 ساعات داخلية.</p>
+  </>
+)
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [selectedId, setSelectedId] = useState<string>()
   const [siteFilter, setSiteFilter] = useState<string>('')
@@ -131,6 +163,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const createShiftType = useCreateShiftType()
   const updateShiftType = useUpdateShiftType()
   const retireShiftType = useRetireShiftType()
+  const unretireShiftType = useUnretireShiftType()
+  const [reinstateTarget, setReinstateTarget] = useState<ShiftTypeRow | null>(null)
 
   const [modal, setModal] = useState<{ open: boolean; mode: 'add' | 'edit'; id: string | null; form: FormState; error: string | null; fieldError: string | null }>({
     open: false, mode: 'add', id: null, form: emptyForm, error: null, fieldError: null,
@@ -219,6 +253,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {!s.retired_at && (
             <Button variant="ghost" icon={<LogOut className="w-3 h-3" />} onClick={() => retireShiftType.mutate(s.id)}>سحب من الخدمة</Button>
           )}
+          {s.retired_at && (
+            <Button variant="ghost" icon={<LogIn className="w-3 h-3" />} onClick={() => setReinstateTarget(s)}>إعادة للخدمة</Button>
+          )}
         </div>
       ),
     },
@@ -260,6 +297,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {retireShiftType.isError && (
             <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر سحب نوع الشفت من الخدمة" className="m-3">
               {retireShiftType.error.messageAr || retireShiftType.error.messageEn}
+            </Callout>
+          )}
+          {unretireShiftType.isError && (
+            <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّرت إعادة نوع الشفت للخدمة" className="m-3">
+              {unretireShiftType.error.messageAr || unretireShiftType.error.messageEn}
             </Callout>
           )}
           {shiftTypesQuery.isError ? (
@@ -340,7 +382,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Field label="نهاية النافذة" required>
             <Input type="time" value={modal.form.end} onChange={(e) => setForm({ end: e.target.value })} numeric />
           </Field>
-          <Field label="لحظة التسليم" hint="تقرر أي طاقم يملك اليوم العابر (BR-5) — اتركها فارغة لشفت لا يُسلَّم أبداً" error={modal.fieldError ?? undefined}>
+          <Field
+            label={<span className="inline-flex items-center gap-1">لحظة التسليم<HelpHint label="شرح لحظة التسليم" title="لحظة التسليم">{HANDOVER_HELP}</HelpHint></span>}
+            hint="تقرر أي طاقم يملك اليوم العابر (BR-5) — اتركها فارغة لشفت لا يُسلَّم أبداً"
+            error={modal.fieldError ?? undefined}
+          >
             <Input type="time" value={modal.form.handover} onChange={(e) => setForm({ handover: e.target.value })} numeric />
           </Field>
           <Field label="نطاق الموقع">
@@ -350,9 +396,43 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Select>
           </Field>
           <ReadOnly label="الساعات الاسمية (من النافذة)" value={<Num value={nominalHours} kind="hours" bold />} />
-          <ReadOnly label="ناتج يوم الحد" value={<SplitHint start={modal.form.start} end={modal.form.end} handover={modal.form.handover} />} />
+          <ReadOnly
+            label={<span className="inline-flex items-center gap-1">ناتج يوم الحد<HelpHint label="شرح ناتج يوم الحد" title="ناتج يوم الحد">{BOUNDARY_RESULT_HELP}</HelpHint></span>}
+            value={<SplitHint start={modal.form.start} end={modal.form.end} handover={modal.form.handover} />}
+          />
         </div>
         {modal.error && <div className="text-[11px] text-red-600 font-semibold">{modal.error}</div>}
+      </Modal>
+
+      <Modal
+        open={reinstateTarget !== null}
+        onClose={() => setReinstateTarget(null)}
+        title="تأكيد إعادة نوع الشفت للخدمة"
+        icon={<LogIn className="w-4 h-4" />}
+        width="max-w-md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setReinstateTarget(null)}>إلغاء</Button>
+            <Button
+              variant="primary"
+              disabled={unretireShiftType.isPending}
+              onClick={() => {
+                if (!reinstateTarget) return
+                unretireShiftType.mutate(reinstateTarget.id, { onSuccess: () => setReinstateTarget(null) })
+              }}
+            >
+              تأكيد الإعادة للخدمة
+            </Button>
+          </>
+        }
+      >
+        {reinstateTarget && (
+          <p className="text-[11px] text-slate-600 leading-relaxed">
+            سيعود نوع الشفت <span className="font-bold text-slate-800">«{reinstateTarget.name_ar}» ({reinstateTarget.code})</span> إلى
+            الخدمة ويصبح متاحاً من جديد لأنماط جديدة. لا يتغير أي شيء في الأنماط أو الإسنادات التاريخية
+            المرتبطة به.
+          </p>
+        )}
       </Modal>
     </Page>
   )

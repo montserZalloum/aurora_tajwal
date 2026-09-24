@@ -40,7 +40,11 @@ export const BOUNDARY_ROLE_LABEL_AR = {
 export const createPatternSchema = z
   .object({
     scope_site_id: id,
-    scope_department_id: id.nullable().default(null),
+    /**
+     * PD-503 (Q-28): a department of `scope_site_id`, or `null` for site-wide — stated,
+     * never defaulted, the same rule `createCycleSchema` keeps.
+     */
+    scope_department_id: id.nullable(),
     code,
     name_ar: nameAr,
     name_en: nameEn,
@@ -71,6 +75,7 @@ export type UpdatePatternInput = z.infer<typeof updatePatternSchema>
 /** BR-14 in the query string: `period` is required, and a bare code is refused. */
 export const listPatternsQuerySchema = z.strictObject({
   site: id.optional(),
+  /** The patterns this department may use: its own and its site's site-wide ones (PD-503). */
   department: id.optional(),
   period: periodString,
   person: id.optional(),
@@ -148,6 +153,19 @@ export type PatternRow = {
   retired_at: string | null
   created_by: string | null
   created_at: string
+}
+
+/**
+ * Q-28. Whether a pattern of the site on screen may serve `departmentId`: one scoped to that
+ * department, or a site-wide one (`scope_department_id` null — chosen explicitly on R-2).
+ * The caller has already narrowed to the site (BR-14: a pattern's identity includes it).
+ * One rule for R-5's segment picker and R-9's declaration mapping.
+ */
+export function patternFitsDepartment(
+  pattern: Pick<PatternRow, 'scope_department_id'>,
+  departmentId: string | null | undefined,
+): boolean {
+  return pattern.scope_department_id === null || pattern.scope_department_id === departmentId
 }
 
 /**

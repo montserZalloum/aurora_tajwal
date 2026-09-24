@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { RefreshCw, ArrowLeftRight, Wand2, Info, Plus, AlertTriangle } from 'lucide-react'
+import { RefreshCw, ArrowLeftRight, Wand2, Info, Plus, AlertTriangle, Trash2 } from 'lucide-react'
 import { createCycleSchema } from '@tajwal/contracts'
 import type { CycleSegment, TransitionDayRule } from '@tajwal/contracts'
 import { Page, Control, EmptyState } from '../../ui/Page'
@@ -8,9 +8,11 @@ import { RowCount } from '../../ui/DataTable'
 import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
-import { Button } from '../../ui/Button'
+import { Button, IconButton } from '../../ui/Button'
 import { Field, Input, Select } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
+import { SearchSelect } from '../../ui/SearchSelect'
+import { HelpHint } from '../../ui/HelpHint'
 import { cn } from '../../lib/utils'
 import { MONTHS_AR, DAYS_AR } from '../../lib/format'
 import {
@@ -22,8 +24,8 @@ import {
   useUpdateCycle,
 } from '../../api/rostering'
 import type { CycleRow, PeriodKind } from '../../api/rostering'
-import { useSites } from '../../api/org'
-import { usePatternNames } from '../../api/name-resolvers'
+import { useDepartments, useSites } from '../../api/org'
+import { useDepartmentNames, usePatternNames } from '../../api/name-resolvers'
 import type { ScreenDef } from '../../nav/screens'
 import { businessToday, shiftBusinessDate } from '../../lib/business-date'
 import { usePage } from '../../api/query-plumbing'
@@ -61,7 +63,125 @@ const mod = (n: number, m: number) => ((n % m) + m) % m
 const weekdayArOf = (isoWeekday: number) => DAYS_AR[isoWeekday % 7]
 const todayISO = () => businessToday()
 
-type SegmentDraft = { shiftId: string; days: string }
+/** UI-only explanation of `anchor_date` (PD-58) — the field itself, its API name and the
+ *  cycle's phase math are unchanged; this only tells a non-technical user what the date
+ *  MEANS. */
+const ANCHOR_DATE_HELP = (
+  <>
+    <p>
+      هذا التاريخ هو اليوم الذي يعتبره النظام «اليوم الأول» في تسلسل الدورة، ويستخدمه
+      لحساب كيف تتكرر الدورة على التواريخ القادمة.
+    </p>
+    <p>
+      هو ليس بالضرورة تاريخ بداية عقد الموظف، ولا تاريخ تكليفه بهذه الدورة — فقط النقطة
+      التي يُقاس منها تسلسل العمل والراحة.
+    </p>
+    <p className="font-bold">مثال:</p>
+    <p>
+      دورة طولها 8 أيام من قطعتين: 4 أيام شفت عمل ثم 4 أيام «راحة»، تاريخ بداية الدورة:
+      2026-10-05 ← إذن 5–8 أكتوبر عمل، 9–12 أكتوبر راحة، ثم تبدأ الدورة من جديد في 13 أكتوبر.
+    </p>
+  </>
+)
+
+/** `key` is React's handle on a segment row, so removing a middle segment does not hand
+ *  its neighbour's open picker to the row below it; it never reaches the payload. */
+type SegmentDraft = { key: string; shiftId: string; days: string }
+let segmentSeq = 0
+const newSegment = (shiftId = '', days = ''): SegmentDraft => ({ key: `seg-${++segmentSeq}`, shiftId, days })
+
+/** `''` in the picker is rest — `shift_type_id: null` on the wire. */
+const REST_OPTION = { value: '', label: 'راحة', hint: 'بدون شفت' }
+
+const segmentDays = (seg: SegmentDraft) => Number.parseInt(seg.days, 10) || 0
+const toSequence = (segments: readonly SegmentDraft[]): CycleSegment[] =>
+  segments.map((seg) => ({ shift_type_id: seg.shiftId || null, days: segmentDays(seg) }))
+
+/** Arabic counted noun for days: 1 يوم · 2 يومان · 3–10 أيام · otherwise يوماً. */
+const daysWord = (n: number) => (n === 1 ? 'يوم' : n === 2 ? 'يومان' : n >= 3 && n <= 10 ? 'أيام' : 'يوماً')
+
+/**
+ * Why a sequence cannot be saved yet, or null when it covers its cycle exactly — the same
+ * sum `createCycleSchema` and `cycle_definition_sequence_covers_cycle` refuse, stated
+ * before the round trip rather than after it.
+ */
+function coverageProblem(segments: readonly SegmentDraft[], length: number): string | null {
+  if (!Number.isInteger(length) || length < 1) return 'أدخل طول الدورة أولاً'
+  if (segments.some((seg) => segmentDays(seg) < 1)) return 'كل قطعة يجب أن تغطي يوماً واحداً على الأقل'
+  const covered = segments.reduce((sum, seg) => sum + segmentDays(seg), 0)
+  if (covered < length) {
+    const missing = length - covered
+    return `التسلسل أقصر من الدورة — ينقصه ${missing} ${daysWord(missing)}. أضف قطعة (مثلاً «راحة») أو زد عدد الأيام.`
+  }
+  if (covered > length) {
+    const extra = covered - length
+    return `التسلسل أطول من الدورة بـ ${extra} ${daysWord(extra)} — أنقص عدد الأيام أو احذف قطعة.`
+  }
+  return null
+}
+
+/**
+ * The ordered `(shift, days)` segments of one cycle — shared by the create dialog and the
+ * sequence editor, so both can build `[work 4, rest 4]` rather than a single segment.
+ */
+function SegmentsEditor({
+  segments,
+  onChange,
+  length,
+  shiftOptions,
+}: {
+  segments: SegmentDraft[]
+  onChange: (segments: SegmentDraft[]) => void
+  length: number
+  shiftOptions: { value: string; label: string; hint?: string; keywords?: string }[]
+}) {
+  const covered = segments.reduce((sum, seg) => sum + segmentDays(seg), 0)
+  const problem = coverageProblem(segments, length)
+  const lengthKnown = Number.isInteger(length) && length >= 1
+  const patch = (index: number, change: Partial<SegmentDraft>) =>
+    onChange(segments.map((seg, i) => (i === index ? { ...seg, ...change } : seg)))
+
+  return (
+    <div className="space-y-1.5">
+      {segments.map((seg, i) => (
+        <div key={seg.key} className="grid grid-cols-[1fr_100px_auto] gap-2 items-end border border-slate-200 rounded p-1.5">
+          <Field label="الشفت">
+            <SearchSelect
+              value={seg.shiftId}
+              onChange={(v) => patch(i, { shiftId: v })}
+              options={shiftOptions}
+              emptyLabel="راحة"
+              clearable={false}
+            />
+          </Field>
+          <Field label="عدد الأيام">
+            <Input type="number" min={1} max={366} numeric value={seg.days} onChange={(e) => patch(i, { days: e.target.value })} />
+          </Field>
+          <IconButton
+            type="button"
+            aria-label={`حذف القطعة ${i + 1}`}
+            title="حذف القطعة"
+            icon={<Trash2 className="w-3.5 h-3.5" />}
+            disabled={segments.length === 1}
+            onClick={() => onChange(segments.filter((_, j) => j !== i))}
+          />
+        </div>
+      ))}
+      <div className="flex items-center justify-between gap-2">
+        <Button type="button" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => onChange([...segments, newSegment()])}>
+          إضافة قطعة
+        </Button>
+        <span
+          data-testid="sequence-coverage"
+          className={cn('text-[11px] font-semibold', problem ? 'text-amber-700' : 'text-emerald-700')}
+        >
+          {lengthKnown ? `تم تغطية ${covered} من ${length} ${daysWord(length)}` : `مجموع القطع ${covered} ${daysWord(covered)}`}
+        </span>
+      </div>
+      {problem && <div role="alert" className="text-[11px] text-red-600 font-semibold">{problem}</div>}
+    </div>
+  )
+}
 type SequenceDraft = {
   boundaryDay: string
   anchorDate: string
@@ -74,20 +194,38 @@ function draftFromCycle(c: CycleRow): SequenceDraft {
     boundaryDay: c.boundary_day === null ? '' : String(c.boundary_day),
     anchorDate: c.anchor_date,
     transitionRule: c.transition_day_rule,
-    segments: c.shift_sequence.map((seg) => ({ shiftId: seg.shift_type_id ?? '', days: String(seg.days) })),
+    segments: c.shift_sequence.map((seg) => newSegment(seg.shift_type_id ?? '', String(seg.days))),
   }
 }
+
+/**
+ * Q-28. The «النطاق» picker's value for a site-wide cycle (`scope_department_id: null`). It is
+ * an option the user picks, distinct from `''` (nothing picked yet), so an untouched picker
+ * can never be sent as site-wide.
+ */
+const SITE_WIDE = 'site-wide'
+const SITE_WIDE_LABEL = 'كل أقسام الموقع'
 
 type CreateForm = {
   code: string
   nameAr: string
   siteId: string
+  /** `''` until chosen, `SITE_WIDE`, or a department id of `siteId`. */
+  scope: string
   length: string
   anchorDate: string
-  shiftId: string
-  days: string
+  segments: SegmentDraft[]
 }
-const emptyCreateForm: CreateForm = { code: '', nameAr: '', siteId: '', length: '', anchorDate: '', shiftId: '', days: '' }
+const emptyCreateForm = (): CreateForm => ({ code: '', nameAr: '', siteId: '', scope: '', length: '', anchorDate: '', segments: [newSegment()] })
+
+/** A schema refusal the coverage check did not already explain — in practice the
+ *  boundary-weekday alignment (PD-59), which only a cycle that declares one can hit. */
+function sequenceIssueMessage(paths: readonly (readonly PropertyKey[])[]): string {
+  if (paths.some((path) => path[0] === 'boundary_day' || (path[0] === 'shift_sequence' && path.length > 1))) {
+    return 'هذه الدورة مربوطة بيوم حد أسبوعي، لذا يجب أن يكون طولها وبداية كل قطعة فيها أسابيع كاملة (مضاعفات 7 أيام)'
+  }
+  return 'تعذّر التحقق من التسلسل — راجع الشفت وعدد الأيام في كل قطعة'
+}
 
 type GenerateForm = { from: string; to: string; periodKind: PeriodKind; code: string }
 const emptyGenerateForm: GenerateForm = { from: '', to: '', periodKind: 'monthly_slice', code: '' }
@@ -104,11 +242,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const sites = sitesQuery.data?.rows ?? []
   const siteNameOf = (id: string) => sites.find((s) => s.id === id)?.name_ar ?? '—'
 
+  // Q-28: every cycle states its scope — one department, or the whole site on purpose.
+  const scopedDepartmentIds = useMemo(
+    () => Array.from(new Set(cycles.flatMap((c) => (c.scope_department_id ? [c.scope_department_id] : [])))),
+    [cycles],
+  )
+  const departmentNames = useDepartmentNames(scopedDepartmentIds)
+  const scopeLabelOf = (c: CycleRow) =>
+    c.scope_department_id === null ? SITE_WIDE_LABEL : departmentNames.byId.get(c.scope_department_id) ?? '—'
+
   // The sequence editor is a bounded option source, not the paged cycle list.
   const shiftTypesQuery = useShiftTypes({ page: 1, limit: 500 })
   const shiftTypes = shiftTypesQuery.data?.rows ?? []
   const shiftTypesTruncated = (shiftTypesQuery.data?.total_row_count ?? 0) > shiftTypes.length
   const shiftById = useMemo(() => new Map(shiftTypes.map((s) => [s.id, s])), [shiftTypes])
+  const shiftOptions = useMemo(
+    () => [REST_OPTION, ...shiftTypes.map((s) => ({ value: s.id, label: s.name_ar, hint: s.code, keywords: s.code }))],
+    [shiftTypes],
+  )
   const shiftLabel = (id: string | null) => (id ? shiftById.get(id)?.name_ar ?? '—' : 'راحة')
   const flippingOf = (c: CycleRow) =>
     new Set(c.shift_sequence.filter((seg) => seg.shift_type_id !== null).map((seg) => seg.shift_type_id)).size > 1
@@ -124,13 +275,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (selected) { setDraft(draftFromCycle(selected)); setSequenceError(null) }
   }, [selected?.id])
 
-  function setSegment(index: number, patch: Partial<SegmentDraft>) {
-    setDraft((d) => (d ? { ...d, segments: d.segments.map((seg, i) => (i === index ? { ...seg, ...patch } : seg)) } : d))
+  function setSegments(segments: SegmentDraft[]) {
+    setDraft((d) => (d ? { ...d, segments } : d))
     setSequenceError(null)
   }
 
+  const draftCoverageProblem = selected && draft ? coverageProblem(draft.segments, selected.cycle_length_days) : null
+
   function saveSequence() {
-    if (!selected || !draft) return
+    if (!selected || !draft || draftCoverageProblem) return
     const payload = {
       scope_site_id: selected.scope_site_id,
       scope_department_id: selected.scope_department_id,
@@ -139,14 +292,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       cycle_length_days: selected.cycle_length_days,
       boundary_day: draft.boundaryDay === '' ? null : Number.parseInt(draft.boundaryDay, 10),
       anchor_date: draft.anchorDate,
-      shift_sequence: draft.segments.map(
-        (seg): CycleSegment => ({ shift_type_id: seg.shiftId || null, days: Number.parseInt(seg.days, 10) || 0 }),
-      ),
+      shift_sequence: toSequence(draft.segments),
       transition_day_rule: draft.transitionRule,
     }
     const parsed = createCycleSchema.safeParse(payload)
     if (!parsed.success) {
-      setSequenceError('التسلسل لا يغطي طول الدورة بالكامل — راجع عدد أيام كل قطعة')
+      setSequenceError(sequenceIssueMessage(parsed.error.issues.map((issue) => issue.path)))
       return
     }
     setSequenceError(null)
@@ -177,25 +328,35 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [createOpen, setCreateOpen] = useState(false)
   const [createForm, setCreateForm] = useState<CreateForm>(emptyCreateForm)
   const [createError, setCreateError] = useState<string | null>(null)
+  const createLength = Number.parseInt(createForm.length, 10)
+  const createCoverageProblem = coverageProblem(createForm.segments, createLength)
+  const createDepartmentsQuery = useDepartments(createForm.siteId || undefined)
+  const createDepartments = createForm.siteId ? createDepartmentsQuery.data?.rows ?? [] : []
 
   function openCreate() {
     createCycle.reset()
-    setCreateForm(emptyCreateForm)
+    setCreateForm(emptyCreateForm())
     setCreateError(null)
     setCreateOpen(true)
   }
 
   function submitCreate() {
+    if (createCoverageProblem) return
+    if (createForm.siteId && !createForm.scope) {
+      setCreateError(`اختر النطاق — قسماً محدداً أو «${SITE_WIDE_LABEL}»`)
+      return
+    }
     const payload = {
       scope_site_id: createForm.siteId,
+      scope_department_id: createForm.scope === SITE_WIDE ? null : createForm.scope,
       code: createForm.code.trim(),
       name_ar: createForm.nameAr.trim(),
-      cycle_length_days: Number.parseInt(createForm.length, 10),
+      cycle_length_days: createLength,
       anchor_date: createForm.anchorDate,
-      shift_sequence: [{ shift_type_id: createForm.shiftId || null, days: Number.parseInt(createForm.days, 10) }],
+      shift_sequence: toSequence(createForm.segments),
     }
     const parsed = createCycleSchema.safeParse(payload)
-    if (!parsed.success) { setCreateError('راجع الحقول — الرمز والاسم والموقع وطول الدورة وتاريخ المرساة إلزامية'); return }
+    if (!parsed.success) { setCreateError('راجع الحقول — الرمز والاسم والموقع والنطاق وطول الدورة وتاريخ بداية الدورة إلزامية'); return }
     setCreateError(null)
     createCycle.mutate(parsed.data, { onSuccess: (row) => { setSelectedId(row.id); setCreateOpen(false) } })
   }
@@ -278,6 +439,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </div>
                     <div className="flex items-center gap-2 flex-wrap text-[10px]">
                       <Badge tone="blue">{siteNameOf(c.scope_site_id)}</Badge>
+                      <Badge tone={c.scope_department_id === null ? 'amber' : 'slate'}>{scopeLabelOf(c)}</Badge>
                       <span className="text-slate-500">الطول <Num value={c.cycle_length_days} kind="int" bold className="mx-0.5" /> يوم</span>
                       {flippingOf(c) ? <Badge tone="amber" dot>متبادلة</Badge> : <Badge tone="slate">ثابتة</Badge>}
                     </div>
@@ -304,7 +466,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               icon={<ArrowLeftRight className="w-3.5 h-3.5" />}
               refId="FR-ROS-3a"
               actions={
-                <Button variant="primary" onClick={saveSequence} disabled={updateCycle.isPending}>حفظ</Button>
+                <Button variant="primary" onClick={saveSequence} disabled={updateCycle.isPending || draftCoverageProblem !== null}>حفظ</Button>
               }
             >
               <div className="space-y-2">
@@ -313,6 +475,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {updateCycle.error.messageAr || updateCycle.error.messageEn}
                   </Callout>
                 )}
+                <div data-testid="cycle-scope" className="text-[11px]">
+                  <span className="text-slate-400">النطاق: </span>
+                  <span className="font-bold text-slate-700">{siteNameOf(selected.scope_site_id)} — {scopeLabelOf(selected)}</span>
+                  <span className="text-slate-400 mr-1">
+                    {selected.scope_department_id === null
+                      ? '(تظهر أنماطها لكل أقسام الموقع)'
+                      : '(تظهر أنماطها لهذا القسم فقط)'}
+                  </span>
+                </div>
                 <div className="grid grid-cols-3 gap-2 text-[11px]">
                   <div><span className="text-slate-400">المرساة: </span><Code className="font-bold">{draft.anchorDate}</Code></div>
                   <div>
@@ -327,21 +498,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </Select>
                   </Field>
                 </div>
-                <div className="space-y-1.5">
-                {draft.segments.map((seg, i) => (
-                    <div key={i} className="grid grid-cols-[1fr_100px] gap-2 items-end border border-slate-200 rounded p-1.5">
-                      <Field label="الشفت">
-                        <Select value={seg.shiftId} onChange={(e) => setSegment(i, { shiftId: e.target.value })}>
-                          <option value="">راحة</option>
-                          {shiftTypes.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
-                        </Select>
-                      </Field>
-                      <Field label="عدد الأيام">
-                        <Input numeric value={seg.days} onChange={(e) => setSegment(i, { days: e.target.value })} />
-                      </Field>
-                    </div>
-                  ))}
-                </div>
+                <SegmentsEditor
+                  segments={draft.segments}
+                  onChange={setSegments}
+                  length={selected.cycle_length_days}
+                  shiftOptions={shiftOptions}
+                />
                 {shiftTypesTruncated && <div className="text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</div>}
                 {sequenceError && <div className="text-[11px] text-red-600 font-semibold">{sequenceError}</div>}
               </div>
@@ -402,7 +564,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={createOpen} onClose={() => setCreateOpen(false)}
         title="دورة جديدة" icon={<Plus className="w-4 h-4" />} refId="FR-ROS-3a"
-        footer={<><Button variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button><Button variant="primary" onClick={submitCreate} disabled={createCycle.isPending}>حفظ</Button></>}
+        footer={<><Button variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button><Button variant="primary" onClick={submitCreate} disabled={createCycle.isPending || createCoverageProblem !== null}>حفظ</Button></>}
       >
         {createCycle.isError && (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إنشاء الدورة">
@@ -417,27 +579,45 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Input value={createForm.nameAr} onChange={(e) => setCreateForm((f) => ({ ...f, nameAr: e.target.value }))} />
           </Field>
           <Field label="الموقع" required>
-            <Select value={createForm.siteId} onChange={(e) => setCreateForm((f) => ({ ...f, siteId: e.target.value }))}>
+            <Select value={createForm.siteId} onChange={(e) => { setCreateError(null); setCreateForm((f) => ({ ...f, siteId: e.target.value, scope: '' })) }}>
               <option value="">— اختر —</option>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </Select>
           </Field>
-          <Field label="طول الدورة" required hint="بالأيام">
-            <Input numeric value={createForm.length} onChange={(e) => setCreateForm((f) => ({ ...f, length: e.target.value }))} />
-          </Field>
-          <Field label="تاريخ المرجع (المرساة)" required hint="PD-58 — الطور الذي تُقاس منه الدورة">
-            <Input type="date" numeric value={createForm.anchorDate} onChange={(e) => setCreateForm((f) => ({ ...f, anchorDate: e.target.value }))} />
-          </Field>
-          <div />
-          <Field label="الشفت" hint="القطعة الأولى من التسلسل — راحة إن تُركت فارغة">
-            <Select value={createForm.shiftId} onChange={(e) => setCreateForm((f) => ({ ...f, shiftId: e.target.value }))}>
-              <option value="">راحة</option>
-              {shiftTypes.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+          <Field label="النطاق" required hint="قسم محدد، أو كل الأقسام">
+            <Select
+              value={createForm.scope}
+              disabled={!createForm.siteId}
+              onChange={(e) => { setCreateError(null); setCreateForm((f) => ({ ...f, scope: e.target.value })) }}
+            >
+              <option value="">— اختر —</option>
+              <option value={SITE_WIDE}>{SITE_WIDE_LABEL}</option>
+              {createDepartments.map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
             </Select>
           </Field>
-          <Field label="عدد الأيام" required>
-            <Input numeric value={createForm.days} onChange={(e) => setCreateForm((f) => ({ ...f, days: e.target.value }))} />
+          <Field label="طول الدورة" required hint="بالأيام">
+            <Input type="number" min={1} max={366} numeric value={createForm.length} onChange={(e) => setCreateForm((f) => ({ ...f, length: e.target.value }))} />
           </Field>
+          <Field
+            label={<span className="inline-flex items-center gap-1">تاريخ بداية الدورة<HelpHint label="شرح تاريخ بداية الدورة" title="تاريخ بداية الدورة">{ANCHOR_DATE_HELP}</HelpHint></span>}
+            required
+            hint="PD-58 — الطور الذي تُقاس منه الدورة"
+          >
+            <Input type="date" numeric value={createForm.anchorDate} onChange={(e) => setCreateForm((f) => ({ ...f, anchorDate: e.target.value }))} />
+          </Field>
+        </div>
+        <div className="mt-3 space-y-1.5">
+          <div className="lbl">تسلسل الدورة <span className="text-red-500">*</span></div>
+          <p className="text-[10px] text-slate-500">
+            قطع متتالية تُقرأ بالترتيب، لكل قطعة شفت (أو «راحة») وعدد أيام متتالية. يجب أن يساوي مجموع الأيام طول
+            الدورة — مثلاً دورة 8 أيام: 4 أيام شفت عمل + 4 أيام راحة.
+          </p>
+          <SegmentsEditor
+            segments={createForm.segments}
+            onChange={(segments) => setCreateForm((f) => ({ ...f, segments }))}
+            length={createLength}
+            shiftOptions={shiftOptions}
+          />
         </div>
         {createError && <div className="text-[11px] text-red-600 font-semibold">{createError}</div>}
       </Modal>
@@ -466,7 +646,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div key={pattern.roster_pattern_id + pattern.code} className="border border-slate-200 rounded p-2 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] font-bold text-slate-800">
-                    {patternNames.byId.get(pattern.roster_pattern_id) ?? 'نمط مولّد'} <Code>{pattern.code}</Code>
+                    {patternNames.byId.get(pattern.roster_pattern_id) ?? 'نمط مولّد'}
                   </span>
                   <span className="text-[10px] text-slate-500">
                     أيام العمل <Num value={pattern.work_days} kind="int" bold /> · أيام الراحة <Num value={pattern.rest_days} kind="int" bold /> · أيام الحد المقسومة <Num value={pattern.boundary_split_days} kind="int" bold />

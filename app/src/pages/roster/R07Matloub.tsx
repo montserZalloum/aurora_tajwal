@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Sigma, ShieldAlert, ListTree, Info, CalendarRange, AlertTriangle } from 'lucide-react'
-import { Page, Control, EmptyState } from '../../ui/Page'
+import { Page, Control } from '../../ui/Page'
+import { MonthPicker } from '../../ui/MonthPicker'
+import { currentPeriod, periodParts } from '../../lib/business-date'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
@@ -49,12 +51,6 @@ function projectionTotal(totals: Record<string, unknown> | undefined, key: strin
   const value = totals?.[key]
   return typeof value === 'number' ? value : 0
 }
-
-/** The one operating year this phase's corpus and rollout both live in. A year picker is
- *  left to a later pass — no gate item asks for one, and every date this screen resolves
- *  comes back from the server regardless of which one this default reaches for. */
-const YEAR = 2026
-const pad2 = (n: number) => String(n).padStart(2, '0')
 
 // ── one line of the per-day breakdown, built entirely from the server's own fields ──
 
@@ -112,17 +108,25 @@ type PersonRow = {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [month, setMonth] = useState<number | ''>('')
+  // Opens on the business clock's month; the picker reaches any year from there.
+  const [period, setPeriod] = useState(currentPeriod)
   const [face, setFace] = useState<'payroll' | 'billing'>('payroll')
   const [selectedContractId, setSelectedContractId] = useState<string>()
+  const { year, month } = periodParts(period)
+  const detailRef = useRef<HTMLDivElement>(null)
 
-  const period = month === '' ? '' : `${YEAR}-${pad2(month)}`
+  // A row click is the way into «تفصيل الأيام», and the card sits under the whole
+  // population — hundreds of contracts on a real month — so bring it into view on the
+  // click rather than leave the only visible effect a highlighted row.
+  useEffect(() => {
+    if (selectedContractId !== undefined) detailRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+  }, [selectedContractId])
 
   const requiredQuery = useRequiredHours({ period, face })
   const rosterQuery = useRosterHours({ period })
   // One month's transition-day trace is bounded (≤31 days); it stays unpaged while the
   // projection totals above remain server-owned.
-  const transitionQuery = useTransitionDays(period ? { period, page: 1, limit: 500 } : undefined)
+  const transitionQuery = useTransitionDays({ period, page: 1, limit: 500 })
   const personsQuery = usePersons({})
 
   const nameById = useMemo(() => {
@@ -236,14 +240,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الشهر">
-            <select
-              className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 cursor-pointer"
-              value={month}
-              onChange={(e) => setMonth(e.target.value === '' ? '' : Number(e.target.value))}
-            >
-              <option value="">اختر شهراً…</option>
-              {MONTHS_AR.map((m, i) => <option key={m} value={i + 1}>{m} {YEAR}</option>)}
-            </select>
+            <MonthPicker value={period} onChange={(p) => { setSelectedContractId(undefined); setPeriod(p) }} />
           </Control>
           <Control label="الوجه">
             <Segmented
@@ -279,61 +276,61 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </div>
 
       <Card className="shrink-0"
-        title={`المطلوب و roster_hours — ${month === '' ? '—' : `${MONTHS_AR[month - 1]} ${YEAR}`}`}
+        title={`المطلوب و roster_hours — ${MONTHS_AR[month - 1]} ${year}`}
         icon={<Sigma className="w-4 h-4" />}
         refId="PRD-INV-22"
         dense
         footer={<span className="text-[10px] text-slate-500">محسوب عن <span className="num font-bold text-slate-700">{totalRowCount}</span> موظف</span>}
       >
-        {month === '' ? (
-          <EmptyState title="اختر شهراً" hint="يعرض هذا الجدول المطلوب و roster_hours للفترة المختارة، محسوبَين من الخادم." />
-        ) : (
-          <DataTable
-            cols={cols}
-            rows={population}
-            rowKey={(p) => p.contractId}
-            onRowClick={(p) => setSelectedContractId(p.contractId)}
-            selectedKey={selected?.contractId}
-            totals={projectionTotals}
-            totalRowCount={totalRowCount}
-            footer
-            countLabel="موظف"
-            empty={requiredQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد بيانات'}
-          />
-        )}
+        <DataTable
+          cols={cols}
+          rows={population}
+          rowKey={(p) => p.contractId}
+          // Bounded so the day breakdown below stays one short scroll away, not past every row.
+          className="max-h-[50vh]"
+          onRowClick={(p) => setSelectedContractId(p.contractId)}
+          selectedKey={selected?.contractId}
+          totals={projectionTotals}
+          totalRowCount={totalRowCount}
+          footer
+          countLabel="موظف"
+          empty={requiredQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد بيانات لهذا الشهر'}
+        />
       </Card>
 
       {selected && (
-        <Card
-          title={`تفصيل الأيام — ${selected.name}`}
-          icon={<ListTree className="w-4 h-4" />}
-          refId="§2.4"
-          actions={<span className="text-[10px] text-slate-400">اضغط صفاً آخر أعلاه للتبديل</span>}
-          footer={<span className="text-[10px] text-slate-500">محسوب عن <span className="num font-bold text-slate-700">{dayRows.length}</span> يوم</span>}
-        >
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
-            <ReadOnly label="المطلوب (الشهر) — PH-exclusive" value={<WhyThisNumber value={selected.requiredSeconds / 3600} kind="hours" steps={traceSteps} />} />
-            <ReadOnly
-              label="roster_hours (الشهر) — PH-inclusive"
-              value={selected.rosterSeconds === undefined ? <span className="text-slate-400">—</span> : <Num value={selected.rosterSeconds / 3600} kind="hours" />}
-            />
-            <ReadOnly
-              label="الفرق — عطل رسمية"
-              value={selected.rosterSeconds === undefined
-                ? <span className="text-slate-400">—</span>
-                : <Num value={(selected.rosterSeconds - selected.requiredSeconds) / 3600} kind="hours" tone={selectedPhDays > 0 ? 'total' : 'muted'} suffix={selectedPhDays > 0 ? ` (${selectedPhDays} يوم)` : ''} />}
-            />
-          </div>
-          {selectedPhDays === 0 && selected.rosterSeconds !== undefined && (
-            <Callout tone="slate" icon={<Info className="w-3.5 h-3.5" />} title="لا فرق بين الرقمين هذا الشهر — وهذا نتيجة، لا خطأ" right={<RefTag>PRD-INV-22</RefTag>} className="mb-3">
-              المطلوب و roster_hours لا يفترقان إلا حين تقع عطلة رسمية على <b>يوم عمل</b> في النمط. لم تقع أي عطلة على يوم عمل لهذا الموظف هذا الشهر، فتساوى الرقمان.
-            </Callout>
-          )}
+        <div ref={detailRef} className="scroll-mt-3" data-testid="r07-day-detail">
+          <Card
+            title={`تفصيل الأيام — ${selected.name}`}
+            icon={<ListTree className="w-4 h-4" />}
+            refId="§2.4"
+            actions={<span className="text-[10px] text-slate-400">اضغط صفاً آخر أعلاه للتبديل</span>}
+            footer={<span className="text-[10px] text-slate-500">محسوب عن <span className="num font-bold text-slate-700">{dayRows.length}</span> يوم</span>}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
+              <ReadOnly label="المطلوب (الشهر) — PH-exclusive" value={<WhyThisNumber value={selected.requiredSeconds / 3600} kind="hours" steps={traceSteps} align="right" />} />
+              <ReadOnly
+                label="roster_hours (الشهر) — PH-inclusive"
+                value={selected.rosterSeconds === undefined ? <span className="text-slate-400">—</span> : <Num value={selected.rosterSeconds / 3600} kind="hours" />}
+              />
+              <ReadOnly
+                label="الفرق — عطل رسمية"
+                value={selected.rosterSeconds === undefined
+                  ? <span className="text-slate-400">—</span>
+                  : <Num value={(selected.rosterSeconds - selected.requiredSeconds) / 3600} kind="hours" tone={selectedPhDays > 0 ? 'total' : 'muted'} suffix={selectedPhDays > 0 ? ` (${selectedPhDays} يوم)` : ''} />}
+              />
+            </div>
+            {selectedPhDays === 0 && selected.rosterSeconds !== undefined && (
+              <Callout tone="slate" icon={<Info className="w-3.5 h-3.5" />} title="لا فرق بين الرقمين هذا الشهر — وهذا نتيجة، لا خطأ" right={<RefTag>PRD-INV-22</RefTag>} className="mb-3">
+                المطلوب و roster_hours لا يفترقان إلا حين تقع عطلة رسمية على <b>يوم عمل</b> في النمط. لم تقع أي عطلة على يوم عمل لهذا الموظف هذا الشهر، فتساوى الرقمان.
+              </Callout>
+            )}
 
-          {dayRows.length === 0
-            ? <div className="p-4 text-center text-slate-400 text-xs">لا توجد أيام موظَّفة ضمن هذا الشهر لهذا الموظف</div>
-            : <DataTable cols={dayCols} rows={dayRows} rowKey={(d) => d.date} dense />}
-        </Card>
+            {dayRows.length === 0
+              ? <div className="p-4 text-center text-slate-400 text-xs">لا توجد أيام موظَّفة ضمن هذا الشهر لهذا الموظف</div>
+              : <DataTable cols={dayCols} rows={dayRows} rowKey={(d) => d.date} dense />}
+          </Card>
+        </div>
       )}
     </Page>
   )

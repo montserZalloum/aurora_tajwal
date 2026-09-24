@@ -134,6 +134,7 @@ export function SearchSelect({
         <input
           ref={inputRef}
           role="combobox"
+          data-value={value}
           aria-label={ariaLabel}
           aria-expanded={open}
           aria-controls={listId}
@@ -190,6 +191,7 @@ export function SearchSelect({
             <li
               key={option.value}
               id={`${listId}-${index}`}
+              data-value={option.value}
               role="option"
               aria-selected={option.value === value}
               data-active={index === activeIndex || undefined}

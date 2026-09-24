@@ -45,7 +45,23 @@ export const importDeclarationSchema = z.object({
       }),
     )
     .min(1)
-    .max(2000),
+    .max(2000)
+    // One row per code, because the table allows one (`client_roster_declaration_one_per_code`):
+    // a batch naming a code twice would preview both as `added` and then fail on the unique
+    // constraint at confirm — refused here, with the second occurrence's path, instead.
+    .superRefine((rows, ctx) => {
+      const seen = new Set<string>()
+      rows.forEach((row, index) => {
+        if (seen.has(row.declared_shift_code)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [index, 'declared_shift_code'],
+            message: `declared_shift_code "${row.declared_shift_code}" appears more than once in this batch`,
+          })
+        }
+        seen.add(row.declared_shift_code)
+      })
+    }),
   import_batch_ref: z.string().min(1).max(64).nullable().default(null),
 })
 export type ImportDeclarationInput = z.infer<typeof importDeclarationSchema>
@@ -95,6 +111,10 @@ export type DeclarationRow = {
 }
 
 export const varianceQuerySchema = z.strictObject({
+  /** Narrows BOTH sides to the departments of this client's sites (department → site → client). */
+  client: id.optional(),
+  /** Narrows BOTH sides to this site's departments. */
+  site: id.optional(),
   contract: id.optional(),
   department: id.optional(),
   period: periodString,
@@ -110,6 +130,9 @@ export type VarianceQuery = z.infer<typeof varianceQuerySchema>
 export type VarianceRow = {
   department_id: string
   department_name_ar: string
+  /** The department's own site — two sites may each hold a department of the same name. */
+  site_id: string
+  site_name_ar: string
   period: string
   declared_heads: number
   employed_heads: number

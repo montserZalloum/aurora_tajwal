@@ -42,7 +42,7 @@ Built on the seed at `8010a27` unless marked "in-file fixture only" (a test-time
 | 2 | Site/month scoping (B1 M 200/168/208; B2 KK 248/208; `period` mandatory; identity index; bare code refused) | S-021, S-022, S-023 |
 | 3 | Employee assignment (open-ended, split, adjacent, overlap+nothing-moved, dept mismatch, close≠delete, two departments, before/after contract, wrong-scope pattern) | S-040, S-041, S-042, S-045, S-047, S-048 |
 | 4 | Effective dates/cut-over (forward-only, Amman midnight edge, cut-over shown pre-confirm, 6+1→12+2 mid-month, own-start-date, scope, month boundary, boundary-Sunday transition) | S-060, S-063, S-069, S-073, S-074, S-079, S-044 |
-| 5 | D/N/OFF and MHD mappings (unmapped-before-write, `confirm=true`, `12*2`→422 on the validated path, re-import shape, MHD naming, `data_entry` import-not-map) | S-120, S-121, S-122, S-034 |
+| 5 | D/N/OFF and MHD mappings (unmapped-before-write, `confirm=true`, `12*2`→422 on the validated path, re-import shape, MHD naming, `data_entry` neither imports nor maps) | S-120, S-121, S-122, S-034 |
 | 6 | Template vs generated (per-month summary pre-close, `unchanged`, version bump, yearly→slices, `date_range`, crew offsets) | S-012, S-014, S-015 |
 | 7 | Edits after generation (409 on generated days, refresh on authored edit, cycle/shift-type edit after patterns exist, retiring a referenced shift type, holiday archive restores) | S-024, S-006, S-011, S-111 |
 | 8 | Overlapping assignments (EXCLUDE + API, open blocks every later start, tenancy variant) | S-041 |
@@ -1431,7 +1431,7 @@ Built on the seed at `8010a27` unless marked "in-file fixture only" (a test-time
 - **Variants**: `UNIQUE(commercial_contract_id, department_id, period, declared_shift_code)` keys on the CODE column — two writes of `'12*2'` under the validated shape would not even collide with the seed's SQL-inserted row (different column semantics)
 - **Cross-module**: none
 
-### M3-S-122 · Mapping a declared code to an internal pattern is a JUDGEMENT — `set_mapping` is denied to `data_entry`, who alone is granted `import`
+### M3-S-122 · Mapping a declared code to an internal pattern is a JUDGEMENT — `set_mapping` is denied to `data_entry` (who, since 2026-09-23, holds no declaration permission)
 - **Rules**: M3-R-I3
 - **Preconditions**: `FX-ACC` `qa.entry`; an imported, unmapped declaration row
 - **Fixture**: `PUT /client-roster-declarations/{id}/mapping {mapped_pattern_id:<a pattern>}` as `qa.entry`
@@ -1579,16 +1579,16 @@ Built on the seed at `8010a27` unless marked "in-file fixture only" (a test-time
 - **Variants**: a session holding ONLY `flip.preview` sees the FULL flip UI including the confirm button (`R06Flip.tsx` renders unconditionally, per the registry's OWN documented convention that a read/preview-gated screen may still render write controls — server is the true boundary); cross-ref S-138
 - **Cross-module**: none
 
-### M3-S-135 · Two "the doer ≠ the judge" splits: `holiday.write` (hr) vs `holiday.set_recognition` (not hr); `declaration.import` (`data_entry`) vs `declaration.set_mapping` (not `data_entry`)
+### M3-S-135 · "The doer ≠ the judge": `holiday.write` (hr) vs `holiday.set_recognition` (not hr); and `data_entry` holds neither `declaration.import` nor `declaration.set_mapping` (changed 2026-09-23, M3-R-J8)
 - **Rules**: M3-R-J7, M3-R-J8
 - **Preconditions**: `FX-ACC` (`qa.hr`, `qa.entry`)
 - **Fixture**: as S-116 and S-122, walked together
 - **Actions**: `qa.hr` against `holiday.write`/`holiday.set_recognition`; `qa.entry` against `declaration.import`/`declaration.set_mapping`
 - **Expected UI**: A-8/R-9's write controls split accordingly
 - **Expected calculation**: n/a
-- **Expected API**: `qa.hr` → `201` create holiday, `403` set recognition; `qa.entry` → `201` import, `403` set mapping
+- **Expected API**: `qa.hr` → `201` create holiday, `403` set recognition; `qa.entry` → `403` import (naming `rostering.declaration.import`, on the preview and on `?confirm=true`), `403` set mapping
 - **Expected DB**: `matrix.ts:L1286-1323`
-- **Oracle**: none — spec-derived; "the annual calendar is an HR act… binding on every site at once — exactly why `site_manager` does not have it" (holiday.write); "whether a CLIENT recognises a holiday is a commercial-contract option, not an HR one" (set_recognition); "loading the client's own D/N/OFF file is data capture… the clerk who loads it is not the person who accepts it" (import); "mapping is the judgement the whole variance report rests on. Not the clerk's" (set_mapping)
+- **Oracle**: none — spec-derived; "the annual calendar is an HR act… binding on every site at once — exactly why `site_manager` does not have it" (holiday.write); "whether a CLIENT recognises a holiday is a commercial-contract option, not an HR one" (set_recognition); import: withdrawn from `data_entry` on 2026-09-23 — PD-36 scopes the role to identity data and one code covers preview AND confirm (matrix row comment; migration 0208); "mapping is the judgement the whole variance report rests on. Not the clerk's" (set_mapping)
 - **Variants**: none beyond S-116/S-122's own
 - **Cross-module**: none
 

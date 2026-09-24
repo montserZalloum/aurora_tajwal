@@ -107,6 +107,24 @@ class ShiftTypeRepository extends Repository<ShiftTypeRow> {
       return onlyRow(rows, 'shift_type', id)
     })
   }
+
+  /**
+   * The way back from `retire`, under the SAME permission — the authority that may
+   * retire a shift type may reinstate it (`job-title.controller.ts`'s `unarchive` rule).
+   * Clears `retired_at`; nothing else was touched on the way out, so nothing else changes
+   * on the way back. Audited as `activate`, the action every other archive-family reversal
+   * in this codebase already uses, so the trail names a reinstatement as a reinstatement.
+   */
+  async unretire(id: string, ctx: WriteContext, before: ShiftTypeRow): Promise<ShiftTypeRow> {
+    return this.writeAudited({ ...ctx, action: 'activate', before }, async (tx) => {
+      const { rows } = await tx.query<ShiftTypeRow>(
+        `UPDATE shift_type SET retired_at = NULL WHERE id = $1
+         RETURNING ${SHIFT_TYPE_COLUMNS}, ${USAGE_COUNT_SUBQUERY}`,
+        [id],
+      )
+      return onlyRow(rows, 'shift_type', id)
+    })
+  }
 }
 
 /** Unscoped — the same convention `kernel/org`'s services use for a row a caller already named. */
@@ -135,9 +153,14 @@ export class PgShiftTypeService implements ShiftTypeService {
       conditions.push('retired_at IS NULL')
     }
     const base = {
+      // Always a real `WHERE`, even with no filter: `scoped()` decides its own connector
+      // by scanning `query.text` for the word "WHERE", and `USAGE_COUNT_SUBQUERY` embeds
+      // one inside the SELECT list — an empty `conditions` here left no top-level WHERE
+      // but that scan still matched, so `scoped()` appended `AND` onto a WHERE-less query
+      // (`include_retired=true` with no `site`, "syntax error at or near \"AND\"").
       text: `SELECT ${SHIFT_TYPE_COLUMNS}, ${USAGE_COUNT_SUBQUERY}
                FROM shift_type
-               ${conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''}`,
+               WHERE ${conditions.length > 0 ? conditions.join(' AND ') : 'TRUE'}`,
       values,
     }
     const scopedQuery = scopedByLegalEntity(base, ctx)
@@ -172,5 +195,10 @@ export class PgShiftTypeService implements ShiftTypeService {
   async retire(id: string, ctx: WriteContext): Promise<ShiftTypeRow> {
     const before = await readShiftTypeRow(id)
     return inTransaction(() => this.repo.retire(id, ctx, before))
+  }
+
+  async unretire(id: string, ctx: WriteContext): Promise<ShiftTypeRow> {
+    const before = await readShiftTypeRow(id)
+    return inTransaction(() => this.repo.unretire(id, ctx, before))
   }
 }

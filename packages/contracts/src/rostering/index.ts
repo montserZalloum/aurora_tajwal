@@ -49,6 +49,7 @@ export {
   listPatternDuplicatesQuerySchema,
   listPatternsQuerySchema,
   markDuplicateSchema,
+  patternFitsDepartment,
   putPatternDaysSchema,
   sliceSchema,
   updatePatternSchema,

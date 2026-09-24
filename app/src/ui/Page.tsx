@@ -8,11 +8,14 @@ import type { ScreenDef } from '../nav/screens'
  * light workspace (DS-07). The page itself never scrolls — DS-01.
  */
 export function Page({
-  screen, title, subtitle, icon, actions, toolbar, children, className, contentClass, scroll = true, flush,
+  screen, title, subtitle, icon, actions, help, toolbar, children, className, contentClass, scroll = true, flush,
 }: {
   /** Pass the registry entry so the id badge / device class stay in sync. */
   screen?: ScreenDef
   title?: React.ReactNode
+  /** A `<ScreenHelp>` trigger, shown beside the title — kept apart from `actions`
+   *  so it never competes with the screen's primary buttons. */
+  help?: React.ReactNode
   subtitle?: React.ReactNode
   icon?: React.ReactNode
   actions?: React.ReactNode
@@ -39,6 +42,7 @@ export function Page({
               {screen && <span className="num text-[10px] bg-blue-100 text-blue-700 font-bold px-1.5 py-0.5 rounded">{screen.id}</span>}
               {screen?.device === 'touch' && <Badge tone="purple">شاشة لمس — ميدانية</Badge>}
               {screen?.device === 'dual' && <Badge tone="cyan">مزدوجة — سطح مكتب/لمس</Badge>}
+              {help}
             </div>
             {sub && <p className="text-[11px] text-slate-500 truncate">{sub}</p>}
           </div>

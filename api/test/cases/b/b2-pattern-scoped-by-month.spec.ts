@@ -622,9 +622,10 @@ describe('B2 · GET /api/patterns answers one period at a time', () => {
 
   it('lists the sibling M beside KK in May and nothing at all in July', async () => {
     // RED until P2-T05. The May workbook holds both rows; the July one holds no `M` for this
-    // department. The period filter has to be a filter on the PATTERN's period, not a
-    // window over days — an implementation that listed every pattern whose range merely
-    // touched the month would answer the same in both.
+    // department. The period filter is on the PATTERN's own period_start…period_end: a
+    // pattern is listed in every month that range overlaps (a slice from 23 Sep to 23 Oct
+    // answers both — `operations/pattern-list-month-overlap.spec.ts`), and May's M, which
+    // ends on 31 May, answers July with nothing.
     const may = await patternsAt(agent, world, MAY)
     const july = await patternsAt(agent, world, JULY)
 

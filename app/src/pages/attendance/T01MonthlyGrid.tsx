@@ -64,9 +64,10 @@ import {
 import { PasteConfirmModal } from './T01/PasteConfirmModal'
 import { WhyThisNumber } from '../../ui/Trace'
 import { ApiError } from '../../api/client'
-import { SEED_PERIOD } from '@tajwal/seed-data'
+import { MonthPicker } from '../../ui/MonthPicker'
+import { currentPeriod } from '../../lib/business-date'
 import { cn } from '../../lib/utils'
-import { dayOfWeekAr, MONTHS_AR } from '../../lib/format'
+import { dayOfWeekAr } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'
 import { useSiteDepartmentScope } from './site-department-scope'
 
@@ -115,14 +116,6 @@ type Metrics = {
 const DESKTOP_METRICS: Metrics = { DAY_W: 44, TOTALS_COL_W: 52, NAME_W: 236, cellH: 'h-9', cellText: 'text-[11px]', ROW_H: 36, GROUP_H: 32 }
 const TOUCH_METRICS: Metrics = { DAY_W: 56, TOTALS_COL_W: 66, NAME_W: 210, cellH: 'h-11', cellText: 'text-sm', ROW_H: 44, GROUP_H: 40 }
 const TOUCH_BREAKPOINT = 900
-
-/**
- * Every month of the year, not the three the mockup shipped (P4-FIX-16). The gate walks the
- * seeded May 2026 Cementra witnesses (phase-4 `gate.md` §3 items 2, 3 and 5) and the picker
- * offered June–August only — a control that hid the data the running-app check exists to
- * show. The server accepts any `YYYY-MM`; the picker now lets the reader ask for one.
- */
-const MONTH_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const
 
 const DENSITY_OPTIONS = [
   { value: 'auto' as const, label: 'تلقائي' },
@@ -385,10 +378,10 @@ type EditorState = {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const year = SEED_PERIOD.year
   const [siteId, setSiteId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
-  const [month, setMonth] = useState<number>(SEED_PERIOD.month)
+  // Opens on the business clock's month (Asia/Amman); the picker reaches any year from there.
+  const [period, setPeriod] = useState(currentPeriod)
   const [exceptionsOnly, setExceptionsOnly] = useState(false)
   const [showLegend, setShowLegend] = useState(true)
   const [density, setDensity] = useState<'auto' | 'desktop' | 'touch'>('auto')
@@ -432,7 +425,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
   /** The reason pickers have no empty-but-happy state: a failed or empty catalogue is said out loud. */
 
-  const period = `${year}-${String(month).padStart(2, '0')}`
   // grid.ts:79-83 — ONE DEPARTMENT AT A TIME: «كل الأقسام» (departmentId '') has
   // no server behind it, and useGrid is disabled until an id is chosen.
   const gridQuery = useGrid({ department: departmentId || undefined, period, exceptionsOnly })
@@ -824,9 +816,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </ControlSelect>
           </Control>
           <Control label="الشهر">
-            <ControlSelect value={month} onChange={(e) => setMonth(Number(e.target.value))}>
-              {MONTH_OPTIONS.map((mo) => <option key={mo} value={mo}>{MONTHS_AR[mo - 1]} {year}</option>)}
-            </ControlSelect>
+            <MonthPicker value={period} onChange={setPeriod} />
           </Control>
           <Checkbox
             checked={exceptionsOnly}

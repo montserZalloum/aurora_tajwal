@@ -108,8 +108,8 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * carrying the code, the duty string the client wrote and the heads it stands for;
  * «تأكيد الاستيراد» is the control that sends `?confirm=true` and exists only after a
  * preview; «الفترة» is the period control that puts `period=` on every read. The import
- * control keeps the prototype's own word — every query below matches «استيراد», which the
- * approved «إعادة استيراد» button already satisfies. The mapping editor keeps the
+ * control is «إدخال إعلان العميل» (Q-30) — the prototype's «إعادة استيراد» only re-posted the
+ * stored rows against themselves and was removed. The mapping editor keeps the
  * `<select>` per row the approved layout has, including its «— غير مربوط —» option.
  *
  * Four more sentences the preview has to be able to say, named here for the same reason —
@@ -535,6 +535,8 @@ let calls: Recorded[] = []
 /** Mutable per test: confirm and mapping write into it, so a refetch sees the table as the
  *  server now holds it rather than as the test set it up. */
 let stored: DeclarationRow[] = []
+/** The patterns `GET /patterns` holds — a test may add site-wide or other-department ones. */
+let patternRows: PatternRow[] = []
 
 /** Later registrations win, so a test can override a default without unstubbing. */
 function serve(method: string, path: RegExp, reply: Route['reply']) {
@@ -542,9 +544,14 @@ function serve(method: string, path: RegExp, reply: Route['reply']) {
 }
 
 beforeEach(() => {
+  // The screen opens on the business clock's month (MonthPicker); pin it to 2026, the fixtures' year so
+  // the fixtures stay reachable whatever year the suite runs in. Only `Date` is faked.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-15T09:00:00Z'))
   routes = []
   calls = []
   stored = SEEDED_DECLARATIONS.map((row) => ({ ...row }))
+  patternRows = [...PATTERN_ROWS]
 
   vi.stubGlobal(
     'fetch',
@@ -593,6 +600,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -701,7 +709,14 @@ function serveSeededState() {
         },
       }
     }
-    return { body: listOf(PATTERN_ROWS) }
+    // `PatternService.list`'s own filters: `site` and `department` match EXACTLY — a
+    // department filter never returns a site-wide pattern (Q-28), which is why R-9 asks by site.
+    const site = req.query.get('site')
+    const dept = req.query.get('department')
+    return {
+      body: listOf(patternRows.filter((row) =>
+        (!site || row.scope_site_id === site) && (!dept || row.scope_department_id === dept))),
+    }
   })
 
   /**
@@ -717,7 +732,22 @@ function serveSeededState() {
   serve('GET', /^\/api\/clients$/, { body: listOf([CLIENT]) })
   serve('GET', /^\/api\/clients\/[^/]+\/commercial-contracts$/, { body: listOf([COMMERCIAL_CONTRACT]) })
   serve('GET', /^\/api\/commercial-contracts\/[^/]+$/, { body: COMMERCIAL_CONTRACT })
+
+  // A session that may import, so «إدخال إعلان العميل» — R-9's only way into the import — is
+  // on screen; the permission case below overrides it with a reader's session.
+  serve('GET', ME_ROUTE, { body: meWith(CAN_IMPORT) })
 }
+
+const ME_ROUTE = /^\/api\/auth\/me$/
+const meWith = (permissions: string[]) => ({
+  user: { id: '01JUSER0000000000000CLERK', login: 'clerk', display_name: 'مدخل بيانات' },
+  realm: 'staff',
+  roles: ['site_manager'],
+  permissions,
+  scopes: [],
+  field_visibility: {},
+})
+const CAN_IMPORT = ['rostering.declaration.read', 'rostering.declaration.import', 'rostering.declaration.set_mapping']
 
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
@@ -840,51 +870,29 @@ function actionButton(name: RegExp, why: string): HTMLElement {
 }
 
 /**
- * Start an import.
+ * Start an import, through R-9's only entry to one: «إدخال إعلان العميل».
  *
  * spec §4 annotates this endpoint «(multipart)», but nothing in `api/src` parses one: the
- * landed `DeclarationController.import` is `@Body(zodBody(importDeclarationSchema))` and
- * there is no `FileInterceptor` in the repository, while `app/src/api/client.ts` has only a
- * JSON path. The contract's own comment settles it — the rows are «parsed from the uploaded
- * file by the API; posted directly by tests and by R-9's editor» — so what this helper does
- * is drive whichever affordance the wiring builds (a file input, or the approved «إعادة
- * استيراد» button) and let the assertions be about the JSON that goes up and the preview
- * that comes back.
+ * landed `DeclarationController.import` is `@Body(zodBody(importDeclarationSchema))`, and the
+ * contract's own comment settles it — the rows are «posted directly by tests and by R-9's
+ * editor». The editor opens on the rows stored for the scope, so pressing «معاينة» at once
+ * previews them; the stub answers Maint's preview whatever is posted, and the assertions are
+ * about the round trip and the rendering of the answer.
  */
-function startImport() {
-  const input = document.querySelector<HTMLInputElement>('input[type="file"]')
-  if (input) {
-    // The file carries the rows it claims to, because in the landed API the BROWSER is what
-    // parses it: `rows` is `.min(1)`, so a wiring that reads this file and posts what it
-    // found would be refused by its own schema before the request left, and the case would
-    // fail on a header line rather than on anything R-9 does.
-    const file = new File(
-      [
-        ['declared_shift_code,duty_string,declared_headcount', 'D,12*2,24', `N,6*1,${IMPORT_N_HEADS}`, `OFF,,${IMPORT_OFF_HEADS}`, ''].join(
-          '\n',
-        ),
-      ],
-      'maint-mp-2026-05.csv',
-      { type: 'text/csv' },
-    )
-    Object.defineProperty(input, 'files', { value: [file], configurable: true })
-    fireEvent.change(input)
-  }
-  // «تأكيد الاستيراد» contains «استيراد», so the confirm has to be filtered out of this
-  // query by name — clicking it here would write the file this helper is only previewing,
-  // and every case in the preview-law block would be asserting about the wrong request.
-  const [button] = screen
-    .queryAllByRole('button', { name: /استيراد/ })
-    .filter((candidate) => !/تأكيد/.test(candidate.textContent ?? ''))
-  if (button) fireEvent.click(button)
-  if (!input && !button) {
-    throw new Error('R-9 offers no import control — §5 gives it «import → mapping editor → confirm»')
-  }
+async function startImport() {
+  const button = await waitFor(() => {
+    const found = screen.queryByRole('button', { name: /إدخال إعلان العميل/ }) as HTMLButtonElement | null
+    if (!found) throw new Error('R-9 offers no import control — §5 gives it «import → mapping editor → confirm»')
+    if (found.disabled) throw new Error('«إدخال إعلان العميل» is still waiting for the scope')
+    return found
+  })
+  fireEvent.click(button)
+  fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^معاينة$/ })))
 }
 
 /** Import, and wait for the preview call to have gone out. */
 async function preview() {
-  startImport()
+  await startImport()
   await waitFor(() =>
     expect(
       callsTo('POST', IMPORT).length,
@@ -1363,7 +1371,9 @@ describe('mapping a code is a policy, never an inference', () => {
     // pattern whose hours belong to another site.
     const [patternsRead] = callsTo('GET', PATTERNS)
     expect(patternsRead?.query.get('period'), 'GET /patterns went out without a period (BR-14)').toBe(PERIOD)
-    expect(patternsRead?.query.get('department'), 'GET /patterns went out without the department').toBe(DEPT_ID)
+    // Asked by SITE (Q-28): the server's `department` filter is exact and would hide the
+    // site-wide patterns; the department narrowing happens on `patternFitsDepartment`.
+    expect(patternsRead?.query.get('site'), 'GET /patterns went out without the site').toBe(SITE_ID)
 
     const select = mappingSelect(/6\*1/)
     const labels = Array.from(select.options).map((option) => option.textContent ?? '')
@@ -1578,5 +1588,286 @@ describe('the gap between the client’s plan and the roster is the point', () =
       screen.queryAllByText(/الرقم الوظيفي/),
       'the screen lists individual workers under a declaration that names none',
     ).toHaveLength(0)
+  })
+})
+
+// ── the scope pickers cascade ───────────────────────────────────────────────
+
+describe('the scope pickers cascade: client → contract and site → department', () => {
+  const GAS_CLIENT_ID = '01JCLIENT0000000000GAS001'
+  const GAS_SITE_ID = '01JSITE00000000000GAS0001'
+  const GAS_DEPT_ID = '01JDEPT00000000000GAS0001'
+  const GAS_CONTRACT_ID = '01JCONTRACT0000000GAS0001'
+  const GAS_CLIENT: ClientRow = { ...CLIENT, id: GAS_CLIENT_ID, code: 'GAS', name_ar: 'شركة الغاز' }
+  const GAS_SITE: SiteRow = { ...SITE, id: GAS_SITE_ID, client_id: GAS_CLIENT_ID, code: 'GAS', name_ar: 'موقع الغاز' }
+  const GAS_DEPARTMENT: DepartmentRow = { ...DEPARTMENT, id: GAS_DEPT_ID, site_id: GAS_SITE_ID, code: 'GASOPS', name_ar: 'قسم التشغيل' }
+  const GAS_CONTRACT: CommercialContractRow = { ...COMMERCIAL_CONTRACT, id: GAS_CONTRACT_ID, client_id: GAS_CLIENT_ID, code: 'GAS-OPS' }
+  const GAS_DECLARATION = declaration({
+    id: '01JDECL0000000000GAS05G01',
+    commercial_contract_id: GAS_CONTRACT_ID,
+    department_id: GAS_DEPT_ID,
+    declared_shift_code: 'G',
+    duty_string: '4*4',
+    declared_headcount: 5,
+  })
+
+  /** Two clients, each with its own contract, site and department — served the way the API
+   *  filters them: `/sites?client=`, `/sites/{id}/departments`, `/clients/{id}/commercial-contracts`. */
+  function serveTwoClients() {
+    serveSeededState()
+    stored.push({ ...GAS_DECLARATION })
+    const sites = [SITE, GAS_SITE]
+    serve('GET', /^\/api\/clients$/, { body: listOf([CLIENT, GAS_CLIENT]) })
+    serve('GET', /^\/api\/sites$/, (req) => {
+      const client = req.query.get('client')
+      return { body: listOf(sites.filter((s) => !client || s.client_id === client)) }
+    })
+    serve('GET', /^\/api\/sites\/([^/]+)\/departments$/, (_req, match) => ({
+      body: listOf([DEPARTMENT, GAS_DEPARTMENT].filter((d) => d.site_id === match[1])),
+    }))
+    serve('GET', /^\/api\/clients\/([^/]+)\/commercial-contracts$/, (_req, match) => ({
+      body: listOf([COMMERCIAL_CONTRACT, GAS_CONTRACT].filter((c) => c.client_id === match[1])),
+    }))
+  }
+
+  /** The toolbar `<select>` whose `Control` chip is labelled exactly `label`. */
+  function toolbarSelect(label: string): HTMLSelectElement {
+    const found = Array.from(document.querySelectorAll<HTMLSelectElement>('select')).find(
+      (el) => el.parentElement?.querySelector('span')?.textContent === label,
+    )
+    if (!found) throw new Error(`R-9 has no «${label}» picker`)
+    return found
+  }
+  const optionLabels = (select: HTMLSelectElement) => Array.from(select.options).map((o) => o.textContent)
+
+  it('lists only the chosen client’s contracts and sites, and only the chosen site’s departments', async () => {
+    serveTwoClients()
+    mount()
+    await waitFor(() => expect(screen.getAllByText(/12\*2/).length).toBeGreaterThan(0))
+
+    expect(optionLabels(toolbarSelect('الموقع'))).toEqual([SITE.name_ar])
+    expect(optionLabels(toolbarSelect('العقد'))).toEqual([COMMERCIAL_CONTRACT.code])
+    expect(optionLabels(toolbarSelect('القسم'))).toEqual([DEPARTMENT.name_ar])
+    expect(screen.queryAllByText('4*4'), 'another client’s declaration is on screen').toHaveLength(0)
+  })
+
+  it('choosing another client resets the site, contract and department below it and re-reads', async () => {
+    serveTwoClients()
+    mount()
+    await waitFor(() => expect(screen.getAllByText(/12\*2/).length).toBeGreaterThan(0))
+
+    fireEvent.change(toolbarSelect('العميل'), { target: { value: GAS_CLIENT_ID } })
+
+    await waitFor(() => expect(optionLabels(toolbarSelect('الموقع'))).toEqual([GAS_SITE.name_ar]))
+    await waitFor(() => expect(optionLabels(toolbarSelect('القسم'))).toEqual([GAS_DEPARTMENT.name_ar]))
+    expect(optionLabels(toolbarSelect('العقد'))).toEqual([GAS_CONTRACT.code])
+
+    await waitFor(() => expect(screen.getAllByText('4*4').length).toBeGreaterThan(0))
+    expect(screen.queryAllByText(/12\*2/), 'the first client’s declaration survived the switch').toHaveLength(0)
+    const gasRead = callsTo('GET', DECLARATIONS).at(-1)
+    expect(gasRead?.query.get('contract')).toBe(GAS_CONTRACT_ID)
+    expect(gasRead?.query.get('department')).toBe(GAS_DEPT_ID)
+  })
+
+  it('offers a department’s own patterns and the site-wide ones — to every department of the site (Q-28)', async () => {
+    const OPS_DEPT_ID = '01JDEPT000000000CEMOPS001'
+    const OPS_DEPARTMENT: DepartmentRow = { ...DEPARTMENT, id: OPS_DEPT_ID, code: 'OPS', name_ar: 'قسم التشغيل' }
+    serveSeededState()
+    stored.push(declaration({
+      id: '01JDECL00000000000OPS05O1',
+      department_id: OPS_DEPT_ID,
+      declared_shift_code: 'O',
+      duty_string: '4*4',
+      declared_headcount: 3,
+    }))
+    patternRows = [
+      ...PATTERN_ROWS,
+      pattern({ id: '01JPATTERN0000000SITEWIDE', code: 'SITEWIDE', name_ar: 'نمط الموقع كله', scope_department_id: null }),
+      pattern({ id: '01JPATTERN00000000OPSONLY', code: 'OPSONLY', name_ar: 'نمط التشغيل', scope_department_id: OPS_DEPT_ID }),
+      pattern({ id: '01JPATTERN000000OTHERSITE', code: 'OTHERSITE', name_ar: 'نمط موقع آخر', scope_site_id: '01JSITE00000000000GAS0001', scope_department_id: null }),
+    ]
+    serve('GET', /^\/api\/sites\/[^/]+\/departments$/, { body: listOf([DEPARTMENT, OPS_DEPARTMENT]) })
+    mount()
+
+    const offered = (code: RegExp) => Array.from(mappingSelect(code).options).map((o) => o.textContent ?? '').join(' ')
+
+    // Maintenance: its own patterns and the site-wide one — never operations', never another site's.
+    await waitFor(() => expect(offered(/6\*1/)).toMatch(/SITEWIDE/))
+    expect(offered(/6\*1/)).toMatch(/MHD1/)
+    expect(offered(/6\*1/), 'another department’s pattern is offered').not.toMatch(/OPSONLY/)
+    expect(offered(/6\*1/), 'another site’s site-wide pattern is offered').not.toMatch(/OTHERSITE/)
+
+    // Operations: the SAME site-wide pattern, plus operations' own — and none of maintenance's.
+    fireEvent.change(toolbarSelect('القسم'), { target: { value: OPS_DEPT_ID } })
+    await waitFor(() => expect(offered(/4\*4/)).toMatch(/OPSONLY/))
+    expect(offered(/4\*4/), 'the site-wide pattern is missing from the second department').toMatch(/SITEWIDE/)
+    expect(offered(/4\*4/), 'maintenance’s pattern is offered to operations').not.toMatch(/MHD1/)
+    expect(offered(/4\*4/)).not.toMatch(/OTHERSITE/)
+  })
+})
+
+// ── entering the client's declaration (Q-30) ────────────────────────────────
+
+/**
+ * «إدخال إعلان العميل»: the client's monthly declaration typed or pasted in on R-9, for the
+ * (contract, department, period) the toolbar names — previewed, then confirmed with EXACTLY
+ * the previewed body. Before this, R-9 could only re-post rows somebody had loaded already.
+ *
+ * The preview stub answers Maint's fixed preview whatever is posted; these cases are about
+ * the body that goes up and the two it is sent as, not about the server's diff.
+ */
+const enterButton = () => screen.queryByRole('button', { name: /إدخال إعلان العميل/ })
+const cell = (label: string, n: number) => screen.getByLabelText(`${label} — الصف ${n}`) as HTMLInputElement
+const previewButton = () => screen.getByRole('button', { name: /^معاينة$/ })
+
+async function openEditor() {
+  await waitFor(() => expect(enterButton()).not.toBeNull())
+  await waitFor(() => expect((enterButton() as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(enterButton()!)
+  await waitFor(() => screen.getByText('رمز العميل غير سلسلة الدوام'))
+}
+
+describe('entering the client’s declaration on R-9 (Q-30)', () => {
+  it('is offered only with rostering.declaration.import', async () => {
+    serveSeededState()
+    serve('GET', ME_ROUTE, { body: meWith(['rostering.declaration.read', 'rostering.declaration.set_mapping']) })
+    mount()
+    await waitFor(() => expect(screen.getAllByText(/12\*2/).length).toBeGreaterThan(0))
+    await waitFor(() => expect(callsTo('GET', ME_ROUTE).length).toBeGreaterThan(0))
+    expect(enterButton(), 'a reader without the import permission was offered the editor').toBeNull()
+  })
+
+  it('offers one way in — no «إعادة استيراد» that re-posts the stored rows against themselves', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => expect(enterButton()).not.toBeNull())
+    expect(screen.queryByRole('button', { name: /إعادة استيراد/ })).toBeNull()
+  })
+
+  it('starts from the stored rows of the scope on screen and explains code vs duty string', async () => {
+    serveSeededState()
+    mount()
+    await openEditor()
+
+    expect(cell('رمز العميل', 1).value).toBe('D')
+    expect(cell('سلسلة الدوام', 1).value).toBe('12*2')
+    expect(cell('عدد الموظفين المعلن', 1).value).toBe('24')
+    expect(cell('رمز العميل', 2).value).toBe('N')
+    expect(screen.getByLabelText('نطاق الإعلان').textContent).toContain(PERIOD)
+    expect(pageText()).toContain('الاستيراد يضيف ويعدّل فقط — لا يحذف')
+    expect(pageText(), 'the old headcount wording is still on screen').not.toMatch(/الرؤوس/)
+  })
+
+  it('refuses «12*2» as a client code before anything is sent, and offers to move it', async () => {
+    serveSeededState()
+    mount()
+    await openEditor()
+
+    fireEvent.click(screen.getByRole('button', { name: /إضافة صف/ }))
+    fireEvent.change(cell('رمز العميل', 3), { target: { value: '12*2' } })
+    fireEvent.change(cell('عدد الموظفين المعلن', 3), { target: { value: '5' } })
+    fireEvent.click(previewButton())
+
+    await waitFor(() => screen.getByText(/هذه سلسلة دوام وليست رمز عميل/))
+    expect(callsTo('POST', IMPORT), 'an invalid batch reached the API').toHaveLength(0)
+
+    fireEvent.click(screen.getByRole('button', { name: /نقل إلى سلسلة الدوام/ }))
+    expect(cell('رمز العميل', 3).value).toBe('')
+    expect(cell('سلسلة الدوام', 3).value).toBe('12*2')
+  })
+
+  it('refuses a code entered twice before anything is sent', async () => {
+    serveSeededState()
+    mount()
+    await openEditor()
+
+    fireEvent.change(cell('رمز العميل', 2), { target: { value: 'D' } })
+    fireEvent.click(previewButton())
+
+    await waitFor(() => screen.getByText(/الرمز مكرر في هذه الدفعة/))
+    expect(callsTo('POST', IMPORT)).toHaveLength(0)
+  })
+
+  it('pastes from Excel, previews the scope on screen, and confirms EXACTLY the previewed body', async () => {
+    serveSeededState()
+    mount()
+    await openEditor()
+
+    fireEvent.change(screen.getByLabelText('لصق من Excel'), {
+      target: { value: `رمز العميل\tسلسلة الدوام\tعدد الموظفين\nN\t6*1\t${IMPORT_N_HEADS}\nOFF\t\t${IMPORT_OFF_HEADS}` },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /إضافة الصفوف الملصوقة/ }))
+    expect(cell('عدد الموظفين المعلن', 2).value, 'a pasted code the table holds takes the pasted values').toBe(String(IMPORT_N_HEADS))
+    expect(cell('رمز العميل', 3).value).toBe('OFF')
+    fireEvent.change(screen.getByLabelText('مرجع الدفعة'), { target: { value: BATCH_REF } })
+
+    fireEvent.click(previewButton())
+    await waitFor(() => previewCard())
+    expect(screen.queryByText('رمز العميل غير سلسلة الدوام'), 'the editor stayed open over the preview').toBeNull()
+
+    const [previewed] = callsTo('POST', IMPORT)
+    expect(previewed?.query.get('confirm')).toBeNull()
+    expect(previewed?.body).toMatchObject({
+      commercial_contract_id: CONTRACT_ID,
+      department_id: DEPT_ID,
+      period: PERIOD,
+      import_batch_ref: BATCH_REF,
+      rows: [
+        { declared_shift_code: 'D', duty_string: '12*2', declared_headcount: 24 },
+        { declared_shift_code: 'N', duty_string: '6*1', declared_headcount: IMPORT_N_HEADS },
+        { declared_shift_code: 'OFF', duty_string: null, declared_headcount: IMPORT_OFF_HEADS },
+      ],
+    })
+    for (const r of (previewed?.body?.['rows'] ?? []) as Record<string, unknown>[]) {
+      expect(r, 'the import carried a mapping — mapping is the mapping table’s, never the import’s').not.toHaveProperty('mapped_pattern_id')
+    }
+
+    fireEvent.click(actionButton(/تأكيد/, 'the entered declaration is written only by the confirm'))
+    const [confirmed] = await waitFor(() => {
+      const posts = confirmCalls()
+      if (posts.length === 0) throw new Error('no confirm was sent')
+      return posts
+    })
+    // OFF exists in no stored row, so a confirm rebuilt from the table could not carry it.
+    expect(confirmed?.body, 'the confirm did not post the body the operator previewed').toEqual(previewed?.body)
+    expect(callsTo('PUT', MAPPING), 'entering a declaration mapped a code').toHaveLength(0)
+  })
+
+  it('says by name which stored codes an entered batch leaves untouched', async () => {
+    serveSeededState()
+    mount()
+    await openEditor()
+
+    fireEvent.click(screen.getByRole('button', { name: 'حذف الصف 2' }))
+    expect(within(screen.getByTestId('kept-codes')).getByText('N')).toBeTruthy()
+
+    fireEvent.click(previewButton())
+    await waitFor(() => previewCard())
+    const kept = within(previewCard()).getByTestId('preview-kept-codes')
+    expect(kept.textContent).toMatch(/تبقى كما هي/)
+    expect(within(kept).getByText('N')).toBeTruthy()
+    expect((callsTo('POST', IMPORT)[0]?.body?.['rows'] as unknown[]).length, 'the removed row was sent').toBe(1)
+  })
+
+  it('enters a first declaration into a period that has none', async () => {
+    serveSeededState()
+    const EMPTY_PERIOD = '2026-06'
+    mount()
+    await waitFor(() => expect(screen.getAllByText(/12\*2/).length).toBeGreaterThan(0))
+    setPeriod(EMPTY_PERIOD)
+    await waitFor(() => expect(callsTo('GET', DECLARATIONS).some((c) => c.query.get('period') === EMPTY_PERIOD)).toBe(true))
+    await waitFor(() => expect(screen.queryAllByText(/12\*2/)).toHaveLength(0))
+
+    await openEditor()
+    expect(cell('رمز العميل', 1).value, 'an empty period starts from one empty line').toBe('')
+    fireEvent.change(cell('رمز العميل', 1), { target: { value: 'D' } })
+    fireEvent.change(cell('عدد الموظفين المعلن', 1), { target: { value: '9' } })
+    fireEvent.click(previewButton())
+
+    await waitFor(() => expect(callsTo('POST', IMPORT).length).toBe(1))
+    expect(callsTo('POST', IMPORT)[0]?.body).toMatchObject({
+      period: EMPTY_PERIOD,
+      rows: [{ declared_shift_code: 'D', duty_string: null, declared_headcount: 9 }],
+    })
   })
 })

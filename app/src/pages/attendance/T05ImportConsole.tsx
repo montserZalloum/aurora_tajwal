@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  Import, UploadCloud, RotateCcw, Download, CheckCircle2, AlertTriangle, PackageSearch, Wrench, Copy, FileSpreadsheet,
+  Import, UploadCloud, RotateCcw, Download, CheckCircle2, AlertTriangle, PackageSearch, Wrench, Copy, ChevronDown, FileSpreadsheet,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -144,6 +144,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const canReadTemplates = me.data?.permissions.includes('attendance.import_template.read') === true
 
   const [selectedId, setSelectedId] = useState<string | null>(() => search.get('batch'))
+  // The batch list starts collapsed so the cleaning report gets the room.
+  const [batchesOpen, setBatchesOpen] = useState(false)
   const [tab, setTab] = useState('quarantine')
   const { message: toast, flash: showToast } = useFlash(2800)
 
@@ -433,29 +435,35 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </div>
 
       <Card
-        className="shrink-0" title="دفعات الاستيراد" icon={<Import className="w-3.5 h-3.5" />} refId="FR-ATT-2 / FR-ATT-3" dense
-        footer={importsQuery.data && (
+        className="shrink-0" icon={<Import className="w-3.5 h-3.5" />} refId="FR-ATT-2 / FR-ATT-3" dense
+        title={
+          <button type="button" aria-expanded={batchesOpen} onClick={() => setBatchesOpen((o) => !o)} className="flex items-center gap-1 hover:text-blue-700">
+            دفعات الاستيراد
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${batchesOpen ? 'rotate-180' : ''}`} />
+          </button>
+        }
+        footer={batchesOpen && importsQuery.data && (
           <div className="flex items-center justify-between gap-3">
             <RowCount n={importsQuery.data.total_row_count} label="دفعة" />
             <Pager page={page} limit={limit} totalRowCount={importsQuery.data.total_row_count} onPage={setPage} />
           </div>
         )}
       >
-        <DataTable
+        {batchesOpen && <DataTable
           cols={batchCols} rows={batches as ImportBatchRow[]} rowKey={(b) => b.id} selectedKey={selected?.id}
           onRowClick={(b) => setSelectedId(b.id)}
           rowTone={(b) => b.status === 'failed' ? 'danger' : b.status === 'completed_with_warnings' ? 'warn' : undefined}
           totals={totals ?? undefined}
           totalRowCount={importsQuery.data?.total_row_count}
           footer countLabel="دفعة"
-        />
+        />}
       </Card>
 
       <Card
         title={selected ? <span>تقرير التنظيف — <span className="text-blue-700">{batchLabel(selected)}</span></span> : 'تقرير التنظيف'}
         icon={<Wrench className="w-3.5 h-3.5" />}
         refId="§5.3.3"
-        className="min-h-[320px] flex-1"
+        className="min-h-[75vh] flex-1"
         bodyClass="min-h-0 flex flex-col gap-3"
         actions={selected ? (
           <>
@@ -465,7 +473,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ) : undefined}
       >
         {!selected ? (
-          <p className="text-[11px] text-slate-400 text-center py-6">اختر دفعة من الجدول أعلاه لعرض تقرير التنظيف</p>
+          <p className="text-[11px] text-slate-400 text-center py-6">
+            اختر دفعة من{' '}
+            {batchesOpen ? '«دفعات الاستيراد» أعلاه' : <button type="button" className="text-blue-600 hover:underline" onClick={() => setBatchesOpen(true)}>«دفعات الاستيراد»</button>}
+            {' '}لعرض تقرير التنظيف
+          </p>
         ) : reportError && !report ? (
           <Callout tone="red" title="تعذّر تحميل تقرير التنظيف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
             {reportError.messageAr || reportError.messageEn || 'تعذّر الاتصال بالخادم'}

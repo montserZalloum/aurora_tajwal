@@ -1434,3 +1434,41 @@ describe('nothing on this screen writes', () => {
     )
   })
 })
+
+// ── the row click is the way into «تفصيل الأيام» ────────────────────────────
+
+describe('clicking a contract row opens that row’s day breakdown', () => {
+  it('switches «تفصيل الأيام» to the clicked contract, with its own days, and brings it into view', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      serveSeededState()
+      await openMonth(JUNE)
+      await waitFor(() => expect(employeeRow(NADIA)).toBeTruthy())
+
+      // R-7's population is hundreds of contracts on a real month and the breakdown card
+      // sits under all of them — a click whose only visible effect is a highlighted row is
+      // the defect this case pins.
+      fireEvent.click(employeeRow(NADIA))
+
+      const detail = await screen.findByTestId('r07-day-detail')
+      await waitFor(() =>
+        expect(normalise(detail.textContent), 'the breakdown did not switch to the clicked row').toContain(
+          `تفصيل الأيام — ${NADIA.name}`,
+        ),
+      )
+      expect(scrollIntoView, 'the breakdown was left off-screen under the population').toHaveBeenCalled()
+
+      // Nadia's own month: thirty days on KK, 27 June the holiday at her eight hours — not
+      // Ahmad's A1/A2 twelve-hour days.
+      const days = Array.from(detail.querySelectorAll('tbody tr'))
+      expect(days, 'the breakdown is not one row per day of the clicked contract').toHaveLength(30)
+      const holiday = days.find((row) => (row.textContent ?? '').includes(displayed('2026-06-27')))
+      expect(normalise(holiday?.textContent)).toMatch(/عطلة رسمية/)
+      expect(normalise(holiday?.textContent)).toMatch(hoursShown(H8))
+      expect(normalise(detail.textContent), 'the breakdown still shows the first row’s pattern').not.toMatch(/A1|A2/)
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+})

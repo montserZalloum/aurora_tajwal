@@ -53,6 +53,31 @@ type EmployedAggregate = { heads: number; seconds: number }
 const EMPTY_DECLARED: DeclaredAggregate = { heads: 0, seconds: 0, unmapped: [] }
 const EMPTY_EMPLOYED: EmployedAggregate = { heads: 0, seconds: 0 }
 
+/**
+ * The org scope a variance read is narrowed to, applied to BOTH sides alike. A department
+ * belongs to exactly one site and a site to exactly one client (migration 0101), so the
+ * client and site filters are a predicate on `department_id` and nothing else — the two
+ * sides share it, and neither can be narrowed while the other still reads the whole estate.
+ */
+function orgScopeConditions(column: string, query: VarianceQuery, values: unknown[]): string[] {
+  const conditions: string[] = []
+  if (query.department !== undefined) {
+    values.push(query.department)
+    conditions.push(`${column} = $${values.length}`)
+  }
+  if (query.site !== undefined) {
+    values.push(query.site)
+    conditions.push(`${column} IN (SELECT d.id FROM department d WHERE d.site_id = $${values.length})`)
+  }
+  if (query.client !== undefined) {
+    values.push(query.client)
+    conditions.push(
+      `${column} IN (SELECT d.id FROM department d JOIN site s ON s.id = d.site_id WHERE s.client_id = $${values.length})`,
+    )
+  }
+  return conditions
+}
+
 /** The client's own side: declared heads, declared seconds and the codes nobody mapped. */
 async function declaredAggregatesByDepartment(
   queryable: Queryable,
@@ -61,11 +86,7 @@ async function declaredAggregatesByDepartment(
   days: number,
 ): Promise<Map<string, DeclaredAggregate>> {
   const values: unknown[] = [query.period]
-  const conditions: string[] = ['cd.period = $1']
-  if (query.department !== undefined) {
-    values.push(query.department)
-    conditions.push(`cd.department_id = $${values.length}`)
-  }
+  const conditions: string[] = ['cd.period = $1', ...orgScopeConditions('cd.department_id', query, values)]
   if (query.contract !== undefined) {
     values.push(query.contract)
     conditions.push(`cd.commercial_contract_id = $${values.length}`)
@@ -106,11 +127,10 @@ async function employedAggregatesByDepartment(
   bounds: { start: string; end: string },
 ): Promise<Map<string, EmployedAggregate>> {
   const values: unknown[] = [bounds.start, bounds.end]
-  const conditions: string[] = ['pa.department_id IS NOT NULL']
-  if (query.department !== undefined) {
-    values.push(query.department)
-    conditions.push(`pa.department_id = $${values.length}`)
-  }
+  const conditions: string[] = [
+    'pa.department_id IS NOT NULL',
+    ...orgScopeConditions('pa.department_id', query, values),
+  ]
 
   const base = {
     text: `WITH days AS (
@@ -141,16 +161,21 @@ async function employedAggregatesByDepartment(
   return byDepartment
 }
 
-async function departmentNames(
+type DepartmentLabel = { name_ar: string; site_id: string; site_name_ar: string }
+
+/** Each department's name and its site's, so two same-named departments stay two rows a reader can tell apart. */
+async function departmentLabels(
   queryable: Queryable,
   departmentIds: readonly string[],
-): Promise<Map<string, string>> {
+): Promise<Map<string, DepartmentLabel>> {
   if (departmentIds.length === 0) return new Map()
-  const { rows } = await queryable.query<{ id: string; name_ar: string }>(
-    'SELECT id, name_ar FROM department WHERE id = ANY($1)',
+  const { rows } = await queryable.query<{ id: string } & DepartmentLabel>(
+    `SELECT d.id, d.name_ar, s.id AS site_id, s.name_ar AS site_name_ar
+       FROM department d JOIN site s ON s.id = d.site_id
+      WHERE d.id = ANY($1)`,
     [departmentIds],
   )
-  return new Map(rows.map((row) => [row.id, row.name_ar]))
+  return new Map(rows.map(({ id, ...label }) => [id, label]))
 }
 
 /**
@@ -177,14 +202,17 @@ export async function readVariance(
   ])
 
   const departmentIds = [...new Set([...declared.keys(), ...employed.keys()])].toSorted()
-  const names = await departmentNames(pool, departmentIds)
+  const labels = await departmentLabels(pool, departmentIds)
 
   const rows: VarianceRow[] = departmentIds.map((departmentId) => {
     const declaredSide = declared.get(departmentId) ?? EMPTY_DECLARED
     const employedSide = employed.get(departmentId) ?? EMPTY_EMPLOYED
+    const label = labels.get(departmentId)
     return {
       department_id: departmentId,
-      department_name_ar: names.get(departmentId) ?? '',
+      department_name_ar: label?.name_ar ?? '',
+      site_id: label?.site_id ?? '',
+      site_name_ar: label?.site_name_ar ?? '',
       period: query.period,
       declared_heads: declaredSide.heads,
       employed_heads: employedSide.heads,

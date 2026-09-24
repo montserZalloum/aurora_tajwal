@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { AlertTriangle, ArrowLeftRight, Info, Lock } from 'lucide-react'
 import { Page, Control } from '../../ui/Page'
+import { MonthPicker } from '../../ui/MonthPicker'
+import { currentPeriod } from '../../lib/business-date'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Pager } from '../../ui/Pager'
@@ -47,8 +49,6 @@ const isSplit = (t: TransitionDayRow) => t.outgoing_seconds > 0 && t.incoming_se
 const isWholeTransfer = (t: TransitionDayRow) =>
   t.outgoing_seconds + t.incoming_seconds > 0 && (t.outgoing_seconds === 0 || t.incoming_seconds === 0)
 
-const YEAR_MONTH_FLOOR = '2026-06'
-
 function halvesCell(t: TransitionDayRow) {
   return (
     <span className="inline-flex items-center gap-1">
@@ -61,7 +61,7 @@ function halvesCell(t: TransitionDayRow) {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [period, setPeriod] = useState(YEAR_MONTH_FLOOR)
+  const [period, setPeriod] = useState(currentPeriod)
   const [ruleFilter, setRuleFilter] = useState<'all' | TransitionDayRule>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const { page, limit, setPage, resetPage } = usePage()
@@ -135,12 +135,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الشهر">
-            <input
-              type="month"
-              value={period}
-              onChange={(e) => { resetPage(); setPeriod(e.target.value) }}
-              className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 cursor-pointer"
-            />
+            <MonthPicker value={period} onChange={(p) => { resetPage(); setPeriod(p) }} />
           </Control>
           <Control label="القاعدة المطبّقة">
             <select

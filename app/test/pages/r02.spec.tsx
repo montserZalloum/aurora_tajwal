@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CycleRow, GenerateSummary, ShiftTypeRow, SiteRow } from '@tajwal/contracts'
+import type { CycleRow, DepartmentRow, GenerateSummary, ShiftTypeRow, SiteRow } from '@tajwal/contracts'
 import R02Cycles from '../../src/pages/roster/R02Cycles'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -86,7 +86,7 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * and «ساعات الروستر» per month and «أيام العمل» · «أيام الراحة» · «أيام الحد المقسومة» per
  * pattern; a generation that changed something says «تم التوليد» and one that did not says
  * «لم يتغيّر شيء». «دورة جديدة» creates a cycle, and both editors label their fields «الرمز»
- * · «الاسم بالعرب…» · «الموقع» · «طول الدورة» · «تاريخ المرجع» (the anchor, PD-58) · «يوم
+ * · «الاسم بالعرب…» · «الموقع» · «طول الدورة» · «تاريخ بداية الدورة» (the anchor, PD-58) · «يوم
  * الحد» · «الشفت» + «عدد الأيام» per segment · «قاعدة يوم الانتقال». The three rules get the
  * Arabic labels «شفت مزدوج» (`double_shift`) · «راحة إجبارية» (`enforced_rest`) · «تقسيم
  * عند التسليم» (`split_at_handover`), and the shift select's rest option is «راحة». The
@@ -179,6 +179,7 @@ const PHOS_SITE = '01JSITE0000000000000JPMC1'
 const SH_MORNING = '01JSHIFT000000000MORNING1'
 const SH_EVENING = '01JSHIFT000000000EVENING1'
 const SH_CEM_DAY = '01JSHIFT000000000CEMDAY01'
+const SH_NUR_D12 = '01JSHIFT000000000NURD1201'
 
 const CEM_CYCLE = '01JCYCLE000000000CEM6X1AA'
 const PHOS_MORNING_CYCLE = '01JCYCLE00000000PHOSMORN1'
@@ -229,6 +230,30 @@ const site = (over: Partial<SiteRow> & Pick<SiteRow, 'id' | 'code' | 'name_ar'>)
 const SITE_ROWS: SiteRow[] = [
   site({ id: CEM_SITE, code: 'CEM', name_ar: CEM_SITE_NAME }),
   site({ id: PHOS_SITE, code: 'JPMC', name_ar: PHOS_SITE_NAME, tone: 'emerald' }),
+]
+
+// Q-28 — the departments «النطاق» offers, per site. The Phosphate site's must never appear
+// when the Cementra site is chosen.
+const CEM_MAINT_DEPT = '01JDEPT0000000000CEMMAINT'
+const CEM_OPS_DEPT = '01JDEPT00000000000CEMOPS1'
+const PHOS_OPS_DEPT = '01JDEPT0000000000PHOSOPS1'
+const department = (over: Pick<DepartmentRow, 'id' | 'site_id' | 'code' | 'name_ar'>): DepartmentRow => ({
+  legal_entity_id: 'TAJWAL',
+  name_en: null,
+  opened_on: '2026-01-01',
+  closed_on: null,
+  outside_base_contract: false,
+  price_list_override_id: null,
+  cost_centre: null,
+  headcount: 0,
+  created_by: 'seed',
+  created_at: '2026-01-04T07:00:00.000Z',
+  ...over,
+})
+const DEPARTMENT_ROWS: DepartmentRow[] = [
+  department({ id: CEM_MAINT_DEPT, site_id: CEM_SITE, code: 'CEM-MNT', name_ar: 'صيانة سمنترا' }),
+  department({ id: CEM_OPS_DEPT, site_id: CEM_SITE, code: 'CEM-OPS', name_ar: 'تشغيل سمنترا' }),
+  department({ id: PHOS_OPS_DEPT, site_id: PHOS_SITE, code: 'JPMC-OPS', name_ar: 'تشغيل الشيدية' }),
 ]
 
 const shift = (
@@ -286,6 +311,16 @@ const SHIFT_ROWS: ShiftTypeRow[] = [
     window_end: '15:00',
     nominal_seconds: 28_800,
     usage_count: 2,
+  }),
+  // The 4-on/4-off cases below: a twelve-hour day shift with no handover moment.
+  shift({
+    id: SH_NUR_D12,
+    site_id: CEM_SITE,
+    code: 'NUR-D12',
+    name_ar: 'نهاري تمريض 12',
+    window_start: '07:00',
+    window_end: '19:00',
+    nominal_seconds: 43_200,
   }),
 ]
 
@@ -682,6 +717,10 @@ function serveSeededState() {
 
   serve('GET', /^\/api\/shift-types$/, { body: listOf(SHIFT_ROWS) })
   serve('GET', /^\/api\/sites$/, { body: listOf(SITE_ROWS) })
+  serve('GET', /^\/api\/sites\/([^/]+)\/departments$/, (_req, match) => ({
+    body: listOf(DEPARTMENT_ROWS.filter((row) => row.site_id === match[1])),
+  }))
+  serve('GET', /^\/api\/departments$/, { body: listOf(DEPARTMENT_ROWS) })
   // R-3's endpoint, present only so a wiring that reaches for it is not answered with a
   // 501. No case asserts on it — see the header: «الأنماط المستخدِمة لهذه الدورة» cannot be
   // asked of `GET /patterns` at all, because there is no `cycle` filter and `period` is
@@ -809,17 +848,40 @@ function fieldControl(label: RegExp, root: HTMLElement = document.body): HTMLEle
 
 const controlValue = (control: HTMLElement) => (control as HTMLInputElement | HTMLSelectElement).value
 
+/**
+ * The underlying VALUE a control carries — an id, never a label (INV-8). A native
+ * `<select>`'s own `.value` already is that; `SearchSelect`'s combobox `<input>` shows the
+ * chosen option's Arabic LABEL as its `.value` (that is what the user reads), so its real
+ * value rides along on `data-value` instead (`src/ui/SearchSelect.tsx`).
+ */
+const controlId = (control: HTMLElement) => control.getAttribute('data-value') ?? controlValue(control)
+
 /** The Arabic a user reads on the chosen option of a select. */
 function selectedText(control: HTMLElement): string {
-  if (!(control instanceof HTMLSelectElement)) return controlValue(control)
+  if (!(control instanceof HTMLSelectElement)) {
+    // `SearchSelect`'s combobox shows nothing chosen as its PLACEHOLDER (`emptyLabel`,
+    // e.g. «راحة»), not as `.value` — `.value` is '' until something is picked.
+    return norm(controlValue(control)) || norm((control as HTMLInputElement).placeholder)
+  }
   const chosen = Array.from(control.options).find((option) => option.value === control.value)
   return norm(chosen?.textContent)
 }
 
-/** Pick an option by the Arabic text a user reads, and return the VALUE that was sent. */
-function chooseOption(select: HTMLElement, label: RegExp): string {
-  const option = within(select).getByRole('option', { name: label }) as HTMLOptionElement
-  fireEvent.change(select, { target: { value: option.value } })
+/**
+ * Pick an option by the Arabic text a user reads, and return the VALUE that was sent. Both
+ * a native `<select>` and a `SearchSelect` combobox (`src/ui/SearchSelect.tsx`) answer to
+ * this — the combobox has to be opened (focus + click) before its options exist in the DOM.
+ */
+function chooseOption(control: HTMLElement, label: RegExp): string {
+  if (control.getAttribute('role') === 'combobox') {
+    fireEvent.focus(control)
+    fireEvent.click(control)
+    const option = screen.getByRole('option', { name: label })
+    fireEvent.click(option)
+    return option.getAttribute('data-value') ?? ''
+  }
+  const option = within(control).getByRole('option', { name: label }) as HTMLOptionElement
+  fireEvent.change(control, { target: { value: option.value } })
   return option.value
 }
 
@@ -1017,7 +1079,7 @@ describe('the cycle list comes from GET /api/cycles', () => {
     expect(days, 'the editor offers no day count per segment').toHaveLength(2)
     // The chosen shift is carried by its ID, because `shift_type_id` is what goes into the
     // sequence and an id is a join key, never a label (INV-8).
-    expect(controlValue(shifts[0]!), 'the first segment does not run the shift the server named').toBe(
+    expect(controlId(shifts[0]!), 'the first segment does not run the shift the server named').toBe(
       SH_CEM_DAY,
     )
     expect(selectedText(shifts[0]!), 'the shift is not named to the user at all').toContain('نهاري سمنترا')
@@ -1289,8 +1351,9 @@ describe('a cycle is written through the API, not into local state', () => {
     fireEvent.change(fieldControl(/الرمز/, openDialog()), { target: { value: 'CY-SHD-7X0' } })
     fireEvent.change(fieldControl(/الاسم بالعرب/, openDialog()), { target: { value: 'الشت داون — تشغيل مستمر' } })
     chooseOption(fieldControl(/الموقع/, openDialog()), new RegExp(CEM_SITE_NAME))
+    await waitFor(() => chooseOption(fieldControl(/النطاق/, openDialog()), /صيانة سمنترا/))
     fireEvent.change(fieldControl(/طول الدورة/, openDialog()), { target: { value: '7' } })
-    fireEvent.change(fieldControl(/تاريخ المرجع|المرساة/, openDialog()), { target: { value: monthStart(1) } })
+    fireEvent.change(fieldControl(/تاريخ بداية الدورة/, openDialog()), { target: { value: monthStart(1) } })
     chooseOption(fieldControl(/الشفت/, openDialog()), /نهاري سمنترا/)
     fireEvent.change(fieldControl(/عدد الأيام/, openDialog()), { target: { value: '7' } })
     fireEvent.click(within(openDialog()).getByRole('button', { name: /حفظ/ }))
@@ -1304,6 +1367,8 @@ describe('a cycle is written through the API, not into local state', () => {
     expect(post?.body?.['name_ar']).toBe('الشت داون — تشغيل مستمر')
     // The site is an id, taken from `GET /sites`, never the label the user read (INV-8).
     expect(post?.body?.['scope_site_id'], 'the site went out as something other than its id').toBe(CEM_SITE)
+    // Q-28: the department chosen in «النطاق», as its id.
+    expect(post?.body?.['scope_department_id'], 'the chosen department did not go out as the cycle scope').toBe(CEM_MAINT_DEPT)
     // `cycle_length_days` and `days` are `z.int()`: a form that submits the input's string
     // value — which is what an uncontrolled number input hands you — is answered with a 422
     // that reads like an arithmetic error.
@@ -1321,6 +1386,224 @@ describe('a cycle is written through the API, not into local state', () => {
         'the list was not re-read after the cycle was created',
       ).toBeGreaterThan(readsBefore),
     )
+  })
+
+  it('creates a 4 work + 4 rest cycle from two segments, and holds save until they cover the length', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => cycleEntry('CY-CEM-6X1'))
+
+    fireEvent.click(actionButton(/دورة جديدة/, 'spec §4 gives R-2 POST /cycles'))
+    fireEvent.change(fieldControl(/الرمز/, openDialog()), { target: { value: 'CY-NUR-4X4' } })
+    fireEvent.change(fieldControl(/الاسم بالعرب/, openDialog()), { target: { value: 'تمريض — أربعة وأربعة' } })
+    chooseOption(fieldControl(/الموقع/, openDialog()), new RegExp(CEM_SITE_NAME))
+    chooseOption(fieldControl(/النطاق/, openDialog()), /كل أقسام الموقع/)
+    fireEvent.change(fieldControl(/طول الدورة/, openDialog()), { target: { value: '8' } })
+    fireEvent.change(fieldControl(/تاريخ بداية الدورة/, openDialog()), { target: { value: monthStart(1) } })
+    chooseOption(fieldControl(/الشفت/, openDialog()), /نهاري تمريض 12/)
+    fireEvent.change(fieldControl(/عدد الأيام/, openDialog()), { target: { value: '4' } })
+
+    // One segment of four days on an eight-day cycle: the sequence has a hole, so the
+    // dialog says how much is covered, says it is short, and does not offer save.
+    const save = () => within(openDialog()).getByRole('button', { name: /^حفظ$/ }) as HTMLButtonElement
+    expect(norm(openDialog().textContent)).toContain('تم تغطية 4 من 8 أيام')
+    expect(norm(openDialog().textContent)).toMatch(/أقصر من الدورة — ينقصه 4 أيام/)
+    expect(save().disabled, 'save is offered on a sequence that covers half its cycle').toBe(true)
+
+    // The second segment. It is chosen as a shift first and then switched to «راحة», so
+    // the explicit rest option — not merely an untouched picker — is what sends null.
+    fireEvent.click(within(openDialog()).getByRole('button', { name: /إضافة قطعة/ }))
+    const shifts = () => fieldControls(/الشفت/, openDialog())
+    const days = () => fieldControls(/عدد الأيام/, openDialog())
+    expect(shifts()).toHaveLength(2)
+    chooseOption(shifts()[1]!, /نهاري تمريض 12/)
+    // Anchored on its hint: the transition-rule select's «راحة إجبارية» is also an option.
+    chooseOption(shifts()[1]!, /^راحة\s*بدون شفت$/)
+    expect(controlId(shifts()[1]!), 'the rest option carries a shift id').toBe('')
+
+    // Too long is refused as clearly as too short.
+    fireEvent.change(days()[1]!, { target: { value: '5' } })
+    expect(norm(openDialog().textContent)).toContain('تم تغطية 9 من 8 أيام')
+    expect(norm(openDialog().textContent)).toMatch(/أطول من الدورة بـ 1 يوم/)
+    expect(save().disabled).toBe(true)
+
+    fireEvent.change(days()[1]!, { target: { value: '4' } })
+    expect(norm(openDialog().textContent)).toContain('تم تغطية 8 من 8 أيام')
+    expect(save().disabled, 'save stays withheld on a sequence that covers its cycle exactly').toBe(false)
+    expect(callsTo('POST', /^\/api\/cycles$/), 'nothing may be sent before save is pressed').toHaveLength(0)
+    fireEvent.click(save())
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/cycles$/)
+      if (posts.length === 0) throw new Error('the new-cycle form sent nothing')
+      return posts
+    })
+    expect(post?.body?.['cycle_length_days']).toBe(8)
+    // Q-28: site-wide is sent as an explicit null — the key is present, not left out.
+    expect(post?.body, 'a site-wide choice must be sent, not omitted').toHaveProperty('scope_department_id', null)
+    expect(post?.body?.['shift_sequence'], 'the two segments did not go out in order, rest as null').toEqual([
+      { shift_type_id: SH_NUR_D12, days: 4 },
+      { shift_type_id: null, days: 4 },
+    ])
+    await waitFor(() => expect(dialogIsOpen(), 'the dialog stayed open after the create succeeded').toBe(false))
+  })
+
+  it('makes the scope an explicit choice: nothing is sent until a department or «كل أقسام الموقع» is picked (Q-28)', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => cycleEntry('CY-CEM-6X1'))
+
+    fireEvent.click(actionButton(/دورة جديدة/, 'spec §4 gives R-2 POST /cycles'))
+    const scope = () => fieldControl(/النطاق/, openDialog()) as HTMLSelectElement
+    expect(scope().disabled, 'the scope is offered before a site says which departments exist').toBe(true)
+
+    fireEvent.change(fieldControl(/الرمز/, openDialog()), { target: { value: 'CY-NO-SCOPE' } })
+    fireEvent.change(fieldControl(/الاسم بالعرب/, openDialog()), { target: { value: 'دورة بلا نطاق' } })
+    chooseOption(fieldControl(/الموقع/, openDialog()), new RegExp(CEM_SITE_NAME))
+    fireEvent.change(fieldControl(/طول الدورة/, openDialog()), { target: { value: '7' } })
+    fireEvent.change(fieldControl(/تاريخ بداية الدورة/, openDialog()), { target: { value: monthStart(1) } })
+    chooseOption(fieldControl(/الشفت/, openDialog()), /نهاري سمنترا/)
+    fireEvent.change(fieldControl(/عدد الأيام/, openDialog()), { target: { value: '7' } })
+
+    // Only the chosen site's departments, beside the explicit site-wide option.
+    await waitFor(() => expect(within(scope()).queryByRole('option', { name: /صيانة سمنترا/ })).not.toBeNull())
+    const offered = Array.from(scope().options).map((option) => norm(option.textContent))
+    expect(offered).toEqual(['— اختر —', 'كل أقسام الموقع', 'صيانة سمنترا', 'تشغيل سمنترا'])
+    expect(scope().value, 'an untouched scope must not read as a choice').toBe('')
+
+    fireEvent.click(within(openDialog()).getByRole('button', { name: /^حفظ$/ }))
+    expect(norm(openDialog().textContent)).toMatch(/اختر النطاق/)
+    expect(callsTo('POST', /^\/api\/cycles$/), 'a cycle with no chosen scope was sent').toHaveLength(0)
+
+    // Changing the site clears the scope — a department of the old site is not carried over.
+    chooseOption(scope(), /تشغيل سمنترا/)
+    chooseOption(fieldControl(/الموقع/, openDialog()), new RegExp(PHOS_SITE_NAME))
+    expect(scope().value).toBe('')
+  })
+
+  it('shows every cycle’s scope in the list and in the editor (Q-28)', async () => {
+    serveSeededState()
+    cycles = [
+      ...CYCLE_ROWS,
+      cycle({
+        id: '01JCYCLE0000000000CEMMNT1',
+        scope_site_id: CEM_SITE,
+        scope_department_id: CEM_MAINT_DEPT,
+        code: 'CY-CEM-MNT',
+        name_ar: 'صيانة سمنترا — أربعة وأربعة',
+        cycle_length_days: 8,
+        anchor_date: CEM_ANCHOR,
+        shift_sequence: [{ shift_type_id: SH_CEM_DAY, days: 4 }, { shift_type_id: null, days: 4 }],
+      }),
+    ]
+    mount()
+
+    await waitFor(() => expect(norm(cycleEntry('CY-CEM-MNT').textContent)).toContain('صيانة سمنترا'))
+    expect(norm(cycleEntry('CY-CEM-6X1').textContent)).toContain('كل أقسام الموقع')
+
+    fireEvent.click(cycleEntry('CY-CEM-MNT'))
+    await waitFor(() =>
+      expect(norm(screen.getByTestId('cycle-scope').textContent)).toMatch(
+        new RegExp(`${CEM_SITE_NAME} — صيانة سمنترا.*لهذا القسم فقط`),
+      ),
+    )
+    fireEvent.click(cycleEntry('CY-CEM-6X1'))
+    await waitFor(() =>
+      expect(norm(screen.getByTestId('cycle-scope').textContent)).toMatch(/كل أقسام الموقع.*لكل أقسام الموقع/),
+    )
+  })
+
+  it('edits a single-segment cycle into 4 work + 4 rest, adding and removing segments', async () => {
+    // The shape the one-segment create dialog could produce: eight days, all work.
+    const allWork: CycleRow = cycle({
+      id: '01JCYCLE0000000000NURALL8',
+      scope_site_id: CEM_SITE,
+      code: 'CY-NUR-8',
+      name_ar: 'تمريض — ثمانية أيام عمل',
+      cycle_length_days: 8,
+      anchor_date: '2026-10-05',
+      shift_sequence: [{ shift_type_id: SH_NUR_D12, days: 8 }],
+    })
+    serveSeededState()
+    cycles = [...cycles, allWork]
+    mount()
+    await waitFor(() => cycleEntry('CY-NUR-8'))
+    await selectCycle(allWork)
+
+    const editor = () => cardTitled(/التسلسل/)
+    const save = () => within(editor()).getByRole('button', { name: /^حفظ$/ }) as HTMLButtonElement
+    expect(norm(editor().textContent)).toContain('تم تغطية 8 من 8 أيام')
+    expect(within(editor()).getByRole('button', { name: /حذف القطعة 1/ })).toHaveProperty('disabled', true)
+
+    fireEvent.change(fieldControls(/عدد الأيام/, editor())[0]!, { target: { value: '4' } })
+    expect(norm(editor().textContent)).toContain('تم تغطية 4 من 8 أيام')
+    expect(save().disabled).toBe(true)
+
+    // Two segments added, the surplus one removed — a new segment starts as rest.
+    fireEvent.click(within(editor()).getByRole('button', { name: /إضافة قطعة/ }))
+    fireEvent.click(within(editor()).getByRole('button', { name: /إضافة قطعة/ }))
+    expect(fieldControls(/الشفت/, editor())).toHaveLength(3)
+    fireEvent.click(within(editor()).getByRole('button', { name: /حذف القطعة 3/ }))
+    expect(fieldControls(/الشفت/, editor())).toHaveLength(2)
+    expect(selectedText(fieldControls(/الشفت/, editor())[1]!), 'a new segment does not read as rest').toMatch(/راحة/)
+
+    fireEvent.change(fieldControls(/عدد الأيام/, editor())[1]!, { target: { value: '4' } })
+    expect(norm(editor().textContent)).toContain('تم تغطية 8 من 8 أيام')
+    expect(save().disabled).toBe(false)
+    fireEvent.click(save())
+
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', /^\/api\/cycles\//)
+      if (requests.length === 0) throw new Error('the sequence editor saved nothing to the server')
+      return requests
+    })
+    expect(put?.path).toBe(`/api/cycles/${allWork.id}`)
+    expect(put?.body?.['cycle_length_days'], 'the editor changed the explicit cycle length').toBe(8)
+    expect(put?.body?.['shift_sequence']).toEqual([
+      { shift_type_id: SH_NUR_D12, days: 4 },
+      { shift_type_id: null, days: 4 },
+    ])
+  })
+
+  it('explains «تاريخ بداية الدورة» in a help modal that opens and closes, and touches nothing else', async () => {
+    serveSeededState()
+    mount()
+    fireEvent.click(actionButton(/دورة جديدة/, 'spec §4 gives R-2 POST /cycles'))
+
+    const trigger = within(openDialog()).getByRole('button', { name: /شرح تاريخ بداية الدورة/ })
+    expect(dialogIsOpen(), 'the create-cycle dialog itself counts as open before the hint is touched').toBe(true)
+
+    fireEvent.click(trigger)
+    const help = await waitFor(() => {
+      const dialogs = document.querySelectorAll('.fixed.inset-0.z-50')
+      // The create-cycle Modal is still mounted underneath; the help Modal is the SECOND one.
+      const [, second] = Array.from(dialogs)
+      if (!second) throw new Error('the help trigger did not open a second Modal')
+      return second as HTMLElement
+    })
+    expect(norm(help.textContent), 'the modal does not name the field it explains').toContain('تاريخ بداية الدورة')
+    expect(
+      norm(help.textContent),
+      'the modal does not say the date is day one of the cycle, used to project future dates',
+    ).toMatch(/اليوم الأول.*تكرر الدورة/)
+    expect(
+      norm(help.textContent),
+      'the modal does not disclaim the contract/assignment start date',
+    ).toContain('ليس بالضرورة')
+    expect(norm(help.textContent), 'the modal drops the worked example').toMatch(/2026-10-05/)
+
+    // Closing the hint must not close the create-cycle form behind it, and must not touch
+    // the field it explains — this is a UI-only explanation, never a value. `Modal`'s own
+    // close control is an icon-only button in its header (`src/ui/Modal.tsx`), with no
+    // accessible name of its own to query by.
+    const closeButton = help.querySelector<HTMLButtonElement>('header button')
+    if (!closeButton) throw new Error('the help modal has no close control in its header')
+    fireEvent.click(closeButton)
+    await waitFor(() =>
+      expect(document.querySelectorAll('.fixed.inset-0.z-50')).toHaveLength(1),
+    )
+    expect(dialogIsOpen(), 'closing the hint closed the create-cycle dialog too').toBe(true)
+    expect(controlValue(fieldControl(/تاريخ بداية الدورة/, openDialog())), 'the hint wrote into the anchor field').toBe('')
   })
 })
 
@@ -1401,7 +1684,8 @@ describe('generate answers with its own preview (CONVENTIONS §4)', () => {
     )
     expect(shown, 'the summary does not name المطلوب').toMatch(/المطلوب/)
     expect(shown, 'the summary does not name ساعات الروستر beside it').toMatch(/ساعات الروستر|روستر/)
-    expect(shown, 'the generated pattern’s code is not on the summary').toContain(CEM_PATTERN_CODE)
+    // The raw pattern code is an internal key — the summary names the pattern, never its code.
+    expect(shown, 'the summary printed the raw pattern code at the user').not.toContain(CEM_PATTERN_CODE)
     // Hours, never the seconds the wire carried.
     expect(shown, 'the summary printed raw seconds at the user').not.toContain(String(month.required_seconds))
     // A generation that changed something says so — the other half of the `unchanged` pair
@@ -1433,7 +1717,7 @@ describe('generate answers with its own preview (CONVENTIONS §4)', () => {
     expect(post.body?.['period_kind']).toBe('date_range')
 
     await waitFor(() => expect(dialogIsOpen()).toBe(true))
-    await waitFor(() => expect(openDialog().textContent).toContain(PHOS_PATTERN_CODE))
+    await waitFor(() => expect(openDialog().textContent).toContain('تم التوليد'))
 
     // THE POSITIVE CONTROL. One public holiday sits inside a work block of the middle
     // month: `pattern_day` keeps its hours, المطلوب excludes them and `roster_hours`

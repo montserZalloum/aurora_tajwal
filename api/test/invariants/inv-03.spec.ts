@@ -476,7 +476,9 @@ describe('INV-3 · two contracts may overlap freely, including two of one person
       seedAssignmentFixture({
         n: 3,
         employmentContractId: mashaqbeh.monthlyContractId,
-        rosterPatternId: suctionPatternId,
+        // His own department's pattern: a الشافطة pattern would be refused by the scope guard
+        // (0311, PD-503) before the EXCLUDE could speak, and the overlap is the claim here.
+        rosterPatternId: packingPatternId,
         validFrom: JUNE_FROM,
         validTo: null,
         departmentId: mashaqbeh.packingDepartmentId,

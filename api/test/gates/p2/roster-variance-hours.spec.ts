@@ -195,6 +195,8 @@ const MAINT_NAME = 'الصيانة'
 const VARIANCE_ROW_KEYS = [
   'department_id',
   'department_name_ar',
+  'site_id',
+  'site_name_ar',
   'period',
   'declared_heads',
   'employed_heads',
@@ -277,7 +279,9 @@ async function buildWorld(): Promise<World> {
     code: 'ROS-8',
     nameAr: 'ثماني ساعات — راحة الجمعة والسبت',
     siteId: org.siteId,
-    departmentId: org.openDepartmentId,
+    // SITE-WIDE (PD-503): التعبئة and الصيانة both work it, and a department pattern may
+    // serve only its own department (the 0311 assignment guard).
+    departmentId: null,
     days: eightHourRoster(),
   })
   // Scoped to الحراسة, mapped from the client's `"6*1"`, assigned to nobody. Its 156 h must
@@ -347,8 +351,9 @@ async function buildWorld(): Promise<World> {
     rosterPatternId: eight.id,
     validFrom: THE_SIXTEENTH,
   })
-  // الصيانة's two, on التعبئة's own 8-hour pattern: the grouping is by the CONTRACT's
-  // department and never by the pattern's scope, and sharing the pattern is what says so.
+  // الصيانة's two, on the SAME site-wide 8-hour pattern التعبئة works: the grouping is by the
+  // CONTRACT's department and never by the pattern's scope, and sharing the pattern is what
+  // says so.
   await seedAssignmentFixture({
     n: 6,
     employmentContractId: maintOne.id,
@@ -876,7 +881,7 @@ describe('phase-2 gate · the priced column is phase 7’s and this response has
     agent = (await app.asStaff()).agent
   })
 
-  it('answers with the ten fields the contract declares and no others', async () => {
+  it('answers with the twelve fields the contract declares and no others', async () => {
     const list = await variance(agent, {})
     expect(list.rows, 'three departments to inspect, not zero').toHaveLength(
       DEPARTMENTS_WITH_A_VARIANCE,
@@ -885,7 +890,7 @@ describe('phase-2 gate · the priced column is phase 7’s and this response has
     for (const row of list.rows) {
       expect(
         Object.keys(row).toSorted(),
-        `${row.department_id}: VarianceRow is ten fields (contracts/rostering/declaration.ts), ` +
+        `${row.department_id}: VarianceRow is twelve fields (contracts/rostering/declaration.ts), ` +
           'asserted as an exact set — «contains» is precisely the assertion that would not ' +
           'notice an eleventh called priced',
       ).toEqual([...VARIANCE_ROW_KEYS].toSorted())
@@ -900,7 +905,7 @@ describe('phase-2 gate · the priced column is phase 7’s and this response has
     // — would satisfy «no priced field» while proving nothing whatever.
     expect(
       keys.length,
-      'the scan must have walked a real response: the envelope plus a ten-field row',
+      'the scan must have walked a real response: the envelope plus a twelve-field row',
     ).toBeGreaterThanOrEqual(VARIANCE_ROW_KEYS.length + 3)
     expect(keys, 'and it must have reached inside the rows').toEqual(
       expect.arrayContaining([...VARIANCE_ROW_KEYS]),

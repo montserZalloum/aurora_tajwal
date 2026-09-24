@@ -134,9 +134,9 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *
  * ── new surface this file names ────────────────────────────────────────────────────────
  *
- * The prototype's only filter is «الموقع», which `GET /roster-variance` does not have —
- * the endpoint's dimensions are `contract`, `department` and `period`. These accessible
- * names are therefore part of the specification the wiring lane must build:
+ * The endpoint's dimensions are `client`, `site`, `contract`, `department` and `period`;
+ * the screen cascades client → site → department → period as R-9 does (the last describe
+ * owns why). These accessible names are part of the specification:
  *
  *   **«الفترة»** — a control whose VALUE is the `yyyy-MM` string the API takes.
  *   `varianceQuerySchema` makes `period` MANDATORY, so a screen without one cannot ask the
@@ -220,6 +220,35 @@ const WRAP_AR = 'التغليف'
  */
 const PROTOTYPE_ONLY_DEPARTMENTS = ['السقالات', 'الحراريات', 'المختبر', 'المناولة']
 
+// ── the org the estate sits in ──────────────────────────────────────────────
+//
+// Client A holds the whole estate at one site, so every case above the last describe reads
+// exactly what it read before the scope existed. Client B is the scope describe's own: two
+// sites, each with a department called «الحراسة» — the name alone cannot tell them apart.
+
+const CLIENT_A = '01JCLNT00000000000000CLIA'
+const CLIENT_B = '01JCLNT00000000000000CLIB'
+const CLIENT_A_AR = 'شركة الأسمدة'
+const CLIENT_B_AR = 'مصفاة البترول'
+
+const SITE_A1 = '01JSITE0000000000000SITA1'
+const SITE_B1 = '01JSITE0000000000000SITB1'
+const SITE_B2 = '01JSITE0000000000000SITB2'
+const SITE_A1_AR = 'مصنع العقبة'
+const SITE_B1_AR = 'موقع الشمال'
+const SITE_B2_AR = 'موقع الجنوب'
+
+const CLIENT_OF_SITE: Record<string, string> = {
+  [SITE_A1]: CLIENT_A,
+  [SITE_B1]: CLIENT_B,
+  [SITE_B2]: CLIENT_B,
+}
+const SITE_NAME: Record<string, string> = {
+  [SITE_A1]: SITE_A1_AR,
+  [SITE_B1]: SITE_B1_AR,
+  [SITE_B2]: SITE_B2_AR,
+}
+
 // ── the estate for ESTATE_PERIOD ────────────────────────────────────────────
 
 const varianceRow = (row: {
@@ -230,9 +259,12 @@ const varianceRow = (row: {
   declaredSeconds: number
   rosterSeconds: number
   unmapped?: readonly string[]
+  site?: string
 }): VarianceRow => ({
   department_id: row.id,
   department_name_ar: row.name,
+  site_id: row.site ?? SITE_A1,
+  site_name_ar: SITE_NAME[row.site ?? SITE_A1] ?? '',
   period: ESTATE_PERIOD,
   declared_heads: row.declaredHeads,
   employed_heads: row.employedHeads,
@@ -373,6 +405,32 @@ const CORRECTED_ROW: VarianceRow = {
   seconds_gap: 31 * 12 * HOUR * 31 - 39 * 176 * HOUR,
 }
 
+/**
+ * Client B's two «الحراسة», one per site, with numbers nothing in client A shares: 7 and 13
+ * declared heads. A row printed without its site is one of two indistinguishable lines.
+ */
+const NORTH_GUARD = '01JDEPT0000000000000NGRD6'
+const SOUTH_GUARD = '01JDEPT0000000000000SGRD7'
+const NORTH_GUARD_ROW = varianceRow({
+  id: NORTH_GUARD,
+  name: GUARD_AR,
+  site: SITE_B1,
+  declaredHeads: 7,
+  employedHeads: 5,
+  declaredSeconds: 7 * 8 * HOUR * MAY_DAYS,
+  rosterSeconds: 5 * 8 * HOUR * MAY_DAYS,
+})
+const SOUTH_GUARD_ROW = varianceRow({
+  id: SOUTH_GUARD,
+  name: GUARD_AR,
+  site: SITE_B2,
+  declaredHeads: 13,
+  employedHeads: 16,
+  declaredSeconds: 13 * 8 * HOUR * MAY_DAYS,
+  rosterSeconds: 16 * 8 * HOUR * MAY_DAYS,
+})
+const CLIENT_B_ESTATE = [NORTH_GUARD_ROW, SOUTH_GUARD_ROW]
+
 // ── the numbers this file asserts, stated once ──────────────────────────────
 
 /**
@@ -443,7 +501,7 @@ type Recorded = {
 type Route = {
   method: string
   path: RegExp
-  reply: Reply | ((req: Recorded, match: RegExpExecArray) => Reply)
+  reply: Reply | ((req: Recorded, match: RegExpExecArray) => Reply | Promise<Reply>)
 }
 
 const VARIANCE_PATH = /^\/api\/roster-variance$/
@@ -457,6 +515,10 @@ function serve(method: string, path: RegExp, reply: Route['reply']) {
 }
 
 beforeEach(() => {
+  // The screen opens on the business clock's month (MonthPicker); pin it to 2026, the fixtures' year so
+  // the fixtures stay reachable whatever year the suite runs in. Only `Date` is faked.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-15T09:00:00Z'))
   routes = []
   calls = []
 
@@ -474,13 +536,13 @@ beforeEach(() => {
       for (const route of routes) {
         const match = route.path.exec(recorded.path)
         if (!match || route.method !== recorded.method) continue
-        const { status = 200, body } =
-          typeof route.reply === 'function' ? route.reply(recorded, match) : route.reply
-        return Promise.resolve(
-          new Response(JSON.stringify(body), {
-            status,
-            headers: { 'content-type': 'application/json' },
-          }),
+        const reply = typeof route.reply === 'function' ? route.reply(recorded, match) : route.reply
+        return Promise.resolve(reply).then(
+          ({ status = 200, body }) =>
+            new Response(JSON.stringify(body), {
+              status,
+              headers: { 'content-type': 'application/json' },
+            }),
         )
       }
 
@@ -504,6 +566,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -518,14 +581,22 @@ afterEach(() => {
  * wrong. What the period is actually for is asserted twice and on purpose — that it reaches
  * the server at all, and that the numbers follow it when it changes.
  */
-function filteredSet(period: string, department: string | null): VarianceRow[] {
+type Scope = { client: string | null; site: string | null; department: string | null }
+
+function filteredSet(period: string, scope: Scope): VarianceRow[] {
   if (period === SILENT_PERIOD) return []
   const rows =
     period === CORRECTED_PERIOD
       ? [CORRECTED_ROW]
-      : ESTATE.map((row) => ({ ...row, period }))
-  const narrowed = department === null ? rows : rows.filter((row) => row.department_id === department)
-  return narrowed
+      : [...ESTATE, ...CLIENT_B_ESTATE].map((row) => ({ ...row, period }))
+  // `readVariance`'s own narrowing: every dimension is a predicate on the department,
+  // through department → site → client, and they compose.
+  return rows.filter(
+    (row) =>
+      (scope.client === null || CLIENT_OF_SITE[row.site_id] === scope.client) &&
+      (scope.site === null || row.site_id === scope.site) &&
+      (scope.department === null || row.department_id === scope.department),
+  )
 }
 
 /**
@@ -560,8 +631,9 @@ function totalsOf(rows: readonly VarianceRow[]): Record<string, number> {
  * only then is `rows` narrowed to the requested page (CONVENTIONS §4, INV-9). The order of
  * those three lines is the whole invariant, so the stub keeps it.
  */
-function serveVariance() {
-  serve('GET', VARIANCE_PATH, (req) => {
+function serveVariance(options: { hold?: (req: Recorded) => Promise<void> | undefined } = {}) {
+  serve('GET', VARIANCE_PATH, async (req) => {
+    await options.hold?.(req)
     // `varianceQuerySchema.period` carries no `.optional()` and no default, so a read
     // without a `yyyy-MM` never reaches `readVariance` at all: `varianceQuerySchema.parse`
     // throws and `ErrorEnvelopeFilter` answers 422. Answered here as that 422 rather than
@@ -577,8 +649,11 @@ function serveVariance() {
     // one that omits it. A stub reading '' as a department id would answer an empty estate
     // where the real endpoint answers all of it, and the screen would be debugged against
     // a bug this file invented.
-    const department = req.query.get('department') || null
-    const rows = filteredSet(period, department)
+    const rows = filteredSet(period, {
+      client: req.query.get('client') || null,
+      site: req.query.get('site') || null,
+      department: req.query.get('department') || null,
+    })
     // The only two `Number()` calls in this file, and they are `pageOf`'s own: a page
     // window off the query string, never a decimal the server sent. Nothing here parses a
     // money or an hours value — the response carries no money at all, and its durations are
@@ -595,13 +670,27 @@ function serveVariance() {
     }
   })
 
-  // R-10 shows no site or contract dimension the endpoint has; these two are present only
-  // so a wiring that reaches for a department or site list is not answered with a 501.
-  // Nothing below asserts on them.
-  serve('GET', /^\/api\/sites$/, { body: { rows: [], total_row_count: 0, totals: {} } })
-  serve('GET', /^\/api\/sites\/[^/]+\/departments$/, {
-    body: { rows: [], total_row_count: 0, totals: {} },
-  })
+  // The scope catalogue: clients, a client's sites, a site's departments — the same reads
+  // R-9's cascade makes.
+  const list = (rows: unknown[]) => ({ body: { rows, total_row_count: rows.length, totals: {} } })
+  serve('GET', /^\/api\/clients$/, list([
+    { id: CLIENT_A, code: 'CL-A', name_ar: CLIENT_A_AR },
+    { id: CLIENT_B, code: 'CL-B', name_ar: CLIENT_B_AR },
+  ]))
+  serve('GET', /^\/api\/sites$/, (req) =>
+    list(
+      Object.keys(CLIENT_OF_SITE)
+        .filter((site) => CLIENT_OF_SITE[site] === req.query.get('client'))
+        .map((site) => ({ id: site, client_id: CLIENT_OF_SITE[site], name_ar: SITE_NAME[site] })),
+    ),
+  )
+  serve('GET', /^\/api\/sites\/([^/]+)\/departments$/, (_req, match) =>
+    list(
+      [...NAMED_ROWS, ...CLIENT_B_ESTATE]
+        .filter((row) => row.site_id === match[1])
+        .map((row) => ({ id: row.department_id, site_id: row.site_id, name_ar: row.department_name_ar })),
+    ),
+  )
 }
 
 /**
@@ -719,6 +808,22 @@ async function selectPeriod(period: string) {
   )
 }
 
+/** The select offering an option labelled `label`, found the way a user finds it. */
+function selectOffering(label: string): HTMLSelectElement {
+  const found = Array.from(document.querySelectorAll('select')).find((select) =>
+    Array.from(select.options).some((option) => (option.textContent ?? '').trim() === label),
+  )
+  if (!found) throw new Error(`R-10 offers no control listing «${label}»`)
+  return found
+}
+
+/** Choose `label` in whichever control offers it, once it does. */
+async function pick(label: string) {
+  const select = await waitFor(() => selectOffering(label))
+  const option = Array.from(select.options).find((o) => (o.textContent ?? '').trim() === label)
+  fireEvent.change(select, { target: { value: option?.value } })
+}
+
 /** The «القسم» select, found by the department it must be able to offer. */
 function departmentSelect(name: string): HTMLSelectElement {
   const found = Array.from(document.querySelectorAll('select')).find((select) =>
@@ -767,9 +872,9 @@ function headerIndex(table: HTMLTableElement, header: RegExp): number {
   return index
 }
 
-const DECLARED_HEADS_COL = /الرؤوس المعلنة/
-const EMPLOYED_HEADS_COL = /الرؤوس المو/
-const HEAD_GAP_COL = /فارق الرؤوس/
+const DECLARED_HEADS_COL = /عدد الموظفين المعلن/
+const EMPLOYED_HEADS_COL = /عدد الموظفين على الروستر/
+const HEAD_GAP_COL = /فرق عدد الموظفين/
 const DECLARED_HOURS_COL = /الساعات المعلنة/
 /** The prototype calls the employed side «الساعات الفعلية»; `roster_seconds` is the
  *  ROSTERED hours, not attendance (which is phase 3), so a corrected label is accepted. */
@@ -882,7 +987,9 @@ describe('the variance comes from GET /api/roster-variance', () => {
     await selectPeriod(ESTATE_PERIOD)
     await waitFor(() => rowFor(PACKING_AR))
 
-    const select = departmentSelect(PACKING_AR)
+    // The department list is the chosen site's catalogue, so the site comes first.
+    await pick(SITE_A1_AR)
+    const select = await waitFor(() => departmentSelect(PACKING_AR))
     const option = Array.from(select.options).find((candidate) =>
       (candidate.textContent ?? '').includes(PACKING_AR),
     )
@@ -991,6 +1098,9 @@ describe('the gap is DECLARED minus employed, and a negative gap stays negative'
     // an employment agreement — and neither is the other's error.
     expect(cellOf(PACKING_AR, DECLARED_HEADS_COL)).toBe('24')
     expect(cellOf(PACKING_AR, EMPLOYED_HEADS_COL)).toBe('39')
+    // The headcount is roster coverage for the month, not payroll employment: the old
+    // «الرؤوس» / «الموظَّفة» wording read as both.
+    expect(document.body.textContent, 'the old headcount wording is still on screen').not.toMatch(/الرؤوس|الموظَّفة/)
 
     // `24 − 39 = −15` (PD-91). A screen showing `15` says the client declared FIFTEEN MORE
     // heads than the department employs, which is the opposite of what happened, and it is
@@ -1275,7 +1385,9 @@ describe('the aggregates are the server’s, over the whole filtered set', () =>
     await waitFor(() => rowFor(PACKING_AR))
     expect(bodyText()).toMatch(new RegExp(`(محسوب عن|الإجمالي عن) ${ESTATE_ROW_COUNT} `))
 
-    const select = departmentSelect(PACKING_AR)
+    // The department list is the chosen site's catalogue, so the site comes first.
+    await pick(SITE_A1_AR)
+    const select = await waitFor(() => departmentSelect(PACKING_AR))
     const option = Array.from(select.options).find((candidate) =>
       (candidate.textContent ?? '').includes(PACKING_AR),
     )
@@ -1301,5 +1413,118 @@ describe('the aggregates are the server’s, over the whole filtered set', () =>
       'the declared-heads total still counts departments the server excluded from the answer',
     ).toHaveLength(0)
     expect(screen.getAllByText(hoursText(PACKING_ROW.seconds_gap)).length).toBeGreaterThan(0)
+  })
+})
+
+// ── the scope: client → site → department → period ─────────────────────────
+
+describe('the scope is one client at a time, and a site names its departments', () => {
+  // A department belongs to one site and a site to one client (migration 0101), so the
+  // variance is narrowed by client and site on the server, on BOTH sides alike. Without it a
+  // month's report adds two clients' coverage commitments into one headline number, and two
+  // sites' «الحراسة» print as two identical-looking lines.
+
+  const readsOf = () => callsTo('GET', VARIANCE_PATH)
+  const guardRows = () => tableRowTexts().filter((text) => text.includes(GUARD_AR))
+
+  it('reads the first client by default, never the whole estate', async () => {
+    serveVariance()
+    mount()
+    await selectPeriod(ESTATE_PERIOD)
+    await waitFor(() => rowFor(PACKING_AR))
+
+    expect(
+      readsOf().map((call) => call.query.get('client')),
+      'a variance read went out with no client — its totals would add two clients together',
+    ).toEqual(readsOf().map(() => CLIENT_A))
+    expect(
+      tableRowTexts().some((text) => text.includes(SITE_B1_AR) || text.includes(SITE_B2_AR)),
+      'client B’s rows are on client A’s report',
+    ).toBe(false)
+  })
+
+  it('shows only the new client’s variances after a switch, and none of the old one’s while it loads', async () => {
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    serveVariance({ hold: (req) => (req.query.get('client') === CLIENT_B ? held : undefined) })
+    mount()
+    await selectPeriod(ESTATE_PERIOD)
+    await waitFor(() => rowFor(PACKING_AR))
+
+    await pick(CLIENT_B_AR)
+    await waitFor(() =>
+      expect(readsOf().some((call) => call.query.get('client') === CLIENT_B)).toBe(true),
+    )
+    // Client B's answer is still in flight. Client A's rows kept as a placeholder would sit
+    // under client B's name — the mixing this whole describe exists to forbid.
+    expect(
+      tableRowTexts().some((text) => text.includes(PACKING_AR)),
+      'client A’s التعبئة is still on screen under client B',
+    ).toBe(false)
+    expect(bodyText(), 'client A’s totals are still on screen under client B').not.toContain(
+      intText(SET_TOTALS.declaredHeads),
+    )
+
+    release()
+    await waitFor(() => expect(guardRows()).toHaveLength(2))
+    expect(tableRowTexts().some((text) => text.includes(PACKING_AR))).toBe(false)
+    // 7 + 13 declared: client B's own total, and nothing of client A's 587.
+    expect(screen.getAllByText('20').length).toBeGreaterThan(0)
+  })
+
+  it('prints each same-named department with its site, and narrows to one site when asked', async () => {
+    serveVariance()
+    mount()
+    await selectPeriod(ESTATE_PERIOD)
+    await pick(CLIENT_B_AR)
+    await waitFor(() => expect(guardRows()).toHaveLength(2))
+
+    const north = guardRows().find((text) => text.includes(SITE_B1_AR))
+    const south = guardRows().find((text) => text.includes(SITE_B2_AR))
+    expect(north, 'the north «الحراسة» does not say which site it is').toBeDefined()
+    expect(south, 'the south «الحراسة» does not say which site it is').toBeDefined()
+    expect(north).toContain(hoursText(NORTH_GUARD_ROW.declared_seconds))
+    expect(south).toContain(hoursText(SOUTH_GUARD_ROW.declared_seconds))
+
+    await pick(SITE_B2_AR)
+    await waitFor(() =>
+      expect(
+        readsOf().some((call) => call.query.get('site') === SITE_B2 && call.query.get('client') === CLIENT_B),
+        'the site did not reach the server as its id',
+      ).toBe(true),
+    )
+    await waitFor(() => expect(guardRows()).toHaveLength(1))
+    expect(guardRows()[0]).toContain(hoursText(SOUTH_GUARD_ROW.declared_seconds))
+    expect(
+      tableRowTexts().some((text) => text.includes(hoursText(NORTH_GUARD_ROW.declared_seconds))),
+      'the other site’s «الحراسة» survived the narrowing',
+    ).toBe(false)
+  })
+
+  it('lists the chosen site’s departments, and clears site and department when the client changes', async () => {
+    serveVariance()
+    mount()
+    await selectPeriod(ESTATE_PERIOD)
+    await waitFor(() => rowFor(PACKING_AR))
+
+    const departmentControl = () => selectOffering('كل الأقسام')
+    expect(departmentControl().disabled, 'a department is picked within a site, so it waits for one').toBe(true)
+
+    await pick(SITE_A1_AR)
+    await waitFor(() => expect(departmentControl().disabled).toBe(false))
+    // The site's catalogue, not the rows of the page on screen: client B's departments never
+    // appear, and a department stays offered after it is chosen.
+    const offered = () => Array.from(departmentControl().options).map((o) => o.value)
+    await waitFor(() => expect(offered()).toContain(PACKING))
+    expect(offered()).not.toContain(NORTH_GUARD)
+    fireEvent.change(departmentControl(), { target: { value: PACKING } })
+    await waitFor(() => expect(readsOf().at(-1)?.query.get('department')).toBe(PACKING))
+    expect(offered(), 'choosing a department emptied the list of the others').toContain(GUARD)
+
+    await pick(CLIENT_B_AR)
+    await waitFor(() => expect(readsOf().at(-1)?.query.get('client')).toBe(CLIENT_B))
+    const last = readsOf().at(-1)
+    expect(last?.query.get('site'), 'client A’s site was carried into client B').toBeNull()
+    expect(last?.query.get('department'), 'client A’s department was carried into client B').toBeNull()
   })
 })

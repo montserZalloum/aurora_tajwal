@@ -54,6 +54,10 @@ export const listAssignmentsQuerySchema = z.strictObject({
   person: id.optional(),
   department: id.optional(),
   period: periodString.optional(),
+  /** A pattern CODE, not an id: a monthly slice is a new row every month under the same code. */
+  pattern_code: z.string().trim().min(1).max(64).optional(),
+  /** The employee: PREFIX on the job number, CONTAINS on the name — `GET /persons`' own `q`. */
+  q: z.string().trim().min(1).max(200).optional(),
   ...pageQuerySchema.shape,
 })
 export type ListAssignmentsQuery = z.infer<typeof listAssignmentsQuerySchema>
@@ -67,6 +71,15 @@ export type AssignmentRow = {
   roster_pattern_id: string
   pattern_code: string
   pattern_name_ar?: string
+  /**
+   * `GET /assignments` only — joined in so R-5 names every row itself. Resolving them from
+   * one capped `GET /persons` page left anyone past the cap nameless and siteless.
+   */
+  person_name_ar?: string
+  master_job_number?: string | null
+  /** The contract's own site — the one a segment is rostered at, not the person's first. */
+  site_id?: string | null
+  site_name_ar?: string | null
   valid_from: string
   valid_to: string | null
   reason: string | null

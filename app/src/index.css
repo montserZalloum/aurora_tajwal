@@ -15,6 +15,9 @@
      of the table box model and the row reflows as wrapping inline boxes — keep
      the mono/LTR/tabular treatment, restore the cell box. */
   td.num, th.num { display: table-cell; }
+  td.num {
+    direction:rtl;
+  }
   /* DS-46: thin ERP scrollbar */
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: #f1f5f9; }

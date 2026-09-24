@@ -1023,6 +1023,28 @@ describe('the preview is asked for, never computed here', () => {
     ).not.toMatch(PROTOTYPE_PATTERN_CODES)
   })
 
+  it('offers a department flip its own and the site-wide patterns, and a site flip only site-wide ones (PD-503)', async () => {
+    serveSeededState()
+    const SITE_WIDE = { ...patternRow('01JPATTERN0000000SITEWIDE', 'SW1', 'نمط الموقع كله', 0), scope_department_id: null }
+    // One site, one department: with or without `?department=` the server answers the same
+    // three — the site flip's narrowing to site-wide is the screen's, not the server's.
+    serve('GET', /^\/api\/patterns$/, { body: listOf([PATTERN_A1, PATTERN_A2, SITE_WIDE]) })
+    mount()
+    await waitForTheSetupForm()
+    const offered = () => Array.from(selectLabelled(/النمط الجديد/)!.options).map((option) => option.textContent ?? '').join(' | ')
+
+    fireEvent.click(screen.getByRole('button', { name: /قسم محدد/ }))
+    await waitFor(() => expect(offered()).toMatch(/SW1/))
+    expect(offered()).toMatch(/A2/)
+    expect(callsTo('GET', /^\/api\/patterns$/).at(-1)?.query.get('department')).toBe(DEPT_ID)
+
+    // A site flip moves every department at once: a department's pattern cannot fit all of them.
+    fireEvent.click(screen.getByRole('button', { name: /الموقع بالكامل/ }))
+    await waitFor(() => expect(offered(), 'a department pattern is offered to a site flip').not.toMatch(/A2/))
+    expect(offered()).toMatch(/SW1/)
+    expect(callsTo('GET', /^\/api\/patterns$/).at(-1)?.query.get('department')).toBeNull()
+  })
+
   it('posts the preview with the API’s own enums and ids, and an Idempotency-Key', async () => {
     serveSeededState()
     mount()

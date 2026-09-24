@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Grid3x3, GitMerge, AlertTriangle, Filter, UserRound } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
+import { MonthPicker } from '../../ui/MonthPicker'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Pager } from '../../ui/Pager'
@@ -119,12 +120,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الفترة">
-            <input
-              type="month"
-              value={period}
-              onChange={(e) => { resetPage(); setPeriod(e.target.value) }}
-              className="num text-[11px] font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 cursor-pointer"
-            />
+            <MonthPicker value={period} emptyLabel="اختر شهراً…" onChange={(p) => { resetPage(); setPeriod(p) }} />
           </Control>
           <Control label="الموقع">
             <ControlSelect value={siteFilter} onChange={(e) => { resetPage(); setSiteFilter(e.target.value) }}>

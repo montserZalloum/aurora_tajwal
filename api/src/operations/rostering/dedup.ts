@@ -1,7 +1,7 @@
 import { DOMAIN_ERROR_CODES, DomainError, type DuplicateCandidate } from '@tajwal/contracts'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
-import { PATTERN_SCOPE_COLUMNS, periodStartOf } from './pattern-support.js'
+import { PATTERN_SCOPE_COLUMNS, monthWindow } from './pattern-support.js'
 
 /**
  * FR-ROS-9 — the duplicate finder, spec §2.7.
@@ -17,7 +17,7 @@ import { PATTERN_SCOPE_COLUMNS, periodStartOf } from './pattern-support.js'
  * a pair and send one of the two men to work his rest day.
  */
 
-type CandidatePattern = { id: string; code: string; name_ar: string }
+type CandidatePattern = { id: string; code: string; name_ar: string; period_start: string }
 type StoredDay = { roster_pattern_id: string; date: string; day_kind: string; seconds: number }
 
 /** `date|day_kind|seconds` joined for every day, in date order — the cell-for-cell test itself. */
@@ -38,19 +38,22 @@ export async function findDuplicateCandidates(
       details: {},
     })
   }
-  const periodStart = periodStartOf(query.period)
+  const { start, end } = monthWindow(query.period)
 
-  // The pool the finder walks: every pattern sharing (legal_entity, site?, period_start).
-  // `site` narrows like `PatternService.list`'s own filter; the MANDATORY predicate is
+  // The pool the finder walks: every pattern whose period_start…period_end (inclusive)
+  // overlaps the queried month — the same rule `PatternService.list` lists by, so R-3's
+  // drawer can only propose pairs R-3's table shows. The pool is a pre-filter only: the
+  // signature below carries every day's DATE, so two patterns pair only when they cover
+  // the same dates. `site` narrows like the list's own filter; the MANDATORY predicate is
   // `scoped()`'s legal_entity clause, exactly as every other operations read applies it.
   const patternsQuery = scoped(
     {
-      text: `SELECT rp.id, rp.code, rp.name_ar
+      text: `SELECT rp.id, rp.code, rp.name_ar, rp.period_start::text AS period_start
                FROM roster_pattern rp
-              WHERE rp.period_start = $1::date
+              WHERE rp.period_start < $2::date AND rp.period_end >= $1::date
                 AND rp.retired_at IS NULL
-                AND ($2::text IS NULL OR rp.scope_site_id = $2)`,
-      values: [periodStart, query.site ?? null],
+                AND ($3::text IS NULL OR rp.scope_site_id = $3)`,
+      values: [start, end, query.site ?? null],
     },
     ctx,
     PATTERN_SCOPE_COLUMNS,
@@ -111,7 +114,7 @@ export async function findDuplicateCandidates(
         duplicate_of_pattern_id: original.id,
         duplicate_of_code: codeOf.get(original.id) ?? '',
         duplicate_of_pattern_name_ar: patternOf.get(original.id)?.name_ar ?? '',
-        period_start: periodStart,
+        period_start: duplicate.period_start,
         day_count: daysByPattern.get(duplicate.id)?.length ?? 0,
         assignment_count: assignmentCountOf.get(duplicate.id) ?? 0,
       })

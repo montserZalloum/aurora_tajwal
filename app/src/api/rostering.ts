@@ -1,6 +1,7 @@
 import {
   keepPreviousData,
   useMutation,
+  useQueries,
   useQuery,
   type UseMutationResult,
   type UseQueryResult,
@@ -287,7 +288,6 @@ export type DeclarationListParams = {
   limit?: number
 }
 export type AssignmentListParams = ListAssignmentsQuery & {
-  pattern?: string
   page?: number
   limit?: number
 }
@@ -475,6 +475,20 @@ export function useRetireShiftType(): UseMutationResult<ShiftTypeRow, ApiError, 
   )
 }
 
+/** `POST /shift-types/{id}/unretire` — the way back from `retire`, same permission. */
+export function useUnretireShiftType(): UseMutationResult<ShiftTypeRow, ApiError, string> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (id: string) => api.post<ShiftTypeRow>(`/shift-types/${id}/unretire`),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.shiftTypesAll() })
+      },
+    },
+    client,
+  )
+}
+
 // ── cycles and the generator (R-2) ───────────────────────────────────────
 
 export function useCycles(params?: CycleListParams): UseQueryResult<ListResponse<CycleRow>, ApiError> & { truncated: boolean } {
@@ -598,6 +612,40 @@ export function usePatterns(
     client,
   )
   return { ...result, truncated: truncatedOf(result.data) }
+}
+
+/**
+ * The patterns of ONE site across SEVERAL months — R-8's picker, where a window may span
+ * months and `GET /patterns` answers one `period` at a time (BR-14). One request per month,
+ * merged by id: a slice that crosses a month boundary is listed under both months.
+ */
+export function usePatternsForMonths(params: { site: string; months: readonly string[] }): {
+  rows: PatternRow[]
+  truncated: boolean
+  isLoading: boolean
+} {
+  const { client, hasProvider } = useAmbientClient()
+  const limit = 500
+  const results = useQueries(
+    {
+      queries: params.months.map((period) => ({
+        queryKey: KEYS.patterns({ site: params.site, period, page: 1, limit }),
+        queryFn: () =>
+          api.get<ListResponse<PatternRow, PatternListTotals>>(
+            `/patterns${qs({ site: params.site, period }, { page: 1, limit })}`,
+          ),
+        enabled: hasProvider && !!params.site && !!period,
+      })),
+    },
+    client,
+  )
+  const byId = new Map<string, PatternRow>()
+  for (const result of results) for (const row of result.data?.rows ?? []) byId.set(row.id, row)
+  return {
+    rows: [...byId.values()],
+    truncated: results.some((result) => truncatedOf(result.data)),
+    isLoading: results.some((result) => result.isLoading),
+  }
 }
 
 /** `GET /patterns/duplicates?site=&period=` — FR-ROS-9. `period` is required the same way
@@ -759,6 +807,8 @@ export function useAssignments(
     person: params?.person,
     department: params?.department,
     period: params?.period,
+    pattern_code: params?.pattern_code,
+    q: params?.q,
   }, { page, limit })
   const result = useQuery<ListResponse<AssignmentRow, AssignmentListTotals>, ApiError>(
     {
@@ -1282,6 +1332,7 @@ export function useImportDeclaration(): UseMutationResult<
 
 export function useDeclarations(
   params?: DeclarationListParams,
+  options: { enabled?: boolean } = {},
 ): UseQueryResult<ListResponse<DeclarationRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const paged = params?.page !== undefined || params?.limit !== undefined
@@ -1296,7 +1347,7 @@ export function useDeclarations(
     {
       queryKey: KEYS.declarations({ ...params, page, limit }),
       queryFn: () => api.get<ListResponse<DeclarationRow>>(`/client-roster-declarations${query}`),
-      enabled: hasProvider,
+      enabled: hasProvider && (options.enabled ?? true),
       placeholderData: keepPreviousData,
     },
     client,
@@ -1325,10 +1376,11 @@ export function useSetDeclarationMapping(): UseMutationResult<
   )
 }
 
-/** `GET /roster-variance?period=&department=&contract=` — heads and SECONDS, no
+/** `GET /roster-variance?period=&client=&site=&department=&contract=` — heads and SECONDS, no
  *  `priced` field (phase 7). `period` is mandatory; the server 422s without it. */
 export function useRosterVariance(
   params: RosterVarianceParams,
+  options: { enabled?: boolean } = {},
 ): UseQueryResult<ListResponse<VarianceRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const paged = params.page !== undefined || params.limit !== undefined
@@ -1336,6 +1388,8 @@ export function useRosterVariance(
   const limit = paged ? params.limit ?? 50 : OPTION_PAGE.limit
   const query = qs({
     period: params.period,
+    client: params.client,
+    site: params.site,
     department: params.department,
     contract: params.contract,
   }, { page, limit })
@@ -1343,7 +1397,7 @@ export function useRosterVariance(
     {
       queryKey: KEYS.rosterVariance({ ...params, page, limit }),
       queryFn: () => api.get<ListResponse<VarianceRow>>(`/roster-variance${query}`),
-      enabled: hasProvider && !!params.period,
+      enabled: hasProvider && !!params.period && (options.enabled ?? true),
       placeholderData: keepPreviousData,
     },
     client,

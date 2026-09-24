@@ -304,7 +304,11 @@ async function loadSiteAuthoredPatterns(): Promise<void> {
     await insertAuthoredPattern({
       id,
       siteRowId: siteId(spec.site),
-      departmentRowId: departmentId(spec.site, deptCode),
+      // SITE-WIDE (PD-503): P2-T11-2's assignments put every department of the site on this
+      // one pattern, so it is «كل أقسام الموقع», not the first department's — the assignment
+      // guard (0311) refuses a department pattern to another department. The id keeps its
+      // first-department key so every row already pointing at it is unchanged.
+      departmentRowId: null,
       code: spec.code,
       nameAr: `${site.name} — ${spec.code}`,
       periodKind: 'date_range',

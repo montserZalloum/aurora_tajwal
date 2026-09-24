@@ -211,6 +211,10 @@ function splitJuneSeconds(cut: string): number {
  * the refusal below cannot be explained by a missing row or a foreign key.
  */
 async function buildWorld(): Promise<World> {
+  // The Phosphate crew patterns are SITE-WIDE, as the seed files them (`seed/p2/cycles.ts`: the
+  // crews span departments; PD-503) — so the positive control below can put his «الشافطة»
+  // contract on A1, and the only thing that can refuse the wrong-department insert is the
+  // segment's own department.
   const mashaqbeh = await witnessMashaqbeh()
   const shifts = await seedShiftTypesFixture({ siteId: mashaqbeh.siteId })
 
@@ -219,7 +223,7 @@ async function buildWorld(): Promise<World> {
     code: A1_CODE,
     nameAr: 'الفوسفات A1 — صباحي ثابت',
     siteId: mashaqbeh.siteId,
-    departmentId: mashaqbeh.packingDepartmentId,
+    departmentId: null,
     days: juneFromTheCorpus(A1_CODE, shifts.morningId),
   })
   const b1 = await seedPatternFixture({
@@ -227,7 +231,7 @@ async function buildWorld(): Promise<World> {
     code: B1_CODE,
     nameAr: 'الفوسفات B1 — صباحي ثابت، الطاقم المرآة',
     siteId: mashaqbeh.siteId,
-    departmentId: mashaqbeh.packingDepartmentId,
+    departmentId: null,
     days: juneFromTheCorpus(B1_CODE, shifts.morningId),
   })
   const a2 = await seedPatternFixture({
@@ -235,7 +239,7 @@ async function buildWorld(): Promise<World> {
     code: A2_CODE,
     nameAr: 'الفوسفات A2 — مسائي ثابت',
     siteId: mashaqbeh.siteId,
-    departmentId: mashaqbeh.packingDepartmentId,
+    departmentId: null,
     days: juneFromTheCorpus(A2_CODE, shifts.eveningId),
   })
 

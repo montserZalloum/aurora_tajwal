@@ -381,6 +381,10 @@ function serve(method: string, path: RegExp, reply: Reply) {
 }
 
 beforeEach(() => {
+  // The screen opens on the business clock's month (MonthPicker); pin it to the seeded August so
+  // the fixtures stay reachable whatever year the suite runs in. Only `Date` is faked.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-08-31T09:00:00Z'))
   routes = []
   calls = []
   vi.stubGlobal(
@@ -413,6 +417,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()

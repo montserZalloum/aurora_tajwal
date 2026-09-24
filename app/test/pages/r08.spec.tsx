@@ -279,7 +279,18 @@ const M8_PATTERN: PatternRow = {
   rest_days: 2,
 }
 
-const PATTERN_ROWS = [A1_PATTERN, M10_PATTERN, M8_PATTERN]
+/** JPMC's MARCH slice — the Ramadan window's SECOND month. A picker that asks only for the
+ *  window's first month never offers it. */
+const B2_PATTERN: PatternRow = {
+  ...A1_PATTERN,
+  id: '01JPATTERN0000000000B2P01',
+  code: 'B2',
+  name_ar: 'الفوسفات B2 — طاقم آذار',
+  period_start: '2026-03-01',
+  period_end: '2026-03-31',
+}
+
+const PATTERN_ROWS = [A1_PATTERN, M10_PATTERN, M8_PATTERN, B2_PATTERN]
 
 /**
  * The four windows, exactly as `PgSpecialPeriodService.list` returns them: snake_case,
@@ -579,7 +590,13 @@ function serveSeededState() {
 
   serve('GET', /^\/api\/patterns$/, (req) => {
     const site = req.query.get('site')
-    return { body: listOf(PATTERN_ROWS.filter((pattern) => !site || pattern.scope_site_id === site)) }
+    // The server lists a pattern in every month its [period_start, period_end] overlaps.
+    const period = req.query.get('period')
+    const inPeriod = (pattern: PatternRow) =>
+      !period || (pattern.period_start.slice(0, 7) <= period && pattern.period_end.slice(0, 7) >= period)
+    return {
+      body: listOf(PATTERN_ROWS.filter((pattern) => (!site || pattern.scope_site_id === site) && inPeriod(pattern))),
+    }
   })
 
   // A-2's endpoint, borrowed so `scope_ref` can be shown as something a person recognises.
@@ -1228,6 +1245,37 @@ describe('a window is added as a half-open range', () => {
     ).toBe(PAT_A1)
   })
 
+  it('the pattern picker depends on the site: none before a site, only that site’s after, cleared on a change', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => expect(windowRow(RAMADAN_NAME)).toBeTruthy())
+
+    const form = openCreateForm()
+    fillWindow(form, { name: 'رمضان 2026 — حسب الموقع', from: RAMADAN_FROM, lastDay: RAMADAN_LAST_DAY })
+    const patternField = () => fieldControl(/النمط/, form) as HTMLSelectElement
+    const offered = () => Array.from(patternField().options).map((option) => option.textContent ?? '')
+
+    // No site yet: the picker is disabled and lists nothing but «كل الأنماط».
+    expect(patternField().disabled, 'the pattern picker is usable before a site is chosen').toBe(true)
+    expect(offered().filter((label) => /A1|M10|M8/.test(label))).toHaveLength(0)
+
+    pickOption(fieldControl(/الموقع/, form), /الفوسفات/)
+    await waitFor(() => expect(offered().some((label) => /A1/.test(label))).toBe(true))
+    // The window spans February AND March: March's slice is offered too.
+    await waitFor(() =>
+      expect(offered().some((label) => /B2/.test(label)), 'the window’s second month was never asked for').toBe(true),
+    )
+    expect(offered().some((label) => /M10|M8/.test(label)), 'another site’s patterns are offered').toBe(false)
+    pickOption(patternField(), /A1/)
+    expect(patternField().value).toBe(PAT_A1)
+
+    // Switching site drops the chosen pattern — A1 is not a سمنترا pattern.
+    pickOption(fieldControl(/الموقع/, form), /سمنترا/)
+    expect(patternField().value, 'the previous site’s pattern survived the site change').toBe('')
+    await waitFor(() => expect(offered().some((label) => /M10/.test(label))).toBe(true))
+    expect(offered().some((label) => /A1/.test(label)), 'the previous site’s patterns are still offered').toBe(false)
+  })
+
   it('refuses an explicit_hours value that is not a whole number of seconds (PD-95)', async () => {
     serveSeededState()
     mount()
@@ -1464,5 +1512,44 @@ describe('a window is edited by replacing it whole', () => {
       calls.filter((call) => call.method === 'DELETE'),
       'R-8 sent a DELETE — nothing in this system is deleted (INV-10)',
     ).toHaveLength(0)
+  })
+})
+
+describe('R-8 «شرح الشاشة»', () => {
+  it('opens a help modal from beside the title, explains the confusing terms, and closes', async () => {
+    serveSeededState()
+    mount()
+    await screen.findByText(RAMADAN_NAME)
+
+    const trigger = screen.getByRole('button', { name: /شرح الشاشة/ })
+    expect(dialogIsOpen(), 'the help modal is open before anyone asked for it').toBe(false)
+
+    fireEvent.click(trigger)
+    const dialog = within(openDialog())
+
+    // The overview, in the user's own words.
+    expect(dialog.getByRole('heading', { name: /ما وظيفة هذه الشاشة؟/ })).toBeTruthy()
+    expect(dialog.getByText(/تغيير الساعات المطلوبة مؤقتاً/)).toBeTruthy()
+
+    // The terms that mislead, each with the behaviour that matters.
+    for (const term of ['تجاوز الفوترة', 'غير مؤكدة', 'النسبة', 'كل الأنماط', 'آخر يوم']) {
+      expect(dialog.getByRole('heading', { name: term }), `no explanation of «${term}»`).toBeTruthy()
+    }
+    const override = within(dialog.getByRole('article', { name: 'تجاوز الفوترة' }))
+    expect(override.getByText('يؤثر على الفوترة')).toBeTruthy()
+    expect(override.getByText('لا يغيّر الرواتب تلقائياً')).toBeTruthy()
+    expect(override.getByText('حسب عقد العميل')).toBeTruthy()
+    const unconfirmed = within(dialog.getByRole('article', { name: 'غير مؤكدة' }))
+    expect(unconfirmed.getByText('لا يوقف الحساب')).toBeTruthy()
+    expect(unconfirmed.getByText('لا يوقف النافذة')).toBeTruthy()
+    expect(dialog.getByRole('heading', { name: /تنبيهات مهمة/ })).toBeTruthy()
+
+    // It is help, not a write: opening it sends nothing.
+    expect(calls.filter((call) => call.method !== 'GET')).toHaveLength(0)
+
+    fireEvent.click(dialog.getByRole('button', { name: 'إغلاق' }))
+    expect(dialogIsOpen(), 'the help modal did not close').toBe(false)
+    // The screen is still usable behind it.
+    expect(screen.getByText(RAMADAN_NAME)).toBeTruthy()
   })
 })

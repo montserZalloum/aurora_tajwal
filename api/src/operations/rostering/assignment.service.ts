@@ -56,6 +56,20 @@ const ASSIGNMENT_FROM = 'FROM pattern_assignment a JOIN roster_pattern p ON p.id
  */
 const SCOPE_COLUMNS = { legal_entity: 'a.legal_entity_id' } as const
 
+/**
+ * One option per code, sorted. Monthly slices share a code, and a later slice may carry a
+ * renamed `name_ar` — the first name seen for a code is kept.
+ */
+function patternOptionsOf(raw: unknown): AssignmentListTotals['pattern_options'] {
+  const byCode = new Map<string, string | null>()
+  for (const item of (raw ?? []) as Array<{ code: string; name_ar: string | null }>) {
+    if (!byCode.has(item.code)) byCode.set(item.code, item.name_ar ?? null)
+  }
+  return [...byCode.entries()]
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([code, name_ar]) => ({ code, name_ar }))
+}
+
 class AssignmentRepository extends Repository<AssignmentRow> {
   protected readonly table = 'pattern_assignment'
 
@@ -267,22 +281,51 @@ export class PgAssignmentService implements AssignmentService {
         `daterange(a.valid_from, a.valid_to, '[)') && daterange($${i}::date, ($${i}::date + INTERVAL '1 month')::date, '[)')`,
       )
     }
+    if (query['q']) {
+      values.push(query['q'])
+      const i = values.length
+      clauses.push(
+        `(per.master_job_number LIKE $${i} || '%' OR ` +
+          `per.name_ar ILIKE '%' || $${i} || '%' OR per.name_en ILIKE '%' || $${i} || '%')`,
+      )
+    }
 
     const base = {
-      text: `SELECT ${ASSIGNMENT_COLUMNS} ${ASSIGNMENT_FROM}${
+      text: `SELECT ${ASSIGNMENT_COLUMNS},
+                    per.name_ar AS person_name_ar, per.master_job_number,
+                    ec.site_id, s.name_ar AS site_name_ar
+               ${ASSIGNMENT_FROM}
+               JOIN person per ON per.id = a.person_id
+               JOIN employment_contract ec ON ec.id = a.employment_contract_id
+               LEFT JOIN site s ON s.id = ec.site_id${
         clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : ''
       }`,
       values,
     }
+    // The pattern filter is applied OUTSIDE the scoped set so `pattern_options` can read the
+    // same set without it: the filter's options are every code on file, not the one chosen.
     const scopedQuery = scoped(base, ctx, SCOPE_COLUMNS)
+    const listValues = [...scopedQuery.values]
+    let where: string | undefined
+    if (query['pattern_code']) {
+      listValues.push(query['pattern_code'])
+      where = `pattern_code = $${listValues.length}`
+    }
     return await pagedList<AssignmentRow, AssignmentListTotals>(appPool(), {
       select: 'assignments.*',
       from: `(${scopedQuery.text}) AS assignments`,
-      values: scopedQuery.values,
+      values: listValues,
+      where,
       orderBy: ['valid_from ASC', 'id'],
-      aggregates: { distinct_person_count: 'COUNT(DISTINCT person_id)' },
+      aggregates: {
+        distinct_person_count: 'COUNT(DISTINCT person_id)',
+        pattern_options: `(SELECT COALESCE(jsonb_agg(DISTINCT jsonb_build_object('code', o.pattern_code, 'name_ar', o.pattern_name_ar)), '[]'::jsonb) FROM (${scopedQuery.text}) AS o)`,
+      },
       mapRow: (raw) => raw as unknown as AssignmentRow,
-      mapTotals: (raw) => ({ distinct_person_count: Number(raw.distinct_person_count ?? 0) }),
+      mapTotals: (raw) => ({
+        distinct_person_count: Number(raw.distinct_person_count ?? 0),
+        pattern_options: patternOptionsOf(raw.pattern_options),
+      }),
       page: pageOf(query),
     })
   }

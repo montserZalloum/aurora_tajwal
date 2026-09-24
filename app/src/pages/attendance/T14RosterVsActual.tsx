@@ -18,7 +18,8 @@ import { useRosterVsActual } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
 import { usePersons } from '../../api/identity'
 import { usePatternNames } from '../../api/name-resolvers'
-import { SEED_PERIOD } from '@tajwal/seed-data'
+import { MonthPicker } from '../../ui/MonthPicker'
+import { currentPeriod } from '../../lib/business-date'
 import { cn } from '../../lib/utils'
 import { dayOfWeekAr } from '../../lib/format'
 import { KIND_TINT } from './cell-styles'
@@ -153,7 +154,7 @@ function ContractBlock({ row, period, patternNameByCode }: { row: RosterVsActual
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [level, setLevel] = useState<'department' | 'employee'>('department')
-  const [period, setPeriod] = useState(`${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')}`)
+  const [period, setPeriod] = useState(currentPeriod)
   const [siteId, setSiteId] = useState<string | undefined>(undefined)
   const [departmentId, setDepartmentId] = useState<string | undefined>(undefined)
   const [personSearch, setPersonSearch] = useState('')
@@ -210,12 +211,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             />
           </Control>
           <Control label="الشهر">
-            <input
-              type="month"
-              value={period}
-              onChange={(e) => { if (e.target.value) setPeriod(e.target.value) }}
-              className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0"
-            />
+            <MonthPicker value={period} onChange={setPeriod} />
           </Control>
           {level === 'department' ? (
             <>

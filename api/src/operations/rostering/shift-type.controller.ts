@@ -17,10 +17,11 @@ import { notFoundOn404, writeContextFrom } from './generator-support.js'
 import { createShiftTypeService } from './index.js'
 
 /**
- * `GET/POST/PUT /shift-types[/{id}]` · `POST /shift-types/{id}/retire` (spec §4). The
- * window/handover shape R-1's live hint reads is validated by `createShiftTypeSchema`
- * (packages/contracts) before it ever reaches the service, and archival — never a delete
- * (INV-10) — is the only way a shift type stops being offered to a new cycle.
+ * `GET/POST/PUT /shift-types[/{id}]` · `POST /shift-types/{id}/retire` ·
+ * `POST /shift-types/{id}/unretire` (spec §4). The window/handover shape R-1's live hint
+ * reads is validated by `createShiftTypeSchema` (packages/contracts) before it ever
+ * reaches the service, and archival — never a delete (INV-10) — is the only way a shift
+ * type stops being offered to a new cycle. `unretire` is the way back, same permission.
  */
 @Controller('shift-types')
 export class ShiftTypeController {
@@ -59,5 +60,15 @@ export class ShiftTypeController {
   @Post(':id/retire')
   async retire(@Param('id') id: string, @Req() req: HttpRequest): Promise<ShiftTypeRow> {
     return await notFoundOn404(() => createShiftTypeService().retire(id, writeContextFrom(req)))
+  }
+
+  /**
+   * The way back, under the SAME permission — the authority that may retire a shift type
+   * may reinstate it (`job-title.controller.ts`'s `unarchive` rule).
+   */
+  @RequirePermission('rostering.shift_type.retire')
+  @Post(':id/unretire')
+  async unretire(@Param('id') id: string, @Req() req: HttpRequest): Promise<ShiftTypeRow> {
+    return await notFoundOn404(() => createShiftTypeService().unretire(id, writeContextFrom(req)))
   }
 }

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { GanttChartSquare, AlertTriangle, Split, XCircle, Users, Info } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { GanttChartSquare, AlertTriangle, Split, XCircle, Users, Info, Search, Plus, CheckCircle2 } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { RowCount } from '../../ui/DataTable'
@@ -9,9 +9,13 @@ import { Badge, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Select, Stat } from '../../ui/Field'
 import { Drawer } from '../../ui/Modal'
+import { patternFitsDepartment } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 import { useAssignments, usePutAssignment, useCloseAssignment, usePatterns, type AssignmentRow } from '../../api/rostering'
-import { usePersons, type PersonListRow } from '../../api/identity'
+import { useContracts, type EmploymentContractRow } from '../../api/identity'
+import { useMe } from '../../api/auth'
+import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
+import { useFlash } from '../../lib/use-flash'
 import { useSites, type SiteRow } from '../../api/org'
 import { useDepartmentNames, usePatternNames } from '../../api/name-resolvers'
 import { fmtDate, daysInMonth, isoDay, MONTHS_AR } from '../../lib/format'
@@ -106,25 +110,144 @@ function barToneFor(code: string) {
   return BAR_TONES[h % BAR_TONES.length]
 }
 
+/**
+ * The patterns a segment of `contract` opening on `onDate` may be filed against — shared by
+ * «إسناد جديد» and the split panel.
+ *
+ * `GET /patterns?period=` lists every pattern whose range OVERLAPS that month, so the month
+ * asked is `onDate`'s own — January would hide a slice generated from 23 September.
+ * Scoped to the contract's site (BR-14: a pattern's identity includes its site). The
+ * department is NOT sent: the server matches it exactly, which would hide the site-wide
+ * patterns (`scope_department_id` NULL — every cycle R-2 creates, Q-28). Eligibility is a
+ * site-wide pattern or one of the contract's own department, and a personal pattern only
+ * for its own person (migration 0200's guard, case B4). Empty until the contract is known.
+ */
+function useEligiblePatterns(onDate: string, contract: EmploymentContractRow | undefined, personId: string | undefined) {
+  const query = usePatterns({
+    period: onDate ? onDate.slice(0, 7) : '',
+    site: contract?.site_id,
+    page: 1,
+    limit: 500,
+  })
+  const rows = query.data?.rows
+  const patterns = useMemo(() => !contract ? [] : (rows ?? []).filter((p) =>
+    patternFitsDepartment(p, contract.department_id)
+    && (p.person_id === null || p.person_id === personId)), [rows, contract, personId])
+  return { patterns, truncated: (query.data?.total_row_count ?? 0) > (rows?.length ?? 0) }
+}
+
+/**
+ * «إسناد جديد» — a worker's FIRST segment (Q-29). The same `PUT /assignments` the split
+ * sends: with no segment covering `valid_from` the server answers `outcome: 'opened'`; with
+ * one, it splits it — the server decides, never this form. The department is the contract's
+ * own (migration 0200's guard compares `IS DISTINCT FROM`, empty for empty), and the
+ * contract list is the one live on the start date (`GET /persons/{id}/contracts?as_of=`).
+ */
+function NewAssignmentForm({ onDone }: { onDone: (outcome: 'opened' | 'split') => void }) {
+  const [person, setPerson] = useState<PersonRef | null>(null)
+  const [validFrom, setValidFrom] = useState(() => businessToday())
+  const [contractId, setContractId] = useState('')
+  const [patternId, setPatternId] = useState('')
+  const putMutation = usePutAssignment()
+
+  const contractsQuery = useContracts(person?.id, validFrom)
+  const contracts = useMemo(() => contractsQuery.data?.rows ?? [], [contractsQuery.data])
+  const contract = contracts.find((c) => c.id === contractId)
+    ?? contracts.find((c) => c.is_primary)
+    ?? contracts[0]
+
+  const { patterns, truncated: patternsTruncated } = useEligiblePatterns(validFrom, contract, person?.id)
+  const effectivePatternId = patterns.some((p) => p.id === patternId) ? patternId : ''
+
+  function submit() {
+    if (!contract || !effectivePatternId || !validFrom) return
+    putMutation.mutate(
+      {
+        employment_contract_id: contract.id,
+        department_id: contract.department_id,
+        roster_pattern_id: effectivePatternId,
+        valid_from: validFrom,
+        valid_to: null,
+        reason: null,
+      },
+      { onSuccess: (result) => onDone(result.outcome) },
+    )
+  }
+
+  return (
+    <>
+      <Field label="الموظف">
+        <PersonPicker value={person?.id ?? null} selected={person} onChange={(next) => { setPerson(next); setContractId(''); putMutation.reset() }} />
+      </Field>
+      <Field label="تاريخ البدء" refId="FR-ROS-3c" hint="المقطع مفتوح النهاية؛ الإغلاق إجراء منفصل. إن كان للعقد مقطع يغطي هذا التاريخ فسيُقسَم عنده.">
+        <input type="date" className="fld fld-num" value={validFrom} onChange={(e) => { setValidFrom(e.target.value); setContractId('') }} />
+      </Field>
+      <Field label="العقد" hint={person && contractsQuery.isLoading ? 'جارٍ جلب عقود الشخص…' : 'قسم المقطع هو قسم العقد نفسه.'}>
+        <Select value={contract?.id ?? ''} onChange={(e) => setContractId(e.target.value)} disabled={!person}>
+          {contracts.length === 0 && <option value="">{person ? '— لا عقد سارٍ في هذا التاريخ —' : '— اختر موظفاً أولاً —'}</option>}
+          {contracts.map((c) => (
+            <option key={c.id} value={c.id}>
+              {[c.job_title_ar, c.site_name_ar, c.department_name_ar].filter(Boolean).join(' · ') || 'عقد العمل'} · {fmtDate(c.effective_from)}
+            </option>
+          ))}
+        </Select>
+        {contractsQuery.isError && <p className="text-[10px] text-red-600 mt-1">{messageOf(contractsQuery.error)}</p>}
+      </Field>
+      <Field label="النمط">
+        <Select value={effectivePatternId} onChange={(e) => setPatternId(e.target.value)} disabled={!contract}>
+          <option value="">— اختر نمطاً —</option>
+          {patterns.map((p) => <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>)}
+        </Select>
+        {patternsTruncated && <p className="text-[10px] text-amber-700 mt-1">القائمة مقتطعة — ضيّق البحث</p>}
+      </Field>
+      <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={!contract || !effectivePatternId || !validFrom || putMutation.isPending} onClick={submit} className="w-full justify-center">
+        إنشاء الإسناد
+      </Button>
+      {putMutation.isError && (
+        <div className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1.5 flex items-start gap-1.5">
+          <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>{messageOf(putMutation.error)}</span>
+        </div>
+      )}
+    </>
+  )
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const { page, limit, setPage, resetPage } = usePage()
   const [filterPattern, setFilterPattern] = useState('all')
   const [zoomMonth, setZoomMonth] = useState('all')
+
+  // Every filter is the SERVER's (`pattern_code`, `period`, `q`), so the pager counts the
+  // filtered set — a filter applied to one page only left the other pages empty. The
+  // search is debounced so one word is one read, not one per keystroke.
+  const [employeeSearch, setEmployeeSearch] = useState('')
+  const [serverSearch, setServerSearch] = useState('')
+  const committedSearch = useRef('')
+  useEffect(() => {
+    const next = employeeSearch.trim()
+    const timer = window.setTimeout(() => {
+      if (committedSearch.current === next) return
+      committedSearch.current = next
+      setServerSearch(next)
+      resetPage()
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [employeeSearch, resetPage])
+
   const assignmentsQuery = useAssignments({
-    pattern: filterPattern === 'all' ? undefined : filterPattern,
+    pattern_code: filterPattern === 'all' ? undefined : filterPattern,
     period: zoomMonth === 'all' ? undefined : `${YEAR}-${String(Number(zoomMonth)).padStart(2, '0')}`,
+    q: serverSearch || undefined,
     page,
     limit,
   })
-  const personsQuery = usePersons()
+  // The employee and the site come on each row (`GET /assignments` joins them); the site
+  // list is read only for the badge's tone.
   const sitesQuery = useSites()
 
-  const serverRows = assignmentsQuery.data?.rows ?? []
-  const rows = useMemo(
-    () => filterPattern === 'all' ? serverRows : serverRows.filter((row) => row.pattern_code === filterPattern),
-    [filterPattern, serverRows],
-  )
-  const totalRowCount = filterPattern === 'all' ? assignmentsQuery.data?.total_row_count ?? 0 : rows.length
+  const rows = useMemo(() => assignmentsQuery.data?.rows ?? [], [assignmentsQuery.data])
+  const totalRowCount = assignmentsQuery.data?.total_row_count ?? 0
   const patternIds = useMemo(() => Array.from(new Set(rows.map((row) => row.roster_pattern_id))), [rows])
   const patternNames = usePatternNames(patternIds)
   const departmentIds = useMemo(
@@ -133,17 +256,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   )
   const departmentNames = useDepartmentNames(departmentIds)
 
-  const personById = useMemo(() => {
-    const m = new Map<string, PersonListRow>()
-    for (const p of personsQuery.data?.rows ?? []) m.set(p.id, p)
-    return m
-  }, [personsQuery.data])
-
   const siteById = useMemo(() => {
     const m = new Map<string, SiteRow>()
     for (const s of sitesQuery.data?.rows ?? []) m.set(s.id, s)
     return m
   }, [sitesQuery.data])
+
+  // `rostering.assignment.write` is narrower than the route's `.read` (department heads, HR,
+  // auditors read R-5 and cannot write) — a «إسناد جديد» that always 403s is not a button.
+  // The server still enforces it; this only hides the entry point.
+  const meQuery = useMe()
+  const canWrite = meQuery.data?.permissions.includes('rostering.assignment.write') ?? false
+  const [creating, setCreating] = useState(false)
+  const { message: created, flash } = useFlash()
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [splitDate, setSplitDate] = useState('')
@@ -170,17 +295,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const distinctPersonCount = assignmentsQuery.data?.totals.distinct_person_count ?? 0
 
-  const patternOptions = useMemo(() => Array.from(new Set(rows.map((r) => r.pattern_code))).sort(), [rows])
+  // The filter's options are every code in the set WITHOUT the pattern filter (the server's
+  // `pattern_options`), so choosing one does not collapse the list to that one.
+  const serverPatternOptions = assignmentsQuery.data?.totals.pattern_options
+  const patternOptions = useMemo(() => {
+    const codes = (serverPatternOptions ?? []).map((o) => o.code)
+    return filterPattern === 'all' || codes.includes(filterPattern) ? codes : [...codes, filterPattern].sort()
+  }, [serverPatternOptions, filterPattern])
   const patternNameByCode = useMemo(() => {
     const map = new Map<string, string>()
+    for (const option of serverPatternOptions ?? []) if (option.name_ar) map.set(option.code, option.name_ar)
     for (const row of rows) {
       const name = row.pattern_name_ar ?? patternNames.byId.get(row.roster_pattern_id)
-      if (name) map.set(row.pattern_code, name)
+      if (name && !map.has(row.pattern_code)) map.set(row.pattern_code, name)
     }
     return map
-  }, [rows, patternNames.byId])
-
-  const filteredContracts = contracts
+  }, [serverPatternOptions, rows, patternNames.byId])
+  const legendCodes = useMemo(() => Array.from(new Set(rows.map((r) => r.pattern_code))).sort(), [rows])
 
   const domain = useMemo(() => {
     if (zoomMonth === 'all') return { start: 1, end: YEAR_DAYS }
@@ -203,7 +334,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }, [zoomMonth])
 
   const renderedRows = useMemo(() => {
-    return filteredContracts
+    return contracts
       .map((group) => {
         const { placement, laneCount } = layoutLanes(group.segments)
         const visible = placement
@@ -218,7 +349,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         return { ...group, laneCount, visible }
       })
       .filter((r) => r.visible.length > 0)
-  }, [filteredContracts, domain])
+  }, [contracts, domain])
 
   const selectedSeg = selectedId ? rows.find((a) => a.id === selectedId) ?? null : null
 
@@ -244,26 +375,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return isoFromDayIndex(dayIdx)
   }
 
-  // `period` for the split panel's pattern picker: `GET /patterns` filters exactly on
-  // `rp.period_start`, so the yearly plan this contract sits on is only reachable through
-  // January of the standing segment's own year — there is no "patterns live on date X" shape
-  // to ask for instead.
-  const splitPeriod = selectedSeg ? `${selectedSeg.valid_from.slice(0, 4)}-01` : ''
-  const splitPatternsQuery = usePatterns({
-    period: splitPeriod,
-    department: selectedSeg?.department_id ?? undefined,
-    page: 1,
-    limit: 500,
-  })
-  const splitPatternsTruncated = (splitPatternsQuery.data?.total_row_count ?? 0) > (splitPatternsQuery.data?.rows.length ?? 0)
+  // The second half opens on the split date, so that is the date its pattern must be live
+  // on; until one is chosen, the standing segment's own start. The contract (for its site)
+  // is the segment's own, as live on that date.
+  const splitOnDate = splitDate || selectedSeg?.valid_from || ''
+  const splitContractsQuery = useContracts(selectedSeg?.person_id, splitOnDate)
+  const splitContract = splitContractsQuery.data?.rows.find((c) => c.id === selectedSeg?.employment_contract_id)
+  const { patterns: splitPatterns, truncated: splitPatternsTruncated } =
+    useEligiblePatterns(splitOnDate, splitContract, selectedSeg?.person_id)
 
   // The second half of a split defaults to the segment's OWN pattern — a drag that only
-  // moves the boundary, without necessarily choosing a new pattern too. The operator may
-  // still pick a different one; `splitPatternId` then carries that explicit choice.
+  // moves the boundary, without necessarily choosing a new pattern too. A monthly slice is a
+  // new row every month under the same code, so «own» is the row itself if it is live on the
+  // split date, else the row carrying its code that is. The operator may still pick a
+  // different one; `splitPatternId` then carries that explicit choice while it stays eligible.
   const ownPatternId = selectedSeg
-    ? splitPatternsQuery.data?.rows.find((p) => p.code === selectedSeg.pattern_code)?.id ?? ''
+    ? (splitPatterns.find((p) => p.id === selectedSeg.roster_pattern_id)
+      ?? splitPatterns.find((p) => p.code === selectedSeg.pattern_code))?.id ?? ''
     : ''
-  const effectiveSplitPatternId = splitPatternId || ownPatternId
+  const effectiveSplitPatternId =
+    (splitPatterns.some((p) => p.id === splitPatternId) ? splitPatternId : '') || ownPatternId
 
   function doSplit() {
     if (!selectedSeg || !splitDate || !effectiveSplitPatternId) return
@@ -282,15 +413,38 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     closeMutation.mutate({ id: selectedSeg.id, body: { valid_to: closeDate, reason: null } })
   }
 
-  const selectedPerson = selectedSeg ? personById.get(selectedSeg.person_id) : undefined
-  const selectedSite = selectedPerson?.sites[0] ? siteById.get(selectedPerson.sites[0]) : undefined
+  const selectedTone = selectedSeg?.site_id ? siteById.get(selectedSeg.site_id)?.tone : undefined
 
   return (
     <Page
       screen={screen}
       icon={<GanttChartSquare className="w-4 h-4" />}
+      actions={
+        <div className="flex items-center gap-2">
+          {created && (
+            <span className="text-emerald-600 text-xs font-semibold flex items-center gap-1">
+              <CheckCircle2 className="w-4 h-4" />{created}
+            </span>
+          )}
+          {canWrite && (
+            <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => { setSelectedId(null); setCreating(true) }}>
+              إسناد جديد
+            </Button>
+          )}
+        </div>
+      }
       toolbar={
         <>
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              value={employeeSearch}
+              onChange={(e) => setEmployeeSearch(e.target.value)}
+              placeholder="بحث بالاسم أو الرقم الوظيفي…"
+              aria-label="بحث عن موظف"
+              className="fld pr-7 w-56"
+            />
+          </div>
           <Control label="النمط">
             <ControlSelect value={filterPattern} onChange={(e) => { resetPage(); setFilterPattern(e.target.value) }}>
               <option value="all">كل الأنماط</option>
@@ -332,7 +486,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       >
         <div className="flex flex-wrap items-center gap-3 mb-2 text-[10px] text-slate-600">
-          {patternOptions.map((code) => (
+          {legendCodes.map((code) => (
             <span key={code} className="flex items-center gap-1">
               <span className={cn('w-2.5 h-2.5 rounded-sm inline-block', barToneFor(code))} />
               {patternNameByCode.get(code) ?? '—'} <Code>{code}</Code>
@@ -352,17 +506,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
         <div className="space-y-1 max-h-[480px] overflow-y-auto pr-1">
           {renderedRows.map((group) => {
-            const person = personById.get(group.personId)
-            const site = person?.sites[0] ? siteById.get(person.sites[0]) : undefined
+            const first = group.segments[0]!
+            const siteTone = first.site_id ? siteById.get(first.site_id)?.tone : undefined
             return (
               <div key={group.contractId} className="flex items-stretch gap-2 border-b border-slate-100 py-1">
                 <div className="w-40 shrink-0">
                   <div className="text-[11px] font-bold text-slate-800 truncate text-right">
-                    {person?.name_ar ?? '—'}
+                    {first.person_name_ar ?? '—'}
                   </div>
                   <div className="flex items-center gap-1 justify-end mt-0.5">
-                    {site && <Badge tone={badgeTone(site.tone)}>{site.name_ar}</Badge>}
-                    <Code className="text-[9px] text-slate-400">{person?.master_job_number ?? ''}</Code>
+                    {first.site_name_ar && <Badge tone={badgeTone(siteTone)}>{first.site_name_ar}</Badge>}
+                    <Code className="text-[9px] text-slate-400">{first.master_job_number ?? ''}</Code>
                   </div>
                 </div>
                 <div className="flex-1 relative" style={{ height: `${group.laneCount * 22 + 4}px` }} dir="ltr">
@@ -401,18 +555,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <EmptyState
               icon={<GanttChartSquare className="w-5 h-5" />}
               title={assignmentsQuery.isPending ? 'جارٍ التحميل…' : 'لا إسنادات ضمن هذا الفلتر/التكبير'}
-              hint={assignmentsQuery.isPending ? undefined : 'جرّب توسيع النمط أو الرجوع إلى السنة كاملة.'}
+              hint={assignmentsQuery.isPending ? undefined : serverSearch ? 'لا موظف مطابق للبحث ضمن هذا الفلتر — امسح البحث أو وسّع الفلتر.' : 'جرّب توسيع النمط أو الرجوع إلى السنة كاملة.'}
             />
           )}
         </div>
       </Card>
 
-      <Drawer open={!!selectedSeg} onClose={() => setSelectedId(null)} title={selectedSeg ? `مقطع الإسناد — ${selectedPerson?.name_ar ?? ''}` : ''} icon={<GanttChartSquare className="w-4 h-4" />}>
+      <Drawer open={!!selectedSeg} onClose={() => setSelectedId(null)} title={selectedSeg ? `مقطع الإسناد — ${selectedSeg.person_name_ar ?? ''}` : ''} icon={<GanttChartSquare className="w-4 h-4" />}>
         {selectedSeg && (
           <>
             <div className="grid grid-cols-2 gap-2">
-              <Stat label="الموظف" value={<>{selectedPerson?.name_ar ?? '—'} {selectedPerson?.master_job_number && <Code className="text-slate-400">{selectedPerson.master_job_number}</Code>}</>} />
-              <Stat label="الموقع" value={selectedSite ? <Badge tone={badgeTone(selectedSite.tone)}>{selectedSite.name_ar}</Badge> : '—'} />
+              <Stat label="الموظف" value={<>{selectedSeg.person_name_ar ?? '—'} {selectedSeg.master_job_number && <Code className="text-slate-400">{selectedSeg.master_job_number}</Code>}</>} />
+              <Stat label="الموقع" value={selectedSeg.site_name_ar ? <Badge tone={badgeTone(selectedTone)}>{selectedSeg.site_name_ar}</Badge> : '—'} />
               <Stat label="النمط" value={<span className="font-bold">{selectedSeg.pattern_name_ar ?? patternNames.byId.get(selectedSeg.roster_pattern_id) ?? '—'} <Code>{selectedSeg.pattern_code}</Code></span>} />
               <Stat label="القسم" value={selectedSeg.department_id ? departmentNames.byId.get(selectedSeg.department_id) ?? '—' : '—'} />
               <Stat label="من" value={<Code>{fmtDate(selectedSeg.valid_from)}</Code>} />
@@ -435,7 +589,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Field label="نمط المقطع الثاني">
                 <Select value={effectiveSplitPatternId} onChange={(e) => setSplitPatternId(e.target.value)}>
                   <option value="">— اختر نمطاً —</option>
-                  {(splitPatternsQuery.data?.rows ?? []).map((p) => (
+                  {splitPatterns.map((p) => (
                     <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>
                   ))}
                 </Select>
@@ -475,6 +629,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
           </>
         )}
+      </Drawer>
+
+      <Drawer open={creating} onClose={() => setCreating(false)} title="إسناد جديد" icon={<Plus className="w-4 h-4" />}>
+        <NewAssignmentForm
+          onDone={(outcome) => {
+            setCreating(false)
+            flash(outcome === 'split' ? 'قُسِم المقطع القائم وفُتح المقطع الجديد' : 'فُتح مقطع الإسناد')
+          }}
+        />
       </Drawer>
     </Page>
   )

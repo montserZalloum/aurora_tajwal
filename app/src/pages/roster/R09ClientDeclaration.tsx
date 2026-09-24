@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  FileInput, RefreshCw, Link2, Unlink, AlertTriangle, CheckCircle2,
-  FileClock, Users, Info,
+  FileInput, Link2, Unlink, AlertTriangle, CheckCircle2,
+  FileClock, Users, Info, PenLine,
 } from 'lucide-react'
 import { Page, Control } from '../../ui/Page'
+import { MonthPicker } from '../../ui/MonthPicker'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
 import { Pager } from '../../ui/Pager'
@@ -13,13 +14,15 @@ import { Button } from '../../ui/Button'
 import { Select, Stat } from '../../ui/Field'
 import { fmtDate } from '../../lib/format'
 import { messageOf } from '../../lib/api-errors'
-import { cn } from '../../lib/utils'
 import {
   useDeclarations, useImportDeclaration, useSetDeclarationMapping, usePatterns,
   type DeclarationRow, type ImportDeclarationInput,
 } from '../../api/rostering'
 import { useClients, useSites, useDepartments, useCommercialContracts } from '../../api/org'
 import { useUserNames } from '../../api/name-resolvers'
+import { useMe } from '../../api/auth'
+import { DeclarationEditorModal } from './R09/DeclarationEditorModal'
+import { patternFitsDepartment } from '@tajwal/contracts'
 import type { ApiError } from '../../api/client'
 import type { ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
@@ -64,7 +67,7 @@ function fieldLabelOf(path: string): string {
     period: 'الفترة',
     declared_shift_code: 'رمز الشفت',
     duty_string: 'سلسلة الدوام',
-    declared_headcount: 'الرؤوس المعلنة',
+    declared_headcount: 'عدد الموظفين المعلن',
     rows: 'صفوف الإعلان',
   }
   return labels[path.split('.').at(-1) ?? ''] ?? '—'
@@ -106,46 +109,90 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [discoveredPeriod, setDiscoveredPeriod] = useState('')
   const { page, limit, setPage, resetPage } = usePage()
 
+  // The scope cascades: client → its contracts and its sites → the site's departments. Each
+  // picker lists only what belongs to the one above it, defaults to the first of those, and
+  // changing it clears everything below (`pickClient`/`pickSite`). The declaration key is
+  // `(contract, department, period)`, so the contract is a picker of its own.
   const clientsQuery = useClients()
-  const sitesQuery = useSites()
-  const contractsQuery = useCommercialContracts(clientId || clientsQuery.data?.rows[0]?.id || undefined)
-  const departmentsQuery = useDepartments(siteId || sitesQuery.data?.rows[0]?.id || undefined)
+  const effectiveClientId = clientId || clientsQuery.data?.rows[0]?.id || ''
+  const contractsQuery = useCommercialContracts(effectiveClientId || undefined)
+  const sitesQuery = useSites(effectiveClientId ? { client: effectiveClientId } : undefined)
+  const sitesOfClient = effectiveClientId && !sitesQuery.isPlaceholderData ? sitesQuery.data?.rows ?? [] : []
+  const contractsOfClient = effectiveClientId && !contractsQuery.isPlaceholderData ? contractsQuery.data?.rows ?? [] : []
+  const effectiveContractId = contractId || contractsOfClient[0]?.id || ''
+  const effectiveSiteId = siteId || sitesOfClient[0]?.id || ''
+  const departmentsQuery = useDepartments(effectiveSiteId || undefined)
+  const departmentsOfSite = effectiveSiteId && !departmentsQuery.isPlaceholderData ? departmentsQuery.data?.rows ?? [] : []
+  const effectiveDeptId = deptId || departmentsOfSite[0]?.id || ''
+  const scopeReady = !!effectiveContractId && !!effectiveDeptId
 
-  // The period — and, until the operator says otherwise, the whole scope — comes from the
-  // declarations themselves rather than a multi-hop cascade off the client/site pickers: the
-  // query below carries ONLY what the operator has explicitly chosen (all three start unset),
-  // so its key never re-keys itself as the org-hierarchy pickers resolve their own defaults
-  // later and asynchronously. A `DeclarationRow` already carries its own
-  // `commercial_contract_id`/`department_id`/`period`, so the most recent period on file (and
-  // the scope that period belongs to) is read off THIS SAME answer rather than a second one.
+  // The period comes from the declarations themselves: until the operator picks a month, the
+  // first answer for this (contract, department) is read without one and its most recent
+  // period becomes the screen's. The read waits for the scope, so a half-resolved cascade
+  // never lists another contract's or department's declarations.
   const declarationsQuery = useDeclarations({
-    contract: contractId || undefined,
-    department: deptId || undefined,
+    contract: effectiveContractId || undefined,
+    department: effectiveDeptId || undefined,
     period: periodOverride || discoveredPeriod || undefined,
     page,
     limit,
-  })
-  const allRows = declarationsQuery.data?.rows ?? []
+  }, { enabled: scopeReady })
+  // The answer kept as placeholder while a new one loads stays on screen only if it is for
+  // the same (contract, department) — a period switch — and never another scope's rows.
+  const scopeKey = `${effectiveContractId}|${effectiveDeptId}`
+  const loadedScopeRef = useRef('')
+  if (scopeReady && declarationsQuery.data && !declarationsQuery.isPlaceholderData) loadedScopeRef.current = scopeKey
+  const tableData = scopeReady && (!declarationsQuery.isPlaceholderData || loadedScopeRef.current === scopeKey)
+    ? declarationsQuery.data
+    : undefined
+  const allRows = useMemo(() => tableData?.rows ?? [], [tableData])
   const discovered = useMemo(() => {
     const periods = Array.from(new Set(allRows.map((r) => r.period))).sort()
-    const period = periods.at(-1) ?? ''
-    const latest = allRows.find((r) => r.period === period)
-    return { period, contractId: latest?.commercial_contract_id ?? '', deptId: latest?.department_id ?? '' }
+    return { period: periods.at(-1) ?? '' }
   }, [allRows])
   useEffect(() => {
     if (!periodOverride && !discoveredPeriod && discovered.period) setDiscoveredPeriod(discovered.period)
   }, [discovered.period, discoveredPeriod, periodOverride])
 
   const effectivePeriod = periodOverride || discoveredPeriod || discovered.period
-  const effectiveContractId = contractId || discovered.contractId || contractsQuery.data?.rows[0]?.id || ''
-  const effectiveDeptId = deptId || discovered.deptId || departmentsQuery.data?.rows[0]?.id || ''
-  const effectiveClientId = clientId || clientsQuery.data?.rows[0]?.id || ''
-  const effectiveSiteId = siteId || sitesQuery.data?.rows[0]?.id || ''
+
+  /** A new scope re-discovers its own latest period unless the operator picked one. */
+  function changeScope() {
+    resetPage()
+    setDiscoveredPeriod('')
+  }
+  function pickClient(id: string) {
+    changeScope()
+    setClientId(id)
+    setContractId('')
+    setSiteId('')
+    setDeptId('')
+  }
+  function pickContract(id: string) {
+    changeScope()
+    setContractId(id)
+  }
+  function pickSite(id: string) {
+    changeScope()
+    setSiteId(id)
+    setDeptId('')
+  }
+  function pickDepartment(id: string) {
+    changeScope()
+    setDeptId(id)
+  }
+
+  const scopeGap = !clientsQuery.isSuccess ? null
+    : !effectiveClientId ? 'لا يوجد عملاء'
+    : contractsQuery.isSuccess && !contractsQuery.isPlaceholderData && contractsOfClient.length === 0 ? 'لا يوجد عقد تجاري لهذا العميل'
+    : sitesQuery.isSuccess && !sitesQuery.isPlaceholderData && sitesOfClient.length === 0 ? 'لا توجد مواقع لهذا العميل'
+    : departmentsQuery.isSuccess && !departmentsQuery.isPlaceholderData && departmentsOfSite.length === 0 ? 'لا توجد أقسام في هذا الموقع'
+    : null
 
   // The table never narrows a page locally: after the first answer identifies the latest
   // period, that period travels back to the server and its full-set count remains authoritative.
   const rows = allRows
-  const totalRowCount = declarationsQuery.data?.total_row_count ?? 0
+  const totalRowCount = tableData?.total_row_count ?? 0
   const importedByIds = useMemo(
     () => Array.from(new Set(rows.flatMap((row) => row.imported_by ? [row.imported_by] : []))),
     [rows],
@@ -164,75 +211,82 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   })
   const importRows = importRowsQuery.data?.rows ?? rows
 
-  const patternsQuery = usePatterns({ department: effectiveDeptId || undefined, period: effectivePeriod, page: 1, limit: 500 })
+  // The patterns a code may map onto: the department's own and the site-wide ones (Q-28), by
+  // `patternFitsDepartment` — the rule R-5 applies to a segment. Asked by SITE, because the
+  // server's `department` filter matches exactly and would hide the site-wide patterns.
+  const patternsQuery = usePatterns({ site: effectiveSiteId || undefined, period: effectivePeriod, page: 1, limit: 500 })
+  const patternOptions = useMemo(
+    () => (effectiveDeptId ? (patternsQuery.data?.rows ?? []).filter((p) => patternFitsDepartment(p, effectiveDeptId)) : []),
+    [patternsQuery.data, effectiveDeptId],
+  )
   const patternsTruncated = (patternsQuery.data?.total_row_count ?? 0) > (patternsQuery.data?.rows.length ?? 0)
 
   const importMutation = useImportDeclaration()
   const mappingMutation = useSetDeclarationMapping()
 
   const client = clientsQuery.data?.rows.find((c) => c.id === effectiveClientId)
-  const site = sitesQuery.data?.rows.find((s) => s.id === effectiveSiteId)
-  const department = departmentsQuery.data?.rows.find((d) => d.id === effectiveDeptId)
+  const site = sitesOfClient.find((s) => s.id === effectiveSiteId)
+  const department = departmentsOfSite.find((d) => d.id === effectiveDeptId)
 
-  // A click can land in the brief window before the scope this screen discovers off its own
-  // reads (§ above) has resolved — a REAL condition on a slow connection, not just a test
-  // artefact. Rather than silently dropping it (a disabled control with no explanation is
-  // worse than a short wait), the two actions below read the scope through a ref that is
-  // kept current every render and, if it is not there yet, wait briefly rather than no-op.
-  const liveRef = useRef({ contractId: '', deptId: '', period: '', rows: [] as DeclarationRow[] })
-  liveRef.current = { contractId: effectiveContractId, deptId: effectiveDeptId, period: effectivePeriod, rows: importRows }
+  // The only write entry is «إدخال إعلان العميل». The former «إعادة استيراد» re-posted the
+  // rows already stored — a preview of the table against itself, every row «دون تغيير», and
+  // a confirm that wrote nothing — so it was removed rather than kept as a button that
+  // promises an external source there is none of.
 
-  async function untilScopeReady(timeoutMs = 4000): Promise<boolean> {
-    const start = Date.now()
-    while (!liveRef.current.contractId || !liveRef.current.deptId || !liveRef.current.period) {
-      if (Date.now() - start > timeoutMs) return false
-      await new Promise((resolve) => setTimeout(resolve, 20))
-    }
-    return true
+  // The body the server previewed, kept verbatim: «تأكيد الاستيراد» posts THIS and nothing
+  // rebuilt from the stored rows or from the editor afterwards (CONVENTIONS §4) — the
+  // operator confirms what they saw.
+  const [previewedBody, setPreviewedBody] = useState<ImportDeclarationInput | null>(null)
+  const [editorOpen, setEditorOpen] = useState(false)
+
+  function previewBody(body: ImportDeclarationInput, onPreviewed?: () => void) {
+    importMutation.mutate({ body, confirm: false }, {
+      onSuccess: () => {
+        setPreviewedBody(body)
+        onPreviewed?.()
+      },
+    })
   }
 
-  function importBodyOf(current: typeof liveRef.current): ImportDeclarationInput {
-    return {
-      commercial_contract_id: current.contractId,
-      department_id: current.deptId,
-      period: current.period,
-      rows: current.rows.map((r) => ({
-        declared_shift_code: r.declared_shift_code,
-        duty_string: r.duty_string,
-        declared_headcount: r.declared_headcount,
-        raw_source: {},
-      })),
-      import_batch_ref: null,
-    }
-  }
-
-  async function startImport() {
-    if (!(await untilScopeReady())) return
-    if (liveRef.current.rows.length === 0) return
-    importMutation.mutate({ body: importBodyOf(liveRef.current), confirm: false })
-  }
-
-  async function confirmImport() {
-    if (!(await untilScopeReady())) return
-    importMutation.mutate({ body: importBodyOf(liveRef.current), confirm: true })
+  function confirmImport() {
+    if (!previewedBody) return
+    importMutation.mutate({ body: previewedBody, confirm: true })
   }
 
   function setMapping(row: DeclarationRow, patternId: string) {
     mappingMutation.mutate({ id: row.id, body: { mapped_pattern_id: patternId === '' ? null : patternId } })
   }
 
-  const preview = !importMutation.isError && importMutation.data?.period === effectivePeriod ? importMutation.data : undefined
+  // A preview stands only for the scope on screen: switch the contract, department or period
+  // and it disappears, so a confirm can never write into a scope the toolbar no longer names.
+  const previewInScope = !!previewedBody
+    && previewedBody.commercial_contract_id === effectiveContractId
+    && previewedBody.department_id === effectiveDeptId
+    && previewedBody.period === effectivePeriod
+  const preview = !importMutation.isError && previewInScope && importMutation.data?.period === effectivePeriod
+    ? importMutation.data
+    : undefined
+  // Import never deletes: the codes stored for this period that the previewed batch does not
+  // name stay exactly as they are, and the preview says so by name.
+  const keptCodes = previewInScope && previewedBody
+    ? importRows.filter((row) => !previewedBody.rows.some((r) => r.declared_shift_code === row.declared_shift_code))
+    : []
+
+  const meQuery = useMe()
+  // Hides the entry point only — the server enforces `rostering.declaration.import` either way.
+  const canImport = meQuery.data?.permissions.includes('rostering.declaration.import') ?? false
+  const canEnter = scopeReady && !!effectivePeriod
 
   const latestBatch = rows[0]
 
   const cols: Col<DeclarationRow>[] = [
     { key: 'code', header: 'رمز العميل', render: (r) => <span className="font-bold text-slate-800">{r.declared_shift_code}</span> },
     { key: 'duty', header: 'سلسلة الدوام', render: (r) => r.duty_string ? <Code className="text-slate-600">{r.duty_string}</Code> : <span className="text-slate-300">—</span> },
-    { key: 'heads', header: 'الرؤوس المعلَنة', numeric: true, render: (r) => <Num value={r.declared_headcount} kind="int" /> },
+    { key: 'heads', header: 'عدد الموظفين المعلن', numeric: true, render: (r) => <Num value={r.declared_headcount} kind="int" /> },
     {
       key: 'pattern', header: 'يقابله النمط الداخلي',
       render: (r) => {
-        const options = patternsQuery.data?.rows ?? []
+        const options = patternOptions
         // The row's OWN mapping is a valid option even before `GET /patterns` resolves —
         // a controlled `<select>` whose value matches no rendered `<option>` falls back to
         // whichever option jsdom/the browser picks instead, which would misreport what this
@@ -273,27 +327,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="العميل">
-            <Select value={effectiveClientId} onChange={(e) => { resetPage(); setClientId(e.target.value); setContractId('') }} className="text-xs bg-transparent border-0 p-0">
+            <Select value={effectiveClientId} onChange={(e) => pickClient(e.target.value)} className="text-xs bg-transparent border-0 p-0">
               {(clientsQuery.data?.rows ?? []).map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
             </Select>
           </Control>
+          <Control label="العقد">
+            <Select value={effectiveContractId} disabled={contractsOfClient.length === 0} onChange={(e) => pickContract(e.target.value)} className="text-xs bg-transparent border-0 p-0">
+              {contractsOfClient.length === 0 && <option value="">—</option>}
+              {contractsOfClient.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+            </Select>
+          </Control>
           <Control label="الموقع">
-            <Select value={effectiveSiteId} onChange={(e) => { resetPage(); setSiteId(e.target.value); setDeptId('') }} className="text-xs bg-transparent border-0 p-0">
-              {(sitesQuery.data?.rows ?? []).map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+            <Select value={effectiveSiteId} disabled={sitesOfClient.length === 0} onChange={(e) => pickSite(e.target.value)} className="text-xs bg-transparent border-0 p-0">
+              {sitesOfClient.length === 0 && <option value="">—</option>}
+              {sitesOfClient.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </Select>
           </Control>
           <Control label="القسم">
-            <Select value={effectiveDeptId} onChange={(e) => { resetPage(); setDeptId(e.target.value) }} className="text-xs bg-transparent border-0 p-0">
-              {(departmentsQuery.data?.rows ?? []).map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
+            <Select value={effectiveDeptId} disabled={departmentsOfSite.length === 0} onChange={(e) => pickDepartment(e.target.value)} className="text-xs bg-transparent border-0 p-0">
+              {departmentsOfSite.length === 0 && <option value="">—</option>}
+              {departmentsOfSite.map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
             </Select>
           </Control>
           <Control label="الفترة">
-            <input
-              type="month"
-              value={effectivePeriod}
-              onChange={(e) => { resetPage(); setPeriodOverride(e.target.value) }}
-              className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 num"
-            />
+            <MonthPicker value={effectivePeriod} emptyLabel="—" onChange={(p) => { resetPage(); setPeriodOverride(p) }} />
           </Control>
         </>
       }
@@ -316,9 +373,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       <Card className="shrink-0" title="معلومات الاستيراد" icon={<FileClock className="w-4 h-4" />} actions={
-        <Button variant="secondary" onClick={startImport} disabled={importMutation.isPending} icon={<RefreshCw className={cn('w-3.5 h-3.5', importMutation.isPending && 'animate-spin')} />}>
-          {importMutation.isPending ? 'جارٍ الاستيراد…' : 'إعادة استيراد'}
-        </Button>
+        canImport && (
+          <Button
+            variant="primary"
+            onClick={() => {
+              // A refusal from an earlier attempt is not this batch's; an unconfirmed
+              // preview is kept until the editor sends a new one.
+              if (importMutation.isError) importMutation.reset()
+              setEditorOpen(true)
+            }}
+            disabled={!canEnter || importMutation.isPending}
+            title={canEnter ? undefined : 'اختر العقد والقسم والفترة أولاً'}
+            icon={<PenLine className="w-3.5 h-3.5" />}
+          >
+            إدخال إعلان العميل
+          </Button>
+        )
       }>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Stat
@@ -374,9 +444,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </ul>
             </div>
 
+            {keptCodes.length > 0 && (
+              <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5" data-testid="preview-kept-codes">
+                رموز محفوظة لهذه الفترة لم تُذكر في هذه الدفعة — تبقى كما هي (الاستيراد لا يحذف):{' '}
+                {keptCodes.map((row) => <Code key={row.id} className="mx-0.5">{row.declared_shift_code}</Code>)}
+              </div>
+            )}
+
             <div className="flex items-center justify-between border-t border-slate-100 pt-2">
               <span className="text-[11px] text-slate-600">
-                إجمالي الرؤوس المعلَنة: <Num value={preview.declared_headcount_total} kind="int" bold />
+                إجمالي عدد الموظفين المعلن: <Num value={preview.declared_headcount_total} kind="int" bold />
               </span>
               <Button variant="primary" disabled={preview.written || importMutation.isPending} onClick={confirmImport} icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
                 تأكيد الاستيراد
@@ -388,7 +465,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <Card
         className="shrink-0" title="جدول الربط — رموز العميل ↔ الأنماط الداخلية" icon={<Link2 className="w-4 h-4" />} refId="FR-ROS-8" dense
-        footer={declarationsQuery.data && (
+        footer={tableData && (
           <div className="flex items-center justify-between gap-3">
             <RowCount n={totalRowCount} label="رمز" />
             <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
@@ -399,16 +476,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           cols={cols}
           rows={[...rows]}
           rowKey={(r) => r.id}
-          totals={declarationsQuery.data?.totals}
+          totals={tableData?.totals}
           totalRowCount={totalRowCount}
           footer
           countLabel="رمز"
-          empty={declarationsQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد بيانات'}
+          empty={scopeGap ?? (tableData || declarationsQuery.isError ? 'لا توجد بيانات' : 'جارٍ التحميل…')}
         />
         {mappingMutation.isError && (
           <div className="px-2 pt-2 text-[11px] text-red-600">{messageOf(mappingMutation.error)}</div>
         )}
       </Card>
+
+      {editorOpen && (
+        <DeclarationEditorModal
+          scope={{ contractId: effectiveContractId, deptId: effectiveDeptId, period: effectivePeriod }}
+          labels={{
+            client: client?.name_ar ?? '—',
+            contract: contractsOfClient.find((c) => c.id === effectiveContractId)?.code ?? '—',
+            site: site?.name_ar ?? '—',
+            department: department?.name_ar ?? '—',
+          }}
+          stored={importRows}
+          pending={importMutation.isPending}
+          error={importMutation.isError ? importMutation.error : null}
+          onPreview={(body) => previewBody(body, () => setEditorOpen(false))}
+          onClose={() => setEditorOpen(false)}
+        />
+      )}
     </Page>
   )
 }

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   AssignmentOverlapDetails,
   AssignmentRow,
+  EmploymentContractRow,
   ErrorEnvelope,
   FieldError,
   PatternRow,
@@ -202,6 +203,7 @@ const CYCLE_PHOSPHATE = '01JCYCLE00000000PHOSPHAT1'
 const PATTERN_A1 = '01JROSTERPATTERN0000000A1'
 const PATTERN_A2 = '01JROSTERPATTERN0000000A2'
 const PATTERN_B1 = '01JROSTERPATTERN0000000B1'
+const PATTERN_M1 = '01JROSTERPATTERN0000000M1'
 
 const SEG_FIRAS = '01JASSIGNMENT000000FIRAS1'
 const SEG_NADER_EARLY = '01JASSIGNMENT000000NADER1'
@@ -326,6 +328,14 @@ const PATTERN_ROWS: PatternRow[] = [
     rest_days: 174,
     boundary_split_days: 58,
   }),
+  // إياد's crew, in his own department. Not a corpus pattern: its figures are unread here
+  // and set to the A1 row's so none of them looks like a claim.
+  pattern(PATTERN_M1, 'M1', 'الصيانة المركزية M1', DEPT_MAINT, {
+    period_seconds: 8_769_600,
+    work_days: 232,
+    rest_days: 171,
+    boundary_split_days: 58,
+  }),
 ]
 
 const patternCodeOf = (id: string) => PATTERN_ROWS.find((row) => row.id === id)?.code ?? '؟'
@@ -339,12 +349,14 @@ const patternCodeOf = (id: string) => PATTERN_ROWS.find((row) => row.id === id)?
  * that reaches for the catalogue finds the site its people say they work at, and its
  * name is the corpus's own rather than an invented one.
  */
+const JPMC_NAME = 'الفوسفات — الشيدية'
+
 const JPMC: SiteRow = {
   id: SITE_JPMC,
   legal_entity_id: 'TAJWAL',
   client_id: '01JCLIENT0000000000JPMC01',
   code: 'JPMC',
-  name_ar: 'الفوسفات — الشيدية',
+  name_ar: JPMC_NAME,
   name_en: 'JPMC Shadeeh',
   geo_label: 'الشيدية — معان',
   geo_lat: null,
@@ -357,11 +369,85 @@ const JPMC: SiteRow = {
   created_at: `${JAN_1}T05:00:00.000Z`,
 }
 
+/**
+ * Q-29's new hire: a person with a live contract and NO segment on file — the man R-5 could
+ * not put on a roster before «إسناد جديد». Kept out of `PEOPLE_NAMES`, which is the set of
+ * people the seeded timeline draws.
+ */
+const PERSON_MAHMOUD = '01JPERSON000000000MAHMUD1'
+const CONTRACT_MAHMOUD = '01JEMPCONTRACT0000MAHMUD1'
+const MAHMOUD = 'محمود صالح العبادي'
+const MAHMOUD_ROW = person(PERSON_MAHMOUD, '90017', MAHMOUD)
+/** The day his contract starts, and the day his first segment opens. */
+const OCT_5 = iso(YEAR, 10, 5)
+
+const contractOf = (
+  id: string,
+  personId: string,
+  departmentId: string | null,
+  from: string,
+): EmploymentContractRow => ({
+  id,
+  legal_entity_id: 'TAJWAL',
+  person_id: personId,
+  site_id: SITE_JPMC,
+  site_name_ar: JPMC_NAME,
+  department_id: departmentId,
+  department_name_ar: null,
+  work_package_id: null,
+  job_title_id: '01JJOBTITLE0000000000OP01',
+  job_title_ar: 'مشغّل',
+  grade_id: null,
+  contract_type_id: null,
+  attendance_type: 'شفتات',
+  effective_from: from,
+  effective_to: null,
+  pay_rate_kind: 'monthly',
+  billing_title_id: null,
+  overtime_eligible: true,
+  is_primary: true,
+  pay_model_override_id: null,
+  device_work_code: null,
+  supersedes_contract_id: null,
+  status: 'active',
+  closed_reason_code_id: null,
+  tags: [],
+  created_at: `${from}T05:00:00.000Z`,
+})
+
+const CONTRACT_ROWS: EmploymentContractRow[] = [
+  contractOf(CONTRACT_FIRAS, PERSON_FIRAS, DEPT_MINING, iso(YEAR - 1, 1, 1)),
+  contractOf(CONTRACT_NADER, PERSON_NADER, DEPT_SAFETY, iso(YEAR - 1, 1, 1)),
+  contractOf(CONTRACT_IYAD, PERSON_IYAD, DEPT_MAINT, iso(YEAR - 1, 1, 1)),
+  contractOf(CONTRACT_MAHMOUD, PERSON_MAHMOUD, DEPT_MINING, OCT_5),
+]
+
+/** `matrix.ts`: site_supervisor holds R-5's read, write and close. */
+const ME_SUPERVISOR = {
+  user: { id: '01USER0000000000000SS01', login: 'ss@tajwal.jo', display_name: 'مشرف موقع' },
+  realm: 'staff',
+  roles: ['site_supervisor'],
+  permissions: [
+    'rostering.assignment.read', 'rostering.assignment.write', 'rostering.assignment.close',
+    'identity.contract.read',
+  ],
+  scopes: [],
+  field_visibility: {},
+}
+
+/** `matrix.ts`: department_head reads R-5 and may NOT write an assignment. */
+const ME_DEPARTMENT_HEAD = {
+  ...ME_SUPERVISOR,
+  roles: ['department_head'],
+  permissions: ['rostering.assignment.read', 'identity.contract.read'],
+}
+
 /** Which person a contract belongs to — `AssignmentRepository.lookupContractPerson`. */
 const PERSON_BY_CONTRACT: Record<string, string> = {
   [CONTRACT_FIRAS]: PERSON_FIRAS,
   [CONTRACT_NADER]: PERSON_NADER,
   [CONTRACT_IYAD]: PERSON_IYAD,
+  [CONTRACT_MAHMOUD]: PERSON_MAHMOUD,
 }
 
 /**
@@ -424,8 +510,8 @@ const IYAD_OPEN: AssignmentRow = {
   person_id: PERSON_IYAD,
   employment_contract_id: CONTRACT_IYAD,
   department_id: DEPT_MAINT,
-  roster_pattern_id: PATTERN_A2,
-  pattern_code: 'A2',
+  roster_pattern_id: PATTERN_M1,
+  pattern_code: 'M1',
   valid_from: JAN_1,
   valid_to: null,
   reason: 'إسناد أولي — الصيانة المركزية',
@@ -445,10 +531,18 @@ const listOf = <T,>(rows: readonly T[]) => ({
 const assignmentListOf = (
   rows: readonly AssignmentRow[],
   totalRows: readonly AssignmentRow[] = rows,
+  /** The set with every filter but `pattern_code` — what `pattern_options` is read from. */
+  optionRows: readonly AssignmentRow[] = totalRows,
 ) => ({
   rows,
   total_row_count: totalRows.length,
-  totals: { distinct_person_count: new Set(totalRows.map((row) => row.person_id)).size },
+  totals: {
+    distinct_person_count: new Set(totalRows.map((row) => row.person_id)).size,
+    pattern_options: Array.from(new Set(optionRows.map((row) => row.pattern_code))).sort().map((code) => ({
+      code,
+      name_ar: optionRows.find((row) => row.pattern_code === code)?.pattern_name_ar ?? null,
+    })),
+  },
 })
 
 /** `assignment-support.ts`'s `assignmentOverlapError`, envelope and Arabic message verbatim. */
@@ -638,12 +732,20 @@ const overlappingSegment = (
 function serveSeededState() {
   serve('GET', /^\/api\/assignments$/, (req) => {
     // The server owns the filter (`listAssignmentsQuerySchema`): `contract`, `person`,
-    // `department`, `period`. A FILTER only, never a join key (INV-8).
+    // `department`, `period`, `q`, `pattern_code`. A FILTER only, never a join key (INV-8).
+    // `q` is `PgAssignmentService.list`'s: PREFIX on the job number, CONTAINS on the name.
     const contract = req.query.get('contract')
     const personId = req.query.get('person')
     const department = req.query.get('department')
     const period = req.query.get('period')
-    const fullRows = segments.filter((row) => {
+    const q = req.query.get('q')
+    const patternCode = req.query.get('pattern_code')
+    const matchesQ = (row: AssignmentRow) => {
+      if (!q) return true
+      const who = [...PERSON_ROWS, MAHMOUD_ROW].find((p) => p.id === row.person_id)
+      return !!who && ((who.master_job_number ?? '').startsWith(q) || who.name_ar.includes(q))
+    }
+    const optionRows = segments.filter((row) => {
       const monthStart = period ? `${period}-01` : null
       const monthEnd = monthStart
         ? iso(Number(period?.slice(0, 4)), Number(period?.slice(5, 7)) + 1, 1)
@@ -654,13 +756,27 @@ function serveSeededState() {
         (!department || row.department_id === department) &&
         (!monthStart ||
           !monthEnd ||
-          (row.valid_from < monthEnd && (row.valid_to ?? OPEN_ENDED) > monthStart))
+          (row.valid_from < monthEnd && (row.valid_to ?? OPEN_ENDED) > monthStart)) &&
+        matchesQ(row)
       )
     })
+    const fullRows = optionRows.filter((row) => !patternCode || row.pattern_code === patternCode)
     const page = Number(req.query.get('page') ?? '1')
     const limit = Number(req.query.get('limit') ?? '50')
     const start = Math.max(0, (page - 1) * limit)
-    return { body: assignmentListOf(fullRows.slice(start, start + limit), fullRows) }
+    // `PgAssignmentService.list` joins the employee and the contract's site onto each row —
+    // every contract here sits at JPMC.
+    const joined = fullRows.slice(start, start + limit).map((row) => {
+      const who = [...PERSON_ROWS, MAHMOUD_ROW].find((p) => p.id === row.person_id)
+      return {
+        ...row,
+        person_name_ar: who?.name_ar,
+        master_job_number: who?.master_job_number ?? null,
+        site_id: SITE_JPMC,
+        site_name_ar: JPMC_NAME,
+      }
+    })
+    return { body: assignmentListOf(joined, fullRows, optionRows) }
   })
 
   /**
@@ -726,12 +842,33 @@ function serveSeededState() {
   })
 
   // Present so a wiring that reaches for them is not answered with a 501; see the header.
-  serve('GET', /^\/api\/persons$/, { body: listOf(PERSON_ROWS) })
+  // `?q=` is the server's own match (job number by prefix, name by contains) — what
+  // «إسناد جديد»'s person picker searches with.
+  serve('GET', /^\/api\/persons$/, (req) => {
+    const q = req.query.get('q')
+    const everyone = [...PERSON_ROWS, MAHMOUD_ROW]
+    return {
+      body: listOf(q
+        ? everyone.filter((row) => row.name_ar.includes(q) || (row.master_job_number ?? '').startsWith(q))
+        : everyone),
+    }
+  })
+  /** `GET /persons/{id}/contracts?as_of=` — the contracts live on that date. */
+  serve('GET', /^\/api\/persons\/([^/]+)\/contracts$/, (req, match) => {
+    const asOf = req.query.get('as_of') ?? ''
+    return {
+      body: listOf(CONTRACT_ROWS.filter((row) =>
+        row.person_id === match[1] &&
+        row.effective_from <= asOf &&
+        (row.effective_to === null || asOf < row.effective_to))),
+    }
+  })
+  serve('GET', /^\/api\/auth\/me$/, { body: ME_SUPERVISOR })
   serve('GET', /^\/api\/persons\/([^/]+)$/, (_req, match) => {
     const row = PERSON_ROWS.find((candidate) => candidate.id === match[1])
     return row ? { body: row } : { status: 404, body: notFound('person', match[1] ?? '') }
   })
-  serve('GET', /^\/api\/patterns$/, { body: listOf(PATTERN_ROWS) })
+  servePatternsLikeTheServer()
   serve('GET', /^\/api\/sites$/, { body: listOf([JPMC]) })
 }
 
@@ -977,6 +1114,24 @@ describe('the timeline is the segments GET /api/assignments returned', () => {
     // and `person` are how ONE man's strip is refetched, not how the board is built.
     expect(reads[0]?.query.get('contract')).toBeNull()
     expect(reads[0]?.query.get('person')).toBeNull()
+  })
+
+  it('names the employee and his contract’s site from the assignment row, not a capped /persons page', async () => {
+    serveSeededState()
+    mount()
+    await timelineLoaded()
+
+    // One `GET /persons` page (500) was the name source, so everyone past the cap — a new
+    // hire among 721 people — drew as «—» with no site. The rows carry both now.
+    expect(callsTo('GET', /^\/api\/persons$/), 'R-5 still resolves names from /persons').toHaveLength(0)
+
+    // The row header shows each once; the open segment's panel shows each again.
+    expect(screen.getAllByText('90136')).toHaveLength(1)
+    const sitesBefore = screen.getAllByText(JPMC_NAME).length
+    await openSegment(IYAD, JAN_1)
+    expect(screen.getAllByText('90136'), 'the panel does not show the job number').toHaveLength(2)
+    expect(screen.getAllByText(JPMC_NAME), 'the panel does not show the site').toHaveLength(sitesBefore + 1)
+    expect(screen.getByText(new RegExp(`مقطع الإسناد — ${IYAD}`))).toBeTruthy()
   })
 
   it('renders an open-ended segment as OPEN, not closed at a guess', async () => {
@@ -1373,5 +1528,389 @@ describe('a segment filed against the wrong department is refused', () => {
 
     expect(allBars().map(nameOf), 'a refused split moved the timeline anyway').toEqual(before)
     expect(callsTo('PUT', /^\/api\/assignments$/)).toHaveLength(1)
+  })
+})
+
+// ── the employee search and the pattern filter are the server's ─────────────
+
+/**
+ * Both narrow the WHOLE set, not the page on screen: filtering one page client-side left the
+ * pager counting every segment, so the matches sat on page 4 behind three empty pages. The
+ * read carries `q` / `pattern_code`, and the counts on screen are the filtered set's.
+ */
+describe('the employee search and the pattern filter narrow the whole set', () => {
+  const searchBox = () => screen.getByRole('textbox', { name: /بحث عن موظف/ })
+  const patternSelect = () => screen.getAllByRole('combobox')
+    .find((el) => within(el).queryByRole('option', { name: /كل الأنماط/ }))!
+  const lastRead = () => callsTo('GET', /^\/api\/assignments$/).at(-1)!
+
+  it('filters by employee name', async () => {
+    serveSeededState()
+    mount()
+    await timelineLoaded()
+
+    fireEvent.change(searchBox(), { target: { value: 'نادر' } })
+
+    await waitFor(() => expect(allBars()).toHaveLength(2))
+    expect(barsOf(NADER)).toHaveLength(2)
+    expect(screen.queryAllByText(FIRAS)).toHaveLength(0)
+    expect(screen.queryAllByText(IYAD)).toHaveLength(0)
+
+    // A query, not a lens on the page: the read names the search, back on page 1, and the
+    // count is the server's for the filtered set (INV-9).
+    expect(lastRead().query.get('q')).toBe('نادر')
+    expect(lastRead().query.get('page')).toBe('1')
+    expect(microValue(/مقاطع الإسناد/)).toBe('2')
+
+    fireEvent.change(searchBox(), { target: { value: '' } })
+    await waitFor(() => expect(allBars()).toHaveLength(SEEDED_SEGMENTS.length))
+    expect(lastRead().query.get('q')).toBeNull()
+  })
+
+  it('sends the pattern filter to the server and keeps offering every other code', async () => {
+    serveSeededState()
+    mount()
+    await timelineLoaded()
+
+    fireEvent.change(patternSelect(), { target: { value: 'B1' } })
+
+    await waitFor(() => expect(allBars()).toHaveLength(1))
+    expect(lastRead().query.get('pattern_code')).toBe('B1')
+    expect(microValue(/مقاطع الإسناد/)).toBe('1')
+    // The options come from the set WITHOUT the pattern filter: choosing B1 must not leave
+    // B1 the only code to choose from.
+    const offered = within(patternSelect()).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)
+    expect(offered).toEqual(['all', 'A1', 'A2', 'B1', 'M1'])
+  })
+
+  it('filters by job number', async () => {
+    serveSeededState()
+    mount()
+    await timelineLoaded()
+
+    fireEvent.change(searchBox(), { target: { value: ' 90136 ' } })
+
+    await waitFor(() => expect(allBars()).toHaveLength(1))
+    expect(barsOf(IYAD)).toHaveLength(1)
+    expect(screen.queryAllByText(FIRAS)).toHaveLength(0)
+    expect(screen.queryAllByText(NADER)).toHaveLength(0)
+  })
+
+  it('works together with the pattern filter, and says so when nothing matches', async () => {
+    serveSeededState()
+    mount()
+    await timelineLoaded()
+
+    fireEvent.change(patternSelect(), { target: { value: 'A2' } })
+    fireEvent.change(searchBox(), { target: { value: '90121' } })
+
+    // نادر holds B1 and A2; the pattern filter keeps only his A2 segment.
+    await waitFor(() => expect(allBars()).toHaveLength(1))
+    expect(nameOf(barsOf(NADER)[0]!)).toContain('A2')
+
+    // فراس is on A1 only: pattern A2 AND his number leaves nothing.
+    fireEvent.change(searchBox(), { target: { value: '90114' } })
+    await waitFor(() => expect(allBars()).toHaveLength(0))
+    expect(screen.getByText(/لا موظف مطابق للبحث/)).toBeTruthy()
+  })
+})
+
+// ── a worker's FIRST segment (Q-29) ─────────────────────────────────────────
+
+/**
+ * The pattern registry every R-5 test reads, filtered as `GET /patterns` really filters it
+ * (`PgPatternService.list`): `period` lists every pattern whose range OVERLAPS that month,
+ * and `site` / `department` / `person` are EXACT matches when sent. `serveSeededState` once
+ * answered every pattern whatever was asked, which is how the split panel and «إسناد جديد»
+ * could ask the wrong question — January, an exact department — and pass here while the
+ * real screen showed an empty list.
+ *
+ * `OPS-A` is the dev database's «دورة النور — 4 عمل / 4 راحة»: a SITE-WIDE monthly slice
+ * (`scope_department_id` NULL — R-2 cannot scope a cycle to a department, Q-28) generated
+ * from 23 September to 23 October. It must be offered to a contract of the mining
+ * department starting 5 October, and to a split of فراس's segment on that date. Each of
+ * the next three must NOT be offered to محمود: the same code at
+ * another site (BR-14 — identity includes the site), another department's slice, and a
+ * pattern personal to somebody else (migration 0200's guard, case B4) — which IS offered to
+ * فراس, whose pattern it is. `MS` is a site-wide monthly slice generated month by month:
+ * one row per month under one code.
+ */
+const SITE_CEM = '01JSITE0000000000000CEM01'
+const PATTERN_OPS_A = '01JROSTERPATTERN000OPSA01'
+const PATTERN_OPS_A_CEM = '01JROSTERPATTERN000OPSA02'
+const PATTERN_SAFETY_OCT = '01JROSTERPATTERN00SAFOCT1'
+const PATTERN_FIRAS_OWN = '01JROSTERPATTERN00FIRAS01'
+const PATTERN_MS_SEP = '01JROSTERPATTERN000MSSEP1'
+const PATTERN_MS_OCT = '01JROSTERPATTERN000MSOCT1'
+
+const slice = (id: string, code: string, nameAr: string, extra: Partial<PatternRow>): PatternRow => ({
+  ...pattern(id, code, nameAr, DEPT_MINING, { period_seconds: 0, work_days: 0, rest_days: 0, boundary_split_days: 0 }),
+  period_kind: 'monthly_slice',
+  period_start: iso(YEAR, 9, 23),
+  period_end: iso(YEAR, 10, 23),
+  generated_from_cycle_id: null,
+  ...extra,
+})
+
+const PATTERN_REGISTRY: PatternRow[] = [
+  ...PATTERN_ROWS,
+  slice(PATTERN_OPS_A, 'OPS-A', 'دورة الموقع — 4 عمل / 4 راحة', { scope_department_id: null }),
+  slice(PATTERN_OPS_A_CEM, 'OPS-A', 'سمنترا — ستة وواحد', { scope_site_id: SITE_CEM, scope_department_id: null }),
+  slice(PATTERN_SAFETY_OCT, 'SAF-OCT', 'السلامة — تشرين الأول', { scope_department_id: DEPT_SAFETY }),
+  slice(PATTERN_FIRAS_OWN, 'F-OWN', 'نمط فراس الشخصي', { scope_department_id: null, person_id: PERSON_FIRAS }),
+  slice(PATTERN_MS_SEP, 'MS', 'الموقع — شهري (أيلول)', { scope_department_id: null, period_start: SEP_1, period_end: iso(YEAR, 9, 30) }),
+  slice(PATTERN_MS_OCT, 'MS', 'الموقع — شهري (تشرين الأول)', { scope_department_id: null, period_start: OCT_1, period_end: iso(YEAR, 10, 31) }),
+]
+
+function servePatternsLikeTheServer() {
+  serve('GET', /^\/api\/patterns$/, (req) => {
+    const period = req.query.get('period') ?? ''
+    const site = req.query.get('site')
+    const department = req.query.get('department')
+    const personId = req.query.get('person')
+    const monthStart = `${period}-01`
+    const nextMonth = iso(Number(period.slice(0, 4)), Number(period.slice(5, 7)) + 1, 1)
+    return {
+      body: listOf(PATTERN_REGISTRY.filter((row) =>
+        row.period_start < nextMonth && row.period_end >= monthStart &&
+        (!site || row.scope_site_id === site) &&
+        (!department || row.scope_department_id === department) &&
+        (!personId || row.person_id === personId))),
+    }
+  })
+}
+
+describe('«إسناد جديد» opens a first segment through PUT /api/assignments (Q-29)', () => {
+  const newButton = () => screen.queryByRole('button', { name: /إسناد جديد/ })
+  const createButton = () => screen.getByRole('button', { name: /إنشاء الإسناد/ })
+  const startField = () => requiredControl(/تاريخ البدء/, 'a first segment opens on a date')
+  const contractField = () => requiredControl(/^العقد/, 'the segment is filed against a contract') as HTMLSelectElement
+  const patternField = () => requiredControl(/^النمط$/, 'the segment names a pattern') as HTMLSelectElement
+
+  /** PD-423's picker: type ≥2 characters, wait for the server search, pick the option. */
+  async function pickPerson(text: string) {
+    const input = screen.getByPlaceholderText('اسم أو رقم وظيفي…')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: text } })
+    await waitFor(() => expect(callsTo('GET', /^\/api\/persons$/).some((c) => c.query.get('q') === text)).toBe(true))
+    const option = await waitFor(() => {
+      const found = screen.getAllByTestId('person-picker-option').find((el) => (el.textContent ?? '').includes(text))
+      if (!found) throw new Error(`no picker option for ${text}`)
+      return found
+    })
+    fireEvent.click(option)
+  }
+
+  async function fillFor(personText: string, from: string, patternCode: string) {
+    fireEvent.click(newButton()!)
+    fireEvent.change(startField(), { target: { value: from } })
+    await pickPerson(personText)
+    await waitFor(() => expect(contractField().value).not.toBe(''))
+    await waitFor(() => within(patternField()).getByRole('option', { name: new RegExp(patternCode) }))
+    const option = within(patternField()).getByRole('option', { name: new RegExp(patternCode) }) as HTMLOptionElement
+    fireEvent.change(patternField(), { target: { value: option.value } })
+  }
+
+  /** Bars in the row that names `personName` — for a person outside `PEOPLE_NAMES`. */
+  const barsInRowOf = (personName: string) =>
+    allBars().filter((bar) => (bar.parentElement?.parentElement?.textContent ?? '').includes(personName))
+
+  it('is offered only to a session holding rostering.assignment.write', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_DEPARTMENT_HEAD })
+    mount()
+    await timelineLoaded()
+    await waitFor(() => expect(callsTo('GET', /^\/api\/auth\/me$/).length).toBeGreaterThan(0))
+    expect(newButton(), 'a department head reads R-5 and may not write a segment').toBeNull()
+  })
+
+  it('opens the new hire’s first segment: the contract’s own keys, open-ended, then re-read', async () => {
+    serveSeededState()
+    mount()
+    await timelineLoaded()
+    await waitFor(() => expect(newButton()).toBeTruthy())
+    expect(barsInRowOf(MAHMOUD)).toHaveLength(0)
+
+    await fillFor(MAHMOUD, OCT_5, 'A1')
+    // The contract list is the one live on the START date, not today.
+    expect(callsTo('GET', /\/contracts$/).some((c) => c.query.get('as_of') === OCT_5)).toBe(true)
+    fireEvent.click(createButton())
+
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', /^\/api\/assignments$/)
+      if (requests.length === 0) throw new Error('«إنشاء الإسناد» sent nothing')
+      return requests
+    })
+    expect(put?.body).toEqual({
+      employment_contract_id: CONTRACT_MAHMOUD,
+      department_id: DEPT_MINING,
+      roster_pattern_id: PATTERN_A1,
+      valid_from: OCT_5,
+      valid_to: null,
+      reason: null,
+    })
+    expect(idempotencyKeyOf(put!)).toBeTruthy()
+
+    await waitFor(() => expect(screen.getByText('فُتح مقطع الإسناد')).toBeTruthy())
+    expect(screen.queryByRole('button', { name: /إنشاء الإسناد/ }), 'the form stayed open').toBeNull()
+    await waitFor(() => expect(barsInRowOf(MAHMOUD)).toHaveLength(1))
+    const bar = barsInRowOf(MAHMOUD)[0]!
+    expect(datesIn(nameOf(bar))).toEqual([displayed(OCT_5)])
+    expect(nameOf(bar)).toMatch(/مفتوح/)
+  })
+
+  it('does not offer a write when no contract is live on the start date', async () => {
+    serveSeededState()
+    mount()
+    await timelineLoaded()
+    await waitFor(() => expect(newButton()).toBeTruthy())
+
+    fireEvent.click(newButton()!)
+    // His contract starts on 5 October; on 1 September there is nothing to file against.
+    fireEvent.change(startField(), { target: { value: SEP_1 } })
+    await pickPerson(MAHMOUD)
+    await waitFor(() => expect(screen.getByText(/لا عقد سارٍ في هذا التاريخ/)).toBeTruthy())
+    expect((createButton() as HTMLButtonElement).disabled).toBe(true)
+    expect(mutations()).toHaveLength(0)
+  })
+
+  it('sends a start that collides and renders the server’s 409 in the form, nothing moved', async () => {
+    serveSeededState()
+    mount()
+    await timelineLoaded()
+    await waitFor(() => expect(newButton()).toBeTruthy())
+    const before = allBars().map(nameOf)
+
+    // فراس's open A1 segment starts on 1 January: the same start is PD-90's refusal.
+    await fillFor('90114', JAN_1, 'A2')
+    fireEvent.click(createButton())
+
+    const refusal = overlapEnvelope(CONTRACT_FIRAS, FIRAS_OPEN)
+    await waitFor(() => expect(screen.getAllByText(refusal.message_ar).length).toBeGreaterThan(0))
+    const panel = panelAround(startField(), createButton())
+    expect((panel.textContent ?? '').replace(/\s+/g, ' ')).toContain(refusal.message_ar)
+    expect(allBars().map(nameOf)).toEqual(before)
+    expect(callsTo('PUT', /^\/api\/assignments$/)).toHaveLength(1)
+  })
+
+  it('renders the 422 department guard and the server’s 403 as they came back', async () => {
+    serveSeededState()
+    serve('PUT', /^\/api\/assignments$/, { status: 422, body: DEPARTMENT_MISMATCH })
+    mount()
+    await timelineLoaded()
+    await waitFor(() => expect(newButton()).toBeTruthy())
+
+    await fillFor(MAHMOUD, OCT_5, 'A1')
+    fireEvent.click(createButton())
+    await waitFor(() => expect(screen.getAllByText(DEPARTMENT_MISMATCH.message_ar).length).toBeGreaterThan(0))
+
+    // The button is a convenience; the API is the boundary. A 403 (a scope the session
+    // lacks) is shown, not swallowed.
+    serve('PUT', /^\/api\/assignments$/, { status: 403, body: PERMISSION_DENIED })
+    fireEvent.click(createButton())
+    await waitFor(() => expect(screen.getAllByText(PERMISSION_DENIED.message_ar).length).toBeGreaterThan(0))
+    expect(barsInRowOf(MAHMOUD)).toHaveLength(0)
+  })
+
+  it('offers the site-wide slice live on the start date — and nothing another rule forbids', async () => {
+    serveSeededState()
+    mount()
+    await timelineLoaded()
+    await waitFor(() => expect(newButton()).toBeTruthy())
+
+    await fillFor(MAHMOUD, OCT_5, 'OPS-A')
+
+    // The question the form asks: the START DATE's month at the CONTRACT's site, with no
+    // department — the server matches a department exactly and would drop OPS-A.
+    const asked = callsTo('GET', /^\/api\/patterns$/).at(-1)!
+    expect(asked.query.get('period')).toBe(OCT_5.slice(0, 7))
+    expect(asked.query.get('site')).toBe(SITE_JPMC)
+    expect(asked.query.get('department')).toBeNull()
+
+    const offered = within(patternField()).getAllByRole('option').map((o) => o.textContent ?? '')
+    expect(offered.some((t) => t.includes('دورة الموقع') && t.includes('OPS-A'))).toBe(true)
+    expect(offered.some((t) => t.includes('سمنترا')), 'another site’s OPS-A was offered').toBe(false)
+    expect(offered.some((t) => t.includes('SAF-OCT')), 'another department’s pattern was offered').toBe(false)
+    expect(offered.some((t) => t.includes('F-OWN')), 'somebody else’s personal pattern was offered').toBe(false)
+
+    fireEvent.click(createButton())
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', /^\/api\/assignments$/)
+      if (requests.length === 0) throw new Error('«إنشاء الإسناد» sent nothing')
+      return requests
+    })
+    expect(put?.body?.['roster_pattern_id']).toBe(PATTERN_OPS_A)
+    // The segment's department is still the CONTRACT's, never the pattern's (empty) scope.
+    expect(put?.body?.['department_id']).toBe(DEPT_MINING)
+  })
+})
+
+// ── the split panel's pattern picker ────────────────────────────────────────
+
+describe('the split panel offers the patterns live on the SPLIT date', () => {
+  const splitPatternField = () =>
+    requiredControl(/نمط المقطع الثاني/, 'the second half of a split names its pattern') as HTMLSelectElement
+
+  const offered = () => Array.from(splitPatternField().options).map((o) => o.textContent ?? '')
+
+  it('asks for the split date’s month at the contract’s site, and keeps the scope rules', async () => {
+    serveSeededState()
+    mount()
+    await timelineLoaded()
+
+    await openSegment(FIRAS, JAN_1)
+    fireEvent.change(splitDateField(), { target: { value: OCT_5 } })
+    await waitFor(() => expect(offered().some((t) => t.includes('دورة الموقع'))).toBe(true))
+
+    // Not January, not the segment's department: `period` lists what overlaps the month, and
+    // an exact department would drop every site-wide pattern R-2 can create (Q-28).
+    const asked = callsTo('GET', /^\/api\/patterns$/).at(-1)!
+    expect(asked.query.get('period')).toBe(OCT_5.slice(0, 7))
+    expect(asked.query.get('site')).toBe(SITE_JPMC)
+    expect(asked.query.get('department')).toBeNull()
+    // The contract (for its site) is the segment's own, as live on the split date.
+    expect(callsTo('GET', /\/contracts$/).some((c) => c.query.get('as_of') === OCT_5)).toBe(true)
+
+    expect(offered().some((t) => t.includes('F-OWN')), 'فراس’s own personal pattern is missing').toBe(true)
+    expect(offered().some((t) => t.includes('سمنترا')), 'another site’s OPS-A was offered').toBe(false)
+    expect(offered().some((t) => t.includes('SAF-OCT')), 'another department’s pattern was offered').toBe(false)
+
+    // Untouched, the second half keeps the segment's own pattern.
+    expect(splitPatternField().value).toBe(PATTERN_A1)
+
+    const opsA = Array.from(splitPatternField().options).find((o) => (o.textContent ?? '').includes('دورة الموقع'))!
+    fireEvent.change(splitPatternField(), { target: { value: opsA.value } })
+    fireEvent.click(splitButton())
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', /^\/api\/assignments$/)
+      if (requests.length === 0) throw new Error('the split sent nothing')
+      return requests
+    })
+    expect(put?.body?.['roster_pattern_id']).toBe(PATTERN_OPS_A)
+    expect(put?.body?.['valid_from']).toBe(OCT_5)
+    expect(put?.body?.['department_id']).toBe(DEPT_MINING)
+  })
+
+  it('defaults a monthly slice to the same code’s row live on the split date', async () => {
+    serveSeededState()
+    // نادر's open segment sits on September's row of a site-wide monthly slice.
+    segments = segments.map((row) =>
+      row.id === SEG_NADER_LATE ? { ...row, roster_pattern_id: PATTERN_MS_SEP, pattern_code: 'MS' } : row)
+    mount()
+    await timelineLoaded()
+
+    await openSegment(NADER, SEP_1)
+    fireEvent.change(splitDateField(), { target: { value: OCT_5 } })
+
+    // September's row does not cover 5 October; the «same pattern» there is October's row.
+    await waitFor(() => expect(splitPatternField().value).toBe(PATTERN_MS_OCT))
+    fireEvent.click(splitButton())
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', /^\/api\/assignments$/)
+      if (requests.length === 0) throw new Error('the split sent nothing')
+      return requests
+    })
+    expect(put?.body?.['roster_pattern_id']).toBe(PATTERN_MS_OCT)
+    expect(put?.body?.['department_id']).toBe(DEPT_SAFETY)
   })
 })

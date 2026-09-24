@@ -3,6 +3,7 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  patternFitsDepartment,
   type FlipHoursDelta,
   type FlipPayImpact,
   type FlipPreviewReport,
@@ -174,6 +175,44 @@ async function patternCode(tx: Queryable, patternId: string): Promise<{ code: st
   const pattern = rows[0]
   if (!pattern) throw new Error(`roster_pattern ${patternId} does not exist`)
   return pattern
+}
+
+/**
+ * PD-503: the pattern a flip moves people onto has to fit every one of them — their
+ * contract's site, and their department unless it is site-wide. Refused here, before the
+ * simulation, rather than left to `pattern_assignment_contract_guard` (0311) mid-way through
+ * the scratch writes; `confirmFlip` recomputes this preview first, so it is covered too.
+ */
+async function assertPatternFitsTouched(
+  tx: Queryable,
+  patternId: string,
+  touched: readonly TouchedContract[],
+): Promise<void> {
+  const { rows } = await tx.query<{ scope_site_id: string; scope_department_id: string | null }>(
+    'SELECT scope_site_id, scope_department_id FROM roster_pattern WHERE id = $1',
+    [patternId],
+  )
+  const pattern = rows[0]
+  if (!pattern) return
+  const misfits = touched.filter((contract) =>
+    contract.siteId !== pattern.scope_site_id || !patternFitsDepartment(pattern, contract.departmentId))
+  if (misfits.length === 0) return
+  const ids = misfits.map((contract) => contract.contractId)
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: `النمط الجديد لا يناسب ${misfits.length} من العقود المشمولة — اختر نمطاً لقسمهم أو لكل أقسام الموقع`,
+    messageEn: `request body failed validation: new_pattern_id: pattern ${patternId} does not fit contracts ${ids.join(', ')}`,
+    details: {
+      fields: [{
+        path: 'new_pattern_id',
+        code: 'pattern_scope_mismatch',
+        message_en: `pattern ${patternId} is not of these contracts' site or department: ${ids.join(', ')}`,
+        message_ar: 'النمط ليس من موقع العقود المشمولة أو ليس لقسمها',
+      }],
+      contract_ids: ids,
+    },
+  })
 }
 
 async function scopeName(tx: Queryable, scopeKind: FlipScopeKind, scopeRef: string): Promise<string | null> {
@@ -464,6 +503,7 @@ export async function computeFlipPreview(
     const candidateIds = await scopeCandidates(tx, input.scope_kind, input.scope_ref)
     const touched = await touchedContracts(tx, candidateIds, input.effective_from)
     const newPattern = await patternCode(tx, input.new_pattern_id)
+    await assertPatternFitsTouched(tx, input.new_pattern_id, touched)
     const scopeNameAr = await scopeName(tx, input.scope_kind, input.scope_ref)
 
     const days = new Map<string, TransitionDayPreview>()

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { UserCheck, CalendarDays, AlertTriangle, Search, MoonStar, Lock } from 'lucide-react'
-import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
+import { Page, Control, EmptyState } from '../../ui/Page'
 import { Segmented } from '../../ui/Tabs'
 import { Card, Callout } from '../../ui/Card'
 import { Badge, type Tone } from '../../ui/Badge'
@@ -18,9 +18,10 @@ import {
 import { usePersonMonth, PERSON_DAY_ALERT_AR, type PersonMonthContractStrip } from '../../api/attendance'
 import { usePersonDay } from '../../api/classification'
 import { usePersonByJobNumber } from '../../api/identity'
-import { SEED_PERIOD } from '@tajwal/seed-data'
+import { MonthPicker } from '../../ui/MonthPicker'
+import { currentPeriod } from '../../lib/business-date'
 import { cn } from '../../lib/utils'
-import { fmtDate, dayOfWeekAr, MONTHS_AR } from '../../lib/format'
+import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'
 import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE, ALERT_TONE } from './cell-styles'
 
@@ -50,14 +51,6 @@ const DENSITY_OPTIONS = [
   { value: 'desktop' as const, label: 'سطح مكتب' },
   { value: 'touch' as const, label: 'لمس' },
 ]
-
-/**
- * Every month of the year, not the three the mockup shipped (P4-FIX-16). The gate walks the
- * seeded May 2026 Cementra witnesses (phase-4 `gate.md` §3 items 2, 3 and 5) and the picker
- * offered June–August only — a control that hid the data the running-app check exists to
- * show. The server accepts any `YYYY-MM`; the picker now lets the reader ask for one.
- */
-const MONTH_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const
 
 /** DS-53 — attendance-type badge tones (T-1's own local map, `T01MonthlyGrid.tsx:160-162`). */
 const ATT_TYPE_TONE: Record<AttendanceType, Tone> = {
@@ -96,9 +89,9 @@ function isZeroHours(hours: string): boolean {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const year = SEED_PERIOD.year
   const [jobNoInput, setJobNoInput] = useState('')
-  const [month, setMonth] = useState<number>(SEED_PERIOD.month)
+  // Opens on the business clock's month (Asia/Amman); the picker reaches any year from there.
+  const [period, setPeriod] = useState(currentPeriod)
   const [drawerDay, setDrawerDay] = useState<number | null>(null)
   const [density, setDensity] = useState<'auto' | 'desktop' | 'touch'>('auto')
 
@@ -107,7 +100,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const m = isTouch ? TOUCH_METRICS : DESKTOP_METRICS
 
   const trimmedJobNo = jobNoInput.trim()
-  const period = `${year}-${String(month).padStart(2, '0')}`
 
   // ── identity: the typed job number resolves through GET /persons/by-job-number ──
   const personQuery = usePersonByJobNumber(trimmedJobNo || undefined)
@@ -165,9 +157,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
           </Control>
           <Control label="الشهر">
-            <ControlSelect value={month} onChange={(e) => setMonth(Number(e.target.value))}>
-              {MONTH_OPTIONS.map((mo) => <option key={mo} value={mo}>{MONTHS_AR[mo - 1]} {year}</option>)}
-            </ControlSelect>
+            <MonthPicker value={period} onChange={setPeriod} />
           </Control>
           <Control label="الكثافة">
             <Segmented touch={isTouch} value={density} onChange={setDensity} options={DENSITY_OPTIONS} />

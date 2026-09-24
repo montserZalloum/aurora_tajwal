@@ -172,6 +172,7 @@ export interface ShiftTypeService {
   create(input: CreateShiftTypeInput, ctx: WriteContext): Promise<ShiftTypeRow>
   update(id: string, input: CreateShiftTypeInput, ctx: WriteContext): Promise<ShiftTypeRow>
   retire(id: string, ctx: WriteContext): Promise<ShiftTypeRow>
+  unretire(id: string, ctx: WriteContext): Promise<ShiftTypeRow>
 }
 
 export interface CycleService {

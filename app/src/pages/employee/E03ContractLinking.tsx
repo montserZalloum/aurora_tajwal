@@ -6,6 +6,8 @@ import {
 } from 'lucide-react'
 import { Page, Control } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
+import { YearStepper } from '../../ui/MonthPicker'
+import { currentPeriod, periodParts } from '../../lib/business-date'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
@@ -77,7 +79,6 @@ const ATT_TONE: Record<string, 'blue' | 'purple' | 'amber' | 'emerald' | 'slate'
   'شهري': 'blue', 'شفتات': 'purple', 'يوميات': 'amber', 'مقطوع': 'emerald',
 }
 
-const YEAR = 2026
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 const ADD_DATE_ERROR_ID = 'e3-add-effective-from-error'
@@ -108,6 +109,8 @@ type CloseForm = {
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [search] = useSearchParams()
+  // The timeline's year opens on the business clock's year and steps freely either way.
+  const [year, setYear] = useState(() => periodParts(currentPeriod()).year)
   const personId = search.get('person') ?? search.get('id') ?? undefined
 
   const [asOf, setAsOf] = useState(() => todayIso())
@@ -519,7 +522,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         />
       </Card>
 
-      <Card className="shrink-0" title={<>المخطط الزمني للعقود (<Code>{YEAR}</Code>)</>} icon={<CalendarRange className="w-3.5 h-3.5" />} refId="§6.2">
+      <Card className="shrink-0" title="المخطط الزمني للعقود" icon={<CalendarRange className="w-3.5 h-3.5" />} refId="§6.2" actions={<YearStepper value={year} onChange={setYear} />}>
         <div className="space-y-2">
           {/* PRD §6.0(3): the month axis stays LTR — Jan leftmost, ascending rightwards. */}
           <div dir="ltr" className="grid grid-cols-12 gap-1 text-[10px] text-center font-semibold text-slate-500 pb-1 border-b border-slate-100">
@@ -532,7 +535,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="text-[11px] text-slate-400 text-center py-3">لا يوجد عقد لعرضه على المحور الزمني</div>
             )}
             {rows.map((c) => {
-              const [s, e] = monthRange(c.effective_from, c.effective_to, YEAR)
+              const [s, e] = monthRange(c.effective_from, c.effective_to, year)
               return (
                 <div key={c.id} className="flex items-center gap-2">
                   <div className="w-40 text-[10px] font-bold text-slate-600 truncate">{contractLabel(c)}</div>

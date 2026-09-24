@@ -13,7 +13,8 @@ import { Hours, DEFAULT_MISMATCH_TOLERANCE_SECONDS, type MismatchResponse, type 
 import { useMismatch } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
 import { usePatternNames } from '../../api/name-resolvers'
-import { SEED_PERIOD } from '@tajwal/seed-data'
+import { MonthPicker } from '../../ui/MonthPicker'
+import { currentPeriod } from '../../lib/business-date'
 import { cn } from '../../lib/utils'
 import { usePage } from '../../api/query-plumbing'
 
@@ -49,7 +50,7 @@ function Deviation({ value }: { value: SecondsObject }) {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [period, setPeriod] = useState(`${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')}`)
+  const [period, setPeriod] = useState(currentPeriod)
   const [siteId, setSiteId] = useState<string | undefined>(undefined)
   const [departmentId, setDepartmentId] = useState<string | undefined>(undefined)
   /** The slider is HOURS on screen; it crosses the wire as integer `tolerance_seconds` via
@@ -149,12 +150,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الشهر">
-            <input
-              type="month"
-              value={period}
-              onChange={(e) => { if (e.target.value) { resetPage(); setPeriod(e.target.value) } }}
-              className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0"
-            />
+            <MonthPicker value={period} onChange={(p) => { resetPage(); setPeriod(p) }} />
           </Control>
           <Control label="الموقع">
             <ControlSelect value={siteId ?? ''} onChange={(e) => { resetPage(); setSiteId(e.target.value || undefined); setDepartmentId(undefined) }}>

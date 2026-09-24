@@ -1574,13 +1574,18 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
     internal_auditor: A, data_entry: D,
     external_client_admin: D, employee_self_service: D,
   },
-  // Loading the client's own D/N/OFF file is data capture, which is what `data_entry` is
-  // for (PD-36) — and the import writes nothing until somebody confirms the preview, so
-  // the clerk who loads it is not the person who accepts it.
+  // Entering the client's declaration (R-9 «إدخال إعلان العميل») is held by the roles that
+  // own the client relationship on a site. NOT `data_entry`, though this row once granted it
+  // as «data capture»: PD-36 scopes that role to identity data, and a declaration is the
+  // commercial commitment the variance and phase 7's margin rest on. One code covers both
+  // the preview and `?confirm=true`, so a clerk holding it would load AND accept. And the
+  // grant was unusable anyway: `data_entry` holds neither `.read` (R-9 itself) nor
+  // `org.client.read` / `org.commercial_contract.read` (R-9's scope pickers). Withdrawn from
+  // databases seeded before this by migration 0208.
   'rostering.declaration.import': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
-    internal_auditor: D, data_entry: A,
+    internal_auditor: D, data_entry: D,
     external_client_admin: D, employee_self_service: D,
   },
   // Mapping `"12*2"` onto an internal pattern is a judgement about what the client bought,

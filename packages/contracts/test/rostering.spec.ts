@@ -9,6 +9,7 @@ import {
 } from '../src/rostering/hours.js'
 import { boundarySplit, offsetSeconds } from '../src/rostering/shift-type.js'
 import { createCycleSchema } from '../src/rostering/cycle.js'
+import { patternFitsDepartment } from '../src/rostering/pattern.js'
 import { createSpecialPeriodSchema } from '../src/rostering/special-period.js'
 
 /**
@@ -146,6 +147,8 @@ describe('shift windows — the handover moment generates the boundary day (FR-R
 describe('cycle definitions — a boundary weekday is a claim the schema checks (PD-59)', () => {
   const phosphateFixed = {
     scope_site_id: 'SITE-JPMC',
+    // The crews span departments (seed `cycles.ts`), so site-wide — stated, not defaulted.
+    scope_department_id: null,
     code: 'CY-PHOS-M',
     name_ar: 'الفوسفات — صباحي ثابت',
     cycle_length_days: 14,
@@ -177,6 +180,20 @@ describe('cycle definitions — a boundary weekday is a claim the schema checks 
     expect(createCycleSchema.safeParse(gas).success).toBe(true)
   })
 
+  it('refuses a cycle that does not state its scope (Q-28)', () => {
+    // Omitting the key used to default to site-wide; a form with no scope field then wrote
+    // a site-wide cycle nobody chose. Site-wide is now `null`, sent on purpose.
+    const { scope_department_id: _omitted, ...unscoped } = phosphateFixed
+    const parsed = createCycleSchema.safeParse(unscoped)
+    expect(parsed.success).toBe(false)
+    expect(parsed.error?.issues.map((issue) => issue.path)).toContainEqual(['scope_department_id'])
+  })
+
+  it('keeps a department scope and an explicit site-wide scope as sent (Q-28)', () => {
+    expect(createCycleSchema.parse({ ...phosphateFixed, scope_department_id: 'DEPT-MNT' }).scope_department_id).toBe('DEPT-MNT')
+    expect(createCycleSchema.parse(phosphateFixed).scope_department_id).toBeNull()
+  })
+
   it('refuses a sequence that does not cover the cycle', () => {
     const parsed = createCycleSchema.safeParse({
       ...phosphateFixed,
@@ -200,6 +217,21 @@ describe('cycle definitions — a boundary weekday is a claim the schema checks 
       ],
     })
     expect(parsed.success).toBe(false)
+  })
+})
+
+describe('patternFitsDepartment — one scope rule for R-5 and R-9 (Q-28)', () => {
+  it('offers a department pattern to its own department only', () => {
+    const maintenance = { scope_department_id: 'DEPT-MNT' }
+    expect(patternFitsDepartment(maintenance, 'DEPT-MNT')).toBe(true)
+    expect(patternFitsDepartment(maintenance, 'DEPT-OPS')).toBe(false)
+    expect(patternFitsDepartment(maintenance, null)).toBe(false)
+  })
+
+  it('offers a site-wide pattern to every department of the site', () => {
+    const siteWide = { scope_department_id: null }
+    expect(patternFitsDepartment(siteWide, 'DEPT-MNT')).toBe(true)
+    expect(patternFitsDepartment(siteWide, 'DEPT-OPS')).toBe(true)
   })
 })
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
- * A transient confirmation («تم الحفظ», «تم تعيين البند …»): the message and the timer that
+ * A transient confirmation («تم الحفظ», «تم إسناد البند …»): the message and the timer that
  * clears it, nothing about how it is drawn — each page keeps its own toast/badge shape.
  * The timer is owned so that a second `flash()` restarts it instead of letting the first
  * one wipe the second message early, and an unmount cancels it instead of setting state

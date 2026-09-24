@@ -16,7 +16,8 @@ import type { TraceStep } from '../../src/ui/Trace'
  *    T-4, a mockup residue). The gate's witnesses are May 2026 Cementra (`gate.md` §3 items
  *    2, 3, 5; P4-FIX-11's seed) and the server accepts any `YYYY-MM`; a picker that cannot ask
  *    for May hides the data the running-app check exists to show. Both screens now offer the
- *    twelve months of the year.
+ *    twelve months of the year, and (MonthPicker) of any year — the year is a stepper, no
+ *    longer `SEED_PERIOD.year`.
  * 2. **`WhyThisNumber` opened its popover below and to the left of the trigger** — right for
  *    a figure in the flow of a page, wrong inside T-1's day-detail panel pinned to the
  *    viewport's bottom-right corner: the twelve trace steps rendered 600 px under the fold
@@ -33,12 +34,16 @@ function screenDef(id: string): ScreenDef {
   return found
 }
 
-const MONTHS_2026 = [
-  'كانون الثاني 2026', 'شباط 2026', 'آذار 2026', 'نيسان 2026', 'أيار 2026', 'حزيران 2026',
-  'تموز 2026', 'آب 2026', 'أيلول 2026', 'تشرين الأول 2026', 'تشرين الثاني 2026', 'كانون الأول 2026',
+const MONTH_NAMES = [
+  'كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران',
+  'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول',
 ]
 
 beforeEach(() => {
+  // The screen opens on the business clock's month (MonthPicker); pin it to 2026 so
+  // the fixtures stay reachable whatever year the suite runs in. Only `Date` is faked.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-15T09:00:00Z'))
   vi.stubGlobal(
     'fetch',
     vi.fn(() =>
@@ -53,6 +58,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   vi.unstubAllGlobals()
 })
@@ -66,26 +72,44 @@ function mount(node: React.ReactElement, path: string) {
   )
 }
 
-function monthOptions(): string[] {
-  return screen
-    .getAllByRole('option')
-    .map((option) => (option.textContent ?? '').trim())
-    .filter((text) => /2026$/.test(text))
+function monthSelect(): HTMLSelectElement {
+  const found = document.querySelector<HTMLSelectElement>('[data-month-picker] select')
+  if (!found) throw new Error('the «الشهر» chip has no MonthPicker')
+  return found
 }
 
-describe('P4-FIX-16 · the month picker offers the whole year', () => {
-  it('T-1 lists the twelve months of 2026, May among them', async () => {
+const optionValues = () => Array.from(monthSelect().options).map((o) => o.value)
+
+/**
+ * Every month of the shown year — May among them — and the year is not a fixed list: the
+ * stepper reaches the next year and the option values follow it (the picker used to be
+ * `{MONTHS_AR[mo - 1]} {SEED_PERIOD.year}`, twelve months of 2026 and nothing else).
+ */
+async function assertWholeYearAndBeyond(label: string) {
+  await waitFor(() => expect(monthSelect().options.length).toBe(12))
+  expect(
+    Array.from(monthSelect().options).map((o) => (o.textContent ?? '').trim()),
+    `${label}’s month picker must offer every month — the May witnesses were unreachable`,
+  ).toEqual(MONTH_NAMES)
+  expect(optionValues()).toEqual(MONTH_NAMES.map((_, i) => `2026-${String(i + 1).padStart(2, '0')}`))
+  expect(monthSelect().value, `${label} opens on the business clock's month`).toBe('2026-09')
+
+  fireEvent.click(screen.getByRole('button', { name: 'السنة التالية' }))
+  expect(optionValues(), `${label}’s year is a stepper, not a list pinned to 2026`).toContain('2027-05')
+  expect(monthSelect().value).toBe('2027-09')
+}
+
+describe('P4-FIX-16 · the month picker offers the whole year, of any year', () => {
+  it('T-1 lists the twelve months, May among them, and steps to the next year', async () => {
     const t1 = screenDef('T-1')
     mount(<T01MonthlyGrid screen={t1} />, t1.path)
-    await waitFor(() => expect(monthOptions().length).toBeGreaterThan(0))
-    expect(monthOptions(), 'T-1’s month picker must offer every month — the May witnesses were unreachable').toEqual(MONTHS_2026)
+    await assertWholeYearAndBeyond('T-1')
   })
 
-  it('T-4 lists the twelve months of 2026, May among them', async () => {
+  it('T-4 lists the twelve months, May among them, and steps to the next year', async () => {
     const t4 = screenDef('T-4')
     mount(<T04EmployeeMonth screen={t4} />, t4.path)
-    await waitFor(() => expect(monthOptions().length).toBeGreaterThan(0))
-    expect(monthOptions(), 'T-4’s month picker must offer every month').toEqual(MONTHS_2026)
+    await assertWholeYearAndBeyond('T-4')
   })
 })
 

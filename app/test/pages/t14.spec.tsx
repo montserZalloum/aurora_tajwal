@@ -227,6 +227,10 @@ type Recorded = { method: string; path: string; query: URLSearchParams }
 let calls: Recorded[] = []
 
 beforeEach(() => {
+  // The screen opens on the business clock's month (MonthPicker); pin it to the seeded August so
+  // the fixtures stay reachable whatever year the suite runs in. Only `Date` is faked.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-08-31T09:00:00Z'))
   calls = []
   vi.stubGlobal(
     'fetch',
@@ -274,6 +278,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -307,7 +312,8 @@ function cellsByTitle(re: RegExp): HTMLElement[] {
 
 /** The select under the «الموقع» / «القسم» / «الموظف» toolbar chips, in DOM order. */
 function comboboxAt(index: number): HTMLElement {
-  const found = screen.getAllByRole('combobox')[index]
+  // The «الشهر» chip's MonthPicker is a combobox too; it is not one of the three.
+  const found = screen.getAllByRole('combobox').filter((el) => !el.closest('[data-month-picker]'))[index]
   if (!found) throw new Error(`no combobox at index ${index}`)
   return found
 }

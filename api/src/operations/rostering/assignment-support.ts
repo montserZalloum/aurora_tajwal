@@ -183,6 +183,26 @@ export async function withAssignmentWrite<T>(write: () => Promise<T>, range: Con
       })
     }
 
+    // The pattern-scope check (PD-503, migration 0311): the pattern belongs to the
+    // contract's site, and a department pattern to the segment's own department — a
+    // site-wide pattern fits every department of its site.
+    if (code === RESTRICT_VIOLATION && message.includes('(PD-503 pattern scope)')) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 422,
+        messageAr: 'النمط لا يناسب عقد الموظف — يجب أن يكون من موقع العقد، ونمطاً لقسمه أو لكل أقسام الموقع',
+        messageEn: `request body failed validation: roster_pattern_id: ${message}`,
+        details: {
+          fields: [{
+            path: 'roster_pattern_id',
+            code: 'pattern_scope_mismatch',
+            message_en: message,
+            message_ar: 'النمط ليس من موقع العقد أو ليس لقسمه',
+          }],
+        },
+      })
+    }
+
     // The personal-pattern check (case B4): `roster_pattern.person_id` set means the
     // pattern is assignable only to that person.
     if (code === RESTRICT_VIOLATION && message.includes('(case B4)')) {

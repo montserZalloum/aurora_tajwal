@@ -17,7 +17,7 @@ export type { TraceStep, TraceStepLayer } from '@tajwal/contracts'
  * resolution trace that produced the number.
  */
 export function WhyThisNumber({
-  value, kind = 'money', steps, title = 'لماذا هذا الرقم؟', className, placement = 'below',
+  value, kind = 'money', steps, title = 'لماذا هذا الرقم؟', className, placement = 'below', align = 'left',
 }: {
   value: number
   kind?: 'money' | 'hours' | 'num'
@@ -32,6 +32,13 @@ export function WhyThisNumber({
    * right edge, present in the DOM and visible to nobody (P4-FIX-16).
    */
   placement?: 'below' | 'above'
+  /**
+   * Which edge of the trigger the popover's own edge lines up with. `left` (the default)
+   * grows it rightward; a trigger near the workspace's right edge — R-7's monthly المطلوب,
+   * beside the RTL sidebar — needs `right`, which grows it leftward into the page.
+   * Only honoured with `placement="below"`; `above` already grows leftward.
+   */
+  align?: 'left' | 'right'
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -50,7 +57,7 @@ export function WhyThisNumber({
           <div
             className={cn(
               'absolute z-50 w-[420px] bg-white border border-slate-400 rounded shadow-2xl text-right animate-zoomIn',
-              placement === 'above' ? 'bottom-5 right-0' : 'top-5 left-0',
+              placement === 'above' ? 'bottom-5 right-0' : align === 'right' ? 'top-5 right-0' : 'top-5 left-0',
             )}
           >
             <div className="bg-slate-800 text-white px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between rounded-t">

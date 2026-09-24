@@ -364,6 +364,10 @@ let calls: Recorded[] = []
 let pagedRowsOverride: readonly MismatchRow[] | null = null
 
 beforeEach(() => {
+  // The screen opens on the business clock's month (MonthPicker); pin it to the seeded August so
+  // the fixtures stay reachable whatever year the suite runs in. Only `Date` is faked.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-08-31T09:00:00Z'))
   calls = []
   pagedRowsOverride = null
   vi.stubGlobal(
@@ -420,6 +424,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -723,7 +728,7 @@ describe('T-13 mismatch list pagination (§8)', () => {
     expect(firstCall?.query.get('limit')).toBe('50')
     expect(firstCall?.query.get('period')).toBe('2026-08')
 
-    fireEvent.click(screen.getByRole('button', { name: /التالي/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'الصفحة التالية' }))
     await waitFor(() => expect(document.body.textContent ?? '').toContain('صفحة 2 من 2'))
     const secondCall = callsTo('GET', '/api/attendance/mismatch').find((call) => call.query.get('page') === '2')
     expect(secondCall?.query.get('limit')).toBe('50')

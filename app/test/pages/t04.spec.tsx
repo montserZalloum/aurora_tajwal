@@ -364,6 +364,10 @@ function serve(method: string, path: RegExp, reply: Route['reply']) {
 let fetchMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  // The screen opens on the business clock's month (MonthPicker); pin it to the seeded August so
+  // the fixtures stay reachable whatever year the suite runs in. Only `Date` is faked.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-08-31T09:00:00Z'))
   routes = []
   calls = []
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
@@ -396,6 +400,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()

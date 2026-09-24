@@ -481,6 +481,10 @@ function serve(method: string, path: RegExp, reply: Route['reply']) {
 }
 
 beforeEach(() => {
+  // The screen opens on the business clock's month (MonthPicker); pin it to the June the G4 flip happened in so
+  // the fixtures stay reachable whatever year the suite runs in. Only `Date` is faked.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-06-30T09:00:00Z'))
   routes = []
   calls = []
 
@@ -528,6 +532,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()

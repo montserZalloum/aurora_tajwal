@@ -3,6 +3,7 @@ import {
   ShieldCheck, ShieldAlert, AlertTriangle, Users, CheckCircle2, HelpCircle, Sliders, X,
 } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
+import { MonthPicker } from '../../ui/MonthPicker'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Pager } from '../../ui/Pager'
@@ -225,7 +226,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الفترة">
-            <Input numeric type="month" value={period} onChange={(e) => { setPeriod(e.target.value); resetPage() }} className="text-xs bg-transparent border-0" />
+            <MonthPicker value={period} onChange={(p) => { setPeriod(p); resetPage() }} />
           </Control>
           <Control label="الموقع">
             <ControlSelect value={site} onChange={(e) => { setSite(e.target.value); resetPage() }}>

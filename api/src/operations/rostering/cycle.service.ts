@@ -9,6 +9,7 @@ import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { generatePatternsFromCycle } from './generator/yearly-plan.js'
 import { onlyRow, scopedByLegalEntity } from './generator-support.js'
 import type { CycleService, ListResult } from './index.js'
+import { assertDepartmentOfSite, scopeRefusal } from './scope-support.js'
 
 /**
  * `cycle_definition` (FR-ROS-3a, phase-2 spec §1.1, migration 0200) and
@@ -108,6 +109,28 @@ async function readCycleRow(id: string): Promise<CycleRow> {
   return onlyRow(rows, 'cycle_definition', id)
 }
 
+/**
+ * Q-28. Every pattern generated from a cycle carries the cycle's scope at the time
+ * (`generator/yearly-plan.ts`), and that scope is part of the pattern's BR-14 identity. Moving
+ * the cycle to another site or department afterwards would leave those patterns behind in the
+ * old scope and have the next generation file a second, parallel set under the new one — so
+ * once anything live was generated, the scope is fixed. A new scope is a new cycle.
+ */
+async function assertScopeUnchangedOnceGenerated(before: CycleRow, input: CreateCycleInput): Promise<void> {
+  if (before.scope_site_id === input.scope_site_id && before.scope_department_id === input.scope_department_id) return
+  const { rows } = await appPool().query(
+    'SELECT 1 FROM roster_pattern WHERE generated_from_cycle_id = $1 AND retired_at IS NULL LIMIT 1',
+    [before.id],
+  )
+  if (rows.length > 0) {
+    throw scopeRefusal(
+      'cycle_scope_locked',
+      `cycle ${before.id} already generated patterns in its scope; create a new cycle for another scope`,
+      'لا يمكن تغيير نطاق دورة وُلِّدت منها أنماط — أنشئ دورة جديدة للنطاق الآخر',
+    )
+  }
+}
+
 export class PgCycleService implements CycleService {
   private readonly repo = new CycleRepository()
 
@@ -119,8 +142,13 @@ export class PgCycleService implements CycleService {
       conditions.push(`scope_site_id = $${values.length}`)
     }
     if (query.department !== undefined) {
+      // PD-503: the cycles this department may use — its own and its site's site-wide ones.
       values.push(query.department)
-      conditions.push(`scope_department_id = $${values.length}`)
+      const ref = `$${values.length}`
+      conditions.push(
+        `(scope_department_id = ${ref} OR (scope_department_id IS NULL ` +
+          `AND scope_site_id = (SELECT d.site_id FROM department d WHERE d.id = ${ref})))`,
+      )
     }
     const base = {
       text: `SELECT ${CYCLE_COLUMNS}
@@ -148,11 +176,14 @@ export class PgCycleService implements CycleService {
   }
 
   async create(input: CreateCycleInput, ctx: WriteContext): Promise<CycleRow> {
+    await assertDepartmentOfSite(input.scope_site_id, input.scope_department_id)
     return inTransaction(() => this.repo.create(input, ctx))
   }
 
   async update(id: string, input: CreateCycleInput, ctx: WriteContext): Promise<CycleRow> {
     const before = await readCycleRow(id)
+    await assertDepartmentOfSite(input.scope_site_id, input.scope_department_id)
+    await assertScopeUnchangedOnceGenerated(before, input)
     return inTransaction(() => this.repo.update(id, input, ctx, before))
   }
 

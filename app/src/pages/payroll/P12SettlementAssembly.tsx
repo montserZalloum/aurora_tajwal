@@ -6,12 +6,12 @@ import {
 } from '@tanstack/react-query'
 import { Combine, Layers, Split, Users, Landmark, Scale, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
+import { MonthPicker } from '../../ui/MonthPicker'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
-import { Input } from '../../ui/Field'
 import type { AssembledPayslipResponse, PayslipRow, PersonListRow, SettlementRow, SettlementStatus } from '@tajwal/contracts'
 import { api, type ApiError } from '../../api/client'
 import { useAmbientClient } from '../../api/query-plumbing'
@@ -204,7 +204,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             />
           </Control>
           <Control label="الفترة">
-            <Input type="month" numeric value={period} onChange={(e) => setPeriod(e.target.value)} className="text-xs bg-transparent border-0" />
+            <MonthPicker value={period} onChange={setPeriod} />
           </Control>
           <Control label="الدورة">
             <ControlSelect value={cycleId} onChange={(e) => setCycleId(e.target.value)} aria-label="الدورة">

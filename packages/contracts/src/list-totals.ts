@@ -151,7 +151,14 @@ export const patternListTotalsSchema = z.strictObject({
 })
 export type PatternListTotals = z.infer<typeof patternListTotalsSchema>
 
-export const assignmentListTotalsSchema = z.strictObject({ distinct_person_count: count })
+export const assignmentListTotalsSchema = z.strictObject({
+  distinct_person_count: count,
+  /**
+   * Every pattern code in the set with `pattern_code` itself NOT applied — R-5's pattern
+   * filter offers the whole set's codes, not the one it has already narrowed to.
+   */
+  pattern_options: z.array(z.strictObject({ code: z.string(), name_ar: z.string().nullable() })),
+})
 export type AssignmentListTotals = z.infer<typeof assignmentListTotalsSchema>
 
 export const specialPeriodListTotalsSchema = z.strictObject({

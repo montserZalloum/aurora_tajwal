@@ -18,6 +18,7 @@ import { inTransaction } from '../../platform/db/tx.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { findDuplicateCandidates } from './dedup.js'
 import type { ListResult, PatternService } from './index.js'
+import { assertDepartmentOfSite, scopeRefusal } from './scope-support.js'
 import {
   PATTERN_SCOPE_COLUMNS,
   monthWindow,
@@ -183,10 +184,54 @@ class PatternRepository extends Repository<PatternRow> {
   }
 }
 
+/**
+ * PD-503. A generated pattern's scope is its cycle's (`generator/yearly-plan.ts`) — moving
+ * it alone would make the next generation file a second pattern in the old scope. An
+ * authored pattern may move only where every segment already filed under it still fits: the
+ * assignment trigger (0311) judges a segment when it is written, not when its pattern moves.
+ */
+async function assertScopeChangeAllowed(before: PatternRow, input: CreatePatternInput): Promise<void> {
+  if (before.scope_site_id === input.scope_site_id && before.scope_department_id === input.scope_department_id) return
+  if (before.generated_from_cycle_id !== null) {
+    throw scopeRefusal(
+      'generated_pattern_scope',
+      `pattern ${before.id} is generated from cycle ${before.generated_from_cycle_id}; its scope is the cycle's`,
+      'نطاق النمط المولَّد هو نطاق دورته — غيِّر الدورة أو أنشئ دورة جديدة',
+    )
+  }
+  const { rows } = await appPool().query(
+    `SELECT 1
+       FROM pattern_assignment pa
+       JOIN employment_contract ec ON ec.id = pa.employment_contract_id
+      WHERE pa.roster_pattern_id = $1
+        AND (ec.site_id <> $2 OR ($3::text IS NOT NULL AND pa.department_id IS DISTINCT FROM $3))
+      LIMIT 1`,
+    [before.id, input.scope_site_id, input.scope_department_id],
+  )
+  if (rows.length > 0) {
+    throw scopeRefusal(
+      'pattern_scope_in_use',
+      `pattern ${before.id} has segments that would no longer fit the new scope`,
+      'لا يمكن تغيير نطاق النمط — مُسنَد لموظفين لا يناسبهم النطاق الجديد',
+    )
+  }
+}
+
 export class PgPatternService implements PatternService {
   private readonly repo = new PatternRepository()
 
-  /** BR-14: `query.period` is already validated mandatory by `parseListPatternsQuery`. */
+  /**
+   * BR-14: `query.period` is already validated mandatory by `parseListPatternsQuery`.
+   *
+   * A pattern is listed in every month its `period_start`…`period_end` (inclusive)
+   * overlaps, not only in the month it starts on the 1st of: a monthly slice generated
+   * from 2026-09-23 to 2026-10-23 answers both 2026-09 and 2026-10, with each month's own
+   * totals (`LIST_AGGREGATE_JOIN`). Identity is unchanged — it is still the row's own
+   * `period_start`, which the unique index keys on.
+   *
+   * `department` answers «the patterns this department may use» (PD-503): its own and the
+   * site-wide ones of its site — never another department's.
+   */
   async list(ctx: ScopeContext, query: ListPatternsQuery): Promise<ListResult<PatternRow>> {
     const periodStart = periodStartOf(query.period)
     const { start, end } = monthWindow(query.period)
@@ -196,9 +241,11 @@ export class PgPatternService implements PatternService {
         text: `SELECT ${LIST_COLUMNS}
                  FROM roster_pattern rp
                  ${LIST_AGGREGATE_JOIN}
-                WHERE rp.period_start = $1::date
+                WHERE rp.period_start < $3::date AND rp.period_end >= $1::date
                   AND ($4::text IS NULL OR rp.scope_site_id = $4)
-                  AND ($5::text IS NULL OR rp.scope_department_id = $5)
+                  AND ($5::text IS NULL OR rp.scope_department_id = $5
+                       OR (rp.scope_department_id IS NULL
+                           AND rp.scope_site_id = (SELECT d.site_id FROM department d WHERE d.id = $5)))
                   AND ($6::text IS NULL OR rp.person_id = $6)
                   AND (rp.retired_at IS NULL OR $7::boolean)`,
         values: [
@@ -239,11 +286,14 @@ export class PgPatternService implements PatternService {
   }
 
   async create(input: CreatePatternInput, ctx: WriteContext): Promise<PatternRow> {
+    await assertDepartmentOfSite(input.scope_site_id, input.scope_department_id)
     return await inTransaction(() => this.repo.create(input, ctx))
   }
 
   async update(id: string, input: CreatePatternInput, ctx: WriteContext): Promise<PatternRow> {
     const before = await readPatternRowOrThrow(appPool(), id)
+    await assertDepartmentOfSite(input.scope_site_id, input.scope_department_id)
+    await assertScopeChangeAllowed(before, input)
     return await inTransaction(() => this.repo.update(id, input, ctx, before))
   }
 

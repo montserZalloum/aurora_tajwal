@@ -44,7 +44,7 @@ describe('all 84 screens render without throwing', () => {
       // which this glob does not descend into. A second match here means a
       // sibling landed at depth 2 and this smoke test would mount the wrong module for it.
       const candidates = Object.keys(mods).filter(
-        (k) => k.includes(`/pages/${s.module}/`) && (k.split('/').pop() ?? '').startsWith(prefix),
+        (k) => k.includes(`/pages/${s.module}/`) && (k.split('/').pop() ?? '').startsWith(prefix) && !k.endsWith('.help.tsx'),
       )
       expect(candidates, `${s.id}: expected exactly one page module, found ${candidates.join(', ') || 'none'}`).toHaveLength(1)
       const key = candidates[0]
