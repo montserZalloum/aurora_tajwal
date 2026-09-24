@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RuleSetDetail, RuleRow, TemplateRow } from '../../src/api/rules'
+import { fieldLabel } from '../../src/pages/admin/rule-editor/paramSchema'
 import { SCREENS } from '../../src/nav/screens'
 import A10RuleEditor from '../../src/pages/admin/A10RuleEditor'
 
@@ -261,5 +262,24 @@ describe('A-10 edits schema-declared object arrays as tables', () => {
     const entries = await screen.findByRole('table', { name: 'بنود مخصّصة' })
     expect(within(entries).getByLabelText('الوصف — الصف 1')).toBeTruthy()
     expect(within(entries).getByRole('button', { name: 'إضافة صف' })).toBeTruthy()
+  })
+
+  it('uses Arabic contract labels for every classification_source parameter key', () => {
+    const labels = {
+      enabled: 'التفعيل',
+      source: 'المصدر',
+      standard_day_hours: 'ساعات اليوم القياسي',
+      checkout_bands: 'شرائح وقت الانصراف',
+      night_bands: 'شرائح الليل',
+      regular_hours: 'ساعات الدوام المنتظم',
+      calendar_base: 'أساس التقويم',
+      date_overrides: 'استثناءات بالتاريخ',
+      partial_hour_unit: 'وحدة الساعة الجزئية',
+      time_parsing: 'طريقة قراءة الوقت',
+      weekday_as_holiday: 'أيام الأسبوع المحسوبة عطلات',
+    }
+    for (const [key, label] of Object.entries(labels)) {
+      expect(fieldLabel(key, { type: 'string' })).toBe(label)
+    }
   })
 })

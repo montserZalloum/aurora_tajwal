@@ -62,6 +62,8 @@ const labelMapValues: Record<string, readonly string[]> = {
     'targeting', 'scope_level', 'kind', 'templateId', 'parameters',
     'at', 'ot_hours', 'from', 'to', 'date', 'hour_class',
     'checkout_bands', 'night_bands', 'date_overrides',
+    'enabled', 'source', 'standard_day_hours', 'regular_hours', 'calendar_base',
+    'partial_hour_unit', 'time_parsing', 'weekday_as_holiday',
   ],
   AUDIT_ACTION_LABEL_AR: contracts.AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPE_LABEL_AR: contracts.AUDIT_ENTITY_TYPES,

@@ -74,6 +74,7 @@ const WALLET_PHONE = '0790000001'
 // leaks one can never be mistaken for one that leaks another.
 const LINE_UNIT_RATE = '3.1250'
 const LINE_AMOUNT = '576.9230'
+const LINE_EXACT_AMOUNT = '576.92307692307692307692'
 const PROF_REVENUE = '12900.0000'
 const PROF_LABOUR_COST = '8123.0000'
 const PROF_NON_LABOUR_COST = '451.2500'
@@ -100,6 +101,7 @@ const SECRET_TEXT: Record<string, string> = {
   'person_disbursement_profile.wallet_phone': WALLET_PHONE,
   'billing_line.unit_rate': LINE_UNIT_RATE,
   'billing_line.amount': LINE_AMOUNT,
+  'billing_line.exact_amount': LINE_EXACT_AMOUNT,
   'profitability_snapshot.revenue': PROF_REVENUE,
   'profitability_snapshot.labour_cost': PROF_LABOUR_COST,
   'profitability_snapshot.non_labour_cost': PROF_NON_LABOUR_COST,
@@ -175,6 +177,7 @@ const SOURCE_ROWS: Record<SensitiveEntity, { row: Record<string, unknown>; neigh
       quantity: '184.5000',
       unit_rate: LINE_UNIT_RATE,
       amount: LINE_AMOUNT,
+      exact_amount: LINE_EXACT_AMOUNT,
     },
     neighbour: 'hour_class',
   },
@@ -541,9 +544,10 @@ describe('the authorisation matrix is well formed', () => {
       'employment_contract.billing_rate',
       'person_disbursement_profile.iban',
       'person_disbursement_profile.wallet_phone',
-      // Phase 7, spec §5's last bullet: the line's rate and amount, and every cost figure.
+      // Phase 7, spec §5's last bullet: the line's rate and amounts, and every cost figure.
       'billing_line.unit_rate',
       'billing_line.amount',
+      'billing_line.exact_amount',
       'profitability_snapshot.revenue',
       'profitability_snapshot.labour_cost',
       'profitability_snapshot.non_labour_cost',

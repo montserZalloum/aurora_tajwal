@@ -672,15 +672,17 @@ export class PgQuotationService implements QuotationService {
       conditions.push(`q.status = $${values.length}`)
     }
     const scopedQuery = scoped(
-      { text: conditions.join(' AND '), values },
+      {
+        text: 'SELECT ' + quotationColumns('q') + ' FROM quotation q WHERE ' + conditions.join(' AND '),
+        values,
+      },
       ctx,
       { legal_entity: 'q.legal_entity_id' },
     )
 
     return pagedList<QuotationRow, QuotationsListResponse['totals']>(appPool(), {
-      select: quotationColumns('q'),
-      from: 'quotation q',
-      where: scopedQuery.text,
+      select: 'scoped_quotations.*',
+      from: '(' + scopedQuery.text + ') AS scoped_quotations',
       values: scopedQuery.values,
       orderBy: ['valid_from DESC', 'id DESC'],
       aggregates: {
