@@ -36,6 +36,7 @@ import {
   type ProfitabilityDecompositionRow,
   type ProfitabilityReadResponse,
 } from '../../api/profitability'
+import { useMe } from '../../api/auth'
 import { currentPeriod, shiftPeriod } from '../../lib/business-date'
 import { Button } from '../../ui/Button'
 import { Callout, Card, KpiCard } from '../../ui/Card'
@@ -249,13 +250,20 @@ function ProfitabilityDrillCard({
   )
 }
 
-function CoveragePanel({ contract }: { contract: string }) {
-  const coverage = useCoverageCommitment(contract)
+function CoveragePanel({ contract, from, to }: { contract: string; from: string; to: string }) {
+  const coverage = useCoverageCommitment(contract, from, to)
   const departments = useAllDepartments({ includeClosed: true, page: 1, limit: 500 })
   const departmentNames = useMemo(
     () => new Map((departments.data?.rows ?? []).map((row) => [row.id, row])),
     [departments.data?.rows],
   )
+  if (coverage.rangeTooLarge) {
+    return (
+      <Callout tone="amber" title="التزام التغطية">
+        اختر مدى لا يتجاوز 12 شهرًا لعرض بيانات التغطية.
+      </Callout>
+    )
+  }
   const totalRowCount = coverage.data?.total_row_count ?? 0
   const rows = coverage.data?.rows ?? []
   const coverageCommitmentCols: Col<CoverageCommitmentSnapshotRow>[] = [
@@ -296,13 +304,18 @@ function CoveragePanel({ contract }: { contract: string }) {
 
   return (
     <>
+      {coverage.truncated && (
+        <Callout tone="amber" title="بيانات التغطية غير مكتملة">
+          تجاوزت بيانات شهر واحد على الأقل حد العرض؛ ضيّق المدى لعرض كل السجلات.
+        </Callout>
+      )}
       {coverage.isPending && <Callout title="التزام التغطية">جارٍ تحميل بيانات التغطية…</Callout>}
       {coverage.error && <Callout tone="red" title="تعذّر تحميل بيانات التغطية">{coverage.error.messageAr || 'حاول مرة أخرى لاحقًا.'}</Callout>}
       <Card title="هل غطّوا اللي مطلوب في الروستر؟" icon={<Building2 className="w-3.5 h-3.5" />} footer={<RowCount n={totalRowCount} label="سجل" />}>
-        {!coverage.error && <DataTable cols={coverageCommitmentCols} rows={rows} rowKey={(row) => `${row.department_id}-${row.period}`} dense />}
+        {!coverage.error && !coverage.rangeTooLarge && <DataTable cols={coverageCommitmentCols} rows={rows} rowKey={(row, index) => `${row.id}-${index}`} dense />}
       </Card>
       <Card title="أثر الفجوة على الأرباح" icon={<TrendingUp className="w-3.5 h-3.5" />} footer={<RowCount n={totalRowCount} label="سجل" />}>
-        {!coverage.error && <DataTable cols={coverageImpactCols} rows={rows} rowKey={(row) => `${row.department_id}-${row.period}`} dense />}
+        {!coverage.error && !coverage.rangeTooLarge && <DataTable cols={coverageImpactCols} rows={rows} rowKey={(row, index) => `${row.id}-${index}`} dense />}
       </Card>
     </>
   )
@@ -324,7 +337,6 @@ function ProfitabilityPanel({
 
   const rows = data?.rows ?? []
   const latest = rows.find((row) => row.period === to)
-  const rowCounts = data?.row_counts ?? {}
   const lines = data?.lines
 
   return (
@@ -371,7 +383,7 @@ function ProfitabilityPanel({
         </Card>
       </div>
 
-      <Card title="تفصيل الربحية حسب الفترة" dense footer={<RowCount n={rowCounts.snapshot ?? 0} label="فترة" />}>
+      <Card title="تفصيل الربحية حسب الفترة" dense footer={<RowCount n={rows.length} label="فترة" />}>
         <DataTable cols={SNAPSHOT_COLS} rows={rows} rowKey={(row) => row.id} dense />
       </Card>
 
@@ -394,6 +406,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [activeTab, setActiveTab] = useState('profitability')
   const profitability = useProfitability({ scope_kind: scopeKind, scope_ref: scopeRef, from, to })
   const compute = useComputeProfitability()
+  const me = useMe()
+  const canCompute = me.data?.permissions.includes('billing.profitability.compute') ?? false
 
   const rangeIsValid = from <= to
   const handleFromChange = (value: string) => {
@@ -422,20 +436,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<TrendingUp className="w-4 h-4" />}
       actions={(
         <div className="flex items-center gap-2">
-          {compute.isSuccess && !compute.isPending && (
-            <span role="status" className="text-[11px] text-emerald-700 font-semibold">
-              أُعيد احتساب <Num value={compute.data.snapshot_ids.length} kind="int" /> فترة
-            </span>
+          {canCompute && (
+            <>
+              {compute.isSuccess && !compute.isPending && (
+                <span role="status" className="text-[11px] text-emerald-700 font-semibold">
+                  أُعيد احتساب <Num value={compute.data.snapshot_ids.length} kind="int" /> فترة
+                </span>
+              )}
+              {compute.error && <span role="alert" className="text-[11px] text-red-600">{compute.error.messageAr || 'تعذّرت إعادة المحاولة.'}</span>}
+              <Button
+                variant="primary"
+                icon={<RefreshCw className="w-3.5 h-3.5" />}
+                disabled={!scopeRef || !rangeIsValid || compute.isPending}
+                onClick={() => compute.mutate({ scope_kind: scopeKind, scope_ref: scopeRef, from, to })}
+              >
+                {compute.isPending ? 'جارٍ إعادة الاحتساب…' : 'إعادة الاحتساب'}
+              </Button>
+            </>
           )}
-          {compute.error && <span role="alert" className="text-[11px] text-red-600">{compute.error.messageAr || 'تعذّرت إعادة المحاولة.'}</span>}
-          <Button
-            variant="primary"
-            icon={<RefreshCw className="w-3.5 h-3.5" />}
-            disabled={!scopeRef || !rangeIsValid || compute.isPending}
-            onClick={() => compute.mutate({ scope_kind: scopeKind, scope_ref: scopeRef, from, to })}
-          >
-            {compute.isPending ? 'جارٍ إعادة الاحتساب…' : 'إعادة الاحتساب'}
-          </Button>
         </div>
       )}
       toolbar={(
@@ -447,7 +465,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ))}
             </ControlSelect>
           </Control>
-          <ScopeRefPicker kind={scopeKind} value={scopeRef} onChange={handleScopeRefChange} asOf={`${from}-01`} />
+          <ScopeRefPicker kind={scopeKind} value={scopeRef} onChange={handleScopeRefChange} asOf={`${to}-01`} />
           <Control label="من شهر">
             <input aria-label="من شهر" type="month" value={from} max={to} onChange={(event) => handleFromChange(event.target.value)} className="text-xs bg-transparent border-0 focus:ring-0 p-0" />
           </Control>
@@ -473,7 +491,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           to={to}
         />
       ) : scopeKind === 'commercial_contract' && scopeRef ? (
-        <CoveragePanel contract={scopeRef} />
+        <CoveragePanel contract={scopeRef} from={from} to={to} />
       ) : (
         <Callout title="التزام التغطية">
           اختر عقدًا تجاريًا لعرض التزام التغطية حسب القسم.

@@ -99,7 +99,7 @@ const PROFITABILITY_RESPONSE = {
       { scope_ref: CONTRACT_ID, period: PERIOD, amount: '310.5000', row_count: 4, trace_id: null },
     ],
   },
-  row_counts: { snapshot: 1, lines: 9 },
+  row_counts: { revenue: 1, payroll_lines: 1, non_labor_usage: 1, special_month_gap: 3, roster_variance: 2, coverage_gap: 0, unbilled_cost: 4 },
 }
 
 // ── the fetch stub (PD-164) ─────────────────────────────────────────────────
