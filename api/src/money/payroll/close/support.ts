@@ -11,6 +11,7 @@ import type { Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { today } from '../../../platform/time.js'
 import { resolveQueueSlaForEntity } from '../../../operations/attendance/index.js'
+import { readClassificationCoverage } from '../../../operations/classification/index.js'
 import { queueItemSubject } from '../../../operations/attendance/queues/subject-label.js'
 
 /**
@@ -220,10 +221,13 @@ export async function collectBlockers(
         AND rqi.period = $3`,
     [period.legal_entity_id, period.department_id, period.year_month],
   )
+  const hasClassificationItem = openItems.some((item) => item.kind === 'classification_missing')
   for (const item of openItems) {
     if (overridden.has(item.id)) continue
     const resolved = await sla.for(item.kind, item.site_id)
-    if (!resolved.blocks_close) continue
+    // PD-542's close guarantee is invariant even if a historical/custom SLA omitted this
+    // newly registered kind. Its persisted owner remains the item owner when present.
+    if (!resolved.blocks_close && item.kind !== 'classification_missing') continue
     // PD-470: the item's OWN escalation role — written at detection from the rule that
     // applied then (P3-FIX-05) — is its owner; the active rule set is the fallback for an
     // item detected before that column was written.
@@ -235,6 +239,40 @@ export async function collectBlockers(
       queue_item_id: item.id,
     })
     seen.add(item.id)
+  }
+
+  const [year, month] = period.year_month.split('-').map(Number)
+  const from = `${period.year_month}-01`
+  const to = new Date(Date.UTC(year!, month!, 0)).toISOString().slice(0, 10)
+  const { rows: coverageContracts } = await tx.query<{ id: string }>(
+    `SELECT ec.id
+       FROM employment_contract ec
+      WHERE ec.legal_entity_id = $1 AND ec.department_id = $2
+        AND ec.status = 'active' AND ec.effective_from <= $3::date
+        AND (ec.effective_to IS NULL OR ec.effective_to > $4::date)
+      ORDER BY ec.id`,
+    [period.legal_entity_id, period.department_id, to, from],
+  )
+  const coverage = await readClassificationCoverage({
+    contractIds: coverageContracts.map((row) => row.id),
+    from,
+    to,
+  })
+  if (coverage.coverage.missing + coverage.coverage.stale > 0 && !hasClassificationItem) {
+    const syntheticId = `classification_missing:${period.department_id}:${period.year_month}`
+    if (!overridden.has(syntheticId)) {
+      const { rows: departmentRows } = await tx.query<{ name_ar: string }>(
+        'SELECT name_ar FROM department WHERE id = $1 AND legal_entity_id = $2',
+        [period.department_id, period.legal_entity_id],
+      )
+      items.push({
+        kind: 'classification_missing',
+        owner_role: 'payroll_accountant',
+        owner_role_name_ar: null,
+        subject: `تصنيف سجلات الحضور لقسم «${departmentRows[0]?.name_ar ?? period.department_id}» عن شهر ${period.year_month}`,
+        queue_item_id: syntheticId,
+      })
+    }
   }
 
   const { rows: runs } = await tx.query<{ id: string; halt_reasons: unknown }>(

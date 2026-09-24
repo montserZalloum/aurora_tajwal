@@ -74,13 +74,14 @@ export const CONCURRENCY_CHECK_KIND_LABEL_AR = {
 } as const satisfies Record<ConcurrencyCheckKind, string>
 
 /**
- * The two review-queue kinds this module opens (spec §2.3, §2.4). A checked
+ * The classification review-queue kinds (spec §2.3, §2.4; PD-542). A checked
  * subset of attendance's `QUEUE_KINDS`, so a rename there fails to compile here
  * rather than drifting.
  */
 export const CLASSIFICATION_QUEUE_KINDS = [
   'midnight_ph_choice',
   'unauthorised_overtime',
+  'classification_missing',
 ] as const satisfies readonly QueueKind[]
 export type ClassificationQueueKind = (typeof CLASSIFICATION_QUEUE_KINDS)[number]
 export const classificationQueueKind = z.enum(CLASSIFICATION_QUEUE_KINDS)

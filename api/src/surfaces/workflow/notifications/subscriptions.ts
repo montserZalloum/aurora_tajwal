@@ -1,6 +1,11 @@
 import { onboardingSubmittedHooks, type OnboardingSubmittedEvent } from '../../../kernel/identity/index.js'
 import { deviceAlertHooks, type DeviceAlertEvent } from '../../../operations/attendance/index.js'
+import {
+  classificationCoverageHooks,
+  type ClassificationCoverageOpenedEvent,
+} from '../../../operations/classification/index.js'
 import type { Tx } from '../../../platform/db/tx.js'
+import { today } from '../../../platform/time.js'
 import { createNotificationRouter } from '../notifications.factories.js'
 import { resolveActiveRoleHoldersInScope } from './router.js'
 
@@ -33,6 +38,52 @@ import { resolveActiveRoleHoldersInScope } from './router.js'
  * task's structured report).
  */
 export function registerNotificationSubscriptions(): void {
+  classificationCoverageHooks.register(
+    'workflow_notifications_classification_coverage',
+    async (event: ClassificationCoverageOpenedEvent) => {
+      const { rows } = await event.tx.query<{ name_ar: string }>(
+        'SELECT name_ar FROM department WHERE id = $1 AND legal_entity_id = $2',
+        [event.departmentId, event.legalEntityId],
+      )
+      const departmentName = rows[0]?.name_ar ?? event.departmentId
+      const link = `/payroll/close?department=${encodeURIComponent(event.departmentId)}&period=${encodeURIComponent(event.period)}`
+      const dedupeKey = `classification_missing:${event.departmentId}:${event.period}:${today()}`
+      const base = {
+        kind: 'classification_missing' as const,
+        entity: { type: 'review_queue_item' as const, id: event.itemId },
+        link,
+        dedupeKey,
+      }
+      const router = createNotificationRouter()
+      await router.notify(
+        {
+          ...base,
+          severity: 'warning',
+          recipients: {
+            roleCode: 'payroll_accountant',
+            scope: { kind: 'department', ref: event.departmentId },
+          },
+          titleAr: 'تصنيف الشهر غير مكتمل',
+          bodyAr: `لم يكتمل تصنيف سجلات الحضور لقسم «${departmentName}» عن شهر ${event.period}. يلزم استكماله قبل إقفال الرواتب.`,
+        },
+        event.tx,
+      )
+      await router.notify(
+        {
+          ...base,
+          severity: 'info',
+          recipients: {
+            roleCode: 'project_manager',
+            scope: { kind: 'department', ref: event.departmentId },
+          },
+          titleAr: 'تنبيه: تصنيف الشهر غير مكتمل',
+          bodyAr: `التصنيف غير مكتمل لقسم «${departmentName}» عن شهر ${event.period}. يتولى محاسب الرواتب استكماله.`,
+        },
+        event.tx,
+      )
+    },
+  )
+
   deviceAlertHooks.register('workflow_notifications', async (event: DeviceAlertEvent) => {
     if (!event.notifiedRoleId) return
 

@@ -5,6 +5,10 @@ import { appPool } from '../../platform/db/pool.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
 import { createClassificationRunnerPort } from './index.js'
 import { NoActiveRuleSetError } from './runner.js'
+import {
+  reconcileClassificationCoverage,
+  sweepClassificationCoverageGaps,
+} from './coverage-reconcile.js'
 
 /**
  * PD-542 — the in-process consumer of `classification_request`.
@@ -381,6 +385,7 @@ export function sweepClassificationRequests(): Promise<void> {
       if (recovered) await afterClassificationRequestFinished(recovered)
     }
     await productionDrainer.drainClassificationRequests()
+    await sweepClassificationCoverageGaps()
   })().finally(() => {
     if (sweepInFlight === thisSweep) sweepInFlight = null
   })
@@ -427,9 +432,32 @@ function positiveEnvNumber(name: string, fallback: number): number {
 }
 
 /**
- * PD-542 leaves a seam here to reconcile classification coverage into a review-queue
- * item after the durable request state is updated.
+ * PD-542 reconciles department coverage after the durable request state is updated. A
+ * contract request uses its owning department; a legal-entity/site/person/record request
+ * is left to the run finisher and bounded sweep, which can reconcile every affected
+ * department without turning this one-row callback into a population scan.
  */
-async function afterClassificationRequestFinished(_row: ClassificationRequestRow): Promise<void> {
-  // Classification coverage → review-queue item reconciliation is intentionally deferred.
+async function afterClassificationRequestFinished(row: ClassificationRequestRow): Promise<void> {
+  let departmentId: string | null = null
+  if (row.scope_kind === 'department') {
+    departmentId = row.scope_ref
+  } else {
+    const { rows } = await appPool().query<{ department_id: string | null }>(
+      `SELECT department_id FROM employment_contract
+        WHERE id = $1 AND legal_entity_id = $2`,
+      [row.scope_ref, row.legal_entity_id],
+    )
+    departmentId = rows[0]?.department_id ?? null
+  }
+  if (!departmentId) return
+  await reconcileClassificationCoverage(
+    { legalEntityId: row.legal_entity_id, departmentId, period: row.period },
+    {
+      actorId: 'system',
+      actorRole: '',
+      realm: 'staff',
+      requestId: ulid(),
+      legalEntityId: row.legal_entity_id,
+    },
+  )
 }

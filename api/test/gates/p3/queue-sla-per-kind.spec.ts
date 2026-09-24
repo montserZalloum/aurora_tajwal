@@ -13,14 +13,14 @@ import { seedSystemRuleSet } from '../../../db/seed/system-rule-set.js'
 import { ownerPool } from '../../setup.js'
 
 /**
- * `gate.md` §2 — «ONE resolved `queue_sla` rule answers all twenty kinds», PD-122.
+ * `gate.md` §2 — «ONE resolved `queue_sla` rule answers every queue kind», PD-122 / PD-542.
  *
  * ## What this file is really guarding
  *
  * P3-T02 shipped `queue_sla` with three flat scalars and a header saying the queue kind is
  * chosen «through the rules engine's own targeting (`review_queue_kind` as a targeting
  * attribute)». No such attribute exists, and the failure that follows is not a crash: one
- * rule resolves per cohort, carries ONE `blocks_close`, and all twenty kinds share it. PRD
+ * rule resolves per cohort, carries ONE `blocks_close`, and all twenty-nine kinds share it. PRD
  * §4.3 needs eighteen `false` and two `true`. Uniform `false` closes a month over overtime
  * nobody authorised; uniform `true` stops every month on an unpaired punch.
  *
@@ -60,8 +60,8 @@ async function seedRuleLayer(): Promise<void> {
 /** The shipped table, as `schema.parse({})` gives it to the seed. */
 const DEFAULTS = queueSlaParameters.parse({})
 
-describe('queue_sla · one rule, twenty kinds (PD-122)', () => {
-  it('the shipped defaults block the close on exactly two kinds', () => {
+describe('queue_sla · one rule, every kind (PD-122, PD-542)', () => {
+  it('the shipped defaults block the close on the six registered kinds', () => {
     const blocking = QUEUE_KINDS.filter((kind) => resolveQueueSla(DEFAULTS, kind).blocks_close)
     expect(blocking).toEqual([...QUEUE_KINDS_BLOCKING_CLOSE])
     // Named individually as well, because `toEqual` against the same constant the code reads
@@ -69,18 +69,25 @@ describe('queue_sla · one rule, twenty kinds (PD-122)', () => {
     expect(resolveQueueSla(DEFAULTS, 'unauthorised_overtime').blocks_close).toBe(true)
     expect(resolveQueueSla(DEFAULTS, 'negative_rest_gap').blocks_close).toBe(true)
     expect(resolveQueueSla(DEFAULTS, 'unpaired_punch').blocks_close).toBe(false)
+    expect(resolveQueueSla(DEFAULTS, 'classification_missing')).toMatchObject({
+      due_after_hours: 24,
+      escalates_to_role: 'payroll_accountant',
+      blocks_close: true,
+    })
+    expect(DEFAULTS.by_kind.classification_missing?.notify_role).toBe('project_manager')
   })
 
-  it('every one of the twenty kinds resolves — an unnamed kind falls back, it does not go null', () => {
+  it('every queue kind resolves — ordinary kinds use the scalar fallback', () => {
     for (const kind of QUEUE_KINDS) {
       const resolved = resolveQueueSla(DEFAULTS, kind)
-      expect(resolved.due_after_hours, `${kind} has no due_after_hours`).toBe(48)
-      expect(resolved.escalates_to_role, `${kind} has no escalation role`).toBe('department_head')
+      if (kind !== 'classification_missing') {
+        expect(resolved.due_after_hours, `${kind} has no due_after_hours`).toBe(48)
+        expect(resolved.escalates_to_role, `${kind} has no escalation role`).toBe('department_head')
+      }
       expect(resolved.blocks_close).toBe(BLOCKING.has(kind))
     }
-    // Eighteen of the twenty are NOT in the map at all, and that is the point: the map holds
-    // the exceptions, and «absent» means the scalars rather than «no SLA» (spec §3's «every
-    // queue kind has one», made structural).
+    // Ordinary kinds are NOT in the map: «absent» means the scalars rather than «no SLA»
+    // (spec §3's «every queue kind has one», made structural).
     expect(Object.keys(DEFAULTS.by_kind)).toHaveLength(QUEUE_KINDS_BLOCKING_CLOSE.length)
   })
 
@@ -192,7 +199,7 @@ describe('queue_sla · what the seed actually wrote', () => {
          FROM rule_template t
    CROSS JOIN LATERAL jsonb_each(t.parameter_schema -> 'properties') AS p(key, value)
         WHERE t.kind = 'queue_sla'
-          -- PD-358 (phase 5): queue_sla is versioned (v2 changed the by_kind default) and
+          -- PD-542: queue_sla is versioned (v3 changed the by_kind default) and
           -- the check reads the CURRENT version's row, never the union of both.
           AND t.template_version = (SELECT max(template_version) FROM rule_template WHERE kind = 'queue_sla')`,
     )

@@ -17,7 +17,7 @@ import { templateEnabled } from './common.js'
  * query has no column for.
  *
  * Left alone, the consequence was not a compile error but a WRONG NUMBER: one `queue_sla`
- * rule would resolve for a cohort and carry one `blocks_close`, so all twenty-six kinds would
+ * rule would resolve for a cohort and carry one `blocks_close`, so all twenty-nine kinds would
  * share it. PRD §4.3 needs most `false` and five `true`, and `queue-sla-escalation.spec.ts`
  * asserts exactly that split («`blocks_close` is true for `unauthorised_overtime`, false for
  * `unpaired_punch` by default»). Uniform `false` closes a month over unauthorised overtime;
@@ -29,7 +29,7 @@ import { templateEnabled } from './common.js'
  * (a single FK) already assumed — and it carries the whole §4.3 table:
  *
  *   - the three scalars are the answer for EVERY kind, and 48 h / department head / false
- *     is the answer for all but the five blocking kinds (spec §3);
+ *     is the answer for all but the six blocking kinds (spec §3 and PD-542);
  *   - `by_kind` names only the kinds that differ.
  *
  * Written the other way round — an exhaustive `Record<QueueKind, …>` — every rule would carry
@@ -41,8 +41,8 @@ import { templateEnabled } from './common.js'
  * PHASE 5 (PD-358): the blocking set grows from two to five — spec §3's last table row
  * adds `negative_net`, `tax_brackets_missing` and `roster_exceeds_nominal`. Because the
  * GENERATED DEFAULT of `by_kind` changes, `queue_sla` is versioned: v1 (two blocking
- * kinds) is frozen and v2 (five) is the current row. A v1 rule resolves exactly the two
- * it always did (AD-2).
+ * kinds), v2 (five), and v3 (six plus the classification visibility recipient) are frozen.
+ * A v1 or v2 rule keeps its historical answer (AD-2).
  *
  * The cost is that `by_kind` is REPLACED, not merged, when a site profile overrides it —
  * rule parameters merge as flat JSON, one level deep (spec §2.2). That is stated here and
@@ -70,19 +70,21 @@ import { templateEnabled } from './common.js'
 /**
  * What one kind may say differently. Every field is OPTIONAL and an absent field means «the
  * rule's own scalar», so an override says only what it changes — an entry of `{}` is legal and
- * means «this kind is ordinary», which is worth being able to write down explicitly.
+ * means «this kind is ordinary», which is worth being able to write down explicitly. `notify_role`
+ * adds visibility on breach without changing the one owner role.
  */
 export const queueSlaKindOverride = z.strictObject({
   due_after_hours: z.int().min(1).max(720).optional(),
   escalates_to_role: z.string().min(1).optional(),
   blocks_close: z.boolean().optional(),
+  notify_role: z.string().min(1).optional(),
 })
 export type QueueSlaKindOverride = z.infer<typeof queueSlaKindOverride>
 
 /**
  * The blocking kinds, as a value the seed, the resolver and the tests all read. Phase 3's
- * two plus phase 5's three (spec §3, last table row): a negative net, a missing bracket set
- * and a roster above the nominal day all stop the close.
+ * two, phase 5's three (spec §3, last table row), and PD-542's classification coverage gate
+ * all stop the close.
  */
 export const QUEUE_KINDS_BLOCKING_CLOSE = [
   'unauthorised_overtime',
@@ -90,17 +92,25 @@ export const QUEUE_KINDS_BLOCKING_CLOSE = [
   'negative_net',
   'tax_brackets_missing',
   'roster_exceeds_nominal',
+  'classification_missing',
 ] as const satisfies readonly QueueKind[]
 
 /**
- * The shipped table: eighteen kinds ordinary, two blocking. Written as a function rather than
+ * The shipped table: twenty-three kinds ordinary, six blocking. Written as a function rather than
  * a literal so `QUEUE_KINDS_BLOCKING_CLOSE` is the single source of the split — a new blocking
  * kind is one line, in one place, and the default and the assertion cannot disagree.
  */
 function defaultByKind(): Record<string, QueueSlaKindOverride> {
-  return Object.fromEntries(
+  const defaults = Object.fromEntries(
     QUEUE_KINDS_BLOCKING_CLOSE.map((kind) => [kind, { blocks_close: true }]),
-  )
+  ) as Record<string, QueueSlaKindOverride>
+  defaults.classification_missing = {
+    escalates_to_role: 'payroll_accountant',
+    due_after_hours: 24,
+    blocks_close: true,
+    notify_role: 'project_manager',
+  }
+  return defaults
 }
 
 export const queueSlaParameters = z.strictObject({

@@ -95,7 +95,8 @@ export type ClientApprovalState = (typeof CLIENT_APPROVAL_STATES)[number]
 // ─────────────────────────────────────────────────────────── notifications
 
 /**
- * `notification.kind` (0606). The FOURTEEN of spec §1.4, verbatim and in the spec's
+ * `notification.kind` (0606, 0613). The original FIFTEEN plus PD-542's
+ * `classification_missing` notification:
  * own order — in-system notifications are the ONLY channel (§4.11 rules out email),
  * so this list is the whole surface N-1 and the escalation/lifecycle jobs speak.
  */
@@ -116,6 +117,8 @@ export const NOTIFICATION_KINDS = [
   'invitation',
   /** PD-464: a commercial contract's expiry suspended its reps — to the commercial owner. */
   'contract_expired',
+  /** PD-542: a department-month classification gap opened a close-blocking item. */
+  'classification_missing',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 

@@ -59,6 +59,7 @@ import {
 } from './sources/index.js'
 import { buildAuthorisationSplitService } from './third-pass-authorisation.js'
 import { buildClassificationTraceBuilder } from './trace-builder.js'
+import { reconcileClassificationCoverage } from './coverage-reconcile.js'
 
 /**
  * P4-T09 — the classification runner (spec §2.9, §4). `runner.ts` owns the ORCHESTRATION
@@ -1953,6 +1954,67 @@ async function finishRun(
       counters.lockedSkipped,
     ],
   )
+  const { rows: runRows } = await tx.query<{
+    legal_entity_id: string
+    scope_kind: ClassificationRunScopeKind
+    scope_ref: string
+    period: string
+  }>(
+    `SELECT legal_entity_id, scope_kind, scope_ref, period
+       FROM classification_run WHERE id = $1`,
+    [runId],
+  )
+  const run = runRows[0]
+  if (!run) throw new Error(`classification finish: run ${runId} disappeared`)
+  const { rows: departments } = await tx.query<{ department_id: string }>(
+    `WITH run AS (
+       SELECT legal_entity_id, scope_kind, scope_ref, period
+         FROM classification_run WHERE id = $1
+     ), touched AS (
+       SELECT run.scope_ref AS department_id
+         FROM run WHERE run.scope_kind = 'department'
+       UNION
+       SELECT ec.department_id
+         FROM run JOIN employment_contract ec
+           ON run.scope_kind = 'contract' AND ec.id = run.scope_ref
+          AND ec.legal_entity_id = run.legal_entity_id
+       UNION
+       SELECT ec.department_id
+         FROM run
+         JOIN attendance_record ar
+           ON ar.entry_date >= (run.period || '-01')::date
+          AND ar.entry_date < ((run.period || '-01')::date + INTERVAL '1 month')
+          AND ((run.scope_kind = 'legal_entity' AND run.scope_ref = run.legal_entity_id)
+            OR (run.scope_kind = 'department' AND ar.department_id = run.scope_ref)
+            OR (run.scope_kind = 'site' AND ar.site_id = run.scope_ref)
+            OR (run.scope_kind = 'person' AND ar.person_id = run.scope_ref)
+            OR (run.scope_kind = 'contract' AND ar.employment_contract_id = run.scope_ref)
+            OR (run.scope_kind = 'record' AND ar.id = run.scope_ref))
+         JOIN employment_contract ec
+           ON ec.id = ar.employment_contract_id AND ec.legal_entity_id = run.legal_entity_id
+     )
+     SELECT DISTINCT touched.department_id
+       FROM touched
+       JOIN classification_run cr ON cr.id = $1
+       JOIN department d ON d.id = touched.department_id
+        AND d.legal_entity_id = cr.legal_entity_id
+      WHERE touched.department_id IS NOT NULL
+      ORDER BY touched.department_id`,
+    [runId],
+  )
+  const ctx: WriteContext & { legalEntityId: string } = {
+    actorId: 'system',
+    actorRole: '',
+    realm: 'staff',
+    requestId: ulid(),
+    legalEntityId: run.legal_entity_id,
+  }
+  for (const { department_id: departmentId } of departments) {
+    await reconcileClassificationCoverage(
+      { legalEntityId: run.legal_entity_id, departmentId, period: run.period },
+      ctx,
+    )
+  }
 }
 
 async function failRun(tx: Tx, runId: string): Promise<void> {

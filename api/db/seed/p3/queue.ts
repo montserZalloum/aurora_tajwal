@@ -973,6 +973,10 @@ function makeBuilders(pools: Pools): Record<QueueKind, (kindIndex: number, i: nu
     billing_correction_choice: () => {
       throw new Error('review queue seed: billing_correction_choice has no phase-3 detector')
     },
+    // PD-542's department-month item is raised by classification coverage reconciliation.
+    classification_missing: () => {
+      throw new Error('review queue seed: classification_missing has no phase-3 detector')
+    },
   }
 }
 

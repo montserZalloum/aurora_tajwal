@@ -22,13 +22,14 @@ import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { createAuditWriter, createOverrideService } from '../../../kernel/audit/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
-import { withTransaction, type Tx } from '../../../platform/db/tx.js'
+import { currentTx, withTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { PeriodClosed } from '../index.js'
 import {
   capturePayrollClassificationRefreshPairs,
   createClassificationRunner,
   markPayrollClassificationRefreshPairsConsumed,
+  reconcileClassificationCoverage,
   readClassificationCoverage,
   readClassificationCoverageGaps,
 } from '../../../operations/classification/index.js'
@@ -220,6 +221,7 @@ async function classifyAndReadPayrollCoverage(
   contractIds: string[]
   coverage: Awaited<ReturnType<typeof readClassificationCoverage>>['coverage']
   gaps: Awaited<ReturnType<typeof readClassificationCoverageGaps>>
+  reconcileTargets: Array<{ legalEntityId: string; departmentId: string; period: string }>
 }> {
   const payrollScope = await readPayrollClassificationScope(runId)
   const { window, contractIds, departmentMismatchContractIds } = payrollScope
@@ -266,7 +268,28 @@ async function classifyAndReadPayrollCoverage(
   const input = { contractIds, from: window.periodStart, to: window.periodEnd }
   const { coverage } = await readClassificationCoverage(input)
   const gaps = await readClassificationCoverageGaps({ ...input, limit: 200 })
-  return { contractIds, coverage, gaps }
+  const periodsForReconcile = calendarMonths(window.periodStart, window.periodEnd)
+  let departmentIds: string[]
+  if (window.departmentId !== null) {
+    departmentIds = [window.departmentId]
+  } else {
+    const db = currentTx() ?? appPool()
+    const { rows } = await db.query<{ department_id: string }>(
+      `SELECT DISTINCT department_id FROM employment_contract
+        WHERE legal_entity_id = $1 AND id = ANY($2::text[]) AND department_id IS NOT NULL
+        ORDER BY department_id`,
+      [window.legalEntityId, contractIds],
+    )
+    departmentIds = rows.map((row) => row.department_id)
+  }
+  const reconcileTargets = departmentIds.flatMap((departmentId) =>
+    periodsForReconcile.map((period) => ({
+      legalEntityId: window.legalEntityId,
+      departmentId,
+      period,
+    })),
+  )
+  return { contractIds, coverage, gaps, reconcileTargets }
 }
 
 /**
@@ -479,7 +502,11 @@ export function createPayrollRunService() {
       const runId = ulid()
       let inputs: PayrollInputs[] = []
       const refusedCoverage: {
-        value: { details: ClassificationIncompleteDetails; error: unknown } | null
+        value: {
+          details: ClassificationIncompleteDetails
+          error: unknown
+          reconcileTargets: Array<{ legalEntityId: string; departmentId: string; period: string }>
+        } | null
       } = { value: null }
 
       try {
@@ -561,7 +588,11 @@ export function createPayrollRunService() {
             }
             if (!input.classification_override) {
               const refusal = new ClassificationIncomplete(refusalDetails)
-              refusedCoverage.value = { details: refusalDetails, error: refusal }
+              refusedCoverage.value = {
+                details: refusalDetails,
+                error: refusal,
+                reconcileTargets: classified.reconcileTargets,
+              }
               throw refusal
             }
             if (!ctx.permissions?.includes('payroll.run.override_classification')) {
@@ -572,7 +603,11 @@ export function createPayrollRunService() {
                 messageEn: 'payroll.run.override_classification is required to waive classification gaps',
                 details: { permission: 'payroll.run.override_classification' },
               })
-              refusedCoverage.value = { details: refusalDetails, error: refusal }
+              refusedCoverage.value = {
+                details: refusalDetails,
+                error: refusal,
+                reconcileTargets: classified.reconcileTargets,
+              }
               throw refusal
             }
             const note = input.classification_override.note?.trim() || null
@@ -591,7 +626,11 @@ export function createPayrollRunService() {
                 (error.code === DOMAIN_ERROR_CODES.ReasonRequired ||
                   error.code === DOMAIN_ERROR_CODES.ValidationFailed)
               ) {
-                refusedCoverage.value = { details: refusalDetails, error }
+                refusedCoverage.value = {
+                  details: refusalDetails,
+                  error,
+                  reconcileTargets: classified.reconcileTargets,
+                }
               }
               throw error
             }
@@ -640,6 +679,12 @@ export function createPayrollRunService() {
         const refusal = refusedCoverage.value
         if (refusal && refusal.error === error) {
           await writeClassificationRefusalAudit(runId, ctx, refusal.details, error)
+          for (const target of refusal.reconcileTargets) {
+            await reconcileClassificationCoverage(target, {
+              ...ctx,
+              legalEntityId: target.legalEntityId,
+            })
+          }
         }
         throw error
       }

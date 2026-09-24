@@ -116,6 +116,7 @@ export const QUEUE_KIND_AR: Record<QueueKind, string> = {
   // phase 7 (spec §2.2 step 5, §2.7) — raised by the billing run
   billing_no_rate: 'بند بلا سعر بيع',
   billing_correction_choice: 'تصحيح فاتورة بانتظار اختيار العميل',
+  classification_missing: 'تصنيف الشهر غير مكتمل',
 }
 
 // ── query keys ───────────────────────────────────────────────────────────────

@@ -58,6 +58,11 @@ import {
 import { buildAuthorisationSplitService } from './third-pass-authorisation.js'
 import { buildClassificationTraceBuilder } from './trace-builder.js'
 import { buildClassificationTriggerDispatcher } from './triggers.js'
+export { classificationCoverageHooks, type ClassificationCoverageOpenedEvent } from './coverage-hooks.js'
+export {
+  reconcileClassificationCoverage,
+  sweepClassificationCoverageGaps,
+} from './coverage-reconcile.js'
 
 /**
  * operations/classification — the module's PUBLIC API (PRD §2.3, CONVENTIONS §1,

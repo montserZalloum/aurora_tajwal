@@ -546,8 +546,9 @@ describe('the kind rail draws one button per kind the CONTRACT declares — twen
     // twenty, this fails here first, loudly, rather than the count below
     // silently comparing 17 against some other wrong number.
     // Twenty through phase 4; phase 5 (P5-T02, spec §3) appended six payroll kinds; phase 7
-    // (T04s, spec §2.2 step 5 / §2.7) appended the billing run's two — twenty-eight.
-    expect(QUEUE_KINDS_CONTRACT.length, 'enums.ts QUEUE_KINDS moved off twenty-eight').toBe(28)
+    // (T04s, spec §2.2 step 5 / §2.7) appended the billing run's two; PD-542 adds the
+    // department-month classification blocker — twenty-nine.
+    expect(QUEUE_KINDS_CONTRACT.length, 'enums.ts QUEUE_KINDS moved off twenty-nine').toBe(29)
 
     expect(
       railKindButtons().length,
@@ -557,7 +558,7 @@ describe('the kind rail draws one button per kind the CONTRACT declares — twen
   })
 })
 
-describe('thirteen of the twenty-eight are greyed — the phase-4/5/7 kinds PHASE_3_QUEUE_KINDS does not cover (gate.md §3a row 7)', () => {
+describe('fourteen of the twenty-nine are greyed — the phase-4/5/7/D kinds PHASE_3_QUEUE_KINDS does not cover (gate.md §3a row 7)', () => {
   it('disables exactly as many rail buttons as there are non-phase-3 kinds, not zero', async () => {
     mount()
     await awaitList()
@@ -567,20 +568,20 @@ describe('thirteen of the twenty-eight are greyed — the phase-4/5/7 kinds PHAS
     // stay fifteen (enums.ts:232-248) so "5" below is not a number this file invented.
     expect(PHASE_3_QUEUE_KINDS.length, 'enums.ts:232-248\'s PHASE_3_QUEUE_KINDS moved off fifteen').toBe(15)
     // Five through phase 4 (three phase-4 + two phase-5 placeholders); eleven once P5-T02
-    // registered phase 5's six payroll kinds; thirteen once phase 7 (T04s) added the billing
-    // run's two. Their detectors are owed by the payroll and billing lanes.
-    expect(expectedDisabledCount).toBe(13)
+    // registered phase 5's six payroll kinds; thirteen once phase 7 (T04s) added billing's
+    // two; PD-542 adds the classification coverage item for fourteen.
+    expect(expectedDisabledCount).toBe(14)
 
-    // Not WHICH five — see the header boundary on why no per-kind mapping is
+    // Not WHICH kinds — see the header boundary on why no per-kind mapping is
     // asserted. `detector_shipped: false` renders `disabled` (queue.ts:664-666:
     // "The rail draws them greyed"), and the stub computes `detector_shipped` from
-    // the contract's own `isPhase3QueueKind`, so the five buttons disabled here are
-    // exactly the five kinds whose detectors belong to phases 4 and 5.
+    // the contract's own `isPhase3QueueKind`, so the buttons disabled here are
+    // exactly the kinds whose detectors belong to later phases.
     const disabledCount = railKindButtons().filter((b) => b.disabled).length
     expect(
       disabledCount,
       `${disabledCount} of ${railKindButtons().length} rail buttons are disabled — the prototype ` +
-        'never greys a kind out, so all five phase-4/5 ones read as "clear" instead of "not yet looked for"',
+        'never greys a kind out, so later-phase kinds read as "clear" instead of "not yet looked for"',
     ).toBe(expectedDisabledCount)
   })
 })
