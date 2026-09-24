@@ -13,7 +13,7 @@ import {
 import { seedAttendanceMonthFixture } from '../../fixtures/p3/index.js'
 import { seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import {
-  seedContractFixture,
+  seedBillingReadyContractFixture,
   seedLookupsFixture,
   seedOrgFixture,
   seedPersonFixture,
@@ -80,15 +80,13 @@ async function seedSpecialPeriodWorld() {
     periodEnd: '2026-07-31',
   })
   const person = await seedPersonFixture({ n: 1 })
-  const contract = await seedContractFixture({
+  const contract = await seedBillingReadyContractFixture({
+    lookups,
     n: 1,
     personId: person.id,
     siteId: org.siteId,
     departmentId: org.openDepartmentId,
     jobTitleId: lookups.jobTitleIds[0],
-    // Wave-2 fixture fix: the p1 catalogue prices gradeIds[2] only — the priced grade.
-    gradeId: lookups.gradeIds[2],
-    billingTitleId: lookups.billingTitleId,
   })
   await seedAssignmentFixture({
     employmentContractId: contract.id,

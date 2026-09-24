@@ -6,7 +6,7 @@ import { Dec, type Buckets, type ClassificationSourceParameters, type DayInput }
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
 import {
-  seedContractFixture,
+  seedBillingReadyContractFixture,
   seedLookupsFixture,
   seedOrgFixture,
   seedPersonFixture,
@@ -286,6 +286,10 @@ export async function seedEngineSubject(options: {
   n?: number
   nameAr?: string
   billingRate?: string | null
+  /** Default `true`; `false` keeps the catalogue's unpriced grade for negative controls. */
+  billingReady?: boolean
+  /** An explicit title override, including `null` for the missing-title negative control. */
+  billingTitleId?: string | null
   payRate?: string
   attendanceType?: 'شهري' | 'شفتات' | 'يوميات' | 'مقطوع'
   effectiveFrom?: string
@@ -300,15 +304,16 @@ export async function seedEngineSubject(options: {
     priceListStatus: 'active',
   })
   const person = await seedPersonFixture({ n, nameAr: options.nameAr })
-  const contract = await seedContractFixture({
+  const contract = await seedBillingReadyContractFixture({
+    lookups,
+    billingReady: options.billingReady ?? true,
     n,
     personId: person.id,
     siteId: org.siteId,
     departmentId: options.departmentId === undefined ? org.openDepartmentId : options.departmentId,
     workPackageId: org.workPackageId,
     jobTitleId: lookups.jobTitleIds[0],
-    gradeId: lookups.gradeIds[0],
-    billingTitleId: lookups.billingTitleId,
+    billingTitleId: options.billingTitleId === undefined ? lookups.billingTitleId : options.billingTitleId,
     billingRate: options.billingRate ?? null,
     attendanceType: options.attendanceType ?? 'شهري',
     payRate: options.payRate,

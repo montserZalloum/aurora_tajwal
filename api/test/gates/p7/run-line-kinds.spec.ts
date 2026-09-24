@@ -89,8 +89,9 @@ async function seededDay(options: {
   holidaySeconds?: number
   rosterDayKind?: 'work' | 'rest' | 'public_holiday' | 'unassigned'
   withClassification?: boolean
+  billingReady?: boolean
 }) {
-  const subject = await seedEngineSubject({ n: options.n })
+  const subject = await seedEngineSubject({ n: options.n, billingReady: options.billingReady })
   const rules = await seedDraftRuleSet({})
   const [record] = await seedAttendanceDays({
     contract: subject.contract,
@@ -196,7 +197,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
   })
 
   it('skips a record with no billing title but prices a titled record in the same contract', async () => {
-    const subject = await seedEngineSubject({ n: 123 })
+    const subject = await seedEngineSubject({ n: 123, billingReady: false, billingTitleId: null })
     const otherPerson = await seedPersonFixture({ n: 124 })
     const otherContract = await seedContractFixture({
       n: 124,
@@ -208,10 +209,6 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       gradeId: subject.lookups.gradeIds[0],
       billingTitleId: subject.lookups.billingTitleId,
     })
-    await ownerPool().query(
-      'UPDATE employment_contract SET billing_title_id = NULL WHERE id = $1',
-      [subject.contract.id],
-    )
     await priceItem({
       id: 'PLIT-P7T09-NO-TITLE-REG',
       priceListId: subject.lookups.priceListId,
@@ -291,14 +288,6 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
   it('writes rest_pay once from the current payment payroll version', async () => {
     const { subject } = await seededDay({ n: 102, withClassification: false })
     await ownerPool().query('UPDATE commercial_contract SET bills_rest_pay = true WHERE id = $1', [subject.org.commercialContractId])
-    await priceItem({
-      id: 'PLIT-P7T09-REST-G0',
-      priceListId: subject.lookups.priceListId,
-      titleId: subject.lookups.billingTitleId,
-      gradeId: subject.lookups.gradeIds[0],
-      hourClass: 'rest_pay',
-      rate: '5.0000',
-    })
     const audit = await currentPayroll({ subject, versionKind: 'audit', lines: [{ lineType: 'rest_entitlement', hourClass: 'rest_entitlement', quantitySeconds: 4 * HOUR, exactAmount: '0.0000' }] })
     await insertRestEntitlement(audit.payslip.id, 4 * HOUR)
     const payment = await currentPayroll({ subject, accountingPeriodId: audit.accountingPeriodId, versionKind: 'payment', lines: [{ lineType: 'rest_entitlement', hourClass: 'rest_entitlement', quantitySeconds: 8 * HOUR, exactAmount: '0.0000' }] })
@@ -440,7 +429,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
   })
 
   it('does not re-create a lump sum during work-package or site runs', async () => {
-    const subject = await seedEngineSubject({ n: 120 })
+    const subject = await seedEngineSubject({ n: 120, billingReady: false })
     await priceItem({
       id: 'PLIT-P7T09-SITE-LUMP',
       priceListId: subject.lookups.priceListId,
@@ -478,7 +467,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
   })
 
   it('uses the first-day lump version when a successor starts mid-month', async () => {
-    const subject = await seedEngineSubject({ n: 125 })
+    const subject = await seedEngineSubject({ n: 125, billingReady: false })
     const { rows: source } = await ownerPool().query<{ code: string }>(
       'SELECT code FROM price_list WHERE id = $1',
       [subject.lookups.priceListId],
@@ -533,14 +522,6 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       'UPDATE commercial_contract SET bills_rest_pay = true WHERE id = $1',
       [subject.org.commercialContractId],
     )
-    await priceItem({
-      id: 'PLIT-P7T09-OVERLAP-REST',
-      priceListId: subject.lookups.priceListId,
-      titleId: subject.lookups.billingTitleId,
-      gradeId: subject.lookups.gradeIds[0],
-      hourClass: 'rest_pay',
-      rate: '5.0000',
-    })
     const payroll = await currentPayroll({
       subject,
       lines: [{ lineType: 'rest_entitlement', hourClass: 'rest_entitlement', quantitySeconds: 8 * HOUR, exactAmount: '0.0000' }],
@@ -632,7 +613,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       id: 'PLIT-P7T09-HOLIDAY-G0',
       priceListId: subject.lookups.priceListId,
       titleId: subject.lookups.billingTitleId,
-      gradeId: subject.lookups.gradeIds[0],
+      gradeId: subject.lookups.gradeIds[2],
       hourClass: 'holiday_unworked',
       rate: '3.7500',
     })
@@ -687,7 +668,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       id: 'PLIT-P7T09-MONTH',
       priceListId: successorId,
       titleId: subject.lookups.billingTitleId,
-      gradeId: subject.lookups.gradeIds[0],
+      gradeId: subject.lookups.gradeIds[2],
       hourClass: 'regular',
       rate: '7.2500',
       uom: 'month',
@@ -826,7 +807,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
   })
 
   it('rejects making a held line billable, while allowing a held line to be marked not billable', async () => {
-    const { subject, record } = await seededDay({ n: 106 })
+    const { subject, record } = await seededDay({ n: 106, billingReady: false })
     const service = createBillingRunService()
     await service.start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
@@ -862,7 +843,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
   })
 
   it('persists a per-class billable decision and cost department across a changed-input re-price', async () => {
-    const { subject, record } = await seededDay({ n: 116, overtimeSeconds: 2 * HOUR })
+    const { subject, record } = await seededDay({ n: 116, overtimeSeconds: 2 * HOUR, billingReady: false })
     await priceItem({
       id: 'PLIT-P7T09-BILLABLE-REGULAR',
       priceListId: subject.lookups.priceListId,
@@ -932,7 +913,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
   })
 
   it('re-prices a held record-wide title override and leaves the replacement draft', async () => {
-    const { subject, record } = await seededDay({ n: 107, overtimeSeconds: 2 * HOUR })
+    const { subject, record } = await seededDay({ n: 107, overtimeSeconds: 2 * HOUR, billingReady: false })
     const first = await createBillingRunService().start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
@@ -1005,14 +986,6 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     const runService = createBillingRunService()
     const issuer = await seedUser({ id: 'P7T09-ISSUER' })
     const issuerContext = writeCtx({ actorId: issuer.id })
-    await priceItem({
-      id: 'PLIT-P7T09-INVOICE-REG',
-      priceListId: subject.lookups.priceListId,
-      titleId: subject.lookups.billingTitleId,
-      gradeId: subject.lookups.gradeIds[0],
-      hourClass: 'regular',
-      rate: '2.5000',
-    })
     const first = await runService.start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       issuerContext,
