@@ -1,15 +1,18 @@
 import { SCOPE_LEVELS } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { templateId } from '../../../db/seed/templates.js'
 import { ownerPool } from '../../setup.js'
 import {
-  activateSeededRuleSet,
   fixtureId,
-  seedDraftRuleSet,
-  seedTemplates,
   target,
 } from '../../fixtures/p0/index.js'
 import { seedOrgFixture } from '../../fixtures/p1/index.js'
-import { P5_PERIOD_MAY, seedAccountingPeriodFixture, seedPayrollMonthFixture } from '../../fixtures/p5/index.js'
+import {
+  P5_PERIOD_MAY,
+  seedAccountingPeriodFixture,
+  seedPayrollMonthFixture,
+  seedPayrollRuleLayer,
+} from '../../fixtures/p5/index.js'
 import {
   createTestApp,
   seedSecondLegalEntity,
@@ -24,16 +27,17 @@ import {
  *
  * ## §2.5 A — the checks this file answers
  *
- * - **Red for the right reason.** `POST /api/payroll/runs` is unregistered, so the
- *   first start answers 404 in the envelope; the spec asserts the FUTURE 201.
+ * - **Reaches the writer.** `POST /api/payroll/runs` is registered; the pay-model tie
+ *   fails after the start gate and leaves a retained run row for the re-run assertions.
  * - **Reaches the writer.** The failed row and the re-run's new row are the run
  *   service's outputs. The tie that forces the failure is seeded through phase 0's
  *   rule fixtures (the `tie-halts.spec.ts` shape), never a run row.
  * - **Golden not from the SUT.** No money. The re-entrancy contract is spec §1.1 PLAN
  *   (`spec.md:52-56`) and §2.1's `re-run after failure` (`spec.md:397`).
  * - **Negative control is reachable.** Two site-scope `pay_model` rules tie on
- *   `(scope_level, priority)`, so `AmbiguousRuleResolution` is a real halt the run can
- *   reach — not a hypothetical failure the spec invents.
+ *   `(scope_level, priority)`, so `AmbiguousRuleResolution` is a real compute-time halt.
+ *   The full phase-4 rule floor added here keeps that tie from becoming an earlier missing
+ *   classification rule now that payroll reclassifies before reading its inputs.
  * - **Pins sourced.** `sequence + 1` and `resumed_from_run_id`: `spec.md:52-56`,
  *   `spec.md:397`; `payroll_run_version_slot` (the slot a re-run must not collide with):
  *   `0503:66-67`. 201/404: CONVENTIONS §4, PD-178, PD-191.
@@ -57,7 +61,7 @@ describe('p5 gate · a failed run is retained and a re-run inserts a new row', (
     await app?.close()
   })
 
-  it('a tie halts the first run; the re-run inserts sequence+1 with resumed_from_run_id, and the failed row never moves (RED: route unregistered)', async () => {
+  it('a pay-model tie halts the first run; the re-run inserts sequence+1 and the failed row never moves', async () => {
     // The tie: two site-scope pay_model rules, priority 0, both matching — the exact
     // shape `gates/p0/tie-halts.spec.ts:76-178` proves the resolver refuses.
     //
@@ -65,8 +69,9 @@ describe('p5 gate · a failed run is retained and a re-run inserts a new row', (
     // the period must hold one — an empty period resolves nothing and would complete. The
     // orchestrator's P5-T05 review removed a run-side «empty-period preflight» that had made
     // this spec pass without a contract; the contract is the subject, seeded here at the
-    // org's own site so the two site-scoped rules both match it. `classify: false` — a tie
-    // halts before any bucket is read.
+    // org's own site so the two site-scoped rules both match it. `classify: false` leaves
+    // records for payroll's in-transaction runner; the full classification rule floor below
+    // classifies them first, then the tied pay-model resolver halts pricing.
     const org = await seedOrgFixture()
     await seedPayrollMonthFixture({
       org,
@@ -77,19 +82,18 @@ describe('p5 gate · a failed run is retained and a re-run inserts a new row', (
       classify: false,
     })
     const SITE = org.siteId
-    const templates = await seedTemplates()
-    const payModel = templates.get('pay_model')!
-    const { id: setId } = await seedDraftRuleSet({
-      id: fixtureId('SETP5REENTRANT', 1),
-      name: 'p5 re-entrant tie',
-      rules: [
+    await seedPayrollRuleLayer({
+      // The classification runner now re-runs before payroll reads its inputs. Keep a
+      // complete phase-4 rule floor so the tie below remains a PAY_MODEL failure after
+      // start and the re-entrancy contract still exercises a retained failed run.
+      extraRules: [
         {
           id: fixtureId('RULEP5REENTRANTA', 11),
           kind: 'pay_model',
           targeting: target('site', 'eq', SITE),
           scopeLevel: SCOPE_LEVELS.site,
           priority: 0,
-          templateId: payModel.id,
+          templateId: templateId('pay_model'),
           parameters: { enabled: true, salary: '600.0000' },
         },
         {
@@ -98,12 +102,11 @@ describe('p5 gate · a failed run is retained and a re-run inserts a new row', (
           targeting: target('site', 'eq', SITE),
           scopeLevel: SCOPE_LEVELS.site,
           priority: 0,
-          templateId: payModel.id,
+          templateId: templateId('pay_model'),
           parameters: { enabled: true, salary: '900.0000' },
         },
       ],
     })
-    await activateSeededRuleSet(setId, { effectiveFrom: '2026-01-01' })
 
     const period = await seedAccountingPeriodFixture({
       departmentId: org.openDepartmentId,

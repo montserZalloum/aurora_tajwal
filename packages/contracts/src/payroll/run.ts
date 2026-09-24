@@ -25,6 +25,20 @@ export const startPayrollRunSchema = z
     year_month: periodString.optional(),
     pay_cycle_id: id.optional(),
     version_kind: payrollVersionKind,
+    classification_override: z
+      .strictObject({
+        reason_code_id: id.optional(),
+        note: z.string().trim().min(1).max(1000).optional(),
+      })
+      .superRefine((override, ctx) => {
+        if (!override.reason_code_id && !override.note) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'classification_override requires a reason_code_id or note',
+          })
+        }
+      })
+      .optional(),
   })
   .superRefine((body, ctx) => {
     const byMonth = body.department_id !== undefined || body.year_month !== undefined

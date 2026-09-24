@@ -37,6 +37,8 @@ export const DOMAIN_ERROR_CODES = {
   MissingScopeContext: 'MissingScopeContext',
   /** A sensitive action attempted without a reason. 422. */
   ReasonRequired: 'ReasonRequired',
+  /** Payroll start refused because one or more live attendance records lack current classification. 409. */
+  ClassificationIncomplete: 'ClassificationIncomplete',
   /** Same Idempotency-Key, different request body. 422. */
   IdempotencyKeyConflict: 'IdempotencyKeyConflict',
   /** A payload failed its schema — targeting, parameters, scope_level. 422 with per-field details. */
@@ -584,6 +586,33 @@ export class DomainError extends Error {
       details: this.details,
       ...(traceId ? { trace_id: traceId } : {}),
     }
+  }
+}
+
+export type ClassificationIncompleteDetails = {
+  missing: number
+  stale: number
+  halted: number
+  gaps: Array<{
+    contract: string
+    date: string
+    gap: 'missing' | 'stale'
+    halt: Record<string, unknown> | null
+  }>
+  total_gaps: number
+  scope?: Record<string, string | null>
+}
+
+/** Payroll start refuses missing or stale live-day classification with the blocking gaps. */
+export class ClassificationIncomplete extends DomainError {
+  constructor(details: ClassificationIncompleteDetails) {
+    super({
+      code: DOMAIN_ERROR_CODES.ClassificationIncomplete,
+      status: 409,
+      messageAr: 'لا يمكن بدء الرواتب قبل اكتمال تصنيف سجلات الحضور',
+      messageEn: 'payroll run start refused because classification coverage is incomplete',
+      details,
+    })
   }
 }
 

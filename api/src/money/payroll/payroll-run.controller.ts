@@ -147,7 +147,9 @@ async function notFound<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-function writeContextFor(request: HttpRequest): WriteContext & { legalEntityId: string } {
+function writeContextFor(
+  request: HttpRequest,
+): WriteContext & { legalEntityId: string; permissions: readonly string[] } {
   const scope = requestScope(request)
   return {
     actorId: scope.principal.userAccountId,
@@ -156,5 +158,6 @@ function writeContextFor(request: HttpRequest): WriteContext & { legalEntityId: 
     requestId: request.requestId,
     ip: request.ip,
     legalEntityId: scope.principal.legalEntityId,
+    permissions: scope.principal.permissions,
   }
 }

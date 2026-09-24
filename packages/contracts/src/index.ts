@@ -96,6 +96,7 @@ export type { IamGrantKind, IamSensitiveAction } from './iam.js'
 export {
   AmbiguousRuleResolution,
   BlockingItems,
+  ClassificationIncomplete,
   ClientApprovalOutstanding,
   ContinuityViolation,
   DOMAIN_ERROR_CODES,
@@ -113,7 +114,12 @@ export {
   TaxBracketsMissing,
   UseCorrection,
 } from './errors.js'
-export type { DomainErrorCode, ErrorEnvelope, FieldError } from './errors.js'
+export type {
+  ClassificationIncompleteDetails,
+  DomainErrorCode,
+  ErrorEnvelope,
+  FieldError,
+} from './errors.js'
 
 export { SCOPE_LEVELS, SCOPE_NAME_BY_LEVEL } from './rules/scope.js'
 export type { ScopeLevel, ScopeName } from './rules/scope.js'

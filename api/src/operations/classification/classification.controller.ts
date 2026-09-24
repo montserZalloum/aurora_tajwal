@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
 import {
   classificationDayQuerySchema,
+  classificationCoverageQuerySchema,
   classificationSummaryQuerySchema,
   decideMidnightPhInputSchema,
   personDayQuerySchema,
@@ -8,6 +9,8 @@ import {
   runClassificationQuerySchema,
   type ClassificationDayQuery,
   type ClassificationDayResponse,
+  type ClassificationCoverageQuery,
+  type ClassificationCoverageResponse,
   type ClassificationRunRow,
   type ClassificationSummaryQuery,
   type ClassificationSummaryResponse,
@@ -27,6 +30,7 @@ import { zodBody } from '../../platform/http/validation.pipe.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import {
   createClassificationDayService,
+  readClassificationCoverageForScope,
   createClassificationPersonDayService,
   createClassificationRunner,
   createClassificationRunsQueryService,
@@ -39,7 +43,7 @@ import { publishClassificationRunEvent } from './run-events.js'
 /**
  * `/api/classification` — the phase-4 spec §4 surface (P4-T10).
  *
- * SEVEN routes, each gated by one of the module's two permissions (spec §7):
+ * EIGHT routes, each gated by one of the module's two permissions (spec §7):
  *
  *   · `POST /run`                    — asynchronous in shape, synchronous in this phase:
  *                                      it returns the strict `{run_id}` and publishes
@@ -49,6 +53,7 @@ import { publishClassificationRunEvent } from './run-events.js'
  *                                      the same runner `PUT /attendance/{id}` reaches in-process
  *                                      through the write hook (P4-FIX-12a). `classification.run.execute`.
  *   · `GET /summary`                 — the server-side totals over the full scope (INV-9). `classification.run.execute`.
+ *   · `GET /coverage`                — live-date completeness and gaps for one department or contract. `classification.run.execute`.
  *   · `GET /day?record=`             — one record's day row, its trace and its open classification refs. `classification.run.execute`.
  *   · `GET /person-day?person=&date=|period=` — the current person-day rows (PD-347). `classification.run.execute`.
  *   · `GET /runs/{runId}`            — one run with its halts and counters. `classification.run.execute`.
@@ -104,6 +109,15 @@ export class ClassificationController {
       body.attendance_record_id,
       writeContextFor(request),
     )
+  }
+
+  @RequirePermission('classification.run.execute')
+  @Get('coverage')
+  async coverage(
+    @Query(zodBody(classificationCoverageQuerySchema)) query: ClassificationCoverageQuery,
+    @Req() request: HttpRequest,
+  ): Promise<ClassificationCoverageResponse> {
+    return readClassificationCoverageForScope(requestScope(request), query)
   }
 
   @RequirePermission('classification.run.execute')

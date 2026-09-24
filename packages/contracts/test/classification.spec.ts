@@ -283,6 +283,17 @@ describe('classification · the API surface (spec §4)', () => {
       rows: [row],
       totals: buckets,
       total_row_count: 1,
+      coverage: {
+        status: 'complete',
+        records: 1,
+        classified: 1,
+        missing: 0,
+        stale: 0,
+        halted: 0,
+        in_flight: null,
+        in_flight_error: null,
+        last_run_at: null,
+      },
     })
     expect(parsed.success, 'INV-9: the summary is server-side and says its row count').toBe(true)
   })
