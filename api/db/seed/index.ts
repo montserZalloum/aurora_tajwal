@@ -15,6 +15,7 @@ import { seedPhase2 } from './p2/index.js'
 import { seedPhase3 } from './p3/index.js'
 import { seedPhase5 } from './p5/index.js'
 import { seedPhase6 } from './p6/index.js'
+import { seedPhase7 } from './p7/index.js'
 
 loadEnv()
 
@@ -68,7 +69,7 @@ loadEnv()
  * bookmark should survive a re-seed.
  */
 /** The six phases the seed loads, in the order it loads them. */
-export const SEED_PHASES = ['p0', 'p1', 'p2', 'p3', 'p5', 'p6'] as const
+export const SEED_PHASES = ['p0', 'p1', 'p2', 'p3', 'p5', 'p6', 'p7'] as const
 export type SeedPhase = (typeof SEED_PHASES)[number]
 
 /**
@@ -193,6 +194,11 @@ export async function seedThrough(phase: SeedPhase, options: { walk?: boolean } 
   // because it reads phase 1's org, phase 3's generated month and phase 5's payroll
   // reference tables, and forks its own `walk` option the same way phase 5's does.
   await seedPhase6({ walk: options.walk ?? true })
+
+  if (phase === 'p6') return
+
+  // 17. the phase-7 billing source rows and the billing walk's approved attendance.
+  await seedPhase7({ walk: options.walk ?? true })
 }
 
 /**
@@ -207,7 +213,7 @@ export async function seedThrough(phase: SeedPhase, options: { walk?: boolean } 
  * without it. `TAJWAL_SEED_SKIP_WALK=1` does the same for `pnpm db:seed`.
  */
 export async function seedAll(options: { walk?: boolean } = {}): Promise<void> {
-  await seedThrough('p6', options)
+  await seedThrough('p7', options)
 }
 
 const entry = process.argv[1]

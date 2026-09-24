@@ -26,7 +26,7 @@ import { TEMPLATE_PARAMETER_SCHEMAS, type RuleKind } from '@tajwal/contracts'
  * template for them to validate against.
  */
 
-export type ProfileFlavor = 'system' | 'PHOSPHATE' | 'MAINT' | 'GOLDEN' | 'SHUTDOWN'
+export type ProfileFlavor = 'system' | 'PHOSPHATE' | 'MAINT' | 'GOLDEN' | 'SHUTDOWN' | 'CHECKOUT'
 
 /**
  * Every kind whose DECISIONS.md row is `open` / `not evidenced` / "not in the
@@ -155,8 +155,28 @@ function flavorOverride(kind: RuleKind, flavor: ProfileFlavor): Record<string, u
   // cohort WITHOUT one).
   if (kind === 'classification_source') {
     if (flavor === 'SHUTDOWN') return { standard_day_hours: '12.0000' }
+    if (flavor === 'CHECKOUT') {
+      return {
+        source: 'checkout_threshold',
+        standard_day_hours: '10.0000',
+        regular_hours: '8.0000',
+        checkout_bands: [
+          { at: '19:00', ot_hours: '2.0000' },
+          { at: '20:00', ot_hours: '3.0000' },
+        ],
+        night_bands: [
+          { from: '20:00', to: '07:00', ot_hours: '2.0000' },
+          { from: '20:00', to: '08:00', ot_hours: '3.0000' },
+        ],
+        weekday_as_holiday: [5],
+        partial_hour_unit: '0.1',
+        time_parsing: 'hh:mm',
+      }
+    }
     return {}
   }
+
+  if (kind === 'billing_ot' && flavor === 'CHECKOUT') return { source: 'by_checkout_time' }
 
   if (kind === 'rest_day_multiplier') {
     if (flavor === 'PHOSPHATE') return { multiplier: '1.2500' } // shifts
