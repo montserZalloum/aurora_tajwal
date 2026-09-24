@@ -5,7 +5,11 @@ import { ruleSetActivationHooks } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { Tx } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
-import { attendanceRecordWriteHooks, overtimeAuthorisationHooks } from '../attendance/index.js'
+import {
+  attendanceRecordWriteHooks,
+  classificationRequestHooks,
+  overtimeAuthorisationHooks,
+} from '../attendance/index.js'
 import {
   REFRESH_CONSUMERS,
   holidayRecognitionHooks,
@@ -18,6 +22,10 @@ import {
   createClassificationTriggerDispatcher,
 } from './index.js'
 import { drainClassificationRefresh } from './roster-refresh-drain.js'
+import {
+  scheduleClassificationRequestDrain,
+  startClassificationRequestDrain,
+} from './request-drain.js'
 import { publishClassificationRunEvent } from './run-events.js'
 import { NoActiveRuleSetError, isLockedPeriodError, isSubjectHalt } from './runner.js'
 
@@ -35,6 +43,12 @@ import { NoActiveRuleSetError, isLockedPeriodError, isSubjectHalt } from './runn
  * transaction — so the write and its classification commit together (spec §2.9). The
  * direction is classification → attendance (the allowed one): nothing under
  * `operations/attendance` imports this module.
+ *
+ * PD-CLASSCOV — device imports finish their own stations and enqueue durable
+ * `classification_request` rows from attendance. This module consumes that separate
+ * post-commit hook and schedules the table drainer outside the import request; a boot and
+ * interval sweep also recover pending or crashed work. No classification function is called
+ * synchronously from `operations/attendance`.
  *
  * P4-FIX-12b — the SAME boot hook, on the other side of the same transaction. The kernel
  * declares `ruleSetActivationHooks` (`kernel/rules/activation-hooks.ts`) and `activate()`
@@ -54,6 +68,11 @@ import { NoActiveRuleSetError, isLockedPeriodError, isSubjectHalt } from './runn
 })
 export class ClassificationModule {
   constructor() {
+    classificationRequestHooks.register('classification', async (_event) => {
+      scheduleClassificationRequestDrain()
+    })
+    startClassificationRequestDrain()
+
     attendanceRecordWriteHooks.register('classification', async (event) => {
       const dispatcher = createClassificationTriggerDispatcher()
       // The writer's own legal entity travels on the event and is bound onto the ctx the
@@ -66,10 +85,11 @@ export class ClassificationModule {
           await dispatcher.dispatch({ kind: 'attendance_change', attendanceRecordId }, ctx)
         } catch (error) {
           // The three «classification never refuses the write» rules (spec §2.9,
-          // P4-FIX-12a). The runner has already persisted the reason on the run row:
-          //   · no effective active rule set — a run cannot exist without a `rule_set_id`;
-          //   · a subject halt             — `classification_run.halts` carries both rule ids;
-          //   · a locked contract-day      — `classification_run.locked_skipped` carries it.
+          // P4-FIX-12a). `NoActiveRuleSetError` is raised before a run row can exist
+          // (`rule_set_id` is NOT NULL); this synchronous writer catches it without claiming
+          // persisted run evidence. A queued import records that distinct failure on
+          // `classification_request`. The other skips are run-row facts: subject halts live
+          // in `halts`, and a locked contract-day lives in `locked_skipped`.
           // Any OTHER error is a genuine defect and must fail the write.
           if (
             error instanceof NoActiveRuleSetError ||

@@ -29,6 +29,11 @@ const MIGRATIONS = fileURLToPath(new URL('../db/migrations', import.meta.url))
 
 loadEnv()
 
+// A table-backed classification request may outlive the import HTTP response. Keep its
+// automatic setImmediate/timer drain disabled in Vitest workers, whose per-file pools close
+// at teardown; queue/drainer specs invoke the exported awaitable drain and sweep explicitly.
+process.env.CLASSIFICATION_REQUEST_AUTO_DRAIN_DISABLED ??= '1'
+
 // Spec files run in parallel, one database per worker: global-setup.ts cloned
 // `<base>_w1…wN` before any worker started, and this worker is `VITEST_POOL_ID`. The
 // override happens here, before anything calls `dbConfig()` — every pool below and the

@@ -6,9 +6,13 @@ import {
 } from '@tanstack/react-query'
 import type {
   ClassificationDayResponse,
+  ClassificationRequestListQuery,
+  ClassificationRequestListResponse,
+  ClassificationRequestRow,
   ClassificationSummaryResponse,
   DecideMidnightPhInput,
   DecideMidnightPhResponse,
+  EnqueueClassificationRequestQuery,
   PersonDayResponse,
   ReclassifyInput,
   ReclassifyResponse,
@@ -40,11 +44,15 @@ import { useAmbientClient } from './query-plumbing'
 
 export type {
   ClassificationDayResponse,
+  ClassificationRequestListQuery,
+  ClassificationRequestListResponse,
+  ClassificationRequestRow,
   ClassificationSummaryBuckets,
   ClassificationSummaryResponse,
   ClassificationSummaryRow,
   DecideMidnightPhInput,
   DecideMidnightPhResponse,
+  EnqueueClassificationRequestQuery,
   PersonDayClassificationRow,
   PersonDayResponse,
   ReclassifyInput,
@@ -76,6 +84,8 @@ const KEYS = {
       scope.site ?? null,
       scope.period,
     ] as const,
+  requests: (query: ClassificationRequestListQuery) =>
+    ['classification', 'requests', query.department ?? null, query.period ?? null, query.batch ?? null] as const,
   /** The prefix every classification read shares — a write invalidates them together. */
   all: () => ['classification'] as const,
 }
@@ -156,6 +166,26 @@ export function useClassificationSummary(
   )
 }
 
+/** `GET /classification/requests?department=&period=` or `?batch=` — latest queue state. */
+export function useClassificationRequests(
+  query: ClassificationRequestListQuery = {},
+): UseQueryResult<ClassificationRequestListResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const search = new URLSearchParams()
+  if (query.department) search.set('department', query.department)
+  if (query.period) search.set('period', query.period)
+  if (query.batch) search.set('batch', query.batch)
+  const suffix = search.toString()
+  return useQuery(
+    {
+      queryKey: KEYS.requests(query),
+      queryFn: () => api.get<ClassificationRequestListResponse>(`/classification/requests${suffix ? `?${suffix}` : ''}`),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
+
 // ── the writes ───────────────────────────────────────────────────────────────
 
 /** `POST /classification/run?scope=&ref=&period=` → `{run_id}` (spec §4) — async; the
@@ -189,6 +219,28 @@ export function useReclassify(): UseMutationResult<ReclassifyResponse, ApiError,
       mutationFn: (body: ReclassifyInput) => api.post<ReclassifyResponse>('/classification/reclassify', body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
+      },
+    },
+    client,
+  )
+}
+
+/** `POST /classification/requests?scope=&ref=&period=` — queue one manual classification. */
+export function useEnqueueClassification(): UseMutationResult<
+  ClassificationRequestRow,
+  ApiError,
+  EnqueueClassificationRequestQuery
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (query: EnqueueClassificationRequestQuery) => {
+        const search = new URLSearchParams({ scope: query.scope, ref: query.ref, period: query.period })
+        return api.post<ClassificationRequestRow>(`/classification/requests?${search.toString()}`)
+      },
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.all() })
+        void client.invalidateQueries({ queryKey: ['imports'] })
       },
     },
     client,

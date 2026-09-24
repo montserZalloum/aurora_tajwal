@@ -1,18 +1,24 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
 import {
   classificationDayQuerySchema,
+  classificationRequestListQuerySchema,
   classificationSummaryQuerySchema,
   decideMidnightPhInputSchema,
+  enqueueClassificationRequestQuerySchema,
   personDayQuerySchema,
   reclassifyInputSchema,
   runClassificationQuerySchema,
   type ClassificationDayQuery,
   type ClassificationDayResponse,
   type ClassificationRunRow,
+  type ClassificationRequestListQuery,
+  type ClassificationRequestListResponse,
+  type ClassificationRequestRow,
   type ClassificationSummaryQuery,
   type ClassificationSummaryResponse,
   type DecideMidnightPhInput,
   type DecideMidnightPhResponse,
+  type EnqueueClassificationRequestQuery,
   type PersonDayQuery,
   type PersonDayResponse,
   type ReclassifyInput,
@@ -35,11 +41,12 @@ import {
   type MidnightPhDecisionWriteContext,
 } from './index.js'
 import { publishClassificationRunEvent } from './run-events.js'
+import { createClassificationRequestService } from './requests.query.js'
 
 /**
  * `/api/classification` — the phase-4 spec §4 surface (P4-T10).
  *
- * SEVEN routes, each gated by one of the module's two permissions (spec §7):
+ * NINE routes, each gated by one of the module's two permissions (spec §7):
  *
  *   · `POST /run`                    — asynchronous in shape, synchronous in this phase:
  *                                      it returns the strict `{run_id}` and publishes
@@ -52,6 +59,8 @@ import { publishClassificationRunEvent } from './run-events.js'
  *   · `GET /day?record=`             — one record's day row, its trace and its open classification refs. `classification.run.execute`.
  *   · `GET /person-day?person=&date=|period=` — the current person-day rows (PD-347). `classification.run.execute`.
  *   · `GET /runs/{runId}`            — one run with its halts and counters. `classification.run.execute`.
+ *   · `GET /requests`               — the durable import/manual queue, newest first. `classification.run.execute`.
+ *   · `POST /requests`              — a manual scope × month request. `classification.run.execute`.
  *   · `POST /midnight-ph/{item}/decide` — reason-mandatory, sensitive, audited. `classification.midnight_ph.decide`.
  *
  * A FRESH SERVICE PER REQUEST, the attendance modules' own precedent: `createTestApp()`
@@ -158,6 +167,25 @@ export class ClassificationController {
       }
       throw error
     }
+  }
+
+  @RequirePermission('classification.run.execute')
+  @Get('requests')
+  async requests(
+    @Query(zodBody(classificationRequestListQuerySchema)) query: ClassificationRequestListQuery,
+    @Req() request: HttpRequest,
+  ): Promise<ClassificationRequestListResponse> {
+    return createClassificationRequestService().list(requestScope(request), query)
+  }
+
+  @RequirePermission('classification.run.execute')
+  @Post('requests')
+  @HttpCode(200)
+  async enqueueRequest(
+    @Query(zodBody(enqueueClassificationRequestQuerySchema)) query: EnqueueClassificationRequestQuery,
+    @Req() request: HttpRequest,
+  ): Promise<ClassificationRequestRow> {
+    return createClassificationRequestService().enqueueManual(requestScope(request), query)
   }
 
   @RequirePermission('classification.midnight_ph.decide')

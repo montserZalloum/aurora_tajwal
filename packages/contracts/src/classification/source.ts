@@ -91,6 +91,7 @@ export const classificationQueueKind = z.enum(CLASSIFICATION_QUEUE_KINDS)
  */
 export const CLASSIFICATION_RUN_TRIGGER_KINDS = [
   'manual',
+  'import',
   'attendance_change',
   'roster_change',
   'authorisation_change',
@@ -103,6 +104,7 @@ export type ClassificationRunTriggerKind = (typeof CLASSIFICATION_RUN_TRIGGER_KI
 export const classificationRunTriggerKind = z.enum(CLASSIFICATION_RUN_TRIGGER_KINDS)
 export const CLASSIFICATION_RUN_TRIGGER_KIND_LABEL_AR = {
   manual: 'يدوي',
+  import: 'استيراد حضور',
   attendance_change: 'تغيير الحضور',
   roster_change: 'تغيير الروستر',
   authorisation_change: 'تغيير الاعتماد',

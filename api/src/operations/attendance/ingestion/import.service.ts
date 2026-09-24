@@ -14,6 +14,7 @@ import type {
   GeographicCheckOutcome,
   ImportBatchListResponse,
   ImportBatchRow,
+  ImportBatchClassificationSummary,
   ImportResult,
   ImportRerunResult,
   ImportSourceKind,
@@ -53,6 +54,7 @@ import { parseFiloXlsFile } from './filo-xls.parser.js'
 import { isOoxmlWorkbook, parseBioTimeWorkbook } from './biotime-export-xlsx.reader.js'
 import { readTemplateFile } from './import-template-reader.js'
 import { readTemplateVersion } from './import-template.repository.js'
+import { enqueueClassificationRequests } from './classification-requests.js'
 
 /**
  * `ingestion/import.service.ts` — the station-A writer behind `PunchSourceRunner.ingest()`
@@ -263,6 +265,100 @@ function mapBatchRow(row: ImportBatchDbRow): ImportBatchRow {
     sourceFileName ||
     (row.device_id ? `استيراد الجهاز في ${importedDate}` : `دفعة استيراد في ${importedDate}`)
   return { ...row, label }
+}
+
+const NO_CLASSIFICATION_SUMMARY: ImportBatchClassificationSummary = {
+  status: 'none',
+  counts: { pending: 0, running: 0, complete: 0, failed: 0 },
+  first_error: null,
+}
+
+type ClassificationBatchSummaryRow = {
+  batch_id: string
+  status: ImportBatchClassificationSummary['status']
+  pending_count: number
+  running_count: number
+  complete_count: number
+  failed_count: number
+  first_error: string | null
+}
+
+/**
+ * T-5's attendance-side projection of the queue. A coalesced request can name several
+ * source batch ids in `source_refs`; expand both that list and the primary `source_ref` so
+ * every batch that joined a pending request sees the same state.
+ */
+async function withClassificationSummaries(
+  batches: readonly ImportBatchRow[],
+): Promise<ImportBatchRow[]> {
+  if (batches.length === 0) return []
+  const batchIds = [...new Set(batches.map((batch) => batch.id))]
+  const legalEntityId = batches[0]?.legal_entity_id
+  if (!legalEntityId) return batches.map((batch) => ({ ...batch, classification: NO_CLASSIFICATION_SUMMARY }))
+
+  const { rows } = await appPool().query<ClassificationBatchSummaryRow>(
+    `WITH origins AS (
+       SELECT cr.id, cr.legal_entity_id, cr.scope_kind, cr.scope_ref, cr.period,
+              cr.status, cr.last_error_code, cr.last_error, cr.requested_at,
+              cr.source_ref AS batch_id
+         FROM classification_request cr
+        WHERE cr.legal_entity_id = $1 AND cr.source_ref = ANY($2::text[])
+       UNION
+       SELECT cr.id, cr.legal_entity_id, cr.scope_kind, cr.scope_ref, cr.period,
+              cr.status, cr.last_error_code, cr.last_error, cr.requested_at,
+              source.batch_id
+         FROM classification_request cr
+         CROSS JOIN LATERAL unnest(cr.source_refs) AS source(batch_id)
+        WHERE cr.legal_entity_id = $1 AND source.batch_id = ANY($2::text[])
+     ), ranked AS (
+       SELECT origins.*,
+              row_number() OVER (
+                PARTITION BY batch_id, scope_kind, scope_ref, period
+                ORDER BY requested_at DESC, id DESC
+              ) AS attempt_rank
+         FROM origins
+     ), counts AS (
+       SELECT batch_id,
+              count(*) FILTER (WHERE status = 'pending' AND last_error_code IS DISTINCT FROM 'merged_into_pending')::int AS pending_count,
+              count(*) FILTER (WHERE status = 'running' AND last_error_code IS DISTINCT FROM 'merged_into_pending')::int AS running_count,
+              count(*) FILTER (WHERE status = 'complete' AND last_error_code IS DISTINCT FROM 'merged_into_pending')::int AS complete_count,
+              count(*) FILTER (WHERE status = 'failed' AND last_error_code IS DISTINCT FROM 'merged_into_pending')::int AS failed_count,
+              (array_agg(last_error ORDER BY requested_at, id)
+                 FILTER (WHERE status = 'failed'
+                         AND last_error_code IS DISTINCT FROM 'merged_into_pending'
+                         AND last_error IS NOT NULL))[1] AS first_error
+         FROM ranked
+        WHERE attempt_rank = 1
+        GROUP BY batch_id
+     )
+     SELECT batch_id,
+            CASE WHEN running_count > 0 THEN 'running'
+                 WHEN pending_count > 0 THEN 'pending'
+                 WHEN failed_count > 0 THEN 'failed'
+                 WHEN complete_count > 0 THEN 'complete'
+                 ELSE 'none' END AS status,
+            pending_count, running_count, complete_count, failed_count, first_error
+       FROM counts`,
+    [legalEntityId, batchIds],
+  )
+  const byBatch = new Map(rows.map((row) => [row.batch_id, row]))
+  return batches.map((batch) => {
+    const summary = byBatch.get(batch.id)
+    if (!summary) return { ...batch, classification: NO_CLASSIFICATION_SUMMARY }
+    return {
+      ...batch,
+      classification: {
+        status: summary.status,
+        counts: {
+          pending: summary.pending_count,
+          running: summary.running_count,
+          complete: summary.complete_count,
+          failed: summary.failed_count,
+        },
+        first_error: summary.first_error,
+      },
+    }
+  })
 }
 
 const BATCH_COLUMNS = `id, legal_entity_id, source_kind, template_version_id, source_file_key, source_file_name,
@@ -1219,7 +1315,11 @@ async function roleIdForCode(code: string): Promise<string | null> {
  * the right one to resolve the rule against (PD-122; mirrors `alerts.service.ts`'s own
  * `queueItemSlaFor` for `over_16h_person_day`/`over_24h_person_day`).
  */
-async function attributeAndPay(batchId: string, legalEntityId: string, scope?: BatchStreamScope): Promise<void> {
+async function attributeAndPay(
+  batchId: string,
+  legalEntityId: string,
+  scope?: BatchStreamScope,
+): Promise<string[]> {
   // A scoped pass (`reprocessBadge`) attributes only the pairs of the named badges' streams.
   const { rows: pairRows } = await appPool().query<{ id: string; person_id: string }>(
     `SELECT pp.id, pp.person_id FROM punch_pair pp
@@ -1263,7 +1363,7 @@ async function attributeAndPay(batchId: string, legalEntityId: string, scope?: B
   )
   // The completed C/D scheduling run is the barrier: no person-day can observe a partly paid import.
   const paidRecordIds = paidRecordGroups.flat()
-  if (paidRecordIds.length === 0) return
+  if (paidRecordIds.length === 0) return []
 
   const { rows: personDays } = await appPool().query<{ person_id: string; entry_date: string }>(
     `SELECT DISTINCT person_id, entry_date::text AS entry_date
@@ -1293,6 +1393,35 @@ async function attributeAndPay(batchId: string, legalEntityId: string, scope?: B
       }
     },
   )
+  return paidRecordIds
+}
+
+/**
+ * The batch and all stations have committed before this queue write starts. An enqueue
+ * failure is operationally visible in the API log but cannot turn a successful import into
+ * a failed response; the gap backfill can safely enqueue the records later.
+ */
+async function enqueueClassificationAfterImport(
+  recordIds: readonly string[],
+  options: {
+    sourceKind: 'import' | 'import_rerun' | 'badge_reprocess'
+    sourceRef: string
+    actorId: string | null
+    legalEntityId: string
+  },
+): Promise<void> {
+  try {
+    await enqueueClassificationRequests(recordIds, options)
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('classification request enqueue failed after import stations committed', {
+      event: 'classification_request_enqueue_failed',
+      sourceKind: options.sourceKind,
+      sourceRef: options.sourceRef,
+      legalEntityId: options.legalEntityId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
 }
 
 /** `geographic_implausibility`'s `queue_sla`, resolved ONCE per `attributeAndPay` call
@@ -1803,7 +1932,13 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
       await resolveBatch(ingested.batch.id, ingested.batch.legal_entity_id, ingested.batch.site_id, writeCtx)
       await createPairingService().pair(ingested.batch.id, PIPELINE_PAIRING_RULE)
       // Stations C and D, over every pair this run created that names a person.
-      await attributeAndPay(ingested.batch.id, ingested.batch.legal_entity_id)
+      const paidRecordIds = await attributeAndPay(ingested.batch.id, ingested.batch.legal_entity_id)
+      await enqueueClassificationAfterImport(paidRecordIds, {
+        sourceKind: 'import',
+        sourceRef: ingested.batch.id,
+        actorId: writeCtx.actorId,
+        legalEntityId: ingested.batch.legal_entity_id,
+      })
     } catch (error) {
       // A halt with its OWN HTTP answer (a 404/409 `DomainError` a station threw on purpose)
       // must stay that answer — marking the batch 'failed' and returning 201 would swallow a
@@ -2187,7 +2322,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     })
 
     return {
-      rows: result.rows,
+      rows: await withClassificationSummaries(result.rows),
       total_row_count: result.total_row_count,
       totals: result.totals,
     }
@@ -2206,7 +2341,9 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     const { rows } = await appPool().query<ImportBatchDbRow>(scopedQuery.text, scopedQuery.values)
     const row = rows[0]
     if (!row) throw new Error(`import.service: import_batch ${id} does not exist`)
-    return mapBatchRow(row)
+    const [batch] = await withClassificationSummaries([mapBatchRow(row)])
+    if (!batch) throw new Error(`import.service: import_batch ${id} vanished while summarising classification`)
+    return batch
   }
 
   /**
@@ -2465,7 +2602,13 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
       // Step 4: idempotent by PD-168 — a second call reconciles onto the same rows.
       await createPairingService().pair(id, PIPELINE_PAIRING_RULE)
       // Step 5: attribution and payable, `upload()`'s own loop.
-      await attributeAndPay(id, batch.legal_entity_id)
+      const paidRecordIds = await attributeAndPay(id, batch.legal_entity_id)
+      await enqueueClassificationAfterImport(paidRecordIds, {
+        sourceKind: 'import_rerun',
+        sourceRef: id,
+        actorId: writeCtx.actorId,
+        legalEntityId: batch.legal_entity_id,
+      })
     } catch (error) {
       // A halt with its own HTTP answer must stay that answer (`upload()`'s identical rule).
       if (error instanceof DomainError) throw error
@@ -2590,7 +2733,13 @@ export async function reprocessBadge(
     try {
       await resolveBatch(batchId, claimed.legal_entity_id, claimed.site_id, actor, scope)
       await createPairingService().pair(batchId, PIPELINE_PAIRING_RULE, scope)
-      await attributeAndPay(batchId, claimed.legal_entity_id, scope)
+      const paidRecordIds = await attributeAndPay(batchId, claimed.legal_entity_id, scope)
+      await enqueueClassificationAfterImport(paidRecordIds, {
+        sourceKind: 'badge_reprocess',
+        sourceRef: batchId,
+        actorId: actor.actorId,
+        legalEntityId: claimed.legal_entity_id,
+      })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       await pool.query(`UPDATE import_batch SET status = 'failed', error = $2 WHERE id = $1`, [

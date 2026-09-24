@@ -21,6 +21,7 @@ import {
   useInvalidateImports,
   useRerunImport,
   type CleaningRuleGroup,
+  type ImportBatchClassificationSummary,
   type ImportBatchRow,
   type ImportSourceKind,
   type ImportStatus,
@@ -133,6 +134,21 @@ function foreignDepartment(evidence: Record<string, unknown> | null): string | n
 
 function batchLabel(batch: ImportBatchRow): string {
   return batch.label ?? batch.source_file_name ?? `دفعة استيراد · ${fmtDateTime(batch.imported_at)}`
+}
+
+const CLASSIFICATION_STATUS_LABEL: Record<ImportBatchClassificationSummary['status'], string> = {
+  none: 'لم يُطلب بعد',
+  pending: 'بانتظار الدور',
+  running: 'جارٍ',
+  complete: 'مكتمل',
+  failed: 'فشل',
+}
+
+function classificationStatusLine(batch: ImportBatchRow): string {
+  const summary = batch.classification
+  const status = summary?.status ?? 'none'
+  const error = status === 'failed' ? summary?.first_error : null
+  return `التصنيف: ${CLASSIFICATION_STATUS_LABEL[status]}${error ? ` — ${error}` : ''}`
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
@@ -337,6 +353,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'source', header: 'ملف المصدر', render: (b) => b.source_file_name ? <Code className="text-[10px] break-all">{b.source_file_name}</Code> : <span className="text-slate-300">—</span> },
     { key: 'kind', header: 'نوع المصدر', render: (b) => <Badge tone="slate">{SOURCE_KIND_LABEL[b.source_kind]}</Badge> },
     { key: 'status', header: 'الحالة', render: (b) => <Badge tone={STATUS_TONE[b.status]}>{STATUS_LABEL[b.status]}</Badge> },
+    { key: 'classification', header: 'التصنيف', render: (b) => <span className="text-[10px] text-slate-600">{classificationStatusLine(b)}</span> },
     { key: 'at', header: 'عند', render: (b) => <Code className="text-[10px]">{fmtDateTime(b.imported_at)}</Code> },
     { key: 'rows', header: 'المقروءة', numeric: true, render: (b) => <Num value={b.row_count} kind="int" /> },
     { key: 'inserted', header: 'المدرجة', numeric: true, render: (b) => <Num value={b.inserted_count} kind="int" tone="good" /> },
@@ -472,6 +489,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </>
         ) : undefined}
       >
+        {selected && <p className="text-[11px] text-slate-600">{classificationStatusLine(selected)}</p>}
         {!selected ? (
           <p className="text-[11px] text-slate-400 text-center py-6">
             اختر دفعة من{' '}

@@ -10,12 +10,13 @@ import { createHookRegistry } from '../../../platform/hooks.js'
  * `operations/classification` (the allowed direction is classification → attendance, the
  * same boundary `operations/rostering`'s drain keeps, PD-335).
  *
- * WHY NOT THE BATCH IMPORT. `records/record-upsert.ts` / `records/attribution.service.ts`
- * upsert an imported device file — thousands of records in one statement. That path is
- * classified by a scoped `POST /classification/run`, never per record: a per-record hook
- * there would open one `classification_run` per punch and is the «an import is not a grid
- * edit» distinction spec §2.9 draws. The five interactive/replay writers below are the
- * whole subscription set.
+ * WHY NOT THE BATCH IMPORT. The device-import pipeline attributes and pays its records after
+ * the batch transaction commits, then writes one `classification_request` per affected
+ * (department or contract, month) through `ingestion/classification-requests.ts`. The
+ * classification module consumes that registry and drains the table into a scoped
+ * `runWithTrigger('import', ...)` run. It never opens a run per punch, and the import does
+ * not call `/classification/run` itself. This registry remains for the interactive/replay
+ * writers below, whose record-level changes share their own transaction.
  *
  * `legalEntityId` travels on the event rather than being re-derived by the consumer: the
  * writers already resolved it (the online channel from the session, the offline replay from
