@@ -109,12 +109,11 @@ export type SiteListQuery = {
 }
 
 /**
- * One contract code has many versions. Without `asOf` the list is the whole chain for
- * A-1's timeline; with it, the single row live that day — which the exclusion constraint
- * in 0101 guarantees is at most one.
+ * Billing pickers may omit `clientId` to list contracts across clients. With `asOf`,
+ * each chain contributes at most its live row; without it A-1 can show the whole history.
  */
 export type CommercialContractListQuery = AsOfQuery & {
-  clientId: string
+  clientId?: string
 }
 
 /**
@@ -181,7 +180,7 @@ export type ContractSuccession = {
 }
 
 export interface CommercialContractService {
-  listPage(query: CommercialContractListQuery, page: PageWindow): Promise<{
+  listPage(query: CommercialContractListQuery, page: PageWindow, legalEntityId?: string): Promise<{
     rows: CommercialContractRow[]
     total_row_count: number
     totals: Record<string, never>

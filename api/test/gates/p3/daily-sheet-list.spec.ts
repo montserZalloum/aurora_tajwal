@@ -619,6 +619,31 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
       expect((deptA.body as ListDailySheetsResponse).totals.by_status).toEqual({ open: 2, supervisor_signed: 0, client_signed: 0, locked: 1 })
     })
 
+    it('`?client=` keeps only sheets whose site belongs to that client', async () => {
+      const clientOrg = await seedOrgFixture({ n: 1 })
+      const otherOrg = await seedOrgFixture({ n: 2 })
+      const clientSheet = await seedDailySheetFixture({
+        departmentId: clientOrg.openDepartmentId,
+        siteId: clientOrg.siteId,
+        sheetDate: DAY,
+        status: 'client_signed',
+      })
+      await seedDailySheetFixture({
+        departmentId: otherOrg.openDepartmentId,
+        siteId: otherOrg.siteId,
+        sheetDate: DAY,
+        status: 'open',
+      })
+      const { agent } = await app.asStaff()
+
+      const response = await agent.get(`/api/daily-sheets?client=${clientOrg.clientId}&from_date=${DAY}`)
+      assertSanity(response, [200])
+      const body = response.body as ListDailySheetsResponse
+      expect(idsOf(body)).toEqual([clientSheet.id])
+      expect(body.total_row_count).toBe(1)
+      expect(body.totals.by_status).toEqual({ open: 0, supervisor_signed: 0, client_signed: 1, locked: 0 })
+    })
+
     it('bad date/range/status filters are 422 ValidationFailed (sync.ts:738-767; strictObject; dailySheetStatus)', async () => {
       const world = await seedOrderWorld()
       await seedOrderSheets(world)

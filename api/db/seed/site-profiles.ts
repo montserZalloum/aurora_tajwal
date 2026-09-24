@@ -1,7 +1,9 @@
 import { RULE_KINDS, SCOPE_LEVELS, type RuleKind, type Targeting } from '@tajwal/contracts'
+import { SITES } from '@tajwal/seed-data'
 import { appPool } from '../../src/platform/db/pool.js'
 import { createRuleSetService } from '../../src/kernel/rules/index.js'
 import { seedId } from './ids.js'
+import { siteId } from './p1/keys.js'
 import { templateId } from './templates.js'
 import { buildRuleParameters, type ProfileFlavor } from './rule-parameters.js'
 
@@ -119,5 +121,27 @@ export async function seedSiteProfiles(): Promise<void> {
     // is a plain UPDATE through the same deterministic rule ids — idempotent by
     // construction, not by a guard the way the system set needs one.
     await authorRules(profile, ruleSetId)
+  }
+}
+
+/** Phase 7's generic checkout profile (spec §2.4, R-18), attached from seed-data metadata. */
+export async function seedCheckoutSiteProfile(): Promise<void> {
+  const profile: Profile = {
+    code: 'CHECKOUT',
+    nameAr: 'التصنيف حسب وقت الانصراف',
+    description:
+      'تصنيف ساعات الدوام من وقت الانصراف، مع حد يومي ونطاقات تحقق؛ الأسماء والأرقام قابلة للمراجعة.',
+  }
+  const ruleSetId = seedId('rule_set', 'site_profile:CHECKOUT')
+  await insertDraftIfAbsent(ruleSetId, 'Site profile — CHECKOUT')
+  await insertCatalogRow(profile, ruleSetId)
+  await authorRules(profile, ruleSetId)
+
+  for (const site of SITES.filter((candidate) => candidate.billingProfileCode === profile.code)) {
+    await appPool().query(
+      `UPDATE site SET profile_id = $2
+        WHERE id = $1 AND profile_id IS DISTINCT FROM $2`,
+      [siteId(site.id), seedId('site_profile', profile.code)],
+    )
   }
 }

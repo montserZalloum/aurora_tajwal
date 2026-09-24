@@ -221,6 +221,18 @@ function serveBase() {
   serve('GET', /^\/api\/invoice-templates(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
   serve('GET', /^\/api\/invoices(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
   serve('POST', /^\/api\/invoices$/, { body: { invoice: INVOICE, lines: [INVOICE_LINE] } })
+  // Issue is gated on billing.invoice.issue (payroll_accountant manages but cannot issue).
+  serve('GET', /^\/api\/auth\/me$/, {
+    body: {
+      user: { id: 'U-1', login: 'u-1', display_name: 'مدير المشروع' },
+      realm: 'staff',
+      roles: ['project_manager'],
+      role_names_ar: ['مدير المشروع'],
+      permissions: ['billing.invoice.manage', 'billing.invoice.issue', 'billing.invoice.supersede'],
+      scopes: [],
+      field_visibility: {},
+    },
+  })
 }
 
 function mount() {
@@ -236,6 +248,16 @@ function mount() {
   )
 }
 
+/** Waits for the control to exist AND be enabled (the page disables it until its defaults
+ *  — contract, package, template — have settled), then clicks it. */
+async function clickWhenEnabled(regex: RegExp, missing: string): Promise<void> {
+  await waitFor(() => {
+    const button = Array.from(document.querySelectorAll('button')).find((b) => regex.test(b.textContent ?? ''))
+    if (!button || button.disabled) throw new Error(missing)
+  })
+  if (!clickIf(regex)) throw new Error(missing)
+}
+
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 30))
 }
@@ -248,7 +270,7 @@ describe('B-2 previews with POST /invoices/preview and states each row’s sourc
     mount()
     await settle()
 
-    if (!clickIf(/احتساب/)) throw new Error('B-2 offers no «احتساب» control')
+    await clickWhenEnabled(/احتساب/, 'B-2 offers no enabled «احتساب» control')
     await waitFor(() => {
       if (callsTo('POST', /^\/api\/invoices\/preview$/).length === 0) {
         throw new Error(
@@ -281,7 +303,7 @@ describe('B-2 lists the preview’s blockers before issuing (spec §5 B-2, spec 
     mount()
     await settle()
 
-    if (!clickIf(/احتساب/)) throw new Error('B-2 offers no «احتساب» control')
+    await clickWhenEnabled(/احتساب/, 'B-2 offers no enabled «احتساب» control')
     await waitFor(() => {
       if (callsTo('POST', /^\/api\/invoices\/preview$/).length === 0) {
         throw new Error('B-2 never POSTed /invoices/preview — no blockers can be listed')
@@ -309,7 +331,7 @@ describe('B-2 issues through the confirm modal with POST /invoices/{id}/issue (s
     mount()
     await settle()
 
-    if (!clickIf(/احتساب/)) throw new Error('B-2 offers no «احتساب» control')
+    await clickWhenEnabled(/احتساب/, 'B-2 offers no enabled «احتساب» control')
     await waitFor(() => {
       if (callsTo('POST', /^\/api\/invoices\/preview$/).length === 0) {
         throw new Error('B-2 never POSTed /invoices/preview before issuing')

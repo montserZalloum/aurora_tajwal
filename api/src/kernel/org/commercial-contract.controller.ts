@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
+  commercialContractListQuerySchema,
   commercialContractVersionListQuerySchema,
   commercialContractSuccessorSchema,
   createCommercialContractSchema,
@@ -12,15 +13,21 @@ import {
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
-import { createCommercialContractService, type ContractSuccession } from './index.js'
+import {
+  createCommercialContractService,
+  type CommercialContractListQuery,
+  type ContractSuccession,
+} from './index.js'
 import { notFoundOn404, writeContextFrom } from './support.js'
 
 /**
  * `POST /commercial-contracts` · `PUT /commercial-contracts/{id}` ·
- * `POST /commercial-contracts/{id}/successor` (spec §4). Listing is the client's own
- * `GET /clients/{id}/commercial-contracts` (`ClientController`) — a contract has no
- * meaning outside the client it belongs to, so there is no bare `GET /commercial-contracts`.
+ * `POST /commercial-contracts/{id}/successor` (spec §4). A-1 keeps its client-scoped
+ * timeline; billing pickers also need the root list to resolve contract terms across clients
+ * before a client has selected a contract (R-31). The root list scopes to the caller's legal
+ * entity; the rows contain no per-person pay.
  *
  * `successor` is authorised by the same `org.commercial_contract.update` code as `PUT`
  * (`api/test/authz/matrix.ts` has no separate row for it): both are ways of changing a
@@ -29,6 +36,28 @@ import { notFoundOn404, writeContextFrom } from './support.js'
  */
 @Controller('commercial-contracts')
 export class CommercialContractController {
+  @RequirePermission(
+    'org.commercial_contract.read',
+    'billing.billing_line.read',
+    'billing.billing_sheet.read',
+  )
+  @Get()
+  async list(
+    @Query() query: Record<string, string>,
+    @Req() request: HttpRequest,
+  ): Promise<ListResponse<CommercialContractRow>> {
+    const parsed = zodBody(commercialContractListQuerySchema).transform(query, { type: 'query' })
+    const listQuery: CommercialContractListQuery = {
+      clientId: parsed.client,
+      asOf: parsed.as_of,
+    }
+    return await createCommercialContractService().listPage(
+      listQuery,
+      pageOf(parsed),
+      requestScope(request).principal.legalEntityId,
+    )
+  }
+
   @RequirePermission('org.commercial_contract.read')
   @Get(':id')
   async get(@Param('id') id: string): Promise<CommercialContractRow> {

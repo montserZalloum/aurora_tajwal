@@ -62,7 +62,7 @@ describe('P7 gate · no-rate fails loudly (gate.md:28, spec §2.2 step 5)', () =
   it('a missing rate yields a HELD draft with no money and rate_source none', async () => {
     // RED HERE: owedBy('LinePricer', 'P7-T05').
     const pricer = createLinePricer()
-    const subject = await seedEngineSubject({ n: 21 })
+    const subject = await seedEngineSubject({ n: 21, billingReady: false })
 
     const drafts = await pricer.price(classificationRow({}), {
       commercialContractId: subject.org.commercialContractId,
@@ -95,7 +95,7 @@ describe('P7 gate · no-rate fails loudly (gate.md:28, spec §2.2 step 5)', () =
     const pricer = createLinePricer()
     expect(pricer).toBeTruthy()
     const runService = createBillingRunService()
-    const subject = await seedEngineSubject({ n: 22 })
+    const subject = await seedEngineSubject({ n: 22, billingReady: false })
     const rules = await seedDraftRuleSet({})
     const [record] = await seedAttendanceDays({
       contract: subject.contract,

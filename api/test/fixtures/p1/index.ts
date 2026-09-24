@@ -844,6 +844,16 @@ export type SeedContractOptions = {
   closedReasonCodeId?: string | null
 }
 
+export type SeedBillingReadyContractOptions = Omit<SeedContractOptions, 'gradeId' | 'billingTitleId'> & {
+  /** The same catalogue whose price-list cells the contract will use. */
+  lookups: Pick<LookupsFixture, 'billingTitleId' | 'gradeIds'>
+  /** Defaults to the catalogue's priced cell; false preserves a test's unpriced/untitled shape. */
+  billingReady?: boolean
+  /** Explicit cell overrides are reserved for cases that exercise a different title or grade. */
+  gradeId?: string | null
+  billingTitleId?: string | null
+}
+
 /**
  * One employment contract against a person, a site, a department and a title.
  *
@@ -934,6 +944,34 @@ export async function seedContractFixture(
     effectiveFrom,
     effectiveTo,
   }
+}
+
+/**
+ * Build one contract against the catalogue's populated billing cell. The legacy builder above
+ * keeps its defaults for payroll and negative-control fixtures; those callers opt out explicitly.
+ */
+export async function seedBillingReadyContractFixture(
+  options: SeedBillingReadyContractOptions,
+): Promise<ContractFixture> {
+  const {
+    lookups,
+    billingReady = true,
+    gradeId,
+    billingTitleId,
+    ...contract
+  } = options
+
+  return seedContractFixture({
+    ...contract,
+    gradeId:
+      gradeId === undefined
+        ? (billingReady ? lookups.gradeIds[2] : lookups.gradeIds[0])
+        : gradeId,
+    billingTitleId:
+      billingTitleId === undefined
+        ? (billingReady ? lookups.billingTitleId : null)
+        : billingTitleId,
+  })
 }
 
 // ---------------------------------------------------------------- identifiers

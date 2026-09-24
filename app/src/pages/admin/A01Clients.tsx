@@ -10,6 +10,10 @@ import {
   updateCommercialContractSchema,
   CLIENT_STATUSES,
   SPECIAL_MONTH_BILLING_FACES,
+  SPECIAL_MONTH_BILLING_FACE_LABEL_AR,
+  BILLING_INVOICE_BASIS_LABEL_AR,
+  COST_BASIS_LABEL_AR,
+  HOUR_CLASS_LABEL_AR,
 } from '@tajwal/contracts'
 import type {
   ClientStatus, CommercialContractSuccessorInput, PriceListRow, PriceListStatus, SpecialMonthBillingFace,
@@ -76,16 +80,6 @@ const STATUS_TONE: Record<ClientStatus, 'emerald' | 'amber' | 'slate'> = {
   active: 'emerald',
   renewing: 'amber',
   ended: 'slate',
-}
-
-/**
- * FR-ROS-5a(c). Deliberately NOT «قيمة ثابتة» / «نسبة مئوية»: those two were the labels
- * of a two-way switch this screen no longer offers, because the face is a term of a
- * contract that has started and changing it in place is a 409.
- */
-const FACE_LABEL_AR: Record<SpecialMonthBillingFace, string> = {
-  value: 'قيمة مقطوعة عن الشهر',
-  ratio: 'نسبة من المطلوب',
 }
 
 const CORRECTION_LABEL_AR: Record<string, string> = {
@@ -264,7 +258,7 @@ function ContractTermsFields({
       />
       <Field label="وجه الفوترة للأشهر الخاصة" refId="FR-ROS-5a(c)">
         <Select value={form.face} onChange={(e) => setForm({ ...form, face: e.target.value as SpecialMonthBillingFace })}>
-          {SPECIAL_MONTH_BILLING_FACES.map((f) => <option key={f} value={f}>{FACE_LABEL_AR[f]}</option>)}
+          {SPECIAL_MONTH_BILLING_FACES.map((f) => <option key={f} value={f}>{SPECIAL_MONTH_BILLING_FACE_LABEL_AR[f]}</option>)}
         </Select>
       </Field>
       <Field label="حالة التعاقد">
@@ -309,6 +303,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const chain = chainOf(contractsQuery.data?.rows ?? [])
   const live = chain.find((c) => c.valid_from <= today && (c.valid_to === null || today < c.valid_to))
   const current = live ?? chain[chain.length - 1]
+  const multiplierEntries = current?.billing_class_multipliers
+    ? Object.entries(current.billing_class_multipliers)
+    : undefined
   const started = current ? current.valid_from <= today : false
   /**
    * A first contract is offered only once the server has ANSWERED with an empty chain.
@@ -758,7 +755,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   body: (
                     <span>
                       {version.supersedes_commercial_contract_id ? 'يلي الإصدار السابق' : 'الإصدار الأول تحت هذا الرمز'}
-                      {' · '}وجه الشهر الخاص: {FACE_LABEL_AR[version.special_month_billing_face]}
+                      {' · '}وجه الشهر الخاص: {SPECIAL_MONTH_BILLING_FACE_LABEL_AR[version.special_month_billing_face]}
                       {' · '}اعتماد العميل: {version.client_approval_enabled ? 'مطلوب' : 'غير مطلوب'}
                     </span>
                   ),
@@ -787,12 +784,70 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Card title="وجه الفوترة للأشهر الخاصة" icon={<Percent className="w-3.5 h-3.5" />} refId="FR-ROS-5a(c)">
             <ReadOnly
               label="وجه الفوترة في هذا الإصدار"
-              value={current ? FACE_LABEL_AR[current.special_month_billing_face] : '—'}
+              value={current ? SPECIAL_MONTH_BILLING_FACE_LABEL_AR[current.special_month_billing_face] : '—'}
             />
             <Callout tone="slate" className="mt-2">
               الوجه بندٌ من بنود العقد: تغييره على عقد بدأ سريانه يكون بإصدار جديد للعقد لا بتبديله في مكانه. أما الأشهر الخاصة المرتبطة (رمضان، الصيانة السنوية) والفجوة بين وجه الرواتب ووجه الفوترة فتُحسب في المرحلة السابعة — FR-ROS-5a(d).
             </Callout>
           </Card>
+
+          {current && (
+            <Card title="معايير الفوترة" icon={<Percent className="w-3.5 h-3.5" />}>
+              <div className="grid grid-cols-2 gap-3">
+                <ReadOnly
+                  label="بدل الراحة الأسبوعية"
+                  value={current.bills_rest_pay === undefined ? 'غير محدد' : current.bills_rest_pay ? 'نعم' : 'لا'}
+                />
+                <ReadOnly
+                  label="مضاعفات الفوترة"
+                  value={multiplierEntries === undefined
+                    ? 'غير محدد'
+                    : multiplierEntries.length === 0
+                      ? 'بلا مضاعفات — الأسعار كما في قائمة الأسعار'
+                      : (
+                        <span className="flex flex-wrap gap-x-3 gap-y-1">
+                          {multiplierEntries.map(([hourClass, multiplier]) => (
+                            <span key={hourClass}>
+                              {HOUR_CLASS_LABEL_AR[hourClass as keyof typeof HOUR_CLASS_LABEL_AR] ?? 'فئة غير معروفة'}:
+                              {' '}<Num value={multiplier} kind="num" />
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                />
+                <ReadOnly
+                  label="وجه الفوترة للأشهر الخاصة"
+                  value={SPECIAL_MONTH_BILLING_FACE_LABEL_AR[current.special_month_billing_face]}
+                />
+                <ReadOnly
+                  label="نسبة الضريبة"
+                  value={current.tax_rate === undefined ? 'غير محدد' : <Num value={current.tax_rate} kind="num" />}
+                />
+                <ReadOnly
+                  label="العملة"
+                  value={current.currency === undefined ? 'غير محدد' : <Code>{current.currency}</Code>}
+                />
+                <ReadOnly
+                  label="أساس التكلفة"
+                  value={current.cost_basis === undefined ? 'غير محدد' : COST_BASIS_LABEL_AR[current.cost_basis]}
+                />
+                <ReadOnly
+                  label="أساس الفاتورة"
+                  value={current.billing_invoice_basis === undefined
+                    ? 'غير محدد'
+                    : BILLING_INVOICE_BASIS_LABEL_AR[current.billing_invoice_basis]}
+                />
+                <ReadOnly
+                  label="حالة الشروط التجارية"
+                  value={current.billing_terms_unconfirmed === undefined
+                    ? 'غير محدد'
+                    : <Badge tone={current.billing_terms_unconfirmed ? 'amber' : 'emerald'}>
+                      {current.billing_terms_unconfirmed ? 'غير مؤكدة' : 'مؤكدة'}
+                    </Badge>}
+                />
+              </div>
+            </Card>
+          )}
         </div>
       </div>
 

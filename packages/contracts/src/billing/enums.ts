@@ -22,8 +22,8 @@ import { CORRECTION_POLICIES, HOUR_CLASSES, type HourClass } from '../org.js'
  *
  * REUSE, NOT DUPLICATION. Where a vocabulary already exists in the package it is
  * imported: `HOUR_CLASSES`/`HourClass` (org.ts), `CLASSIFICATION_SOURCES`
- * (classification/source.ts), `CORRECTION_POLICIES` (org.ts). Billing adds the Arabic
- * label table and the `none`-widened line enum, and nothing else.
+ * (classification/source.ts), `CORRECTION_POLICIES` (org.ts). Billing-specific Arabic
+ * label maps stay beside their closed vocabularies (R-37).
  */
 
 // ------------------------------------------------------------------- hour classes
@@ -135,6 +135,12 @@ export const UOM_LABEL_AR = {
 export const BILLING_CLASSIFICATION_SOURCES = [...CLASSIFICATION_SOURCES, 'none'] as const
 export type BillingClassificationSource = (typeof BILLING_CLASSIFICATION_SOURCES)[number]
 export const billingClassificationSource = z.enum(BILLING_CLASSIFICATION_SOURCES)
+export const BILLING_CLASSIFICATION_SOURCE_LABEL_AR = {
+  roster_comparison: 'مقارنة جدول الدوام',
+  checkout_threshold: 'شرائح وقت الانصراف',
+  calendar: 'تقويم العطل',
+  none: 'غير مرتبط بتصنيف',
+} as const satisfies Record<BillingClassificationSource, string>
 
 /** `billing_classification.face` (0702:54): the billing face; the payroll face is day_classification. */
 export const BILLING_FACES = ['billing'] as const
@@ -173,6 +179,10 @@ export type CreditNoteStatus = (typeof CREDIT_NOTE_STATUSES)[number]
 export const CREDIT_NOTE_PURPOSES = ['correction', 'supersede'] as const
 export type CreditNotePurpose = (typeof CREDIT_NOTE_PURPOSES)[number]
 export const creditNotePurpose = z.enum(CREDIT_NOTE_PURPOSES)
+export const CREDIT_NOTE_PURPOSE_LABEL_AR = {
+  correction: 'تصحيح فاتورة',
+  supersede: 'استبدال فاتورة',
+} as const satisfies Record<CreditNotePurpose, string>
 export const creditNoteStatus = z.enum(CREDIT_NOTE_STATUSES)
 export const CREDIT_NOTE_STATUS_LABEL_AR = {
   draft: 'مسوّدة',

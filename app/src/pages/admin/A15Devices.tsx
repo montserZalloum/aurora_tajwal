@@ -367,7 +367,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           )}
           <DataTable
             cols={badgeCols}
-            rows={badgesOfSelected}
+            rows={[...badgesOfSelected]}
             rowKey={(b) => b.id}
             stickyHead={false}
             empty={badgesQuery.isError ? 'تعذّر تحميل البطاقات — أعد المحاولة' : 'لا بطاقات مسجّلة على هذا الجهاز'}

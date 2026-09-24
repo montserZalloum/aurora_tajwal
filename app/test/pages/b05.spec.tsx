@@ -162,6 +162,29 @@ function serveBase() {
       totals: { by_hour_class: {}, by_cost_department: {}, revenue: '740.6250', unbilled: '0.0000' },
     },
   })
+  // R-40: the grid and its totals come from the server aggregate, never from paging billing lines.
+  serve('GET', /^\/api\/billing\/sheet(\?.*)?$/, {
+    body: {
+      rows: [
+        {
+          person_id: '01PERSON00000000000000B5',
+          person_name_ar: 'موظف كشف تجريبي',
+          cells: [
+            { entry_date: '2026-07-01', hour_class: 'regular', quantity_seconds: 28800, held: false },
+            { entry_date: '2026-07-01', hour_class: 'overtime', quantity_seconds: 7200, held: false },
+            { entry_date: '2026-07-03', hour_class: 'overtime_holiday', quantity_seconds: 36000, held: false },
+          ],
+        },
+      ],
+      total_row_count: 1,
+      totals: {
+        by_hour_class: { regular: 28800, overtime: 7200, overtime_holiday: 36000 },
+        computed_seconds: 72000,
+        signed_seconds: 72000,
+        difference_seconds: 0,
+      },
+    },
+  })
   serve('GET', /^\/api\/daily-sheets(\?.*)?$/, {
     body: { rows: [], total_row_count: 0, totals: {} },
   })
@@ -223,14 +246,14 @@ describe('B-5 carries no client name in code (spec §5 B-5, gate.md:38)', () => 
 })
 
 describe('B-5’s sheet is generic: the classification-source read, three classes per employee (spec §5 B-5)', () => {
-  it('reads the contract’s billing lines and renders the three hour classes in Arabic', async () => {
+  it('reads the contract’s billing sheet aggregate and renders the three hour classes in Arabic', async () => {
     expect(B5.permission, 'B-5 registry permission drifted').toBe('billing.billing_sheet.read')
     serveBase()
     mount()
     await settle()
 
     await waitFor(() => {
-      if (callsTo('GET', /^\/api\/billing\/lines(\?.*)?$/).length === 0) {
+      if (callsTo('GET', /^\/api\/billing\/sheet(\?.*)?$/).length === 0) {
         throw new Error(
           'B-5 never requested a billing read — the page still builds its sheet from ' +
             '`employeesBySite(\'AMCO\')` seed-data; T16 owes the generic wiring',
@@ -260,5 +283,48 @@ describe('B-5’s consolidation card reads phase 3’s signed daily sheets (spec
         )
       }
     })
+  })
+
+  it('hides the computed difference when no daily sheets have been signed', async () => {
+    serveBase()
+    serve('GET', /^\/api\/billing\/sheet(\?.*)?$/, {
+      body: {
+        rows: [
+          {
+            person_id: '01PERSON00000000000000B5',
+            person_name_ar: 'موظف كشف تجريبي',
+            cells: [{ entry_date: '2026-07-01', hour_class: 'regular', quantity_seconds: 750600, held: false }],
+          },
+        ],
+        total_row_count: 1,
+        totals: {
+          by_hour_class: { regular: 750600, overtime: 0, overtime_holiday: 0 },
+          computed_seconds: 750600,
+          signed_seconds: 0,
+          difference_seconds: -750600,
+        },
+      },
+    })
+    serve('GET', /^\/api\/daily-sheets(\?.*)?$/, {
+      body: {
+        rows: [],
+        total_row_count: 0,
+        totals: {
+          by_status: { draft: 0, supervisor_signed: 0, client_signed: 0, locked: 0 },
+          headcount: 0,
+          actual: { seconds: 0 },
+          exception_count: 0,
+        },
+      },
+    })
+    mount()
+    await settle()
+
+    await waitFor(() =>
+      expect(document.body.textContent ?? '', 'the no-signed-sheets message is absent').toContain(
+        'لا توجد كشوف موقّعة لهذه الفترة بعد',
+      ),
+    )
+    expect(document.body.textContent ?? '').not.toContain('الفرق بين الوقت الموقّع والمحسوب')
   })
 })

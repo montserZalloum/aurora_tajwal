@@ -2639,13 +2639,14 @@ export const SENSITIVE_FIELDS = [
     entity: 'person_disbursement_profile',
     field: 'wallet_phone',
   },
-  // Phase 7 (spec §5 last bullet): «`billing_line.unit_rate`, `amount` and every cost
-  // figure are `masked` for site roles and `hidden` for the external realm». The same
-  // rule that makes `employment_contract.billing_rate` a row applies: the margin is
-  // visible the moment BOTH the cost rate and the sale amount are, and `project()`
-  // fails open (PD-25), so the row has to exist before the column is served.
+  // Phase 7 (spec §5 last bullet): `billing_line.unit_rate`, `amount`, `exact_amount` and
+  // every cost figure are `masked` for site roles and `hidden` for the external realm.
+  // The same rule that makes `employment_contract.billing_rate` a row applies: the margin
+  // is visible the moment BOTH the cost rate and the sale amount are, and `project()` fails
+  // open (PD-25), so the row has to exist before the column is served.
   { key: 'billing_line.unit_rate', entity: 'billing_line', field: 'unit_rate' },
   { key: 'billing_line.amount', entity: 'billing_line', field: 'amount' },
+  { key: 'billing_line.exact_amount', entity: 'billing_line', field: 'exact_amount' },
   // The profitability snapshot's money columns: the revenue/cost decomposition and the
   // three explanatory lines (special-period gap, roster variance, coverage gap) plus the
   // unbilled cost and the corrections posted against the period.
@@ -2840,6 +2841,12 @@ const FIELD_GRID: Record<SensitiveFieldKey, Record<RoleCode, FieldVisibility>> =
     external_client_admin: H, employee_self_service: H,
   },
   'billing_line.amount': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'billing_line.exact_amount': {
     super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
     department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
     internal_auditor: V, data_entry: H,

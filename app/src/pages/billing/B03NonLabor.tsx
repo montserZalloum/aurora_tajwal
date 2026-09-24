@@ -1,164 +1,420 @@
-import { useState } from 'react'
-import { Boxes, Plus, Pencil, PackageSearch, Tags as TagsIcon, ReceiptText } from 'lucide-react'
-import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
-import { Card, KpiCard } from '../../ui/Card'
-import { DataTable, RowCount, type Col } from '../../ui/DataTable'
-import { Num, Code } from '../../ui/Num'
-import { Badge, type Tone } from '../../ui/Badge'
-import { Button } from '../../ui/Button'
+import { useMemo, useState } from 'react'
+import { Boxes, Pencil, Plus, ReceiptText } from 'lucide-react'
+import { useMe } from '../../api/auth'
+import { useLookup } from '../../api/lookups'
+import { useAllCommercialContracts, useWorkPackages } from '../../api/org'
+import {
+  useCreateNonLaborItem,
+  useNonLaborItems,
+  useNonLaborUsage,
+  useRecordNonLaborUsage,
+  useUpdateNonLaborItem,
+} from '../../api/non-labor'
+import type { NonLaborItemRow, NonLaborItemWrite } from '../../api/non-labor'
+import { businessToday, currentPeriod, shiftBusinessDate } from '../../lib/business-date'
+import { Badge } from '../../ui/Badge'
+import { Callout, Card, KpiCard } from '../../ui/Card'
+import { DataTable, type Col } from '../../ui/DataTable'
+import { Field, Input, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
-import { Field, Select, Input } from '../../ui/Field'
-import { NON_LABOR, INVOICES, type NonLaborItem, CLIENTS, SEED_PERIOD, seeded } from '@tajwal/seed-data'
+import { MonthPicker } from '../../ui/MonthPicker'
+import { Num } from '../../ui/Num'
+import { Page, Control, ControlSelect } from '../../ui/Page'
+import { Button } from '../../ui/Button'
 import type { ScreenDef } from '../../nav/screens'
 
-const KIND_OPTIONS = ['مواد', 'عدد وأدوات', 'آليات', 'سقالات', 'حراريات'] as const
-const KIND_TONE: Record<string, Tone> = { 'مواد': 'slate', 'عدد وأدوات': 'blue', 'آليات': 'purple', 'سقالات': 'amber', 'حراريات': 'red' }
-const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? '—'
-
-type Override = { clientId: string; price: number }
-/** §5.7.3 — the same catalog item can be contracted at a different price per client. */
-const OVERRIDES: Record<string, Override[]> = Object.fromEntries(NON_LABOR.map((item, idx): [string, Override[]] => {
-  const others = CLIENTS.filter((c) => c.id !== item.clientId)
-  const rnd = seeded(idx * 53 + 7)
-  const picks = [others[idx % others.length], others[(idx + 2) % others.length]]
-  const rows: Override[] = [{ clientId: item.clientId, price: item.contractPrice }, ...picks.map((c) => ({ clientId: c.id, price: +(item.contractPrice * (0.85 + rnd() * 0.3)).toFixed(3) }))]
-  return [item.code, rows]
-}))
-
-type Usage = { invoiceId: string; period: string; qty: number; amount: number }
-/** Which issued/draft invoices consumed this item, this period. */
-const USAGE: Record<string, Usage[]> = Object.fromEntries(NON_LABOR.map((item, idx): [string, Usage[]] => {
-  const rnd = seeded(idx * 17 + 3)
-  const invs = INVOICES.filter((inv) => inv.clientId === item.clientId && inv.period === SEED_PERIOD.label)
-  return [item.code, invs.map((inv) => { const qty = Math.round(rnd() * 40) + 5; return { invoiceId: inv.id, period: inv.period, qty, amount: +(qty * item.contractPrice).toFixed(3) } })]
-}))
-
-const invoiceSummary = (id: string, period: string) => {
-  const invoice = INVOICES.find((inv) => inv.id === id)
-  return invoice ? `${clientName(invoice.clientId)} · ${invoice.period}` : `فاتورة الفترة ${period}`
+type ItemForm = {
+  code: string
+  kind_id: string
+  description_ar: string
+  description_en: string
+  uom: string
+  unit_rate: string
+  cost_rate: string
+  valid_from: string
+  valid_to: string
 }
 
-const emptyForm = (): NonLaborItem => ({ code: '', name: '', kind: 'مواد', unit: '', contractPrice: 0, clientId: CLIENTS[0].id, stock: 0 })
+type UsageForm = {
+  non_labor_item_id: string
+  work_package_id: string
+  used_on: string
+  quantity: string
+  note: string
+  evidence_key: string
+}
+
+const EMPTY_NON_LABOR_ITEMS: NonLaborItemRow[] = []
+
+function emptyItemForm(): ItemForm {
+  return {
+    code: '',
+    kind_id: '',
+    description_ar: '',
+    description_en: '',
+    uom: '',
+    unit_rate: '',
+    cost_rate: '',
+    valid_from: businessToday(),
+    valid_to: '',
+  }
+}
+
+function writeBody(contractId: string, form: ItemForm): NonLaborItemWrite {
+  return {
+    commercial_contract_id: contractId,
+    code: form.code.trim(),
+    kind_id: form.kind_id,
+    description_ar: form.description_ar.trim(),
+    description_en: form.description_en.trim() || null,
+    uom: form.uom.trim(),
+    unit_rate: form.unit_rate,
+    cost_rate: form.cost_rate.trim() || null,
+    valid_from: form.valid_from,
+    valid_to: form.valid_to || null,
+  }
+}
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [items, setItems] = useState<NonLaborItem[]>(NON_LABOR)
-  const [kind, setKind] = useState('الكل')
-  const [client, setClient] = useState('الكل')
-  const [selected, setSelected] = useState(items[0]?.code)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [form, setForm] = useState<NonLaborItem>(emptyForm)
-  const [editing, setEditing] = useState(false)
+  const [period, setPeriod] = useState(currentPeriod())
+  const [contractChoice, setContractChoice] = useState<string | null>(null)
+  const [selectedItemChoice, setSelectedItemChoice] = useState<string | null>(null)
+  const [itemModalOpen, setItemModalOpen] = useState(false)
+  const [editingItemId, setEditingItemId] = useState<string | null>(null)
+  const [itemForm, setItemForm] = useState<ItemForm>(emptyItemForm)
+  const [usageModalOpen, setUsageModalOpen] = useState(false)
+  const [usageForm, setUsageForm] = useState<UsageForm>({
+    non_labor_item_id: '',
+    work_package_id: '',
+    used_on: businessToday(),
+    quantity: '',
+    note: '',
+    evidence_key: '',
+  })
 
-  const filtered = items.filter((i) => (kind === 'الكل' || i.kind === kind) && (client === 'الكل' || i.clientId === client))
-  const selectedItem = items.find((i) => i.code === selected)
-  // PRD-INV-9 — the tiles are computed over the *filtered* set and say so, so a
-  // narrowed catalog can never leave a stale headline total standing.
-  const filtersActive = kind !== 'الكل' || client !== 'الكل'
-  const stockValue = filtered.reduce((s, i) => s + i.contractPrice * i.stock, 0)
-  const lowStock = filtered.filter((i) => i.stock < 20)
-  const kindsInView = new Set(filtered.map((i) => i.kind)).size
+  const asOf = period ? `${period}-01` : businessToday()
+  const contractsQuery = useAllCommercialContracts({ as_of: asOf, page: 1, limit: 50 })
+  const contracts = contractsQuery.data?.rows ?? []
+  const selectedContractId = contractChoice === null ? contracts[0]?.id ?? '' : contractChoice
+  const controlContractId = contractChoice === null ? contracts[0]?.id ?? '' : contractChoice
 
-  const openAdd = () => { setForm(emptyForm()); setEditing(false); setModalOpen(true) }
-  const openEdit = (item: NonLaborItem) => { setForm(item); setEditing(true); setModalOpen(true) }
-  const save = () => {
-    if (editing) setItems((its) => its.map((i) => (i.code === form.code ? form : i)))
-    else {
-      const code = `NL-${String(items.length + 1).padStart(3, '0')}`
-      setItems((its) => [...its, { ...form, code }])
-      setSelected(code)
-    }
-    setModalOpen(false)
+  const itemsQuery = useNonLaborItems(selectedContractId || undefined)
+  const items = itemsQuery.data?.rows ?? EMPTY_NON_LABOR_ITEMS
+  const selectedItemId = selectedItemChoice ?? items[0]?.id ?? ''
+  const selectedItem = items.find((item) => item.id === selectedItemId)
+  const usageQuery = useNonLaborUsage({ period: period || undefined })
+  const kindsQuery = useLookup('non-labor-kinds')
+  const workPackagesQuery = useWorkPackages({ contract: selectedContractId || undefined })
+  const meQuery = useMe()
+  const canManage = meQuery.data?.permissions.includes('billing.non_labor_item.manage') ?? false
+
+  const kindLabelById = useMemo(
+    () => new Map((kindsQuery.data?.rows ?? []).map((kind) => [kind.id, kind.name_ar])),
+    [kindsQuery.data],
+  )
+  const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
+  const packageById = useMemo(
+    () => new Map((workPackagesQuery.data?.rows ?? []).map((item) => [item.id, item])),
+    [workPackagesQuery.data],
+  )
+
+  const createItemMutation = useCreateNonLaborItem()
+  const updateItemMutation = useUpdateNonLaborItem()
+  const recordUsageMutation = useRecordNonLaborUsage()
+
+  const openNewItem = () => {
+    setEditingItemId(null)
+    setItemForm(emptyItemForm())
+    setItemModalOpen(true)
   }
 
-  const cols: Col<NonLaborItem>[] = [
-    { key: 'code', header: 'الرمز', sticky: true, render: (i) => <Code className="font-bold">{i.code}</Code> },
-    { key: 'name', header: 'الصنف', render: (i) => i.name },
-    { key: 'kind', header: 'الفئة', render: (i) => <Badge tone={KIND_TONE[i.kind]}>{i.kind}</Badge> },
-    { key: 'client', header: 'العميل', render: (i) => <span className="text-slate-600">{clientName(i.clientId)}</span> },
-    { key: 'unit', header: 'الوحدة', render: (i) => <span className="text-[10px] text-slate-500">{i.unit}</span> },
-    { key: 'price', header: 'سعر العقد', numeric: true, render: (i) => <Num value={i.contractPrice} kind="money" /> },
-    { key: 'stock', header: 'المخزون', numeric: true, render: (i) => <Num value={i.stock} kind="int" tone={i.stock < 20 ? 'bad' : 'plain'} /> },
-    { key: 'value', header: 'قيمة المخزون', numeric: true, render: (i) => <Num value={i.contractPrice * i.stock} kind="money" tone="total" /> },
-    { key: 'edit', header: '', align: 'center', width: '32px', render: (i) => <button onClick={(e) => { e.stopPropagation(); openEdit(i) }} className="text-slate-300 hover:text-blue-600"><Pencil className="w-3.5 h-3.5" /></button> },
+  const openEditItem = (item: NonLaborItemRow) => {
+    const today = businessToday()
+    setEditingItemId(item.id)
+    setItemForm({
+      code: item.code,
+      kind_id: item.kind_id,
+      description_ar: item.description_ar,
+      description_en: item.description_en ?? '',
+      uom: item.uom,
+      unit_rate: item.unit_rate,
+      cost_rate: item.cost_rate ?? '',
+      valid_from: item.valid_from > today ? item.valid_from : shiftBusinessDate(today, 1),
+      valid_to: item.valid_to ?? '',
+    })
+    setItemModalOpen(true)
+  }
+
+  const closeItemModal = () => {
+    setItemModalOpen(false)
+    setEditingItemId(null)
+  }
+
+  const saveItem = () => {
+    if (!selectedContractId) return
+    const body = writeBody(selectedContractId, itemForm)
+    const callbacks = { onSuccess: ({ item }: { item: NonLaborItemRow }) => {
+      setSelectedItemChoice(item.id)
+      closeItemModal()
+    } }
+    if (editingItemId) updateItemMutation.mutate({ id: editingItemId, body }, callbacks)
+    else createItemMutation.mutate(body, callbacks)
+  }
+
+  const openRecordUsage = () => {
+    setUsageForm({
+      non_labor_item_id: selectedItem?.id ?? '',
+      work_package_id: '',
+      used_on: businessToday(),
+      quantity: '',
+      note: '',
+      evidence_key: '',
+    })
+    setUsageModalOpen(true)
+  }
+
+  const validUsageItems = items.filter((item) => (
+    item.valid_from <= usageForm.used_on &&
+    (item.valid_to === null || usageForm.used_on < item.valid_to)
+  ))
+  const selectedUsageItem = validUsageItems.find((item) => item.id === usageForm.non_labor_item_id)
+
+  const saveUsage = () => {
+    if (!usageForm.non_labor_item_id || !usageForm.work_package_id || !usageForm.used_on || !usageForm.quantity) return
+    recordUsageMutation.mutate(
+      {
+        non_labor_item_id: usageForm.non_labor_item_id,
+        work_package_id: usageForm.work_package_id,
+        used_on: usageForm.used_on,
+        quantity: usageForm.quantity,
+        ...(selectedUsageItem ? { unit_rate: selectedUsageItem.unit_rate } : {}),
+        note: usageForm.note.trim() || null,
+        evidence_key: usageForm.evidence_key.trim() || null,
+      },
+      { onSuccess: () => setUsageModalOpen(false) },
+    )
+  }
+
+  const itemColumns: Col<NonLaborItemRow>[] = [
+    { key: 'code', header: 'الرمز', sticky: true, render: (item) => <span dir="ltr" className="num font-semibold">{item.code}</span> },
+    { key: 'description', header: 'البند', render: (item) => item.description_ar },
+    { key: 'kind', header: 'الفئة', render: (item) => <Badge tone="slate">{kindLabelById.get(item.kind_id) ?? 'غير محدد'}</Badge> },
+    { key: 'uom', header: 'الوحدة', render: (item) => item.uom },
+    { key: 'rate', header: 'سعر الوحدة', numeric: true, render: (item) => <Num value={item.unit_rate} kind="money" /> },
+    { key: 'cost', header: 'سعر الكلفة', numeric: true, render: (item) => item.cost_rate === null ? '—' : <Num value={item.cost_rate} kind="money" /> },
+    { key: 'valid_from', header: 'ساري من', render: (item) => item.valid_from },
+    { key: 'valid_to', header: 'ساري حتى', render: (item) => item.valid_to ?? 'مفتوح' },
+    {
+      key: 'edit',
+      header: '',
+      align: 'center',
+      width: '32px',
+      render: (item) => canManage && item.retired_at === null ? (
+        <Button
+          variant="ghost"
+          aria-label={`تعديل ${item.description_ar}`}
+          icon={<Pencil className="w-3.5 h-3.5" />}
+          onClick={(event) => {
+            event.stopPropagation()
+            openEditItem(item)
+          }}
+        />
+      ) : null,
+    },
   ]
 
-  const overrideCols: Col<Override>[] = [
-    { key: 'client', header: 'العميل', render: (o) => <span className={o.clientId === selectedItem?.clientId ? 'font-bold text-slate-800' : 'text-slate-600'}>{clientName(o.clientId)}{o.clientId === selectedItem?.clientId && <Badge tone="blue" className="mr-1">العقد الأصلي</Badge>}</span> },
-    { key: 'price', header: 'السعر المتعاقد عليه', numeric: true, render: (o) => <Num value={o.price} kind="money" tone={selectedItem && o.price !== selectedItem.contractPrice ? 'bad' : 'plain'} /> },
-    { key: 'diff', header: 'الفرق عن السعر الأصلي', numeric: true, render: (o) => selectedItem ? <Num value={o.price - selectedItem.contractPrice} kind="money" /> : null },
+  const usageRows = usageQuery.data?.rows ?? []
+  const usageColumns: Col<(typeof usageRows)[number]>[] = [
+    {
+      key: 'item',
+      header: 'البند',
+      render: (usage) => itemById.get(usage.non_labor_item_id)?.description_ar ?? '—',
+    },
+    {
+      key: 'package',
+      header: 'حزمة العمل',
+      render: (usage) => {
+        const workPackage = packageById.get(usage.work_package_id)
+        return workPackage ? <span>{workPackage.name}</span> : '—'
+      },
+    },
+    { key: 'used_on', header: 'تاريخ الاستخدام', render: (usage) => usage.used_on },
+    { key: 'quantity', header: 'الكمية', numeric: true, render: (usage) => <Num value={usage.quantity} kind="num" /> },
+    { key: 'unit_rate', header: 'سعر الوحدة', numeric: true, render: (usage) => <Num value={usage.unit_rate} kind="money" /> },
+    { key: 'status', header: 'الحالة', render: (usage) => usage.voided_at === null ? <Badge tone="emerald">مسجل</Badge> : <Badge tone="slate">ملغى</Badge> },
   ]
 
-  const usageCols: Col<Usage>[] = [
-    { key: 'invoice', header: 'الفاتورة', render: (u) => <span>{invoiceSummary(u.invoiceId, u.period)}</span> },
-    { key: 'period', header: 'الفترة', render: (u) => u.period },
-    { key: 'qty', header: 'الكمية المستهلكة', numeric: true, render: (u) => <span><Num value={u.qty} kind="int" /> {selectedItem?.unit}</span> },
-    { key: 'amount', header: 'المبلغ', numeric: true, render: (u) => <Num value={u.amount} kind="money" bold /> },
-  ]
+  const itemMutationError = createItemMutation.error ?? updateItemMutation.error
 
   return (
     <Page
       screen={screen}
       icon={<Boxes className="w-4 h-4" />}
-      toolbar={
+      actions={canManage && selectedContractId ? (
+        <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewItem}>بند جديد</Button>
+      ) : undefined}
+      toolbar={(
         <>
-          <Control label="الفئة"><ControlSelect value={kind} onChange={(e) => setKind(e.target.value)}><option>الكل</option>{KIND_OPTIONS.map((k) => <option key={k}>{k}</option>)}</ControlSelect></Control>
-          <Control label="العميل"><ControlSelect value={client} onChange={(e) => setClient(e.target.value)}><option>الكل</option>{CLIENTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</ControlSelect></Control>
+          <Control label="العقد">
+            <ControlSelect value={controlContractId} onChange={(event) => setContractChoice(event.target.value)}>
+              <option value="">اختر عقداً</option>
+              {contracts.map((contract) => <option key={contract.id} value={contract.id}>{contract.code}</option>)}
+            </ControlSelect>
+          </Control>
+          <Control label="الفترة"><MonthPicker value={period} onChange={setPeriod} /></Control>
         </>
-      }
-      actions={<Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openAdd}>بند جديد</Button>}
+      )}
     >
-      <div className="shrink-0 grid grid-cols-4 gap-3">
+      {itemsQuery.error && <Callout tone="red" title="تعذّر تحميل كتالوج البنود">{itemsQuery.error.messageAr || 'حاول تحديث الصفحة.'}</Callout>}
+      {usageQuery.error && <Callout tone="red" title="تعذّر تحميل الاستخدام">{usageQuery.error.messageAr || 'حاول تحديث الصفحة.'}</Callout>}
+      {kindsQuery.error && <Callout tone="red" title="تعذّر تحميل فئات البنود">{kindsQuery.error.messageAr || 'حاول تحديث الصفحة.'}</Callout>}
+      {itemMutationError && <Callout tone="red" title="تعذّر حفظ البند">{itemMutationError.messageAr || 'راجع الحقول وحاول مرة أخرى.'}</Callout>}
+
+      <div className="shrink-0 grid grid-cols-2 gap-3">
         <KpiCard
-          label="عدد البنود" value={<Num value={filtered.length} kind="int" />} tone="blue" icon={<Boxes className="w-4 h-4" />}
-          context={filtersActive ? <span>من أصل <Num value={items.length} kind="int" bold className="text-[10px]" /> في الكتالوج</span> : 'كامل الكتالوج — بلا مرشّحات'}
+          label="البنود الفعالة"
+          value={itemsQuery.data ? <Num value={itemsQuery.data.totals.active_count} kind="int" /> : '—'}
+          tone="blue"
         />
-        <KpiCard label="قيمة المخزون" value={<Num value={stockValue} kind="money" />} tone="emerald" context={<RowCount n={filtered.length} label="بند" />} />
-        <KpiCard label="بنود منخفضة المخزون" value={<Num value={lowStock.length} kind="int" tone={lowStock.length ? 'bad' : 'plain'} />} tone="red" context={<span>أقل من <Num value={20} kind="int" className="text-[10px]" /> وحدة · <RowCount n={filtered.length} label="بند" /></span>} />
-        <KpiCard label="فئات الكتالوج" value={<Num value={kindsInView} kind="int" />} tone="purple" context={<span>من أصل <Num value={KIND_OPTIONS.length} kind="int" bold className="text-[10px]" /> فئة معرَّفة</span>} />
+        <KpiCard
+          label="إجمالي الاستخدام في الفترة"
+          value={usageQuery.data ? <Num value={usageQuery.data.totals.total_amount} kind="money" /> : '—'}
+          tone="emerald"
+        />
       </div>
 
-      <div className="grid grid-cols-3 gap-3 min-h-0 flex-1">
-        <Card
-          title="كتالوج البنود غير العمالية" icon={<Boxes className="w-3.5 h-3.5" />} refId="FR-BIL-2" dense
-          className="col-span-2" footer={<RowCount n={filtered.length} label="بند" />}
-        >
-          <DataTable cols={cols} rows={filtered} rowKey={(i) => i.code} footer countLabel="بند" onRowClick={(i) => setSelected(i.code)} selectedKey={selected} />
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 min-h-0 flex-1">
+        <Card title="كتالوج البنود غير العمالية" icon={<Boxes className="w-3.5 h-3.5" />} refId="FR-BIL-2" dense className="min-h-0">
+          <DataTable
+            cols={itemColumns}
+            rows={items}
+            rowKey={(item) => item.id}
+            onRowClick={(item) => setSelectedItemChoice(item.id)}
+            selectedKey={selectedItemId}
+            footer
+            totalRowCount={itemsQuery.data?.total_row_count}
+            countLabel="بند"
+            empty={selectedContractId ? 'لا توجد بنود لهذا العقد' : 'اختر عقداً لعرض البنود'}
+          />
         </Card>
 
-        <div className="space-y-3 min-w-0">
-          {selectedItem ? (
-            <>
-              <Card title={`تسعير حسب العميل — ${selectedItem.name}`} icon={<TagsIcon className="w-3.5 h-3.5" />} dense footer={<RowCount n={(OVERRIDES[selectedItem.code] ?? []).length} label="عميل" />}>
-                {(OVERRIDES[selectedItem.code] ?? []).length === 0 ? (
-                  <EmptyState icon={<TagsIcon className="w-5 h-5" />} title="لا تسعير بديل مسجَّل لهذا البند بعد" hint="بند مُضاف حديثاً — سعر العقد الأصلي فقط متاح" />
-                ) : (
-                  <DataTable cols={overrideCols} rows={OVERRIDES[selectedItem.code]} rowKey={(o) => o.clientId} dense />
-                )}
-              </Card>
-              <Card title="الاستهلاك هذا الشهر" icon={<ReceiptText className="w-3.5 h-3.5" />} dense footer={<RowCount n={USAGE[selectedItem.code]?.length ?? 0} label="فاتورة" />}>
-                {(USAGE[selectedItem.code]?.length ?? 0) === 0 ? (
-                  <EmptyState icon={<PackageSearch className="w-5 h-5" />} title="لا استهلاك مسجَّل هذه الفترة" />
-                ) : (
-                  <DataTable cols={usageCols} rows={USAGE[selectedItem.code]} rowKey={(u) => u.invoiceId} dense />
-                )}
-              </Card>
-            </>
-          ) : (
-            <Card title="التفاصيل"><EmptyState icon={<PackageSearch className="w-5 h-5" />} title="اختر بنداً من الكتالوج" /></Card>
-          )}
-        </div>
+        <Card
+          title="استخدام البنود في الفترة"
+          icon={<ReceiptText className="w-3.5 h-3.5" />}
+          dense
+          className="min-h-0"
+          actions={canManage && selectedItem ? (
+            <Button
+              variant="secondary"
+              icon={<Plus className="w-3.5 h-3.5" />}
+              onClick={openRecordUsage}
+            >
+              تسجيل استخدام
+            </Button>
+          ) : undefined}
+        >
+          <DataTable
+            cols={usageColumns}
+            rows={usageRows}
+            rowKey={(usage) => usage.id}
+            footer
+            totalRowCount={usageQuery.data?.total_row_count}
+            countLabel="استخدام"
+            empty="لا يوجد استخدام مسجل في هذه الفترة"
+          />
+        </Card>
       </div>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? `تعديل — ${form.name}` : 'بند جديد'} icon={editing ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />} refId="FR-BIL-2"
-        footer={<><Button onClick={() => setModalOpen(false)}>إلغاء</Button><Button variant="primary" onClick={save}>حفظ</Button></>}>
+      <Modal
+        open={itemModalOpen}
+        onClose={closeItemModal}
+        title={editingItemId ? 'تعديل بند' : 'إضافة بند'}
+        icon={editingItemId ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+        refId="FR-BIL-2"
+        footer={(
+          <>
+            <Button onClick={closeItemModal}>إلغاء</Button>
+            <Button
+              variant="primary"
+              disabled={!itemForm.kind_id || !itemForm.code.trim() || !itemForm.description_ar.trim() || !itemForm.unit_rate || !itemForm.valid_from || createItemMutation.isPending || updateItemMutation.isPending}
+              onClick={saveItem}
+            >
+              {createItemMutation.isPending || updateItemMutation.isPending ? 'جارٍ الحفظ…' : 'حفظ'}
+            </Button>
+          </>
+        )}
+      >
         <div className="grid grid-cols-2 gap-2.5">
-          <Field label="الاسم" className="col-span-2"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-          <Field label="الفئة"><Select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as NonLaborItem['kind'] })}>{KIND_OPTIONS.map((k) => <option key={k}>{k}</option>)}</Select></Field>
-          <Field label="الوحدة"><Input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></Field>
-          <Field label="العميل"><Select value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })}>{CLIENTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
-          <Field label="سعر العقد" hint="د.أ"><Input numeric type="number" step="0.001" value={form.contractPrice} onChange={(e) => setForm({ ...form, contractPrice: Number(e.target.value) })} /></Field>
-          <Field label="المخزون"><Input numeric type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} /></Field>
+          <Field label="الرمز" required><Input value={itemForm.code} onChange={(event) => setItemForm({ ...itemForm, code: event.target.value })} required /></Field>
+          <Field label="الفئة" required>
+            <Select value={itemForm.kind_id} onChange={(event) => setItemForm({ ...itemForm, kind_id: event.target.value })} required>
+              <option value="">اختر فئة</option>
+              {(kindsQuery.data?.rows ?? []).map((kind) => <option key={kind.id} value={kind.id}>{kind.name_ar}</option>)}
+            </Select>
+          </Field>
+          <Field label="الوصف بالعربية" required className="col-span-2"><Input value={itemForm.description_ar} onChange={(event) => setItemForm({ ...itemForm, description_ar: event.target.value })} required /></Field>
+          <Field label="الوصف بلغة أخرى"><Input value={itemForm.description_en} onChange={(event) => setItemForm({ ...itemForm, description_en: event.target.value })} /></Field>
+          <Field label="الوحدة" required><Input value={itemForm.uom} onChange={(event) => setItemForm({ ...itemForm, uom: event.target.value })} required /></Field>
+          <Field label="سعر الوحدة" required><Input inputMode="decimal" numeric value={itemForm.unit_rate} onChange={(event) => setItemForm({ ...itemForm, unit_rate: event.target.value })} required /></Field>
+          <Field label="سعر الكلفة"><Input inputMode="decimal" numeric value={itemForm.cost_rate} onChange={(event) => setItemForm({ ...itemForm, cost_rate: event.target.value })} /></Field>
+          <Field label="ساري من" required>
+            <Input type="date" value={itemForm.valid_from} onChange={(event) => setItemForm({ ...itemForm, valid_from: event.target.value })} required />
+          </Field>
+          <Field label="ساري حتى"><Input type="date" value={itemForm.valid_to} onChange={(event) => setItemForm({ ...itemForm, valid_to: event.target.value })} /></Field>
         </div>
+        {editingItemId && <p className="text-[10px] text-slate-500">إذا بدأ سريان البند، يحفظ التعديل بتاريخ جديد ليبقى السعر السابق محفوظاً.</p>}
+        {itemMutationError && <Callout tone="red">{itemMutationError.messageAr || 'راجع الحقول وحاول مرة أخرى.'}</Callout>}
+      </Modal>
+
+      <Modal
+        open={usageModalOpen}
+        onClose={() => setUsageModalOpen(false)}
+        title="تسجيل استخدام"
+        icon={<ReceiptText className="w-4 h-4" />}
+        refId="FR-BIL-2"
+        footer={(
+          <>
+            <Button onClick={() => setUsageModalOpen(false)}>إلغاء</Button>
+            <Button
+              variant="primary"
+              disabled={!usageForm.non_labor_item_id || !usageForm.work_package_id || !usageForm.used_on || !usageForm.quantity || recordUsageMutation.isPending}
+              onClick={saveUsage}
+            >
+              {recordUsageMutation.isPending ? 'جارٍ الحفظ…' : 'تسجيل'}
+            </Button>
+          </>
+        )}
+      >
+        <div className="grid grid-cols-2 gap-2.5">
+          <Field label="البند" required className="col-span-2">
+            <Select
+              value={usageForm.non_labor_item_id}
+              onChange={(event) => setUsageForm({ ...usageForm, non_labor_item_id: event.target.value })}
+              required
+            >
+              <option value="">اختر بنداً</option>
+              {validUsageItems.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.description_ar}</option>)}
+            </Select>
+          </Field>
+          <Field label="حزمة العمل" required className="col-span-2">
+            <Select
+              value={usageForm.work_package_id}
+              onChange={(event) => setUsageForm({ ...usageForm, work_package_id: event.target.value })}
+              required
+            >
+              <option value="">اختر حزمة عمل</option>
+              {(workPackagesQuery.data?.rows ?? []).map((workPackage) => (
+                <option key={workPackage.id} value={workPackage.id}>{workPackage.name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="تاريخ الاستخدام" required><Input type="date" value={usageForm.used_on} onChange={(event) => setUsageForm({ ...usageForm, used_on: event.target.value })} required /></Field>
+          <Field label="الكمية" required><Input inputMode="decimal" numeric value={usageForm.quantity} onChange={(event) => setUsageForm({ ...usageForm, quantity: event.target.value })} required /></Field>
+          <Field label="سعر الوحدة المعتمد"><Num value={selectedUsageItem?.unit_rate ?? '—'} kind="money" /></Field>
+          <Field label="مفتاح الإثبات (اختياري)"><Input value={usageForm.evidence_key} onChange={(event) => setUsageForm({ ...usageForm, evidence_key: event.target.value })} /></Field>
+          <Field label="ملاحظة (اختياري)" className="col-span-2"><Textarea value={usageForm.note} onChange={(event) => setUsageForm({ ...usageForm, note: event.target.value })} /></Field>
+        </div>
+        {recordUsageMutation.error && <Callout tone="red">{recordUsageMutation.error.messageAr || 'تعذّر تسجيل الاستخدام.'}</Callout>}
       </Modal>
     </Page>
   )

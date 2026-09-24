@@ -64,9 +64,8 @@ describe('K5 · عبدالعال سالم SV substitution (gate.md:15)', () => {
       `INSERT INTO price_list_item
          (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom, unconfirmed)
        VALUES ('PLIT-P7T04A-SV', $1, $2, $3, 'regular', 3.0000, 'hour', true)`,
-      // Wave-2 fixture fix: the SV row names the CONTRACT's grade — engine-world seeds
-      // gradeIds[0]); the wave-0 arrange used gradeIds[2], so the SV title could never price.
-      [subject.lookups.priceListId, svTitleId, subject.lookups.gradeIds[0]],
+      // SV is a separate title cell, so its rate follows the billing-ready contract's grade.
+      [subject.lookups.priceListId, svTitleId, subject.lookups.gradeIds[2]],
     )
     const reasonId = await seedReasonCode({
       domain: 'billing',

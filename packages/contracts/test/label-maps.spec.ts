@@ -58,7 +58,13 @@ const labelMapValues: Record<string, readonly string[]> = {
   TARGETING_ATTR_LABEL_AR: contracts.TARGETING_ATTRS,
   RULE_SET_STATUS_LABEL_AR: contracts.RULE_SET_STATUSES,
   COMPLETENESS_PARAMETER_LABEL_AR: contracts.COMPLETENESS_PARAMETER_NAMES,
-  RULE_FIELD_LABEL_AR: ['targeting', 'scope_level', 'kind', 'templateId', 'parameters'],
+  RULE_FIELD_LABEL_AR: [
+    'targeting', 'scope_level', 'kind', 'templateId', 'parameters',
+    'at', 'ot_hours', 'from', 'to', 'date', 'hour_class',
+    'checkout_bands', 'night_bands', 'date_overrides',
+    'enabled', 'source', 'standard_day_hours', 'regular_hours', 'calendar_base',
+    'partial_hour_unit', 'time_parsing', 'weekday_as_holiday',
+  ],
   AUDIT_ACTION_LABEL_AR: contracts.AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPE_LABEL_AR: contracts.AUDIT_ENTITY_TYPES,
   IAM_SENSITIVE_ACTION_LABEL_AR: contracts.IAM_SENSITIVE_ACTIONS,
@@ -67,9 +73,9 @@ const labelMapValues: Record<string, readonly string[]> = {
   ONBOARDING_ACTION_LABEL_AR: contracts.ONBOARDING_ACTIONS,
   ONBOARDING_ENTITY_LABEL_AR: contracts.ONBOARDING_ENTITY_TYPES,
   SIGHTING_STATUS_LABEL_AR: contracts.SIGHTING_STATUSES,
-  // Phase 7 — the billing module's label maps (P7-T02b). `HOUR_CLASS_LABEL_AR` is the ONE
-  // table spec §5 asks for; the rest label the statuses B-1/B-2/B-6/B-7 render.
+  // Phase 7 — pair every billing label map with the tuple that defines its closed value set (R-37).
   HOUR_CLASS_LABEL_AR: contracts.HOUR_CLASSES,
+  SPECIAL_MONTH_BILLING_FACE_LABEL_AR: contracts.SPECIAL_MONTH_BILLING_FACES,
   SOURCE_KIND_LABEL_AR: contracts.SOURCE_KINDS,
   BILLING_LINE_STATUS_LABEL_AR: contracts.BILLING_LINE_STATUSES,
   HOLD_REASON_LABEL_AR: contracts.HOLD_REASONS,
@@ -77,6 +83,7 @@ const labelMapValues: Record<string, readonly string[]> = {
   UOM_LABEL_AR: contracts.UOMS,
   INVOICE_STATUS_LABEL_AR: contracts.INVOICE_STATUSES,
   CREDIT_NOTE_STATUS_LABEL_AR: contracts.CREDIT_NOTE_STATUSES,
+  CREDIT_NOTE_PURPOSE_LABEL_AR: contracts.CREDIT_NOTE_PURPOSES,
   DOCUMENT_NUMBER_KIND_LABEL_AR: contracts.DOCUMENT_NUMBER_KINDS,
   CORRECTION_CAUSE_LABEL_AR: contracts.CORRECTION_CAUSES,
   CORRECTION_STATUS_LABEL_AR: contracts.CORRECTION_STATUSES,
@@ -86,6 +93,10 @@ const labelMapValues: Record<string, readonly string[]> = {
   PROFITABILITY_SCOPE_KIND_LABEL_AR: contracts.PROFITABILITY_SCOPE_KINDS,
   COST_BASIS_LABEL_AR: contracts.COST_BASES,
   BILLING_INVOICE_BASIS_LABEL_AR: contracts.BILLING_INVOICE_BASES,
+  BILLING_CLASSIFICATION_SOURCE_LABEL_AR: contracts.BILLING_CLASSIFICATION_SOURCES,
+  BILLING_RUN_STATUS_LABEL_AR: contracts.BILLING_RUN_STATUSES,
+  QUOTATION_ACCEPT_ACTION_LABEL_AR: contracts.QUOTATION_ACCEPT_ACTIONS,
+  QUOTATION_ACCEPT_CONTRACT_ACTION_LABEL_AR: contracts.QUOTATION_ACCEPT_CONTRACT_ACTIONS,
   RESOLUTION_REF_FIELD_LABEL_AR: [
     'punch_pair_id',
     'person_identifier_id',

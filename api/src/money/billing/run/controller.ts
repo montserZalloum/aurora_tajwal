@@ -13,10 +13,14 @@ import {
   billingLineSetTitleOverrideRequestSchema,
   billingLinesListQuerySchema,
   billingRunCreateRequestSchema,
+  billingSheetListQuerySchema,
+  billingSheetSourceQuerySchema,
   type BillingLineSetBillableRequest,
   type BillingLineSetTitleOverrideRequest,
   type BillingLinesListQuery,
   type BillingRunCreateRequest,
+  type BillingSheetListQuery,
+  type BillingSheetSourceQuery,
 } from '@tajwal/contracts'
 
 import type { WriteContext } from '../../../platform/db/repository.js'
@@ -25,6 +29,8 @@ import { RequirePermission } from '../../../platform/http/permission.guard.js'
 import { requestScope } from '../../../platform/http/session.guard.js'
 import { zodBody } from '../../../platform/http/validation.pipe.js'
 import { createBillingLineService, createBillingRunService } from '../run.factories.js'
+import { readBillingSheet } from './billing-sheet.js'
+import { readBillingSheetSource } from './sheet-source.js'
 
 function writeContextFor(request: HttpRequest): WriteContext & { legalEntityId: string; permissions: readonly string[] } {
   const scope = requestScope(request)
@@ -54,6 +60,24 @@ export class BillingRunController {
   @Get('billing/runs/:runId')
   getRun(@Param('runId') runId: string, @Req() request: HttpRequest) {
     return createBillingRunService().get(requestScope(request), runId)
+  }
+
+  @RequirePermission('billing.billing_sheet.read')
+  @Get('billing/sheet')
+  getSheet(
+    @Query(zodBody(billingSheetListQuerySchema)) query: BillingSheetListQuery,
+    @Req() request: HttpRequest,
+  ) {
+    return readBillingSheet(requestScope(request), query)
+  }
+
+  @RequirePermission('billing.billing_sheet.read')
+  @Get('billing/sheet/source')
+  getSheetSource(
+    @Query(zodBody(billingSheetSourceQuerySchema)) query: BillingSheetSourceQuery,
+    @Req() request: HttpRequest,
+  ) {
+    return readBillingSheetSource(requestScope(request), query)
   }
 
   @RequirePermission('billing.billing_line.read')
