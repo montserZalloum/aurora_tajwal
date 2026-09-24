@@ -58,7 +58,11 @@ const labelMapValues: Record<string, readonly string[]> = {
   TARGETING_ATTR_LABEL_AR: contracts.TARGETING_ATTRS,
   RULE_SET_STATUS_LABEL_AR: contracts.RULE_SET_STATUSES,
   COMPLETENESS_PARAMETER_LABEL_AR: contracts.COMPLETENESS_PARAMETER_NAMES,
-  RULE_FIELD_LABEL_AR: ['targeting', 'scope_level', 'kind', 'templateId', 'parameters'],
+  RULE_FIELD_LABEL_AR: [
+    'targeting', 'scope_level', 'kind', 'templateId', 'parameters',
+    'at', 'ot_hours', 'from', 'to', 'date', 'hour_class',
+    'checkout_bands', 'night_bands', 'date_overrides',
+  ],
   AUDIT_ACTION_LABEL_AR: contracts.AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPE_LABEL_AR: contracts.AUDIT_ENTITY_TYPES,
   IAM_SENSITIVE_ACTION_LABEL_AR: contracts.IAM_SENSITIVE_ACTIONS,
