@@ -465,12 +465,9 @@ export function vacuousFindings(
     )
   }
 
-  // missing_price_list_item, ss_allocation_not_unique, missing_queue_sla: no
-  // price_list_item / employment_contract / queue_item table exists in P0's schema
-  // at all (spec §2.4 marks price_list_item and ss_allocation explicitly vacuous in
-  // P0; queue_item's catalog ships in phase 6) — there is nothing in the database
-  // or the cohort projection to derive a domain from yet. Named here, by code,
-  // rather than left silently absent from this file.
+  // missing_price_list_item is checked in checker.ts once contract, title and grade
+  // are present on the cohort. ss_allocation_not_unique and missing_queue_sla remain
+  // vacuous here: their data arrives with payroll enrollment and phase 6's queue tables.
 
   return rows
 }

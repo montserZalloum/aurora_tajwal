@@ -172,4 +172,221 @@ describe('phase-7 gate · the seeded contracts pass the billing completeness ass
       expect(row.message_ar, `${describeRow(row)} must carry a message`).toBeTruthy()
     }
   })
+
+  it('checks the billing title and department override through the resolver precedence', async () => {
+    const { rows: options } = await ownerPool().query<{
+      commercial_contract_id: string
+      employment_contract_id: string
+      legal_entity_id: string
+      person_id: string
+      work_title_id: string
+      work_title_is_billing_title: boolean
+      billing_title_id: string
+      grade_id: string
+      department_id: string | null
+      own_price_list_id: string
+    }>(
+      `SELECT cc.id AS commercial_contract_id, ec.id AS employment_contract_id,
+              cc.legal_entity_id, ec.person_id, ec.job_title_id AS work_title_id,
+              work_title.is_billing_title AS work_title_is_billing_title,
+              billing_title.id AS billing_title_id, ec.grade_id, ec.department_id,
+              own_list.id AS own_price_list_id
+         FROM employment_contract ec
+         JOIN work_package wp ON wp.id = ec.work_package_id
+         JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
+         JOIN person p ON p.id = ec.person_id
+         JOIN job_title work_title ON work_title.id = ec.job_title_id
+         LEFT JOIN department d ON d.id = ec.department_id
+         JOIN price_list pointer
+           ON pointer.id = cc.price_list_id
+          AND pointer.legal_entity_id = cc.legal_entity_id
+          AND pointer.commercial_contract_id = cc.id
+         JOIN LATERAL (
+           SELECT pl.id
+             FROM price_list pl
+            WHERE pl.legal_entity_id = cc.legal_entity_id
+              AND pl.commercial_contract_id = cc.id
+              AND pl.code = pointer.code
+              AND pl.status <> 'draft'
+              AND pl.valid_from <= $1::date
+              AND (pl.valid_to IS NULL OR $1::date < pl.valid_to)
+            ORDER BY pl.id
+            LIMIT 1
+         ) own_list ON true
+         JOIN LATERAL (
+           SELECT jt.id
+             FROM job_title jt
+            WHERE jt.is_billing_title
+              AND jt.id <> ec.job_title_id
+              AND NOT EXISTS (
+                SELECT 1
+                  FROM price_list_item existing
+                 WHERE existing.price_list_id = own_list.id
+                   AND existing.billing_title_id = jt.id
+                   AND existing.grade_id = ec.grade_id
+                   AND existing.archived_at IS NULL
+              )
+            ORDER BY jt.id
+            LIMIT 1
+         ) billing_title ON true
+        WHERE ec.effective_from <= $1::date
+          AND (ec.effective_to IS NULL OR $1::date < ec.effective_to)
+          AND cc.valid_from <= $1::date
+          AND (cc.valid_to IS NULL OR $1::date < cc.valid_to)
+          AND ec.grade_id IS NOT NULL
+          AND ec.billing_rate IS NULL
+          AND (d.price_list_override_id IS NULL OR ec.department_id IS NULL)
+          AND p.status NOT IN ('draft', 'archived')
+          AND NOT EXISTS (
+            SELECT 1
+              FROM price_list_item existing_work_title
+             WHERE existing_work_title.price_list_id = own_list.id
+               AND existing_work_title.billing_title_id = ec.job_title_id
+               AND existing_work_title.grade_id = ec.grade_id
+               AND existing_work_title.archived_at IS NULL
+          )
+          AND NOT EXISTS (
+            SELECT 1
+              FROM employment_contract rate_contract
+             WHERE rate_contract.legal_entity_id = cc.legal_entity_id
+               AND rate_contract.person_id = ec.person_id
+               AND rate_contract.billing_rate IS NOT NULL
+               AND rate_contract.effective_from <= $1::date
+               AND (rate_contract.effective_to IS NULL OR $1::date < rate_contract.effective_to)
+          )
+          AND NOT EXISTS (
+            SELECT 1
+              FROM employment_contract other
+              JOIN work_package other_wp ON other_wp.id = other.work_package_id
+             WHERE other_wp.commercial_contract_id = cc.id
+               AND other.id <> ec.id
+               AND other.grade_id IS NOT DISTINCT FROM ec.grade_id
+               AND other.effective_from <= $1::date
+               AND (other.effective_to IS NULL OR $1::date < other.effective_to)
+               AND (other.billing_title_id = ec.job_title_id OR other.job_title_id = ec.job_title_id)
+          )
+        ORDER BY cc.id, ec.id
+        LIMIT 200`,
+      [`${PERIOD}-01`],
+    )
+
+    const titleOnly = options[0]
+    expect(titleOnly, 'seeded data must include a worker with an unused billing-title cell').toBeDefined()
+    const overrideOnly = options.find(
+      (candidate) =>
+        candidate.department_id !== null &&
+        candidate.commercial_contract_id !== titleOnly?.commercial_contract_id,
+    )
+    expect(overrideOnly, 'seeded data must include a second contract with a department').toBeDefined()
+    if (!titleOnly || !overrideOnly) return
+
+    expect(titleOnly.work_title_id).not.toBe(titleOnly.billing_title_id)
+    for (const candidate of [titleOnly, overrideOnly]) {
+      await ownerPool().query(
+        `UPDATE employment_contract
+            SET billing_title_id = $2, billing_rate = NULL
+          WHERE id = $1`,
+        [candidate.employment_contract_id, candidate.billing_title_id],
+      )
+    }
+
+    const classes = ['regular', 'overtime', 'overtime_holiday', 'rest_pay', 'holiday_unworked']
+    for (const hourClass of classes) {
+      await ownerPool().query(
+        `INSERT INTO price_list_item
+           (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, person_id)
+         VALUES (
+           md5('p7-t17-own:' || $1 || ':' || $2 || ':' || $3 || ':' || $4),
+           $1, $2, $3, $4, 1, NULL
+         )`,
+        [titleOnly.own_price_list_id, titleOnly.billing_title_id, titleOnly.grade_id, hourClass],
+      )
+    }
+
+    const { rows: overrideListRows } = await ownerPool().query<{ id: string }>(
+      `INSERT INTO price_list
+         (id, legal_entity_id, commercial_contract_id, code, valid_from, status)
+       VALUES (
+         md5('p7-t17-department:' || $1 || ':' || $2),
+         $3, $1, 'p7-t17-department-' || $2, DATE '2026-01-01', 'active'
+       )
+       RETURNING id`,
+      [overrideOnly.commercial_contract_id, overrideOnly.department_id, overrideOnly.legal_entity_id],
+    )
+    const overrideListId = overrideListRows[0]?.id
+    expect(overrideListId, 'the override lineage must be created').toBeDefined()
+    if (!overrideListId) return
+
+    await ownerPool().query(
+      'UPDATE department SET price_list_override_id = $2 WHERE id = $1',
+      [overrideOnly.department_id, overrideListId],
+    )
+    for (const hourClass of classes) {
+      await ownerPool().query(
+        `INSERT INTO price_list_item
+           (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, person_id)
+         VALUES (
+           md5('p7-t17-override:' || $1 || ':' || $2 || ':' || $3 || ':' || $4),
+           $1, $2, $3, $4, 1, NULL
+         )`,
+        [overrideListId, overrideOnly.billing_title_id, overrideOnly.grade_id, hourClass],
+      )
+    }
+
+    if (!titleOnly.work_title_is_billing_title) {
+      await ownerPool().query(
+        'UPDATE job_title SET is_billing_title = true WHERE id = $1',
+        [titleOnly.work_title_id],
+      )
+    }
+    const report = await createCompletenessChecker({ cohorts: createContractCohortSource() }).check(
+      await activeSystemRuleSetId(),
+      PERIOD,
+      'gate',
+    )
+    for (const [candidate, titleId] of [
+      [titleOnly, titleOnly.billing_title_id],
+      [titleOnly, titleOnly.work_title_id],
+      [overrideOnly, overrideOnly.billing_title_id],
+    ] as const) {
+      expect(
+        report.rows
+          .filter(
+            (row) =>
+              row.code === 'missing_price_list_item' &&
+              row.cohort.commercial_contract === candidate.commercial_contract_id &&
+              row.cohort.job_title === titleId &&
+              row.cohort.grade === candidate.grade_id,
+          )
+          .map(describeRow),
+        'a rate at the employment contract billing title or department override prices the cell',
+      ).toEqual([])
+    }
+    if (!titleOnly.work_title_is_billing_title) {
+      await ownerPool().query(
+        'UPDATE job_title SET is_billing_title = false WHERE id = $1',
+        [titleOnly.work_title_id],
+      )
+    }
+
+    const { rows: overrideCounts } = await ownerPool().query<{ own_items: number; department_items: number }>(
+      `SELECT
+         (SELECT count(*)::int FROM price_list_item pli
+           WHERE pli.price_list_id = $1
+             AND pli.billing_title_id = $2 AND pli.grade_id = $3
+             AND pli.archived_at IS NULL) AS own_items,
+         (SELECT count(*)::int FROM price_list_item pli
+           WHERE pli.price_list_id = $4
+             AND pli.billing_title_id = $2 AND pli.grade_id = $3
+             AND pli.archived_at IS NULL) AS department_items`,
+      [
+        overrideOnly.own_price_list_id,
+        overrideOnly.billing_title_id,
+        overrideOnly.grade_id,
+        overrideListId,
+      ],
+    )
+    expect(overrideCounts[0]?.own_items).toBe(0)
+    expect(overrideCounts[0]?.department_items).toBe(classes.length)
+  })
 })

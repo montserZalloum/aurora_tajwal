@@ -92,6 +92,8 @@ const PAY_MODEL_BY_ATTENDANCE_TYPE: ReadonlyArray<{ attendanceType: string; code
 async function authorRules(): Promise<void> {
   const ruleSetService = createRuleSetService()
   for (const kind of RULE_KINDS) {
+    // A fresh seed has one system set: templateId() selects each kind's latest version and
+    // buildRuleParameters() supplies its schema defaults, including all four phase-7 kinds (R-41 amended).
     const { parameters, notes } = buildRuleParameters(kind, 'system')
     await ruleSetService.saveRule(SYSTEM_RULE_SET_ID, {
       id: seedId('rule', `system-v1:${kind}`),

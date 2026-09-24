@@ -157,7 +157,8 @@ export const WORK_PACKAGES: WorkPackage[] = CLIENTS.flatMap((c, i) =>
       id: `WP-${c.id}-${k + 1}`, clientId: c.id, contractNo: c.contractNo,
       poNumber: `PO-2026-${String(1200 + i * 7 + k)}`,
       title: ['أعمال تشغيل وصيانة', 'حزمة الشت داون السنوي', 'خدمات مساندة وإعاشة'][k],
-      from: `2026-0${1 + k * 3}-01`, to: `2026-${String(3 + k * 3).padStart(2, '0')}-30`,
+      from: `2026-0${1 + k * 3}-01`,
+      to: k === 0 ? c.to : `2026-${String(3 + k * 3).padStart(2, '0')}-30`,
       budget, consumed: +(budget * (0.2 + rnd() * 0.7)).toFixed(0),
       status: (['نشطة', 'مكتملة', 'معلّقة'] as const)[k % 3],
     }
@@ -180,3 +181,34 @@ export const PRICE_ROWS: PriceRow[] = JOB_TITLES.flatMap((jt) =>
     from: '2026-01-01', to: null,
   })),
 )
+
+/**
+ * The daily-wage walk has a deliberately small price matrix: only active, billable
+ * title/grade cells used by that seeded client are priced. The other lists stay sparse
+ * so R-20's missing-rate warning remains visible (CL-02 is left empty on purpose).
+ */
+const dailyWageWalkCells = new Map<string, PriceRow>()
+for (const employee of EMPLOYEES) {
+  for (const contract of employee.contracts) {
+    const site = SITES.find((candidate) => candidate.id === contract.siteId)
+    if (site?.client !== 'CL-03' || contract.status !== 'نشط') continue
+    const title = JOB_TITLES.find((candidate) => candidate.code === contract.jobCode)
+    if (!title?.isBillingTitle) continue
+
+    for (const hourClass of HOUR_CLASSES) {
+      const key = `${title.code}:${title.grade}:${hourClass.code}`
+      dailyWageWalkCells.set(key, {
+        id: `PR-WALK-${key}`,
+        listId: 'PL-CL-03',
+        title: title.name,
+        grade: title.grade,
+        hourClass: hourClass.label,
+        rate: +(title.saleRate * hourClass.mult).toFixed(3),
+        from: '2026-01-01',
+        to: null,
+      })
+    }
+  }
+}
+
+export const DAILY_WAGE_WALK_PRICE_ROWS: PriceRow[] = [...dailyWageWalkCells.values()]
