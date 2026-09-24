@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Import, UploadCloud, RotateCcw, Download, CheckCircle2, AlertTriangle, PackageSearch, Wrench, Copy,
 } from 'lucide-react'
@@ -13,6 +14,7 @@ import { Field, Input, Select } from '../../ui/Field'
 import { Tabs, type TabDef } from '../../ui/Tabs'
 import { Pager } from '../../ui/Pager'
 import type { ScreenDef } from '../../nav/screens'
+import { SCREEN_BY_ID } from '../../nav/screens'
 import {
   useCleaningReport,
   useImports,
@@ -33,6 +35,7 @@ import { fmtDateTime } from '../../lib/format'
 import { useFlash } from '../../lib/use-flash'
 import { usePage } from '../../api/query-plumbing'
 import { Name } from '../../ui/Name'
+import { useMe } from '../../api/auth'
 
 /**
  * T-5 — وحدة استيراد البصمة (spec.md §2.2, §2.3, §5; screens.md:103). WIRED (P3-T16):
@@ -136,8 +139,11 @@ function batchLabel(batch: ImportBatchRow): string {
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const invalidateImports = useInvalidateImports()
+  const [search] = useSearchParams()
+  const me = useMe()
+  const e4Screen = SCREEN_BY_ID['E-4']
 
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(() => search.get('batch'))
   const [tab, setTab] = useState('quarantine')
   const { message: toast, flash: showToast } = useFlash(2800)
 
@@ -200,6 +206,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const needsDevice = uploadSourceKind === 'biotime_export' || uploadSourceKind === 'filo_xls'
   const effectiveDeviceId = uploadDeviceId || devices[0]?.id || ''
   const effectiveSiteId = uploadSiteId || sites[0]?.id || ''
+  // ScreenGate and Sidebar both fail open while `/auth/me` is still unknown; keep the
+  // cross-screen action aligned with that same check, but hide it as soon as the server
+  // has answered that E-4 is not available to this operator.
+  const canOpenE4 =
+    me.data === undefined ||
+    me.data.permissions.includes(e4Screen.permission) ||
+    (e4Screen.alsoPermission !== undefined && me.data.permissions.includes(e4Screen.alsoPermission))
 
   // ── the writes ────────────────────────────────────────────────────────────
   const uploadMutation = useUploadImport()
@@ -317,6 +330,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         >
           {q.review_item_subject ?? '—'}
         </a>
+      ) : <span className="text-slate-300">—</span>,
+    },
+    {
+      key: 'map',
+      header: 'ربط البطاقة',
+      render: (q) => q.punch.resolution_reason === 'unknown_badge' && canOpenE4 ? (
+        <Link
+          to={`/employee/id-mapping?${new URLSearchParams({
+            badge: q.punch.raw_badge,
+            device: q.punch.device_serial,
+            returnTo: selectedId
+              ? `/attendance/import?batch=${encodeURIComponent(selectedId)}`
+              : '/attendance/import',
+          }).toString()}`}
+          className="text-[10px] text-blue-700 font-bold hover:underline whitespace-nowrap"
+        >
+          ربط البطاقة بموظف
+        </Link>
       ) : <span className="text-slate-300">—</span>,
     },
   ]

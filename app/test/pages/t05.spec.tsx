@@ -919,6 +919,64 @@ describe('the cleaning report (PD-128, gate.md:156)', () => {
       document.querySelector('a[href="/attendance/review-queues?item=01REVIEWITEM0000000000001"]'),
     ).toBeTruthy()
   })
+
+  it('offers the E-4 action only for unknown_badge and carries the badge, device and batch return path', async () => {
+    const ambiguous = {
+      ...QUARANTINED_PUNCH,
+      punch: {
+        ...QUARANTINED_PUNCH.punch,
+        id: '01PUNCH00000000000AMBIGUOUS',
+        raw_badge: 'TEJ998',
+        resolution_reason: 'ambiguous_badge' as const,
+      },
+      review_item_id: '01REVIEWITEM0000000000002',
+    } satisfies QuarantinedPunch
+    const foreign = {
+      ...QUARANTINED_PUNCH,
+      punch: {
+        ...QUARANTINED_PUNCH.punch,
+        id: '01PUNCH00000000000FOREIGN2',
+        raw_badge: 'TEJ997',
+        resolution_reason: 'foreign_candidate' as const,
+      },
+      review_item_id: '01REVIEWITEM0000000000003',
+    } satisfies QuarantinedPunch
+
+    serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([filoBatch()]) }))
+    serveReports({
+      [FILO_BATCH_ID]: {
+        ...FILO_REPORT,
+        quarantined: [QUARANTINED_PUNCH, ambiguous, foreign],
+        quarantined_total_row_count: 3,
+      },
+    })
+    mount()
+    await selectBatch(FILO_BATCH_ID)
+    openTab(/الصفوف المحجوزة/)
+
+    const action = await waitFor(() => screen.getByRole('link', { name: 'ربط البطاقة بموظف' }))
+    const destination = new URL(action.getAttribute('href') ?? '', 'http://tajwal.test')
+    expect(destination.pathname).toBe('/employee/id-mapping')
+    expect(destination.searchParams.get('badge')).toBe('TEJ999')
+    expect(destination.searchParams.get('device')).toBe('ATR-DEV-01')
+    expect(destination.searchParams.get('returnTo')).toBe(`/attendance/import?batch=${FILO_BATCH_ID}`)
+    expect(screen.queryByRole('link', { name: 'ربط البطاقة بموظف' })?.closest('tr')?.textContent).toContain('TEJ999')
+    expect(screen.queryAllByRole('link', { name: 'ربط البطاقة بموظف' })).toHaveLength(1)
+    expect(screen.getByText('TEJ998')).toBeTruthy()
+    expect(screen.getByText('TEJ997')).toBeTruthy()
+  })
+
+  it('hides the E-4 action when the current operator cannot open E-4', async () => {
+    serve('GET', /^\/api\/auth\/me(?:\?|$)/, { body: { permissions: [] } })
+    serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([filoBatch()]) }))
+    serveReports({ [FILO_BATCH_ID]: FILO_REPORT })
+    mount()
+    await selectBatch(FILO_BATCH_ID)
+    openTab(/الصفوف المحجوزة/)
+
+    await waitFor(() => expect(screen.getByText('TEJ999')).toBeTruthy())
+    expect(screen.queryByRole('link', { name: 'ربط البطاقة بموظف' })).toBeNull()
+  })
 })
 
 // ── FILO import shows the re-paired night shifts ────────────────────────────────────

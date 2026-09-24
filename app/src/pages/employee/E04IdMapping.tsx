@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Fingerprint, AlertTriangle, UserPlus, ShieldAlert, CheckCircle2, Link2, Building2, Ban, CalendarRange,
@@ -63,15 +63,41 @@ const ADD_MAPPING_HINT = 'ربط بطاقة بموظف'
 
 type ManualIdentifierKind = 'client_badge' | 'biotime_id'
 type KnownEmployee = { id: string; name_ar: string; master_job_number: string | null }
-type MappingSuccess = { value: string; employeeName: string; scopeLabel: string }
+type MappingSuccess = { value: string; employeeName: string; scopeLabel: string; returnTo?: string }
+type MappedBadgeSuccess = { value: string; returnTo?: string }
+
+const SIGHTING_STATUS_LABEL: Record<Exclude<UnresolvedBadgeSighting['status'], 'open'>, string> = {
+  mapped: 'مربوطة',
+  foreign_candidate: 'بطاقة شركة أخرى',
+  dismissed: 'مستبعدة',
+}
+
+/** Only permit an in-app path to come back from T-5; never turn a query value into a redirect. */
+function safeInAppPath(value: string | null): string | undefined {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return undefined
+  if (/^[a-z][a-z\d+.-]*:/i.test(value)) return undefined
+  try {
+    const url = new URL(value, 'http://tajwal.local')
+    if (url.origin !== 'http://tajwal.local') return undefined
+  } catch {
+    return undefined
+  }
+  return value
+}
 
 type MapDialog = { sighting: UnresolvedBadgeSighting }
 type NoteDialog = { sighting: UnresolvedBadgeSighting }
 type ValidityDialog = { identifier: PersonIdentifierRow }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [search] = useSearchParams()
+  const [search, setSearchParams] = useSearchParams()
   const routePersonId = search.get('person') ?? search.get('id') ?? undefined
+  const focusedBadgeValue = search.get('badge')?.trim() || undefined
+  const focusedDeviceValue = search.get('device')?.trim() || undefined
+  const badgeFocus = focusedBadgeValue && focusedDeviceValue
+    ? { badge: focusedBadgeValue, device: focusedDeviceValue }
+    : null
+  const returnTo = safeInAppPath(search.get('returnTo'))
 
   const [toolbarQuery, setToolbarQuery] = useState('')
   const [toolbarSubmitted, setToolbarSubmitted] = useState('')
@@ -102,11 +128,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personId = selectedPersonId ?? searchedPersonId ?? routePersonId
 
   const chains = useIdentifiers(personId, OPTION_PAGE)
-  const queue = useUnresolvedBadges(siteFilter === 'all' ? undefined : siteFilter, 'open', { page, limit })
+  const queue = useUnresolvedBadges(
+    badgeFocus ? undefined : siteFilter === 'all' ? undefined : siteFilter,
+    badgeFocus ? 'all' : 'open',
+    badgeFocus ? { page: 1, limit } : { page, limit },
+    badgeFocus ? { rawBadge: badgeFocus.badge, deviceSerial: badgeFocus.device } : {},
+  )
 
   const mapSighting = useMapBadgeSighting(personId)
   /** PD-504 — the badge just mapped: its quarantined punches wait for a rerun of their batch. */
-  const [mappedBadge, setMappedBadge] = useState<string | null>(null)
+  const [mappedBadge, setMappedBadge] = useState<MappedBadgeSuccess | null>(null)
   const [mappingSuccess, setMappingSuccess] = useState<MappingSuccess | null>(null)
   const markForeign = useMarkBadgeForeign(personId)
   const dismissSighting = useDismissBadgeSighting(personId)
@@ -168,9 +199,35 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }, [sites.data])
 
   const chainRows = chains.data?.rows ?? []
-  const queueRows = queue.data?.rows ?? []
-  const queueTotal = queue.data?.total_row_count ?? 0
+  const allQueueRows = queue.data?.rows ?? []
+  const focusedQueueRows = badgeFocus
+    ? allQueueRows.filter((row) => row.raw_badge === badgeFocus.badge && row.device_serial === badgeFocus.device)
+    : allQueueRows
+  const focusedSighting = badgeFocus ? focusedQueueRows[0] : undefined
+  const queueRows = badgeFocus
+    ? focusedQueueRows.filter((row) => row.status === 'open')
+    : focusedQueueRows
+  const queueTotal = badgeFocus ? queueRows.length : queue.data?.total_row_count ?? 0
   const liveChains = chains.data?.totals?.live_count ?? 0
+  const queueCardRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!badgeFocus || queue.isFetching || !queue.data) return
+    const card = queueCardRef.current
+    if (!card) return
+    card.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    card.focus({ preventScroll: true })
+  }, [badgeFocus?.badge, badgeFocus?.device, queue.data, queue.isFetching])
+
+  function clearBadgeFocus() {
+    resetPage()
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      next.delete('badge')
+      next.delete('device')
+      return next
+    }, { replace: true })
+  }
 
   function openMap(sighting: UnresolvedBadgeSighting) {
     mapSighting.reset()
@@ -352,9 +409,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
     >
       {mappedBadge && (
-        <Callout className="shrink-0" tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} title={`رُبطت البطاقة ${mappedBadge}`}>
+        <Callout className="shrink-0" tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} title={`رُبطت البطاقة ${mappedBadge.value}`}>
           بصماتها المحجوزة لا تُنسب للموظف حتى تُعاد معالجة دفعتها: افتح{' '}
-          <Link to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>
+          {mappedBadge.returnTo ? (
+            <Link to={mappedBadge.returnTo} className="font-bold underline">العودة إلى الدفعة</Link>
+          ) : (
+            <Link to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>
+          )}
           {' '}واختر الدفعة ثم «إعادة تشغيل الدفعة». يُغلق بند المراجعة تلقائياً بعدها.
         </Callout>
       )}
@@ -367,7 +428,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         >
           أي استيراد لاحق على {mappingSuccess.scopeLabel} سيُحل مباشرة لهذا الموظف، ولا يحتاج إلى إعادة تشغيل.
           أما البصمات المحجوزة مسبقاً لنفس المعرّف فتحتاج إلى إعادة تشغيل دفعتها من{' '}
-          <Link to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>.
+          {mappingSuccess.returnTo ? (
+            <Link to={mappingSuccess.returnTo} className="font-bold underline">العودة إلى الدفعة</Link>
+          ) : (
+            <Link to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>
+          )}.
         </Callout>
       )}
       {queue.isError && (
@@ -378,6 +443,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {chains.isError && (
         <Callout className="shrink-0" tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم تُحمَّل سلاسل المعرّفات">
           {messageOf(chains.error)}
+        </Callout>
+      )}
+      {badgeFocus && !queue.isError && queue.data && !queue.isFetching && (
+        <Callout
+          className="shrink-0"
+          tone={focusedSighting?.status === 'open' ? 'blue' : focusedSighting ? 'amber' : 'red'}
+          icon={<ShieldAlert className="w-4 h-4" />}
+          title={focusedSighting?.status === 'open' ? 'تم التركيز على البطاقة المطلوبة' : 'لا توجد بطاقة غير محلولة مطابقة الآن'}
+          right={<Button variant="secondary" onClick={clearBadgeFocus}>عرض الطابور كاملاً</Button>}
+        >
+          {focusedSighting?.status === 'open' ? (
+            <>تم تضييق القائمة إلى البطاقة <Code>{badgeFocus.badge}</Code> على الجهاز <Code>{badgeFocus.device}</Code> — الصف المظلل هو المطابق.</>
+          ) : focusedSighting ? (
+            <>البطاقة <Code>{badgeFocus.badge}</Code> على الجهاز <Code>{badgeFocus.device}</Code> موجودة، لكن حالتها «{SIGHTING_STATUS_LABEL[focusedSighting.status as Exclude<UnresolvedBadgeSighting['status'], 'open'>]}» وليست ضمن البطاقات غير المحلولة.</>
+          ) : (
+            <>لا توجد بطاقة غير محلولة بهذا الرقم على هذا الجهاز.</>
+          )}
         </Callout>
       )}
 
@@ -443,31 +525,34 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         />
       </Card>
 
-      <Card
-        className="shrink-0"
-        title="بطاقات غير محلولة — شوهدت على جهاز ولم تُطابق أي موظف"
-        icon={<ShieldAlert className="w-3.5 h-3.5" />}
-        refId="PRD-INV-8"
-        bodyClass="p-0"
-        footer={
-          <span className="flex items-center justify-between gap-2">
+      <div ref={queueCardRef} tabIndex={-1} className="shrink-0 outline-none" id="e4-unresolved-badges">
+        <Card
+          className="shrink-0"
+          title="بطاقات غير محلولة — شوهدت على جهاز ولم تُطابق أي موظف"
+          icon={<ShieldAlert className="w-3.5 h-3.5" />}
+          refId="PRD-INV-8"
+          bodyClass="p-0"
+          footer={
             <span className="flex items-center justify-between gap-2">
-              <RowCount n={queueTotal} label="بطاقة غير محلولة" />
-              <Pager page={page} limit={limit} totalRowCount={queueTotal} onPage={setPage} />
+              <span className="flex items-center justify-between gap-2">
+                <RowCount n={queueTotal} label="بطاقة غير محلولة" />
+                <Pager page={badgeFocus ? 1 : page} limit={limit} totalRowCount={queueTotal} onPage={setPage} />
+              </span>
+              <span className="text-[10px] text-slate-500">الترتيب من الخادم — الأكثر بصمات أولاً</span>
             </span>
-            <span className="text-[10px] text-slate-500">الترتيب من الخادم — الأكثر بصمات أولاً</span>
-          </span>
-        }
-      >
-        <DataTable
-          cols={queueCols}
-          rows={queueRows}
-          rowKey={(r) => r.id}
-          totals={queue.data?.totals}
-          totalRowCount={queue.data?.total_row_count}
-          empty={queue.isPending ? 'جارٍ التحميل…' : 'لا توجد بطاقات غير محلولة حالياً'}
-        />
-      </Card>
+          }
+        >
+          <DataTable
+            cols={queueCols}
+            rows={queueRows}
+            rowKey={(r) => r.id}
+            rowTone={(r) => badgeFocus && r.raw_badge === badgeFocus.badge && r.device_serial === badgeFocus.device ? 'warn' : undefined}
+            totals={queue.data?.totals}
+            totalRowCount={queueTotal}
+            empty={queue.isPending ? 'جارٍ التحميل…' : 'لا توجد بطاقات غير محلولة حالياً'}
+          />
+        </Card>
+      </div>
 
       {/* ── pre-import mapping: create a resolver-visible identifier ────── */}
       <Modal
@@ -524,6 +609,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     setMappingSuccess({
                       value: body.value,
                       employeeName,
+                      returnTo,
                       scopeLabel:
                         manualKind === 'client_badge'
                           ? `الجهاز ${manualDeviceSerial}`
@@ -723,7 +809,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 if (!mapDialog || !candidateId || !validFrom) return
                 mapSighting.mutate(
                   { sightingId: mapDialog.sighting.id, person_id: candidateId, valid_from: validFrom },
-                  { onSuccess: (sighting) => { setMappedBadge(sighting.raw_badge); setMapDialog(null) } },
+                  { onSuccess: (sighting) => { setMappedBadge({ value: sighting.raw_badge, returnTo }); setMapDialog(null) } },
                 )
               }}
             >
@@ -950,7 +1036,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <span>{chainOwner.name_ar}</span>
                     <Code className="text-slate-500 font-normal">{chainOwner.master_job_number ?? '—'}</Code>
                   </span>
-                ) : openedPerson.isPending && personId ? 'جارٍ التحميل…' : '—'
+                ) : openedPerson.isFetching && personId ? 'جارٍ التحميل…' : '—'
               }
             />
             <Callout tone="slate" title="المدى فقط — لا النوع ولا القيمة ولا النطاق">

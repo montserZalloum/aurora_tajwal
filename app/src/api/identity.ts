@@ -275,8 +275,13 @@ const KEYS = {
     ['reason-codes', domain ?? 'all', page.page, page.limit] as const,
   mergeCandidates: (status: string | undefined, page: PageParams) =>
     ['merge-candidates', status ?? 'all', page.page, page.limit] as const,
-  unresolvedBadges: (siteId: string | undefined, status: string, page: PageParams) =>
-    ['unresolved-badges', siteId ?? 'all', status, page.page, page.limit] as const,
+  unresolvedBadges: (
+    siteId: string | undefined,
+    status: string,
+    page: PageParams,
+    rawBadge?: string,
+    deviceSerial?: string,
+  ) => ['unresolved-badges', siteId ?? 'all', status, rawBadge ?? 'all', deviceSerial ?? 'all', page.page, page.limit] as const,
 }
 
 // ── reads: the person register (E-1) ────────────────────────────────────────
@@ -542,16 +547,22 @@ export function useReasonCodes(domain?: string): UseQueryResult<ListResponse<Rea
  */
 export function useUnresolvedBadges(
   siteId: string | undefined,
-  status: 'open' | 'mapped' | 'foreign_candidate' | 'dismissed' = 'open',
+  status: 'open' | 'mapped' | 'foreign_candidate' | 'dismissed' | 'all' = 'open',
   page: PageParams = OPTION_PAGE,
+  filters: { rawBadge?: string; deviceSerial?: string } = {},
 ): UseQueryResult<ListResponse<UnresolvedBadgeSighting>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const result = useQuery<ListResponse<UnresolvedBadgeSighting>, ApiError>(
     {
-      queryKey: KEYS.unresolvedBadges(siteId, status, page),
+      queryKey: KEYS.unresolvedBadges(siteId, status, page, filters.rawBadge, filters.deviceSerial),
       queryFn: () =>
         api.get<ListResponse<UnresolvedBadgeSighting>>(
-          `/identity/unresolved-badges${qs({ site_id: siteId, status }, page)}`,
+          `/identity/unresolved-badges${qs({
+            site_id: siteId,
+            status,
+            raw_badge: filters.rawBadge,
+            device_serial: filters.deviceSerial,
+          }, page)}`,
       ),
       enabled: hasProvider,
       placeholderData: keepPreviousData,

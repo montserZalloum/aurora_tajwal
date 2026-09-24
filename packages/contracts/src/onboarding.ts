@@ -705,10 +705,13 @@ export const unresolvedBadgeSightingSchema = z.object({
 })
 export type UnresolvedBadgeSighting = z.infer<typeof unresolvedBadgeSightingSchema>
 
-/** `GET /identity/unresolved-badges?site=&status=`. */
+/** `GET /identity/unresolved-badges?site_id=&status=&raw_badge=&device_serial=`. */
 export const unresolvedBadgeListQuerySchema = z.strictObject({
   site_id: id.optional(),
-  status: z.enum(SIGHTING_STATUSES).optional(),
+  /** `all` is used by E-4's contextual focus to explain a closed sighting. */
+  status: z.enum([...SIGHTING_STATUSES, 'all'] as const).optional(),
+  raw_badge: z.string().min(1).max(64).optional(),
+  device_serial: z.string().min(1).max(64).optional(),
   ...pageQuerySchema.shape,
 })
 export type UnresolvedBadgeListQuery = z.infer<typeof unresolvedBadgeListQuerySchema>

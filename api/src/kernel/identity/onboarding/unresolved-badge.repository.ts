@@ -97,7 +97,15 @@ export async function listSightingRows(
     values.push(query.site_id)
     conditions.push(`ub.site_id = $${values.length}`)
   }
-  if (query.status) {
+  if (query.raw_badge) {
+    values.push(query.raw_badge)
+    conditions.push(`ub.raw_badge = $${values.length}`)
+  }
+  if (query.device_serial) {
+    values.push(query.device_serial)
+    conditions.push(`ub.device_serial = $${values.length}`)
+  }
+  if (query.status && query.status !== 'all') {
     values.push(query.status)
     conditions.push(`ub.status = $${values.length}`)
   }
