@@ -278,6 +278,7 @@ async function queryDailySheetList(ctx: ScopeContext, query: ListDailySheetsQuer
     values.push(value)
     filters.push(sql.replace('$$', `$${values.length}`))
   }
+  if (query.client !== undefined) push('s.client_id = $$', query.client)
   if (query.department !== undefined) push('ds.department_id = $$', query.department)
   if (query.site !== undefined) push('ds.site_id = $$', query.site)
   if (query.date !== undefined) push('ds.sheet_date = $$::date', query.date)

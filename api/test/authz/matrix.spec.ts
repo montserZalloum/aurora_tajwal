@@ -743,6 +743,8 @@ const EXTERNAL_REALM_ROUTES: readonly RouteProbe[] = [
   // /billing/*
   { method: 'GET', path: '/api/billing/lines' },
   { method: 'GET', path: '/api/billing/lines/LINE-1' },
+  { method: 'GET', path: '/api/billing/sheet?contract=CC-1&period=2026-07' },
+  { method: 'GET', path: '/api/billing/sheet/source?contract=CC-1&period=2026-07' },
   { method: 'PUT', path: '/api/billing/lines/LINE-1/billable' },
   { method: 'PUT', path: '/api/billing/lines/LINE-1/title-override' },
   { method: 'POST', path: '/api/billing/runs' },
@@ -765,6 +767,7 @@ const EXTERNAL_REALM_ROUTES: readonly RouteProbe[] = [
   { method: 'POST', path: '/api/invoices/INV-1/credit-notes' },
   // /quotations/*
   { method: 'GET', path: '/api/quotations' },
+  { method: 'GET', path: '/api/quotations/QUO-1' },
   { method: 'POST', path: '/api/quotations' },
   { method: 'POST', path: '/api/quotations/QUO-1/accept/preview' },
   { method: 'POST', path: '/api/quotations/QUO-1/accept' },

@@ -54,6 +54,12 @@ export class QuotationController {
     return notFoundOn404(() => createQuotationService().create(body, quotationWriteContext(req)))
   }
 
+  @RequirePermission('billing.quotation.view')
+  @Get(':id')
+  async get(@Param('id') id: string, @Req() req: HttpRequest): Promise<QuotationResponse> {
+    return createQuotationService().get(requestScope(req), id)
+  }
+
   @RequirePermission('billing.quotation.manage')
   @Put(':id')
   async update(

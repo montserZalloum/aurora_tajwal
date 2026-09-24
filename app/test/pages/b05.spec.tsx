@@ -162,6 +162,29 @@ function serveBase() {
       totals: { by_hour_class: {}, by_cost_department: {}, revenue: '740.6250', unbilled: '0.0000' },
     },
   })
+  // R-40: the grid and its totals come from the server aggregate, never from paging billing lines.
+  serve('GET', /^\/api\/billing\/sheet(\?.*)?$/, {
+    body: {
+      rows: [
+        {
+          person_id: '01PERSON00000000000000B5',
+          person_name_ar: 'موظف كشف تجريبي',
+          cells: [
+            { entry_date: '2026-07-01', hour_class: 'regular', quantity_seconds: 28800, held: false },
+            { entry_date: '2026-07-01', hour_class: 'overtime', quantity_seconds: 7200, held: false },
+            { entry_date: '2026-07-03', hour_class: 'overtime_holiday', quantity_seconds: 36000, held: false },
+          ],
+        },
+      ],
+      total_row_count: 1,
+      totals: {
+        by_hour_class: { regular: 28800, overtime: 7200, overtime_holiday: 36000 },
+        computed_seconds: 72000,
+        signed_seconds: 72000,
+        difference_seconds: 0,
+      },
+    },
+  })
   serve('GET', /^\/api\/daily-sheets(\?.*)?$/, {
     body: { rows: [], total_row_count: 0, totals: {} },
   })
@@ -223,14 +246,14 @@ describe('B-5 carries no client name in code (spec §5 B-5, gate.md:38)', () => 
 })
 
 describe('B-5’s sheet is generic: the classification-source read, three classes per employee (spec §5 B-5)', () => {
-  it('reads the contract’s billing lines and renders the three hour classes in Arabic', async () => {
+  it('reads the contract’s billing sheet aggregate and renders the three hour classes in Arabic', async () => {
     expect(B5.permission, 'B-5 registry permission drifted').toBe('billing.billing_sheet.read')
     serveBase()
     mount()
     await settle()
 
     await waitFor(() => {
-      if (callsTo('GET', /^\/api\/billing\/lines(\?.*)?$/).length === 0) {
+      if (callsTo('GET', /^\/api\/billing\/sheet(\?.*)?$/).length === 0) {
         throw new Error(
           'B-5 never requested a billing read — the page still builds its sheet from ' +
             '`employeesBySite(\'AMCO\')` seed-data; T16 owes the generic wiring',

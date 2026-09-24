@@ -29,6 +29,7 @@ import {
   quotationLineRowSchema,
   quotationRowSchema,
 } from './rows.js'
+import { classificationSourceParameters } from '../rules/templates/classification_source.js'
 
 /**
  * The wire contracts of the billing module (phase-7 spec §4). One schema per route,
@@ -152,6 +153,69 @@ export const billingLinesListResponseSchema = ListResponseSchema(
   billingLinesListTotalsSchema,
 )
 export type BillingLinesListResponse = z.infer<typeof billingLinesListResponseSchema>
+
+/** `GET /billing/sheet/source` — the persisted sources that classified this period (R-40). */
+export const billingSheetSourceQuerySchema = z.strictObject({
+  contract: id,
+  period: periodString,
+})
+export type BillingSheetSourceQuery = z.infer<typeof billingSheetSourceQuerySchema>
+
+export const billingSheetSourceEntrySchema = z.strictObject({
+  kind_source: classificationSourceParameters.shape.source,
+  day_count: count,
+  rule_id: id.nullable(),
+  rule_set_id: id,
+  rule_set_version: int,
+  parameters: classificationSourceParameters.nullable(),
+})
+export type BillingSheetSourceEntry = z.infer<typeof billingSheetSourceEntrySchema>
+
+export const billingSheetSourceResponseSchema = z.strictObject({
+  rows: z.array(billingSheetSourceEntrySchema),
+})
+export type BillingSheetSourceResponse = z.infer<typeof billingSheetSourceResponseSchema>
+
+/** `GET /billing/sheet` — one page of people, with the complete-period totals (R-40). */
+export const billingSheetListQuerySchema = z.strictObject({
+  contract: id,
+  period: periodString,
+  ...pageQuerySchema.shape,
+})
+export type BillingSheetListQuery = z.infer<typeof billingSheetListQuerySchema>
+
+export const billingSheetCellSchema = z.strictObject({
+  entry_date: dateString,
+  hour_class: hourClass,
+  quantity_seconds: int,
+  held: z.boolean(),
+})
+export type BillingSheetCell = z.infer<typeof billingSheetCellSchema>
+
+export const billingSheetPersonSchema = z.strictObject({
+  person_id: id,
+  person_name_ar: z.string().nullable(),
+  cells: z.array(billingSheetCellSchema),
+})
+export type BillingSheetPerson = z.infer<typeof billingSheetPersonSchema>
+
+export const billingSheetTotalsSchema = z.strictObject({
+  by_hour_class: z.strictObject({
+    regular: int,
+    overtime: int,
+    overtime_holiday: int,
+  }),
+  computed_seconds: int,
+  signed_seconds: int,
+  difference_seconds: int,
+})
+export type BillingSheetTotals = z.infer<typeof billingSheetTotalsSchema>
+
+export const billingSheetListResponseSchema = ListResponseSchema(
+  billingSheetPersonSchema,
+  billingSheetTotalsSchema,
+)
+export type BillingSheetListResponse = z.infer<typeof billingSheetListResponseSchema>
 
 /** One step of a line's «Why this number» trace (PRD §4.5). */
 export const billingTraceStepSchema = z.strictObject({
