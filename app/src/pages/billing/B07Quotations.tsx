@@ -17,6 +17,7 @@ import {
   type QuotationRow,
   type QuotationStatus,
 } from '@tajwal/contracts'
+import { useMe } from '../../api/auth'
 import {
   useAcceptQuotation,
   useCreateQuotation,
@@ -33,6 +34,7 @@ import { useJobTitle, useJobTitleGrades, useJobTitles } from '../../api/lookups'
 import { usePersonFiles } from '../../api/identity'
 import type { QuotationAcceptPreviewResponse, QuotationResponse } from '../../api/quotations'
 import { currentPeriod } from '../../lib/business-date'
+import { addDaysIso, dayAfter } from '../../lib/iso-date'
 import { Badge } from '../../ui/Badge'
 import { Callout, Card } from '../../ui/Card'
 import { DataTable } from '../../ui/DataTable'
@@ -108,10 +110,8 @@ function PreviewPriceSubject({ row }: {
   const titleName = titleQuery.data?.name_ar
   const gradeName = gradesQuery.data?.rows.find((grade) => grade.id === row.grade_id)?.name_ar
   const subject = row.person_id
-    ? personName ?? 'بند شخص'
-    : [titleName ?? (row.billing_title_id ? 'مسمى مهني' : ''), gradeName ?? (row.grade_id ? 'درجة' : '')]
-        .filter(Boolean)
-        .join(' · ') || 'سعر عام'
+    ? `الشخص: ${personName ?? 'بند شخص'}`
+    : `المسمى: ${titleName ?? (row.billing_title_id ? 'مسمى مهني' : 'سعر عام')} · الدرجة: ${gradeName ?? (row.grade_id ? 'درجة مرتبطة' : 'بدون درجة')}`
 
   return <>{subject}</>
 }
@@ -119,6 +119,7 @@ function PreviewPriceSubject({ row }: {
 type QuotationEditorProps = {
   quotationId?: string
   clients: ClientRow[]
+  canManage: boolean
   onClose: () => void
   onSaved: () => void
 }
@@ -145,7 +146,7 @@ function QuotationEditor(props: QuotationEditorProps) {
   return <QuotationEditorForm {...props} initial={detailQuery.data} key={props.quotationId} />
 }
 
-function QuotationEditorForm({ quotationId, clients, onClose, onSaved, initial }: QuotationEditorProps & {
+function QuotationEditorForm({ quotationId, clients, canManage, onClose, onSaved, initial }: QuotationEditorProps & {
   initial?: QuotationResponse
 }) {
   const isNew = initial === undefined
@@ -155,7 +156,9 @@ function QuotationEditorForm({ quotationId, clients, onClose, onSaved, initial }
   const [contractId, setContractId] = useState(initialQuotation?.commercial_contract_id ?? '')
   const [title, setTitle] = useState(initialQuotation?.title_ar ?? '')
   const [validFrom, setValidFrom] = useState(initialQuotation?.valid_from ?? `${currentPeriod()}-01`)
-  const [validTo, setValidTo] = useState(initialQuotation?.valid_to ?? '')
+  const [validTo, setValidTo] = useState(
+    initialQuotation?.valid_to ? addDaysIso(initialQuotation.valid_to, -1) : '',
+  )
   const [currency, setCurrency] = useState(initialQuotation?.currency ?? 'JOD')
   const [taxRate, setTaxRate] = useState(initialQuotation?.tax_rate ?? '')
   const [notes, setNotes] = useState(initialQuotation?.notes ?? '')
@@ -192,13 +195,13 @@ function QuotationEditorForm({ quotationId, clients, onClose, onSaved, initial }
     () => new Map(personQueries.flatMap((query) => query.data ? [[query.data.id, query.data] as const] : [])),
     [personQueries],
   )
-  const locked = !isNew && initialQuotation?.status !== 'draft'
+  const locked = !canManage || (!isNew && initialQuotation?.status !== 'draft')
 
   const contractRows = contractQuery.data?.rows ?? []
   const effectiveContractId = contractRows.some((contract) => contract.id === contractId) ? contractId : ''
   const pending = createMutation.isPending || updateMutation.isPending
   const mutationError = createMutation.error ?? updateMutation.error
-  const canSave = !locked && !!selectedClientId && !!title.trim() && !!validFrom && lines.length > 0 &&
+  const canSave = canManage && !locked && !!selectedClientId && !!title.trim() && !!validFrom && lines.length > 0 &&
     !contractQuery.isPending && (!contractId || !!effectiveContractId) &&
     lines.every((line) => !!line.unit_rate.trim() && !!line.uom && (line.mode !== 'person' || !!line.person_id))
 
@@ -218,7 +221,7 @@ function QuotationEditorForm({ quotationId, clients, onClose, onSaved, initial }
       commercial_contract_id: effectiveContractId || null,
       title_ar: title.trim(),
       valid_from: validFrom,
-      valid_to: validTo || null,
+      valid_to: validTo ? dayAfter(validTo) : null,
       ...(currency.trim() ? { currency: currency.trim() } : {}),
       ...(taxRate.trim() ? { tax_rate: taxRate } : {}),
       notes: notes.trim() ? notes : null,
@@ -241,13 +244,18 @@ function QuotationEditorForm({ quotationId, clients, onClose, onSaved, initial }
       footer={(
         <>
           <Button onClick={onClose}>إغلاق</Button>
-          {!locked && <Button variant="primary" disabled={!canSave || pending} onClick={save}>{pending ? 'جارٍ الحفظ…' : 'حفظ المسوّدة'}</Button>}
+          {canManage && !locked && <Button variant="primary" disabled={!canSave || pending} onClick={save}>{pending ? 'جارٍ الحفظ…' : 'حفظ المسوّدة'}</Button>}
         </>
       )}
     >
-      {locked && initial && (
+      {initial && initialQuotation?.status !== 'draft' && (
         <Callout tone="amber" title="العرض مقفل بعد إرساله">
           لا يمكن تعديل هذا العرض بعد إرساله. أنشئ عرضاً جديداً عند الحاجة إلى تغيير البنود.
+        </Callout>
+      )}
+      {contractId && !contractQuery.isPending && !contractRows.some((contract) => contract.id === contractId) && (
+        <Callout tone="amber" title="العقد غير سارٍ في تاريخ بداية العرض">
+          لا يمكن حفظ المسوّدة لأن العقد المرتبط غير ساري في {validFrom || 'تاريخ البداية'}. اختر عقداً سارياً في هذا التاريخ أو أزل الارتباط.
         </Callout>
       )}
       {mutationError && <Callout tone="red" title="تعذّر حفظ العرض">{mutationError.messageAr || mutationError.messageEn}</Callout>}
@@ -270,7 +278,7 @@ function QuotationEditorForm({ quotationId, clients, onClose, onSaved, initial }
         <Field label="صالح من" required>
           <Input type="date" value={validFrom} disabled={locked} onChange={(event) => setValidFrom(event.target.value)} />
         </Field>
-        <Field label="صالح حتى">
+        <Field label="صالح حتى" hint="يشمل هذا اليوم">
           <Input type="date" value={validTo} disabled={locked} onChange={(event) => setValidTo(event.target.value)} />
         </Field>
         <Field label="العملة">
@@ -357,12 +365,17 @@ function QuotationLineEditor({ line, index, titles, person, locked, onChange, on
           </>
         ) : (
           <Field label="الشخص" className="md:col-span-2">
-            <PersonPicker
-              value={line.person_id || null}
-              selected={person ?? (line.person_id ? { id: line.person_id, name_ar: 'الشخص المرتبط بهذا العرض', master_job_number: null } : null)}
-              onChange={(value) => onChange({ person_id: value?.id ?? '' })}
-              className={locked ? 'pointer-events-none opacity-60' : undefined}
-            />
+            {locked ? (
+              <span className="text-xs text-slate-700">
+                {person?.name_ar ?? (line.person_id ? 'الشخص المرتبط بهذا العرض' : 'لم يُحدّد شخص')}
+              </span>
+            ) : (
+              <PersonPicker
+                value={line.person_id || null}
+                selected={person ?? (line.person_id ? { id: line.person_id, name_ar: 'الشخص المرتبط بهذا العرض', master_job_number: null } : null)}
+                onChange={(value) => onChange({ person_id: value?.id ?? '' })}
+              />
+            )}
           </Field>
         )}
         <Field label="فئة الساعات">
@@ -388,6 +401,10 @@ function QuotationLineEditor({ line, index, titles, person, locked, onChange, on
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const meQuery = useMe()
+  const permissions = meQuery.data?.permissions ?? []
+  const canManage = permissions.includes('billing.quotation.manage')
+  const canAccept = permissions.includes('billing.quotation.accept')
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<QuotationStatus | ''>('')
   const [editorId, setEditorId] = useState<string>()
@@ -397,6 +414,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [acceptedContact, setAcceptedContact] = useState('')
   const [supersedeId, setSupersedeId] = useState<string>()
   const [replacementId, setReplacementId] = useState('')
+  const [replacementPage, setReplacementPage] = useState(1)
   const listQuery = useQuotations({ page, limit: LIST_LIMIT, status: status || undefined })
   const clientsQuery = useClients({ page: 1, limit: 500 })
   const rows = listQuery.data?.rows ?? EMPTY_QUOTATIONS
@@ -404,8 +422,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const supersedeTarget = rows.find((row) => row.id === supersedeId)
   const replacementQuery = useQuotations({
     client: supersedeTarget?.client_id,
-    page: 1,
-    limit: 500,
+    page: replacementPage,
+    limit: LIST_LIMIT,
     enabled: supersedeTarget !== undefined,
   })
   const replacementRows = (replacementQuery.data?.rows ?? []).filter((row) =>
@@ -421,7 +439,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const preview = previewMutation.data
   const mutationError = sendMutation.error ?? rejectMutation.error ?? supersedeMutation.error ?? previewMutation.error ?? acceptMutation.error
 
+  function clearActionErrors() {
+    sendMutation.reset()
+    rejectMutation.reset()
+    supersedeMutation.reset()
+    previewMutation.reset()
+    acceptMutation.reset()
+  }
+
+  function closePreview() {
+    setPreviewId(undefined)
+    clearActionErrors()
+  }
+
+  function closeSupersede() {
+    setSupersedeId(undefined)
+    clearActionErrors()
+  }
+
+  function closeEditor() {
+    setEditorOpen(false)
+    clearActionErrors()
+  }
+
   function startNew() {
+    if (!canManage) return
     setEditorId(undefined)
     setEditorOpen(true)
   }
@@ -432,6 +474,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function openPreview(row: QuotationRow) {
+    if (!canAccept || row.status !== 'sent') return
+    acceptMutation.reset()
     previewMutation.reset()
     setEvidenceKey('')
     setAcceptedContact('')
@@ -440,23 +484,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function openSupersede(row: QuotationRow) {
+    if (!canManage) return
+    clearActionErrors()
     setReplacementId('')
+    setReplacementPage(1)
     setSupersedeId(row.id)
   }
 
   function confirmSupersede() {
-    if (!supersedeId || !replacementId) return
+    if (!canManage || !supersedeId || !replacementId) return
     supersedeMutation.mutate(
       { id: supersedeId, body: { replacement_quotation_id: replacementId } },
-      { onSuccess: () => setSupersedeId(undefined) },
+      { onSuccess: closeSupersede },
     )
   }
 
   function confirmAccept() {
-    if (!previewId || !evidenceKey.trim() || !acceptedContact.trim()) return
+    if (!canAccept || !previewId || !evidenceKey.trim() || !acceptedContact.trim()) return
     acceptMutation.mutate(
       { id: previewId, body: { accepted_evidence_key: evidenceKey.trim(), accepted_by_contact: acceptedContact.trim() } },
-      { onSuccess: () => setPreviewId(undefined) },
+      { onSuccess: closePreview },
     )
   }
 
@@ -464,7 +511,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'number', header: 'رقم العرض', render: (row: QuotationRow) => row.number ?? '—' },
     { key: 'title', header: 'عنوان العرض', render: (row: QuotationRow) => <span className="font-semibold">{row.title_ar}</span> },
     { key: 'client', header: 'العميل', render: (row: QuotationRow) => clientNameById.get(row.client_id) ?? '—' },
-    { key: 'valid', header: 'الصلاحية', render: (row: QuotationRow) => <span className="num">{row.valid_from}{row.valid_to ? ` — ${row.valid_to}` : ''}</span> },
+    { key: 'valid', header: 'الصلاحية', render: (row: QuotationRow) => <span className="num">{row.valid_from}{row.valid_to ? ` — ${addDaysIso(row.valid_to, -1)}` : ''}</span> },
     {
       key: 'status',
       header: 'الحالة',
@@ -475,17 +522,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       header: 'الإجراءات',
       render: (row: QuotationRow) => (
         <div className="flex items-center gap-1 flex-wrap">
-          <Button onClick={() => openQuotation(row.id)}>{row.status === 'draft' ? 'تحرير' : 'التفاصيل'}</Button>
-          {row.status === 'draft' && (
-            <Button icon={<Send className="w-3 h-3" />} onClick={() => sendMutation.mutate({ id: row.id, body: {} })}>إرسال</Button>
+          <Button onClick={() => openQuotation(row.id)}>{row.status === 'draft' && canManage ? 'تحرير' : 'التفاصيل'}</Button>
+          {row.status === 'draft' && canManage && (
+            <Button
+              icon={<Send className="w-3 h-3" />}
+              disabled={sendMutation.isPending}
+              onClick={() => { sendMutation.reset(); sendMutation.mutate({ id: row.id, body: {} }) }}
+            >
+              {sendMutation.isPending ? 'جارٍ الإرسال…' : 'إرسال'}
+            </Button>
           )}
           {row.status === 'sent' && (
             <>
-              <Button variant="primary" icon={<BadgeCheck className="w-3 h-3" />} onClick={() => openPreview(row)}>قبول</Button>
-              <Button variant="danger" onClick={() => rejectMutation.mutate({ id: row.id, body: {} })}>رفض</Button>
+              {canAccept && <Button variant="primary" icon={<BadgeCheck className="w-3 h-3" />} onClick={() => openPreview(row)}>قبول</Button>}
+              {canManage && (
+                <Button
+                  variant="danger"
+                  disabled={rejectMutation.isPending}
+                  onClick={() => { rejectMutation.reset(); rejectMutation.mutate({ id: row.id, body: {} }) }}
+                >
+                  {rejectMutation.isPending ? 'جارٍ الرفض…' : 'رفض'}
+                </Button>
+              )}
             </>
           )}
-          {(row.status === 'sent' || row.status === 'accepted') && (
+          {canManage && (row.status === 'sent' || row.status === 'accepted') && (
             <Button onClick={() => openSupersede(row)}>استبدال</Button>
           )}
         </div>
@@ -499,7 +560,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       title="عروض الأسعار"
       subtitle="إعداد المسوّدات وإرسالها ومراجعة القبول قبل تحديث قائمة الأسعار"
       icon={<FileSignature className="w-4 h-4" />}
-      actions={<Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={startNew}>عرض سعر جديد</Button>}
+      actions={canManage && <Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={startNew}>عرض سعر جديد</Button>}
       toolbar={(
         <Field label="الحالة">
           <Select value={status} onChange={(event) => { setStatus(event.target.value as QuotationStatus | ''); setPage(1) }}>
@@ -531,20 +592,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           key={editorId ?? 'new'}
           quotationId={editorId}
           clients={clients}
-          onClose={() => setEditorOpen(false)}
-          onSaved={() => setEditorOpen(false)}
+          canManage={canManage}
+          onClose={closeEditor}
+          onSaved={closeEditor}
         />
       )}
 
       <Modal
-        open={previewId !== undefined}
-        onClose={() => setPreviewId(undefined)}
+        open={previewId !== undefined && canAccept}
+        onClose={closePreview}
         title="معاينة قبول العرض"
         icon={<BadgeCheck className="w-4 h-4" />}
         width="max-w-4xl"
         footer={(
           <>
-            <Button onClick={() => setPreviewId(undefined)}>إغلاق</Button>
+            <Button onClick={closePreview}>إغلاق</Button>
             <Button variant="primary" disabled={!preview || !evidenceKey.trim() || !acceptedContact.trim() || acceptMutation.isPending} onClick={confirmAccept}>
               {acceptMutation.isPending ? 'جارٍ تأكيد القبول…' : 'تأكيد القبول'}
             </Button>
@@ -583,13 +645,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
-        open={supersedeId !== undefined}
-        onClose={() => setSupersedeId(undefined)}
+        open={supersedeId !== undefined && canManage}
+        onClose={closeSupersede}
         title="استبدال العرض"
         icon={<ShieldAlert className="w-4 h-4" />}
         footer={(
           <>
-            <Button onClick={() => setSupersedeId(undefined)}>إلغاء</Button>
+            <Button onClick={closeSupersede}>إلغاء</Button>
             <Button variant="primary" disabled={!replacementId || supersedeMutation.isPending} onClick={confirmSupersede}>
               {supersedeMutation.isPending ? 'جارٍ الاستبدال…' : 'تأكيد الاستبدال'}
             </Button>
@@ -605,6 +667,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {replacementQuery.isError && <Callout tone="red" title="تعذّر تحميل العروض البديلة">{replacementQuery.error.messageAr || 'أعد المحاولة.'}</Callout>}
         {replacementQuery.isPending && <p className="text-[10px] text-slate-500">جارٍ تحميل عروض العميل…</p>}
         {!replacementQuery.isPending && replacementRows.length === 0 && <p className="text-[10px] text-amber-800">لا يوجد عرض بديل صالح لهذا العميل.</p>}
+        {replacementQuery.data && (
+          <div className="flex items-center justify-between gap-3 mt-2">
+            <span className="text-[10px] text-slate-500">الإجمالي عن <Num value={replacementQuery.data.total_row_count} kind="int" /> عرض</span>
+            <Pager
+              page={replacementPage}
+              limit={LIST_LIMIT}
+              totalRowCount={replacementQuery.data.total_row_count}
+              onPage={setReplacementPage}
+            />
+          </div>
+        )}
         {supersedeMutation.error && <Callout tone="red" title="تعذّر استبدال العرض">{supersedeMutation.error.messageAr || supersedeMutation.error.messageEn}</Callout>}
       </Modal>
     </Page>

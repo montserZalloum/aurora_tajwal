@@ -426,8 +426,9 @@ async function loadScopedQuotation(
 ): Promise<QuotationResponse> {
   const quoteQuery = scoped(
     {
-      text: `SELECT ${quotationColumns('q')} FROM quotation q WHERE q.id = $1`,
-      values: [quotationId],
+      text: `SELECT ${quotationColumns('q')} FROM quotation q
+              WHERE q.id = $1 AND q.legal_entity_id = $2`,
+      values: [quotationId, ctx.principal.legalEntityId],
     },
     ctx,
     { legal_entity: 'q.legal_entity_id' },

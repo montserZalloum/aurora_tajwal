@@ -743,6 +743,7 @@ const EXTERNAL_REALM_ROUTES: readonly RouteProbe[] = [
   // /billing/*
   { method: 'GET', path: '/api/billing/lines' },
   { method: 'GET', path: '/api/billing/lines/LINE-1' },
+  { method: 'GET', path: '/api/billing/sheet?contract=CC-1&period=2026-07' },
   { method: 'GET', path: '/api/billing/sheet/source?contract=CC-1&period=2026-07' },
   { method: 'PUT', path: '/api/billing/lines/LINE-1/billable' },
   { method: 'PUT', path: '/api/billing/lines/LINE-1/title-override' },

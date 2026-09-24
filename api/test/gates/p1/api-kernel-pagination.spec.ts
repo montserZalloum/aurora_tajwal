@@ -370,5 +370,16 @@ describe('lane 2 · API kernel paged lists', () => {
       orderKey: 'id',
       totalsKeys: [],
     })
+    await expectPagedList(agent, '/api/billing/sheet', {
+      query: { contract: org.commercialContractId, period: '2026-05' },
+      orderKey: 'person_id',
+      totalsKeys: ['by_hour_class', 'computed_seconds', 'signed_seconds', 'difference_seconds'],
+      totalsValues: {
+        by_hour_class: { regular: 0, overtime: 0, overtime_holiday: 0 },
+        computed_seconds: 0,
+        signed_seconds: 0,
+        difference_seconds: 0,
+      },
+    })
   })
 })
