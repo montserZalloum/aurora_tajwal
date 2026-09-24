@@ -16,6 +16,7 @@ import type {
   MergePreviewInput,
   MergePreviewResult,
   PersonIdentifierRow,
+  CreatedIdentifierRow,
   PersonListRow,
   PersonRow,
   PersonStatus,
@@ -196,7 +197,8 @@ export interface IdentifierService {
     personId: string,
     input: CreateIdentifierInput,
     ctx: ScopeContext,
-  ): Promise<PersonIdentifierRow>
+    requestId?: string,
+  ): Promise<CreatedIdentifierRow>
   /**
    * VALIDITY ONLY. A badge's kind, value or scope are never edited: changing them in place
    * would rewrite history for every punch already resolved through this row. Reassigning a
@@ -571,4 +573,6 @@ export { createMergeService, moverRegistry } from './merge.factories.js'
 // this one import — the same public surface `deviceAlertHooks` has on
 // `operations/attendance/index.ts` (workflow → identity, CONVENTIONS §1).
 export { onboardingSubmittedHooks } from './onboarding/onboarding-hooks.js'
+export { badgeMappedHooks } from './onboarding/badge-mapped-hooks.js'
+export type { BadgeMappedEvent } from './onboarding/badge-mapped-hooks.js'
 export type { OnboardingSubmittedEvent } from './onboarding/onboarding-hooks.js'

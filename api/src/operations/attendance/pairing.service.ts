@@ -17,7 +17,7 @@ import {
   type RosterWindowLookup,
 } from './cleaning/state-machine.js'
 import { loadBatchStreams, type StreamPunch } from './cleaning/streams.js'
-import type { PairingRule, PairingService, PairingSummary } from './index.js'
+import type { BatchStreamScope, PairingRule, PairingService, PairingSummary } from './index.js'
 
 type Queryable = Pick<pg.Pool, 'query'>
 
@@ -111,7 +111,7 @@ function outDateOf(shift: FormedShift): string {
  * never leave money-bearing pairs committed with no row explaining the residue beside them.
  */
 export class PgPairingService implements PairingService {
-  async pair(batchId: string, rule: PairingRule): Promise<PairingSummary> {
+  async pair(batchId: string, rule: PairingRule, scope?: BatchStreamScope): Promise<PairingSummary> {
     return inTransaction(async () => {
       const [identity, params, alreadyPaired] = await Promise.all([
         batchIdentity(batchId),
@@ -124,6 +124,9 @@ export class PgPairingService implements PairingService {
       // §2.6's roster disambiguation reads. On an uncleaned batch this filter is a no-op.
       const candidatesByStream = new Map<string, StreamPunch[]>()
       for (const [badge, stream] of streams) {
+        // A scoped pass (`BatchStreamScope`) re-pairs only the named badges' streams; every
+        // other stream's pairs, items and actions are left exactly as they are.
+        if (scope && !scope.rawBadges.has(badge)) continue
         candidatesByStream.set(
           badge,
           stream.filter(
@@ -413,7 +416,20 @@ export class PgPairingService implements PairingService {
       // `clean()` (if it ran first) persisted `pairs_created: 0` because it never writes a
       // `punch_pair`; merge this run's real counts on top rather than leave the operator
       // reading `GET /imports/{id}/cleaning-report` a report that says 0 pairs forever on a
-      // batch that has hundreds.
+      // batch that has hundreds. A SCOPED pass saw only some streams, so its counts are not
+      // the batch's and are never merged: re-resolving a badge changes a pair's person, not
+      // the number of pairs, except where a roster-assisted rescue newly forms one (PD-172),
+      // which the next whole-batch pass reports.
+      if (scope) {
+        return {
+          rule,
+          pairs_created: pairsCreated,
+          crosses_midnight: crossesMidnight,
+          unpaired_punches_queued: allUnpaired.length,
+          orphan_outs_queued: allOrphanOut.length,
+          over_20h_spans_flagged: over20hFlagged,
+        }
+      }
       await queryable().query('UPDATE import_batch SET cleaning_report = cleaning_report || $2::jsonb WHERE id = $1', [
         batchId,
         JSON.stringify({

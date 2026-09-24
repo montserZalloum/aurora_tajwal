@@ -9,6 +9,7 @@ import {
   type CreateIdentifierInput,
   type CreatePersonInput,
   type PersonIdentifierRow,
+  type CreatedIdentifierRow,
   type PersonListRow,
   type PersonRow,
   type PersonStatus,
@@ -184,15 +185,16 @@ export class PersonController {
     }
   }
 
-  /** 409 on a live duplicate within the same `(kind, value, scope, period)` (A1). */
+  /** 409 on a live duplicate within the same `(kind, value, scope, period)` (A1). A resolver
+   *  kind re-resolves the quarantined punches it covers once it commits (`reprocess`). */
   @RequirePermission('identity.identifier.create')
   @Post(':id/identifiers')
   async createIdentifier(
     @Param('id') personId: string,
     @Body(zodBody(createIdentifierSchema)) body: CreateIdentifierInput,
     @Req() request: HttpRequest,
-  ): Promise<PersonIdentifierRow> {
-    return createIdentifierService().create(personId, body, requestScope(request))
+  ): Promise<CreatedIdentifierRow> {
+    return createIdentifierService().create(personId, body, requestScope(request), request.requestId)
   }
 
   /** One row per chain per PERIOD — never one per person (A1, E-4). */

@@ -1,4 +1,4 @@
-import type { ImportRerunResult, UnresolvedBadgeSighting } from '@tajwal/contracts'
+import type { ImportRerunResult, MapBadgeSightingResult, UnresolvedBadgeSighting } from '@tajwal/contracts'
 import type { Agent } from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -16,8 +16,9 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *
  *   upload (T-5) → punches quarantined `unknown_badge` + ONE open T-7 ticket + ONE open
  *   `unresolved_badge_sighting` (E-4's queue) → E-4 «ربط» → a `client_badge` identifier scoped
- *   to the sighting's device from the chosen date → rerun (T-5) → the punches resolve to the
- *   man and the ticket closes as `mapped_identifier`, naming that identifier, audited.
+ *   to the sighting's device from the chosen date → the punches resolve to the man at once
+ *   (`reprocessBadge`) and the ticket closes as `mapped_identifier`, naming that identifier,
+ *   audited; a later T-5 rerun agrees.
  *
  * Before PD-504 nothing at runtime wrote a sighting (only the seed did), so E-4 never listed
  * a badge an import had quarantined, and a rerun left the ticket open over resolved punches.
@@ -174,7 +175,7 @@ describe('unknown badge → E-4 sighting → map → rerun → ticket closed (PD
     expect((await tickets()).map((t) => t.status), 'one ticket per (badge, device, period)').toEqual(['open'])
   })
 
-  it('E-4 maps the sighting to a client_badge from the chosen date; the rerun resolves the punches and closes the ticket as mapped_identifier, audited', async () => {
+  it('E-4 maps the sighting to a client_badge from the chosen date; the mapping resolves the punches and closes the ticket as mapped_identifier, audited', async () => {
     const world = await seedWorld()
     const { agent, userAccountId } = await app.asStaff()
     const batchId = await upload(agent, world.device.id, DAY_1)
@@ -208,8 +209,16 @@ describe('unknown badge → E-4 sighting → map → rerun → ticket closed (PD
     )
     expect(Number(sightingAudits[0]?.n), 'the map action audits its own sighting exactly once').toBe(1)
 
-    // The mapping alone moves no punch, so the ticket (a month-close blocker) stays open.
-    expect((await tickets()).map((t) => t.status), 'punches still quarantined until the rerun').toEqual(['open'])
+    // The mapping itself re-resolves the badge's quarantined punches (`reprocessBadge`) — no
+    // T-5 re-run is needed, and a later one changes nothing.
+    expect((mapped.body as MapBadgeSightingResult).reprocess).toEqual({
+      punches_resolved: 2,
+      batches_reprocessed: [batchId],
+      batches_pending: [],
+    })
+    for (const punch of await keptPunches(batchId)) {
+      expect(punch).toEqual({ person_id: world.worker.id, resolution_status: 'resolved', resolution_reason: 'matched_identifier' })
+    }
 
     const result = await rerun(agent, batchId)
     expect(result.batch.quarantined_count).toBe(0)

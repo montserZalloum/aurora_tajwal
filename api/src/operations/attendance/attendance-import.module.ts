@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common'
+import { badgeMappedHooks } from '../../kernel/identity/index.js'
+import { reprocessBadge } from './ingestion/import.service.js'
 import { ImportsController } from './ingestion/imports.controller.js'
 import { ImportPreviewsController } from './ingestion/import-previews.controller.js'
 import { ImportTemplatesController } from './ingestion/import-templates.controller.js'
@@ -27,5 +29,15 @@ import { PunchesController } from './ingestion/punches.controller.js'
  * `GET /imports/{id}`, `POST /imports/{id}/rerun` and `GET /punches` — all six routes this
  * lane's two controllers were always meant to carry now register together.
  */
+/**
+ * The one consumer of `kernel/identity`'s `badgeMappedHooks`: a new badge identifier
+ * re-resolves the quarantined punches it covers (`reprocessBadge`). Registered here because
+ * the arrow is operations → kernel (CONVENTIONS §1), keyed by consumer name so the second
+ * `AppModule` construction a spec file performs replaces it rather than doubling it.
+ */
 @Module({ controllers: [ImportsController, ImportTemplatesController, ImportPreviewsController, PunchesController] })
-export class AttendanceImportModule {}
+export class AttendanceImportModule {
+  constructor() {
+    badgeMappedHooks.register('attendance_badge_reprocess', (event) => reprocessBadge(event.identifier, event.actor))
+  }
+}

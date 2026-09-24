@@ -57,6 +57,7 @@ import {
   validitySchema,
 } from './common.js'
 import type { FieldError } from './errors.js'
+import type { BadgeReprocessOutcome } from './onboarding.js'
 import { pageQuerySchema } from './pagination.js'
 
 // ------------------------------------------------------------------ closed sets
@@ -715,6 +716,14 @@ export type PersonIdentifierRow = {
   source: string | null
   created_at: string
 }
+
+/**
+ * `POST /persons/{id}/identifiers`'s answer. A resolver kind (`client_badge`/`biotime_id`)
+ * re-resolves the quarantined punches it now covers at once, and `reprocess` says what that
+ * did (`BadgeReprocessOutcome`); every other kind, and a resolver kind that covers nothing,
+ * answers an outcome with nothing in it. `null` when the pass never ran.
+ */
+export type CreatedIdentifierRow = PersonIdentifierRow & { reprocess: BadgeReprocessOutcome | null }
 
 /**
  * The two overlaps that are LEGAL and therefore REPORTED rather than refused, and the

@@ -30,6 +30,9 @@ import type {
   SiteRow,
   UnresolvedBadgeSighting,
   UpsertDisbursementProfileInput,
+  BadgeReprocessOutcome,
+  CreatedIdentifierRow,
+  MapBadgeSightingResult,
 } from '@tajwal/contracts'
 import { PAY_RATE_KIND_LABEL_AR } from '@tajwal/contracts'
 import { api, ApiError, type DownloadedFile } from './client'
@@ -77,6 +80,9 @@ export type {
   PersonStatus,
   SiteRow,
   UnresolvedBadgeSighting,
+  BadgeReprocessOutcome,
+  CreatedIdentifierRow,
+  MapBadgeSightingResult,
 }
 
 /** PD-26's sentinel. A masked value IS this string; it is never re-encoded. */
@@ -814,16 +820,17 @@ export function useDocumentDownload(): UseMutationResult<DownloadedFile, ApiErro
 
 // ── mutations: identifiers and the badge queue (E-4) ────────────────────────
 
-/** `POST /persons/{id}/identifiers` — the pre-import mapping action on E-4. */
+/** `POST /persons/{id}/identifiers` — the pre-import mapping action on E-4. A badge kind
+ *  re-resolves the quarantined punches it covers once saved; `reprocess` says what it did. */
 export function useCreateIdentifier(
   personId: string | undefined,
-): UseMutationResult<PersonIdentifierRow, ApiError, CreateIdentifierInput> {
+): UseMutationResult<CreatedIdentifierRow, ApiError, CreateIdentifierInput> {
   const { client } = useAmbientClient()
   return useMutation(
     {
       mutationFn: (body: CreateIdentifierInput) => {
         if (!personId) return Promise.reject(new Error('a person is required to create an identifier'))
-        return api.post<PersonIdentifierRow>(`/persons/${personId}/identifiers`, body)
+        return api.post<CreatedIdentifierRow>(`/persons/${personId}/identifiers`, body)
       },
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.identifiers(personId) })
@@ -875,12 +882,13 @@ function invalidateBadgeQueues(client: QueryClient, personId: string | undefined
  * `POST /identity/unresolved-badges/{id}/map {person_id, valid_from}` — the badge is
  * identified by the SIGHTING and never by its digits, and `valid_from` is the HUMAN's
  * choice and not `first_seen_at`: back-dating a reassigned card to its first sighting
- * is a one-line convenience that pays 41 punches to the wrong man.
+ * is a one-line convenience that pays 41 punches to the wrong man. The answer carries what
+ * the server's reprocess of the badge's quarantined punches did (`reprocess`).
  */
 export function useMapBadgeSighting(
   personId: string | undefined,
 ): UseMutationResult<
-  UnresolvedBadgeSighting,
+  MapBadgeSightingResult,
   ApiError,
   { sightingId: string; person_id: string; valid_from: string }
 > {
@@ -892,7 +900,7 @@ export function useMapBadgeSighting(
         person_id,
         valid_from,
       }: { sightingId: string; person_id: string; valid_from: string }) =>
-        api.post<UnresolvedBadgeSighting>(`/identity/unresolved-badges/${sightingId}/map`, {
+        api.post<MapBadgeSightingResult>(`/identity/unresolved-badges/${sightingId}/map`, {
           person_id,
           valid_from,
         }),

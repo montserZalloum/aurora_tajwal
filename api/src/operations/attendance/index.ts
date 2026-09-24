@@ -340,8 +340,16 @@ export type PairingSummary = {
  * `TRANSACTION_JULY.expected`; the database's are asserted through this service; neither is
  * converted into the other.
  */
+/**
+ * Narrows a pipeline pass to some of a batch's per-badge streams (`streams.ts` groups on
+ * `raw_badge` alone, and every §2.5/§2.6 rule runs per stream, so one stream's pass is the
+ * same pass the whole batch would give it). Used when a new badge identifier re-resolves
+ * only the punches it covers (`reprocessBadge`); absent, a pass covers the whole batch.
+ */
+export type BatchStreamScope = { rawBadges: ReadonlySet<string> }
+
 export interface PairingService {
-  pair(batchId: string, rule: PairingRule): Promise<PairingSummary>
+  pair(batchId: string, rule: PairingRule, scope?: BatchStreamScope): Promise<PairingSummary>
 }
 
 /* ─────────────────────────────────────── T08 · attribution, payable, alerts */

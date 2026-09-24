@@ -5,6 +5,7 @@ import type {
   DisbursementProfile,
   DismissBadgeSightingInput,
   MapBadgeSightingInput,
+  MapBadgeSightingResult,
   MarkForeignBadgeSightingInput,
   MobilizationCommitResult,
   MobilizationPreview,
@@ -20,6 +21,7 @@ import type {
   UpsertDisbursementProfileInput,
 } from '@tajwal/contracts'
 import type { BusinessDate } from '../../../platform/time.js'
+import type { WriteContext } from '../../../platform/db/repository.js'
 import { DOMAIN_ERROR_CODES } from '@tajwal/contracts'
 
 /**
@@ -434,8 +436,12 @@ export interface UnresolvedBadgeService {
    * choice and not `first_seen_at`: a badge handed over last Tuesday must not silently
    * claim the punches of the man who carried it before
    * (`gates/p1/identity-resolution.spec.ts`).
+   *
+   * After the mapping COMMITS, the quarantined punches the new identifier covers are
+   * re-resolved — that badge's stream only, in every batch holding one — and `reprocess`
+   * says what that did (`badge-mapped-hooks.ts`).
    */
-  map(id: string, input: MapBadgeSightingInput, by: string): Promise<UnresolvedBadgeSighting>
+  map(id: string, input: MapBadgeSightingInput, actor: WriteContext): Promise<MapBadgeSightingResult>
 
   /**
    * `POST …/{id}/mark-foreign` — another company's badge, seen on our device. The row
@@ -504,4 +510,6 @@ export { createMobilizationService } from './mobilization.factories.js'
 // registers the notification consumer at boot (workflow → identity, CONVENTIONS §1).
 
 export { onboardingSubmittedHooks } from './onboarding-hooks.js'
+export { badgeMappedHooks } from './badge-mapped-hooks.js'
+export type { BadgeMappedEvent } from './badge-mapped-hooks.js'
 export type { OnboardingSubmittedEvent } from './onboarding-hooks.js'
