@@ -29,6 +29,7 @@ import {
   useStartBillingRun,
 } from '../../api/billing-lines'
 import { useAllCommercialContracts } from '../../api/org'
+import { usePage } from '../../api/query-plumbing'
 import { businessToday, currentPeriod } from '../../lib/business-date'
 import { Badge } from '../../ui/Badge'
 import { Callout, Card, KpiCard } from '../../ui/Card'
@@ -39,6 +40,7 @@ import { Num } from '../../ui/Num'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { WhyThisNumber, type TraceDisplayStep } from '../../ui/Trace'
 import { Button } from '../../ui/Button'
+import { Pager } from '../../ui/Pager'
 import type { ScreenDef } from '../../nav/screens'
 
 function billingTraceSteps(line: BillingLineRow, trace: BillingTraceStep[]): TraceDisplayStep[] {
@@ -99,6 +101,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [reasonCodeId, setReasonCodeId] = useState('')
   const [note, setNote] = useState('')
   const [runId, setRunId] = useState<string | null>(null)
+  const { page, limit, setPage, resetPage } = usePage('billing-lines')
 
   const asOf = period ? `${period}-01` : businessToday()
   const contractsQuery = useAllCommercialContracts({ as_of: asOf, page: 1, limit: 50 })
@@ -108,6 +111,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // R-31: an unfiltered line read starts before the optional contract picker resolves.
   const linesQuery = useBillingLines({
+    page,
+    limit,
     contract: selectedContractId || undefined,
     period: period || undefined,
     hour_class: hourClass || undefined,
@@ -257,7 +262,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={(
         <>
           <Control label="العقد">
-            <ControlSelect value={controlContractId} onChange={(event) => setContractChoice(event.target.value)}>
+            <ControlSelect value={controlContractId} onChange={(event) => { setContractChoice(event.target.value); resetPage() }}>
               <option value="">كل العقود</option>
               {contracts.map((contract) => <option key={contract.id} value={contract.id}>{contract.code}</option>)}
             </ControlSelect>
@@ -268,23 +273,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0"
               type="month"
               value={period}
-              onChange={(event) => setPeriod(event.target.value)}
+              onChange={(event) => { setPeriod(event.target.value); resetPage() }}
             />
           </Control>
           <Control label="صنف الساعات">
-            <ControlSelect value={hourClass} onChange={(event) => setHourClass(event.target.value as HourClass | '')}>
+            <ControlSelect value={hourClass} onChange={(event) => { setHourClass(event.target.value as HourClass | ''); resetPage() }}>
               <option value="">كل الأصناف</option>
               {HOUR_CLASSES.map((value) => <option key={value} value={value}>{HOUR_CLASS_LABEL_AR[value]}</option>)}
             </ControlSelect>
           </Control>
           <Control label="الحالة">
-            <ControlSelect value={status} onChange={(event) => setStatus(event.target.value as BillingLineStatus | '')}>
+            <ControlSelect value={status} onChange={(event) => { setStatus(event.target.value as BillingLineStatus | ''); resetPage() }}>
               <option value="">كل الحالات</option>
               {BILLING_LINE_STATUSES.map((value) => <option key={value} value={value}>{BILLING_LINE_STATUS_LABEL_AR[value]}</option>)}
             </ControlSelect>
           </Control>
           <Control label="قابل للفوترة">
-            <ControlSelect value={billable} onChange={(event) => setBillable(event.target.value as 'all' | 'true' | 'false')}>
+            <ControlSelect value={billable} onChange={(event) => { setBillable(event.target.value as 'all' | 'true' | 'false'); resetPage() }}>
               <option value="all">الكل</option>
               <option value="true">نعم</option>
               <option value="false">لا</option>
@@ -314,7 +319,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {totals && <KpiCard label="غير مفوترة" value={<Num value={totals.unbilled} kind="money" />} tone="amber" />}
       </div>
 
-      <Card title="سطور الفوترة" icon={<ListOrdered className="w-3.5 h-3.5" />} refId="FR-BIL-1" dense className="flex-1 min-h-0">
+      <Card
+        title="سطور الفوترة"
+        icon={<ListOrdered className="w-3.5 h-3.5" />}
+        refId="FR-BIL-1"
+        dense
+        className="flex-1 min-h-0"
+        footer={
+          (linesQuery.data?.total_row_count ?? 0) > limit ? (
+            <Pager
+              page={page}
+              limit={limit}
+              totalRowCount={linesQuery.data?.total_row_count ?? 0}
+              onPage={setPage}
+            />
+          ) : undefined
+        }
+      >
         <DataTable
           cols={lineColumns}
           rows={rows}

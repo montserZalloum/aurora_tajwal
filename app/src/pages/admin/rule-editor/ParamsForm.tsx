@@ -73,8 +73,8 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                     fieldPath as any,
                     registerRulesFor(columnName, column, (itemSchema.required ?? []).includes(columnName)),
                   )
-                  const rawValue = row[columnName]
-                  const cellValue = rawValue === null || rawValue === undefined ? '' : String(rawValue)
+                  const cellSource = row[columnName]
+                  const cellValue = cellSource === null || cellSource === undefined ? '' : String(cellSource)
                   const enumOptions = column.enum?.map((value) => ({
                     value,
                     label: HOUR_CLASS_LABEL_AR[value as keyof typeof HOUR_CLASS_LABEL_AR],
@@ -86,7 +86,7 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                       {kind === 'boolean' ? (
                         <Checkbox
                           aria-label={cellLabel}
-                          checked={rawValue === true}
+                          checked={cellSource === true}
                           disabled={disabled}
                           {...registration}
                           onChange={(event) => updateRow(rowIndex, columnName, event.target.checked)}

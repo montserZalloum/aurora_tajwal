@@ -234,7 +234,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       header: 'حزمة العمل',
       render: (usage) => {
         const workPackage = packageById.get(usage.work_package_id)
-        return workPackage ? <span>{workPackage.code} · {workPackage.name_ar}</span> : '—'
+        return workPackage ? <span>{workPackage.name}</span> : '—'
       },
     },
     { key: 'used_on', header: 'تاريخ الاستخدام', render: (usage) => usage.used_on },
@@ -411,7 +411,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               <option value="">اختر حزمة عمل</option>
               {(workPackagesQuery.data?.rows ?? []).map((workPackage) => (
-                <option key={workPackage.id} value={workPackage.id}>{workPackage.code} · {workPackage.name_ar}</option>
+                <option key={workPackage.id} value={workPackage.id}>{workPackage.name}</option>
               ))}
             </Select>
           </Field>

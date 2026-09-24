@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQueries, useQuery, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
 import type {
   CoverageReadQuery,
   CoverageReadResponse,
@@ -64,7 +64,7 @@ export function useProfitability(
     from: query.from,
     to: query.to,
   })
-  return useQuery(
+  return useQuery<ProfitabilityReadResponse, ApiError>(
     {
       queryKey: KEYS.profitability(query),
       queryFn: () => api.get<ProfitabilityReadResponse>(`/profitability?${search.toString()}`),
@@ -85,7 +85,7 @@ export function useCoverageCommitment(
   const rangeTooLarge = periods === null
   const requests = useQueries(
     {
-      queries: (periods ?? []).map((period) => ({
+      queries: (periods ?? []).map((period) => queryOptions<CoverageReadResponse, ApiError>({
         queryKey: KEYS.coverage(contract, period),
         queryFn: () => {
           const search = new URLSearchParams({

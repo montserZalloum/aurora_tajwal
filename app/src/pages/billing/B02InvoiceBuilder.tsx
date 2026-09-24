@@ -314,7 +314,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
           <Field label="حزمة العمل">
             <Select value={workPackageId} onChange={(event) => setWorkPackageId(event.target.value)} disabled={!contractId || packages.isPending}>
               <option value="">كل الحزم</option>
-              {(packages.data?.rows ?? []).map((workPackage) => <option key={workPackage.id} value={workPackage.id}>{workPackage.name_ar}</option>)}
+              {(packages.data?.rows ?? []).map((workPackage) => <option key={workPackage.id} value={workPackage.id}>{workPackage.name}</option>)}
             </Select>
           </Field>
           <Field label="الفترة" required>

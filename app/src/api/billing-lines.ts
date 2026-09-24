@@ -146,7 +146,7 @@ export function useStartBillingRun(): UseMutationResult<
 /** `GET /billing/runs/{id}` polls while queued/running; PD-292 keeps progress off SSE. */
 export function useBillingRun(runId: string | null): UseQueryResult<BillingRunResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = useQuery(
+  const query = useQuery<BillingRunResponse, ApiError>(
     {
       queryKey: [...BILLING_QUERY_ROOT, 'run', runId],
       queryFn: () => api.get<BillingRunResponse>(`/billing/runs/${runId}`),
