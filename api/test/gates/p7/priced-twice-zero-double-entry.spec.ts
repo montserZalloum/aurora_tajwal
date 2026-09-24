@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBillingLineService, createBillingRunService } from '../../../src/money/billing/index.js'
-import { seedDraftRuleSet } from '../../fixtures/p0/index.js'
+import { fixtureId, seedDraftRuleSet } from '../../fixtures/p0/index.js'
 import {
   seedAccountingPeriodFixture,
   seedPayrollRuleLayer,
@@ -41,6 +41,90 @@ const HOUR = 3600
 const PERIOD = '2026-07'
 
 describe('P7 gate · priced twice, zero double entry (gate.md:18)', () => {
+  it('serves the tenant person name on the list, masks it by visibility, and excludes a foreign entity name', async () => {
+    const subject = await seedEngineSubject({ n: 73, nameAr: 'اسم الموظف داخل الجهة' })
+    const rules = await seedDraftRuleSet({})
+    await ownerPool().query(
+      `INSERT INTO price_list_item
+         (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom)
+       VALUES ('PLIT-P7-T13-PERSON', $1, $2, $3, 'regular', 2.5000, 'hour')`,
+      [subject.lookups.priceListId, subject.lookups.billingTitleId, subject.lookups.gradeIds[0]],
+    )
+    const [record] = await seedAttendanceDays({
+      contract: subject.contract,
+      days: [{ date: `${PERIOD}-08`, payableSeconds: 8 * HOUR }],
+    })
+    if (!record) throw new Error('no attendance record seeded for billing-line list')
+    await seedDayClassificationRows([
+      {
+        id: 'DC-P7-T13-PERSON-NAME',
+        attendanceRecordId: record.id,
+        employmentContractId: subject.contract.id,
+        personId: subject.person.id,
+        entryDate: record.entryDate,
+        rosterSeconds: 8 * HOUR,
+        rosterDayKind: 'work',
+        basicSeconds: 8 * HOUR,
+        overtimeSeconds: 0,
+        restDaySeconds: 0,
+        holidaySeconds: 0,
+        authorisedOvertimeSeconds: 0,
+        unauthorisedOvertimeSeconds: 0,
+        classificationSource: 'roster_comparison',
+        ruleSetId: rules.id,
+        ruleSetVersion: 1,
+      },
+    ])
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
+      writeCtx(),
+    )
+
+    const lineService = createBillingLineService()
+    const ctx = writeCtxScope(subject.org.legalEntityId)
+    const query = { contract: subject.org.commercialContractId, period: PERIOD, page: 1, limit: 50 }
+    const visible = await lineService.list(ctx, query)
+    const line = visible.rows.find((row) => row.attendance_record_id === record.id)
+    expect(line?.person_name_ar).toBe('اسم الموظف داخل الجهة')
+    if (!line) throw new Error('billing-line list omitted the generated attendance line')
+
+    const masked = await lineService.list(
+      { ...ctx, fieldVisibility: { billing_line: { person_name_ar: 'masked' } } },
+      query,
+    )
+    expect(masked.rows.find((row) => row.id === line.id)?.person_name_ar).toBe('•••')
+
+    const foreignEntityId = fixtureId('LEP7T13', 1)
+    const foreignPersonId = fixtureId('PRSP7T13', 1)
+    const foreignName = 'اسم شخص من جهة أخرى'
+    let linkedLineId: string | null = null
+    try {
+      await ownerPool().query(
+        `INSERT INTO legal_entity (id, code, name_ar, name_en, is_default)
+         VALUES ($1, 'P7-T13-FOREIGN-PERSON', 'جهة أخرى', 'Other entity', false)`,
+        [foreignEntityId],
+      )
+      await ownerPool().query(
+        `INSERT INTO person (id, legal_entity_id, name_ar, hire_date, status)
+         VALUES ($1, $2, $3, '2026-01-01', 'active')`,
+        [foreignPersonId, foreignEntityId, foreignName],
+      )
+      linkedLineId = line.id
+      await ownerPool().query('UPDATE billing_line SET person_id = $2 WHERE id = $1', [line.id, foreignPersonId])
+
+      const afterForeignPerson = await lineService.list(ctx, query)
+      const returnedLine = afterForeignPerson.rows.find((row) => row.id === line.id)
+      expect(returnedLine?.person_name_ar).toBeNull()
+      expect(JSON.stringify(returnedLine)).not.toContain(foreignName)
+    } finally {
+      if (linkedLineId) {
+        await ownerPool().query('UPDATE billing_line SET person_id = $2 WHERE id = $1', [linkedLineId, subject.person.id])
+      }
+      await ownerPool().query('DELETE FROM person WHERE id = $1', [foreignPersonId])
+      await ownerPool().query('DELETE FROM legal_entity WHERE id = $1', [foreignEntityId])
+    }
+  })
+
   it('billing produces one original line per non-zero class, a re-run adds none, payroll is untouched', async () => {
     // RED HERE: owedBy('BillingRunService', 'P7-T09').
     const runService = createBillingRunService()

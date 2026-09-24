@@ -45,7 +45,7 @@ const ITEM: NonLaborItemRow = {
   commercial_contract_id: CONTRACT_ID,
   code: 'NL-004',
   kind_id: '01LOOKUP0000000000SCAF',
-  description_ar: 'سقالات معدنية — إيجار شهري',
+  description_ar: 'منصات معدنية — إيجار شهري',
   description_en: 'Scaffolding',
   uom: 'يوم',
   unit_rate: '12.5000',
@@ -135,7 +135,8 @@ function serveBase() {
   serve('GET', /^\/api\/non-labor-usage(\?.*)?$/, {
     body: { rows: [USAGE], total_row_count: 1, totals: { total_amount: '175.0000' } },
   })
-  serve('GET', /^\/api\/lookups\/non_labor_kind(\?.*)?$/, {
+  // The A-6 lookup slug is `non-labor-kinds` (packages/contracts/src/lookups.ts:272).
+  serve('GET', /^\/api\/lookups\/non-labor-kinds(\?.*)?$/, {
     body: {
       rows: [
         {
@@ -209,11 +210,14 @@ describe('B-3 reads the contract’s catalog with its lookup kinds (spec §5 B-3
     expect(url.searchParams.get('contract'), 'the catalog read names no contract').toBeTruthy()
     await waitFor(() =>
       expect(document.body.textContent ?? '', 'the item description never renders').toContain(
-        'سقالات معدنية — إيجار شهري',
+        'منصات معدنية — إيجار شهري',
       ),
     )
-    // The A-6 lookup value's Arabic name, not its code.
-    expect(document.body.textContent ?? '', 'the kind lookup label never renders').toContain('سقالات')
+    // The A-6 lookup value's Arabic name, not its code — and not a word the description already carries.
+    await waitFor(() =>
+      expect(document.body.textContent ?? '', 'the kind lookup label never renders').toContain('سقالات'),
+    )
+    expect(document.body.textContent ?? '', 'the kind code leaked to the screen').not.toContain('scaffolding')
   })
 })
 

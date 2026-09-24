@@ -1,152 +1,362 @@
 import { useMemo, useState } from 'react'
-import { ListOrdered, ArrowRightLeft, Layers, Building2 } from 'lucide-react'
+import { ListOrdered, Play } from 'lucide-react'
+import {
+  BILLING_CLASSIFICATION_SOURCE_LABEL_AR,
+  BILLING_LINE_STATUSES,
+  BILLING_LINE_STATUS_LABEL_AR,
+  BILLING_RUN_STATUS_LABEL_AR,
+  HOLD_REASON_LABEL_AR,
+  HOUR_CLASSES,
+  HOUR_CLASS_LABEL_AR,
+  RATE_SOURCE_LABEL_AR,
+  SOURCE_KIND_LABEL_AR,
+  UOM_LABEL_AR,
+} from '@tajwal/contracts'
+import type {
+  BillingLineListRow,
+  BillingLineRow,
+  BillingLineStatus,
+  BillingTraceStep,
+  HourClass,
+} from '@tajwal/contracts'
+import { useMe } from '../../api/auth'
+import {
+  useBillingLine,
+  useBillingLines,
+  useBillingReasonCodes,
+  useBillingRun,
+  useSetBillingLineBillable,
+  useStartBillingRun,
+} from '../../api/billing-lines'
+import { useAllCommercialContracts } from '../../api/org'
+import { businessToday, currentPeriod } from '../../lib/business-date'
+import { Badge } from '../../ui/Badge'
+import { Callout, Card, KpiCard } from '../../ui/Card'
+import { DataTable, type Col } from '../../ui/DataTable'
+import { Field, Select, Textarea } from '../../ui/Field'
+import { Modal } from '../../ui/Modal'
+import { Num } from '../../ui/Num'
 import { Page, Control, ControlSelect } from '../../ui/Page'
-import { Card, KpiCard, Callout } from '../../ui/Card'
-import { DataTable, RowCount, type Col } from '../../ui/DataTable'
-import { Num, Code } from '../../ui/Num'
-import { Badge, RefTag } from '../../ui/Badge'
-import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
-import { BILLING_LINES, type BillingLine, CLIENTS, SITES, HOUR_CLASSES } from '@tajwal/seed-data'
+import { WhyThisNumber, type TraceDisplayStep } from '../../ui/Trace'
+import { Button } from '../../ui/Button'
 import type { ScreenDef } from '../../nav/screens'
 
-const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.name ?? '—'
-const siteName = (id: string) => SITES.find((s) => s.id === id)?.name ?? '—'
-const hourClassTone = (label: string) => HOUR_CLASSES.find((h) => h.label === label)?.tone ?? 'slate'
+function billingTraceSteps(line: BillingLineRow, trace: BillingTraceStep[]): TraceDisplayStep[] {
+  const sourceSteps = trace.filter((step) => step.kind === 'input')
+  const rateSteps = trace.filter((step) => step.kind === 'formula')
+  const steps: TraceDisplayStep[] = []
 
-/** §4.5 / G1 — the same input hours, resolved down two independent price paths. */
-function traceFor(row: BillingLine): TraceStep[] {
-  return [
-    { layer: 'مدخل', label: 'ساعات معتمدة من الدوام المصنَّف', detail: `${row.name} — ${row.jobNo} — ${row.hourClass}`, value: row.hours, unit: 'س' },
-    { layer: 'استهداف', label: 'المسمى الفوتري والدرجة', detail: `${row.billingTitle} — درجة ${row.grade}` },
-    { layer: 'قالب', label: 'المسار الأول — سعر الكلفة (للعامل)', detail: 'من عقد التوظيف الشخصي', value: row.costRate, unit: 'د/س' },
-    { layer: 'قالب', label: 'المسار الثاني — سعر البيع (للعميل)', detail: `من قائمة أسعار ${clientName(row.clientId)}`, value: row.saleRate, unit: 'د/س' },
-    { layer: 'ناتج', label: row.billable ? 'الإيراد المفوتَر للعميل' : 'كلفة فقط — البند غير قابل للفوترة', detail: row.billable ? undefined : `محمَّلة على قسم ${row.costCentre}`, value: row.revenue },
-  ]
-}
-
-type GroupRow = { key: string; label: string; hours: number; cost: number; revenue: number; count: number }
-function groupBy(rows: BillingLine[], keyOf: (r: BillingLine) => string): GroupRow[] {
-  const map = new Map<string, GroupRow>()
-  for (const r of rows) {
-    const key = keyOf(r)
-    const g = map.get(key) ?? { key, label: key, hours: 0, cost: 0, revenue: 0, count: 0 }
-    g.hours += r.hours; g.cost += r.cost; g.revenue += r.revenue; g.count += 1
-    map.set(key, g)
+  if (sourceSteps.length > 0 || trace.length === 0) {
+    steps.push({
+      layer: 'مدخل',
+      label: 'مصدر البند',
+      detail: `${SOURCE_KIND_LABEL_AR[line.source_kind]} · ${BILLING_CLASSIFICATION_SOURCE_LABEL_AR[line.classification_source]}`,
+    })
+    steps.push({
+      layer: 'مدخل',
+      label: 'الصنف والكمية المصنّفة',
+      detail: HOUR_CLASS_LABEL_AR[line.hour_class],
+      value: line.quantity ?? undefined,
+      unit: line.quantity === null ? undefined : UOM_LABEL_AR[line.uom],
+    })
   }
-  return [...map.values()].sort((a, b) => b.revenue - a.revenue)
+
+  if (rateSteps.length > 0 || line.rate_source !== null) {
+    steps.push({
+      layer: 'قالب',
+      label: 'خطوة تحديد السعر',
+      detail: line.rate_source === null ? 'لم يُحدَّد سعر' : RATE_SOURCE_LABEL_AR[line.rate_source],
+      value: line.unit_rate ?? undefined,
+      unit: line.unit_rate === null ? undefined : 'د.أ',
+    })
+  }
+
+  if (line.hold_reason !== null) {
+    steps.push({
+      layer: 'تجاوز',
+      label: 'سبب الاحتجاز',
+      detail: HOLD_REASON_LABEL_AR[line.hold_reason],
+    })
+  }
+
+  steps.push({
+    layer: 'ناتج',
+    label: 'المبلغ',
+    value: line.amount ?? undefined,
+    unit: line.amount === null ? undefined : 'د.أ',
+  })
+  return steps
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [client, setClient] = useState('الكل')
-  const [site, setSite] = useState('الكل')
-  const [hourClass, setHourClass] = useState('الكل')
-  const [billable, setBillable] = useState('الكل')
-  const [selected, setSelected] = useState<string | undefined>()
+  const [period, setPeriod] = useState(currentPeriod())
+  const [contractChoice, setContractChoice] = useState<string | null>(null)
+  const [hourClass, setHourClass] = useState<HourClass | ''>('')
+  const [status, setStatus] = useState<BillingLineStatus | ''>('')
+  const [billable, setBillable] = useState<'all' | 'true' | 'false'>('all')
+  const [traceLineId, setTraceLineId] = useState<string | null>(null)
+  const [billableTarget, setBillableTarget] = useState<BillingLineRow | null>(null)
+  const [reasonCodeId, setReasonCodeId] = useState('')
+  const [note, setNote] = useState('')
+  const [runId, setRunId] = useState<string | null>(null)
 
-  const sitesForClient = client === 'الكل' ? SITES : SITES.filter((s) => s.client === client)
+  const asOf = period ? `${period}-01` : businessToday()
+  const contractsQuery = useAllCommercialContracts({ as_of: asOf, page: 1, limit: 50 })
+  const contracts = contractsQuery.data?.rows ?? []
+  const selectedContractId = contractChoice === null ? contracts[0]?.id ?? '' : contractChoice
+  const controlContractId = contractChoice === null ? contracts[0]?.id ?? '' : contractChoice
 
-  const filtered = useMemo(() => BILLING_LINES.filter((r) =>
-    (client === 'الكل' || r.clientId === client) &&
-    (site === 'الكل' || r.siteId === site) &&
-    (hourClass === 'الكل' || r.hourClass === hourClass) &&
-    (billable === 'الكل' || (billable === 'نعم' ? r.billable : !r.billable)),
-  ), [client, site, hourClass, billable])
+  // R-31: an unfiltered line read starts before the optional contract picker resolves.
+  const linesQuery = useBillingLines({
+    contract: selectedContractId || undefined,
+    period: period || undefined,
+    hour_class: hourClass || undefined,
+    status: status || undefined,
+    billable: billable === 'all' ? undefined : billable === 'true',
+  })
+  const rows = linesQuery.data?.rows ?? []
+  const totals = linesQuery.data?.totals
+  const meQuery = useMe()
+  const permissions = meQuery.data?.permissions ?? []
+  const canSetBillable = permissions.includes('billing.billing_line.set_billable')
+  const canStartRun = permissions.includes('billing.run.start')
 
-  const totals = useMemo(() => filtered.reduce((a, r) => ({
-    cost: a.cost + r.cost, revenue: a.revenue + r.revenue,
-    nonBillableCost: a.nonBillableCost + (r.billable ? 0 : r.cost),
-    nonBillableCount: a.nonBillableCount + (r.billable ? 0 : 1),
-  }), { cost: 0, revenue: 0, nonBillableCost: 0, nonBillableCount: 0 }), [filtered])
-  const margin = totals.revenue - totals.cost
+  const traceQuery = useBillingLine(traceLineId)
+  const setBillableMutation = useSetBillingLineBillable()
+  const startRunMutation = useStartBillingRun()
+  const runQuery = useBillingRun(runId)
+  const reasonCodesQuery = useBillingReasonCodes(Boolean(billableTarget) && canSetBillable)
+  const reasonCodes = reasonCodesQuery.data?.rows ?? []
 
-  const byHourClass = useMemo(() => groupBy(filtered, (r) => r.hourClass), [filtered])
-  const byDept = useMemo(() => groupBy(filtered, (r) => r.costCentre), [filtered])
+  const classTotals = useMemo(
+    () => HOUR_CLASSES.flatMap((value) => {
+      const amount = totals?.by_hour_class[value]
+      return amount === undefined ? [] : [{ value, label: HOUR_CLASS_LABEL_AR[value], amount }]
+    }),
+    [totals],
+  )
 
-  const cols: Col<BillingLine>[] = [
-    { key: 'emp', header: 'الموظف', sticky: true, render: (r) => <div><div className="font-bold text-slate-800">{r.name}</div><Code className="text-[10px] text-slate-400">{r.jobNo} · {siteName(r.siteId)}</Code></div> },
-    { key: 'title', header: 'المسمى الفوتري', render: (r) => r.billingTitle },
-    { key: 'grade', header: 'الدرجة', align: 'center', render: (r) => <Badge tone="slate">{r.grade}</Badge> },
-    { key: 'hc', header: 'صنف الساعة', render: (r) => <Badge tone={hourClassTone(r.hourClass)}>{r.hourClass}</Badge> },
-    { key: 'hours', header: 'الساعات', numeric: true, render: (r) => <Num value={r.hours} kind="hours" />, total: (rows) => <Num value={rows.reduce((s, r) => s + r.hours, 0)} kind="hours" tone="total" /> },
-    { key: 'costRate', header: 'سعر الكلفة', sub: 'د/س', numeric: true, render: (r) => <Num value={r.costRate} kind="money" tone="muted" /> },
-    { key: 'saleRate', header: 'سعر البيع', sub: 'د/س', numeric: true, render: (r) => <Num value={r.saleRate} kind="money" tone="good" /> },
-    { key: 'cost', header: 'الكلفة', numeric: true, render: (r) => <Num value={r.cost} kind="money" />, total: (rows) => <Num value={rows.reduce((s, r) => s + r.cost, 0)} kind="money" tone="total" /> },
-    { key: 'revenue', header: 'الإيراد', numeric: true, render: (r) => <WhyThisNumber value={r.revenue} kind="money" steps={traceFor(r)} />, total: (rows) => <Num value={rows.reduce((s, r) => s + r.revenue, 0)} kind="money" tone="total" /> },
-    { key: 'margin', header: 'الهامش', numeric: true, render: (r) => <Num value={r.revenue - r.cost} kind="money" tone={r.revenue - r.cost < 0 ? 'bad' : 'good'} bold />, total: (rows) => { const m = rows.reduce((s, r) => s + (r.revenue - r.cost), 0); return <Num value={m} kind="money" tone={m < 0 ? 'bad' : 'total'} bold /> } },
-    { key: 'billable', header: 'قابل للفوترة', align: 'center', render: (r) => r.billable ? <Badge tone="emerald" dot>نعم</Badge> : <Badge tone="red" dot>لا — كلفة فقط</Badge> },
-    { key: 'costCentre', header: 'القسم المحمَّل بالكلفة', render: (r) => <span className="text-slate-600">{r.costCentre}</span> },
+  const lineColumns: Col<BillingLineListRow>[] = [
+    {
+      key: 'person',
+      header: 'الموظف',
+      sticky: true,
+      render: (row) => row.person_name_ar ?? '—',
+    },
+    { key: 'day', header: 'اليوم', render: (row) => row.entry_date ?? '—' },
+    {
+      key: 'class',
+      header: 'الصنف',
+      render: (row) => <Badge tone="slate">{HOUR_CLASS_LABEL_AR[row.hour_class]}</Badge>,
+    },
+    {
+      key: 'quantity',
+      header: 'الكمية',
+      numeric: true,
+      render: (row) => row.quantity === null
+        ? '—'
+        : <span><Num value={row.quantity} kind="hours" /> <span className="text-slate-500">{UOM_LABEL_AR[row.uom]}</span></span>,
+    },
+    {
+      key: 'rate',
+      header: 'السعر',
+      numeric: true,
+      render: (row) => row.unit_rate === null ? '—' : <Num value={row.unit_rate} kind="money" />,
+    },
+    {
+      key: 'amount',
+      header: 'المبلغ',
+      numeric: true,
+      render: (row) => {
+        const trace = traceQuery.data?.line.id === row.id ? traceQuery.data.trace : []
+        const steps = traceQuery.isPending && traceLineId === row.id
+          ? [{ layer: 'مدخل' as const, label: 'جارٍ تحميل التفاصيل' }]
+          : billingTraceSteps(row, trace)
+        return (
+          <WhyThisNumber
+            value={row.amount}
+            kind="money"
+            steps={steps}
+            onOpen={() => setTraceLineId(row.id)}
+          />
+        )
+      },
+    },
+    {
+      key: 'status',
+      header: 'الحالة',
+      render: (row) => (
+        <div className="flex flex-col items-start gap-1">
+          <Badge tone={row.status === 'held' ? 'amber' : row.status === 'invoiced' ? 'emerald' : 'slate'}>
+            {BILLING_LINE_STATUS_LABEL_AR[row.status]}
+          </Badge>
+          {row.hold_reason && <Badge tone="red">{HOLD_REASON_LABEL_AR[row.hold_reason]}</Badge>}
+        </div>
+      ),
+    },
+    {
+      key: 'billable',
+      header: 'قابل للفوترة',
+      align: 'center',
+      render: (row) => canSetBillable && row.status === 'draft' ? (
+        <Button variant="ghost" onClick={() => {
+          setBillableTarget(row)
+          setReasonCodeId('')
+          setNote('')
+        }}>
+          {row.billable ? 'نعم' : 'لا'}
+        </Button>
+      ) : <Badge tone={row.billable ? 'emerald' : 'slate'}>{row.billable ? 'نعم' : 'لا'}</Badge>,
+    },
   ]
 
-  const groupCols: Col<GroupRow>[] = [
-    { key: 'label', header: 'الفئة', render: (g) => g.label },
-    { key: 'count', header: 'بنود', numeric: true, align: 'center', render: (g) => <Num value={g.count} kind="int" /> },
-    { key: 'hours', header: 'الساعات', numeric: true, render: (g) => <Num value={g.hours} kind="hours" /> },
-    { key: 'cost', header: 'الكلفة', numeric: true, render: (g) => <Num value={g.cost} kind="money" /> },
-    { key: 'revenue', header: 'الإيراد', numeric: true, render: (g) => <Num value={g.revenue} kind="money" /> },
-    { key: 'margin', header: 'الهامش', numeric: true, render: (g) => <Num value={g.revenue - g.cost} kind="money" tone={g.revenue - g.cost < 0 ? 'bad' : 'good'} bold /> },
-  ]
+  const closeBillableModal = () => {
+    setBillableTarget(null)
+    setReasonCodeId('')
+    setNote('')
+  }
 
+  const submitBillable = () => {
+    if (!billableTarget || !reasonCodeId) return
+    setBillableMutation.mutate(
+      {
+        lineId: billableTarget.id,
+        body: {
+          billable: !billableTarget.billable,
+          reason_code_id: reasonCodeId,
+          note: note.trim() || null,
+        },
+      },
+      { onSuccess: closeBillableModal },
+    )
+  }
+
+  const startRun = () => {
+    if (!selectedContractId || !period) return
+    startRunMutation.mutate(
+      { scope: { commercial_contract_id: selectedContractId }, period },
+      { onSuccess: (result) => setRunId(result.run_id) },
+    )
+  }
+
+  const runStatusLabel = runQuery.data ? BILLING_RUN_STATUS_LABEL_AR[runQuery.data.status] : null
   return (
     <Page
       screen={screen}
       icon={<ListOrdered className="w-4 h-4" />}
-      toolbar={
+      actions={canStartRun ? (
+        <Button
+          variant="primary"
+          icon={<Play className="w-3.5 h-3.5" />}
+          disabled={!selectedContractId || !period || startRunMutation.isPending}
+          onClick={startRun}
+        >
+          {startRunMutation.isPending ? 'جارٍ بدء الفوترة…' : 'تشغيل الفوترة'}
+        </Button>
+      ) : undefined}
+      toolbar={(
         <>
-          <Control label="العميل">
-            <ControlSelect value={client} onChange={(e) => { setClient(e.target.value); setSite('الكل') }}>
-              <option>الكل</option>
-              {CLIENTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <Control label="العقد">
+            <ControlSelect value={controlContractId} onChange={(event) => setContractChoice(event.target.value)}>
+              <option value="">كل العقود</option>
+              {contracts.map((contract) => <option key={contract.id} value={contract.id}>{contract.code}</option>)}
             </ControlSelect>
           </Control>
-          <Control label="الموقع">
-            <ControlSelect value={site} onChange={(e) => setSite(e.target.value)}>
-              <option>الكل</option>
-              {sitesForClient.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          <Control label="الفترة">
+            <input
+              aria-label="الفترة"
+              className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0"
+              type="month"
+              value={period}
+              onChange={(event) => setPeriod(event.target.value)}
+            />
+          </Control>
+          <Control label="صنف الساعات">
+            <ControlSelect value={hourClass} onChange={(event) => setHourClass(event.target.value as HourClass | '')}>
+              <option value="">كل الأصناف</option>
+              {HOUR_CLASSES.map((value) => <option key={value} value={value}>{HOUR_CLASS_LABEL_AR[value]}</option>)}
             </ControlSelect>
           </Control>
-          <Control label="صنف الساعة">
-            <ControlSelect value={hourClass} onChange={(e) => setHourClass(e.target.value)}>
-              <option>الكل</option>
-              {HOUR_CLASSES.map((h) => <option key={h.code} value={h.label}>{h.label}</option>)}
+          <Control label="الحالة">
+            <ControlSelect value={status} onChange={(event) => setStatus(event.target.value as BillingLineStatus | '')}>
+              <option value="">كل الحالات</option>
+              {BILLING_LINE_STATUSES.map((value) => <option key={value} value={value}>{BILLING_LINE_STATUS_LABEL_AR[value]}</option>)}
             </ControlSelect>
           </Control>
           <Control label="قابل للفوترة">
-            <ControlSelect value={billable} onChange={(e) => setBillable(e.target.value)}>
-              <option>الكل</option>
-              <option>نعم</option>
-              <option>لا</option>
+            <ControlSelect value={billable} onChange={(event) => setBillable(event.target.value as 'all' | 'true' | 'false')}>
+              <option value="all">الكل</option>
+              <option value="true">نعم</option>
+              <option value="false">لا</option>
             </ControlSelect>
           </Control>
         </>
-      }
+      )}
     >
-      <Callout className="shrink-0" tone="blue" title="سجل واحد، سعران" icon={<ArrowRightLeft className="w-3.5 h-3.5" />} right={<RefTag>§5.7.1</RefTag>}>
-        نفس ساعات الحضور المصنَّفة تُسعَّر مرتين من نفس السجل، بلا إعادة إدخال: مرة بسعر الكلفة الذي يُدفع للعامل (عمود «سعر الكلفة»)، ومرة بسعر البيع الذي يُفوتَر للعميل (عمود «سعر البيع») — على نفس السطر. البنود غير القابلة للفوترة تبقى ظاهرة بكلفتها فقط، لا تُخفى.
-      </Callout>
+      {runStatusLabel && runQuery.data && (
+        <Callout tone={runQuery.data.status === 'failed' ? 'red' : 'blue'} title={runStatusLabel}>
+          سجلات: <Num value={runQuery.data.counts.records} kind="int" /> · محتجزة: <Num value={runQuery.data.counts.held} kind="int" /> · بلا سعر: <Num value={runQuery.data.counts.no_rate} kind="int" />
+        </Callout>
+      )}
+      {linesQuery.error && <Callout tone="red" title="تعذّر تحميل سطور الفوترة">{linesQuery.error.messageAr || 'حاول تحديث الصفحة.'}</Callout>}
+      {traceLineId && traceQuery.error && <Callout tone="red" title="تعذّر تحميل تفاصيل المبلغ">{traceQuery.error.messageAr || 'حاول فتح التفاصيل مرة أخرى.'}</Callout>}
 
-      <div className="shrink-0 grid grid-cols-4 gap-3">
-        <KpiCard label="إجمالي الكلفة" value={<Num value={totals.cost} kind="money" />} tone="slate" context={<span>سعر العامل — <Num value={filtered.length} kind="int" bold /> بند</span>} />
-        <KpiCard label="إجمالي الإيراد" value={<Num value={totals.revenue} kind="money" />} tone="blue" context={<span>سعر البيع — <RowCount n={filtered.length} label="بند" /></span>} />
-        <KpiCard label="الهامش" value={<Num value={margin} kind="money" tone={margin < 0 ? 'bad' : 'good'} />} tone={margin < 0 ? 'red' : 'emerald'} context={totals.revenue ? <span><Num value={(margin / totals.revenue) * 100} dp={1} tone={margin < 0 ? 'bad' : 'good'} />٪ من الإيراد · <RowCount n={filtered.length} label="بند" /></span> : <RowCount n={filtered.length} label="بند" />} />
-        <KpiCard label="كلفة غير قابلة للفوترة" value={<Num value={totals.nonBillableCost} kind="money" tone="bad" />} tone="red" context={<span>على حساب الشركة — <Num value={totals.nonBillableCount} kind="int" bold /> بند</span>} />
+      <div className="shrink-0 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+        {classTotals.map((entry) => (
+          <KpiCard
+            key={entry.value}
+            label={entry.label}
+            value={<Num value={entry.amount} kind="money" />}
+            tone="blue"
+          />
+        ))}
+        {totals && <KpiCard label="إجمالي الإيراد" value={<Num value={totals.revenue} kind="money" />} tone="emerald" />}
+        {totals && <KpiCard label="غير مفوترة" value={<Num value={totals.unbilled} kind="money" />} tone="amber" />}
       </div>
 
-      <Card className="shrink-0" title="بنود الفوترة" icon={<ListOrdered className="w-3.5 h-3.5" />} refId="FR-BIL-4" dense footer={<RowCount n={filtered.length} label="بند" />}>
+      <Card title="سطور الفوترة" icon={<ListOrdered className="w-3.5 h-3.5" />} refId="FR-BIL-1" dense className="flex-1 min-h-0">
         <DataTable
-          cols={cols} rows={filtered} rowKey={(r) => r.id} footer countLabel="بند"
-          onRowClick={(r) => setSelected(r.id)} selectedKey={selected}
-          rowTone={(r) => (r.billable ? undefined : 'muted')}
+          cols={lineColumns}
+          rows={rows}
+          rowKey={(row) => row.id}
+          footer
+          totalRowCount={linesQuery.data?.total_row_count}
+          countLabel="بند"
         />
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 min-h-0">
-        <Card title="ملخص حسب صنف الساعة" icon={<Layers className="w-3.5 h-3.5" />} dense footer={<RowCount n={byHourClass.length} label="صنف" />}>
-          <DataTable cols={groupCols} rows={byHourClass} rowKey={(g) => g.key} dense />
-        </Card>
-        <Card title="ملخص الكلفة حسب القسم المحمَّل عليها" icon={<Building2 className="w-3.5 h-3.5" />} refId="FR-BIL-4" dense footer={<RowCount n={byDept.length} label="قسم" />}>
-          <DataTable cols={groupCols} rows={byDept} rowKey={(g) => g.key} dense />
-        </Card>
-      </div>
+      {canStartRun && runQuery.error && <Callout tone="red" title="تعذّر متابعة التشغيل">{runQuery.error.messageAr || 'حاول تحديث الصفحة.'}</Callout>}
+
+      <Modal
+        open={billableTarget !== null}
+        onClose={closeBillableModal}
+        title={billableTarget?.billable ? 'إيقاف الفوترة عن السطر' : 'السماح بفوترة السطر'}
+        icon={<ListOrdered className="w-4 h-4" />}
+        refId="FR-BIL-4"
+        footer={(
+          <>
+            <Button onClick={closeBillableModal}>إلغاء</Button>
+            <Button
+              variant="primary"
+              disabled={!reasonCodeId || setBillableMutation.isPending}
+              onClick={submitBillable}
+            >
+              {setBillableMutation.isPending ? 'جارٍ الحفظ…' : 'حفظ'}
+            </Button>
+          </>
+        )}
+      >
+        <Field label="السبب" required error={reasonCodesQuery.error?.messageAr}>
+          <Select value={reasonCodeId} onChange={(event) => setReasonCodeId(event.target.value)} required>
+            <option value="">اختر سبباً</option>
+            {reasonCodes.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar}</option>)}
+          </Select>
+        </Field>
+        <Field label="ملاحظة" hint="اختياري">
+          <Textarea value={note} onChange={(event) => setNote(event.target.value)} />
+        </Field>
+        {setBillableMutation.error && <Callout tone="red">{setBillableMutation.error.messageAr || 'تعذّر حفظ التغيير.'}</Callout>}
+      </Modal>
     </Page>
   )
 }
