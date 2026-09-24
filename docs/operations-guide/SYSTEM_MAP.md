@@ -30,7 +30,7 @@ Everything is **Arabic-first, right-to-left**. Almost every rule (pay model, div
 | Hour classification (no screen of its own; feeds queues and payslip traces) | — | Built |
 | Approval chains, queue SLAs, client portal (daily/monthly), employee portal, notification centre | A-14, A-19, C-1, C-2, S-1, N-1 | Built (phase 6 in progress) |
 | Payroll: cycle dashboard, run, version diff, payslip, leave, advances, settlements, social security, free-date cycle, disbursement, close, settlement assembly, transfers, leave types, end of service | P-1 … P-13, A-7, E-10 | Built |
-| Billing: billing lines, invoice builder, non-labour catalogue, profitability, AMCO sheet, credit notes | B-1 … B-6 | **Not built** (screens listed in the menu may be placeholders) |
+| Billing: billing lines, invoice builder, non-labour catalogue, profitability, AMCO sheet, credit notes | B-1 … B-6 | **Not operational** — since 2026-09-23 the six screens open from the menu but work on built-in sample data (nothing they do is saved); parts of the server (invoices, non-labour items, invoice templates) exist without a screen calling them; the rest is still being built (Q-64). Do not teach or use for real invoicing. |
 | Reporting, audit explorer, opening balances (migration) | RP-1 … RP-4, E-9 | **Not built** |
 
 ## 3. The end-to-end lifecycle
@@ -106,11 +106,19 @@ ATTENDANCE CAPTURE (every day)                    ◄── Phase 4 of this guid
   Department-less contracts (the E-8 crew) cannot be captured anywhere (Q-20).
         │
         ▼
-CLEANING & REVIEW (every day)                      ◄── Phase 5 (next)
-  → review queues (unpaired punches, unknown badges, >16 h days, geographic
-    impossibility, sync conflicts, …) — T-7
-  → adjustments to existing records (reason code, ceilings) — T-8
-  → overtime authorisations — A-17 (unauthorised overtime blocks the close)
+CLEANING & REVIEW (every day, BEFORE signing)      ◄── Phase 5 of this guide
+  → review items — T-7 «إجراءات تحت التحقق» (unknown badges, unpaired punches,
+    >16 h days, geographic impossibility, sync conflicts, unauthorised overtime …):
+    assign / defer / escalate / resolve; a resolution closes the TICKET only —
+    the data change is made on its own screen (Q-62); due time 48 h → رئيس القسم
+  → adjustments to an EXISTING record: T-1/T-2 F2 before signing, T-8 after
+    («تصحيح» / «تقدير (BR-16)» within the 1-hour ceiling / «إصلاح»; reason +
+    note; immediate; re-classifies) — T-8 reaches only آب 2026 (Q-53)
+  → overtime = work-day hours above the roster; uncovered = «إض. غ.مفوَّض» +
+    a blocking item; an authorisation on A-17 (document mandatory, authoriser ≠
+    requester) re-classifies and closes the item — A-17's lists are demo data
+    in this version (Q-54); rest-day / PH work is never overtime (Q-58)
+  A signed day is frozen on T-1/T-2; «طلب استرجاع رسمي» does not exist (Q-55).
         │
         ▼
 APPROVAL (every day, per record)
@@ -134,7 +142,7 @@ PERIOD CLOSE (per department × month)
   propose → approve (a different person) → locked snapshot → reopen only with a reason
         │
         ▼
-BILLING (not built)  →  REPORTING (not built)
+BILLING (demonstration screens only, Q-64)  →  REPORTING (not built)
 ```
 
 ## 4. Dependency rules a new admin must know
@@ -145,24 +153,26 @@ BILLING (not built)  →  REPORTING (not built)
 | Create a work package (A-3, since 2026-09-21) | The client; an optional commercial contract that belongs to that client; a name and a start date; super_admin / project_manager |
 | Create an employment contract for a person | An **approved** person (not a draft — a draft is refused), a job title, and the site (department optional) — chosen by name from searchable pickers («الموقع», «القسم», «المسمى الوظيفي», code shown as a hint; since 2026-09-21); only مدير المشروع and الموارد البشرية may create/amend/close, HR alone sets the primary. Grade / contract type / work package are not fields on the form (Q-17) |
 | Map a fingerprint badge to a person | A registered device on the person's site (A-15), an approved person, and — in the inspected version — a badge that already appears in E-4's unresolved-badge queue (there is no «add badge» form) |
-| Put a person on a roster | A pattern generated for the period (needs shift types and a cycle) and the person's employment contract; the segment's department must equal the contract's *exactly* (empty for empty — E-8 crew contracts take department-less segments; NUR-CLN is refused); the contract's dates are NOT checked (Q-23). The first segment has no screen (Q-29) — R-5 splits and closes existing segments only |
+| Put a person on a roster | A pattern generated for the period (needs shift types and a cycle) and the person's employment contract; the segment's department must equal the contract's *exactly* (empty for empty — E-8 crew contracts take department-less segments; R-5 always sends the contract's department, it has no department field); the contract's dates are NOT checked (Q-23). The first segment is created on R-5 «إسناد جديد» (person → start date → a contract live on that date → a pattern overlapping that month at the contract's site, site-wide or of the contract's department); existing segments are split and closed from their bar (Q-29 resolved 2026-09-23) |
 | Generate a pattern | A cycle whose pieces add up to its length (R-2 authors one piece; the rest is a hand-off, Q-28) and the shift types it names; a rerun with the same inputs changes nothing |
 | Flip a roster | Segments covering the effective date in the scope (otherwise the preview is empty), a pattern for the same site/department/year, an effective date ≥ today, a reason ≥ 3 characters; only super_admin / project_manager confirm (the configured authority); the preview must be the confirmer's own and younger than 30 minutes |
 | Declare a special period | A site (the screen always writes site scope), optionally one pattern, a window that does not overlap another window of the same scope/pattern; ratio > 0 or whole-second hours |
-| See a roster variance | The client's declaration rows for that contract × department × month (loaded by the system team, Q-30) mapped or not, and segments WITH a department |
+| See a roster variance | The client's declaration rows for that contract × department × month (entered on R-9 with «إدخال إعلان العميل» — typed or pasted from Excel — previewed and confirmed) mapped or not, and segments WITH a department |
 | Approve a field registration (E-7) | The draft was «أُرسل للاعتماد»; it waits in HR's «بانتظار الاعتماد» list (since 2026-09-21) and opens in «مراجعة التسجيل» from HR's own session or the notification link; only الموارد البشرية may approve/reject; a rejected draft cannot be resubmitted on screen (Q-52) |
 | Commit a mobilisation sheet (E-8) | A preview whose fingerprint still matches; every row has a national ID or passport, a known job title, a daily wage and a start date not older than 60 days; only الموارد البشرية may commit |
 | Merge two employee records (E-5) | A candidate pair produced by the duplicate scan (same national ID / passport / birth date + phone / badge — never a name alone), a fresh preview, a reason code and a note; HR only; irreversible |
 | See المطلوب (required hours) for a month | An assignment segment inside the contract's dates — it is derived, never entered; R-7 shows only 2026 (Q-36) |
 | Import a punch file (T-5) | A registered device whose serial matches every row (otherwise the whole batch fails); the badge mapped to the person on that device for that day (otherwise the punch is quarantined; after mapping, rerun the batch); مدير النظام / مدير المشروع / مدير الموقع |
 | Get a suggested fill on the daily sheet | A roster segment for that contract covering the day with a WORK day (rest days and public holidays suggest nothing), a contract WITH a department (the sheet is per department), and no record already on that cell |
-| Change the hours of a day that already has a record | An adjustment (reason code, note) by مدير النظام / مدير المشروع / مدير الموقع / رئيس القسم — not مشرف الموقع; after the day is signed, only this way (Phase 5) |
+| Change the hours of a day that already has a record | An adjustment («نوع التعديل», reason code, note) by مدير النظام / مدير المشروع / مدير الموقع / رئيس القسم — not مشرف الموقع: on T-1/T-2 (F2) while the day is unsigned, on T-8 after signing (T-8 reaches only آب 2026, Q-53); a «تقدير (BR-16)» may exceed the DEVICE hours by at most the ceiling (1 h default); cannot create a record («لا سجل لهذا اليوم») and is not refused on a closed month (Q-56) — Phase 5 lesson 04 |
 | Sign a daily sheet (T-2 / T-10) | The sheet for that department × day open (not already signed); the capture permission (مشرف الموقع and above); open review items do NOT block it (Q-49) |
 | Capture offline (T-10) | A reference slice downloaded for the tablet's site on T-11 while online (fresh 7 days); the worker's contract has a department; sending needs «مزامنة الآن» (Q-44) |
 | Submit attendance into approval | An approval chain configured for the department (or its site / client). With no chain the record is **skipped**, not blocked |
 | Have a client representative approve on the portal | An invitation (external user) tied to that client, and a client station in the chain |
 | Compute payroll for a department-month | Classified hours and an open accounting period |
-| Propose closing a month | No open "blocks-close" review-queue item for that department × month |
+| Resolve a review item (T-7) | The item open / deferred / escalated; the queue permission (مدير النظام / مدير المشروع / مدير الموقع / مشرف الموقع / رئيس القسم); the data fixed first on its own screen (T-6, T-1/T-2/T-8, E-4, A-17) — the resolution itself changes nothing else (Q-62); a resolved item cannot be reopened |
+| Authorise overtime (A-17) | A supporting document (PDF/image), a department, dates (one day for «شخص-يوم»), a reason; the signed-in authoriser different from the requester; مدير النظام / مدير المشروع / مدير الموقع / رئيس القسم. In this version the dialog lists demo data only — NUR authorisations go through the system team (Q-54) |
+| Propose closing a month | No open "blocks-close" review-queue item for that department × month — by default the kinds «عمل إضافي غير مفوَّض», «فجوة راحة سالبة», «صافي سالب», «شرائح الضريبة مفقودة», «الروستر يتجاوز اليوم الاسمي» (a site rule may change the list) |
 | Approve closing a month | The period is proposed, a payment-version run exists, and the approver is **not** the proposer |
 
 ## 5. Who does what (roles at a glance)
@@ -171,4 +181,4 @@ Detailed in Phase 1, lesson 3. In short: a **Super Admin** configures everything
 
 ## 6. Where the guide goes next
 
-Recommended training order (dependency order): Orientation & commercial setup (Phase 1, done) → People: employees, contracts, badges (Phase 2, done) → Rosters & required hours (Phase 3, done) → Attendance capture & the daily sheet (Phase 4, done) → Cleaning, review queues, adjustments & overtime authorisation (Phase 5, next) → Approval chains & the client portal (Phase 6) → Payroll cycle (Phase 7) → Month close & reopen (Phase 8) → Shutdown / free-date cycles (Phase 9) → Employee portal, delegations & notifications (Phase 10) → Billing & reporting (when built).
+Recommended training order (dependency order): Orientation & commercial setup (Phase 1, done) → People: employees, contracts, badges (Phase 2, done) → Rosters & required hours (Phase 3, done) → Attendance capture & the daily sheet (Phase 4, done) → Cleaning, review queues, adjustments & overtime authorisation (Phase 5, done) → Approval chains & the client portal (Phase 6, next) → Payroll cycle (Phase 7) → Month close & reopen (Phase 8) → Shutdown / free-date cycles (Phase 9) → Employee portal, delegations & notifications (Phase 10) → Billing & reporting (when built).

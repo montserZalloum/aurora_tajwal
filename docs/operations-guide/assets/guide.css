@@ -163,6 +163,8 @@ footer.site { max-width: 960px; margin: 24px auto 0; padding: 0 16px; font-size:
   h1 { font-size: 1.45rem; }
   ol.steps > li { padding-inline-start: 46px; }
   dl.kv { grid-template-columns: 1fr; }
+  .ui, code { white-space: normal; overflow-wrap: anywhere; }
+  dl.kv dt, dl.kv dd { min-width: 0; }
 }
 @media print {
   header.site, nav.lesson-nav, footer.site { display: none; }
