@@ -354,37 +354,85 @@ function subjectForRule(
   }
 }
 
+// R-42: a correction keeps its original contract id, but policy follows its successor chain.
+// The path guard also keeps a malformed cycle from recursing indefinitely.
+const CONTRACT_LINEAGE_CTE = `WITH RECURSIVE contract_lineage AS (
+  SELECT cc.id, cc.legal_entity_id, cc.client_id, cc.code, cc.valid_from, cc.valid_to,
+         cc.correction_policy, ARRAY[cc.id]::text[] AS lineage_path
+    FROM commercial_contract cc
+   WHERE cc.id = $1 AND cc.legal_entity_id = $2
+  UNION ALL
+  SELECT successor.id, successor.legal_entity_id, successor.client_id, successor.code,
+         successor.valid_from, successor.valid_to, successor.correction_policy,
+         predecessor.lineage_path || successor.id
+    FROM commercial_contract successor
+    JOIN contract_lineage predecessor
+      ON successor.supersedes_commercial_contract_id = predecessor.id
+   WHERE successor.legal_entity_id = $2
+     AND successor.client_id = predecessor.client_id
+     AND successor.code = predecessor.code
+     AND NOT successor.id = ANY(predecessor.lineage_path)
+)`
+
+type ContractPolicyVersion = {
+  id: string
+  correction_policy: CorrectionPolicy | null
+  client_id: string
+  legal_entity_code: string
+}
+
+/** The source contract's descendant that is live on a business date (R-42, R-25). */
+async function contractVersionInForce(
+  tx: Tx,
+  sourceContractId: string,
+  legalEntityId: string,
+  on: string,
+): Promise<ContractPolicyVersion | null> {
+  const { rows } = await tx.query<ContractPolicyVersion>(
+    `${CONTRACT_LINEAGE_CTE}
+     SELECT lineage.id, lineage.correction_policy, lineage.client_id,
+            le.code AS legal_entity_code
+       FROM contract_lineage lineage
+       JOIN legal_entity le ON le.id = lineage.legal_entity_id
+      WHERE lineage.valid_from <= $3::date
+        AND (lineage.valid_to IS NULL OR $3::date < lineage.valid_to)
+      ORDER BY lineage.valid_from DESC, lineage.id
+      LIMIT 1`,
+    [sourceContractId, legalEntityId, on],
+  )
+  return rows[0] ?? null
+}
+
 async function resolvePolicy(
   tx: Tx,
   subject: SubjectLine,
   classification: BillingClassificationRow,
 ): Promise<{ policy: CorrectionPolicy; source: Record<string, unknown> }> {
-  const { rows } = await tx.query<{
-    correction_policy: CorrectionPolicy | null
-    client_id: string
-    legal_entity_code: string
-  }>(
-    `SELECT cc.correction_policy, cc.client_id, le.code AS legal_entity_code
-       FROM commercial_contract cc
-       JOIN legal_entity le ON le.id = cc.legal_entity_id
-      WHERE cc.id = $1 AND cc.legal_entity_id = $2
-      LIMIT 1`,
-    [subject.commercial_contract_id, subject.legal_entity_id],
+  const detectionDate = today()
+  const contract = await contractVersionInForce(
+    tx,
+    subject.commercial_contract_id,
+    subject.legal_entity_id,
+    detectionDate,
   )
-  const contract = rows[0]
   if (!contract) throw resourceNotFound('commercial contract', subject.commercial_contract_id)
   if (contract.correction_policy !== null) {
     return {
       policy: contract.correction_policy,
-      source: { kind: 'commercial_contract', commercial_contract_id: subject.commercial_contract_id },
+      source: { kind: 'commercial_contract', commercial_contract_id: contract.id },
     }
   }
 
   try {
+    const ruleSubject = {
+      ...subjectForRule(classification, subject, contract.legal_entity_code, contract.client_id),
+      commercial_contract: contract.id,
+      date: detectionDate,
+    }
     const resolution = await createResolver().resolve(
       'correction_policy',
-      subjectForRule(classification, subject, contract.legal_entity_code, contract.client_id),
-      classification.entry_date,
+      ruleSubject,
+      detectionDate,
     )
     const params = correctionPolicyParameters.parse(resolution.parameters)
     return {
@@ -927,25 +975,57 @@ async function ensureCorrectionCreditNote(
 }
 
 async function nextPeriodDraft(tx: Tx, detection: CorrectionDetection): Promise<string | null> {
-  const { rows } = await tx.query<{ id: string }>(
-    `SELECT i.id
+  // R-27 still chooses the earliest draft month after the work month. R-42 resolves that
+  // month against the contract lineage, then selects the draft belonging to that version.
+  const { rows: periods } = await tx.query<{ period: string }>(
+    `${CONTRACT_LINEAGE_CTE}
+     SELECT i.period::text AS period
        FROM invoice i
-      WHERE i.legal_entity_id = $1
-        AND i.commercial_contract_id = $2
+       JOIN contract_lineage lineage ON lineage.id = i.commercial_contract_id
+      WHERE i.legal_entity_id = $2
         AND i.work_package_id IS NOT DISTINCT FROM $3::text
         AND i.period > $4
         AND i.status = 'draft'
       ORDER BY i.period, i.id
       LIMIT 1
-      FOR UPDATE`,
+      FOR UPDATE OF i`,
     [
-      detection.anchor.legal_entity_id,
       detection.liveInvoice.commercial_contract_id,
+      detection.anchor.legal_entity_id,
       detection.liveInvoice.work_package_id,
       detection.anchor.period_of_work,
     ],
   )
-  return rows[0]?.id ?? null
+  const targetPeriod = periods[0]?.period
+  if (!targetPeriod) return null
+
+  const contract = await contractVersionInForce(
+    tx,
+    detection.liveInvoice.commercial_contract_id,
+    detection.anchor.legal_entity_id,
+    `${targetPeriod}-01`,
+  )
+  if (!contract) return null
+
+  const { rows: drafts } = await tx.query<{ id: string }>(
+    `SELECT i.id
+       FROM invoice i
+      WHERE i.legal_entity_id = $1
+        AND i.commercial_contract_id = $2
+        AND i.work_package_id IS NOT DISTINCT FROM $3::text
+        AND i.period = $4
+        AND i.status = 'draft'
+      ORDER BY i.id
+      LIMIT 1
+      FOR UPDATE`,
+    [
+      detection.anchor.legal_entity_id,
+      contract.id,
+      detection.liveInvoice.work_package_id,
+      targetPeriod,
+    ],
+  )
+  return drafts[0]?.id ?? null
 }
 
 async function queueChoice(
