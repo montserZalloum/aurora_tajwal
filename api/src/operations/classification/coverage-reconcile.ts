@@ -53,9 +53,15 @@ async function classificationMissingSla(
     'SELECT id FROM role WHERE code = $1',
     [ownerCode],
   )
-  const ownerRoleId = roleRows[0]?.id
+  // A missing role row must never abort classification: this runs inside every run's
+  // `finishRun`, and a throw here would refuse the attendance write or payroll start that
+  // owns the transaction. The item then opens ownerless (`escalates_to_role_id` is
+  // nullable, as `queueItemSlaFor` already answers for an unresolved rule) — close is still
+  // blocked, because `collectBlockers` derives this blocker from live coverage (PD-542).
+  const ownerRoleId = roleRows[0]?.id ?? null
   if (!ownerRoleId) {
-    throw new Error(`classification coverage reconcile: no role row for ${ownerCode}`)
+    // eslint-disable-next-line no-console
+    console.error(`classification coverage reconcile: no role row for ${ownerCode}; item opens without an owner`)
   }
 
   return {
