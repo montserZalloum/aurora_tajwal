@@ -223,10 +223,19 @@ describe('B-7’s accept opens the price-basis preview before the confirm (spec 
     serveBase()
     serve('GET', /^\/api\/quotations\/[^/]+\/accept\/preview$/, { body: ACCEPT_PREVIEW })
     serve('POST', /^\/api\/quotations\/[^/]+\/accept\/preview$/, { body: ACCEPT_PREVIEW })
+    // Accept is offered only on a SENT quotation — the server refuses accept on anything else
+    // (quotations/service.ts:932; R-33). The list serves the same quotation as sent.
+    serve('GET', /^\/api\/quotations(\?.*)?$/, {
+      body: {
+        rows: [{ ...QUOTATION, status: 'sent', sent_at: '2026-07-02T09:00:00+03:00' }],
+        total_row_count: 1,
+        totals: { by_status: { sent: 1 } },
+      },
+    })
     await mount()
     await settle()
 
-    if (!clickIf(/قبول|اعتماد/)) {
+    if (!clickIf(/قبول/)) {
       throw new Error(
         'B-7 offers no «قبول» control — app/src/pages/billing/B07Quotations.tsx does not exist ' +
           '(P7-T16 owes it)',
