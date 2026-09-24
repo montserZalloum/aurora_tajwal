@@ -201,6 +201,8 @@ export type ImportBatchRow = {
   id: string
   legal_entity_id: string
   source_kind: ImportSourceKind
+  /** The immutable template version used to parse this batch; NULL for legacy direct imports. */
+  template_version_id: string | null
   /**
    * `stored_object.key` — the object store's PRIMARY KEY (0008:44), and NOT `object_key`,
    * which is `person_document`'s column (0104:70) and does not exist on `stored_object` at

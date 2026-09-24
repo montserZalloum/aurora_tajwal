@@ -149,6 +149,8 @@ export type IngestContext = {
   checksum?: string | null
   sourceFileKey?: string | null
   sourceFileName?: string | null
+  /** Immutable template version used by a template-created batch; legacy direct imports omit it. */
+  templateVersionId?: string | null
   /** Row 2 of a BioTime export. Null for FILO and CSV, which declare nothing (§2.2). */
   declaredWindow?: PunchSourceWindow | null
   warnings?: readonly ImportWarning[]

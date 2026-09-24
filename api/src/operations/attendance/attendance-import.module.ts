@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common'
 import { ImportsController } from './ingestion/imports.controller.js'
+import { ImportPreviewsController } from './ingestion/import-previews.controller.js'
+import { ImportTemplatesController } from './ingestion/import-templates.controller.js'
 import { PunchesController } from './ingestion/punches.controller.js'
 
 /**
@@ -25,5 +27,5 @@ import { PunchesController } from './ingestion/punches.controller.js'
  * `GET /imports/{id}`, `POST /imports/{id}/rerun` and `GET /punches` — all six routes this
  * lane's two controllers were always meant to carry now register together.
  */
-@Module({ controllers: [ImportsController, PunchesController] })
+@Module({ controllers: [ImportsController, ImportTemplatesController, ImportPreviewsController, PunchesController] })
 export class AttendanceImportModule {}
