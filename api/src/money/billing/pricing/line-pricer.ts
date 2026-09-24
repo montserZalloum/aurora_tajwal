@@ -9,7 +9,7 @@ import {
 import type pg from 'pg'
 import { createResolver } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
-import { currentTx } from '../../../platform/db/tx.js'
+import { currentTx, type Tx } from '../../../platform/db/tx.js'
 import { lineAmount } from '../amounts.js'
 import type {
   BillingLineDraft,
@@ -72,6 +72,40 @@ type Bucket = {
   billable: boolean
   label: string
   traceSteps?: ResolutionTraceStep[]
+}
+
+type BillingRunReadCaches = {
+  holidays: Map<string, Promise<HolidayRow | undefined>>
+  ruleSubjects: Map<string, Promise<RuleSubjectRow | undefined>>
+}
+
+function readCachesForCurrentTransaction(
+  cachesByTransaction: WeakMap<Tx, BillingRunReadCaches>,
+): BillingRunReadCaches | undefined {
+  const tx = currentTx()
+  if (!tx) return undefined
+  let caches = cachesByTransaction.get(tx)
+  if (!caches) {
+    caches = { holidays: new Map(), ruleSubjects: new Map() }
+    cachesByTransaction.set(tx, caches)
+  }
+  return caches
+}
+
+function memoizedRead<T>(
+  cache: Map<string, Promise<T | undefined>> | undefined,
+  key: string,
+  read: () => Promise<T | undefined>,
+): Promise<T | undefined> {
+  if (!cache) return read()
+  const existing = cache.get(key)
+  if (existing) return existing
+  const pending = read()
+  cache.set(key, pending)
+  void pending.catch(() => {
+    if (cache.get(key) === pending) cache.delete(key)
+  })
+  return pending
 }
 
 function treatmentOf(bucket: Bucket): string {
@@ -195,51 +229,63 @@ async function attendanceRow(
 async function holidayRow(
   context: LinePricerContext,
   entryDate: string,
+  readCaches: BillingRunReadCaches | undefined,
 ): Promise<HolidayRow | undefined> {
-  const { rows } = await queryable().query<HolidayRow>(
-    `SELECT h.id, chr.billing_treatment
-       FROM commercial_contract cc
-       JOIN holiday_calendar hc ON hc.legal_entity_id = cc.legal_entity_id
-       JOIN holiday h
-         ON h.calendar_id = hc.id
-        AND h.date = $2::date
-        AND h.archived_at IS NULL
-       LEFT JOIN client_holiday_recognition chr
-         ON chr.commercial_contract_id = cc.id
-        AND chr.holiday_id = h.id
-      WHERE cc.id = $1
-      ORDER BY h.id
-      LIMIT 1`,
-    [context.commercialContractId, entryDate],
-  )
-  return rows[0]
+  const key = JSON.stringify([context.commercialContractId, entryDate])
+  return memoizedRead(readCaches?.holidays, key, async () => {
+    const { rows } = await queryable().query<HolidayRow>(
+      `SELECT h.id, chr.billing_treatment
+         FROM commercial_contract cc
+         JOIN holiday_calendar hc ON hc.legal_entity_id = cc.legal_entity_id
+         JOIN holiday h
+           ON h.calendar_id = hc.id
+          AND h.date = $2::date
+          AND h.archived_at IS NULL
+         LEFT JOIN client_holiday_recognition chr
+           ON chr.commercial_contract_id = cc.id
+          AND chr.holiday_id = h.id
+        WHERE cc.id = $1
+        ORDER BY h.id
+        LIMIT 1`,
+      [context.commercialContractId, entryDate],
+    )
+    return rows[0]
+  })
 }
 
 async function ruleSubject(
   context: LinePricerContext,
+  readCaches: BillingRunReadCaches | undefined,
 ): Promise<RuleSubjectRow | undefined> {
-  const { rows } = await queryable().query<RuleSubjectRow>(
-    `SELECT le.code AS legal_entity,
-            cc.client_id AS client,
-            cc.id AS commercial_contract,
-            ec.site_id AS site,
-            ec.department_id AS department,
-            ec.contract_type_id AS contract_type,
-            ec.attendance_type,
-            ec.job_title_id AS job_title,
-            ec.grade_id AS grade,
-            ec.person_id
-       FROM commercial_contract cc
-       JOIN legal_entity le ON le.id = cc.legal_entity_id
-       JOIN employment_contract ec
-         ON ec.id = $2
-        AND ec.legal_entity_id = cc.legal_entity_id
-        AND ec.person_id = $3
-      WHERE cc.id = $1
-      LIMIT 1`,
-    [context.commercialContractId, context.employmentContractId, context.personId],
-  )
-  return rows[0]
+  const key = JSON.stringify([
+    context.commercialContractId,
+    context.employmentContractId,
+    context.personId,
+  ])
+  return memoizedRead(readCaches?.ruleSubjects, key, async () => {
+    const { rows } = await queryable().query<RuleSubjectRow>(
+      `SELECT le.code AS legal_entity,
+              cc.client_id AS client,
+              cc.id AS commercial_contract,
+              ec.site_id AS site,
+              ec.department_id AS department,
+              ec.contract_type_id AS contract_type,
+              ec.attendance_type,
+              ec.job_title_id AS job_title,
+              ec.grade_id AS grade,
+              ec.person_id
+         FROM commercial_contract cc
+         JOIN legal_entity le ON le.id = cc.legal_entity_id
+         JOIN employment_contract ec
+           ON ec.id = $2
+          AND ec.legal_entity_id = cc.legal_entity_id
+          AND ec.person_id = $3
+        WHERE cc.id = $1
+        LIMIT 1`,
+      [context.commercialContractId, context.employmentContractId, context.personId],
+    )
+    return rows[0]
+  })
 }
 
 function defaultRecognition(): HolidayTreatment {
@@ -351,13 +397,14 @@ async function missingRecognitionTreatment(
 async function loadDetails(
   classification: BillingClassificationRow,
   context: LinePricerContext,
+  readCaches: BillingRunReadCaches | undefined,
 ): Promise<DayDetails> {
   // These reads deliberately stay sequential: a caller may be inside the billing run's
   // single transaction client, where concurrent queries would lose the snapshot.
   const day = await dayRow(classification, context)
   const attendance = await attendanceRow(classification, context)
-  const holiday = await holidayRow(context, classification.entry_date)
-  const subjectRow = await ruleSubject(context)
+  const holiday = await holidayRow(context, classification.entry_date, readCaches)
+  const subjectRow = await ruleSubject(context, readCaches)
   const sourceDecision = await classificationSourceDecision(subjectRow, classification.entry_date)
 
   let holidayTreatment: HolidayTreatment | null = null
@@ -652,9 +699,14 @@ function mergeNoRateOvertime(
 export function createLinePricerImpl(
   rateResolver: RateResolver = createRateResolverImpl(),
 ): LinePricer {
+  const cachesByTransaction = new WeakMap<Tx, BillingRunReadCaches>()
   return {
     async price(classification, context): Promise<BillingLineDraft[]> {
-      const details = await loadDetails(classification, context)
+      const details = await loadDetails(
+        classification,
+        context,
+        readCachesForCurrentTransaction(cachesByTransaction),
+      )
       const billingTitleId = context.billingTitleOverrideId ?? context.billingTitleId
       const buckets = consolidatedBuckets(
         classification.attendance_record_id,

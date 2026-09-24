@@ -625,6 +625,11 @@ async function loadSnapshotInputs(
     employment_contract_id: string
     commercial_contract_id: string
   }>;
+  await payrollRead.currentRunIdsFor({
+    legalEntityId: entityId,
+    employmentContractIds: [...new Set(snapshotContracts.map((contract) => contract.employment_contract_id))],
+    period: request.period,
+  });
   const payrollInputs = await Promise.all(
     contractIds.toSorted().map(async (commercialContractId) => {
       const employmentIds = snapshotContracts
@@ -996,6 +1001,103 @@ async function payrollTraceStep(
   };
 }
 
+type BillingLineInsert = {
+  id: string;
+  entityId: string;
+  runId: string;
+  traceId: string;
+  candidate: AttendanceCandidate | null;
+  draft: BillingLineDraft;
+  titleOverrideReason: string | null;
+  nonLaborUsageId: string | null;
+  costChargedToDepartmentId: string | null | undefined;
+};
+
+const BILLING_LINE_INSERT_COLUMNS = [
+  "id", "legal_entity_id", "source_kind", "attendance_record_id", "billing_classification_id",
+  "person_id", "employment_contract_id", "entry_date", "period_of_work", "work_package_id",
+  "commercial_contract_id", "department_id", "billing_title_id", "grade_id", "hour_class",
+  "classification_source", "quantity_seconds", "quantity", "uom", "unit_rate", "rate_source",
+  "price_list_item_id", "non_labor_usage_id", "exact_amount", "amount", "billable",
+  "cost_charged_to_department_id", "billing_title_override_reason", "hold_reason",
+  "invoice_id", "adjusts_billing_line_id", "credit_note_id", "status", "trace_id", "run_id",
+].join(", ");
+
+const BILLING_LINE_INSERT_BATCH_SIZE = 1000;
+const BILLING_LINE_INSERT_PARAMETER_COUNT = 32;
+
+function billingLineInsertValues(input: BillingLineInsert): unknown[] {
+  const { candidate, draft } = input;
+  return [
+    input.id,
+    input.entityId,
+    draft.source_kind,
+    draft.attendance_record_id ?? candidate?.id ?? null,
+    draft.billing_classification_id,
+    draft.person_id ?? candidate?.person_id ?? null,
+    draft.employment_contract_id ?? candidate?.employment_contract_id ?? null,
+    draft.entry_date ?? candidate?.entry_date ?? null,
+    draft.period_of_work,
+    draft.work_package_id ?? candidate?.work_package_id ?? null,
+    draft.commercial_contract_id ?? candidate?.commercial_contract_id ?? "",
+    draft.department_id ?? candidate?.department_id ?? null,
+    draft.billing_title_id,
+    draft.grade_id ?? candidate?.grade_id ?? null,
+    draft.hour_class,
+    draft.classification_source,
+    draft.quantity_seconds,
+    draft.quantity,
+    draft.uom,
+    draft.unit_rate,
+    draft.rate_source,
+    draft.price_list_item_id,
+    input.nonLaborUsageId,
+    draft.exact_amount,
+    draft.amount,
+    draft.billable,
+    input.costChargedToDepartmentId === undefined
+      ? candidate?.cost_charged_to_department_id ?? null
+      : input.costChargedToDepartmentId,
+    input.titleOverrideReason,
+    draft.hold_reason,
+    draft.status,
+    input.traceId,
+    input.runId,
+  ];
+}
+
+function billingLineValuesSql(rowIndex: number): string {
+  const firstParameter = rowIndex * BILLING_LINE_INSERT_PARAMETER_COUNT;
+  const firstValues = Array.from(
+    { length: 29 },
+    (_, index) => `$${firstParameter + index + 1}`,
+  );
+  return `(${firstValues.join(",")},NULL,NULL,NULL,$${firstParameter + 30},$${firstParameter + 31},$${firstParameter + 32})`;
+}
+
+async function insertBillingLines(
+  tx: DbClient,
+  inserts: BillingLineInsert[],
+): Promise<Record<string, unknown>[]> {
+  const insertedById = new Map<string, Record<string, unknown>>();
+  for (let offset = 0; offset < inserts.length; offset += BILLING_LINE_INSERT_BATCH_SIZE) {
+    const chunk = inserts.slice(offset, offset + BILLING_LINE_INSERT_BATCH_SIZE);
+    const result = await tx.query<Record<string, unknown>>(
+      `INSERT INTO billing_line (${BILLING_LINE_INSERT_COLUMNS})
+       VALUES ${chunk.map((_, index) => billingLineValuesSql(index)).join(",")}
+       RETURNING *`,
+      chunk.flatMap(billingLineInsertValues),
+    );
+    for (const row of result.rows) insertedById.set(String(row.id), row);
+  }
+
+  return inserts.map((input) => {
+    const inserted = insertedById.get(input.id);
+    if (!inserted) throw new Error(`billing_line ${input.id} was not inserted`);
+    return inserted;
+  });
+}
+
 async function insertBillingLine(
   tx: DbClient,
   entityId: string,
@@ -1008,57 +1110,17 @@ async function insertBillingLine(
   costChargedToDepartmentId: string | null | undefined = undefined,
 ): Promise<Record<string, unknown>> {
   const id = newId();
-  const row = await tx.query<Record<string, unknown>>(
-    `INSERT INTO billing_line (
-       id, legal_entity_id, source_kind, attendance_record_id, billing_classification_id,
-       person_id, employment_contract_id, entry_date, period_of_work, work_package_id,
-       commercial_contract_id, department_id, billing_title_id, grade_id, hour_class,
-       classification_source, quantity_seconds, quantity, uom, unit_rate, rate_source,
-       price_list_item_id, non_labor_usage_id, exact_amount, amount, billable,
-       cost_charged_to_department_id, billing_title_override_reason, hold_reason,
-       invoice_id, adjusts_billing_line_id, credit_note_id, status, trace_id, run_id
-     ) VALUES (
-       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,
-       $24,$25,$26,$27,$28,$29,NULL,NULL,NULL,$30,$31,$32
-     ) RETURNING *`,
-    [
-      id,
-      entityId,
-      draft.source_kind,
-      draft.attendance_record_id ?? candidate?.id ?? null,
-      draft.billing_classification_id,
-      draft.person_id ?? candidate?.person_id ?? null,
-      draft.employment_contract_id ?? candidate?.employment_contract_id ?? null,
-      draft.entry_date ?? candidate?.entry_date ?? null,
-      draft.period_of_work,
-      draft.work_package_id ?? candidate?.work_package_id ?? null,
-      draft.commercial_contract_id ?? candidate?.commercial_contract_id ?? "",
-      draft.department_id ?? candidate?.department_id ?? null,
-      draft.billing_title_id,
-      draft.grade_id ?? candidate?.grade_id ?? null,
-      draft.hour_class,
-      draft.classification_source,
-      draft.quantity_seconds,
-      draft.quantity,
-      draft.uom,
-      draft.unit_rate,
-      draft.rate_source,
-      draft.price_list_item_id,
-      nonLaborUsageId,
-      draft.exact_amount,
-      draft.amount,
-      draft.billable,
-      costChargedToDepartmentId === undefined
-        ? candidate?.cost_charged_to_department_id ?? null
-        : costChargedToDepartmentId,
-      titleOverrideReason,
-      draft.hold_reason,
-      draft.status,
-      traceId,
-      runId,
-    ],
-  );
-  const inserted = row.rows[0];
+  const [inserted] = await insertBillingLines(tx, [{
+    id,
+    entityId,
+    runId,
+    traceId,
+    candidate,
+    draft,
+    titleOverrideReason,
+    nonLaborUsageId,
+    costChargedToDepartmentId,
+  }]);
   if (!inserted) throw new Error(`billing_line ${id} was not inserted`);
   return inserted;
 }
@@ -1149,6 +1211,20 @@ export async function resolveBillingNoRateItems(
   }
 }
 
+type PendingAttendanceBillingLine = {
+  insert: BillingLineInsert;
+  draft: BillingLineDraft;
+};
+
+type PendingAttendanceTrace = {
+  candidate: AttendanceCandidate;
+  classification: Classification;
+  traceId: string;
+  recordLineIds: string[];
+  traceSteps: ResolutionTraceStep[];
+  lines: PendingAttendanceBillingLine[];
+};
+
 async function createAttendanceLines(
   tx: DbClient,
   entityId: string,
@@ -1164,8 +1240,72 @@ async function createAttendanceLines(
   const pricer = createLinePricer();
   const lineIds: string[] = [];
   const noRateQueueItems: BillingNoRateQueueItem[] = [];
+  const pendingTraces: PendingAttendanceTrace[] = [];
+  let pendingLineCount = 0;
   let noRate = 0;
   let held = 0;
+
+  const flush = async () => {
+    if (pendingTraces.length === 0) return;
+    const insertedLines = await insertBillingLines(
+      tx,
+      pendingTraces.flatMap((trace) => trace.lines.map((line) => line.insert)),
+    );
+    let insertedIndex = 0;
+    for (const trace of pendingTraces) {
+      for (const pendingLine of trace.lines) {
+        const line = insertedLines[insertedIndex++]!;
+        lineIds.push(String(line.id));
+        if (line.status === "held") held += 1;
+        if (line.hold_reason === "no_rate") {
+          noRate += 1;
+          noRateQueueItems.push(
+            noRateQueueItemForLine(
+              entityId,
+              line,
+              pendingLine.draft,
+              trace.candidate.entry_date.slice(0, 7),
+            ),
+          );
+        }
+        trace.traceSteps.push({
+          kind: "formula",
+          label: "billing price",
+          from: pendingLine.draft.price_list_item_id ?? pendingLine.draft.rate_source ?? "held",
+          value: JSON.stringify({
+            hour_class: pendingLine.draft.hour_class,
+            unit_rate: pendingLine.draft.unit_rate,
+            amount: pendingLine.draft.amount,
+          }),
+          unit: "money",
+        });
+        trace.traceSteps.push(...pendingLine.draft.trace_steps);
+        trace.traceSteps.push(
+          await payrollTraceStep(payrollRead, trace.candidate, pendingLine.draft.hour_class),
+        );
+        if (pendingLine.draft.hold_reason) {
+          trace.traceSteps.push({
+            kind: "parameter",
+            label: "held class",
+            from: pendingLine.draft.hold_reason,
+            value: String(pendingLine.draft.billable),
+            unit: "boolean",
+          });
+        }
+      }
+      await insertTrace(
+        tx,
+        trace.traceId,
+        { attendance_record_id: trace.candidate.id },
+        { line_ids: trace.recordLineIds },
+        trace.traceSteps,
+        trace.classification.rule_set_id ?? "billing",
+        trace.classification.rule_set_version ?? 1,
+      );
+    }
+    pendingTraces.length = 0;
+    pendingLineCount = 0;
+  };
 
   for (const candidate of candidates) {
     const classification = classificationById.get(candidate.id);
@@ -1179,17 +1319,22 @@ async function createAttendanceLines(
     }
     const context = asPricingContext(candidate, classification, override);
     const result = await pricer.price(classification, context);
-    const traceSteps: ResolutionTraceStep[] = [
-      {
-        kind: "input",
-        label: "classification source",
-        from: `billing_classification:${classification.id}`,
-        value: classification.source_code,
-        unit: "seconds",
-      },
-    ];
-    const recordLineIds: string[] = [];
-    const traceId = newTraceId();
+    const trace: PendingAttendanceTrace = {
+      candidate,
+      classification,
+      traceId: newTraceId(),
+      recordLineIds: [],
+      traceSteps: [
+        {
+          kind: "input",
+          label: "classification source",
+          from: `billing_classification:${classification.id}`,
+          value: classification.source_code,
+          unit: "seconds",
+        },
+      ],
+      lines: [],
+    };
     for (const originalDraft of result) {
       const draft: BillingLineDraft = { ...originalDraft };
       if (midnightChoiceIds.has(candidate.id) && draft.hold_reason === null) {
@@ -1212,54 +1357,30 @@ async function createAttendanceLines(
       if (billableOverride !== undefined) {
         draft.billable = draft.status === 'held' ? false : billableOverride.billable;
       }
-      const costOverride = billableOverride?.costChargedToDepartmentId;
-      const line = await insertBillingLine(
-        tx,
-        entityId,
-        runId,
-        traceId,
-        candidate,
+      const id = newId();
+      trace.recordLineIds.push(id);
+      trace.lines.push({
         draft,
-        override?.titleId ? `${override.evidenceKey}: ${override.note}` : null,
-        null,
-        costOverride,
-      );
-      lineIds.push(String(line.id));
-      recordLineIds.push(String(line.id));
-      if (line.status === "held") held += 1;
-      if (line.hold_reason === "no_rate") {
-        noRate += 1;
-        noRateQueueItems.push(noRateQueueItemForLine(entityId, line, draft, candidate.entry_date.slice(0, 7)));
-      }
-      traceSteps.push({
-        kind: "formula",
-        label: "billing price",
-        from: draft.price_list_item_id ?? draft.rate_source ?? "held",
-        value: JSON.stringify({ hour_class: draft.hour_class, unit_rate: draft.unit_rate, amount: draft.amount }),
-        unit: "money",
+        insert: {
+          id,
+          entityId,
+          runId,
+          traceId: trace.traceId,
+          candidate,
+          draft,
+          titleOverrideReason: override?.titleId
+            ? `${override.evidenceKey}: ${override.note}`
+            : null,
+          nonLaborUsageId: null,
+          costChargedToDepartmentId: billableOverride?.costChargedToDepartmentId,
+        },
       });
-      traceSteps.push(...draft.trace_steps);
-      traceSteps.push(await payrollTraceStep(payrollRead, candidate, draft.hour_class));
-      if (draft.hold_reason) {
-        traceSteps.push({
-          kind: "parameter",
-          label: "held class",
-          from: draft.hold_reason,
-          value: String(draft.billable),
-          unit: "boolean",
-        });
-      }
     }
-    await insertTrace(
-      tx,
-      traceId,
-      { attendance_record_id: candidate.id },
-      { line_ids: recordLineIds },
-      traceSteps,
-      classification.rule_set_id ?? "billing",
-      classification.rule_set_version ?? 1,
-    );
+    pendingLineCount += trace.lines.length;
+    pendingTraces.push(trace);
+    if (pendingLineCount >= BILLING_LINE_INSERT_BATCH_SIZE) await flush();
   }
+  await flush();
   await writeNoRateQueueItems(tx, entityId, noRateQueueItems);
   return { lineIds, noRate, held };
 }
