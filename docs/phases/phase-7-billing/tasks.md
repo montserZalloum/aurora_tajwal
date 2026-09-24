@@ -41,7 +41,7 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 
 ## Gate
 
-> **Phase 7 DONE 24 Sep 2026** — T01–T18 landed (see STATUS.md's task log; PD-483…PD-540).
+> **Phase 7 DONE 24 Sep 2026** — T01–T18 landed (see STATUS.md's task log; PD-483…PD-541).
 
 | Id | Title | Owner | Depends | Done when |
 |---|---|---|---|---|
