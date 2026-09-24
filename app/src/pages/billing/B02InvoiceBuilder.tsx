@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Calculator, FileText, Lock, ReceiptText, Send, ShieldAlert, X } from 'lucide-react'
 import {
@@ -19,6 +19,7 @@ import {
   useInvoiceTemplates,
   useInvoices,
   useIssueInvoice,
+  useRegenerateInvoice,
   useRequestInvoiceSupersede,
 } from '../../api/invoices'
 import { useReasonCodes } from '../../api/identity'
@@ -106,10 +107,10 @@ function TemplatePreview({
 
 export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
   const [period, setPeriod] = useState(currentPeriod())
-  const [periodTouched, setPeriodTouched] = useState(false)
   const [contractId, setContractId] = useState('')
   const [workPackageId, setWorkPackageId] = useState('')
   const [templateId, setTemplateId] = useState('')
+  const [templateSelectionTouched, setTemplateSelectionTouched] = useState(false)
   const [issueOpen, setIssueOpen] = useState(false)
   const [cancelTarget, setCancelTarget] = useState<InvoiceRow | null>(null)
   const [cancelReasonId, setCancelReasonId] = useState('')
@@ -117,6 +118,8 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
   const [supersedeReasonId, setSupersedeReasonId] = useState('')
   const [supersedeNote, setSupersedeNote] = useState('')
   const [draftForIssueId, setDraftForIssueId] = useState('')
+  const [draftForIssueTemplateId, setDraftForIssueTemplateId] = useState<string | null>(null)
+  const [previewedRequestKey, setPreviewedRequestKey] = useState('')
   const [issuedNumber, setIssuedNumber] = useState('')
   const [actionError, setActionError] = useState('')
 
@@ -125,17 +128,25 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
   const packages = useWorkPackages({ contract: contractId || undefined, page: 1, limit: 500 })
   const templates = useInvoiceTemplates(contractId || undefined)
   const invoices = useInvoices(
-    { contract: contractId || undefined, page: 1, limit: 500 },
+    {
+      contract: contractId || undefined,
+      package: workPackageId || undefined,
+      period,
+      page: 1,
+      limit: 500,
+    },
     { enabled: !!contractId },
   )
   const reasonCodes = useReasonCodes('billing')
   const me = useMe()
   const preview = useInvoicePreview()
   const createInvoice = useCreateInvoice()
+  const regenerateInvoice = useRegenerateInvoice()
   const issueInvoice = useIssueInvoice()
   const cancelInvoice = useCancelInvoice()
   const requestSupersede = useRequestInvoiceSupersede()
   const decideSupersede = useDecideInvoiceSupersede()
+  const templateReadState = templates.error ? 'unreadable' : templates.data ? 'readable' : 'loading'
 
   useEffect(() => {
     const rows = contracts.data?.rows
@@ -143,48 +154,58 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
     if (!contractId || !rows.some((contract) => contract.id === contractId)) setContractId(rows[0].id)
   }, [contracts.data, contractId])
 
-  const matchingContractInvoices = useMemo(
-    () => (invoices.data?.rows ?? []).filter((invoice) => invoice.commercial_contract_id === contractId),
-    [contractId, invoices.data?.rows],
-  )
-  useEffect(() => {
-    if (periodTouched) return
-    const existingIssued = matchingContractInvoices.find((invoice) => invoice.status === 'issued')
-    if (existingIssued && existingIssued.period !== period) setPeriod(existingIssued.period)
-  }, [matchingContractInvoices, period, periodTouched])
-
   useEffect(() => {
     setWorkPackageId('')
     setTemplateId('')
-    setDraftForIssueId('')
-    setIssuedNumber('')
-    setActionError('')
-    preview.reset()
-  // A changed contract or period invalidates only this page's pending preview.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contractId, period])
+    setTemplateSelectionTouched(false)
+  }, [contractId])
 
   useEffect(() => {
-    if (!templates.data) return
-    const preferred = selectedContract?.invoice_template_id
-    const chosen = templates.data.rows.find((template) => template.id === preferred)
-      ?? templates.data.rows[0]
-    setTemplateId(chosen?.id ?? '')
-  }, [contractId, selectedContract?.invoice_template_id, templates.data])
+    setDraftForIssueId('')
+    setDraftForIssueTemplateId(null)
+    setPreviewedRequestKey('')
+    setIssuedNumber('')
+    setIssueOpen(false)
+    setActionError('')
+    preview.reset()
+  // A changed preview input drops the preview and draft bound to the prior scope.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contractId, workPackageId, period, templateId, selectedContract?.invoice_template_id, templateReadState])
 
-  const matchingPeriodInvoices = matchingContractInvoices.filter((invoice) =>
-    invoice.period === period && invoice.work_package_id === (workPackageId || null),
-  )
-  const issuedInvoice = matchingPeriodInvoices.find((invoice) => invoice.status === 'issued')
-  const draftInvoice = matchingPeriodInvoices.find((invoice) => invoice.status === 'draft')
+  useEffect(() => {
+    if (!templates.data || templates.error) return
+    const rows = templates.data.rows
+    if (templateId && rows.some((template) => template.id === templateId)) return
+    if (templateSelectionTouched && templateId === '') return
+    const preferred = selectedContract?.invoice_template_id
+    const chosen = rows.find((template) => template.id === preferred) ?? rows[0]
+    setTemplateId(chosen?.id ?? '')
+  }, [selectedContract?.invoice_template_id, templateId, templateSelectionTouched, templates.data, templates.error])
+
+  const scopedInvoices = invoices.data?.rows ?? []
+  const issuedInvoice = scopedInvoices.find((invoice) => invoice.status === 'issued')
+  const draftInvoice = scopedInvoices.find((invoice) => invoice.status === 'draft')
   const creditNotes = useCreditNotes({ invoice: issuedInvoice?.id }, { enabled: !!issuedInvoice })
-  const pendingSupersede = creditNotes.data?.rows.find((note) => note.purpose === 'supersede' && note.status === 'pending_second_approval')
+  const creditNotesReadable = creditNotes.isSuccess && !creditNotes.isError
+  const pendingSupersede = creditNotesReadable
+    ? creditNotes.data.rows.find((note) => note.purpose === 'supersede' && note.status === 'pending_second_approval')
+    : undefined
   const canSupersede = me.data?.permissions.includes('billing.invoice.supersede') ?? false
+  const canIssue = me.data?.permissions.includes('billing.invoice.issue') ?? false
+  const canManageInvoice = me.data?.permissions.includes('billing.invoice.manage') ?? false
   const ownSupersedeRequest = !!pendingSupersede && pendingSupersede.prepared_by === me.data?.user.id
   const selectedTemplate = templates.data?.rows.find((template) => template.id === templateId)
   const reasonRows = reasonCodes.data?.rows ?? []
-  const blockers = preview.data?.blockers ?? []
-  const busy = createInvoice.isPending || issueInvoice.isPending
+  const currentBody = requestBody()
+  const currentRequestKey = currentBody ? JSON.stringify(currentBody) : ''
+  const previewForCurrentScope = !!preview.data && !!currentRequestKey && previewedRequestKey === currentRequestKey
+  const blockers = previewForCurrentScope ? preview.data?.blockers ?? [] : []
+  const expectedTemplateId = currentBody?.template_id ?? selectedContract?.invoice_template_id ?? null
+  const reusableDraft = draftForIssueId
+    ? { id: draftForIssueId, template_id: draftForIssueTemplateId }
+    : draftInvoice ?? null
+  const draftTemplateMismatch = !!reusableDraft && reusableDraft.template_id !== expectedTemplateId
+  const busy = createInvoice.isPending || regenerateInvoice.isPending || issueInvoice.isPending
 
   function requestBody(): InvoicePreviewRequest | null {
     if (!contractId) return null
@@ -201,20 +222,38 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
     if (!body || issuedInvoice) return
     setActionError('')
     setDraftForIssueId('')
+    setDraftForIssueTemplateId(null)
     setIssuedNumber('')
-    preview.mutate(body)
+    setPreviewedRequestKey('')
+    preview.reset()
+    const requestKey = JSON.stringify(body)
+    preview.mutate(body, { onSuccess: () => setPreviewedRequestKey(requestKey) })
   }
 
   const confirmIssue = async () => {
     const body = requestBody()
-    if (!body || !preview.data || blockers.length > 0 || issuedInvoice) return
+    const requestKey = body ? JSON.stringify(body) : ''
+    if (!canIssue || !body || !preview.data || previewedRequestKey !== requestKey || blockers.length > 0 || issuedInvoice || draftTemplateMismatch) return
     setActionError('')
     try {
-      let invoiceId = draftForIssueId || draftInvoice?.id || ''
-      if (!invoiceId) {
+      let invoiceId = ''
+      if (reusableDraft) {
+        invoiceId = reusableDraft.id
+        const regenerated = await regenerateInvoice.mutateAsync(invoiceId)
+        setDraftForIssueTemplateId(regenerated.invoice.template_id)
+        if (regenerated.invoice.template_id !== expectedTemplateId) {
+          setActionError('قالب المسوّدة لا يطابق القالب الذي عاينته. اختر القالب نفسه وأعد المعاينة، أو ألغِ المسوّدة.')
+          return
+        }
+      } else {
         const draft = await createInvoice.mutateAsync(body)
         invoiceId = draft.invoice.id
         setDraftForIssueId(invoiceId)
+        setDraftForIssueTemplateId(draft.invoice.template_id)
+        if (draft.invoice.template_id !== expectedTemplateId) {
+          setActionError('قالب المسوّدة لا يطابق القالب الذي عاينته. ألغِ المسوّدة قبل المتابعة.')
+          return
+        }
       }
       const issued = await issueInvoice.mutateAsync({ id: invoiceId, body: {} })
       setIssuedNumber(issued.invoice.number ?? '')
@@ -226,7 +265,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
   }
 
   const submitCancel = async () => {
-    if (!cancelTarget || !cancelReasonId) return
+    if (!canManageInvoice || !cancelTarget || !cancelReasonId) return
     setActionError('')
     try {
       await cancelInvoice.mutateAsync({ id: cancelTarget.id, body: { reason_code_id: cancelReasonId } })
@@ -238,7 +277,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
   }
 
   const submitSupersedeRequest = async () => {
-    if (!issuedInvoice || !supersedeReasonId) return
+    if (!canSupersede || !issuedInvoice || !supersedeReasonId) return
     setActionError('')
     try {
       await requestSupersede.mutateAsync({
@@ -253,7 +292,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
   }
 
   const decideSupersedeRequest = async (decision: 'approve' | 'reject') => {
-    if (!issuedInvoice) return
+    if (!canSupersede || !issuedInvoice) return
     setActionError('')
     try {
       await decideSupersede.mutateAsync({ id: issuedInvoice.id, decision, body: {} })
@@ -279,11 +318,11 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
             </Select>
           </Field>
           <Field label="الفترة" required>
-            <Input numeric type="month" value={period} onChange={(event) => { setPeriodTouched(true); setPeriod(event.target.value) }} />
+            <Input numeric type="month" value={period} onChange={(event) => setPeriod(event.target.value)} />
           </Field>
-          {templates.data && templates.data.rows.length > 0 && (
+          {templates.data && !templates.error && templates.data.rows.length > 0 && (
             <Field label="قالب الفاتورة">
-              <Select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
+              <Select value={templateId} onChange={(event) => { setTemplateSelectionTouched(true); setTemplateId(event.target.value) }}>
                 <option value="">القالب المرتبط بالعقد</option>
                 {templates.data.rows.map((template) => <option key={template.id} value={template.id}>{template.name_ar}</option>)}
               </Select>
@@ -309,18 +348,18 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
                 <Button variant="primary" icon={<Calculator className="w-3.5 h-3.5" />} onClick={runPreview} disabled={!contractId || preview.isPending || !!issuedInvoice}>
                   {preview.isPending ? 'جارٍ الاحتساب…' : 'احتساب'}
                 </Button>
-                <Button variant="success" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setIssueOpen(true)} disabled={!preview.data || !!issuedInvoice || busy}>
+                <Button variant="success" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setIssueOpen(true)} disabled={!canIssue || !previewForCurrentScope || !!issuedInvoice || busy || draftTemplateMismatch}>
                   إصدار الفاتورة
                 </Button>
               </div>
             )}
-            footer={preview.data ? <RowCount n={preview.data.line_row_count} label="بند مصدر" /> : undefined}
+            footer={previewForCurrentScope && preview.data ? <RowCount n={preview.data.line_row_count} label="بند مصدر" /> : undefined}
           >
             {issuedInvoice ? (
               <Callout tone="red" icon={<Lock className="w-3.5 h-3.5" />} title="الفترة مقفلة بعد إصدار الفاتورة" right={<RefTag>PRD-INV-19</RefTag>} className="m-3">
-                الفاتورة <Code>{issuedInvoice.number ?? issuedInvoice.id}</Code> عن الفترة <Code>{period}</Code> لا تُعدّل مباشرة. تابع التصحيح من <Link className="underline font-bold" to="/billing/credit-notes">الإشعارات الدائنة وتعديل الفواتير</Link>.
+                الفاتورة <Code>{issuedInvoice.number ?? 'صادرة'}</Code> عن الفترة <Code>{period}</Code> لا تُعدّل مباشرة. تابع التصحيح من <Link className="underline font-bold" to="/billing/credit-notes">الإشعارات الدائنة وتعديل الفواتير</Link>.
               </Callout>
-            ) : preview.data ? (
+            ) : previewForCurrentScope && preview.data ? (
               <>
                 {blockers.length > 0 && (
                   <div className="p-3 pb-0 space-y-1.5" aria-label="عوائق الإصدار">
@@ -341,16 +380,21 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
             )}
           </Card>
 
-          {draftInvoice && !issuedInvoice && draftInvoice.supersedes_invoice_id === null && (
+          {draftInvoice && !issuedInvoice && (
             <Callout tone="blue" title="توجد فاتورة مسوّدة لهذه الفترة">
               <span>حالة الفاتورة: {INVOICE_STATUS_LABEL_AR[draftInvoice.status]}.</span>{' '}
-              <Button className="mr-2" variant="danger" onClick={() => setCancelTarget(draftInvoice)}>إلغاء المسوّدة</Button>
+              {draftTemplateMismatch && <p className="mt-1 text-amber-800">قالب المسوّدة يختلف عن القالب الذي عاينته. اختر قالب المسوّدة وأعد المعاينة، أو ألغِها قبل إنشاء فاتورة جديدة.</p>}
+              {canManageInvoice && draftInvoice.supersedes_invoice_id === null && <Button className="mr-2" variant="danger" onClick={() => setCancelTarget(draftInvoice)}>إلغاء المسوّدة</Button>}
             </Callout>
           )}
 
           {issuedInvoice && (
             <Card title="طلب استبدال الفاتورة" icon={<ShieldAlert className="w-3.5 h-3.5" />} refId="R-23" dense>
-              {pendingSupersede ? (
+              {creditNotes.isError ? (
+                <Callout tone="red" title="تعذّر التحقق من طلبات الاستبدال">{arabicError(creditNotes.error)}</Callout>
+              ) : creditNotes.isPending ? (
+                <p className="p-3 text-xs text-slate-500">جارٍ التحقق من طلبات الاستبدال…</p>
+              ) : pendingSupersede ? (
                 <div className="p-3 space-y-2 text-xs">
                   <div className="flex items-center gap-2">
                     <Badge tone="amber" dot>{CREDIT_NOTE_STATUS_LABEL_AR[pendingSupersede.status]}</Badge>
@@ -365,12 +409,12 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
                     </div>
                   )}
                 </div>
-              ) : (
+              ) : creditNotesReadable ? (
                 <div className="p-3 flex items-center justify-between gap-3">
                   <p className="text-xs text-slate-600">طلب الاستبدال يمرّ باعتماد مستخدم ثانٍ.</p>
                   {canSupersede && <Button variant="secondary" onClick={() => setSupersedeOpen(true)}>طلب استبدال الفاتورة</Button>}
                 </div>
-              )}
+              ) : <p className="p-3 text-xs text-slate-500">حالة طلبات الاستبدال غير معروفة حالياً.</p>}
             </Card>
           )}
         </div>
@@ -386,10 +430,10 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
         title="تأكيد إصدار الفاتورة"
         icon={<ShieldAlert className="w-4 h-4" />}
         refId="PRD-INV-19"
-        footer={<><Button onClick={() => setIssueOpen(false)}>تراجع</Button><Button variant="success" icon={<Send className="w-3.5 h-3.5" />} disabled={!preview.data || blockers.length > 0 || busy} onClick={() => void confirmIssue()}>{busy ? 'جارٍ الإصدار…' : 'تأكيد الإصدار'}</Button></>}
+        footer={<><Button onClick={() => setIssueOpen(false)}>تراجع</Button><Button variant="success" icon={<Send className="w-3.5 h-3.5" />} disabled={!canIssue || !previewForCurrentScope || blockers.length > 0 || busy || draftTemplateMismatch} onClick={() => void confirmIssue()}>{busy ? 'جارٍ الإصدار…' : 'تأكيد الإصدار'}</Button></>}
       >
         <p className="text-xs text-slate-700">سيُنشأ مستند مسوّد من المعاينة ثم يُصدر بعد اجتياز العوائق.</p>
-        {preview.data && (
+        {previewForCurrentScope && preview.data && (
           <div className="grid grid-cols-2 gap-2">
             <Amount label="الإجمالي شامل الضريبة" value={preview.data.grand_total} total />
             <Amount label="عدد بنود المصدر" value={preview.data.line_row_count} count />

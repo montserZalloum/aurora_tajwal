@@ -224,7 +224,7 @@ function serveBase() {
       realm: 'staff',
       roles: ['project_manager'],
       role_names_ar: ['مدير المشروع'],
-      permissions: ['billing.credit_note.manage', 'billing.credit_note.approve', 'billing.correction.read'],
+      permissions: ['billing.credit_note.manage', 'billing.credit_note.approve', 'billing.correction.read', 'billing.correction.choose'],
       scopes: [],
       field_visibility: {},
     },

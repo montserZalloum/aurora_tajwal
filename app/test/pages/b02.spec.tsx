@@ -221,6 +221,18 @@ function serveBase() {
   serve('GET', /^\/api\/invoice-templates(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
   serve('GET', /^\/api\/invoices(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
   serve('POST', /^\/api\/invoices$/, { body: { invoice: INVOICE, lines: [INVOICE_LINE] } })
+  // Issue is gated on billing.invoice.issue (payroll_accountant manages but cannot issue).
+  serve('GET', /^\/api\/auth\/me$/, {
+    body: {
+      user: { id: 'U-1', login: 'u-1', display_name: 'مدير المشروع' },
+      realm: 'staff',
+      roles: ['project_manager'],
+      role_names_ar: ['مدير المشروع'],
+      permissions: ['billing.invoice.manage', 'billing.invoice.issue', 'billing.invoice.supersede'],
+      scopes: [],
+      field_visibility: {},
+    },
+  })
 }
 
 function mount() {

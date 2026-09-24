@@ -119,6 +119,17 @@ export function useCreateInvoice() {
   )
 }
 
+export function useRegenerateInvoice() {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (id: string) => api.post<InvoiceResponse>(`/invoices/${id}/regenerate`, {}),
+      onSuccess: () => invalidateBilling(client),
+    },
+    client,
+  )
+}
+
 export function useIssueInvoice() {
   const { client } = useAmbientClient()
   return useMutation(
