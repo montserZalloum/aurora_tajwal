@@ -1,167 +1,483 @@
-import { useMemo, useState } from 'react'
-import { TrendingUp, Timer, CalendarClock, Shuffle, Building2 } from 'lucide-react'
-import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LineChart, Line } from 'recharts'
-import { Page, Control, ControlSelect } from '../../ui/Page'
-import { Card, KpiCard, Callout } from '../../ui/Card'
+import { useEffect, useMemo, useState } from 'react'
+import { Building2, CalendarRange, RefreshCw, TrendingUp } from 'lucide-react'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import {
+  PROFITABILITY_SCOPE_KIND_LABEL_AR,
+  PROFITABILITY_SCOPE_KINDS,
+  type CoverageCommitmentSnapshotRow,
+  type DepartmentRow,
+  type ProfitabilityScopeKind,
+  type ProfitabilitySnapshotRow,
+  type SiteRow,
+} from '@tajwal/contracts'
+import type { ApiError } from '../../api/client'
+import {
+  useAllCommercialContracts,
+  useAllDepartments,
+  useClients,
+  useSites,
+  useWorkPackages,
+} from '../../api/org'
+import {
+  useComputeProfitability,
+  useCoverageCommitment,
+  useProfitability,
+  type ProfitabilityDecompositionRow,
+  type ProfitabilityReadResponse,
+} from '../../api/profitability'
+import { currentPeriod, shiftPeriod } from '../../lib/business-date'
+import { Button } from '../../ui/Button'
+import { Callout, Card, KpiCard } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num } from '../../ui/Num'
-import { Badge, RefTag } from '../../ui/Badge'
-import { PROFITABILITY, type Profitability, CLIENTS, SITES, SPECIAL_MONTHS, ROSTER_VARIANCE } from '@tajwal/seed-data'
-import { useWorkPackageNames } from '../../api/name-resolvers'
+import { Control, ControlSelect, Page } from '../../ui/Page'
+import { Tabs } from '../../ui/Tabs'
 import type { ScreenDef } from '../../nav/screens'
 
-const PERIODS = ['حزيران 2026', 'تموز 2026', 'آب 2026']
-const sitesOf = (clientId: string) => SITES.filter((s) => s.client === clientId).map((s) => s.id)
-const clientName = (id: string) => CLIENTS.find((c) => c.id === id)?.nameEn ?? '—'
+type ScopeOption = { id: string; label: string }
 
-const COLOR_REVENUE = '#2563eb'
-const COLOR_COST = '#f97316'
-const COLOR_MARGIN = '#059669'
+const COST_COLORS = {
+  revenue: '#2563eb',
+  labour_cost: '#f97316',
+  non_labour_cost: '#a855f7',
+  margin: '#059669',
+}
+
+function metricLabel(key: string): string {
+  if (key === 'revenue') return 'الإيراد'
+  if (key === 'labour_cost') return 'كلفة العمالة'
+  if (key === 'non_labour_cost') return 'الكلفة غير العمالية'
+  return 'الهامش'
+}
 
 function ChartTip({ active, payload, label }: any) {
   if (!active || !payload?.length) return null
   return (
     <div className="bg-white border border-slate-200 rounded shadow-lg px-2.5 py-1.5 text-[11px]">
       <div className="font-bold text-slate-700 mb-1">{label}</div>
-      {payload.map((p: any) => (
-        <div key={p.dataKey} className="flex items-center gap-2 justify-between">
-          <span className="flex items-center gap-1 text-slate-500"><span className="w-2 h-2 rounded-sm inline-block" style={{ background: p.color }} />{p.dataKey === 'revenue' ? 'الإيراد' : p.dataKey === 'cost' ? 'الكلفة' : 'الهامش'}</span>
-          <span className="num font-bold text-slate-800">{Number(p.value).toLocaleString('en-US', { maximumFractionDigits: 0 })}</span>
+      {payload.map((item: any) => (
+        <div key={item.dataKey} className="flex items-center gap-2 justify-between">
+          <span className="flex items-center gap-1 text-slate-500">
+            <span className="w-2 h-2 rounded-sm inline-block" style={{ background: item.color }} />
+            {metricLabel(item.dataKey)}
+          </span>
+          <Num
+            value={typeof item.payload?.[item.dataKey] === 'string'
+              ? item.payload[item.dataKey]
+              : String(item.payload?.[item.dataKey] ?? item.value)}
+            kind="money"
+          />
         </div>
       ))}
     </div>
   )
 }
 
-export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [period, setPeriod] = useState('آب 2026')
-  const [client, setClient] = useState('الكل')
+const SNAPSHOT_COLS: Col<ProfitabilitySnapshotRow>[] = [
+  { key: 'period', header: 'الفترة', render: (row) => row.period },
+  { key: 'revenue', header: 'الإيراد', numeric: true, render: (row) => <Num value={row.revenue} kind="money" /> },
+  { key: 'labour', header: 'كلفة العمالة', numeric: true, render: (row) => <Num value={row.labour_cost} kind="money" /> },
+  { key: 'non-labour', header: 'الكلفة غير العمالية', numeric: true, render: (row) => <Num value={row.non_labour_cost} kind="money" /> },
+  { key: 'margin', header: 'الهامش', numeric: true, render: (row) => <Num value={row.margin} kind="money" bold /> },
+]
 
-  const tableRows = client === 'الكل' ? PROFITABILITY.filter((r) => r.period === period) : PROFITABILITY.filter((r) => r.clientId === client)
-  const packageIds = useMemo(() => [...new Set(tableRows.map((r) => r.packageId))], [tableRows])
-  const workPackageNames = useWorkPackageNames(packageIds)
+const DECOMPOSITION_COLS: Col<ProfitabilityDecompositionRow>[] = [
+  { key: 'period', header: 'الفترة', render: (row) => row.period },
+  { key: 'amount', header: 'القيمة', numeric: true, render: (row) => <Num value={row.amount} kind="money" /> },
+  { key: 'count', header: 'السجلات', numeric: true, render: (row) => <Num value={row.row_count} kind="int" /> },
+]
 
-  const totals = useMemo(() => tableRows.reduce((a, r) => ({
-    revenue: a.revenue + r.revenue, cost: a.cost + r.cost, margin: a.margin + r.margin,
-    specialGap: a.specialGap + r.specialMonthGap, rosterVar: a.rosterVar + r.rosterVariance,
-  }), { revenue: 0, cost: 0, margin: 0, specialGap: 0, rosterVar: 0 }), [tableRows])
-  const avgMarginPct = totals.revenue ? (totals.margin / totals.revenue) * 100 : 0
+function CoverageDepartment({
+  row,
+  names,
+}: {
+  row: CoverageCommitmentSnapshotRow
+  names: Map<string, DepartmentRow>
+}) {
+  return <span>{names.get(row.department_id)?.name_ar ?? 'قسم غير متاح'}</span>
+}
 
-  const barData = PROFITABILITY.filter((r) => r.period === period).map((r) => ({ clientId: r.clientId, name: clientName(r.clientId), revenue: r.revenue, cost: r.cost }))
-  const trendData = PERIODS.map((p) => {
-    const rows = client === 'الكل' ? PROFITABILITY.filter((r) => r.period === p) : PROFITABILITY.filter((r) => r.period === p && r.clientId === client)
-    return { period: p, margin: +rows.reduce((s, r) => s + r.margin, 0).toFixed(0) }
-  })
+function hoursFromSeconds(seconds: number | null): string | null {
+  if (seconds === null) return null
+  const value = BigInt(seconds)
+  const negative = value < 0n
+  const absolute = negative ? -value : value
+  const whole = absolute / 3600n
+  const fraction = ((absolute % 3600n) * 10000n) / 3600n
+  return `${negative ? '-' : ''}${whole.toString()}.${fraction.toString().padStart(4, '0')}`
+}
 
-  const drillSpecial = client === 'الكل' ? [] : SPECIAL_MONTHS.filter((sm) => sitesOf(client).includes(sm.siteId))
-  const drillRoster = client === 'الكل' ? [] : ROSTER_VARIANCE.filter((rv) => sitesOf(client).includes(rv.siteId))
+function ScopeOptionSelect({
+  label,
+  value,
+  onChange,
+  options,
+  emptyLabel,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options: ScopeOption[]
+  emptyLabel: string
+}) {
+  return (
+    <Control label={label}>
+      <ControlSelect value={value} onChange={(event) => onChange(event.target.value)}>
+        {!value && <option value="">{emptyLabel}</option>}
+        {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+      </ControlSelect>
+    </Control>
+  )
+}
 
-  const cols: Col<Profitability>[] = [
-    { key: 'client', header: 'العميل', sticky: true, render: (r) => <span className="font-bold text-slate-800">{CLIENTS.find((c) => c.id === r.clientId)?.name}</span> },
-    { key: 'pkg', header: 'الحزمة', render: (r) => <span>{workPackageNames.byId.get(r.packageId) ?? (workPackageNames.isPending ? 'جارٍ تحميل الحزمة…' : '—')}</span> },
-    { key: 'period', header: 'الفترة', render: (r) => r.period },
-    { key: 'head', header: 'نفس العمال', numeric: true, render: (r) => <Num value={r.headcount} kind="int" /> },
-    { key: 'revenue', header: 'الإيراد', numeric: true, render: (r) => <Num value={r.revenue} kind="money" />, total: (rows) => <Num value={rows.reduce((s, r) => s + r.revenue, 0)} kind="money" tone="total" /> },
-    { key: 'cost', header: 'الكلفة', numeric: true, render: (r) => <Num value={r.cost} kind="money" />, total: (rows) => <Num value={rows.reduce((s, r) => s + r.cost, 0)} kind="money" tone="total" /> },
-    { key: 'margin', header: 'الهامش', numeric: true, render: (r) => <Num value={r.margin} kind="money" bold />, total: (rows) => <Num value={rows.reduce((s, r) => s + r.margin, 0)} kind="money" tone="total" bold /> },
-    { key: 'marginPct', header: 'الهامش٪', numeric: true, render: (r) => <Num value={r.marginPct} dp={1} suffix="٪" /> },
-    { key: 'special', header: 'فجوة الشهر الخاص', sub: '§5.7.4', numeric: true, render: (r) => <Num value={r.specialMonthGap} kind="money" /> },
-    { key: 'roster', header: 'فروقات الروستر', sub: 'BR-24', numeric: true, render: (r) => <Num value={r.rosterVariance} kind="money" /> },
-    { key: 'reconciled', header: 'الهامش المُعدَّل', numeric: true, render: (r) => { const v = r.margin - r.specialMonthGap - r.rosterVariance; return <Num value={v} kind="money" tone={v < 0 ? 'bad' : 'good'} bold /> } },
+function useSelectFirst(value: string, onChange: (value: string) => void, firstId: string | undefined) {
+  useEffect(() => {
+    if (!value && firstId) onChange(firstId)
+  }, [firstId, onChange, value])
+}
+
+function ContractScopePicker({
+  value,
+  onChange,
+  asOf,
+}: {
+  value: string
+  onChange: (value: string) => void
+  asOf: string
+}) {
+  const contracts = useAllCommercialContracts({ as_of: asOf, page: 1, limit: 500 })
+  const firstId = contracts.data?.rows[0]?.id
+  useSelectFirst(value, onChange, firstId)
+  const options = (contracts.data?.rows ?? []).map((row) => ({ id: row.id, label: row.code }))
+  return (
+    <ScopeOptionSelect
+      label="العقد"
+      value={value}
+      onChange={onChange}
+      options={options}
+      emptyLabel={contracts.isPending ? 'جارٍ تحميل العقود…' : 'لا توجد عقود متاحة'}
+    />
+  )
+}
+
+function ClientScopePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const clients = useClients({ page: 1, limit: 500 })
+  const firstId = clients.data?.rows[0]?.id
+  useSelectFirst(value, onChange, firstId)
+  const options = (clients.data?.rows ?? []).map((row) => ({ id: row.id, label: row.code }))
+  return <ScopeOptionSelect label="العميل" value={value} onChange={onChange} options={options} emptyLabel="لا توجد جهات متاحة" />
+}
+
+function WorkPackageScopePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const packages = useWorkPackages({ page: 1, limit: 500 })
+  const firstId = packages.data?.rows[0]?.id
+  useSelectFirst(value, onChange, firstId)
+  const options = (packages.data?.rows ?? []).map((row) => ({ id: row.id, label: row.name }))
+  return <ScopeOptionSelect label="حزمة العمل" value={value} onChange={onChange} options={options} emptyLabel="لا توجد حزم متاحة" />
+}
+
+function SiteScopePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const sites = useSites({ page: 1, limit: 500 })
+  const firstId = sites.data?.rows[0]?.id
+  useSelectFirst(value, onChange, firstId)
+  const options = (sites.data?.rows ?? []).map((row: SiteRow) => ({ id: row.id, label: row.name_ar || row.code }))
+  return <ScopeOptionSelect label="الموقع" value={value} onChange={onChange} options={options} emptyLabel="لا توجد مواقع متاحة" />
+}
+
+function DepartmentScopePicker({
+  value,
+  onChange,
+  asOf,
+}: {
+  value: string
+  onChange: (value: string) => void
+  asOf: string
+}) {
+  const departments = useAllDepartments({ asOf, page: 1, limit: 500 })
+  const firstId = departments.data?.rows[0]?.id
+  useSelectFirst(value, onChange, firstId)
+  const options = (departments.data?.rows ?? []).map((row) => ({ id: row.id, label: row.name_ar }))
+  return <ScopeOptionSelect label="القسم" value={value} onChange={onChange} options={options} emptyLabel="لا توجد أقسام متاحة" />
+}
+
+function ScopeRefPicker({
+  kind,
+  value,
+  onChange,
+  asOf,
+}: {
+  kind: ProfitabilityScopeKind
+  value: string
+  onChange: (value: string) => void
+  asOf: string
+}) {
+  if (kind === 'commercial_contract') return <ContractScopePicker value={value} onChange={onChange} asOf={asOf} />
+  if (kind === 'work_package') return <WorkPackageScopePicker value={value} onChange={onChange} />
+  if (kind === 'client') return <ClientScopePicker value={value} onChange={onChange} />
+  if (kind === 'site') return <SiteScopePicker value={value} onChange={onChange} />
+  return <DepartmentScopePicker value={value} onChange={onChange} asOf={asOf} />
+}
+
+function ProfitabilityDrillCard({
+  title,
+  rows,
+}: {
+  title: string
+  rows: ProfitabilityDecompositionRow[]
+}) {
+  const rowCount = rows.reduce((count, row) => count + row.row_count, 0)
+  return (
+    <Card title={title} dense footer={<RowCount n={rowCount} label="سجل مصدر" />}>
+      <DataTable
+        cols={DECOMPOSITION_COLS}
+        rows={rows}
+        rowKey={(row) => `${row.scope_ref}-${row.period}`}
+        dense
+      />
+    </Card>
+  )
+}
+
+function CoveragePanel({ contract }: { contract: string }) {
+  const coverage = useCoverageCommitment(contract)
+  const departments = useAllDepartments({ includeClosed: true, page: 1, limit: 500 })
+  const departmentNames = useMemo(
+    () => new Map((departments.data?.rows ?? []).map((row) => [row.id, row])),
+    [departments.data?.rows],
+  )
+  const totalRowCount = coverage.data?.total_row_count ?? 0
+  const rows = coverage.data?.rows ?? []
+  const coverageCommitmentCols: Col<CoverageCommitmentSnapshotRow>[] = [
+    { key: 'department', header: 'القسم', render: (row) => <CoverageDepartment row={row} names={departmentNames} /> },
+    { key: 'period', header: 'الفترة', render: (row) => row.period },
+    {
+      key: 'declared',
+      header: 'الساعات المعلنة',
+      numeric: true,
+      render: (row) => {
+        const hours = hoursFromSeconds(row.declared_seconds)
+        return hours === null ? 'غير محدد' : <Num value={hours} kind="hours" suffix=" س" />
+      },
+    },
+    { key: 'delivered', header: 'الساعات المنفذة', numeric: true, render: (row) => <Num value={hoursFromSeconds(row.delivered_seconds)!} kind="hours" suffix=" س" /> },
+    {
+      key: 'coverage',
+      header: 'نسبة التغطية',
+      numeric: true,
+      render: (row) => row.coverage_pct === null ? 'غير محدد' : <Num value={row.coverage_pct} suffix="٪" />,
+    },
   ]
-
-  const rosterCols: Col<(typeof ROSTER_VARIANCE)[number]>[] = [
-    { key: 'dept', header: 'القسم', render: (r) => r.department },
-    { key: 'heads', header: 'رؤوس معلَنة / موظَّفة', numeric: true, render: (r) => <span><Num value={r.declaredHeads} kind="int" />/<Num value={r.employedHeads} kind="int" /></span> },
-    { key: 'hours', header: 'ساعات معلَنة / فعلية', numeric: true, render: (r) => <span><Num value={r.declaredHours} kind="int" />/<Num value={r.actualHours} kind="int" /></span> },
-    { key: 'gap', header: 'الفجوة (ساعة)', numeric: true, render: (r) => <Num value={r.gapHours} kind="int" /> },
-    { key: 'priced', header: 'الفجوة مسعَّرة', numeric: true, render: (r) => <Num value={r.pricedGap} kind="money" bold /> },
+  const coverageImpactCols: Col<CoverageCommitmentSnapshotRow>[] = [
+    { key: 'department', header: 'القسم', render: (row) => <CoverageDepartment row={row} names={departmentNames} /> },
+    { key: 'period', header: 'الفترة', render: (row) => row.period },
+    {
+      key: 'gap-hours',
+      header: 'ساعات الفجوة',
+      numeric: true,
+      render: (row) => {
+        const hours = hoursFromSeconds(row.gap_seconds)
+        return hours === null ? 'غير محدد' : <Num value={hours} kind="hours" suffix=" س" />
+      },
+    },
+    { key: 'gap-value', header: 'قيمة الفجوة', numeric: true, render: (row) => row.gap_value === null ? 'غير محدد' : <Num value={row.gap_value} kind="money" /> },
+    { key: 'ot-margin', header: 'هامش تغطية الإضافي', numeric: true, render: (row) => row.ot_cover_margin === null ? 'غير محدد' : <Num value={row.ot_cover_margin} kind="money" /> },
   ]
 
   return (
-    <Page
-      screen={screen}
-      icon={<TrendingUp className="w-4 h-4" />}
-      toolbar={
-        <>
-          <Control label="الفترة"><ControlSelect value={period} onChange={(e) => setPeriod(e.target.value)} disabled={client !== 'الكل'}>{PERIODS.map((p) => <option key={p}>{p}</option>)}</ControlSelect></Control>
-          <Control label="العميل — تفصيل"><ControlSelect value={client} onChange={(e) => setClient(e.target.value)}><option>الكل</option>{CLIENTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</ControlSelect></Control>
-        </>
-      }
-    >
-      <Callout className="shrink-0" tone="emerald" icon={<Timer className="w-3.5 h-3.5" />} title="من أسبوع عمل يدوي إلى أقل من 60 ثانية" right={<RefTag>FR-BIL-7 · §5.7.4</RefTag>}>
-        هذا العرض يستبدل التجميع اليدوي الذي كان يُجرى عند كل تجديد عقد (نحو أسبوع عمل محاسبي) بمطابقة فورية بين الإيراد وكلفة نفس العمال، شاملة فجوة الشهر الخاص وفروقات الروستر كخطي تسوية صريحين — لا احتساب مخفي.
-      </Callout>
+    <>
+      {coverage.isPending && <Callout title="التزام التغطية">جارٍ تحميل بيانات التغطية…</Callout>}
+      {coverage.error && <Callout tone="red" title="تعذّر تحميل بيانات التغطية">{coverage.error.messageAr || 'حاول مرة أخرى لاحقًا.'}</Callout>}
+      <Card title="هل غطّوا اللي مطلوب في الروستر؟" icon={<Building2 className="w-3.5 h-3.5" />} footer={<RowCount n={totalRowCount} label="سجل" />}>
+        {!coverage.error && <DataTable cols={coverageCommitmentCols} rows={rows} rowKey={(row) => `${row.department_id}-${row.period}`} dense />}
+      </Card>
+      <Card title="أثر الفجوة على الأرباح" icon={<TrendingUp className="w-3.5 h-3.5" />} footer={<RowCount n={totalRowCount} label="سجل" />}>
+        {!coverage.error && <DataTable cols={coverageImpactCols} rows={rows} rowKey={(row) => `${row.department_id}-${row.period}`} dense />}
+      </Card>
+    </>
+  )
+}
 
-      <div className="shrink-0 grid grid-cols-5 gap-3">
-        <KpiCard label="الإيراد" value={<Num value={totals.revenue} kind="money" />} tone="blue" icon={<TrendingUp className="w-4 h-4" />} context={<RowCount n={tableRows.length} label="سطر" />} />
-        <KpiCard label="الكلفة" value={<Num value={totals.cost} kind="money" />} tone="orange" context={<RowCount n={tableRows.length} label="سطر" />} />
-        <KpiCard label="الهامش" value={<Num value={totals.margin} kind="money" tone={totals.margin < 0 ? 'bad' : 'good'} />} tone={totals.margin < 0 ? 'red' : 'emerald'} context={<span><Num value={avgMarginPct} dp={1} />٪ · <RowCount n={tableRows.length} label="سطر" /></span>} />
-        <KpiCard label="فجوة الشهر الخاص" value={<Num value={totals.specialGap} kind="money" />} tone="purple" icon={<CalendarClock className="w-4 h-4" />} context={<RowCount n={tableRows.length} label="سطر" />} />
-        <KpiCard label="فروقات الروستر" value={<Num value={totals.rosterVar} kind="money" />} tone="cyan" icon={<Shuffle className="w-4 h-4" />} context={<RowCount n={tableRows.length} label="سطر" />} />
+function ProfitabilityPanel({
+  data,
+  isPending,
+  error,
+  to,
+}: {
+  data: ProfitabilityReadResponse | undefined
+  isPending: boolean
+  error: ApiError | null
+  to: string
+}) {
+  if (isPending) return <Callout title="الربحية">جارٍ تحميل بيانات الربحية…</Callout>
+  if (error) return <Callout tone="red" title="تعذّر تحميل بيانات الربحية">{error.messageAr || 'حاول مرة أخرى لاحقًا.'}</Callout>
+
+  const rows = data?.rows ?? []
+  const latest = rows.find((row) => row.period === to)
+  const rowCounts = data?.row_counts ?? {}
+  const lines = data?.lines
+
+  return (
+    <>
+      <div className="shrink-0 grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <KpiCard label="الإيراد" value={latest ? <Num value={latest.revenue} kind="money" /> : '—'} tone="blue" icon={<TrendingUp className="w-4 h-4" />} context={`الفترة ${to}`} />
+        <KpiCard label="كلفة العمالة" value={latest ? <Num value={latest.labour_cost} kind="money" /> : '—'} tone="orange" context={`الفترة ${to}`} />
+        <KpiCard label="الكلفة غير العمالية" value={latest ? <Num value={latest.non_labour_cost} kind="money" /> : '—'} tone="purple" context={`الفترة ${to}`} />
+        <KpiCard
+          label="الهامش"
+          value={latest ? <Num value={latest.margin} kind="money" bold /> : '—'}
+          tone={latest?.margin.startsWith('-') ? 'red' : 'emerald'}
+          icon={<TrendingUp className="w-4 h-4" />}
+          context={`الفترة ${to}`}
+        />
       </div>
 
-      <div className="shrink-0 grid grid-cols-2 gap-3">
-        <Card title="الإيراد مقابل الكلفة لكل عميل" icon={<Building2 className="w-3.5 h-3.5" />} refId="FR-BIL-7" bodyClass="p-2">
+      <div className="shrink-0 grid grid-cols-1 xl:grid-cols-2 gap-3">
+        <Card title="الإيراد وتكاليفه حسب الفترة" icon={<CalendarRange className="w-3.5 h-3.5" />} bodyClass="p-2">
           <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={barData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={2}>
+            <BarChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={2}>
               <CartesianGrid vertical={false} stroke="#e2e8f0" />
-              <XAxis dataKey="name" tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={{ stroke: '#e2e8f0' }} tickLine={false} />
-              <YAxis tick={{ fontSize: 9, fill: '#94a3b8', fontFamily: 'monospace' }} axisLine={false} tickLine={false} width={44} tickFormatter={(v) => Number(v).toLocaleString('en-US')} />
+              <XAxis dataKey="period" tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={{ stroke: '#e2e8f0' }} tickLine={false} />
+              <YAxis tick={{ fontSize: 9, fill: '#94a3b8', fontFamily: 'monospace' }} axisLine={false} tickLine={false} width={54} tickFormatter={(value) => String(value)} />
               <Tooltip content={<ChartTip />} cursor={{ fill: '#f1f5f9' }} />
-              <Legend wrapperStyle={{ fontSize: 10 }} formatter={(v) => (v === 'revenue' ? 'الإيراد' : 'الكلفة')} />
-              <Bar dataKey="revenue" radius={[3, 3, 0, 0]}>
-                {barData.map((d) => <Cell key={d.clientId} fill={COLOR_REVENUE} opacity={client === 'الكل' || client === d.clientId ? 1 : 0.3} />)}
-              </Bar>
-              <Bar dataKey="cost" radius={[3, 3, 0, 0]}>
-                {barData.map((d) => <Cell key={d.clientId} fill={COLOR_COST} opacity={client === 'الكل' || client === d.clientId ? 1 : 0.3} />)}
-              </Bar>
+              <Legend wrapperStyle={{ fontSize: 10 }} formatter={(value) => metricLabel(String(value))} />
+              <Bar dataKey="revenue" fill={COST_COLORS.revenue} radius={[3, 3, 0, 0]} />
+              <Bar dataKey="labour_cost" fill={COST_COLORS.labour_cost} radius={[3, 3, 0, 0]} />
+              <Bar dataKey="non_labour_cost" fill={COST_COLORS.non_labour_cost} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </Card>
 
-        <Card title="اتجاه الهامش عبر الفترات الثلاث" icon={<TrendingUp className="w-3.5 h-3.5" />} refId="§5.7.4" bodyClass="p-2">
+        <Card title="اتجاه الهامش عبر الفترات" icon={<TrendingUp className="w-3.5 h-3.5" />} bodyClass="p-2">
           <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={trendData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+            <LineChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid vertical={false} stroke="#e2e8f0" />
               <XAxis dataKey="period" tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={{ stroke: '#e2e8f0' }} tickLine={false} />
-              <YAxis tick={{ fontSize: 9, fill: '#94a3b8', fontFamily: 'monospace' }} axisLine={false} tickLine={false} width={44} tickFormatter={(v) => Number(v).toLocaleString('en-US')} />
+              <YAxis tick={{ fontSize: 9, fill: '#94a3b8', fontFamily: 'monospace' }} axisLine={false} tickLine={false} width={54} tickFormatter={(value) => String(value)} />
               <Tooltip content={<ChartTip />} cursor={{ stroke: '#cbd5e1' }} />
-              <Line type="monotone" dataKey="margin" stroke={COLOR_MARGIN} strokeWidth={2} dot={{ r: 3, fill: COLOR_MARGIN }} />
+              <Line type="monotone" dataKey="margin" stroke={COST_COLORS.margin} strokeWidth={2} dot={{ r: 3, fill: COST_COLORS.margin }} />
             </LineChart>
           </ResponsiveContainer>
         </Card>
       </div>
 
-      <Card className="shrink-0"
-        title={client === 'الكل' ? `الربحية — ${period}` : `الربحية — ${CLIENTS.find((c) => c.id === client)?.name} عبر الفترات`}
-        icon={<TrendingUp className="w-3.5 h-3.5" />} refId="FR-BIL-7" dense footer={<RowCount n={tableRows.length} label="سطر" />}
-      >
-        <DataTable cols={cols} rows={tableRows} rowKey={(r) => `${r.clientId}-${r.period}`} footer countLabel="سطر" />
+      <Card title="تفصيل الربحية حسب الفترة" dense footer={<RowCount n={rowCounts.snapshot ?? 0} label="فترة" />}>
+        <DataTable cols={SNAPSHOT_COLS} rows={rows} rowKey={(row) => row.id} dense />
       </Card>
 
-      {client !== 'الكل' && (
-        <div className="grid grid-cols-2 gap-3">
-          <Card title="فجوة الشهر الخاص — تفصيل" icon={<CalendarClock className="w-3.5 h-3.5" />} refId="FR-ROS-5a(d)" dense bodyClass="p-3 space-y-2">
-            {drillSpecial.length === 0 ? <p className="text-[11px] text-slate-400">لا شهور خاصة مسجَّلة لمواقع هذا العميل.</p> : drillSpecial.map((sm) => (
-              <div key={sm.id} className="border border-slate-200 rounded p-2 text-[11px]">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-700">{sm.month} — {SITES.find((s) => s.id === sm.siteId)?.name}</span>
-                  <Badge tone={sm.mode === 'قيمة' ? 'blue' : 'purple'}>{sm.mode}</Badge>
-                </div>
-                <div className="flex items-center gap-3 mt-1 text-slate-500">
-                  <span>وجه الرواتب: <Num value={sm.payrollFace} kind="int" /></span>
-                  <span>وجه الفوترة: <Num value={sm.billingFace} kind="int" /></span>
-                  <span className="text-red-500 font-bold">الفجوة: <Num value={sm.billingFace - sm.payrollFace} kind="int" tone="bad" /></span>
-                </div>
-                <p className="text-slate-400 mt-1">{sm.note}</p>
-              </div>
-            ))}
-          </Card>
-          <Card title="فروقات الروستر — تفصيل حسب القسم" icon={<Shuffle className="w-3.5 h-3.5" />} refId="BR-24" dense footer={<RowCount n={drillRoster.length} label="قسم" />}>
-            <DataTable cols={rosterCols} rows={drillRoster} rowKey={(r) => `${r.siteId}-${r.department}`} dense />
-          </Card>
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+        <ProfitabilityDrillCard title="فجوة الشهر الخاص" rows={lines?.special_month_gap ?? []} />
+        <ProfitabilityDrillCard title="فروقات الروستر" rows={lines?.roster_variance ?? []} />
+        <ProfitabilityDrillCard title="فجوة التغطية" rows={lines?.coverage_gap ?? []} />
+        <ProfitabilityDrillCard title="الكلفة غير المفوترة" rows={lines?.unbilled_cost ?? []} />
+      </div>
+    </>
+  )
+}
+
+export default function Screen({ screen }: { screen: ScreenDef }) {
+  const current = currentPeriod()
+  const [from, setFrom] = useState(() => shiftPeriod(current, -11))
+  const [to, setTo] = useState(current)
+  const [scopeKind, setScopeKind] = useState<ProfitabilityScopeKind>('commercial_contract')
+  const [scopeRef, setScopeRef] = useState('')
+  const [activeTab, setActiveTab] = useState('profitability')
+  const profitability = useProfitability({ scope_kind: scopeKind, scope_ref: scopeRef, from, to })
+  const compute = useComputeProfitability()
+
+  const rangeIsValid = from <= to
+  const handleFromChange = (value: string) => {
+    setFrom(value)
+    if (value > to) setTo(value)
+    compute.reset()
+  }
+  const handleToChange = (value: string) => {
+    setTo(value)
+    if (value < from) setFrom(value)
+    compute.reset()
+  }
+  const handleScopeKindChange = (kind: ProfitabilityScopeKind) => {
+    setScopeKind(kind)
+    setScopeRef('')
+    compute.reset()
+  }
+  const handleScopeRefChange = (ref: string) => {
+    setScopeRef(ref)
+    compute.reset()
+  }
+
+  return (
+    <Page
+      screen={screen}
+      icon={<TrendingUp className="w-4 h-4" />}
+      actions={(
+        <div className="flex items-center gap-2">
+          {compute.isSuccess && !compute.isPending && (
+            <span role="status" className="text-[11px] text-emerald-700 font-semibold">
+              أُعيد احتساب <Num value={compute.data.snapshot_ids.length} kind="int" /> فترة
+            </span>
+          )}
+          {compute.error && <span role="alert" className="text-[11px] text-red-600">{compute.error.messageAr || 'تعذّرت إعادة المحاولة.'}</span>}
+          <Button
+            variant="primary"
+            icon={<RefreshCw className="w-3.5 h-3.5" />}
+            disabled={!scopeRef || !rangeIsValid || compute.isPending}
+            onClick={() => compute.mutate({ scope_kind: scopeKind, scope_ref: scopeRef, from, to })}
+          >
+            {compute.isPending ? 'جارٍ إعادة الاحتساب…' : 'إعادة الاحتساب'}
+          </Button>
         </div>
+      )}
+      toolbar={(
+        <>
+          <Control label="نوع النطاق">
+            <ControlSelect value={scopeKind} onChange={(event) => handleScopeKindChange(event.target.value as ProfitabilityScopeKind)}>
+              {PROFITABILITY_SCOPE_KINDS.map((kind) => (
+                <option key={kind} value={kind}>{PROFITABILITY_SCOPE_KIND_LABEL_AR[kind]}</option>
+              ))}
+            </ControlSelect>
+          </Control>
+          <ScopeRefPicker kind={scopeKind} value={scopeRef} onChange={handleScopeRefChange} asOf={`${from}-01`} />
+          <Control label="من شهر">
+            <input aria-label="من شهر" type="month" value={from} max={to} onChange={(event) => handleFromChange(event.target.value)} className="text-xs bg-transparent border-0 focus:ring-0 p-0" />
+          </Control>
+          <Control label="إلى شهر">
+            <input aria-label="إلى شهر" type="month" value={to} min={from} onChange={(event) => handleToChange(event.target.value)} className="text-xs bg-transparent border-0 focus:ring-0 p-0" />
+          </Control>
+        </>
+      )}
+    >
+      <Tabs
+        tabs={[
+          { id: 'profitability', label: 'الربحية' },
+          { id: 'coverage', label: 'التزام التغطية' },
+        ]}
+        active={activeTab}
+        onChange={setActiveTab}
+      />
+      {activeTab === 'profitability' ? (
+        <ProfitabilityPanel
+          data={profitability.data}
+          isPending={profitability.isPending}
+          error={profitability.error}
+          to={to}
+        />
+      ) : scopeKind === 'commercial_contract' && scopeRef ? (
+        <CoveragePanel contract={scopeRef} />
+      ) : (
+        <Callout title="التزام التغطية">
+          اختر عقدًا تجاريًا لعرض التزام التغطية حسب القسم.
+        </Callout>
       )}
     </Page>
   )
