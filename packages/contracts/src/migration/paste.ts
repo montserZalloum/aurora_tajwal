@@ -27,3 +27,5 @@ export const openingBalancePasteDiffResponseSchema = z.strictObject({
 export type OpeningBalancePasteDiffResponse = z.infer<typeof openingBalancePasteDiffResponseSchema>
 export const applyOpeningBalancePasteRequestSchema = z.strictObject({})
 export type ApplyOpeningBalancePasteRequest = z.infer<typeof applyOpeningBalancePasteRequestSchema>
+export const applyOpeningBalancePasteResponseSchema = z.strictObject({ applied_plan_count: z.int().nonnegative() })
+export type ApplyOpeningBalancePasteResponse = z.infer<typeof applyOpeningBalancePasteResponseSchema>

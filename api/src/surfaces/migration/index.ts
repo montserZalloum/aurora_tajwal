@@ -16,6 +16,11 @@ import type {
   VoidOpeningBalanceBatchRequest,
   VerifyOpeningBalancePlanRequest,
   VoidOpeningBalancePlanRequest,
+  StandingOverrideMigrationRow,
+  StandingOverrideMigrationResponse,
+  ApproveStandingOverrideMigrationResponse,
+  PostOpeningBalanceBatchResponse,
+  ApplyOpeningBalancePasteResponse,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
@@ -72,7 +77,7 @@ export function createOpeningBalanceExplanationService(): OpeningBalanceExplanat
 }
 
 export interface OpeningBalancePostingService {
-  post(batchId: string, ctx: WriteContext): Promise<{ batch_id: string; posted_plan_count: number }>
+  post(batchId: string, ctx: WriteContext): Promise<PostOpeningBalanceBatchResponse>
 }
 export function createOpeningBalancePostingService(): OpeningBalancePostingService {
   return owedBy('OpeningBalancePostingService', 'P8-T05')
@@ -80,15 +85,15 @@ export function createOpeningBalancePostingService(): OpeningBalancePostingServi
 
 export interface OpeningBalancePasteService {
   diff(batchId: string, input: OpeningBalancePasteRequest, ctx: WriteContext): Promise<OpeningBalancePasteDiffResponse>
-  apply(diffId: string, input: ApplyOpeningBalancePasteRequest, ctx: WriteContext): Promise<{ applied_plan_count: number }>
+  apply(diffId: string, input: ApplyOpeningBalancePasteRequest, ctx: WriteContext): Promise<ApplyOpeningBalancePasteResponse>
 }
 export function createOpeningBalancePasteService(): OpeningBalancePasteService {
   return owedBy('OpeningBalancePasteService', 'P8-T06')
 }
 
 export interface StandingOverrideMigrationService {
-  migrate(input: Record<string, unknown>, ctx: WriteContext): Promise<{ override_id: string }>
-  approve(id: string, input: Record<string, unknown>, ctx: WriteContext): Promise<{ override_id: string }>
+  migrate(rows: StandingOverrideMigrationRow[], ctx: WriteContext): Promise<StandingOverrideMigrationResponse>
+  approve(migrationId: string, ctx: WriteContext, reason: string): Promise<ApproveStandingOverrideMigrationResponse>
 }
 export function createStandingOverrideMigrationService(): StandingOverrideMigrationService {
   return owedBy('StandingOverrideMigrationService', 'P8-T12')
@@ -96,7 +101,11 @@ export function createStandingOverrideMigrationService(): StandingOverrideMigrat
 
 export interface FinancialAccountMigrationState {
   person_id: string
-  advances: AdvanceListResponse
+  advances: {
+    rows: AdvanceListResponse['rows']
+    total_row_count: number
+    totals: { approved_amount: string; outstanding_balance: string }
+  }
   suspense: { balance: string; opened_at: string | null; reason: string | null; held: boolean }
 }
 /** Adds migrated balances to the existing person financial-account response (A-9). */

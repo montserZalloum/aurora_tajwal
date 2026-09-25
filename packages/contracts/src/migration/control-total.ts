@@ -38,3 +38,5 @@ export const supplyControlTotalsRequestSchema = z.array(z.strictObject({
 export type SupplyControlTotalsRequest = z.infer<typeof supplyControlTotalsRequestSchema>
 export const explainControlTotalRequestSchema = z.strictObject({ reason_code_id: id, note: z.string().min(3).max(1000) })
 export type ExplainControlTotalRequest = z.infer<typeof explainControlTotalRequestSchema>
+export const explainControlTotalResponseSchema = migrationControlTotalRowSchema
+export type ExplainControlTotalResponse = z.infer<typeof explainControlTotalResponseSchema>
