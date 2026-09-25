@@ -11,6 +11,7 @@ import {
   type BillingCorrectionRow,
 } from '@tajwal/contracts'
 import { commercialOwnersOf } from '../../../kernel/iam/index.js'
+import { contractSubject } from '../../../kernel/identity/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import { createLinePricer } from '../pricing.factories.js'
 import { createInvoiceService } from '../invoices.factories.js'
@@ -335,12 +336,36 @@ async function loadPricingContext(
   }
 }
 
-function subjectForRule(
+/**
+ * The line's targeting subject. With a contract behind the line it is the shared runtime
+ * builder's (`kernel/identity`'s `contractSubject`) at the line's own site, department and
+ * work package, billed against the line's commercial contract — so client, commercial
+ * contract and the tags live on the entry date all participate, as the completeness check
+ * certifies. The line's billing grade stays authoritative (a billing grade may differ from
+ * the contract's). A line with no contract (non-labour) keeps the vector its lineage carries.
+ */
+async function subjectForRule(
+  tx: Tx,
   classification: BillingClassificationRow,
   subject: SubjectLine,
   legalEntityCode: string,
   clientId: string,
-): TargetingSubject {
+): Promise<TargetingSubject> {
+  if (subject.employment_contract_id !== null) {
+    const shared = await contractSubject(tx, {
+      employmentContractId: subject.employment_contract_id,
+      date: classification.entry_date,
+      placement:
+        subject.site_id !== null
+          ? { siteId: subject.site_id, departmentId: subject.department_id, workPackageId: subject.work_package_id }
+          : undefined,
+      commercialContractId: subject.commercial_contract_id,
+    })
+    if (shared) {
+      if (subject.grade_id === null) return shared
+      return { ...shared, grade: subject.grade_id }
+    }
+  }
   return {
     legal_entity: legalEntityCode,
     client: clientId,
@@ -425,7 +450,7 @@ async function resolvePolicy(
 
   try {
     const ruleSubject = {
-      ...subjectForRule(classification, subject, contract.legal_entity_code, contract.client_id),
+      ...(await subjectForRule(tx, classification, subject, contract.legal_entity_code, contract.client_id)),
       commercial_contract: contract.id,
       date: detectionDate,
     }

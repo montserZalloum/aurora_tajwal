@@ -14,6 +14,7 @@ import {
   type LeaveRequestsQuery,
   type LeaveRequestsResponse,
 } from '@tajwal/contracts'
+import { contractSubject } from '../../../kernel/identity/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
@@ -336,22 +337,10 @@ async function resolveCountsTowardRestWeek(
   let parameters: Record<string, unknown> | null = null
   if (contract) {
     try {
-      const resolution = await createResolver().resolve(
-        'leave_policy',
-        {
-          legal_entity: contract.legalEntityCode,
-          site: contract.siteId,
-          department: contract.departmentId ?? undefined,
-          contract_type: contract.contractTypeId ?? undefined,
-          attendance_type: contract.attendanceType,
-          job_title: contract.jobTitleId,
-          grade: contract.gradeId ?? undefined,
-          person_id: contract.personId,
-          tags: [],
-          date,
-        },
-        date,
-      )
+      // The shared runtime builder: client, commercial contract and tags included.
+      const subject = await contractSubject(tx, { employmentContractId: contractId, date })
+      if (!subject) throw new Error(`leave request: no targeting subject for contract ${contractId}`)
+      const resolution = await createResolver().resolve('leave_policy', subject, date)
       parameters = resolution.parameters
     } catch (error) {
       if (!(error instanceof NoRuleResolves)) throw error

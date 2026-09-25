@@ -140,7 +140,9 @@ describe('phase-0 gate · the template registry', () => {
     // classification_source are kinds for exactly this reason (spec §1.2).
     const registry = createTemplateRegistry()
     const registered = (await registry.all()).map((template) => template.kind)
-    expect(RULE_KINDS, 'the kind list is closed at 24 (spec §1.2)').toHaveLength(24)
+    // 24 in spec §1.2; 26 since the attendance-policy review (24 Sep 2026) added
+    // `lateness_policy` and `absence_policy` — the list stays CLOSED, it just grew by migration 0010.
+    expect(RULE_KINDS, 'the kind list is closed at 26 (spec §1.2 + 0010)').toHaveLength(26)
     for (const kind of RULE_KINDS) {
       expect(registered, `no template is registered for kind ${kind}`).toContain(kind)
     }

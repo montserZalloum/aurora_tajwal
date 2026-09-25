@@ -6,6 +6,7 @@ import {
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { contractSubjects } from '../../identity/rule-subject.js'
 import { createRuleSetService } from '../authoring.factories.js'
 import { createCompiler } from '../targeting/compiler.js'
 import type {
@@ -134,6 +135,20 @@ async function holidayUnworkedEmploymentContracts(
     [commercialContractIds, period, `${period}-01`],
   )
 
+  // The run resolves a missing recognition on the shared runtime subject (PD-544,
+  // run/service.ts#recognitionTarget): the contract's own placement, billed against the
+  // work package's commercial contract, with the tags live on the holiday date.
+  const unrecognised = rows.filter((row) => !row.recognition_found)
+  const subjects = await contractSubjects(
+    tx,
+    unrecognised.map((row) => ({
+      employmentContractId: row.employment_contract_id,
+      date: row.holiday_date,
+      commercialContractId: row.commercial_contract,
+    })),
+  )
+  const subjectByRow = new Map(unrecognised.map((row, index) => [row, subjects[index]]))
+
   const billable = new Set<string>()
   for (const row of rows) {
     if (row.recognition_found) {
@@ -143,21 +158,8 @@ async function holidayUnworkedEmploymentContracts(
       continue
     }
 
-    // run/service.ts:1419-1444 resolves with the holiday date and an empty tag set.
-    const subject: TargetingSubject = {
-      legal_entity: row.legal_entity,
-      commercial_contract: row.commercial_contract,
-      site: row.site,
-      attendance_type: row.attendance_type,
-      job_title: row.job_title,
-      person_id: row.person_id,
-      tags: [],
-      date: row.holiday_date,
-    }
-    if (row.client !== null) subject.client = row.client
-    if (row.department !== null) subject.department = row.department
-    if (row.contract_type !== null) subject.contract_type = row.contract_type
-    if (row.grade !== null) subject.grade = row.grade
+    const subject = subjectByRow.get(row)
+    if (!subject) throw new Error(`completeness: no targeting subject for contract ${row.employment_contract_id}`)
 
     const matches = rankCandidates(
       recognitionCandidates.filter((candidate) => compiler.matches(candidate.targeting, subject)),

@@ -23,7 +23,7 @@ const LESSONS = [
   { n: '16', file: '16-badge.html', stage: 'البصمة', title: 'ربط بطاقة البصمة', goal: 'اربط البطاقة 7176 بالموظف على الجهاز الجديد.' },
   { n: '17', file: '17-import-punches.html', stage: 'البصمة', title: 'استيراد البصمات', goal: 'ارفع ملف بصمات شهر آب واستورده.' },
   { n: '18', file: '18-inspect-punches.html', stage: 'البصمة', title: 'فحص البصمات', goal: 'تأكد أن كل دخول اقترن بخروجه الصحيح.', gaps: [] },
-  { n: '19', file: '19-employee-month.html', stage: 'المراجعة والاعتماد', title: 'مراجعة شهر الموظف', goal: 'اقرأ إجماليات شهر آب للموظف.', gaps: ['G-21'] },
+  { n: '19', file: '19-employee-month.html', stage: 'المراجعة والاعتماد', title: 'مراجعة شهر الموظف', goal: 'اقرأ إجماليات شهر آب للموظف، ومنها أيام الغياب ودقائق التأخير.', gaps: [] },
   { n: '20', file: '20-rest-day-work.html', stage: 'المراجعة والاعتماد', title: 'العمل في يوم الراحة', goal: 'تعرّف على يوم الجمعة الذي عمل فيه الموظف خارج الروستر.', gaps: ['G-15'] },
   { n: '21', file: '21-review-items.html', stage: 'المراجعة والاعتماد', title: 'الإجراءات تحت التحقق', goal: 'عالج بنود العمل الإضافي غير المفوَّض.', gaps: ['G-13', 'G-14'] },
   { n: '22', file: '22-sign-daily-sheet.html', stage: 'المراجعة والاعتماد', title: 'توقيع الكشف اليومي', goal: 'وقّع كشوف الدوام اليومية لقسم الصيانة الكهربائية.', gaps: ['G-16', 'G-17'] },
@@ -32,7 +32,7 @@ const LESSONS = [
   { n: '25', file: '25-payroll-run.html', stage: 'الرواتب', title: 'احتساب الرواتب', goal: 'احسب رواتب قسم الصيانة الكهربائية لشهر آب.', gaps: ['G-19'] },
   { n: '26', file: '26-payslip.html', stage: 'الرواتب', title: 'قسيمة الراتب', goal: 'اقرأ قسيمة راتب الموظف لشهر آب.', gaps: ['G-08', 'G-20'] },
   { n: '27', file: '27-close-month.html', stage: 'الرواتب', title: 'إقفال الشهر', goal: 'اقترح إقفال شهر آب ثم اعتمده بحساب آخر.' },
-  { n: '28', file: '28-final-check.html', stage: 'التحقق النهائي', title: 'المقارنة مع الحالة المرجعية', goal: 'قارن نتائج خالد مع نتائج الموظف المرجعي.', gaps: ['G-04', 'G-08', 'G-13', 'G-15', 'G-21'] },
+  { n: '28', file: '28-final-check.html', stage: 'التحقق النهائي', title: 'المقارنة مع الحالة المرجعية', goal: 'قارن نتائج خالد مع نتائج الموظف المرجعي.', gaps: ['G-04', 'G-08', 'G-13', 'G-15'] },
 ];
 
 const STORE_KEY = 'tajwal-training-done';
@@ -40,7 +40,7 @@ const STORE_KEY = 'tajwal-training-done';
 /* Severity of each open gap (keep in step with gaps.html). A lesson shows its worst one. */
 const GAP_SEV = {
   'G-13': 3, 'G-17': 3, 'G-18': 3,
-  'G-04': 2, 'G-08': 2, 'G-15': 2, 'G-21': 2,
+  'G-04': 2, 'G-08': 2, 'G-15': 2,
 };
 const SEV_BADGE = { 3: '⛔ خطوة متوقفة', 2: '≠ نتيجة مختلفة', 1: '⚠ فجوة بسيطة' };
 function worstGap(ids) { return (ids || []).reduce((m, g) => Math.max(m, GAP_SEV[g] || 1), 0); }

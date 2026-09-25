@@ -81,6 +81,8 @@ const KIND_NAME_AR: Record<RuleKind, string> = {
   income_tax: 'ضريبة الدخل',
   eos: 'مكافأة نهاية الخدمة',
   classification_source: 'مصدر التصنيف',
+  lateness_policy: 'سياسة التأخير',
+  absence_policy: 'سياسة الغياب',
 }
 
 /** The five new pay-model codes' Arabic names (PD-359); `monthly` uses `KIND_NAME_AR`. */

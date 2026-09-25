@@ -8,6 +8,7 @@ import {
   type TargetingSubject,
 } from '@tajwal/contracts'
 import type pg from 'pg'
+import { contractSubject } from '../../../kernel/identity/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { currentTx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
@@ -23,14 +24,10 @@ import { rosterDays } from '../../../operations/rostering/index.js'
  * evaluator (T06) and the rest/holiday calculators (T07) see only fields of these values.
  *
  * Every rule the run needs is resolved through `createSnapshotResolver(rule_snapshot_id)`
- * (PD-377) against the contract's targeting subject — the same construction phase 4's
- * runner uses (`runner.ts:buildSubject`: legal_entity, client, site, department,
- * contract_type, attendance_type, job_title, grade, person_id, tags, date). A
- * `NoRuleResolves` / `AmbiguousRuleResolution` is a PER-SUBJECT HALT, never a thrown run.
- *
- * The subject construction is duplicated rather than imported because
- * `buildSubject` is a module-private function in `runner.ts` and CONVENTIONS §1 forbids
- * reaching into another module's internals for it; it is byte-for-byte the same vector.
+ * (PD-377) against the contract's targeting subject — built by the shared runtime builder
+ * (`kernel/identity`'s `contractSubject`) that phase 4's runner also uses, so both resolve
+ * against one vector. A `NoRuleResolves` / `AmbiguousRuleResolution` is a PER-SUBJECT HALT,
+ * never a thrown run.
  */
 
 type Queryable = Pick<pg.Pool, 'query'>
@@ -417,24 +414,20 @@ async function loadPerson(personId: string): Promise<PersonRow> {
   return row
 }
 
-function subjectFor(
-  contract: ContractRow,
-  person: PersonRow,
-  window: PeriodWindow,
-): TargetingSubject {
-  return {
-    legal_entity: contract.legal_entity_code,
-    client: contract.client_id ?? undefined,
-    site: contract.site_id ?? undefined,
-    department: contract.department_id ?? undefined,
-    contract_type: contract.contract_type_id ?? undefined,
-    attendance_type: contract.attendance_type,
-    job_title: contract.job_title_id ?? undefined,
-    grade: contract.grade_id ?? undefined,
-    person_id: person.id,
-    tags: [],
+/**
+ * The contract's targeting subject on the run's decision date — the shared runtime builder
+ * (`kernel/identity`'s `contractSubject`), the same derivation the completeness check's
+ * cohort source uses, so a rule targeted at the client's commercial contract or at a tag
+ * wins here exactly where the check said it would. The hand-built vector it replaced had no
+ * commercial contract and `tags: []`.
+ */
+async function subjectFor(contract: ContractRow, window: PeriodWindow): Promise<TargetingSubject> {
+  const subject = await contractSubject(queryable(), {
+    employmentContractId: contract.id,
     date: window.decisionDate,
-  }
+  })
+  if (!subject) throw new Error(`readPayrollInputs: no targeting subject for contract ${contract.id}`)
+  return subject
 }
 
 async function resolveRules(
@@ -785,7 +778,7 @@ async function readContractInputs(
   cycle: CycleRow | null = null,
 ): Promise<PayrollInputs> {
   const person = await loadPerson(contract.person_id)
-  const subject = subjectFor(contract, person, window)
+  const subject = await subjectFor(contract, window)
   const { resolved, halt } = await resolveRules(run.rule_snapshot_id, run.rule_set_version, subject)
   // P5-T17: a cycle's OWN pay model (spec §1.1 PLAN) is the resolved model, with its
   // parameters; `flat_cycle` reads the cycle's `declared_standard_day_hours` at run time

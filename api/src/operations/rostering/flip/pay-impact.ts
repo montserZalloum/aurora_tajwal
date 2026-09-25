@@ -5,6 +5,7 @@ import {
   type TargetingSubject,
 } from '@tajwal/contracts'
 import type pg from 'pg'
+import { contractSubject } from '../../../kernel/identity/index.js'
 import { createMonthlyEvaluator } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { currentTx } from '../../../platform/db/tx.js'
@@ -36,53 +37,9 @@ function queryable(): Queryable {
   return currentTx() ?? appPool()
 }
 
-type ContractSubjectRow = {
-  legal_entity: string
-  site: string
-  department: string | null
-  contract_type: string | null
-  attendance_type: TargetingSubject['attendance_type']
-  job_title: string | null
-  grade: string | null
-  nationality: string | null
-  fingerprint_exempt: boolean
-  person_id: string
-}
-
+/** The contract's targeting subject on `date` — the shared runtime builder. */
 async function subjectFor(contractId: string, date: string): Promise<TargetingSubject | undefined> {
-  const { rows } = await queryable().query<ContractSubjectRow>(
-    `SELECT le.code                AS legal_entity,
-            c.site_id              AS site,
-            c.department_id        AS department,
-            c.contract_type_id     AS contract_type,
-            c.attendance_type      AS attendance_type,
-            c.job_title_id         AS job_title,
-            c.grade_id             AS grade,
-            p.nationality_id       AS nationality,
-            p.fingerprint_exempt   AS fingerprint_exempt,
-            p.id                   AS person_id
-       FROM employment_contract c
-       JOIN person p        ON p.id = c.person_id
-       JOIN legal_entity le ON le.id = c.legal_entity_id
-      WHERE c.id = $1`,
-    [contractId],
-  )
-  const row = rows[0]
-  if (!row) return undefined
-  return {
-    legal_entity: row.legal_entity,
-    site: row.site,
-    department: row.department ?? undefined,
-    contract_type: row.contract_type ?? undefined,
-    attendance_type: row.attendance_type ?? undefined,
-    job_title: row.job_title ?? undefined,
-    grade: row.grade ?? undefined,
-    nationality: row.nationality ?? undefined,
-    fingerprint_exempt: row.fingerprint_exempt,
-    tags: [],
-    person_id: row.person_id,
-    date,
-  }
+  return contractSubject(queryable(), { employmentContractId: contractId, date })
 }
 
 /**

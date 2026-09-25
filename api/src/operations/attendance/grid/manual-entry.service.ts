@@ -15,9 +15,9 @@ import {
   type FieldError,
   type ManualEntryInput,
   type SourceFlag,
-  type TargetingSubject,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { recordSubject } from '../../../kernel/identity/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
@@ -191,8 +191,8 @@ type RecordForAdjust = {
 }
 
 /** The join `payable.service.ts`'s own `loadRecord` makes, read here too (not imported —
- *  that function is private to its file) because the ceiling check needs the same
- *  `TargetingSubject` the payable layer resolves `grace_policy` against.
+ *  that function is private to its file) for the version and device seconds the ceiling
+ *  check compares; the subject itself comes from the shared runtime builder.
  *
  *  `FOR UPDATE OF ar` (D2) — load-bearing, not caution: D1's own pre-INSERT `payable()` call
  *  reads the running base and must not interleave with a second transaction's adjustment
@@ -239,15 +239,6 @@ async function loadRecordForAdjust(
     attendanceType: row.attendance_type,
     personId: row.person_id,
   }
-}
-
-async function legalEntityCode(tx: Tx, legalEntityId: string): Promise<string> {
-  const { rows } = await tx.query<{ code: string }>('SELECT code FROM legal_entity WHERE id = $1', [
-    legalEntityId,
-  ])
-  const code = rows[0]?.code
-  if (code === undefined) throw new Error(`manual-entry.service: no legal_entity row for id ${legalEntityId}`)
-  return code
 }
 
 async function isOverrideApproved(tx: Tx, overrideId: string, legalEntityId: string): Promise<boolean> {
@@ -469,18 +460,10 @@ async function adjust(
       const requestedTo = input.to_seconds.seconds
 
       if (input.kind === 'discretion') {
-        const subject: TargetingSubject = {
-          legal_entity: await legalEntityCode(tx, ctx.legalEntityId),
-          site: before.siteId,
-          department: before.departmentId ?? undefined,
-          job_title: before.jobTitleId ?? undefined,
-          grade: before.gradeId ?? undefined,
-          contract_type: before.contractTypeId ?? undefined,
-          attendance_type: before.attendanceType,
-          person_id: before.personId,
-          tags: [],
-          date: before.entryDate,
-        }
+        // The SAME subject the payable layer resolves `grace_policy` against — the shared
+        // runtime builder, so the ceiling checked here and the one station D applies agree.
+        const subject = await recordSubject(tx, recordId)
+        if (!subject) throw new Error(`attendance_record ${recordId} has no targeting subject`)
         const resolution = await createResolver().resolve('grace_policy', subject, before.entryDate)
         const ceilingParams = gracePolicyParameters.parse(resolution.parameters)
         const ceilingSeconds = Hours.fromDecimalHours(ceilingParams.discretion_ceiling_hours).seconds

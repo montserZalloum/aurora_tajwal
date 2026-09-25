@@ -32,6 +32,7 @@ import {
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import type { ExplainableResolution, ExplainableResolver, TraceInsert } from '../../kernel/rules/index.js'
+import { recordSubject, recordSubjects } from '../../kernel/identity/index.js'
 import { createTraceStore } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { Repository } from '../../platform/db/repository.js'
@@ -171,6 +172,8 @@ type RunPreload = {
   roster: Map<string, RosterDay | null>
   rosterSource: Map<string, RosterSourceRefShape | null>
   legalEntityCode: string
+  /** Every record's targeting subject, by record id — the shared runtime builder, batched. */
+  subjects: Map<string, TargetingSubject>
 }
 
 /** The `(contract, entry-date)` key both preload maps are indexed by. */
@@ -782,11 +785,6 @@ export function buildClassificationRunner(
     // coverage reader is also one per run, so its transaction-stable gate/policy memo is
     // scoped to this run and cannot go stale across runs on a reused runner.
     const split = buildAuthorisationSplitService()
-    // P4-FIX-15: the reader shares the run's cached resolver, so the month's
-    // `ot_authorization` policy candidates load once for the whole run instead of once per
-    // date. Its gate memo and authorisation prefetch stay scoped to this instance/run.
-    const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader(resolver)
-
     const ordered = [...records].toSorted(
       (a, b) =>
         a.entry_date.localeCompare(b.entry_date) ||
@@ -800,6 +798,13 @@ export function buildClassificationRunner(
     // contract's whole month on every call). Read-only, before any write, so the subject
     // preflight stays atomic.
     const preload = ordered.length === 0 ? undefined : await loadRunInputs(tx, legalEntityId, ordered)
+    // P4-FIX-15: the reader shares the run's cached resolver, so the month's
+    // `ot_authorization` policy candidates load once for the whole run instead of once per
+    // date, and the run's batch-loaded subjects, so it never reads a record's subject itself.
+    // Its gate memo and authorisation prefetch stay scoped to this instance/run.
+    const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader(resolver, (record) =>
+      preload?.subjects.get(record.attendance_record_id),
+    )
 
     // PREFLIGHT — resolve every record's rules/source with NO WRITE. A subject that halts
     // on ANY record is then excluded from the persist phase entirely, so none of this
@@ -926,7 +931,7 @@ export function buildClassificationRunner(
     preload?: RunPreload,
   ): Promise<PreparedRecord> {
     const key = runKey(record.employment_contract_id, record.entry_date)
-    const subject = await buildSubject(record, preload?.legalEntityCode)
+    const subject = preload?.subjects.get(record.id) ?? (await buildSubject(tx, record))
 
     const sourceResolution = await resolver.resolve('classification_source', subject, record.entry_date)
     const midnightResolution = await resolver.resolve('midnight_ph', subject, record.entry_date)
@@ -1462,25 +1467,17 @@ const EMPTY_QUEUE_ITEM_SLA: QueueItemSla = {
 }
 
 /** The rule-targeting subject for one contract-day (PD-238: every contract-grain fact). */
-async function buildSubject(
-  record: AttendanceRow,
-  legalEntityCode?: string,
-): Promise<TargetingSubject> {
-  const legalEntity =
-    legalEntityCode ?? (await inTransaction((tx) => legalEntityCodeById(tx, record.legal_entity_id)))
-  return {
-    legal_entity: legalEntity,
-    client: record.client_id ?? undefined,
-    site: record.site_id,
-    department: record.department_id ?? undefined,
-    contract_type: record.contract_type_id ?? undefined,
-    attendance_type: record.attendance_type,
-    job_title: record.job_title_id ?? undefined,
-    grade: record.grade_id ?? undefined,
-    person_id: record.person_id,
-    tags: [],
-    date: record.entry_date,
-  }
+/**
+ * The record's targeting subject from the shared runtime builder (`kernel/identity`'s
+ * `recordSubject`): its own site/department/work package and entry date, plus the client,
+ * commercial contract and tags the completeness check projects. The hand-built vector it
+ * replaced carried no commercial contract and `tags: []`, so a contract- or tag-targeted
+ * classification rule was certified complete and never won here.
+ */
+async function buildSubject(tx: Tx, record: AttendanceRow): Promise<TargetingSubject> {
+  const subject = await recordSubject(tx, record.id)
+  if (!subject) throw new Error(`classification runner: no targeting subject for record ${record.id}`)
+  return subject
 }
 
 /**
@@ -2101,7 +2098,11 @@ async function loadRunInputs(
   }
 
   const legalEntityCode = await legalEntityCodeById(tx, legalEntityId)
-  return { roster, rosterSource, legalEntityCode }
+  const subjects = await recordSubjects(
+    tx,
+    records.map((record) => record.id),
+  )
+  return { roster, rosterSource, legalEntityCode, subjects }
 }
 
 async function loadRosterSource(

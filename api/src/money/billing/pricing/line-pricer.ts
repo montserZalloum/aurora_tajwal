@@ -7,6 +7,7 @@ import {
   type TargetingSubject,
 } from '@tajwal/contracts'
 import type pg from 'pg'
+import { contractSubject } from '../../../kernel/identity/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { currentTx, type Tx } from '../../../platform/db/tx.js'
@@ -38,6 +39,7 @@ type HolidayRow = {
 }
 
 type RuleSubjectRow = {
+  employment_contract_id: string
   legal_entity: string
   client: string | null
   commercial_contract: string
@@ -77,6 +79,7 @@ type Bucket = {
 type BillingRunReadCaches = {
   holidays: Map<string, Promise<HolidayRow | undefined>>
   ruleSubjects: Map<string, Promise<RuleSubjectRow | undefined>>
+  targetingSubjects: Map<string, Promise<TargetingSubject | undefined>>
 }
 
 function readCachesForCurrentTransaction(
@@ -86,7 +89,7 @@ function readCachesForCurrentTransaction(
   if (!tx) return undefined
   let caches = cachesByTransaction.get(tx)
   if (!caches) {
-    caches = { holidays: new Map(), ruleSubjects: new Map() }
+    caches = { holidays: new Map(), ruleSubjects: new Map(), targetingSubjects: new Map() }
     cachesByTransaction.set(tx, caches)
   }
   return caches
@@ -264,7 +267,8 @@ async function ruleSubject(
   ])
   return memoizedRead(readCaches?.ruleSubjects, key, async () => {
     const { rows } = await queryable().query<RuleSubjectRow>(
-      `SELECT le.code AS legal_entity,
+      `SELECT ec.id AS employment_contract_id,
+              le.code AS legal_entity,
               cc.client_id AS client,
               cc.id AS commercial_contract,
               ec.site_id AS site,
@@ -303,21 +307,27 @@ function defaultRecognition(): HolidayTreatment {
   }
 }
 
-function subjectFor(row: RuleSubjectRow, entryDate: string): TargetingSubject {
-  return {
-    legal_entity: row.legal_entity,
-    client: row.client ?? undefined,
-    commercial_contract: row.commercial_contract,
-    site: row.site ?? undefined,
-    department: row.department ?? undefined,
-    contract_type: row.contract_type ?? undefined,
-    attendance_type: row.attendance_type ?? undefined,
-    job_title: row.job_title ?? undefined,
-    grade: row.grade ?? undefined,
-    person_id: row.person_id,
-    tags: [],
-    date: entryDate,
-  }
+/**
+ * The shared runtime builder (`kernel/identity`'s `contractSubject`): the contract's own
+ * placement and the commercial contract the line bills against (which also decides the
+ * client). Tags live on the entry date are included — the
+ * hand-built vector passed `tags: []`, so a tag-targeted billing rule never won here.
+ */
+async function subjectFor(
+  row: RuleSubjectRow,
+  entryDate: string,
+  readCaches: BillingRunReadCaches | undefined,
+): Promise<TargetingSubject> {
+  const key = JSON.stringify([row.employment_contract_id, row.commercial_contract, entryDate])
+  const subject = await memoizedRead(readCaches?.targetingSubjects, key, () =>
+    contractSubject(queryable(), {
+      employmentContractId: row.employment_contract_id,
+      date: entryDate,
+      commercialContractId: row.commercial_contract,
+    }),
+  )
+  if (!subject) throw new Error(`line pricer: no targeting subject for contract ${row.employment_contract_id}`)
+  return subject
 }
 
 type ClassificationSourceDecision = {
@@ -328,13 +338,14 @@ type ClassificationSourceDecision = {
 async function classificationSourceDecision(
   subjectRow: RuleSubjectRow | undefined,
   entryDate: string,
+  readCaches: BillingRunReadCaches | undefined,
 ): Promise<ClassificationSourceDecision> {
   if (subjectRow === undefined) return { forceOvertimeHoliday: false, traceSteps: [] }
 
   try {
     const resolution = await createResolver().resolve(
       'classification_source',
-      subjectFor(subjectRow, entryDate),
+      await subjectFor(subjectRow, entryDate, readCaches),
       entryDate,
     )
     const params = classificationSourceParameters.parse(resolution.parameters)
@@ -371,13 +382,14 @@ async function classificationSourceDecision(
 async function missingRecognitionTreatment(
   subjectRow: RuleSubjectRow | undefined,
   entryDate: string,
+  readCaches: BillingRunReadCaches | undefined,
 ): Promise<HolidayTreatment> {
   if (subjectRow === undefined) return defaultRecognition()
 
   try {
     const resolution = await createResolver().resolve(
       'billing_recognition',
-      subjectFor(subjectRow, entryDate),
+      await subjectFor(subjectRow, entryDate, readCaches),
       entryDate,
     )
     const params = billingRecognitionParameters.parse(resolution.parameters)
@@ -405,7 +417,7 @@ async function loadDetails(
   const attendance = await attendanceRow(classification, context)
   const holiday = await holidayRow(context, classification.entry_date, readCaches)
   const subjectRow = await ruleSubject(context, readCaches)
-  const sourceDecision = await classificationSourceDecision(subjectRow, classification.entry_date)
+  const sourceDecision = await classificationSourceDecision(subjectRow, classification.entry_date, readCaches)
 
   let holidayTreatment: HolidayTreatment | null = null
   if (holiday !== undefined) {
@@ -455,7 +467,7 @@ async function loadDetails(
         ],
       }
     } else {
-      holidayTreatment = await missingRecognitionTreatment(subjectRow, classification.entry_date)
+      holidayTreatment = await missingRecognitionTreatment(subjectRow, classification.entry_date, readCaches)
     }
   }
 

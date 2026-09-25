@@ -37,9 +37,10 @@ import {
 import { createCurrentPayrollPeriodRead, type CurrentPayrollPeriodRead } from "../../payroll/index.js";
 import { NotFoundException } from "@nestjs/common";
 import { appPool } from "../../../platform/db/pool.js";
-import { onCommit, withTransaction, type Tx } from "../../../platform/db/tx.js";
+import { currentTx, onCommit, withTransaction, type Tx } from "../../../platform/db/tx.js";
 import { publishEvent } from "../../../platform/sse.js";
 import { scoped } from "../../../kernel/iam/index.js";
+import { contractSubject } from "../../../kernel/identity/index.js";
 import { createResolver } from "../../../kernel/rules/index.js";
 import type { ScopeContext } from "../../../kernel/iam/index.js";
 import type { WriteContext } from "../../../platform/db/repository.js";
@@ -1543,8 +1544,22 @@ type RecognitionSubject = ManualSubject & {
   job_title_id: string | null
 };
 
-async function missingHolidayRecognition(subject: RecognitionSubject, entryDate: string): Promise<boolean> {
-  const target: TargetingSubject = {
+/**
+ * The contract's subject from the shared runtime builder (`kernel/identity`'s
+ * `contractSubject`), billed against the work package's commercial contract, so client,
+ * commercial contract and the tags live on the date participate as the completeness check
+ * certifies. A subject with no contract keeps the vector its lineage carries.
+ */
+async function recognitionTarget(subject: RecognitionSubject, entryDate: string): Promise<TargetingSubject> {
+  if (subject.employment_contract_id !== null) {
+    const shared = await contractSubject(currentTx() ?? appPool(), {
+      employmentContractId: subject.employment_contract_id,
+      date: entryDate,
+      commercialContractId: subject.commercial_contract_id,
+    });
+    if (shared) return shared;
+  }
+  return {
     legal_entity: subject.legal_entity_code,
     client: subject.client_id ?? undefined,
     commercial_contract: subject.commercial_contract_id,
@@ -1558,6 +1573,10 @@ async function missingHolidayRecognition(subject: RecognitionSubject, entryDate:
     tags: [],
     date: entryDate,
   };
+}
+
+async function missingHolidayRecognition(subject: RecognitionSubject, entryDate: string): Promise<boolean> {
+  const target = await recognitionTarget(subject, entryDate);
   try {
     const resolution = await createResolver().resolve('billing_recognition', target, entryDate);
     const parameters = billingRecognitionParameters.parse(resolution.parameters);

@@ -568,6 +568,12 @@ export { createContractService } from './contract.factories.js'
 export { createContractCohortSource, createIdentityResolver } from './resolve.factories.js'
 export { createMergeService, moverRegistry } from './merge.factories.js'
 
+// The runtime targeting subject (attendance-policy review, 24 Sep 2026): every resolution
+// about a contract or a record on a date builds its subject here, from the same derivation
+// the completeness check's cohort source uses.
+export { contractSubject, contractSubjects, recordSubject, recordSubjects } from './rule-subject.js'
+export type { ContractSubjectKey, SubjectPlacement } from './rule-subject.js'
+
 // The E-7 onboarding-submitted hook point, re-exported from the module's own
 // `onboarding/` barrel so the workflow module's subscription reaches it through
 // this one import — the same public surface `deviceAlertHooks` has on

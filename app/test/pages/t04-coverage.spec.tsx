@@ -2,7 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ClassificationCoverage, PersonMonthResponse, PersonMonthTotals } from '@tajwal/contracts'
+import type {
+  AttendanceMonthSummary,
+  ClassificationCoverage,
+  PersonMonthResponse,
+  PersonMonthTotals,
+} from '@tajwal/contracts'
 import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -64,6 +69,18 @@ function totals(overrides: Partial<PersonMonthTotals> = {}): PersonMonthTotals {
   }
 }
 
+const NO_ATTENDANCE: AttendanceMonthSummary = {
+  present_days: 0,
+  absent_days: 0,
+  pending_days: 0,
+  not_assessed_days: 0,
+  late_days: 0,
+  late_seconds: 0,
+  lateness_not_assessed_days: 0,
+  absent_dates: [],
+  pending_dates: [],
+}
+
 function monthResponse(value: ClassificationCoverage): PersonMonthResponse {
   const cells = Array.from({ length: DAYS }, (_, index) => ({
     day: index + 1,
@@ -80,6 +97,16 @@ function monthResponse(value: ClassificationCoverage): PersonMonthResponse {
     times_unknown: false,
     locked: false,
     suggested_seconds: null,
+    // G-21: the server's day fact; these specs are about classification coverage, not attendance.
+    attendance: {
+      employment_contract_id: '',
+      date: '',
+      status: 'not_assessed' as const,
+      absence_rule_id: null,
+      pending_reasons: [],
+      lateness: null,
+      lateness_not_assessed: null,
+    },
   }))
   const strip = (id: string, departmentId: string | null) => ({
     employment_contract_id: id,
@@ -93,6 +120,7 @@ function monthResponse(value: ClassificationCoverage): PersonMonthResponse {
     employed_days: DAYS,
     cells,
     totals: totals(),
+    attendance: NO_ATTENDANCE,
   })
 
   return {
@@ -105,6 +133,7 @@ function monthResponse(value: ClassificationCoverage): PersonMonthResponse {
     rows: [strip('01CONTRACT000000T4COV01', DEPARTMENT_ID), strip(CONTRACT_WITHOUT_DEPARTMENT, null)],
     total_row_count: 2,
     totals: totals(),
+    attendance: NO_ATTENDANCE,
     person_days: [],
     alerts: [],
     locked_days: [],

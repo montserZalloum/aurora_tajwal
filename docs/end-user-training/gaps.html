@@ -233,13 +233,14 @@
   </dl>
 </article>
 <article class="gap gap-card" id="G-21" data-sev="diff">
-  <div class="gap-head"><span class="gap-id">G-21</span><b>لا مقياس للتأخير ولا للغياب</b><span class="sev">يغيّر النتيجة</span><span class="sev">الحالة: مفتوحة</span></div>
+  <div class="gap-head"><span class="gap-id">G-21</span><b>لا مقياس للتأخير ولا للغياب</b><span class="sev">يغيّر النتيجة</span><span class="sev">الحالة: مغلقة</span></div>
   <dl>
-    <dt>أين يظهر</dt><dd><a href="lessons/19-employee-month.html#gap-G-21">الدرس 19 — مراجعة شهر الموظف</a> · <a href="lessons/28-final-check.html#gap-G-21">الدرس 28 — المقارنة مع الحالة المرجعية</a></dd>
+    <dt>أين يظهر</dt><dd><a href="lessons/19-employee-month.html">الدرس 19 — مراجعة شهر الموظف</a> · <a href="lessons/28-final-check.html">الدرس 28 — المقارنة مع الحالة المرجعية</a></dd>
     <dt>ما المطلوب من المستخدم</dt><dd>التحقق من أن خالد تأخر في أيام معينة (مثل دخوله 07:23 يوم 24 آب) وغاب يومي 18 و26 آب.</dd>
     <dt>ما الذي يمنعه الآن</dt><dd>لا يوجد في أي شاشة مقياس لدقائق التأخير، وحالة «غياب» لا تُنتَج أبداً: يوم العمل بلا بصمات يظهر خانة فارغة فقط. فلا يمكن التحقق من التأخير أو الغياب على الشاشة.</dd>
     <dt>السلوك المتوقع من النظام</dt><dd>دقائق التأخير وأيام الغياب لكل موظف في الشهر، في الشبكة الشهرية وشهر الموظف.</dd>
-    <dt>للفريق التقني</dt><dd><code>api/src/operations/attendance/grid/grid-support.ts:142 · payable.service.ts:165-190 (grace only)</code></dd>
+    <dt>ما الذي تغيّر (25 أيلول 2026)</dt><dd>يعرض <span class="ui">شهر الموظف الواحد</span> لكل يوم حالة حضور (<span class="ui">حاضر</span> · <span class="ui">غائب</span> · <span class="ui">معلّق</span> · <span class="ui">راحة</span> · <span class="ui">عطلة رسمية</span> · <span class="ui">إجازة</span>…) ودقائق التأخير المحتسبة، وفي إجماليات الشهر: أيام الحضور والغياب والمعلّقة والتأخير ومدته. القواعد ليست ثابتة في الشاشة: السماحية من سياسة السماحية (15 دقيقة)، وطريقة الاحتساب من <span class="ui">سياسة التأخير</span> (من بداية الوردية بعد تجاوز السماحية، أو ما بعد السماحية فقط)، ومعاملة يوم العمل الذي عليه بند مراجعة من <span class="ui">سياسة الغياب</span> (معلّق أو غائب). لا يخصم النظام شيئاً من الراتب بسبب التأخير. خالد في آب: غياب يوم واحد (18)، و8 أيام تأخير مجموعها 2 س 38 د. الشبكة الشهرية لم تتغير بعد. في قاعدة بيانات التطوير الحالية يظهر آب «بلا سياسة غياب» لأن مجموعة القواعد التي تحكمه فُعِّلت قبل إضافة السياستين، والنظام لا يطبّق سياسة جديدة بأثر رجعي؛ بعد إعادة تهيئة البيانات تظهر القيم أعلاه.</dd>
+    <dt>للفريق التقني</dt><dd><code>fixed: rule kinds lateness_policy/absence_policy (0010, PD-545) · api/src/operations/attendance/facts/day-facts.ts#attendanceDayFacts → person-month.service.ts (T-4 only; T-1 grid not wired) · kernel/identity/rule-subject.ts (PD-544) · specs api/test/operations/attendance/day-facts.spec.ts, app/test/pages/t04.spec.tsx «G-21» · verified on a tajwal_dev copy with both kinds in v1: Maher 25 present / absent 18,26 / 8 late / 158 min · tajwal_dev: v1 lacks the kinds → reseed, or db/seed/add-missing-rule-kinds.ts --activate (from today only)</code></dd>
   </dl>
 </article>
 </div>

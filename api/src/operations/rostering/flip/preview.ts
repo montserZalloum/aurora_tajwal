@@ -12,6 +12,7 @@ import {
   type TransitionDayPreview,
   type TransitionDayRule,
 } from '@tajwal/contracts'
+import { contractSubject } from '../../../kernel/identity/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { Tx } from '../../../platform/db/tx.js'
@@ -234,17 +235,15 @@ async function scopeName(tx: Queryable, scopeKind: FlipScopeKind, scopeRef: stri
   return rows[0]?.name_ar ?? null
 }
 
-/** The vector the middle precedence level (a `transition_day` RULE) resolves against. */
-function subjectOf(contract: TouchedContract, date: string): TargetingSubject {
-  return {
-    legal_entity: contract.legalEntityCode,
-    site: contract.siteId,
-    department: contract.departmentId ?? undefined,
-    attendance_type: (contract.attendanceType ?? undefined) as TargetingSubject['attendance_type'],
-    tags: [],
-    person_id: contract.personId,
-    date,
-  }
+/**
+ * The vector the middle precedence level (a `transition_day` RULE) resolves against — the
+ * shared runtime builder (`kernel/identity`'s `contractSubject`), so a client-, contract- or
+ * tag-targeted transition rule wins here as the completeness check says it does.
+ */
+async function subjectOf(tx: Queryable, contract: TouchedContract, date: string): Promise<TargetingSubject> {
+  const subject = await contractSubject(tx, { employmentContractId: contract.contractId, date })
+  if (!subject) throw new Error(`flip preview: no targeting subject for contract ${contract.contractId}`)
+  return subject
 }
 
 /**
@@ -267,7 +266,7 @@ async function transitionDayFor(
     tx,
     perEventRule,
     outgoingPatternId: contract.outgoingPatternId,
-    subject: subjectOf(contract, date),
+    subject: await subjectOf(tx, contract, date),
   })
   const day = await computeTransitionDay({
     tx,
