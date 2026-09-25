@@ -692,8 +692,10 @@ export type SuggestResponse = {
 /* ------------------------------------------------- T-13 · the three-way mismatch (§2.17) */
 
 /**
- * The tolerance band applied when a request names no `tolerance_seconds` — and the band
- * T-14 applies per day, which has no slider at all (P3-T30, PD-311). FOUR HOURS, because it
+ * The band T-14 applies per day, which has no slider at all (P3-T30, PD-311). Until PD-544 it
+ * was also T-13's band when a request named no `tolerance_seconds`; T-13 and the §2.13
+ * detector now resolve `grace_policy.roster_mismatch_tolerance_hours` per contract-month
+ * instead, because a 4 h band on a month flagged most of the workforce. FOUR HOURS, because it
  * is the only number for this band anywhere in the tree: the review-queue seed's own
  * `roster_mismatch` evidence carries `tolerance_hours: 4` (`api/db/seed/p3/queue.ts`). No
  * rule kind carries it (spec §3's five kinds), no column carries it, and `spec.md` §2.17
@@ -727,9 +729,10 @@ export const mismatchQuerySchema = z.strictObject({
   person: id.optional(),
   contract: id.optional(),
   /**
-   * The tolerance band, in integer seconds (T-13's slider is in hours). Omitted = the
-   * value the server resolves; a request that names one is answering «what would this
-   * threshold have found», which is what the slider is for.
+   * The tolerance band, in integer seconds (T-13's slider is in hours). Omitted = each
+   * row's own `grace_policy.roster_mismatch_tolerance_hours`, resolved per contract (PD-544);
+   * a request that names one is answering «what would this threshold have found», which is
+   * what the slider is for.
    *
    * PD-294: a URL carries only strings, so the preprocessor turns an INTEGER string
    * (`'150000'`) into the number and leaves everything else — `'abc'`, `'1.5'`, `'-1'` —
@@ -789,8 +792,14 @@ export type MismatchRow = {
   deviation_vs_roster: SecondsObject
   /** `actual − declared`; `null` when nothing was declared. Tadamon's 260 vs 310 is this field. */
   deviation_vs_declared: SecondsObject | null
-  /** Whether the row is beyond the band — computed server-side against the tolerance below. */
+  /** Whether the row is beyond the band — computed server-side against `tolerance` below. */
   beyond_tolerance: boolean
+  /**
+   * The band this row was judged against (PD-544): the request's `tolerance_seconds` when it
+   * named one, otherwise the contract's resolved `grace_policy.roster_mismatch_tolerance_hours`
+   * — the value the §2.13 detector raises its `roster_mismatch` item against.
+   */
+  tolerance: SecondsObject
   /**
    * The JPMC reference case, preserved at month granularity: the days of the month the
    * man worked on a pattern rest day. A contract-month row cannot otherwise show it,
@@ -823,8 +832,12 @@ export type MismatchRollupRow = {
 
 export type MismatchResponse = {
   period: string
-  /** The band actually applied — the request's, or the resolved default when it named none. */
-  tolerance: SecondsObject
+  /**
+   * The request's band when it named one. `null` when it named none: each row then carries
+   * its own resolved band in `row.tolerance` (PD-544), and a site or department override
+   * means there is no single number to echo.
+   */
+  tolerance: SecondsObject | null
   rows: readonly MismatchRow[]
   total_row_count: number
   totals: {

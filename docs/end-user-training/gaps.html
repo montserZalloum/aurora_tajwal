@@ -172,14 +172,14 @@
     <dt>للفريق التقني</dt><dd><code>app/src/pages/attendance/T07ReviewQueues.tsx:663-667, 578-583</code></dd>
   </dl>
 </article>
-<article class="gap gap-card" id="G-15" data-sev="diff">
-  <div class="gap-head"><span class="gap-id">G-15</span><b>يوم العمل في يوم الراحة لا يظهر بنداً في طابور المراجعة</b><span class="sev">يغيّر النتيجة</span><span class="sev">الحالة: مفتوحة</span></div>
+<article class="gap gap-card" id="G-15" data-sev="friction">
+  <div class="gap-head"><span class="gap-id">G-15</span><b>شارة «عمل بيوم راحة» لا تنقل إلى اليوم في الكشف اليومي</b><span class="sev">يبطئ المستخدم</span><span class="sev">الحالة: مفتوحة</span></div>
   <dl>
     <dt>أين يظهر</dt><dd><a href="lessons/20-rest-day-work.html#gap-G-15">الدرس 20 — العمل في يوم الراحة</a> · <a href="lessons/28-final-check.html#gap-G-15">الدرس 28 — المقارنة مع الحالة المرجعية</a></dd>
-    <dt>ما المطلوب من المستخدم</dt><dd>مراجعة يوم الجمعة 21 آب الذي عمل فيه خالد خارج الروستر من طابور «إجراءات تحت التحقق».</dd>
-    <dt>ما الذي يمنعه الآن</dt><dd>لا شيء في النظام ينشئ بند «عدم تطابق مع الروستر» للبيانات الجديدة (بند ماهر أُدخل ببيانات البداية). شاشة «تعارض الروستر مع الدوام» تُظهر اليوم لكنها للقراءة فقط.</dd>
-    <dt>السلوك المتوقع من النظام</dt><dd>أن يعمل كاشف تعارض الروستر تلقائياً وينشئ البند، وأن تنقل الشاشة إليه.</dd>
-    <dt>للفريق التقني</dt><dd><code>detectRosterMismatches exported (api/src/operations/attendance/index.ts:570) with no production caller · T13RosterMismatch.tsx</code></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>مراجعة يوم الجمعة 21 آب الذي عمل فيه خالد في يوم راحته، وتقرير «قبول خارج الروستر» أو تركه من «كشف الدوام اليومي للقسم». القبول وحده يغيّر أجر اليوم؛ بند طابور المراجعة لا يغيّره.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>شارة «عمل بيوم راحة» في «تعارض الروستر مع الدوام» تعرض أرقام الأيام فقط ولا ترتبط بالكشف اليومي، فيفتح المستخدم الكشف ويختار الموقع والقسم والتاريخ يدوياً.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>أن يفتح كل رقم يوم في الشارة الكشف اليومي على موقع الموظف وقسمه وذلك التاريخ، حيث زر «قبول خارج الروستر».</dd>
+    <dt>للفريق التقني</dt><dd><code>app/src/pages/attendance/T13RosterMismatch.tsx:107-108 (rest_days_worked badge) → /attendance/daily-sheet (T-2)</code></dd>
   </dl>
 </article>
 <article class="gap gap-card" id="G-16" data-sev="friction">

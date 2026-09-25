@@ -41,6 +41,9 @@ import { seedId } from './ids.js'
  * beside the frozen superseded one: `classification_source` v3 (phase 4's v2 is now
  * frozen), and `billing_ot`, `billing_recognition` and `correction_policy` each at v2.
  *
+ * PD-544. `grace_policy` v2 adds `roster_mismatch_tolerance_hours` (the §2.13 detector's
+ * band) beside the frozen phase-3 v1; every v1 key keeps its name, type and default.
+ *
  * `code` is `'monthly'` for `pay_model.monthly` (matching `P0_IMPLEMENTED_TEMPLATE`),
  * `'default'` for the other non-pay-model kinds, and each of `PAY_MODEL_CODES` for the
  * pay models. `implementation_key` is `MonthlyPayModel` only for `monthly`; every other
@@ -534,6 +537,34 @@ export const HISTORICAL_TEMPLATE_SCHEMAS: Partial<Record<RuleKind, Record<number
         },
       },
       required: ['enabled', 'due_after_hours', 'escalates_to_role', 'blocks_close', 'by_kind'],
+      additionalProperties: false,
+    },
+  },
+  // PD-544: v1 is the phase-3 shape before `roster_mismatch_tolerance_hours` was added.
+  grace_policy: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        lateness_grace_minutes: { default: 15, type: 'integer', minimum: 0, maximum: 240 },
+        discretion_ceiling_hours: { default: '1.0000', type: 'string', pattern: '^\\d+(\\.\\d{1,4})?$' },
+        first_day_back_allowance_enabled: { default: false, type: 'boolean' },
+        duplicate_window_minutes: { default: 3, type: 'integer', minimum: 0, maximum: 120 },
+        noise_pair_minutes: { default: 5, type: 'integer', minimum: 0, maximum: 120 },
+        max_span_hours: { default: 20, type: 'integer', minimum: 1, maximum: 48 },
+        pairing_window_hours: { default: 20, type: 'integer', minimum: 1, maximum: 48 },
+      },
+      required: [
+        'enabled',
+        'lateness_grace_minutes',
+        'discretion_ceiling_hours',
+        'first_day_back_allowance_enabled',
+        'duplicate_window_minutes',
+        'noise_pair_minutes',
+        'max_span_hours',
+        'pairing_window_hours',
+      ],
       additionalProperties: false,
     },
   },

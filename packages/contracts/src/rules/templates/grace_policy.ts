@@ -65,5 +65,20 @@ export const gracePolicyParameters = z.strictObject({
   max_span_hours: z.int().min(1).max(48).default(20),
   /** §2.6: how far back the pairer will look for an open check-in. */
   pairing_window_hours: z.int().min(1).max(48).default(20),
+  /**
+   * §2.13/§2.17 (PD-544): how far a FINISHED contract-month's actual hours may sit from its
+   * roster hours, or from its share of the client-declared hours, before the detector raises
+   * a `roster_mismatch` item. Whole hours per contract-month, strict `>` (PD-311). T-13
+   * applies the same resolved value to each row when its slider is not moved.
+   *
+   * It lives here for the reason the cleaning windows do: it is a site-local tolerance a
+   * supervisor argues about, and this kind already resolves per contract through the system
+   * rule set, the site profiles (A-11) and any department rule (A-10), most specific first.
+   *
+   * 24 h, not PD-311's 4 h: on the August reference data a 4 h band flagged 252 of 739
+   * contracts (the typical contract sits 16 h under its roster), a queue nobody clears.
+   * Three standard shifts is the owner's number to confirm, not a sourced one.
+   */
+  roster_mismatch_tolerance_hours: z.int().min(0).max(744).default(24),
 })
 export type GracePolicyParameters = z.infer<typeof gracePolicyParameters>

@@ -156,7 +156,8 @@ export const TEMPLATE_PARAMETER_SCHEMAS: Record<RuleKind, ZodTypeAny> = {
  * changed are at v2. `queue_sla` is at v3 for PD-542's close blocker and escalation visibility.
  * `classification_source` was phase 4's v2, and phase 7 moves it to v3
  * beside the billing kinds it calibrates (`billing_ot`, `billing_recognition`,
- * `correction_policy`), which each gain a v2.
+ * `correction_policy`), which each gain a v2. `grace_policy` is at v2 for PD-544's
+ * `roster_mismatch_tolerance_hours`.
  *
  * This lives here, not in the seed, so the A-10 editor can show which version is current
  * without importing the seed. The seed reads it (its own `CURRENT_TEMPLATE_VERSION` was
@@ -176,7 +177,7 @@ export const TEMPLATE_CURRENT_VERSION: Record<RuleKind, number> = {
   ss_allocation: 2,
   leave_policy: 2,
   qualifying_day: 1,
-  grace_policy: 1,
+  grace_policy: 2,
   transition_day: 1,
   midnight_ph: 1,
   billing_recognition: 2,

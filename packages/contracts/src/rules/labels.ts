@@ -25,6 +25,7 @@ export const RULE_FIELD_LABEL_AR = {
   partial_hour_unit: 'وحدة الساعة الجزئية',
   time_parsing: 'طريقة قراءة الوقت',
   weekday_as_holiday: 'أيام الأسبوع المحسوبة عطلات',
+  roster_mismatch_tolerance_hours: 'حد تعارض الروستر الشهري بالساعات',
 } as const satisfies Record<
   | 'targeting'
   | 'scope_level'
@@ -47,7 +48,8 @@ export const RULE_FIELD_LABEL_AR = {
   | 'calendar_base'
   | 'partial_hour_unit'
   | 'time_parsing'
-  | 'weekday_as_holiday',
+  | 'weekday_as_holiday'
+  | 'roster_mismatch_tolerance_hours',
   string
 >
 
@@ -75,6 +77,7 @@ export const COMPLETENESS_PARAMETER_NAMES = [
   'noise_pair_minutes',
   'max_span_hours',
   'pairing_window_hours',
+  'roster_mismatch_tolerance_hours',
   'bonus_multiplier',
   'fixed_hours_per_day',
   'denial_cutoff',
@@ -163,6 +166,7 @@ export const COMPLETENESS_PARAMETER_LABEL_AR = {
   noise_pair_minutes: 'دقائق زوج الضجيج',
   max_span_hours: 'الحد الأقصى للامتداد بالساعات',
   pairing_window_hours: 'نافذة الاقتران بالساعات',
+  roster_mismatch_tolerance_hours: 'حد تعارض الروستر الشهري بالساعات',
   bonus_multiplier: 'مضاعف البدل',
   fixed_hours_per_day: 'الساعات الثابتة في اليوم',
   denial_cutoff: 'حد الرفض',

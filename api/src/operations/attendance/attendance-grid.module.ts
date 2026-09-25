@@ -4,6 +4,7 @@ import { GridController } from './grid/grid.controller.js'
 import { ManualEntryController } from './grid/manual-entry.controller.js'
 import { PasteController } from './grid/paste.controller.js'
 import { drainAttendanceOutOfRoster } from './grid/out-of-roster-drain.js'
+import { startRosterMismatchSweep } from './grid/roster-mismatch-trigger.js'
 import { REFRESH_CONSUMERS, registerRefreshDrainHook } from '../rostering/index.js'
 
 /**
@@ -41,5 +42,8 @@ export class AttendanceGridModule {
    */
   constructor() {
     registerRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster, drainAttendanceOutOfRoster)
+    // PD-544: the §2.13 detector's boot + hourly sweep over each entity's last finished month
+    // (`roster-mismatch-trigger.ts`). Once per process; a no-op when auto-detect is disabled.
+    startRosterMismatchSweep()
   }
 }
