@@ -22,7 +22,7 @@ import type {
   StartPayrollRunResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin } from './query-plumbing'
 import type { ListResponse, PageParams } from './query-plumbing'
 import type { PayslipListTotals, PayrollPeriodListTotals } from '@tajwal/contracts'
 import { currentPeriod, shiftPeriod } from '../lib/business-date'
@@ -197,7 +197,7 @@ export function usePayrollRuns(
         cycle: request.cycle,
       }, { page: request.page, limit: request.limit })}`),
       enabled: hasProvider && (opts.enabled ?? true),
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(request.period, request.cycle),
     },
     client,
   )
@@ -246,7 +246,7 @@ export function usePayrollRunPayslips(
           `/payroll/runs/${id}/payslips${qs({ halted: halted || undefined }, page)}`,
         ),
       enabled: hasProvider && !!id,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(id, halted),
     },
     client,
   )

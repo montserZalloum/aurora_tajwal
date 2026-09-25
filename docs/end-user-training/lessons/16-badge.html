@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 16 — ربط بطاقة البصمة · رحلة التدريب</title>
+<link rel="stylesheet" href="../assets/training.css">
+<script src="../assets/training.js" defer></script>
+</head>
+<body data-lesson="16">
+<main class="wrap">
+
+<header class="lesson-head">
+  <span class="num">الدرس 16</span>
+  <h1>ربط بطاقة البصمة</h1>
+  <p class="goal">اربط البطاقة <span class="val">7176</span> بالموظف على الجهاز الجديد.</p>
+  <div class="chips">
+    <span class="chip">الحساب: <b>U-133 · ريم الشوابكة · الموارد البشرية</b></span>
+    <span class="chip">الشاشة: <b>ربط معرّفات البصمة</b></span>
+    <span class="chip">المدة: <b>6 دقائق</b></span>
+  </div>
+</header>
+
+<section class="q">
+  <h2 data-icon="🎯">ماذا سنفعل؟</h2>
+  <p>سنربط بطاقة الموظف بالجهاز قبل استيراد البصمات، ليتعرف النظام على صاحبها مباشرة.</p>
+</section>
+
+<section class="q">
+  <h2 data-icon="🧭">أين أذهب؟</h2>
+  <div class="path"><span>القائمة الجانبية</span><span>الموظفون والعقود</span><span>الهوية والربط</span><span>ربط معرّفات البصمة</span></div>
+</section>
+
+<section class="q">
+  <h2 data-icon="✍️">ماذا أفعل؟</h2>
+  <ol class="steps">
+    <li>من قائمة <span class="ui">ملف</span> اضغط <span class="ui">تسجيل الخروج</span>. في شاشة <span class="ui">تسجيل الدخول</span> اختر <span class="ui">طاقم تجوال</span> في <span class="ui">النطاق</span>، واكتب <span class="val">U-133</span> في <span class="ui">اسم المستخدم</span> و<span class="val">change-me</span> في <span class="ui">كلمة المرور</span>، ثم اضغط <span class="ui">دخول</span>.</li>
+    <li>افتح <span class="ui">الموظفون والعقود</span> ثم <span class="ui">الهوية والربط</span> ثم <span class="ui">ربط معرّفات البصمة</span>.</li>
+    <li>في بطاقة <span class="ui">خريطة البطاقات — المعرّفات المرتبطة بالموظف والقيمة والنوع والنطاق والصلاحية</span> اضغط <span class="ui">ربط بطاقة بموظف</span>.</li>
+    <li>في نافذة <span class="ui">ربط بطاقة بموظف قبل الاستيراد</span> ابحث عن الموظف: اكتب <span class="val">خالد يوسف العمري</span> في <span class="ui">الموظف</span> ثم اضغط <code>Enter</code>، واختر صف خالد من <span class="ui">نتائج الموظفين</span>.</li>
+    <li>في <span class="ui">نوع المعرّف</span> اختر <span class="ui">بطاقة دخول على جهاز محدد</span>.</li>
+    <li>في <span class="ui">قيمة البطاقة أو معرّف البصمة</span> اكتب <span class="val">7176</span>.</li>
+    <li>في <span class="ui">الجهاز</span> تأكد أن المختار هو <span class="val">BDG-DEV-01</span>، الجهاز الذي سجلته في الدرس السابق. القائمة تأتي من شاشة الأجهزة، وأجهزة مواقع الموظف تظهر أولاً؛ وإن كان لموقعه جهاز واحد فقط يُختار تلقائياً. إن لم يكن مختاراً فاختره من القائمة.
+      <div class="warn">إن ظهر تنبيه <span class="ui">البطاقة مربوطة بموظف آخر</span> فالقيمة نفسها مربوطة بموظف آخر على هذا الجهاز في فترة متداخلة، ولن يُحفظ الربط حتى يُنهى ربطها الحالي أو تبدأ الفترة الجديدة بعد انتهائه.</div>
+    </li>
+    <li>في <span class="ui">سريان من</span> اكتب <span class="val">2026-07-01</span>، واترك <span class="ui">سريان حتى (اختياري)</span> فارغاً.</li>
+    <li>اضغط <span class="ui">حفظ الربط</span>.</li>
+    <li>للتحقق في ملف الموظف، افتح <span class="ui">سجل الموظفين</span>، وابحث عن خالد، واضغط <span class="ui">فتح الملف الكامل</span> ثم تبويب <span class="ui">معرّفات الأجهزة والبصمة</span>.</li>
+  </ol>
+
+  <details class="term">
+    <summary>ما معنى «بطاقة البصمة / المعرّف»؟</summary>
+    <p>هو الرقم الذي ترسله البطاقة أو ساعة البصمة مع حركة الدخول. يربطه هذا الإجراء بموظف وجهاز؛ وهو مستقل عن الرقم الوظيفي.</p>
+  </details>
+  <details class="term">
+    <summary>ما معنى «<span class="ui">سريان من</span>»؟</summary>
+    <p>هو أول تاريخ يطبّق فيه الربط. البصمات المستوردة من هذا التاريخ فصاعداً على الجهاز المحدد تُنسب إلى الموظف المختار.</p>
+  </details>
+</section>
+
+<section class="q">
+  <h2 data-icon="👀">ماذا يجب أن أرى؟</h2>
+  <div class="expect">
+    <ul>
+      <li>تظهر رسالة <span class="ui">رُبط المعرّف</span> <span class="val">7176</span> <span class="ui">بالموظف</span> <span class="val">خالد يوسف العمري</span>.</li>
+      <li>تظهر معها عبارة <span class="ui">أي استيراد لاحق على</span> <span class="ui">الجهاز</span> <span class="val">BDG-DEV-01</span> <span class="ui">سيُحل مباشرة لهذا الموظف.</span></li>
+      <li>قبل استيراد أي بصمة، قد تظهر ملاحظة <span class="ui">لا توجد بصمات محجوزة لهذه البطاقة ضمن فترة الصلاحية المختارة.</span>.</li>
+      <li>في تبويب <span class="ui">معرّفات الأجهزة والبصمة</span> يظهر صف نوعه <span class="ui">بطاقة دخول تابعة للعميل</span>، وقيمته <span class="val">7176</span> ونطاقه الجهاز <span class="val">BDG-DEV-01</span>، وتبدأ صلاحيته في <span class="val">2026-07-01</span>.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

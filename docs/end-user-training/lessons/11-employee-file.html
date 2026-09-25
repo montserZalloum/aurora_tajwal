@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 11 — ملف الموظف · رحلة التدريب</title>
+<link rel="stylesheet" href="../assets/training.css">
+<script src="../assets/training.js" defer></script>
+</head>
+<body data-lesson="11">
+<main class="wrap">
+
+<header class="lesson-head">
+  <span class="num">الدرس 11</span>
+  <h1>ملف الموظف</h1>
+  <p class="goal">افتح ملف الموظف وأكمل بياناته الأساسية.</p>
+  <div class="chips">
+    <span class="chip">الحساب: <b>U-133 · ريم الشوابكة · الموارد البشرية</b></span>
+    <span class="chip">الشاشة: <b>ملف الموظف</b></span>
+    <span class="chip">المدة: <b>7 دقائق</b></span>
+  </div>
+</header>
+
+<section class="q">
+  <h2 data-icon="🎯">ماذا سنفعل؟</h2>
+  <p>سنكمل الرقم الوطني والهاتف، ونراجع حالة الموظف والضمان وقنوات الصرف من ملفه.</p>
+</section>
+
+<section class="q">
+  <h2 data-icon="🧭">أين أذهب؟</h2>
+  <div class="path"><span>القائمة الجانبية</span><span>الموظفون والعقود</span><span>ملفات الموظفين</span><span>سجل الموظفين</span><span>ملف الموظف</span></div>
+</section>
+
+<section class="q">
+  <h2 data-icon="✍️">ماذا أفعل؟</h2>
+  <ol class="steps">
+    <li>افتح <span class="ui">الموظفون والعقود</span> ثم <span class="ui">ملفات الموظفين</span> ثم <span class="ui">سجل الموظفين</span>.</li>
+    <li>في خانة <span class="ui">بحث بالاسم أو الرقم الوظيفي أو الرقم الوطني…</span> اكتب <span class="val">خالد يوسف العمري</span>، ثم اضغط صفه لفتح الدرج.</li>
+    <li>من الدرج اضغط <span class="ui">فتح الملف الكامل</span>.
+      <div class="gap" id="gap-G-07">
+        <div class="gap-head"><span class="gap-id">G-07</span><b>فجوة في النظام: ملف الموظف وعقوده لا يُفتحان مباشرة من القائمة</b><span class="sev">يبطئ المستخدم</span></div>
+        <dl>
+          <dt>ما المطلوب منك</dt><dd>فتح ملف الموظف الكامل من شاشة يستطيع المستخدم الوصول إليها بوضوح.</dd>
+          <dt>ما الذي يمنعك الآن</dt><dd><span class="ui">ملف الموظف</span> غير موجود في القائمة الجانبية؛ لا يفتح إلا من <span class="ui">سجل الموظفين</span> بعد اختيار الموظف.</dd>
+          <dt>السلوك المتوقع من النظام</dt><dd>إتاحة الملف في القائمة أو إظهار طريق واضح للوصول إليه من سجل الموظفين.</dd>
+          <dt>ماذا تفعل الآن</dt><dd>تابع من الدرج باستخدام <span class="ui">فتح الملف الكامل</span>.</dd>
+        </dl>
+        <a class="gap-link" href="../gaps.html#G-07">تفاصيل الفجوة G-07 في قائمة الفجوات ←</a>
+      </div>
+    </li>
+    <li>في تبويب <span class="ui">البيانات الأساسية</span> راجع <span class="ui">الرقم الوظيفي الموحد (Master ID)</span> و<span class="ui">الاسم الكامل (بالعربية)</span> و<span class="ui">تاريخ التعيين (Hire Date)</span>. اكتب <span class="val">9861054321</span> في <span class="ui">الرقم الوطني</span> و<span class="val">0791234567</span> في <span class="ui">الهاتف</span>. لا يوجد في هذا التبويب حقل للجنسية.</li>
+    <li>افتح تبويب <span class="ui">الضمان والامتثال</span> واترك <span class="ui">خاضع للضمان الاجتماعي</span> غير محدد. لاحظ أن <span class="ui">راتب الاشتراك المعتمد (JOD)</span> للقراءة فقط.
+      <div class="gap" id="gap-G-08">
+        <div class="gap-head"><span class="gap-id">G-08</span><b>فجوة في النظام: راتب الاشتراك في الضمان الاجتماعي لا يُحرَّر من أي شاشة</b><span class="sev">يغيّر النتيجة</span></div>
+        <dl>
+          <dt>ما المطلوب منك</dt><dd>الحالة المرجعية خاضعة للضمان ولها راتب اشتراك مسجّل؛ المطلوب أن تعكسها في ملف خالد أيضاً.</dd>
+          <dt>ما الذي يمنعك الآن</dt><dd>راتب الاشتراك المعتمد ظاهر للقراءة فقط ولا توجد شاشة تتيح إدخال راتب خالد. إذا فعّلت الخضوع للضمان، يتوقف احتساب اشتراك الضمان لهذا الموظف لغياب الراتب المسجّل.</dd>
+          <dt>السلوك المتوقع من النظام</dt><dd>إتاحة إدخال راتب الاشتراك المسجّل واعتماده.</dd>
+          <dt>ماذا تفعل الآن</dt><dd>اترك الخضوع غير محدد في هذا التدريب وتابع؛ لن يُخصم اشتراك الموظف، وستختلف النتيجة عن الحالة المرجعية.</dd>
+        </dl>
+        <a class="gap-link" href="../gaps.html#G-08">تفاصيل الفجوة G-08 في قائمة الفجوات ←</a>
+      </div>
+    </li>
+    <li>افتح <span class="ui">قنوات الصرف والمالية</span> واتركها بلا قناة مسجّلة. عند عدم وجود قناة على الملف يستخدم النظام الدفع النقدي عند إعداد تعليمات الدفع لاحقاً؛ لا تضف قناة في هذا التدريب.</li>
+    <li>مرّ على تبويبات <span class="ui">معرّفات الأجهزة والبصمة</span> و<span class="ui">الوثائق والتاغات</span>، ثم ارجع إلى <span class="ui">البيانات الأساسية</span>.</li>
+    <li>اضغط <span class="ui">حفظ</span> لحفظ الرقم الوطني والهاتف.</li>
+  </ol>
+
+  <details class="term">
+    <summary>ما معنى «الضمان الاجتماعي»؟</summary>
+    <p>تسجيل الموظف لدى الضمان الاجتماعي يجعل اشتراك الموظف والشركة جزءاً من احتساب الرواتب. يحتاج النظام إلى راتب اشتراك مسجّل حتى يحتسبه.</p>
+  </details>
+  <details class="term">
+    <summary>ما معنى «قناة الصرف»؟</summary>
+    <p>هي الطريقة التي تصل بها مستحقات الموظف، مثل التحويل البنكي أو الدفع النقدي. ترك الملف بلا قناة هنا يبقي طريقة الدفع الافتراضية النقدية.</p>
+  </details>
+</section>
+
+<section class="q">
+  <h2 data-icon="👀">ماذا يجب أن أرى؟</h2>
+  <div class="expect">
+    <ul>
+      <li>يبقى اسم <span class="val">خالد يوسف العمري</span> ورقمه الوظيفي الذي دوّنته في أعلى الملف، وحالة الحساب <span class="ui">تحت التجربة</span>.</li>
+      <li>في تبويب <span class="ui">قنوات الصرف والمالية</span> تظهر <span class="ui">لا توجد قناة صرف مسجَّلة لهذا الموظف بعد</span>.</li>
+      <li>بعد العودة إلى تبويب <span class="ui">البيانات الأساسية</span> وحفظ التغييرات تظهر رسالة <span class="ui">تم الحفظ بنجاح</span>.</li>
+      <li>لا يوجد عقد ساري بعد؛ يظهر في جدول العقود <span class="ui">لا يوجد عقد ساري في هذا التاريخ</span>.</li>
+      <li>في تبويب المعرّفات تظهر <span class="ui">لا توجد معرّفات مسجَّلة لهذا الموظف</span>، وفي تبويب الوثائق تظهر <span class="ui">لا توجد وثائق مرفوعة لهذا الموظف</span>؛ سنربط البطاقة في درس لاحق.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

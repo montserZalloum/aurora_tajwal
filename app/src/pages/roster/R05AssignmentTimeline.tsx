@@ -111,20 +111,30 @@ function barToneFor(code: string) {
 }
 
 /**
- * The patterns a segment of `contract` opening on `onDate` may be filed against — shared by
- * «إسناد جديد» and the split panel.
+ * The patterns a segment of `contract` covering `[onDate, until)` may be filed against —
+ * shared by «إسناد جديد» and the split panel. `until` is the segment's exclusive end, `null`
+ * for an open one.
  *
- * `GET /patterns?period=` lists every pattern whose range OVERLAPS that month, so the month
- * asked is `onDate`'s own — January would hide a slice generated from 23 September.
- * Scoped to the contract's site (BR-14: a pattern's identity includes its site). The
+ * `GET /patterns?period=&period_to=` lists every pattern whose range OVERLAPS those months,
+ * so the window asked is the SEGMENT's: from `onDate`'s month — January would hide a slice
+ * generated from 23 September — to its last day's month, or `open` (G-09: a contract from
+ * 2021 must still be offered the 2026 pattern it will run on). Scoped to the contract's site (BR-14: a pattern's identity includes its site). The
  * department is NOT sent: the server matches it exactly, which would hide the site-wide
  * patterns (`scope_department_id` NULL — every cycle R-2 creates, Q-28). Eligibility is a
  * site-wide pattern or one of the contract's own department, and a personal pattern only
  * for its own person (migration 0200's guard, case B4). Empty until the contract is known.
  */
-function useEligiblePatterns(onDate: string, contract: EmploymentContractRow | undefined, personId: string | undefined) {
+function useEligiblePatterns(
+  onDate: string,
+  until: string | null,
+  contract: EmploymentContractRow | undefined,
+  personId: string | undefined,
+) {
+  const period = onDate ? onDate.slice(0, 7) : ''
+  const lastMonth = until ? addDays(until, -1).slice(0, 7) : 'open'
   const query = usePatterns({
-    period: onDate ? onDate.slice(0, 7) : '',
+    period,
+    period_to: lastMonth === 'open' || lastMonth > period ? lastMonth : undefined,
     site: contract?.site_id,
     page: 1,
     limit: 500,
@@ -142,13 +152,23 @@ function useEligiblePatterns(onDate: string, contract: EmploymentContractRow | u
  * one, it splits it — the server decides, never this form. The department is the contract's
  * own (migration 0200's guard compares `IS DISTINCT FROM`, empty for empty), and the
  * contract list is the one live on the start date (`GET /persons/{id}/contracts?as_of=`).
+ *
+ * Until the operator types a date, the start date is the START OF THE CONTRACT live today
+ * (the primary one, else the first) — a first segment normally opens with the contract, and
+ * today would leave the worker unrostered from his hire date to now (G-09).
  */
 function NewAssignmentForm({ onDone }: { onDone: (outcome: 'opened' | 'split') => void }) {
   const [person, setPerson] = useState<PersonRef | null>(null)
-  const [validFrom, setValidFrom] = useState(() => businessToday())
+  const [typedFrom, setTypedFrom] = useState<string | null>(null)
   const [contractId, setContractId] = useState('')
   const [patternId, setPatternId] = useState('')
   const putMutation = usePutAssignment()
+
+  const today = businessToday()
+  const liveTodayQuery = useContracts(person?.id, today)
+  const liveToday = liveTodayQuery.data?.rows ?? []
+  const contractStart = (liveToday.find((c) => c.is_primary) ?? liveToday[0])?.effective_from
+  const validFrom = typedFrom ?? contractStart ?? today
 
   const contractsQuery = useContracts(person?.id, validFrom)
   const contracts = useMemo(() => contractsQuery.data?.rows ?? [], [contractsQuery.data])
@@ -156,7 +176,8 @@ function NewAssignmentForm({ onDone }: { onDone: (outcome: 'opened' | 'split') =
     ?? contracts.find((c) => c.is_primary)
     ?? contracts[0]
 
-  const { patterns, truncated: patternsTruncated } = useEligiblePatterns(validFrom, contract, person?.id)
+  const { patterns, truncated: patternsTruncated } =
+    useEligiblePatterns(validFrom, contract?.effective_to ?? null, contract, person?.id)
   const effectivePatternId = patterns.some((p) => p.id === patternId) ? patternId : ''
 
   function submit() {
@@ -179,8 +200,8 @@ function NewAssignmentForm({ onDone }: { onDone: (outcome: 'opened' | 'split') =
       <Field label="الموظف">
         <PersonPicker value={person?.id ?? null} selected={person} onChange={(next) => { setPerson(next); setContractId(''); putMutation.reset() }} />
       </Field>
-      <Field label="تاريخ البدء" refId="FR-ROS-3c" hint="المقطع مفتوح النهاية؛ الإغلاق إجراء منفصل. إن كان للعقد مقطع يغطي هذا التاريخ فسيُقسَم عنده.">
-        <input type="date" className="fld fld-num" value={validFrom} onChange={(e) => { setValidFrom(e.target.value); setContractId('') }} />
+      <Field label="تاريخ البدء" refId="FR-ROS-3c" hint="يبدأ من تاريخ بدء العقد ما لم تغيّره. المقطع مفتوح النهاية؛ الإغلاق إجراء منفصل. إن كان للعقد مقطع يغطي هذا التاريخ فسيُقسَم عنده.">
+        <input type="date" className="fld fld-num" value={validFrom} onChange={(e) => { setTypedFrom(e.target.value); setContractId('') }} />
       </Field>
       <Field label="العقد" hint={person && contractsQuery.isLoading ? 'جارٍ جلب عقود الشخص…' : 'قسم المقطع هو قسم العقد نفسه.'}>
         <Select value={contract?.id ?? ''} onChange={(e) => setContractId(e.target.value)} disabled={!person}>
@@ -381,8 +402,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const splitOnDate = splitDate || selectedSeg?.valid_from || ''
   const splitContractsQuery = useContracts(selectedSeg?.person_id, splitOnDate)
   const splitContract = splitContractsQuery.data?.rows.find((c) => c.id === selectedSeg?.employment_contract_id)
+  // The second half runs to the segment's own end, or the contract's if that comes first.
+  const splitUntil = [selectedSeg?.valid_to ?? null, splitContract?.effective_to ?? null]
+    .filter((end): end is string => end !== null)
+    .sort()[0] ?? null
   const { patterns: splitPatterns, truncated: splitPatternsTruncated } =
-    useEligiblePatterns(splitOnDate, splitContract, selectedSeg?.person_id)
+    useEligiblePatterns(splitOnDate, splitUntil, splitContract, selectedSeg?.person_id)
 
   // The second half of a split defaults to the segment's OWN pattern — a drag that only
   // moves the boundary, without necessarily choosing a new pattern too. A monthly slice is a

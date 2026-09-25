@@ -84,7 +84,7 @@ import {
   type VarianceRow,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 import type {
   AssignmentListTotals,
@@ -590,6 +590,7 @@ export function usePatterns(
     site: params.site,
     department: params.department,
     period: params.period,
+    period_to: params.period_to,
     person: params.person,
     include_retired: params.include_retired ? 'true' : undefined,
   }, { page, limit })
@@ -607,7 +608,7 @@ export function usePatterns(
         return { ...data, rows, total_row_count: rows.length }
       },
       enabled: hasProvider && !!params.period,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(params.site, params.department, params.period, params.period_to, params.person),
     },
     client,
   )
@@ -1348,7 +1349,7 @@ export function useDeclarations(
       queryKey: KEYS.declarations({ ...params, page, limit }),
       queryFn: () => api.get<ListResponse<DeclarationRow>>(`/client-roster-declarations${query}`),
       enabled: hasProvider && (options.enabled ?? true),
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(params?.department, params?.contract),
     },
     client,
   )
@@ -1418,7 +1419,7 @@ export function useRosterVariance(
 // period) — never a bare object, and never one row per day: the per-day trace is each
 // row's own `breakdown`.
 
-/** `GET /required-hours?person=&contract=&department=&period=&face=` — المطلوب. `face`
+/** `GET /required-hours?person=&contract=&department=&site=&client=&period=&face=` — المطلوب. `face`
  *  defaults to `payroll` server-side when omitted. */
 export function useRequiredHours(
   params: RequiredHoursParams,
@@ -1428,6 +1429,8 @@ export function useRequiredHours(
     person: params.person,
     contract: params.contract,
     department: params.department,
+    site: params.site,
+    client: params.client,
     period: params.period,
     face: params.face,
   })
@@ -1442,7 +1445,7 @@ export function useRequiredHours(
 }
 
 /**
- * `GET /roster-hours?person=&contract=&department=&period=` — what the PATTERN demanded,
+ * `GET /roster-hours?person=&contract=&department=&site=&client=&period=` — what the PATTERN demanded,
  * public-holiday-inclusive, no absence concession (BR-6a). `rosterHoursQuerySchema` has NO
  * `face` field, and Zod silently strips unknown query keys rather than refusing them — so
  * this hook offers no `face` argument at all, to keep a caller from believing one exists.
@@ -1455,6 +1458,8 @@ export function useRosterHours(
     person: params.person,
     contract: params.contract,
     department: params.department,
+    site: params.site,
+    client: params.client,
     period: params.period,
   })
   return useQuery(

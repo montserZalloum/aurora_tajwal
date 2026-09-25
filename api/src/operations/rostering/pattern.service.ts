@@ -18,10 +18,11 @@ import { inTransaction } from '../../platform/db/tx.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { findDuplicateCandidates } from './dedup.js'
 import type { ListResult, PatternService } from './index.js'
+import { convertPatternHolidays } from './calendar-support.js'
 import { assertDepartmentOfSite, scopeRefusal } from './scope-support.js'
 import {
   PATTERN_SCOPE_COLUMNS,
-  monthWindow,
+  listWindow,
   periodStartOf,
   readPatternRowOrThrow,
   readScopedPatternRowOrThrow,
@@ -179,6 +180,9 @@ class PatternRepository extends Repository<PatternRow> {
           ),
         ],
       )
+      // G-04: a `work` day written onto an active holiday is converted exactly as it would
+      // have been had the holiday arrived second — the holiday is binding (PD-66).
+      await convertPatternHolidays(tx, id)
       return await readPatternRowOrThrow(tx, id)
     })
   }
@@ -227,14 +231,16 @@ export class PgPatternService implements PatternService {
    * overlaps, not only in the month it starts on the 1st of: a monthly slice generated
    * from 2026-09-23 to 2026-10-23 answers both 2026-09 and 2026-10, with each month's own
    * totals (`LIST_AGGREGATE_JOIN`). Identity is unchanged — it is still the row's own
-   * `period_start`, which the unique index keys on.
+   * `period_start`, which the unique index keys on. `period_to` widens the window to a
+   * range of months, or to every month from `period` on (`open`) — the patterns an
+   * open-ended assignment may use (G-09); the totals then cover that whole window.
    *
    * `department` answers «the patterns this department may use» (PD-503): its own and the
    * site-wide ones of its site — never another department's.
    */
   async list(ctx: ScopeContext, query: ListPatternsQuery): Promise<ListResult<PatternRow>> {
     const periodStart = periodStartOf(query.period)
-    const { start, end } = monthWindow(query.period)
+    const { start, end } = listWindow(query.period, query.period_to)
 
     const base = scoped(
       {

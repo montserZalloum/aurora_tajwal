@@ -288,6 +288,10 @@ function bodyOf(call: { init: RequestInit }): unknown {
 let fetchMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  // G-12: the screen opens on the business clock. Pin it inside the seeded August so the
+  // fixtures below keep their opening day/month. Only `Date` is faked.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-08-18T09:00:00+03:00'))
   routes = []
   calls = []
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
@@ -319,6 +323,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -850,5 +855,39 @@ describe('P-4 shows the leave type on a leave_pay line (PD-433)', () => {
       basicRow!.textContent,
       'a basic line must never carry a leave type name',
     ).not.toContain(LEAVE_TYPE_NAME)
+  })
+})
+
+function memoryStorage(seed: Record<string, string> = {}) {
+  const data = new Map(Object.entries(seed))
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value) },
+    removeItem: (key: string) => { data.delete(key) },
+    data,
+  }
+}
+
+describe('G-12: the period opens on the business month or on the last one chosen — never a fixed 2026-08', () => {
+  const slipPeriods = () =>
+    callsTo('GET', /\/payslip(\?|$)/).map((call) => new URL(call.url, 'http://p4.test').searchParams.get('period'))
+
+  it('opens on the business month and reads the slip for it', async () => {
+    vi.setSystemTime(new Date('2026-09-30T22:30:00Z')) // already 1 Oct in Amman
+    vi.stubGlobal('localStorage', memoryStorage())
+    serveP4()
+    mount()
+    await waitFor(() => expect(slipPeriods()).toContain('2026-10'))
+  })
+
+  it('reopens on the last month chosen, and a new month is read and remembered', async () => {
+    const storage = memoryStorage({ 'tajwal.p4.period': '2026-07' })
+    vi.stubGlobal('localStorage', storage)
+    serveP4()
+    mount()
+    await waitFor(() => expect(slipPeriods()).toContain('2026-07'))
+    fireEvent.click(screen.getByRole('button', { name: 'الشهر السابق' }))
+    await waitFor(() => expect(slipPeriods()).toContain('2026-06'))
+    expect(storage.data.get('tajwal.p4.period')).toBe('2026-06')
   })
 })

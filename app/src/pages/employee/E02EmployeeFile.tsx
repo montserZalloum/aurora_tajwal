@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   UserSquare2, FileText, ShieldCheck, CreditCard, Fingerprint, Paperclip,
   Save, CheckCircle2, AlertTriangle, UserCheck, Building2, Tag, Upload, GitMerge,
-  Download, FilePlus2,
+  Download, FilePlus2, Plus, X,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -28,7 +28,8 @@ import { useMe } from '../../api/auth'
 import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
 import { saveFile } from '../../lib/save-file'
-import { useTags } from '../../api/tags'
+import { useTagMembers, useTags, type TagRow } from '../../api/tags'
+import { TagMembershipModal } from '../../ui/TagMembershipModal'
 import { SCREENS, type ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
 import { useLookup } from '../../api/lookups'
@@ -130,6 +131,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // withholds from `internal_auditor` and from every external role. A control that always
   // 403s is not a control, and the same rule gates «موقع جديد» in A-2 and E-3 above.
   const canUploadDocuments = meQuery.data?.permissions.includes('identity.document.upload') ?? false
+  // Granting and ending a contract's tag is A-16's grant, not this screen's; ending one
+  // also reads the membership behind the badge, so it needs both.
+  const canAddTags = meQuery.data?.permissions.includes('tags.tag_membership.create') ?? false
+  const canEndTags = canAddTags && (meQuery.data?.permissions.includes('tags.tag_membership.read') ?? false)
 
   const [activeTab, setActiveTab] = useState('basic')
   const [saved, setSaved] = useState(false)
@@ -179,6 +184,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    * state, said out loud, rather than a blank the operator has to guess at.
    */
   const banks = useLookup('banks')
+  /** «الجنسية» picks from A-6 (FR-EMP-6); same archived-row caveat as the bank below. */
+  const nationalities = useLookup('nationalities')
+  const nationalityRetired = Boolean(
+    nationalities.data &&
+      form?.nationality_id &&
+      !nationalities.data.rows.some((row) => row.id === form.nationality_id),
+  )
   const exchangeHouses = useLookup('exchange-houses')
   const selectedBank = useMemo(
     () => (banks.data?.rows ?? []).find((bank) => bank.id === profile.bank_id),
@@ -215,6 +227,35 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     () => new Map((tags.data?.rows ?? []).map((tag) => [tag.code, tag.name_ar])),
     [tags.data],
   )
+  const tagsByCode = useMemo(
+    () => new Map((tags.data?.rows ?? []).map((tag) => [tag.code, tag])),
+    [tags.data],
+  )
+
+  /**
+   * A contract's tags, granted and ended from its own row through A-16's modal and hooks
+   * (`ui/TagMembershipModal`). The row carries tag CODES, not membership ids, so ending
+   * one first asks `GET /tags/{id}/members` for this contract's live membership.
+   */
+  const [tagAction, setTagAction] = useState<
+    { mode: 'add'; contract: EmploymentContractRow } | { mode: 'end'; contract: EmploymentContractRow; tag: TagRow } | null
+  >(null)
+  const [addTagId, setAddTagId] = useState('')
+  const endLookup = useTagMembers(
+    tagAction?.mode === 'end' ? tagAction.tag.id : undefined,
+    asOf,
+    undefined,
+    tagAction?.contract.id,
+  )
+  const endMemberId = endLookup.data?.rows[0]?.id
+  const contractTagOptions = (contract: EmploymentContractRow) =>
+    (tags.data?.rows ?? []).filter(
+      (tag) => tag.applies_to.includes('contract') && !tag.retired_at && !contract.tags.includes(tag.code),
+    )
+  function openAddTag(contract: EmploymentContractRow) {
+    setAddTagId('')
+    setTagAction({ mode: 'add', contract })
+  }
 
   /**
    * The one primary action, saving whichever section is open. The masked fields are
@@ -390,11 +431,28 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (c) => (
         <span className="flex flex-wrap items-center gap-1">
           {c.tags.length === 0 && <span className="text-slate-300">—</span>}
-          {c.tags.map((t) => (
-            <Badge key={t} tone="slate">
-              <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
-            </Badge>
-          ))}
+          {c.tags.map((t) => {
+            const tag = tagsByCode.get(t)
+            return (
+              <Badge key={t} tone="slate">
+                <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+                {canEndTags && tag && (
+                  <button
+                    type="button"
+                    aria-label={`إنهاء التاغ ${tag.name_ar}`}
+                    title="إنهاء"
+                    onClick={() => setTagAction({ mode: 'end', contract: c, tag })}
+                    className="text-slate-400 hover:text-red-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </Badge>
+            )
+          })}
+          {canAddTags && (
+            <Button variant="ghost" icon={<Plus className="w-3 h-3" />} onClick={() => openAddTag(c)}>تاغ</Button>
+          )}
         </span>
       ),
     },
@@ -590,19 +648,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
                       <SensitiveField label="الرقم الوطني" value={loaded.national_id}>
                         {(current) => (
-                          <Input numeric maxLength={10} value={current} onChange={(e) => set('national_id', e.target.value)} />
+                          <Input numeric  value={form.national_id ?? current} onChange={(e) => set('national_id', e.target.value)} />
                         )}
                       </SensitiveField>
 
                       <SensitiveField label="رقم الجواز / الإقامة" value={loaded.passport_no}>
                         {(current) => (
-                          <Input value={current} onChange={(e) => set('passport_no', e.target.value)} dir="ltr" className="text-left" />
+                          <Input value={form.passport_no ?? current} onChange={(e) => set('passport_no', e.target.value)} dir="ltr" className="text-left" />
                         )}
                       </SensitiveField>
 
                       <SensitiveField label="تاريخ الميلاد" value={loaded.birth_date}>
                         {(current) => (
-                          <Input type="date" numeric value={current} onChange={(e) => set('birth_date', e.target.value)} />
+                          <Input type="date" numeric value={form.birth_date ?? current} onChange={(e) => set('birth_date', e.target.value)} />
                         )}
                       </SensitiveField>
 
@@ -620,6 +678,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           <option value="male">ذكر</option>
                           <option value="female">أنثى</option>
                         </Select>
+                      </Field>
+
+                      <Field label="الجنسية" hint="من القائمة المرجعية (A-6)">
+                        <Select value={form.nationality_id} onChange={(e) => set('nationality_id', e.target.value)}>
+                          <option value="">— غير مسجّلة —</option>
+                          {nationalities.data?.rows.map((row) => (
+                            <option key={row.id} value={row.id}>{row.name_ar}</option>
+                          ))}
+                        </Select>
+                        {nationalityRetired && (
+                          <span className="mt-1 block text-[10px] text-amber-700">الجنسية المسجّلة مؤرشفة في A-6 — اختر جنسية فعّالة</span>
+                        )}
                       </Field>
 
                       <Field label="الهاتف">
@@ -1002,6 +1072,37 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           )}
         </div>
       </div>
+
+      {tagAction && (
+        <TagMembershipModal
+          action={tagAction.mode === 'add'
+            ? { mode: 'add', tagId: addTagId || undefined, subject: addTagId ? { kind: 'contract', ref: tagAction.contract.id } : null, defaultFrom: asOf }
+            : { mode: 'end', tagId: tagAction.tag.id, memberId: endMemberId }}
+          title={tagAction.mode === 'add'
+            ? `إضافة تاغ — ${contractLabel(tagAction.contract)}`
+            : `إنهاء التاغ «${tagAction.tag.name_ar}» — ${contractLabel(tagAction.contract)}`}
+          onClose={() => setTagAction(null)}
+        >
+          {tagAction.mode === 'add' ? (
+            <Field label="التاغ" required hint="التاغات التي تنطبق على العقود فقط (A-16)">
+              <Select aria-label="التاغ" value={addTagId} onChange={(e) => setAddTagId(e.target.value)}>
+                <option value="">— اختر التاغ —</option>
+                {contractTagOptions(tagAction.contract).map((tag) => (
+                  <option key={tag.id} value={tag.id}>{tag.name_ar}</option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <p className="text-[11px] text-slate-600">
+              {endLookup.isPending
+                ? 'جارٍ تحميل العضوية…'
+                : endMemberId
+                  ? 'تنتهي العضوية اليوم، ويبقى سجلّها للأشهر السابقة.'
+                  : 'لا عضوية سارية اليوم لهذا التاغ على هذا العقد.'}
+            </p>
+          )}
+        </TagMembershipModal>
+      )}
     </Page>
   )
 }

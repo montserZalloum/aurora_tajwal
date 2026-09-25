@@ -605,12 +605,13 @@ function deviceCell(serial: string, header: string): string {
   return (cell.textContent ?? '').trim()
 }
 
-/** The badge panel — located by its own card title, which names the selected device. */
+/** The badge dialog — opened by clicking a registry row, located by its own title, which
+ *  names the selected device (24 Sep: a dialog, no longer a standing panel). */
 function badgePanel(): HTMLElement {
   const title = screen.getByText(/^البطاقات المسجّلة على /)
-  const card = title.closest('.card')
-  if (!card) throw new Error('the enrolled-badge panel has no card around its title')
-  return card as HTMLElement
+  const dialog = title.closest('.fixed.inset-0.z-50')
+  if (!dialog) throw new Error('the enrolled-badge dialog has no overlay around its title')
+  return dialog as HTMLElement
 }
 
 /** The value cell of the KPI card whose label matches — robust to whatever number lands there. */
@@ -887,26 +888,43 @@ describe('retirement, never deletion (INV-10, CONVENTIONS.md:61)', () => {
 // ── enrolled badges: GET /api/devices/badges, not packages/seed-data's EMPLOYEES ────────
 
 describe("the enrolled badges are GET /api/devices/badges, never packages/seed-data's EMPLOYEES (CONVENTIONS §6:98)", () => {
-  it('asks the server for the badges of the SELECTED device — the first row until one is clicked', async () => {
+  it('reads only the badge TOTALS on load, and one paged page of a device\'s badges only once its row is clicked', async () => {
     serveSeededState()
     mount()
     await waitFor(() => deviceRow('QA-DEV-01'))
 
-    // `QA-DEV-01` is the first row of the PD-320 order the registry route answers with, and
-    // the table highlights it before anything is clicked — so the panel, whose title names
-    // the device, must have asked for THAT device and not for the estate.
+    // On load: the totals read — one row, no device — and nothing narrowed to a device yet.
+    await waitFor(() =>
+      expect(callsTo('GET', /^\/api\/devices\/badges\?.*limit=1(&|$)/).length, 'the page never read the badge totals').toBeGreaterThan(0),
+    )
+    expect(callsTo('GET', /^\/api\/devices\/badges\?.*device=/), 'a device\'s badges were fetched before any row was clicked').toHaveLength(0)
+    expect(callsTo('GET', /^\/api\/devices\/badges\?.*limit=500/), 'the badges are still read as a 500-row option list').toHaveLength(0)
+
+    fireEvent.click(deviceRow('QA-DEV-01'))
     await waitFor(() =>
       expect(
-        callsTo('GET', /^\/api\/devices\/badges\?.*device=QA-DEV-01/).length,
-        'A-15 never asked for GET /api/devices/badges?device=… — the panel is still reading the module-level ALL_BADGES',
+        callsTo('GET', /^\/api\/devices\/badges\?(?=.*device=QA-DEV-01)(?=.*page=1)(?=.*limit=50)/).length,
+        'opening the dialog did not ask for page 1 of QA-DEV-01\'s badges at 50 a page',
       ).toBeGreaterThan(0),
     )
+  })
+
+  it('shows no badge dialog until a registry row is clicked', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => deviceRow('QA-DEV-01'))
+    expect(screen.queryByText(/^البطاقات المسجّلة على /)).toBeNull()
+    fireEvent.click(deviceRow('QA-DEV-01'))
+    await waitFor(() => expect(within(badgePanel()).getByText(/QA-DEV-01/)).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'إغلاق' }))
+    expect(screen.queryByText(/^البطاقات المسجّلة على /)).toBeNull()
   })
 
   it("shows the server's badge, its owner and its period — and follows the row the operator clicks", async () => {
     serveSeededState()
     mount()
     await waitFor(() => deviceRow('QA-DEV-01'))
+    fireEvent.click(deviceRow('QA-DEV-01'))
 
     const panel = await waitFor(() => {
       const found = badgePanel()
@@ -927,6 +945,7 @@ describe("the enrolled badges are GET /api/devices/badges, never packages/seed-d
 
     // Clicking the other device re-asks for ITS badges: the panel is a server read, not a
     // client partition of one list it fetched once.
+    fireEvent.click(screen.getByRole('button', { name: 'إغلاق' }))
     fireEvent.click(deviceRow('QA-DEV-02'))
     await waitFor(() =>
       expect(
@@ -941,6 +960,7 @@ describe("the enrolled badges are GET /api/devices/badges, never packages/seed-d
     serveSeededState()
     mount()
     await waitFor(() => deviceRow('QA-DEV-01'))
+    fireEvent.click(deviceRow('QA-DEV-01'))
     await waitFor(() => expect(within(badgePanel()).getByText(BADGE_LIVE.value)).toBeTruthy())
 
     // The panel holds TWO rows (QA-DEV-01's). The estate holds FOUR. A screen counting what
@@ -972,7 +992,11 @@ describe("unresolved badges are GET /api/identity/unresolved-badges (phase 1, la
         'A-15 never asked for GET /api/identity/unresolved-badges — the panel is still reading the module-level UNRESOLVED_BADGES',
       ).toBeGreaterThan(0),
     )
+    // The sightings live behind their own tab beside the registry — hidden until chosen.
+    expect(screen.queryAllByText('QA-BADGE-01')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: /بطاقات مجهولة تحتاج مالكاً/ }))
     await waitFor(() => expect(screen.getAllByText('QA-BADGE-01').length).toBeGreaterThan(0))
+    expect(screen.queryByText('عدد البطاقات'), 'the registry table stays on screen beside the sightings').toBeNull()
 
     // `7741` is `UNRESOLVED_BADGES[0].badge` (`packages/seed-data/src/employees.ts:193`) —
     // its presence would mean the panel is still fixture-fed regardless of what this test

@@ -63,6 +63,8 @@ type TagMemberRow = {
   subject_ref: string
   valid_from: string
   valid_to: string | null
+  granted_by: string
+  reason: string | null
 }
 
 @Controller('tags')
@@ -106,10 +108,12 @@ export class TagController {
     const asOf = parsed.as_of ?? today()
     return pagedList<TagMemberRow>(appPool(), {
       select: `tm.id, tm.tag_id, tm.subject_kind, tm.subject_ref,
-        tm.valid_from::text AS valid_from, tm.valid_to::text AS valid_to`,
+        tm.valid_from::text AS valid_from, tm.valid_to::text AS valid_to, tm.granted_by, tm.reason`,
       from: 'tag_membership tm',
-      where: 'tm.tag_id = $1 AND tm.valid_from <= $2::date AND (tm.valid_to IS NULL OR $2::date < tm.valid_to)',
-      values: [tagId, asOf],
+      where:
+        'tm.tag_id = $1 AND tm.valid_from <= $2::date AND (tm.valid_to IS NULL OR $2::date < tm.valid_to)' +
+        (parsed.subject_ref ? ' AND tm.subject_ref = $3' : ''),
+      values: parsed.subject_ref ? [tagId, asOf, parsed.subject_ref] : [tagId, asOf],
       orderBy: ['subject_kind ASC', 'subject_ref ASC', 'id ASC'],
       page: pageOf(parsed),
     })
@@ -175,7 +179,7 @@ export class TagController {
          (id, tag_id, subject_kind, subject_ref, valid_from, valid_to, granted_by, reason)
        VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8)
        RETURNING id, tag_id, subject_kind, subject_ref,
-                 valid_from::text AS valid_from, valid_to::text AS valid_to`,
+                 valid_from::text AS valid_from, valid_to::text AS valid_to, granted_by, reason`,
       [
         id,
         tagId,
@@ -227,7 +231,7 @@ export class TagController {
           SET valid_to = $3::date, reason = COALESCE($4, reason)
         WHERE id = $1 AND tag_id = $2
        RETURNING id, tag_id, subject_kind, subject_ref,
-                 valid_from::text AS valid_from, valid_to::text AS valid_to`,
+                 valid_from::text AS valid_from, valid_to::text AS valid_to, granted_by, reason`,
       [memberId, tagId, body.valid_to, body.reason ?? null],
     )
     const row = rows[0]

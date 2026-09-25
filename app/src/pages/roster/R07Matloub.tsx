@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Sigma, ShieldAlert, ListTree, Info, CalendarRange, AlertTriangle } from 'lucide-react'
-import { Page, Control } from '../../ui/Page'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Sigma, ShieldAlert, ListTree, Info, CalendarRange, AlertTriangle, X, Rows3, LayoutGrid } from 'lucide-react'
+import { Page, Control, ControlSelect } from '../../ui/Page'
 import { MonthPicker } from '../../ui/MonthPicker'
 import { currentPeriod, periodParts } from '../../lib/business-date'
 import { Card, Callout, KpiCard } from '../../ui/Card'
@@ -10,13 +10,16 @@ import { Badge, RefTag } from '../../ui/Badge'
 import { ReadOnly } from '../../ui/Field'
 import { Segmented } from '../../ui/Tabs'
 import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
-import { fmtDate, fmtHours, MONTHS_AR } from '../../lib/format'
+import { cn } from '../../lib/utils'
+import { dayOfWeekAr, fmtDate, fmtHours, MONTHS_AR } from '../../lib/format'
 import {
   useRequiredHours, useRosterHours, useTransitionDays,
   DAY_KIND_AR,
   type BreakdownEntry, type DayKind, type TransitionDayRow,
 } from '../../api/rostering'
-import { usePersons } from '../../api/identity'
+import { useClients, useDepartments, useSites } from '../../api/org'
+import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
+import { Button } from '../../ui/Button'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -94,6 +97,97 @@ const dayCols: Col<DayView>[] = [
   { key: 'facts', header: 'التفصيل', render: (d) => <span className="num">{dayFacts(d.entry, d.transition)}</span> },
 ]
 
+/** The same day, as a card — the «بطاقات» view of «تفصيل الأيام». Where the table
+ *  row composes one line, the card gives each fact its own labelled line, so every
+ *  figure still sits after a word (and a trailing space) and never glued to another. */
+const DAY_CARD_TONE: Record<DayKind | 'override' | 'none', string> = {
+  work: 'border-amber-200 bg-amber-50/40',
+  rest: 'border-slate-200 bg-slate-50',
+  public_holiday: 'border-purple-200 bg-purple-50/50',
+  override: 'border-blue-200 bg-blue-50/50',
+  none: 'border-red-200 bg-red-50/50',
+}
+
+/** A pattern's name, with its code only when the name does not already carry it. */
+function PatternName({ name, code }: { name: string | null | undefined; code: string | null | undefined }) {
+  if (!name && !code) return <span className="text-slate-400">—</span>
+  const showCode = code && !(name ?? '').includes(code)
+  return (
+    <span className="min-w-0 truncate" title={[name, code].filter(Boolean).join(' · ')}>
+      {name}{' '}
+      {showCode && <Code className="text-slate-400">{code}</Code>}
+    </span>
+  )
+}
+
+function CardLine({ label, children, strong }: { label: string; children: ReactNode; strong?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <span className="text-[10px] text-slate-500">{label}</span>
+      <span className={cn('num text-[11px]', strong ? 'font-bold text-slate-800' : 'text-slate-600')}>{children}{' '}</span>
+    </div>
+  )
+}
+
+function DayCardBody({ day }: { day: DayView }) {
+  const { entry, transition } = day
+  if (entry.source === 'none') return <div className="text-[10px] text-red-700">لم يُسنَد هذا اليوم إلى أي نمط</div>
+  if (entry.source === 'override') {
+    if (!transition) return <div className="text-[10px] text-slate-400">جارٍ التحميل…</div>
+    const outgoing = transition.outgoing_seconds
+    const incoming = transition.incoming_seconds
+    const wholeTransfer = outgoing + incoming > 0 && (outgoing === 0 || incoming === 0)
+    return (
+      <>
+        <div className="flex flex-col gap-0.5 text-[11px] text-slate-700">
+          <div className="flex items-baseline gap-1 min-w-0"><span className="text-[10px] text-slate-500 shrink-0">من</span><PatternName name={transition.outgoing_pattern_name_ar} code={transition.outgoing_pattern_code} /></div>
+          <div className="flex items-baseline gap-1 min-w-0"><span className="text-[10px] text-slate-500 shrink-0">إلى</span><PatternName name={transition.incoming_pattern_name_ar} code={transition.incoming_pattern_code} /></div>
+        </div>
+        <div className="border-t border-blue-100 pt-1 flex flex-col gap-0.5">
+          <CardLine label="النمط الخارج">{fmtHours(outgoing / 3600)}</CardLine>
+          <CardLine label="النمط الداخل">{fmtHours(incoming / 3600)}</CardLine>
+          <CardLine label="المجموع" strong>{fmtHours((outgoing + incoming) / 3600)}</CardLine>
+        </div>
+        {wholeTransfer && <Badge tone="blue">تحويل كامل</Badge>}
+      </>
+    )
+  }
+  return (
+    <>
+      <div className="flex items-baseline min-w-0 text-[11px] font-semibold text-slate-700">
+        <PatternName name={entry.pattern_name_ar} code={entry.pattern_code} />
+      </div>
+      <div className="border-t border-slate-200/70 pt-1 flex flex-col gap-0.5">
+        <CardLine label="المطلوب" strong>{fmtHours(entry.required_seconds / 3600)}</CardLine>
+        <CardLine label="roster_hours">{fmtHours(entry.roster_seconds / 3600)}</CardLine>
+      </div>
+      {entry.special_period && (
+        <div className="text-[10px] text-purple-700 truncate" title={entry.special_period.name_ar}>
+          {entry.special_period.name_ar} <span className="num">× {entry.special_period.adjust_value}</span>{' '}
+        </div>
+      )}
+    </>
+  )
+}
+
+function DayCard({ day }: { day: DayView }) {
+  const tone = day.entry.source === 'none' ? 'none'
+    : day.entry.source === 'override' ? 'override'
+    : day.entry.day_kind ?? 'work'
+  return (
+    <div data-testid="r07-day-card" className={cn('rounded border p-2 flex flex-col gap-1.5 min-w-0', DAY_CARD_TONE[tone])}>
+      <div className="flex items-center justify-between gap-1">
+        <div className="flex items-baseline gap-1.5">
+          <span className="num text-base font-bold text-slate-800">{Number(day.date.slice(8, 10))}</span>{' '}
+          <span className="text-[10px] text-slate-500">{dayOfWeekAr(day.date)}</span>
+        </div>
+        {dayKindBadge(day.entry)}
+      </div>
+      <DayCardBody day={day} />
+    </div>
+  )
+}
+
 // ── the population row (one per employment contract the server answered with) ──
 
 type PersonRow = {
@@ -112,6 +206,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [period, setPeriod] = useState(currentPeriod)
   const [face, setFace] = useState<'payroll' | 'billing'>('payroll')
   const [selectedContractId, setSelectedContractId] = useState<string>()
+  const [dayView, setDayView] = useState<'table' | 'cards'>('table')
+  // The population filters — all server-side (`client`/`site`/`department`/`person` on
+  // both projections), so the KPI cards and the table totals always describe exactly the
+  // rows on screen. Each narrower picker is cleared when a wider one changes: a site kept
+  // from another client would silently answer an empty month.
+  const [clientId, setClientId] = useState('')
+  const [siteId, setSiteId] = useState('')
+  const [departmentId, setDepartmentId] = useState('')
+  const [person, setPerson] = useState<PersonRef | null>(null)
   const { year, month } = periodParts(period)
   const detailRef = useRef<HTMLDivElement>(null)
 
@@ -122,18 +225,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (selectedContractId !== undefined) detailRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
   }, [selectedContractId])
 
-  const requiredQuery = useRequiredHours({ period, face })
-  const rosterQuery = useRosterHours({ period })
+  const clientsQuery = useClients()
+  const sitesQuery = useSites(clientId || undefined)
+  const departmentsQuery = useDepartments(siteId || undefined)
+  const clients = clientsQuery.data?.rows ?? []
+  const sites = sitesQuery.data?.rows ?? []
+  const departments = siteId ? departmentsQuery.data?.rows ?? [] : []
+
+  const filters = {
+    client: clientId || undefined,
+    site: siteId || undefined,
+    department: departmentId || undefined,
+    person: person?.id,
+  }
+  const hasFilter = Object.values(filters).some(Boolean)
+  const clearFilters = () => {
+    setSelectedContractId(undefined)
+    setClientId(''); setSiteId(''); setDepartmentId(''); setPerson(null)
+  }
+
+  const requiredQuery = useRequiredHours({ period, face, ...filters })
+  const rosterQuery = useRosterHours({ period, ...filters })
   // One month's transition-day trace is bounded (≤31 days); it stays unpaged while the
   // projection totals above remain server-owned.
   const transitionQuery = useTransitionDays({ period, page: 1, limit: 500 })
-  const personsQuery = usePersons({})
-
-  const nameById = useMemo(() => {
-    const map = new Map<string, { name: string; jobNumber: string | undefined }>()
-    for (const p of personsQuery.data?.rows ?? []) map.set(p.id, { name: p.name_ar, jobNumber: p.master_job_number ?? undefined })
-    return map
-  }, [personsQuery.data])
 
   const rosterByContract = useMemo(() => {
     const map = new Map<string, number>()
@@ -149,19 +264,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const population: PersonRow[] = useMemo(
     () => (requiredQuery.data?.rows ?? []).map((row) => {
-      const person = nameById.get(row.person_id)
       return {
         contractId: row.employment_contract_id,
         personId: row.person_id,
-        name: person?.name ?? '—',
-        jobNumber: person?.jobNumber,
+        name: row.person_name_ar ?? '—',
+        jobNumber: row.master_job_number ?? undefined,
         requiredSeconds: row.required.seconds,
         rosterSeconds: rosterByContract.get(row.employment_contract_id),
         employedDays: row.employed_days,
         breakdown: row.breakdown,
       }
     }),
-    [requiredQuery.data, rosterByContract, nameById],
+    [requiredQuery.data, rosterByContract],
   )
 
   const selected = population.find((p) => p.contractId === selectedContractId) ?? population[0]
@@ -242,6 +356,47 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="الشهر">
             <MonthPicker value={period} onChange={(p) => { setSelectedContractId(undefined); setPeriod(p) }} />
           </Control>
+          <Control label="العميل">
+            <ControlSelect
+              aria-label="العميل"
+              value={clientId}
+              onChange={(e) => { setSelectedContractId(undefined); setClientId(e.target.value); setSiteId(''); setDepartmentId('') }}
+            >
+              <option value="">كل العملاء</option>
+              {clients.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
+            </ControlSelect>
+          </Control>
+          <Control label="الموقع">
+            <ControlSelect
+              aria-label="الموقع"
+              value={siteId}
+              onChange={(e) => { setSelectedContractId(undefined); setSiteId(e.target.value); setDepartmentId('') }}
+            >
+              <option value="">كل المواقع</option>
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
+            </ControlSelect>
+          </Control>
+          <Control label="القسم">
+            <ControlSelect
+              aria-label="القسم"
+              value={departmentId}
+              disabled={!siteId}
+              title={siteId ? undefined : 'اختر موقعاً أولاً'}
+              onChange={(e) => { setSelectedContractId(undefined); setDepartmentId(e.target.value) }}
+            >
+              <option value="">{siteId ? 'كل الأقسام' : 'اختر موقعاً أولاً'}</option>
+              {departments.map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
+            </ControlSelect>
+          </Control>
+          <PersonPicker
+            value={person?.id ?? null}
+            selected={person}
+            onChange={(next) => { setSelectedContractId(undefined); setPerson(next) }}
+            className="w-56"
+          />
+          {hasFilter && (
+            <Button variant="ghost" icon={<X className="w-3.5 h-3.5" />} onClick={clearFilters}>مسح الفلاتر</Button>
+          )}
           <Control label="الوجه">
             <Segmented
               value={face}
@@ -294,7 +449,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           totalRowCount={totalRowCount}
           footer
           countLabel="موظف"
-          empty={requiredQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد بيانات لهذا الشهر'}
+          empty={requiredQuery.isPending ? 'جارٍ التحميل…' : hasFilter ? 'لا يوجد موظفون يطابقون الفلاتر لهذا الشهر' : 'لا توجد بيانات لهذا الشهر'}
         />
       </Card>
 
@@ -304,7 +459,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             title={`تفصيل الأيام — ${selected.name}`}
             icon={<ListTree className="w-4 h-4" />}
             refId="§2.4"
-            actions={<span className="text-[10px] text-slate-400">اضغط صفاً آخر أعلاه للتبديل</span>}
+            actions={
+              <span className="inline-flex items-center gap-2">
+                <span className="text-[10px] text-slate-400">اضغط صفاً آخر أعلاه للتبديل</span>
+                <Segmented
+                  value={dayView}
+                  onChange={setDayView}
+                  options={[
+                    { value: 'table', label: 'جدول', icon: <Rows3 className="w-3 h-3" /> },
+                    { value: 'cards', label: 'بطاقات', icon: <LayoutGrid className="w-3 h-3" /> },
+                  ]}
+                />
+              </span>
+            }
             footer={<span className="text-[10px] text-slate-500">محسوب عن <span className="num font-bold text-slate-700">{dayRows.length}</span> يوم</span>}
           >
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
@@ -328,7 +495,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             {dayRows.length === 0
               ? <div className="p-4 text-center text-slate-400 text-xs">لا توجد أيام موظَّفة ضمن هذا الشهر لهذا الموظف</div>
-              : <DataTable cols={dayCols} rows={dayRows} rowKey={(d) => d.date} dense />}
+              : dayView === 'cards'
+                ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7 gap-2">
+                    {dayRows.map((d) => <DayCard key={d.date} day={d} />)}
+                  </div>
+                )
+                : <DataTable cols={dayCols} rows={dayRows} rowKey={(d) => d.date} dense />}
           </Card>
         </div>
       )}

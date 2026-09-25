@@ -17,7 +17,7 @@ import {
 } from '@tajwal/contracts'
 import { usePersonMonth, PERSON_DAY_ALERT_AR, type PersonMonthContractStrip } from '../../api/attendance'
 import { usePersonDay } from '../../api/classification'
-import { usePersonByJobNumber } from '../../api/identity'
+import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import { MonthPicker } from '../../ui/MonthPicker'
 import { currentPeriod } from '../../lib/business-date'
 import { cn } from '../../lib/utils'
@@ -36,8 +36,8 @@ import {
  * person-level strip that surfaces §5.3.5's cross-contract facts a single
  * contract row can never show on its own (§5.4.4). WIRED (P3-T16):
  * `GET /api/attendance/person-month?person=&period=` (`record.ts:918-956`),
- * reached by resolving the typed job number through
- * `GET /api/persons/by-job-number/{n}` first (`identity.ts`). Read-only —
+ * the person chosen through the shared `PersonPicker` (`GET /api/persons?q=` —
+ * name, job number or national id). Read-only —
  * this screen carries no F2 handler, no paste, no keyboard-commit path.
  */
 
@@ -93,7 +93,7 @@ function isZeroHours(hours: string): boolean {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [jobNoInput, setJobNoInput] = useState('')
+  const [selectedPerson, setSelectedPerson] = useState<PersonRef | null>(null)
   // Opens on the business clock's month (Asia/Amman); the picker reaches any year from there.
   const [period, setPeriod] = useState(currentPeriod)
   const [drawerDay, setDrawerDay] = useState<number | null>(null)
@@ -103,12 +103,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const isTouch = density === 'auto' ? narrow : density === 'touch'
   const m = isTouch ? TOUCH_METRICS : DESKTOP_METRICS
 
-  const trimmedJobNo = jobNoInput.trim()
-
-  // ── identity: the typed job number resolves through GET /persons/by-job-number ──
-  const personQuery = usePersonByJobNumber(trimmedJobNo || undefined)
-  const person = personQuery.data ?? null
-  const personId = person?.id
+  // ── identity: chosen in the PersonPicker (name, job number or national id) ──
+  const personId = selectedPerson?.id
 
   // ── the month, once the person is known ──────────────────────────────────
   const monthQuery = usePersonMonth(personId, period)
@@ -130,14 +126,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personDayQuery = usePersonDay(personId ?? null, period)
   const personDayRows = personDayQuery.data?.rows ?? []
 
-  const loading = trimmedJobNo !== '' && (personQuery.isPending || (!!personId && monthQuery.isPending))
-  // PD-286's shape: the dead end shows only for a settled 404, never while a request is
-  // still in flight, and never once the month has actually answered (CONVENTIONS §6:95 —
-  // the fallback is deleted, not merely hidden once the response arrives).
-  const notFound =
-    trimmedJobNo !== '' && personQuery.isError && personQuery.error.status === 404 && !monthQuery.isSuccess
-  const personError =
-    trimmedJobNo !== '' && personQuery.isError && personQuery.error.status !== 404 ? personQuery.error : null
+  const loading = !!personId && monthQuery.isPending
   const monthError = personId && monthQuery.isError ? monthQuery.error : null
 
   const daysArr = useMemo(
@@ -156,16 +145,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       scroll
       toolbar={
         <>
-          <Control label="رقم وظيفي">
-            <div className="flex items-center gap-1">
-              <Search className="w-3 h-3 text-slate-400" />
-              <input
-                value={jobNoInput}
-                onChange={(e) => setJobNoInput(e.target.value.replace(/\D/g, ''))}
-                className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 w-20"
-                placeholder="80000"
-              />
-            </div>
+          <Control label="الموظف">
+            <PersonPicker
+              value={selectedPerson?.id ?? null}
+              selected={selectedPerson}
+              onChange={(next) => {
+                setSelectedPerson(next)
+                setDrawerDay(null)
+              }}
+              className="w-56"
+            />
           </Control>
           <Control label="الشهر">
             <MonthPicker value={period} onChange={setPeriod} />
@@ -176,27 +165,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       }
     >
-      {trimmedJobNo === '' ? (
+      {!personId ? (
         <EmptyState
           icon={<Search className="w-5 h-5" />}
-          title="ابحث برقم وظيفي"
-          hint="أدخل رقماً وظيفياً في «رقم وظيفي» أعلاه — مثال 80000"
+          title="اختر موظفاً"
+          hint="ابحث في «الموظف» أعلاه بالاسم أو الرقم الوظيفي أو الرقم الوطني"
         />
       ) : loading ? (
         <div className="p-2 space-y-1.5 animate-pulse">
           {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-8 bg-slate-100 rounded" />)}
         </div>
-      ) : notFound ? (
-        <EmptyState
-          icon={<Search className="w-5 h-5" />}
-          title="لا يوجد موظف بهذا الرقم الوظيفي"
-          hint="جرّب رقماً آخر في «رقم وظيفي» أعلاه"
-        />
-      ) : personError ? (
-        <Callout tone="red" title="تعذّر البحث عن الموظف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-          {personError.messageAr || personError.messageEn || 'تعذّر الاتصال بالخادم'}
-          {personError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {personError.traceId}</span>}
-        </Callout>
       ) : monthError ? (
         <Callout tone="red" title="تعذّر تحميل شهر الموظف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
           {monthError.messageAr || monthError.messageEn || 'تعذّر الاتصال بالخادم'}

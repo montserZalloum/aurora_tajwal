@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { api, type ApiError } from './client'
 import {
   OPTION_PAGE,
@@ -7,6 +7,7 @@ import {
   useAmbientClient,
   type ListResponse,
   type PageParams,
+  keepPreviousWithin,
 } from './query-plumbing'
 
 export type AuditListParams = {
@@ -103,7 +104,7 @@ export function useAudit(
         }
       },
       enabled: hasProvider,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(params.entity_type, params.entity_id),
     },
     client,
   )

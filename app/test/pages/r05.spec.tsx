@@ -1015,6 +1015,16 @@ const splitButton = () =>
 const splitDateField = () =>
   requiredControl(/تاريخ التقسيم/, 'the split date is what the drag sends to the server')
 
+/**
+ * Drop the boundary on `date`, then wait for that date's patterns: the second half's
+ * pattern must be live ON the split date, so the panel re-reads the month and offers
+ * nothing — the split stays disabled — until that answer is in.
+ */
+async function splitOn(date: string) {
+  fireEvent.change(splitDateField(), { target: { value: date } })
+  await waitFor(() => expect((splitButton() as HTMLButtonElement).disabled).toBe(false))
+}
+
 const closeButton = () =>
   actionButton(/إغلاق المقطع|إنهاء المقطع/, '§4 gives R-5 POST /assignments/{id}/close')
 
@@ -1218,7 +1228,7 @@ describe('dragging a boundary into a standing segment splits it', () => {
       /نمط المقطع الثاني|النمط الجديد/,
       'the second half of a split is what the man moves ONTO',
     )
-    const option = within(patternSelect).getByRole('option', { name: /A2/ }) as HTMLOptionElement
+    const option = (await waitFor(() => within(patternSelect).getByRole('option', { name: /A2/ }))) as HTMLOptionElement
     fireEvent.change(patternSelect, { target: { value: option.value } })
     fireEvent.click(splitButton())
 
@@ -1274,7 +1284,7 @@ describe('dragging a boundary into a standing segment splits it', () => {
     await timelineLoaded()
 
     await openSegment(FIRAS, JAN_1)
-    fireEvent.change(splitDateField(), { target: { value: JUN_16 } })
+    await splitOn(JUN_16)
     fireEvent.click(splitButton())
 
     // gate.md §3 check 5, first half, verbatim: *drag a segment boundary to the 16th on one
@@ -1313,7 +1323,7 @@ describe('dragging a boundary into a standing segment splits it', () => {
     const readsBefore = callsTo('GET', /^\/api\/assignments$/).length
 
     await openSegment(FIRAS, JAN_1)
-    fireEvent.change(splitDateField(), { target: { value: JUN_16 } })
+    await splitOn(JUN_16)
     fireEvent.click(splitButton())
 
     // The server is the source of truth for a roster: a flip, another supervisor, or a
@@ -1345,7 +1355,7 @@ describe('an overlap is refused by the server and nothing moves', () => {
     await timelineLoaded()
 
     await openSegment(FIRAS, JAN_1)
-    fireEvent.change(splitDateField(), { target: { value: JAN_1 } })
+    await splitOn(JAN_1)
     fireEvent.click(splitButton())
 
     // The write must GO. `PRD-INV-3` is enforced by an `EXCLUDE` and answered by the API —
@@ -1395,7 +1405,7 @@ describe('an overlap is refused by the server and nothing moves', () => {
 
     const before = allBars().map(nameOf)
     await openSegment(FIRAS, JAN_1)
-    fireEvent.change(splitDateField(), { target: { value: JAN_1 } })
+    await splitOn(JAN_1)
     fireEvent.click(splitButton())
 
     // gate.md §3.5, second half: *nothing moved*. Asserted twice, because there are two
@@ -1511,7 +1521,7 @@ describe('a segment filed against the wrong department is refused', () => {
 
     const before = allBars().map(nameOf)
     await openSegment(IYAD, JAN_1)
-    fireEvent.change(splitDateField(), { target: { value: JUN_16 } })
+    await splitOn(JUN_16)
     fireEvent.click(splitButton())
 
     // Third meeting §3.1: one contract, one department, one roster. The check is migration
@@ -1665,14 +1675,19 @@ const PATTERN_REGISTRY: PatternRow[] = [
 function servePatternsLikeTheServer() {
   serve('GET', /^\/api\/patterns$/, (req) => {
     const period = req.query.get('period') ?? ''
+    const periodTo = req.query.get('period_to')
     const site = req.query.get('site')
     const department = req.query.get('department')
     const personId = req.query.get('person')
     const monthStart = `${period}-01`
-    const nextMonth = iso(Number(period.slice(0, 4)), Number(period.slice(5, 7)) + 1, 1)
+    // `period_to` widens the window to a range of months, or to every month on (`open`).
+    const lastMonth = periodTo ?? period
+    const windowEnd = lastMonth === 'open'
+      ? '9999-12-31'
+      : iso(Number(lastMonth.slice(0, 4)), Number(lastMonth.slice(5, 7)) + 1, 1)
     return {
       body: listOf(PATTERN_REGISTRY.filter((row) =>
-        row.period_start < nextMonth && row.period_end >= monthStart &&
+        row.period_start < windowEnd && row.period_end >= monthStart &&
         (!site || row.scope_site_id === site) &&
         (!department || row.scope_department_id === department) &&
         (!personId || row.person_id === personId))),
@@ -1810,6 +1825,36 @@ describe('«إسناد جديد» opens a first segment through PUT /api/assignm
     fireEvent.click(createButton())
     await waitFor(() => expect(screen.getAllByText(PERMISSION_DENIED.message_ar).length).toBeGreaterThan(0))
     expect(barsInRowOf(MAHMOUD)).toHaveLength(0)
+  })
+
+  it('starts on the contract’s own start date, not today, until the operator types one (G-09)', async () => {
+    serveSeededState()
+    mount()
+    await timelineLoaded()
+    await waitFor(() => expect(newButton()).toBeTruthy())
+
+    fireEvent.click(newButton()!)
+    await pickPerson('90114')
+    // فراس's contract has run since 1 January last year: his first segment opens with it.
+    await waitFor(() => expect((startField() as HTMLInputElement).value).toBe(iso(YEAR - 1, 1, 1)))
+    await waitFor(() => expect(contractField().value).toBe(CONTRACT_FIRAS))
+
+    // A typed date is the operator's, and stays.
+    fireEvent.change(startField(), { target: { value: JUN_16 } })
+    expect((startField() as HTMLInputElement).value).toBe(JUN_16)
+  })
+
+  it('offers a pattern covering any part of the open segment, not only its first month (G-09)', async () => {
+    serveSeededState()
+    mount()
+    await timelineLoaded()
+    await waitFor(() => expect(newButton()).toBeTruthy())
+
+    // Start last January: this year's plan starts a year later and must still be offered.
+    await fillFor('90114', iso(YEAR - 1, 1, 1), 'A2')
+    const asked = callsTo('GET', /^\/api\/patterns$/).at(-1)!
+    expect(asked.query.get('period')).toBe(`${YEAR - 1}-01`)
+    expect(asked.query.get('period_to'), 'an open segment runs on every later month').toBe('open')
   })
 
   it('offers the site-wide slice live on the start date — and nothing another rule forbids', async () => {

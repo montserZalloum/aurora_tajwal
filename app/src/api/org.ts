@@ -38,7 +38,7 @@ import type {
   WorkPackageStatus,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, combineRowsById, qs, truncatedOf, useAmbientClient, useFanOut } from './query-plumbing'
+import { OPTION_PAGE, combineRowsById, qs, truncatedOf, useAmbientClient, useFanOut, keepPreviousWithin } from './query-plumbing'
 import type { ListResponse, PageParams } from './query-plumbing'
 
 /**
@@ -229,7 +229,7 @@ export function useCommercialContracts(
       queryFn: () =>
         api.get<ListResponse<CommercialContractRow>>(`/clients/${clientId}/commercial-contracts${query}`),
       enabled: hasProvider && !!clientId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(clientId),
     },
     client,
   )
@@ -459,7 +459,7 @@ export function useSites(
       queryKey: KEYS.sites(request),
       queryFn: () => api.get<ListResponse<SiteRow>>(`/sites${query}`),
       enabled: hasProvider,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(clientId),
     },
     client,
   )
@@ -505,7 +505,7 @@ export function useDepartments(
       queryKey: KEYS.departments(siteId, request),
       queryFn: () => api.get<ListResponse<DepartmentRow, DepartmentListTotals>>(`/sites/${siteId}/departments${query}`),
       enabled: hasProvider && !!siteId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(siteId),
     },
     client,
   )
@@ -653,7 +653,7 @@ export function useWorkPackages(
       queryKey: KEYS.workPackages(request),
       queryFn: () => api.get<ListResponse<WorkPackageRow, WorkPackageListTotals>>(`/work-packages${query}`),
       enabled: hasProvider,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(request.client, request.contract),
     },
     client,
   )
@@ -728,7 +728,7 @@ export function usePriceLists(
           `/price-lists${qs({ contract: contractId }, request)}`,
         ),
       enabled: hasProvider && !!contractId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(contractId),
     },
     client,
   )
@@ -779,7 +779,7 @@ export function usePriceListItems(
           `/price-lists/${listId}/items${qs({}, request)}`,
         ),
       enabled: hasProvider && !!listId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(listId),
     },
     client,
   )

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EMPLOYEES, KIND_TINT, SOURCE_UNDERLINE } from '@tajwal/seed-data'
@@ -112,7 +112,8 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *
  * ## P3-T16 edit — the identity fixture PD-286 asks for (`DECISIONS.md:572`)
  *
- * `mount()` now serves `GET /persons/by-job-number/{n}` (a wired screen's identity lookup,
+ * `mount()` now serves `GET /persons?q=` (the PersonPicker T-4 chooses the person with;
+ * formerly `GET /persons/by-job-number/{n}`) (a wired screen's identity lookup,
  * PD-286's shape — "a screen spec that drives such a picker serves those … routes from its
  * `mount()`"): `JOB_NO` answers a `PersonRow` carrying `id: PERSON_ID`,
  * `master_job_number: JOB_NO`, `name_ar: PERSON_NAME_AR`; every other job number answers a 404
@@ -443,18 +444,8 @@ function personRow(overrides: Partial<PersonRow> = {}): PersonRow {
 function mount() {
   // PD-286: the wired identity lookup, served BEFORE render — `serve` unshifts, so this
   // lands AHEAD of the person-month route a test registered before calling mount().
-  serve('GET', /^\/api\/persons\/by-job-number\/([^/?]+)/, (match) => {
-    const requested = match[1]
-    if (requested === JOB_NO) return { body: personRow() }
-    return {
-      status: 404,
-      body: {
-        code: 'PersonNotFound',
-        message_ar: 'لا يوجد موظف بهذا الرقم الوظيفي',
-        message_en: `t04.spec.tsx has no person fixture for job number ${requested}`,
-      },
-    }
-  })
+  // T-4 now picks the person through the shared PersonPicker (`GET /api/persons?q=`).
+  serve('GET', /^\/api\/persons(\?.*)?$/, { body: { rows: [personRow()], total_row_count: 1, totals: {} } })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -469,14 +460,16 @@ function callsTo(method: string, pattern: RegExp) {
   return calls.filter((call) => call.method === method && pattern.test(call.url))
 }
 
-/** The free-text job-number search (`T04EmployeeMonth.tsx:144-149`) — the only affordance
- *  that can reach a job number outside the "الموظف" `<select>`'s own 240-row list. */
-function searchInput(): HTMLElement {
-  return screen.getByPlaceholderText('80000')
-}
-
-function searchFor(jobNo: string) {
-  fireEvent.change(searchInput(), { target: { value: jobNo } })
+/** The toolbar's PersonPicker: type the query, then choose the server's match. */
+async function searchFor(query: string) {
+  const input = screen.getByPlaceholderText('اسم أو رقم وظيفي…')
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: query } })
+  const option = await waitFor(
+    () => within(screen.getByTestId('person-picker')).getByTestId('person-picker-option'),
+    { timeout: 1500 },
+  )
+  fireEvent.click(option)
 }
 
 /** The one contract strip, found by its human summary rather than its opaque row key. */
@@ -523,7 +516,7 @@ function dayButtonEl(stripEl: HTMLElement, day: number): HTMLElement {
  *  /api/attendance/person-month must produce. The one setup every test below needs. */
 async function openMonth(): Promise<HTMLElement> {
   mount()
-  searchFor(JOB_NO)
+  await searchFor(JOB_NO)
   return waitFor(
     () => {
       const el = queryContractStripEl()
@@ -559,7 +552,7 @@ describe('T-4 reads GET /api/attendance/person-month — a job number the local 
     // slow-network fallback CONVENTIONS.md:95 orders deleted, not merely hidden once the
     // response arrives. The negative form of this check — that the dead end is GONE once the
     // server has answered — is asserted later in this test, after the awaits below.
-    searchFor(JOB_NO)
+    await searchFor(JOB_NO)
 
     const [call] = await waitFor(
       () => {

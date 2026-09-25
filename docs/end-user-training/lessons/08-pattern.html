@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 08 — توليد نمط الدوام · رحلة التدريب</title>
+<link rel="stylesheet" href="../assets/training.css">
+<script src="../assets/training.js" defer></script>
+</head>
+<body data-lesson="08">
+<main class="wrap">
+
+<header class="lesson-head">
+  <span class="num">الدرس 08</span>
+  <h1>توليد نمط الدوام</h1>
+  <p class="goal">ولّد نمط الدوام لسنة <span class="val">2026</span> من الدورة.</p>
+  <div class="chips">
+    <span class="chip">الحساب: <b>U-152 · مدير النظام</b></span>
+    <span class="chip">الشاشة: <b><span class="ui">تعريفات الدورات</span></b></span>
+    <span class="chip">المدة: <b>5 دقائق</b></span>
+  </div>
+</header>
+
+<section class="q">
+  <h2 data-icon="🎯">ماذا سنفعل؟</h2>
+  <p>سننشئ نمط الدوام للسنة من الدورة، ثم نراجع النمط في السجل.</p>
+  <details class="term">
+    <summary>ما معنى «النمط»؟</summary>
+    <p>تقويم يحدد الشفت أو الراحة في كل يوم خلال مدة معينة، ويمكن إسناده إلى الموظف.</p>
+  </details>
+  <details class="term">
+    <summary>ما معنى <span class="ui">مولَّد</span> و<span class="ui">مؤلَّف</span>؟</summary>
+    <p>النمط <span class="ui">مولَّد</span> ينشأ من دورة؛ أما <span class="ui">مؤلَّف</span> فيُنشأ يدوياً. في هذه الشاشة لا يوجد محرر للتأليف اليدوي.</p>
+  </details>
+  <details class="term">
+    <summary>ما معنى <span class="ui">المطلوب</span>؟</summary>
+    <p>ساعات العمل التي تدخل في المطلوب الشهري؛ ساعات يوم العطلة الرسمية لا تدخل فيها.</p>
+  </details>
+  <details class="term">
+    <summary>ما معنى <span class="ui">ساعات الروستر</span>؟</summary>
+    <p>ساعات النمط المجدولة في الشهر، وتبقى محسوبة على يوم العمل حتى إذا صنّفه النظام عطلة رسمية.</p>
+  </details>
+</section>
+
+<section class="q">
+  <h2 data-icon="🧭">أين أذهب؟</h2>
+  <div class="path"><span>القائمة الجانبية</span><span class="ui">الروستر والمطلوب</span><span class="ui">تعريف الروستر</span><span class="ui">تعريفات الدورات</span></div>
+</section>
+
+<section class="q">
+  <h2 data-icon="✍️">ماذا أفعل؟</h2>
+  <ol class="steps">
+    <li>افتح <span class="ui">تعريفات الدورات</span> من مجموعة <span class="ui">تعريف الروستر</span> تحت <span class="ui">الروستر والمطلوب</span>.</li>
+    <li>اختر الدورة <span class="val">البادية — ستة وواحد</span>، وتأكد أن بطاقة <span class="ui">توليد الأنماط من هذه الدورة</span> ظاهرة.
+      <div class="gap" id="gap-G-03">
+        <div class="gap-head"><span class="gap-id">G-03</span><b>فجوة في النظام: لا يمكن تأليف نمط دوام يدوياً</b><span class="sev">ملاحظة</span></div>
+        <dl>
+          <dt>ما المطلوب منك</dt><dd>إنشاء نمط الدوام الذي سيُطبَّق على موظف موقع البادية.</dd>
+          <dt>ما الذي يمنعك الآن</dt><dd>لا يوجد في <span class="ui">سجل الأنماط</span> محرر لإنشاء نمط يدوي؛ الطريق المتاح هنا هو توليده من دورة.</dd>
+          <dt>السلوك المتوقع من النظام</dt><dd>إتاحة تأليف النمط من الشاشة أو توضيح أن التوليد من دورة هو طريق الإنشاء المتاح.</dd>
+          <dt>ماذا تفعل الآن</dt><dd>تابع توليد النمط من الدورة، ثم تأكد من ظهوره في سجل الأنماط.</dd>
+        </dl>
+        <a class="gap-link" href="../gaps.html#G-03">تفاصيل الفجوة G-03 في قائمة الفجوات ←</a>
+      </div>
+    </li>
+    <li>في بطاقة <span class="ui">توليد الأنماط من هذه الدورة</span> اضغط <span class="ui">توليد</span>.</li>
+    <li>في <span class="ui">من تاريخ</span> اكتب <span class="val">2026-01-01</span>.</li>
+    <li>في <span class="ui">إلى تاريخ</span> اكتب <span class="val">2026-12-31</span>.</li>
+    <li>في <span class="ui">نوع الفترة</span> بدّل <span class="ui">شريحة شهرية</span> إلى <span class="ui">مدى تواريخ</span>.
+      <div class="warn">الافتراضي هو <span class="ui">شريحة شهرية</span>؛ اختر <span class="ui">مدى تواريخ</span> لتوليد نمط واحد للمدى السنوي.</div>
+    </li>
+    <li>في <span class="ui">رمز النمط</span> اكتب <span class="val">BDG-D8-A</span>.</li>
+    <li>اضغط <span class="ui">توليد</span>. راجع ملخص <span class="ui">آب 2026</span> في نتيجة التوليد.
+      <div class="tip">تقويم العطل فيه <span class="val">المولد النبوي</span> يوم <span class="val">2026-08-26</span> (الأربعاء)، فيضع النظام <span class="ui">عطلة رسمية</span> في هذا اليوم بدل يوم العمل. العطلة تُطبَّق على كل الأنماط، المولَّدة والمؤلَّفة، ولو كانت غير مؤكَّدة بعد. لذلك ينقص <span class="ui">المطلوب</span> لشهر آب ثماني ساعات، ولا تتغير <span class="ui">ساعات الروستر</span>.</div>
+    </li>
+    <li>من القائمة الجانبية، افتح <span class="ui">سجل الأنماط</span> ضمن مجموعة <span class="ui">تعريف الروستر</span>.</li>
+    <li>في <span class="ui">الفترة</span> اختر <span class="ui">آب</span>، وتأكد أن السنة <span class="val">2026</span>.</li>
+    <li>في <span class="ui">الموقع</span> اختر <span class="val">مصنع البادية — الموقّر</span>.</li>
+  </ol>
+</section>
+
+<section class="q">
+  <h2 data-icon="👀">ماذا يجب أن أرى؟</h2>
+  <div class="expect">
+    <ul>
+      <li>تعرض نتيجة التوليد <span class="ui">تم التوليد</span>، وعدد <span class="ui">أيام العمل</span> و<span class="ui">أيام الراحة</span> للنمط.</li>
+      <li>يعرض ملخص <span class="ui">آب 2026</span> <span class="ui">المطلوب</span> <span class="val">208.0</span> و<span class="ui">ساعات الروستر</span> <span class="val">216.0</span>. الفرق <span class="val">8</span> ساعات هو يوم <span class="val">2026-08-26</span>، وهو <span class="ui">عطلة رسمية</span> في النمط.</li>
+      <li>في <span class="ui">سجل الأنماط</span> يظهر الصف <span class="val">البادية — ستة وواحد — BDG-D8-A</span>، وتظهر <span class="ui">مولَّد</span> في عمود <span class="ui">المنشأ</span>.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

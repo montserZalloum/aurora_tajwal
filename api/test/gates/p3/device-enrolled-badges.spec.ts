@@ -52,7 +52,8 @@ import { expectPagedList } from '../../support/paging.js'
  *      one serial, both returned, ordered oldest-first.
  *   5. **Tenancy** (ORCHESTRATION §2.5 A): scoped on `device.legal_entity_id` — a list, so a
  *      foreign caller gets an EMPTY 200 with zero totals, never 403 and never 404.
- *   6. **The guard is A-15's own code alone** (`attendance.device.manage`). `@RequirePermission`
+ *   6. **The guard is A-15's code, plus E-4's mapping writer** (`attendance.device.manage` OR
+ *      `identity.identifier.create`, PD-527 — every holder of the latter holds `identity.person.read`). `@RequirePermission`
  *      is an OR (`permission.guard.ts:49-56`), so the answer carrying person names is gated
  *      by the one code that opens this screen — `attendance.device_health.read` (T-12's) and
  *      `attendance.import.run` (T-5's) are both refused.
@@ -231,6 +232,32 @@ describe('GET /api/devices/badges — A-15 enrolled badges (device.ts listDevice
       })
     })
 
+    it('`value` narrows the rows to that exact badge — both periods of a handover — and never the totals (PD-527)', async () => {
+      await seedEstate()
+      const { agent } = await app.asStaff()
+      const all = await agent.get('/api/devices/badges')
+      assertSanity(all, [200])
+      const narrowed = await agent.get('/api/devices/badges').query({ device: SERIAL_A1, value: 'BG-A-77' })
+      assertSanity(narrowed, [200])
+      const body = narrowed.body as DeviceBadgeListResponse
+      expect(body.rows.map((row) => [row.value, row.valid_from, row.valid_to])).toEqual([
+        ['BG-A-77', '2026-01-01', '2026-03-01'],
+        ['BG-A-77', '2026-03-01', null],
+      ])
+      expect(body.total_row_count).toBe(2)
+      expect(body.totals).toEqual((all.body as DeviceBadgeListResponse).totals)
+
+      // Exact, not a prefix or a case-fold: the create-time overlap check compares with `=`.
+      for (const near of ['BG-A-7', 'bg-a-77']) {
+        const miss = await agent.get('/api/devices/badges').query({ device: SERIAL_A1, value: near })
+        assertSanity(miss, [200])
+        expect((miss.body as DeviceBadgeListResponse).rows, near).toEqual([])
+      }
+      // The value on ANOTHER serial is not this serial's.
+      const elsewhere = await agent.get('/api/devices/badges').query({ device: SERIAL_A2, value: 'BG-A-77' })
+      expect((elsewhere.body as DeviceBadgeListResponse).rows).toEqual([])
+    })
+
     it('`site` narrows the totals too — it is the estate the screen is looking at', async () => {
       const estate = await seedEstate()
       const { agent } = await app.asStaff()
@@ -293,13 +320,15 @@ describe('GET /api/devices/badges — A-15 enrolled badges (device.ts listDevice
       })
     })
 
-    it('422s on a key the strict schema does not know, and on an empty `device`', async () => {
+    it('422s on a key the strict schema does not know, and on an empty `device` or `value`', async () => {
       await seedEstate()
       const { agent } = await app.asStaff()
       const unknown = await agent.get('/api/devices/badges').query({ serial: SERIAL_A1 })
       expect(unknown.status, unknown.text).toBe(422)
       const empty = await agent.get('/api/devices/badges').query({ device: '' })
       expect(empty.status, empty.text).toBe(422)
+      const emptyValue = await agent.get('/api/devices/badges').query({ value: '' })
+      expect(emptyValue.status, emptyValue.text).toBe(422)
     })
   })
 
@@ -339,7 +368,7 @@ describe('GET /api/devices/badges — A-15 enrolled badges (device.ts listDevice
       }
     })
 
-    it("opens to A-15's own code alone — T-12's health read and T-5's import code are both refused", async () => {
+    it("opens to A-15's code and E-4's mapping writer (PD-527) — T-12's health read and T-5's import code are both refused", async () => {
       await seedEstate()
       const registry = await app.asStaffWith(['attendance.device.manage'])
       const allowed = await registry.agent.get('/api/devices/badges')
@@ -349,7 +378,13 @@ describe('GET /api/devices/badges — A-15 enrolled badges (device.ts listDevice
       // The answer carries person names, so the two codes that open the OTHER device screens
       // do not open this one — `GET /devices` takes either of them and this route takes
       // neither, which is the distinction a reader of the controller has to be able to trust.
-      for (const code of ['attendance.device_health.read', 'attendance.import.run']) {
+      // PD-527: E-4's pre-import mapping asks «who holds this value here» before it writes.
+      const mapper = await app.asStaffWith(['identity.identifier.create'])
+      const okMapper = await mapper.agent.get('/api/devices/badges')
+      expect(okMapper.status, okMapper.text).toBe(200)
+      expect((okMapper.body as DeviceBadgeListResponse).total_row_count).toBe(5)
+
+      for (const code of ['attendance.device_health.read', 'attendance.import.run', 'identity.identifier.read']) {
         const denied = await app.asStaffWith([code])
         const refused = await denied.agent.get('/api/devices/badges')
         expect(refused.status, `${code}: ${refused.text}`).toBe(403)

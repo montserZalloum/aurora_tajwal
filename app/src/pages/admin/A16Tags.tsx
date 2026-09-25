@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Tag as TagIcon, Plus, Users2, Info, CheckCircle2, ListChecks, AlertTriangle, CalendarClock, UserMinus } from 'lucide-react'
+import { Tag as TagIcon, Plus, Users2, Info, ListChecks, AlertTriangle, CalendarClock, UserMinus } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -10,12 +10,11 @@ import { Badge, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Input, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
+import { TagMembershipModal } from '../../ui/TagMembershipModal'
 import type { ScreenDef } from '../../nav/screens'
 import { fmtDate } from '../../lib/format'
 import { todayIso } from '../../lib/iso-date'
-import {
-  useAddTagMembership, useCreateTag, useEndTagMembership, useTagMembers, useTags,
-} from '../../api/tags'
+import { useCreateTag, useTagMembers, useTags } from '../../api/tags'
 import type { TagAppliesTo, TagMembershipRow, TagRow } from '../../api/tags'
 import { usePage } from '../../api/query-plumbing'
 import { useDepartmentNames, usePersonNames } from '../../api/name-resolvers'
@@ -78,16 +77,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departmentNames = useDepartmentNames(departmentIds)
 
   const createTag = useCreateTag()
-  const addMembership = useAddTagMembership(effectiveId)
-  const endMembership = useEndTagMembership(effectiveId)
 
   const [addTagOpen, setAddTagOpen] = useState(false)
   const [addTagForm, setAddTagForm] = useState<AddTagForm>(emptyAddTag())
 
   const [membershipModal, setMembershipModal] = useState<MembershipModal>(null)
   const [subjectRef, setSubjectRef] = useState('')
-  const [validFrom, setValidFrom] = useState('')
-  const [reason, setReason] = useState('')
 
   const contractTagCount = tagsQuery.data?.totals.contract_tag_count ?? 0
   const personTagCount = tagsQuery.data?.totals.person_tag_count ?? 0
@@ -111,43 +106,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function openAddMembership() {
     setSubjectRef('')
-    setValidFrom(asOf)
-    setReason('')
     setMembershipModal({ mode: 'add' })
   }
 
   function openEndMembership(member: TagMembershipRow) {
-    setReason('')
     setMembershipModal({ mode: 'end', member })
-  }
-
-  const membershipSubmitDisabled =
-    !membershipModal || !selectedTag
-      ? true
-      : membershipModal.mode === 'add'
-        ? !subjectRef.trim() || !validFrom || !reason.trim() || addMembership.isPending
-        : !reason.trim() || endMembership.isPending
-
-  function submitMembership() {
-    if (!membershipModal || !selectedTag) return
-    if (membershipModal.mode === 'add') {
-      if (!subjectRef.trim() || !reason.trim()) return
-      addMembership.mutate(
-        {
-          subject_kind: selectedTag.applies_to[0] ?? 'person',
-          subject_ref: subjectRef.trim(),
-          valid_from: validFrom,
-          reason: reason.trim(),
-        },
-        { onSuccess: () => setMembershipModal(null) },
-      )
-    } else {
-      if (!reason.trim()) return
-      endMembership.mutate(
-        { memberId: membershipModal.member.id, valid_to: todayIso(), reason: reason.trim() },
-        { onSuccess: () => setMembershipModal(null) },
-      )
-    }
   }
 
   function memberSubjectLabel(member: TagMembershipRow): React.ReactNode {
@@ -184,7 +147,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'kind', header: 'النوع', align: 'center', render: (m) => <Badge tone="slate">{subjectKindLabel(m.subject_kind)}</Badge> },
     { key: 'from', header: 'من تاريخ', render: (m) => <Code>{fmtDate(m.valid_from)}</Code> },
     { key: 'to', header: 'حتى تاريخ', render: (m) => m.valid_to ? <Code>{fmtDate(m.valid_to)}</Code> : <Badge tone="emerald">مستمر</Badge> },
-    { key: 'reason', header: 'السبب', render: (m) => <span className="text-[11px] text-slate-600">{m.reason}</span> },
+    { key: 'reason', header: 'السبب', render: (m) => <span className="text-[11px] text-slate-600">{m.reason || <span className="text-slate-300">—</span>}</span> },
     {
       key: 'action', header: '', align: 'center', width: '70px',
       render: (m) => !m.valid_to ? (
@@ -333,46 +296,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
       </Modal>
 
-      <Modal
-        open={!!membershipModal}
-        onClose={() => setMembershipModal(null)}
-        title={membershipModal?.mode === 'end'
-          ? <span>إنهاء عضوية — {memberSubjectLabel(membershipModal.member)}</span>
-          : `إضافة عضوية — ${selectedTag?.name_ar ?? ''}`}
-        icon={membershipModal?.mode === 'end' ? <UserMinus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-        refId="spec §2.7"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setMembershipModal(null)}>إلغاء</Button>
-            <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitMembership} disabled={membershipSubmitDisabled}>
-              حفظ العضوية
-            </Button>
-          </>
-        }
-      >
-        {membershipModal?.mode === 'add' && selectedTag && (
-          <>
-            <Callout tone="slate" title={`النوع يتبع التاغ: ${APPLIES_LABEL[selectedTag.applies_to[0] ?? 'person']}`}>
-              هذا التاغ ينطبق على «{APPLIES_LABEL[selectedTag.applies_to[0] ?? 'person']}» — العضوية الجديدة تُسجَّل بهذا النوع تلقائياً.
-            </Callout>
-            <Field label="المرجع" required hint="رقم العقد أو الرقم الوظيفي بحسب نوع التاغ — لا يوجد منتقٍ بعد قبل المرحلة 1">
-              <Input aria-label="المرجع" value={subjectRef} onChange={(e) => setSubjectRef(e.target.value)} placeholder="مثال: EC-3310" />
-            </Field>
-            <Field label="من تاريخ" required>
-              <Input aria-label="من تاريخ" type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
-            </Field>
-          </>
-        )}
-        <Field label="السبب" required hint="يُسجَّل مع محضر التدقيق (spec §2.7) — عضوية بلا سبب هو التعديل غير القابل للتتبع الذي تمنعه BR-16">
-          <Textarea aria-label="السبب" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب إسناد أو إنهاء هذه العضوية…" />
-        </Field>
-
-        {(addMembership.isError || endMembership.isError) && (
-          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الحفظ">
-            {(addMembership.error ?? endMembership.error)?.messageAr || (addMembership.error ?? endMembership.error)?.messageEn}
-          </Callout>
-        )}
-      </Modal>
+      {membershipModal && (
+        <TagMembershipModal
+          action={membershipModal.mode === 'add'
+            ? {
+                mode: 'add',
+                tagId: selectedTag?.id,
+                subject: subjectRef.trim() ? { kind: selectedTag?.applies_to[0] ?? 'person', ref: subjectRef } : null,
+                defaultFrom: asOf,
+              }
+            : { mode: 'end', tagId: selectedTag?.id, memberId: membershipModal.member.id }}
+          title={membershipModal.mode === 'end'
+            ? <span>إنهاء عضوية — {memberSubjectLabel(membershipModal.member)}</span>
+            : `إضافة عضوية — ${selectedTag?.name_ar ?? ''}`}
+          onClose={() => setMembershipModal(null)}
+        >
+          {membershipModal.mode === 'add' && selectedTag && (
+            <>
+              <Callout tone="slate" title={`النوع يتبع التاغ: ${APPLIES_LABEL[selectedTag.applies_to[0] ?? 'person']}`}>
+                هذا التاغ ينطبق على «{APPLIES_LABEL[selectedTag.applies_to[0] ?? 'person']}» — العضوية الجديدة تُسجَّل بهذا النوع تلقائياً.
+              </Callout>
+              <Field label="المرجع" required hint="رقم العقد أو الرقم الوظيفي بحسب نوع التاغ — لا يوجد منتقٍ بعد قبل المرحلة 1">
+                <Input aria-label="المرجع" value={subjectRef} onChange={(e) => setSubjectRef(e.target.value)} placeholder="مثال: EC-3310" />
+              </Field>
+            </>
+          )}
+        </TagMembershipModal>
+      )}
     </Page>
   )
 }

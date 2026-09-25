@@ -26,6 +26,8 @@ export type TagListQuery = z.infer<typeof tagListQuerySchema>
 
 export const tagMemberListQuerySchema = z.strictObject({
   as_of: z.string().min(1).optional(),
+  /** Narrows to ONE subject — E-2 ends a contract's tag and needs that membership's id. */
+  subject_ref: z.string().min(1).optional(),
   ...pageQuerySchema.shape,
 })
 export type TagMemberListQuery = z.infer<typeof tagMemberListQuerySchema>

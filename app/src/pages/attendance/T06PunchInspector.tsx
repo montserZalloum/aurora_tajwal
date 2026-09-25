@@ -19,6 +19,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { useReasonCatalogue } from './useReasonCatalogue'
 import { useFlash } from '../../lib/use-flash'
 import { usePage } from '../../api/query-plumbing'
+import { useRememberedDay } from '../../lib/remembered-choice'
 
 /**
  * T-6 — فاحص البصمات (`docs/screens.md:104`). WIRED (P3-T16): `GET /api/punches` (a
@@ -92,7 +93,7 @@ const REASON_DOMAIN = 'attendance_correction'
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [search, setSearch] = useState('')
   const [personId, setPersonId] = useState('')
-  const [date, setDate] = useState('2026-08-18')
+  const [date, setDate] = useRememberedDay('tajwal.t6.date') // G-12: last day chosen, else today
   const [openTrace, setOpenTrace] = useState<string | null>(null)
 
   const [manualIn, setManualIn] = useState('')
@@ -125,8 +126,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const manualPair = useManualPair()
 
-  const inCandidates = useMemo(() => rows.filter((p) => p.punch_state === 'check_in'), [rows])
-  const outCandidates = useMemo(() => rows.filter((p) => p.punch_state === 'check_out'), [rows])
+  // A punch the server already paired — as either end, by any method — is never offered again
+  // (`punch_pair_one_per_in_event`/`_out_event`; `manualPair` refuses it with a 422).
+  const pairedIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const pair of pairs) {
+      if (pair.in_event_id !== null) ids.add(pair.in_event_id)
+      if (pair.out_event_id !== null) ids.add(pair.out_event_id)
+    }
+    return ids
+  }, [pairs])
+  const inCandidates = useMemo(() => rows.filter((p) => p.punch_state === 'check_in' && !pairedIds.has(p.id)), [rows, pairedIds])
+  const outCandidates = useMemo(() => rows.filter((p) => p.punch_state === 'check_out' && !pairedIds.has(p.id)), [rows, pairedIds])
 
   // §2.5's «no audit endpoint has a contract» — pairs.pairing_method !== 'state_machine'
   // are the repair history this screen CAN show (spec.md:467, no second endpoint needed).

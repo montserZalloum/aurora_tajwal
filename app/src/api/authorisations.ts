@@ -16,7 +16,7 @@ import {
   type UnauthorisedOvertimeListResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams, keepPreviousWithin } from './query-plumbing'
 
 /**
  * Hooks over `operations/attendance`'s overtime-authorisation endpoints — A-17
@@ -132,7 +132,7 @@ export function useUnauthorisedOvertime(
       queryKey: KEYS.unauthorised(period, request),
       queryFn: () => api.get<UnauthorisedOvertimeListResponse>(`/overtime/unauthorised${qs({ period }, request)}`),
       enabled: hasProvider && !!period,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(period),
     },
     client,
   )

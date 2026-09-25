@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -15,7 +14,7 @@ import type {
   UpdatePayrollSettingsInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
 import { BlockingItems as BlockingItemsError } from '@tajwal/contracts'
 
@@ -175,7 +174,7 @@ export function useAccountingPeriodAudit(
         }
       },
       enabled: hasProvider,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(entityId),
     },
     client,
   )

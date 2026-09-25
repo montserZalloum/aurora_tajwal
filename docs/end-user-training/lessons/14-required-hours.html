@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 14 — الساعات المطلوبة · رحلة التدريب</title>
+<link rel="stylesheet" href="../assets/training.css">
+<script src="../assets/training.js" defer></script>
+</head>
+<body data-lesson="14">
+<main class="wrap">
+
+<header class="lesson-head">
+  <span class="num">الدرس 14</span>
+  <h1>الساعات المطلوبة</h1>
+  <p class="goal">تأكد من ساعات شهر آب المطلوبة من الموظف.</p>
+  <div class="chips">
+    <span class="chip">الحساب: <b>U-152 · مدير النظام</b></span>
+    <span class="chip">الشاشة: <b><span class="ui">عرض المطلوب</span></b></span>
+    <span class="chip">المدة: <b>5 دقائق</b></span>
+  </div>
+</header>
+
+<section class="q">
+  <h2 data-icon="🎯">ماذا سنفعل؟</h2>
+  <p>سنراجع ساعات <span class="val">خالد يوسف العمري</span> لشهر آب، ثم نقارنها بالموظف المرجعي للقراءة فقط.</p>
+  <details class="term">
+    <summary>ما معنى <span class="ui">المطلوب</span>؟</summary>
+    <p>عدد ساعات العمل المطلوبة بعد استبعاد ساعات يوم العمل الذي صار عطلة رسمية.</p>
+  </details>
+  <details class="term">
+    <summary>ما معنى «ساعات الروستر»؟</summary>
+    <p>الساعات التي يضعها النمط على أيام الشهر، حتى إذا كان أحدها عطلة رسمية؛ تظهر في الشاشة باسم <span class="ui">roster_hours</span>.</p>
+  </details>
+  <details class="term">
+    <summary>ما معنى «العطلة الرسمية»؟</summary>
+    <p>يوم في تقويم العطل؛ إذا وافق يوم عمل في النمط، يظهر في تفصيل الأيام باسم <span class="ui">عطلة رسمية</span>.</p>
+  </details>
+</section>
+
+<section class="q">
+  <h2 data-icon="🧭">أين أذهب؟</h2>
+  <div class="path"><span>القائمة الجانبية</span><span class="ui">الروستر والمطلوب</span><span class="ui">المطلوب والفروقات</span><span class="ui">عرض المطلوب</span></div>
+</section>
+
+<section class="q">
+  <h2 data-icon="✍️">ماذا أفعل؟</h2>
+  <ol class="steps">
+    <li>من القائمة الجانبية افتح <span class="ui">الروستر والمطلوب</span>، ثم مجموعة <span class="ui">المطلوب والفروقات</span>، واختر <span class="ui">عرض المطلوب</span>.</li>
+    <li>في <span class="ui">الشهر</span> اختر <span class="ui">آب</span>، وتأكد أن <span class="ui">السنة</span> هي <span class="val">2026</span>.</li>
+    <li>مرّر جدول النتائج أو استخدم بحث المتصفح للعثور على صف <span class="val">خالد يوسف العمري</span>.
+      <div class="gap" id="gap-G-10">
+        <div class="gap-head"><span class="gap-id">G-10</span><b>فجوة في النظام: لا بحث عن موظف في عرض المطلوب</b><span class="sev">يبطئ المستخدم</span></div>
+        <dl>
+          <dt>ما المطلوب منك</dt><dd>العثور على ساعات موظف بعينه في الشهر المحدد.</dd>
+          <dt>ما الذي يمنعك الآن</dt><dd>تعرض الشاشة عقود الشهر كلها، ولا توفر خانة بحث أو مرشحاً باسم الموظف.</dd>
+          <dt>السلوك المتوقع من النظام</dt><dd>إتاحة البحث عن الموظف أو تصفية القائمة باسمه.</dd>
+          <dt>ماذا تفعل الآن</dt><dd>مرّر صفوف الجدول أو استخدم بحث المتصفح، ثم افتح صف <span class="val">خالد يوسف العمري</span>.</dd>
+        </dl>
+        <a class="gap-link" href="../gaps.html#G-10">تفاصيل الفجوة G-10 في قائمة الفجوات ←</a>
+      </div>
+    </li>
+    <li>اضغط صف <span class="val">خالد يوسف العمري</span> لفتح <span class="ui">تفصيل الأيام — خالد يوسف العمري</span>.</li>
+    <li>في التفصيل، افحص سطر التاريخ <span class="val">26/08/2026</span>.
+      <div class="gap" id="gap-G-04">
+        <div class="gap-head"><span class="gap-id">G-04</span><b>فجوة في النظام: العطلة الرسمية تُحوِّل يوم عمل إلى عطلة في النمط المولَّد</b><span class="sev">يغيّر النتيجة</span></div>
+        <dl>
+          <dt>ما المطلوب منك</dt><dd>التحقق من ساعات خالد المطلوبة في آب ومقارنتها بالموظف المرجعي.</dd>
+          <dt>ما الذي يمنعك الآن</dt><dd>صُنّف يوم العمل في <span class="val">2026-08-26</span> <span class="ui">عطلة رسمية</span> في النمط المولَّد، فصار <span class="ui">المطلوب</span> <span class="val">208.0</span> بينما بقي <span class="ui">roster_hours</span> <span class="val">216.0</span>.</dd>
+          <dt>السلوك المتوقع من النظام</dt><dd>أن يتعامل مع العطلة على نحو متسق بين النمط المولَّد والنمط المرجعي، أو يطلب تأكيداً قبل تغيير يوم العمل.</dd>
+          <dt>ماذا تفعل الآن</dt><dd>سجّل الفرق، ثم افتح صف <span class="val">ماهر صالح الدروبي</span> للمقارنة من دون تعديل أي بيانات.</dd>
+        </dl>
+        <a class="gap-link" href="../gaps.html#G-04">تفاصيل الفجوة G-04 في قائمة الفجوات ←</a>
+      </div>
+    </li>
+    <li>ارجع إلى قائمة الشهر واضغط صف <span class="val">ماهر صالح الدروبي</span> لعرض تفصيل أيامه ومقارنته ب<span class="val">خالد يوسف العمري</span>.</li>
+  </ol>
+</section>
+
+<section class="q">
+  <h2 data-icon="👀">ماذا يجب أن أرى؟</h2>
+  <div class="expect">
+    <ul>
+      <li>في صف <span class="val">خالد يوسف العمري</span> تظهر <span class="val">31</span> تحت <span class="ui">الأيام المُوظَّفة</span>، و<span class="val">208.0</span> تحت <span class="ui">المطلوب</span>، و<span class="val">216.0</span> تحت <span class="ui">roster_hours</span>. الـ<span class="val">27</span> يوماً المجدولة × <span class="val">8</span> ساعات تساوي <span class="val">216.0</span>؛ وبعد استبعاد يوم العطلة يصبح المطلوب <span class="val">26</span> × <span class="val">8</span> = <span class="val">208.0</span>.</li>
+      <li>في سطر <span class="val">26/08/2026</span> تظهر <span class="ui">عطلة رسمية</span>، ويعرض التفصيل <span class="ui">المطلوب</span> <span class="val">0.0</span> و<span class="ui">roster_hours</span> <span class="val">8.0</span>.</li>
+      <li>في صف <span class="val">ماهر صالح الدروبي</span> تظهر <span class="val">31</span> يوماً و<span class="val">216.0</span> تحت كل من <span class="ui">المطلوب</span> و<span class="ui">roster_hours</span>؛ هذه مقارنة للقراءة فقط.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 25 — احتساب الرواتب · رحلة التدريب</title>
+<link rel="stylesheet" href="../assets/training.css">
+<script src="../assets/training.js" defer></script>
+</head>
+<body data-lesson="25">
+<main class="wrap">
+
+<header class="lesson-head">
+  <span class="num">الدرس 25</span>
+  <h1>احتساب الرواتب</h1>
+  <p class="goal">احسب رواتب قسم الصيانة الكهربائية لشهر آب.</p>
+  <div class="chips">
+    <span class="chip">الحساب: <b>U-152 · عبدالله الطراونة</b></span>
+    <span class="chip">الشاشة: <b><span class="ui">تشغيل الرواتب</span></b></span>
+    <span class="chip">المدة: <b>5 دقائق</b></span>
+  </div>
+</header>
+
+<section class="q">
+  <h2 data-icon="🎯">ماذا سنفعل؟</h2>
+  <p>شغّل نسخة الصرف لقسم الصيانة الكهربائية في آب 2026، ثم اقرأ نتيجة خالد.</p>
+</section>
+
+<section class="q">
+  <h2 data-icon="🧭">أين أذهب؟</h2>
+  <div class="path"><span>القائمة الجانبية</span><span class="ui">الرواتب والصرف</span><span class="ui">الدورة والاحتساب</span><span class="ui">تشغيل الرواتب</span></div>
+</section>
+
+<section class="q">
+  <h2 data-icon="✍️">ماذا أفعل؟</h2>
+  <ol class="steps">
+    <li>تأكد أنك مسجّل بحساب U-152؛ إن كنت في جلسة ممثل العميل، اضغط <span class="ui">تسجيل الخروج</span> ثم ادخل بحساب U-152.</li>
+    <li>من حقل <span class="ui">نوع الإصدار</span> اختر <span class="ui">الصرف</span>.</li>
+    <li>من حقل <span class="ui">القسم × الشهر</span> اختر الخيار <span class="ui">مصنع البادية — الموقّر / الصيانة الكهربائية · 2026-08</span>؛ يظهر الشهر ضمن اسم الخيار.
+      <div class="gap" id="gap-G-19">
+        <div class="gap-head"><span class="gap-id">G-19</span><b>فجوة في النظام: تشغيل الرواتب لا يصل إلا إلى آخر ثلاثة أشهر</b><span class="sev">ملاحظة</span></div>
+        <dl>
+          <dt>ما المطلوب منك</dt><dd>اختيار أي شهر مفتوح للقسم وتشغيله.</dd>
+          <dt>ما الذي يمنعك الآن</dt><dd>القائمة تعرض الشهر الحالي والشهرين السابقين فقط؛ يظهر آب 2026 حتى نهاية تشرين الأول 2026.</dd>
+          <dt>السلوك المتوقع من النظام</dt><dd>إتاحة تشغيل أي فترة مفتوحة.</dd>
+          <dt>ماذا تفعل الآن</dt><dd>اختر آب 2026 إذا ظهر لك، ثم تابع. إن لم يظهر، سجّل الملاحظة ولا تختَر شهراً آخر لهذا التدريب.</dd>
+        </dl>
+        <a class="gap-link" href="../gaps.html#G-19">تفاصيل الفجوة G-19 في قائمة الفجوات ←</a>
+      </div>
+    </li>
+    <li>تأكد أن حقل <span class="ui">الفترة</span> يعرض <code>2026-08</code>.</li>
+    <li><div class="warn">نفّذ نسخة <span class="ui">الصرف</span> مرة واحدة فقط؛ تكرار التشغيل يضيف نسخة أخرى إلى السلب المجمّع.</div></li>
+    <li>اضغط <span class="ui">احتساب الرواتب</span> مرة واحدة وانتظر انتهاء التشغيل.</li>
+    <li>اقرأ صف خالد في بطاقة <span class="ui">نتائج التشغيل — لكل موظف</span>، وسجّل قيم <span class="ui">الإجمالي</span> و<span class="ui">الاستقطاعات</span> و<span class="ui">الصافي</span>.</li>
+    <li>إذا ظهر عدد غير صفري عند <span class="ui">محجوب</span>، اقرأ <span class="ui">قائمة الحجب — لماذا لا يُحسب النظام قيمة بدلاً منها</span> وابحث عن السبب المعروض.</li>
+  </ol>
+
+  <p class="sub">تظهر أسباب الحجب مثل <span class="ui">صافي سالب</span>، <span class="ui">خرق استمرارية</span>، <span class="ui">قاعدة مفقودة</span>، <span class="ui">قاعدة ملتبسة</span>، <span class="ui">شرائح الضريبة مفقودة</span>، <span class="ui">الروستر يتجاوز اليوم الاسمي</span>، <span class="ui">حجز ضمان معلّق</span>، <span class="ui">انعكاس المقام</span>، أو <span class="ui">وعاء ضمان مفقود</span>. ظهور السبب الأخير يعني أن الموظف عُيّن خاضعاً للضمان دون وعاء مسجل؛ راجع اختيار الدرس 11.</p>
+  <details class="term">
+    <summary>ما معنى «نوع الإصدار»؟</summary>
+    <p>نسخة تحدد غرض التشغيل؛ اختر <span class="ui">الصرف</span> مرة واحدة في هذا التدريب.</p>
+  </details>
+  <details class="term">
+    <summary>ما معنى «الفترة»؟</summary>
+    <p>شهر القسم المحاسبي. ينشئ أول تشغيل للشهر سجله المفتوح تلقائياً.</p>
+  </details>
+</section>
+
+<section class="q">
+  <h2 data-icon="👀">ماذا يجب أن أرى؟</h2>
+  <div class="expect">
+    <ul>
+      <li>يكتمل التقدم عند <span class="val">1 من 1 عقداً</span>، وتظهر حالة التشغيل <span class="ui">مكتمل</span>.</li>
+      <li>تظهر بطاقة <span class="ui">نتائج التشغيل — لكل موظف</span> وبها صف خالد وقيم الإجمالي والاستقطاعات والصافي.</li>
+      <li>إذا لم يظهر صف خالد أو كانت الحالة غير مكتملة، سجّل ما ظهر ولا تبدأ نسخة تشغيل ثانية.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

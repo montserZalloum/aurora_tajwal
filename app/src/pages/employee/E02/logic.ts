@@ -24,6 +24,8 @@ export type PersonForm = {
   name_en: string
   hire_date: string
   gender: string
+  /** An A-6 «الجنسيات» row id; `''` is «غير مسجّلة» (FR-EMP-6). */
+  nationality_id: string
   status: PersonStatus
   ss_enrolled: boolean
   ss_number: string
@@ -41,6 +43,7 @@ export function makePersonForm(person: PersonRow): PersonForm {
     name_en: person.name_en ?? '',
     hire_date: person.hire_date,
     gender: person.gender ?? 'male',
+    nationality_id: person.nationality_id ?? '',
     status: person.status,
     ss_enrolled: person.ss_enrolled,
     ss_number: person.ss_number ?? '',
@@ -107,6 +110,7 @@ export function toPersonBody(form: PersonForm): Record<string, unknown> {
     name_en: form.name_en || null,
     hire_date: form.hire_date,
     gender: form.gender,
+    nationality_id: form.nationality_id || null,
     status: form.status,
     ss_enrolled: form.ss_enrolled,
     ss_number: form.ss_number || null,

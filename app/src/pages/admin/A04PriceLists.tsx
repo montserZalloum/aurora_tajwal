@@ -527,7 +527,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {listsQuery.error.messageAr || listsQuery.error.messageEn}
             </Callout>
           ) : lists.length === 0 ? (
-            <EmptyState title="لا توجد قوائم أسعار لهذا العقد" hint={listsQuery.isPending ? 'جارٍ التحميل…' : undefined} />
+            <EmptyState title="لا توجد قوائم أسعار لهذا العقد" hint={contract && !listsQuery.data ? 'جارٍ التحميل…' : undefined} />
           ) : (
             <DataTable
               cols={listCols} rows={lists} rowKey={(list) => list.id}
@@ -664,7 +664,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             ) : matrixRows.length === 0 ? (
               <EmptyState
                 title="لا توجد بنود سعرية في هذه القائمة"
-                hint={itemsQuery.isPending
+                hint={selectedList && !itemsQuery.data
                   ? 'جارٍ التحميل…'
                   : 'لم يُسعَّر أي مسمى فوتري بعد. الخلية غير الموجودة فجوة فوترة تُبلَّغ في المرحلة السابعة، لا سعر صفر.'}
               />
