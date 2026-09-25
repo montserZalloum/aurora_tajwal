@@ -74,7 +74,7 @@ import { resolveMismatchTolerances } from './mismatch-tolerance.js'
  *
  * THE BAND on T-13 is `query.tolerance_seconds` when the slider names one, echoed as
  * `tolerance: { seconds }`; when it names none, each row is judged against its own contract's
- * `grace_policy.roster_mismatch_tolerance_hours` (PD-544, `mismatch-tolerance.ts`), echoed per
+ * `grace_policy.roster_mismatch_tolerance_hours` (PD-546, `mismatch-tolerance.ts`), echoed per
  * row as `row.tolerance` with the response's `tolerance` null. T-14 ALWAYS applies the per-day
  * constant (PD-311 — T-14 has no slider); «beyond» is `|deviation| > tolerance`, STRICTLY — a band equal
  * to the gap does not flag it. T-13's `beyond_tolerance` is true when EITHER the roster
@@ -105,10 +105,6 @@ type ComparisonContractRow = {
   attendance_type: AttendanceType
   name_ar: string
   job_no: string | null
-  /** PD-544: the contract-grain targeting facts `grace_policy` resolves the band on. */
-  job_title_id: string | null
-  grade_id: string | null
-  contract_type_id: string | null
 }
 
 type ComparisonFilters = {
@@ -155,7 +151,6 @@ async function fetchContracts(
       text: `
         SELECT ec.id AS employment_contract_id, ec.person_id, ec.site_id, ec.department_id,
                ec.attendance_type, p.name_ar, p.master_job_number AS job_no,
-               ec.job_title_id, ec.grade_id, ec.contract_type_id,
                d.name_ar AS department_name_ar, s.name_ar AS site_name_ar
           FROM employment_contract ec
           JOIN person p ON p.id = ec.person_id
@@ -473,7 +468,7 @@ function mismatchTotals(sums: MismatchSums): MismatchResponse['totals'] {
  * row; the filters narrow the population, `mismatch_only` narrowing, rollup, totals and
  * the trace id are the GET's alone (below). The detector calls this with no filters and NO
  * band (PD-312: never a request's slider), so every row is judged against its own resolved
- * `grace_policy` band (PD-544); a named `toleranceSeconds` replaces it for every row.
+ * `grace_policy` band (PD-546); a named `toleranceSeconds` replaces it for every row.
  */
 export async function computeMismatchRows(
   ctx: ScopeContext,
@@ -502,7 +497,7 @@ export async function computeMismatchRows(
     fetchDepartmentContractCounts(ctx, start, end, departmentIds),
     fetchOpenMismatchItems(ctx, period, contractIds),
     toleranceSeconds === undefined
-      ? resolveMismatchTolerances(ctx.principal.legalEntityId, contracts, lastDay)
+      ? resolveMismatchTolerances(contractIds, lastDay)
       : Promise.resolve(null),
   ])
   const rosterByContract = groupRosterByContract(roster)
@@ -582,7 +577,7 @@ export async function computeMismatchRows(
 }
 
 async function mismatch(ctx: ScopeContext, query: MismatchQuery): Promise<MismatchResponse> {
-  // PD-311/PD-544: the request's band when the slider names one; otherwise each row's own
+  // PD-311/PD-546: the request's band when the slider names one; otherwise each row's own
   // resolved `grace_policy` band, and the response-level echo is null.
   const toleranceSeconds = query.tolerance_seconds
   const computed = (await computeMismatchRows(ctx, query.period, query, toleranceSeconds)).toSorted(

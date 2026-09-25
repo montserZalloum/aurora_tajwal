@@ -41,7 +41,7 @@ import { seedId } from './ids.js'
  * beside the frozen superseded one: `classification_source` v3 (phase 4's v2 is now
  * frozen), and `billing_ot`, `billing_recognition` and `correction_policy` each at v2.
  *
- * PD-544. `grace_policy` v2 adds `roster_mismatch_tolerance_hours` (the §2.13 detector's
+ * PD-546. `grace_policy` v2 adds `roster_mismatch_tolerance_hours` (the §2.13 detector's
  * band) beside the frozen phase-3 v1; every v1 key keeps its name, type and default.
  *
  * `code` is `'monthly'` for `pay_model.monthly` (matching `P0_IMPLEMENTED_TEMPLATE`),
@@ -542,7 +542,7 @@ export const HISTORICAL_TEMPLATE_SCHEMAS: Partial<Record<RuleKind, Record<number
       additionalProperties: false,
     },
   },
-  // PD-544: v1 is the phase-3 shape before `roster_mismatch_tolerance_hours` was added.
+  // PD-546: v1 is the phase-3 shape before `roster_mismatch_tolerance_hours` was added.
   grace_policy: {
     1: {
       $schema: 'https://json-schema.org/draft/2020-12/schema',

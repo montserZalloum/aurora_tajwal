@@ -42,7 +42,7 @@ export class AttendanceGridModule {
    */
   constructor() {
     registerRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster, drainAttendanceOutOfRoster)
-    // PD-544: the §2.13 detector's boot + hourly sweep over each entity's last finished month
+    // PD-546: the §2.13 detector's boot + hourly sweep over each entity's last finished month
     // (`roster-mismatch-trigger.ts`). Once per process; a no-op when auto-detect is disabled.
     startRosterMismatchSweep()
   }

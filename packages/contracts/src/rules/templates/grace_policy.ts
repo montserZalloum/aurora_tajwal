@@ -66,7 +66,7 @@ export const gracePolicyParameters = z.strictObject({
   /** §2.6: how far back the pairer will look for an open check-in. */
   pairing_window_hours: z.int().min(1).max(48).default(20),
   /**
-   * §2.13/§2.17 (PD-544): how far a FINISHED contract-month's actual hours may sit from its
+   * §2.13/§2.17 (PD-546): how far a FINISHED contract-month's actual hours may sit from its
    * roster hours, or from its share of the client-declared hours, before the detector raises
    * a `roster_mismatch` item. Whole hours per contract-month, strict `>` (PD-311). T-13
    * applies the same resolved value to each row when its slider is not moved.

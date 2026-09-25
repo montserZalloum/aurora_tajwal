@@ -1,5 +1,4 @@
 import {
-  DEFAULT_MISMATCH_TOLERANCE_SECONDS,
   type MismatchResponse,
   type ReviewQueueListResponse,
 } from '@tajwal/contracts'
@@ -25,7 +24,11 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * has four findings and two controls, including a declaration-only finding and a contract
  * with no declaration. A second run must not duplicate any subject.
  */
-describe('detectRosterMismatches — P3-T33 (PD-311/PD-312)', () => {
+/** PD-546: the band each item records is the contract's resolved `grace_policy` band — the
+ *  shipped rule layer carries the template default, 24 h. */
+const RULE_BAND_SECONDS = 24 * 3600
+
+describe('detectRosterMismatches — P3-T33 (PD-311/PD-312/PD-546)', () => {
   let app: TestApp
 
   beforeAll(async () => {
@@ -64,7 +67,7 @@ describe('detectRosterMismatches — P3-T33 (PD-311/PD-312)', () => {
           actual_seconds: p1Roster,
           deviation_vs_roster: 0,
           deviation_vs_declared: p1Roster - DECLARED_PER_CONTRACT,
-          tolerance_seconds: DEFAULT_MISMATCH_TOLERANCE_SECONDS,
+          tolerance_seconds: RULE_BAND_SECONDS,
         },
       ],
       [
@@ -75,7 +78,7 @@ describe('detectRosterMismatches — P3-T33 (PD-311/PD-312)', () => {
           actual_seconds: P2_ACTUAL_SECONDS,
           deviation_vs_roster: P2_ACTUAL_SECONDS - p1Roster,
           deviation_vs_declared: P2_ACTUAL_SECONDS - DECLARED_PER_CONTRACT,
-          tolerance_seconds: DEFAULT_MISMATCH_TOLERANCE_SECONDS,
+          tolerance_seconds: RULE_BAND_SECONDS,
         },
       ],
       [
@@ -86,7 +89,7 @@ describe('detectRosterMismatches — P3-T33 (PD-311/PD-312)', () => {
           actual_seconds: P3_ACTUAL_SECONDS,
           deviation_vs_roster: P3_ACTUAL_SECONDS - p1Roster,
           deviation_vs_declared: null,
-          tolerance_seconds: DEFAULT_MISMATCH_TOLERANCE_SECONDS,
+          tolerance_seconds: RULE_BAND_SECONDS,
         },
       ],
       [
@@ -97,7 +100,7 @@ describe('detectRosterMismatches — P3-T33 (PD-311/PD-312)', () => {
           actual_seconds: 0,
           deviation_vs_roster: 0,
           deviation_vs_declared: -DECLARED_PER_CONTRACT,
-          tolerance_seconds: DEFAULT_MISMATCH_TOLERANCE_SECONDS,
+          tolerance_seconds: RULE_BAND_SECONDS,
         },
       ],
     ])

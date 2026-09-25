@@ -1,5 +1,4 @@
 import {
-  DEFAULT_MISMATCH_TOLERANCE_SECONDS,
   type ErrorEnvelope,
   type MismatchResponse,
   type MismatchRow,
@@ -57,8 +56,9 @@ import { expectPagedList } from '../../support/paging.js'
  *      nothing or the contract has no department. `beyond_tolerance` is true when EITHER
  *      `|actual − roster|` or `|actual − declared|` exceeds the band, STRICTLY (PD-311). P1 is
  *      the row that separates the two: 0 against its roster, −40 h against the declaration.
- *   2. **The band is the request's, or the constant** (PD-311): `tolerance.seconds` echoes
- *      `?tolerance_seconds=` when named and `DEFAULT_MISMATCH_TOLERANCE_SECONDS` when not; a
+ *   2. **The band is the request's, or the rule's** (PD-311, PD-546): `tolerance.seconds` echoes
+ *      `?tolerance_seconds=` when named; when not, `tolerance` is null and each row carries its
+ *      contract's resolved `grace_policy.roster_mismatch_tolerance_hours` (24 h default); a
  *      wider band un-flags P1 and leaves P2. The value arrives as the STRING `'150000'` —
  *      PD-294's precondition, «owed by P3-T30 for `tolerance_seconds`, `mismatch_only`».
  *   3. **INV-9**: `mismatch_only` narrows `rows` and nothing else — `total_row_count`,
@@ -211,7 +211,10 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
 
     it('answers every contract of the entity employed in the period — six rows, ordered by name then contract id — at the DEFAULT band, with a trace id', () => {
       expect(body.period).toBe(PERIOD)
-      expect(body.tolerance).toEqual({ seconds: DEFAULT_MISMATCH_TOLERANCE_SECONDS })
+      // PD-546: no band named → no single echo; every row carries the rule's band, here the
+      // `grace_policy` template default (24 h) since no rule overrides it.
+      expect(body.tolerance).toBeNull()
+      expect(body.rows.map((row) => row.tolerance)).toEqual(body.rows.map(() => ({ seconds: 24 * 3600 })))
       expect(body.trace_id, 'every response carries a correlation id').toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/)
       expect(body.total_row_count).toBe(6)
       expect(body.rows).toHaveLength(6)
@@ -427,6 +430,7 @@ describe('GET /api/attendance/mismatch — P3-T30 (PD-179/PD-214; grid.ts mismat
       assertSanity(response, [200])
       const body = response.body as MismatchResponse
       expect(body.tolerance).toEqual({ seconds: 160_000 })
+      expect(body.rows.every((row) => row.tolerance.seconds === 160_000), 'a named band judges every row').toBe(true)
       const flagged = body.rows.filter((row) => row.beyond_tolerance).map((row) => row.employment_contract_id).sort()
       expect(flagged).toEqual([world.p2.id, world.p3.id, world.p6.id].sort())
       expect(body.totals.mismatch_count).toBe(3)

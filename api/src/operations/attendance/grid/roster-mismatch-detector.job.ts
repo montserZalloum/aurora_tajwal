@@ -6,17 +6,17 @@ import { legalEntityCodeById, queueItemSlaFor } from '../records/records-support
 import { computeMismatchRows, type ComputedMismatchRow } from './comparison.service.js'
 
 /**
- * P3-T33's contract-month detector (PD-311/PD-312/PD-337/PD-544). It is a job surface, not an
+ * P3-T33's contract-month detector (PD-311/PD-312/PD-337/PD-546). It is a job surface, not an
  * HTTP read: the comparison GET stays pure (PD-312), while this caller raises the open
  * `roster_mismatch` items. The computation is `comparison.service.ts`'s own
  * `computeMismatchRows` — the SAME walk `GET /attendance/mismatch` serves, run over the
  * caller's whole entity (no filters) with NO request band, so each contract-month is judged
- * against its own resolved `grace_policy.roster_mismatch_tolerance_hours` (PD-544; PD-312:
+ * against its own resolved `grace_policy.roster_mismatch_tolerance_hours` (PD-546; PD-312:
  * never a request's slider). One open item per beyond-band `{employment_contract_id, period}`,
  * through `raiseQueueItems`; a rerun re-hit is swallowed by the writer's open-subject
  * `ON CONFLICT DO NOTHING`, so the same four subjects stay the same four rows.
  *
- * PD-544 — A RESOLVED ITEM IS NOT RE-RAISED FOR THE SAME NUMBERS. The writer's conflict rule
+ * PD-546 — A RESOLVED ITEM IS NOT RE-RAISED FOR THE SAME NUMBERS. The writer's conflict rule
  * only sees OPEN items, and `roster-mismatch-trigger.ts` reruns this after every import and on
  * a sweep, so without this check a reviewer who resolves a contract-month would get it back
  * within the hour. A resolution covers the roster, declared and actual seconds it was raised

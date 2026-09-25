@@ -1940,7 +1940,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
         actorId: writeCtx.actorId,
         legalEntityId: ingested.batch.legal_entity_id,
       })
-      // PD-544: the finished months these records fall in get the §2.13 detector, off-request.
+      // PD-546: the finished months these records fall in get the §2.13 detector, off-request.
       scheduleRosterMismatchDetectionAfterImport(paidRecordIds, ingested.batch.legal_entity_id)
     } catch (error) {
       // A halt with its OWN HTTP answer (a 404/409 `DomainError` a station threw on purpose)
@@ -2612,7 +2612,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
         actorId: writeCtx.actorId,
         legalEntityId: batch.legal_entity_id,
       })
-      // PD-544: the finished months these records fall in get the §2.13 detector, off-request.
+      // PD-546: the finished months these records fall in get the §2.13 detector, off-request.
       scheduleRosterMismatchDetectionAfterImport(paidRecordIds, batch.legal_entity_id)
     } catch (error) {
       // A halt with its own HTTP answer must stay that answer (`upload()`'s identical rule).
@@ -2745,7 +2745,7 @@ export async function reprocessBadge(
         actorId: actor.actorId,
         legalEntityId: claimed.legal_entity_id,
       })
-      // PD-544: the finished months these records fall in get the §2.13 detector, off-request.
+      // PD-546: the finished months these records fall in get the §2.13 detector, off-request.
       scheduleRosterMismatchDetectionAfterImport(paidRecordIds, claimed.legal_entity_id)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

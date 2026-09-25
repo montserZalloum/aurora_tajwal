@@ -200,7 +200,7 @@ const SITE_ROW: SiteRow = {
 // ── the fixture: three MismatchRow shapes, typed against the real contract (R-24), none of
 // ── them reusing the prototype's own literal 260/310 (see the header's "reference cases") ──
 
-/** PD-544: an untouched slider sends no band; each row carries its contract's resolved
+/** PD-546: an untouched slider sends no band; each row carries its contract's resolved
  *  `grace_policy` band (24 h here), and the response-level echo is null. */
 const RULE_BAND_SECONDS = 24 * 3600
 
@@ -551,11 +551,11 @@ describe('the request shape is mismatchQuerySchema, never spec §4\'s retired pr
           '(grid.ts:691-696)',
       ).toBe(false)
 
-      // PD-544: untouched, the screen names NO band — the server judges each row against
+      // PD-546: untouched, the screen names NO band — the server judges each row against
       // its contract's own `grace_policy` band, the one the detector raises items against.
       expect(
         call!.query.has('tolerance_seconds'),
-        'an untouched slider sent `tolerance_seconds` — the rule band per contract (PD-544) ' +
+        'an untouched slider sent `tolerance_seconds` — the rule band per contract (PD-546) ' +
           'is only applied when the request names none',
       ).toBe(false)
     })

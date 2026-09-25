@@ -5,7 +5,7 @@ import { periodBounds } from './grid-support.js'
 import { detectRosterMismatches } from './roster-mismatch-detector.job.js'
 
 /**
- * PD-544 — the production callers P3-T33's detector never had (PD-278 deferred the scheduler
+ * PD-546 — the production callers P3-T33's detector never had (PD-278 deferred the scheduler
  * in phase 3 and no later phase picked it up, so T-13's «طابور المراجعة» column was «—» for
  * every row). Two triggers, both entity-wide and both FINISHED MONTHS ONLY:
  *
@@ -28,7 +28,7 @@ import { detectRosterMismatches } from './roster-mismatch-detector.job.js'
 
 /** A month is finished when its last day is before `asOf` (Asia/Amman business date). */
 export function finishedPeriods(periods: Iterable<string>, asOf: string = today()): string[] {
-  return [...new Set(periods)].filter((period) => periodBounds(period).lastDay < asOf).sort()
+  return [...new Set(periods)].filter((period) => periodBounds(period).lastDay < asOf).toSorted()
 }
 
 /** The month before `asOf`'s — the most recent finished one. */
@@ -80,7 +80,6 @@ export async function sweepRosterMismatches(asOf: string = today()): Promise<num
 /* ────────────────────────────────────────── background scheduling */
 
 let chain: Promise<void> = Promise.resolve()
-let pending = 0
 let sweepTimer: ReturnType<typeof setInterval> | null = null
 
 function autoDetectDisabled(): boolean {
@@ -95,16 +94,10 @@ function reportBackgroundError(error: unknown, operation: string): void {
 /** Queue one background job behind the previous one: runs never overlap, so two triggers
  *  never race the same subject, and a failure is logged without breaking the chain. */
 function enqueue(operation: string, job: () => Promise<unknown>): void {
-  pending += 1
-  chain = chain
-    .then(job)
-    .then(
-      () => undefined,
-      (error: unknown) => reportBackgroundError(error, operation),
-    )
-    .finally(() => {
-      pending -= 1
-    })
+  chain = chain.then(job).then(
+    () => undefined,
+    (error: unknown) => reportBackgroundError(error, operation),
+  )
 }
 
 /**
@@ -143,5 +136,10 @@ export function startRosterMismatchSweep(): void {
 
 /** Resolves once every queued background run has finished — for specs. */
 export async function whenRosterMismatchDetectionIdle(): Promise<void> {
-  while (pending > 0) await chain
+  // A job may enqueue behind the one awaited, so wait until the tail stops moving.
+  let tail: Promise<void>
+  do {
+    tail = chain
+    await tail
+  } while (tail !== chain)
 }

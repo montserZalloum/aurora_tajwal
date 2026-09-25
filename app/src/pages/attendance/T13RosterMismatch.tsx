@@ -41,7 +41,7 @@ function bandHoursText(s: SecondsObject): string {
 }
 
 /**
- * PD-544: with the slider untouched the screen sends NO `tolerance_seconds`, so each row is
+ * PD-546: with the slider untouched the screen sends NO `tolerance_seconds`, so each row is
  * judged against its contract's own `grace_policy` band — the same one the §2.13 detector
  * raises its review item against. The distinct bands on the page are summarised here; one
  * value when every row shares it (the usual case: no site or department override).
@@ -61,7 +61,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [siteId, setSiteId] = useState<string | undefined>(undefined)
   const [departmentId, setDepartmentId] = useState<string | undefined>(undefined)
   /** The slider is HOURS on screen; it crosses the wire as integer `tolerance_seconds` via
-   *  `Hours`. `null` = untouched: the rule's band per contract (PD-544), nothing sent. */
+   *  `Hours`. `null` = untouched: the rule's band per contract (PD-546), nothing sent. */
   const [toleranceHours, setToleranceHours] = useState<number | null>(null)
   const [mismatchOnly, setMismatchOnly] = useState(false)
   const { page, limit, setPage, resetPage } = usePage()

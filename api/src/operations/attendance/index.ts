@@ -566,7 +566,7 @@ export {
  *  the escalation job. Throws `owedBy` until the T31 lane fills it in. */
 export { reconcileDeviceSilence } from './devices/silence.job.js'
 /** §2.13's contract-month `roster_mismatch` detector (P3-T33, PD-312). A job/post-
- * ingestion surface, never a comparison GET side effect. PD-544 gives it its production
+ * ingestion surface, never a comparison GET side effect. PD-546 gives it its production
  * callers: the post-import hook and the hourly sweep, finished months only. */
 export { detectRosterMismatches } from './grid/roster-mismatch-detector.job.js'
 export {

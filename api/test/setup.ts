@@ -33,7 +33,7 @@ loadEnv()
 // automatic setImmediate/timer drain disabled in Vitest workers, whose per-file pools close
 // at teardown; queue/drainer specs invoke the exported awaitable drain and sweep explicitly.
 process.env.CLASSIFICATION_REQUEST_AUTO_DRAIN_DISABLED ??= '1'
-// PD-544: the same for the roster-mismatch detector's post-import runs and hourly sweep; its
+// PD-546: the same for the roster-mismatch detector's post-import runs and hourly sweep; its
 // specs call `detectRosterMismatchesForPeriods` / `sweepRosterMismatches` directly.
 process.env.ROSTER_MISMATCH_AUTO_DETECT_DISABLED ??= '1'
 
