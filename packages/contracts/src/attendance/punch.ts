@@ -274,6 +274,15 @@ export type ImportBatchRow = {
   error: string | null
   job_id: string | null
   superseded_by_batch_id: string | null
+  /** Included by the T-5 batch list/detail reads; absent from the original write snapshot. */
+  classification?: ImportBatchClassificationSummary
+}
+
+/** Per-batch queue state derived from the requests that include this batch as an origin. */
+export type ImportBatchClassificationSummary = {
+  status: 'none' | 'pending' | 'running' | 'complete' | 'failed'
+  counts: { pending: number; running: number; complete: number; failed: number }
+  first_error: string | null
 }
 
 /**

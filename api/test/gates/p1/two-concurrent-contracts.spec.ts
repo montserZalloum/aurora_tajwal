@@ -478,4 +478,30 @@ describe('P1 gate · the endpoints gate.md names answer for both contracts', () 
     expect(body).toContain(seeded.monthlyContractId)
     expect(body, 'the untagged post is not a member').not.toContain(seeded.dailyContractId)
   })
+
+  it('GET /tags/{id}/members?subject_ref= narrows to that one subject', async () => {
+    const { agent } = await app.asStaff()
+    const tagged = await agent.get(`/api/tags/${seeded.tagId}/members?as_of=${AS_OF}&subject_ref=${seeded.monthlyContractId}`)
+    expect(tagged.status).toBe(200)
+    expect((tagged.body.rows as Array<{ subject_ref: string }>).map((row) => row.subject_ref)).toEqual([seeded.monthlyContractId])
+
+    const untagged = await agent.get(`/api/tags/${seeded.tagId}/members?as_of=${AS_OF}&subject_ref=${seeded.dailyContractId}`)
+    expect(untagged.status).toBe(200)
+    expect(untagged.body.total_row_count, 'the daily post carries no membership').toBe(0)
+  })
+
+  it('GET /tags/{id}/members returns the reason the membership was granted with', async () => {
+    const { agent } = await app.asStaff()
+    // Dated far ahead so no other case's as-of read can see it.
+    const granted = await agent.post(`/api/tags/${seeded.tagId}/members`).send({
+      subject_kind: 'contract', subject_ref: seeded.dailyContractId, valid_from: '2099-01-01', reason: 'تكليف ليلي مؤقت',
+    })
+    expect(granted.status).toBe(201)
+    expect(granted.body.reason).toBe('تكليف ليلي مؤقت')
+
+    const listed = await agent.get(`/api/tags/${seeded.tagId}/members?as_of=2099-01-01&subject_ref=${seeded.dailyContractId}`)
+    expect(listed.status).toBe(200)
+    expect(listed.body.rows[0]?.reason, 'A-16 «السبب» reads this field').toBe('تكليف ليلي مؤقت')
+    expect(listed.body.rows[0]?.granted_by).toBeTruthy()
+  })
 })

@@ -128,6 +128,10 @@ const TOTALS: PersonMonthTotals = {
 
 const STRIP: PersonMonthContractStrip = {
   employment_contract_id: CONTRACT_ID,
+  classification_coverage: {
+    status: 'complete', records: DAYS, classified: DAYS, missing: 0, stale: 0, halted: 0,
+    in_flight: null, in_flight_error: null, last_run_at: null,
+  },
   job_title_ar: JOB_TITLE_AR,
   department_id: DEPARTMENT_ID,
   department_name_ar: DEPARTMENT_NAME_AR,
@@ -157,6 +161,10 @@ function buildMonthResponse(): PersonMonthResponse {
     job_no: JOB_NO,
     period: PERIOD,
     days_in_month: DAYS,
+    classification_coverage: {
+      status: 'complete', records: DAYS, classified: DAYS, missing: 0, stale: 0, halted: 0,
+      in_flight: null, in_flight_error: null, last_run_at: null,
+    },
     rows: [STRIP],
     total_row_count: 1,
     totals: TOTALS,
@@ -293,7 +301,7 @@ const PERSON_ROW: PersonRow = {
 }
 
 function mount() {
-  serve('GET', /^\/api\/persons\/by-job-number\/([^/?]+)/, { body: PERSON_ROW })
+  serve('GET', /^\/api\/persons(\?.*)?$/, { body: { rows: [PERSON_ROW], total_row_count: 1, totals: {} } })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -306,7 +314,10 @@ function mount() {
 
 async function openMonth() {
   mount()
-  fireEvent.change(screen.getByPlaceholderText('80000'), { target: { value: JOB_NO } })
+  const input = screen.getByPlaceholderText('اسم أو رقم وظيفي…')
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: JOB_NO } })
+  fireEvent.click(await waitFor(() => screen.getByTestId('person-picker-option'), { timeout: 1500 }))
   return waitFor(
     () => {
       const name = screen.queryByText(CONTRACT_LABEL)

@@ -1242,8 +1242,8 @@ async function readUnbilled(
       WHERE bl.legal_entity_id = $1
         AND bl.period_of_work = $2
         AND bl.source_kind = 'attendance'
+        -- R-43: a manual line decision can exclude one line on a billable record.
         AND bl.billable = false
-        AND ar.billable = false
         AND bl.hold_reason IS NULL
         AND bl.status IN ('draft', 'held', 'invoiced')
         AND bl.attendance_record_id IS NOT NULL

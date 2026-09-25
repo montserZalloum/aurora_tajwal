@@ -11,6 +11,7 @@
  */
 
 import type { QueueKind } from './attendance/enums.js'
+import type { ClassificationCoverageStatus } from './classification/coverage.js'
 
 export type ErrorEnvelope = {
   code: string
@@ -37,6 +38,8 @@ export const DOMAIN_ERROR_CODES = {
   MissingScopeContext: 'MissingScopeContext',
   /** A sensitive action attempted without a reason. 422. */
   ReasonRequired: 'ReasonRequired',
+  /** Payroll start refused because one or more live attendance records lack current classification. 409. */
+  ClassificationIncomplete: 'ClassificationIncomplete',
   /** Same Idempotency-Key, different request body. 422. */
   IdempotencyKeyConflict: 'IdempotencyKeyConflict',
   /** A payload failed its schema — targeting, parameters, scope_level. 422 with per-field details. */
@@ -584,6 +587,55 @@ export class DomainError extends Error {
       details: this.details,
       ...(traceId ? { trace_id: traceId } : {}),
     }
+  }
+}
+
+export type ClassificationIncompleteDetails = {
+  /** Billing's refusal (PD-543) states the shared coverage status of the records it would bill. */
+  status?: ClassificationCoverageStatus
+  /** Billing's refusal: how many records the run selected. */
+  records?: number
+  missing: number
+  stale: number
+  halted: number
+  gaps: Array<{
+    contract: string
+    /** Billing's refusal names the record; payroll's names the contract-day. */
+    attendance_record_id?: string
+    person_name_ar: string | null
+    job_no: string | null
+    date: string
+    gap: 'missing' | 'stale'
+    halt: Record<string, unknown> | null
+  }>
+  total_gaps: number
+  scope?: Record<string, string | null>
+}
+
+const CLASSIFICATION_INCOMPLETE_MESSAGES = {
+  payroll: {
+    ar: 'لا يمكن بدء الرواتب قبل اكتمال تصنيف سجلات الحضور',
+    en: 'payroll run start refused because classification coverage is incomplete',
+  },
+  billing: {
+    ar: 'لا يمكن تشغيل الفوترة قبل اكتمال تصنيف سجلات الحضور',
+    en: 'billing run refused because classification coverage is incomplete',
+  },
+} as const
+
+/**
+ * Payroll start (PD-542) and a billing run (PD-543) refuse missing or stale live-day
+ * classification with the blocking gaps. One code for both: the gap model is the same.
+ */
+export class ClassificationIncomplete extends DomainError {
+  constructor(details: ClassificationIncompleteDetails, process: 'payroll' | 'billing' = 'payroll') {
+    super({
+      code: DOMAIN_ERROR_CODES.ClassificationIncomplete,
+      status: 409,
+      messageAr: CLASSIFICATION_INCOMPLETE_MESSAGES[process].ar,
+      messageEn: CLASSIFICATION_INCOMPLETE_MESSAGES[process].en,
+      details,
+    })
   }
 }
 

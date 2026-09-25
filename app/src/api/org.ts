@@ -38,7 +38,7 @@ import type {
   WorkPackageStatus,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, combineRowsById, qs, truncatedOf, useAmbientClient, useFanOut } from './query-plumbing'
+import { OPTION_PAGE, combineRowsById, qs, truncatedOf, useAmbientClient, useFanOut, keepPreviousWithin } from './query-plumbing'
 import type { ListResponse, PageParams } from './query-plumbing'
 
 /**
@@ -150,6 +150,9 @@ const KEYS = {
   contracts: (clientId: string | undefined, asOf?: string, params?: { page?: number; limit?: number }) =>
     ['org', 'clients', clientId, 'commercial-contracts', asOf ?? null, params ?? {}] as const,
   contractsOf: (clientId: string | undefined) => ['org', 'clients', clientId, 'commercial-contracts'] as const,
+  allContracts: () => ['org', 'commercial-contracts'] as const,
+  allContractsList: (params: { client?: string; as_of?: string } & PageParams) =>
+    ['org', 'commercial-contracts', 'list', params] as const,
   sites: (params: SiteListParams) => ['org', 'sites', 'list', params] as const,
   sitesAll: () => ['org', 'sites'] as const,
   departments: (siteId: string | undefined, params: DepartmentListParams) =>
@@ -226,6 +229,27 @@ export function useCommercialContracts(
       queryFn: () =>
         api.get<ListResponse<CommercialContractRow>>(`/clients/${clientId}/commercial-contracts${query}`),
       enabled: hasProvider && !!clientId,
+      ...keepPreviousWithin(clientId),
+    },
+    client,
+  )
+  return { ...result, truncated: truncatedOf(result.data) } as UseQueryResult<
+    ListResponse<CommercialContractRow>,
+    ApiError
+  > & { truncated: boolean }
+}
+
+/** `GET /commercial-contracts` — the cross-client picker read (R-31). */
+export function useAllCommercialContracts(
+  params: { client?: string; as_of?: string } & PageParams,
+): UseQueryResult<ListResponse<CommercialContractRow>, ApiError> & { truncated: boolean } {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs({ client: params.client, as_of: params.as_of }, params)
+  const result = useQuery(
+    {
+      queryKey: KEYS.allContractsList(params),
+      queryFn: () => api.get<ListResponse<CommercialContractRow>>(`/commercial-contracts${query}`),
+      enabled: hasProvider,
       placeholderData: keepPreviousData,
     },
     client,
@@ -239,9 +263,9 @@ export function useCommercialContracts(
 /**
  * The same read for SEVERAL clients at once (A-3): a work package row carries
  * `commercial_contract_id` and nothing else about the contract, and the code a billing
- * clerk matches against the client's paperwork lives on the contract. There is no bare
- * `GET /commercial-contracts` — a contract has no meaning outside its client — so this is
- * one request per client that actually appears in the list, never one per row.
+ * clerk matches against the client's paperwork lives on the contract. The root
+ * `GET /commercial-contracts` serves cross-client billing pickers; this A-3 fan-out keeps
+ * each work-package row's chain scoped to its client and makes one request per client.
  */
 export function useCommercialContractsOfClients(clientIds: string[]): {
   byId: Map<string, CommercialContractRow>
@@ -353,6 +377,7 @@ export function useCreateCommercialContract(): UseMutationResult<
         api.post<CommercialContractRow>('/commercial-contracts', body),
       onSuccess: (row) => {
         void client.invalidateQueries({ queryKey: KEYS.contractsOf(row.client_id) })
+        void client.invalidateQueries({ queryKey: KEYS.allContracts() })
       },
     },
     client,
@@ -378,6 +403,7 @@ export function useUpdateCommercialContract(): UseMutationResult<
         api.put<CommercialContractRow>(`/commercial-contracts/${id}`, body),
       onSuccess: (_row, { clientId }) => {
         void client.invalidateQueries({ queryKey: KEYS.contractsOf(clientId) })
+        void client.invalidateQueries({ queryKey: KEYS.allContracts() })
       },
     },
     client,
@@ -402,6 +428,7 @@ export function useCreateContractSuccessor(): UseMutationResult<
         api.post<ContractSuccession>(`/commercial-contracts/${id}/successor`, body),
       onSuccess: (_pair, { clientId }) => {
         void client.invalidateQueries({ queryKey: KEYS.contractsOf(clientId) })
+        void client.invalidateQueries({ queryKey: KEYS.allContracts() })
       },
     },
     client,
@@ -432,7 +459,7 @@ export function useSites(
       queryKey: KEYS.sites(request),
       queryFn: () => api.get<ListResponse<SiteRow>>(`/sites${query}`),
       enabled: hasProvider,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(clientId),
     },
     client,
   )
@@ -478,7 +505,7 @@ export function useDepartments(
       queryKey: KEYS.departments(siteId, request),
       queryFn: () => api.get<ListResponse<DepartmentRow, DepartmentListTotals>>(`/sites/${siteId}/departments${query}`),
       enabled: hasProvider && !!siteId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(siteId),
     },
     client,
   )
@@ -626,7 +653,7 @@ export function useWorkPackages(
       queryKey: KEYS.workPackages(request),
       queryFn: () => api.get<ListResponse<WorkPackageRow, WorkPackageListTotals>>(`/work-packages${query}`),
       enabled: hasProvider,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(request.client, request.contract),
     },
     client,
   )
@@ -701,7 +728,7 @@ export function usePriceLists(
           `/price-lists${qs({ contract: contractId }, request)}`,
         ),
       enabled: hasProvider && !!contractId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(contractId),
     },
     client,
   )
@@ -752,7 +779,7 @@ export function usePriceListItems(
           `/price-lists/${listId}/items${qs({}, request)}`,
         ),
       enabled: hasProvider && !!listId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(listId),
     },
     client,
   )

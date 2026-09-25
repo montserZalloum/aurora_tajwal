@@ -107,7 +107,7 @@ const PAY_MODEL_NAME_AR: Record<PayModelCode, string> = {
  * `z.toJSONSchema()` BEFORE the Zod schemas were widened — byte-for-byte what a database
  * seeded by the phase-0 code holds.
  */
-const HISTORICAL_TEMPLATE_SCHEMAS: Partial<Record<RuleKind, Record<number, unknown>>> = {
+export const HISTORICAL_TEMPLATE_SCHEMAS: Partial<Record<RuleKind, Record<number, unknown>>> = {
   classification_source: {
     1: {
       type: 'object',
@@ -458,6 +458,70 @@ const HISTORICAL_TEMPLATE_SCHEMAS: Partial<Record<RuleKind, Record<number, unkno
               'cross_statement_duplicate',
               'negative_rest_gap',
               'advance_recovery',
+            ],
+          },
+          additionalProperties: {
+            type: 'object',
+            properties: {
+              due_after_hours: { type: 'integer', minimum: 1, maximum: 720 },
+              escalates_to_role: { type: 'string', minLength: 1 },
+              blocks_close: { type: 'boolean' },
+            },
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['enabled', 'due_after_hours', 'escalates_to_role', 'blocks_close', 'by_kind'],
+      additionalProperties: false,
+    },
+    2: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { default: true, type: 'boolean' },
+        due_after_hours: { default: 48, type: 'integer', minimum: 1, maximum: 720 },
+        escalates_to_role: { default: 'department_head', type: 'string', minLength: 1 },
+        blocks_close: { default: false, type: 'boolean' },
+        by_kind: {
+          default: {
+            unauthorised_overtime: { blocks_close: true },
+            negative_rest_gap: { blocks_close: true },
+            negative_net: { blocks_close: true },
+            tax_brackets_missing: { blocks_close: true },
+            roster_exceeds_nominal: { blocks_close: true },
+          },
+          type: 'object',
+          propertyNames: {
+            type: 'string',
+            enum: [
+              'unpaired_punch',
+              'orphan_out',
+              'over_20h_span',
+              'over_16h_person_day',
+              'over_24h_person_day',
+              'attribution_ambiguous',
+              'unknown_badge',
+              'ambiguous_badge',
+              'foreign_candidate',
+              'department_string_mismatch',
+              'roster_mismatch',
+              'punch_state_breach',
+              'geographic_implausibility',
+              'sync_conflict',
+              'stale_reference_disagreement',
+              'midnight_ph_choice',
+              'unauthorised_overtime',
+              'cross_statement_duplicate',
+              'negative_rest_gap',
+              'advance_recovery',
+              'negative_net',
+              'tax_brackets_missing',
+              'roster_exceeds_nominal',
+              'cycle_window_breach',
+              'ss_pot_divergence',
+              'advance_reconciliation_gap',
+              'billing_no_rate',
+              'billing_correction_choice',
             ],
           },
           additionalProperties: {

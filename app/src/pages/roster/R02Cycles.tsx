@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { RefreshCw, ArrowLeftRight, Wand2, Info, Plus, AlertTriangle, Trash2 } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { RefreshCw, ArrowLeftRight, Wand2, Info, Plus, AlertTriangle, Trash2, Grid3x3 } from 'lucide-react'
 import { createCycleSchema } from '@tajwal/contracts'
 import type { CycleSegment, TransitionDayRule } from '@tajwal/contracts'
 import { Page, Control, EmptyState } from '../../ui/Page'
@@ -18,6 +19,7 @@ import { MONTHS_AR, DAYS_AR } from '../../lib/format'
 import {
   PERIOD_KINDS,
   useCreateCycle,
+  useCycle,
   useCycles,
   useGenerateCycle,
   useShiftTypes,
@@ -29,6 +31,7 @@ import { useDepartmentNames, usePatternNames } from '../../api/name-resolvers'
 import type { ScreenDef } from '../../nav/screens'
 import { businessToday, shiftBusinessDate } from '../../lib/business-date'
 import { usePage } from '../../api/query-plumbing'
+import { useMe } from '../../api/auth'
 
 /**
  * R-2 «تعريفات الدورات» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec §4;
@@ -231,12 +234,30 @@ type GenerateForm = { from: string; to: string; periodKind: PeriodKind; code: st
 const emptyGenerateForm: GenerateForm = { from: '', to: '', periodKind: 'monthly_slice', code: '' }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [selectedId, setSelectedId] = useState<string>()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  // `?cycle=` — R-3's pattern details link back here with the cycle a pattern came from.
+  const linkedCycleId = searchParams.get('cycle') ?? undefined
+  const [selectedId, setSelectedId] = useState<string | undefined>(linkedCycleId)
   const { page, limit, setPage } = usePage()
 
   const cyclesQuery = useCycles({ page, limit })
   const cycles = cyclesQuery.data?.rows ?? []
-  const selected = cycles.find((c) => c.id === selectedId) ?? cycles[0]
+  // The linked cycle may sit on another page of the list — read it by id rather than
+  // silently falling back to the first cycle on this page.
+  const linkedCycleQuery = useCycle(selectedId === linkedCycleId ? linkedCycleId : undefined)
+  const selected = cycles.find((c) => c.id === selectedId)
+    ?? (selectedId === linkedCycleId ? linkedCycleQuery.data : undefined)
+    ?? cycles[0]
+
+  // Fail open while `/auth/me` is unknown, as ScreenGate does; hide once it says no R-3.
+  const me = useMe()
+  const canOpenPatterns = me.data === undefined || me.data.permissions.includes('rostering.pattern.read')
+
+  /** R-3 filtered to this cycle's site, the month shown and the patterns generated from it. */
+  function openPatterns(cycle: CycleRow, period: string) {
+    navigate(`/roster/patterns?${new URLSearchParams({ site: cycle.scope_site_id, period, cycle: cycle.id }).toString()}`)
+  }
 
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
@@ -320,7 +341,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
       const shift = segment?.shift_type_id ? shiftById.get(segment.shift_type_id) : undefined
       const hours = shift ? shift.nominal_seconds / 3600 : 0
-      return { i, iso, name: shift?.name_ar ?? null, code: shift?.code ?? null, hours, rest: !segment?.shift_type_id }
+      return { i, iso, weekday: DAYS_AR[new Date(atUTC(iso)).getUTCDay()], name: shift?.name_ar ?? null, code: shift?.code ?? null, hours, rest: !segment?.shift_type_id }
     })
   }, [selected, projectFrom, shiftById])
 
@@ -466,7 +487,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               icon={<ArrowLeftRight className="w-3.5 h-3.5" />}
               refId="FR-ROS-3a"
               actions={
-                <Button variant="primary" onClick={saveSequence} disabled={updateCycle.isPending || draftCoverageProblem !== null}>حفظ</Button>
+                <>
+                  {canOpenPatterns && (
+                    <Button icon={<Grid3x3 className="w-3.5 h-3.5" />} onClick={() => openPatterns(selected, projectFrom.slice(0, 7))}>
+                      أنماط هذه الدورة
+                    </Button>
+                  )}
+                  <Button variant="primary" onClick={saveSequence} disabled={updateCycle.isPending || draftCoverageProblem !== null}>حفظ</Button>
+                </>
               }
             >
               <div className="space-y-2">
@@ -524,7 +552,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Card>
 
             <Card
-              title="إسقاط 28 يوماً"
+              title="معاينة الدورة على التقويم — 28 يوماً"
               icon={<RefreshCw className="w-3.5 h-3.5" />}
               actions={
                 <Control label="من تاريخ">
@@ -536,21 +564,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   />
                 </Control>
               }
-              className="flex-1 min-h-0"
-              bodyClass="flex-1 min-h-0 overflow-auto"
+              className="shrink-0"
             >
-              <div dir="ltr" className="grid grid-cols-7 gap-1.5">
+              <p className="text-[11px] text-slate-500 mb-2">ما سيعمله الطاقم في كل يوم من الأيام الـ28 التالية لـ«من تاريخ»، حسب تسلسل الدورة وتاريخ بدايتها.</p>
+              <div dir="ltr" className="grid grid-cols-7 gap-2">
                 {projection.map((d) => (
-                  <div key={d.i} className={cn('rounded border p-1.5 text-center', d.rest ? 'bg-slate-100 text-slate-500 border-slate-300' : 'bg-blue-50 text-blue-800 border-blue-200')}>
-                    <div className="num text-[8px] opacity-60">{d.iso.slice(8, 10)}/{d.iso.slice(5, 7)}</div>
-                    <div className="text-[10px] font-bold">
+                  <div key={d.i} className={cn('rounded border px-1.5 py-2.5 text-center space-y-1', d.rest ? 'bg-slate-100 text-slate-500 border-slate-300' : 'bg-blue-50 text-blue-800 border-blue-200')}>
+                    <div className="text-[10px] opacity-70">
+                      <span className="font-semibold">{d.weekday}</span>
+                      <span className="num mr-1">{d.iso.slice(8, 10)}/{d.iso.slice(5, 7)}</span>
+                    </div>
+                    <div className="text-[11px] font-bold">
                       {d.rest
                         ? '·'
                         : d.name
                           ? <>{d.name}{d.code && <Code className="mr-1 text-[8px]">{d.code}</Code>}</>
                           : '—'}
                     </div>
-                    <div className="num text-[8px] font-semibold">{d.rest ? '—' : <Num value={d.hours} kind="hours" dp={0} />}</div>
+                    <div className="num text-[10px] font-semibold">{d.rest ? '—' : <Num value={d.hours} kind="hours" dp={0} />}</div>
                   </div>
                 ))}
               </div>
@@ -628,7 +659,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         title={`توليد من ${selected?.name_ar ?? ''}`} icon={<Wand2 className="w-4 h-4" />} refId="FR-ROS-3c" width="max-w-3xl"
         footer={
           generateDone ? (
-            <Button variant="primary" onClick={() => setGenerateOpen(false)}>إغلاق</Button>
+            <>
+              {canOpenPatterns && selected && summary && summary.patterns.length > 0 && (
+                <Button icon={<Grid3x3 className="w-3.5 h-3.5" />} onClick={() => openPatterns(selected, generateForm.from.slice(0, 7))}>
+                  عرض الأنماط المولَّدة
+                </Button>
+              )}
+              <Button variant="primary" onClick={() => setGenerateOpen(false)}>إغلاق</Button>
+            </>
           ) : (
             <>
               <Button variant="ghost" onClick={() => setGenerateOpen(false)}>إلغاء</Button>

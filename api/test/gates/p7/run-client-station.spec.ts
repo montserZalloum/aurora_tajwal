@@ -29,15 +29,6 @@ import { ownerPool } from '../../setup.js'
 const PERIOD = '2026-07'
 const HOUR = 3600
 
-async function addRegularPrice(subject: Awaited<ReturnType<typeof seedEngineSubject>>): Promise<void> {
-  await ownerPool().query(
-    `INSERT INTO price_list_item
-       (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom)
-     VALUES ('PLIT-P7T09-CLIENT-REG', $1, $2, $3, 'regular', 2.5000, 'hour')`,
-    [subject.lookups.priceListId, subject.lookups.billingTitleId, subject.lookups.gradeIds[0]],
-  )
-}
-
 async function runTraceId(runId: string): Promise<string> {
   const { rows } = await ownerPool().query<{ trace_id: string }>(
     'SELECT trace_id FROM billing_run WHERE id = $1',
@@ -52,7 +43,6 @@ describe('P7-T09 · client station gates billing selection and issue', () => {
   it('counts a record held by an unpassed client station, then prices it after approval', async () => {
     registerBillingRunClientApprovalSubscriptions()
     const subject = await seedEngineSubject({ n: 121 })
-    await addRegularPrice(subject)
     const rules = await seedDraftRuleSet({})
     const [record] = await seedAttendanceDays({
       contract: subject.contract,
@@ -131,7 +121,6 @@ describe('P7-T09 · client station gates billing selection and issue', () => {
 
   it('serves a billing line trace through the existing kernel trace route', async () => {
     const subject = await seedEngineSubject({ n: 122 })
-    await addRegularPrice(subject)
     const rules = await seedDraftRuleSet({})
     const [record] = await seedAttendanceDays({
       contract: subject.contract,
@@ -176,7 +165,7 @@ describe('P7-T09 · client station gates billing selection and issue', () => {
       `INSERT INTO price_list_item
          (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom)
        VALUES ('PLIT-P7T09-TRACE-OVERRIDE', $1, $2, $3, 'regular', 4.0000, 'hour')`,
-      [subject.lookups.priceListId, substituteTitle, subject.lookups.gradeIds[0]],
+      [subject.lookups.priceListId, substituteTitle, subject.lookups.gradeIds[2]],
     )
     const reason = await seedReasonCode({ domain: 'billing', code: 'P7T09_TRACE_TITLE' })
     const replacement = await createBillingLineService().setTitleOverride(

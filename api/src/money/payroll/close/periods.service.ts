@@ -165,6 +165,10 @@ export function createAccountingPeriodService(
           tx,
           reasonCodeId: _input.reason_code_id ?? null,
         })
+        const blockers = await collectBlockers(tx, period)
+        if (blockers.length > 0) {
+          throw new BlockingItems({ items: blockers })
+        }
         // §7.3: the proposer is never the approver, and segregation SURVIVES delegation
         // (spec §2.8, INV-14-portal): a delegate acting for the proposer — or whom the
         // proposer delegated FOR — cannot approve either, even when the delegate also

@@ -59,8 +59,8 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   array. That envelope is CONVENTIONS §4 / INV-9 and it has already cost this phase a
  *   day: PD-94 records four specs that read the body flat, two of them found only when
  *   P2-T10 made the flip work and the headline gate case failed with the implementation
- *   entirely correct. `GET /persons` is stubbed but never asserted (see below), present
- *   only so a wiring that resolves a name is not answered with a 501.
+ *   entirely correct. `GET /persons` is stubbed but never asserted; the screen names a
+ *   row from the row's own `person_name_ar` and `master_job_number`.
  *
  *   No case asks for a REASON, and no case asks for a confirmation, because this screen
  *   writes nothing at all. The reason lives on the flip (`confirmFlipSchema`, PD-44) and
@@ -137,10 +137,9 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * label, the flip id.
  *
  * TWO THINGS THIS FILE DELIBERATELY DOES NOT ASSERT, both reported rather than worked
- * around. `GET /transition-days` sends `person_id` and `employment_contract_id` and NO
- * NAME, while the approved layout has an «الموظف» column — so §3's identity case accepts
- * either a name the server sent through `GET /persons` or the id itself, and refuses only
- * a name nobody sent. And spec §5 calls the flip a «flip link» while no screen in the
+ * around. `GET /transition-days` sends the person's `person_name_ar` and
+ * `master_job_number` beside `person_id` — §3's identity case accepts the name, the job
+ * number or an id, and refuses only a name nobody sent. And spec §5 calls the flip a «flip link» while no screen in the
  * registry renders a single `flip_event`, so the flip id is asserted as STATED (whole, so
  * it can be carried to `GET /flips/{id}`), not as navigable.
  */
@@ -199,6 +198,8 @@ const SPLIT_DAY: TransitionDayRow = {
   id: '01JTDAY000000000000SPLIT01',
   employment_contract_id: EC_MORNING,
   person_id: P_MORNING,
+  person_name_ar: 'سامي عبدالله المجالي',
+  master_job_number: '10442',
   date: '2026-06-14',
   seconds: 43200,
   day_kind: 'work',
@@ -232,6 +233,8 @@ const WHOLE_TRANSFER: TransitionDayRow = {
   id: '01JTDAY000000000000WHOLE01',
   employment_contract_id: EC_EVENING,
   person_id: P_EVENING,
+  person_name_ar: 'نايف حمدان الطراونة',
+  master_job_number: '10517',
   date: '2026-06-21',
   outgoing_pattern_id: patternId('B2'),
   outgoing_pattern_code: 'B2',
@@ -263,6 +266,8 @@ const KEPT_BY_OUTGOING: TransitionDayRow = {
   id: '01JTDAY0000000000000KEPT01',
   employment_contract_id: EC_KEPT,
   person_id: P_KEPT,
+  person_name_ar: 'وليد راشد الحوامدة',
+  master_job_number: '10489',
   date: '2026-06-17',
   outgoing_pattern_id: patternId('A1'),
   outgoing_pattern_code: 'A1',
@@ -289,6 +294,8 @@ const DOUBLE_SHIFT: TransitionDayRow = {
   id: '01JTDAY00000000000DOUBLE01',
   employment_contract_id: EC_DOUBLE,
   person_id: P_DOUBLE,
+  person_name_ar: 'عمر خالد الشوابكة',
+  master_job_number: '10633',
   date: '2026-06-25',
   seconds: 64800,
   rule_applied: 'double_shift',
@@ -312,6 +319,8 @@ const ENFORCED_REST: TransitionDayRow = {
   id: '01JTDAY0000000000000REST01',
   employment_contract_id: EC_REST,
   person_id: P_REST,
+  person_name_ar: 'فادي منصور العزام',
+  master_job_number: '10704',
   date: '2026-06-28',
   seconds: 0,
   day_kind: 'rest',
@@ -347,10 +356,9 @@ const JULY_ROW: TransitionDayRow = {
 }
 
 /**
- * `GET /persons` — served, never asserted. The row carries `person_id` and no name, so a
- * wiring that fills the «الموظف» column has to resolve it somewhere; this is here so that
- * reach is answered with people rather than with a 501. Which of these names appears — or
- * whether the screen states the id instead — is left open on purpose (§3).
+ * `GET /persons` — served, never asserted. The rows above carry these same names and job
+ * numbers, as the server sends them; the screen no longer reads this list (it is capped at
+ * 500 people, and anyone past the cap showed «—»).
  */
 const PERSONS: PersonListRow[] = [
   {
@@ -1065,9 +1073,8 @@ describe('the row names both sides and the flip that wrote it', () => {
       ).not.toContain(name)
     }
 
-    // The man himself. `/transition-days` sends `person_id` and `employment_contract_id`
-    // and NO NAME, so this accepts either — a name resolved through `GET /persons`, or the
-    // id stated plainly. What it refuses is a name nobody sent: the prototype's row is
+    // The man himself. `/transition-days` sends the name and job number beside the ids,
+    // so this accepts any of them. What it refuses is a name nobody sent: the prototype's row is
     // labelled with an employee off `EMPLOYEES` who has no connection to this day at all.
     const morning = PERSONS[0]!
     expect(

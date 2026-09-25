@@ -1,4 +1,5 @@
 import {
+  classificationCoverageResponseSchema,
   classificationDayResponseSchema,
   personDayResponseSchema,
   type ClassificationDayResponse,
@@ -187,6 +188,13 @@ async function seedReadWorld(suffix: string): Promise<ReadWorld> {
       ],
     )
   }
+
+  await ownerPool().query(
+    `UPDATE classification_run
+        SET status = 'complete', record_count = 2, finished_at = '2026-05-16T06:00:00Z'
+      WHERE id = $1`,
+    [runId],
+  )
 
   // The person-day layer for the same person: 2026-05-14 current, 2026-05-15 current, and a
   // SUPERSEDED 2026-05-15 evidence row (PD-347). The superseded row is the negative control
@@ -529,5 +537,50 @@ describe('P4-FIX-08 · control — the 422 pin is reachable on an already-regist
     const response = await agent.get('/api/classification/summary?period=2026-05')
     expect(response.status, response.text).toBe(422)
     expect((response.body as ErrorEnvelope).code).toBeTruthy()
+  })
+})
+
+describe('P4/P5 · classification coverage reads', () => {
+  let app: TestApp
+
+  beforeAll(async () => {
+    app = await createTestApp()
+  })
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  it('reads the live contract set and adds the same scoped coverage to the summary', async () => {
+    const world = await seedReadWorld('coverage')
+    const { agent } = await app.asStaff()
+    const response = await agent.get(
+      `/api/classification/coverage?contract=${world.contractId}&period=2026-05`,
+    )
+    expect(response.status, response.text).toBe(200)
+    const coverage = classificationCoverageResponseSchema.parse(response.body)
+    expect(coverage.contracts.map((row) => row.employment_contract_id)).toEqual([world.contractId])
+    expect(coverage.coverage.records).toBe(2)
+    expect(coverage.coverage.classified).toBe(2)
+    expect(coverage.coverage.in_flight).toBeNull()
+    expect(coverage.coverage.in_flight_error).toBeNull()
+    expect(coverage.coverage.last_run_at).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/)
+
+    const summary = await agent.get(
+      `/api/classification/summary?contract=${world.contractId}&period=2026-05`,
+    )
+    expect(summary.status, summary.text).toBe(200)
+    expect(classificationCoverageResponseSchema.shape.coverage.parse(
+      (summary.body as { coverage: unknown }).coverage,
+    ).records).toBe(2)
+  })
+
+  it('requires classification.run.execute for coverage', async () => {
+    const world = await seedReadWorld('coverage-forbidden')
+    const { agent } = await app.asStaffWith(['payroll.run.compute'])
+    const response = await agent.get(
+      `/api/classification/coverage?contract=${world.contractId}&period=2026-05`,
+    )
+    expect(response.status, response.text).toBe(403)
   })
 })

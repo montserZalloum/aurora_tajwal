@@ -10,6 +10,7 @@ import type {
   PersonRow,
 } from '@tajwal/contracts'
 import E02EmployeeFile from '../../src/pages/employee/E02EmployeeFile'
+import { todayIso } from '../../src/lib/iso-date'
 import { FEATURED } from '@tajwal/seed-data'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -342,6 +343,11 @@ const exchangeHousesCatalogue = [
   { id: '01EXCH0000000000000KHALDI', code: 'EXH-KHL', name_ar: 'الخالدي للصرافة', name_en: null, archived_at: null, usage_count: 0 },
 ]
 
+const nationalitiesCatalogue = [
+  { id: '01NATIONALITY000000000JOR', code: 'JO', name_ar: 'أردني', name_en: 'Jordanian', archived_at: null, usage_count: 40 },
+  { id: '01NATIONALITY000000000EGY', code: 'EG', name_ar: 'مصري', name_en: 'Egyptian', archived_at: null, usage_count: 12 },
+]
+
 /**
  * The projected shape a supervisory role gets. `_masked` is not on `DisbursementProfile`
  * because it is not part of the row — `project()` adds it on the way out, per caller, so
@@ -538,6 +544,7 @@ const DOCUMENTS = new RegExp(`^/api/persons/${ATWIL}/documents(\\?|$)`)
 const DOCUMENT_CONTENT = /^\/api\/documents\/[^/]+\/content(\?|$)/
 const BANKS = /^\/api\/lookups\/banks(\?|$)/
 const EXCHANGE_HOUSES = /^\/api\/lookups\/exchange-houses(\?|$)/
+const NATIONALITIES = /^\/api\/lookups\/nationalities(\?|$)/
 const ME = /^\/api\/auth\/me$/
 
 /** The file as HR sees it: everything visible, both contracts live, a bank channel. */
@@ -549,6 +556,7 @@ function serveAsHr() {
   serve('GET', DOCUMENTS, { body: documentsResponse })
   serve('GET', BANKS, { body: listOf(banksCatalogue) })
   serve('GET', EXCHANGE_HOUSES, { body: listOf(exchangeHousesCatalogue) })
+  serve('GET', NATIONALITIES, { body: listOf(nationalitiesCatalogue) })
   serve('GET', ME, { body: ME_HR })
 }
 
@@ -1009,6 +1017,58 @@ describe('masked and hidden fields', () => {
     // simply failed to load: one field is withheld one way and one the other.
     openTab('compliance')
     await waitFor(() => expect(fieldText(/راتب الاشتراك/)).toContain('•••'))
+  })
+
+  it('lets HR type into a visible sensitive field, and saves what was typed', async () => {
+    serveAsHr()
+    serve('PUT', PERSON, { body: atwilForHr })
+    mount()
+    await waitForPerson()
+
+    // The control used to be bound to the value the server SENT rather than to the form,
+    // so every keystroke was stored and then drawn over — the box never changed, and a
+    // man with no passport on file could never be given one.
+    typeInto(/الرقم الوطني/, '9991234567')
+    typeInto(/رقم الجواز/, 'N1234567')
+    expect(fieldBox(/الرقم الوطني/).querySelector('input')?.value).toBe('9991234567')
+    expect(fieldBox(/رقم الجواز/).querySelector('input')?.value).toBe('N1234567')
+
+    save()
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', PERSON)
+      if (requests.length === 0) throw new Error('the person edit was never sent')
+      return requests
+    })
+    const body = JSON.parse(String(put?.init.body ?? '{}')) as Record<string, unknown>
+    expect(body.national_id).toBe('9991234567')
+    expect(body.passport_no).toBe('N1234567')
+  })
+
+  it('picks the nationality from the A-6 catalogue and saves its id', async () => {
+    serveAsHr()
+    serve('PUT', PERSON, { body: atwilForHr })
+    mount()
+    await waitForPerson()
+
+    // The file used to have no nationality control at all, so FR-EMP-6's field could
+    // only ever be set by an import.
+    const picker = await waitFor(() => {
+      const select = fieldBox(/^\s*الجنسية/).querySelector('select')
+      if (!select || select.options.length < 3) throw new Error('the nationality list is still empty')
+      return select
+    })
+    expect(picker.value, 'the saved nationality is not the one shown').toBe('01NATIONALITY000000000JOR')
+
+    fireEvent.change(picker, { target: { value: '01NATIONALITY000000000EGY' } })
+    save()
+
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', PERSON)
+      if (requests.length === 0) throw new Error('the person edit was never sent')
+      return requests
+    })
+    const body = JSON.parse(String(put?.init.body ?? '{}')) as Record<string, unknown>
+    expect(body.nationality_id).toBe('01NATIONALITY000000000EGY')
   })
 })
 
@@ -1835,5 +1895,113 @@ describe('the link into E-3 («إدارة العقود»)', () => {
 
     // The rest of the file, including the contracts list itself, stays unconditional.
     expect(contractRow('1.2500')).toBeTruthy()
+  })
+})
+
+// ── a contract's tags, granted and ended from its own row (A-16's modal and hooks) ──
+
+describe('tagging a contract from the file', () => {
+  const TAG_NIGHT = '01TAG0000000000000000NGHT'
+  const TAG_HAZARD = '01TAG0000000000000000HZRD'
+  const TAG_PERSON_ONLY = '01TAG0000000000000000PRSN'
+  const MEMBERSHIP = '01TAGMEMBER00000000000001'
+  const TAGS = /^\/api\/tags(\?|$)/
+  const tagRow = (id: string, code: string, name_ar: string, applies_to: string[]) =>
+    ({ id, code, name_ar, description: null, applies_to, created_at: '2026-05-01T06:00:00.000Z', retired_at: null })
+  // The contract fixtures carry «وردية ليلية» as the tag's CODE; the catalogue names it.
+  const catalogue = [
+    tagRow(TAG_NIGHT, 'وردية ليلية', 'ليلي', ['contract']),
+    tagRow(TAG_HAZARD, 'HAZARD', 'مناوبة خطرة', ['contract']),
+    tagRow(TAG_PERSON_ONLY, 'PERM', 'دائم', ['person']),
+  ]
+  const ME_TAGGER = {
+    ...ME_HR,
+    permissions: [...ME_HR.permissions, 'tags.tag_membership.read', 'tags.tag_membership.create'],
+  }
+
+  function serveTagger() {
+    serveAsHr()
+    serve('GET', TAGS, { body: { rows: catalogue, total_row_count: catalogue.length, totals: {} } })
+    serve('GET', ME, { body: ME_TAGGER })
+  }
+
+  it('grants a contract-level tag to that contract, with the reason, through POST /tags/{id}/members', async () => {
+    serveTagger()
+    serve('POST', new RegExp(`^/api/tags/${TAG_HAZARD}/members$`), {
+      body: { id: MEMBERSHIP, tag_id: TAG_HAZARD, subject_kind: 'contract', subject_ref: CONTRACT_A, valid_from: todayIso(), valid_to: null },
+    })
+    mount()
+    await waitForPerson()
+    const night = await waitFor(() => contractRow('1.2500'))
+    fireEvent.click(await within(night).findByRole('button', { name: 'تاغ' }))
+
+    const picker = await screen.findByLabelText('التاغ') as HTMLSelectElement
+    const offered = await waitFor(() => {
+      const names = Array.from(picker.options).map((option) => option.textContent?.trim())
+      if (!names.includes('مناوبة خطرة')) throw new Error('the catalogue has not reached the picker')
+      return names
+    })
+    expect(offered, 'a tag already on the contract is offered again').not.toContain('ليلي')
+    expect(offered, 'a person-only tag is offered for a contract').not.toContain('دائم')
+
+    fireEvent.change(picker, { target: { value: TAG_HAZARD } })
+    const submit = screen.getByRole('button', { name: /حفظ العضوية/ }) as HTMLButtonElement
+    expect(submit.disabled, 'saved without a reason (BR-16)').toBe(true)
+    fireEvent.change(screen.getByLabelText(/السبب/), { target: { value: 'تكليف بموقع خطر' } })
+    fireEvent.click(submit)
+
+    const [post] = await waitFor(() => {
+      const requests = callsTo('POST', /\/api\/tags\/[^/]+\/members$/)
+      if (requests.length === 0) throw new Error('the membership was never sent')
+      return requests
+    })
+    expect(post?.url).toContain(TAG_HAZARD)
+    expect(JSON.parse(String(post?.init.body))).toEqual({
+      subject_kind: 'contract', subject_ref: CONTRACT_A, valid_from: todayIso(), reason: 'تكليف بموقع خطر',
+    })
+  })
+
+  it('ends a tag by closing THIS contract\'s membership today, never another subject\'s', async () => {
+    serveTagger()
+    serve('GET', new RegExp(`^/api/tags/${TAG_NIGHT}/members\\?`), {
+      body: {
+        rows: [{ id: MEMBERSHIP, tag_id: TAG_NIGHT, subject_kind: 'contract', subject_ref: CONTRACT_A, valid_from: '2026-05-01', valid_to: null }],
+        total_row_count: 1, totals: {},
+      },
+    })
+    serve('PATCH', new RegExp(`^/api/tags/${TAG_NIGHT}/members/${MEMBERSHIP}$`), {
+      body: { id: MEMBERSHIP, tag_id: TAG_NIGHT, subject_kind: 'contract', subject_ref: CONTRACT_A, valid_from: '2026-05-01', valid_to: todayIso() },
+    })
+    mount()
+    await waitForPerson()
+    const night = await waitFor(() => contractRow('1.2500'))
+    fireEvent.click(await within(night).findByRole('button', { name: 'إنهاء التاغ ليلي' }))
+
+    fireEvent.change(await screen.findByLabelText(/السبب/), { target: { value: 'انتهت المناوبة الليلية' } })
+    const submit = screen.getByRole('button', { name: /حفظ العضوية/ }) as HTMLButtonElement
+    await waitFor(() => expect(submit.disabled, 'the membership was never looked up').toBe(false))
+
+    const [lookup] = callsTo('GET', new RegExp(`/api/tags/${TAG_NIGHT}/members\\?`))
+    expect(lookup?.url, 'the lookup is not narrowed to this contract').toContain(`subject_ref=${CONTRACT_A}`)
+
+    fireEvent.click(submit)
+    const [patch] = await waitFor(() => {
+      const requests = callsTo('PATCH', /\/api\/tags\/[^/]+\/members\/[^/]+$/)
+      if (requests.length === 0) throw new Error('the membership was never closed')
+      return requests
+    })
+    expect(JSON.parse(String(patch?.init.body))).toEqual({ valid_to: todayIso(), reason: 'انتهت المناوبة الليلية' })
+    expect(callsTo('DELETE', /\/api\/tags\//), 'a membership is closed, never deleted (INV-10)').toHaveLength(0)
+  })
+
+  it('offers neither control to a reader without the membership grant', async () => {
+    serveAsHr()
+    serve('GET', TAGS, { body: { rows: catalogue, total_row_count: catalogue.length, totals: {} } })
+    mount()
+    await waitForPerson()
+    const night = await waitFor(() => contractRow('1.2500'))
+    await waitFor(() => expect(within(night).getByText('ليلي')).toBeTruthy())
+    expect(within(night).queryByRole('button', { name: 'تاغ' })).toBeNull()
+    expect(within(night).queryByRole('button', { name: /إنهاء التاغ/ })).toBeNull()
   })
 })

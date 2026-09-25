@@ -1,10 +1,28 @@
-import { RULE_KINDS } from '@tajwal/contracts'
+import {
+  HOUR_CLASS_LABEL_AR,
+  RULE_KINDS,
+  billingRecognitionParameters,
+  type TargetingSubject,
+} from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { contractSubjects } from '../../identity/rule-subject.js'
 import { createRuleSetService } from '../authoring.factories.js'
 import { createCompiler } from '../targeting/compiler.js'
-import type { CohortSource, CompletenessChecker, CompletenessReport, CompletenessRow } from '../index.js'
-import { loadCandidatesByKind, missingDefaultParams, rankCandidates, type Resolution } from './candidates.js'
+import type {
+  CohortSource,
+  CompletenessChecker,
+  CompletenessReport,
+  CompletenessRow,
+} from '../index.js'
+import {
+  loadCandidatesByKind,
+  mergedParameters,
+  missingDefaultParams,
+  rankCandidates,
+  type Candidate,
+  type Resolution,
+} from './candidates.js'
 import { otRuleFindings } from './br3-checks.js'
 import {
   classificationBillingFindings,
@@ -15,6 +33,399 @@ import {
   type LeaveTypeCompletenessInput,
 } from './additional-checks.js'
 import { ambiguousRow, gapRow, missingDefaultRow } from './messages.js'
+
+type MissingPriceCell = {
+  commercial_contract_id: string
+  billing_title_id: string
+  grade_id: string | null
+  hour_class: keyof typeof HOUR_CLASS_LABEL_AR
+}
+
+type HolidayBillingCandidate = {
+  employment_contract_id: string
+  legal_entity: string
+  client: string | null
+  commercial_contract: string
+  site: string
+  department: string | null
+  contract_type: string | null
+  attendance_type: TargetingSubject['attendance_type']
+  job_title: string
+  grade: string | null
+  person_id: string
+  holiday_date: string
+  recognition_found: boolean
+  recognised: boolean | null
+  billing_treatment: 'as_worked' | 'as_holiday' | 'not_billed' | null
+}
+
+/**
+ * The run emits holiday_unworked only for a positive dated payroll allowance that a
+ * recognition result bills (`run/service.ts:1595-1651`, `payroll/payslip-line.reads.ts:144-207).
+ * This read mirrors the current payroll selection and the run's direct recognition row;
+ * a missing row uses the same billing_recognition rule fallback and DD-8 default.
+ */
+async function holidayUnworkedEmploymentContracts(
+  tx: Tx,
+  period: string,
+  commercialContractIds: readonly string[],
+  recognitionCandidates: readonly Candidate[],
+  compiler: ReturnType<typeof createCompiler>,
+): Promise<Set<string>> {
+  if (commercialContractIds.length === 0) return new Set()
+
+  const { rows } = await tx.query<HolidayBillingCandidate>(
+    `WITH scoped_contracts AS (
+       SELECT unnest($1::text[]) AS commercial_contract_id
+     )
+     SELECT DISTINCT ec.id AS employment_contract_id, le.code AS legal_entity,
+            cc.client_id AS client, cc.id AS commercial_contract,
+            ec.site_id AS site, ec.department_id AS department,
+            ec.contract_type_id AS contract_type, ec.attendance_type,
+            ec.job_title_id AS job_title, ec.grade_id AS grade, ec.person_id,
+            h.date::text AS holiday_date,
+            (chr.holiday_id IS NOT NULL) AS recognition_found,
+            chr.recognised, chr.billing_treatment
+       FROM scoped_contracts scoped
+       JOIN commercial_contract cc ON cc.id = scoped.commercial_contract_id
+       JOIN employment_contract ec ON ec.legal_entity_id = cc.legal_entity_id
+       JOIN work_package wp
+         ON wp.id = ec.work_package_id
+        AND wp.commercial_contract_id = cc.id
+       JOIN site s ON s.id = ec.site_id AND s.client_id = cc.client_id
+       JOIN legal_entity le ON le.id = cc.legal_entity_id
+       JOIN LATERAL (
+         SELECT current_ps.id AS payslip_id
+           FROM payslip current_ps
+           JOIN payroll_run pr ON pr.id = current_ps.payroll_run_id
+          WHERE current_ps.legal_entity_id = ec.legal_entity_id
+            AND current_ps.employment_contract_id = ec.id
+            AND trim(current_ps.period_ref) = $2
+            AND current_ps.status <> 'halted'
+            AND pr.status IN ('completed', 'frozen')
+          ORDER BY CASE pr.version_kind
+                     WHEN 'payment' THEN 3 WHEN 'post_audit' THEN 2 ELSE 1
+                   END DESC,
+                   pr.sequence DESC, pr.id DESC
+          LIMIT 1
+       ) current_payroll ON true
+       JOIN LATERAL (
+         SELECT psl.quantity_seconds
+           FROM payslip_line psl
+          WHERE psl.payslip_id = current_payroll.payslip_id
+            AND psl.line_type = 'holiday_allowance'
+          ORDER BY psl.sequence ASC, psl.id ASC
+          LIMIT 1
+       ) allowance ON allowance.quantity_seconds > 0
+       JOIN day_classification dc
+         ON dc.legal_entity_id = ec.legal_entity_id
+        AND dc.employment_contract_id = ec.id
+        AND dc.entry_date >= $3::date
+        AND dc.entry_date < ($3::date + INTERVAL '1 month')
+        AND dc.ph_allowance_seconds > 0
+       JOIN holiday h ON h.date = dc.entry_date
+       LEFT JOIN client_holiday_recognition chr
+         ON chr.commercial_contract_id = cc.id
+        AND chr.holiday_id = h.id
+      WHERE ec.effective_from <= $3::date
+        AND (ec.effective_to IS NULL OR $3::date < ec.effective_to)
+        AND cc.valid_from <= $3::date
+        AND (cc.valid_to IS NULL OR $3::date < cc.valid_to)
+      ORDER BY ec.id, holiday_date`,
+    [commercialContractIds, period, `${period}-01`],
+  )
+
+  // The run resolves a missing recognition on the shared runtime subject (PD-544,
+  // run/service.ts#recognitionTarget): the contract's own placement, billed against the
+  // work package's commercial contract, with the tags live on the holiday date.
+  const unrecognised = rows.filter((row) => !row.recognition_found)
+  const subjects = await contractSubjects(
+    tx,
+    unrecognised.map((row) => ({
+      employmentContractId: row.employment_contract_id,
+      date: row.holiday_date,
+      commercialContractId: row.commercial_contract,
+    })),
+  )
+  const subjectByRow = new Map(unrecognised.map((row, index) => [row, subjects[index]]))
+
+  const billable = new Set<string>()
+  for (const row of rows) {
+    if (row.recognition_found) {
+      if (row.recognised && row.billing_treatment === 'as_holiday') {
+        billable.add(row.employment_contract_id)
+      }
+      continue
+    }
+
+    const subject = subjectByRow.get(row)
+    if (!subject) throw new Error(`completeness: no targeting subject for contract ${row.employment_contract_id}`)
+
+    const matches = rankCandidates(
+      recognitionCandidates.filter((candidate) => compiler.matches(candidate.targeting, subject)),
+    )
+    const winner = matches[0]
+    const runnerUp = matches[1]
+    if (runnerUp && winner && runnerUp.scopeLevel === winner.scopeLevel && runnerUp.priority === winner.priority) {
+      continue
+    }
+    if (!winner) {
+      billable.add(row.employment_contract_id)
+      continue
+    }
+
+    const recognition = billingRecognitionParameters.parse(
+      mergedParameters(winner.parameters, winner.parameterSchema),
+    )
+    if (
+      recognition.public_holiday !== 'not_recognised' &&
+      (recognition.public_holiday !== 'special' || recognition.bill_unworked)
+    ) {
+      billable.add(row.employment_contract_id)
+    }
+  }
+  return billable
+}
+
+/** R-20: keep missing contract rate cells visible as warnings, never zero-priced or activation errors. */
+async function missingPriceListFindings(
+  tx: Tx,
+  period: string,
+  cohorts: readonly TargetingSubject[],
+  recognitionCandidates: readonly Candidate[],
+  compiler: ReturnType<typeof createCompiler>,
+): Promise<CompletenessRow[]> {
+  // Cohort subjects carry a person id but no employment-contract id. Resolve their
+  // price cells from the dated employment contracts under the commercial contracts
+  // represented by those subjects, as the billing run does from its work packages.
+  const commercialContractIds = [
+    ...new Set(cohorts.flatMap((cohort) => cohort.commercial_contract ? [cohort.commercial_contract] : [])),
+  ].toSorted()
+  if (commercialContractIds.length === 0) return []
+  const holidayEmploymentContractIds = await holidayUnworkedEmploymentContracts(
+    tx,
+    period,
+    commercialContractIds,
+    recognitionCandidates,
+    compiler,
+  )
+
+  const { rows } = await tx.query<MissingPriceCell>(
+    `WITH scoped_contracts AS (
+       SELECT unnest($1::text[]) AS commercial_contract_id
+     ), cells AS (
+       SELECT DISTINCT cc.id AS commercial_contract_id,
+              cc.legal_entity_id, cc.price_list_id,
+              cc.billing_class_multipliers, cc.bills_rest_pay,
+              ec.id AS employment_contract_id, ec.person_id, ec.department_id,
+              CASE
+                WHEN ec.billing_title_id IS NOT NULL THEN ec.billing_title_id
+                WHEN billing_job_title.is_billing_title THEN ec.job_title_id
+                ELSE NULL
+              END AS billing_title_id,
+              ec.grade_id
+         FROM scoped_contracts scoped
+         JOIN commercial_contract cc ON cc.id = scoped.commercial_contract_id
+         JOIN employment_contract ec ON ec.legal_entity_id = cc.legal_entity_id
+         JOIN work_package wp
+           ON wp.id = ec.work_package_id
+          AND wp.commercial_contract_id = cc.id
+         JOIN person p ON p.id = ec.person_id
+         JOIN site s ON s.id = ec.site_id AND s.client_id = cc.client_id
+         JOIN job_title billing_job_title ON billing_job_title.id = ec.job_title_id
+        WHERE ec.effective_from <= $2::date
+          AND (ec.effective_to IS NULL OR $2::date < ec.effective_to)
+          AND cc.valid_from <= $2::date
+          AND (cc.valid_to IS NULL OR $2::date < cc.valid_to)
+          AND p.status NOT IN ('draft', 'archived')
+          -- The run applies this same fallback before pricing; a genuinely absent
+          -- billing title is PD-524's separate gap and must not get a second warning.
+          AND CASE
+                WHEN ec.billing_title_id IS NOT NULL THEN ec.billing_title_id
+                WHEN billing_job_title.is_billing_title THEN ec.job_title_id
+                ELSE NULL
+              END IS NOT NULL
+     ), contract_lineage_codes AS (
+       -- rate-resolver.ts:105-121,174-188 — a contract pointer names a lineage by code.
+       SELECT cc.id AS commercial_contract_id, pointer.code
+         FROM commercial_contract cc
+         JOIN scoped_contracts scoped ON scoped.commercial_contract_id = cc.id
+         JOIN price_list pointer
+           ON pointer.id = cc.price_list_id
+          AND pointer.legal_entity_id = cc.legal_entity_id
+          AND pointer.commercial_contract_id = cc.id
+        WHERE cc.price_list_id IS NOT NULL
+       UNION
+       -- rate-resolver.ts:190-232 — with no contract pointer, use the one active
+       -- contract lineage whose code is not claimed by a department override.
+       SELECT cc.id AS commercial_contract_id, available.code
+         FROM commercial_contract cc
+         JOIN scoped_contracts scoped ON scoped.commercial_contract_id = cc.id
+         JOIN price_list available
+           ON available.legal_entity_id = cc.legal_entity_id
+          AND available.commercial_contract_id = cc.id
+          AND available.status <> 'draft'
+          AND available.valid_from <= $2::date
+          AND (available.valid_to IS NULL OR $2::date < available.valid_to)
+        WHERE cc.price_list_id IS NULL
+          AND NOT EXISTS (
+            SELECT 1
+              FROM department d
+              JOIN price_list department_pointer
+                ON department_pointer.id = d.price_list_override_id
+               AND department_pointer.legal_entity_id = cc.legal_entity_id
+               AND department_pointer.commercial_contract_id = cc.id
+             WHERE d.legal_entity_id = cc.legal_entity_id
+               AND department_pointer.code = available.code
+          )
+     ), current_contract_lists AS (
+       -- rate-resolver.ts:123-152 — use a list only when its dated lineage has one version.
+       SELECT lineage.commercial_contract_id, min(pl.id) AS price_list_id
+         FROM contract_lineage_codes lineage
+         JOIN commercial_contract cc ON cc.id = lineage.commercial_contract_id
+         JOIN price_list pl
+           ON pl.legal_entity_id = cc.legal_entity_id
+          AND pl.commercial_contract_id = cc.id
+          AND pl.code = lineage.code
+          AND pl.status <> 'draft'
+          AND pl.valid_from <= $2::date
+          AND (pl.valid_to IS NULL OR $2::date < pl.valid_to)
+        GROUP BY lineage.commercial_contract_id
+       HAVING count(*) = 1
+     ), department_override_lists AS (
+       -- rate-resolver.ts:154-172,293-301 — validate the department pointer's lineage,
+       -- then mirror the same half-open version window used by lineageVersionInForce().
+       SELECT cell.employment_contract_id,
+              min(current_override.id) AS price_list_id
+         FROM cells cell
+         JOIN department d
+           ON d.id = cell.department_id
+          AND d.legal_entity_id = cell.legal_entity_id
+         JOIN price_list pointer
+           ON pointer.id = d.price_list_override_id
+          AND pointer.legal_entity_id = cell.legal_entity_id
+          AND pointer.commercial_contract_id = cell.commercial_contract_id
+         JOIN price_list current_override
+           ON current_override.legal_entity_id = cell.legal_entity_id
+          AND current_override.commercial_contract_id = cell.commercial_contract_id
+          AND current_override.code = pointer.code
+          AND current_override.status <> 'draft'
+          AND current_override.valid_from <= $2::date
+          AND (current_override.valid_to IS NULL OR $2::date < current_override.valid_to)
+        GROUP BY cell.employment_contract_id, pointer.code
+       HAVING count(*) = 1
+     ), classes AS (
+       SELECT cell.*, class.hour_class
+         FROM cells cell
+         CROSS JOIN LATERAL (
+           SELECT unnest(ARRAY[
+             'regular', 'overtime', 'overtime_holiday'
+           ]::text[]) AS hour_class
+           UNION ALL
+           SELECT 'rest_pay'::text WHERE cell.bills_rest_pay
+           UNION ALL
+           -- The run emits this line only for a dated, recognised holiday allowance.
+           SELECT 'holiday_unworked'::text
+            WHERE cell.employment_contract_id = ANY($3::text[])
+         ) class
+     ), rate_checks AS (
+       SELECT cell.commercial_contract_id, cell.billing_title_id, cell.grade_id,
+              cell.hour_class,
+              (
+                /* rate-resolver.ts:235-270,404-417 — person row in the contract's list. */
+                EXISTS (
+                  SELECT 1
+                    FROM current_contract_lists own_list
+                    JOIN price_list_item pli ON pli.price_list_id = own_list.price_list_id
+                   WHERE own_list.commercial_contract_id = cell.commercial_contract_id
+                     AND pli.billing_title_id = cell.billing_title_id
+                     AND pli.grade_id IS NOT DISTINCT FROM cell.grade_id
+                     AND pli.hour_class = cell.hour_class
+                     AND pli.person_id = cell.person_id
+                     AND pli.archived_at IS NULL
+                )
+                OR
+                /* rate-resolver.ts:273-290,420-452 — employment-contract rate by class. */
+                EXISTS (
+                  SELECT 1
+                    FROM employment_contract rate_contract
+                    JOIN commercial_contract cc
+                      ON cc.id = cell.commercial_contract_id
+                     AND cc.legal_entity_id = rate_contract.legal_entity_id
+                   WHERE rate_contract.person_id = cell.person_id
+                     AND rate_contract.effective_from <= $2::date
+                     AND (rate_contract.effective_to IS NULL
+                          OR $2::date < rate_contract.effective_to)
+                     AND rate_contract.id = (
+                       SELECT newest.id
+                         FROM employment_contract newest
+                        WHERE newest.legal_entity_id = cc.legal_entity_id
+                          AND newest.person_id = cell.person_id
+                          AND newest.effective_from <= $2::date
+                          AND (newest.effective_to IS NULL
+                               OR $2::date < newest.effective_to)
+                        ORDER BY newest.effective_from DESC, newest.id
+                        LIMIT 1
+                     )
+                     AND rate_contract.billing_rate IS NOT NULL
+                     AND (
+                       cell.hour_class = 'regular'
+                       OR jsonb_typeof(cc.billing_class_multipliers -> cell.hour_class) = 'string'
+                     )
+                )
+                OR
+                /* rate-resolver.ts:154-172,293-339,454-470 — department override item. */
+                EXISTS (
+                  SELECT 1
+                    FROM department_override_lists override_list
+                    JOIN price_list_item pli ON pli.price_list_id = override_list.price_list_id
+                   WHERE override_list.employment_contract_id = cell.employment_contract_id
+                     AND pli.billing_title_id = cell.billing_title_id
+                     AND pli.grade_id IS NOT DISTINCT FROM cell.grade_id
+                     AND pli.hour_class = cell.hour_class
+                     AND pli.person_id IS NULL
+                     AND pli.archived_at IS NULL
+                )
+                OR
+                /* rate-resolver.ts:123-152,174-233,474-485 — contract lineage item. */
+                EXISTS (
+                  SELECT 1
+                    FROM current_contract_lists own_list
+                    JOIN price_list_item pli ON pli.price_list_id = own_list.price_list_id
+                   WHERE own_list.commercial_contract_id = cell.commercial_contract_id
+                     AND pli.billing_title_id = cell.billing_title_id
+                     AND pli.grade_id IS NOT DISTINCT FROM cell.grade_id
+                     AND pli.hour_class = cell.hour_class
+                     AND pli.person_id IS NULL
+                     AND pli.archived_at IS NULL
+                )
+              ) AS priced
+         FROM classes cell
+     )
+     SELECT DISTINCT commercial_contract_id, billing_title_id, grade_id, hour_class
+       FROM rate_checks
+      WHERE NOT priced
+      ORDER BY commercial_contract_id, billing_title_id, grade_id, hour_class`,
+    [commercialContractIds, `${period}-01`, [...holidayEmploymentContractIds]],
+  )
+
+  return rows.map((cell) => ({
+    severity: 'warning',
+    code: 'missing_price_list_item',
+    kind: null,
+    cohort: {
+      commercial_contract: cell.commercial_contract_id,
+      job_title: cell.billing_title_id,
+      ...(cell.grade_id === null ? {} : { grade: cell.grade_id }),
+    },
+    rules: [],
+    parameter: 'hour_class',
+    message_ar:
+      `لا يوجد سعر لصنف «${HOUR_CLASS_LABEL_AR[cell.hour_class]}» ` +
+      'للمسمى الفوتري والدرجة في قائمة الأسعار السارية لهذا العقد؛ سيبقى السطر معلّقًا بدل احتسابه بصفر.',
+    fix_link: '/admin/price-lists',
+  }))
+}
 
 /**
  * The completeness check (spec §2.4): every registered kind, over every cohort the
@@ -173,6 +584,15 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         // correction-policy half stops being vacuous the moment a cohort source
         // projects `commercial_contract` — phase 1's does (spec §2.6).
         rows.push(...vacuousFindings(ruleSetId, cohorts, correctionPolicyResolutions))
+        rows.push(
+          ...(await missingPriceListFindings(
+            tx,
+            period,
+            cohorts,
+            candidatesByKind.get('billing_recognition') ?? [],
+            compiler,
+          )),
+        )
 
         const personIds = [
           ...new Set(

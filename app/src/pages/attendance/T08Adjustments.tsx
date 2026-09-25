@@ -24,7 +24,9 @@ import {
   ADJUSTMENT_WRITE_KINDS,
   type AdjustmentWriteKind,
 } from '../../api/attendance'
-import { fmtDateTime, MONTHS_AR } from '../../lib/format'
+import { fmtDateTime } from '../../lib/format'
+import { useRememberedPeriod } from '../../lib/remembered-choice'
+import { MonthPicker } from '../../ui/MonthPicker'
 import { useReasonCatalogue } from './useReasonCatalogue'
 import { useSiteDepartmentScope } from './site-department-scope'
 
@@ -60,11 +62,6 @@ import { useSiteDepartmentScope } from './site-department-scope'
  * re-shows its trace without a fetch.
  */
 
-/** The period T-8 operates on — the open one. Hardcoded the way T-3's week start is
- *  (PD-125's seeded آب 2026); a «current period» endpoint has no contract yet. */
-const PERIOD = '2026-08'
-const PERIOD_LABEL = `${MONTHS_AR[7] ?? 'آب'} 2026`
-
 /** The trace can carry a rule-driven `grace` step — label it too. */
 const STEP_KIND_LABEL: Record<(typeof ADJUSTMENT_KINDS)[number], string> = {
   grace: 'سماح',
@@ -88,6 +85,8 @@ type RowEntry = { group: GridPersonGroup; row: GridContractRow }
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [siteId, setSiteId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
+  /** G-12: the last month chosen here, else the business month — never a fixed seed month. */
+  const [period, setPeriod] = useRememberedPeriod('tajwal.t8.period')
   const [contractId, setContractId] = useState('')
   const [day, setDay] = useState(1)
   const [toValue, setToValue] = useState('')
@@ -111,7 +110,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   } = useSiteDepartmentScope({ siteId, departmentId })
   const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
 
-  const gridQuery = useGrid({ department: deferredDepartmentId || undefined, period: PERIOD, exceptionsOnly: false })
+  const gridQuery = useGrid({ department: deferredDepartmentId || undefined, period, exceptionsOnly: false })
   const grid = gridQuery.data ?? null
 
   const flatRows = useMemo<RowEntry[]>(() => {
@@ -249,7 +248,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {departments.map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
             </ControlSelect>
           </Control>
-          <Control label="الفترة"><span className="num text-xs font-bold text-slate-800">{PERIOD_LABEL}</span></Control>
+          <Control label="الفترة">
+            <MonthPicker value={period} onChange={(p) => { setPeriod(p); setContractId(''); setDay(1) }} />
+          </Control>
         </>
       }
     >

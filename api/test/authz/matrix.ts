@@ -325,6 +325,7 @@ export const PERMISSIONS = [
   // runs — spec §4 `POST/GET /payroll/runs*`, `GET /payslips/{id}*`,
   // `GET /persons/{id}/payslip` (P-2, P-3, P-4).
   'payroll.run.compute',
+  'payroll.run.override_classification',
   'payroll.run.read',
   'payroll.run.freeze',
   'payroll.payslip.read',
@@ -513,6 +514,9 @@ export const SENSITIVE_PERMISSIONS = [
   //     new run sequence; the reopen reason is the only record of WHY a closed month moved.
   //   · `payroll.period.override_blocker` — waves a blocking queue item through the close;
   //     the closed month can no longer be corrected by editing it.
+  //   · `payroll.run.override_classification` — permits a payroll run to proceed while its
+  //     source attendance classifications remain incomplete. `payroll_accountant` is denied:
+  //     that role owns the gap and cannot waive its own incomplete input.
   //   · `payroll.override.propose/approve/apply` — the three-step deviation from a computed
   //     number (BR-16, third meeting §5.2); apply writes the immutable ledger entry.
   //   · `payroll.transfer.apply` — moves hours/money between payroll objects and zeroes the
@@ -527,6 +531,7 @@ export const SENSITIVE_PERMISSIONS = [
   //   · `disbursement.file.recall` — after transmission; the money resurfaces as فروقات.
   'payroll.period.reopen',
   'payroll.period.override_blocker',
+  'payroll.run.override_classification',
   'payroll.override.propose',
   'payroll.override.approve',
   'payroll.override.apply',
@@ -1816,6 +1821,14 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
     internal_auditor: D, data_entry: D,
     external_client_admin: D, employee_self_service: D,
   },
+  // SENSITIVE segregation: only the governing roles may waive classification gaps;
+  // payroll_accountant owns those gaps and is explicitly denied the waiver.
+  'payroll.run.override_classification': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
   'payroll.run.read': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
@@ -2626,13 +2639,14 @@ export const SENSITIVE_FIELDS = [
     entity: 'person_disbursement_profile',
     field: 'wallet_phone',
   },
-  // Phase 7 (spec §5 last bullet): «`billing_line.unit_rate`, `amount` and every cost
-  // figure are `masked` for site roles and `hidden` for the external realm». The same
-  // rule that makes `employment_contract.billing_rate` a row applies: the margin is
-  // visible the moment BOTH the cost rate and the sale amount are, and `project()`
-  // fails open (PD-25), so the row has to exist before the column is served.
+  // Phase 7 (spec §5 last bullet): `billing_line.unit_rate`, `amount`, `exact_amount` and
+  // every cost figure are `masked` for site roles and `hidden` for the external realm.
+  // The same rule that makes `employment_contract.billing_rate` a row applies: the margin
+  // is visible the moment BOTH the cost rate and the sale amount are, and `project()` fails
+  // open (PD-25), so the row has to exist before the column is served.
   { key: 'billing_line.unit_rate', entity: 'billing_line', field: 'unit_rate' },
   { key: 'billing_line.amount', entity: 'billing_line', field: 'amount' },
+  { key: 'billing_line.exact_amount', entity: 'billing_line', field: 'exact_amount' },
   // The profitability snapshot's money columns: the revenue/cost decomposition and the
   // three explanatory lines (special-period gap, roster variance, coverage gap) plus the
   // unbilled cost and the corrections posted against the period.
@@ -2827,6 +2841,12 @@ const FIELD_GRID: Record<SensitiveFieldKey, Record<RoleCode, FieldVisibility>> =
     external_client_admin: H, employee_self_service: H,
   },
   'billing_line.amount': {
+    super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
+    department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
+    internal_auditor: V, data_entry: H,
+    external_client_admin: H, employee_self_service: H,
+  },
+  'billing_line.exact_amount': {
     super_admin: V, project_manager: V, site_manager: M, site_supervisor: M,
     department_head: M, hr: H, payroll_accountant: V, external_client_rep: H,
     internal_auditor: V, data_entry: H,

@@ -1,6 +1,6 @@
 import {
   Play, Loader2, ShieldAlert, Users, Wallet, Ban, ArrowLeft, CheckCircle2,
-  CalendarClock, Clock3,
+  CalendarClock, Clock3, AlertTriangle,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -11,9 +11,20 @@ import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
+import { Field, Select, Textarea } from '../../ui/Field'
+import { Modal } from '../../ui/Modal'
 import { PAYROLL_RUN_STATUS_LABEL_AR, PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASONS } from '@tajwal/contracts'
 import { PAY_CYCLE_STATUS_LABEL_AR } from '@tajwal/contracts'
-import type { PayCycleHalf, PayCycleRow, PayrollVersionKind, PayslipHaltReason, PayslipRow, PayslipStatus } from '@tajwal/contracts'
+import type {
+  ClassificationIncompleteDetails,
+  PayCycleHalf,
+  PayCycleRow,
+  PayrollVersionKind,
+  PayslipHaltReason,
+  PayslipRow,
+  PayslipStatus,
+  StartPayrollRunInput,
+} from '@tajwal/contracts'
 import {
   usePayrollPeriods,
   usePayrollRun,
@@ -29,6 +40,8 @@ import { Name } from '../../ui/Name'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
+import { useMe } from '../../api/auth'
+import { useReasonCodes } from '../../api/identity'
 
 /**
  * P-2 «تشغيل الرواتب» — WIRED (P5-T19). The start is `POST /payroll/runs`
@@ -134,6 +147,26 @@ const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber'
   ss_pot_missing: 'red',
 }
 
+/** PD-542: make the best-effort classification halt evidence readable in the refusal table. */
+function classificationHaltLabel(halt: Record<string, unknown> | null): string | null {
+  if (!halt) return null
+  const message = halt['message_ar'] ?? halt['messageAr']
+  if (typeof message === 'string' && message.trim() !== '') return message
+  const code = halt['code']
+  if (code === 'AmbiguousRuleResolution') return 'تعارض بين قواعد التصنيف'
+  if (code === 'NoRuleResolves') return 'لا توجد قاعدة تصنيف منطبقة'
+  if (code === 'NoActiveRuleSet') return 'لا توجد مجموعة قواعد تصنيف نشطة'
+  return 'توقّف التصنيف'
+}
+
+/** PD-542: retain the exact monthly/cycle input refused by POST /payroll/runs for an override retry. */
+type PayrollRunStartAttempt = {
+  body: StartPayrollRunInput
+  departmentId: string | null
+  period: string | null
+  cycleId: string | null
+}
+
 /** PD-421: the two monthly halves a cycle run prices, beside its progress (BR-19, §2.14). */
 function cycleLabel(cycle: PayCycleRow): string {
   return `دورة ${fmtDate(cycle.period_start)}–${cycle.period_end ? fmtDate(cycle.period_end) : 'مفتوحة'} · ${PAY_CYCLE_STATUS_LABEL_AR[cycle.status]}`
@@ -167,10 +200,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [versionKind, setVersionKind] = useState<PayrollVersionKind>('audit')
   const [runId, setRunId] = useState<string | null>(null)
   const [runCycleId, setRunCycleId] = useState<string | null>(null)
+  const [startAttempt, setStartAttempt] = useState<PayrollRunStartAttempt | null>(null)
+  const [classificationOverrideOpen, setClassificationOverrideOpen] = useState(false)
+  const [classificationOverrideReasonCode, setClassificationOverrideReasonCode] = useState('')
+  const [classificationOverrideNote, setClassificationOverrideNote] = useState('')
   const runsPage = usePage('runs')
   const payslipsPage = usePage('payslips')
 
   const start = useStartPayrollRun()
+  const meQuery = useMe()
+  const reasonCodesQuery = useReasonCodes('payroll')
+  const reasonCodes = reasonCodesQuery.data?.rows ?? []
+  const canOverrideClassification = (meQuery.data?.permissions ?? []).includes('payroll.run.override_classification')
+  const selectedOverrideReason = reasonCodes.find((reason) => reason.id === classificationOverrideReasonCode)
+  const classificationOverrideNoteTrimmed = classificationOverrideNote.trim()
+  const classificationOverrideReady =
+    (classificationOverrideReasonCode !== '' || classificationOverrideNoteTrimmed.length >= 3)
+    && (!selectedOverrideReason?.requires_note || classificationOverrideNoteTrimmed.length >= 3)
   const periodsQuery = usePayrollPeriods({ from: pickerWindow.from, to: pickerWindow.to, ...OPTION_PAGE })
   const sitesQuery = useSites(undefined, OPTION_PAGE)
   // P5-FIX-11: the picker's cells span every site — read every site's catalogue.
@@ -212,22 +258,52 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ? Math.min(100, Math.round((run.progress_done / run.progress_total) * 100))
       : 0
 
+  const submitStart = (attempt: PayrollRunStartAttempt, classificationOverride?: StartPayrollRunInput['classification_override']) => {
+    setStartAttempt(attempt)
+    setRunCycleId(null)
+    start.mutate(
+      classificationOverride ? { ...attempt.body, classification_override: classificationOverride } : attempt.body,
+      { onSuccess: (reply) => { setRunId(reply.run_id); setRunCycleId(attempt.cycleId); setClassificationOverrideOpen(false) } },
+    )
+  }
+
   const startRun = () => {
     if (selectedCycle) {
-      start.mutate(
-        { pay_cycle_id: selectedCycle.id, version_kind: versionKind },
-        { onSuccess: (reply) => { setRunId(reply.run_id); setRunCycleId(selectedCycle.id) } },
-      )
+      submitStart({
+        body: { pay_cycle_id: selectedCycle.id, version_kind: versionKind },
+        departmentId: null,
+        period: null,
+        cycleId: selectedCycle.id,
+      })
       return
     }
     if (!selectedCell) return
-    setRunCycleId(null)
-    start.mutate(
-      selectedCell.accounting_period_id
+    submitStart({
+      body: selectedCell.accounting_period_id
         ? { accounting_period_id: selectedCell.accounting_period_id, version_kind: versionKind }
         : { department_id: selectedCell.department_id, year_month: selectedCell.year_month, version_kind: versionKind },
-      { onSuccess: (reply) => setRunId(reply.run_id) },
-    )
+      departmentId: selectedCell.department_id,
+      period: selectedCell.year_month,
+      cycleId: null,
+    })
+  }
+
+  const classificationRefusal = start.error?.code === 'ClassificationIncomplete'
+  const classificationDetails = classificationRefusal
+    ? start.error?.details as ClassificationIncompleteDetails
+    : null
+  const classificationGapRows = classificationDetails?.gaps ?? []
+  const classificationReadinessHref = startAttempt?.departmentId && startAttempt.period
+    ? `/payroll/close?department=${encodeURIComponent(startAttempt.departmentId)}&period=${encodeURIComponent(startAttempt.period)}`
+    : null
+
+  const submitClassificationOverride = () => {
+    if (!startAttempt || !classificationOverrideReady) return
+    const override = {
+      ...(classificationOverrideReasonCode ? { reason_code_id: classificationOverrideReasonCode } : {}),
+      ...(classificationOverrideNoteTrimmed ? { note: classificationOverrideNoteTrimmed } : {}),
+    }
+    submitStart(startAttempt, override)
   }
 
   const slipCols: Col<PayslipRow>[] = [
@@ -324,6 +400,35 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
   ]
 
+  const classificationGapCols: Col<ClassificationIncompleteDetails['gaps'][number]>[] = [
+    {
+      key: 'person',
+      header: 'الموظف / العقد',
+      sticky: true,
+      render: (gap) => (
+        <div>
+          <div className="font-semibold text-slate-700">{gap.person_name_ar ?? 'عقد العمل'}</div>
+          <Code className="text-[10px] text-slate-500">{gap.job_no ?? gap.contract}</Code>
+        </div>
+      ),
+    },
+    { key: 'date', header: 'التاريخ', render: (gap) => <Code>{fmtDate(gap.date)}</Code> },
+    {
+      key: 'gap',
+      header: 'التصنيف',
+      render: (gap) => <Badge tone={gap.gap === 'missing' ? 'amber' : 'red'}>{gap.gap === 'missing' ? 'ناقص' : 'قديم'}</Badge>,
+    },
+    {
+      key: 'halt',
+      header: 'سبب التوقف',
+      render: (gap) => {
+        const label = classificationHaltLabel(gap.halt)
+        const code = gap.halt?.['code']
+        return label ? <span className="text-[10px] text-red-700">{label}{typeof code === 'string' && <> · <Code>{code}</Code></>}</span> : <span className="text-slate-400">—</span>
+      },
+    },
+  ]
+
   return (
     <Page
       screen={screen}
@@ -389,11 +494,96 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       }
     >
-      {start.isError && (
+      <Modal
+        open={classificationOverrideOpen}
+        onClose={() => setClassificationOverrideOpen(false)}
+        title="احتساب رغم نقص التصنيف"
+        icon={<ShieldAlert className="w-3.5 h-3.5" />}
+        refId="PD-542 · §2.16"
+        footer={(
+          <>
+            <Button variant="secondary" onClick={() => setClassificationOverrideOpen(false)}>إلغاء</Button>
+            <Button variant="danger" disabled={!classificationOverrideReady || start.isPending} onClick={submitClassificationOverride}>
+              تأكيد الاحتساب رغم النقص
+            </Button>
+          </>
+        )}
+      >
+        <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تجاوز استثنائي ومُسجَّل">
+          سيُعاد إرسال تشغيل الرواتب مع تسجيل سبب التجاوز في سجل الرواتب.
+        </Callout>
+        <Field label="رمز السبب" hint="اختر رمزاً من قاموس الرواتب أو اكتب ملاحظة؛ يلزم واحد منهما على الأقل.">
+          <Select
+            aria-label="رمز سبب تجاوز نقص التصنيف"
+            value={classificationOverrideReasonCode}
+            onChange={(event) => setClassificationOverrideReasonCode(event.target.value)}
+          >
+            <option value="">— بلا رمز —</option>
+            {reasonCodes.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar} — {reason.code}</option>)}
+          </Select>
+        </Field>
+        <Field
+          label="ملاحظة"
+          hint={selectedOverrideReason?.requires_note ? 'هذا الرمز يتطلب ملاحظة توضيحية.' : 'مطلوبة إذا لم تختر رمز سبب.'}
+        >
+          <Textarea
+            aria-label="ملاحظة تجاوز نقص التصنيف"
+            value={classificationOverrideNote}
+            onChange={(event) => setClassificationOverrideNote(event.target.value)}
+            placeholder="اكتب سبب الاحتساب رغم النقص"
+          />
+        </Field>
+        {reasonCodesQuery.error && (
+          <Callout tone="red" title="تعذّر تحميل رموز الأسباب">{reasonCodesQuery.error.messageAr || reasonCodesQuery.error.messageEn}</Callout>
+        )}
+        {start.isError && !classificationRefusal && (
+          <Callout tone="red" title="تعذّر الاحتساب رغم النقص">{start.error.messageAr || start.error.messageEn}</Callout>
+        )}
+      </Modal>
+
+      {start.isError && !classificationOverrideOpen && (classificationRefusal ? (
+        <Callout tone="red" title="تعذّر بدء التشغيل" icon={<Ban className="w-3.5 h-3.5" />}>
+          <div data-testid="classification-incomplete-refusal" className="space-y-2">
+            <div className="font-semibold">
+              لا يمكن احتساب الرواتب: تصنيف أيام الدوام غير مكتمل (
+              <Num value={classificationDetails?.total_gaps ?? classificationGapRows.length} kind="int" bold /> يوم).
+            </div>
+            {classificationGapRows.length > 0 && (
+              <div className="max-h-52 overflow-auto rounded border border-red-200 bg-white">
+                <DataTable
+                  cols={classificationGapCols}
+                  rows={classificationGapRows.slice(0, 200)}
+                  rowKey={(gap) => `${gap.contract}-${gap.date}-${gap.gap}`}
+                  countLabel="يوم ناقص أو قديم"
+                />
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+              {classificationReadinessHref && (
+                <Link to={classificationReadinessHref} className="text-[10px] font-bold text-blue-800 underline">
+                  افتح جاهزية التصنيف
+                </Link>
+              )}
+              {canOverrideClassification && (
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    setClassificationOverrideReasonCode('')
+                    setClassificationOverrideNote('')
+                    setClassificationOverrideOpen(true)
+                  }}
+                >
+                  احتساب رغم النقص
+                </Button>
+              )}
+            </div>
+          </div>
+        </Callout>
+      ) : (
         <Callout tone="red" title="تعذّر بدء التشغيل" icon={<Ban className="w-3.5 h-3.5" />}>
           {start.error.messageAr || start.error.messageEn}
         </Callout>
-      )}
+      ))}
       {runQuery.isError && (
         <Callout tone="red" title="تعذّرت قراءة حالة التشغيل" icon={<Ban className="w-3.5 h-3.5" />}>
           {runQuery.error.messageAr || runQuery.error.messageEn}

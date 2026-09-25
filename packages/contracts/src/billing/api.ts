@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { dateString, id, moneyString, periodString, reasonText } from '../common.js'
+import { dateString, id, moneyString, nameAr, periodString, reasonText } from '../common.js'
 import { ListResponseSchema } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import {
@@ -29,6 +29,7 @@ import {
   quotationLineRowSchema,
   quotationRowSchema,
 } from './rows.js'
+import { classificationSourceParameters } from '../rules/templates/classification_source.js'
 
 /**
  * The wire contracts of the billing module (phase-7 spec §4). One schema per route,
@@ -54,6 +55,13 @@ const queryBoolean = z.preprocess(
 export const BILLING_RUN_STATUSES = ['queued', 'running', 'completed', 'failed', 'void'] as const
 export type BillingRunStatus = (typeof BILLING_RUN_STATUSES)[number]
 export const billingRunStatus = z.enum(BILLING_RUN_STATUSES)
+export const BILLING_RUN_STATUS_LABEL_AR = {
+  queued: 'في قائمة الانتظار',
+  running: 'قيد الاحتساب',
+  completed: 'مكتمل',
+  failed: 'تعذّر الاحتساب',
+  void: 'ملغاة',
+} as const satisfies Record<BillingRunStatus, string>
 
 /** `POST /billing/runs`'s scope: exactly one of the four subjects (spec §2.1). */
 export const billingRunScopeSchema = z
@@ -134,11 +142,80 @@ export const billingLinesListTotalsSchema = z.strictObject({
 })
 export type BillingLinesListTotals = z.infer<typeof billingLinesListTotalsSchema>
 
+/** B-1 adds the tenant-scoped display name to the list row (spec §4; phase-5 list idiom). */
+export const billingLineListRowSchema = billingLineRowSchema.extend({
+  person_name_ar: nameAr.nullable().optional(),
+})
+export type BillingLineListRow = z.infer<typeof billingLineListRowSchema>
+
 export const billingLinesListResponseSchema = ListResponseSchema(
-  billingLineRowSchema,
+  billingLineListRowSchema,
   billingLinesListTotalsSchema,
 )
 export type BillingLinesListResponse = z.infer<typeof billingLinesListResponseSchema>
+
+/** `GET /billing/sheet/source` — the persisted sources that classified this period (R-40). */
+export const billingSheetSourceQuerySchema = z.strictObject({
+  contract: id,
+  period: periodString,
+})
+export type BillingSheetSourceQuery = z.infer<typeof billingSheetSourceQuerySchema>
+
+export const billingSheetSourceEntrySchema = z.strictObject({
+  kind_source: classificationSourceParameters.shape.source,
+  day_count: count,
+  rule_id: id.nullable(),
+  rule_set_id: id,
+  rule_set_version: int,
+  parameters: classificationSourceParameters.nullable(),
+})
+export type BillingSheetSourceEntry = z.infer<typeof billingSheetSourceEntrySchema>
+
+export const billingSheetSourceResponseSchema = z.strictObject({
+  rows: z.array(billingSheetSourceEntrySchema),
+})
+export type BillingSheetSourceResponse = z.infer<typeof billingSheetSourceResponseSchema>
+
+/** `GET /billing/sheet` — one page of people, with the complete-period totals (R-40). */
+export const billingSheetListQuerySchema = z.strictObject({
+  contract: id,
+  period: periodString,
+  ...pageQuerySchema.shape,
+})
+export type BillingSheetListQuery = z.infer<typeof billingSheetListQuerySchema>
+
+export const billingSheetCellSchema = z.strictObject({
+  entry_date: dateString,
+  hour_class: hourClass,
+  quantity_seconds: int,
+  held: z.boolean(),
+})
+export type BillingSheetCell = z.infer<typeof billingSheetCellSchema>
+
+export const billingSheetPersonSchema = z.strictObject({
+  person_id: id,
+  person_name_ar: z.string().nullable(),
+  cells: z.array(billingSheetCellSchema),
+})
+export type BillingSheetPerson = z.infer<typeof billingSheetPersonSchema>
+
+export const billingSheetTotalsSchema = z.strictObject({
+  by_hour_class: z.strictObject({
+    regular: int,
+    overtime: int,
+    overtime_holiday: int,
+  }),
+  computed_seconds: int,
+  signed_seconds: int,
+  difference_seconds: int,
+})
+export type BillingSheetTotals = z.infer<typeof billingSheetTotalsSchema>
+
+export const billingSheetListResponseSchema = ListResponseSchema(
+  billingSheetPersonSchema,
+  billingSheetTotalsSchema,
+)
+export type BillingSheetListResponse = z.infer<typeof billingSheetListResponseSchema>
 
 /** One step of a line's «Why this number» trace (PRD §4.5). */
 export const billingTraceStepSchema = z.strictObject({
@@ -550,6 +627,18 @@ export const quotationResponseSchema = z.strictObject({
 export type QuotationResponse = z.infer<typeof quotationResponseSchema>
 
 /** `POST /quotations/{id}/accept/preview` — every price-list row before any write (spec §2.11). */
+export const QUOTATION_ACCEPT_ACTIONS = ['create', 'amend'] as const
+export const QUOTATION_ACCEPT_CONTRACT_ACTIONS = ['create_contract', 'amend_contract', 'none'] as const
+export const QUOTATION_ACCEPT_ACTION_LABEL_AR = {
+  create: 'سعر جديد',
+  amend: 'تعديل سعر قائم',
+} as const satisfies Record<(typeof QUOTATION_ACCEPT_ACTIONS)[number], string>
+export const QUOTATION_ACCEPT_CONTRACT_ACTION_LABEL_AR = {
+  create_contract: 'إنشاء عقد تجاري',
+  amend_contract: 'تعديل العقد',
+  none: 'لا تغيير على العقد',
+} as const satisfies Record<(typeof QUOTATION_ACCEPT_CONTRACT_ACTIONS)[number], string>
+
 export const quotationAcceptPreviewRowSchema = z.strictObject({
   price_list_id: id,
   billing_title_id: id.nullable(),
@@ -557,13 +646,13 @@ export const quotationAcceptPreviewRowSchema = z.strictObject({
   person_id: id.nullable(),
   hour_class: hourClass.nullable(),
   unit_rate: moneyString,
-  action: z.enum(['create', 'amend']),
+  action: z.enum(QUOTATION_ACCEPT_ACTIONS),
 })
 export type QuotationAcceptPreviewRow = z.infer<typeof quotationAcceptPreviewRowSchema>
 
 export const quotationAcceptPreviewResponseSchema = z.strictObject({
   price_list_rows_to_create: z.array(quotationAcceptPreviewRowSchema),
-  contract_action: z.enum(['create_contract', 'amend_contract', 'none']),
+  contract_action: z.enum(QUOTATION_ACCEPT_CONTRACT_ACTIONS),
 })
 export type QuotationAcceptPreviewResponse = z.infer<typeof quotationAcceptPreviewResponseSchema>
 

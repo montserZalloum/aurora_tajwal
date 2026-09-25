@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فجوات النظام · رحلة التدريب</title>
+<link rel="stylesheet" href="assets/training.css">
+<script src="assets/training.js" defer></script>
+</head>
+<body>
+<main class="wrap">
+<section class="hero">
+  <h1>فجوات النظام</h1>
+  <p>كل خطوة في الرحلة لا يسمح بها النظام حالياً كما يجب. كل فجوة مذكورة أيضاً داخل الدرس الذي تظهر فيه.</p>
+  <p>عند إصلاح فجوة: حدّث حالتها هنا إلى «مغلقة»، وعدّل خطوات الدرس، واحذف مربع الفجوة منه.</p>
+</section>
+<div class="tbl-wrap"><table class="tbl">
+  <tr><th>الشدة</th><th>المعنى</th><th>العدد</th></tr>
+  <tr><td>يمنع إكمال الخطوة</td><td>لا يمكن إنجاز الخطوة من الشاشات إطلاقاً.</td><td>3</td></tr>
+  <tr><td>يغيّر النتيجة</td><td>تكتمل الخطوة، لكن نتيجة خالد ستختلف عن ماهر بسبب النظام لا بسبب المدخلات.</td><td>4</td></tr>
+  <tr><td>يبطئ المستخدم</td><td>تكتمل الخطوة بطريق التفافي أو بجهد زائد.</td><td>9</td></tr>
+  <tr><td>ملاحظة</td><td>لا أثر على هذا التدريب، لكنها تستحق الإصلاح.</td><td>5</td></tr>
+</table></div>
+<div class="filters" role="group" aria-label="تصفية حسب الشدة">
+  <button data-filter="all" aria-pressed="true">الكل (21)</button>
+  <button data-filter="blocker" aria-pressed="false">يمنع إكمال الخطوة</button>
+  <button data-filter="diff" aria-pressed="false">يغيّر النتيجة</button>
+  <button data-filter="friction" aria-pressed="false">يبطئ المستخدم</button>
+  <button data-filter="note" aria-pressed="false">ملاحظة</button>
+</div>
+<div id="gap-list">
+<article class="gap gap-card" id="G-01" data-sev="friction">
+  <div class="gap-head"><span class="gap-id">G-01</span><b>لا يمكن ربط قائمة الأسعار بالعقد عند إنشائه</b><span class="sev">يبطئ المستخدم</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/02-client-contract.html#gap-G-01">الدرس 02 — عقد العميل</a> · <a href="lessons/03-price-list.html#gap-G-01">الدرس 03 — قائمة الأسعار</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>إنشاء العقد التجاري وربطه بقائمة أسعاره.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>حقل «قائمة الأسعار» معطّل عند إنشاء العقد. والعقد الذي بدأ تاريخه يصبح «مقفل» فور حفظه، فلا يمكن تعديله. الطريقة الوحيدة لربط القائمة هي «إصدار جديد للعقد» يبدأ بعد تاريخ بدء العقد، فينتهي العميل بإصدارين بدل واحد.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>إنشاء قائمة الأسعار وربطها ضمن خطوات إنشاء العقد نفسها، أو السماح بربط قائمة بعقد مقفل دون إصدار جديد.</dd>
+    <dt>للفريق التقني</dt><dd><code>app/src/pages/admin/A01Clients.tsx (picker disabled ~l.340; locked edit ~l.312, 650, 661) · api commercial-contract.service.ts:335-342, 366</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-02" data-sev="note">
+  <div class="gap-head"><span class="gap-id">G-02</span><b>بروفايل الموقع لا يُطبَّق من الشاشة</b><span class="sev">ملاحظة</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/04-site.html#gap-G-02">الدرس 04 — إنشاء الموقع</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>اختيار بروفايل الموقع ليأخذ الموقع قواعده الخاصة.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>حقل «بروفايل الموقع» في شاشة المواقع مجرد تسمية لا يؤثر في الحساب، وزر «تطبيق على موقع» في شاشة بروفايلات المواقع معطّل دائماً. لا أثر لذلك في هذا التدريب لأن كل القواعد على مستوى الشركة.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>تطبيق بروفايل على موقع من الشاشة، أو إزالة الحقل إن لم يكن له أثر.</dd>
+    <dt>للفريق التقني</dt><dd><code>app/src/pages/admin/A02Sites.tsx:~662 · A11SiteProfiles.tsx:165-170 · POST /site-profiles/:id/apply has no app caller</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-03" data-sev="note">
+  <div class="gap-head"><span class="gap-id">G-03</span><b>لا يمكن تأليف نمط دوام يدوياً</b><span class="sev">ملاحظة</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/08-pattern.html#gap-G-03">الدرس 08 — توليد نمط الدوام</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>إنشاء نمط الدوام بالطريقة نفسها التي أُنشئ بها نمط الحالة المرجعية.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>الأنماط تُولَّد من دورة فقط (زر «توليد» في تعريفات الدورات)، وسجل الأنماط للقراءة فقط. نمط الموظف المرجعي أُدخل مباشرة («مؤلَّف»)، فلا يمكن نسخه حرفياً.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>شاشة لتأليف نمط أو تعديل أيامه، أو اعتماد التوليد طريقةً وحيدة موثَّقة.</dd>
+    <dt>للفريق التقني</dt><dd><code>app/src/pages/roster/R03Patterns.tsx (read-only) · useCreatePattern/usePutPatternDays unused (app/src/api/rostering.ts:701,735)</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-04" data-sev="diff">
+  <div class="gap-head"><span class="gap-id">G-04</span><b>العطلة الرسمية تُحوِّل يوم عمل إلى عطلة في النمط المولَّد</b><span class="sev">يغيّر النتيجة</span><span class="sev">الحالة: مغلقة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/14-required-hours.html#gap-G-04">الدرس 14 — الساعات المطلوبة</a> · <a href="lessons/28-final-check.html#gap-G-04">الدرس 28 — المقارنة مع الحالة المرجعية</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>الحصول على نمط يطابق نمط الموظف المرجعي يوماً بيوم.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>تقويم العطل فيه «المولد النبوي» يوم 26 آب 2026 (غير مؤكَّد بعد). عند التوليد يصبح هذا اليوم عطلة رسمية لخالد، بينما هو يوم عمل عادي في نمط ماهر. النتيجة: الساعات المطلوبة 208 لخالد مقابل 216 لماهر، وقد تختلف القسيمة.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>معاملة واحدة للعطل في كل الأنماط (القديمة والمولَّدة)، أو ألا تؤثر العطلة في الروستر قبل تأكيدها.</dd>
+    <dt>ما الذي تغيّر (24 أيلول 2026)</dt><dd>أصبحت العطلة تُطبَّق على كل الأنماط: المولَّدة، والمؤلَّفة، وأيام الأنماط التي تُحفَظ بعد إضافة العطلة. أي يوم عمل يقع على عطلة غير مؤرشفة يصبح <span class="ui">عطلة رسمية</span> وتبقى ساعاته كما هي. نمط خالد المولَّد صحيح كما هو: <span class="val">208</span> مطلوب و<span class="val">216</span> روستر. أما نمط ماهر (CEM-D8-A) في بيانات التطوير الحالية فأُنشئ قبل الإصلاح، وشهر آب فيه رواتب مدفوعة، والنظام لا يغيّر عطلة في شهر مدفوع. لذلك يبقى 26 آب يوم عمل لماهر (216) حتى تُعاد تهيئة بيانات التطوير. بعد إعادة التهيئة يصبح مطلوب ماهر 208، وتتغير قيم قسيمته المرجعية، ويجب تحديث الدرسين 14 و28 والقيم المرجعية في الدرس 26.</dd>
+    <dt>للفريق التقني</dt><dd><code>fixed: calendar-support.ts#convertPatternHolidays, called by PatternRepository.putDays (R-3 day grid) and seed p2/patterns.ts#convertAuthoredHolidays · spec api/test/gates/p2/holiday-binds-authored-days.spec.ts · tajwal_dev not converted: settled 2026-08 payslips sit on CEM-D8-A/GAS-D8-A (PD-482 lock) — reseed to apply</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-05" data-sev="friction">
+  <div class="gap-head"><span class="gap-id">G-05</span><b>لا يوجد دور واحد يُنهي الرحلة، والأزرار لا تُخفى حسب الصلاحية</b><span class="sev">يبطئ المستخدم</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/00-start.html#gap-G-05">الدرس 00 — الدخول والأدوار</a> · <a href="lessons/09-register-employee.html#gap-G-05">الدرس 09 — تسجيل الموظف</a> · <a href="lessons/10-approve-registration.html#gap-G-05">الدرس 10 — اعتماد التسجيل</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>إكمال الرحلة بحساب واحد، أو على الأقل ألا تظهر أزرار لا يملك المستخدم تنفيذها.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>مدير النظام لا يستطيع كتابة بيانات الموظف (العقد، البطاقة، اعتماد التسجيل)، والموارد البشرية لا تستطيع أي خطوة في الدوام. والأزرار تظهر للجميع ثم يرفضها النظام عند الضغط.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>إخفاء أو تعطيل الإجراءات التي لا يملكها المستخدم، مع تلميح بالدور الذي يملكها.</dd>
+    <dt>للفريق التقني</dt><dd><code>api/test/authz/matrix.ts · ungated buttons: E07FieldOnboarding.tsx:948-972, E03ContractLinking.tsx:~396, E04IdMapping.tsx:~551, E02 «حفظ»</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-06" data-sev="note">
+  <div class="gap-head"><span class="gap-id">G-06</span><b>صور الوثائق غير إلزامية فعلياً، والرقم الوظيفي لا يُختار</b><span class="sev">ملاحظة</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/09-register-employee.html#gap-G-06">الدرس 09 — تسجيل الموظف</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>تصوير الهوية والصورة الشخصية قبل الإرسال كما توحي النجمة الحمراء.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>الملف يُرسَل للاعتماد بدون أي صورة رغم النجمة. والرقم الوظيفي يمنحه النظام عند الاعتماد، فلا يمكن أن يأخذ خالد رقماً مماثلاً لرقم ماهر (81232).</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>إما فرض الصور المعلَّمة إلزامية أو إزالة النجمة.</dd>
+    <dt>للفريق التقني</dt><dd><code>app/src/pages/employee/E07FieldOnboarding.tsx:340-357 · onboarding.service.ts:281-296 · person.repository.ts:287-293</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-07" data-sev="friction">
+  <div class="gap-head"><span class="gap-id">G-07</span><b>ملف الموظف وعقوده لا يُفتحان مباشرة من القائمة</b><span class="sev">يبطئ المستخدم</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/11-employee-file.html#gap-G-07">الدرس 11 — ملف الموظف</a> · <a href="lessons/12-employment-contract.html#gap-G-07">الدرس 12 — عقد العمل</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>فتح «ملف الموظف» و«ربط وإدارة العقود المتعددة» من القائمة الجانبية.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>«ملف الموظف» غير موجود في القائمة. و«ربط وإدارة العقود المتعددة» يُفتح من القائمة بلا حقل لاختيار الموظف، فيفشل «إضافة عقد جديد». الطريق الوحيد هو من «سجل الموظفين».</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>حقل لاختيار الموظف في شاشة العقود، وإتاحة ملف الموظف من القائمة أو إخفاؤه منها صراحة.</dd>
+    <dt>للفريق التقني</dt><dd><code>app/src/nav/screens.ts:91 (hideFromNav) · E03ContractLinking.tsx:114 (?person= only)</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-08" data-sev="diff">
+  <div class="gap-head"><span class="gap-id">G-08</span><b>راتب الاشتراك في الضمان الاجتماعي لا يُحرَّر من أي شاشة</b><span class="sev">يغيّر النتيجة</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/11-employee-file.html#gap-G-08">الدرس 11 — ملف الموظف</a> · <a href="lessons/26-payslip.html#gap-G-08">الدرس 26 — قسيمة الراتب</a> · <a href="lessons/28-final-check.html#gap-G-08">الدرس 28 — المقارنة مع الحالة المرجعية</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>تسجيل خالد في الضمان الاجتماعي براتب اشتراك، كما هو ماهر.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>«راتب الاشتراك المعتمد (JOD)» للقراءة فقط ولا توجد شاشة تكتبه. إذا أشّرت «خاضع للضمان الاجتماعي» يتوقف احتساب راتب خالد بسبب «وعاء ضمان مفقود». لذلك نتركه غير مشترك، فلا يُخصم منه الضمان، ويزيد صافيه عن ماهر بمقدار 34.2498.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>حقل قابل للتحرير لراتب الاشتراك (مع اعتماده)، ليُسجَّل الموظف الجديد كالموظف المرجعي.</dd>
+    <dt>للفريق التقني</dt><dd><code>app/src/pages/employee/E02EmployeeFile.tsx:677-701 · compute.ts:697-708 · ss_policy pot_source registered_wage</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-09" data-sev="friction">
+  <div class="gap-head"><span class="gap-id">G-09</span><b>تاريخ بدء الإسناد يبدأ باليوم، والأنماط المعروضة محصورة بشهر البدء</b><span class="sev">يبطئ المستخدم</span><span class="sev">الحالة: مغلقة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/13-assignment.html#gap-G-09">الدرس 13 — إسناد الموظف</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>إسناد الموظف إلى نمطه من تاريخ بدء عقده.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>حقل «تاريخ البدء» يبدأ بتاريخ اليوم، وقائمة الأنماط تعرض فقط الأنماط التي تغطي شهر تاريخ البدء. لو بدأ العقد قبل سنة النمط (كعقد ماهر من 2021) لما ظهر النمط أصلاً.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>أن يبدأ التاريخ من بداية العقد، وأن تُعرض الأنماط التي تغطي أي جزء من فترة الإسناد.</dd>
+    <dt>ما الذي تغيّر (24 أيلول 2026)</dt><dd>بعد اختيار الموظف يأخذ <span class="ui">تاريخ البدء</span> تاريخ بدء عقده الساري اليوم (الأساسي، وإلا الأول)، ويبقى قابلاً للتعديل؛ والتاريخ الذي يكتبه المستخدم لا يُستبدل. وقائمة <span class="ui">النمط</span> تعرض كل نمط يغطي أي جزء من مدة المقطع: من شهر البدء حتى نهاية العقد، أو بلا نهاية إن كان العقد مفتوحاً. لخالد يظهر التاريخ <span class="val">2026-07-01</span> مباشرة، ولعقد ماهر من 2021 يظهر نمط 2026. ينطبق الأمر نفسه على قائمة نمط المقطع الثاني عند التقسيم.</dd>
+    <dt>للفريق التقني</dt><dd><code>fixed: GET /api/patterns?period_to=&lt;yyyy-MM|open&gt; (contracts listPatternsQuerySchema · pattern-support.ts#listWindow) · R05AssignmentTimeline.tsx#useEligiblePatterns(onDate, until) + NewAssignmentForm default from the contract live today · specs api/test/operations/pattern-list-month-overlap.spec.ts, app/test/pages/r05.spec.tsx (G-09)</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-10" data-sev="friction">
+  <div class="gap-head"><span class="gap-id">G-10</span><b>لا بحث عن موظف في عرض المطلوب</b><span class="sev">يبطئ المستخدم</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/14-required-hours.html#gap-G-10">الدرس 14 — الساعات المطلوبة</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>إيجاد صف خالد في «عرض المطلوب».</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>الشاشة تعرض كل العقود في جدول واحد بلا بحث ولا تصفية.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>بحث بالاسم أو الرقم الوظيفي وتصفية حسب الموقع والقسم.</dd>
+    <dt>للفريق التقني</dt><dd><code>app/src/pages/roster/R07Matloub.tsx:125-130</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-11" data-sev="note">
+  <div class="gap-head"><span class="gap-id">G-11</span><b>جهاز البصمة يُسجَّل بدون طريقة الاتصال</b><span class="sev">ملاحظة</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/15-device.html#gap-G-11">الدرس 15 — جهاز البصمة</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>تسجيل الجهاز بطريقة اتصاله الحقيقية.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>نموذج الجهاز لا يحوي حقل طريقة الاتصال أو عنوان IP (يُحفظ دائماً «سحب»)، وحقل «مصدر إسناد البطاقة» يُحفظ ولا يؤثر. لا أثر في هذا التدريب لأن البصمات تأتي بملف.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>حقول الاتصال في النموذج، واستخدام مصدر إسناد البطاقة أو إزالته.</dd>
+    <dt>للفريق التقني</dt><dd><code>app/src/pages/admin/A15Devices.tsx:~165</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-12" data-sev="friction">
+  <div class="gap-head"><span class="gap-id">G-12</span><b>شاشات تفتح على تاريخ تجريبي ثابت</b><span class="sev">يبطئ المستخدم</span><span class="sev">الحالة: مغلقة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd>كان يظهر في: <a href="lessons/18-inspect-punches.html">الدرس 18 — فحص البصمات</a> · <a href="lessons/22-sign-daily-sheet.html">الدرس 22 — توقيع الكشف اليومي</a> · <a href="lessons/26-payslip.html">الدرس 26 — قسيمة الراتب</a> · <a href="lessons/28-final-check.html">الدرس 28 — المقارنة مع الحالة المرجعية</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>أن تفتح الشاشة على اليوم الحالي أو على آخر تاريخ استخدمته.</dd>
+    <dt>ما الذي كان يمنعه</dt><dd>«فاحص البصمات» و«كشف الدوام اليومي للقسم» كانتا تفتحان دائماً على 18 آب 2026، وهو يوم غياب لخالد، فتظهران فارغتين. وكانت «إدخال التعديلات والتجاوزات» و«قسيمة الراتب (السلب)» مثبّتتين على آب 2026 بلا اختيار لفترة أخرى.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>تاريخ افتراضي حقيقي (اليوم أو آخر تاريخ مستخدم) وحرية اختيار الفترة.</dd>
+    <dt>ما الذي تغيّر (24 أيلول 2026)</dt><dd>يفتح <span class="ui">التاريخ</span> في «فاحص البصمات» و«كشف الدوام اليومي للقسم» على تاريخ اليوم بتوقيت عمّان، أو على آخر يوم اختاره المستخدم في الشاشة نفسها. وأصبح لحقل <span class="ui">الفترة</span> في «إدخال التعديلات والتجاوزات» و«قسيمة الراتب (السلب)» منتقي شهر (الشهر، السنة، السابق والتالي، «الشهر الحالي»). يفتح المنتقي على الشهر الحالي، أو على آخر شهر اختاره المستخدم في الشاشة. كل شاشة تحفظ اختيارها على المتصفح نفسه فقط. لم يعد أي درس يحتاج خطوة التفاف؛ والدرس 26 يطلب الآن اختيار آب 2026 من المنتقي.</dd>
+    <dt>للفريق التقني</dt><dd><code>fixed: app/src/lib/remembered-choice.ts (useRememberedDay / useRememberedPeriod — localStorage, else businessToday()/currentPeriod()) · T06PunchInspector.tsx 'tajwal.t6.date' · T02DailySheet.tsx 'tajwal.t2.date' · T08Adjustments.tsx 'tajwal.t8.period' + MonthPicker · P04Payslip.tsx 'tajwal.p4.period' + MonthPicker · specs app/test/pages/{t06,t02,t08,p04}.spec.tsx «G-12» · not in scope: T03WeeklySheet.tsx:120 still opens on 2026-08-16</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-13" data-sev="blocker">
+  <div class="gap-head"><span class="gap-id">G-13</span><b>لا يمكن إنشاء تفويض عمل إضافي</b><span class="sev">يمنع إكمال الخطوة</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/21-review-items.html#gap-G-13">الدرس 21 — الإجراءات تحت التحقق</a> · <a href="lessons/28-final-check.html#gap-G-13">الدرس 28 — المقارنة مع الحالة المرجعية</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>تفويض ربع الساعة الإضافية في أيام 2 و3 و4 و31 آب، لتصبح عملاً إضافياً مفوَّضاً.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>نموذج «تفويضات العمل الإضافي» يعرض قوائم تجريبية ثابتة: لا يظهر فيها الموقع أو القسم أو الموظف الجديد، والحفظ يفشل دائماً. لذلك نغلق البنود بقرار «قبول غير مفوَّض» كما بقيت عند ماهر (العمل الإضافي غير مدفوع).</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>أن يعرض النموذج المواقع والأقسام والموظفين الحقيقيين وأن يحفظ التفويض.</dd>
+    <dt>للفريق التقني</dt><dd><code>app/src/pages/admin/A17OtAuthorisations.tsx:19-21, 83, 85, 259-265, 521 · authorisation-support.ts:183-219</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-14" data-sev="friction">
+  <div class="gap-head"><span class="gap-id">G-14</span><b>بعض قرارات الطابور تطلب معرّفاً داخلياً</b><span class="sev">يبطئ المستخدم</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/21-review-items.html#gap-G-14">الدرس 21 — الإجراءات تحت التحقق</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>إغلاق بند تحت التحقق بقرار يربطه بسجل آخر (تفويض، عقد، بطاقة).</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>قرارات «إرفاق تفويض» و«إسناد إلى عقد» و«تصحيح» و«ربط بطاقة» تطلب كتابة «المعرّف» الداخلي يدوياً. ونص المساعدة لبند البطاقة المجهولة ما زال يطلب إعادة تشغيل الدفعة، ولم يعد ذلك لازماً. لا نحتاجها في هذا التدريب.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>قوائم اختيار بدل المعرّفات، ونص مساعدة محدَّث.</dd>
+    <dt>للفريق التقني</dt><dd><code>app/src/pages/attendance/T07ReviewQueues.tsx:663-667, 578-583</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-15" data-sev="diff">
+  <div class="gap-head"><span class="gap-id">G-15</span><b>يوم العمل في يوم الراحة لا يظهر بنداً في طابور المراجعة</b><span class="sev">يغيّر النتيجة</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/20-rest-day-work.html#gap-G-15">الدرس 20 — العمل في يوم الراحة</a> · <a href="lessons/28-final-check.html#gap-G-15">الدرس 28 — المقارنة مع الحالة المرجعية</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>مراجعة يوم الجمعة 21 آب الذي عمل فيه خالد خارج الروستر من طابور «إجراءات تحت التحقق».</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>لا شيء في النظام ينشئ بند «عدم تطابق مع الروستر» للبيانات الجديدة (بند ماهر أُدخل ببيانات البداية). شاشة «تعارض الروستر مع الدوام» تُظهر اليوم لكنها للقراءة فقط.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>أن يعمل كاشف تعارض الروستر تلقائياً وينشئ البند، وأن تنقل الشاشة إليه.</dd>
+    <dt>للفريق التقني</dt><dd><code>detectRosterMismatches exported (api/src/operations/attendance/index.ts:570) with no production caller · T13RosterMismatch.tsx</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-16" data-sev="friction">
+  <div class="gap-head"><span class="gap-id">G-16</span><b>التوقيع يوماً بيوم فقط</b><span class="sev">يبطئ المستخدم</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/22-sign-daily-sheet.html#gap-G-16">الدرس 22 — توقيع الكشف اليومي</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>توقيع كشوف شهر آب لقسم الصيانة الكهربائية بعد مراجعتها.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>الشاشة توقّع يوماً واحداً في كل مرة: الشهر يحتاج 31 توقيعاً منفصلاً، ولا يوجد توقيع لأسبوع أو شهر.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>توقيع مجموعة أيام (أسبوع أو شهر) بعد مراجعتها.</dd>
+    <dt>للفريق التقني</dt><dd><code>useSignSheet only in app/src/pages/attendance/T02DailySheet.tsx:190</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-17" data-sev="blocker">
+  <div class="gap-head"><span class="gap-id">G-17</span><b>لا يمكن إنشاء سلسلة اعتماد لقسم جديد، والتوقيع يتخطى الاعتماد بصمت</b><span class="sev">يمنع إكمال الخطوة</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/22-sign-daily-sheet.html#gap-G-17">الدرس 22 — توقيع الكشف اليومي</a> · <a href="lessons/24-approval.html#gap-G-17">الدرس 24 — الاعتماد</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>أن يدخل كل يوم موقَّع في سلسلة اعتماد القسم (المشرف ← ممثل العميل ← الموارد البشرية ← استلام الرواتب).</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>شاشة «سلاسل الاعتماد» تعدّل السلاسل الموجودة فقط ولا تنشئ سلسلة. قسم «الصيانة الكهربائية» في مصنع البادية بلا سلسلة، فيُوقَّع اليوم ولا يُرسَل إلى أي اعتماد: تبقى السجلات «مُلتقَط» ولا تظهر أي رسالة.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>إنشاء سلسلة لقسم أو موقع أو عميل من الشاشة، وتنبيه عند التوقيع إذا لم تغطِّ أي سلسلة السجلات.</dd>
+    <dt>للفريق التقني</dt><dd><code>useCreateChain unused (app/src/api/workflow.ts:165) · approval.service.ts:994-1025 (skipped no_chain) · subscriptions/sign.ts:13-18</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-18" data-sev="blocker">
+  <div class="gap-head"><span class="gap-id">G-18</span><b>لا توجد شاشة اعتماد للمحطات الداخلية</b><span class="sev">يمنع إكمال الخطوة</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/24-approval.html#gap-G-18">الدرس 24 — الاعتماد</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>أن يعتمد المشرف ثم الموارد البشرية ثم استلام الرواتب أيام الدوام، ويعتمدها ممثل العميل من بوابته.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>حتى مع وجود سلسلة، لا توجد شاشة «صندوق اعتماد» للمحطات الداخلية. و«بوابة العميل — الكشف اليومي» تعمل فقط عند محطة العميل، ولا تصلها السجلات لأن المحطة التي قبلها لا تتحرك.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>صندوق اعتماد لكل محطة، بحيث تمر الأيام في السلسلة حتى العميل وتعود.</dd>
+    <dt>للفريق التقني</dt><dd><code>GET /approvals/:station/queue, POST /approvals/:station/act (approval.controller.ts:253-282) have no staff screen; app/src/api/portal.ts is the only caller (C-1/C-2)</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-19" data-sev="note">
+  <div class="gap-head"><span class="gap-id">G-19</span><b>تشغيل الرواتب لا يصل إلا إلى آخر ثلاثة أشهر</b><span class="sev">ملاحظة</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/25-payroll-run.html#gap-G-19">الدرس 25 — احتساب الرواتب</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>احتساب رواتب آب 2026 في أي وقت.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>قائمة «القسم × الشهر» تعرض الشهر الحالي والشهرين السابقين فقط، فيمكن تشغيل آب 2026 حتى نهاية تشرين الأول 2026 فقط.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>عرض كل فترة مفتوحة.</dd>
+    <dt>للفريق التقني</dt><dd><code>app/src/pages/payroll/P02PayrollRun.tsx (payrollMonthsBack(3))</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-20" data-sev="friction">
+  <div class="gap-head"><span class="gap-id">G-20</span><b>السلب المجمّع يجمع كل نسخ التشغيل</b><span class="sev">يبطئ المستخدم</span><span class="sev">الحالة: مفتوحة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/26-payslip.html#gap-G-20">الدرس 26 — قسيمة الراتب</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>قراءة قسيمة واحدة صحيحة للموظف عن الشهر.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>«السلب المجمّع للشخص» يجمع قسائم كل نسخ التشغيل (تدقيق وما بعد التدقيق وصرف وإعادات)، فيتضاعف الصافي إذا شغّلت أكثر من نسخة. لذلك نشغّل نسخة «الصرف» مرة واحدة فقط.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>عرض آخر نسخة فقط، أو تمييز كل نسخة وعدم جمعها.</dd>
+    <dt>للفريق التقني</dt><dd><code>api/src/money/payroll/run/reads.ts:155-178</code></dd>
+  </dl>
+</article>
+<article class="gap gap-card" id="G-21" data-sev="diff">
+  <div class="gap-head"><span class="gap-id">G-21</span><b>لا مقياس للتأخير ولا للغياب</b><span class="sev">يغيّر النتيجة</span><span class="sev">الحالة: مغلقة</span></div>
+  <dl>
+    <dt>أين يظهر</dt><dd><a href="lessons/19-employee-month.html">الدرس 19 — مراجعة شهر الموظف</a> · <a href="lessons/28-final-check.html">الدرس 28 — المقارنة مع الحالة المرجعية</a></dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>التحقق من أن خالد تأخر في أيام معينة (مثل دخوله 07:23 يوم 24 آب) وغاب يومي 18 و26 آب.</dd>
+    <dt>ما الذي يمنعه الآن</dt><dd>لا يوجد في أي شاشة مقياس لدقائق التأخير، وحالة «غياب» لا تُنتَج أبداً: يوم العمل بلا بصمات يظهر خانة فارغة فقط. فلا يمكن التحقق من التأخير أو الغياب على الشاشة.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>دقائق التأخير وأيام الغياب لكل موظف في الشهر، في الشبكة الشهرية وشهر الموظف.</dd>
+    <dt>ما الذي تغيّر (25 أيلول 2026)</dt><dd>يعرض <span class="ui">شهر الموظف الواحد</span> لكل يوم حالة حضور (<span class="ui">حاضر</span> · <span class="ui">غائب</span> · <span class="ui">معلّق</span> · <span class="ui">راحة</span> · <span class="ui">عطلة رسمية</span> · <span class="ui">إجازة</span>…) ودقائق التأخير المحتسبة، وفي إجماليات الشهر: أيام الحضور والغياب والمعلّقة والتأخير ومدته. القواعد ليست ثابتة في الشاشة: السماحية من سياسة السماحية (15 دقيقة)، وطريقة الاحتساب من <span class="ui">سياسة التأخير</span> (من بداية الوردية بعد تجاوز السماحية، أو ما بعد السماحية فقط)، ومعاملة يوم العمل الذي عليه بند مراجعة من <span class="ui">سياسة الغياب</span> (معلّق أو غائب). لا يخصم النظام شيئاً من الراتب بسبب التأخير. خالد في آب: غياب يوم واحد (18)، و8 أيام تأخير مجموعها 2 س 38 د. الشبكة الشهرية لم تتغير بعد. في قاعدة بيانات التطوير الحالية يظهر آب «بلا سياسة غياب» لأن مجموعة القواعد التي تحكمه فُعِّلت قبل إضافة السياستين، والنظام لا يطبّق سياسة جديدة بأثر رجعي؛ بعد إعادة تهيئة البيانات تظهر القيم أعلاه.</dd>
+    <dt>للفريق التقني</dt><dd><code>fixed: rule kinds lateness_policy/absence_policy (0010, PD-545) · api/src/operations/attendance/facts/day-facts.ts#attendanceDayFacts → person-month.service.ts (T-4 only; T-1 grid not wired) · kernel/identity/rule-subject.ts (PD-544) · specs api/test/operations/attendance/day-facts.spec.ts, app/test/pages/t04.spec.tsx «G-21» · verified on a tajwal_dev copy with both kinds in v1: Maher 25 present / absent 18,26 / 8 late / 158 min · tajwal_dev: v1 lacks the kinds → reseed, or db/seed/add-missing-rule-kinds.ts --activate (from today only)</code></dd>
+  </dl>
+</article>
+</div>
+</main>
+</body>
+</html>

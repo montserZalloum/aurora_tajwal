@@ -1,12 +1,20 @@
-/**
- * Phase 7's seed (spec §6, R-14): the non-labor kinds and catalogue, one invoice template per seeded
- * client, the billing rules at their phase-7 template versions, an AMCO-shaped profile resolving
- * `checkout_threshold` + `by_checkout_time`, sample quotations, and the `unconfirmed` tags on the
- * commercial terms (DD-8, DD-10, DD-18, the SV rate).
- *
- * NOT WIRED into `seedThrough` yet: until P7-T17 lands, `seedPhase7` THROWS and names the task that
- * owes it, so a spec written in P7-T04 fails for that reason and `pnpm db:seed` is unaffected.
- */
-export async function seedPhase7(): Promise<void> {
-  throw new Error('seedPhase7 is not implemented yet — P7-T17 owes it')
+import { seedCheckoutSiteProfile } from '../site-profiles.js'
+import { seedContractBillingTerms, seedInvoiceTemplates, seedNonLaborCatalogue, seedSvUnconfirmedRate } from './catalog.js'
+import { attachSeededContractsToWalkPackages } from './contracts.js'
+import { seedDailyWageWalkPriceCells } from './price-lists.js'
+import { seedAcceptedQuotation, seedDraftAndSentQuotations } from './quotations.js'
+import { loadBillingWalk } from './walk.js'
+
+/** Phase 7's deterministic commercial rows and, for seedAll, the approved billing walk (spec §6, R-14). */
+export async function seedPhase7(options: { walk?: boolean } = {}): Promise<void> {
+  await seedNonLaborCatalogue()
+  await seedInvoiceTemplates()
+  await seedContractBillingTerms()
+  await seedSvUnconfirmedRate()
+  await seedDailyWageWalkPriceCells()
+  await seedCheckoutSiteProfile()
+  await attachSeededContractsToWalkPackages()
+  await seedDraftAndSentQuotations()
+  await seedAcceptedQuotation()
+  if (options.walk ?? false) await loadBillingWalk()
 }

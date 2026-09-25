@@ -11,19 +11,24 @@ import type { TraceStep } from '@tajwal/contracts'
  */
 export type { TraceStep, TraceStepLayer } from '@tajwal/contracts'
 
+/** Billing traces carry decimal values as strings (spec §4, INV-5). */
+export type TraceDisplayStep = Omit<TraceStep, 'value'> & { value?: number | string }
+
 /**
  * G1 / PRD §4.5 — "لماذا هذا الرقم؟". Every payslip, billing and classification
  * amount can hang one of these off itself. Click the marker to unfold the
  * resolution trace that produced the number.
  */
 export function WhyThisNumber({
-  value, kind = 'money', steps, title = 'لماذا هذا الرقم؟', className, placement = 'below', align = 'left',
+  value, kind = 'money', steps, title = 'لماذا هذا الرقم؟', className, placement = 'below', align = 'left', onOpen,
 }: {
-  value: number
+  value: number | string | null
   kind?: 'money' | 'hours' | 'num'
-  steps: TraceStep[]
+  steps: TraceDisplayStep[]
   title?: string
   className?: string
+  /** Load a wire trace when the reader opens the popover. */
+  onOpen?: () => void
   /**
    * Where the popover opens. `below` (the default) hangs it under the trigger, which is right
    * for a figure in the flow of a page. A trigger inside a panel pinned to the viewport's
@@ -43,9 +48,13 @@ export function WhyThisNumber({
   const [open, setOpen] = useState(false)
   return (
     <span className={cn('relative inline-flex items-center gap-1', className)}>
-      <Num value={value} kind={kind} bold />
+      {value === null ? <span className="text-slate-400">—</span> : <Num value={value} kind={kind} bold />}
       <button
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          const nextOpen = !open
+          setOpen(nextOpen)
+          if (nextOpen) onOpen?.()
+        }}
         title={title}
         className={cn('text-slate-300 hover:text-blue-600 transition', open && 'text-blue-600')}
       >
@@ -89,7 +98,7 @@ export function WhyThisNumber({
             </ol>
             <div className="bg-slate-50 border-t border-slate-200 px-2.5 py-1.5 flex items-center justify-between rounded-b">
               <span className="text-[10px] font-bold text-slate-600">الناتج النهائي</span>
-              <Num value={value} kind={kind} tone="total" />
+              {value === null ? <span className="text-slate-400">—</span> : <Num value={value} kind={kind} tone="total" />}
             </div>
           </div>
         </>

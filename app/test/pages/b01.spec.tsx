@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BillingLineRow } from '@tajwal/contracts'
@@ -257,5 +257,69 @@ describe('B-1 shows a held line with its Arabic hold reason and never the raw co
       HOLD_REASON_LABEL_AR.unauthorised_overtime,
     )
     expect(text, 'the raw hold_reason code leaked into the UI').not.toContain('unauthorised_overtime')
+  })
+})
+
+describe('B-1 explains a billing run refused for incomplete day classification (PD-543)', () => {
+  it('shows the missing and stale counts and names each blocking day', async () => {
+    serveBase()
+    serve('GET', /^\/api\/commercial-contracts(\?.*)?$/, {
+      body: {
+        rows: [{
+          id: CONTRACT_ID,
+          legal_entity_id: 'TAJWAL',
+          client_id: CLIENT_ID,
+          code: 'CC-B01',
+          name_ar: 'عقد الفوترة التجريبي',
+          valid_from: '2026-01-01',
+          valid_to: null,
+        }],
+        total_row_count: 1,
+        totals: {},
+      },
+    })
+    serve('GET', /^\/api\/auth\/me$/, {
+      body: {
+        user: { id: 'U-1', login: 'u-1', display_name: 'مدير المشروع' },
+        realm: 'staff',
+        roles: ['project_manager'],
+        role_names_ar: ['مدير المشروع'],
+        permissions: ['billing.billing_line.read', 'billing.run.start'],
+        scopes: [],
+        field_visibility: {},
+      },
+    })
+    serve('POST', /^\/api\/billing\/runs$/, {
+      status: 409,
+      body: {
+        code: 'ClassificationIncomplete',
+        message_ar: 'لا يمكن تشغيل الفوترة قبل اكتمال تصنيف سجلات الحضور',
+        message_en: 'billing run refused because classification coverage is incomplete',
+        details: {
+          status: 'partial',
+          records: 3,
+          missing: 1,
+          stale: 1,
+          halted: 0,
+          total_gaps: 2,
+          gaps: [
+            { contract: '01EC1', attendance_record_id: '01AR1', person_name_ar: 'سامر الخطيب', job_no: '81232', date: '2026-07-06', gap: 'missing', halt: null },
+            { contract: '01EC1', attendance_record_id: '01AR2', person_name_ar: 'سامر الخطيب', job_no: '81232', date: '2026-07-07', gap: 'stale', halt: null },
+          ],
+        },
+      },
+    })
+    mount()
+    const start = await screen.findByRole('button', { name: /تشغيل الفوترة/ })
+    await waitFor(() => expect((start as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(start)
+
+    const refusal = await screen.findByTestId('billing-classification-refusal')
+    const text = refusal.textContent ?? ''
+    expect(text).toMatch(/1\s*يوم بلا تصنيف/)
+    expect(text).toMatch(/1\s*يوم تصنيفه قديم/)
+    expect(text).toContain('سامر الخطيب')
+    expect(text).toContain('ناقص')
+    expect(text).toContain('قديم')
   })
 })

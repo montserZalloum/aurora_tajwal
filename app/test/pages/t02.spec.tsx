@@ -371,6 +371,10 @@ function gridFromSeed(dept: string, year: number, month: number): GridResponse {
     department_id: DEPARTMENT_ID,
     department_name_ar: dept,
     period: `${year}-${String(month).padStart(2, '0')}`,
+    classification_coverage: {
+      status: 'complete', records: 1, classified: 1, missing: 0, stale: 0, halted: 0,
+      in_flight: null, in_flight_error: null, last_run_at: null,
+    },
     days_in_month: dim,
     locked_days: [],
     groups: personGroups,
@@ -411,6 +415,10 @@ function headerOf(init: RequestInit, name: string): string | undefined {
 }
 
 beforeEach(() => {
+  // G-12: the screen opens on the business clock. Pin it inside the seeded August so the
+  // fixtures below keep their opening day/month. Only `Date` is faked.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-08-18T09:00:00+03:00'))
   routes = []
   calls = []
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
@@ -448,6 +456,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -819,5 +828,39 @@ describe('touch targets survive the wiring (gate.md §3 item 6; tasks.md:95; DS-
         'an approved-hours cell declares no ≥44px target — a supervisor is tapping this, not clicking it',
       ).toBeGreaterThanOrEqual(TOUCH_MIN_PX)
     }
+  })
+})
+
+function memoryStorage(seed: Record<string, string> = {}) {
+  const data = new Map(Object.entries(seed))
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value) },
+    removeItem: (key: string) => { data.delete(key) },
+    data,
+  }
+}
+
+describe('G-12: the sheet opens on today or on the last day chosen — never a fixed seed day', () => {
+  const dateField = () => {
+    const el = document.querySelector<HTMLInputElement>('input[type="date"]')
+    if (!el) throw new Error('no date input on the page')
+    return el
+  }
+
+  it('opens on the business today (Asia/Amman), not on the browser host\'s UTC day', () => {
+    vi.setSystemTime(new Date('2026-09-17T23:30:00Z')) // already 18 Sep in Amman
+    vi.stubGlobal('localStorage', memoryStorage())
+    mount()
+    expect(dateField().value).toBe('2026-09-18')
+  })
+
+  it('reopens on the last day chosen, and remembers a new choice', () => {
+    const storage = memoryStorage({ 'tajwal.t2.date': '2026-08-05' })
+    vi.stubGlobal('localStorage', storage)
+    mount()
+    expect(dateField().value).toBe('2026-08-05')
+    fireEvent.change(dateField(), { target: { value: '2026-08-06' } })
+    expect(storage.data.get('tajwal.t2.date')).toBe('2026-08-06')
   })
 })

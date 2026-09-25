@@ -344,6 +344,7 @@ export interface NonLaborService {
 /** T08 — quotations: list, draft, send, reject, supersede, and accept-after-preview (§2.11). */
 export interface QuotationService {
   list(ctx: ScopeContext, query: QuotationsListQuery): Promise<QuotationsListResponse>
+  get(ctx: ScopeContext, quotationId: string): Promise<QuotationResponse>
   create(input: QuotationCreateRequest, ctx: WriteContext): Promise<QuotationResponse>
   update(
     quotationId: string,

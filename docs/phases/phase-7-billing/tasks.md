@@ -41,6 +41,8 @@ Owner `orchestrator` = Opus 5, the orchestrator, does it directly. Owner `implem
 
 ## Gate
 
+> **Phase 7 DONE 24 Sep 2026** — T01–T18 landed (see STATUS.md's task log; PD-483…PD-541).
+
 | Id | Title | Owner | Depends | Done when |
 |---|---|---|---|---|
 | P7-T18 | Run `gate.md`, record, hand off | orchestrator | all | every automated item green incl. K1–K6 and INV-19; the performance line under 60 s; every manual item checked; `client-review.md` handed to the owner; `STATUS.md` updated with the handoff paragraph |

@@ -12,6 +12,8 @@ export type Site = {
   nameEn: string
   client: string
   profile: string
+  /** A phase-specific billing profile selected from operational data. */
+  billingProfileCode?: 'CHECKOUT'
   tone: Tone
   headcount: number
   geo: string
@@ -38,7 +40,7 @@ export const SITES: Site[] = [
   { id: 'GLD',  name: 'المثلث الذهبي',           nameEn: 'Golden Triangle', client: 'CL-03', profile: 'يوميات',            tone: 'amber',   headcount: 94,  geo: 'العقبة',              lat: 29.5321, lng: 35.0063, departments: ['المستودعات', 'المناولة', 'النقل الداخلي'] },
   { id: 'GAS',  name: 'مشروع الغاز',             nameEn: 'GAS Project',     client: 'CL-04', profile: 'مقطوع',             tone: 'purple',  headcount: 61,  geo: 'الريشة — الأزرق',     lat: 32.05, lng: 38.6167, departments: ['التشغيل', 'الصيانة', 'الأمن الصناعي'] },
   { id: 'TAD',  name: 'التضامن',                 nameEn: 'Tadamon',         client: 'CL-05', profile: 'شهري ثابت',        tone: 'cyan',    headcount: 76,  geo: 'سحاب — عمّان',        lat: 31.87, lng: 36.0, departments: ['خط الإنتاج 1', 'خط الإنتاج 2', 'الجودة'] },
-  { id: 'AMCO', name: 'AMCO — الخدمات الفندقية', nameEn: 'AMCO Housekeeping', client: 'CL-06', profile: 'يوميات',          tone: 'orange',  headcount: 88,  geo: 'العقبة',              lat: 29.5497, lng: 35.0198, departments: ['الخدمات الفندقية', 'المغاسل', 'الإعاشة'] },
+  { id: 'AMCO', name: 'AMCO — الخدمات الفندقية', nameEn: 'AMCO Housekeeping', client: 'CL-06', profile: 'يوميات',          billingProfileCode: 'CHECKOUT', tone: 'orange',  headcount: 88,  geo: 'العقبة',              lat: 29.5497, lng: 35.0198, departments: ['الخدمات الفندقية', 'المغاسل', 'الإعاشة'] },
   { id: 'ATR',  name: 'العطارات',                nameEn: 'Attarat',         client: 'CL-07', profile: 'شفتات دوّارة',      tone: 'pink',    headcount: 47,  geo: 'العطارات — الكرك',    lat: 31.25, lng: 36.4167, departments: ['التشغيل', 'الصيانة'] },
   { id: 'SHD',  name: 'الشت داون (حشد موسمي)',   nameEn: 'Shutdown Surge',  client: 'CL-01', profile: 'مقطوع',             tone: 'red',     headcount: 456, geo: 'الرشادية — الطفيلة', lat: 30.7204, lng: 35.7554, departments: ['السقالات', 'الحراريات', 'اللحام', 'التنظيف الصناعي', 'الإشراف'] },
 ]

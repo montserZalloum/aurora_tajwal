@@ -9,6 +9,7 @@ import type {
   DeviceListResponse,
   DeviceRow,
   ImportBatchListResponse,
+  ImportBatchClassificationSummary,
   ImportBatchRow,
   ImportPreviewRow,
   ImportTemplateListResponse,
@@ -826,6 +827,41 @@ describe('the landed prototype (CONVENTIONS §6:98)', () => {
     // the component mounts is the whole point of this test; nothing below depends on it
     // being wired.
     expect(screen.getByText('وحدة استيراد البصمة')).toBeTruthy()
+  })
+})
+
+describe('T-5 classification status per batch', () => {
+  it('shows the latest request state per batch and the first current error in Arabic', async () => {
+    const summary = (
+      status: ImportBatchClassificationSummary['status'],
+      first_error: string | null = null,
+    ): ImportBatchClassificationSummary => ({
+      status,
+      counts: { pending: status === 'pending' ? 1 : 0, running: status === 'running' ? 1 : 0, complete: status === 'complete' ? 1 : 0, failed: status === 'failed' ? 1 : 0 },
+      first_error,
+    })
+    const batches = [
+      importBatchRow({ id: 'T05-NONE', source_kind: 'csv_upload', classification: summary('none') }),
+      importBatchRow({ id: 'T05-PENDING', source_kind: 'csv_upload', classification: summary('pending') }),
+      importBatchRow({ id: 'T05-RUNNING', source_kind: 'csv_upload', classification: summary('running') }),
+      importBatchRow({ id: 'T05-COMPLETE', source_kind: 'csv_upload', classification: summary('complete') }),
+      // The API summary has already discarded an older failed request for this scope.
+      importBatchRow({ id: 'T05-RETRIED-COMPLETE', source_kind: 'csv_upload', classification: summary('complete') }),
+      importBatchRow({
+        id: 'T05-FAILED',
+        source_kind: 'csv_upload',
+        classification: summary('failed', 'لم تُعثر على قاعدة تصنيف نشطة'),
+      }),
+    ]
+    serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf(batches) }))
+
+    mount()
+
+    expect(await screen.findByText('التصنيف: لم يُطلب بعد')).toBeTruthy()
+    expect(screen.getByText('التصنيف: بانتظار الدور')).toBeTruthy()
+    expect(screen.getByText('التصنيف: جارٍ')).toBeTruthy()
+    expect(screen.getAllByText('التصنيف: مكتمل')).toHaveLength(2)
+    expect(screen.getByText('التصنيف: فشل — لم تُعثر على قاعدة تصنيف نشطة')).toBeTruthy()
   })
 })
 

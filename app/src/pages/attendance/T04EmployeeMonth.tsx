@@ -24,13 +24,17 @@ import {
 } from '@tajwal/contracts'
 import { usePersonMonth, PERSON_DAY_ALERT_AR, type PersonMonthContractStrip } from '../../api/attendance'
 import { usePersonDay } from '../../api/classification'
-import { usePersonByJobNumber } from '../../api/identity'
+import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import { MonthPicker } from '../../ui/MonthPicker'
 import { currentPeriod, toBusinessDateTimeLocal } from '../../lib/business-date'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'
 import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE, ALERT_TONE } from './cell-styles'
+import {
+  ClassificationBucketCaveatBadge,
+  ClassificationCoverageCallout,
+} from './ClassificationCoverageCallout'
 
 /**
  * T-4 — شهر الموظف الواحد. One person, all their contracts, side by side —
@@ -39,8 +43,8 @@ import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE, ALERT_TONE } from './
  * person-level strip that surfaces §5.3.5's cross-contract facts a single
  * contract row can never show on its own (§5.4.4). WIRED (P3-T16):
  * `GET /api/attendance/person-month?person=&period=` (`record.ts:918-956`),
- * reached by resolving the typed job number through
- * `GET /api/persons/by-job-number/{n}` first (`identity.ts`). Read-only —
+ * the person chosen through the shared `PersonPicker` (`GET /api/persons?q=` —
+ * name, job number or national id). Read-only —
  * this screen carries no F2 handler, no paste, no keyboard-commit path.
  */
 
@@ -179,7 +183,7 @@ function isZeroHours(hours: string): boolean {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [jobNoInput, setJobNoInput] = useState('')
+  const [selectedPerson, setSelectedPerson] = useState<PersonRef | null>(null)
   // Opens on the business clock's month (Asia/Amman); the picker reaches any year from there.
   const [period, setPeriod] = useState(currentPeriod)
   const [drawerDay, setDrawerDay] = useState<number | null>(null)
@@ -189,16 +193,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const isTouch = density === 'auto' ? narrow : density === 'touch'
   const m = isTouch ? TOUCH_METRICS : DESKTOP_METRICS
 
-  const trimmedJobNo = jobNoInput.trim()
-
-  // ── identity: the typed job number resolves through GET /persons/by-job-number ──
-  const personQuery = usePersonByJobNumber(trimmedJobNo || undefined)
-  const person = personQuery.data ?? null
-  const personId = person?.id
+  // ── identity: chosen in the PersonPicker (name, job number or national id) ──
+  const personId = selectedPerson?.id
 
   // ── the month, once the person is known ──────────────────────────────────
   const monthQuery = usePersonMonth(personId, period)
   const monthData = monthQuery.data ?? null
+  const classificationTargets = useMemo(
+    () => (monthData?.rows ?? []).map((row) => ({
+      scope: row.department_id === null ? 'contract' as const : 'department' as const,
+      ref: row.department_id ?? row.employment_contract_id,
+    })),
+    [monthData],
+  )
 
   /**
    * Phase 4's person-day layer (spec §4, §5): the statutory basic/overtime split and
@@ -209,14 +216,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personDayQuery = usePersonDay(personId ?? null, period)
   const personDayRows = personDayQuery.data?.rows ?? []
 
-  const loading = trimmedJobNo !== '' && (personQuery.isPending || (!!personId && monthQuery.isPending))
-  // PD-286's shape: the dead end shows only for a settled 404, never while a request is
-  // still in flight, and never once the month has actually answered (CONVENTIONS §6:95 —
-  // the fallback is deleted, not merely hidden once the response arrives).
-  const notFound =
-    trimmedJobNo !== '' && personQuery.isError && personQuery.error.status === 404 && !monthQuery.isSuccess
-  const personError =
-    trimmedJobNo !== '' && personQuery.isError && personQuery.error.status !== 404 ? personQuery.error : null
+  const loading = !!personId && monthQuery.isPending
   const monthError = personId && monthQuery.isError ? monthQuery.error : null
 
   const daysArr = useMemo(
@@ -235,16 +235,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       scroll
       toolbar={
         <>
-          <Control label="رقم وظيفي">
-            <div className="flex items-center gap-1">
-              <Search className="w-3 h-3 text-slate-400" />
-              <input
-                value={jobNoInput}
-                onChange={(e) => setJobNoInput(e.target.value.replace(/\D/g, ''))}
-                className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 w-20"
-                placeholder="80000"
-              />
-            </div>
+          <Control label="الموظف">
+            <PersonPicker
+              value={selectedPerson?.id ?? null}
+              selected={selectedPerson}
+              onChange={(next) => {
+                setSelectedPerson(next)
+                setDrawerDay(null)
+              }}
+              className="w-56"
+            />
           </Control>
           <Control label="الشهر">
             <MonthPicker value={period} onChange={setPeriod} />
@@ -255,27 +255,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       }
     >
-      {trimmedJobNo === '' ? (
+      {!personId ? (
         <EmptyState
           icon={<Search className="w-5 h-5" />}
-          title="ابحث برقم وظيفي"
-          hint="أدخل رقماً وظيفياً في «رقم وظيفي» أعلاه — مثال 80000"
+          title="اختر موظفاً"
+          hint="ابحث في «الموظف» أعلاه بالاسم أو الرقم الوظيفي أو الرقم الوطني"
         />
       ) : loading ? (
         <div className="p-2 space-y-1.5 animate-pulse">
           {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-8 bg-slate-100 rounded" />)}
         </div>
-      ) : notFound ? (
-        <EmptyState
-          icon={<Search className="w-5 h-5" />}
-          title="لا يوجد موظف بهذا الرقم الوظيفي"
-          hint="جرّب رقماً آخر في «رقم وظيفي» أعلاه"
-        />
-      ) : personError ? (
-        <Callout tone="red" title="تعذّر البحث عن الموظف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-          {personError.messageAr || personError.messageEn || 'تعذّر الاتصال بالخادم'}
-          {personError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {personError.traceId}</span>}
-        </Callout>
       ) : monthError ? (
         <Callout tone="red" title="تعذّر تحميل شهر الموظف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
           {monthError.messageAr || monthError.messageEn || 'تعذّر الاتصال بالخادم'}
@@ -402,6 +391,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       Arabic label stays outside it.
                     */}
                     <div data-testid="strip-buckets" className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
+                      <ClassificationBucketCaveatBadge coverage={row.classification_coverage} />
                       <span>أساسي {secondsCell(row.totals.basic)}</span>
                       <span>إض. مفوَّض {secondsCell(row.totals.ot_authorised)}</span>
                       <span>إض. غ.مفوَّض {secondsCell(row.totals.ot_unauthorised)}</span>
@@ -464,6 +454,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
           </Card>
 
+          <ClassificationCoverageCallout
+            coverage={monthData.classification_coverage}
+            period={monthData.period}
+            targets={classificationTargets}
+            forbidden={personDayQuery.error?.status === 403}
+            onRefresh={monthQuery.refetch}
+          />
+
           <Card title="إجماليات الشهر" icon={<CalendarDays className="w-3.5 h-3.5" />} refId="§2.12" dense bodyClass="p-2.5">
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">أيام مسجَّلة</div><Num kind="int" value={monthData.totals.recorded_days} bold className="text-base" /></div>
@@ -476,11 +474,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Field label="جهاز">{secondsCell(monthData.totals.device)}</Field>
               <Field label="فعلي (مدفوع)">{secondsCell(monthData.totals.payable)}</Field>
               <Field label="مطلوب">{secondsCell(monthData.totals.required)}</Field>
-              <Field label="أساسي">{secondsCell(monthData.totals.basic)}</Field>
-              <Field label="إض. مفوَّض">{secondsCell(monthData.totals.ot_authorised)}</Field>
-              <Field label="إض. غ.مفوَّض">{secondsCell(monthData.totals.ot_unauthorised)}</Field>
-              <Field label="راحة">{secondsCell(monthData.totals.rest)}</Field>
-              <Field label="عطلة">{secondsCell(monthData.totals.holiday)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">أساسي <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.basic)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">إض. مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.ot_authorised)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">إض. غ.مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.ot_unauthorised)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">راحة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.rest)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">عطلة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.holiday)}</Field>
             </div>
             <AttendanceSummaryRow summary={monthData.attendance} />
           </Card>
@@ -490,7 +488,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             concurrency check actually run. Rendered only when the server supplied rows —
             an unavailable or empty answer is never turned into a client-computed zero.
           */}
-          {personDayRows.length > 0 && (
+          {(personDayRows.length > 0 || personDayQuery.error?.status === 403) && (
             <Card
               title="التصنيف على مستوى الشخص-اليوم"
               icon={<UserCheck className="w-3.5 h-3.5" />}
@@ -498,6 +496,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               dense
               bodyClass="p-2.5 space-y-2"
             >
+              {personDayQuery.error?.status === 403 ? (
+                <Callout tone="slate" title="تفاصيل التصنيف">
+                  لا تملك صلاحية عرض تفاصيل التصنيف.
+                </Callout>
+              ) : (
               <div data-testid="person-day-classification" className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[10px] text-slate-500">الفحص المطبَّق:</span>
@@ -527,6 +530,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   ))}
                 </div>
               </div>
+              )}
             </Card>
           )}
         </>

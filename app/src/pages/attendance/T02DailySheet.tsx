@@ -32,6 +32,7 @@ import { decideCommit, isDayChange, prefillDrafts } from './T02/logic'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
+import { useRememberedDay } from '../../lib/remembered-choice'
 import { useSiteDepartmentScope } from './site-department-scope'
 import { useFlash } from '../../lib/use-flash'
 import { usePatternNames } from '../../api/name-resolvers'
@@ -112,7 +113,7 @@ type EditingCell = {
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [siteId, setSiteId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
-  const [date, setDate] = useState('2026-08-18') // inside the seeded SEED_PERIOD (آب 2026, PD-125), as T-3
+  const [date, setDate] = useRememberedDay('tajwal.t2.date') // G-12: last day chosen, else today
   const { message: toast, flash } = useFlash()
 
   /** Per-contract input text: the suggest prefill lands here, and so do edits. A

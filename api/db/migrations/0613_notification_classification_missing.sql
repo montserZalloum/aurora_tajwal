@@ -1,0 +1,10 @@
+-- PD-542 names the department-month notification emitted when classification is incomplete.
+-- Replace the closed CHECK; there are no rows to backfill because this kind is new.
+
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check CHECK (kind IN (
+  'assignment', 'escalation', 'rejection', 'close_state_change',
+  'device_silent', 'sla_breach', 'reverification_due',
+  'reverification_lapsed', 'delegation_started', 'delegation_ended',
+  'client_approval_pending', 'batch_completed', 'close_target_alert',
+  'invitation', 'contract_expired', 'classification_missing'));

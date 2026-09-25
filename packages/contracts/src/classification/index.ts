@@ -16,5 +16,7 @@
 export * from './buckets.js'
 export * from './day-input.js'
 export * from './source.js'
+export * from './requests.js'
 export * from './trace-steps.js'
+export * from './coverage.js'
 export * from './api.js'

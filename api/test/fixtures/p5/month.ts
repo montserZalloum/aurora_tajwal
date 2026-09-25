@@ -3,7 +3,7 @@ import type { AttendanceType, PayRateKind } from '@tajwal/contracts'
 import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import {
-  seedContractFixture,
+  seedBillingReadyContractFixture,
   seedLookupsFixture,
   seedOrgFixture,
   seedPersonFixture,
@@ -121,6 +121,8 @@ export type SeedPayrollMonthOptions = {
   primary?: boolean
   /** Default `true`; `false` seeds the month and skips the runner. */
   classify?: boolean
+  /** Default `true`; `false` keeps the legacy untitled, unpriced contract for negative controls. */
+  billingReady?: boolean
   /**
    * Days to write a ZERO-second RECORD for (INV-7: a typed zero is a record). Omitted by
    * default — the fixture never invents one.
@@ -199,13 +201,14 @@ export async function seedPayrollMonthFixture(
             (options.payRateKind === 'monthly' ? options.payRate : null),
           ssEnrolled: options.ssEnrolled ?? true,
         })
-    contract = await seedContractFixture({
+    contract = await seedBillingReadyContractFixture({
+      lookups,
+      billingReady: options.billingReady ?? true,
       n,
       personId: person.id,
       siteId: options.siteId ?? org.siteId,
       departmentId: options.departmentId ?? org.openDepartmentId,
       jobTitleId: lookups.jobTitleIds[0],
-      gradeId: lookups.gradeIds[0],
       attendanceType: options.attendanceType,
       payRateKind: options.payRateKind,
       payRate: options.payRate,

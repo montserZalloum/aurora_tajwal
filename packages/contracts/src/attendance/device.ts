@@ -253,6 +253,14 @@ export type DeviceListResponse = {
 export const listDeviceBadgesQuerySchema = z.strictObject({
   /** A device SERIAL. Narrows `rows` and NEVER `totals`. */
   device: code.optional(),
+  /**
+   * A badge VALUE, matched exactly as `person_identifier.value` holds it (the overlap check
+   * in `identifier.repository.ts` compares it with `=`). Narrows `rows` and NEVER `totals`,
+   * as `device` does. E-4's «ربط بطاقة بموظف قبل الاستيراد» asks «who already holds this
+   * value on this serial» before it writes — and a device with more badges than one page
+   * would otherwise answer that question only for the first page (PD-527).
+   */
+  value: z.string().min(1).max(120).optional(),
   /** Narrows BOTH, like `GET /devices`'s own `site`. */
   site: id.optional(),
   ...pageQuerySchema.shape,

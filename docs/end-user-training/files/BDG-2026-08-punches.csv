@@ -1,0 +1,56 @@
+Transaction
+From 2026-08-01 To 2026-08-31
+Employee: خالد يوسف العمري[7176] Position: [لحّام درجة أولى] Department: BDG-D03[BDG-D03]
+Date,Time,Punch State,Mask,Temperature,Work Code,Work Code Alias,Serial Number,Device Name,Data Sources
+2026-08-01,07:05:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-01,14:56:04,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-02,06:59:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-02,15:06:55,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-03,06:53:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-03,15:02:07,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-04,07:08:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-04,15:17:56,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-05,06:56:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-05,15:00:14,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-06,06:39:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-06,14:41:45,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-08,06:36:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-08,14:39:46,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-09,07:09:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-09,15:09:53,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-10,07:17:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-10,15:14:08,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-11,07:05:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-11,15:06:08,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-12,07:20:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-12,15:21:46,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-13,06:53:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-13,14:48:33,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-15,06:52:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-15,14:49:12,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-16,07:04:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-16,15:02:14,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-17,06:43:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-17,14:45:19,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-19,07:19:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-19,15:14:22,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-20,06:39:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-20,14:39:05,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-21,06:59:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-21,14:52:10,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-22,07:06:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-22,15:11:11,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-23,06:36:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-23,14:40:13,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-24,07:23:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-24,15:22:15,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-25,07:23:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-25,15:19:07,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-27,07:16:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-27,15:22:27,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-29,07:16:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-29,15:20:37,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-30,06:54:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-30,14:45:19,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-31,07:24:00,Check In,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device
+2026-08-31,15:31:56,Check Out,N/A,N/A,,,BDG-DEV-01,ZKTeco iClock-880 — البوابة الرئيسية,Device

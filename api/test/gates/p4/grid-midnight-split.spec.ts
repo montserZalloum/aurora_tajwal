@@ -1,4 +1,5 @@
 import type { GridCell, GridResponse } from '@tajwal/contracts'
+import { ulid } from 'ulid'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   seedContractFixture,
@@ -271,6 +272,13 @@ async function seedSplitWorld(suffix: string): Promise<SplitWorld> {
     inputHash: `p4-fix09-ordinary-${suffix}`,
   })
 
+  await ownerPool().query(
+    `UPDATE classification_run
+        SET status = 'complete', record_count = 3, finished_at = '2026-05-31T06:00:00Z'
+      WHERE id = $1`,
+    [runId],
+  )
+
   return {
     legalEntityId: org.legalEntityId,
     departmentId: org.openDepartmentId,
@@ -418,6 +426,40 @@ describe('P4-FIX-09 · GET /attendance/grid projects the persisted BR-5a midnigh
       holiday_hours: '6',
       basic_hours: '8',
       holiday_date: CROSS_OUT_ENTRY,
+    })
+  })
+
+  it('returns department coverage and the ISO finish time of the run that classified the grid records', async () => {
+    const body = await grid()
+    expect(body.classification_coverage).toMatchObject({
+      status: 'stale', records: 3, classified: 3, missing: 0, stale: 3, halted: 0,
+      in_flight: null,
+    })
+    expect(body.classification_coverage.last_run_at).toBe('2026-05-31T06:00:00.000Z')
+  })
+
+  it('surfaces the latest pending or failed department request in the grid coverage', async () => {
+    const requestId = `CRQ-P4-FIX09-${ulid()}`
+    await ownerPool().query(
+      `INSERT INTO classification_request
+         (id, legal_entity_id, scope_kind, scope_ref, period, status, source_kind)
+       VALUES ($1, $2, 'department', $3, $4, 'pending', 'manual')`,
+      [requestId, world.legalEntityId, world.departmentId, PERIOD],
+    )
+    const pending = await grid()
+    expect(pending.classification_coverage.in_flight).toBe('pending')
+
+    await ownerPool().query(
+      `UPDATE classification_request
+          SET status = 'failed', started_at = now(), finished_at = now(),
+              last_error_code = 'no_active_rule_set'
+        WHERE id = $1`,
+      [requestId],
+    )
+    const failed = await grid()
+    expect(failed.classification_coverage).toMatchObject({
+      in_flight: 'failed',
+      in_flight_error: 'لا توجد مجموعة قواعد فعّالة لهذا الشهر',
     })
   })
 })

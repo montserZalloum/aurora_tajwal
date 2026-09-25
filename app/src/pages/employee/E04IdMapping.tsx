@@ -22,6 +22,7 @@ import {
   type CreateIdentifierInput,
   type BadgeReprocessOutcome, type PersonIdentifierRow, type UnresolvedBadgeSighting,
 } from '../../api/identity'
+import { useDeviceBadges, useDevices, type DeviceBadgeRow, type DeviceRow } from '../../api/devices'
 import { useMe } from '../../api/auth'
 import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
@@ -141,6 +142,26 @@ function safeInAppPath(value: string | null): string | undefined {
   return value
 }
 
+/** `[from, to)` date ranges, `null` = open — the same `daterange(…, '[)')` overlap the
+ *  server's 409 uses (`identifier.repository.ts`). ISO dates compare as strings. */
+function periodsOverlap(aFrom: string, aTo: string | null, bFrom: string, bTo: string | null): boolean {
+  return (bTo === null || aFrom < bTo) && (aTo === null || bFrom < aTo)
+}
+
+function groupBySite(devices: readonly DeviceRow[]): [string, DeviceRow[]][] {
+  const bySite = new Map<string, DeviceRow[]>()
+  for (const device of devices) bySite.set(device.site_name_ar, [...(bySite.get(device.site_name_ar) ?? []), device])
+  return [...bySite]
+}
+
+function deviceLabel(device: DeviceRow): string {
+  return `${device.name} · ${device.serial}${device.location ? ` — ${device.location}` : ''}`
+}
+
+function holderPeriod(row: DeviceBadgeRow): string {
+  return row.valid_to ? `من ${fmtDate(row.valid_from)} حتى ${fmtDate(row.valid_to)}` : `منذ ${fmtDate(row.valid_from)}`
+}
+
 type MapDialog = { sighting: UnresolvedBadgeSighting }
 type NoteDialog = { sighting: UnresolvedBadgeSighting }
 type ValidityDialog = { identifier: PersonIdentifierRow }
@@ -221,6 +242,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [manualKind, setManualKind] = useState<ManualIdentifierKind>('client_badge')
   const [manualValue, setManualValue] = useState('')
   const [manualDeviceSerial, setManualDeviceSerial] = useState('')
+  /** The user picked the device himself — the auto-pick below never overrides that. */
+  const [manualDeviceTouched, setManualDeviceTouched] = useState(false)
   const [manualSiteId, setManualSiteId] = useState('')
   const [manualValidFrom, setManualValidFrom] = useState('')
   const [manualValidTo, setManualValidTo] = useState('')
@@ -249,6 +272,53 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const chainOwner = knownChainOwner ?? openedPerson.data
   const manualEmployee = manualSelectedPerson ?? (chainOwner?.id === manualCandidateId ? chainOwner : undefined)
   const createIdentifier = useCreateIdentifier(manualCandidateId)
+
+  /**
+   * «رقم الجهاز» is picked from the A-15 registry, never typed (PD-527): a serial with a typo
+   * saved fine and then matched no punch at all. The chosen employee's sites (only a search
+   * row carries them) put his own devices first; if they hold exactly one, it is picked.
+   */
+  const pickingDevice = addDialog && manualKind === 'client_badge'
+  const manualDevices = useDevices({}, { enabled: pickingDevice })
+  const manualEmployeeSites =
+    (manualSelectedPerson ?? (searchedPerson?.id === manualCandidateId ? searchedPerson : undefined))?.sites
+  const deviceOptions = useMemo(() => {
+    const own = new Set(manualEmployeeSites ?? [])
+    const active = (manualDevices.data?.rows ?? [])
+      .filter((device) => device.retired_at === null)
+      .slice()
+      .sort((a, b) => a.site_name_ar.localeCompare(b.site_name_ar, 'ar') || a.name.localeCompare(b.name, 'ar'))
+    return {
+      own: active.filter((device) => own.has(device.site_id)),
+      other: active.filter((device) => !own.has(device.site_id)),
+    }
+  }, [manualDevices.data, manualEmployeeSites])
+  const autoPickedSerial = deviceOptions.own.length === 1 ? deviceOptions.own[0]!.serial : ''
+
+  useEffect(() => {
+    if (!pickingDevice || manualDeviceTouched) return
+    setManualDeviceSerial(autoPickedSerial)
+  }, [pickingDevice, manualDeviceTouched, autoPickedSerial])
+
+  /** Who already holds this exact value on this serial in an overlapping period (the 409's rule). */
+  const [holderValue, setHolderValue] = useState('')
+  useEffect(() => {
+    const next = manualValue.trim()
+    const timer = setTimeout(() => setHolderValue(next), 300)
+    return () => clearTimeout(timer)
+  }, [manualValue])
+  const holders = useDeviceBadges(
+    { device: manualDeviceSerial || undefined, value: holderValue || undefined },
+    { enabled: pickingDevice && !!manualDeviceSerial && !!holderValue },
+  )
+  const overlappingHolders = pickingDevice && manualDeviceSerial && holderValue && holderValue === manualValue.trim()
+    ? (holders.data?.rows ?? []).filter((row) =>
+        row.device_serial === manualDeviceSerial &&
+        row.value === holderValue &&
+        periodsOverlap(row.valid_from, row.valid_to, manualValidFrom, manualValidTo || null))
+    : []
+  const heldBySamePerson = overlappingHolders.find((row) => row.person_id === manualCandidateId)
+  const heldByOther = overlappingHolders.find((row) => row.person_id !== manualCandidateId)
 
   const siteNames = useMemo(() => {
     const byId = new Map<string, string>()
@@ -304,6 +374,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setManualKind('client_badge')
     setManualValue('')
     setManualDeviceSerial('')
+    setManualDeviceTouched(false)
     setManualSiteId('')
     setManualValidFrom(todayIso())
     setManualValidTo('')
@@ -623,6 +694,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 !manualValue.trim() ||
                 !manualValidFrom ||
                 (manualKind === 'client_badge' ? !manualDeviceSerial : !manualSiteId) ||
+                !!heldBySamePerson || !!heldByOther ||
                 createIdentifier.isPending
               }
               onClick={() => {
@@ -759,6 +831,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     const kind = e.target.value as ManualIdentifierKind
                     setManualKind(kind)
                     setManualDeviceSerial('')
+                    setManualDeviceTouched(false)
                     setManualSiteId('')
                   }}
                 >
@@ -781,18 +854,61 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
 
             {manualKind === 'client_badge' ? (
-              <Field
-                label="رقم الجهاز"
-                required
-                hint="أدخل الرقم التسلسلي كما هو مسجّل على الجهاز؛ بطاقة الدخول تُطابق عليه فقط."
-              >
-                <Input
-                  aria-label="جهاز البطاقة"
-                  value={manualDeviceSerial}
-                  onChange={(e) => setManualDeviceSerial(e.target.value)}
-                  placeholder="مثال: ATR-DEV-01"
-                />
-              </Field>
+              manualDevices.isError ? (
+                <Field
+                  label="رقم الجهاز"
+                  required
+                  hint="تعذّر تحميل قائمة الأجهزة؛ أدخل الرقم التسلسلي كما هو مسجّل في «الأجهزة»."
+                >
+                  <Input
+                    aria-label="جهاز البطاقة"
+                    value={manualDeviceSerial}
+                    onChange={(e) => {
+                      setManualDeviceTouched(true)
+                      setManualDeviceSerial(e.target.value)
+                    }}
+                    placeholder="مثال: ATR-DEV-01"
+                  />
+                </Field>
+              ) : (
+                <Field
+                  label="الجهاز"
+                  required
+                  hint={
+                    autoPickedSerial && manualDeviceSerial === autoPickedSerial && !manualDeviceTouched
+                      ? 'اختير تلقائياً: الجهاز الوحيد في موقع الموظف. غيّره إن كانت البطاقة على جهاز آخر.'
+                      : 'اختر الجهاز الذي تُمرَّر عليه البطاقة؛ أجهزة مواقع الموظف تظهر أولاً.'
+                  }
+                >
+                  <Select
+                    aria-label="جهاز البطاقة"
+                    value={manualDeviceSerial}
+                    disabled={manualDevices.isPending}
+                    onChange={(e) => {
+                      setManualDeviceTouched(true)
+                      setManualDeviceSerial(e.target.value)
+                    }}
+                  >
+                    <option value="">{manualDevices.isPending ? 'جارٍ تحميل الأجهزة…' : 'اختر الجهاز…'}</option>
+                    {deviceOptions.own.length > 0 && (
+                      <optgroup label="أجهزة مواقع الموظف">
+                        {deviceOptions.own.map((device) => (
+                          <option key={device.id} value={device.serial}>
+                            {deviceLabel(device)} ({device.site_name_ar})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {groupBySite(deviceOptions.other).map(([siteName, devices]) => (
+                      <optgroup key={siteName} label={deviceOptions.own.length > 0 ? `أجهزة أخرى — ${siteName}` : siteName}>
+                        {devices.map((device) => (
+                          <option key={device.id} value={device.serial}>{deviceLabel(device)}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </Select>
+                </Field>
+              )
             ) : (
               <Field
                 label="الموقع"
@@ -832,6 +948,40 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 />
               </Field>
             </div>
+
+            {heldBySamePerson && (
+              <Callout tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} title="الربط موجود أصلاً">
+                البطاقة <Code>{heldBySamePerson.value}</Code> مربوطة بهذا الموظف على هذا الجهاز
+                {' '}{holderPeriod(heldBySamePerson)}. لا حاجة لربط جديد.
+              </Callout>
+            )}
+            {heldByOther && (
+              <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="البطاقة مربوطة بموظف آخر">
+                <span>
+                  البطاقة <Code>{heldByOther.value}</Code> مربوطة بـ «{heldByOther.person_name_ar}»
+                  {heldByOther.master_job_number && <> (<Code>{heldByOther.master_job_number}</Code>)</>}
+                  {' '}على هذا الجهاز {holderPeriod(heldByOther)}. لا يمكن ربطها بموظفَين في فترة متداخلة:
+                  أنهِ ربطها الحالي أولاً، أو اجعل «سريان من» بعد انتهائه.
+                </span>
+                <span className="block mt-1.5">
+                  <Button
+                    variant="secondary"
+                    icon={<CalendarRange className="w-3.5 h-3.5" />}
+                    onClick={() => {
+                      setKnownEmployee({
+                        id: heldByOther.person_id,
+                        name_ar: heldByOther.person_name_ar,
+                        master_job_number: heldByOther.master_job_number,
+                      })
+                      setSelectedPersonId(heldByOther.person_id)
+                      setAddDialog(false)
+                    }}
+                  >
+                    عرض ربط «{heldByOther.person_name_ar}» لإنهائه
+                  </Button>
+                </span>
+              </Callout>
+            )}
           </>
         )}
       </Modal>

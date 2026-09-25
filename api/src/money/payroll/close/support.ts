@@ -11,17 +11,20 @@ import type { Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { today } from '../../../platform/time.js'
 import { resolveQueueSlaForEntity } from '../../../operations/attendance/index.js'
+import {
+  CLASSIFICATION_MISSING_DEFAULTS,
+  readClassificationCoverage,
+} from '../../../operations/classification/index.js'
 import { queueItemSubject } from '../../../operations/attendance/queues/subject-label.js'
 
 /**
  * P5-T15 — the shared machinery of the close (`accounting_period` is T15's; spec §1.1,
  * §2.17, §3; PD-122, PD-353).
  *
- * The blocking answer comes from `resolveQueueSlaForEntity` + `resolveQueueSla()` — PD-122's
- * one place — never from a local constant and never from a bare `blocks_close` column read
- * without the rule behind it. A kind the active `queue_sla` rule does not name falls back to
- * the template schema's own defaults through the SAME function, exactly as `queue.service.ts`'s
- * kind rail and the phase-3 fixture do.
+ * Ordinary queue-kind blocking comes from `resolveQueueSlaForEntity` + `resolveQueueSla()` —
+ * PD-122's one place — never from a bare `blocks_close` column read without the rule behind
+ * it. Classification coverage is the PD-542 exception: the live 0408 department-month read
+ * controls that invariant, so a historical rule or stale item's flag cannot turn it off.
  */
 
 /** A `WriteContext` that carries the caller's legal entity (the controllers hand it in). */
@@ -167,9 +170,10 @@ async function overriddenQueueItemIds(tx: Tx, periodId: string): Promise<Set<str
 /**
  * The blocking list of `spec.md:600-607` §2.17:
  *
- *  (a) open `review_queue_item`s of the department × month whose resolved `blocks_close` is
- *      true (the five default kinds; a site profile may add or remove kinds) — listed BY
- *      KIND WITH OWNER (A-19);
+ *  (a) open non-classification `review_queue_item`s of the department × month whose resolved
+ *      `blocks_close` is true (a site profile may add or remove kinds), plus one
+ *      classification item when live 0408 coverage has a gap — listed BY KIND WITH OWNER
+ *      (A-19). Classification uses its open item id or a stable synthetic id;
  *  (b) halted slips in the period's latest run. Their halt reason maps to a queue kind where
  *      one exists; `roster_exceeds_nominal` is the halt that raises no queue item, so its
  *      entry is named from the slip itself. Deduplicated by `queue_item_id` against (a).
@@ -221,6 +225,10 @@ export async function collectBlockers(
     [period.legal_entity_id, period.department_id, period.year_month],
   )
   for (const item of openItems) {
+    // Classification blockers come from the live 0408 coverage read below. A historical
+    // queue_sla v2 row can have blocks_close=false, but it cannot switch off PD-542's close
+    // invariant or create a duplicate beside the coverage-derived blocker.
+    if (item.kind === 'classification_missing') continue
     if (overridden.has(item.id)) continue
     const resolved = await sla.for(item.kind, item.site_id)
     if (!resolved.blocks_close) continue
@@ -235,6 +243,53 @@ export async function collectBlockers(
       queue_item_id: item.id,
     })
     seen.add(item.id)
+  }
+
+  const [year, month] = period.year_month.split('-').map(Number)
+  const from = `${period.year_month}-01`
+  const to = new Date(Date.UTC(year!, month!, 0)).toISOString().slice(0, 10)
+  const { rows: coverageContracts } = await tx.query<{ id: string }>(
+    `SELECT ec.id
+       FROM employment_contract ec
+      WHERE ec.legal_entity_id = $1 AND ec.department_id = $2
+        AND ec.status = 'active' AND ec.effective_from <= $3::date
+        AND (ec.effective_to IS NULL OR ec.effective_to > $4::date)
+      ORDER BY ec.id`,
+    [period.legal_entity_id, period.department_id, to, from],
+  )
+  const coverage = await readClassificationCoverage({
+    contractIds: coverageContracts.map((row) => row.id),
+    from,
+    to,
+  })
+  if (coverage.coverage.missing + coverage.coverage.stale > 0) {
+    const classificationItem = openItems.find((item) => item.kind === 'classification_missing')
+    const queueItemId =
+      classificationItem?.id ?? `classification_missing:${period.department_id}:${period.year_month}`
+    if (!overridden.has(queueItemId)) {
+      if (classificationItem) {
+        items.push({
+          kind: 'classification_missing',
+          owner_role: classificationItem.owner_role_code ?? CLASSIFICATION_MISSING_DEFAULTS.ownerRole,
+          owner_role_name_ar: null,
+          subject: queueItemSubject(classificationItem),
+          queue_item_id: classificationItem.id,
+        })
+        seen.add(classificationItem.id)
+      } else {
+        const { rows: departmentRows } = await tx.query<{ name_ar: string }>(
+          'SELECT name_ar FROM department WHERE id = $1 AND legal_entity_id = $2',
+          [period.department_id, period.legal_entity_id],
+        )
+        items.push({
+          kind: 'classification_missing',
+          owner_role: CLASSIFICATION_MISSING_DEFAULTS.ownerRole,
+          owner_role_name_ar: null,
+          subject: `تصنيف سجلات الحضور لقسم «${departmentRows[0]?.name_ar ?? period.department_id}» عن شهر ${period.year_month}`,
+          queue_item_id: queueItemId,
+        })
+      }
+    }
   }
 
   const { rows: runs } = await tx.query<{ id: string; halt_reasons: unknown }>(

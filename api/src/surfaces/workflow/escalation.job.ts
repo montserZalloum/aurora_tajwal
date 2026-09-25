@@ -14,6 +14,7 @@ import {
   queueItemSubject,
   resolveQueueSlaForEntity,
 } from '../../operations/attendance/index.js'
+import { CLASSIFICATION_MISSING_DEFAULTS } from '../../operations/classification/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
 import { toBusinessDate } from '../../platform/time.js'
@@ -187,14 +188,19 @@ async function sweepQueueKindBreaches(tx: Tx, asOf: string, day: string): Promis
 
   const { rows: queueSubjectRows } = await tx.query<{
     id: string
+    kind: (typeof QUEUE_KINDS)[number]
+    department_id: string | null
+    item_period: string | null
     subject_ref: Record<string, unknown>
     person_name_ar: string | null
     job_no: string | null
     entry_date_label: string | null
     period: string | null
     department_name_ar: string | null
+    notify_role_code: string | null
   }>(
-    `SELECT q.id, person.name_ar AS person_name_ar, person.master_job_number AS job_no,
+    `SELECT q.id, q.kind, q.department_id, q.period AS item_period,
+            person.name_ar AS person_name_ar, person.master_job_number AS job_no,
             q.subject_ref,
             CASE
               WHEN COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
@@ -202,14 +208,24 @@ async function sweepQueueKindBreaches(tx: Tx, asOf: string, day: string): Promis
               ELSE NULL
             END AS entry_date_label,
             q.subject_ref->>'period' AS period,
-            department.name_ar AS department_name_ar
+            department.name_ar AS department_name_ar,
+            CASE WHEN q.kind = 'classification_missing' THEN
+              CASE
+                WHEN COALESCE(rule.parameters->'by_kind', '{}'::jsonb) ? 'classification_missing'
+                  THEN rule.parameters->'by_kind'->'classification_missing'->>'notify_role'
+                ELSE $2
+              END
+            ELSE NULL
+            END AS notify_role_code
        FROM review_queue_item q
        LEFT JOIN person ON person.id = COALESCE(q.person_id, q.subject_ref->>'person_id')
        LEFT JOIN department ON department.id = q.department_id
+       LEFT JOIN rule ON rule.id = q.queue_sla_rule_id AND rule.kind = 'queue_sla'
       WHERE q.id = ANY($1::text[])`,
-    [items.map((item) => item.id)],
+    [items.map((item) => item.id), CLASSIFICATION_MISSING_DEFAULTS.notifyRole],
   )
   const queueSubjects = new Map(queueSubjectRows.map((row) => [row.id, queueItemSubject(row)]))
+  const queueRowsById = new Map(queueSubjectRows.map((row) => [row.id, row]))
 
   const byEntity = new Map<string, typeof items>()
   for (const item of items) {
@@ -230,6 +246,7 @@ async function sweepQueueKindBreaches(tx: Tx, asOf: string, day: string): Promis
 
     type Group = { kind: 'department' | 'site' | 'legal_entity'; ref: string; roleCode: string; itemIds: string[] }
     const groups = new Map<string, Group>()
+    const notifyGroups = new Map<string, Group>()
     for (const item of entityItems) {
       // PD-470: the item's OWN `escalates_to_role_id` — written at detection from the rule
       // that applied then (P3-FIX-05) — is the escalation target; the active rule set is
@@ -254,9 +271,25 @@ async function sweepQueueKindBreaches(tx: Tx, asOf: string, day: string): Promis
         groups.set(key, group)
       }
       group.itemIds.push(item.id)
+
+      const queueRow = queueRowsById.get(item.id)
+      const notifyRole =
+        item.kind === 'classification_missing' ? queueRow?.notify_role_code ?? null : null
+      if (notifyRole) {
+        const notifyKey = `${scopeKind}:${scopeRef}:${notifyRole}`
+        let notifyGroup = notifyGroups.get(notifyKey)
+        if (!notifyGroup) {
+          notifyGroup = { kind: scopeKind, ref: scopeRef, roleCode: notifyRole, itemIds: [] }
+          notifyGroups.set(notifyKey, notifyGroup)
+        }
+        notifyGroup.itemIds.push(item.id)
+      }
     }
 
-    for (const group of groups.values()) {
+    for (const [group, notifyRole] of [
+      ...[...groups.values()].map((value) => [value, false] as const),
+      ...[...notifyGroups.values()].map((value) => [value, true] as const),
+    ]) {
       const recipients = await resolveActiveRoleHoldersInScope(tx, group.roleCode, {
         kind: group.kind,
         ref: group.ref,
@@ -264,15 +297,26 @@ async function sweepQueueKindBreaches(tx: Tx, asOf: string, day: string): Promis
       if (recipients.length === 0) continue
       const userIds = recipients.map((r) => r.userAccountId)
       for (const itemId of group.itemIds) {
+        const queueRow = queueRowsById.get(itemId)
+        const classificationMissing = queueRow?.kind === 'classification_missing'
+        const departmentId = queueRow?.department_id
+        const period = queueRow?.item_period
+        const link =
+          classificationMissing && departmentId && period
+            ? `/payroll/close?department=${encodeURIComponent(departmentId)}&period=${encodeURIComponent(period)}`
+            : undefined
         await router.notify(
           {
             kind: 'escalation',
-            severity: 'warning',
+            severity: notifyRole ? 'info' : 'warning',
             entity: { type: 'review_queue_item', id: itemId },
             recipients: { userIds },
-            titleAr: 'تصعيد بند في قائمة المراجعة',
-            bodyAr: `تجاوز البند ${queueSubjects.get(itemId) ?? 'عنصر المراجعة'} المهلة الزمنية المحددة`,
+            titleAr: notifyRole ? 'إشعار بتصعيد نقص التصنيف' : 'تصعيد بند في قائمة المراجعة',
+            bodyAr: notifyRole
+              ? `تم تصعيد نقص تصنيف قسم «${queueRow?.department_name_ar ?? departmentId ?? ''}» عن شهر ${period ?? ''} إلى محاسب الرواتب`
+              : `تجاوز البند ${queueSubjects.get(itemId) ?? 'عنصر المراجعة'} المهلة الزمنية المحددة`,
             dedupeKey: `escalation:${itemId}:${day}`,
+            ...(link ? { link } : {}),
           },
           tx,
         )

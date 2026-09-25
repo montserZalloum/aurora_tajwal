@@ -21,6 +21,7 @@ import {
   QUEUE_KINDS_BLOCKING_CLOSE,
   queueSlaParameters,
 } from '../src/rules/templates/queue_sla.js'
+import { TEMPLATE_CURRENT_VERSION } from '../src/rules/templates/index.js'
 import {
   QUEUE_KINDS,
   RESOLUTION_KINDS_BY_QUEUE_KIND,
@@ -29,13 +30,13 @@ import { PAYROLL_QUEUE_KINDS } from '../src/payroll/enums.js'
 import { BILLING_QUEUE_KINDS } from '../src/billing/enums.js'
 
 /**
- * Phase 5, P5-T02 — the versioned rule-template parameter schemas (spec §3).
+ * Versioned rule-template parameter schemas (spec §3, PD-542).
  *
  * Guardrail 1: every parameter of every template carries a default, so `parse({})`
  * yields the shipped value for each. PD-358: a v1 rule's stored parameters must still
- * parse under the v2 schema (the new keys arrive from their defaults); an unknown key is
- * refused (strictObject). PD-359: `pay_model` has exactly the six codes. Phase 5's six
- * queue kinds each have a resolution list and five kinds block the close.
+ * parse under the current schema (the new keys arrive from their defaults); an unknown key is
+ * refused (strictObject). PD-359: `pay_model` has exactly the six codes. All queue kinds have
+ * a resolution list, and six kinds block the close after PD-542.
  */
 
 describe('phase 5 · pay_model codes (PD-359)', () => {
@@ -278,9 +279,9 @@ describe('phase 5 · strict refusal of an unknown parameter', () => {
   })
 })
 
-describe('phase 5 · queue kinds (spec §3)', () => {
-  it('QUEUE_KINDS has 28 entries, the six phase-5 ones and the two phase-7 billing ones', () => {
-    expect(QUEUE_KINDS).toHaveLength(28)
+describe('queue kinds (PD-542)', () => {
+  it('QUEUE_KINDS has 29 entries, including six payroll, two billing, and the classification blocker', () => {
+    expect(QUEUE_KINDS).toHaveLength(29)
     expect([...PAYROLL_QUEUE_KINDS]).toEqual([
       'negative_net',
       'tax_brackets_missing',
@@ -291,7 +292,8 @@ describe('phase 5 · queue kinds (spec §3)', () => {
     ])
     // Phase 7 (spec §2.2 step 5, §2.7) appended the billing run's two, both non-blocking.
     expect([...BILLING_QUEUE_KINDS]).toEqual(['billing_no_rate', 'billing_correction_choice'])
-    expect([...QUEUE_KINDS].slice(-2)).toEqual([...BILLING_QUEUE_KINDS])
+    expect([...QUEUE_KINDS].slice(-3)).toEqual([...BILLING_QUEUE_KINDS, 'classification_missing'])
+    expect(RESOLUTION_KINDS_BY_QUEUE_KIND.classification_missing).toEqual(['acknowledged'])
   })
 
   it('every queue kind has a resolution list', () => {
@@ -301,16 +303,43 @@ describe('phase 5 · queue kinds (spec §3)', () => {
     }
   })
 
-  it('five kinds block the close, and the generated default agrees', () => {
+  it('six kinds block the close, and the generated default agrees', () => {
     expect([...QUEUE_KINDS_BLOCKING_CLOSE]).toEqual([
       'unauthorised_overtime',
       'negative_rest_gap',
       'negative_net',
       'tax_brackets_missing',
       'roster_exceeds_nominal',
+      'classification_missing',
     ])
     const parsed = queueSlaParameters.parse({})
     const blocking = QUEUE_KINDS.filter((kind) => parsed.by_kind[kind]?.blocks_close === true)
     expect(blocking).toEqual([...QUEUE_KINDS_BLOCKING_CLOSE])
+    expect(parsed.by_kind.classification_missing).toEqual({
+      escalates_to_role: 'payroll_accountant',
+      due_after_hours: 24,
+      blocks_close: true,
+      notify_role: 'project_manager',
+    })
+  })
+
+  it('keeps the frozen v2 queue_sla parameter shape separate from v3 defaults', () => {
+    expect(TEMPLATE_CURRENT_VERSION.queue_sla).toBe(3)
+    const v2Parameters = {
+      enabled: true,
+      due_after_hours: 48,
+      escalates_to_role: 'department_head',
+      blocks_close: false,
+      by_kind: {
+        unauthorised_overtime: { blocks_close: true },
+        negative_rest_gap: { blocks_close: true },
+        negative_net: { blocks_close: true },
+        tax_brackets_missing: { blocks_close: true },
+        roster_exceeds_nominal: { blocks_close: true },
+      },
+    }
+    const parsed = queueSlaParameters.parse(v2Parameters)
+    expect(parsed.by_kind).toEqual(v2Parameters.by_kind)
+    expect(parsed.by_kind.classification_missing).toBeUndefined()
   })
 })

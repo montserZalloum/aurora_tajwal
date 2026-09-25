@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -23,7 +22,7 @@ import type {
 } from '@tajwal/contracts'
 import type { LeaveRequestListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
 
 /**
@@ -156,7 +155,7 @@ export function useLeaveBalances(
       queryFn: () =>
         api.get<LeaveBalancesResponse>(`/leave-balances${qs({ person: person ?? undefined, as_of: asOf ?? undefined }, page)}`),
       enabled: hasProvider && !!person && !!asOf,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(person),
     },
     client,
   )
@@ -181,7 +180,7 @@ export function useLeaveRequests(
       queryFn: () =>
         api.get<LeaveRequestsResponse>(`/leave-requests${qs({ person: person ?? undefined, as_of: asOf ?? undefined }, page)}`),
       enabled: hasProvider && !!person && !!asOf,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(person),
     },
     client,
   )

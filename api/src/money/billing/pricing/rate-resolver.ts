@@ -7,7 +7,7 @@ import {
 } from '@tajwal/contracts'
 import type pg from 'pg'
 import { appPool } from '../../../platform/db/pool.js'
-import { currentTx } from '../../../platform/db/tx.js'
+import { currentTx, type Tx } from '../../../platform/db/tx.js'
 import type {
   HeldRate,
   RateResolution,
@@ -62,8 +62,54 @@ type NonLaborItemRow = {
   unit_rate: string
 }
 
+type RateLookupCaches = {
+  commercialContracts: Map<string, Promise<CommercialContractRow | undefined>>
+  lineages: Map<string, Promise<PriceListLineage | undefined>>
+  lineageVersions: Map<string, Promise<PriceListRow | undefined>>
+  departmentOverrideLineages: Map<string, Promise<PriceListLineage | undefined>>
+  contractPriceLists: Map<string, Promise<PriceListRow | undefined>>
+  priceListItems: Map<string, Promise<PriceListItemRow | undefined>>
+  departmentPriceListItems: Map<string, Promise<DepartmentPriceRow | undefined>>
+}
+
 function queryable(): Queryable {
   return currentTx() ?? appPool()
+}
+
+function rateLookupCachesForCurrentTransaction(
+  cachesByTransaction: WeakMap<Tx, RateLookupCaches>,
+): RateLookupCaches | undefined {
+  const tx = currentTx()
+  if (!tx) return undefined
+  const existing = cachesByTransaction.get(tx)
+  if (existing) return existing
+  const caches: RateLookupCaches = {
+    commercialContracts: new Map(),
+    lineages: new Map(),
+    lineageVersions: new Map(),
+    departmentOverrideLineages: new Map(),
+    contractPriceLists: new Map(),
+    priceListItems: new Map(),
+    departmentPriceListItems: new Map(),
+  }
+  cachesByTransaction.set(tx, caches)
+  return caches
+}
+
+function memoizedRead<T>(
+  cache: Map<string, Promise<T | undefined>> | undefined,
+  key: string,
+  read: () => Promise<T | undefined>,
+): Promise<T | undefined> {
+  if (!cache) return read()
+  const existing = cache.get(key)
+  if (existing) return existing
+  const pending = read()
+  cache.set(key, pending)
+  void pending.catch(() => {
+    if (cache.get(key) === pending) cache.delete(key)
+  })
+  return pending
 }
 
 function attempt(
@@ -92,154 +138,197 @@ function multiplierFor(
 
 async function commercialContract(
   input: RateResolverInput,
+  caches: RateLookupCaches | undefined,
 ): Promise<CommercialContractRow | undefined> {
-  const { rows } = await queryable().query<CommercialContractRow>(
-    `SELECT cc.legal_entity_id, cc.price_list_id, cc.billing_class_multipliers
-       FROM commercial_contract cc
-      WHERE cc.id = $1`,
-    [input.commercialContractId],
-  )
-  return rows[0]
+  return memoizedRead(caches?.commercialContracts, input.commercialContractId, async () => {
+    const { rows } = await queryable().query<CommercialContractRow>(
+      `SELECT cc.legal_entity_id, cc.price_list_id, cc.billing_class_multipliers
+         FROM commercial_contract cc
+        WHERE cc.id = $1`,
+      [input.commercialContractId],
+    )
+    return rows[0]
+  })
 }
 
 async function lineageFromPointer(
   pointerId: string | null,
   legalEntityId: string,
   commercialContractId: string,
+  caches: RateLookupCaches | undefined,
 ): Promise<PriceListLineage | undefined> {
   if (pointerId === null) return undefined
-  const { rows } = await queryable().query<PriceListLineage>(
-    `SELECT pl.legal_entity_id, pl.commercial_contract_id, pl.code
-       FROM price_list pl
-      WHERE pl.id = $1
-        AND pl.legal_entity_id = $2
-        AND pl.commercial_contract_id = $3
-      LIMIT 1`,
-    [pointerId, legalEntityId, commercialContractId],
-  )
-  return rows[0]
+  const key = JSON.stringify([pointerId, legalEntityId, commercialContractId])
+  return memoizedRead(caches?.lineages, key, async () => {
+    const { rows } = await queryable().query<PriceListLineage>(
+      `SELECT pl.legal_entity_id, pl.commercial_contract_id, pl.code
+         FROM price_list pl
+        WHERE pl.id = $1
+          AND pl.legal_entity_id = $2
+          AND pl.commercial_contract_id = $3
+        LIMIT 1`,
+      [pointerId, legalEntityId, commercialContractId],
+    )
+    return rows[0]
+  })
 }
 
 /** A pointer names a list lineage; dates choose its one non-draft version. */
 async function lineageVersionInForce(
   input: RateResolverInput,
   lineage: PriceListLineage,
+  caches: RateLookupCaches | undefined,
 ): Promise<PriceListRow | undefined> {
-  const { rows } = await queryable().query<PriceListRow>(
-    `SELECT pl.id, pl.legal_entity_id, pl.commercial_contract_id, pl.code
-       FROM price_list pl
-      WHERE pl.legal_entity_id = $1
-        AND pl.commercial_contract_id = $2
-        AND pl.code = $3
-        AND pl.status <> 'draft'
-        AND pl.valid_from <= $4::date
-        AND (pl.valid_to IS NULL OR $4::date < pl.valid_to)
-      ORDER BY pl.id`,
-    [lineage.legal_entity_id, lineage.commercial_contract_id, lineage.code, input.workDate],
-  )
-  if (rows.length > 1) {
-    throw new AmbiguousRuleResolution({
-      kind: 'price_list',
-      subject: {
-        commercial_contract: lineage.commercial_contract_id,
-        code: lineage.code,
-        work_date: input.workDate,
-      },
-      rules: [rows[0]!.id, rows[1]!.id],
-    })
-  }
-  return rows[0]
+  const key = JSON.stringify([
+    lineage.legal_entity_id,
+    lineage.commercial_contract_id,
+    lineage.code,
+    input.workDate,
+  ])
+  return memoizedRead(caches?.lineageVersions, key, async () => {
+    const { rows } = await queryable().query<PriceListRow>(
+      `SELECT pl.id, pl.legal_entity_id, pl.commercial_contract_id, pl.code
+         FROM price_list pl
+        WHERE pl.legal_entity_id = $1
+          AND pl.commercial_contract_id = $2
+          AND pl.code = $3
+          AND pl.status <> 'draft'
+          AND pl.valid_from <= $4::date
+          AND (pl.valid_to IS NULL OR $4::date < pl.valid_to)
+        ORDER BY pl.id`,
+      [lineage.legal_entity_id, lineage.commercial_contract_id, lineage.code, input.workDate],
+    )
+    if (rows.length > 1) {
+      throw new AmbiguousRuleResolution({
+        kind: 'price_list',
+        subject: {
+          commercial_contract: lineage.commercial_contract_id,
+          code: lineage.code,
+          work_date: input.workDate,
+        },
+        rules: [rows[0]!.id, rows[1]!.id],
+      })
+    }
+    return rows[0]
+  })
 }
 
 async function departmentOverrideLineage(
   input: RateResolverInput,
   contract: CommercialContractRow | undefined,
+  caches: RateLookupCaches | undefined,
 ): Promise<PriceListLineage | undefined> {
   if (input.departmentId === null || contract === undefined) return undefined
-  const { rows } = await queryable().query<DepartmentPointerRow>(
-    `SELECT d.price_list_override_id
-       FROM department d
-      WHERE d.id = $1
-        AND d.legal_entity_id = $2
-      LIMIT 1`,
-    [input.departmentId, contract.legal_entity_id],
-  )
-  return lineageFromPointer(
-    rows[0]?.price_list_override_id ?? null,
-    contract.legal_entity_id,
-    input.commercialContractId,
-  )
+  const key = JSON.stringify([input.commercialContractId, input.departmentId])
+  return memoizedRead(caches?.departmentOverrideLineages, key, async () => {
+    const { rows } = await queryable().query<DepartmentPointerRow>(
+      `SELECT d.price_list_override_id
+         FROM department d
+        WHERE d.id = $1
+          AND d.legal_entity_id = $2
+        LIMIT 1`,
+      [input.departmentId, contract.legal_entity_id],
+    )
+    return lineageFromPointer(
+      rows[0]?.price_list_override_id ?? null,
+      contract.legal_entity_id,
+      input.commercialContractId,
+      caches,
+    )
+  })
 }
 
 async function contractPriceList(
   input: RateResolverInput,
   contract: CommercialContractRow | undefined,
+  caches: RateLookupCaches | undefined,
 ): Promise<PriceListRow | undefined> {
   if (contract === undefined) return undefined
 
   const pointerId = input.priceListId ?? contract.price_list_id
-  if (pointerId !== null) {
-    const lineage = await lineageFromPointer(
-      pointerId,
-      contract.legal_entity_id,
-      input.commercialContractId,
-    )
-    return lineage === undefined ? undefined : lineageVersionInForce(input, lineage)
-  }
+  const key = JSON.stringify([input.commercialContractId, pointerId, input.workDate])
+  return memoizedRead(caches?.contractPriceLists, key, async () => {
+    if (pointerId !== null) {
+      const lineage = await lineageFromPointer(
+        pointerId,
+        contract.legal_entity_id,
+        input.commercialContractId,
+        caches,
+      )
+      return lineage === undefined ? undefined : lineageVersionInForce(input, lineage, caches)
+    }
 
-  const { rows } = await queryable().query<{ code: string }>(
-    `SELECT DISTINCT pl.code
-       FROM commercial_contract cc
-       JOIN price_list pl
-         ON pl.legal_entity_id = cc.legal_entity_id
-        AND pl.commercial_contract_id = cc.id
-      WHERE cc.id = $1
-        AND pl.status <> 'draft'
-        AND pl.valid_from <= $2::date
-        AND (pl.valid_to IS NULL OR $2::date < pl.valid_to)
-        AND NOT EXISTS (
-          SELECT 1
-            FROM department d
-            JOIN price_list department_pl
-              ON department_pl.id = d.price_list_override_id
-             AND department_pl.legal_entity_id = cc.legal_entity_id
-             AND department_pl.commercial_contract_id = cc.id
-           WHERE d.legal_entity_id = cc.legal_entity_id
-             AND department_pl.code = pl.code
-        )
-      ORDER BY pl.code`,
-    [input.commercialContractId, input.workDate],
-  )
-  const versions: PriceListRow[] = []
-  for (const row of rows) {
-    const version = await lineageVersionInForce(input, {
-      legal_entity_id: contract.legal_entity_id,
-      commercial_contract_id: input.commercialContractId,
-      code: row.code,
-    })
-    if (version !== undefined) versions.push(version)
-  }
-  if (versions.length > 1) {
-    throw new AmbiguousRuleResolution({
-      kind: 'price_list',
-      subject: {
-        commercial_contract: input.commercialContractId,
-        work_date: input.workDate,
-      },
-      rules: [versions[0]!.id, versions[1]!.id],
-    })
-  }
-  return versions[0]
+    const { rows } = await queryable().query<{ code: string }>(
+      `SELECT DISTINCT pl.code
+         FROM commercial_contract cc
+         JOIN price_list pl
+           ON pl.legal_entity_id = cc.legal_entity_id
+          AND pl.commercial_contract_id = cc.id
+        WHERE cc.id = $1
+          AND pl.status <> 'draft'
+          AND pl.valid_from <= $2::date
+          AND (pl.valid_to IS NULL OR $2::date < pl.valid_to)
+          AND NOT EXISTS (
+            SELECT 1
+              FROM department d
+              JOIN price_list department_pl
+                ON department_pl.id = d.price_list_override_id
+               AND department_pl.legal_entity_id = cc.legal_entity_id
+               AND department_pl.commercial_contract_id = cc.id
+             WHERE d.legal_entity_id = cc.legal_entity_id
+               AND department_pl.code = pl.code
+          )
+        ORDER BY pl.code`,
+      [input.commercialContractId, input.workDate],
+    )
+    const versions: PriceListRow[] = []
+    for (const row of rows) {
+      const version = await lineageVersionInForce(
+        input,
+        {
+          legal_entity_id: contract.legal_entity_id,
+          commercial_contract_id: input.commercialContractId,
+          code: row.code,
+        },
+        caches,
+      )
+      if (version !== undefined) versions.push(version)
+    }
+    if (versions.length > 1) {
+      throw new AmbiguousRuleResolution({
+        kind: 'price_list',
+        subject: {
+          commercial_contract: input.commercialContractId,
+          work_date: input.workDate,
+        },
+        rules: [versions[0]!.id, versions[1]!.id],
+      })
+    }
+    return versions[0]
+  })
 }
 
 async function priceListItem(
   input: RateResolverInput,
   priceListId: string | null,
   personId: string | null,
+  cache?: Map<string, Promise<PriceListItemRow | undefined>>,
 ): Promise<PriceListItemRow | undefined> {
   if (priceListId === null) return undefined
-  const { rows } = await queryable().query<PriceListItemRow>(
-    `SELECT pli.id, pli.price_list_id, pli.unit_rate::text AS unit_rate
+  const cacheKey = JSON.stringify([
+    input.commercialContractId,
+    priceListId,
+    input.departmentId,
+    input.billingTitleId,
+    input.gradeId,
+    input.hourClass,
+    personId,
+  ])
+  const cached = cache?.get(cacheKey)
+  if (cached !== undefined) return cached
+  const lookup = queryable()
+    .query<PriceListItemRow>(
+      `SELECT pli.id, pli.price_list_id, pli.unit_rate::text AS unit_rate
        FROM commercial_contract cc
        JOIN price_list pl
          ON pl.id = $1
@@ -263,11 +352,18 @@ async function priceListItem(
       input.workDate,
       input.billingTitleId,
       input.gradeId,
-      input.hourClass,
-      personId,
-    ],
-  )
-  return rows[0]
+        input.hourClass,
+        personId,
+      ],
+    )
+    .then(({ rows }) => rows[0])
+  if (cache !== undefined) {
+    cache.set(cacheKey, lookup)
+    void lookup.catch(() => {
+      if (cache.get(cacheKey) === lookup) cache.delete(cacheKey)
+    })
+  }
+  return lookup
 }
 
 async function employmentContractRate(
@@ -293,14 +389,28 @@ async function employmentContractRate(
 async function departmentPriceListItem(
   input: RateResolverInput,
   contract: CommercialContractRow | undefined,
+  cache?: Map<string, Promise<DepartmentPriceRow | undefined>>,
+  caches?: RateLookupCaches,
 ): Promise<DepartmentPriceRow | undefined> {
   if (input.departmentId === null || contract === undefined) return undefined
-  const lineage = await departmentOverrideLineage(input, contract)
+  const lineage = await departmentOverrideLineage(input, contract, caches)
   if (lineage === undefined) return undefined
-  const priceList = await lineageVersionInForce(input, lineage)
+  const priceList = await lineageVersionInForce(input, lineage, caches)
   if (priceList === undefined) return undefined
-  const { rows } = await queryable().query<DepartmentPriceRow>(
-    `SELECT d.id AS department_id,
+  const cacheKey = JSON.stringify([
+    input.commercialContractId,
+    input.departmentId,
+    priceList.id,
+    input.billingTitleId,
+    input.gradeId,
+    input.hourClass,
+    input.personId,
+  ])
+  const cached = cache?.get(cacheKey)
+  if (cached !== undefined) return cached
+  const lookup = queryable()
+    .query<DepartmentPriceRow>(
+      `SELECT d.id AS department_id,
             pl.id AS price_list_id,
             pli.id AS price_list_item_id,
             pli.unit_rate::text AS unit_rate
@@ -334,8 +444,15 @@ async function departmentPriceListItem(
       input.gradeId,
       input.hourClass,
     ],
-  )
-  return rows[0]
+    )
+    .then(({ rows }) => rows[0])
+  if (cache !== undefined) {
+    cache.set(cacheKey, lookup)
+    void lookup.catch(() => {
+      if (cache.get(cacheKey) === lookup) cache.delete(cacheKey)
+    })
+  }
+  return lookup
 }
 
 async function nonLaborItem(
@@ -377,9 +494,13 @@ function resolved(
 }
 
 export function createRateResolverImpl(): RateResolver {
+  const cachesByTransaction = new WeakMap<Tx, RateLookupCaches>()
   return {
     async resolve(input): Promise<RateResolution> {
-      const contract = await commercialContract(input)
+      // The effective list id is the dated version (PD-500); its item cells stay
+      // fixed for this transaction, so the run shares each cell read across records.
+      const lookupCaches = rateLookupCachesForCurrentTransaction(cachesByTransaction)
+      const contract = await commercialContract(input, lookupCaches)
 
       if (input.nonLaborItemId !== null && input.nonLaborItemId !== undefined) {
         const item = await nonLaborItem(input)
@@ -396,7 +517,7 @@ export function createRateResolverImpl(): RateResolver {
         return noRate([...trace, attempt('none', 'none', false, 'no applicable rate')])
       }
 
-      const contractList = await contractPriceList(input, contract)
+      const contractList = await contractPriceList(input, contract, lookupCaches)
       const contractListId = contractList?.id ?? null
       const contractListTraceId =
         contractListId ?? input.priceListId ?? contract?.price_list_id ?? 'none'
@@ -404,7 +525,7 @@ export function createRateResolverImpl(): RateResolver {
       const personItem =
         input.personId === null
           ? undefined
-          : await priceListItem(input, contractListId, input.personId)
+          : await priceListItem(input, contractListId, input.personId, lookupCaches?.priceListItems)
       const traceSteps: ResolutionTraceStep[] = [
         attempt(
           'person',
@@ -451,7 +572,12 @@ export function createRateResolverImpl(): RateResolver {
         return resolved(contractRateValue, 'contract_rate', null, traceSteps)
       }
 
-      const departmentItem = await departmentPriceListItem(input, contract)
+      const departmentItem = await departmentPriceListItem(
+        input,
+        contract,
+        lookupCaches?.departmentPriceListItems,
+        lookupCaches,
+      )
       const departmentHit =
         departmentItem?.price_list_item_id !== null && departmentItem?.price_list_item_id !== undefined
       traceSteps.push(
@@ -471,7 +597,7 @@ export function createRateResolverImpl(): RateResolver {
         )
       }
 
-      const contractItem = await priceListItem(input, contractListId, null)
+      const contractItem = await priceListItem(input, contractListId, null, lookupCaches?.priceListItems)
       const contractListHit = contractItem !== undefined
       traceSteps.push(
         attempt(

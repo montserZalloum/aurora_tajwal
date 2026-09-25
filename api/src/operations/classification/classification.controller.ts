@@ -1,18 +1,27 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
 import {
   classificationDayQuerySchema,
+  classificationCoverageQuerySchema,
+  classificationRequestListQuerySchema,
   classificationSummaryQuerySchema,
   decideMidnightPhInputSchema,
+  enqueueClassificationRequestQuerySchema,
   personDayQuerySchema,
   reclassifyInputSchema,
   runClassificationQuerySchema,
   type ClassificationDayQuery,
   type ClassificationDayResponse,
+  type ClassificationCoverageQuery,
+  type ClassificationCoverageResponse,
   type ClassificationRunRow,
+  type ClassificationRequestListQuery,
+  type ClassificationRequestListResponse,
+  type ClassificationRequestRow,
   type ClassificationSummaryQuery,
   type ClassificationSummaryResponse,
   type DecideMidnightPhInput,
   type DecideMidnightPhResponse,
+  type EnqueueClassificationRequestQuery,
   type PersonDayQuery,
   type PersonDayResponse,
   type ReclassifyInput,
@@ -27,6 +36,7 @@ import { zodBody } from '../../platform/http/validation.pipe.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import {
   createClassificationDayService,
+  readClassificationCoverageForScope,
   createClassificationPersonDayService,
   createClassificationRunner,
   createClassificationRunsQueryService,
@@ -35,11 +45,12 @@ import {
   type MidnightPhDecisionWriteContext,
 } from './index.js'
 import { publishClassificationRunEvent } from './run-events.js'
+import { createClassificationRequestService } from './requests.query.js'
 
 /**
  * `/api/classification` — the phase-4 spec §4 surface (P4-T10).
  *
- * SEVEN routes, each gated by one of the module's two permissions (spec §7):
+ * TEN routes, each gated by one of the module's two permissions (spec §7):
  *
  *   · `POST /run`                    — asynchronous in shape, synchronous in this phase:
  *                                      it returns the strict `{run_id}` and publishes
@@ -49,9 +60,12 @@ import { publishClassificationRunEvent } from './run-events.js'
  *                                      the same runner `PUT /attendance/{id}` reaches in-process
  *                                      through the write hook (P4-FIX-12a). `classification.run.execute`.
  *   · `GET /summary`                 — the server-side totals over the full scope (INV-9). `classification.run.execute`.
+ *   · `GET /coverage`                — live-date completeness and gaps for one department or contract. `classification.run.execute`.
  *   · `GET /day?record=`             — one record's day row, its trace and its open classification refs. `classification.run.execute`.
  *   · `GET /person-day?person=&date=|period=` — the current person-day rows (PD-347). `classification.run.execute`.
  *   · `GET /runs/{runId}`            — one run with its halts and counters. `classification.run.execute`.
+ *   · `GET /requests`               — the durable import/manual queue, newest first. `classification.run.execute`.
+ *   · `POST /requests`              — a manual scope × month request. `classification.run.execute`.
  *   · `POST /midnight-ph/{item}/decide` — reason-mandatory, sensitive, audited. `classification.midnight_ph.decide`.
  *
  * A FRESH SERVICE PER REQUEST, the attendance modules' own precedent: `createTestApp()`
@@ -107,6 +121,15 @@ export class ClassificationController {
   }
 
   @RequirePermission('classification.run.execute')
+  @Get('coverage')
+  async coverage(
+    @Query(zodBody(classificationCoverageQuerySchema)) query: ClassificationCoverageQuery,
+    @Req() request: HttpRequest,
+  ): Promise<ClassificationCoverageResponse> {
+    return readClassificationCoverageForScope(requestScope(request), query)
+  }
+
+  @RequirePermission('classification.run.execute')
   @Get('summary')
   async summary(
     @Query(zodBody(classificationSummaryQuerySchema)) query: ClassificationSummaryQuery,
@@ -158,6 +181,25 @@ export class ClassificationController {
       }
       throw error
     }
+  }
+
+  @RequirePermission('classification.run.execute')
+  @Get('requests')
+  async requests(
+    @Query(zodBody(classificationRequestListQuerySchema)) query: ClassificationRequestListQuery,
+    @Req() request: HttpRequest,
+  ): Promise<ClassificationRequestListResponse> {
+    return createClassificationRequestService().list(requestScope(request), query)
+  }
+
+  @RequirePermission('classification.run.execute')
+  @Post('requests')
+  @HttpCode(200)
+  async enqueueRequest(
+    @Query(zodBody(enqueueClassificationRequestQuerySchema)) query: EnqueueClassificationRequestQuery,
+    @Req() request: HttpRequest,
+  ): Promise<ClassificationRequestRow> {
+    return createClassificationRequestService().enqueueManual(requestScope(request), query)
   }
 
   @RequirePermission('classification.midnight_ph.decide')

@@ -904,6 +904,48 @@ export async function readRunWindow(
   return { run, window: await loadPeriodWindow(run) }
 }
 
+/**
+ * The exact active contract set `readPayrollInputs()` will price, plus the attendance-side
+ * department mismatch the classification runner's department scope cannot see. Keep this
+ * preflight on `loadContracts()` itself (PD-436) so the payroll gate and the input reader
+ * cannot drift on cycle participation, legal entity, or effective-window selection.
+ */
+export async function readPayrollClassificationScope(runId: string): Promise<{
+  window: PeriodWindow
+  contractIds: string[]
+  departmentMismatchContractIds: string[]
+}> {
+  const run = await loadRun(runId)
+  const baseWindow = await loadPeriodWindow(run)
+  const cycle = run.pay_cycle_id ? await loadCycleRow(run.pay_cycle_id) : null
+  const contractWindow = cycle
+    ? { ...baseWindow, periodEnd: cycleEffectiveEnd(cycle) }
+    : baseWindow
+  const contracts = await loadContracts(contractWindow.legalEntityId, contractWindow, run)
+  const contractIds = contracts.map((contract) => contract.id)
+  let departmentMismatchContractIds: string[] = []
+
+  if (contractWindow.departmentId !== null && contractIds.length > 0) {
+    const { rows } = await queryable().query<{ employment_contract_id: string }>(
+      `SELECT DISTINCT ar.employment_contract_id
+         FROM attendance_record ar
+         JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+        WHERE ar.employment_contract_id = ANY($1::text[])
+          AND ar.entry_date BETWEEN $2::date AND $3::date
+          AND ar.department_id IS DISTINCT FROM ec.department_id
+        ORDER BY ar.employment_contract_id`,
+      [contractIds, contractWindow.periodStart, contractWindow.periodEnd],
+    )
+    departmentMismatchContractIds = rows.map((row) => row.employment_contract_id)
+  }
+
+  return {
+    window: contractWindow,
+    contractIds,
+    departmentMismatchContractIds,
+  }
+}
+
 export async function readPayrollInputs(
   runId: string,
   _ctx?: WriteContext,

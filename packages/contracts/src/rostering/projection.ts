@@ -22,6 +22,10 @@ export const requiredHoursQuerySchema = z.object({
   person: id.optional(),
   contract: id.optional(),
   department: id.optional(),
+  /** The contract's own `site_id` — R-7's «الموقع» filter. */
+  site: id.optional(),
+  /** Every contract whose site belongs to this client — R-7's «العميل» filter. */
+  client: id.optional(),
   period: periodString,
   face: z.enum(['payroll', 'billing']).default('payroll'),
 })
@@ -31,6 +35,10 @@ export const rosterHoursQuerySchema = z.object({
   person: id.optional(),
   contract: id.optional(),
   department: id.optional(),
+  /** The contract's own `site_id` — R-7's «الموقع» filter. */
+  site: id.optional(),
+  /** Every contract whose site belongs to this client — R-7's «العميل» filter. */
+  client: id.optional(),
   period: periodString,
 })
 export type RosterHoursQuery = z.infer<typeof rosterHoursQuerySchema>
@@ -66,6 +74,9 @@ export type BreakdownEntry = {
 export type RequiredHoursResponse = {
   employment_contract_id: string
   person_id: string
+  /** The person's name and job number, so a screen never looks them up in a capped list. */
+  person_name_ar?: string
+  master_job_number?: string | null
   period: string
   face: 'payroll' | 'billing'
   /** المطلوب. Public holidays excluded; the PH-adjacent absence reduction applied. */
@@ -83,6 +94,9 @@ export type RequiredHoursResponse = {
 export type RosterHoursResponse = {
   employment_contract_id: string
   person_id: string
+  /** The person's name and job number, so a screen never looks them up in a capped list. */
+  person_name_ar?: string
+  master_job_number?: string | null
   period: string
   /** PH-INCLUSIVE, no absence concession. BR-6a reads this and nothing else does. */
   roster: { seconds: number }

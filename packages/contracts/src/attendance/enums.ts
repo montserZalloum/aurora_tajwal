@@ -200,7 +200,7 @@ export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number]
 // ──────────────────────────────────────────────────────── review queue
 
 /**
- * Twenty-eight kinds. Phase 3 ships eleven; `midnight_ph_choice`,
+ * Twenty-nine kinds. Phase 3 ships eleven; `midnight_ph_choice`,
  * `unauthorised_overtime` and `cross_statement_duplicate` are phase 4's; phase 5 adds
  * `negative_rest_gap` and `advance_recovery` plus the six §3 registers —
  * `negative_net`, `tax_brackets_missing`, `roster_exceeds_nominal`,
@@ -209,8 +209,9 @@ export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number]
  * (spec §2.2 step 5 — a line with no sale rate is HELD, never priced at zero) and
  * `billing_correction_choice` (spec §2.7 — a `client_choice` correction waits for the
  * commercial owner); migration 0709 appends the same two, both `blocks_close = false`
- * because the invoice, not the payroll close, is where they bite. All reuse this table,
- * this API and this screen.
+ * because the invoice, not the payroll close, is where they bite. PD-542 appends
+ * `classification_missing`, the classification coverage gate for one department-month.
+ * All reuse this table, this API and this screen.
  */
 export const QUEUE_KINDS = [
   'unpaired_punch',
@@ -242,6 +243,8 @@ export const QUEUE_KINDS = [
   // phase 7 (spec §2.2 step 5, §2.7) — raised by the billing run
   'billing_no_rate',
   'billing_correction_choice',
+  // PD-542 — raised by the department × month classification coverage reconciler
+  'classification_missing',
 ] as const
 export type QueueKind = (typeof QUEUE_KINDS)[number]
 
@@ -275,6 +278,7 @@ export const QUEUE_KIND_LABEL_AR = {
   advance_reconciliation_gap: 'فجوة مطابقة السلف',
   billing_no_rate: 'بند بلا سعر بيع',
   billing_correction_choice: 'تصحيح فاتورة بانتظار اختيار العميل',
+  classification_missing: 'تصنيف الشهر غير مكتمل',
 } as const satisfies Record<QueueKind, string>
 
 // `PAYROLL_QUEUE_KINDS` (the six phase-5 kinds) lives in `payroll/enums.ts`, beside
@@ -419,6 +423,8 @@ export const RESOLUTION_KINDS_BY_QUEUE_KIND = {
   // billing finding has no such row for.
   billing_no_rate: ['acknowledged'],
   billing_correction_choice: ['acknowledged'],
+  // PD-542 — the coverage reconciler closes it when the month becomes complete.
+  classification_missing: ['acknowledged'],
 } as const satisfies Record<QueueKind, readonly ResolutionKind[]>
 
 // ───────────────────────────────────────────────── overtime authorisation

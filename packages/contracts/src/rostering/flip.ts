@@ -214,6 +214,7 @@ export type TransitionDayRow = {
   flip_scope_name_ar?: string | null
   flip_effective_from?: string
   person_name_ar?: string | null
+  master_job_number?: string | null
   flip_pattern_name_ar?: string
   cutover_moment: string | null
   created_at: string

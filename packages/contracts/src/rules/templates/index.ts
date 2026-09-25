@@ -161,7 +161,8 @@ export const TEMPLATE_PARAMETER_SCHEMAS: Record<RuleKind, ZodTypeAny> = {
 /**
  * The template version a NEW rule is authored against, per kind (PD-358). A kind absent
  * from the seed's historical set is at v1; the phase-5 kinds whose parameters or defaults
- * changed are at v2. `classification_source` was phase 4's v2, and phase 7 moves it to v3
+ * changed are at v2. `queue_sla` is at v3 for PD-542's close blocker and escalation visibility.
+ * `classification_source` was phase 4's v2, and phase 7 moves it to v3
  * beside the billing kinds it calibrates (`billing_ot`, `billing_recognition`,
  * `correction_policy`), which each gain a v2.
  *
@@ -189,7 +190,7 @@ export const TEMPLATE_CURRENT_VERSION: Record<RuleKind, number> = {
   billing_recognition: 2,
   billing_ot: 2,
   fingerprint_exempt_policy: 2,
-  queue_sla: 2,
+  queue_sla: 3,
   correction_policy: 2,
   income_tax: 2,
   eos: 2,

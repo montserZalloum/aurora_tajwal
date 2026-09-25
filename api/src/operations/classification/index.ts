@@ -40,6 +40,15 @@ import { buildMidnightPhDecisionService } from './midnight-decision.service.js'
 import { buildMultiplierResolver } from './multipliers.js'
 import { buildPersonDayClassificationService } from './person-day.js'
 import { buildClassificationRunner, type ClassificationRunnerPort } from './runner.js'
+import {
+  readClassificationCoverage,
+  readClassificationCoverageForScope,
+  readClassificationCoverageGaps,
+} from './coverage.js'
+import {
+  capturePayrollClassificationRefreshPairs,
+  markPayrollClassificationRefreshPairsConsumed,
+} from './payroll-refresh.js'
 import { buildMidnightPhSecondPass } from './second-pass-midnight-ph.js'
 import { buildClassificationSourceRegistry } from './sources/index.js'
 import {
@@ -49,11 +58,18 @@ import {
 import { buildAuthorisationSplitService } from './third-pass-authorisation.js'
 import { buildClassificationTraceBuilder } from './trace-builder.js'
 import { buildClassificationTriggerDispatcher } from './triggers.js'
+export { classificationCoverageHooks, type ClassificationCoverageOpenedEvent } from './coverage-hooks.js'
+export {
+  CLASSIFICATION_MISSING_DEFAULTS,
+  reconcileClassificationCoverage,
+  sweepClassificationCoverageGaps,
+} from './coverage-reconcile.js'
 
 /**
  * operations/classification — the module's PUBLIC API (PRD §2.3, CONVENTIONS §1,
- * phase-4 spec §7: "the module's index.ts exports only the runner, the summary
- * query and the interfaces").
+ * phase-4 spec §7: the runner, summary query and read contracts form this module's
+ * public boundary. Phase 5 also consumes the shared coverage reader and refresh
+ * consumer adapter here; neither exposes implementation files across module law.
  *
  * THE DEPENDENCY LAW IS THE FIRST THING SAID HERE because everything downstream
  * inherits a defect made in this module: classification NEVER imports
@@ -812,6 +828,18 @@ export { createSnapshotResolver } from './snapshot-resolver.js'
 /** T10 — the server-side summary over the full set (INV-9). */
 export function createClassificationSummaryService(): ClassificationSummaryService {
   return buildClassificationSummaryService()
+}
+
+export {
+  readClassificationCoverage,
+  readClassificationCoverageForScope,
+  readClassificationCoverageGaps,
+}
+
+/** PD-542: refresh-generation snapshots consumed by its rule-pinned reclassification. */
+export {
+  capturePayrollClassificationRefreshPairs,
+  markPayrollClassificationRefreshPairsConsumed,
 }
 
 /** T10 — the scoped single-run read behind `GET /classification/runs/{id}`. */

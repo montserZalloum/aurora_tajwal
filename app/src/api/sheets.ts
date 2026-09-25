@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -13,7 +12,7 @@ import type {
   SignSheetInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin } from './query-plumbing'
 
 /**
  * Hooks over the daily-sheet surface — T-9's signed print view now, T-2's
@@ -55,6 +54,7 @@ export type {
 // ── query keys ───────────────────────────────────────────────────────────────
 
 export type DailySheetListParams = {
+  client?: string
   department?: string
   site?: string
   /** One day. Mutually exclusive with the range (sync.ts:731-746) — `date` wins. */
@@ -71,6 +71,7 @@ const KEYS = {
     [
       'daily-sheets',
       'list',
+      params.client ?? null,
       params.department ?? null,
       params.site ?? null,
       params.date ?? null,
@@ -107,6 +108,7 @@ export function useDailySheets(
   const limit = paged ? params.limit ?? 50 : OPTION_PAGE.limit
   const query = qs(
     {
+      client: params.client,
       department: params.department,
       site: params.site,
       date: params.date,
@@ -121,7 +123,7 @@ export function useDailySheets(
       queryKey: KEYS.list({ ...params, page, limit }),
       queryFn: () => api.get<ListDailySheetsResponse>(`/daily-sheets${query}`),
       enabled: hasProvider && (!!params.date || !!params.fromDate),
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(params.department, params.site, params.date, params.fromDate, params.toDate),
     },
     client,
   )

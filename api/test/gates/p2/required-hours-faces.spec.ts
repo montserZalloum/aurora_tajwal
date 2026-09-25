@@ -531,8 +531,8 @@ describe('phase-2 gate · the two faces of a special period (FR-ROS-5a(c), PD-62
     ).toContain('face')
     expect(
       Object.keys(rosterHoursQuerySchema.shape).toSorted(),
-      '`roster_hours` has one quantity and one query: person, contract, department, period',
-    ).toEqual(['contract', 'department', 'period', 'person'])
+      '`roster_hours` has one quantity and one query: the population filters (R-7) and period — no face',
+    ).toEqual(['client', 'contract', 'department', 'period', 'person', 'site'])
 
     const plain = await agent.get(
       `/api/roster-hours?contract=${world.refusing.employmentContractId}&period=${PERIOD}`,

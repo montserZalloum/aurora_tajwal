@@ -1,6 +1,11 @@
 Transaction
-From 2026-09-25 To 2026-09-25
+From 2026-09-25 To 2026-09-28
 Employee: منتصر زلوم[960002] Position: [فني صيانة] Department: الصيانة[NUR-MNT]
 Date,Time,Punch State,Mask,Temperature,Work Code,Work Code Alias,Serial Number,Device Name,Data Sources
 2026-09-25,06:55:12,Check In,N/A,N/A,,,NUR-DEV-01,جهاز البوابة,Device
 2026-09-25,19:04:37,Check Out,N/A,N/A,,,NUR-DEV-01,جهاز البوابة,Device
+2026-09-26,06:58:03,Check In,N/A,N/A,,,NUR-DEV-01,جهاز البوابة,Device
+2026-09-26,19:01:48,Check Out,N/A,N/A,,,NUR-DEV-01,جهاز البوابة,Device
+2026-09-27,07:12:26,Check In,N/A,N/A,,,NUR-DEV-01,جهاز البوابة,Device
+2026-09-27,19:06:51,Check Out,N/A,N/A,,,NUR-DEV-01,جهاز البوابة,Device
+2026-09-28,06:53:40,Check In,N/A,N/A,,,NUR-DEV-01,جهاز البوابة,Device

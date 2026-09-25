@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BillingCorrectionRow, InvoiceRow } from '@tajwal/contracts'
+import type { BillingCorrectionRow, CreditNoteRow, InvoiceRow } from '@tajwal/contracts'
 import B06CreditNotes from '../../src/pages/billing/B06CreditNotes'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -17,8 +17,11 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *
  * Payloads: `billingCorrectionsListResponseSchema` (`api.ts:356`), `billingCorrectionRowSchema`
  * (`rows.ts:270`), `billingCorrectionChooseRequestSchema` (`api.ts:363`), `invoicesListResponseSchema`
- * (`api.ts:291`). The second approver is a CHECK (`approved_by <> prepared_by`, spec §1.2) and a
- * `422 SecondApproverRequired` from the API (gate `credit-note-second-approver`).
+ * (`api.ts:291`), `creditNotesListResponseSchema` (`api.ts:347`). The second approver is a CHECK
+ * (`approved_by <> prepared_by`, spec §1.2) and a `422 SecondApproverRequired` from the API (gate
+ * `credit-note-second-approver`). There is NO approver picker (R-38): `POST /credit-notes/{id}/approve`
+ * is called BY the approver — approved_by is the actor — so the spec's «picker excludes the preparer» reads as
+ * «the preparer cannot approve their own note; anyone else holding the code can».
  *
  * RED TODAY: `B06CreditNotes.tsx` seeds `seedCreditNotes()` and `approve()`/`submitWizard()` only
  * write local state. T14 wires it.
@@ -92,6 +95,32 @@ const INVOICE: InvoiceRow = {
   cancelled_at: null,
   cancel_reason_code_id: null,
 }
+
+/** Two DRAFT credit notes against INVOICE: one prepared by the session user (U-1), one by U-2. */
+function creditNote(id: string, preparedBy: string): CreditNoteRow {
+  return {
+    id,
+    legal_entity_id: 'TAJWAL',
+    invoice_id: INVOICE_ID,
+    number: null,
+    status: 'draft',
+    purpose: 'correction',
+    reason_code_id: '01REASON00000000000000B6',
+    note: null,
+    prepared_by: preparedBy,
+    prepared_at: '2026-08-05T09:00:00+03:00',
+    approved_by: null,
+    approved_at: null,
+    issued_at: null,
+    issued_by: null,
+    total: '-40.0000',
+    tax: '-6.4000',
+    currency: 'JOD',
+    grand_total: '-46.400',
+  }
+}
+const OWN_NOTE_ID = '01CREDITNOTE0000000OWNB6'
+const OTHER_NOTE_ID = '01CREDITNOTE000000OTHRB6'
 
 // ── the fetch stub (PD-164) ─────────────────────────────────────────────────
 
@@ -181,6 +210,13 @@ function serveBase() {
       totals: {},
     },
   })
+  serve('GET', /^\/api\/credit-notes(\?.*)?$/, {
+    body: {
+      rows: [creditNote(OWN_NOTE_ID, 'U-1'), creditNote(OTHER_NOTE_ID, 'U-2')],
+      total_row_count: 2,
+      totals: { by_status: { draft: 2 }, total: '-80.0000' },
+    },
+  })
   serve('GET', /^\/api\/reason-codes(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
   serve('GET', /^\/api\/auth\/me$/, {
     body: {
@@ -188,7 +224,7 @@ function serveBase() {
       realm: 'staff',
       roles: ['project_manager'],
       role_names_ar: ['مدير المشروع'],
-      permissions: ['billing.credit_note.manage', 'billing.correction.read'],
+      permissions: ['billing.credit_note.manage', 'billing.credit_note.approve', 'billing.correction.read', 'billing.correction.choose'],
       scopes: [],
       field_visibility: {},
     },
@@ -268,41 +304,56 @@ describe('B-6 gives a client_choice row the two routing buttons (spec §5 B-6, �
   })
 })
 
-describe('B-6’s second-approver picker excludes the preparer (spec §5 B-6, spec §1.2 CHECK)', () => {
-  it('reads GET /users and omits the session’s own display name from the approver options', async () => {
+describe('B-6: the preparer cannot approve their own credit note (spec §1.2 CHECK, R-38)', () => {
+  it('disables «اعتماد» on the session user’s own draft and approves another user’s draft', async () => {
     serveBase()
+    serve('POST', new RegExp(`^/api/credit-notes/${OTHER_NOTE_ID}/approve$`), {
+      body: { credit_note: { ...creditNote(OTHER_NOTE_ID, 'U-2'), status: 'approved', approved_by: 'U-1' }, lines: [] },
+    })
     mount()
     await settle()
 
     await waitFor(() => {
-      if (callsTo('GET', /^\/api\/users(\?.*)?$/).length === 0) {
-        throw new Error(
-          'B-6 never requested GET /users — the approver pool still comes from `USERS` seed-data; ' +
-            'T14 owes the read',
-        )
+      if (callsTo('GET', /^\/api\/credit-notes(\?.*)?$/).length === 0) {
+        throw new Error('B-6 never requested GET /credit-notes — the notes still come from seed-data; T14 owes the read')
       }
     })
-    if (!clickIf(/إشعار دائن جديد/)) throw new Error('B-6 offers no «إشعار دائن جديد» control')
-    // Select the issued invoice, then one of its lines, so the approver field renders.
-    const selects = Array.from(document.querySelectorAll('select'))
-    const invoiceSelect = selects.find((s) =>
-      Array.from(s.options).some((o) => o.value === INVOICE_ID),
-    ) as HTMLSelectElement | undefined
-    if (invoiceSelect) fireEvent.change(invoiceSelect, { target: { value: INVOICE_ID } })
-    await settle()
-    const rowButtons = Array.from(document.querySelectorAll('tr[class]')).slice(0, 3)
-    if (rowButtons[0]) fireEvent.click(rowButtons[0])
-    await settle()
+    const rowOf = (id: string) =>
+      Array.from(document.querySelectorAll('tr')).find((tr) => tr.getAttribute('data-id') === id)
+    await waitFor(() => {
+      if (!rowOf(OWN_NOTE_ID) || !rowOf(OTHER_NOTE_ID)) {
+        throw new Error('B-6 renders no <tr data-id> row per credit note (OWN and OTHER)')
+      }
+    })
+    const approveIn = (id: string) =>
+      Array.from(rowOf(id)?.querySelectorAll('button') ?? []).find((b) => /اعتماد/.test(b.textContent ?? '')) as
+        | HTMLButtonElement
+        | undefined
 
-    const optionTexts = Array.from(document.querySelectorAll('select option')).map((o) => o.textContent ?? '')
-    // The approved-newer surface must offer the second approver and exclude the preparer.
+    const own = approveIn(OWN_NOTE_ID)
     expect(
-      optionTexts.some((t) => t.includes(APPROVER_NAME)),
-      `the second-approver pool never offers a non-preparer; options: ${optionTexts.join(' | ')}`,
+      own === undefined || own.disabled,
+      'the preparer is offered an enabled «اعتماد» on their own note — the CHECK would reject it at 422',
     ).toBe(true)
+    expect(document.body.textContent ?? '', 'the reason the preparer cannot approve is not stated').toContain(
+      'يعتمده مستخدم غير مُعِدّه',
+    )
+
+    const other = approveIn(OTHER_NOTE_ID)
+    expect(other, 'a note prepared by someone else offers no «اعتماد»').toBeDefined()
+    expect(other?.disabled, '«اعتماد» on another user’s note is disabled').toBe(false)
+    fireEvent.click(other!)
+    await settle()
+    // A confirm step is allowed; click through it if the page has one.
+    clickIf(/^\s*(تأكيد|اعتماد الإشعار|نعم)/)
+    await waitFor(() => {
+      if (callsTo('POST', new RegExp(`^/api/credit-notes/${OTHER_NOTE_ID}/approve$`)).length === 0) {
+        throw new Error('approving another user’s note never POSTed /credit-notes/{id}/approve')
+      }
+    })
     expect(
-      optionTexts.some((t) => t.includes(PREPARER_NAME)),
-      'the preparer appears in their own second-approver picker — the CHECK would reject it at 422',
-    ).toBe(false)
+      callsTo('POST', new RegExp(`^/api/credit-notes/${OWN_NOTE_ID}/approve$`)),
+      'the page POSTed approve for the preparer’s own note',
+    ).toHaveLength(0)
   })
 })

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { AttendanceType, SecondsObject } from '../common.js'
+import type { ClassificationCoverage } from '../classification/coverage.js'
 import { dateString, id, periodString, reasonText, secondsObject, timeString } from '../common.js'
 import type { RoundingParameters } from '../rules/templates/rounding.js'
 import type { AttendanceDayFact, AttendanceMonthSummary } from './day-facts.js'
@@ -884,6 +885,8 @@ export type PersonMonthTotals = {
  */
 export type PersonMonthContractStrip = {
   employment_contract_id: string
+  /** 0408 coverage for this live contract-month, including the newest covering request. */
+  classification_coverage: ClassificationCoverage
   job_title_ar: string
   department_id: string | null
   department_name_ar: string | null
@@ -947,6 +950,9 @@ export type PersonMonthResponse = {
   job_no: string | null
   period: string
   days_in_month: number
+
+  /** 0408 coverage over every live contract belonging to this person in the month. */
+  classification_coverage: ClassificationCoverage
 
   rows: readonly PersonMonthContractStrip[]
   total_row_count: number

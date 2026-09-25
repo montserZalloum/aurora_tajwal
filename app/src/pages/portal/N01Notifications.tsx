@@ -34,7 +34,7 @@ import { usePage } from '../../api/query-plumbing'
  * `total_row_count`/`totals.unread_count` are always the served, WHOLE-set numbers
  * (INV-9), never `rows.length`. Mark read / read all post to the server; the
  * drawer deep-links to the row's own `link`. The demo `NTF-####` fixture and its
- * seven Arabic-string kinds are gone — the fourteen real `NOTIFICATION_KINDS`
+ * seven Arabic-string kinds are gone — the sixteen real `NOTIFICATION_KINDS`
  * codes drive the kind filter and every row's badge.
  */
 
@@ -56,6 +56,7 @@ const KIND_META: Record<NotificationKind, { icon: React.ReactNode; tone: Tone; l
   close_target_alert: { icon: <CalendarClock className="w-4 h-4" />, tone: 'amber', label: 'تنبيه يوم إقفال مستهدف' },
   invitation: { icon: <Mail className="w-4 h-4" />, tone: 'blue', label: 'دعوة' },
   contract_expired: { icon: <FileWarning className="w-4 h-4" />, tone: 'red', label: 'انتهاء عقد تجاري' },
+  classification_missing: { icon: <FileWarning className="w-4 h-4" />, tone: 'amber', label: 'تصنيف الشهر غير مكتمل' },
 }
 
 /**

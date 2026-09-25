@@ -25,8 +25,8 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *
  * It is a RED regression pin for the right reason only. The request reaches the REAL
  * `GET /api/review-queue` route, and the exact per-kind shipment state is compared against the
- * shipped set the contracts already name — the fifteen `PHASE_3_QUEUE_KINDS` plus the two
- * `CLASSIFICATION_QUEUE_KINDS`. The current service fails on exactly those two entries; the
+ * shipped set the contracts already name — the fifteen `PHASE_3_QUEUE_KINDS` plus the three
+ * `CLASSIFICATION_QUEUE_KINDS`. The current service fails on exactly those three entries; the
  * fifteen phase-3 kinds stay shipped and the three not-yet-shipped kinds
  * (`cross_statement_duplicate`, `negative_rest_gap`, `advance_recovery`) stay unshipped.
  *
@@ -109,7 +109,11 @@ describe('GET /api/review-queue — T-7 category availability (P4-FIX-07)', () =
 
     // Sanity: the contracts still name exactly the two landed classification kinds this fix
     // flips, and exactly the three not-yet-shipped kinds this file leaves unshipped.
-    expect(LANDED_CLASSIFICATION_KINDS).toEqual(['midnight_ph_choice', 'unauthorised_overtime'])
+    expect(LANDED_CLASSIFICATION_KINDS).toEqual([
+      'midnight_ph_choice',
+      'unauthorised_overtime',
+      'classification_missing',
+    ])
     expect(EXPECTED_UNSHIPPED.slice(0, 3)).toEqual([
       'cross_statement_duplicate',
       'negative_rest_gap',

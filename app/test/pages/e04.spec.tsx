@@ -467,6 +467,61 @@ function serveMe(permissions: string[]) {
   })
 }
 
+/**
+ * `DeviceRow` (`packages/contracts/src/attendance/device.ts`) — A-15's registry, which the
+ * pre-import dialog now picks «الجهاز» from (PD-527) instead of a typed serial. JPMC has TWO
+ * devices so a JPMC man is never auto-picked; a retired device must never be offered.
+ */
+function device(serial: string, name: string, at: ApiSite, extra: { location?: string; retired_at?: string } = {}) {
+  return {
+    id: `01DEVICE${serial.replace(/-/g, '')}`,
+    legal_entity_id: 'TAJWAL',
+    serial,
+    name,
+    model: null,
+    site_id: at.id,
+    site_name_ar: at.name_ar,
+    location: extra.location ?? null,
+    badge_source: 'client_badge',
+    connection: 'export_file',
+    ip: null,
+    poll_minutes: 15,
+    has_credentials: false,
+    enrolled_at: '2026-01-01T07:00:00.000Z',
+    retired_at: extra.retired_at ?? null,
+    notes: null,
+    created_by: null,
+    created_at: '2026-01-01T07:00:00.000Z',
+  }
+}
+const DEVICES = [
+  device(ATTARAT_DEVICE, 'بوابة العطارات', ATR, { location: 'البوابة الشمالية' }),
+  device(CEM_DEVICE, 'ساعة سمنترا', CEM),
+  device('JPMC-DEV-01', 'الشيدية — المدخل', JPMC),
+  device('JPMC-DEV-02', 'الشيدية — المشغل', JPMC),
+  device('OLD-DEV-09', 'جهاز مسحوب', ATR, { retired_at: '2026-06-01T07:00:00.000Z' }),
+]
+const DEVICE_LIST = /^\/api\/devices(\?|$)/
+const DEVICE_BADGES = /^\/api\/devices\/badges(\?|$)/
+
+/** `DeviceBadgeRow` — who holds a value on a serial (the dialog's overlap warning). */
+function holder(person: { id: string; master_job_number: string; name_ar: string }, value: string, validFrom: string, validTo: string | null = null) {
+  return {
+    id: `01HOLDER${person.id.slice(-6)}${validFrom.replace(/-/g, '')}`,
+    device_serial: ATTARAT_DEVICE,
+    value,
+    kind: 'client_badge',
+    person_id: person.id,
+    person_name_ar: person.name_ar,
+    master_job_number: person.master_job_number,
+    job_title_ar: null,
+    valid_from: validFrom,
+    valid_to: validTo,
+    source: 'e4_manual_mapping',
+    created_at: '2026-06-01T07:00:00.000Z',
+  }
+}
+
 const REPROCESSED = { punches_resolved: 2, batches_reprocessed: ['01IMPORTBATCH0000000000001'], batches_pending: [] }
 const PERSON_SEARCH = /^\/api\/persons(\?|$)/
 
@@ -502,6 +557,8 @@ function serveSeededState() {
   })
   serve('GET', IDENTIFIERS(HUSSAM.id), { body: chainsList() })
   serve('GET', UNRESOLVED, { body: listOf(OPEN_QUEUE) })
+  serve('GET', DEVICE_LIST, { body: listOf(DEVICES.filter((d) => d.retired_at === null)) })
+  serve('GET', DEVICE_BADGES, { body: listOf([], 0, { live: 0, ended: 0, by_device_serial: {} }) })
   // `POST /persons/{id}/identifiers` — the pre-import mapping action. The manual cases
   // below override this response to inspect the exact body and the refusal state.
   serve('POST', IDENTIFIERS(HUSSAM.id), { body: CHAIN_BADGE_ATTARAT })
@@ -720,6 +777,14 @@ const DISMISS_ACTION = /استبعاد|تجاهل/
 function openAction(badge: string, name: RegExp, hint: string): HTMLElement {
   fireEvent.click(actionOn(queueRow(badge), name, hint))
   return dialog()
+}
+
+/** «الجهاز» is a registry select (PD-527): wait for `GET /devices` to fill it, then pick. */
+async function pickDevice(modal: HTMLElement, serial: string) {
+  const select = within(modal).getByLabelText('جهاز البطاقة') as HTMLSelectElement
+  await waitFor(() => expect(Array.from(select.options).some((option) => option.value === serial)).toBe(true))
+  fireEvent.change(select, { target: { value: serial } })
+  expect(select.value).toBe(serial)
 }
 
 function openManualMapping(): HTMLElement {
@@ -1406,7 +1471,7 @@ describe('adding a mapping before an import', () => {
     const modal = openManualMapping()
     const value = within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة')
     fireEvent.change(value, { target: { value: 'PRE-IMPORT-7741' } })
-    fireEvent.change(within(modal).getByLabelText('جهاز البطاقة'), { target: { value: ATTARAT_DEVICE } })
+    await pickDevice(modal, ATTARAT_DEVICE)
     fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-23' } })
 
     const kind = within(modal).getByLabelText('نوع المعرّف') as HTMLSelectElement
@@ -1456,7 +1521,7 @@ describe('adding a mapping before an import', () => {
     await waitFor(() => within(dialog()).getByText(SAMI_B.master_job_number))
     chooseCandidate(SAMI_B)
     fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: mapping.value } })
-    fireEvent.change(within(modal).getByLabelText('جهاز البطاقة'), { target: { value: ATTARAT_DEVICE } })
+    await pickDevice(modal, ATTARAT_DEVICE)
     fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-23' } })
 
     const before = calls.length
@@ -1492,7 +1557,7 @@ describe('adding a mapping before an import', () => {
 
     const modal = openManualMapping()
     fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: 'DUP-7741' } })
-    fireEvent.change(within(modal).getByLabelText('جهاز البطاقة'), { target: { value: ATTARAT_DEVICE } })
+    await pickDevice(modal, ATTARAT_DEVICE)
     fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-23' } })
     fireEvent.click(within(modal).getByRole('button', { name: 'حفظ الربط' }))
 
@@ -1514,13 +1579,149 @@ describe('adding a mapping before an import', () => {
 
     const modal = openManualMapping()
     fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: 'SAFE-RETURN-TEST' } })
-    fireEvent.change(within(modal).getByLabelText('جهاز البطاقة'), { target: { value: ATTARAT_DEVICE } })
+    await pickDevice(modal, ATTARAT_DEVICE)
     fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-23' } })
     fireEvent.click(within(modal).getByRole('button', { name: 'حفظ الربط' }))
 
     await waitFor(() => expect(screen.getByText('رُبط المعرّف SAFE-RETURN-TEST بالموظف حسام الزغبي')).toBeTruthy())
     expect(screen.getByRole('link', { name: 'وحدة استيراد البصمة' }).getAttribute('href')).toBe('/attendance/import')
     expect(screen.queryByRole('link', { name: 'العودة إلى الدفعة' })).toBeNull()
+  })
+})
+
+// ── «الجهاز» comes from the registry, not the keyboard (PD-527) ─────────────
+
+describe('the pre-import dialog picks the device from the registry (PD-527)', () => {
+  /** Open the dialog for SAMI_B, whose live contracts are at the given sites (ids, as `search.ts` sends them). */
+  async function openFor(sites: string[]) {
+    serve('GET', PERSON_SEARCH, { body: listOf([{ ...personRow(SAMI_B), sites }]) })
+    serve('GET', IDENTIFIERS(SAMI_B.id), { body: chainsList([]) })
+    mount()
+    const modal = openManualMapping()
+    const employeeSearch = within(modal).getByLabelText('بحث موظف بالاسم أو الرقم الوظيفي')
+    fireEvent.change(employeeSearch, { target: { value: SAMI_B.master_job_number } })
+    fireEvent.keyDown(employeeSearch, { key: 'Enter', code: 'Enter' })
+    await waitFor(() => within(dialog()).getByText(SAMI_B.master_job_number))
+    chooseCandidate(SAMI_B)
+    return modal
+  }
+
+  function deviceSelect(): HTMLSelectElement {
+    return within(dialog()).getByLabelText('جهاز البطاقة') as HTMLSelectElement
+  }
+
+  it("offers the registry's active devices, the employee's own sites first, and never a retired one", async () => {
+    serveSeededState()
+    await openFor([ATR.id, CEM.id])
+    await waitFor(() => expect(deviceSelect().options.length).toBeGreaterThan(1))
+
+    const select = deviceSelect()
+    expect(select.tagName).toBe('SELECT')
+    const groups = Array.from(select.querySelectorAll('optgroup')).map((group) => [
+      group.label,
+      Array.from(group.querySelectorAll('option')).map((option) => option.value),
+    ])
+    expect(groups).toEqual([
+      ['أجهزة مواقع الموظف', [ATTARAT_DEVICE, CEM_DEVICE]],
+      [`أجهزة أخرى — ${JPMC.name_ar}`, ['JPMC-DEV-01', 'JPMC-DEV-02']],
+    ])
+    expect(select.textContent).toContain('بوابة العطارات · ATR-DEV-01 — البوابة الشمالية')
+    expect(select.textContent).not.toContain('OLD-DEV-09')
+    // Two devices at his sites: nothing is chosen for him.
+    expect(select.value).toBe('')
+    expect((within(dialog()).getByRole('button', { name: 'حفظ الربط' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it("picks the only device at the employee's site, and the operator can still change it", async () => {
+    serveSeededState()
+    serve('POST', IDENTIFIERS(SAMI_B.id), () => ({ body: { ...CHAIN_BADGE_ATTARAT, person_id: SAMI_B.id, value: 'AUTO-1', reprocess: null } }))
+    const modal = await openFor([ATR.id])
+    await waitFor(() => expect(deviceSelect().value).toBe(ATTARAT_DEVICE))
+    expect(pageText()).toContain('اختير تلقائياً: الجهاز الوحيد في موقع الموظف')
+
+    fireEvent.change(deviceSelect(), { target: { value: CEM_DEVICE } })
+    expect(deviceSelect().value).toBe(CEM_DEVICE)
+    expect(pageText()).not.toContain('اختير تلقائياً')
+
+    fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: 'AUTO-1' } })
+    fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-23' } })
+    fireEvent.click(within(modal).getByRole('button', { name: 'حفظ الربط' }))
+    const [posted] = await waitFor(() => {
+      const requests = callsTo('POST', IDENTIFIERS(SAMI_B.id))
+      if (requests.length === 0) throw new Error('no POST')
+      return requests
+    })
+    expect(bodyOf(posted!.init).scope_device_serial).toBe(CEM_DEVICE)
+  })
+
+  it('falls back to typing the serial when the registry cannot be read', async () => {
+    serveSeededState()
+    serve('GET', DEVICE_LIST, { status: 403, body: { code: 'Forbidden', message_ar: 'غير مسموح', message_en: 'forbidden' } })
+    await showChainsOf()
+    const modal = openManualMapping()
+    await waitFor(() => expect(within(modal).getByLabelText('جهاز البطاقة').tagName).toBe('INPUT'))
+    expect(pageText()).toContain('تعذّر تحميل قائمة الأجهزة')
+    fireEvent.change(within(modal).getByLabelText('جهاز البطاقة'), { target: { value: ATTARAT_DEVICE } })
+    fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: 'TYPED-1' } })
+    fireEvent.click(within(modal).getByRole('button', { name: 'حفظ الربط' }))
+    await waitFor(() => expect(callsTo('POST', IDENTIFIERS(HUSSAM.id)).length).toBe(1))
+    expect(bodyOf(callsTo('POST', IDENTIFIERS(HUSSAM.id))[0]!.init).scope_device_serial).toBe(ATTARAT_DEVICE)
+  })
+
+  it('names who already holds the badge on that device, blocks the save, and leads to his chain', async () => {
+    serveSeededState()
+    serve('GET', DEVICE_BADGES, { body: listOf([holder(SAMI_A, 'HELD-77', '2026-06-01')], 1, { live: 1, ended: 0, by_device_serial: {} }) })
+    serve('GET', IDENTIFIERS(SAMI_A.id), { body: chainsList([]) })
+    await showChainsOf()
+    const modal = openManualMapping()
+    await waitFor(() => expect(deviceSelect().options.length).toBeGreaterThan(1))
+    fireEvent.change(deviceSelect(), { target: { value: ATTARAT_DEVICE } })
+    fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: ' HELD-77 ' } })
+    fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-23' } })
+
+    await waitFor(() => expect(pageText()).toContain('البطاقة مربوطة بموظف آخر'))
+    expect(pageText()).toContain(`مربوطة بـ «${SAMI_A.name_ar}» (${SAMI_A.master_job_number}) على هذا الجهاز منذ`)
+    // Asked the exact value on the exact serial — trimmed, as the POST would send it.
+    const asked = callsTo('GET', DEVICE_BADGES).map((call) => paramsOf(call.url))
+    expect(asked.some((q) => q.get('device') === ATTARAT_DEVICE && q.get('value') === 'HELD-77')).toBe(true)
+    expect((within(modal).getByRole('button', { name: 'حفظ الربط' }) as HTMLButtonElement).disabled).toBe(true)
+
+    fireEvent.click(within(modal).getByRole('button', { name: `عرض ربط «${SAMI_A.name_ar}» لإنهائه` }))
+    await waitFor(() => expect(callsTo('GET', IDENTIFIERS(SAMI_A.id)).length).toBeGreaterThan(0))
+    expect(document.querySelector('[role="dialog"], .fixed.inset-0.z-50')).toBeNull()
+    expect(callsTo('POST', IDENTIFIERS(HUSSAM.id))).toEqual([])
+  })
+
+  it('says the mapping already exists when the holder is the same employee', async () => {
+    serveSeededState()
+    serve('GET', DEVICE_BADGES, { body: listOf([holder(HUSSAM, 'TB121', '2026-05-01')], 1, { live: 1, ended: 0, by_device_serial: {} }) })
+    await showChainsOf()
+    const modal = openManualMapping()
+    await waitFor(() => expect(deviceSelect().options.length).toBeGreaterThan(1))
+    fireEvent.change(deviceSelect(), { target: { value: ATTARAT_DEVICE } })
+    fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: 'TB121' } })
+    await waitFor(() => expect(pageText()).toContain('الربط موجود أصلاً'))
+    expect(pageText()).not.toContain('البطاقة مربوطة بموظف آخر')
+    expect((within(modal).getByRole('button', { name: 'حفظ الربط' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it("stays quiet when the holder's period ended before the new one starts ([) ranges, like the 409)", async () => {
+    serveSeededState()
+    // Ended ON 2026-09-23: `[2026-06-01, 2026-09-23)` and `[2026-09-23, ∞)` do not overlap.
+    serve('GET', DEVICE_BADGES, { body: listOf([holder(SAMI_A, 'HANDED-1', '2026-06-01', '2026-09-23')], 1, { live: 0, ended: 1, by_device_serial: {} }) })
+    await showChainsOf()
+    const modal = openManualMapping()
+    await waitFor(() => expect(deviceSelect().options.length).toBeGreaterThan(1))
+    fireEvent.change(deviceSelect(), { target: { value: ATTARAT_DEVICE } })
+    fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: 'HANDED-1' } })
+    fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-23' } })
+    await waitFor(() => expect(callsTo('GET', DEVICE_BADGES).some((call) => paramsOf(call.url).get('value') === 'HANDED-1')).toBe(true))
+    await waitFor(() => expect((within(modal).getByRole('button', { name: 'حفظ الربط' }) as HTMLButtonElement).disabled).toBe(false))
+    expect(pageText()).not.toContain('البطاقة مربوطة بموظف آخر')
+
+    // One day earlier and the periods overlap — the same row now blocks.
+    fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-22' } })
+    await waitFor(() => expect(pageText()).toContain('البطاقة مربوطة بموظف آخر'))
   })
 })
 

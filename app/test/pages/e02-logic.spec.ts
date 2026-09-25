@@ -48,6 +48,7 @@ const fullForm: PersonForm = {
   name_en: '',
   hire_date: '2026-05-01',
   gender: 'male',
+  nationality_id: '',
   status: 'active',
   ss_enrolled: true,
   ss_number: '',
@@ -98,6 +99,10 @@ describe('makePersonForm', () => {
     expect(form.phone).toBe('')
     expect(form.notes).toBe('')
   })
+  it("carries the nationality id, and '' when none is recorded", () => {
+    expect(makePersonForm(basePerson).nationality_id).toBe('01NATIONALITY000000000JOR')
+    expect(makePersonForm({ ...basePerson, nationality_id: null }).nationality_id).toBe('')
+  })
   it("defaults gender to 'male' when the row has none", () => {
     expect(makePersonForm({ ...basePerson, gender: null }).gender).toBe('male')
   })
@@ -116,6 +121,7 @@ describe('toPersonBody', () => {
     expect(body.ss_number).toBeNull()
     expect(body.phone).toBeNull()
     expect(body.notes).toBeNull()
+    expect(body.nationality_id).toBeNull()
     expect(body.name_ar).toBe('عتويل علي سالم')
     expect(body.ss_enrolled).toBe(true)
   })
@@ -132,7 +138,7 @@ describe('toPersonBody', () => {
   })
   it('keeps the key order the page built', () => {
     expect(Object.keys(toPersonBody({ ...fullForm, national_id: 'x', passport_no: 'y', birth_date: 'z' }))).toEqual([
-      'name_ar', 'name_en', 'hire_date', 'gender', 'status', 'ss_enrolled', 'ss_number',
+      'name_ar', 'name_en', 'hire_date', 'gender', 'nationality_id', 'status', 'ss_enrolled', 'ss_number',
       'fingerprint_exempt', 'phone', 'notes', 'national_id', 'passport_no', 'birth_date',
     ])
   })

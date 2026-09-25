@@ -43,6 +43,7 @@ export type {
   CleaningRuleGroup,
   CleaningSummary,
   ImportBatchListResponse,
+  ImportBatchClassificationSummary,
   ImportBatchRow,
   ImportRerunResult,
   ImportResult,
@@ -128,6 +129,13 @@ export function useImports(
       queryFn: () => api.get<ImportBatchListResponse>(`/imports${query}`),
       enabled: hasProvider,
       placeholderData: keepPreviousData,
+      refetchInterval: (query) => {
+        if (query.state.status === 'error') return false
+        const rows = query.state.data?.rows ?? []
+        return rows.some((batch) => batch.classification?.status === 'pending' || batch.classification?.status === 'running')
+          ? 2000
+          : false
+      },
     },
     client,
   )

@@ -36,7 +36,7 @@ import type {
 } from '@tajwal/contracts'
 import { PAY_RATE_KIND_LABEL_AR } from '@tajwal/contracts'
 import { api, ApiError, type DownloadedFile } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
 
@@ -410,7 +410,7 @@ export function useIdentifiers(
         `/persons/${personId}/identifiers${qs({}, page)}`,
       ),
       enabled: hasProvider && !!personId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(personId),
     },
     client,
   )
@@ -436,7 +436,7 @@ export function useContracts(
           `/persons/${personId}/contracts${qs({ as_of: asOf }, page)}`,
         ),
       enabled: hasProvider && !!personId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(personId),
     },
     client,
   )
@@ -479,7 +479,7 @@ export function useDocuments(
         `/persons/${personId}/documents${qs({}, page)}`,
       ),
       enabled: hasProvider && !!personId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(personId),
     },
     client,
   )
@@ -571,7 +571,7 @@ export function useUnresolvedBadges(
           }, page)}`,
       ),
       enabled: hasProvider,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(siteId),
     },
     client,
   )

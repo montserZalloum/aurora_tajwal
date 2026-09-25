@@ -42,7 +42,7 @@ import type {
  *     is what `SubjectRefByQueueKind` and `SUBJECT_REF_KEYS` below are for.
  *
  *  3. `resolution_kind` is validated PER KIND (PD-112, PD-116; gate.md: resolving with the
- *     wrong kind → 422). The mapping lives in `enums.ts` as a twenty-eight-row table, and
+ *     wrong kind → 422). The mapping lives in `enums.ts` as a twenty-nine-row table, and
  *     `admissibleResolutionKinds()` below is the ONE reader of it: the 422 checks it, the
  *     detail response ships it, and T-7's action bar renders from what it shipped. A
  *     resolution vocabulary that is merely documented is a vocabulary the first integration
@@ -192,9 +192,11 @@ export type SubjectRefByQueueKind = {
     commercial_contract_id: string
     period_of_work: string
   }
+  /** PD-542 — the incomplete department × payroll month. */
+  classification_missing: { department_id: string; period: string }
 }
 
-/** Any subject, for the one place that holds all twenty-eight at once — the row type, which
+/** Any subject, for the one place that holds all twenty-nine at once — the row type, which
  *  carries `kind` in its own field and cannot narrow the union from inside the JSON. */
 export type SubjectRef = SubjectRefByQueueKind[QueueKind]
 
@@ -249,6 +251,8 @@ export const SUBJECT_REF_KEYS = {
     'entry_date',
   ],
   billing_correction_choice: ['billing_correction_id', 'commercial_contract_id', 'period_of_work'],
+  // PD-542 — columns also mirror these subject keys so close matching stays exact.
+  classification_missing: ['department_id', 'period'],
 } as const satisfies { [K in QueueKind]: readonly (keyof SubjectRefByQueueKind[K])[] }
 
 /** The exact, complete key set `subject_ref` must carry for a kind — no more, no fewer.

@@ -6,7 +6,7 @@ import { Dec, type Buckets, type ClassificationSourceParameters, type DayInput }
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
 import {
-  seedContractFixture,
+  seedBillingReadyContractFixture,
   seedLookupsFixture,
   seedOrgFixture,
   seedPersonFixture,
@@ -286,6 +286,10 @@ export async function seedEngineSubject(options: {
   n?: number
   nameAr?: string
   billingRate?: string | null
+  /** Default `true`; `false` keeps the catalogue's unpriced grade for negative controls. */
+  billingReady?: boolean
+  /** An explicit title override, including `null` for the missing-title negative control. */
+  billingTitleId?: string | null
   payRate?: string
   attendanceType?: 'شهري' | 'شفتات' | 'يوميات' | 'مقطوع'
   effectiveFrom?: string
@@ -300,15 +304,16 @@ export async function seedEngineSubject(options: {
     priceListStatus: 'active',
   })
   const person = await seedPersonFixture({ n, nameAr: options.nameAr })
-  const contract = await seedContractFixture({
+  const contract = await seedBillingReadyContractFixture({
+    lookups,
+    billingReady: options.billingReady ?? true,
     n,
     personId: person.id,
     siteId: org.siteId,
     departmentId: options.departmentId === undefined ? org.openDepartmentId : options.departmentId,
     workPackageId: org.workPackageId,
     jobTitleId: lookups.jobTitleIds[0],
-    gradeId: lookups.gradeIds[0],
-    billingTitleId: lookups.billingTitleId,
+    billingTitleId: options.billingTitleId === undefined ? lookups.billingTitleId : options.billingTitleId,
     billingRate: options.billingRate ?? null,
     attendanceType: options.attendanceType ?? 'شهري',
     payRate: options.payRate,
@@ -505,6 +510,27 @@ export async function seedDayClassificationRows(
         runId,
       ],
     )
+  }
+}
+
+/**
+ * Moves a seeded record's payable as the payable layer would (0301's guard admits a write
+ * under `tajwal.payable_recompute`). A spec that rewrites a day's classified hours calls it
+ * so the day stays current: 0408 reads `actual_seconds ≠ payable_seconds` as stale, and a
+ * billing run refuses a stale day (PD-543).
+ */
+export async function setPayableSeconds(recordId: string, seconds: number): Promise<void> {
+  const client = await ownerPool().connect()
+  try {
+    await client.query('BEGIN')
+    await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+    await client.query('UPDATE attendance_record SET payable_seconds = $2 WHERE id = $1', [recordId, seconds])
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
   }
 }
 

@@ -74,6 +74,7 @@ const WALLET_PHONE = '0790000001'
 // leaks one can never be mistaken for one that leaks another.
 const LINE_UNIT_RATE = '3.1250'
 const LINE_AMOUNT = '576.9230'
+const LINE_EXACT_AMOUNT = '576.92307692307692307692'
 const PROF_REVENUE = '12900.0000'
 const PROF_LABOUR_COST = '8123.0000'
 const PROF_NON_LABOUR_COST = '451.2500'
@@ -100,6 +101,7 @@ const SECRET_TEXT: Record<string, string> = {
   'person_disbursement_profile.wallet_phone': WALLET_PHONE,
   'billing_line.unit_rate': LINE_UNIT_RATE,
   'billing_line.amount': LINE_AMOUNT,
+  'billing_line.exact_amount': LINE_EXACT_AMOUNT,
   'profitability_snapshot.revenue': PROF_REVENUE,
   'profitability_snapshot.labour_cost': PROF_LABOUR_COST,
   'profitability_snapshot.non_labour_cost': PROF_NON_LABOUR_COST,
@@ -175,6 +177,7 @@ const SOURCE_ROWS: Record<SensitiveEntity, { row: Record<string, unknown>; neigh
       quantity: '184.5000',
       unit_rate: LINE_UNIT_RATE,
       amount: LINE_AMOUNT,
+      exact_amount: LINE_EXACT_AMOUNT,
     },
     neighbour: 'hour_class',
   },
@@ -379,7 +382,8 @@ describe('the authorisation matrix is well formed', () => {
     // and re-opens every approved day it touched. FR-ROS-6 makes it forward-only precisely
     // because it cannot be undone by editing anything — the correction is another flip.
     //
-    // Phase 5 adds thirteen (P5-T03a; PD-190 deviation, recorded because the task's file
+    // Phase 5 adds fourteen (P5-T03a plus PD-542's classification waiver; the earlier
+    // thirteen-row assertion was a PD-190 deviation, recorded because the task's file
     // list named only `matrix.ts`/`screen-permissions.spec.ts` but this exact-list assertion
     // must move with `SENSITIVE_PERMISSIONS` or `pnpm gate` cannot be green):
     // reopen/override-blocker, the three override steps, transfer apply, advance write-off,
@@ -423,6 +427,7 @@ describe('the authorisation matrix is well formed', () => {
       'payroll.override.propose',
       'payroll.period.override_blocker',
       'payroll.period.reopen',
+      'payroll.run.override_classification',
       'payroll.settings.manage',
       'payroll.ss.manage_bounds',
       'payroll.ss.override',
@@ -520,6 +525,19 @@ describe('the authorisation matrix is well formed', () => {
     expect([...proposers].filter((role) => approvers.has(role))).toEqual([])
   })
 
+  it('keeps classification-gap waivers with governing roles, never the payroll owner', () => {
+    expect(rolesAllowed('payroll.run.override_classification').toSorted()).toEqual([
+      'project_manager',
+      'super_admin',
+    ])
+    expect(
+      permissionRowsFor('payroll_accountant').find(
+        (row) => row.permission === 'payroll.run.override_classification',
+      )?.expect,
+    ).toBe('deny')
+    expect(SENSITIVE_PERMISSIONS).toContain('payroll.run.override_classification')
+  })
+
   it('states every role against every sensitive field exactly once', () => {
     expect(FIELD_MATRIX).toHaveLength(ROLES.length * SENSITIVE_FIELDS.length)
     const seen = new Set(FIELD_MATRIX.map((row) => `${row.role}|${row.entity}|${row.field}`))
@@ -541,9 +559,10 @@ describe('the authorisation matrix is well formed', () => {
       'employment_contract.billing_rate',
       'person_disbursement_profile.iban',
       'person_disbursement_profile.wallet_phone',
-      // Phase 7, spec §5's last bullet: the line's rate and amount, and every cost figure.
+      // Phase 7, spec §5's last bullet: the line's rate and amounts, and every cost figure.
       'billing_line.unit_rate',
       'billing_line.amount',
+      'billing_line.exact_amount',
       'profitability_snapshot.revenue',
       'profitability_snapshot.labour_cost',
       'profitability_snapshot.non_labour_cost',
@@ -743,6 +762,8 @@ const EXTERNAL_REALM_ROUTES: readonly RouteProbe[] = [
   // /billing/*
   { method: 'GET', path: '/api/billing/lines' },
   { method: 'GET', path: '/api/billing/lines/LINE-1' },
+  { method: 'GET', path: '/api/billing/sheet?contract=CC-1&period=2026-07' },
+  { method: 'GET', path: '/api/billing/sheet/source?contract=CC-1&period=2026-07' },
   { method: 'PUT', path: '/api/billing/lines/LINE-1/billable' },
   { method: 'PUT', path: '/api/billing/lines/LINE-1/title-override' },
   { method: 'POST', path: '/api/billing/runs' },
@@ -765,6 +786,7 @@ const EXTERNAL_REALM_ROUTES: readonly RouteProbe[] = [
   { method: 'POST', path: '/api/invoices/INV-1/credit-notes' },
   // /quotations/*
   { method: 'GET', path: '/api/quotations' },
+  { method: 'GET', path: '/api/quotations/QUO-1' },
   { method: 'POST', path: '/api/quotations' },
   { method: 'POST', path: '/api/quotations/QUO-1/accept/preview' },
   { method: 'POST', path: '/api/quotations/QUO-1/accept' },

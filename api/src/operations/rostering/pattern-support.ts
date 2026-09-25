@@ -159,6 +159,16 @@ export function monthWindow(period: string): { start: string; end: string } {
 }
 
 /**
+ * The half-open `[start, end)` window a pattern list answers: `period`'s month alone, or
+ * `period`…`period_to` inclusive, or from `period` on with no end (`'open'` — `infinity`).
+ */
+export function listWindow(period: string, periodTo: string | undefined): { start: string; end: string } {
+  const { start } = monthWindow(period)
+  if (periodTo === 'open') return { start, end: 'infinity' }
+  return { start, end: monthWindow(periodTo ?? period).end }
+}
+
+/**
  * BR-14 in the query string: `GET /patterns` requires `period`, and a bare code — or any
  * other query with no period — is `422 PatternScopeRequired`, not a generic `ValidationFailed`.
  * `M` is 200 h at GAS and 168 h at Cementra/Maint in the same May 2026 (case B1); `KK` is
@@ -174,13 +184,26 @@ export function parseListPatternsQuery(raw: Record<string, string>): ListPattern
     site: raw['site'],
     department: raw['department'],
     period: raw['period'],
+    period_to: raw['period_to'],
     person: raw['person'],
     include_retired: boolParam(raw, 'include_retired'),
     page: raw['page'],
     limit: raw['limit'],
   }
   const parsed = listPatternsQuerySchema.safeParse(candidate)
-  if (parsed.success) return parsed.data
+  if (parsed.success) {
+    const { period, period_to: periodTo } = parsed.data
+    if (periodTo !== undefined && periodTo !== 'open' && periodTo < period) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 422,
+        messageAr: 'نهاية الفترة (period_to) تسبق بدايتها (period)',
+        messageEn: `GET /patterns: period_to ${periodTo} is before period ${period}`,
+        details: { fields: [{ path: 'period_to', code: 'custom', message_en: 'period_to is before period', message_ar: 'نهاية الفترة تسبق بدايتها' }] },
+      })
+    }
+    return parsed.data
+  }
 
   const missingPeriod = parsed.error.issues.some((issue) => issue.path[0] === 'period')
   if (missingPeriod) {

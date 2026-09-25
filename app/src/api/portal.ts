@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -17,7 +16,7 @@ import type {
   RejectResponse,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams, keepPreviousWithin } from './query-plumbing'
 
 /**
  * Hooks over the client portal's departments/sheet reads (C-1/C-2, spec §2.10) and the
@@ -186,7 +185,7 @@ export function useHistory(
       queryKey: KEYS.history(subjectKind, subjectRef, page),
       queryFn: () => api.get<HistoryResponse>(`/approvals/${subjectKind}/${subjectRef}/history${qs({}, page)}`),
       enabled: hasProvider && !!subjectRef,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(subjectKind, subjectRef),
     },
     client,
   )

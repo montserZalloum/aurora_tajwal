@@ -2,6 +2,7 @@ import { ulid } from 'ulid'
 import type {
   AttendanceDayFact,
   AttendanceType,
+  ClassificationCoverage,
   PersonDayAlert,
   PersonDayAlertKind,
   PersonDayTotal,
@@ -27,6 +28,7 @@ import {
   sumNullableSecondsObject,
   type DailySheetStatus,
 } from './grid-support.js'
+import { readAttendanceClassificationCoverage } from './classification-coverage-reader.js'
 
 /**
  * `GET /attendance/person-month?person=&period=` (spec §4, T-4; P3-T11a).
@@ -84,7 +86,7 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     ...new Set(contractRows.map((row) => row.department_id).filter((id): id is string => id !== null)),
   ]
 
-  const [roster, records, sheetsByDepartment, alerts, contractBuckets, dayFacts] = await Promise.all([
+  const [roster, records, sheetsByDepartment, alerts, contractBuckets, dayFacts, classificationCoverage] = await Promise.all([
     rosterDays(contractIds, start, lastDay, 'payroll'),
     fetchRecords(pool, ctx, contractIds, start, lastDay),
     fetchDailySheetStatuses(pool, ctx, departmentIds, start, lastDay),
@@ -93,6 +95,7 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     // G-21: lateness and absence are the day-facts module's judgement, consumed here —
     // this read carries no grace, no absence definition and no lateness formula.
     attendanceDayFacts(ctx, { employmentContractIds: contractIds, from: start, to: lastDay }),
+    readAttendanceClassificationCoverage({ ctx, contractIds, from: start, to: lastDay }),
   ])
   const recordIds = records.map((record) => record.id)
   const adjusted = await fetchAdjustedRecordIds(pool, recordIds)
@@ -104,6 +107,8 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
   const rows: PersonMonthContractStrip[] = []
   const rowTotalsList: PersonMonthTotals[] = []
   for (const contract of contractRows) {
+    const coverage = classificationCoverage.contracts.get(contract.employment_contract_id)
+    if (!coverage) throw new Error(`classification coverage omitted contract ${contract.employment_contract_id}`)
     const sheetsByDate =
       contract.department_id !== null ? (sheetsByDepartment.get(contract.department_id) ?? new Map()) : new Map()
     const { strip, totals } = buildStrip(
@@ -118,6 +123,7 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
       sheetsByDate,
       contractBuckets.get(contract.employment_contract_id),
       factsByContract.get(contract.employment_contract_id) ?? new Map(),
+      coverage,
     )
     rows.push(strip)
     rowTotalsList.push(totals)
@@ -192,6 +198,7 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     job_no: person.job_no,
     period: query.period,
     days_in_month: daysInMonth,
+    classification_coverage: classificationCoverage.coverage,
     rows,
     total_row_count: rows.length,
     totals,
@@ -610,6 +617,7 @@ function buildStrip(
   sheetsByDate: Map<string, DailySheetStatus>,
   buckets: ContractBuckets | undefined,
   factsByDate: Map<string, AttendanceDayFact>,
+  classificationCoverage: ClassificationCoverage,
 ): { strip: PersonMonthContractStrip; totals: PersonMonthTotals } {
   const cells: PersonMonthDayCell[] = []
   let deviceSeconds = 0
@@ -695,6 +703,7 @@ function buildStrip(
 
   const strip: PersonMonthContractStrip = {
     employment_contract_id: contract.employment_contract_id,
+    classification_coverage: classificationCoverage,
     job_title_ar: contract.job_title_ar,
     department_id: contract.department_id,
     department_name_ar: contract.department_name_ar,

@@ -1,0 +1,341 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  AttendanceMonthSummary,
+  ClassificationCoverage,
+  PersonMonthResponse,
+  PersonMonthTotals,
+} from '@tajwal/contracts'
+import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
+import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+
+/**
+ * T-4's PD-542 coverage states: each bucket blank has an operator explanation, a
+ * permitted person can queue the contracts' department/contract scopes, and a 403 on
+ * person-day details stays beside the attendance-owned coverage answer.
+ */
+
+function screenDef(id: string): ScreenDef {
+  const found = SCREENS.find((entry) => entry.id === id)
+  if (!found) throw new Error(`${id} is missing from the screen registry`)
+  return found
+}
+
+const T4 = screenDef('T-4')
+const JOB_NO = '90001'
+const PERSON_ID = '01PERSON00000000T4COV01'
+const DEPARTMENT_ID = '01DEPT0000000000T4COV01'
+const CONTRACT_WITHOUT_DEPARTMENT = '01CONTRACT000000T4COV02'
+const PERIOD = '2026-08'
+const DAYS = 31
+
+function coverage(
+  status: ClassificationCoverage['status'],
+  inFlight: ClassificationCoverage['in_flight'] = null,
+): ClassificationCoverage {
+  const records = status === 'empty' ? 0 : 3
+  const missing = status === 'none' ? records : status === 'partial' ? 1 : 0
+  return {
+    status,
+    records,
+    classified: status === 'none' ? 0 : records - missing,
+    missing,
+    stale: status === 'stale' ? 1 : 0,
+    halted: status === 'partial' ? 1 : 0,
+    in_flight: inFlight,
+    in_flight_error: inFlight === 'failed' ? 'لا توجد مجموعة قواعد فعّالة لهذا الشهر' : null,
+    last_run_at: null,
+  }
+}
+
+function totals(overrides: Partial<PersonMonthTotals> = {}): PersonMonthTotals {
+  return {
+    device: { seconds: 28_800 },
+    payable: { seconds: 28_800 },
+    required: null,
+    basic: null,
+    ot_authorised: null,
+    ot_unauthorised: null,
+    rest: null,
+    holiday: null,
+    recorded_days: 1,
+    zero_days: 0,
+    out_of_roster_days: 0,
+    unaccepted_out_of_roster_days: 0,
+    adjusted_days: 0,
+    ...overrides,
+  }
+}
+
+const NO_ATTENDANCE: AttendanceMonthSummary = {
+  present_days: 0,
+  absent_days: 0,
+  pending_days: 0,
+  not_assessed_days: 0,
+  late_days: 0,
+  late_seconds: 0,
+  lateness_not_assessed_days: 0,
+  absent_dates: [],
+  pending_dates: [],
+}
+
+function monthResponse(value: ClassificationCoverage): PersonMonthResponse {
+  const cells = Array.from({ length: DAYS }, (_, index) => ({
+    day: index + 1,
+    date: `${PERIOD}-${String(index + 1).padStart(2, '0')}`,
+    attendance_record_id: null,
+    payable_seconds: null,
+    hours: null,
+    day_kind: 'عمل' as const,
+    source: null,
+    adjusted: false,
+    crosses_midnight: false,
+    out_of_roster: false,
+    out_of_roster_accepted: false,
+    times_unknown: false,
+    locked: false,
+    suggested_seconds: null,
+    // G-21: the server's day fact; these specs are about classification coverage, not attendance.
+    attendance: {
+      employment_contract_id: '',
+      date: '',
+      status: 'not_assessed' as const,
+      absence_rule_id: null,
+      pending_reasons: [],
+      lateness: null,
+      lateness_not_assessed: null,
+    },
+  }))
+  const strip = (id: string, departmentId: string | null) => ({
+    employment_contract_id: id,
+    job_title_ar: 'فني اختبار',
+    department_id: departmentId,
+    department_name_ar: departmentId ? 'قسم الاختبار' : null,
+    classification_coverage: value,
+    site_id: '01SITE00000000000T4COV01',
+    site_name_ar: 'موقع الاختبار',
+    attendance_type: 'شهري' as const,
+    employed_days: DAYS,
+    cells,
+    totals: totals(),
+    attendance: NO_ATTENDANCE,
+  })
+
+  return {
+    person_id: PERSON_ID,
+    person_name_ar: 'اختبار تغطية التصنيف',
+    job_no: JOB_NO,
+    period: PERIOD,
+    days_in_month: DAYS,
+    classification_coverage: value,
+    rows: [strip('01CONTRACT000000T4COV01', DEPARTMENT_ID), strip(CONTRACT_WITHOUT_DEPARTMENT, null)],
+    total_row_count: 2,
+    totals: totals(),
+    attendance: NO_ATTENDANCE,
+    person_days: [],
+    alerts: [],
+    locked_days: [],
+    trace_id: '01TRACE0000000000T4COV01',
+  }
+}
+
+type StaticReply = { status?: number; body: unknown }
+type Reply = StaticReply | (() => StaticReply)
+type Route = { method: string; path: RegExp; reply: Reply }
+type FetchCall = { method: string; url: string }
+
+let routes: Route[] = []
+let calls: FetchCall[] = []
+let postedRequests = 0
+let monthRequests = 0
+
+function serve(method: string, path: RegExp, reply: Reply) {
+  routes.unshift({ method, path, reply })
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.setSystemTime(new Date('2026-08-31T09:00:00Z'))
+  routes = []
+  calls = []
+  postedRequests = 0
+  monthRequests = 0
+  vi.stubGlobal('fetch', vi.fn((input: unknown, init: RequestInit = {}) => {
+    const url = String(input)
+    const method = (init.method ?? 'GET').toUpperCase()
+    calls.push({ method, url })
+    for (const route of routes) {
+      if (route.method !== method || !route.path.test(url)) continue
+      const value: StaticReply = typeof route.reply === 'function' ? route.reply() : route.reply
+      return Promise.resolve(new Response(JSON.stringify(value.body), {
+        status: value.status ?? 200,
+        headers: { 'content-type': 'application/json' },
+      }))
+    }
+    return Promise.resolve(new Response(JSON.stringify({
+      code: 'NoRouteInSpec', message_ar: 'لا يوجد ردّ معرّف لهذا الطلب', message_en: `${method} ${url}`,
+    }), { status: 501, headers: { 'content-type': 'application/json' } }))
+  }))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function mount(options: {
+  coverage?: ClassificationCoverage
+  permissions?: string[]
+  personDayStatus?: number
+  pendingAfterEnqueue?: boolean
+} = {}) {
+  const initialCoverage = options.coverage ?? coverage('none')
+  const pendingCoverage = coverage(initialCoverage.status, 'pending')
+  serve('GET', /^\/api\/persons\/by-job-number\/90001(?:\?.*)?$/, {
+    body: {
+      id: PERSON_ID, legal_entity_id: 'TAJWAL', master_job_number: JOB_NO,
+      name_ar: 'اختبار تغطية التصنيف', name_en: null, nationality_id: null,
+      hire_date: '2020-01-01', gender: null, status: 'active', ss_enrolled: false,
+      ss_number: null, fingerprint_exempt: false, primary_contract_id: null, phone: null,
+      notes: null, merged_into_person_id: null, merged: false, archived_at: null,
+      created_at: '2020-01-01T00:00:00.000Z',
+    },
+  })
+  serve('GET', /^\/api\/attendance\/person-month\?/, () => {
+    monthRequests += 1
+    const switched = options.pendingAfterEnqueue && postedRequests >= 2
+    return { body: monthResponse(switched ? pendingCoverage : initialCoverage) }
+  })
+  serve('GET', /^\/api\/classification\/person-day\?/, {
+    status: options.personDayStatus ?? 200,
+    body: { person_id: PERSON_ID, period: PERIOD, rows: [], total_row_count: 0 },
+  })
+  serve('GET', /^\/api\/auth\/me$/, {
+    body: {
+      user: { id: '01USER0000000000T4COV01', login: 'test', display_name: 'اختبار' },
+      realm: 'staff', roles: [], permissions: options.permissions ?? [], scopes: [], field_visibility: {},
+    },
+  })
+  serve('POST', /^\/api\/classification\/requests\?/, () => {
+    postedRequests += 1
+    return {
+      body: {
+        id: `01REQUEST000000000T4COV0${postedRequests}`, legal_entity_id: 'TAJWAL',
+        scope_kind: 'department', scope_ref: DEPARTMENT_ID, period: PERIOD,
+        status: 'pending', source_kind: 'manual', source_ref: null, attempts: 0,
+        not_before: null, last_error_code: null, last_error: null, run_id: null,
+        requested_by: null, requested_at: '2026-08-31T09:00:00.000Z', started_at: null, finished_at: null,
+      },
+    }
+  })
+
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[T4.path]}>
+        <T04EmployeeMonth screen={T4} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  fireEvent.change(screen.getByPlaceholderText('80000'), { target: { value: JOB_NO } })
+}
+
+async function loadedMonth() {
+  await screen.findByTestId('month-totals')
+  await waitFor(() => expect(monthRequests).toBeGreaterThan(0))
+}
+
+function callsTo(method: string, path: RegExp) {
+  return calls.filter((call) => call.method === method && path.test(call.url))
+}
+
+describe('T-4 classification coverage callout (PD-542)', () => {
+  it('explains none and keeps the not-yet-classified bucket blanks', async () => {
+    mount({ coverage: coverage('none') })
+    await loadedMonth()
+
+    expect(screen.getByText('لم يُصنَّف هذا الشهر بعد — الأساسي والإضافي والراحة والعطلة تظهر بعد التصنيف.')).toBeTruthy()
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0)
+    expect(screen.getByText('المسؤول عن التصنيف: محاسب الرواتب.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'صنِّف الآن' })).toBeNull()
+  })
+
+  it('explains partial coverage, halted days and marks bucket totals as incomplete', async () => {
+    mount({ coverage: coverage('partial') })
+    await loadedMonth()
+
+    expect(screen.getByText('التصنيف ناقص: صُنِّف 2 من 3 يوم. 1 يوم متوقف بسبب تعارض في القواعد.')).toBeTruthy()
+    expect(screen.getAllByText('ناقص').length).toBeGreaterThan(0)
+  })
+
+  it('explains stale coverage and labels the totals as possibly outdated', async () => {
+    mount({ coverage: coverage('stale') })
+    await loadedMonth()
+
+    expect(screen.getByText('تغيّرت بيانات دوام بعد آخر تصنيف — الإجماليات قد لا تكون محدَّثة.')).toBeTruthy()
+    expect(screen.getAllByText('قد لا يكون محدَّثاً').length).toBeGreaterThan(0)
+  })
+
+  it.each(['complete', 'empty'] as const)('renders no coverage callout for %s', async (status) => {
+    mount({ coverage: coverage(status) })
+    await loadedMonth()
+    expect(screen.queryByTestId('classification-coverage-callouts')).toBeNull()
+  })
+
+  it.each(['pending', 'running'] as const)('shows the blue in-flight state for %s and refreshes the month every five seconds', async (state) => {
+    mount({ coverage: coverage('partial', state) })
+    await loadedMonth()
+    expect(screen.getByText('التصنيف قيد التنفيذ…')).toBeTruthy()
+    expect(screen.getByLabelText('قيد التنفيذ')).toBeTruthy()
+
+    const before = monthRequests
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000)
+    })
+    await waitFor(() => expect(monthRequests).toBeGreaterThan(before))
+  })
+
+  it('shows the Arabic failure and lets an authorised user retry each department/contract scope', async () => {
+    mount({
+      coverage: coverage('none', 'failed'),
+      permissions: ['classification.run.execute'],
+    })
+    await loadedMonth()
+    expect(screen.getByText('تعذّر التصنيف: لا توجد مجموعة قواعد فعّالة لهذا الشهر')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'صنِّف الآن' }))
+
+    await waitFor(() => expect(callsTo('POST', /^\/api\/classification\/requests\?/)).toHaveLength(2))
+    const requests = callsTo('POST', /^\/api\/classification\/requests\?/).map((call) => new URL(call.url, window.location.origin))
+    expect(requests.map((request) => [request.searchParams.get('scope'), request.searchParams.get('ref'), request.searchParams.get('period')])).toEqual([
+      ['department', DEPARTMENT_ID, PERIOD],
+      ['contract', CONTRACT_WITHOUT_DEPARTMENT, PERIOD],
+    ])
+  })
+
+  it('shows a not-permitted details callout alongside attendance coverage and inside the person-day card', async () => {
+    mount({ coverage: coverage('none'), personDayStatus: 403 })
+    await loadedMonth()
+
+    expect(screen.getByText('لم يُصنَّف هذا الشهر بعد — الأساسي والإضافي والراحة والعطلة تظهر بعد التصنيف.')).toBeTruthy()
+    expect(screen.getAllByText('لا تملك صلاحية عرض تفاصيل التصنيف.').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('التصنيف على مستوى الشخص-اليوم')).toBeTruthy()
+  })
+
+  it('switches to the in-flight callout after enqueue invalidates attendance', async () => {
+    mount({
+      coverage: coverage('none'),
+      permissions: ['classification.run.execute'],
+      pendingAfterEnqueue: true,
+    })
+    await loadedMonth()
+    fireEvent.click(screen.getByRole('button', { name: 'صنِّف الآن' }))
+
+    await screen.findByText('التصنيف قيد التنفيذ…')
+    expect(postedRequests).toBe(2)
+    expect(monthRequests).toBeGreaterThan(1)
+  })
+})

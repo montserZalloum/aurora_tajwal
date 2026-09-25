@@ -23,6 +23,11 @@ export type CurrentPayrollHolidayAllowance = {
 }
 
 export type CurrentPayrollPeriodRead = {
+  currentRunIdsFor(input: {
+    legalEntityId: string
+    employmentContractIds: readonly string[]
+    period: string
+  }): Promise<ReadonlyMap<string, string | null>>
   priceFor(input: {
     legalEntityId: string
     employmentContractId: string
@@ -94,6 +99,40 @@ export function createCurrentPayrollPeriodRead(tx: Tx): CurrentPayrollPeriodRead
   }
 
   return {
+    async currentRunIdsFor(input) {
+      const employmentContractIds = [...new Set(input.employmentContractIds)]
+      const missingContractIds = employmentContractIds.filter((employmentContractId) => {
+        const key = `${input.legalEntityId}:${employmentContractId}:${input.period}`
+        return !runCache.has(key)
+      })
+      if (missingContractIds.length > 0) {
+        const { rows } = await tx.query<{ employment_contract_id: string; id: string }>(
+          `SELECT DISTINCT ON (ps.employment_contract_id)
+                  ps.employment_contract_id, pr.id
+             FROM payslip ps
+             JOIN payroll_run pr ON pr.id = ps.payroll_run_id
+            WHERE ps.legal_entity_id = $1
+              AND ps.employment_contract_id = ANY($2::text[])
+              AND trim(ps.period_ref) = $3
+              AND pr.status IN ('completed', 'frozen')
+              AND ps.status <> 'halted'
+            ORDER BY ps.employment_contract_id,
+                     ${VERSION_PRIORITY} DESC, pr.sequence DESC, pr.id DESC`,
+          [input.legalEntityId, missingContractIds, input.period],
+        )
+        const currentRuns = new Map(rows.map((row) => [row.employment_contract_id, row.id]))
+        for (const employmentContractId of missingContractIds) {
+          const key = `${input.legalEntityId}:${employmentContractId}:${input.period}`
+          runCache.set(key, Promise.resolve(currentRuns.get(employmentContractId) ?? null))
+        }
+      }
+
+      return new Map(await Promise.all(employmentContractIds.map(async (employmentContractId) => {
+        const key = `${input.legalEntityId}:${employmentContractId}:${input.period}`
+        return [employmentContractId, await runCache.get(key)!] as const
+      })))
+    },
+
     async priceFor(input) {
       const runId = await runFor(input)
       if (!runId) return null
