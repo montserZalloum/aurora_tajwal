@@ -6,6 +6,7 @@ import {
   AmbiguousRuleResolution,
   NoRuleResolves,
   type BillingClassificationRow,
+  type ClassificationIncompleteDetails,
   type ResolutionTraceStep,
   type TargetingSubject,
   billingRecognitionParameters,
@@ -52,6 +53,11 @@ import {
   type BillingWriteContext,
 } from "./shared.js";
 import { lockBillingContractPeriod } from "./lock.js";
+import {
+  billingClassificationIncomplete,
+  readBillingClassificationGaps,
+  writeBillingClassificationRefusalAudit,
+} from "./classification-gate.js";
 
 type DbClient = Tx;
 
@@ -2032,6 +2038,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
 
   let computeFailed = false;
   let computeError: unknown;
+  let classificationRefusal: ClassificationIncompleteDetails | null = null;
   const result = await withTransaction(async (tx) => {
     const entityId = await entityFromWrite(tx, context);
     await assertScopeBelongsToEntity(tx, entityId, request.scope);
@@ -2047,6 +2054,16 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
     // decision and one-price writes one ordered critical section (delta item 18).
     const scopeContractIds = await lockScopeContracts(tx, entityId, request.scope, request.period);
     const candidates = await loadAttendance(tx, entityId, request);
+    // PD-543: a record this run would bill with a missing or stale day classification
+    // refuses the run, before any snapshot, row or line is written (classification-gate.ts).
+    classificationRefusal = await readBillingClassificationGaps(
+      tx,
+      entityId,
+      request.scope,
+      request.period,
+      candidates,
+    );
+    if (classificationRefusal) throw billingClassificationIncomplete(classificationRefusal);
     const candidateIds = candidates.map((candidate) => candidate.id);
     const existingOverrides = await loadOverrides(tx, entityId, candidateIds);
     const approvalEvent: BillingRunClientApprovalEvent = {
@@ -2286,6 +2303,12 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
       computeError = error;
       return existingExecution(runId, runId);
     }
+  }).catch(async (error: unknown) => {
+    // The refusal's audit row is written after the rollback, so it outlives it.
+    if (classificationRefusal) {
+      await writeBillingClassificationRefusalAudit(runId, context, classificationRefusal);
+    }
+    throw error;
   });
   if (computeFailed) throw computeError;
   return result;

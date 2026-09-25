@@ -11,6 +11,7 @@
  */
 
 import type { QueueKind } from './attendance/enums.js'
+import type { ClassificationCoverageStatus } from './classification/coverage.js'
 
 export type ErrorEnvelope = {
   code: string
@@ -590,11 +591,17 @@ export class DomainError extends Error {
 }
 
 export type ClassificationIncompleteDetails = {
+  /** Billing's refusal (PD-543) states the shared coverage status of the records it would bill. */
+  status?: ClassificationCoverageStatus
+  /** Billing's refusal: how many records the run selected. */
+  records?: number
   missing: number
   stale: number
   halted: number
   gaps: Array<{
     contract: string
+    /** Billing's refusal names the record; payroll's names the contract-day. */
+    attendance_record_id?: string
     person_name_ar: string | null
     job_no: string | null
     date: string
@@ -605,14 +612,28 @@ export type ClassificationIncompleteDetails = {
   scope?: Record<string, string | null>
 }
 
-/** Payroll start refuses missing or stale live-day classification with the blocking gaps. */
+const CLASSIFICATION_INCOMPLETE_MESSAGES = {
+  payroll: {
+    ar: 'لا يمكن بدء الرواتب قبل اكتمال تصنيف سجلات الحضور',
+    en: 'payroll run start refused because classification coverage is incomplete',
+  },
+  billing: {
+    ar: 'لا يمكن تشغيل الفوترة قبل اكتمال تصنيف سجلات الحضور',
+    en: 'billing run refused because classification coverage is incomplete',
+  },
+} as const
+
+/**
+ * Payroll start (PD-542) and a billing run (PD-543) refuse missing or stale live-day
+ * classification with the blocking gaps. One code for both: the gap model is the same.
+ */
 export class ClassificationIncomplete extends DomainError {
-  constructor(details: ClassificationIncompleteDetails) {
+  constructor(details: ClassificationIncompleteDetails, process: 'payroll' | 'billing' = 'payroll') {
     super({
       code: DOMAIN_ERROR_CODES.ClassificationIncomplete,
       status: 409,
-      messageAr: 'لا يمكن بدء الرواتب قبل اكتمال تصنيف سجلات الحضور',
-      messageEn: 'payroll run start refused because classification coverage is incomplete',
+      messageAr: CLASSIFICATION_INCOMPLETE_MESSAGES[process].ar,
+      messageEn: CLASSIFICATION_INCOMPLETE_MESSAGES[process].en,
       details,
     })
   }

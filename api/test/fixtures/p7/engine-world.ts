@@ -513,6 +513,27 @@ export async function seedDayClassificationRows(
   }
 }
 
+/**
+ * Moves a seeded record's payable as the payable layer would (0301's guard admits a write
+ * under `tajwal.payable_recompute`). A spec that rewrites a day's classified hours calls it
+ * so the day stays current: 0408 reads `actual_seconds ≠ payable_seconds` as stale, and a
+ * billing run refuses a stale day (PD-543).
+ */
+export async function setPayableSeconds(recordId: string, seconds: number): Promise<void> {
+  const client = await ownerPool().connect()
+  try {
+    await client.query('BEGIN')
+    await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+    await client.query('UPDATE attendance_record SET payable_seconds = $2 WHERE id = $1', [recordId, seconds])
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
 /* ────────────────────────────────────────────────── row hashing (gate :18) */
 
 /**

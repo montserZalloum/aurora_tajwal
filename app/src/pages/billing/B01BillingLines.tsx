@@ -17,6 +17,7 @@ import type {
   BillingLineRow,
   BillingLineStatus,
   BillingTraceStep,
+  ClassificationIncompleteDetails,
   HourClass,
 } from '@tajwal/contracts'
 import { useMe } from '../../api/auth'
@@ -31,12 +32,13 @@ import {
 import { useAllCommercialContracts } from '../../api/org'
 import { usePage } from '../../api/query-plumbing'
 import { businessToday, currentPeriod } from '../../lib/business-date'
+import { fmtDate } from '../../lib/format'
 import { Badge } from '../../ui/Badge'
 import { Callout, Card, KpiCard } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
 import { Field, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
-import { Num } from '../../ui/Num'
+import { Code, Num } from '../../ui/Num'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { WhyThisNumber, type TraceDisplayStep } from '../../ui/Trace'
 import { Button } from '../../ui/Button'
@@ -244,6 +246,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   }
 
+  // PD-543: a run over a missing or stale day classification is refused with the gaps.
+  const startError = startRunMutation.error
+  const classificationRefusal = startError?.code === 'ClassificationIncomplete'
+    ? startError.details as ClassificationIncompleteDetails
+    : null
+  const classificationGapCols: Col<ClassificationIncompleteDetails['gaps'][number]>[] = [
+    {
+      key: 'person',
+      header: 'الموظف / العقد',
+      render: (gap) => (
+        <div>
+          <div className="font-semibold text-slate-700">{gap.person_name_ar ?? 'عقد العمل'}</div>
+          <Code className="text-[10px] text-slate-500">{gap.job_no ?? gap.contract}</Code>
+        </div>
+      ),
+    },
+    { key: 'date', header: 'التاريخ', render: (gap) => <Code>{fmtDate(gap.date)}</Code> },
+    {
+      key: 'gap',
+      header: 'التصنيف',
+      render: (gap) => <Badge tone={gap.gap === 'missing' ? 'amber' : 'red'}>{gap.gap === 'missing' ? 'ناقص' : 'قديم'}</Badge>,
+    },
+  ]
+
   const runStatusLabel = runQuery.data ? BILLING_RUN_STATUS_LABEL_AR[runQuery.data.status] : null
   return (
     <Page
@@ -346,6 +372,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         />
       </Card>
 
+      {canStartRun && classificationRefusal && (
+        <Callout tone="red" title="لا يمكن تشغيل الفوترة">
+          <div data-testid="billing-classification-refusal" className="space-y-2">
+            <div className="font-semibold">
+              تصنيف أيام الدوام غير مكتمل لهذا الشهر: <Num value={classificationRefusal.missing} kind="int" bold /> يوم بلا تصنيف
+              و<Num value={classificationRefusal.stale} kind="int" bold /> يوم تصنيفه قديم. لا تُفوتَر أيام الشهر حتى يكتمل تصنيفها.
+            </div>
+            {classificationRefusal.gaps.length > 0 && (
+              <div className="max-h-52 overflow-auto rounded border border-red-200 bg-white">
+                <DataTable
+                  cols={classificationGapCols}
+                  rows={classificationRefusal.gaps}
+                  rowKey={(gap) => gap.attendance_record_id ?? `${gap.contract}-${gap.date}`}
+                  countLabel="يوم ناقص أو قديم"
+                />
+              </div>
+            )}
+          </div>
+        </Callout>
+      )}
+      {canStartRun && startError && !classificationRefusal && (
+        <Callout tone="red" title="تعذّر بدء الفوترة">{startError.messageAr || 'حاول مرة أخرى.'}</Callout>
+      )}
       {canStartRun && runQuery.error && <Callout tone="red" title="تعذّر متابعة التشغيل">{runQuery.error.messageAr || 'حاول تحديث الصفحة.'}</Callout>}
 
       <Modal
