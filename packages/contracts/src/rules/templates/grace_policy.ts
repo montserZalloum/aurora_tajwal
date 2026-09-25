@@ -77,7 +77,7 @@ export const gracePolicyParameters = z.strictObject({
    *
    * 24 h, not PD-311's 4 h: on the August reference data a 4 h band flagged 252 of 739
    * contracts (the typical contract sits 16 h under its roster), a queue nobody clears.
-   * Three standard shifts is the owner's number to confirm, not a sourced one.
+   * Three standard shifts — confirmed by the owner on 25 Sep 2026 (PD-546).
    */
   roster_mismatch_tolerance_hours: z.int().min(0).max(744).default(24),
 })
