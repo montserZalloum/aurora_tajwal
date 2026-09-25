@@ -187,7 +187,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function mount(options: {
+async function mount(options: {
   coverage?: ClassificationCoverage
   permissions?: string[]
   personDayStatus?: number
@@ -195,15 +195,15 @@ function mount(options: {
 } = {}) {
   const initialCoverage = options.coverage ?? coverage('none')
   const pendingCoverage = coverage(initialCoverage.status, 'pending')
-  serve('GET', /^\/api\/persons\/by-job-number\/90001(?:\?.*)?$/, {
-    body: {
+  serve('GET', /^\/api\/persons(\?.*)?$/, {
+    body: { total_row_count: 1, totals: {}, rows: [{
       id: PERSON_ID, legal_entity_id: 'TAJWAL', master_job_number: JOB_NO,
       name_ar: 'اختبار تغطية التصنيف', name_en: null, nationality_id: null,
       hire_date: '2020-01-01', gender: null, status: 'active', ss_enrolled: false,
       ss_number: null, fingerprint_exempt: false, primary_contract_id: null, phone: null,
       notes: null, merged_into_person_id: null, merged: false, archived_at: null,
       created_at: '2020-01-01T00:00:00.000Z',
-    },
+    }] },
   })
   serve('GET', /^\/api\/attendance\/person-month\?/, () => {
     monthRequests += 1
@@ -241,7 +241,10 @@ function mount(options: {
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  fireEvent.change(screen.getByPlaceholderText('80000'), { target: { value: JOB_NO } })
+  const input = screen.getByPlaceholderText('اسم أو رقم وظيفي…')
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: JOB_NO } })
+  fireEvent.click(await waitFor(() => screen.getByTestId('person-picker-option'), { timeout: 1500 }))
 }
 
 async function loadedMonth() {
@@ -255,7 +258,7 @@ function callsTo(method: string, path: RegExp) {
 
 describe('T-4 classification coverage callout (PD-542)', () => {
   it('explains none and keeps the not-yet-classified bucket blanks', async () => {
-    mount({ coverage: coverage('none') })
+    await mount({ coverage: coverage('none') })
     await loadedMonth()
 
     expect(screen.getByText('لم يُصنَّف هذا الشهر بعد — الأساسي والإضافي والراحة والعطلة تظهر بعد التصنيف.')).toBeTruthy()
@@ -265,7 +268,7 @@ describe('T-4 classification coverage callout (PD-542)', () => {
   })
 
   it('explains partial coverage, halted days and marks bucket totals as incomplete', async () => {
-    mount({ coverage: coverage('partial') })
+    await mount({ coverage: coverage('partial') })
     await loadedMonth()
 
     expect(screen.getByText('التصنيف ناقص: صُنِّف 2 من 3 يوم. 1 يوم متوقف بسبب تعارض في القواعد.')).toBeTruthy()
@@ -273,7 +276,7 @@ describe('T-4 classification coverage callout (PD-542)', () => {
   })
 
   it('explains stale coverage and labels the totals as possibly outdated', async () => {
-    mount({ coverage: coverage('stale') })
+    await mount({ coverage: coverage('stale') })
     await loadedMonth()
 
     expect(screen.getByText('تغيّرت بيانات دوام بعد آخر تصنيف — الإجماليات قد لا تكون محدَّثة.')).toBeTruthy()
@@ -281,13 +284,13 @@ describe('T-4 classification coverage callout (PD-542)', () => {
   })
 
   it.each(['complete', 'empty'] as const)('renders no coverage callout for %s', async (status) => {
-    mount({ coverage: coverage(status) })
+    await mount({ coverage: coverage(status) })
     await loadedMonth()
     expect(screen.queryByTestId('classification-coverage-callouts')).toBeNull()
   })
 
   it.each(['pending', 'running'] as const)('shows the blue in-flight state for %s and refreshes the month every five seconds', async (state) => {
-    mount({ coverage: coverage('partial', state) })
+    await mount({ coverage: coverage('partial', state) })
     await loadedMonth()
     expect(screen.getByText('التصنيف قيد التنفيذ…')).toBeTruthy()
     expect(screen.getByLabelText('قيد التنفيذ')).toBeTruthy()
@@ -300,7 +303,7 @@ describe('T-4 classification coverage callout (PD-542)', () => {
   })
 
   it('shows the Arabic failure and lets an authorised user retry each department/contract scope', async () => {
-    mount({
+    await mount({
       coverage: coverage('none', 'failed'),
       permissions: ['classification.run.execute'],
     })
@@ -317,7 +320,7 @@ describe('T-4 classification coverage callout (PD-542)', () => {
   })
 
   it('shows a not-permitted details callout alongside attendance coverage and inside the person-day card', async () => {
-    mount({ coverage: coverage('none'), personDayStatus: 403 })
+    await mount({ coverage: coverage('none'), personDayStatus: 403 })
     await loadedMonth()
 
     expect(screen.getByText('لم يُصنَّف هذا الشهر بعد — الأساسي والإضافي والراحة والعطلة تظهر بعد التصنيف.')).toBeTruthy()
@@ -326,7 +329,7 @@ describe('T-4 classification coverage callout (PD-542)', () => {
   })
 
   it('switches to the in-flight callout after enqueue invalidates attendance', async () => {
-    mount({
+    await mount({
       coverage: coverage('none'),
       permissions: ['classification.run.execute'],
       pendingAfterEnqueue: true,
