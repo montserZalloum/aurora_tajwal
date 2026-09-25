@@ -12,6 +12,8 @@ import { Tabs, type TabDef } from '../../ui/Tabs'
 import { Modal } from '../../ui/Modal'
 import { WhyThisNumber, type TraceStep } from '../../ui/Trace'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
+import { MonthPicker } from '../../ui/MonthPicker'
+import { useRememberedPeriod } from '../../lib/remembered-choice'
 import { usePersons } from '../../api/identity'
 import { useLeaveTypes } from '../../api/leave'
 import {
@@ -51,8 +53,6 @@ import {
  * `payrollTraceToDisplaySteps` (`./traces.ts`); `formula` draws as أولوية and
  * `rounding` as ناتج (gate §3.3).
  */
-
-const DEFAULT_PERIOD = '2026-08'
 
 /**
  * `WhyThisNumber.value` is typed `number`, but its `<Num>` renders an amount
@@ -227,6 +227,8 @@ function SlipCards({
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  /** G-12: the last month chosen here, else the business month — never a fixed seed month. */
+  const [period, setPeriod] = useRememberedPeriod('tajwal.p4.period')
   const [personId, setPersonId] = useState<string | null>(null)
   const [picked, setPicked] = useState<PersonRef | null>(null)
   const [tab, setTab] = useState<string | null>(null)
@@ -242,7 +244,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const selectedRef: PersonRef | null =
     picked ?? (person ? { id: person.id, name_ar: person.name_ar, master_job_number: person.master_job_number } : null)
 
-  const assembledQuery = useAssembledPayslip(selectedPersonId, DEFAULT_PERIOD)
+  const assembledQuery = useAssembledPayslip(selectedPersonId, period)
   const assembled = assembledQuery.data
   const slips = assembled?.slips ?? []
   const primarySlipId = assembled?.primary_payslip_id ?? slips[0]?.id ?? null
@@ -330,7 +332,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             />
           </Control>
           <Control label="الفترة">
-            <Code className="text-xs font-bold text-slate-800">{DEFAULT_PERIOD}</Code>
+            <MonthPicker value={period} onChange={(p) => { setPeriod(p); setTab(null) }} />
           </Control>
         </>
       }

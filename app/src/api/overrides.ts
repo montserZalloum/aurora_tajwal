@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   useMutation,
   useQuery,
   type QueryClient,
@@ -17,7 +16,7 @@ import type {
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
 import { PAYROLL_QUERY_ROOT } from './payroll'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
 
 /**
@@ -152,7 +151,7 @@ export function useLineOverrides(
       queryKey: KEYS.list(subject, params),
       queryFn: () => api.get<OverrideListResponse>(`/overrides${qs({ subject: subject ?? undefined, status: params.status }, page)}`),
       enabled: hasProvider && !!subject,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(lineId),
     },
     client,
   )

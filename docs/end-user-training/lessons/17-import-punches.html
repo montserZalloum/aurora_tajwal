@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 17 — استيراد البصمات · رحلة التدريب</title>
+<link rel="stylesheet" href="../assets/training.css">
+<script src="../assets/training.js" defer></script>
+</head>
+<body data-lesson="17">
+<main class="wrap">
+
+<header class="lesson-head">
+  <span class="num">الدرس 17</span>
+  <h1>استيراد البصمات</h1>
+  <p class="goal">ارفع ملف بصمات شهر آب واستورده.</p>
+  <div class="chips">
+    <span class="chip">الحساب: <b>U-152 · مدير النظام</b></span>
+    <span class="chip">الشاشة: <b>وحدة استيراد البصمة</b></span>
+    <span class="chip">المدة: <b>5 دقائق</b></span>
+  </div>
+</header>
+
+<section class="q">
+  <h2 data-icon="🎯">ماذا سنفعل؟</h2>
+  <p>سنستورد بصمات <span class="val">خالد يوسف العمري</span> لشهر آب، بعد التأكد من القالب والجهاز وربط البطاقة.</p>
+</section>
+
+<section class="q">
+  <h2 data-icon="🧭">أين أذهب؟</h2>
+  <div class="path"><span>القائمة الجانبية</span><span>الدوام والحضور</span><span>البصمة والتنظيف</span><span>وحدة استيراد البصمة</span></div>
+</section>
+
+<section class="q">
+  <h2 data-icon="✍️">ماذا أفعل؟</h2>
+  <ol class="steps">
+    <li>نزّل الملف من <a href="../files/BDG-2026-08-punches.csv" download><span class="val">BDG-2026-08-punches.csv</span></a>. لا تفتحه أو تحفظه باستخدام <code>Excel</code> حتى لا تتغير صيغة الملف.</li>
+    <li>من القائمة الجانبية افتح <span class="ui">الدوام والحضور</span>، ثم مجموعة <span class="ui">البصمة والتنظيف</span>، ثم <span class="ui">وحدة استيراد البصمة</span>.</li>
+    <li>اضغط <span class="ui">رفع ملف</span>.</li>
+    <li>في النافذة <span class="ui">رفع ملف بصمة جديد</span>، اختر <span class="ui">BioTime CSV</span> من حقل <span class="ui">القالب</span>.</li>
+    <li>قبل اختيار الجهاز، تأكد أن حقل <span class="ui">الموقع (بديل الجهاز)</span> يعرض <span class="val">مصنع البادية — الموقّر</span>؛ يبدأ الحقل بأول موقع في القائمة.</li>
+    <li>في حقل <span class="ui">الملف</span> اختر الملف الذي نزّلته.</li>
+    <li>في حقل <span class="ui">الجهاز (اختياري — له الأولوية)</span> اختر <span class="val">BDG-DEV-01</span>. الجهاز هو المصدر المعتمد عند اختياره.</li>
+    <li>اضغط <span class="ui">معاينة</span>.</li>
+    <li>راجع أعداد الصفوف في نافذة المعاينة، ثم اضغط <span class="ui">تأكيد وبدء الاستيراد</span>.</li>
+  </ol>
+
+  <details class="term">
+    <summary>ما معنى «الدفعة»؟</summary>
+    <p>هي عملية استيراد واحدة تجمع الملف وتاريخ معالجته وعدد الصفوف التي قرأها النظام وأدرجها أو حجزها.</p>
+  </details>
+  <details class="term">
+    <summary>ما معنى «القالب»؟</summary>
+    <p>إعداد يحدد كيف يقرأ النظام أعمدة الملف وما تمثله، مثل البطاقة والوقت واتجاه البصمة.</p>
+  </details>
+  <details class="term">
+    <summary>ما معنى «المحجوزة» و«الحجر»؟</summary>
+    <p>هي بصمات عزلها النظام للمراجعة لأنها لم ترتبط بسجل الموظف على نحو مؤكد. إذا كانت البطاقة غير مربوطة، أكمل ربطها كما في الدرس 16.</p>
+  </details>
+</section>
+
+<section class="q">
+  <h2 data-icon="👀">ماذا يجب أن أرى؟</h2>
+  <div class="expect">
+    <ul>
+      <li>في نافذة <span class="ui">معاينة استيراد البصمة</span> تظهر <span class="ui">الصفوف</span> <span class="val">52</span>، و<span class="ui">صالحة</span> <span class="val">52</span>، و<span class="ui">غير صالحة</span> <span class="val">0</span>.</li>
+      <li>بعد التأكيد تظهر رسالة تبدأ بـ<span class="ui">تم تأكيد</span> ثم اسم الملف <span class="val">BDG-2026-08-punches.csv</span> وتنتهي بـ<span class="ui">— جارٍ التحليل والتنظيف</span>.</li>
+      <li>تظهر الدفعة بحالة <span class="ui">مكتملة</span>، وفي صفها <span class="ui">المقروءة</span> <span class="val">52</span>، و<span class="ui">المدرجة</span> <span class="val">52</span>، و<span class="ui">المحجوزة</span> <span class="val">0</span>.</li>
+    </ul>
+  </div>
+  <div class="warn">إذا كان العدد في <span class="ui">المحجوزة</span> أكبر من صفر، فتحقق من ربط بطاقة <span class="val">7176</span> بالموظف والجهاز في الدرس 16 قبل المتابعة.</div>
+</section>
+
+</main>
+</body>
+</html>

@@ -10,8 +10,9 @@ import { pageOf } from '../../../platform/http/pagination.js'
 import { scopedByLegalEntity } from './devices-support.js'
 
 /**
- * `GET /api/devices/badges?device=&site=` — A-15's «البطاقات المسجّلة» panel, its
- * «عدد البطاقات» column and its «بطاقات مسجّلة» KPI, all out of one answer.
+ * `GET /api/devices/badges?device=&site=&value=` — A-15's «البطاقات المسجّلة» panel, its
+ * «عدد البطاقات» column and its «بطاقات مسجّلة» KPI, all out of one answer; and E-4's
+ * «who already holds this value on this serial» check before a pre-import mapping (PD-527).
  *
  * THE SERIAL IS THE JOIN. `person_identifier.scope_device_serial` is a SERIAL, not a
  * device id (`0103:106`), so this query joins `device` on `d.serial = pi.scope_device_serial`.
@@ -136,9 +137,11 @@ export async function badges(
   }
 
   const page = pageOf(query)
-  const filtered = query.device
-    ? enrolled.filter((badge) => badge.device_serial === query.device)
-    : enrolled
+  // `device` and `value` narrow the rows only (INV-9) — the totals above are already taken.
+  const filtered = enrolled.filter((badge) =>
+    (!query.device || badge.device_serial === query.device) &&
+    (!query.value || badge.value === query.value),
+  )
   const rows = filtered.slice(page.offset, page.offset + page.limit).map(mapBadgeRow)
 
   return { rows, total_row_count: filtered.length, totals }

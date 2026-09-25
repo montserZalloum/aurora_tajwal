@@ -14,7 +14,7 @@ import type {
   ResolutionTrace,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
 /**
@@ -280,7 +280,7 @@ export function useRuleTemplates(
       queryKey: KEYS.templates(request),
       queryFn: () => api.get<ListResponse<TemplateRow>>(`/rule-templates${qs({ kind: request.kind }, request)}`),
       enabled: hasProvider,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(request.kind),
     },
     client,
   )

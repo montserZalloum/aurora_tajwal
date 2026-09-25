@@ -1,5 +1,7 @@
 import { ulid } from 'ulid'
 import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
   HUMAN_RESOLUTION_STATUSES,
   type ListPunchesQuery,
   type ManualPairInput,
@@ -251,6 +253,47 @@ async function findPunchById(tx: Tx, id: string, ctx: ScopeContext): Promise<Pun
   return row
 }
 
+/** A punch another pair already uses cannot be paired again (`punch_pair_one_per_in_event` /
+ *  `_out_event`, 0300). Refused up front as a 422 naming the field — never left to surface as
+ *  the index's own 23505, which the HTTP layer can only answer with a 500. Either role counts:
+ *  an event that closed one pair cannot open another. */
+function alreadyPairedError(fields: readonly ('in_event_id' | 'out_event_id')[]): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr: 'البصمة مستخدمة في اقتران قائم — لا يمكن اقترانها مرة أخرى',
+    messageEn: 'the punch is already part of an existing pair and cannot be paired again',
+    details: {
+      fields: fields.map((path) => ({
+        path,
+        code: 'already_paired',
+        message_en: 'this punch is already part of a pair',
+        message_ar: 'هذه البصمة مقترنة بالفعل',
+      })),
+    },
+  })
+}
+
+async function assertNotPaired(tx: Tx, input: { in_event_id: string; out_event_id: string | null }): Promise<void> {
+  const chosen = [input.in_event_id, ...(input.out_event_id ? [input.out_event_id] : [])]
+  const { rows } = await tx.query<{ in_event_id: string | null; out_event_id: string | null }>(
+    `SELECT in_event_id, out_event_id FROM punch_pair
+      WHERE in_event_id = ANY($1::text[]) OR out_event_id = ANY($1::text[])`,
+    [chosen],
+  )
+  const claimed = new Set<string>()
+  for (const row of rows) {
+    if (row.in_event_id !== null) claimed.add(row.in_event_id)
+    if (row.out_event_id !== null) claimed.add(row.out_event_id)
+  }
+  const fields: ('in_event_id' | 'out_event_id')[] = []
+  if (claimed.has(input.in_event_id)) fields.push('in_event_id')
+  if (input.out_event_id && claimed.has(input.out_event_id)) fields.push('out_event_id')
+  if (fields.length > 0) throw alreadyPairedError(fields)
+}
+
+const PAIR_EVENT_UNIQUE = new Set(['punch_pair_one_per_in_event', 'punch_pair_one_per_out_event'])
+
 /**
  * `POST /punches/pair` (PD-135, `punch.ts:806-869`). The supervisor's DELIBERATE repair —
  * never inferred, never `'suggested'` (which means «المقترح» accepted, a different act) —
@@ -272,6 +315,8 @@ export async function manualPair(
 
     const outAt = outEvent ? outEvent.punched_at : input.out_at
     if (!outAt) throw new Error('punches.service: manualPair requires exactly one of out_event_id or out_at')
+
+    await assertNotPaired(tx, { in_event_id: inPunch.id, out_event_id: outEvent?.id ?? null })
 
     const pairId = ulid()
     const { rows: pairRows } = await tx.query(
@@ -303,7 +348,15 @@ export async function manualPair(
         input.note,
         writeCtx.actorId,
       ],
-    )
+    ).catch((error: unknown) => {
+      // The pre-check above cannot see a pair a concurrent transaction commits after it ran;
+      // the unique index still refuses it, and that refusal is the same 422.
+      const pg = error as { code?: string; constraint?: string }
+      if (pg.code === '23505' && pg.constraint && PAIR_EVENT_UNIQUE.has(pg.constraint)) {
+        throw alreadyPairedError(pg.constraint === 'punch_pair_one_per_in_event' ? ['in_event_id'] : ['out_event_id'])
+      }
+      throw error
+    })
     const pair = pairRows[0]
     if (!pair) throw new Error('punches.service: punch_pair insert returned no row')
 

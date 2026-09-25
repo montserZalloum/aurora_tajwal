@@ -40,12 +40,17 @@ import { monthWindow } from '../pattern-support.js'
 const CONTRACT_SCOPE_COLUMNS = { legal_entity: 'ec.legal_entity_id' } as const
 const TRANSITION_SCOPE_COLUMNS = { legal_entity: 't.legal_entity_id' } as const
 
-type ResolvedContract = { id: string; person_id: string }
+type ResolvedContract = {
+  id: string
+  person_id: string
+  person_name_ar: string
+  master_job_number: string | null
+}
 
 /** Employment contracts matching the query's filters, inside the caller's scope. */
 async function resolveContracts(
   ctx: ScopeContext,
-  filters: { person?: string; contract?: string; department?: string },
+  filters: { person?: string; contract?: string; department?: string; site?: string; client?: string },
 ): Promise<ResolvedContract[]> {
   const clauses: string[] = []
   const values: unknown[] = []
@@ -62,9 +67,18 @@ async function resolveContracts(
     values.push(filters.department)
     clauses.push(`ec.department_id = $${values.length}`)
   }
+  if (filters.site) {
+    values.push(filters.site)
+    clauses.push(`ec.site_id = $${values.length}`)
+  }
+  if (filters.client) {
+    values.push(filters.client)
+    clauses.push(`ec.site_id IN (SELECT s.id FROM site s WHERE s.client_id = $${values.length})`)
+  }
 
   const base = {
-    text: `SELECT ec.id, ec.person_id FROM employment_contract ec${
+    text: `SELECT ec.id, ec.person_id, p.name_ar AS person_name_ar, p.master_job_number
+             FROM employment_contract ec JOIN person p ON p.id = ec.person_id${
       clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : ''
     }`,
     values,
@@ -137,16 +151,20 @@ export async function requiredHours(
     person: query.person,
     contract: query.contract,
     department: query.department,
+    site: query.site,
+    client: query.client,
   })
   const contractIds = contracts.map((c) => c.id)
-  const personOf = new Map(contracts.map((c) => [c.id, c.person_id]))
+  const contractOf = new Map(contracts.map((c) => [c.id, c]))
 
   const reductions = await absenceReductionsFor(NoAbsences, contractIds, [query.period])
   const rows = await refreshThenRead(contractIds, query.period, query.face, reductions)
 
   const responses: RequiredHoursResponse[] = rows.map((row) => ({
     employment_contract_id: row.employment_contract_id,
-    person_id: personOf.get(row.employment_contract_id) ?? '',
+    person_id: contractOf.get(row.employment_contract_id)?.person_id ?? '',
+    person_name_ar: contractOf.get(row.employment_contract_id)?.person_name_ar,
+    master_job_number: contractOf.get(row.employment_contract_id)?.master_job_number ?? null,
     period: row.period,
     face: row.face,
     required: { seconds: row.required_seconds },
@@ -181,9 +199,11 @@ export async function rosterHours(
     person: query.person,
     contract: query.contract,
     department: query.department,
+    site: query.site,
+    client: query.client,
   })
   const contractIds = contracts.map((c) => c.id)
-  const personOf = new Map(contracts.map((c) => [c.id, c.person_id]))
+  const contractOf = new Map(contracts.map((c) => [c.id, c]))
 
   // `roster_hours` takes no `face` (spec §2.4, gate row): it is what the PATTERN demanded
   // of the man, always the payroll walk — a client's billing preference is never a term of
@@ -194,7 +214,9 @@ export async function rosterHours(
 
   const responses: RosterHoursResponse[] = rows.map((row) => ({
     employment_contract_id: row.employment_contract_id,
-    person_id: personOf.get(row.employment_contract_id) ?? '',
+    person_id: contractOf.get(row.employment_contract_id)?.person_id ?? '',
+    person_name_ar: contractOf.get(row.employment_contract_id)?.person_name_ar,
+    master_job_number: contractOf.get(row.employment_contract_id)?.master_job_number ?? null,
     period: row.period,
     roster: { seconds: row.roster_seconds },
     employed_days: row.employed_days,
@@ -237,6 +259,7 @@ export async function transitionDays(
 
   const base = {
       text: `SELECT t.id, t.employment_contract_id, ec.person_id, person.name_ar AS person_name_ar,
+                  person.master_job_number,
                   to_char(t.date, 'YYYY-MM-DD') AS date,
                   t.seconds, t.day_kind, t.rule_applied,
                   t.outgoing_pattern_id, op.code AS outgoing_pattern_code,

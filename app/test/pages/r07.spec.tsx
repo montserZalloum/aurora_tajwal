@@ -599,6 +599,8 @@ function serveSeededState() {
         (row): RequiredHoursResponse => ({
           employment_contract_id: row.person.contractId,
           person_id: row.person.personId,
+          person_name_ar: row.person.name,
+          master_job_number: row.person.jobNumber,
           period,
           face,
           required: { seconds: row.required },
@@ -636,6 +638,8 @@ function serveSeededState() {
         (row): RosterHoursResponse => ({
           employment_contract_id: row.person.contractId,
           person_id: row.person.personId,
+          person_name_ar: row.person.name,
+          master_job_number: row.person.jobNumber,
           period,
           roster: { seconds: row.roster },
           employed_days: row.days.length,
@@ -662,11 +666,10 @@ function serveSeededState() {
     return { body: listOf(rows) }
   })
 
-  // R-7 has to put a NAME on a row, and neither projection response carries one — they
-  // carry `employment_contract_id` and `person_id` and nothing else (see the notes at the
-  // end of this file). `GET /persons` is phase 1's list and is stubbed so a wiring that
-  // resolves names through it is not answered with a 501; no case asserts on it, and
-  // `employeeRow()` finds a row by any of the four identifiers the server sent.
+  // Both projection responses carry the row's `person_name_ar` and `master_job_number`, so
+  // R-7 names a row from the row itself. It used to look names up in `GET /persons`, which
+  // is capped at 500 rows, and every person past that cap showed «—». The stub stays for
+  // the person picker; no case asserts on it.
   serve('GET', /^\/api\/persons$/, { body: listOf(PERSON_ROWS) })
 }
 
@@ -1060,13 +1063,40 @@ describe('المطلوب and roster_hours come from two endpoints, read out of t
       ).toBeNull()
     }
     for (const call of [...callsTo('GET', REQUIRED_HOURS), ...callsTo('GET', ROSTER_HOURS)]) {
-      // The projections filter on person, contract and department — there is no `site`.
-      // Zod strips an unknown key silently, so a screen that scopes by site gets the WHOLE
-      // legal entity back and labels it with the site the user chose.
-      expect(
-        call.query.get('site'),
-        'a `site` filter was sent to an endpoint that has none — the answer is not scoped to it',
-      ).toBeNull()
+      // Untouched, the population is the whole month: no filter goes out on either read.
+      for (const key of ['client', 'site', 'department', 'person']) {
+        expect(call.query.get(key), `a «${key}» filter went out before anyone chose one`).toBeNull()
+      }
+    }
+  })
+
+  it('narrows BOTH reads by the client and site the user picks, and clears them together', async () => {
+    serve('GET', /^\/api\/clients$/, { body: listOf([{ id: 'CST-A', name_ar: 'عميل أ' }, { id: 'CST-B', name_ar: 'عميل ب' }]) })
+    serve('GET', /^\/api\/sites$/, (req) => ({
+      body: listOf(req.query.get('client') === 'CST-B' ? [{ id: 'STE-B', client_id: 'CST-B', name_ar: 'موقع ب' }] : []),
+    }))
+    serve('GET', /^\/api\/sites\/[^/]+\/departments$/, { body: listOf([]) })
+    serveSeededState()
+    await openMonth(JUNE)
+
+    const lastQuery = (path: RegExp) => callsTo('GET', path).at(-1)?.query
+    fireEvent.change(await screen.findByRole('combobox', { name: 'العميل' }), { target: { value: 'CST-B' } })
+    await screen.findByRole('option', { name: 'موقع ب' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'الموقع' }), { target: { value: 'STE-B' } })
+
+    for (const path of [REQUIRED_HOURS, ROSTER_HOURS]) {
+      await waitFor(() => {
+        expect(lastQuery(path)?.get('client'), 'the client never reached the projection read').toBe('CST-B')
+        expect(lastQuery(path)?.get('site'), 'the site never reached the projection read').toBe('STE-B')
+      })
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: /مسح الفلاتر/ }))
+    for (const path of [REQUIRED_HOURS, ROSTER_HOURS]) {
+      await waitFor(() => {
+        expect(lastQuery(path)?.get('client')).toBeNull()
+        expect(lastQuery(path)?.get('site')).toBeNull()
+      })
     }
   })
 })
@@ -1470,5 +1500,32 @@ describe('clicking a contract row opens that row’s day breakdown', () => {
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
     }
+  })
+
+  it('shows the same days as grid cards when «بطاقات» is picked, and back as rows on «جدول»', async () => {
+    serveSeededState()
+    await openEmployeeMonth(JUNE, AHMAD)
+    await waitFor(() => expect(callsTo('GET', TRANSITION_DAYS).length).toBeGreaterThan(0))
+
+    const detail = await screen.findByTestId('r07-day-detail')
+    const rowCount = detail.querySelectorAll('tbody tr').length
+    expect(rowCount).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('button', { name: /بطاقات/ }))
+    const cards = await screen.findAllByTestId('r07-day-card')
+    expect(cards, 'the card view is not one card per day of the month').toHaveLength(rowCount)
+    expect(detail.querySelector('tbody'), 'the table is still shown beside the cards').toBeNull()
+
+    // The flip's day carries the same «يوم انتقال» and 6 + 6 = 12 as its table row.
+    const flip = await waitFor(() => {
+      const card = cards.find((c) => /يوم انتقال/.test(normalise(c.textContent)) && /A2/.test(normalise(c.textContent)))
+      expect(card).toBeTruthy()
+      return card!
+    })
+    expect(normalise(flip.textContent)).toMatch(hoursShown(H12))
+
+    fireEvent.click(screen.getByRole('button', { name: /جدول/ }))
+    expect(detail.querySelectorAll('tbody tr')).toHaveLength(rowCount)
+    expect(screen.queryAllByTestId('r07-day-card')).toHaveLength(0)
   })
 })

@@ -893,7 +893,7 @@ function actionButton(name: RegExp, why: string): HTMLElement {
 
 /** The 28-day projection's cells, in the LTR day axis the approved layout renders them in. */
 function projectionCells(): HTMLElement[] {
-  const card = cardTitled(/إسقاط/)
+  const card = cardTitled(/معاينة الدورة على التقويم/)
   const grid = card.querySelector<HTMLElement>('[dir="ltr"]')
   if (!grid) throw new Error('the projection has no LTR day axis — PRD §6.0(3) requires one')
   return Array.from(grid.children) as HTMLElement[]
@@ -1227,7 +1227,7 @@ describe('the projection is the cycle, not a drawing of one', () => {
       (date) => mod(daysSince(CEM_ANCHOR, date), 7) === 6,
     )
     if (!start) throw new Error('no rest-phase day next month — impossible for a 7-day cycle')
-    fireEvent.change(fieldControl(/من تاريخ/, cardTitled(/إسقاط/)), { target: { value: start } })
+    fireEvent.change(fieldControl(/من تاريخ/, cardTitled(/معاينة الدورة على التقويم/)), { target: { value: start } })
 
     await waitFor(() => expect(projectionCells()).toHaveLength(28))
     const cells = projectionCells()

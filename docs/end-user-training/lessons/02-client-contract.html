@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 02 — عقد العميل · رحلة التدريب</title>
+<link rel="stylesheet" href="../assets/training.css">
+<script src="../assets/training.js" defer></script>
+</head>
+<body data-lesson="02">
+<main class="wrap">
+
+<header class="lesson-head">
+  <span class="num">الدرس 02</span>
+  <h1>عقد العميل</h1>
+  <p class="goal">أنشئ العقد التجاري للعميل لسنة 2026.</p>
+  <div class="chips">
+    <span class="chip">الحساب: <b>U-152 · مدير النظام</b></span>
+    <span class="chip">الشاشة: <b>العملاء والعقود التجارية</b></span>
+    <span class="chip">المدة: <b>5 دقائق</b></span>
+  </div>
+</header>
+
+<section class="q">
+  <h2 data-icon="🎯">ماذا سنفعل؟</h2>
+  <p>سننشئ عقد العميل لعام 2026، ثم نربط قائمة الأسعار بعد إعدادها في الدرس التالي.</p>
+  <details class="term">
+    <summary>ما معنى «العقد التجاري»؟</summary>
+    <p>هو اتفاق العميل مع شركتنا على الخدمة وأسعارها؛ لا تخلطه بعقد الموظف الذي يحدد أجره وشروط عمله.</p>
+  </details>
+</section>
+
+<section class="q">
+  <h2 data-icon="🧭">أين أذهب؟</h2>
+  <div class="path"><span>القائمة الجانبية</span><span class="ui">الإدارة والإعدادات</span><span class="ui">العملاء والمواقع</span><span class="ui">العملاء والعقود التجارية</span></div>
+</section>
+
+<section class="q">
+  <h2 data-icon="✍️">ماذا أفعل؟</h2>
+  <ol class="steps">
+    <li>من القائمة الجانبية افتح <span class="ui">الإدارة والإعدادات</span>، ثم مجموعة <span class="ui">العملاء والمواقع</span>، ثم <span class="ui">العملاء والعقود التجارية</span>.</li>
+    <li>اختر العميل <span class="val">شركة البادية لصناعة الزجاج</span>. عند عدم وجود عقد له يظهر الزر <span class="ui">إنشاء عقد</span>.</li>
+    <li>اضغط <span class="ui">إنشاء عقد</span>. تظهر نافذة بعنوان <span class="ui">إنشاء عقد —</span> <span class="val">شركة البادية لصناعة الزجاج</span>.</li>
+    <li>في حقل <span class="ui">رقم العقد</span> اكتب <span class="val">CNT-BDG-2026</span>.</li>
+    <li>في حقل <span class="ui">ساري من تاريخ</span> اكتب <span class="val">2026-01-01</span>.</li>
+    <li>في حقل <span class="ui">حتى تاريخ</span> اكتب <span class="val">2026-12-31</span>.</li>
+    <li>اترك حقل <span class="ui">قائمة الأسعار</span> فارغاً؛ يظهر غير متاح عند إنشاء أول عقد.
+      <div class="gap" id="gap-G-01">
+        <div class="gap-head"><span class="gap-id">G-01</span><b>فجوة في النظام: لا يمكن ربط قائمة الأسعار بالعقد عند إنشائه</b><span class="sev">يبطئ المستخدم</span></div>
+        <dl>
+          <dt>ما المطلوب منك</dt><dd>أرفق قائمة أسعار العميل بالعقد التجاري.</dd>
+          <dt>ما الذي يمنعك الآن</dt><dd>لا توجد قائمة مرتبطة بعقد قبل إنشائه؛ وبعد حفظ عقد بدأ سريانه لا يقبل التعديل في مكانه.</dd>
+          <dt>السلوك المتوقع من النظام</dt><dd>إنشاء القائمة وإرفاقها بالعقد في المسار نفسه، أو إتاحة ربطها بالعقد المقفل.</dd>
+          <dt>ماذا تفعل الآن</dt><dd>احفظ العقد بلا قائمة، ثم أرفقها في الدرس <code>03</code> بإصدار جديد للعقد.</dd>
+        </dl>
+        <a class="gap-link" href="../gaps.html#G-01">تفاصيل الفجوة G-01 في قائمة الفجوات ←</a>
+      </div>
+    </li>
+    <li>اترك <span class="ui">حالة التعاقد</span> على <span class="ui">نشط</span>.</li>
+    <li>فعّل <span class="ui">يتطلب اعتماد العميل على الكشوف</span>؛ الخيار غير محدد افتراضياً.
+      <details class="term">
+        <summary>ما معنى «<span class="ui">يتطلب اعتماد العميل على الكشوف</span>»؟</summary>
+        <p>يعني أن ممثل العميل يراجع الكشوف ويعتمدها ضمن سير العمل قبل إتمام الخطوات التابعة لها.</p>
+      </details>
+    </li>
+    <li>اترك <span class="ui">فوترة افتراضية للساعات</span> محدداً؛ الخيار محدد افتراضياً.</li>
+    <li>في حقل <span class="ui">إعادة تحقق ممثلي العميل (يوم)</span> اترك القيمة <span class="val">90</span>.</li>
+    <li>اضغط <span class="ui">حفظ العقد</span>.</li>
+  </ol>
+</section>
+
+<section class="q">
+  <h2 data-icon="👀">ماذا يجب أن أرى؟</h2>
+  <div class="expect">
+    <ul>
+      <li>تظهر بطاقة العقد رقم <span class="val">CNT-BDG-2026</span> وتاريخ السريان <code>01/01/2026</code> وتاريخ الانتهاء <code>31/12/2026</code>.</li>
+      <li>تظهر شارة <span class="ui">مقفل</span> لأن تاريخ بدء العقد قد مضى.</li>
+      <li>تبقى قائمة الأسعار غير مسندة إلى أن نكمل إعدادها ونربطها في الدرس التالي.</li>
+    </ul>
+  </div>
+  <details class="term">
+    <summary>ما معنى «<span class="ui">مقفل</span>»؟</summary>
+    <p>يعني أن العقد بدأ سريانه، لذلك لا تعدّل نسخته الحالية. أنشئ <span class="ui">إصدار جديد للعقد</span> بتاريخ سريان جديد عند تغيير أحد بنوده.</p>
+  </details>
+</section>
+
+</main>
+</body>
+</html>

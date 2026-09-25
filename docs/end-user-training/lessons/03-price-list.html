@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الدرس 03 — قائمة الأسعار · رحلة التدريب</title>
+<link rel="stylesheet" href="../assets/training.css">
+<script src="../assets/training.js" defer></script>
+</head>
+<body data-lesson="03">
+<main class="wrap">
+
+<header class="lesson-head">
+  <span class="num">الدرس 03</span>
+  <h1>قائمة الأسعار</h1>
+  <p class="goal">أنشئ قائمة أسعار العقد واعتمدها واربطها بالعقد.</p>
+  <div class="chips">
+    <span class="chip">الحساب: <b>U-152 · مدير النظام</b></span>
+    <span class="chip">الشاشة: <b>قوائم الأسعار ثم العملاء والعقود التجارية</b></span>
+    <span class="chip">المدة: <b>15 دقيقة</b></span>
+  </div>
+</header>
+
+<section class="q">
+  <h2 data-icon="🎯">ماذا سنفعل؟</h2>
+  <p>سننشئ قائمة العميل ونضيف أسعار اللحّام، ثم نربطها بإصدار جديد من العقد.</p>
+  <p>هذه تهيئة للسعر فقط؛ لن نستخدم شاشات الفوترة في هذا التدريب.</p>
+</section>
+
+<section class="q">
+  <h2 data-icon="🧭">أين أذهب؟</h2>
+  <div class="path"><span>القائمة الجانبية</span><span class="ui">الإدارة والإعدادات</span><span class="ui">العملاء والمواقع</span><span class="ui">قوائم الأسعار</span></div>
+  <div class="path"><span>القائمة الجانبية</span><span class="ui">الإدارة والإعدادات</span><span class="ui">العملاء والمواقع</span><span class="ui">العملاء والعقود التجارية</span></div>
+</section>
+
+<section class="q">
+  <h2 data-icon="✍️">ماذا أفعل؟</h2>
+  <ol class="steps">
+    <li>افتح شاشة <span class="ui">قوائم الأسعار</span>.
+      <details class="term">
+        <summary>ما معنى «<span class="ui">قائمة الأسعار</span>»؟</summary>
+        <p>هي أسعار ما تقدمه الشركة للعميل، مرتبة حسب المسمى الفوتري والدرجة وصنف الساعة.</p>
+      </details>
+    </li>
+    <li>في حقل <span class="ui">العميل</span> اختر <span class="val">شركة البادية لصناعة الزجاج</span>.</li>
+    <li>في حقل <span class="ui">العقد التجاري</span> اختر العقد <span class="val">CNT-BDG-2026</span>.</li>
+    <li>اضغط <span class="ui">قائمة جديدة</span>.</li>
+    <li>في حقل <span class="ui">رمز القائمة</span> اكتب <span class="val">PL-BDG-2026</span>.</li>
+    <li>في حقل <span class="ui">ساري اعتباراً من</span> اكتب <span class="val">2026-07-01</span>.</li>
+    <li>اضغط <span class="ui">إنشاء القائمة</span>.</li>
+    <li>في حقل <span class="ui">المسمى الفوتري</span> اختر <span class="val">لحّام درجة أولى</span>.
+      <details class="term">
+        <summary>ما معنى «<span class="ui">المسمى الفوتري</span>»؟</summary>
+        <p>هو المسمى الذي يظهر عند تسعير خدمة الموظف للعميل.</p>
+      </details>
+    </li>
+    <li>في حقل <span class="ui">الدرجة</span> اختر <span class="val">A</span>.
+      <details class="term">
+        <summary>ما معنى «<span class="ui">الدرجة</span>»؟</summary>
+        <p>هي فئة الخبرة أو التصنيف المرتبطة بالمسمى الفوتري؛ اختر الفئة المطلوبة لهذا السعر.</p>
+      </details>
+    </li>
+    <li>اضغط <span class="ui">إضافة صف</span>.</li>
+    <li>في عمود <span class="ui">أساسي</span> اكتب <span class="val">4.2500</span>.</li>
+    <li>في عمود <span class="ui">إضافي</span> اكتب <span class="val">5.3130</span>.</li>
+    <li>في عمود <span class="ui">إضافي على عطلة</span> اكتب <span class="val">10.6250</span>.</li>
+    <li>في عمود <span class="ui">بدل راحة</span> اكتب <span class="val">6.3750</span>.</li>
+    <li>في عمود <span class="ui">عطلة غير مشتغلة</span> اكتب <span class="val">8.5000</span>.</li>
+    <li>اضغط <span class="ui">مراجعة التغييرات</span>.</li>
+    <li>في نافذة المراجعة اضغط <span class="ui">تأكيد الحفظ</span>.</li>
+    <li>اضغط <span class="ui">اعتماد القائمة</span>.</li>
+    <li>في نافذة الاعتماد اضغط <span class="ui">تأكيد الاعتماد</span>.</li>
+    <li>ارجع إلى شاشة <span class="ui">العملاء والعقود التجارية</span>.</li>
+    <li>في حقل <span class="ui">بحث</span> اكتب <span class="val">البادية</span>.</li>
+    <li>اختر صف العميل <span class="val">شركة البادية لصناعة الزجاج</span>.</li>
+    <li>اضغط <span class="ui">إصدار جديد للعقد</span>.
+      <div class="gap" id="gap-G-01">
+        <div class="gap-head"><span class="gap-id">G-01</span><b>فجوة في النظام: لا يمكن ربط قائمة الأسعار بالعقد عند إنشائه</b><span class="sev">يبطئ المستخدم</span></div>
+        <dl>
+          <dt>ما المطلوب منك</dt><dd>اربط القائمة المعتمدة بالعقد التجاري.</dd>
+          <dt>ما الذي يمنعك الآن</dt><dd>العقد الذي بدأ في الماضي <span class="ui">مقفل</span>؛ لا يقبل التعديل في مكانه، ولا يتم ربط القائمة به عند إنشائه.</dd>
+          <dt>السلوك المتوقع من النظام</dt><dd>السماح بإرفاق القائمة بالعقد، أو فتح إجراء إصدار جديد يوضح أن شروط العقد الأخرى ستُحفظ كما هي.</dd>
+          <dt>ماذا تفعل الآن</dt><dd>أنشئ إصداراً سارياً من <span class="val">2026-07-01</span> واختر فيه القائمة المعتمدة.</dd>
+        </dl>
+        <a class="gap-link" href="../gaps.html#G-01">تفاصيل الفجوة G-01 في قائمة الفجوات ←</a>
+      </div>
+      <details class="term">
+        <summary>ما معنى «<span class="ui">إصدار جديد للعقد</span>»؟</summary>
+        <p>نسخة مؤرخة تبدأ في يوم محدد؛ تحتفظ النسخة السابقة بشروطها حتى اليوم السابق لبدء الإصدار الجديد.</p>
+      </details>
+    </li>
+    <li>في حقل <span class="ui">ساري اعتباراً من</span> اكتب <span class="val">2026-07-01</span>.</li>
+    <li>في حقل <span class="ui">قائمة الأسعار</span> اختر <span class="val">PL-BDG-2026</span>، واترك بقية البنود كما ورثها الإصدار.</li>
+    <li>اضغط <span class="ui">حفظ</span>.</li>
+  </ol>
+</section>
+
+<section class="q">
+  <h2 data-icon="👀">ماذا يجب أن أرى؟</h2>
+  <div class="expect">
+    <ul>
+      <li>تظهر القائمة أولاً بحالة <span class="ui">مسودة</span>، وبعد الاعتماد تصبح <span class="ui">سارية</span>.</li>
+      <li>تعرض بطاقة العقد الحالية قائمة الأسعار <span class="val">PL-BDG-2026</span> وتاريخ السريان <code>01/07/2026</code>.</li>
+      <li>في <span class="ui">سجل إصدارات العقد</span> يظهر حد نهاية الإصدار الأول <code>01/07/2026</code>؛ هذا الحد غير شامل، لذا آخر يوم يغطيه الإصدار الأول هو <code>30/06/2026</code>.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

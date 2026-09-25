@@ -382,8 +382,8 @@ describe('GET /api/devices — P3-T32 (PD-179; device.ts:172-225; PD-316, PD-320
     })
   })
 
-  describe('the guard (PD-316: attendance.device.manage OR attendance.import.run)', () => {
-    it('device_health.read alone is 403; device.manage alone is 200; import.run alone is 200', async () => {
+  describe('the guard (PD-316: attendance.device.manage OR attendance.import.run; PD-527: OR identity.identifier.create)', () => {
+    it('device_health.read alone is 403; device.manage, import.run and identifier.create alone are each 200', async () => {
       await seedRegistry()
       const denied = await app.asStaffWith(['attendance.device_health.read'])
       const refused = await denied.agent.get('/api/devices')
@@ -398,6 +398,18 @@ describe('GET /api/devices — P3-T32 (PD-179; device.ts:172-225; PD-316, PD-320
       const okImporter = await importer.agent.get('/api/devices')
       expect(okImporter.status, okImporter.text).toBe(200)
       expect((okImporter.body as DeviceListResponse).total_row_count).toBe(5)
+
+      // PD-527: E-4's «ربط بطاقة بموظف قبل الاستيراد» picks the serial from this list, and
+      // the people who may write that mapping (`hr`, `data_entry`) hold neither code above.
+      const mapper = await app.asStaffWith(['identity.identifier.create'])
+      const okMapper = await mapper.agent.get('/api/devices')
+      expect(okMapper.status, okMapper.text).toBe(200)
+      expect((okMapper.body as DeviceListResponse).total_row_count).toBe(5)
+
+      // A read-only identifier holder is still refused: the widening is the WRITER's.
+      const reader = await app.asStaffWith(['identity.identifier.read'])
+      const refusedReader = await reader.agent.get('/api/devices')
+      expect(refusedReader.status, refusedReader.text).toBe(403)
     })
   })
 

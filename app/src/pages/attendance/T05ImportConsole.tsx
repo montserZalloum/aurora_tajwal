@@ -158,6 +158,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const me = useMe()
   const e4Screen = SCREEN_BY_ID['E-4']
   const canReadTemplates = me.data?.permissions.includes('attendance.import_template.read') === true
+  const canInspectPunches = me.data?.permissions.includes('attendance.punch.manage') === true
 
   const [selectedId, setSelectedId] = useState<string | null>(() => search.get('batch'))
   // The batch list starts collapsed so the cleaning report gets the room.
@@ -425,6 +426,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<Import className="w-4 h-4" />}
       actions={<div className="flex items-center gap-2">
         {canReadTemplates && <Button variant="secondary" onClick={() => navigate('/attendance/import-templates')}>إدارة قوالب الاستيراد</Button>}
+        {canInspectPunches && <Button variant="secondary" onClick={() => navigate('/attendance/punch-inspector')}>فاحص البصمات</Button>}
         <Button variant="primary" icon={<UploadCloud className="w-3.5 h-3.5" />} onClick={openUploadModal}>رفع ملف</Button>
       </div>}
     >

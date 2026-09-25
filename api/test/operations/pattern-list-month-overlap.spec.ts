@@ -70,8 +70,8 @@ describe('GET /api/patterns · a pattern is listed in every month it overlaps', 
     agent = (await app.asStaff()).agent
   })
 
-  async function listed(period: string): Promise<{ rows: PatternRow[]; total: number }> {
-    const response = await agent.get('/api/patterns').query({ period })
+  async function listed(period: string, periodTo?: string): Promise<{ rows: PatternRow[]; total: number }> {
+    const response = await agent.get('/api/patterns').query(periodTo ? { period, period_to: periodTo } : { period })
     expect(response.status, JSON.stringify(response.body)).toBe(200)
     return { rows: response.body.rows as PatternRow[], total: response.body.total_row_count as number }
   }
@@ -117,5 +117,29 @@ describe('GET /api/patterns · a pattern is listed in every month it overlaps', 
 
     const november = await listed('2026-11')
     expect(november.rows.map((r) => r.id), 'a slice ending 23 Oct is not November’s').toEqual([ids.november])
+  })
+
+  // G-09: R-5 files an open-ended segment from a contract's start — years before the pattern
+  // it will run on — so it asks for every pattern covering ANY part of the segment.
+  it('widens the window to a range of months with period_to, inclusive', async () => {
+    const window = await listed('2026-08', '2026-09')
+    expect(window.rows.map((r) => r.id).toSorted()).toEqual([ids.august, ids.endsOnFirst, ids.spanning].toSorted())
+    expect(window.total).toBe(3)
+    // The totals are the WINDOW's: August and September's share of the spanning slice.
+    expect(window.rows.find((r) => r.id === ids.spanning)!.work_days).toBe(4)
+  })
+
+  it('lists every pattern from period on with period_to=open', async () => {
+    const fromLastYear = await listed('2025-01', 'open')
+    expect(fromLastYear.rows.map((r) => r.id).toSorted())
+      .toEqual([ids.august, ids.endsOnFirst, ids.spanning, ids.november].toSorted())
+    const fromOctober = await listed('2026-10', 'open')
+    expect(fromOctober.rows.map((r) => r.id).toSorted()).toEqual([ids.spanning, ids.november].toSorted())
+  })
+
+  it('refuses a period_to before period', async () => {
+    const response = await agent.get('/api/patterns').query({ period: '2026-10', period_to: '2026-09' })
+    expect(response.status).toBe(422)
+    expect(response.body.code).toBe('ValidationFailed')
   })
 })

@@ -21,7 +21,7 @@ import type {
   TravelMatrixWriteResult,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin } from './query-plumbing'
 
 /**
  * Hooks over `operations/devices` — the registry T-5's upload dialogue and (later,
@@ -52,6 +52,8 @@ export type DeviceBadgeParams = {
   /** A device SERIAL — the join `person_identifier` actually keys on. */
   device?: string
   site?: string
+  /** An exact badge value — E-4's «who already holds this here» (PD-527). Rows only. */
+  value?: string
 }
 export type DeviceHealthParams = {
   page?: number
@@ -83,6 +85,7 @@ const KEYS = {
  *  T-5's picker works for an import operator; `include_retired` is coerced server-side. */
 export function useDevices(
   params: DeviceListParams = {},
+  options: { enabled?: boolean } = {},
 ): UseQueryResult<DeviceListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const paged = params.page !== undefined || params.limit !== undefined
@@ -101,7 +104,7 @@ export function useDevices(
     {
       queryKey: KEYS.list(request),
       queryFn: () => api.get<DeviceListResponse>(`/devices${queryString}`),
-      enabled: hasProvider,
+      enabled: hasProvider && options.enabled !== false,
       placeholderData: keepPreviousData,
     },
     client,
@@ -121,6 +124,7 @@ export function useDevices(
  */
 export function useDeviceBadges(
   params: DeviceBadgeParams = {},
+  options: { enabled?: boolean } = {},
 ): UseQueryResult<DeviceBadgeListResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const paged = params.page !== undefined || params.limit !== undefined
@@ -129,14 +133,15 @@ export function useDeviceBadges(
     limit: paged ? params.limit ?? 50 : OPTION_PAGE.limit,
     device: params.device,
     site: params.site,
+    value: params.value,
   }
-  const queryString = qs({ device: request.device, site: request.site }, request)
+  const queryString = qs({ device: request.device, site: request.site, value: request.value }, request)
   const query = useQuery<DeviceBadgeListResponse, ApiError>(
     {
       queryKey: KEYS.badges(request),
       queryFn: () => api.get<DeviceBadgeListResponse>(`/devices/badges${queryString}`),
-      enabled: hasProvider,
-      placeholderData: keepPreviousData,
+      enabled: hasProvider && options.enabled !== false,
+      ...keepPreviousWithin(params.device, params.site, params.value),
     },
     client,
   )

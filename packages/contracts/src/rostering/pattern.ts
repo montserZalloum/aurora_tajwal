@@ -78,6 +78,13 @@ export const listPatternsQuerySchema = z.strictObject({
   /** The patterns this department may use: its own and its site's site-wide ones (PD-503). */
   department: id.optional(),
   period: periodString,
+  /**
+   * Widens `period` to a RANGE of months, `period`…`period_to` inclusive, or `open` for every
+   * month from `period` on: the patterns an open-ended assignment may be filed against are
+   * those covering ANY part of it (G-09), not only its first month. `period` stays mandatory
+   * (BR-14) — this only moves the window's far edge.
+   */
+  period_to: z.union([periodString, z.literal('open')]).optional(),
   person: id.optional(),
   include_retired: z.preprocess(
     (value) => (value === undefined ? undefined : value === 'true' || value === '1' ? true : value === 'false' || value === '0' ? false : value),

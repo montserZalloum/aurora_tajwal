@@ -8,6 +8,7 @@ import { Badge, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
 import { Modal } from '../../ui/Modal'
+import { Tabs } from '../../ui/Tabs'
 import { Field, Input, Select, Textarea } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
 import { fmtDate } from '../../lib/format'
@@ -55,6 +56,10 @@ import type { BadgeSource, DeviceConnection } from '@tajwal/contracts'
  *   registry on screen: the backend seed happens to reuse the prototype's
  *   serials, which made the coincidence look like a wiring.
  *
+ *   ONE DEVICE'S BADGES ARE A DIALOG, NOT A STANDING PANEL (24 Sep). Clicking a registry
+ *   row opens «البطاقات المسجّلة على …» with the retire action beside them; the registry
+ *   and the unresolved-badge list share one area behind two tabs.
+ *
  * The unresolved-badge panel reads phase 1's landed
  * `GET /identity/unresolved-badges` through `useUnresolvedBadges`; the mapping
  * mechanics themselves belong to E-4 (`e04.spec.tsx`), so the panel's assign
@@ -91,6 +96,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [selectedSerial, setSelectedSerial] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [badgesOpen, setBadgesOpen] = useState(false)
+  const [tab, setTab] = useState<'devices' | 'unresolved'>('devices')
   const [retireOpen, setRetireOpen] = useState(false)
   const [retireReason, setRetireReason] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
@@ -130,15 +137,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const healthTotals = healthQuery.data?.totals
   const healthBySite = Object.entries(healthTotals?.by_site ?? {})
   const sightings = unresolvedQuery.data?.rows ?? []
-  const selected = rows.find((r) => r.serial === selectedSerial) ?? rows[0]
-  // ONE call for three answers: `rows` are the SELECTED device's badges — `selected`, not
-  // `selectedSerial`, because the table highlights the first row until the operator clicks
-  // one and the panel's own title says whose badges these are. `totals` span the
-  // site-narrowed estate whatever `device` says (INV-9), so the «عدد البطاقات» column reads
-  // for every row on the page and the KPI for the estate, both out of this same reply.
-  const badgesQuery = useDeviceBadges({ site: siteFilter || undefined, device: selected?.serial })
-  const badgesOfSelected = badgesQuery.data?.rows ?? []
-  const badgeTotals = badgesQuery.data?.totals
+  const unresolvedCount = unresolvedQuery.data?.total_row_count ?? 0
+  const selected = rows.find((r) => r.serial === selectedSerial)
+  // The estate's badge TOTALS only — `limit: 1`, no device. `totals` span the site-narrowed
+  // estate whatever `device` or the page says (INV-9), so the «عدد البطاقات» column and the
+  // KPI read from this reply; the rows of one device are `DeviceBadgesDialog`'s own paged
+  // read, sent only while that dialog is open.
+  const badgeTotalsQuery = useDeviceBadges({ site: siteFilter || undefined, page: 1, limit: 1 })
+  const badgeTotals = badgeTotalsQuery.data?.totals
 
   const { message: confirm, flash } = useFlash()
 
@@ -228,19 +234,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'badges', header: 'عدد البطاقات', numeric: true, render: (r) => <Num value={badgeTotals?.by_device_serial[r.serial] ?? 0} kind="int" tone="muted" /> },
   ]
 
-  const badgeCols: Col<DeviceBadgeRow>[] = [
-    { key: 'badge', header: 'البطاقة', render: (b) => <Code className="font-bold">{b.value}</Code> },
-    {
-      // `job_title_ar` is null when the man holds no live contract at THIS device's site —
-      // a badge outliving the contract that justified it, which is a state worth seeing and
-      // not a gap to paper over (`DeviceBadgeRow.job_title_ar`'s own note).
-      key: 'emp', header: 'الموظف',
-      render: (b) => (<div><div className="font-bold text-slate-800">{b.person_name_ar}</div><div className="text-[10px] text-slate-500"><Code>{b.master_job_number ?? '—'}</Code>{b.job_title_ar ? ` — ${b.job_title_ar}` : ' — لا عقد ساري في هذا الموقع'}</div></div>),
-    },
-    { key: 'from', header: 'من تاريخ', render: (b) => <Code>{fmtDate(b.valid_from)}</Code> },
-    { key: 'to', header: 'إلى تاريخ', render: (b) => b.valid_to ? <Code>{fmtDate(b.valid_to)}</Code> : <Badge tone="emerald">ساري</Badge> },
-  ]
-
   return (
     <Page
       screen={screen}
@@ -279,7 +272,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {confirm && <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>{confirm}</Callout>}
       {notice && <Callout tone="red" icon={<XCircle className="w-3.5 h-3.5" />} title="رفض الخادم الإجراء">{notice}</Callout>}
 
-      <div className="shrink-0 grid grid-cols-4 gap-3">
+      <div className="shrink-0 grid grid-cols-4 xl:grid-cols-5 gap-3">
         {/* INV-9: the total is the server's `totals.active + totals.retired` over the
             The totals describe the current server-filtered registry, not only this page. */}
         <KpiCard
@@ -319,62 +312,56 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Card>
       )}
 
-      <Card
-        className="shrink-0"
-        title="سجل الأجهزة"
-        icon={<ScanLine className="w-3.5 h-3.5" />}
-        refId="FR-ATT-10"
-        dense
-        footer={
-          <div className="flex items-center justify-between gap-2">
-            <RowCount n={devicesQuery.data?.total_row_count ?? 0} label="جهاز" />
-            <Pager page={page} limit={limit} totalRowCount={devicesQuery.data?.total_row_count ?? 0} onPage={setPage} />
-          </div>
-        }
-      >
-        <DataTable
-          cols={cols}
-          rows={rows}
-          rowKey={(r) => r.serial}
-          selectedKey={selected?.serial}
-          onRowClick={(r) => setSelectedSerial(r.serial)}
-          rowTone={(r) => (r.retired_at ? 'muted' : undefined)}
-          totals={devicesQuery.data?.totals}
-          totalRowCount={devicesQuery.data?.total_row_count}
-          footer
-          countLabel="جهاز"
-          empty={devicesQuery.isError ? 'تعذّر تحميل السجل — أعد المحاولة' : 'لا أجهزة مطابقة'}
-        />
-      </Card>
+      <Tabs
+        active={tab}
+        onChange={(id) => setTab(id as 'devices' | 'unresolved')}
+        tabs={[
+          {
+            id: 'devices',
+            label: 'سجل الأجهزة',
+            icon: <ScanLine className="w-3.5 h-3.5" />,
+            badge: <Badge tone="slate">{devicesQuery.data?.total_row_count ?? 0}</Badge>,
+          },
+          {
+            id: 'unresolved',
+            label: 'بطاقات مجهولة تحتاج مالكاً',
+            icon: <ShieldQuestion className="w-3.5 h-3.5" />,
+            badge: <Badge tone={unresolvedCount ? 'amber' : 'emerald'}>{unresolvedCount}</Badge>,
+          },
+        ]}
+      />
 
-      <div className="grid grid-cols-2 gap-3 min-h-[260px] flex-1">
+      {tab === 'devices' && (
         <Card
-          title={selected ? <span>البطاقات المسجّلة على {selected.name} <Code className="text-blue-700">(الرقم التسلسلي: {selected.serial})</Code></span> : 'البطاقات المسجّلة'}
-          icon={<UserCheck2 className="w-3.5 h-3.5" />}
-          className="min-h-0"
-          bodyClass="min-h-0 overflow-auto"
-          actions={
-            selected && !selected.retired_at ? (
-              <Button variant="danger" icon={<XCircle className="w-3.5 h-3.5" />} onClick={() => { setRetireReason(''); setRetireOpen(true) }}>إيقاف الجهاز</Button>
-            ) : undefined
+          className="shrink-0"
+          title={<span className="text-[11px] font-normal text-slate-500">اضغط على أي جهاز لعرض البطاقات المسجّلة عليه أو إيقافه</span>}
+          refId="FR-ATT-10"
+          dense
+          footer={
+            <div className="flex items-center justify-between gap-2">
+              <RowCount n={devicesQuery.data?.total_row_count ?? 0} label="جهاز" />
+              <Pager page={page} limit={limit} totalRowCount={devicesQuery.data?.total_row_count ?? 0} onPage={setPage} />
+            </div>
           }
-          footer={<RowCount n={badgesQuery.data?.total_row_count ?? 0} label="بطاقة" />}
         >
-          {selected && selected.retired_at && (
-            <Callout tone="slate" className="m-3" title="جهاز متقاعد">
-              أُوقف بتاريخ <Code>{fmtDate(selected.retired_at)}</Code>{selected.notes ? ` — ${selected.notes}` : ''}. يبقى في السجل: بصماته السابقة واللاحقة تحلّل إلى موقعه كما كانت (INV-10).
-            </Callout>
-          )}
           <DataTable
-            cols={badgeCols}
-            rows={[...badgesOfSelected]}
-            rowKey={(b) => b.id}
-            stickyHead={false}
-            empty={badgesQuery.isError ? 'تعذّر تحميل البطاقات — أعد المحاولة' : 'لا بطاقات مسجّلة على هذا الجهاز'}
+            cols={cols}
+            rows={rows}
+            rowKey={(r) => r.serial}
+            selectedKey={badgesOpen ? selected?.serial : undefined}
+            onRowClick={(r) => { setSelectedSerial(r.serial); setBadgesOpen(true) }}
+            rowTone={(r) => (r.retired_at ? 'muted' : undefined)}
+            totals={devicesQuery.data?.totals}
+            totalRowCount={devicesQuery.data?.total_row_count}
+            footer
+            countLabel="جهاز"
+            empty={devicesQuery.isError ? 'تعذّر تحميل السجل — أعد المحاولة' : 'لا أجهزة مطابقة'}
           />
         </Card>
+      )}
 
-        <Card title="بطاقات مجهولة تحتاج مالكاً" icon={<ShieldQuestion className="w-3.5 h-3.5" />} refId="FR-ATT-10" className="min-h-0" bodyClass="min-h-0 overflow-auto space-y-2">
+      {tab === 'unresolved' && (
+        <Card title={<span className="text-[11px] font-normal text-slate-500">بطاقات ظهرت على الأجهزة ولم تُسند إلى أي موظف — بصماتها معلّقة حتى تُسند</span>} refId="FR-ATT-10" className="min-h-[260px] flex-1" bodyClass="min-h-0 overflow-auto space-y-2">
           {sightings.length === 0 && <p className="text-[11px] text-slate-400 text-center py-6">لا توجد بطاقات معلّقة — تم إسناد الكل</p>}
           {sightings.map((u) => {
             const siteId = u.site_id
@@ -396,7 +383,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             )
           })}
         </Card>
-      </div>
+      )}
+
+      {badgesOpen && selected && (
+        <DeviceBadgesDialog
+          key={selected.serial}
+          device={selected}
+          site={siteFilter || undefined}
+          onClose={() => setBadgesOpen(false)}
+          onRetire={() => { setRetireReason(''); setBadgesOpen(false); setRetireOpen(true) }}
+        />
+      )}
 
       <Modal
         open={modalOpen}
@@ -437,7 +434,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="INV-10"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setRetireOpen(false)}>إلغاء</Button>
+            <Button variant="secondary" onClick={() => { setRetireOpen(false); setBadgesOpen(true) }}>إلغاء</Button>
             <Button variant="danger" disabled={retireReason.trim().length < 3 || retireDevice.isPending} onClick={confirmRetire}>تأكيد الإيقاف</Button>
           </>
         }
@@ -450,5 +447,72 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Field>
       </Modal>
     </Page>
+  )
+}
+
+const BADGES_PAGE_LIMIT = 50
+
+/**
+ * «البطاقات المسجّلة على …» — one device's enrolled badges, paged. Its own component so the
+ * read (`GET /devices/badges?device=…&page=…&limit=50`) is sent only while the dialog is
+ * mounted, and the page resets with the device (`key={serial}` at the call site).
+ */
+function DeviceBadgesDialog({ device, site, onClose, onRetire }: {
+  device: DeviceRow
+  site: string | undefined
+  onClose: () => void
+  onRetire: () => void
+}) {
+  const [page, setPage] = useState(1)
+  const badgesQuery = useDeviceBadges({ site, device: device.serial, page, limit: BADGES_PAGE_LIMIT })
+  const badges = [...(badgesQuery.data?.rows ?? [])]
+  const total = badgesQuery.data?.total_row_count ?? 0
+
+  const badgeCols: Col<DeviceBadgeRow>[] = [
+    { key: 'badge', header: 'البطاقة', render: (b) => <Code className="font-bold">{b.value}</Code> },
+    {
+      // `job_title_ar` is null when the man holds no live contract at THIS device's site —
+      // a badge outliving the contract that justified it, which is a state worth seeing and
+      // not a gap to paper over (`DeviceBadgeRow.job_title_ar`'s own note).
+      key: 'emp', header: 'الموظف',
+      render: (b) => (<div><div className="font-bold text-slate-800">{b.person_name_ar}</div><div className="text-[10px] text-slate-500"><Code>{b.master_job_number ?? '—'}</Code>{b.job_title_ar ? ` — ${b.job_title_ar}` : ' — لا عقد ساري في هذا الموقع'}</div></div>),
+    },
+    { key: 'from', header: 'من تاريخ', render: (b) => <Code>{fmtDate(b.valid_from)}</Code> },
+    { key: 'to', header: 'إلى تاريخ', render: (b) => b.valid_to ? <Code>{fmtDate(b.valid_to)}</Code> : <Badge tone="emerald">ساري</Badge> },
+  ]
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      width="max-w-3xl"
+      title={<span>البطاقات المسجّلة على {device.name} <Code className="text-slate-300">(الرقم التسلسلي: {device.serial})</Code></span>}
+      icon={<UserCheck2 className="w-4 h-4" />}
+      refId="FR-ATT-10"
+      footer={
+        <>
+          <RowCount n={total} label="بطاقة" />
+          <Pager page={page} limit={BADGES_PAGE_LIMIT} totalRowCount={total} onPage={setPage} />
+          <div className="flex-1" />
+          {!device.retired_at && (
+            <Button variant="danger" icon={<XCircle className="w-3.5 h-3.5" />} onClick={onRetire}>إيقاف الجهاز</Button>
+          )}
+          <Button variant="secondary" onClick={onClose}>إغلاق</Button>
+        </>
+      }
+    >
+      {device.retired_at && (
+        <Callout tone="slate" title="جهاز متقاعد">
+          أُوقف بتاريخ <Code>{fmtDate(device.retired_at)}</Code>{device.notes ? ` — ${device.notes}` : ''}. يبقى في السجل: بصماته السابقة واللاحقة تحلّل إلى موقعه كما كانت (INV-10).
+        </Callout>
+      )}
+      <DataTable
+        cols={badgeCols}
+        rows={badges}
+        rowKey={(b) => b.id}
+        stickyHead={false}
+        empty={badgesQuery.isError ? 'تعذّر تحميل البطاقات — أعد المحاولة' : badgesQuery.isPending ? 'جارٍ التحميل…' : 'لا بطاقات مسجّلة على هذا الجهاز'}
+      />
+    </Modal>
   )
 }

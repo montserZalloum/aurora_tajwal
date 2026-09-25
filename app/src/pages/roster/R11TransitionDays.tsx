@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { AlertTriangle, ArrowLeftRight, Info, Lock } from 'lucide-react'
 import { Page, Control } from '../../ui/Page'
 import { MonthPicker } from '../../ui/MonthPicker'
@@ -15,7 +15,6 @@ import { useTransitionDays, TRANSITION_DAY_RULES, type TransitionDayRow } from '
 // other enum type on this surface) — imported from the contracts package directly, the
 // way `R02Cycles.tsx` already does for the same type. Reported in the wiring notes.
 import { FLIP_SCOPE_KIND_LABEL_AR, type TransitionDayRule } from '@tajwal/contracts'
-import { usePersons } from '../../api/identity'
 import type { ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
 
@@ -67,13 +66,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const { page, limit, setPage, resetPage } = usePage()
 
   const transitionQuery = useTransitionDays({ period, rule: ruleFilter === 'all' ? undefined : ruleFilter, page, limit })
-  const personsQuery = usePersons({})
-
-  const nameById = useMemo(() => {
-    const map = new Map<string, { name: string; jobNumber: string | undefined }>()
-    for (const p of personsQuery.data?.rows ?? []) map.set(p.id, { name: p.name_ar, jobNumber: p.master_job_number ?? undefined })
-    return map
-  }, [personsQuery.data])
 
   const rows = transitionQuery.data?.rows ?? []
   const filteredRows = ruleFilter === 'all' ? rows : rows.filter((row) => row.rule_applied === ruleFilter)
@@ -108,11 +100,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'person', header: 'الموظف',
       render: (t) => {
-        const person = nameById.get(t.person_id)
         return (
           <span className="flex items-center gap-1">
-            {t.person_name_ar ?? person?.name ?? '—'}
-            {person?.jobNumber && <Code className="text-slate-400 text-[9px]">{person.jobNumber}</Code>}
+            {t.person_name_ar ?? '—'}
+            {t.master_job_number && <Code className="text-slate-400 text-[9px]">{t.master_job_number}</Code>}
           </span>
         )
       },
@@ -209,7 +200,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
             <Stat label="التاريخ" value={<span className="flex items-center gap-1"><Code>{fmtDate(selected.date)}</Code><span className="text-[10px] text-slate-400">({dayOfWeekAr(selected.date)})</span></span>} />
-            <Stat label="الموظف" value={selected.person_name_ar ?? nameById.get(selected.person_id)?.name ?? '—'} />
+            <Stat label="الموظف" value={selected.person_name_ar ?? '—'} />
             <Stat label="النمط الخارج → الداخل" value={<span className="flex items-center gap-1"><span>{patternLabel(selected.outgoing_pattern_name_ar, selected.outgoing_pattern_code)}</span><span className="text-slate-300">→</span><span>{patternLabel(selected.incoming_pattern_name_ar, selected.incoming_pattern_code)}</span></span>} />
             <Stat label="الانقسام" value={halvesCell(selected)} />
             <Stat label="القاعدة المطبّقة" value={RULE_LABEL[selected.rule_applied]} />

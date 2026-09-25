@@ -30,7 +30,7 @@ import type {
   UpdateJobTitleInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams, keepPreviousWithin } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
 /**
@@ -213,7 +213,7 @@ export function useLookup(
         `/lookups/${kind}${qs({ include_archived: request.includeArchived, q: request.q }, page)}`,
       ),
       enabled: hasProvider,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(kind),
     },
     client,
   )
@@ -375,7 +375,7 @@ export function useJobTitleGrades(
       queryKey: [...KEYS.grades(jobTitleId), request],
       queryFn: () => api.get<ListResponse<GradeRow>>(`/job-titles/${jobTitleId}/grades${query}`),
       enabled: hasProvider && !!jobTitleId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(jobTitleId),
     },
     client,
   )
@@ -406,7 +406,7 @@ export function useTitleRates(
       queryFn: () =>
         api.get<ListResponse<JobTitleGradeRateRow>>(`/job-titles/${jobTitleId}/rates${query}`),
       enabled: hasProvider && !!jobTitleId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(jobTitleId),
     },
     client,
   )

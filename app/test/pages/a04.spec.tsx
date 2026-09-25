@@ -1283,6 +1283,50 @@ function matrixInputs(): HTMLInputElement[] {
   return within(matrixTable()).queryAllByRole('textbox') as HTMLInputElement[]
 }
 
+describe('switching the client drops the previous client\'s matrix', () => {
+  // The hooks keep the previous key's rows while the next key loads. A client whose
+  // contract has no price list disables the items query, and a disabled query keeps
+  // that placeholder for good: the previous client's card stayed on screen, under the
+  // new client's name, with a live «مراجعة التغييرات» button over it.
+  const OTHER = '01CLIENT000000000000OTH01'
+  const OTHER_CONTRACT = '01CONTRACT0000000000OTH01'
+  const BARE = '01CLIENT000000000000BAR01'
+
+  function serveThreeClients() {
+    serveSeededState()
+    serve('GET', /^\/api\/clients(\?|$)/, {
+      body: listOf([
+        cementra,
+        { ...cementra, id: OTHER, code: 'CL-02', name_ar: 'عميل بلا قوائم أسعار' },
+        { ...cementra, id: BARE, code: 'CL-03', name_ar: 'عميل بلا عقود' },
+      ]),
+    })
+    serve('GET', new RegExp(`^/api/clients/${OTHER}/commercial-contracts`), {
+      body: listOf([{ ...cementraContract, id: OTHER_CONTRACT, client_id: OTHER, code: 'CNT-2026-099' }]),
+    })
+    serve('GET', new RegExp(`^/api/clients/${BARE}/commercial-contracts`), { body: listOf([]) })
+    serve('GET', new RegExp(`^/api/price-lists\\?.*contract=${OTHER_CONTRACT}`), { body: listOf([]) })
+  }
+
+  const clientSelect = () => screen.getAllByRole('combobox')[0] as HTMLSelectElement
+
+  it.each([
+    ['a contract with no price list', OTHER],
+    ['no contract at all', BARE],
+  ])('shows no rates and no lists for a client with %s', async (_, clientId) => {
+    serveThreeClients()
+    mount()
+    await waitFor(() => rateCell('3.2000'))
+
+    fireEvent.change(clientSelect(), { target: { value: clientId } })
+
+    await waitFor(() => expect(bodyText()).toMatch(/لا توجد قوائم أسعار لهذا العقد/))
+    expect(rateCells(), 'the previous client\'s rates are still on screen').toHaveLength(0)
+    expect(bodyText()).not.toMatch(new RegExp(CODE))
+    expect(bodyText(), 'a client with nothing to load is shown as loading forever').not.toMatch(/جارٍ التحميل/)
+  })
+})
+
 describe('a contract\'s first list is created with POST /api/price-lists', () => {
   it('posts the contract, the code and the validity as a draft, then shows the row the server made', async () => {
     serveSeededState()

@@ -19,7 +19,10 @@ export function useSiteDepartmentScope({ siteId, departmentId }: SiteDepartmentS
   const effectiveSiteId = siteId || sites[0]?.id || ''
   const departmentsQuery = useDepartments(effectiveSiteId || undefined)
   const departments = useMemo(() => departmentsQuery.data?.rows ?? [], [departmentsQuery.data])
-  const effectiveDepartmentId = departmentId || departments[0]?.id || ''
+  // Only a department OF the effective site: a department id kept from the previous
+  // site would scope (and sign) another site's sheet under this site's name.
+  const effectiveDepartmentId =
+    departments.find((d) => d.id === departmentId)?.id ?? departments[0]?.id ?? ''
   const catalogueError: ApiError | null = sitesQuery.error ?? departmentsQuery.error ?? null
 
   /**

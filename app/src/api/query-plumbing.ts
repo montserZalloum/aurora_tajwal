@@ -39,6 +39,30 @@ export type PageParams = { page: number; limit: number }
 
 export const OPTION_PAGE: PageParams = { page: 1, limit: 500 }
 
+/**
+ * `keepPreviousData`, but only while the query still belongs to the same PARENT — the
+ * client, site, person, role, list… the rows hang off. Paging or re-filtering one parent
+ * keeps the old rows on screen while the next ones load; switching to another parent
+ * shows nothing until that parent's own rows arrive. Plain `keepPreviousData` showed the
+ * previous parent's rows under the new one — for good when the new parent's query is
+ * disabled (a client with no contract, a site with no department) — and screens posted
+ * with ids taken from them (A-4's price matrix, T-2's sign-off, A-13's role matrix).
+ *
+ * An as-of date is a filter, not a parent: R-5's split re-reads the same person's
+ * contracts on every dragged date, and R-9 finds its period in the rows it just read.
+ *
+ * Spread into the `useQuery` options in place of `placeholderData: keepPreviousData`.
+ * The parent travels as the query's `meta`, which is how the previous query is read back.
+ */
+export function keepPreviousWithin(...parent: unknown[]) {
+  const tag = JSON.stringify(parent)
+  return {
+    meta: { parent: tag },
+    placeholderData: <T>(previous: T | undefined, previousQuery?: { meta?: Record<string, unknown> }) =>
+      previousQuery?.meta?.parent === tag ? previous : undefined,
+  }
+}
+
 type FanOutResult<Row> = Pick<UseQueryResult<ListResponse<Row>, unknown>, 'data' | 'isPending' | 'error'> & {
   truncated: boolean
 }

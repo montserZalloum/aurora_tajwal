@@ -234,6 +234,33 @@ export async function convertPatternDaysToHoliday(
   return new Set(rows.map((row) => row.roster_pattern_id)).size
 }
 
+/**
+ * The same conversion seen from the PATTERN's side (G-04): flips `rosterPatternId`'s `work`
+ * days that fall on an active holiday of its legal entity to `public_holiday`, `seconds`
+ * untouched (PD-66). A holiday converts every live pattern whatever the order of the two
+ * writes — `convertPatternDaysToHoliday` covers a holiday arriving after the pattern, the
+ * generator (`yearly-plan.ts#loadHolidayDates`) a generated pattern, and this an AUTHORED
+ * pattern's days written after the holiday (R-3's day grid, the seed). Returns the number
+ * of days converted.
+ */
+export async function convertPatternHolidays(tx: Tx, rosterPatternId: string): Promise<number> {
+  const { rowCount } = await tx.query(
+    `UPDATE pattern_day pd
+        SET day_kind = 'public_holiday'
+       FROM roster_pattern rp, holiday h
+       JOIN holiday_calendar hc ON hc.id = h.calendar_id
+      WHERE pd.roster_pattern_id = $1
+        AND rp.id = pd.roster_pattern_id
+        AND rp.retired_at IS NULL
+        AND hc.legal_entity_id = rp.legal_entity_id
+        AND h.archived_at IS NULL
+        AND h.date = pd.date
+        AND pd.day_kind = 'work'`,
+    [rosterPatternId],
+  )
+  return rowCount ?? 0
+}
+
 /** The archival converse of `convertPatternDaysToHoliday` — `public_holiday` back to `work`. */
 export async function revertPatternDaysFromHoliday(
   tx: Tx,

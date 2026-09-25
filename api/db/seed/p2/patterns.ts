@@ -1,6 +1,7 @@
 import { EMPLOYEES, siteById } from '@tajwal/seed-data'
 import { appPool } from '../../../src/platform/db/pool.js'
 import { generateFromCycle, sliceYearlyPlan } from '../../../src/operations/rostering/index.js'
+import { convertPatternHolidays } from '../../../src/operations/rostering/calendar-support.js'
 import { departmentCode } from '../p1/org.js'
 import { departmentId, personId, siteId } from '../p1/keys.js'
 import {
@@ -439,4 +440,23 @@ export async function loadPatterns(): Promise<void> {
   await loadGeneratedPlans()
   await loadSiteAuthoredPatterns()
   await loadPersonalAndDuplicatePatterns()
+  await convertAuthoredHolidays()
+}
+
+/**
+ * G-04: `loadCalendar()` ran first, so no holiday create converted the authored patterns
+ * above — the generated plans got theirs from the generator. Without this the estate held
+ * two treatments of one holiday (2026-08-26 a `public_holiday` in every generated plan and
+ * a `work` day in every authored pattern). Idempotent: a converted day is no longer `work`.
+ */
+async function convertAuthoredHolidays(): Promise<void> {
+  const client = await appPool().connect()
+  try {
+    const { rows } = await client.query<{ id: string }>(
+      `SELECT id FROM roster_pattern WHERE authored AND retired_at IS NULL ORDER BY id`,
+    )
+    for (const row of rows) await convertPatternHolidays(client, row.id)
+  } finally {
+    client.release()
+  }
 }

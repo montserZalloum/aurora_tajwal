@@ -2,12 +2,13 @@ import {
   keepPreviousData,
   useMutation,
   useQuery,
+  type QueryClient,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
 import type { TagListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin } from './query-plumbing'
 import type { ListResponse, PageParams } from './query-plumbing'
 
 /**
@@ -55,15 +56,16 @@ export type TagMembershipRow = {
   valid_from: string
   valid_to: string | null
   granted_by: string
-  reason: string
+  /** Nullable in `tag_membership`; ending a membership overwrites it with the end reason. */
+  reason: string | null
 }
 
 // ── query keys ────────────────────────────────────────────────────────────
 
 const KEYS = {
   tags: (params?: PageParams) => ['tags', 'list', params ?? {}] as const,
-  members: (tagId: string | undefined, asOf: string | undefined, params: PageParams) =>
-    ['tags', 'members', tagId, asOf, params] as const,
+  members: (tagId: string | undefined, asOf: string | undefined, params: PageParams, subjectRef?: string) =>
+    ['tags', 'members', tagId, asOf, params, subjectRef ?? null] as const,
   membersAll: (tagId: string | undefined) => ['tags', 'members', tagId] as const,
 }
 
@@ -88,20 +90,23 @@ export function useTags(
 /**
  * `GET /tags/{id}/members?as_of=` — spec §1.2: membership has no answer without a
  * date, so `asOf` is required (never defaulted server-side) and the query stays
- * disabled until both a tag and a date are known.
+ * disabled until both a tag and a date are known. `subjectRef` narrows to one subject —
+ * E-2 finds the membership behind a contract's tag this way, to end it.
  */
 export function useTagMembers(
   tagId: string | undefined,
   asOf: string | undefined,
   params: PageParams = OPTION_PAGE,
+  subjectRef?: string,
 ): UseQueryResult<ListResponse<TagMembershipRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const result = useQuery<ListResponse<TagMembershipRow>, ApiError>(
     {
-      queryKey: KEYS.members(tagId, asOf, params),
-      queryFn: () => api.get<ListResponse<TagMembershipRow>>(`/tags/${tagId}/members${qs({ as_of: asOf }, params)}`),
+      queryKey: KEYS.members(tagId, asOf, params, subjectRef),
+      queryFn: () =>
+        api.get<ListResponse<TagMembershipRow>>(`/tags/${tagId}/members${qs({ as_of: asOf, subject_ref: subjectRef }, params)}`),
       enabled: hasProvider && !!tagId && !!asOf,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(tagId),
     },
     client,
   )
@@ -131,6 +136,13 @@ export function useCreateTag(): UseMutationResult<
   )
 }
 
+/** A membership moves the tag's member list AND every person read that joins tags in
+ *  (E-2's contracts, E-1's tag filter) — `['persons', …]` in `./identity`. */
+function invalidateMembership(client: QueryClient, tagId: string | undefined) {
+  if (tagId) void client.invalidateQueries({ queryKey: KEYS.membersAll(tagId) })
+  void client.invalidateQueries({ queryKey: ['persons'] })
+}
+
 /**
  * `POST /tags/{id}/members` — spec §2.7: a membership with no reason is the
  * untraceable adjustment BR-16 exists to stop, so `reason` is a required field on
@@ -145,7 +157,7 @@ export function useAddTagMembership(
       mutationFn: (body: { subject_kind: string; subject_ref: string; valid_from: string; reason: string }) =>
         api.post<TagMembershipRow>(`/tags/${tagId}/members`, body),
       onSuccess: () => {
-        if (tagId) void client.invalidateQueries({ queryKey: KEYS.membersAll(tagId) })
+        invalidateMembership(client, tagId)
       },
     },
     client,
@@ -166,7 +178,7 @@ export function useEndTagMembership(
       mutationFn: ({ memberId, valid_to, reason }: { memberId: string; valid_to: string; reason: string }) =>
         api.patch<TagMembershipRow>(`/tags/${tagId}/members/${memberId}`, { valid_to, reason }),
       onSuccess: () => {
-        if (tagId) void client.invalidateQueries({ queryKey: KEYS.membersAll(tagId) })
+        invalidateMembership(client, tagId)
       },
     },
     client,

@@ -106,8 +106,13 @@ export class DevicesController {
    * codes cannot be required TOGETHER here: `@RequirePermission(a, b)` is an OR
    * (`permission.guard.ts:49-56`), and writing both would WIDEN the door rather than
    * narrow it, which is the opposite of what a reader of this line would assume.
+   *
+   * PD-527 adds `identity.identifier.create` — E-4's pre-import mapping asks «who already
+   * holds this value on this serial» before it writes one. Every role holding that code
+   * (`hr`, `data_entry`) holds `identity.person.read` too, so the names stay behind a
+   * person-read holder; T-12's and T-5's codes still open nothing here.
    */
-  @RequirePermission('attendance.device.manage')
+  @RequirePermission('attendance.device.manage', 'identity.identifier.create')
   @Get('badges')
   async badges(
     @Query(zodBody(listDeviceBadgesQuerySchema)) query: ListDeviceBadgesQuery,
@@ -169,11 +174,12 @@ export class DevicesController {
     return await notFoundOn404(() => createDeviceService().retire(id, body, writeContextFrom(request)))
   }
 
-  /** `GET /devices` (PD-320) — the registry list. PD-316: the guard takes both codes —
-   *  `attendance.device.manage` (A-15) OR `attendance.import.run` (T-5's device picker).
-   *  Declared LAST, after every other route this controller owns, so the shadowing hazard
+  /** `GET /devices` (PD-320) — the registry list. PD-316: the guard takes
+   *  `attendance.device.manage` (A-15) OR `attendance.import.run` (T-5's device picker);
+   *  PD-527 adds `identity.identifier.create` (E-4's device picker — the people who map a
+   *  badge to a serial must be able to see which serials exist). Declared LAST, after every other route this controller owns, so the shadowing hazard
    *  PD-216/PD-328 name stays visible in one place. */
-  @RequirePermission('attendance.device.manage', 'attendance.import.run')
+  @RequirePermission('attendance.device.manage', 'attendance.import.run', 'identity.identifier.create')
   @Get()
   async list(
     @Query(zodBody(listDevicesQuerySchema)) query: ListDevicesQuery,

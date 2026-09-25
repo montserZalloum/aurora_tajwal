@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Grid3x3, GitMerge, AlertTriangle, Filter, UserRound } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Grid3x3, GitMerge, AlertTriangle, Filter, UserRound, RefreshCw, X } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { MonthPicker } from '../../ui/MonthPicker'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -10,12 +11,22 @@ import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
-import { fmtDate } from '../../lib/format'
-import { useMarkPatternDuplicate, usePatternDuplicates, usePatterns } from '../../api/rostering'
-import type { DuplicateCandidate, PatternRow } from '../../api/rostering'
+import { fmtDate, fmtDateTime, DAYS_AR } from '../../lib/format'
+import { cn } from '../../lib/utils'
+import {
+  DAY_KIND_AR,
+  useCycle,
+  useMarkPatternDuplicate,
+  usePatternDays,
+  usePatternDuplicates,
+  usePatterns,
+} from '../../api/rostering'
+import type { DuplicateCandidate, PatternRow, PeriodKind } from '../../api/rostering'
 import { useSites } from '../../api/org'
+import { useDepartmentNames, usePatternNames, usePersonNames, useShiftTypeNames } from '../../api/name-resolvers'
+import { useMe } from '../../api/auth'
 import type { ScreenDef } from '../../nav/screens'
-import { usePage } from '../../api/query-plumbing'
+import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 
 /**
  * R-3 «سجل الأنماط» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec §4, §5,
@@ -28,16 +39,190 @@ import { usePage } from '../../api/query-plumbing'
  * sets `dedup_of_pattern_id` and moves NOTHING — no assignment, no member, no hours.
  */
 
+const PERIOD_KIND_LABELS: Record<PeriodKind, string> = {
+  yearly_plan: 'خطة سنوية',
+  monthly_slice: 'شريحة شهرية',
+  date_range: 'مدى تواريخ',
+}
+
+/** `[first day of period, first day of the next month)` — `GET /patterns/{id}/days` is half-open. */
+function monthBounds(period: string): { from: string; to: string } {
+  const [y, m] = period.split('-').map(Number)
+  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
+  return { from: `${period}-01`, to: `${next}-01` }
+}
+
+/** DAYS_AR is indexed like `Date#getDay()` (0 = Sunday). */
+const weekdayAr = (iso: string) => DAYS_AR[new Date(`${iso}T00:00:00Z`).getUTCDay()]
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="text-[11px]">
+      <div className="text-slate-400">{label}</div>
+      <div className="font-bold text-slate-700">{children}</div>
+    </div>
+  )
+}
+
+/**
+ * One pattern, read-only: where it applies, where it came from, and its days in the month on
+ * screen. Nothing here writes — a generated pattern's days are its cycle's (R-2).
+ */
+function PatternDetailsModal({
+  pattern, period, siteName, onClose,
+}: {
+  pattern: PatternRow | null
+  period: string
+  siteName: (id: string) => string
+  onClose: () => void
+}) {
+  const navigate = useNavigate()
+  const me = useMe()
+  const canOpenCycles = me.data === undefined || me.data.permissions.includes('rostering.cycle.read')
+
+  const cycleQuery = useCycle(pattern?.generated_from_cycle_id ?? undefined)
+  const departmentNames = useDepartmentNames(pattern?.scope_department_id ? [pattern.scope_department_id] : [])
+  const personNames = usePersonNames(pattern?.person_id ? [pattern.person_id] : [])
+  const relatedPatternIds = pattern
+    ? [pattern.sliced_from_pattern_id, pattern.dedup_of_pattern_id].filter((id): id is string => !!id)
+    : []
+  const patternNames = usePatternNames(relatedPatternIds)
+
+  const bounds = period ? monthBounds(period) : undefined
+  const daysQuery = usePatternDays(pattern?.id, bounds ?? {})
+  const days = daysQuery.data?.rows ?? []
+  const shiftIds = useMemo(
+    () => Array.from(new Set(days.flatMap((d) => (d.shift_type_id ? [d.shift_type_id] : [])))),
+    [days],
+  )
+  const shiftNames = useShiftTypeNames(shiftIds)
+
+  return (
+    <Modal
+      open={!!pattern}
+      onClose={onClose}
+      title={pattern ? `${pattern.name_ar} — ${pattern.code}` : ''}
+      icon={<Grid3x3 className="w-4 h-4" />}
+      refId="BR-14"
+      width="max-w-3xl"
+      footer={<Button variant="primary" onClick={onClose}>إغلاق</Button>}
+    >
+      {pattern && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-3">
+            <Detail label="الموقع">{siteName(pattern.scope_site_id)}</Detail>
+            <Detail label="النطاق">
+              {pattern.scope_department_id === null
+                ? 'كل أقسام الموقع'
+                : departmentNames.byId.get(pattern.scope_department_id) ?? '—'}
+            </Detail>
+            <Detail label="نوع الفترة">{PERIOD_KIND_LABELS[pattern.period_kind]}</Detail>
+            <Detail label="الفترة الفعّالة"><Code>{fmtDate(pattern.period_start)}</Code> – <Code>{fmtDate(pattern.period_end)}</Code></Detail>
+            <Detail label="المنشأ">
+              {pattern.authored ? (
+                'مؤلَّف يدوياً'
+              ) : (
+                <span className="inline-flex items-center gap-1.5 flex-wrap">
+                  مولَّد من دورة «{cycleQuery.data?.name_ar ?? '…'}»
+                  {cycleQuery.data?.code && <Code>{cycleQuery.data.code}</Code>}
+                  {canOpenCycles && pattern.generated_from_cycle_id && (
+                    <button
+                      type="button"
+                      className="text-[10px] text-blue-700 hover:underline font-bold"
+                      onClick={() => navigate(`/roster/cycles?cycle=${encodeURIComponent(pattern.generated_from_cycle_id!)}`)}
+                    >
+                      فتح الدورة
+                    </button>
+                  )}
+                </span>
+              )}
+            </Detail>
+            {pattern.crew_offset !== null && <Detail label="إزاحة الطاقم">{pattern.crew_offset} يوم</Detail>}
+            {pattern.sliced_from_pattern_id && (
+              <Detail label="مقتطع من">{patternNames.byId.get(pattern.sliced_from_pattern_id) ?? '—'}</Detail>
+            )}
+            {pattern.person_id && (
+              <Detail label="نمط شخصي لـ">{personNames.byId.get(pattern.person_id) ?? '—'}</Detail>
+            )}
+            <Detail label="الحالة">
+              {pattern.retired_at
+                ? <Badge tone="slate">متقاعد منذ {fmtDate(pattern.retired_at)}</Badge>
+                : pattern.dedup_of_pattern_id
+                  ? <Badge tone="amber" dot>تكرار — {patternNames.byId.get(pattern.dedup_of_pattern_id) ?? '—'}</Badge>
+                  : <Badge tone="emerald">أصلي</Badge>}
+            </Detail>
+            <Detail label="أُنشئ في">{fmtDateTime(pattern.created_at)}</Detail>
+          </div>
+
+          <div className="grid grid-cols-4 gap-2">
+            <KpiCard label="ساعات الفترة" value={<Num value={pattern.period_seconds / 3600} kind="hours" />} tone="cyan" />
+            <KpiCard label="أيام العمل" value={<Num value={pattern.work_days} kind="int" />} tone="blue" />
+            <KpiCard label="أيام الراحة" value={<Num value={pattern.rest_days} kind="int" />} tone="slate" />
+            <KpiCard label="أيام حد مقسومة" value={<Num value={pattern.boundary_split_days} kind="int" />} tone="amber" />
+          </div>
+
+          <div>
+            <div className="lbl mb-1.5">أيام النمط في الشهر المختار</div>
+            {daysQuery.isError ? (
+              <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل أيام النمط">
+                {daysQuery.error.messageAr || daysQuery.error.messageEn}
+              </Callout>
+            ) : days.length === 0 ? (
+              <p className="text-[11px] text-slate-400">{daysQuery.isPending ? 'جارٍ التحميل…' : 'لا أيام لهذا النمط في الشهر المختار.'}</p>
+            ) : (
+              <div dir="ltr" className="grid grid-cols-7 gap-1.5">
+                {days.map((d) => (
+                  <div
+                    key={d.date}
+                    title={d.boundary_split ? 'يوم حد مقسوم بين طاقمين' : undefined}
+                    className={cn(
+                      'rounded border px-1 py-1.5 text-center space-y-0.5',
+                      d.day_kind === 'rest' ? 'bg-slate-100 text-slate-500 border-slate-300'
+                        : d.day_kind === 'public_holiday' ? 'bg-purple-50 text-purple-800 border-purple-200'
+                        : 'bg-blue-50 text-blue-800 border-blue-200',
+                      d.boundary_split && 'border-dashed border-amber-400',
+                    )}
+                  >
+                    <div className="text-[9px] opacity-70">
+                      <span className="font-semibold">{weekdayAr(d.date)}</span>
+                      <span className="num mr-1">{d.date.slice(8, 10)}/{d.date.slice(5, 7)}</span>
+                    </div>
+                    <div className="text-[10px] font-bold truncate">
+                      {d.day_kind === 'work' && d.shift_type_id
+                        ? shiftNames.byId.get(d.shift_type_id) ?? '—'
+                        : DAY_KIND_AR[d.day_kind]}
+                    </div>
+                    <div className="num text-[10px] font-semibold">{d.seconds > 0 ? <Num value={d.seconds / 3600} kind="hours" dp={0} /> : '—'}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [period, setPeriod] = useState('')
-  const [siteFilter, setSiteFilter] = useState('')
+  // `?site=&period=&cycle=` — R-2's «أنماط هذه الدورة» lands here already filtered.
+  const [searchParams] = useSearchParams()
+  const [period, setPeriod] = useState(() => searchParams.get('period') ?? '')
+  const [siteFilter, setSiteFilter] = useState(() => searchParams.get('site') ?? '')
+  const [cycleFilter, setCycleFilter] = useState(() => searchParams.get('cycle') ?? '')
   const { page, limit, setPage, resetPage } = usePage()
+  const cycleQuery = useCycle(cycleFilter || undefined)
+  const [detailsOf, setDetailsOf] = useState<PatternRow | null>(null)
 
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
   const siteNameOf = (id: string) => sites.find((s) => s.id === id)?.name_ar ?? '—'
 
-  const patternsQuery = usePatterns({ period, site: siteFilter || undefined, page, limit })
+  // The cycle filter is applied to `rows` after the fetch (`usePatterns`), so it must see
+  // every pattern of the period — a filter over one page would hide the rest.
+  const patternsQuery = usePatterns(cycleFilter
+    ? { period, site: siteFilter || undefined, cycle: cycleFilter, ...OPTION_PAGE }
+    : { period, site: siteFilter || undefined, page, limit })
   const patterns = patternsQuery.data?.rows ?? []
   const patternOf = (id: string) => patterns.find((p) => p.id === id)
 
@@ -128,6 +313,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
+          {cycleFilter && (
+            <Control label="الدورة">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-800">
+                <RefreshCw className="w-3 h-3 text-blue-600" />
+                {cycleQuery.data?.name_ar ?? '…'}
+                <button
+                  type="button"
+                  aria-label="إزالة فلتر الدورة"
+                  title="إزالة فلتر الدورة"
+                  className="text-slate-400 hover:text-red-600"
+                  onClick={() => { resetPage(); setCycleFilter('') }}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            </Control>
+          )}
           <span className="text-[10px] text-slate-400 flex items-center gap-1 mr-auto"><Filter className="w-3 h-3" />BR-14 — الفترة إلزامية لتحديد هوية النمط</span>
         </>
       }
@@ -145,7 +347,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={patternsQuery.data && (
           <div className="flex items-center justify-between gap-3">
             <RowCount n={patternsQuery.data.total_row_count} label="نمط" />
-            <Pager page={page} limit={limit} totalRowCount={patternsQuery.data.total_row_count} onPage={setPage} />
+            {!cycleFilter && <Pager page={page} limit={limit} totalRowCount={patternsQuery.data.total_row_count} onPage={setPage} />}
           </div>
         )}
       >
@@ -158,11 +360,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             cols={cols}
             rows={patterns}
             rowKey={(p) => p.id}
+            onRowClick={(p) => setDetailsOf(p)}
             totals={patternsQuery.data?.totals}
             totalRowCount={patternsQuery.data?.total_row_count}
             footer
             countLabel="نمط"
-            empty={period ? 'لا توجد أنماط لهذه الفترة' : 'اختر الفترة لعرض الأنماط (BR-14)'}
+            empty={period ? (cycleFilter ? 'لا توجد أنماط مولَّدة من هذه الدورة في هذه الفترة' : 'لا توجد أنماط لهذه الفترة') : 'اختر الفترة لعرض الأنماط (BR-14)'}
           />
         )}
       </Card>
@@ -207,6 +410,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
         )}
       </Card>
+
+      <PatternDetailsModal pattern={detailsOf} period={period} siteName={siteNameOf} onClose={() => setDetailsOf(null)} />
 
       <Modal
         open={!!markTarget}

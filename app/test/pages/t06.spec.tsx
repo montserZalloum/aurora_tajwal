@@ -218,6 +218,10 @@ function serve(method: string, path: RegExp, reply: Route['reply']) {
 let fetchMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  // G-12: the screen opens on today (Asia/Amman). Pin today inside the seeded August so the
+  // fixtures below that rely on the opening day stay on 2026-08-18. Only `Date` is faked.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-08-18T09:00:00+03:00'))
   routes = []
   calls = []
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
@@ -267,6 +271,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -712,7 +717,7 @@ describe('the cleaning story: kept, collapsed and discarded punches all stay vis
 // ── manual pairing needs a reason and writes manual_pair, never manual (PD-135) ──
 
 describe('manual pairing of two existing punches writes manual_pair with a reason (PD-135)', () => {
-  const UNPAIRED_DATE = '2026-08-18' // T06PunchInspector.tsx:90's own default `date` state
+  const UNPAIRED_DATE = '2026-08-18' // the pinned business today — the screen's opening day (G-12)
   const UNPAIRED_PERSON_ID = 'TEST-PERSON-UNPAIRED'
   const UNPAIRED_IN_ID = 'EVT-UNPAIRED-IN'
   const UNPAIRED_OUT_ID = 'EVT-UNPAIRED-OUT'
@@ -835,6 +840,70 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
       'the manual pairing form posted to /attendance/manual — that is PD-12\'s typed entry (manual), not PD-135\'s manual_pair',
     ).toHaveLength(0)
   })
+
+  // A day holding BOTH a pair the server already made and two punches it left unpaired: only
+  // the unpaired two are candidates. The paired ones stay on the raw table and the timeline.
+  const PAIRED_IN_ID = 'EVT-PAIRED-IN'
+  const PAIRED_OUT_ID = 'EVT-PAIRED-OUT'
+  const PAIRED_IN_AT = '2026-08-18T06:55:00+03:00'
+  const PAIRED_OUT_AT = '2026-08-18T07:40:00+03:00'
+  const PAIRED_IN = punch(PAIRED_IN_ID, PAIRED_IN_AT, 'check_in', 'kept', UNPAIRED_DATE, UNPAIRED_PERSON_ID)
+  const PAIRED_OUT = punch(PAIRED_OUT_ID, PAIRED_OUT_AT, 'check_out', 'kept', UNPAIRED_DATE, UNPAIRED_PERSON_ID)
+  const EXISTING_PAIR: PunchPairRow = {
+    ...NAJEH_PAIR,
+    id: 'PAIR-EXISTING-0818',
+    in_event_id: PAIRED_IN_ID,
+    in_event_punched_at: PAIRED_IN_AT,
+    out_event_id: PAIRED_OUT_ID,
+    out_event_punched_at: PAIRED_OUT_AT,
+    in_at: PAIRED_IN_AT,
+    out_at: PAIRED_OUT_AT,
+    entry_date: UNPAIRED_DATE,
+    duration_seconds: 2_700, // 06:55 → 07:40, typed
+    crosses_midnight: false,
+    person_id: UNPAIRED_PERSON_ID,
+  }
+
+  function realOptionValues(select: HTMLSelectElement): string[] {
+    return Array.from(select.querySelectorAll('option')).map((o) => o.value).filter((v) => v !== '')
+  }
+
+  it('offers only the punches no pair has used — a paired in/out is never a candidate again', async () => {
+    serve('GET', PUNCHES_PATH, () => ({
+      body: {
+        rows: [PAIRED_IN, PAIRED_OUT, UNPAIRED_IN, UNPAIRED_OUT],
+        total_row_count: 4,
+        totals: { kept: 4, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 2, device_time: { seconds: 2_700 } },
+        pairs: [EXISTING_PAIR],
+      } satisfies PunchListResponse,
+    }))
+    mount()
+    await waitForPunchesRequest(UNPAIRED_DATE)
+
+    expect(realOptionValues(await selectNear('بصمة الدخول')), 'the paired 06:55 in-punch is offered again').toEqual([UNPAIRED_IN_ID])
+    expect(realOptionValues(await selectNear('بصمة الخروج')), 'the paired 07:40 out-punch is offered again').toEqual([UNPAIRED_OUT_ID])
+  })
+
+  it('a day whose every punch is already paired offers nothing to pair', async () => {
+    serve('GET', PUNCHES_PATH, () => ({
+      body: {
+        rows: [PAIRED_IN, PAIRED_OUT],
+        total_row_count: 2,
+        totals: { kept: 2, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 0, device_time: { seconds: 2_700 } },
+        pairs: [EXISTING_PAIR],
+      } satisfies PunchListResponse,
+    }))
+    mount()
+    await waitForPunchesRequest(UNPAIRED_DATE)
+    // The day has answered once its pair is on screen.
+    await screen.findByText('لماذا هذا الاقتران؟')
+
+    for (const label of ['بصمة الدخول', 'بصمة الخروج']) {
+      const select = screen.getByText(label).closest('div')?.querySelector('select')
+      expect(select, `no <select> near "${label}"`).toBeTruthy()
+      expect(realOptionValues(select!), `"${label}" offers a punch that is already paired`).toEqual([])
+    }
+  })
 })
 
 describe('T-6 unresolved work list pagination (§8)', () => {
@@ -886,5 +955,46 @@ describe('T-6 unresolved work list pagination (§8)', () => {
         callsTo('GET', UNRESOLVED_PATH).some((call) => new URL(call.url, 'http://localhost').search === '?period=2026-07&page=1&limit=50'),
       ).toBe(true),
     )
+  })
+})
+
+describe('G-12: the day opens on today or on the last day inspected — never a fixed seed day', () => {
+  function memoryStorage(seed: Record<string, string> = {}) {
+    const data = new Map(Object.entries(seed))
+    return {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => { data.set(key, value) },
+      removeItem: (key: string) => { data.delete(key) },
+      data,
+    }
+  }
+
+  it('opens on the business today (Asia/Amman), not on the browser host\'s UTC day', async () => {
+    // 23:30 UTC on 17 Sep is already 18 Sep in Amman.
+    vi.setSystemTime(new Date('2026-09-17T23:30:00Z'))
+    vi.stubGlobal('localStorage', memoryStorage())
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    mount()
+    expect(dateInput().value).toBe('2026-09-18')
+    await waitForPunchesRequest('2026-09-18')
+  })
+
+  it('reopens on the last day chosen, and remembers a new choice', async () => {
+    const storage = memoryStorage({ 'tajwal.t6.date': '2026-08-02' })
+    vi.stubGlobal('localStorage', storage)
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    mount()
+    expect(dateInput().value).toBe('2026-08-02')
+    await waitForPunchesRequest('2026-08-02')
+
+    fireEvent.change(dateInput(), { target: { value: NAJEH_DATE } })
+    expect(storage.data.get('tajwal.t6.date')).toBe(NAJEH_DATE)
+  })
+
+  it('ignores a malformed stored day and opens on today', () => {
+    vi.stubGlobal('localStorage', memoryStorage({ 'tajwal.t6.date': 'garbage' }))
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    mount()
+    expect(dateInput().value).toBe('2026-08-18')
   })
 })

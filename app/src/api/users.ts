@@ -20,7 +20,7 @@ import type {
   UserStatus,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams, keepPreviousWithin } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
 /**
@@ -178,7 +178,7 @@ export function useFieldVisibility(
       queryFn: () =>
         api.get<ListResponse<FieldVisibilityRow>>(`/roles/${roleId}/field-visibility${qs({}, params)}`),
       enabled: hasProvider && !!roleId,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(roleId),
     },
     client,
   )
@@ -213,7 +213,7 @@ export function useExternalUsers(
           `/users/external${qs({ client: request.client }, request)}`,
         ),
       enabled: hasProvider,
-      placeholderData: keepPreviousData,
+      ...keepPreviousWithin(request.client),
     },
     client,
   )

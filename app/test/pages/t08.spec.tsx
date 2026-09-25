@@ -218,6 +218,10 @@ let fetchMock: ReturnType<typeof vi.fn>
 const ATTENDANCE_ID_PATH = /^\/api\/attendance\/[^/?]+$/
 
 beforeEach(() => {
+  // G-12: the screen opens on the business clock. Pin it inside the seeded August so the
+  // fixtures below keep their opening day/month. Only `Date` is faked.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-08-18T09:00:00+03:00'))
   routes = []
   calls = []
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
@@ -256,6 +260,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -777,5 +782,38 @@ describe('the log is append-only — an earlier documented adjustment stays visi
       screen.queryAllByText(REASON_CODE_AR).length,
       'the just-saved adjustment itself is missing once the prior one is also shown',
     ).toBeGreaterThan(0)
+  })
+})
+
+function memoryStorage(seed: Record<string, string> = {}) {
+  const data = new Map(Object.entries(seed))
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value) },
+    removeItem: (key: string) => { data.delete(key) },
+    data,
+  }
+}
+
+describe('G-12: the period opens on the business month or on the last one chosen — never a fixed آب 2026', () => {
+  const gridPeriods = () =>
+    callsTo('GET', /^\/api\/attendance\/grid(\?|$)/).map((call) => new URL(call.url, 'http://localhost').searchParams.get('period'))
+
+  it('opens on the business month and asks the grid for it', async () => {
+    vi.setSystemTime(new Date('2026-09-30T22:30:00Z')) // already 1 Oct in Amman
+    vi.stubGlobal('localStorage', memoryStorage())
+    mount()
+    await waitFor(() => expect(gridPeriods()).toContain('2026-10'))
+    expect((screen.getByLabelText('الشهر') as HTMLSelectElement).value).toBe('2026-10')
+  })
+
+  it('reopens on the last month chosen, and a new month is asked for and remembered', async () => {
+    const storage = memoryStorage({ 'tajwal.t8.period': '2026-07' })
+    vi.stubGlobal('localStorage', storage)
+    mount()
+    await waitFor(() => expect(gridPeriods()).toContain('2026-07'))
+    fireEvent.click(screen.getByRole('button', { name: 'الشهر السابق' }))
+    await waitFor(() => expect(gridPeriods()).toContain('2026-06'))
+    expect(storage.data.get('tajwal.t8.period')).toBe('2026-06')
   })
 })

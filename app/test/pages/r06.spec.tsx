@@ -1040,8 +1040,10 @@ describe('the preview is asked for, never computed here', () => {
 
     // A site flip moves every department at once: a department's pattern cannot fit all of them.
     fireEvent.click(screen.getByRole('button', { name: /الموقع بالكامل/ }))
-    await waitFor(() => expect(offered(), 'a department pattern is offered to a site flip').not.toMatch(/A2/))
-    expect(offered()).toMatch(/SW1/)
+    // The site flip's patterns are another read: wait for ITS answer, not for the
+    // department's list to empty out while it loads.
+    await waitFor(() => expect(offered()).toMatch(/SW1/))
+    expect(offered(), 'a department pattern is offered to a site flip').not.toMatch(/A2/)
     expect(callsTo('GET', /^\/api\/patterns$/).at(-1)?.query.get('department')).toBeNull()
   })
 
