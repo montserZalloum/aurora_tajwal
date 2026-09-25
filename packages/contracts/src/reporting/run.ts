@@ -44,10 +44,14 @@ export const reportRowsPageResponseSchema = z.strictObject({
 export type ReportRowsPageResponse = z.infer<typeof reportRowsPageResponseSchema>
 
 export const reportPreviewRequestSchema = z.strictObject({
+  root: z.string().min(1),
   definition: reportDefinitionSchema,
   params: z.record(z.string(), z.unknown()).default({}),
 })
 export type ReportPreviewRequest = z.infer<typeof reportPreviewRequestSchema>
+
+export const reportRunEnqueueResponseSchema = z.strictObject({ run_id: id })
+export type ReportRunEnqueueResponse = z.infer<typeof reportRunEnqueueResponseSchema>
 
 export const reportPreviewResponseSchema = z.strictObject({
   rows: z.array(reportRunResultRowSchema).max(200),
@@ -56,6 +60,18 @@ export const reportPreviewResponseSchema = z.strictObject({
   unfiltered_row_count: z.int().nonnegative(),
 })
 export type ReportPreviewResponse = z.infer<typeof reportPreviewResponseSchema>
+
+/** Fixed report runners add report-specific KPIs to the common preview/run result. */
+export const fixedReportResultSchema = reportPreviewResponseSchema.extend({
+  kpis: z.record(z.string(), z.string()),
+})
+export type FixedReportResult = z.infer<typeof fixedReportResultSchema>
+
+export const printTokenIssueResponseSchema = z.strictObject({
+  token: z.string().min(1),
+  expires_at: instantString,
+})
+export type PrintTokenIssueResponse = z.infer<typeof printTokenIssueResponseSchema>
 
 export const REPORT_CADENCES = ['daily','weekly','monthly_on_close','monthly_on_day'] as const
 export const reportScheduleRowSchema = z.strictObject({
