@@ -113,9 +113,9 @@ const WITHHELD_TOTAL = '25750.0000'
 const GAP = '6470.0000'
 
 const INSTALLMENTS: AdvanceInstallmentRow[] = [
-  { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 1, due_period: '2026-09', amount: '13.3400', posted_payslip_line_id: null },
-  { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 2, due_period: '2026-10', amount: '13.3300', posted_payslip_line_id: null },
-  { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 3, due_period: '2026-11', amount: '13.3300', posted_payslip_line_id: null },
+  { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 1, due_period: '2026-09', amount: '13.3400', posted_payslip_line_id: null, migration_posted: false },
+  { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 2, due_period: '2026-10', amount: '13.3300', posted_payslip_line_id: null, migration_posted: false },
+  { advance_id: ADVANCE_ID, legal_entity_id: 'TAJWAL', sequence: 3, due_period: '2026-11', amount: '13.3300', posted_payslip_line_id: null, migration_posted: false },
 ]
 
 function recovery(over: Partial<AdvanceRecoveryRow> = {}): AdvanceRecoveryRow {

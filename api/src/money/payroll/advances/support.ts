@@ -132,6 +132,7 @@ export function mapInstallmentRow(row: {
   due_period: string
   amount: string
   posted_payslip_line_id: string | null
+  migration_posted: boolean
 }): AdvanceInstallmentRow {
   return {
     advance_id: row.advance_id,
@@ -140,6 +141,7 @@ export function mapInstallmentRow(row: {
     due_period: row.due_period,
     amount: moneyStr(row.amount),
     posted_payslip_line_id: row.posted_payslip_line_id,
+    migration_posted: row.migration_posted,
   }
 }
 
@@ -329,4 +331,3 @@ export function netSoFarOf(slips: readonly { netSoFar: string }[]): Money {
     4,
   )
 }
-

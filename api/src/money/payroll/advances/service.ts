@@ -369,7 +369,7 @@ export function createAdvanceService(): AdvanceService {
           // an ORDER BY here would swallow the scope clause into its expression. The outer
           // paged query applies the deterministic sequence order after the scope predicate.
           text: `SELECT ai.advance_id, ai.legal_entity_id, ai.sequence, ai.due_period,
-                        ai.amount::text AS amount, ai.posted_payslip_line_id
+                        ai.amount::text AS amount, ai.posted_payslip_line_id, ai.migration_posted
                    FROM advance_installment ai
                   WHERE ai.advance_id = $1`,
           values: [advanceId],
@@ -391,6 +391,7 @@ export function createAdvanceService(): AdvanceService {
             due_period: string
             amount: string
             posted_payslip_line_id: string | null
+            migration_posted: boolean
           }),
           mapTotals: () => ({}),
           page: pageOf(query),

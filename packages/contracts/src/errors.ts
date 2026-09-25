@@ -541,6 +541,28 @@ export const DOMAIN_ERROR_CODES = {
    * longer a draft. 409 — once invoiced the change is a correction (§2.5, §2.7).
    */
   UseCorrection: 'UseCorrection',
+
+  // ---------------------------------------------------------------- phase 8
+  /** A batch has control keys that are absent or unresolved at post time. 409. */
+  ReconciliationIncomplete: 'ReconciliationIncomplete',
+  /** A person is in a department whose accounting period has closed on or after cutover. 409. */
+  OpeningBalanceAfterClose: 'OpeningBalanceAfterClose',
+  /** A posted opening batch prevents legacy leave-opening writes. 409. */
+  OpeningBatchPosted: 'OpeningBatchPosted',
+  /** A stored paste preview has already been applied. 409. */
+  PasteDiffAlreadyApplied: 'PasteDiffAlreadyApplied',
+  /** Advance installment values do not sum exactly to the plan amount. 422. */
+  InstallmentsDoNotSum: 'InstallmentsDoNotSum',
+  /** A leave type cannot carry an opening balance into the next contract year. 422. */
+  OpeningLeaveDoesNotCarry: 'OpeningLeaveDoesNotCarry',
+  /** A transfer's source is dated before the cutover and needs the exception path. 422. */
+  InFlightSourceBeforeCutover: 'InFlightSourceBeforeCutover',
+  /** A hidden or masked field cannot participate in a filter, group, sort or total. 422. */
+  FieldNotFilterable: 'FieldNotFilterable',
+  /** A stored export contains fields the current reader may not see. 403. */
+  ExportVisibilityNarrower: 'ExportVisibilityNarrower',
+  /** The print bundle is missing or stale at export time. 500. */
+  PrintBundleMissing: 'PrintBundleMissing',
 } as const
 
 /**
@@ -923,6 +945,127 @@ export class UseCorrection extends DomainError {
         billing_line_id: args.billingLineId,
         ...(args.status ? { status: args.status } : {}),
       },
+    })
+  }
+}
+
+// ------------------------------------------------------------------ phase 8
+
+export class ReconciliationIncomplete extends DomainError {
+  constructor(keys: readonly string[]) {
+    super({
+      code: DOMAIN_ERROR_CODES.ReconciliationIncomplete,
+      status: 409,
+      messageAr: 'لا يمكن ترحيل الأرصدة — توجد مفاتيح مطابقة ناقصة أو غير محسومة',
+      messageEn: 'opening balances cannot post while reconciliation keys are missing or unresolved',
+      details: { keys: [...keys] },
+    })
+  }
+}
+
+export class OpeningBatchPosted extends DomainError {
+  constructor(batchId: string) {
+    super({
+      code: DOMAIN_ERROR_CODES.OpeningBatchPosted,
+      status: 409,
+      messageAr: 'رُحّلت دفعة الأرصدة الافتتاحية — استخدم مسار الفروقات للقيود اللاحقة',
+      messageEn: 'an opening balance batch has posted; use the adjustment path for later entries',
+      details: { batch_id: batchId },
+    })
+  }
+}
+
+export class OpeningBalanceAfterClose extends DomainError {
+  constructor(args: { periodId: string; yearMonth: string; status: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.OpeningBalanceAfterClose,
+      status: 409,
+      messageAr: `الفترة المحاسبية ${args.yearMonth} مقفلة — للأرصدة اللاحقة استخدم مسار الفروقات أو التجاوز`,
+      messageEn: `accounting period ${args.yearMonth} is ${args.status}; route later balances through an adjustment or override`,
+      details: { period_id: args.periodId, year_month: args.yearMonth, status: args.status },
+    })
+  }
+}
+
+export class PasteDiffAlreadyApplied extends DomainError {
+  constructor(diffId: string) {
+    super({
+      code: DOMAIN_ERROR_CODES.PasteDiffAlreadyApplied,
+      status: 409,
+      messageAr: 'طُبّق فرق اللصق مسبقاً',
+      messageEn: 'this stored paste diff has already been applied',
+      details: { diff_id: diffId },
+    })
+  }
+}
+
+export class InstallmentsDoNotSum extends DomainError {
+  constructor(args: { amount: string; installment_total: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.InstallmentsDoNotSum,
+      status: 422,
+      messageAr: 'مجموع الأقساط لا يساوي مبلغ السلفة',
+      messageEn: 'opening balance installments do not sum exactly to the plan amount',
+      details: args,
+    })
+  }
+}
+
+export class OpeningLeaveDoesNotCarry extends DomainError {
+  constructor(leaveTypeId: string) {
+    super({
+      code: DOMAIN_ERROR_CODES.OpeningLeaveDoesNotCarry,
+      status: 422,
+      messageAr: 'نوع الإجازة لا يسمح بترحيل الرصيد الافتتاحي',
+      messageEn: 'this leave type does not carry balances into the contract year',
+      details: { leave_type_id: leaveTypeId },
+    })
+  }
+}
+
+export class InFlightSourceBeforeCutover extends DomainError {
+  constructor(args: { source_ref: Record<string, unknown>; as_of_date: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.InFlightSourceBeforeCutover,
+      status: 422,
+      messageAr: 'مرجع التحويل الداخلي يسبق تاريخ القطع — سجّله كبند مراجعة أو فرق',
+      messageEn: 'the in-flight transfer source predates cutover; route it to review or adjustment',
+      details: args,
+    })
+  }
+}
+
+export class FieldNotFilterable extends DomainError {
+  constructor(args: { field: string; use: 'filter' | 'group_by' | 'sort' | 'totals'; visibility?: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.FieldNotFilterable,
+      status: 422,
+      messageAr: `الحقل ${args.field} غير متاح في هذا الجزء من تعريف التقرير`,
+      messageEn: `semantic field ${args.field} cannot be used for ${args.use}`,
+      details: args,
+    })
+  }
+}
+
+export class ExportVisibilityNarrower extends DomainError {
+  constructor(runId: string) {
+    super({
+      code: DOMAIN_ERROR_CODES.ExportVisibilityNarrower,
+      status: 403,
+      messageAr: 'صلاحية رؤية الحقول الحالية أضيق من صلاحية التصدير المحفوظ',
+      messageEn: 'the stored export contains fields outside the current caller visibility',
+      details: { run_id: runId },
+    })
+  }
+}
+
+export class PrintBundleMissing extends DomainError {
+  constructor(_bundlePath?: string) {
+    super({
+      code: DOMAIN_ERROR_CODES.PrintBundleMissing,
+      status: 500,
+      messageAr: 'ملفات الطباعة غير مبنية أو غير موجودة',
+      messageEn: 'the compiled print bundle is missing',
     })
   }
 }

@@ -101,13 +101,23 @@ export {
   ContinuityViolation,
   DOMAIN_ERROR_CODES,
   DomainError,
+  ExportVisibilityNarrower,
+  FieldNotFilterable,
   HeldLines,
+  InFlightSourceBeforeCutover,
+  InstallmentsDoNotSum,
   InvoiceImmutable,
   NegativeNet,
   NoBillingRate,
   NoRuleResolves,
+  OpeningBalanceAfterClose,
+  OpeningBatchPosted,
+  OpeningLeaveDoesNotCarry,
   OpenQueueItems,
+  PasteDiffAlreadyApplied,
   PeriodClosed,
+  PrintBundleMissing,
+  ReconciliationIncomplete,
   RosterExceedsNominal,
   SameActor,
   SecondApproverRequired,
@@ -820,3 +830,10 @@ export * from './workflow/index.js'
 // existed.
 
 export * from './billing/index.js'
+
+// ------------------------------------------------------------------ phase 8
+//
+// Reporting definitions and migration plans are public contract surfaces: table rows,
+// validation schemas and request/response shapes stay shared by API and app.
+export * from './reporting/index.js'
+export * from './migration/index.js'

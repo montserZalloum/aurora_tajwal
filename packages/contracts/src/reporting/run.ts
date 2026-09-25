@@ -1,0 +1,106 @@
+import { z } from 'zod'
+import { instantString } from '../attendance/enums.js'
+import { id, periodString } from '../common.js'
+import { reportDefinitionSchema } from './definition.js'
+
+export const REPORT_RUN_STATUSES = ['queued','running','succeeded','failed','partial'] as const
+export const REPORT_RUN_TRIGGERS = ['manual','scheduled','preview'] as const
+
+export const reportRunRowSchema = z.strictObject({
+  id,
+  template_id: id,
+  template_version: z.int().positive(),
+  legal_entity_id: id,
+  requested_by: id,
+  trigger: z.enum(REPORT_RUN_TRIGGERS),
+  schedule_id: id.nullable(),
+  period_ref: z.string().nullable(),
+  params: z.record(z.string(), z.unknown()),
+  scope_snapshot: z.record(z.string(), z.unknown()),
+  queued_at: instantString,
+  started_at: instantString.nullable(),
+  finished_at: instantString.nullable(),
+  status: z.enum(REPORT_RUN_STATUSES),
+  row_count: z.int().nonnegative().nullable(),
+  totals: z.record(z.string(), z.object({ value: z.string(), row_count: z.int().nonnegative() })).nullable(),
+  error: z.string().nullable(),
+  export_keys: z.record(z.string(), z.string()).nullable(),
+  trace_id: z.string().nullable(),
+})
+export type ReportRunRow = z.infer<typeof reportRunRowSchema>
+
+export const reportRunResultRowSchema = z.object({
+  _masked: z.record(z.string(), z.literal(true)).optional(),
+}).catchall(z.unknown())
+export type ReportRunResultRow = z.infer<typeof reportRunResultRowSchema>
+
+export const reportRowsPageResponseSchema = z.strictObject({
+  rows: z.array(reportRunResultRowSchema),
+  page: z.int().positive(),
+  size: z.int().positive(),
+  total_row_count: z.int().nonnegative(),
+  totals: z.record(z.string(), z.object({ value: z.string(), row_count: z.int().nonnegative() })),
+})
+export type ReportRowsPageResponse = z.infer<typeof reportRowsPageResponseSchema>
+
+export const reportPreviewRequestSchema = z.strictObject({
+  definition: reportDefinitionSchema,
+  params: z.record(z.string(), z.unknown()).default({}),
+})
+export type ReportPreviewRequest = z.infer<typeof reportPreviewRequestSchema>
+
+export const reportPreviewResponseSchema = z.strictObject({
+  rows: z.array(reportRunResultRowSchema).max(200),
+  totals: z.record(z.string(), z.object({ value: z.string(), row_count: z.int().nonnegative() })),
+  total_row_count: z.int().nonnegative(),
+  unfiltered_row_count: z.int().nonnegative(),
+})
+export type ReportPreviewResponse = z.infer<typeof reportPreviewResponseSchema>
+
+export const REPORT_CADENCES = ['daily','weekly','monthly_on_close','monthly_on_day'] as const
+export const reportScheduleRowSchema = z.strictObject({
+  id,
+  template_id: id,
+  legal_entity_id: id,
+  cadence: z.enum(REPORT_CADENCES),
+  anchor_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/),
+  anchor_day: z.int().min(1).max(28).nullable(),
+  params: z.record(z.string(), z.unknown()),
+  recipients: z.array(id),
+  active: z.boolean(),
+  next_run_at: instantString,
+  last_run_id: id.nullable(),
+  created_by: id,
+  created_at: instantString,
+  paused_by: id.nullable(),
+})
+export type ReportScheduleRow = z.infer<typeof reportScheduleRowSchema>
+
+export const reportScheduleRequestSchema = z.strictObject({
+  template_id: id,
+  cadence: z.enum(REPORT_CADENCES),
+  anchor_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/),
+  anchor_day: z.int().min(1).max(28).optional(),
+  params: z.record(z.string(), z.unknown()).default({}),
+  recipients: z.array(id).min(1),
+}).superRefine((schedule, ctx) => {
+  if (schedule.cadence === 'monthly_on_day' && schedule.anchor_day === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['anchor_day'], message: 'monthly_on_day requires anchor_day' })
+  }
+  if (schedule.cadence !== 'monthly_on_day' && schedule.anchor_day !== undefined) {
+    ctx.addIssue({ code: 'custom', path: ['anchor_day'], message: 'anchor_day is only valid for monthly_on_day' })
+  }
+})
+export type ReportScheduleRequest = z.infer<typeof reportScheduleRequestSchema>
+
+export const reportRunProgressEventSchema = z.strictObject({
+  kind: z.literal('report_run_progress'),
+  run_id: id,
+  phase: z.string().min(1),
+  rows_done: z.int().nonnegative(),
+  status: z.enum(REPORT_RUN_STATUSES),
+  recipient_user_id: id,
+})
+export type ReportRunProgressEvent = z.infer<typeof reportRunProgressEventSchema>
+
+export const reportPeriodRefSchema = periodString

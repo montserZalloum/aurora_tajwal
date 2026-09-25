@@ -119,6 +119,8 @@ export const NOTIFICATION_KINDS = [
   'contract_expired',
   /** PD-542: a department-month classification gap opened a close-blocking item. */
   'classification_missing',
+  /** Phase 8: a requested report has completed or failed. */
+  'report_ready',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -136,6 +138,7 @@ export const NOTIFICATION_ENTITY_TYPES = [
   'review_queue_item',
   'leave_request',
   'advance',
+  'report_run',
 ] as const
 export type NotificationEntityType = (typeof NOTIFICATION_ENTITY_TYPES)[number]
 export const NOTIFICATION_ENTITY_TYPE_LABEL_AR = {
@@ -151,6 +154,7 @@ export const NOTIFICATION_ENTITY_TYPE_LABEL_AR = {
   review_queue_item: 'بند طابور المراجعة',
   leave_request: 'طلب الإجازة',
   advance: 'السلفة',
+  report_run: 'تشغيل تقرير',
 } as const satisfies Record<NotificationEntityType, string>
 
 /** `notification.severity` (0606). */

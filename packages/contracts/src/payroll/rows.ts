@@ -464,6 +464,7 @@ export const advanceInstallmentRowSchema = z.strictObject({
   due_period: periodString,
   amount: moneyString,
   posted_payslip_line_id: id.nullable(),
+  migration_posted: z.boolean(),
 })
 export type AdvanceInstallmentRow = z.infer<typeof advanceInstallmentRowSchema>
 

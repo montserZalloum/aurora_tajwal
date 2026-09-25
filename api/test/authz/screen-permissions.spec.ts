@@ -65,11 +65,6 @@ const KNOWN_UNBACKED: readonly string[] = [
   // `billing.amco_sheet.read` → `billing.billing_sheet.read`) are now in `matrix.ts`, and
   // B-7's `billing.quotation.view` was added there with it. The phase-7 block is deleted
   // from this list on purpose — that is the tripwire's other direction.
-  // phase 8 — reporting and migration
-  'payroll.opening_balance.manage',
-  'reporting.exception.read',
-  'reporting.report.run',
-  'reporting.report_definition.manage',
 ]
 
 type Screen = { id: string; permission: string; alsoPermission?: string; phase: string }

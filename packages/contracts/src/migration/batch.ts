@@ -1,0 +1,35 @@
+import { z } from 'zod'
+import { instantString } from '../attendance/enums.js'
+import { dateString, id } from '../common.js'
+
+export const OPENING_BATCH_STATUSES = ['open','entering','reconciling','reconciled','posted','void'] as const
+export const openingBalanceBatchRowSchema = z.strictObject({
+  id,
+  legal_entity_id: id,
+  as_of_date: dateString,
+  label_ar: z.string().min(1),
+  status: z.enum(OPENING_BATCH_STATUSES),
+  opened_by: id,
+  opened_at: instantString,
+  closed_by: id.nullable(),
+  closed_at: instantString.nullable(),
+  customer_control_sheet_key: z.string().nullable(),
+  control_source: z.enum(['customer','internal']),
+  notes: z.string().nullable(),
+})
+export type OpeningBalanceBatchRow = z.infer<typeof openingBalanceBatchRowSchema>
+
+export const createOpeningBalanceBatchRequestSchema = z.strictObject({
+  as_of_date: dateString,
+  label_ar: z.string().min(1).max(200),
+  control_source: z.enum(['customer','internal']),
+  customer_control_sheet_key: z.string().min(1).optional(),
+  notes: z.string().max(1000).nullable().optional(),
+})
+export type CreateOpeningBalanceBatchRequest = z.infer<typeof createOpeningBalanceBatchRequestSchema>
+export const closeOpeningBalanceBatchRequestSchema = z.strictObject({ reason: z.string().max(1000).nullable().optional() })
+export type CloseOpeningBalanceBatchRequest = z.infer<typeof closeOpeningBalanceBatchRequestSchema>
+export const voidOpeningBalanceBatchRequestSchema = z.strictObject({ reason_code_id: id, note: z.string().min(3).max(1000) })
+export type VoidOpeningBalanceBatchRequest = z.infer<typeof voidOpeningBalanceBatchRequestSchema>
+export const openingBalanceBatchesResponseSchema = z.strictObject({ rows: z.array(openingBalanceBatchRowSchema), total_row_count: z.int().nonnegative() })
+export type OpeningBalanceBatchesResponse = z.infer<typeof openingBalanceBatchesResponseSchema>
