@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { AttendanceType, SecondsObject } from '../common.js'
 import { dateString, id, periodString, reasonText, secondsObject, timeString } from '../common.js'
 import type { RoundingParameters } from '../rules/templates/rounding.js'
+import type { AttendanceDayFact, AttendanceMonthSummary } from './day-facts.js'
 import { adjustmentKind } from './enums.js'
 import type {
   AdjustmentKind,
@@ -836,6 +837,8 @@ export type PersonMonthDayCell = {
   locked: boolean
   /** What the roster suggested (§2.10), kept even after the value was edited. */
   suggested_seconds: SecondsObject | null
+  /** The day's attendance fact — status and lateness as the policies in effect judged them. */
+  attendance: AttendanceDayFact
 }
 
 /**
@@ -892,6 +895,8 @@ export type PersonMonthContractStrip = {
   /** Exactly `days_in_month` entries, day 1 first, including days with no record. */
   cells: readonly PersonMonthDayCell[]
   totals: PersonMonthTotals
+  /** This contract's month of attendance facts, counted (G-21). */
+  attendance: AttendanceMonthSummary
 }
 
 /**
@@ -946,6 +951,8 @@ export type PersonMonthResponse = {
   rows: readonly PersonMonthContractStrip[]
   total_row_count: number
   totals: PersonMonthTotals
+  /** Σ of the strips' attendance summaries — contract-days, like every strip count (G-21). */
+  attendance: AttendanceMonthSummary
 
   person_days: readonly PersonDayTotal[]
   /** Every person-day alert in the period, with its contributing records attached. */

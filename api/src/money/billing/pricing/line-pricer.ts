@@ -7,6 +7,7 @@ import {
   type TargetingSubject,
 } from '@tajwal/contracts'
 import type pg from 'pg'
+import { contractSubject } from '../../../kernel/identity/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { currentTx } from '../../../platform/db/tx.js'
@@ -38,6 +39,7 @@ type HolidayRow = {
 }
 
 type RuleSubjectRow = {
+  employment_contract_id: string
   legal_entity: string
   client: string | null
   commercial_contract: string
@@ -219,7 +221,8 @@ async function ruleSubject(
   context: LinePricerContext,
 ): Promise<RuleSubjectRow | undefined> {
   const { rows } = await queryable().query<RuleSubjectRow>(
-    `SELECT le.code AS legal_entity,
+    `SELECT ec.id AS employment_contract_id,
+            le.code AS legal_entity,
             cc.client_id AS client,
             cc.id AS commercial_contract,
             ec.site_id AS site,
@@ -257,21 +260,20 @@ function defaultRecognition(): HolidayTreatment {
   }
 }
 
-function subjectFor(row: RuleSubjectRow, entryDate: string): TargetingSubject {
-  return {
-    legal_entity: row.legal_entity,
-    client: row.client ?? undefined,
-    commercial_contract: row.commercial_contract,
-    site: row.site ?? undefined,
-    department: row.department ?? undefined,
-    contract_type: row.contract_type ?? undefined,
-    attendance_type: row.attendance_type ?? undefined,
-    job_title: row.job_title ?? undefined,
-    grade: row.grade ?? undefined,
-    person_id: row.person_id,
-    tags: [],
+/**
+ * The shared runtime builder (`kernel/identity`'s `contractSubject`): the contract's own
+ * placement and the commercial contract the line bills against (which also decides the
+ * client). Tags live on the entry date are included — the
+ * hand-built vector passed `tags: []`, so a tag-targeted billing rule never won here.
+ */
+async function subjectFor(row: RuleSubjectRow, entryDate: string): Promise<TargetingSubject> {
+  const subject = await contractSubject(queryable(), {
+    employmentContractId: row.employment_contract_id,
     date: entryDate,
-  }
+    commercialContractId: row.commercial_contract,
+  })
+  if (!subject) throw new Error(`line pricer: no targeting subject for contract ${row.employment_contract_id}`)
+  return subject
 }
 
 type ClassificationSourceDecision = {
@@ -288,7 +290,7 @@ async function classificationSourceDecision(
   try {
     const resolution = await createResolver().resolve(
       'classification_source',
-      subjectFor(subjectRow, entryDate),
+      await subjectFor(subjectRow, entryDate),
       entryDate,
     )
     const params = classificationSourceParameters.parse(resolution.parameters)
@@ -331,7 +333,7 @@ async function missingRecognitionTreatment(
   try {
     const resolution = await createResolver().resolve(
       'billing_recognition',
-      subjectFor(subjectRow, entryDate),
+      await subjectFor(subjectRow, entryDate),
       entryDate,
     )
     const params = billingRecognitionParameters.parse(resolution.parameters)

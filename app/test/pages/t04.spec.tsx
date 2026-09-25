@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EMPLOYEES, KIND_TINT, SOURCE_UNDERLINE } from '@tajwal/seed-data'
-import { Hours, type PersonMonthContractStrip, type PersonMonthDayCell, type PersonMonthResponse, type PersonMonthTotals, type PersonRow } from '@tajwal/contracts'
+import { Hours, type AttendanceMonthSummary, type PersonMonthContractStrip, type PersonMonthDayCell, type PersonMonthResponse, type PersonMonthTotals, type PersonRow } from '@tajwal/contracts'
 import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -201,6 +201,28 @@ const BASE_CELL: Omit<PersonMonthDayCell, 'day' | 'date'> = {
   times_unknown: false,
   locked: false,
   suggested_seconds: null,
+  // G-21: the server's day fact; these specs are about hours and blanks, not attendance.
+  attendance: {
+    employment_contract_id: '',
+    date: '',
+    status: 'not_assessed',
+    absence_rule_id: null,
+    pending_reasons: [],
+    lateness: null,
+    lateness_not_assessed: null,
+  },
+}
+
+const NO_ATTENDANCE: AttendanceMonthSummary = {
+  present_days: 0,
+  absent_days: 0,
+  pending_days: 0,
+  not_assessed_days: 0,
+  late_days: 0,
+  late_seconds: 0,
+  lateness_not_assessed_days: 0,
+  absent_dates: [],
+  pending_dates: [],
 }
 
 const CELL_OVERRIDES: Record<number, Partial<PersonMonthDayCell>> = {
@@ -279,6 +301,7 @@ function buildRow(overrides: Partial<PersonMonthContractStrip> = {}): PersonMont
     employed_days: DAYS_IN_MONTH,
     cells: CELLS,
     totals: totalsFor(),
+    attendance: NO_ATTENDANCE,
     ...overrides,
   }
 }
@@ -341,6 +364,7 @@ function buildResponse(overrides: Partial<PersonMonthResponse> = {}): PersonMont
     rows: [buildRow()],
     total_row_count: 1,
     totals: totalsFor(),
+    attendance: NO_ATTENDANCE,
     person_days: PERSON_DAYS,
     alerts: [],
     locked_days: [], // R-14/PD-143 — no phase-3 source for the COLUMN lock; never non-empty here
@@ -769,5 +793,57 @@ describe('the cell lock has a phase-3 source (a signed daily_sheet); the column 
       () => expect(screen.queryByText('مقفل'), 'day 4 is not locked — the drawer must not say it is').toBeNull(),
       { timeout: 500 },
     )
+  })
+})
+
+// ── G-21: lateness and absence are the server's day facts, displayed verbatim ──
+
+describe('G-21 — T-4 displays the server’s attendance facts and computes none of them', () => {
+  it('shows the month’s absences and counted lateness, and the drawer names the resolved rule', async () => {
+    // Deliberately inconsistent with any rule a screen could hard-code: 07:23 against 07:00
+    // with a 20-minute grace counting beyond the grace is 3 minutes — only a screen that
+    // DISPLAYS the server's number shows «3 د».
+    const late = {
+      ...BASE_CELL.attendance,
+      employment_contract_id: CONTRACT_ID,
+      date: dateOf(27),
+      status: 'present' as const,
+      lateness: {
+        expected_start: '07:00',
+        first_in_at: `${dateOf(27)}T04:23:00.000Z`,
+        late_seconds: 23 * 60,
+        counted_seconds: 3 * 60,
+        within_grace: false,
+        grace_minutes: 20,
+        count_mode: 'beyond_grace' as const,
+        lateness_rule_id: 'RULE-LATENESS',
+        grace_rule_id: 'RULE-GRACE',
+      },
+    }
+    const cells = CELLS.map((cell) => (cell.day === 27 ? { ...cell, attendance: late } : cell))
+    const summary = {
+      ...NO_ATTENDANCE,
+      present_days: 1,
+      absent_days: 2,
+      late_days: 1,
+      late_seconds: 3 * 60,
+      absent_dates: [dateOf(3), dateOf(9)],
+    }
+    serve('GET', /^\/api\/attendance\/person-month/, {
+      body: buildResponse({ rows: [buildRow({ cells, attendance: summary })], attendance: summary }),
+    })
+    const row = await openMonth()
+
+    const totals = await screen.findByTestId('attendance-totals')
+    expect(totals.textContent).toContain('أيام غياب')
+    expect(totals.textContent).toContain('3 د')
+    expect(totals.textContent).toContain('03/08/2026')
+
+    fireEvent.click(dayButtonEl(row, 27))
+    const lateness = await screen.findByTestId('day-lateness')
+    expect(lateness.textContent).toContain('3 د')
+    expect(lateness.textContent).toContain('07:00')
+    expect(lateness.textContent).toContain('07:23')
+    expect(lateness.textContent).toContain('سماحية 20 د — يُحتسب ما بعد السماحية فقط')
   })
 })

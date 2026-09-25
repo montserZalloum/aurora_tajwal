@@ -672,6 +672,10 @@ export {
   createOvertimeCoverageReader,
 } from './authorisation.factories.js'
 export { createGridService } from './grid.factories.js'
+// Attendance day facts (attendance-policy review, 24 Sep 2026): the ONE place a rostered day
+// is judged present / absent / pending and lateness is counted, by the resolved policies.
+export { attendanceDayFacts, summariseAttendanceDays, sumAttendanceSummaries } from './facts/day-facts.js'
+export type { AttendanceDayFactsQuery } from './facts/day-facts.js'
 export { createPasteService } from './paste.factories.js'
 export { createSuggestService } from './suggest.factories.js'
 export { createDeviceService } from './devices.factories.js'

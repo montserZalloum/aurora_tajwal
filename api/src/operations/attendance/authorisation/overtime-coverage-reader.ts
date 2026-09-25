@@ -6,7 +6,9 @@ import {
   type OvertimeCoverage,
   type OvertimeCoverageReader,
   type OvertimePolicyResolution,
+  type TargetingSubject,
 } from '@tajwal/contracts'
+import { contractSubject, recordSubject } from '../../../kernel/identity/index.js'
 import { type ExplainableResolver, createResolver } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { currentTx, type Tx } from '../../../platform/db/tx.js'
@@ -79,10 +81,13 @@ async function readLegalEntityGate(employmentContractId: string): Promise<LegalE
 
 /**
  * P4-T13 — ONE memoized read behind `resolvePolicy`, per reader instance: the resolved
- * `ot_authorization` parameters, keyed by `(legal_entity, department, date)` — the exact
- * `(legal_entity, department, tags, date)` subject `resolvePolicy` passes to the resolver
- * (tags are always `[]` here). The winning rule for a subject on a date is a property of
- * the rule set, so re-resolving it for every record of the same cohort is pure waste.
+ * `ot_authorization` parameters, keyed by the full targeting subject and date. The subject
+ * is the record's own, from the shared runtime builder (`kernel/identity`'s
+ * `recordSubject`) — the same vector the classification runner resolves `ot_authorization`
+ * against for the day's hash, so the policy that splits the hours and the rule id the hash
+ * records are one resolution. It replaced a `(legal_entity, department, tags: [])` vector
+ * under which a site-, contract-, person- or tag-targeted `ot_authorization` rule could
+ * never win here. Records sharing a vector still share one resolution.
  *
  * WHAT IS DELIBERATELY NOT CACHED: **mutable consumption.** The per-record
  * `required_above_threshold` reason is derived from that record's own overtime — never
@@ -92,26 +97,50 @@ async function readLegalEntityGate(employmentContractId: string): Promise<LegalE
  * `batch-seams.spec.ts` pins — and the run consumes ceilings through the splitter's own
  * in-memory accumulator (`third-pass-authorisation.ts`), never by re-reading the column.
  */
-function buildPolicyCache(resolver: ExplainableResolver): {
-  otAuthorizationRule(
-    legalEntityCode: string,
-    departmentId: string | null,
-    date: string,
-  ): Promise<OvertimePolicyRule>
+function buildPolicyCache(
+  resolver: ExplainableResolver,
+  subjectOf: CoverageSubjectLookup | undefined,
+): {
+  otAuthorizationRule(record: CoverageSubject): Promise<OvertimePolicyRule>
 } {
   const ruleByKey = new Map<string, Promise<OvertimePolicyRule>>()
 
   return {
-    otAuthorizationRule(legalEntityCode, departmentId, date) {
-      const key = `${legalEntityCode}|${departmentId ?? ''}|${date}`
+    async otAuthorizationRule(record) {
+      const subject = subjectOf?.(record) ?? (await coverageTargetingSubject(record))
+      const key = JSON.stringify(subject)
       let pending = ruleByKey.get(key)
       if (pending === undefined) {
-        pending = loadOtAuthorizationRule(resolver, legalEntityCode, departmentId, date)
+        pending = loadOtAuthorizationRule(resolver, subject)
         ruleByKey.set(key, pending)
       }
       return pending
     },
   }
+}
+
+/**
+ * A caller that already holds the record's targeting subject — the classification run
+ * batch-loads every record's in one statement — hands it over here, so no per-record read is
+ * issued. `undefined` falls back to reading it.
+ */
+export type CoverageSubjectLookup = (record: CoverageSubject) => TargetingSubject | undefined
+
+/**
+ * The record's own subject; a coverage subject that names no stored record (a caller probing
+ * a hypothetical day) falls back to the contract's placement on the entry date.
+ */
+async function coverageTargetingSubject(record: CoverageSubject): Promise<TargetingSubject> {
+  const q = currentTx() ?? appPool()
+  const subject =
+    (await recordSubject(q, record.attendance_record_id)) ??
+    (await contractSubject(q, { employmentContractId: record.employment_contract_id, date: record.entry_date }))
+  if (!subject) {
+    throw new Error(
+      `overtime-coverage-reader: no targeting subject for contract ${record.employment_contract_id}`,
+    )
+  }
+  return subject
 }
 
 /** The winner's policy mode, rule id and (for the threshold policy) the period threshold. */
@@ -123,26 +152,12 @@ type OvertimePolicyRule = {
 
 type PolicyCache = ReturnType<typeof buildPolicyCache>
 
-/** One `ot_authorization` resolution for a `(legal_entity, department, date)` subject. */
+/** One `ot_authorization` resolution for one targeting subject on its date. */
 async function loadOtAuthorizationRule(
   resolver: ExplainableResolver,
-  legalEntityCode: string,
-  departmentId: string | null,
-  date: string,
+  subject: TargetingSubject,
 ): Promise<OvertimePolicyRule> {
-  // Domain constraint 10: `legal_entity` is the CODE, `department` is the RECORD's own
-  // department_id (nullable — a record with none matches only the kept system default),
-  // `tags: []` is required.
-  const resolution = await resolver.resolve(
-    'ot_authorization',
-    {
-      legal_entity: legalEntityCode,
-      department: departmentId ?? undefined,
-      tags: [],
-      date,
-    },
-    date,
-  )
+  const resolution = await resolver.resolve('ot_authorization', subject, subject.date)
   const params = otAuthorizationParameters.parse(resolution.parameters)
   const ruleId = resolution.rule.id
   if (params.mode === 'not_required') {
@@ -179,14 +194,9 @@ async function resolvePolicy(
     return { policy: 'not_required', reason: 'contract_not_eligible', rule_id: null, threshold: null }
   }
 
-  // The resolved `ot_authorization` rule for `(legal_entity, department, date)` — the same
-  // subject for every record sharing them, so it is memoized (never the gate or the
-  // mutable consumption).
-  const rule = await cache.otAuthorizationRule(
-    gate.code,
-    record.department_id,
-    record.entry_date,
-  )
+  // The resolved `ot_authorization` rule for the record's targeting subject — memoized per
+  // subject (never the gate or the mutable consumption).
+  const rule = await cache.otAuthorizationRule(record)
 
   if (rule.mode === 'not_required') {
     return {
@@ -401,8 +411,9 @@ function lastDayOfMonth(period: string): string {
 
 export function buildOvertimeCoverageReader(
   resolver: ExplainableResolver = createResolver(),
+  subjectOf?: CoverageSubjectLookup,
 ): OvertimeCoverageReader {
-  const cache = buildPolicyCache(resolver)
+  const cache = buildPolicyCache(resolver, subjectOf)
   const gateByContract = new Map<string, Promise<LegalEntityGate>>()
   const authorizationsByPeriod = new Map<string, Promise<PrefetchedAuthorization[]>>()
   /**

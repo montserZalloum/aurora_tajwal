@@ -2,6 +2,7 @@ import type { AttendanceType, TargetingSubject } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import type { CohortSource } from '../rules/index.js'
 import type { Queryable } from './person.repository.js'
+import { commercialContractSql, tagCodesLateralSql } from './subject-vector.js'
 
 /**
  * `ContractCohortSource` — phase-1 spec §2.6, replacing phase 0's `SeedCohortSource`
@@ -117,15 +118,8 @@ const COHORTS_SQL = `
   SELECT DISTINCT
          le.code                                            AS legal_entity,
          s.client_id                                        AS client,
-         COALESCE(wp.commercial_contract_id, (
-           SELECT cc.id
-             FROM commercial_contract cc
-            WHERE cc.client_id = s.client_id
-              AND cc.valid_from < w.ends_on
-              AND (cc.valid_to IS NULL OR cc.valid_to > w.starts_on)
-            ORDER BY cc.valid_from DESC, cc.id
-            LIMIT 1
-         ))                                                 AS commercial_contract,
+         ${commercialContractSql('wp', 's', 'w.starts_on', 'w.ends_on')}
+                                                            AS commercial_contract,
          c.site_id                                          AS site,
          c.department_id                                    AS department,
          c.contract_type_id                                 AS contract_type,
@@ -142,15 +136,7 @@ const COHORTS_SQL = `
     JOIN site s ON s.id = c.site_id
     JOIN legal_entity le ON le.id = c.legal_entity_id
     LEFT JOIN work_package wp ON wp.id = c.work_package_id
-    LEFT JOIN LATERAL (
-      SELECT COALESCE(array_agg(DISTINCT t.code ORDER BY t.code), ARRAY[]::text[]) AS codes
-        FROM tag_membership tm
-        JOIN tag t ON t.id = tm.tag_id
-       WHERE ((tm.subject_kind = 'contract' AND tm.subject_ref = c.id)
-              OR (tm.subject_kind = 'person' AND tm.subject_ref = p.id))
-         AND tm.valid_from < w.ends_on
-         AND (tm.valid_to IS NULL OR tm.valid_to > w.starts_on)
-    ) tg ON true
+    ${tagCodesLateralSql('tg', 'c.id', 'p.id', 'w.starts_on', 'w.ends_on')}
    WHERE p.status NOT IN ('draft', 'archived')
      AND c.effective_from < w.ends_on
      AND (c.effective_to IS NULL OR c.effective_to > w.starts_on)

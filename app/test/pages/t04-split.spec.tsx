@@ -8,6 +8,7 @@ import type {
   PersonDayTotal,
   PersonMonthContractStrip,
   PersonMonthDayCell,
+  AttendanceMonthSummary,
   PersonMonthResponse,
   PersonMonthTotals,
   PersonRow,
@@ -75,6 +76,28 @@ const BASE_CELL: Omit<PersonMonthDayCell, 'day' | 'date'> = {
   times_unknown: false,
   locked: false,
   suggested_seconds: null,
+  // G-21: the server's day fact; these specs are about hours and blanks, not attendance.
+  attendance: {
+    employment_contract_id: '',
+    date: '',
+    status: 'not_assessed',
+    absence_rule_id: null,
+    pending_reasons: [],
+    lateness: null,
+    lateness_not_assessed: null,
+  },
+}
+
+const NO_ATTENDANCE: AttendanceMonthSummary = {
+  present_days: 0,
+  absent_days: 0,
+  pending_days: 0,
+  not_assessed_days: 0,
+  late_days: 0,
+  late_seconds: 0,
+  lateness_not_assessed_days: 0,
+  absent_dates: [],
+  pending_dates: [],
 }
 
 const CELLS: readonly PersonMonthDayCell[] = Array.from({ length: DAYS }, (_, i) => ({
@@ -114,6 +137,7 @@ const STRIP: PersonMonthContractStrip = {
   employed_days: DAYS,
   cells: CELLS,
   totals: TOTALS,
+  attendance: NO_ATTENDANCE,
 }
 
 const PERSON_DAYS: readonly PersonDayTotal[] = Array.from({ length: DAYS }, (_, i) => ({
@@ -136,6 +160,7 @@ function buildMonthResponse(): PersonMonthResponse {
     rows: [STRIP],
     total_row_count: 1,
     totals: TOTALS,
+    attendance: NO_ATTENDANCE,
     person_days: PERSON_DAYS,
     alerts: [],
     locked_days: [],

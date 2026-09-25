@@ -10,7 +10,9 @@ import { fingerprintExemptPolicyParameters } from './fingerprint_exempt_policy.j
 import { gracePolicyParameters } from './grace_policy.js'
 import { holidayAllowanceParameters } from './holiday_allowance.js'
 import { incomeTaxParameters } from './income_tax.js'
+import { latenessPolicyParameters } from './lateness_policy.js'
 import { leavePolicyParameters } from './leave_policy.js'
+import { absencePolicyParameters } from './absence_policy.js'
 import { midnightPhParameters } from './midnight_ph.js'
 import { otAuthorizationParameters } from './ot_authorization.js'
 import { otRuleParameters } from './ot_rule.js'
@@ -121,6 +123,10 @@ export { ssPolicyParameters } from './ss_policy.js'
 export type { SsPolicyParameters } from './ss_policy.js'
 export { transitionDayParameters } from './transition_day.js'
 export type { TransitionDayParameters } from './transition_day.js'
+export { latenessPolicyParameters, LATENESS_COUNT_MODES } from './lateness_policy.js'
+export type { LatenessPolicyParameters, LatenessCountMode } from './lateness_policy.js'
+export { absencePolicyParameters, INCOMPLETE_DAY_TREATMENTS } from './absence_policy.js'
+export type { AbsencePolicyParameters, IncompleteDayTreatment } from './absence_policy.js'
 
 /** The schema for a kind, so the seed and the editor iterate kinds, not files. */
 export const TEMPLATE_PARAMETER_SCHEMAS: Record<RuleKind, ZodTypeAny> = {
@@ -148,6 +154,8 @@ export const TEMPLATE_PARAMETER_SCHEMAS: Record<RuleKind, ZodTypeAny> = {
   income_tax: incomeTaxParameters,
   eos: eosParameters,
   classification_source: classificationSourceParameters,
+  lateness_policy: latenessPolicyParameters,
+  absence_policy: absencePolicyParameters,
 }
 
 /**
@@ -186,6 +194,8 @@ export const TEMPLATE_CURRENT_VERSION: Record<RuleKind, number> = {
   income_tax: 2,
   eos: 2,
   classification_source: 3,
+  lateness_policy: 1,
+  absence_policy: 1,
 }
 
 /**
