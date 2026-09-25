@@ -42,7 +42,7 @@ describe('payroll run incomplete-classification gate', () => {
     })
     expect(gaps[0]?.['date']).toMatch(/^2026-05-/)
     expect(gaps[0]?.['halt']).toMatchObject({ code: 'AmbiguousRuleResolution' })
-    expect((gaps[0]?.['halt'] as { rules: string[] }).rules).toHaveLength(2)
+    expect((gaps[0]?.['halt'] as { rules: string[] } | undefined)?.rules).toHaveLength(2)
 
     const { rows: payrollRuns } = await ownerPool().query<{ n: number }>(
       `SELECT count(*)::int AS n FROM payroll_run WHERE accounting_period_id = $1`,
