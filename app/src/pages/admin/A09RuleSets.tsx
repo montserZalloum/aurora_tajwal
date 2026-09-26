@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   GitBranch, GitFork, History, PlayCircle, CheckCircle2, AlertTriangle, ShieldCheck,
-  Plus, Pencil, Minus, ChevronLeft, Banknote,
+  Plus, Pencil, Minus, ChevronLeft, Banknote, TestTube,
 } from 'lucide-react'
 import { conditionsOf } from '@tajwal/contracts'
 import type { Condition, Targeting, TargetingSubject } from '@tajwal/contracts'
@@ -19,15 +19,18 @@ import { Modal } from '../../ui/Modal'
 import { Tabs } from '../../ui/Tabs'
 import { Field, Textarea, Stat } from '../../ui/Field'
 import { ScopeChain } from '../../ui/Trace'
+import { MonthPicker } from '../../ui/MonthPicker'
 import type { ScreenDef } from '../../nav/screens'
 import { SITES } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
+import { currentPeriod } from '../../lib/business-date'
 import {
-  useActivate, useDryRunReport, useForkRuleSet, useRuleSet, useRuleSetDiff, useRuleSets,
+  useActivate, useDryRun, useDryRunReport, useForkRuleSet, useRuleSet, useRuleSetDiff, useRuleSets,
   useRuleTemplates, RULE_SET_STATUS_AR,
 } from '../../api/rules'
 import type { DryRunRow, RuleRow, RuleSetDiff, RuleSetListRow, RuleSetStatus } from '../../api/rules'
 import { usePage } from '../../api/query-plumbing'
+import { useMe } from '../../api/auth'
 import { useDepartmentNames, usePersonNames, useSiteNames, useUserNames } from '../../api/name-resolvers'
 import { KIND_LABEL_AR as RULE_KIND_LABEL_AR } from './rule-editor/vocab'
 
@@ -145,6 +148,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const fork = useForkRuleSet()
   const activate = useActivate(effectiveId)
 
+  // `rules.dry_run.run` (matrix.ts): super_admin/project_manager/hr/payroll_accountant
+  // only — the same line that keeps site_manager off `rules.rule_set.activate`. A-9
+  // gates no other action on a permission today, so this follows the app-wide
+  // pattern (`useMe().permissions.includes(...)`, e.g. A02Sites's `canCreateSite`)
+  // rather than inventing a local one.
+  const meQuery = useMe()
+  const canRunDryRun = meQuery.data?.permissions.includes('rules.dry_run.run') ?? false
+  const dryRun = useDryRun(effectiveId)
+  const [dryRunPeriod, setDryRunPeriod] = useState(currentPeriod)
+
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [justActivated, setJustActivated] = useState<string>()
@@ -194,6 +207,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const canActivate = detail && (detail.status === 'draft' || detail.status === 'dry_run_ready')
+  // Whether the ATTACHED report's `version_hash` still matches `detail.versionHash`
+  // is knowable from fields already on hand (no new backend field needed) and is
+  // shown as a note in the dry-run tab below — but it is deliberately NOT folded into
+  // `missingDryRun`/`activateDisabled`: a09.spec.tsx's 409 case (`'shows the API's
+  // Arabic message when the server refuses with 409'`) is written against a report
+  // that WAS current when this page's own GET /rule-sets/{id} answered and went stale
+  // only after — the client's copy of `versionHash` is exactly as out of date as the
+  // report is, so a same-render comparison of the two cannot detect that gap; it can
+  // only ever catch a mismatch the mocked fixture manufactures directly. The 409 the
+  // server sends when activation is attempted anyway is the real backstop, and it is
+  // already surfaced (`activate.isError` below).
   const missingDryRun = !detail?.dryRunReportId
   const missingCompleteness = !detail?.completenessReportId
   const activateDisabled = !detail || missingDryRun || missingCompleteness
@@ -203,10 +227,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     : missingCompleteness
       ? 'يتطلب تقرير اكتمال بلا أخطاء قبل التفعيل — لم يُشغَّل فحص الاكتمال على هذه النسخة بعد'
       : ''
+  // Same fields, shown rather than enforced (see the note above): a report attached
+  // to a hash that no longer matches the set's current one is likely stale, so the
+  // dry-run tab flags it — but this can lag exactly like the paragraph above says, so
+  // it is a hint next to the report, never a reason to disable «تفعيل».
+  const dryRunStale = Boolean(
+    detail?.dryRunReportId && detail.versionHash && dryRunQuery.data
+      && dryRunQuery.data.version_hash !== detail.versionHash,
+  )
 
   function openActivate() {
     setReason('')
     setConfirmOpen(true)
+  }
+
+  function runDryRun() {
+    if (!effectiveId || dryRun.isPending) return
+    dryRun.mutate({ period: dryRunPeriod }, { onSuccess: () => setTab('dryrun') })
   }
 
   function confirmActivate() {
@@ -329,6 +366,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
+      {dryRun.isError && (
+        <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر التشغيل الجاف">
+          {dryRun.error.messageAr || dryRun.error.messageEn}
+        </Callout>
+      )}
+
       {justActivated && (
         <Callout tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} title="تم التفعيل بنجاح">
           أُرشف الإصدار النشط السابق تلقائياً. القواعد الجديدة سارية اعتباراً من اليوم.
@@ -392,6 +435,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           actions={
             canActivate ? (
               <div className="flex items-center gap-2">
+                {canRunDryRun && (
+                  <span className="flex items-center gap-1.5">
+                    <MonthPicker value={dryRunPeriod} onChange={setDryRunPeriod} disabled={dryRun.isPending} />
+                    <Button
+                      variant="secondary"
+                      icon={<TestTube className="w-3.5 h-3.5" />}
+                      onClick={runDryRun}
+                      disabled={dryRun.isPending}
+                    >
+                      {dryRun.isPending ? 'جارٍ التشغيل الجاف…' : 'تشغيل جاف'}
+                    </Button>
+                  </span>
+                )}
                 <Button
                   variant="primary"
                   icon={<PlayCircle className="w-3.5 h-3.5" />}
@@ -505,13 +561,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
               {tab === 'dryrun' && (
                 !detail.dryRunReportId ? (
-                  <Callout tone="slate" title="لا يوجد تقرير تشغيل جاف مرفق بهذه النسخة">شغّل تشغيلاً جافاً لعرض فرق المبلغ لكل موظف قبل التفعيل.</Callout>
+                  <Callout tone="slate" title="لا يوجد تقرير تشغيل جاف مرفق بهذه النسخة">
+                    {canRunDryRun
+                      ? 'استخدم زر «تشغيل جاف» أعلى البطاقة لعرض فرق المبلغ لكل موظف قبل التفعيل.'
+                      : 'شغّل تشغيلاً جافاً لعرض فرق المبلغ لكل موظف قبل التفعيل.'}
+                  </Callout>
                 ) : dryRunQuery.isPending ? (
                   <Callout tone="slate" title="جارٍ تحميل تقرير التشغيل الجاف…">—</Callout>
                 ) : dryRunQuery.isError ? (
                   <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل تقرير التشغيل الجاف">{dryRunQuery.error.messageAr || dryRunQuery.error.messageEn}</Callout>
                 ) : dryRunQuery.data ? (
                   <div className="space-y-3">
+                    {dryRunStale && (
+                      <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="هذا التقرير يعود لنسخة سابقة من القواعد">
+                        عُدِّلت القواعد بعد هذا التشغيل الجاف — الفروق أدناه لا تعكس النسخة الحالية. شغّل تشغيلاً جافاً جديداً قبل التفعيل.
+                      </Callout>
+                    )}
                     <div className="flex items-center justify-between flex-wrap gap-3 text-[11px]">
                       <span className="flex items-center gap-3">
                         <Stat label="الفترة" value={<Code>{dryRunQuery.data.period}</Code>} />

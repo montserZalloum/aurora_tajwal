@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import A09RuleSets from '../../src/pages/admin/A09RuleSets'
@@ -87,6 +87,30 @@ type ApiRuleSetRow = {
 }
 
 const SYSTEM_SET_NAME = 'مجموعة قواعد النظام'
+
+// ── the session (`GET /api/auth/me`) — the dry-run control's permission gate ────
+//
+// `matrix.ts`: `rules.dry_run.run` is held by super_admin/project_manager/hr/
+// payroll_accountant, not by site_manager — the same split `rules.rule_set.activate`
+// draws. Mirrors `MeResponse` (`app/src/api/auth.ts`).
+
+const ME_PROJECT_MANAGER = {
+  user: { id: '01USER0000000000000PM01', login: 'pm@tajwal.jo', display_name: 'مدير المشروع' },
+  realm: 'staff',
+  roles: ['project_manager'],
+  permissions: ['rules.dry_run.run'],
+  scopes: [],
+  field_visibility: {},
+}
+
+/** `matrix.ts`: site_manager holds neither `rules.dry_run.run` nor
+ *  `rules.rule_set.activate` — the gap the dry-run control must not paper over. */
+const ME_SITE_MANAGER = {
+  ...ME_PROJECT_MANAGER,
+  user: { id: '01USER0000000000000SM01', login: 'sm@tajwal.jo', display_name: 'مدير موقع' },
+  roles: ['site_manager'],
+  permissions: [],
+}
 
 const v1Active: ApiRuleSetRow = {
   id: V1,
@@ -350,7 +374,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** The seeded starting state: v1 active, both its reports attached, nothing else. */
+/**
+ * The seeded starting state: v1 active, both its reports attached, nothing else, and
+ * a project_manager session (holds `rules.dry_run.run`) — a describe block below
+ * overrides `GET /api/auth/me` where a case needs a session without it.
+ */
 function serveSeededState() {
   serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active]) })
   serve('GET', new RegExp(`^/api/rule-sets/${V1}$`), {
@@ -360,6 +388,7 @@ function serveSeededState() {
     }),
   })
   serve('GET', new RegExp(`^/api/dry-run-reports/${DRY_RUN_REPORT}`), { body: DRY_RUN_REPORT_BODY })
+  serve('GET', /^\/api\/auth\/me$/, { body: ME_PROJECT_MANAGER })
 }
 
 function mount() {
@@ -920,3 +949,171 @@ describe('activate', () => {
     expect(headerOf(activate?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
   })
 })
+
+// ── RE-dry-run: a draft can now be dry-run from the UI ──────────────────────
+//
+// Before this fix, `useDryRun` (`app/src/api/rules.ts`) was called nowhere — A-9
+// only ever DISPLAYED an already-attached report and told the reader to "run a dry
+// run" with no control that did so. A draft could therefore never earn the report
+// `activation.service.ts` requires, and could never be activated from the UI at all.
+
+describe('the dry-run control', () => {
+  // The picker opens on the business clock's month (`MonthPicker`/`currentPeriod`);
+  // pinned so the chosen period below is deterministic whatever day this suite runs.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-10T09:00:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function monthSelect(): HTMLSelectElement {
+    const found = document.querySelector<HTMLSelectElement>('[data-month-picker] select')
+    if (!found) throw new Error('the dry-run control has no MonthPicker')
+    return found
+  }
+
+  function runControl() {
+    return screen.queryAllByRole('button', { name: /^تشغيل جاف/ })
+  }
+
+  it('is shown on a draft for a session holding rules.dry_run.run, and hidden on the active set', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(v2Draft, { dryRunReportId: null, completenessReportId: null }),
+    })
+
+    mount()
+    await waitFor(() => versionRow(1))
+
+    // v1 is active — re-running a dry run against the set already in force is not an
+    // affordance this screen offers.
+    await select(1, V1)
+    await settle()
+    expect(runControl(), 'the active set shows a dry-run control it has no use for').toHaveLength(0)
+
+    // v2 is the draft the fix is for.
+    await select(2, V2)
+    await waitFor(() =>
+      expect(runControl().length, 'a draft with rules.dry_run.run shows no way to run a dry run').toBeGreaterThan(0),
+    )
+  })
+
+  it('is hidden on a draft for a session without rules.dry_run.run', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_SITE_MANAGER })
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(v2Draft, { dryRunReportId: null, completenessReportId: null }),
+    })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /^\/api\/auth\/me$/).length,
+        'A-9 never asked for GET /api/auth/me — the control cannot be reading a permission it never fetched',
+      ).toBeGreaterThan(0),
+    )
+    await settle()
+    expect(
+      runControl(),
+      'a session without rules.dry_run.run still sees «تشغيل جاف»',
+    ).toHaveLength(0)
+    // The rest of the draft — the activate button and its reason — stays reachable;
+    // the permission gate must not take the whole card down with it.
+    expect(await waitFor(() => screen.getByRole('button', { name: /^تفعيل/ }))).toBeTruthy()
+  })
+
+  it('posts to /rule-sets/{id}/dry-run with the chosen period, and switches to «التشغيل الجاف» on success', async () => {
+    serveSeededState()
+    let ranDryRun = false
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), () => ({
+      body: detailOf(
+        v2Draft,
+        ranDryRun
+          ? { dryRunReportId: DRY_RUN_REPORT, completenessReportId: null }
+          : { dryRunReportId: null, completenessReportId: null },
+      ),
+    }))
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/dry-run$`), () => {
+      ranDryRun = true
+      return { body: DRY_RUN_REPORT_BODY }
+    })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+
+    const run = await waitFor(() => screen.getByRole('button', { name: /^تشغيل جاف/ }))
+    // A period the fixed clock's default month is not, so the request is checked
+    // against a value the control had to be TOLD, not one it happened to open on.
+    fireEvent.change(monthSelect(), { target: { value: '2026-05' } })
+    fireEvent.click(run)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/dry-run$/)
+      if (posts.length === 0) throw new Error('the dry-run control sent nothing')
+      return posts
+    })
+    expect(post?.url).toBe(`/api/rule-sets/${V2}/dry-run`)
+    expect(JSON.parse(String(post?.init.body ?? '{}'))).toEqual({ period: '2026-05' })
+
+    // `activate.mutate`'s success invalidates the rule set's own detail (as fork's
+    // and activate's mutations already do), so the freshly-attached report id comes
+    // back on the next `GET /rule-sets/{id}` and the tab this switched to renders it.
+    await waitFor(() =>
+      expect(screen.getAllByText('EMP-1042').length, 'the fresh report is not shown after the dry run succeeded').toBeGreaterThan(0),
+    )
+  })
+
+  it('shows the API\'s Arabic message when the server refuses the dry run', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(v2Draft, { dryRunReportId: null, completenessReportId: null }),
+    })
+    const DRY_RUN_REFUSED = {
+      code: 'Forbidden',
+      message_ar: 'لا تملك صلاحية تشغيل تشغيل جاف لهذه المجموعة',
+      message_en: 'not permitted to run a dry run for this rule set',
+    }
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/dry-run$`), { status: 403, body: DRY_RUN_REFUSED })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^تشغيل جاف/ })))
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(DRY_RUN_REFUSED.message_ar).length,
+        'the dry-run refusal came back and the user was not told what it said',
+      ).toBeGreaterThan(0),
+    )
+
+    // The refusal replaces nothing — the version list and the draft card stay put.
+    expect(versionRow(1)).toBeTruthy()
+    expect(versionRow(2)).toBeTruthy()
+  })
+})
+
+/**
+ * `settle()` — a few empty microtask turns for a query that has nothing further to
+ * wait on through `waitFor` (e.g. a permission check whose absence is the assertion
+ * itself). Mirrors `app/test/pages/a02.spec.tsx`'s helper of the same name/purpose.
+ */
+async function settle() {
+  for (let i = 0; i < 3; i += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  }
+}
