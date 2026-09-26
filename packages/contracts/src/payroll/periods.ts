@@ -3,7 +3,7 @@ import { id, periodString } from '../common.js'
 import { payrollPeriodListTotalsSchema } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import { queueKind } from '../attendance/enums.js'
-import { accountingPeriodStatus } from './enums.js'
+import { accountingPeriodStatus, payrollRunStatus, payslipHaltReason } from './enums.js'
 
 /**
  * `GET /payroll/periods` and the propose/approve/reopen close path (spec §4, §2.17).
@@ -47,6 +47,12 @@ export const payrollPeriodRowSchema = z.strictObject({
   target_day: z.int().min(1).max(28).nullable(),
   days_late: z.int().nonnegative(),
   alert: z.boolean(),
+  /**
+   * E2E-008: approve-close freezes a `completed`/`frozen` payment run and refuses 409
+   * `no_payment_run` without one. This is the status of that run when one exists, else the
+   * latest payment run's status (e.g. `halted`), else null (no payment run yet).
+   */
+  payment_run_status: payrollRunStatus.nullable().optional(),
 })
 export type PayrollPeriodRow = z.infer<typeof payrollPeriodRowSchema>
 
@@ -93,6 +99,12 @@ export const blockingItemsSchema = z.strictObject({
       owner_role_name_ar: z.string().min(1).nullable().optional(),
       subject: z.string().min(1).nullable().optional(),
       queue_item_id: id,
+      /**
+       * E2E-008: set on a HALTED SLIP's entry — the slip's own `halt_reason`. `kind` is then
+       * only the queue kind the owner/SLA is resolved from, and names the cause only when
+       * the reason has a queue kind of its own (e.g. `ss_pot_missing` has none).
+       */
+      halt_reason: payslipHaltReason.nullable().optional(),
     }),
   ),
 })

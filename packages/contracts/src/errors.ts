@@ -11,6 +11,7 @@
  */
 
 import type { QueueKind } from './attendance/enums.js'
+import type { PayslipHaltReason } from './payroll/enums.js'
 import type { ClassificationCoverageStatus } from './classification/coverage.js'
 
 export type ErrorEnvelope = {
@@ -712,6 +713,7 @@ export class BlockingItems extends DomainError {
       owner_role_name_ar?: string | null
       subject?: string | null
       queue_item_id: string
+      halt_reason?: PayslipHaltReason | null
     }>
   }) {
     super({
