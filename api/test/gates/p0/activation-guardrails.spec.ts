@@ -765,4 +765,51 @@ describe('phase-0 gate · RE-013 — a stale fork cannot silently revert live ru
     // Refused whole: nothing was written — no new draft, the stale draft untouched.
     expect((await stateOf(staleDraft.id)).status).toBe('draft')
   })
+
+  it("get()'s staleAgainst agrees exactly with what activate() actually refuses with — both call computeStaleAgainst()", async () => {
+    await seedTwoStaffAccounts()
+    const { v1Id } = await seedActiveV1()
+    const ruleSets = createRuleSetService()
+    const activation = createActivationService()
+
+    const staleDraft = await ruleSets.fork(v1Id, AUTHOR)
+    const freshDraft = await ruleSets.fork(v1Id, AUTHOR)
+    await readyToActivate(freshDraft.id, freshDraft.versionHash!)
+    const activated = await activation.activate(freshDraft.id, ACTIVATOR, REASON)
+
+    // A non-stale draft (freshDraft itself is now active; a NEW fork off it is current).
+    const currentDraft = await ruleSets.fork(activated.id, AUTHOR)
+    const notStale = await ruleSets.get(currentDraft.id)
+    expect(notStale.staleAgainst, 'a draft forked from the CURRENT active set is not stale').toBeNull()
+
+    // The stale draft: get()'s field must name EXACTLY the same active set the
+    // guardrail's 409 would refuse against.
+    const stale = await ruleSets.get(staleDraft.id)
+    expect(stale.staleAgainst).not.toBeNull()
+    expect(stale.staleAgainst).toEqual({
+      activeId: activated.id,
+      activeVersion: activated.version,
+      activeName: activated.name,
+    })
+
+    await readyToActivate(staleDraft.id, await ruleSets.versionHash(staleDraft.id))
+    const error = await refused(() => activation.activate(staleDraft.id, ACTIVATOR, REASON))
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.RuleSetStale)
+    // The SAME two facts get()'s staleAgainst already reported.
+    expect((error.details as { currentActiveId?: string }).currentActiveId).toBe(stale.staleAgainst?.activeId)
+    expect((error.details as { currentActiveVersion?: number }).currentActiveVersion).toBe(
+      stale.staleAgainst?.activeVersion,
+    )
+  })
+
+  it('staleAgainst is null for a site_profile-kind set (no "currently active" concept applies)', async () => {
+    const { id: parentId } = await seedDraftRuleSet({ id: fixtureId('SETRE13SPPARENT', 1), kind: 'site_profile' })
+    const { id: profileId } = await seedDraftRuleSet({
+      id: fixtureId('SETRE13SP', 1),
+      kind: 'site_profile',
+      forkedFromId: parentId,
+    })
+    const profile = await createRuleSetService().get(profileId)
+    expect(profile.staleAgainst).toBeNull()
+  })
 })

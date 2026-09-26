@@ -67,7 +67,20 @@ export type RuleSetRow = {
     openPeriodsAffected: number
     closedPeriodsSkipped: number
   }
+  /**
+   * RE-013 follow-up (coordinator, 26 Sep 2026) — populated on `get()` (never on
+   * `activate()`'s own return, where it is meaningless — an activated set just
+   * became the active one). `null` when the set is not stale, is not `kind =
+   * 'system'`, has no `forked_from_id`, or no active system set exists yet.
+   * Computed by `computeStaleAgainst()` (`rule-set.service.ts`) — the SAME
+   * function `activation.service.ts`'s guardrail 0 calls, so the two can never
+   * disagree about what "stale" means.
+   */
+  staleAgainst?: StaleAgainst
 }
+
+/** See `RuleSetRow.staleAgainst`. */
+export type StaleAgainst = { activeId: string; activeVersion: number; activeName: string } | null
 
 export type TemplateRow = {
   id: string
@@ -402,6 +415,13 @@ export interface ActivationService {
 // run" instead of "module not found".
 
 export { createTemplateRegistry, createRuleSetService } from './authoring.factories.js'
+/**
+ * RE-013 follow-up: the shared staleness computation `RuleSetService.get()` and
+ * `ActivationService.activate()`'s guardrail 0 both call, so a draft's
+ * server-computed `staleAgainst` and the 409 it would actually get can never
+ * disagree.
+ */
+export { computeStaleAgainst } from './rule-set.service.js'
 export { createTargetingCompiler, createResolver, createTraceStore } from './resolution.factories.js'
 export { createCompletenessChecker, createSeedCohortSource } from './completeness.factories.js'
 // P5-T08: the leave-tier schedule validator, shared by the A-7 save path and the

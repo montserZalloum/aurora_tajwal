@@ -107,6 +107,16 @@ export type RuleSetDetail = {
     openPeriodsAffected: number
     closedPeriodsSkipped: number
   }
+  /**
+   * RE-013 follow-up (coordinator, 26 Sep 2026) — present on `GET /rule-sets/{id}`
+   * (never on `activate()`'s own response, where it is meaningless). `null` when
+   * not stale; computed server-side by `computeStaleAgainst()`
+   * (`kernel/rules/rule-set.service.ts`) — the SAME function `activate()`'s 409
+   * `RuleSetStale` guardrail calls, so A-9's warning and the server's refusal can
+   * never disagree about what "stale" means. Deliberately NOT derived from
+   * whatever page of `GET /rule-sets` happens to be loaded.
+   */
+  staleAgainst?: { activeId: string; activeVersion: number; activeName: string } | null
 }
 
 /** `GET /rule-sets/{a}/diff/{b}` — `RuleSetDiff` (kernel/rules/index.ts). */
