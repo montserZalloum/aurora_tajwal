@@ -608,6 +608,14 @@ async function insertAttendanceRecords(rows: readonly AttendanceRecordRow[]): Pr
               AS r(id, person_id, contract_id, site_id, department_id, entry_date,
                    device_seconds, payable_seconds, source_flag, suggested_seconds, punch_pair_id,
                    manual_in_at, manual_out_at, captured_at)
+       -- RE-012/0724: a re-seed's row is already there, on a month a LATER seed phase
+       -- (p5/walk.ts's own close) may since have closed — ON CONFLICT (id) DO NOTHING
+       -- alone is not enough, because 0724's BEFORE INSERT closed-period guard fires per
+       -- row before Postgres ever reaches the conflict check. Filtering the already-
+       -- present id out of the SELECT means a re-run never hands that row to INSERT at
+       -- all, so the trigger has nothing to refuse; a genuinely new row (an open month)
+       -- still lands exactly as before.
+       WHERE NOT EXISTS (SELECT 1 FROM attendance_record ar WHERE ar.id = r.id)
        -- out_of_roster is left at its column DEFAULT here (false); the AFTER INSERT
        -- statement trigger (0301's attendance_set_out_of_roster) overwrites it from
        -- rostering_day() for every row this statement just wrote, in one walk (PD-109).
