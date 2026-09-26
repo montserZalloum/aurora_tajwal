@@ -296,6 +296,41 @@ const DRY_RUN_REPORT_BODY = {
   total_row_count: 650,
   totals: { delta: '4206.9060' },
   trace_id: '01TRACE0000000000000000009',
+  // RE-008/PD-568: the real per-kind preview. `queue_sla` is deliberately the ONE
+  // `not_previewable` entry here, so the fixture proves both the ordinary rendering
+  // AND the prominent-warning rendering in one report.
+  kind_outcomes: [
+    {
+      kind: 'rest_day_multiplier',
+      changed: true,
+      status: 'computed',
+      outcome: { evaluated_contracts: 12, total_delta: '4206.9060', sample_lines: [] },
+    },
+    {
+      kind: 'income_tax',
+      changed: false,
+      status: 'computed',
+      outcome: { note: 'لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير' },
+    },
+    {
+      kind: 'queue_sla',
+      changed: true,
+      status: 'not_previewable',
+      reason: 'money/payroll لم يسجّل معاينة الرواتب (payrollPreviewRegistry) في هذه العملية',
+    },
+  ],
+  truncated: false,
+  summary: {
+    evaluated_contracts: 12,
+    affected_contracts: 3,
+    unaffected_contracts: 9,
+    net_payroll_delta: '4206.9060',
+    period_before_effective: false,
+    reprocessing: { recordsRepaid: 8, recordsReclassified: 8, openPeriodsAffected: 1, closedPeriodsSkipped: 0 },
+    not_previewable: [
+      { kind: 'queue_sla', reason: 'money/payroll لم يسجّل معاينة الرواتب (payrollPreviewRegistry) في هذه العملية' },
+    ],
+  },
 }
 
 /** `activation.service.ts` guardrail 3a, envelope and Arabic message verbatim. */
@@ -612,6 +647,48 @@ describe('the active set shows the reports attached to it', () => {
         screen.getAllByText(new RegExp(KIND_LABEL_AR.rest_proration)).length,
         'the skipped kinds are not on screen; a zero and a not-computed look identical',
       ).toBeGreaterThan(0),
+    )
+  })
+
+  // RE-008/PD-568: every one of the 26 kinds, always — a real preview, not the old
+  // cohort-monthly evaluator's «0 changed».
+  it('shows a real per-kind outcome for a kind the old dry run could never price', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(1, V1)
+    openDryRun()
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(new RegExp(KIND_LABEL_AR.rest_day_multiplier)).length,
+        'rest_day_multiplier is priced through the real payroll evaluator now, not skipped',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('shows a not_previewable kind prominently, never folded into the headline as a zero', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(1, V1)
+    openDryRun()
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/لا يمكن معاينة أثر تغيير/).length,
+        'a not_previewable kind must get its own prominent warning, not a silent absence',
+      ).toBeGreaterThan(0),
+    )
+    // The headline KPI must say so explicitly rather than showing a bare, misleading
+    // number while a kind could not be previewed.
+    await waitFor(() =>
+      expect(screen.getAllByText(/تعذّرت معاينة/).length, 'the KPI must name the gap, not hide it as a 0').toBeGreaterThan(0),
+    )
+    // The tab's own total line still reports the real net delta the fixture provides —
+    // never zeroed just because one OTHER kind could not be previewed.
+    await waitFor(() =>
+      expect(screen.getAllByText(/4,?206\.9060/).length).toBeGreaterThan(0),
     )
   })
 })

@@ -252,7 +252,15 @@ export class RuleSetController {
     const report = await dryRunner.run(ruleSetId, body?.period ?? '', ctx.principal.userAccountId)
     // PD-30: `rowCount` (service) and `total_row_count` (HTTP) are the same
     // number under two names — both stay, neither is "fixed" to match the
-    // other.
-    return { ...report, total_row_count: report.rowCount, trace_id: req.traceId }
+    // other. RE-008/PD-568: `kind_outcomes`/`truncated` are added under the SAME
+    // snake_case names `GET /dry-run-reports/{id}` uses, alongside the service's own
+    // camelCase `kindOutcomes`/`truncated`, so A-9 can read either response the same way.
+    return {
+      ...report,
+      total_row_count: report.rowCount,
+      kind_outcomes: report.kindOutcomes ?? [],
+      truncated: report.truncated ?? false,
+      trace_id: req.traceId,
+    }
   }
 }

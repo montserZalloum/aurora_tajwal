@@ -151,6 +151,20 @@ export type DryRunRow = {
   traceAfterId?: string
 }
 
+/**
+ * RE-008/PD-568 — one rule kind's own outcome, always present for all 26 kinds. A
+ * `status: 'computed'` outcome is shaped per kind family (see `kind-preview.ts`'s own
+ * comment for the exact shapes); `not_previewable` is refused unless `reason` names a
+ * real, specific obstacle — NEVER a stand-in for "0 changed".
+ */
+export type DryRunKindOutcome = {
+  kind: string
+  changed: boolean
+  status: 'computed' | 'not_previewable'
+  outcome?: Record<string, unknown>
+  reason?: string
+}
+
 /** `GET /dry-run-reports/{id}` and the (synchronous, see `useDryRun` below) response of `POST .../dry-run`. */
 export type DryRunReport = {
   id: string
@@ -161,6 +175,12 @@ export type DryRunReport = {
   rows: DryRunRow[]
   /** Kinds with no evaluator yet — reported as skipped, never as a zero delta (spec §3). */
   skipped: Array<{ kind: string; reason: string }>
+  /** RE-008/PD-568 — every one of the 26 kinds, always; the headline never reads as a bare 0. */
+  kind_outcomes: DryRunKindOutcome[]
+  /** RE-008/PD-568 — true when the affected-contract computation hit its cost bound. */
+  truncated: boolean
+  /** RE-008/PD-568 — evaluated/affected/unaffected counts, net delta, reprocessing, etc. */
+  summary?: Record<string, unknown>
   /** INV-9: computed by the server over the FULL population, never the page. */
   total_row_count: number
   totals: { delta?: string } & Record<string, unknown>
