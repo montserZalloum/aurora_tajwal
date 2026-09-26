@@ -68,6 +68,52 @@ const BILLING_KINDS: readonly RuleKind[] = ['billing_recognition', 'billing_ot',
 
 const PAYABLE_KINDS = new Set<RuleKind>(['rounding', 'grace_policy'])
 
+/**
+ * A `payslip_line`'s OWN `rule_id` is not usable to attribute a line to a rule KIND: every
+ * premium line a window prices carries `input.ruleId` — the resolved PAY_MODEL rule's id,
+ * copied onto every line `buildPremiumLines` builds, never overridden per premium kind
+ * (`evaluator.ts`'s `priceMultiWindowPremiums` only overrides `ruleSetId`/`ruleSetVersion`
+ * per window, `evaluator.ts:295`). Attributing by `rule_id → rule.kind` would put every
+ * rest/OT/holiday-premium delta under `pay_model` — silently wrong, found empirically by
+ * this file's own falsifier (`rules-engine-dry-run-preview.spec.ts`, RE-008/PD-568).
+ * `(line_type, hour_class)` is a STATIC, stable classification (migration 0504's own CHECK
+ * lists every value) and is the correct attribution key.
+ */
+function kindForLineKey(key: string): RuleKind {
+  const [lineType, hourClass] = key.split('|')
+  switch (lineType) {
+    case 'rest_day_work':
+      return 'rest_day_multiplier'
+    case 'holiday_work':
+      return 'ph_multiplier'
+    case 'holiday_allowance':
+      return 'holiday_allowance'
+    case 'rest_entitlement':
+      return 'rest_proration'
+    case 'overtime':
+      return hourClass === 'unauthorised_overtime' ? 'ot_authorization' : 'ot_rule'
+    case 'allowance_general':
+    case 'allowance_personal':
+    case 'allowance_purpose':
+      return 'allowance_proration'
+    case 'ss_employee':
+    case 'ss_employer_display':
+      return 'ss_policy'
+    case 'income_tax':
+      return 'income_tax'
+    case 'eos_accrual':
+      return 'eos'
+    case 'leave_pay':
+      return 'leave_policy'
+    default:
+      // 'basic' (pay_model itself), plus every settlement/transfer/difference/advance/
+      // penalty/bonus line — none of those is one of this table's 26 kinds; folding them
+      // into pay_model is the same "unattributed money is the base model's" convention
+      // the OLD dry run used, stated here rather than silently dropped.
+      return 'pay_model'
+  }
+}
+
 export type KindPreviewLineDelta = {
   employmentContractId: string
   personNameAr: string | null
@@ -382,9 +428,8 @@ async function simulate(
   // -------------------------------------------------------------- (d) diff — payroll
   const contractIds = new Set([...beforeSlips.keys(), ...afterSlips.keys()])
   const employeeDeltas: KindPreviewLineDelta[] = []
-  const lineDeltasByKey = new Map<string, { total: Money; ruleIds: Set<string> }>()
+  const lineDeltasByKey = new Map<string, Money>()
   let affectedContracts = 0
-  const referencedRuleIds = new Set<string>()
 
   for (const contractId of contractIds) {
     const b = beforeSlips.get(contractId)
@@ -409,23 +454,10 @@ async function simulate(
       const aAmount = aLine ? Money.of(aLine.amount) : Money.zero()
       const delta = aAmount.sub(bAmount)
       if (delta.isZero()) continue
-      const entry = lineDeltasByKey.get(key) ?? { total: Money.zero(), ruleIds: new Set<string>() }
-      entry.total = entry.total.add(delta)
-      if (bLine?.ruleId) { entry.ruleIds.add(bLine.ruleId); referencedRuleIds.add(bLine.ruleId) }
-      if (aLine?.ruleId) { entry.ruleIds.add(aLine.ruleId); referencedRuleIds.add(aLine.ruleId) }
-      lineDeltasByKey.set(key, entry)
+      lineDeltasByKey.set(key, (lineDeltasByKey.get(key) ?? Money.zero()).add(delta))
     }
   }
   const netPayrollDelta = Money.sum(employeeDeltas.map((d) => Money.of(d.delta))).toString()
-
-  const ruleKindMap = new Map<string, RuleKind>()
-  if (referencedRuleIds.size > 0) {
-    const { rows: ruleRows } = await tx.query<{ id: string; kind: RuleKind }>(
-      `SELECT id, kind FROM rule WHERE id = ANY($1::text[])`,
-      [[...referencedRuleIds]],
-    )
-    for (const row of ruleRows) ruleKindMap.set(row.id, row.kind)
-  }
 
   // -------------------------------------------------------------- (d) diff — classification/payable
   const reclassifiedCount = countChanged(beforeClassification, afterClassification, [
@@ -497,55 +529,84 @@ async function simulate(
   const billableLineCount = billableRows[0]?.n ?? 0
 
   // -------------------------------------------------------------- assemble kind outcomes
+  //
+  // MONEY_KINDS and CLASSIFICATION_KINDS are computed UNCONDITIONALLY, never gated behind
+  // "did this kind's OWN rule change" — a kind whose rule is untouched can still show a
+  // real, nonzero effect (a bigger rest premium raises the TAXABLE base, so `income_tax`'s
+  // OWN line moves even though no income_tax rule changed at all — found empirically by
+  // this file's own falsifier, `rules-engine-dry-run-preview.spec.ts`, RE-008/PD-568).
+  // Gating on the rule diff would have hidden exactly the cascading effect a real preview
+  // exists to show. POLICY/QUEUE/BILLING kinds have no analogous "observed baseline effect"
+  // to fall back to (their outcome IS the rule/parameter diff itself), so they stay gated
+  // on `changedKinds`.
   const kindOutcomes: DryRunKindOutcome[] = RULE_KINDS.map((kind) => {
     const kindChanged = changedKinds.has(kind)
-    if (!kindChanged) {
-      return {
-        kind,
-        changed: false,
-        status: 'computed' as const,
-        outcome: { note: 'لا فرق بين قواعد هذا النوع في المجموعة النشطة وهذه المسودة — لا أثر' },
-      }
-    }
 
     if (MONEY_KINDS.includes(kind)) {
       if (!previewer) {
         return {
           kind,
-          changed: true,
+          changed: kindChanged,
           status: 'not_previewable' as const,
           reason: 'money/payroll لم يسجّل معاينة الرواتب (payrollPreviewRegistry) في هذه العملية',
         }
       }
-      const lines = [...lineDeltasByKey.entries()].filter(([, value]) =>
-        [...value.ruleIds].some((id) => ruleKindMap.get(id) === kind) || (value.ruleIds.size === 0 && kind === 'pay_model'),
-      )
-      const total = Money.sum(lines.map(([, v]) => v.total))
+      const lines = [...lineDeltasByKey.entries()].filter(([key]) => kindForLineKey(key) === kind)
+      const total = Money.sum(lines.map(([, v]) => v))
+      const changed = !total.isZero()
+      if (!changed && !kindChanged) {
+        return {
+          kind,
+          changed: false,
+          status: 'computed' as const,
+          outcome: { note: 'لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير' },
+        }
+      }
       return {
         kind,
-        changed: true,
+        changed,
         status: 'computed' as const,
         outcome: {
           evaluated_contracts: evaluatedContracts,
           total_delta: total.toString(),
-          sample_lines: lines.slice(0, MAX_SAMPLE).map(([key, v]) => ({ line: key, delta: v.total.toString() })),
+          sample_lines: lines.slice(0, MAX_SAMPLE).map(([key, v]) => ({ line: key, delta: v.toString() })),
+          rule_changed: kindChanged,
         },
       }
     }
 
     if (CLASSIFICATION_KINDS.includes(kind)) {
       const changedRecords = PAYABLE_KINDS.has(kind) ? repaidCount : reclassifiedCount
+      const changed = changedRecords > 0
+      if (!changed && !kindChanged) {
+        return {
+          kind,
+          changed: false,
+          status: 'computed' as const,
+          outcome: { note: 'لا فرق بين قواعد هذا النوع، ولا سجلات أعيد حسابها — لا تغيير' },
+        }
+      }
       return {
         kind,
-        changed: true,
+        changed,
         status: 'computed' as const,
         outcome: {
           changed_records: changedRecords,
           window: `${effectiveFrom}..${periodEnd}`,
+          rule_changed: kindChanged,
           note: PAYABLE_KINDS.has(kind)
             ? 'سجلات حضور أعيد حساب ثوانيها القابلة للدفع (تقريب/سماحية) — نفس محرك التفعيل الحقيقي'
             : 'أيام تصنيف أعيد حسابها (تبديل التبويب بين أساسي/إضافي/راحة/عطلة) — نفس محرك التفعيل الحقيقي',
         },
+      }
+    }
+
+    if (!kindChanged) {
+      return {
+        kind,
+        changed: false,
+        status: 'computed' as const,
+        outcome: { note: 'لا فرق بين قواعد هذا النوع في المجموعة النشطة وهذه المسودة — لا أثر' },
       }
     }
 
