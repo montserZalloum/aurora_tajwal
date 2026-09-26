@@ -81,6 +81,30 @@ export const positiveMoneyString = z
   .string()
   .regex(/^\d+(\.\d{1,4})?$/, 'a non-negative decimal string with up to 4 places')
 
+/**
+ * A PATCH shape: every field optional and NO field defaulted.
+ *
+ * Zod 4's `.partial()` keeps each field's `.default()` (org.ts's PUTs say so too), so
+ * `create.partial()` parses `{ site_id }` into a body that ALSO writes every defaulted
+ * field — `national_id: null`, `ss_enrolled: false`… — over the row. A patch must name
+ * only what the caller sent, which is what the repositories' `undefined`-skipping writes
+ * already assume (E2E-007).
+ */
+export type PatchShape<S extends z.ZodRawShape> = {
+  [K in keyof S]: z.ZodOptional<S[K] extends z.ZodDefault<infer Inner> ? Inner : S[K]>
+}
+
+export function patchOf<S extends z.ZodRawShape>(schema: z.ZodObject<S>): z.ZodObject<PatchShape<S>> {
+  return z.object(
+    Object.fromEntries(
+      Object.entries(schema.shape).map(([key, field]) => [
+        key,
+        ((field instanceof z.ZodDefault ? field.unwrap() : field) as z.ZodType).optional(),
+      ]),
+    ) as unknown as PatchShape<S>,
+  )
+}
+
 /** An entity id. Plain strings throughout this package — there are no branded id types. */
 export const id = z.string().min(1).max(64)
 

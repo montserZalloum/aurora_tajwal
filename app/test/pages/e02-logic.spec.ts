@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PersonRow } from '../../src/api/identity'
 import { MASK } from '../../src/api/identity'
 import {
-  editableValue, makePersonForm, asPercent, toDisbursementBody, toPersonBody,
+  editableValue, makePersonForm, asPercent, reasonedChanges, toDisbursementBody, toPersonBody,
   EMPTY_DISBURSEMENT,
   type PersonForm,
 } from '../../src/pages/employee/E02/logic'
@@ -152,6 +152,16 @@ describe('toPersonBody', () => {
     expect(makePersonForm(basePerson).ss_registered_wage).toBe('600.0000')
     expect(makePersonForm({ ...basePerson, ss_registered_wage: '•••' }).ss_registered_wage).toBeUndefined()
     expect(makePersonForm({ ...basePerson, ss_registered_wage: null }).ss_registered_wage).toBe('')
+  })
+  it('names the pay-affecting fields an edit changed, ignoring a NUMERIC scale (QA-165)', () => {
+    const base = makePersonForm(basePerson)
+    expect(reasonedChanges(base, { ...base, name_en: 'x' })).toEqual([])
+    expect(reasonedChanges(base, { ...base, ss_registered_wage: '600' })).toEqual([])
+    expect(reasonedChanges(base, { ...base, ss_registered_wage: '650', hire_date: '2026-05-02' })).toEqual([
+      'ss_registered_wage', 'hire_date',
+    ])
+    expect(toPersonBody(fullForm, '  سبب  ').reason).toBe('سبب')
+    expect('reason' in toPersonBody(fullForm, '   ')).toBe(false)
   })
   it('round-trips the SS enrolment date, an empty one as null (QA-157)', () => {
     expect(makePersonForm(basePerson).ss_enrolled_from).toBe('2026-05-01')

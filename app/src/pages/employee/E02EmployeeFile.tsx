@@ -34,8 +34,8 @@ import { SCREENS, type ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
 import { useLookup } from '../../api/lookups'
 import {
-  CHANNELS, EMPTY_DISBURSEMENT, asPercent, editableValue, makePersonForm,
-  toDisbursementBody, toPersonBody,
+  CHANNELS, EMPTY_DISBURSEMENT, REASONED_FIELD_AR, asPercent, editableValue, makePersonForm,
+  reasonedChanges, toDisbursementBody, toPersonBody,
   type DisbursementForm, type PersonForm,
 } from './E02/logic'
 
@@ -154,6 +154,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const base = person.data ? makePersonForm(person.data) : null
   const form: PersonForm | null = base ? { ...base, ...personEdits } : null
+  // QA-165 / BR-16: an edit that changes what the man is paid carries its reason.
+  const [changeReason, setChangeReason] = useState('')
+  const changedReasoned = base && form ? reasonedChanges(base, form) : []
+  const reasonMissing = changedReasoned.length > 0 && changeReason.trim().length < 3
 
   const baseProfile: DisbursementForm = useMemo(() => {
     const row = disbursement.data
@@ -277,10 +281,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )
       return
     }
-    if (!form) return
-    updatePerson.mutate(toPersonBody(form), {
+    if (!form || reasonMissing) return
+    updatePerson.mutate(toPersonBody(form, changedReasoned.length > 0 ? changeReason : undefined), {
       onSuccess: () => {
         setEdits({ personId, person: {}, channel: channelEdits })
+        setChangeReason('')
         setSaved(true)
       },
     })
@@ -553,7 +558,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             icon={<Save className="w-3.5 h-3.5" />}
             shortcut="Ctrl+S"
             onClick={handleSave}
-            disabled={!loaded || updatePerson.isPending || saveDisbursement.isPending}
+            disabled={!loaded || updatePerson.isPending || saveDisbursement.isPending || (activeTab !== 'disbursement' && reasonMissing)}
           >
             حفظ
           </Button>
@@ -586,6 +591,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {updatePerson.isError && (
             <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الحفظ">
               {messageOf(updatePerson.error)}
+            </Callout>
+          )}
+          {changedReasoned.length > 0 && activeTab !== 'disbursement' && (
+            <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="تعديل يؤثر على الرواتب — اذكر السبب">
+              <p className="mb-2">
+                غيّرت: {changedReasoned.map((field) => REASONED_FIELD_AR[field]).join('، ')}. يُحفظ السبب في سجل التدقيق.
+              </p>
+              <Field label="سبب التعديل" required>
+                <Textarea value={changeReason} onChange={(e) => setChangeReason(e.target.value)} rows={2} />
+              </Field>
             </Callout>
           )}
           {saveDisbursement.isError && (

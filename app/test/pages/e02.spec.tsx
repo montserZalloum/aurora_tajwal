@@ -1064,6 +1064,12 @@ describe('masked and hidden fields', () => {
     typeInto(/تاريخ الاشتراك في الضمان/, '2026-05-01')
     expect(pageText()).not.toContain('راتب الاشتراك غير مسجّل')
 
+    // QA-165: a change to what he is paid carries its reason, and Save waits for one.
+    await waitFor(() => expect(pageText()).toContain('اذكر السبب'))
+    save()
+    expect(callsTo('PUT', PERSON), 'a pay-affecting edit left without a reason').toHaveLength(0)
+    typeInto(/سبب التعديل/, 'كشف الضمان لشهر تموز')
+
     save()
     const [put] = await waitFor(() => {
       const requests = callsTo('PUT', PERSON)
@@ -1073,6 +1079,23 @@ describe('masked and hidden fields', () => {
     const body = JSON.parse(String(put?.init.body ?? '{}')) as Record<string, unknown>
     expect(body.ss_registered_wage).toBe('763.0000')
     expect(body.ss_enrolled_from).toBe('2026-05-01')
+    expect(body.reason).toBe('كشف الضمان لشهر تموز')
+  })
+
+  it('asks for no reason when nothing pay-affecting changed', async () => {
+    serveAsHr()
+    serve('PUT', PERSON, { body: atwilForHr })
+    mount()
+    await waitForPerson()
+    typeInto(/الاسم الكامل \(بالإنجليزية\)/, 'Atwil Ali')
+    expect(pageText()).not.toContain('اذكر السبب')
+    save()
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', PERSON)
+      if (requests.length === 0) throw new Error('the person edit was never sent')
+      return requests
+    })
+    expect('reason' in (JSON.parse(String(put?.init.body ?? '{}')) as object)).toBe(false)
   })
 
   it('picks the nationality from the A-6 catalogue and saves its id', async () => {

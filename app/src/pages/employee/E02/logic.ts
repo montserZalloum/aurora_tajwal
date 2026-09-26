@@ -1,3 +1,4 @@
+import { REASONED_PERSON_FIELDS, type ReasonedPersonField } from '@tajwal/contracts'
 import { isMasked, type PersonRow, type PersonStatus } from '../../../api/identity'
 
 /**
@@ -106,13 +107,29 @@ export function asPercent(rate: string): string {
   return `${head}.${padded.slice(point, point + 2)}`
 }
 
+/** The Arabic name of each field whose change needs a reason (QA-165, BR-16). */
+export const REASONED_FIELD_AR: Record<ReasonedPersonField, string> = {
+  ss_registered_wage: 'راتب الاشتراك المعتمد',
+  ss_enrolled: 'الخضوع للضمان',
+  ss_enrolled_from: 'تاريخ الاشتراك في الضمان',
+  hire_date: 'تاريخ التعيين',
+  fingerprint_exempt: 'الإعفاء من البصمة',
+}
+
+/** The reasoned fields the operator changed against what the server sent. */
+export function reasonedChanges(base: PersonForm, form: PersonForm): ReasonedPersonField[] {
+  const norm = (value: unknown) =>
+    typeof value === 'string' ? value.trim().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') : value
+  return REASONED_PERSON_FIELDS.filter((field) => norm(base[field]) !== norm(form[field]))
+}
+
 /**
  * The `PUT /persons/{id}` body. The masked fields are never in `form` as the sentinel
  * — `makePersonForm` already turned them into `undefined` — so the four conditional
  * keys are added ONLY when the operator may actually edit the field, and no body that
  * leaves this builder can carry the sentinel back to the server (PD-26).
  */
-export function toPersonBody(form: PersonForm): Record<string, unknown> {
+export function toPersonBody(form: PersonForm, reason?: string): Record<string, unknown> {
   const body: Record<string, unknown> = {
     name_ar: form.name_ar,
     name_en: form.name_en || null,
@@ -131,6 +148,7 @@ export function toPersonBody(form: PersonForm): Record<string, unknown> {
   if (form.passport_no !== undefined) body.passport_no = form.passport_no || null
   if (form.birth_date !== undefined) body.birth_date = form.birth_date || null
   if (form.ss_registered_wage !== undefined) body.ss_registered_wage = form.ss_registered_wage.trim() || null
+  if (reason?.trim()) body.reason = reason.trim()
   return body
 }
 

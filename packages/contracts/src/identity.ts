@@ -52,6 +52,7 @@ import {
   id,
   nameAr,
   nameEn,
+  patchOf,
   positiveMoneyString,
   reasonText,
   validitySchema,
@@ -262,7 +263,29 @@ export type CreatePersonInput = z.infer<typeof createPersonSchema>
  * cleared. The A10 check runs here too: a name pasted into an edit form is the same hazard
  * as a name pasted into a create form.
  */
-export const updatePersonSchema = personFields.partial().superRefine((person, ctx) => {
+/** `patchOf`, not `.partial()`: a partial keeps the defaults and every E-2 save wiped the
+ *  SS pot it never sent (E2E-007). */
+const personPatchFields = patchOf(personFields)
+
+/**
+ * The person fields payroll keys on (QA-165): the SS pot and enrolment (BR-9d, PD-372), the
+ * hire date EOS keys on, and the fingerprint exemption that changes what is paid
+ * (FR-EMP-11). CHANGING one is a reasoned edit (BR-16) — `PUT /persons/{id}` answers 422
+ * `ReasonRequired` without `reason`, and the reason is the audit event's.
+ */
+export const REASONED_PERSON_FIELDS = [
+  'ss_registered_wage',
+  'ss_enrolled',
+  'ss_enrolled_from',
+  'hire_date',
+  'fingerprint_exempt',
+] as const
+export type ReasonedPersonField = (typeof REASONED_PERSON_FIELDS)[number]
+
+export const updatePersonSchema = personPatchFields.extend({
+  /** Required when a `REASONED_PERSON_FIELDS` member changes; ignored otherwise. */
+  reason: reasonText.optional(),
+}).superRefine((person, ctx) => {
   if (carriesDateToken(person.name_ar)) {
     ctx.addIssue({ code: 'custom', message: DATE_IN_NAME_MESSAGE, path: ['hire_date'] })
   }
