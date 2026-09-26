@@ -1,0 +1,59 @@
+{
+  "role": "U-152 super_admin",
+  "siteRoute": "/admin/sites",
+  "siteSearch": "QA-PHX-S1",
+  "existingSiteProfileId": null,
+  "selectedSiteText": "المواقع\n§3.2.1\nالموقع\tالرمز\tالموقع الجغرافي\tالعميل\n\nموقع QA-PHX-S1\nQA Phoenix Site\n\tQA-PHX-S1\t—\tشركة QA للفوسفات\nمحسوب عن 1 موقع\nموقع QA-PHX-S1\nQA-PHX-S1\n§3.2.1\nالعميل\nشركة QA للفوسفات\nالموقع الجغرافي\n—\nالإحداثيات\n— غير مسجّلة\nالمنطقة الزمنية\nAsia/Amman\nخارج العقد الأساسي\n0\nالأقسام\nكيان مؤرَّخ\nالكل\nمفتوحة\nمغلقة\n§3.2.1\nالقسم\tالرمز\tفتح القسم\tإغلاق القسم\tخارج العقد الأساسي\tتجاوز قائمة الأسعار\tالقوى العاملة\n\nقسم QA-PHX-D1\nبلا مركز تكلفة\n\tQA-PHX-D1\t01/01/2026\t\nمفتوح\t—\tقائمة العقد\t4\nمحسوب عن 1 قسم",
+  "newSiteButtonOffered": true,
+  "newSiteFormProfile": {
+    "formOpened": true,
+    "profileControlPresent": true,
+    "profileOptionCount": 6,
+    "selectedValue": ""
+  },
+  "existingSiteEditPath": false,
+  "siteProfilesRoute": "/admin/site-profiles",
+  "applyToSiteDisabled": true,
+  "applyHint": "يتطلب جدول المواقع (site) — يتوفر في المرحلة 1",
+  "profileListVisible": true,
+  "disabledStateAfterReload": true,
+  "networkReadOnlyCalls": [
+    {
+      "method": "GET",
+      "path": "/api/sites",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/site-profiles",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sites/cf56a2eb573ad62b55eca01f31/departments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sites/01M3CRGX2AJZNA4HZ6CC4NCM4H/departments",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/sites",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/site-profiles",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/site-profiles",
+      "status": 200
+    }
+  ],
+  "noBusinessMutation": true,
+  "observation": "A-2 exposes profile_id on the new-site form only; this UI has no existing-site edit path. A-11 Apply to Site is disabled and explains that the site table hook is not available here. QA-PHX-S1 remains without a site profile; its applicable multipliers resolve from the active system rule set."
+}

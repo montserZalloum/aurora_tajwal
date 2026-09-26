@@ -1,0 +1,11 @@
+SELECT json_build_object(
+        'e01_in_progress_drafts', (SELECT count(*) FROM onboarding_draft od JOIN person p ON p.id=od.person_id WHERE p.name_ar='موظف QA-E01 تجريبي' AND od.status='in_progress'),
+        'e01_approved_alternatives', (SELECT count(*) FROM onboarding_draft od JOIN person p ON p.id=od.person_id WHERE p.name_ar='موظف QA-E01 تجريبي' AND od.status='approved' AND p.status='probation'),
+        'e01_document_counts', (SELECT json_agg(json_build_object('alias',p.name_ar,'status',od.status,'id_documents',(SELECT count(*) FROM person_document d WHERE d.person_id=p.id AND d.kind='id_passport'),'photos',(SELECT count(*) FROM person_document d WHERE d.person_id=p.id AND d.kind='photo')) ORDER BY p.created_at,p.id) FROM onboarding_draft od JOIN person p ON p.id=od.person_id WHERE p.name_ar='موظف QA-E01 تجريبي'),
+        'e03_approved_count', (SELECT count(*) FROM onboarding_draft od JOIN person p ON p.id=od.person_id WHERE p.name_ar='موظف QA-E03 تجريبي' AND od.status='approved' AND p.status='probation'),
+        'e03_contracts', (SELECT count(*) FROM employment_contract ec JOIN person p ON p.id=ec.person_id WHERE p.name_ar='موظف QA-E03 تجريبي'),
+        'e03_biotime_badges', (SELECT count(*) FROM person_identifier pi JOIN person p ON p.id=pi.person_id WHERE p.name_ar='موظف QA-E03 تجريبي' AND pi.kind IN ('biotime_id','client_badge')),
+        'e03_register_order_is_creation_order', (SELECT array_agg(p.master_job_number ORDER BY p.created_at,p.id)=array_agg(p.master_job_number ORDER BY p.master_job_number,p.id) FROM onboarding_draft od JOIN person p ON p.id=od.person_id WHERE p.name_ar='موظف QA-E03 تجريبي' AND od.status='approved' AND p.status='probation'),
+        'ot_authorization_gate_from', (SELECT ot_authorization_gate_from::text FROM legal_entity ORDER BY id LIMIT 1),
+        'ss_field_values', (SELECT json_agg(json_build_object('alias',p.name_ar,'ss_enrolled',p.ss_enrolled,'ss_registered_wage_present',p.ss_registered_wage IS NOT NULL,'ss_enrolled_from_present',p.ss_enrolled_from IS NOT NULL) ORDER BY p.name_ar,p.created_at) FROM person p WHERE p.name_ar IN ('موظف QA-E01 تجريبي','موظف QA-E02 تجريبي','موظف QA-E03 تجريبي','موظف QA-E04 تجريبي'))
+      );

@@ -1,0 +1,37 @@
+{
+  "role": "U-104 payroll_accountant",
+  "period": "2026-07",
+  "period_id": null,
+  "department_code": "QA-PHX-D1",
+  "initial_status": "proposed",
+  "initial_blockers": [],
+  "t7_overtime_items_cleared_before_p11": true,
+  "t7_action_failure": null,
+  "blocker_overrides": [],
+  "override_permission": {
+    "role": "U-104 payroll_accountant",
+    "permission": "payroll.period.override_blocker",
+    "checked": false,
+    "enabled": null
+  },
+  "override_permission_source": "api/test/authz/matrix.ts § permission payroll.period.override_blocker",
+  "blockers_before_proposal": [],
+  "proposal": {
+    "attempted": false,
+    "status": null,
+    "message": "existing period state reused after UI GET; no duplicate proposal submitted",
+    "periodStatus": "proposed"
+  },
+  "self_approval": {
+    "attempted": true,
+    "status": null,
+    "response_observed": false,
+    "code": null,
+    "message": "matching POST response not observed within 7s; period state checked after reload",
+    "periodStatus": "proposed"
+  },
+  "open_midnight_items": 23,
+  "latest_payment_run_is_halted": true,
+  "frozen_payment_snapshot": false,
+  "close_status": "proposed"
+}

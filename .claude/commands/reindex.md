@@ -46,13 +46,17 @@ If the push is rejected as non-fast-forward, **stop** and report it. Do not forc
 
 ### 4. Reindex
 
-Run from the project root, with a 600000 ms timeout — local embedding generation is slow:
+Run from the project root with `run_in_background: true`. Embedding ~64k nodes takes about 10 minutes, longer than the 600000 ms foreground limit. Wait for the completion notification, then read the output file:
 
 ```
-node .gitnexus/run.cjs analyze --embeddings
+node .gitnexus/run.cjs analyze --embeddings 0
 ```
 
-If `.gitnexus/run.cjs` is missing, fall back to `npx gitnexus analyze --embeddings`.
+`--embeddings 0` turns off GitNexus's 50,000-node embedding limit. This graph is above it (64,078 nodes on 25 Sep), so plain `--embeddings` prints "Embeddings skipped" and creates no embeddings. Check the output for "Embeddings skipped" anyway.
+
+If `.gitnexus/run.cjs` is missing, fall back to `npx gitnexus analyze --embeddings 0`.
+
+If the output says the FTS / full-text index build failed, `--repair-fts` does not fix it. Rerun in the background with `node .gitnexus/run.cjs analyze --force --embeddings 0`, a full rebuild of about 10 minutes.
 
 Note: `analyze` refreshes the gitnexus block in `CLAUDE.md` and `AGENTS.md`. If that leaves either file modified, mention it — those edits land *after* the commit and will show up as new working-tree changes.
 

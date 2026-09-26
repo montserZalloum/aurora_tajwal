@@ -1,0 +1,126 @@
+[
+  {
+    "alias": "QA-E01",
+    "precheck": {
+      "alias": "QA-E01",
+      "person_id": "01M3CTVH5ZB9XSZEXEBZRYK2EE",
+      "ss_enrolled": true,
+      "person_status": "probation",
+      "ss_enrolled_from": null,
+      "ss_registered_wage": null
+    },
+    "editable": true,
+    "submitted": false,
+    "dateAsked": false,
+    "ssRegisteredWageUi": {
+      "text": "راتب الاشتراك المعتمد (JOD)\n§2.5\n—",
+      "value": "—",
+      "controlTag": "DIV",
+      "editable": false
+    },
+    "ss_enrolled_ui_before": true,
+    "ss_enrolled_ui_after_reload": true,
+    "persisted": {
+      "alias": "QA-E01",
+      "person_id": "01M3CTVH5ZB9XSZEXEBZRYK2EE",
+      "ss_enrolled": true,
+      "person_status": "probation",
+      "ss_enrolled_from": null,
+      "ss_registered_wage": null
+    },
+    "result": "PASS"
+  },
+  {
+    "alias": "QA-E02",
+    "precheck": {
+      "alias": "QA-E02",
+      "person_id": "01M3CS70M92KNGVZYJH3N26TYS",
+      "ss_enrolled": true,
+      "person_status": "probation",
+      "ss_enrolled_from": null,
+      "ss_registered_wage": null
+    },
+    "editable": true,
+    "submitted": false,
+    "dateAsked": false,
+    "ssRegisteredWageUi": {
+      "text": "راتب الاشتراك المعتمد (JOD)\n§2.5\n—",
+      "value": "—",
+      "controlTag": "DIV",
+      "editable": false
+    },
+    "ss_enrolled_ui_before": true,
+    "ss_enrolled_ui_after_reload": true,
+    "persisted": {
+      "alias": "QA-E02",
+      "person_id": "01M3CS70M92KNGVZYJH3N26TYS",
+      "ss_enrolled": true,
+      "person_status": "probation",
+      "ss_enrolled_from": null,
+      "ss_registered_wage": null
+    },
+    "result": "PASS"
+  },
+  {
+    "alias": "QA-E03",
+    "precheck": {
+      "alias": "QA-E03",
+      "person_id": "01M3CS8YQMJYKKRDVP4VHWK679",
+      "ss_enrolled": true,
+      "person_status": "probation",
+      "ss_enrolled_from": null,
+      "ss_registered_wage": null
+    },
+    "editable": true,
+    "submitted": false,
+    "dateAsked": false,
+    "ssRegisteredWageUi": {
+      "text": "راتب الاشتراك المعتمد (JOD)\n§2.5\n—",
+      "value": "—",
+      "controlTag": "DIV",
+      "editable": false
+    },
+    "ss_enrolled_ui_before": true,
+    "ss_enrolled_ui_after_reload": true,
+    "persisted": {
+      "alias": "QA-E03",
+      "person_id": "01M3CS8YQMJYKKRDVP4VHWK679",
+      "ss_enrolled": true,
+      "person_status": "probation",
+      "ss_enrolled_from": null,
+      "ss_registered_wage": null
+    },
+    "result": "PASS"
+  },
+  {
+    "alias": "QA-E04",
+    "precheck": {
+      "alias": "QA-E04",
+      "person_id": "01M3CSRMTHHDPJ3E6WBD9P54SG",
+      "ss_enrolled": true,
+      "person_status": "probation",
+      "ss_enrolled_from": null,
+      "ss_registered_wage": null
+    },
+    "editable": true,
+    "submitted": false,
+    "dateAsked": false,
+    "ssRegisteredWageUi": {
+      "text": "راتب الاشتراك المعتمد (JOD)\n§2.5\n—",
+      "value": "—",
+      "controlTag": "DIV",
+      "editable": false
+    },
+    "ss_enrolled_ui_before": true,
+    "ss_enrolled_ui_after_reload": true,
+    "persisted": {
+      "alias": "QA-E04",
+      "person_id": "01M3CSRMTHHDPJ3E6WBD9P54SG",
+      "ss_enrolled": true,
+      "person_status": "probation",
+      "ss_enrolled_from": null,
+      "ss_registered_wage": null
+    },
+    "result": "PASS"
+  }
+]

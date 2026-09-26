@@ -742,7 +742,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     icon={<ShieldCheck className="w-3.5 h-3.5" />}
                     refId="BR-9"
                   >
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div className="flex items-center gap-2 p-2 bg-slate-50 border border-slate-200 rounded">
                         <Checkbox
                           checked={form.ss_enrolled}
@@ -753,22 +753,39 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <Field label="رقم الضمان الاجتماعي">
                         <Input value={form.ss_number} onChange={(e) => set('ss_number', e.target.value)} dir="ltr" className="text-left" />
                       </Field>
-                      <ReadOnly
+                      <SensitiveField
                         label="راتب الاشتراك المعتمد (JOD)"
-                        refId="§2.5"
-                        value={
-                          loaded.ss_registered_wage === undefined
-                            ? null
-                            : loaded.ss_registered_wage === null
-                              ? <span className="text-slate-300">—</span>
-                              : <Num value={loaded.ss_registered_wage} bold />
-                        }
-                      />
+                        value={loaded.ss_registered_wage}
+                        hint="قد يختلف عن الراتب الفعلي بالاتجاهين (BR-9d)"
+                      >
+                        {(current) => (
+                          <Input
+                            numeric
+                            inputMode="decimal"
+                            value={form.ss_registered_wage ?? current}
+                            onChange={(e) => set('ss_registered_wage', e.target.value)}
+                          />
+                        )}
+                      </SensitiveField>
+                      <Field label="تاريخ الاشتراك في الضمان" hint="تبدأ منه فترة الخدمة المشمولة بالضمان في مكافأة نهاية الخدمة">
+                        <Input
+                          type="date"
+                          numeric
+                          value={form.ss_enrolled_from}
+                          onChange={(e) => set('ss_enrolled_from', e.target.value)}
+                        />
+                      </Field>
                     </div>
+                    {form.ss_enrolled && form.ss_registered_wage !== undefined && !form.ss_registered_wage.trim() && (
+                      <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="راتب الاشتراك غير مسجّل" className="mt-3">
+                        الموظف خاضع للضمان ولا يوجد له راتب اشتراك معتمد، فيتوقف احتساب راتبه في مسيّر الرواتب
+                        ولا يمكن إقفال الشهر حتى يُسجَّل.
+                      </Callout>
+                    )}
                     <p className="text-[10px] text-slate-500 mt-2">
                       يُقتطع <Num value={asPercent(SS_EMPLOYEE_RATE)} kind="num" dp={2} suffix="%" bold /> من الموظف
-                      و<Num value={asPercent(SS_EMPLOYER_RATE)} kind="num" dp={2} suffix="%" bold /> من الشركة. راتب
-                      الاشتراك حقل حسّاس يُقرأ كما أرسله الخادم ولا يُحرَّر من هذه الشاشة (PD-26).
+                      و<Num value={asPercent(SS_EMPLOYER_RATE)} kind="num" dp={2} suffix="%" bold /> من الشركة من راتب
+                      الاشتراك المعتمد. راتب الاشتراك حقل حسّاس يظهر ويُحرَّر فقط لمن يملك صلاحية رؤيته (PD-26).
                     </p>
                   </Card>
 

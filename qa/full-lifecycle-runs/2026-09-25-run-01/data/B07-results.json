@@ -1,0 +1,42 @@
+{
+  "firstImport": {
+    "existingAtStart": 0,
+    "confirmedByUI": true,
+    "preview": {
+      "duplicateWarningVisible": false,
+      "canConfirm": true,
+      "previewRows": 10,
+      "visibleSummary": "معاينة استيراد البصمة\nالصفوف\n142\nصالحة\n142\nغير صالحة\n0\nحقول مطلوبة مفقودة\n0\nأعمدة غير مربوطة\n1\nأخطاء القراءة\n0\nالأعمدة والربط\nDate ← تاريخ البصمة\nTime ← وقت البصمة\nPunch State ← حالة البصمة\nMask ← حالة الكمامة\nTemperature ← درجة الحرارة\nWork Code ← رمز العمل\nWork Code Alias ← اسم رمز العمل\nSerial Number ← الرقم التسلسلي للجهاز\nDevice Name ← اسم الجهاز\nData Sources ← غير مستخدم\nأول 10 صفوف\n•••\t•••\t•••\t•••\t•••\t•••\n5\t9101\t2026-07-26T05:58:00\tcheck_out\tQA-PHX-DEV-01\tسليم\n6\t9101\t2026-07-25T17:15:00\tcheck_in\tQA-PHX-DEV-01\tسليم\n7\t9101\t2026-07-25T06:17:00\tcheck_out\tQA-PHX-DEV-01\tسليم\n8\t9101\t2026-07-24T17:53:00\tcheck_in\tQA-PHX-DEV-01\tسليم\n9\t9101\t2026-07-24T06:28:00\tcheck_out\tQA-PHX-DEV-01\tسليم\n10\t9101\t2026-07-23T17:19:00\tcheck_in\tQA-PHX-DEV-01\tسليم\n11\t9101\t2026-07-23T06:29:00\tcheck_out\tQA-PHX-DEV-01\tسليم\n12\t9101\t2026-07-22T17:50:00\tcheck_in\tQA-PHX-DEV-01\tسليم\n13\t9101\t2026-07-22T06:35:00\tcheck_out\tQA-PHX-DEV-01\tسليم\n14\t9101\t2026-07-21T17:20:00\tcheck_in\tQA-PHX-DEV-01\tسليم\nإلغاء\nتأكيد وبدء الاستيراد"
+    },
+    "batchRowVisibleAfterReload": true,
+    "batchRowText": "QA-PHX-2026-07-transactions.xlsx\tQA-PHX-2026-07-transactions.xlsx\tتصدير BioTime\tمكتملة\tالتصنيف: مكتمل\t25/09/2026 21:58\t142\t142\t0\t0"
+  },
+  "duplicateProbe": {
+    "duplicateWarningVisible": true,
+    "canConfirm": true,
+    "previewRows": 10,
+    "visibleSummary": "معاينة استيراد البصمة\nالصفوف\n142\nصالحة\n142\nغير صالحة\n0\nحقول مطلوبة مفقودة\n0\nأعمدة غير مربوطة\n1\nأخطاء القراءة\n0\nتنبيه تكرار\nيتطابق هذا الملف مع دفعة موجودة: 01M3CYYCQ0F3ANQ188RB5AD2FE. سيظهر الرد الحالي كتكرار دون إنشاء دفعة ثانية.\nالأعمدة والربط\nDate ← تاريخ البصمة\nTime ← وقت البصمة\nPunch State ← حالة البصمة\nMask ← حالة الكمامة\nTemperature ← درجة الحرارة\nWork Code ← رمز العمل\nWork Code Alias ← اسم رمز العمل\nSerial Number ← الرقم التسلسلي للجهاز\nDevice Name ← اسم الجهاز\nData Sources ← غير مستخدم\nأول 10 صفوف\n•••\t•••\t•••\t•••\t•••\t•••\n5\t9101\t2026-07-26T05:58:00\tcheck_out\tQA-PHX-DEV-01\tسليم\n6\t9101\t2026-07-25T17:15:00\tcheck_in\tQA-PHX-DEV-01\tسليم\n7\t9101\t2026-07-25T06:17:00\tcheck_out\tQA-PHX-DEV-01\tسليم\n8\t9101\t2026-07-24T17:53:00\tcheck_in\tQA-PHX-DEV-01\tسليم\n9\t9101\t2026-07-24T06:28:00\tcheck_out\tQA-PHX-DEV-01\tسليم\n10\t9101\t2026-07-23T17:19:00\tcheck_in\tQA-PHX-DEV-01\tسليم\n11\t9101\t2026-07-23T06:29:00\tcheck_out\tQA-PHX-DEV-01\tسليم\n12\t9101\t2026-07-22T17:50:00\tcheck_in\tQA-PHX-DEV-01\tسليم\n13\t9101\t2026-07-22T06:35:00\tcheck_out\tQA-PHX-DEV-01\tسليم\n14\t9101\t2026-07-21T17:20:00\tcheck_in\tQA-PHX-DEV-01\tسليم\nإلغاء\nتأكيد وبدء الاستيراد",
+    "confirmedSecond": false,
+    "disposition": "warning displayed; second confirmation withheld",
+    "batchCountAfter": 1,
+    "expectedOneBatch": true
+  },
+  "finalReadOnlyBatchState": {
+    "count": 1,
+    "batches": [
+      {
+        "source_file_name": "QA-PHX-2026-07-transactions.xlsx",
+        "source_kind": "biotime_export",
+        "status": "completed",
+        "row_count": 142,
+        "inserted_count": 142,
+        "quarantined_count": 0,
+        "serial": "QA-PHX-DEV-01",
+        "window_start": "2026-07-01",
+        "window_end": "2026-08-01",
+        "checksum": "a856ae3b944a251d3c7e6bb147ddc33041bc305e6b48bbab3ece0da86eeaa95b"
+      }
+    ]
+  },
+  "safety": "No API or SQL business writes; upload preview and confirm actions used T-5 UI; every confirm had an immediately prior guarded SELECT."
+}

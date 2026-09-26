@@ -273,11 +273,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── a contract's FIRST list (everything after it is a clone) ───────────────
   const createPriceList = useCreatePriceList()
   const [createOpen, setCreateOpen] = useState(false)
-  const [createForm, setCreateForm] = useState({ code: '', validFrom: '', validTo: '' })
+  const [createForm, setCreateForm] = useState({ code: '', nameAr: '', validFrom: '', validTo: '' })
   const [createError, setCreateError] = useState<string>()
 
   function openCreate() {
-    setCreateForm({ code: '', validFrom: '', validTo: '' })
+    setCreateForm({ code: '', nameAr: '', validFrom: '', validTo: '' })
     setCreateError(undefined)
     createPriceList.reset()
     setCreateOpen(true)
@@ -288,12 +288,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const parsed = createPriceListSchema.safeParse({
       commercial_contract_id: contract.id,
       code: createForm.code.trim(),
+      name_ar: createForm.nameAr.trim(),
       valid_from: createForm.validFrom,
       valid_to: createForm.validTo === '' ? null : createForm.validTo,
       status: 'draft',
     })
     if (!parsed.success) {
-      setCreateError('راجع الحقول: الرمز حروف لاتينية وأرقام ونقطة وشرطة فقط، وتاريخ السريان مطلوب ويسبق تاريخ الانتهاء إن وُجد')
+      setCreateError('راجع الحقول: الاسم والرمز وتاريخ السريان مطلوبة، ويجب أن يسبق تاريخ السريان تاريخ الانتهاء إن وُجد')
       return
     }
     setCreateError(undefined)
@@ -323,6 +324,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const parsed = updatePriceListSchema.safeParse({
       commercial_contract_id: selectedList.commercial_contract_id,
       code: selectedList.code,
+      name_ar: selectedList.name_ar,
       valid_from: selectedList.valid_from,
       valid_to: selectedList.valid_to,
       status: 'active',
@@ -374,7 +376,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'code', header: 'قائمة الأسعار', sticky: true,
       render: (list) => (
         <div className="min-w-0">
-          <div className="font-bold text-slate-800">{client?.name_ar ?? 'قائمة أسعار'}</div>
+          <div className="font-bold text-slate-800">{list.name_ar}</div>
           <Code className="text-slate-500">{list.code}</Code>
           {list.cloned_from_id && <div className="text-[10px] text-slate-400">منسوخة عن نسخة سابقة</div>}
         </div>
@@ -543,7 +545,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Card
             title={
               <span className="flex items-center gap-2">
-                مصفوفة الأسعار — {client?.name_ar ?? 'قائمة أسعار'} <Code>{selectedList?.code ?? '—'}</Code>
+                مصفوفة الأسعار — {selectedList?.name_ar ?? 'قائمة أسعار'} <Code>{selectedList?.code ?? '—'}</Code>
                 <Badge tone="slate">مؤرَّخ بالسريان</Badge>
                 {locked && <Badge tone="slate"><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
               </span>
@@ -747,7 +749,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             القائمة الجديدة تفتح فارغة. لتغيير أسعار قائمة قائمة، استخدم «نسخ إلى قائمة جديدة بتاريخ سريان» فتنتقل كل البنود معها.
           </Callout>
         )}
-        <Field label="رمز القائمة" required error={createError} hint="حروف لاتينية وأرقام ونقطة وشرطة — مثل PL-CL-02">
+        <Field label="اسم القائمة" required error={createError} hint="اسم واضح يميّز هذه القائمة عند إسنادها للعقد أو القسم">
+          <Input value={createForm.nameAr} onChange={(e) => setCreateForm({ ...createForm, nameAr: e.target.value })} placeholder="مثال: أسعار موقع عمّان ٢٠٢٦" />
+        </Field>
+        <Field label="رمز القائمة" required hint="حروف لاتينية وأرقام ونقطة وشرطة — مثل PL-CL-02">
           <Input dir="ltr" value={createForm.code} onChange={(e) => setCreateForm({ ...createForm, code: e.target.value })} placeholder="PL-…" />
         </Field>
         <div className="grid grid-cols-2 gap-3">

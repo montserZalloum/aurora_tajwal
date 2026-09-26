@@ -1,0 +1,1305 @@
+{
+    "runs": [
+        {
+            "frozen": false,
+            "status": "halted",
+            "sequence": 1,
+            "version_kind": "audit",
+            "rule_set_version": 1,
+            "input_snapshot_id": "01M3D6F4G39HRKE39DHFD1ST66",
+            "snapshot_row_counts": {
+                "person": 4,
+                "pattern_day": 124,
+                "leave_request": 0,
+                "day_classification": 124,
+                "advance_installment": 0,
+                "employment_contract": 4,
+                "pay_cycle_participation": 0
+            }
+        },
+        {
+            "frozen": false,
+            "status": "halted",
+            "sequence": 1,
+            "version_kind": "post_audit",
+            "rule_set_version": 1,
+            "input_snapshot_id": "01M3D6F9EWYAZMC2RMQCQWPYSM",
+            "snapshot_row_counts": {
+                "person": 4,
+                "pattern_day": 124,
+                "leave_request": 0,
+                "day_classification": 124,
+                "advance_installment": 0,
+                "employment_contract": 4,
+                "pay_cycle_participation": 0
+            }
+        },
+        {
+            "frozen": false,
+            "status": "halted",
+            "sequence": 1,
+            "version_kind": "payment",
+            "rule_set_version": 1,
+            "input_snapshot_id": "01M3D6FEC0HVTRPKGDTAW6HNRT",
+            "snapshot_row_counts": {
+                "person": 4,
+                "pattern_day": 124,
+                "leave_request": 0,
+                "day_classification": 124,
+                "advance_installment": 0,
+                "employment_contract": 4,
+                "pay_cycle_participation": 0
+            }
+        }
+    ],
+    "payment_slips": [
+        {
+            "net": "1003.8228",
+            "alias": "QA-E01",
+            "gross": "1017.1818",
+            "lines": [
+                {
+                    "amount": "407.9173",
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "quantity": null,
+                    "trace_id": "01M3D6FEC5XCJS7FXC2DBRMCRQ",
+                    "line_type": "basic",
+                    "unit_rate": "4.54166666666666666666",
+                    "hour_class": "basic",
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "407.91736111111111111111",
+                    "truncated_4dp": true,
+                    "quantity_seconds": 323340,
+                    "rule_set_version": 1
+                },
+                {
+                    "amount": "609.2645",
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "quantity": null,
+                    "trace_id": "01M3D6FEC5XCJS7FXC2DBRMCRQ",
+                    "line_type": "holiday_work",
+                    "unit_rate": "4.54166666666666666666",
+                    "hour_class": "holiday",
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "609.26458333333333333333",
+                    "truncated_4dp": true,
+                    "quantity_seconds": 321960,
+                    "rule_set_version": 1
+                },
+                {
+                    "amount": "13.3590",
+                    "payable": true,
+                    "rule_id": "4a7cc3ebe90e29dbd6e1d82735",
+                    "quantity": null,
+                    "trace_id": "01M3D6FECZXEVCFH7K6XQST9JS",
+                    "line_type": "income_tax",
+                    "unit_rate": null,
+                    "hour_class": null,
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "13.35909000000000000000",
+                    "truncated_4dp": true,
+                    "quantity_seconds": null,
+                    "rule_set_version": 1
+                }
+            ],
+            "period": "2026-07",
+            "status": "halted",
+            "trace_id": "01M3D6FEC5XCJS7FXC2DBRMCRQ",
+            "person_id": "01M3CTVH5ZB9XSZEXEBZRYK2EE",
+            "deductions": "13.3590",
+            "payslip_id": "01M3D6FEC5RF4SX49YHEY23QEP",
+            "contract_id": "01M3CVQK313PRGBP2HQ1N7RV0M",
+            "halt_reason": "ss_pot_missing"
+        },
+        {
+            "net": "1074.6850",
+            "alias": "QA-E02",
+            "gross": "1091.7736",
+            "lines": [
+                {
+                    "amount": "757.3349",
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "quantity": null,
+                    "trace_id": "01M3D6FECAK9ZMVN6GGHX24V9S",
+                    "line_type": "basic",
+                    "unit_rate": "4.95098039215686274509",
+                    "hour_class": "basic",
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "757.33496732026143790849",
+                    "truncated_4dp": true,
+                    "quantity_seconds": 550680,
+                    "rule_set_version": 1
+                },
+                {
+                    "amount": "0.0000",
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "quantity": null,
+                    "trace_id": "01M3D6FECAK9ZMVN6GGHX24V9S",
+                    "line_type": "overtime",
+                    "unit_rate": null,
+                    "hour_class": "unauthorised_overtime",
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "0.00000000000000000000",
+                    "truncated_4dp": true,
+                    "quantity_seconds": 22500,
+                    "rule_set_version": 1
+                },
+                {
+                    "amount": "334.4387",
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "quantity": null,
+                    "trace_id": "01M3D6FECAK9ZMVN6GGHX24V9S",
+                    "line_type": "holiday_work",
+                    "unit_rate": "4.95098039215686274509",
+                    "hour_class": "holiday",
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "334.43872549019607843137",
+                    "truncated_4dp": true,
+                    "quantity_seconds": 162120,
+                    "rule_set_version": 1
+                },
+                {
+                    "amount": "17.0886",
+                    "payable": true,
+                    "rule_id": "4a7cc3ebe90e29dbd6e1d82735",
+                    "quantity": null,
+                    "trace_id": "01M3D6FED6HSRX1GPSE167Z6WY",
+                    "line_type": "income_tax",
+                    "unit_rate": null,
+                    "hour_class": null,
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "17.08868000000000000000",
+                    "truncated_4dp": true,
+                    "quantity_seconds": null,
+                    "rule_set_version": 1
+                }
+            ],
+            "period": "2026-07",
+            "status": "halted",
+            "trace_id": "01M3D6FECAK9ZMVN6GGHX24V9S",
+            "person_id": "01M3CS70M92KNGVZYJH3N26TYS",
+            "deductions": "17.0886",
+            "payslip_id": "01M3D6FECA1CW91WXT16PAQJRJ",
+            "contract_id": "01M3CVW5VH72CCHHVRHE2HB3S1",
+            "halt_reason": "ss_pot_missing"
+        },
+        {
+            "net": "1867.7119",
+            "alias": "QA-E03",
+            "gross": "1991.4257",
+            "lines": [
+                {
+                    "amount": "1384.8897",
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "quantity": null,
+                    "trace_id": "01M3D6FECFMF92EEXQR9Y3TVCQ",
+                    "line_type": "basic",
+                    "unit_rate": "8.28035714285714285714",
+                    "hour_class": "basic",
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "1384.88973214285714285714",
+                    "truncated_4dp": true,
+                    "quantity_seconds": 602100,
+                    "rule_set_version": 1
+                },
+                {
+                    "amount": "0.0000",
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "quantity": null,
+                    "trace_id": "01M3D6FECFMF92EEXQR9Y3TVCQ",
+                    "line_type": "overtime",
+                    "unit_rate": null,
+                    "hour_class": "unauthorised_overtime",
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "0.00000000000000000000",
+                    "truncated_4dp": true,
+                    "quantity_seconds": 69900,
+                    "rule_set_version": 1
+                },
+                {
+                    "amount": "602.3959",
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "quantity": null,
+                    "trace_id": "01M3D6FECFMF92EEXQR9Y3TVCQ",
+                    "line_type": "rest_day_work",
+                    "unit_rate": "8.28035714285714285714",
+                    "hour_class": "rest_day",
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "602.39598214285714285714",
+                    "truncated_4dp": true,
+                    "quantity_seconds": 174600,
+                    "rule_set_version": 1
+                },
+                {
+                    "amount": "4.1401",
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "quantity": null,
+                    "trace_id": "01M3D6FECFMF92EEXQR9Y3TVCQ",
+                    "line_type": "holiday_work",
+                    "unit_rate": "8.28035714285714285714",
+                    "hour_class": "holiday",
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "4.14017857142857142857",
+                    "truncated_4dp": true,
+                    "quantity_seconds": 1200,
+                    "rule_set_version": 1
+                },
+                {
+                    "amount": "123.7138",
+                    "payable": true,
+                    "rule_id": "4a7cc3ebe90e29dbd6e1d82735",
+                    "quantity": null,
+                    "trace_id": "01M3D6FEDF25M45XVX32Z5GMSN",
+                    "line_type": "income_tax",
+                    "unit_rate": null,
+                    "hour_class": null,
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "123.71385500000000000000",
+                    "truncated_4dp": true,
+                    "quantity_seconds": null,
+                    "rule_set_version": 1
+                }
+            ],
+            "period": "2026-07",
+            "status": "halted",
+            "trace_id": "01M3D6FECFMF92EEXQR9Y3TVCQ",
+            "person_id": "01M3CS8YQMJYKKRDVP4VHWK679",
+            "deductions": "123.7138",
+            "payslip_id": "01M3D6FECF43ZYZ6VNBRPHZRFX",
+            "contract_id": "01M3CVY7ED8SZPZKVJGA88NJ69",
+            "halt_reason": "ss_pot_missing"
+        },
+        {
+            "net": "1168.8540",
+            "alias": "QA-E04",
+            "gross": "1192.2451",
+            "lines": [
+                {
+                    "amount": "1188.8687",
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "quantity": null,
+                    "trace_id": "01M3D6FECKGDWAFK3Q2HGVK3BV",
+                    "line_type": "basic",
+                    "unit_rate": "7.10833333333333333333",
+                    "hour_class": "basic",
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "1188.86875000000000000000",
+                    "truncated_4dp": true,
+                    "quantity_seconds": 602100,
+                    "rule_set_version": 1
+                },
+                {
+                    "amount": "0.0000",
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "quantity": null,
+                    "trace_id": "01M3D6FECKGDWAFK3Q2HGVK3BV",
+                    "line_type": "overtime",
+                    "unit_rate": null,
+                    "hour_class": "unauthorised_overtime",
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "0.00000000000000000000",
+                    "truncated_4dp": true,
+                    "quantity_seconds": 51960,
+                    "rule_set_version": 1
+                },
+                {
+                    "amount": "3.3764",
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "quantity": null,
+                    "trace_id": "01M3D6FECKGDWAFK3Q2HGVK3BV",
+                    "line_type": "holiday_work",
+                    "unit_rate": "7.10833333333333333333",
+                    "hour_class": "holiday",
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "3.37645833333333333333",
+                    "truncated_4dp": true,
+                    "quantity_seconds": 1140,
+                    "rule_set_version": 1
+                },
+                {
+                    "amount": "23.3911",
+                    "payable": true,
+                    "rule_id": "4a7cc3ebe90e29dbd6e1d82735",
+                    "quantity": null,
+                    "trace_id": "01M3D6FEDQMQJVGWFN9N6BKZDZ",
+                    "line_type": "income_tax",
+                    "unit_rate": null,
+                    "hour_class": null,
+                    "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+                    "exact_amount": "23.39117666666666666666",
+                    "truncated_4dp": true,
+                    "quantity_seconds": null,
+                    "rule_set_version": 1
+                }
+            ],
+            "period": "2026-07",
+            "status": "halted",
+            "trace_id": "01M3D6FECKGDWAFK3Q2HGVK3BV",
+            "person_id": "01M3CSRMTHHDPJ3E6WBD9P54SG",
+            "deductions": "23.3911",
+            "payslip_id": "01M3D6FECK908CTW17FFH0AD50",
+            "contract_id": "01M3CVYB2JYFHNW1ETTKVTV2BE",
+            "halt_reason": "ss_pot_missing"
+        }
+    ],
+    "payroll_traces": [
+        {
+            "steps": [
+                {
+                    "from": "scope=system > scope=system",
+                    "kind": "pay_model",
+                    "label": "pay_model",
+                    "ruleId": "e26e19fd835cf38fe411f3ca36",
+                    "templateCode": "shifts",
+                    "ruleSetVersion": 1
+                },
+                {
+                    "from": "computed(period)",
+                    "kind": "parameter",
+                    "label": "calendar_days",
+                    "value": "31"
+                },
+                {
+                    "from": "employment_contract#01M3CVQK313PRGBP2HQ1N7RV0M live for 31 of 31 days",
+                    "kind": "parameter",
+                    "label": "employed_days",
+                    "value": "31"
+                },
+                {
+                    "from": "employment_contract#01M3CVQK313PRGBP2HQ1N7RV0M",
+                    "kind": "parameter",
+                    "unit": "money",
+                    "label": "salary",
+                    "value": "763.0000"
+                },
+                {
+                    "from": "day_classification rollup (phase 4)",
+                    "kind": "input",
+                    "label": "basic_hours",
+                    "value": "89.81666666666666666666666666666666666666"
+                },
+                {
+                    "from": "BR-6a rest proration (phase 5, per contract)",
+                    "kind": "input",
+                    "label": "rest_entitlement",
+                    "value": "0.0000"
+                },
+                {
+                    "from": "BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none.",
+                    "kind": "input",
+                    "label": "holiday_allowance",
+                    "value": "0.0000"
+                },
+                {
+                    "from": "FR-ATT-6: the authorised out-of-roster hours this period",
+                    "kind": "input",
+                    "label": "authorised_overtime_hours",
+                    "value": "0.0000"
+                },
+                {
+                    "expr": "89.81666666666666666666666666666666666666 × 763 ÷ 168",
+                    "from": "shifts (spec §2.3): computed at full precision, cut once at the end",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "formula",
+                    "value": "407.9173"
+                },
+                {
+                    "from": "INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+                    "kind": "rounding",
+                    "unit": "money",
+                    "label": "line_amount",
+                    "value": "407.9173"
+                },
+                {
+                    "from": "no override applied — none proposed for this subject and period",
+                    "kind": "override",
+                    "label": "override",
+                    "value": "false"
+                }
+            ],
+            "trace_id": "01M3D6FEC5XCJS7FXC2DBRMCRQ",
+            "subject_kind": null,
+            "produced_value": {
+                "net": "1017.1818",
+                "gross": "1017.1818",
+                "deductions": "0.0000"
+            }
+        },
+        {
+            "steps": [
+                {
+                    "from": "scope=system > scope=system",
+                    "kind": "pay_model",
+                    "label": "pay_model",
+                    "ruleId": "e26e19fd835cf38fe411f3ca36",
+                    "templateCode": "shifts",
+                    "ruleSetVersion": 1
+                },
+                {
+                    "from": "computed(period)",
+                    "kind": "parameter",
+                    "label": "calendar_days",
+                    "value": "31"
+                },
+                {
+                    "from": "employment_contract#01M3CVW5VH72CCHHVRHE2HB3S1 live for 31 of 31 days",
+                    "kind": "parameter",
+                    "label": "employed_days",
+                    "value": "31"
+                },
+                {
+                    "from": "employment_contract#01M3CVW5VH72CCHHVRHE2HB3S1",
+                    "kind": "parameter",
+                    "unit": "money",
+                    "label": "salary",
+                    "value": "1010.0000"
+                },
+                {
+                    "from": "day_classification rollup (phase 4)",
+                    "kind": "input",
+                    "label": "basic_hours",
+                    "value": "152.9666666666666666666666666666666666666"
+                },
+                {
+                    "from": "BR-6a rest proration (phase 5, per contract)",
+                    "kind": "input",
+                    "label": "rest_entitlement",
+                    "value": "0.0000"
+                },
+                {
+                    "from": "BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none.",
+                    "kind": "input",
+                    "label": "holiday_allowance",
+                    "value": "0.0000"
+                },
+                {
+                    "from": "FR-ATT-6: the authorised out-of-roster hours this period",
+                    "kind": "input",
+                    "label": "authorised_overtime_hours",
+                    "value": "0.0000"
+                },
+                {
+                    "expr": "152.9666666666666666666666666666666666666 × 1010 ÷ 204",
+                    "from": "shifts (spec §2.3): computed at full precision, cut once at the end",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "formula",
+                    "value": "757.3349"
+                },
+                {
+                    "from": "INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+                    "kind": "rounding",
+                    "unit": "money",
+                    "label": "line_amount",
+                    "value": "757.3349"
+                },
+                {
+                    "from": "no override applied — none proposed for this subject and period",
+                    "kind": "override",
+                    "label": "override",
+                    "value": "false"
+                }
+            ],
+            "trace_id": "01M3D6FECAK9ZMVN6GGHX24V9S",
+            "subject_kind": null,
+            "produced_value": {
+                "net": "1091.7736",
+                "gross": "1091.7736",
+                "deductions": "0.0000"
+            }
+        },
+        {
+            "steps": [
+                {
+                    "from": "scope=system > scope=system",
+                    "kind": "pay_model",
+                    "label": "pay_model",
+                    "ruleId": "e26e19fd835cf38fe411f3ca36",
+                    "templateCode": "shifts",
+                    "ruleSetVersion": 1
+                },
+                {
+                    "from": "computed(period)",
+                    "kind": "parameter",
+                    "label": "calendar_days",
+                    "value": "31"
+                },
+                {
+                    "from": "employment_contract#01M3CVY7ED8SZPZKVJGA88NJ69 live for 31 of 31 days",
+                    "kind": "parameter",
+                    "label": "employed_days",
+                    "value": "31"
+                },
+                {
+                    "from": "employment_contract#01M3CVY7ED8SZPZKVJGA88NJ69",
+                    "kind": "parameter",
+                    "unit": "money",
+                    "label": "salary",
+                    "value": "1391.1000"
+                },
+                {
+                    "from": "day_classification rollup (phase 4)",
+                    "kind": "input",
+                    "label": "basic_hours",
+                    "value": "167.2500"
+                },
+                {
+                    "from": "BR-6a rest proration (phase 5, per contract)",
+                    "kind": "input",
+                    "label": "rest_entitlement",
+                    "value": "0.0000"
+                },
+                {
+                    "from": "BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none.",
+                    "kind": "input",
+                    "label": "holiday_allowance",
+                    "value": "0.0000"
+                },
+                {
+                    "from": "FR-ATT-6: the authorised out-of-roster hours this period",
+                    "kind": "input",
+                    "label": "authorised_overtime_hours",
+                    "value": "0.0000"
+                },
+                {
+                    "expr": "167.25 × 1391.1 ÷ 168",
+                    "from": "shifts (spec §2.3): computed at full precision, cut once at the end",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "formula",
+                    "value": "1384.8897"
+                },
+                {
+                    "from": "INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+                    "kind": "rounding",
+                    "unit": "money",
+                    "label": "line_amount",
+                    "value": "1384.8897"
+                },
+                {
+                    "from": "no override applied — none proposed for this subject and period",
+                    "kind": "override",
+                    "label": "override",
+                    "value": "false"
+                }
+            ],
+            "trace_id": "01M3D6FECFMF92EEXQR9Y3TVCQ",
+            "subject_kind": null,
+            "produced_value": {
+                "net": "1991.4257",
+                "gross": "1991.4257",
+                "deductions": "0.0000"
+            }
+        },
+        {
+            "steps": [
+                {
+                    "from": "scope=system > scope=system",
+                    "kind": "pay_model",
+                    "label": "pay_model",
+                    "ruleId": "e26e19fd835cf38fe411f3ca36",
+                    "templateCode": "shifts",
+                    "ruleSetVersion": 1
+                },
+                {
+                    "from": "computed(period)",
+                    "kind": "parameter",
+                    "label": "calendar_days",
+                    "value": "31"
+                },
+                {
+                    "from": "employment_contract#01M3CVYB2JYFHNW1ETTKVTV2BE live for 31 of 31 days",
+                    "kind": "parameter",
+                    "label": "employed_days",
+                    "value": "31"
+                },
+                {
+                    "from": "employment_contract#01M3CVYB2JYFHNW1ETTKVTV2BE",
+                    "kind": "parameter",
+                    "unit": "money",
+                    "label": "salary",
+                    "value": "1194.2000"
+                },
+                {
+                    "from": "day_classification rollup (phase 4)",
+                    "kind": "input",
+                    "label": "basic_hours",
+                    "value": "167.2500"
+                },
+                {
+                    "from": "BR-6a rest proration (phase 5, per contract)",
+                    "kind": "input",
+                    "label": "rest_entitlement",
+                    "value": "0.0000"
+                },
+                {
+                    "from": "BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none.",
+                    "kind": "input",
+                    "label": "holiday_allowance",
+                    "value": "0.0000"
+                },
+                {
+                    "from": "FR-ATT-6: the authorised out-of-roster hours this period",
+                    "kind": "input",
+                    "label": "authorised_overtime_hours",
+                    "value": "0.0000"
+                },
+                {
+                    "expr": "167.25 × 1194.2 ÷ 168",
+                    "from": "shifts (spec §2.3): computed at full precision, cut once at the end",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "formula",
+                    "value": "1188.8687"
+                },
+                {
+                    "from": "INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+                    "kind": "rounding",
+                    "unit": "money",
+                    "label": "line_amount",
+                    "value": "1188.8687"
+                },
+                {
+                    "from": "no override applied — none proposed for this subject and period",
+                    "kind": "override",
+                    "label": "override",
+                    "value": "false"
+                }
+            ],
+            "trace_id": "01M3D6FECKGDWAFK3Q2HGVK3BV",
+            "subject_kind": null,
+            "produced_value": {
+                "net": "1192.2451",
+                "gross": "1192.2451",
+                "deductions": "0.0000"
+            }
+        },
+        {
+            "steps": [
+                {
+                    "from": "COUNT(DISTINCT entry_date) across 0 statement(s) (BR-9b)",
+                    "kind": "input",
+                    "unit": "days",
+                    "label": "distinct_days",
+                    "value": "14"
+                },
+                {
+                    "from": "ss_policy.mode = by_employment_type (spec §2.9)",
+                    "kind": "parameter",
+                    "label": "coverage_basis",
+                    "value": "monthly_salaried"
+                },
+                {
+                    "from": "ss_wage_bound as of the month (BR-9d)",
+                    "kind": "parameter",
+                    "unit": "money",
+                    "label": "ceiling",
+                    "value": "3733.0000"
+                },
+                {
+                    "expr": "min(pot, ceiling) = 0",
+                    "from": "spec §2.9 (the registered pot is the base)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "base",
+                    "value": "0"
+                },
+                {
+                    "expr": "0 × 0.0750",
+                    "from": "ss_policy rule aef78f26d66708b312d0381141",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "employee_share",
+                    "value": "0.0000",
+                    "ruleId": "aef78f26d66708b312d0381141"
+                },
+                {
+                    "expr": "0 × 0.1425",
+                    "from": "display-only ss_employer_display (spec §2.9)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "employer_share",
+                    "value": "0.0000"
+                },
+                {
+                    "from": "INV-6: the line truncates to NUMERIC(18,4) — toward zero, never rounding",
+                    "kind": "rounding",
+                    "unit": "money",
+                    "label": "line_amount",
+                    "value": "0.0000"
+                }
+            ],
+            "trace_id": "01M3D6FECWT23QSC1CHR9J83YK",
+            "subject_kind": null,
+            "produced_value": {
+                "pot": null,
+                "statements": [
+                ],
+                "pot_warning": "none",
+                "coverage_basis": "monthly_salaried",
+                "employee_share": "0.0000",
+                "aggregated_days": 14
+            }
+        },
+        {
+            "steps": [
+                {
+                    "from": "rule 4a7cc3ebe90e29dbd6e1d82735",
+                    "kind": "pay_model",
+                    "label": "income_tax",
+                    "ruleId": "4a7cc3ebe90e29dbd6e1d82735",
+                    "templateCode": "income_tax"
+                },
+                {
+                    "from": "Σ payslip_line.amount over the person-month per taxable_base_definition (PD-389)",
+                    "kind": "input",
+                    "unit": "money",
+                    "label": "taxable_base",
+                    "value": "1017.1818"
+                },
+                {
+                    "from": "income_tax_bracket (valid_from 2026-01-01)",
+                    "kind": "parameter",
+                    "unit": "money",
+                    "label": "annual_exemption",
+                    "value": "9000"
+                },
+                {
+                    "expr": "max(0, 1017.1818 × 12 − 9000)",
+                    "from": "income_tax.method = annualised_monthly (spec §2.10)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "annual_base",
+                    "value": "3206.1816"
+                },
+                {
+                    "expr": "(3206.1816 − 0) × 0.050000",
+                    "from": "income_tax_bracket sequence 1 [0.0000, 5000.0000)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "bracket_1",
+                    "value": "160.30908"
+                },
+                {
+                    "expr": "160.30908 ÷ 12",
+                    "from": "income_tax.method = annualised_monthly (spec §2.10)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "monthly_tax",
+                    "value": "13.35909"
+                },
+                {
+                    "from": "INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+                    "kind": "rounding",
+                    "unit": "money",
+                    "label": "line_amount",
+                    "value": "13.35909"
+                }
+            ],
+            "trace_id": "01M3D6FECZXEVCFH7K6XQST9JS",
+            "subject_kind": null,
+            "produced_value": {
+                "lines": [
+                    {
+                        "line_type": "income_tax",
+                        "exact_amount": "13.35909"
+                    }
+                ],
+                "run_id": "01M3D6FE1ADW3QC0W7A57YNKN3",
+                "person_level": true
+            }
+        },
+        {
+            "steps": [
+                {
+                    "from": "COUNT(DISTINCT entry_date) across 0 statement(s) (BR-9b)",
+                    "kind": "input",
+                    "unit": "days",
+                    "label": "distinct_days",
+                    "value": "17"
+                },
+                {
+                    "from": "ss_policy.mode = by_employment_type (spec §2.9)",
+                    "kind": "parameter",
+                    "label": "coverage_basis",
+                    "value": "monthly_salaried"
+                },
+                {
+                    "from": "ss_wage_bound as of the month (BR-9d)",
+                    "kind": "parameter",
+                    "unit": "money",
+                    "label": "ceiling",
+                    "value": "3733.0000"
+                },
+                {
+                    "expr": "min(pot, ceiling) = 0",
+                    "from": "spec §2.9 (the registered pot is the base)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "base",
+                    "value": "0"
+                },
+                {
+                    "expr": "0 × 0.0750",
+                    "from": "ss_policy rule aef78f26d66708b312d0381141",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "employee_share",
+                    "value": "0.0000",
+                    "ruleId": "aef78f26d66708b312d0381141"
+                },
+                {
+                    "expr": "0 × 0.1425",
+                    "from": "display-only ss_employer_display (spec §2.9)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "employer_share",
+                    "value": "0.0000"
+                },
+                {
+                    "from": "INV-6: the line truncates to NUMERIC(18,4) — toward zero, never rounding",
+                    "kind": "rounding",
+                    "unit": "money",
+                    "label": "line_amount",
+                    "value": "0.0000"
+                }
+            ],
+            "trace_id": "01M3D6FED4GKRAHF5DGNEAW9BF",
+            "subject_kind": null,
+            "produced_value": {
+                "pot": null,
+                "statements": [
+                ],
+                "pot_warning": "none",
+                "coverage_basis": "monthly_salaried",
+                "employee_share": "0.0000",
+                "aggregated_days": 17
+            }
+        },
+        {
+            "steps": [
+                {
+                    "from": "rule 4a7cc3ebe90e29dbd6e1d82735",
+                    "kind": "pay_model",
+                    "label": "income_tax",
+                    "ruleId": "4a7cc3ebe90e29dbd6e1d82735",
+                    "templateCode": "income_tax"
+                },
+                {
+                    "from": "Σ payslip_line.amount over the person-month per taxable_base_definition (PD-389)",
+                    "kind": "input",
+                    "unit": "money",
+                    "label": "taxable_base",
+                    "value": "1091.7736"
+                },
+                {
+                    "from": "income_tax_bracket (valid_from 2026-01-01)",
+                    "kind": "parameter",
+                    "unit": "money",
+                    "label": "annual_exemption",
+                    "value": "9000"
+                },
+                {
+                    "expr": "max(0, 1091.7736 × 12 − 9000)",
+                    "from": "income_tax.method = annualised_monthly (spec §2.10)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "annual_base",
+                    "value": "4101.2832"
+                },
+                {
+                    "expr": "(4101.2832 − 0) × 0.050000",
+                    "from": "income_tax_bracket sequence 1 [0.0000, 5000.0000)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "bracket_1",
+                    "value": "205.06416"
+                },
+                {
+                    "expr": "205.06416 ÷ 12",
+                    "from": "income_tax.method = annualised_monthly (spec §2.10)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "monthly_tax",
+                    "value": "17.08868"
+                },
+                {
+                    "from": "INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+                    "kind": "rounding",
+                    "unit": "money",
+                    "label": "line_amount",
+                    "value": "17.08868"
+                }
+            ],
+            "trace_id": "01M3D6FED6HSRX1GPSE167Z6WY",
+            "subject_kind": null,
+            "produced_value": {
+                "lines": [
+                    {
+                        "line_type": "income_tax",
+                        "exact_amount": "17.08868"
+                    }
+                ],
+                "run_id": "01M3D6FE1ADW3QC0W7A57YNKN3",
+                "person_level": true
+            }
+        },
+        {
+            "steps": [
+                {
+                    "from": "COUNT(DISTINCT entry_date) across 0 statement(s) (BR-9b)",
+                    "kind": "input",
+                    "unit": "days",
+                    "label": "distinct_days",
+                    "value": "20"
+                },
+                {
+                    "from": "ss_policy.mode = by_employment_type (spec §2.9)",
+                    "kind": "parameter",
+                    "label": "coverage_basis",
+                    "value": "monthly_salaried"
+                },
+                {
+                    "from": "ss_wage_bound as of the month (BR-9d)",
+                    "kind": "parameter",
+                    "unit": "money",
+                    "label": "ceiling",
+                    "value": "3733.0000"
+                },
+                {
+                    "expr": "min(pot, ceiling) = 0",
+                    "from": "spec §2.9 (the registered pot is the base)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "base",
+                    "value": "0"
+                },
+                {
+                    "expr": "0 × 0.0750",
+                    "from": "ss_policy rule aef78f26d66708b312d0381141",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "employee_share",
+                    "value": "0.0000",
+                    "ruleId": "aef78f26d66708b312d0381141"
+                },
+                {
+                    "expr": "0 × 0.1425",
+                    "from": "display-only ss_employer_display (spec §2.9)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "employer_share",
+                    "value": "0.0000"
+                },
+                {
+                    "from": "INV-6: the line truncates to NUMERIC(18,4) — toward zero, never rounding",
+                    "kind": "rounding",
+                    "unit": "money",
+                    "label": "line_amount",
+                    "value": "0.0000"
+                }
+            ],
+            "trace_id": "01M3D6FEDDTV53KMVMPE9Y0014",
+            "subject_kind": null,
+            "produced_value": {
+                "pot": null,
+                "statements": [
+                ],
+                "pot_warning": "none",
+                "coverage_basis": "monthly_salaried",
+                "employee_share": "0.0000",
+                "aggregated_days": 20
+            }
+        },
+        {
+            "steps": [
+                {
+                    "from": "rule 4a7cc3ebe90e29dbd6e1d82735",
+                    "kind": "pay_model",
+                    "label": "income_tax",
+                    "ruleId": "4a7cc3ebe90e29dbd6e1d82735",
+                    "templateCode": "income_tax"
+                },
+                {
+                    "from": "Σ payslip_line.amount over the person-month per taxable_base_definition (PD-389)",
+                    "kind": "input",
+                    "unit": "money",
+                    "label": "taxable_base",
+                    "value": "1991.4257"
+                },
+                {
+                    "from": "income_tax_bracket (valid_from 2026-01-01)",
+                    "kind": "parameter",
+                    "unit": "money",
+                    "label": "annual_exemption",
+                    "value": "9000"
+                },
+                {
+                    "expr": "max(0, 1991.4257 × 12 − 9000)",
+                    "from": "income_tax.method = annualised_monthly (spec §2.10)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "annual_base",
+                    "value": "14897.1084"
+                },
+                {
+                    "expr": "(5000 − 0) × 0.050000",
+                    "from": "income_tax_bracket sequence 1 [0.0000, 5000.0000)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "bracket_1",
+                    "value": "250"
+                },
+                {
+                    "expr": "(10000 − 5000) × 0.100000",
+                    "from": "income_tax_bracket sequence 2 [5000.0000, 10000.0000)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "bracket_2",
+                    "value": "500"
+                },
+                {
+                    "expr": "(14897.1084 − 10000) × 0.150000",
+                    "from": "income_tax_bracket sequence 3 [10000.0000, 15000.0000)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "bracket_3",
+                    "value": "734.56626"
+                },
+                {
+                    "expr": "1484.56626 ÷ 12",
+                    "from": "income_tax.method = annualised_monthly (spec §2.10)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "monthly_tax",
+                    "value": "123.713855"
+                },
+                {
+                    "from": "INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+                    "kind": "rounding",
+                    "unit": "money",
+                    "label": "line_amount",
+                    "value": "123.713855"
+                }
+            ],
+            "trace_id": "01M3D6FEDF25M45XVX32Z5GMSN",
+            "subject_kind": null,
+            "produced_value": {
+                "lines": [
+                    {
+                        "line_type": "income_tax",
+                        "exact_amount": "123.713855"
+                    }
+                ],
+                "run_id": "01M3D6FE1ADW3QC0W7A57YNKN3",
+                "person_level": true
+            }
+        },
+        {
+            "steps": [
+                {
+                    "from": "COUNT(DISTINCT entry_date) across 0 statement(s) (BR-9b)",
+                    "kind": "input",
+                    "unit": "days",
+                    "label": "distinct_days",
+                    "value": "16"
+                },
+                {
+                    "from": "ss_policy.mode = by_employment_type (spec §2.9)",
+                    "kind": "parameter",
+                    "label": "coverage_basis",
+                    "value": "monthly_salaried"
+                },
+                {
+                    "from": "ss_wage_bound as of the month (BR-9d)",
+                    "kind": "parameter",
+                    "unit": "money",
+                    "label": "ceiling",
+                    "value": "3733.0000"
+                },
+                {
+                    "expr": "min(pot, ceiling) = 0",
+                    "from": "spec §2.9 (the registered pot is the base)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "base",
+                    "value": "0"
+                },
+                {
+                    "expr": "0 × 0.0750",
+                    "from": "ss_policy rule aef78f26d66708b312d0381141",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "employee_share",
+                    "value": "0.0000",
+                    "ruleId": "aef78f26d66708b312d0381141"
+                },
+                {
+                    "expr": "0 × 0.1425",
+                    "from": "display-only ss_employer_display (spec §2.9)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "employer_share",
+                    "value": "0.0000"
+                },
+                {
+                    "from": "INV-6: the line truncates to NUMERIC(18,4) — toward zero, never rounding",
+                    "kind": "rounding",
+                    "unit": "money",
+                    "label": "line_amount",
+                    "value": "0.0000"
+                }
+            ],
+            "trace_id": "01M3D6FEDNCD5WQZ8PQP6VR0VW",
+            "subject_kind": null,
+            "produced_value": {
+                "pot": null,
+                "statements": [
+                ],
+                "pot_warning": "none",
+                "coverage_basis": "monthly_salaried",
+                "employee_share": "0.0000",
+                "aggregated_days": 16
+            }
+        },
+        {
+            "steps": [
+                {
+                    "from": "rule 4a7cc3ebe90e29dbd6e1d82735",
+                    "kind": "pay_model",
+                    "label": "income_tax",
+                    "ruleId": "4a7cc3ebe90e29dbd6e1d82735",
+                    "templateCode": "income_tax"
+                },
+                {
+                    "from": "Σ payslip_line.amount over the person-month per taxable_base_definition (PD-389)",
+                    "kind": "input",
+                    "unit": "money",
+                    "label": "taxable_base",
+                    "value": "1192.2451"
+                },
+                {
+                    "from": "income_tax_bracket (valid_from 2026-01-01)",
+                    "kind": "parameter",
+                    "unit": "money",
+                    "label": "annual_exemption",
+                    "value": "9000"
+                },
+                {
+                    "expr": "max(0, 1192.2451 × 12 − 9000)",
+                    "from": "income_tax.method = annualised_monthly (spec §2.10)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "annual_base",
+                    "value": "5306.9412"
+                },
+                {
+                    "expr": "(5000 − 0) × 0.050000",
+                    "from": "income_tax_bracket sequence 1 [0.0000, 5000.0000)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "bracket_1",
+                    "value": "250"
+                },
+                {
+                    "expr": "(5306.9412 − 5000) × 0.100000",
+                    "from": "income_tax_bracket sequence 2 [5000.0000, 10000.0000)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "bracket_2",
+                    "value": "30.69412"
+                },
+                {
+                    "expr": "280.69412 ÷ 12",
+                    "from": "income_tax.method = annualised_monthly (spec §2.10)",
+                    "kind": "formula",
+                    "unit": "money",
+                    "label": "monthly_tax",
+                    "value": "23.39117666666666666666666666666666666666"
+                },
+                {
+                    "from": "INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+                    "kind": "rounding",
+                    "unit": "money",
+                    "label": "line_amount",
+                    "value": "23.39117666666666666666666666666666666666"
+                }
+            ],
+            "trace_id": "01M3D6FEDQMQJVGWFN9N6BKZDZ",
+            "subject_kind": null,
+            "produced_value": {
+                "lines": [
+                    {
+                        "line_type": "income_tax",
+                        "exact_amount": "23.39117666666666666666666666666666666666"
+                    }
+                ],
+                "run_id": "01M3D6FE1ADW3QC0W7A57YNKN3",
+                "person_level": true
+            }
+        }
+    ],
+    "ss_assessments": [
+        {
+            "pot": null,
+            "alias": "QA-E01",
+            "covered": true,
+            "trace_id": "01M3D6FECWT23QSC1CHR9J83YK",
+            "pot_warning": "none",
+            "coverage_basis": "monthly_salaried",
+            "employee_share": "0.0000",
+            "employer_share": "0.0000",
+            "payroll_run_id": "01M3D6FE1ADW3QC0W7A57YNKN3",
+            "aggregated_days": 14
+        },
+        {
+            "pot": null,
+            "alias": "QA-E02",
+            "covered": true,
+            "trace_id": "01M3D6FED4GKRAHF5DGNEAW9BF",
+            "pot_warning": "none",
+            "coverage_basis": "monthly_salaried",
+            "employee_share": "0.0000",
+            "employer_share": "0.0000",
+            "payroll_run_id": "01M3D6FE1ADW3QC0W7A57YNKN3",
+            "aggregated_days": 17
+        },
+        {
+            "pot": null,
+            "alias": "QA-E03",
+            "covered": true,
+            "trace_id": "01M3D6FEDDTV53KMVMPE9Y0014",
+            "pot_warning": "none",
+            "coverage_basis": "monthly_salaried",
+            "employee_share": "0.0000",
+            "employer_share": "0.0000",
+            "payroll_run_id": "01M3D6FE1ADW3QC0W7A57YNKN3",
+            "aggregated_days": 20
+        },
+        {
+            "pot": null,
+            "alias": "QA-E04",
+            "covered": true,
+            "trace_id": "01M3D6FEDNCD5WQZ8PQP6VR0VW",
+            "pot_warning": "none",
+            "coverage_basis": "monthly_salaried",
+            "employee_share": "0.0000",
+            "employer_share": "0.0000",
+            "payroll_run_id": "01M3D6FE1ADW3QC0W7A57YNKN3",
+            "aggregated_days": 16
+        }
+    ]
+}

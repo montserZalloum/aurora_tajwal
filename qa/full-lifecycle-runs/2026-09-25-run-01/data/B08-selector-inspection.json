@@ -1,0 +1,30 @@
+{
+  "selectState": [
+    {
+      "index": 0,
+      "ariaLabel": null,
+      "optionCount": 9,
+      "qaOptions": [
+        "موقع QA-PHX-S1"
+      ],
+      "selectedOptionIsQa": false
+    },
+    {
+      "index": 1,
+      "ariaLabel": null,
+      "optionCount": 4,
+      "qaOptions": [],
+      "selectedOptionIsQa": false
+    },
+    {
+      "index": 2,
+      "ariaLabel": "الشهر",
+      "optionCount": 12,
+      "qaOptions": [],
+      "selectedOptionIsQa": false
+    }
+  ],
+  "calloutTexts": [],
+  "mainTopText": "عقود\n—\nAMCO — الخدمات الفندقية · كل الأقسام\nأشخاص\n—\nعبر كامل المجموعة المطابقة للفلترة (PRD-INV-9)\nإجمالي الساعات الفعلية\n—\nعبر كل الصفوف المطابقة للفلترة — لا المعروضة فقط (PRD-INV-9)\nتنبيهات تجاوز الساعات\n—\n>16س أو >24س بيوم واحد لنفس الشخص عبر عقوده (§2.9)\nدليل الرموز — أربع طبقات بكل خلية\nDS-57 · DS-59\nغياب\nإجازة معتمدة\nعطلة رسمية\nراحة / جمعة\nخارج الروستر\nتعديل يدوي / تجاوز (زاوية 4px)\nآلي\nيدوي\nمقترح\nمرحّل\nعمود مقفل — «مقفل» على الرأس (DS-59)\nوردية ليلية تعبر منتصف الليل — مرة واحدة على يوم ",
+  "screenshot": "screenshots/B08-T1-selector-inspection.png"
+}

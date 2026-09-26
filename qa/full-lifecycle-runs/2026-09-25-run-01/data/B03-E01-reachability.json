@@ -1,0 +1,16 @@
+{
+  "checkedOnce": true,
+  "deepLinkUsed": false,
+  "e7SubmittedQueueAliasRows": 0,
+  "e1SearchAliasRows": 0,
+  "e1ResumeAffordance": false,
+  "notificationsLinkAvailable": true,
+  "notificationsMentionAlias": false,
+  "sidebarDraftRoutes": 0,
+  "result": "NO_NORMAL_PATH_FOUND",
+  "screenshots": [
+    "screenshots/B03-E01-normal-path-E7.png",
+    "screenshots/B03-E01-normal-path-E1-search.png",
+    "screenshots/B03-E01-normal-path-notifications.png"
+  ]
+}

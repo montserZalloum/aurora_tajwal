@@ -133,6 +133,7 @@ const atwilForHr: PersonRow = {
   status: 'active',
   ss_registered_wage: '600.0000',
   ss_enrolled: true,
+  ss_enrolled_from: '2026-05-01',
   ss_number: 'SS-82401',
   fingerprint_exempt: false,
   primary_contract_id: CONTRACT_A,
@@ -923,11 +924,15 @@ describe('masked and hidden fields', () => {
     // string (INV-5); the prototype's `insuranceWage.toFixed(3)` renders `"410.785"`, and
     // a wired screen that keeps `toFixed` renders `"600.000"` — the same number at a
     // scale the column did not record it at.
-    await waitFor(() => expect(fieldText(/راتب الاشتراك/)).toContain('600.0000'))
+    const wage = await waitFor(() => {
+      const input = fieldBox(/راتب الاشتراك/).querySelector('input')
+      if (!input) throw new Error('the wage is not offered to HR as an input')
+      return input
+    })
     expect(
-      fieldText(/راتب الاشتراك/),
+      wage.value,
       'the wage was re-scaled through a float — three places where the column recorded four',
-    ).not.toMatch(/600\.000(?!0)/)
+    ).toBe('600.0000')
     expect(fieldText(/رقم الضمان/)).toContain('SS-82401')
   })
 
@@ -1042,6 +1047,32 @@ describe('masked and hidden fields', () => {
     const body = JSON.parse(String(put?.init.body ?? '{}')) as Record<string, unknown>
     expect(body.national_id).toBe('9991234567')
     expect(body.passport_no).toBe('N1234567')
+  })
+
+  it('lets HR record the registered SS wage and the enrolment date (E2E-007, QA-157)', async () => {
+    serveAsHr()
+    serve('GET', PERSON, { body: { ...atwilForHr, ss_registered_wage: null, ss_enrolled_from: null } })
+    serve('PUT', PERSON, { body: atwilForHr })
+    mount()
+    await waitForPerson()
+    openTab('compliance')
+
+    // E2E-007: an enrolled man with no pot halts every payroll run (`ss_pot_missing`), and
+    // the file used to show the pot read-only — no screen could ever give him one.
+    await waitFor(() => expect(pageText()).toContain('راتب الاشتراك غير مسجّل'))
+    typeInto(/راتب الاشتراك/, '763.0000')
+    typeInto(/تاريخ الاشتراك في الضمان/, '2026-05-01')
+    expect(pageText()).not.toContain('راتب الاشتراك غير مسجّل')
+
+    save()
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', PERSON)
+      if (requests.length === 0) throw new Error('the person edit was never sent')
+      return requests
+    })
+    const body = JSON.parse(String(put?.init.body ?? '{}')) as Record<string, unknown>
+    expect(body.ss_registered_wage).toBe('763.0000')
+    expect(body.ss_enrolled_from).toBe('2026-05-01')
   })
 
   it('picks the nationality from the A-6 catalogue and saves its id', async () => {

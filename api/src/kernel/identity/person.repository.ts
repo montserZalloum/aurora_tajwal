@@ -32,6 +32,7 @@ export type PersonDbRow = {
   status: PersonStatus
   ss_registered_wage: string | null
   ss_enrolled: boolean
+  ss_enrolled_from: string | null
   ss_number: string | null
   fingerprint_exempt: boolean
   primary_contract_id: string | null
@@ -46,8 +47,8 @@ const PERSON_COLUMNS = `
   p.id, p.legal_entity_id, p.master_job_number, p.name_ar, p.name_en, p.national_id,
   p.passport_no, p.nationality_id, p.hire_date::text AS hire_date,
   p.birth_date::text AS birth_date, p.gender, p.status, p.ss_registered_wage,
-  p.ss_enrolled, p.ss_number, p.fingerprint_exempt, p.primary_contract_id, p.phone,
-  p.notes, p.merged_into_person_id, p.archived_at, p.created_at
+  p.ss_enrolled, p.ss_enrolled_from::text AS ss_enrolled_from, p.ss_number,
+  p.fingerprint_exempt, p.primary_contract_id, p.phone, p.notes, p.merged_into_person_id, p.archived_at, p.created_at
 `
 
 function toIso(value: Date | string | null): string | null {
@@ -197,6 +198,7 @@ export function mapPersonRow(row: PersonDbRow, merged: boolean): PersonRow {
     status: row.status,
     ss_registered_wage: row.ss_registered_wage,
     ss_enrolled: row.ss_enrolled,
+    ss_enrolled_from: row.ss_enrolled_from,
     ss_number: row.ss_number,
     fingerprint_exempt: row.fingerprint_exempt,
     primary_contract_id: row.primary_contract_id,
@@ -306,6 +308,7 @@ export type InsertPersonInput = {
   status: PersonStatus
   ssRegisteredWage: string | null
   ssEnrolled: boolean
+  ssEnrolledFrom: string | null
   ssNumber: string | null
   fingerprintExempt: boolean
   phone: string | null
@@ -319,9 +322,9 @@ export async function insertPerson(tx: Tx, input: InsertPersonInput): Promise<vo
     `INSERT INTO person
        (id, master_job_number, name_ar, name_en, national_id, passport_no, nationality_id,
         hire_date, birth_date, gender, status, ss_registered_wage, ss_enrolled, ss_number,
-        fingerprint_exempt, phone, notes, created_by)
+        fingerprint_exempt, phone, notes, created_by, ss_enrolled_from)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9::date, $10, $11, $12::numeric, $13,
-             $14, $15, $16, $17, $18)`,
+             $14, $15, $16, $17, $18, $19::date)`,
     [
       input.id,
       input.masterJobNumber,
@@ -341,6 +344,7 @@ export async function insertPerson(tx: Tx, input: InsertPersonInput): Promise<vo
       input.phone,
       input.notes,
       input.createdBy,
+      input.ssEnrolledFrom,
     ],
   )
 }
@@ -377,13 +381,14 @@ export type PersonPatch = Partial<{
   gender: PersonGender | null
   ss_registered_wage: string | null
   ss_enrolled: boolean
+  ss_enrolled_from: string | null
   ss_number: string | null
   fingerprint_exempt: boolean
   phone: string | null
   notes: string | null
 }>
 
-const DATE_COLUMNS = new Set(['hire_date', 'birth_date'])
+const DATE_COLUMNS = new Set(['hire_date', 'birth_date', 'ss_enrolled_from'])
 const NUMERIC_COLUMNS = new Set(['ss_registered_wage'])
 
 export async function updatePerson(tx: Tx, id: string, patch: PersonPatch): Promise<void> {

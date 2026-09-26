@@ -1,0 +1,63 @@
+{
+  "device": {
+    "serial": "QA-PHX-DEV-01",
+    "site_code": "QA-PHX-S1",
+    "action": "created through A-15 after guarded SELECT",
+    "connectionDisplayedInUi": "A-15 create flow fixes connection=pull; no connection selector was present",
+    "badgesDialogVisible": true
+  },
+  "badgeMappings": [
+    {
+      "alias": "QA-E01",
+      "value": "9101",
+      "kind": "client_badge",
+      "scope_device_serial": "QA-PHX-DEV-01",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "selectedCandidate": "single match",
+      "action": "created through E-4 after guarded SELECT",
+      "visibleAfterReload": true,
+      "sqlCanonicalCount": 1,
+      "sqlExtraCount": 0
+    },
+    {
+      "alias": "QA-E02",
+      "value": "9102",
+      "kind": "client_badge",
+      "scope_device_serial": "QA-PHX-DEV-01",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "selectedCandidate": "single match",
+      "action": "created through E-4 after guarded SELECT",
+      "visibleAfterReload": true,
+      "sqlCanonicalCount": 1,
+      "sqlExtraCount": 0
+    },
+    {
+      "alias": "QA-E03",
+      "value": "9103",
+      "kind": "client_badge",
+      "scope_device_serial": "QA-PHX-DEV-01",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "selectedCandidate": "earliest-created first E-4 match; also first result after reload",
+      "action": "created through E-4 after guarded SELECT",
+      "visibleAfterReload": true,
+      "sqlCanonicalCount": 1,
+      "sqlExtraCount": 0
+    },
+    {
+      "alias": "QA-E04",
+      "value": "9104",
+      "kind": "client_badge",
+      "scope_device_serial": "QA-PHX-DEV-01",
+      "valid_from": "2026-07-01",
+      "valid_to": null,
+      "selectedCandidate": "single match",
+      "action": "created through E-4 after guarded SELECT",
+      "visibleAfterReload": true,
+      "sqlCanonicalCount": 1,
+      "sqlExtraCount": 0
+    }
+  ]
+}

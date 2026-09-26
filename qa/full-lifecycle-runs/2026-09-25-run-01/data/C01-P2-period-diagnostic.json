@@ -1,0 +1,22 @@
+{
+  "route": "/payroll/run",
+  "periodsGetStatus": 200,
+  "periodsGetRange": {
+    "from": "2026-07",
+    "to": "2026-09"
+  },
+  "serverRowCount": 102,
+  "serverHasQaJuly": true,
+  "serverQaJuly": [
+    {
+      "year_month": "2026-07",
+      "status": "open",
+      "hasAccountingPeriod": false
+    }
+  ],
+  "renderedHasQaJuly": true,
+  "renderedQaJulyLabels": [
+    "موقع QA-PHX-S1 / قسم QA-PHX-D1 · 2026-07"
+  ],
+  "renderedQaJulyValueCount": 1
+}

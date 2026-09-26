@@ -1,0 +1,8 @@
+{
+    "alias": "QA-E03",
+    "person_id": "01M3CS8YQMJYKKRDVP4VHWK679",
+    "ss_enrolled": true,
+    "person_status": "probation",
+    "ss_enrolled_from": null,
+    "ss_registered_wage": null
+}

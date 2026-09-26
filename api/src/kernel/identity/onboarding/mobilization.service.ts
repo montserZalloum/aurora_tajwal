@@ -606,6 +606,7 @@ async function createMobilizedPerson(
       gender: null,
       ss_registered_wage: null,
       ss_enrolled: false,
+      ss_enrolled_from: null,
       ss_number: null,
       fingerprint_exempt: false,
       phone: null,

@@ -305,6 +305,7 @@ const priceList = (id: string, contractId: string, code: string, status: PriceLi
   legal_entity_id: 'TAJWAL',
   commercial_contract_id: contractId,
   code,
+  name_ar: code.startsWith('PL-POT') ? 'أسعار البوتاس' : 'أسعار سمنترا',
   valid_from: from,
   valid_to: to,
   status,
@@ -1806,7 +1807,7 @@ describe('the price list is picked by code from the chain, and posted as its id'
     const form = openDialog()
     await waitFor(() => expect(priceListPicker(form).disabled).toBe(false))
     choosePriceList(form, /PL-POT-27/)
-    expect(priceListPicker(form).value, 'the picker does not show the human price-list label').toBe('قائمة أسعار')
+    expect(priceListPicker(form).value, 'the picker does not show the human price-list label').toBe('أسعار البوتاس')
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
 
     const [put] = await waitFor(() => {
@@ -1832,7 +1833,7 @@ describe('the price list is picked by code from the chain, and posted as its id'
     const form = openDialog()
     // The saved pointer resolves to the human price-list label once the chain's lists arrive;
     // its business code remains the option hint, not the primary input text.
-    await waitFor(() => expect(priceListPicker(form).value).toBe('قائمة أسعار'))
+    await waitFor(() => expect(priceListPicker(form).value).toBe('أسعار البوتاس'))
     expect(form.textContent ?? '', 'the raw price-list id is on screen').not.toContain(PL_POTASH)
     // The template has no entity to resolve against; the saved id is shown as itself,
     // read-only, and the face names the phase that will build it.
@@ -1863,7 +1864,7 @@ describe('the price list is picked by code from the chain, and posted as its id'
 
     fireEvent.click(actionButton(/تعديل/, 'a future-dated contract is editable in place'))
     const form = openDialog()
-    await waitFor(() => expect(priceListPicker(form).value).toBe('قائمة أسعار'))
+    await waitFor(() => expect(priceListPicker(form).value).toBe('أسعار البوتاس'))
     clearPriceList(form)
     expect(priceListPicker(form).value).toBe('')
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
@@ -1889,7 +1890,7 @@ describe('the price list is picked by code from the chain, and posted as its id'
     const form = openDialog()
     expectNoRawIdInputs(form)
     // The live version points at PL_2026 → shown as a named picker option with its code hint.
-    await waitFor(() => expect(priceListPicker(form).value).toBe('قائمة أسعار'))
+    await waitFor(() => expect(priceListPicker(form).value).toBe('أسعار سمنترا'))
 
     // Every list of the chain is on offer — the 2025 one under the superseded version,
     // the 2026 one and the 2027 draft under the live one — each with its status and the
@@ -1924,7 +1925,7 @@ describe('the price list is picked by code from the chain, and posted as its id'
 
     fireEvent.click(actionButton(SUCCESSOR_BUTTON, 'gate.md §3.8 creates one from this screen'))
     const form = openDialog()
-    await waitFor(() => expect(priceListPicker(form).value).toBe('قائمة أسعار'))
+    await waitFor(() => expect(priceListPicker(form).value).toBe('أسعار سمنترا'))
     clearPriceList(form)
     fireEvent.change(fieldControl(/اعتبار|ساري من/, form), { target: { value: NEXT_MONTH_START } })
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))

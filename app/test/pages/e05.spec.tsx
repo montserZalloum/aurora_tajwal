@@ -194,6 +194,7 @@ function personRow(
     status: 'active',
     ss_registered_wage: '450.0000',
     ss_enrolled: true,
+    ss_enrolled_from: null,
     ss_number: null,
     fingerprint_exempt: false,
     primary_contract_id: null,

@@ -28,6 +28,8 @@ export type PersonForm = {
   nationality_id: string
   status: PersonStatus
   ss_enrolled: boolean
+  /** The SSC enrolment date (PD-372); `''` is «غير مسجّل». */
+  ss_enrolled_from: string
   ss_number: string
   fingerprint_exempt: boolean
   phone: string
@@ -35,6 +37,10 @@ export type PersonForm = {
   national_id?: string
   passport_no?: string
   birth_date?: string
+  /** The registered SS pot (BR-9d). Sensitive like the three above: `undefined` when the
+   *  caller may not edit it, so a payroll run's `ss_pot_missing` has a UI remedy (E2E-007)
+   *  only for the roles that may see the value. */
+  ss_registered_wage?: string
 }
 
 export function makePersonForm(person: PersonRow): PersonForm {
@@ -46,6 +52,7 @@ export function makePersonForm(person: PersonRow): PersonForm {
     nationality_id: person.nationality_id ?? '',
     status: person.status,
     ss_enrolled: person.ss_enrolled,
+    ss_enrolled_from: person.ss_enrolled_from ?? '',
     ss_number: person.ss_number ?? '',
     fingerprint_exempt: person.fingerprint_exempt,
     phone: person.phone ?? '',
@@ -53,6 +60,7 @@ export function makePersonForm(person: PersonRow): PersonForm {
     national_id: editableValue(person.national_id),
     passport_no: editableValue(person.passport_no),
     birth_date: editableValue(person.birth_date),
+    ss_registered_wage: editableValue(person.ss_registered_wage),
   }
 }
 
@@ -100,7 +108,7 @@ export function asPercent(rate: string): string {
 
 /**
  * The `PUT /persons/{id}` body. The masked fields are never in `form` as the sentinel
- * — `makePersonForm` already turned them into `undefined` — so the three conditional
+ * — `makePersonForm` already turned them into `undefined` — so the four conditional
  * keys are added ONLY when the operator may actually edit the field, and no body that
  * leaves this builder can carry the sentinel back to the server (PD-26).
  */
@@ -113,6 +121,7 @@ export function toPersonBody(form: PersonForm): Record<string, unknown> {
     nationality_id: form.nationality_id || null,
     status: form.status,
     ss_enrolled: form.ss_enrolled,
+    ss_enrolled_from: form.ss_enrolled_from || null,
     ss_number: form.ss_number || null,
     fingerprint_exempt: form.fingerprint_exempt,
     phone: form.phone || null,
@@ -121,6 +130,7 @@ export function toPersonBody(form: PersonForm): Record<string, unknown> {
   if (form.national_id !== undefined) body.national_id = form.national_id || null
   if (form.passport_no !== undefined) body.passport_no = form.passport_no || null
   if (form.birth_date !== undefined) body.birth_date = form.birth_date || null
+  if (form.ss_registered_wage !== undefined) body.ss_registered_wage = form.ss_registered_wage.trim() || null
   return body
 }
 

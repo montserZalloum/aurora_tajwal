@@ -1,0 +1,12 @@
+{
+  "role": "U-133 hr",
+  "url": "/payroll/close?department=01M3CRGXNHA5NKZX0BTBS059P0&period=2026-07",
+  "approveEnabled": true,
+  "status": 409,
+  "code": "ValidationFailed",
+  "details": {
+    "period_id": "01M3D6F44QTTAD0VRWMPZZ29K4",
+    "reason": "no_payment_run"
+  },
+  "calloutText": "تعذّر اعتماد الإقفال"
+}

@@ -68,14 +68,15 @@ export async function loadPriceLists(): Promise<void> {
 
     await pool.query(
       `INSERT INTO price_list
-         (id, legal_entity_id, commercial_contract_id, code, valid_from, valid_to, status,
+         (id, legal_entity_id, commercial_contract_id, code, name_ar, valid_from, valid_to, status,
           created_by)
-       VALUES ($1, default_legal_entity_id(), $2, $3, $4::date, $5::date, $6, $7)
+       VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5::date, $6::date, $7, $8)
        ON CONFLICT DO NOTHING`,
       [
         priceListId(list.id),
         commercialContractId(contractNo),
         list.id,
+        list.name,
         list.from,
         list.to,
         status,

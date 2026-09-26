@@ -181,10 +181,10 @@ type PriceListChoices = {
 function priceListOptionsOf(rows: readonly PriceListRow[], codeOfContract: Map<string, string>): SearchSelectOption[] {
   return rows.map((list) => ({
     value: list.id,
-    label: 'قائمة أسعار',
+    label: list.name_ar,
     hint: `${list.code} · ${PRICE_LIST_STATUS_LABEL_AR[list.status]} · ${fmtDate(list.valid_from)} → ${list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}` +
       (codeOfContract.get(list.commercial_contract_id) ? ` · عقد ${codeOfContract.get(list.commercial_contract_id)}` : ''),
-    keywords: list.id,
+    keywords: `${list.id} ${list.code}`,
   }))
 }
 
@@ -341,7 +341,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!id) return <span className="text-slate-400">— غير مسندة</span>
     const list = chainLists.rows.find((row) => row.id === id)
     return list
-      ? <span>قائمة أسعار <Code>{list.code}</Code></span>
+      ? <span>{list.name_ar} <Code>{list.code}</Code></span>
       : <span>قائمة أسعار محفوظة <Code>معرّف القائمة: {id}</Code></span>
   }
 

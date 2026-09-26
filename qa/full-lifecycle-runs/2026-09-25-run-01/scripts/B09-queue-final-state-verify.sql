@@ -1,0 +1,2 @@
+SELECT json_build_object('open',COALESCE(sum(n) FILTER (WHERE status='open'),0),'blocks_close',COALESCE(sum(n) FILTER (WHERE status='open' AND blocks_close),0),'by_kind',COALESCE(json_agg(json_build_object('kind',kind,'status',status,'count',n) ORDER BY kind),'[]'::json))
+      FROM (SELECT kind,status,blocks_close,count(*) AS n FROM review_queue_item WHERE department_id=(SELECT d.id FROM department d WHERE d.code='QA-PHX-D1') AND period='2026-07' GROUP BY kind,status,blocks_close) q;

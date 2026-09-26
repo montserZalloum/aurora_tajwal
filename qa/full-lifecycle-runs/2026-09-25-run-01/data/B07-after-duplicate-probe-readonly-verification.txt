@@ -1,0 +1,1 @@
+{"count" : 1, "batches" : [{"source_file_name" : "QA-PHX-2026-07-transactions.xlsx", "source_kind" : "biotime_export", "status" : "completed", "row_count" : 142, "inserted_count" : 142, "quarantined_count" : 0, "serial" : "QA-PHX-DEV-01", "checksum" : "a856ae3b944a251d3c7e6bb147ddc33041bc305e6b48bbab3ece0da86eeaa95b"}]}

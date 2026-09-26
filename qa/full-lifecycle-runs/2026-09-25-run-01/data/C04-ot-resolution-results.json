@@ -1,0 +1,14 @@
+{
+  "role": "U-152 super_admin",
+  "initial_unauthorised_open_count": 0,
+  "initial_total_rows_including_resolved": 22,
+  "resolved_this_execution": [],
+  "cumulative_resolved": 22,
+  "final_unauthorised_count": 0,
+  "final_total_rows_including_resolved": 22,
+  "action_failure": null,
+  "midnight_open_count": 23,
+  "midnight_untouched": true,
+  "resolution_semantics": "accepted_unauthorised acknowledges the true finding without attaching authorization or changing attendance hours",
+  "site_code": "QA-PHX-S1"
+}

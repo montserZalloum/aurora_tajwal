@@ -289,6 +289,7 @@ const PERSON_ROW: PersonRow = {
   gender: null,
   status: 'active',
   ss_enrolled: false,
+  ss_enrolled_from: null,
   ss_number: null,
   fingerprint_exempt: false,
   primary_contract_id: null,

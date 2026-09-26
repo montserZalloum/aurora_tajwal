@@ -122,14 +122,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ones hanging under a version of the site's client's contract chain — the same source
   // A-1's picker reads (`price_list.commercial_contract_id`, 0102). One read per version,
   // only while a site is selected; the table's «تجاوز قائمة الأسعار» column and the
-  // drawer's picker both name the list by its CODE off this, never by the ULID.
+  // drawer's picker both show the stored name, never the ULID.
   const clientContracts = useCommercialContracts(selectedSite?.client_id)
   const clientContractIds = useMemo(
     () => (clientContracts.data?.rows ?? []).map((version) => version.id),
     [clientContracts.data],
   )
   const clientPriceLists = usePriceListsOfContracts(clientContractIds)
-  const priceListCode = (listId: string) => clientPriceLists.rows.find((list) => list.id === listId)?.code ?? listId
+  const priceListCode = (listId: string) => clientPriceLists.rows.find((list) => list.id === listId)?.name_ar ?? listId
 
   const createDepartment = useCreateDepartment()
   const updateDepartment = useUpdateDepartment()
@@ -367,7 +367,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'override', header: 'تجاوز قائمة الأسعار',
       render: (d) => d.price_list_override_id
-        ? <span title={d.price_list_override_id}><Code className="text-[10px]">{priceListCode(d.price_list_override_id)}</Code></span>
+        ? <span title={d.price_list_override_id} className="text-[10px]">{priceListCode(d.price_list_override_id)}</span>
         : <span className="text-slate-300 text-[11px]">قائمة العقد</span>,
     },
     { key: 'hc', header: 'القوى العاملة', numeric: true, render: (d) => <Num value={d.headcount} kind="int" /> },
@@ -788,7 +788,7 @@ function DeptDetail({
         <ReadOnly
           label="تسعير القسم (خارج العقد الأساسي)"
           value={dept.outside_base_contract
-            ? <span>{PRICING_LABEL_AR.outside}{dept.price_list_override_id && <> — <Code>{priceLists.find((list) => list.id === dept.price_list_override_id)?.code ?? dept.price_list_override_id}</Code></>}</span>
+            ? <span>{PRICING_LABEL_AR.outside}{dept.price_list_override_id && <> — {priceLists.find((list) => list.id === dept.price_list_override_id)?.name_ar ?? dept.price_list_override_id}</>}</span>
             : PRICING_LABEL_AR.base}
         />
       ) : (
@@ -807,13 +807,13 @@ function DeptDetail({
                 {overrideId !== '' && !offered.some((list) => list.id === overrideId) && (
                   <option value={overrideId}>
                     {currentNotOffered
-                      ? `${currentNotOffered.code} — ${PRICE_LIST_STATUS_LABEL_AR[currentNotOffered.status]} (الحالية)`
+                      ? `${currentNotOffered.name_ar} — ${currentNotOffered.code} — ${PRICE_LIST_STATUS_LABEL_AR[currentNotOffered.status]} (الحالية)`
                       : overrideId}
                   </option>
                 )}
                 {offered.map((list) => (
                   <option key={list.id} value={list.id}>
-                    {list.code} — {PRICE_LIST_STATUS_LABEL_AR[list.status]} · {fmtDate(list.valid_from)} → {list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}
+                    {list.name_ar} — {list.code} · {PRICE_LIST_STATUS_LABEL_AR[list.status]} · {fmtDate(list.valid_from)} → {list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}
                   </option>
                 ))}
               </Select>

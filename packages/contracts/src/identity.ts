@@ -240,6 +240,9 @@ const personFields = z.object({
    *  however many contracts he holds. Sensitive — masked for supervisory roles. */
   ss_registered_wage: positiveMoneyString.nullable().default(null),
   ss_enrolled: z.boolean().default(false),
+  /** The SSC enrolment date (0513, PD-372): the EOS enrolled/unenrolled split keys on it.
+   *  NULL with `ss_enrolled` reads as «enrolled, date unknown» (QA-157). */
+  ss_enrolled_from: dateString.nullable().default(null),
   ss_number: z.string().max(40).nullable().default(null),
   /** FR-EMP-11. A TARGETING ATTRIBUTE only; what it does to pay is a rule (phase 5). */
   fingerprint_exempt: z.boolean().default(false),
@@ -688,6 +691,8 @@ export type PersonRow = {
   /** A decimal string, `NUMERIC(18,4)` at rest. Sensitive; masked for supervisory roles. */
   ss_registered_wage?: Maskable<string | null>
   ss_enrolled: boolean
+  /** `yyyy-MM-dd`; the SSC enrolment date (PD-372). */
+  ss_enrolled_from: string | null
   ss_number: string | null
   fingerprint_exempt: boolean
   primary_contract_id: string | null

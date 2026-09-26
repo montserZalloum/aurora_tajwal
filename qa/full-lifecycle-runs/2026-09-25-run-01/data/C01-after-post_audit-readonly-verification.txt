@@ -1,0 +1,236 @@
+{
+    "runs": [
+        {
+            "id": "01M3D6F941M06MFW930G0TZDEV",
+            "frozen": false,
+            "status": "halted",
+            "sequence": 1,
+            "started_at": "2026-09-25T21:10:20.543256+00:00",
+            "finished_at": "2026-09-25T21:10:20.892182+00:00",
+            "version_kind": "post_audit",
+            "input_snapshot_id": "01M3D6F9EWYAZMC2RMQCQWPYSM"
+        }
+    ],
+    "slips": [
+        {
+            "net": 1003.8228,
+            "alias": "QA-E01",
+            "gross": 1017.1818,
+            "lines": [
+                {
+                    "amount": 407.9173,
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "trace_id": "01M3D6F9F2WXX14QXMHJKFH45R",
+                    "line_type": "basic",
+                    "unit_rate": 4.54166666666666666666,
+                    "hour_class": "basic",
+                    "exact_amount": 407.91736111111111111111,
+                    "quantity_seconds": 323340
+                },
+                {
+                    "amount": 609.2645,
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "trace_id": "01M3D6F9F2WXX14QXMHJKFH45R",
+                    "line_type": "holiday_work",
+                    "unit_rate": 4.54166666666666666666,
+                    "hour_class": "holiday",
+                    "exact_amount": 609.26458333333333333333,
+                    "quantity_seconds": 321960
+                },
+                {
+                    "amount": 13.3590,
+                    "payable": true,
+                    "rule_id": "4a7cc3ebe90e29dbd6e1d82735",
+                    "trace_id": "01M3D6F9FVVM86RST05QM3TZDQ",
+                    "line_type": "income_tax",
+                    "unit_rate": null,
+                    "hour_class": null,
+                    "exact_amount": 13.35909000000000000000,
+                    "quantity_seconds": null
+                }
+            ],
+            "status": "halted",
+            "deductions": 13.3590,
+            "payslip_id": "01M3D6F9F2BM7GYW0B246MXZWH",
+            "halt_reason": "ss_pot_missing"
+        },
+        {
+            "net": 1074.6850,
+            "alias": "QA-E02",
+            "gross": 1091.7736,
+            "lines": [
+                {
+                    "amount": 757.3349,
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "trace_id": "01M3D6F9F63CKJTSCCCYFR1YKW",
+                    "line_type": "basic",
+                    "unit_rate": 4.95098039215686274509,
+                    "hour_class": "basic",
+                    "exact_amount": 757.33496732026143790849,
+                    "quantity_seconds": 550680
+                },
+                {
+                    "amount": 0.0000,
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "trace_id": "01M3D6F9F63CKJTSCCCYFR1YKW",
+                    "line_type": "overtime",
+                    "unit_rate": null,
+                    "hour_class": "unauthorised_overtime",
+                    "exact_amount": 0.00000000000000000000,
+                    "quantity_seconds": 22500
+                },
+                {
+                    "amount": 334.4387,
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "trace_id": "01M3D6F9F63CKJTSCCCYFR1YKW",
+                    "line_type": "holiday_work",
+                    "unit_rate": 4.95098039215686274509,
+                    "hour_class": "holiday",
+                    "exact_amount": 334.43872549019607843137,
+                    "quantity_seconds": 162120
+                },
+                {
+                    "amount": 17.0886,
+                    "payable": true,
+                    "rule_id": "4a7cc3ebe90e29dbd6e1d82735",
+                    "trace_id": "01M3D6F9G38CXED2VY72R7KVKB",
+                    "line_type": "income_tax",
+                    "unit_rate": null,
+                    "hour_class": null,
+                    "exact_amount": 17.08868000000000000000,
+                    "quantity_seconds": null
+                }
+            ],
+            "status": "halted",
+            "deductions": 17.0886,
+            "payslip_id": "01M3D6F9F6VAZB8QFZWM8GHXS1",
+            "halt_reason": "ss_pot_missing"
+        },
+        {
+            "net": 1867.7119,
+            "alias": "QA-E03",
+            "gross": 1991.4257,
+            "lines": [
+                {
+                    "amount": 1384.8897,
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "trace_id": "01M3D6F9F90KXPEAVZP9ZV0VE8",
+                    "line_type": "basic",
+                    "unit_rate": 8.28035714285714285714,
+                    "hour_class": "basic",
+                    "exact_amount": 1384.88973214285714285714,
+                    "quantity_seconds": 602100
+                },
+                {
+                    "amount": 0.0000,
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "trace_id": "01M3D6F9F90KXPEAVZP9ZV0VE8",
+                    "line_type": "overtime",
+                    "unit_rate": null,
+                    "hour_class": "unauthorised_overtime",
+                    "exact_amount": 0.00000000000000000000,
+                    "quantity_seconds": 69900
+                },
+                {
+                    "amount": 602.3959,
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "trace_id": "01M3D6F9F90KXPEAVZP9ZV0VE8",
+                    "line_type": "rest_day_work",
+                    "unit_rate": 8.28035714285714285714,
+                    "hour_class": "rest_day",
+                    "exact_amount": 602.39598214285714285714,
+                    "quantity_seconds": 174600
+                },
+                {
+                    "amount": 4.1401,
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "trace_id": "01M3D6F9F90KXPEAVZP9ZV0VE8",
+                    "line_type": "holiday_work",
+                    "unit_rate": 8.28035714285714285714,
+                    "hour_class": "holiday",
+                    "exact_amount": 4.14017857142857142857,
+                    "quantity_seconds": 1200
+                },
+                {
+                    "amount": 123.7138,
+                    "payable": true,
+                    "rule_id": "4a7cc3ebe90e29dbd6e1d82735",
+                    "trace_id": "01M3D6F9GA7ZP4KAZWA38B6PKQ",
+                    "line_type": "income_tax",
+                    "unit_rate": null,
+                    "hour_class": null,
+                    "exact_amount": 123.71385500000000000000,
+                    "quantity_seconds": null
+                }
+            ],
+            "status": "halted",
+            "deductions": 123.7138,
+            "payslip_id": "01M3D6F9F9VN70GNFBVW2191DA",
+            "halt_reason": "ss_pot_missing"
+        },
+        {
+            "net": 1168.8540,
+            "alias": "QA-E04",
+            "gross": 1192.2451,
+            "lines": [
+                {
+                    "amount": 1188.8687,
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "trace_id": "01M3D6F9FCDE7RQSBK0BM796S5",
+                    "line_type": "basic",
+                    "unit_rate": 7.10833333333333333333,
+                    "hour_class": "basic",
+                    "exact_amount": 1188.86875000000000000000,
+                    "quantity_seconds": 602100
+                },
+                {
+                    "amount": 0.0000,
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "trace_id": "01M3D6F9FCDE7RQSBK0BM796S5",
+                    "line_type": "overtime",
+                    "unit_rate": null,
+                    "hour_class": "unauthorised_overtime",
+                    "exact_amount": 0.00000000000000000000,
+                    "quantity_seconds": 51960
+                },
+                {
+                    "amount": 3.3764,
+                    "payable": true,
+                    "rule_id": "e26e19fd835cf38fe411f3ca36",
+                    "trace_id": "01M3D6F9FCDE7RQSBK0BM796S5",
+                    "line_type": "holiday_work",
+                    "unit_rate": 7.10833333333333333333,
+                    "hour_class": "holiday",
+                    "exact_amount": 3.37645833333333333333,
+                    "quantity_seconds": 1140
+                },
+                {
+                    "amount": 23.3911,
+                    "payable": true,
+                    "rule_id": "4a7cc3ebe90e29dbd6e1d82735",
+                    "trace_id": "01M3D6F9GH5C00027EVRETT6EJ",
+                    "line_type": "income_tax",
+                    "unit_rate": null,
+                    "hour_class": null,
+                    "exact_amount": 23.39117666666666666666,
+                    "quantity_seconds": null
+                }
+            ],
+            "status": "halted",
+            "deductions": 23.3911,
+            "payslip_id": "01M3D6F9FC85GTN4CN0DX6GTEY",
+            "halt_reason": "ss_pot_missing"
+        }
+    ]
+}

@@ -1,0 +1,42 @@
+{
+  "reachability": {
+    "checkedOnce": true,
+    "deepLinkUsed": false,
+    "e7SubmittedQueueAliasRows": 0,
+    "e1SearchAliasRows": 0,
+    "e1ResumeAffordance": false,
+    "notificationsLinkAvailable": true,
+    "notificationsMentionAlias": false,
+    "sidebarDraftRoutes": 0,
+    "result": "NO_NORMAL_PATH_FOUND",
+    "screenshots": [
+      "screenshots/B03-E01-normal-path-E7.png",
+      "screenshots/B03-E01-normal-path-E1-search.png",
+      "screenshots/B03-E01-normal-path-notifications.png"
+    ]
+  },
+  "e01Alternative": {
+    "alias": "QA-E01",
+    "selfApprovalAvailable": true,
+    "approvedAfterReload": true,
+    "duplicateWarningVisible": false,
+    "reusedExistingAlternative": false
+  },
+  "e01VisibleRowsAfterReload": 1,
+  "e03ApprovedRows": 3,
+  "e03CanonicalPolicy": "earliest-created row; E-1 is ordered by master_job_number then id, and the read-only check confirms that order matches created_at then id for this cohort",
+  "e03ExtraContracts": 0,
+  "e03ExtraBioTimeBadges": 0,
+  "e03DuplicateWarningObserved": false,
+  "permissionProbe": {
+    "directPersonCreateAffordanceVisible": false,
+    "evidence": "screenshots/B03-U152-person-creation-permission-probe.png"
+  },
+  "ssUiObservation": {
+    "ss_enrolled": "checkbox present in E-2 compliance; existing/default false left unchanged",
+    "ss_registered_wage": "read-only display, no edit control",
+    "ss_enrolled_from": "not shown on E-2",
+    "result": "source SS enrollment remains UNVERIFIED; payroll SS is zero for not-enrolled records, while source-rule proxy variant remains 7.5% of pay rate"
+  },
+  "otAuthorizationGateFrom": "2026-01-01"
+}

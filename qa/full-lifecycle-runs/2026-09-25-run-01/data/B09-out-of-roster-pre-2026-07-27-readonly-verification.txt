@@ -1,0 +1,1 @@
+{"count" : 1, "out_of_roster" : true, "accepted" : false, "entry_date" : "2026-07-27", "payable_seconds" : 0}

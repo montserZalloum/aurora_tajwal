@@ -1,0 +1,1042 @@
+{
+  "QA-E01": {
+    "observed_input": {
+      "per_day": {
+        "2026-07-01": "0.0000",
+        "2026-07-02": "0.0000",
+        "2026-07-03": "0.0000",
+        "2026-07-04": "0.0000",
+        "2026-07-05": "12.7500",
+        "2026-07-06": "12.7500",
+        "2026-07-07": "13.2500",
+        "2026-07-08": "12.5000",
+        "2026-07-09": "13.0000",
+        "2026-07-10": "13.0000",
+        "2026-07-11": "12.5000",
+        "2026-07-12": "0.0000",
+        "2026-07-13": "0.0000",
+        "2026-07-14": "0.0000",
+        "2026-07-15": "0.0000",
+        "2026-07-16": "0.0000",
+        "2026-07-17": "0.0000",
+        "2026-07-18": "0.0000",
+        "2026-07-19": "12.2500",
+        "2026-07-20": "12.7500",
+        "2026-07-21": "13.2500",
+        "2026-07-22": "12.7500",
+        "2026-07-23": "13.2500",
+        "2026-07-24": "12.5000",
+        "2026-07-25": "12.7500",
+        "2026-07-26": "0.0000",
+        "2026-07-27": "0.0000",
+        "2026-07-28": "0.0000",
+        "2026-07-29": "0.0000",
+        "2026-07-30": "0.0000",
+        "2026-07-31": "0.0000"
+      },
+      "per_month": {
+        "actual_hours": "179.25",
+        "basic_hours": "89.8166666666666666666666666666666667",
+        "overtime_hours": "0",
+        "authorised_overtime_hours": "0",
+        "rest_day_hours": "0",
+        "holiday_hours": "89.4333333333333333333333333333333333",
+        "observed_bucket_seconds": {
+          "basic": 323340,
+          "overtime": 0,
+          "rest_day": 0,
+          "holiday": 321960
+        },
+        "source": "Read-only C02 payment-line quantity_seconds; categories match the B11 persisted day-classification rollup. Income-tax lines excluded."
+      }
+    },
+    "required_gate_rest_1_25_ss_zero": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "89.8167",
+        "overtime_hours": "0.0000",
+        "rest_day_hours": "0.0000",
+        "holiday_hours": "89.4333",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "179.2500",
+      "required_hours_denominator": "168.0000",
+      "hourly_basic_rate": "4.541666666666666666666666667",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "407.9173611111111111111111111",
+          "amount_jod": "407.9173"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "609.2645833333333333333333334",
+          "amount_jod": "609.2645"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1017.1818",
+      "ss_employee_share_jod": "0.0000",
+      "net_jod": "1017.18",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    },
+    "required_gate_rest_1_50_ss_zero": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "89.8167",
+        "overtime_hours": "0.0000",
+        "rest_day_hours": "0.0000",
+        "holiday_hours": "89.4333",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "179.2500",
+      "required_hours_denominator": "168.0000",
+      "hourly_basic_rate": "4.541666666666666666666666667",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "407.9173611111111111111111111",
+          "amount_jod": "407.9173"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "609.2645833333333333333333334",
+          "amount_jod": "609.2645"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1017.1818",
+      "ss_employee_share_jod": "0.0000",
+      "net_jod": "1017.18",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    },
+    "gate_off_rest_1_50_ss_zero": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "89.8167",
+        "overtime_hours": "0.0000",
+        "rest_day_hours": "0.0000",
+        "holiday_hours": "89.4333",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "179.2500",
+      "required_hours_denominator": "168.0000",
+      "hourly_basic_rate": "4.541666666666666666666666667",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "407.9173611111111111111111111",
+          "amount_jod": "407.9173"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "609.2645833333333333333333334",
+          "amount_jod": "609.2645"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1017.1818",
+      "ss_employee_share_jod": "0.0000",
+      "net_jod": "1017.18",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    },
+    "required_gate_rest_1_50_ss_source_rate_proxy": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "89.8167",
+        "overtime_hours": "0.0000",
+        "rest_day_hours": "0.0000",
+        "holiday_hours": "89.4333",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "179.2500",
+      "required_hours_denominator": "168.0000",
+      "hourly_basic_rate": "4.541666666666666666666666667",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "407.9173611111111111111111111",
+          "amount_jod": "407.9173"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "609.2645833333333333333333334",
+          "amount_jod": "609.2645"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1017.1818",
+      "ss_employee_share_jod": "57.2250",
+      "net_jod": "959.95",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    }
+  },
+  "QA-E02": {
+    "observed_input": {
+      "per_day": {
+        "2026-07-01": "12.7500",
+        "2026-07-02": "12.7500",
+        "2026-07-03": "12.5000",
+        "2026-07-04": "11.2500",
+        "2026-07-05": "7.2500",
+        "2026-07-06": "0.0000",
+        "2026-07-07": "0.0000",
+        "2026-07-08": "0.0000",
+        "2026-07-09": "0.0000",
+        "2026-07-10": "0.0000",
+        "2026-07-11": "0.0000",
+        "2026-07-12": "12.7500",
+        "2026-07-13": "12.7500",
+        "2026-07-14": "13.2500",
+        "2026-07-15": "13.0000",
+        "2026-07-16": "13.0000",
+        "2026-07-17": "12.7500",
+        "2026-07-18": "13.2500",
+        "2026-07-19": "0.0000",
+        "2026-07-20": "0.0000",
+        "2026-07-21": "0.0000",
+        "2026-07-22": "0.0000",
+        "2026-07-23": "0.0000",
+        "2026-07-24": "0.0000",
+        "2026-07-25": "0.0000",
+        "2026-07-26": "6.5000",
+        "2026-07-27": "13.0000",
+        "2026-07-28": "12.5000",
+        "2026-07-29": "0.0000",
+        "2026-07-30": "12.7500",
+        "2026-07-31": "12.2500"
+      },
+      "per_month": {
+        "actual_hours": "204.25",
+        "basic_hours": "152.966666666666666666666666666666667",
+        "overtime_hours": "6.25",
+        "authorised_overtime_hours": "0",
+        "rest_day_hours": "0",
+        "holiday_hours": "45.0333333333333333333333333333333333",
+        "observed_bucket_seconds": {
+          "basic": 550680,
+          "overtime": 22500,
+          "rest_day": 0,
+          "holiday": 162120
+        },
+        "source": "Read-only C02 payment-line quantity_seconds; categories match the B11 persisted day-classification rollup. Income-tax lines excluded."
+      }
+    },
+    "required_gate_rest_1_25_ss_zero": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "152.9667",
+        "overtime_hours": "6.2500",
+        "rest_day_hours": "0.0000",
+        "holiday_hours": "45.0333",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "204.2500",
+      "required_hours_denominator": "204.0000",
+      "hourly_basic_rate": "4.950980392156862745098039216",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "757.3349673202614379084967321",
+          "amount_jod": "757.3349"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "334.4387254901960784313725490",
+          "amount_jod": "334.4387"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1091.7736",
+      "ss_employee_share_jod": "0.0000",
+      "net_jod": "1091.77",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    },
+    "required_gate_rest_1_50_ss_zero": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "152.9667",
+        "overtime_hours": "6.2500",
+        "rest_day_hours": "0.0000",
+        "holiday_hours": "45.0333",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "204.2500",
+      "required_hours_denominator": "204.0000",
+      "hourly_basic_rate": "4.950980392156862745098039216",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "757.3349673202614379084967321",
+          "amount_jod": "757.3349"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "334.4387254901960784313725490",
+          "amount_jod": "334.4387"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1091.7736",
+      "ss_employee_share_jod": "0.0000",
+      "net_jod": "1091.77",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    },
+    "gate_off_rest_1_50_ss_zero": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "152.9667",
+        "overtime_hours": "6.2500",
+        "rest_day_hours": "0.0000",
+        "holiday_hours": "45.0333",
+        "authorised_overtime_hours": "6.2500"
+      },
+      "actual_hours": "204.2500",
+      "required_hours_denominator": "204.0000",
+      "hourly_basic_rate": "4.950980392156862745098039216",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "757.3349673202614379084967321",
+          "amount_jod": "757.3349"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "38.67953431372549019607843138",
+          "amount_jod": "38.6795"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "334.4387254901960784313725490",
+          "amount_jod": "334.4387"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1130.4531",
+      "ss_employee_share_jod": "0.0000",
+      "net_jod": "1130.45",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    },
+    "required_gate_rest_1_50_ss_source_rate_proxy": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "152.9667",
+        "overtime_hours": "6.2500",
+        "rest_day_hours": "0.0000",
+        "holiday_hours": "45.0333",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "204.2500",
+      "required_hours_denominator": "204.0000",
+      "hourly_basic_rate": "4.950980392156862745098039216",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "757.3349673202614379084967321",
+          "amount_jod": "757.3349"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "334.4387254901960784313725490",
+          "amount_jod": "334.4387"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1091.7736",
+      "ss_employee_share_jod": "75.7500",
+      "net_jod": "1016.02",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    }
+  },
+  "QA-E03": {
+    "observed_input": {
+      "per_day": {
+        "2026-07-01": "0.0000",
+        "2026-07-02": "0.0000",
+        "2026-07-03": "0.0000",
+        "2026-07-04": "0.0000",
+        "2026-07-05": "5.7500",
+        "2026-07-06": "12.0000",
+        "2026-07-07": "12.0000",
+        "2026-07-08": "12.2500",
+        "2026-07-09": "12.0000",
+        "2026-07-10": "12.0000",
+        "2026-07-11": "12.0000",
+        "2026-07-12": "12.2500",
+        "2026-07-13": "12.2500",
+        "2026-07-14": "12.2500",
+        "2026-07-15": "0.0000",
+        "2026-07-16": "0.0000",
+        "2026-07-17": "0.0000",
+        "2026-07-18": "0.0000",
+        "2026-07-19": "5.5000",
+        "2026-07-20": "12.0000",
+        "2026-07-21": "12.0000",
+        "2026-07-22": "12.2500",
+        "2026-07-23": "12.2500",
+        "2026-07-24": "12.2500",
+        "2026-07-25": "18.2500",
+        "2026-07-26": "12.2500",
+        "2026-07-27": "12.2500",
+        "2026-07-28": "11.7500",
+        "2026-07-29": "0.0000",
+        "2026-07-30": "0.0000",
+        "2026-07-31": "0.0000"
+      },
+      "per_month": {
+        "actual_hours": "235.5",
+        "basic_hours": "167.25",
+        "overtime_hours": "19.4166666666666666666666666666666667",
+        "authorised_overtime_hours": "0",
+        "rest_day_hours": "48.5",
+        "holiday_hours": "0.333333333333333333333333333333333333",
+        "observed_bucket_seconds": {
+          "basic": 602100,
+          "overtime": 69900,
+          "rest_day": 174600,
+          "holiday": 1200
+        },
+        "source": "Read-only C02 payment-line quantity_seconds; categories match the B11 persisted day-classification rollup. Income-tax lines excluded."
+      }
+    },
+    "required_gate_rest_1_25_ss_zero": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "167.2500",
+        "overtime_hours": "19.4167",
+        "rest_day_hours": "48.5000",
+        "holiday_hours": "0.3333",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "235.5000",
+      "required_hours_denominator": "168.0000",
+      "hourly_basic_rate": "8.280357142857142857142857143",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "1384.889732142857142857142857",
+          "amount_jod": "1384.8897"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "501.9966517857142857142857142",
+          "amount_jod": "501.9966"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "4.140178571428571428571428572",
+          "amount_jod": "4.1401"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1891.0264",
+      "ss_employee_share_jod": "0.0000",
+      "net_jod": "1891.02",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    },
+    "required_gate_rest_1_50_ss_zero": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "167.2500",
+        "overtime_hours": "19.4167",
+        "rest_day_hours": "48.5000",
+        "holiday_hours": "0.3333",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "235.5000",
+      "required_hours_denominator": "168.0000",
+      "hourly_basic_rate": "8.280357142857142857142857143",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "1384.889732142857142857142857",
+          "amount_jod": "1384.8897"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "602.3959821428571428571428571",
+          "amount_jod": "602.3959"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "4.140178571428571428571428572",
+          "amount_jod": "4.1401"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1991.4257",
+      "ss_employee_share_jod": "0.0000",
+      "net_jod": "1991.42",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    },
+    "gate_off_rest_1_50_ss_zero": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "167.2500",
+        "overtime_hours": "19.4167",
+        "rest_day_hours": "48.5000",
+        "holiday_hours": "0.3333",
+        "authorised_overtime_hours": "19.4167"
+      },
+      "actual_hours": "235.5000",
+      "required_hours_denominator": "168.0000",
+      "hourly_basic_rate": "8.280357142857142857142857143",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "1384.889732142857142857142857",
+          "amount_jod": "1384.8897"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "200.9711681547619047619047619",
+          "amount_jod": "200.9711"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "602.3959821428571428571428571",
+          "amount_jod": "602.3959"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "4.140178571428571428571428572",
+          "amount_jod": "4.1401"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "2192.3968",
+      "ss_employee_share_jod": "0.0000",
+      "net_jod": "2192.39",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    },
+    "required_gate_rest_1_50_ss_source_rate_proxy": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "167.2500",
+        "overtime_hours": "19.4167",
+        "rest_day_hours": "48.5000",
+        "holiday_hours": "0.3333",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "235.5000",
+      "required_hours_denominator": "168.0000",
+      "hourly_basic_rate": "8.280357142857142857142857143",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "1384.889732142857142857142857",
+          "amount_jod": "1384.8897"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "602.3959821428571428571428571",
+          "amount_jod": "602.3959"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "4.140178571428571428571428572",
+          "amount_jod": "4.1401"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1991.4257",
+      "ss_employee_share_jod": "104.3325",
+      "net_jod": "1887.09",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    }
+  },
+  "QA-E04": {
+    "observed_input": {
+      "per_day": {
+        "2026-07-01": "0.0000",
+        "2026-07-02": "0.0000",
+        "2026-07-03": "0.0000",
+        "2026-07-04": "0.0000",
+        "2026-07-05": "5.5000",
+        "2026-07-06": "12.0000",
+        "2026-07-07": "12.0000",
+        "2026-07-08": "12.0000",
+        "2026-07-09": "12.0000",
+        "2026-07-10": "12.0000",
+        "2026-07-11": "12.0000",
+        "2026-07-12": "6.5000",
+        "2026-07-13": "0.0000",
+        "2026-07-14": "0.0000",
+        "2026-07-15": "0.0000",
+        "2026-07-16": "0.0000",
+        "2026-07-17": "0.0000",
+        "2026-07-18": "0.0000",
+        "2026-07-19": "5.7500",
+        "2026-07-20": "16.0000",
+        "2026-07-21": "15.0000",
+        "2026-07-22": "12.0000",
+        "2026-07-23": "12.0000",
+        "2026-07-24": "12.5000",
+        "2026-07-25": "18.2500",
+        "2026-07-26": "6.5000",
+        "2026-07-27": "0.0000",
+        "2026-07-28": "0.0000",
+        "2026-07-29": "0.0000",
+        "2026-07-30": "0.0000",
+        "2026-07-31": "0.0000"
+      },
+      "per_month": {
+        "actual_hours": "182",
+        "basic_hours": "167.25",
+        "overtime_hours": "14.4333333333333333333333333333333333",
+        "authorised_overtime_hours": "0",
+        "rest_day_hours": "0",
+        "holiday_hours": "0.316666666666666666666666666666666667",
+        "observed_bucket_seconds": {
+          "basic": 602100,
+          "overtime": 51960,
+          "rest_day": 0,
+          "holiday": 1140
+        },
+        "source": "Read-only C02 payment-line quantity_seconds; categories match the B11 persisted day-classification rollup. Income-tax lines excluded."
+      }
+    },
+    "required_gate_rest_1_25_ss_zero": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "167.2500",
+        "overtime_hours": "14.4333",
+        "rest_day_hours": "0.0000",
+        "holiday_hours": "0.3167",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "182.0000",
+      "required_hours_denominator": "168.0000",
+      "hourly_basic_rate": "7.108333333333333333333333333",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "1188.868750000000000000000000",
+          "amount_jod": "1188.8687"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "3.376458333333333333333333333",
+          "amount_jod": "3.3764"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1192.2451",
+      "ss_employee_share_jod": "0.0000",
+      "net_jod": "1192.24",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    },
+    "required_gate_rest_1_50_ss_zero": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "167.2500",
+        "overtime_hours": "14.4333",
+        "rest_day_hours": "0.0000",
+        "holiday_hours": "0.3167",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "182.0000",
+      "required_hours_denominator": "168.0000",
+      "hourly_basic_rate": "7.108333333333333333333333333",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "1188.868750000000000000000000",
+          "amount_jod": "1188.8687"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "3.376458333333333333333333333",
+          "amount_jod": "3.3764"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1192.2451",
+      "ss_employee_share_jod": "0.0000",
+      "net_jod": "1192.24",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    },
+    "gate_off_rest_1_50_ss_zero": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "167.2500",
+        "overtime_hours": "14.4333",
+        "rest_day_hours": "0.0000",
+        "holiday_hours": "0.3167",
+        "authorised_overtime_hours": "14.4333"
+      },
+      "actual_hours": "182.0000",
+      "required_hours_denominator": "168.0000",
+      "hourly_basic_rate": "7.108333333333333333333333333",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "1188.868750000000000000000000",
+          "amount_jod": "1188.8687"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "128.2461805555555555555555555",
+          "amount_jod": "128.2461"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "3.376458333333333333333333333",
+          "amount_jod": "3.3764"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1320.4912",
+      "ss_employee_share_jod": "0.0000",
+      "net_jod": "1320.49",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    },
+    "required_gate_rest_1_50_ss_source_rate_proxy": {
+      "input_shape": "per_month",
+      "status": "computed",
+      "attendance_totals": {
+        "basic_hours": "167.2500",
+        "overtime_hours": "14.4333",
+        "rest_day_hours": "0.0000",
+        "holiday_hours": "0.3167",
+        "authorised_overtime_hours": "0.0000"
+      },
+      "actual_hours": "182.0000",
+      "required_hours_denominator": "168.0000",
+      "hourly_basic_rate": "7.108333333333333333333333333",
+      "lines": {
+        "basic": {
+          "exact_amount_jod": "1188.868750000000000000000000",
+          "amount_jod": "1188.8687"
+        },
+        "rest_entitlement": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "holiday_allowance": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_authorised": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "overtime_premium_unauthorised_informational": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        },
+        "rest_day_premium": {
+          "exact_amount_jod": "0E-29",
+          "amount_jod": "0.0000"
+        },
+        "holiday_work_premium": {
+          "exact_amount_jod": "3.376458333333333333333333333",
+          "amount_jod": "3.3764"
+        },
+        "allowances": {
+          "exact_amount_jod": "0",
+          "amount_jod": "0.0000"
+        }
+      },
+      "gross_jod": "1192.2451",
+      "ss_employee_share_jod": "89.5650",
+      "net_jod": "1102.68",
+      "net_scope": "Gross less SS and entered deductions, before the unverified income-tax line (DD-5)."
+    }
+  }
+}

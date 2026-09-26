@@ -1,0 +1,61 @@
+{
+  "role": "U-152 super_admin",
+  "action": "read-only UI permission check; no approval click",
+  "period": "2026-07",
+  "department": "QA-PHX-D1",
+  "status_before_reload": "proposed",
+  "approval_button_enabled": false,
+  "status_after_reload": "proposed",
+  "approval_button_enabled_after_reload": false,
+  "frozen_snapshot_absent": true,
+  "policy_read_only": {
+    "policies": [
+      {
+        "scope": "legal_entity_default",
+        "valid_to": null,
+        "valid_from": "2026-01-01",
+        "approver_role": "hr",
+        "proposer_role": "payroll_accountant",
+        "department_code": null,
+        "target_day_of_month": 3
+      }
+    ],
+    "department": {
+      "id": "01M3CRGXNHA5NKZX0BTBS059P0",
+      "code": "QA-PHX-D1"
+    }
+  },
+  "sanitized_ui_api_responses": [
+    {
+      "method": "GET",
+      "path": "/api/payroll/periods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/payroll/runs",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/payroll/periods/:id/close-blockers",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/payroll/periods",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/payroll/runs",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/payroll/periods/:id/close-blockers",
+      "status": 200
+    }
+  ],
+  "no_business_action_submitted": true
+}

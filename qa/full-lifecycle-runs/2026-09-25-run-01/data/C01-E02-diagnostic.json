@@ -1,0 +1,24 @@
+{
+  "pathname": "/employee/file",
+  "title": "نظام تجوال — الدوام والرواتب والفوترة",
+  "saveButtons": [
+    {
+      "text": "حفظ[Ctrl+S]",
+      "disabled": false,
+      "visible": true
+    }
+  ],
+  "ssCheckboxes": [
+    {
+      "checked": false,
+      "disabled": false,
+      "label": "خاضع للضمان الاجتماعي"
+    },
+    {
+      "checked": false,
+      "disabled": false,
+      "label": "اعتماد هذا الموظف ضمن فئة «معفى من البصمة»"
+    }
+  ],
+  "mainVisible": true
+}

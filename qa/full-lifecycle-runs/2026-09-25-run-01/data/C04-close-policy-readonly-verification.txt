@@ -1,0 +1,17 @@
+{
+    "policies": [
+        {
+            "scope": "legal_entity_default",
+            "valid_to": null,
+            "valid_from": "2026-01-01",
+            "approver_role": "hr",
+            "proposer_role": "payroll_accountant",
+            "department_code": null,
+            "target_day_of_month": 3
+        }
+    ],
+    "department": {
+        "id": "01M3CRGXNHA5NKZX0BTBS059P0",
+        "code": "QA-PHX-D1"
+    }
+}

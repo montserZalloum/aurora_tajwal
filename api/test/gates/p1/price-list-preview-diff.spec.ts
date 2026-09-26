@@ -550,6 +550,7 @@ describe('A-4 · clone is the only way to change an active list, and it carries 
       active.priceListId,
     )
     expect(clone.code, 'a clone keeps the code it came from when none is given').toBe(source.code)
+    expect(clone.name_ar, 'a clone keeps the name operators use to select the list').toBe(source.name_ar)
     expect(clone.commercial_contract_id).toBe(active.commercialContractId)
 
     // Every item copied: a clone that arrived empty would silently price the next period

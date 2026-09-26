@@ -1,0 +1,110 @@
+{
+  "before": {
+    "gate": "2026-01-01",
+    "e01_in_progress": 1,
+    "e01_approved": 0,
+    "e03_approved": 3,
+    "e03_created_order_matches_register_order": true,
+    "e03_contract_counts_by_creation_order": [
+      {
+        "alias": "موظف QA-E03 تجريبي",
+        "contracts": 0,
+        "biotime_badges": 0
+      },
+      {
+        "alias": "موظف QA-E03 تجريبي",
+        "contracts": 0,
+        "biotime_badges": 0
+      },
+      {
+        "alias": "موظف QA-E03 تجريبي",
+        "contracts": 0,
+        "biotime_badges": 0
+      }
+    ]
+  },
+  "after": {
+    "e01_in_progress_drafts": 1,
+    "e01_approved_alternatives": 1,
+    "e01_document_counts": [
+      {
+        "alias": "موظف QA-E01 تجريبي",
+        "status": "in_progress",
+        "id_documents": 1,
+        "photos": 1
+      },
+      {
+        "alias": "موظف QA-E01 تجريبي",
+        "status": "approved",
+        "id_documents": 1,
+        "photos": 1
+      }
+    ],
+    "e03_approved_count": 3,
+    "e03_contracts": 0,
+    "e03_biotime_badges": 0,
+    "e03_register_order_is_creation_order": true,
+    "ot_authorization_gate_from": "2026-01-01",
+    "ss_field_values": [
+      {
+        "alias": "موظف QA-E01 تجريبي",
+        "ss_enrolled": false,
+        "ss_registered_wage_present": false,
+        "ss_enrolled_from_present": false
+      },
+      {
+        "alias": "موظف QA-E01 تجريبي",
+        "ss_enrolled": false,
+        "ss_registered_wage_present": false,
+        "ss_enrolled_from_present": false
+      },
+      {
+        "alias": "موظف QA-E02 تجريبي",
+        "ss_enrolled": false,
+        "ss_registered_wage_present": false,
+        "ss_enrolled_from_present": false
+      },
+      {
+        "alias": "موظف QA-E03 تجريبي",
+        "ss_enrolled": false,
+        "ss_registered_wage_present": false,
+        "ss_enrolled_from_present": false
+      },
+      {
+        "alias": "موظف QA-E03 تجريبي",
+        "ss_enrolled": false,
+        "ss_registered_wage_present": false,
+        "ss_enrolled_from_present": false
+      },
+      {
+        "alias": "موظف QA-E03 تجريبي",
+        "ss_enrolled": false,
+        "ss_registered_wage_present": false,
+        "ss_enrolled_from_present": false
+      },
+      {
+        "alias": "موظف QA-E04 تجريبي",
+        "ss_enrolled": false,
+        "ss_registered_wage_present": false,
+        "ss_enrolled_from_present": false
+      }
+    ]
+  },
+  "visibleE01Rows": 1,
+  "reachability": {
+    "checkedOnce": true,
+    "deepLinkUsed": false,
+    "e7SubmittedQueueAliasRows": 0,
+    "e1SearchAliasRows": 0,
+    "e1ResumeAffordance": false,
+    "notificationsLinkAvailable": true,
+    "notificationsMentionAlias": false,
+    "sidebarDraftRoutes": 0,
+    "result": "NO_NORMAL_PATH_FOUND",
+    "screenshots": [
+      "screenshots/B03-E01-normal-path-E7.png",
+      "screenshots/B03-E01-normal-path-E1-search.png",
+      "screenshots/B03-E01-normal-path-notifications.png"
+    ]
+  }
+}

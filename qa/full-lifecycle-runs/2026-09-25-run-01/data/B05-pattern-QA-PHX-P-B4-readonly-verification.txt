@@ -1,0 +1,1 @@
+{"count" : 1, "rows" : [{"code" : "QA-PHX-P-B4", "period_kind" : "date_range", "period_start" : "2026-07-01", "period_end" : "2026-07-31", "authored" : false, "cycle_code" : "QA-PHX-C-B4"}]}

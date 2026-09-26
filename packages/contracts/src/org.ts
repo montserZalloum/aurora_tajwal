@@ -519,6 +519,7 @@ export const createPriceListSchema = z
   .object({
     commercial_contract_id: id,
     code,
+    name_ar: nameAr.trim().min(1).optional(),
     ...validitySchema.shape,
     status: z.enum(PRICE_LIST_STATUSES).default('draft'),
   })
@@ -538,6 +539,7 @@ export type UpdatePriceListInput = z.infer<typeof updatePriceListSchema>
 export const clonePriceListSchema = z.object({
   valid_from: dateString,
   code: code.optional(),
+  name_ar: nameAr.trim().min(1).optional(),
 })
 export type ClonePriceListInput = z.infer<typeof clonePriceListSchema>
 
@@ -546,6 +548,7 @@ export type PriceListRow = {
   legal_entity_id: string
   commercial_contract_id: string
   code: string
+  name_ar: string
   valid_from: string
   valid_to: string | null
   status: PriceListStatus
