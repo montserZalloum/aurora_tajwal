@@ -1,6 +1,6 @@
 import { ulid } from 'ulid'
 import type { PayrollPreviewer, PayrollPreviewResult, PayrollPreviewSlip } from '../../../kernel/rules/index.js'
-import { runComputeInline } from './compute.js'
+import { ensureActor, runComputeInline } from './compute.js'
 
 /**
  * RE-008 / PD-568 — the `PayrollPreviewer` money/payroll registers on the kernel's
@@ -38,7 +38,16 @@ export function createPayrollPreviewer(): PayrollPreviewer {
       )
       const sequence = slotRows[0]?.next ?? 1
 
+      // `payroll_run.computed_by` is `NOT NULL REFERENCES user_account(id)` (0503:58) — the
+      // ONE FK-bearing actor column this file writes (grepped: no other INSERT here carries
+      // one; `runComputeInline` below calls `ensureActor` itself before ITS OWN writes, so
+      // this is the only gap). `by` is not always a real session's user: the seed's own
+      // dry run runs as `'system'` (`db/seed/system-rule-set.ts`), which is not a row in
+      // `user_account` — the SAME reason `run/service.ts`'s `start()` and `run/job.ts` both
+      // call `ensureActor` BEFORE their own `INSERT INTO payroll_run`, never after. Same
+      // fix, same place, here.
       const runId = ulid()
+      await ensureActor(tx, by, realm)
       await tx.query(
         `INSERT INTO payroll_run
            (id, legal_entity_id, accounting_period_id, pay_cycle_id, version_kind, sequence,
