@@ -1719,3 +1719,70 @@ describe('the ?draft= deep link', () => {
     )
   })
 })
+
+describe('an unsent draft survives a reload (E2E-001)', () => {
+  const UNSENT_ROW: ApiOnboardingDraft = { ...draftInProgress, person_name_ar: NAME_ON_THE_ID }
+
+  it('writes ?draft= as soon as the draft exists, before anything is submitted', async () => {
+    serveTheWholeFlow()
+    mountAt(E7.path)
+
+    await toTheCapturedState()
+
+    await waitFor(() =>
+      expect(
+        lastLocation,
+        'the draft exists on the server but the URL does not name it — a reload loses it',
+      ).toContain(`draft=${DRAFT}`),
+    )
+    expect(callsTo('POST', /\/submit$/), 'nothing was meant to be submitted yet').toHaveLength(0)
+  })
+
+  it('lists the unsent drafts and resumes one into the wizard on the same draft id', async () => {
+    serveTheWholeFlow()
+    serveReview({ me: ME_HR, draft: UNSENT_ROW })
+    serve('GET', /^\/api\/onboarding\?(.*&)?status=submitted/, { body: listOf([]) })
+    serve('GET', /^\/api\/onboarding\?(.*&)?status=in_progress/, { body: listOf([UNSENT_ROW]) })
+    mountAt(E7.path)
+
+    const row = await waitFor(() => button(new RegExp(NAME_ON_THE_ID), 'the unsent draft is not listed'))
+    fireEvent.click(row)
+
+    const resume = await waitFor(() => button(/^متابعة التعبئة/, 'the unsent draft offers no way to resume it'))
+    await waitFor(() => expect(resume.disabled, 'resume stayed disabled after the documents loaded').toBe(false))
+    fireEvent.click(resume)
+
+    // Both photographs the server already holds come back as captured tiles.
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText(/تم الالتقاط/).length,
+        'the resumed wizard does not show the documents already uploaded',
+      ).toBe(2),
+    )
+    expect(
+      (controlFor(/الاسم/, 'input') as HTMLInputElement | null)?.value,
+      'the resumed wizard lost the name on the draft',
+    ).toBe(NAME_ON_THE_ID)
+
+    next()
+    await waitFor(() =>
+      expect(
+        callsTo('POST', new RegExp(`^/api/onboarding/${DRAFT}/ocr$`)).length,
+        'the resumed wizard did not continue on the same draft',
+      ).toBeGreaterThan(0),
+    )
+    expect(callsTo('POST', /^\/api\/onboarding$/), 'resuming created a second draft').toHaveLength(0)
+    expect(callsTo('POST', /\/documents$/), 'resuming re-uploaded a document').toHaveLength(0)
+    expect(lastLocation, 'the resumed draft is not in the URL').toContain(`draft=${DRAFT}`)
+  })
+
+  it('a reload onto an unsent draft offers the engineer the resume action', async () => {
+    serveReview({ me: ME_ENGINEER, draft: UNSENT_ROW })
+    mountAt(`${E7.path}?draft=${DRAFT}`)
+
+    await waitFor(() =>
+      expect(screen.queryAllByRole('button', { name: /^متابعة التعبئة/ }).length, 'no resume action after a reload').toBe(1),
+    )
+    expect(screen.queryAllByRole('button', { name: /^اعتماد|^رفض/ }), 'an unsent draft offers approval').toHaveLength(0)
+  })
+})

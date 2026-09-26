@@ -203,6 +203,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reviewDraft = useOnboardingDraft(showReview ? draftParam ?? undefined : undefined)
   const reviewDocuments = useDocuments(showReview ? reviewDraft.data?.person_id : undefined)
   const queue = useOnboardingDrafts('submitted', undefined, { enabled: showQueue })
+  // E2E-001: a draft nobody has sent yet is on the server from its first photograph, and
+  // a reload or a sidebar tap drops the wizard's memory of it. Listing the unsent drafts
+  // is the only way back to it that does not start from the id — so HR's queue and the
+  // capture flow's first step both show them until this session holds a draft of its own.
+  const unsent = useOnboardingDrafts('in_progress', undefined, {
+    enabled: canCreateDraft && !showReview && !draft,
+  })
 
   const siteRows = sites.data?.rows ?? []
   const siteName = siteRows.find((s) => s.id === siteId)?.name_ar ?? ''
@@ -219,6 +226,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reviewOcr = reviewed?.ocr_suggestions?.fields ?? []
   const reviewDocumentRows = reviewDocuments.data?.rows ?? []
   const queueRows = queue.data?.rows ?? []
+  const unsentRows = unsent.data?.rows ?? []
+  const unsentTotal = unsent.data?.total_row_count ?? 0
   const queueTotal = queue.data?.total_row_count ?? 0
   // The number an approval mints, whether this session watched it happen (`approval`)
   // or the row already carried it when the review opened.
@@ -260,6 +269,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       .then((created) => {
         draftIdRef.current = created.id
         setDraft(created)
+        // The draft exists from here on, so a reload has to be able to find it: write the
+        // deep link now (not at submit), `replace` so no history entry is added, and leave
+        // `reviewing` alone so the wizard stays where the engineer is standing (E2E-001).
+        setSearchParams({ draft: created.id }, { replace: true })
         return created.id
       })
       .catch((error: unknown) => {
@@ -386,6 +399,43 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setSearchParams({ draft: id })
   }
 
+  /**
+   * «متابعة التعبئة» — load an unsent draft back into the wizard from what the server
+   * holds: the draft row, the documents already uploaded against its person, and the OCR
+   * reading it stored. Nothing is re-created or re-uploaded; the next «التالي» writes to
+   * the SAME draft id, and the reading is not asked for twice.
+   */
+  function resumeDraft(row: OnboardingDraft, uploaded: PersonDocument[]) {
+    const extras = row as DraftWithExtras
+    draftIdRef.current = row.id
+    creating.current = null
+    setDraft(row)
+    setNameAr(row.person_name_ar ?? '')
+    setSiteId(row.site_id)
+    setHireDate(extras.hire_date ?? '')
+    const byKind: Partial<Record<TileId, PersonDocument>> = {}
+    for (const doc of uploaded) {
+      if (!DOC_TILES.some((tile) => tile.id === doc.kind)) continue
+      const kind = doc.kind as TileId
+      const held = byKind[kind]
+      if (!held || held.uploaded_at < doc.uploaded_at) byKind[kind] = doc
+    }
+    documentsRef.current = byKind
+    setDocuments(byKind)
+    const stored = row.ocr_suggestions
+    setOcr(stored)
+    ocrAsked.current = !!stored
+    setValues(stored ? Object.fromEntries(stored.fields.map((f) => [f.field, f.value])) : {})
+    setCorrected({})
+    setEditing(null)
+    setApproval(null)
+    setNotice(null)
+    setStep(1)
+    setCaptureRevealed(true)
+    setReviewing(false)
+    setSearchParams({ draft: row.id }, { replace: true })
+  }
+
   /** 404 on a stale link, or an explicit back-tap: drop the param and leave the review. */
   function backToTheQueue() {
     setReviewing(false)
@@ -491,7 +541,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           {reviewed.status === 'in_progress' && (
             <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم تُرسل للاعتماد بعد">
-              المسودة ما زالت قيد التعبئة على الجهاز؛ لا يمكن اعتمادها قبل أن يرسلها المهندس من الموقع.
+              المسودة ما زالت قيد التعبئة؛ لا يمكن اعتمادها قبل أن تُرسَل للاعتماد.
+              {canCreateDraft && (
+                <div className="mt-2">
+                  <Button
+                    variant="primary"
+                    touch
+                    icon={<Pencil className="w-4 h-4" />}
+                    onClick={() => resumeDraft(reviewed, reviewDocumentRows)}
+                    disabled={reviewDocuments.isPending}
+                  >
+                    متابعة التعبئة
+                  </Button>
+                </div>
+              )}
             </Callout>
           )}
           {reviewed.status === 'submitted' && (
@@ -604,6 +667,44 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     </Card>
   )
 
+  /**
+   * Drafts started and not yet sent — each one opens its review view, whose «متابعة
+   * التعبئة» puts it back in the wizard. Drawn only when there is at least one, so a
+   * session with nothing to resume sees no extra card.
+   */
+  const unsentPanel = unsentRows.length > 0 && (
+    <Card
+      title="مسودات لم تُرسل للاعتماد بعد"
+      icon={<Pencil className="w-3.5 h-3.5" />}
+      refId="FR-EMP-8"
+      bodyClass="p-0"
+      actions={<Badge tone="slate" dot><Num value={unsentTotal} kind="int" /> مسودة</Badge>}
+      footer={
+        <span className="flex items-center gap-1.5">
+          عرض <Num value={unsentRows.length} kind="int" /> من أصل <Num value={unsentTotal} kind="int" /> مسودة
+        </span>
+      }
+    >
+      <div className="divide-y divide-slate-100">
+        {unsentRows.map((row) => (
+          <button
+            key={row.id}
+            type="button"
+            onClick={() => openDraft(row.id)}
+            className="w-full text-right flex items-center gap-3 px-3 py-2.5 min-h-[52px] transition hover:bg-slate-50"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold text-slate-800 truncate">{row.person_name_ar ?? row.person_id}</span>
+              <span className="block text-[11px] text-slate-500 truncate">{siteNameById(row.site_id)}</span>
+            </span>
+            <Badge tone="slate">متابعة التعبئة</Badge>
+            <ChevronLeft className="w-4 h-4 text-slate-400 shrink-0" />
+          </button>
+        ))}
+      </div>
+    </Card>
+  )
+
   /** HR's pending-approval queue: submitted drafts only, newest-first as the server sent them. */
   const queuePanel = (
     <Card
@@ -684,6 +785,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {showReview && reviewPanel}
       {showQueue && queuePanel}
+      {(showQueue || (showCapture && step === 1 && !draft)) && unsentPanel}
 
       {showCapture && (
         <>
