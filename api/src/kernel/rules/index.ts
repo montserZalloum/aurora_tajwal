@@ -1,4 +1,5 @@
 import type {
+  AttendanceDayFact,
   Money,
   ResolutionTrace,
   ResolutionTraceStep,
@@ -493,6 +494,29 @@ export interface PayrollPreviewer {
   }): Promise<PayrollPreviewResult>
 }
 
+/**
+ * RE-008 (PD-568/569, 27 Sep 2026 follow-up) — the THIRD money/facts seam, the same
+ * `dryRunEvaluatorRegistry`/`payrollPreviewRegistry` pattern: the kernel declares it and
+ * never imports `operations/attendance`; that module registers the real implementation
+ * (`operations/attendance/facts/day-facts-preview.factories.ts`) at boot
+ * (`AttendanceGridModule`). `preview()` runs `attendanceDayFacts()` — the SAME function
+ * T-4 reads — which now reads through the ambient transaction (`currentTx() ??
+ * appPool()`, `day-facts.ts`'s own `queryable()`) when one is in scope, so calling it from
+ * inside the dry-run's own always-rolled-back transaction sees that transaction's own
+ * uncommitted reprocessing rather than the last COMMITTED state on a second connection.
+ */
+export interface DayFactsPreviewer {
+  preview(args: {
+    employmentContractIds: readonly string[]
+    from: string
+    to: string
+    asOf: string
+    legalEntityId: string
+    by: string
+    realm: 'staff' | 'external'
+  }): Promise<AttendanceDayFact[]>
+}
+
 export interface ActivationService {
   /**
    * Requires a dry-run report and a zero-error completeness report for the CURRENT
@@ -551,6 +575,13 @@ export type { DryRunEvaluatorFactory } from './dry-run-evaluator-registry.js'
  */
 export { payrollPreviewRegistry } from './payroll-preview-registry.js'
 export type { PayrollPreviewerFactory } from './payroll-preview-registry.js'
+
+/**
+ * RE-008 / PD-568/569 — the day-facts preview registry. See `DayFactsPreviewer`'s own
+ * comment (above) for why it exists.
+ */
+export { dayFactsPreviewRegistry } from './day-facts-preview-registry.js'
+export type { DayFactsPreviewerFactory } from './day-facts-preview-registry.js'
 
 /**
  * P4-FIX-12b — the activation hook point (spec §2.9). The kernel declares it; the
