@@ -193,7 +193,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const acked = new Set(report?.acknowledgedWarnings ?? [])
   const isBlocking = (r: CompletenessRow) => r.severity === 'error'
   const blockingCount = report?.errorCount ?? 0
-  const unacknowledgedWarnings = report ? report.warningCount - report.acknowledgedWarnings.length : 0
+  // RE-009: `warningCount` is a ROW count (one per affected cohort) and
+  // `acknowledgedWarnings` is a set of distinct CODES (`checker.ts`'s
+  // `acknowledge()`) — subtracting one from the other is the same row-vs-code
+  // mismatch the activation gate had, and shows a nonzero "still needs
+  // acknowledgement" count even once every code on the report has been. Count
+  // unacknowledged CODES instead, the same quantity `activation.service.ts` now
+  // gates on.
+  const warningCodes = new Set(allRows.filter((r) => r.severity === 'warning').map((r) => r.code))
+  const unacknowledgedWarnings = report
+    ? [...warningCodes].filter((code) => !acked.has(code)).length
+    : 0
   const blocked = blockingCount > 0
 
   const filteredRows = allRows.filter((r) => {

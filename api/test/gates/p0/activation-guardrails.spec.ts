@@ -2,8 +2,10 @@ import { DOMAIN_ERROR_CODES, DomainError, SCOPE_LEVELS } from '@tajwal/contracts
 import { describe, expect, it } from 'vitest'
 import {
   createActivationService,
+  createCompletenessChecker,
   createRuleSetService,
 } from '../../../src/kernel/rules/index.js'
+import { createContractCohortSource } from '../../../src/kernel/identity/index.js'
 import {
   activateSeededRuleSet,
   attachCompletenessReport,
@@ -345,6 +347,151 @@ describe('phase-0 gate · activation guardrails', () => {
     expect(successor.is_dated, 'a refused draft was never dated').toBe(false)
 
     expect(await activeSystemSetCount()).toBe('1')
+  })
+})
+
+/**
+ * RE-009 (26 Sep QA run) — guardrail 3b compared a warning ROW count
+ * (`completeness_report.warning_count`) to a warning CODE count
+ * (`acknowledged_warnings.length`, deduplicated by `checker.ts`'s `acknowledge()`).
+ * Every existing warning/acknowledge test in this suite (`completeness-
+ * denominator.spec.ts`, `d6-premium-denominator-inversion.spec.ts`,
+ * `site-profile-apply.spec.ts`) happens to seed exactly ONE row per code, so the two
+ * counts always coincided and the mismatch never showed. This QA run's cohort
+ * produced 95 rows sharing one code (`missing_price_list_item`) — `95 > 1` never
+ * stops being true, so activation was unconditionally unreachable. The fix compares
+ * CODES to CODES: every distinct warning code on the report must be in
+ * `acknowledged_warnings`, however many rows carry it.
+ */
+const WARNING_CODE = 'missing_price_list_item'
+const OTHER_WARNING_CODE = 'premium_below_basic'
+
+function warningRow(code: string, n: number) {
+  return {
+    severity: 'warning' as const,
+    code,
+    kind: null,
+    cohort: { job_title: fixtureId(`JT${code.slice(0, 4)}`, n) },
+    rules: [],
+    message_ar: 'تحذير اختبار — عدة صفوف بنفس الرمز',
+    fix_link: '/admin/rule-editor',
+  }
+}
+
+function completenessChecker() {
+  return createCompletenessChecker({ cohorts: createContractCohortSource() })
+}
+
+/**
+ * `attachCompletenessReport` (fixtures/p0) inserts the row but — unlike
+ * `seedCleanCompletenessReport` above — does not point `rule_set.completeness_report_id`
+ * at it; `activate()` reads that pointer, not the newest row for the set.
+ */
+async function attachAndPointCompletenessReport(
+  ruleSetId: string,
+  options: { versionHash: string; errorCount: number; rows: unknown[] },
+): Promise<string> {
+  const id = await attachCompletenessReport(ruleSetId, options)
+  await ownerPool().query('UPDATE rule_set SET completeness_report_id = $2 WHERE id = $1', [
+    ruleSetId,
+    id,
+  ])
+  return id
+}
+
+describe('phase-0 gate · a warning code is acknowledged once, however many rows carry it (RE-009)', () => {
+  it('acknowledge-then-activate passes when many rows share one code', async () => {
+    await seedTwoStaffAccounts()
+    const draft = await seedDraft({ version: 4, createdBy: AUTHOR })
+    await seedDryRunReport({
+      id: fixtureId('DRYRUNMANYWARN', 4),
+      ruleSetId: draft.id,
+      versionHash: draft.hash,
+    })
+    // Three rows, one code — the exact shape of the QA run's 95-row report, scaled
+    // down to what the assertion needs.
+    const rows = [warningRow(WARNING_CODE, 1), warningRow(WARNING_CODE, 2), warningRow(WARNING_CODE, 3)]
+    const reportId = await attachAndPointCompletenessReport(draft.id, {
+      versionHash: draft.hash,
+      errorCount: 0,
+      rows,
+    })
+
+    const service = createActivationService()
+    const blocked = await refused(() => service.activate(draft.id, ACTIVATOR, REASON))
+    expect(blocked.code).toBe(DOMAIN_ERROR_CODES.WarningsUnacknowledged)
+    expect(blocked.status).toBe(409)
+    expect((blocked.details as { unacknowledgedCodes?: string[] }).unacknowledgedCodes).toEqual([
+      WARNING_CODE,
+    ])
+
+    // ONE code accepted — never one acknowledgement per row.
+    await completenessChecker().acknowledge(reportId, [WARNING_CODE], ACTIVATOR)
+
+    const activated = await service.activate(draft.id, ACTIVATOR, REASON)
+    expect(activated.status).toBe('active')
+    expect((await stateOf(draft.id)).status).toBe('active')
+  })
+
+  it('a second, unacknowledged code still 409s WarningsUnacknowledged', async () => {
+    await seedTwoStaffAccounts()
+    const draft = await seedDraft({ version: 5, createdBy: AUTHOR })
+    await seedDryRunReport({
+      id: fixtureId('DRYRUNTWOCODE', 5),
+      ruleSetId: draft.id,
+      versionHash: draft.hash,
+    })
+    const rows = [
+      warningRow(WARNING_CODE, 1),
+      warningRow(WARNING_CODE, 2),
+      warningRow(OTHER_WARNING_CODE, 1),
+    ]
+    const reportId = await attachAndPointCompletenessReport(draft.id, {
+      versionHash: draft.hash,
+      errorCount: 0,
+      rows,
+    })
+
+    // Accept the multi-row code in full; the second code is untouched.
+    await completenessChecker().acknowledge(reportId, [WARNING_CODE], ACTIVATOR)
+
+    const service = createActivationService()
+    const error = await refused(() => service.activate(draft.id, ACTIVATOR, REASON))
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.WarningsUnacknowledged)
+    expect(error.status).toBe(409)
+    expect((error.details as { unacknowledgedCodes?: string[] }).unacknowledgedCodes).toEqual([
+      OTHER_WARNING_CODE,
+    ])
+    expect((await stateOf(draft.id)).status, 'a missing code must still block').toBe('draft')
+  })
+
+  it('an error still blocks activation even once every warning code is acknowledged', async () => {
+    await seedTwoStaffAccounts()
+    const draft = await seedDraft({ version: 6, createdBy: AUTHOR })
+    await seedDryRunReport({
+      id: fixtureId('DRYRUNERRWARN', 6),
+      ruleSetId: draft.id,
+      versionHash: draft.hash,
+    })
+    const rows = [
+      warningRow(WARNING_CODE, 1),
+      warningRow(WARNING_CODE, 2),
+      { severity: 'error' as const, code: 'denominator_inversion', kind: null, cohort: {}, rules: [], message_ar: 'خطأ اختبار', fix_link: '/admin/rule-editor' },
+    ]
+    const reportId = await attachAndPointCompletenessReport(draft.id, {
+      versionHash: draft.hash,
+      errorCount: 1,
+      rows,
+    })
+    await completenessChecker().acknowledge(reportId, [WARNING_CODE], ACTIVATOR)
+
+    const service = createActivationService()
+    const error = await refused(() => service.activate(draft.id, ACTIVATOR, REASON))
+    // CompletenessErrors, not WarningsUnacknowledged — no amount of acknowledging a
+    // warning is allowed to reach an error, and the error check runs first.
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.CompletenessErrors)
+    expect(error.status).toBe(409)
+    expect((await stateOf(draft.id)).status).toBe('draft')
   })
 })
 

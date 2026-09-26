@@ -212,6 +212,33 @@ const ACKNOWLEDGED_REPORT = {
   acknowledgedAt: '2026-09-02T07:15:00.000Z',
 }
 
+/**
+ * RE-009 — a second row sharing the SAME code as `WARNING`, for the KPI test below.
+ * A distinct `site` marker only so a failure message could name the row; nothing
+ * here asserts on it individually.
+ */
+const WARNING_SAME_CODE: CompletenessRow = {
+  ...WARNING,
+  cohort: { ...WARNING.cohort, site: 'الحسا الثانية' },
+}
+
+const ROWS_MULTI_WARNING = [WARNING, WARNING_SAME_CODE]
+
+const REPORT_MULTI_WARNING = {
+  ...REPORT,
+  errorCount: 0,
+  warningCount: ROWS_MULTI_WARNING.length,
+  rows: ROWS_MULTI_WARNING,
+  total_row_count: ROWS_MULTI_WARNING.length,
+}
+
+const ACKNOWLEDGED_REPORT_MULTI_WARNING = {
+  ...REPORT_MULTI_WARNING,
+  acknowledgedWarnings: ['premium_below_basic'],
+  acknowledgedBy: '01USERACCOUNTANT',
+  acknowledgedAt: '2026-09-02T07:15:00.000Z',
+}
+
 /** `GET /rule-sets` — v1 active, v2 the draft under test (spec §4). */
 const RULE_SETS = {
   rows: [
@@ -645,5 +672,53 @@ describe('a report with errors blocks activation', () => {
       expect(page).toMatch(/محجوب|لا يمكن|يمنع/)
       expect(page).toContain(String(REPORT.errorCount))
     })
+  })
+})
+
+// ── RE-009: the "still needs acknowledgement" count is over CODES, not rows ──
+
+describe('the unacknowledged-warning count is over codes, not rows (RE-009)', () => {
+  it('reads zero once the one shared code is acknowledged, even though two rows carry it', async () => {
+    // Scoped to this test: two warning rows, one code — the shape the QA run's
+    // report had (95 rows, one code), scaled down to what the assertion needs.
+    // `warningCount - acknowledgedWarnings.length` (the pre-fix arithmetic) would
+    // read 2 before acknowledging and STILL 1 after — never zero, because it
+    // subtracts a code count from a row count.
+    // Reassign the SHARED `fetchMock` (not a fresh one stubbed on top of it) — every
+    // helper above (`postsMatching`, `recordedCalls`) reads calls off that one variable.
+    fetchMock = vi.fn((input: unknown, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (method === 'POST' && url.includes('/completeness-check')) {
+        return Promise.resolve(json(REPORT_MULTI_WARNING))
+      }
+      if (method === 'POST' && url.includes('acknowledge')) {
+        return Promise.resolve(json(ACKNOWLEDGED_REPORT_MULTI_WARNING))
+      }
+      if (url.includes('/rule-sets')) return Promise.resolve(json(RULE_SETS))
+      return Promise.resolve(json({ rows: [], total_row_count: 0, totals: {} }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderScreen()
+    fireEvent.click(await screen.findByRole('button', { name: /فحص/ }))
+    await waitFor(() => expect(findingRows()).toHaveLength(ROWS_MULTI_WARNING.length))
+
+    const pageText = () => (document.body.textContent ?? '').replace(/\s+/g, ' ')
+    await waitFor(() => expect(pageText()).toMatch(/تحذير بحاجة لإقرار صريح/))
+
+    // Acknowledge via whichever row's button — clicking either one signs the CODE,
+    // not that one row, and the union both send is the code both rows share.
+    const [firstAckButton] = screen.getAllByRole('button', { name: /إقرار|اعتماد|أقرّ/ })
+    fireEvent.click(firstAckButton!)
+    await waitFor(() => expect(postsMatching('acknowledge')).toHaveLength(1))
+    expect(JSON.stringify(postsMatching('acknowledge')[0]?.body ?? {})).toContain('premium_below_basic')
+
+    await waitFor(() =>
+      expect(
+        pageText(),
+        'two rows share one code, and that code was acknowledged — nothing should still read as needing one',
+      ).not.toMatch(/تحذير بحاجة لإقرار صريح/),
+    )
   })
 })

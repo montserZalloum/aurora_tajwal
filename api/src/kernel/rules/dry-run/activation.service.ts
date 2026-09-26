@@ -3,7 +3,7 @@ import { createAuditWriter } from '../../audit/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
 import { ruleSetActivationHooks } from '../activation-hooks.js'
-import type { ActivationService, RuleSetRow, RuleSetStatus } from '../index.js'
+import type { ActivationService, CompletenessRow, RuleSetRow, RuleSetStatus } from '../index.js'
 
 /**
  * Activation (spec §2.5, PRD §4.4 guardrails 2–3, PRD §7.3): the moment a rule set
@@ -166,10 +166,24 @@ export function createPgActivationService(): ActivationService {
             },
           })
         }
-        const acknowledged = Array.isArray(completeness.acknowledged_warnings)
-          ? completeness.acknowledged_warnings.length
-          : 0
-        if (completeness.warning_count > acknowledged) {
+        // RE-009 (26 Sep QA run): `warning_count` counts ROWS — one per affected
+        // cohort — while `acknowledge()` (checker.ts) stores DISTINCT warning CODES
+        // (`site-profile-apply.spec.ts`'s own comment: "Acknowledgement is by CODE").
+        // Comparing the two counts directly means activation can never pass the
+        // moment more than one cohort shares a code (95 rows, one code, in the QA
+        // run's environment) — the gate must compare like quantities: every warning
+        // CODE the report carries against the codes actually acknowledged, not row
+        // totals against a code total that can never catch up to it.
+        const warningCodes = new Set(
+          (Array.isArray(completeness.rows) ? (completeness.rows as CompletenessRow[]) : [])
+            .filter((row) => row.severity === 'warning')
+            .map((row) => row.code),
+        )
+        const acknowledgedCodes = new Set(
+          Array.isArray(completeness.acknowledged_warnings) ? completeness.acknowledged_warnings : [],
+        )
+        const unacknowledged = [...warningCodes].filter((code) => !acknowledgedCodes.has(code))
+        if (unacknowledged.length > 0) {
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.WarningsUnacknowledged,
             status: 409,
@@ -177,7 +191,12 @@ export function createPgActivationService(): ActivationService {
             messageEn:
               'completeness warnings remain unacknowledged — a warning nobody has to ' +
               'answer for is a warning nobody reads',
-            details: { ruleSetId, warningCount: completeness.warning_count, acknowledged },
+            details: {
+              ruleSetId,
+              warningCount: completeness.warning_count,
+              unacknowledgedCodes: unacknowledged,
+              acknowledged: [...acknowledgedCodes],
+            },
           })
         }
 
@@ -299,6 +318,8 @@ type ReportRow = {
   error_count: number
   warning_count: number
   acknowledged_warnings: unknown
+  /** Only populated for `completeness_report` — see guardrail 3b below. */
+  rows: unknown
 }
 
 /** The dry-run and completeness reports share the columns the guardrails read. */
@@ -310,9 +331,10 @@ async function loadReport(
   const columns =
     table === 'dry_run_report'
       ? `rule_set_id, version_hash, status,
-         0 AS error_count, 0 AS warning_count, '[]'::jsonb AS acknowledged_warnings`
+         0 AS error_count, 0 AS warning_count, '[]'::jsonb AS acknowledged_warnings,
+         '[]'::jsonb AS rows`
       : `rule_set_id, version_hash, 'complete' AS status,
-         error_count, warning_count, acknowledged_warnings`
+         error_count, warning_count, acknowledged_warnings, rows`
   const { rows } = await tx.query<ReportRow>(
     `SELECT ${columns} FROM ${table} WHERE id = $1`,
     [id],

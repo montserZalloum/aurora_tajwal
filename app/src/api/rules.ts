@@ -440,19 +440,17 @@ export function useCompleteness(
 
 /**
  * Records that a human accepted these warnings (spec §2.4; `checker.ts`'s
- * `acknowledge(reportId, warningKeys, by)`), and now reachable at
- * POST /api/completeness-reports/{id}/acknowledge. Previously NOT behind a route in the
- * landed API — no controller exposes it (`rule-set.controller.ts` and
- * `dry-run-report.controller.ts` are the only two kernel/rules controllers
- * registered in `app.module.ts`). This calls the route the endpoint is documented
- * to land at (`a12.spec.tsx`'s own comment: "Expected route: POST
- * /api/completeness-reports/{id}/acknowledge") so A-12 is correct the moment it
- * ships; until then this 404s against a real server. Flagged in the task report.
+ * `acknowledge(reportId, warningKeys, by)`), at
+ * `POST /api/completeness-reports/{id}/acknowledge` — `CompletenessReportController`,
+ * registered in `app.module.ts` alongside every other `kernel/rules` controller.
  *
  * `warningKeys` REPLACES the acknowledged set on the server (it is not additive —
  * `checker.ts` does `SET acknowledged_warnings = $2::jsonb`), so a caller
  * acknowledging one more warning must pass the union of what was already
- * acknowledged plus the new code, not the new code alone.
+ * acknowledged plus the new code, not the new code alone. RE-009: the controller
+ * used to read `body.warnings` — a key this hook never sent — so every
+ * acknowledgement silently stored an empty set; both sides now agree on
+ * `warningKeys`, the name the service itself uses.
  */
 export function useAcknowledgeCompletenessWarnings(): UseMutationResult<
   CompletenessReport,
