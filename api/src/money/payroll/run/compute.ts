@@ -316,6 +316,8 @@ function buildEvaluatorInput(
     otRuleParameters: input.resolved.ot_rule?.parameters ?? null,
     restDayMultiplier: typeof restMultiplier === 'string' ? restMultiplier : null,
     phMultiplier: typeof phMultiplier === 'string' ? phMultiplier : null,
+    // PD-562 (RE-010) — passthrough only; absent for the common single-window case.
+    premiumWindows: input.premiumWindows,
     authorisationGateOff: input.authorisationGateOff,
     overtimeSeconds: input.rollup.overtimeSeconds,
     actualSeconds: input.rollup.actualSeconds,
@@ -489,8 +491,11 @@ async function evaluateAndPersist(
         line.exactAmount,
         line.amount,
         line.ruleId,
-        input.ruleSnapshotId,
-        input.ruleSetVersion,
+        // PD-562 (RE-010) — a premium line priced from a `premiumWindows` entry carries ITS
+        // OWN rule set; every other line (basic, SS, …) falls back to the run's
+        // decision-date snapshot, unchanged.
+        line.ruleSetId ?? input.ruleSnapshotId,
+        line.ruleSetVersion ?? input.ruleSetVersion,
         traceId,
         line.sequence,
         line.leaveTypeId ?? null,
@@ -890,8 +895,8 @@ async function appendLines(
         built.exactAmount,
         built.amount,
         built.ruleId,
-        input.ruleSnapshotId,
-        input.ruleSetVersion,
+        built.ruleSetId ?? input.ruleSnapshotId,
+        built.ruleSetVersion ?? input.ruleSetVersion,
         traceId,
         sequence,
         built.leaveTypeId ?? null,

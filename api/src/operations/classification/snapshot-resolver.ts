@@ -7,16 +7,27 @@ import type { ExplainableResolution, ExplainableResolver } from '../../kernel/ru
 import { resolveFromCandidates, type Candidate, type CandidateRow } from './candidate-resolution.js'
 
 /**
- * P4-T09 — a classification-local SNAPSHOT resolver (spec §2.9: payroll re-runs
- * classification inside its own transaction with `rule_snapshot_id`; ad-2 recomputation
- * resolves May's rules in 2027).
+ * P4-T09 — a classification-local SNAPSHOT resolver: ONE explicit rule set, ignoring the
+ * record's own date.
+ *
+ * PD-562 (26 Sep 2026) narrowed this file's remaining callers. `classification/runner.ts`'s
+ * `runInTransaction` (payroll's in-transaction re-run entry point) no longer uses this
+ * resolver — RE-010 found that resolving every record from ONE snapshot re-derives a
+ * classification-level rule's WHOLE period the moment payroll runs, erasing the
+ * date-scoped split PD-351 requires; it now uses `live-resolver.ts`'s
+ * `createCachedLiveResolver()` instead, exactly like the activation hook's
+ * `runWithTrigger` path. This resolver remains correct, and still used, for
+ * money/payroll's PERIOD-LEVEL kinds (`pay_model`, `ss_policy`, `income_tax`, `eos`,
+ * `leave_policy`, `allowance_proration`, `rest_proration`, `ss_allocation` —
+ * `run/inputs.ts`, `allowances/calculator.ts`), which are deliberately resolved once at
+ * the run's decision-date snapshot, not per record.
  *
  * WHY IT IS NOT `createPgResolver`. Phase 0's resolver loads candidates from the rule set
  * that is ACTIVE ON THE DATE for the subject's legal entity (`resolver.ts`): correct for a
- * live classification, wrong for a historical recomputation, where the authoritative set is
- * the snapshot the payroll run recorded, not whichever system set is active now. This file
- * therefore loads candidates from ONE explicit `rule_set_id`, and it validates nothing
- * about status/dates itself — the runner validates the snapshot before calling it.
+ * live classification, wrong for a period-level payroll quantity, which must stay pinned
+ * to the run's OWN decision-date snapshot regardless of what has activated since. This
+ * file therefore loads candidates from ONE explicit `rule_set_id`, and it validates
+ * nothing about status/dates itself — the caller validates the snapshot before calling it.
  *
  * IT PRESERVES EVERY RESOLVER LAW (phase-0 spec §2.2, PRD §4.2), because a snapshot that
  * resolved differently would be a second engine. The law itself lives in

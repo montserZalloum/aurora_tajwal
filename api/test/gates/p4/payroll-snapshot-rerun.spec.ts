@@ -23,10 +23,16 @@ import { ownerPool } from '../../setup.js'
  *
  * Three focused proofs the correction exists for:
  *
- *   (a) `runInTransaction(query, ruleSnapshotId, ctx)` resolves the EXACT immutable snapshot the
- *       payroll run recorded, even when that set is now `superseded` and a DIFFERENT set is
- *       currently active — and it requires (and joins) an ambient transaction, so the caller
- *       owns the rollback (spec §2.9).
+ *   (a) PD-562 (26 Sep 2026, RE-010) — SUPERSEDES this file's earlier (a): `runInTransaction`
+ *       no longer resolves every record from ONE explicit snapshot regardless of date. RE-010
+ *       found that behaviour erases a classification-level rule's date scoping the instant
+ *       payroll runs (a rule activated mid-period ends up governing the WHOLE period,
+ *       contradicting PD-351). The corrected contract: each record resolves per its OWN
+ *       `entry_date` through the `[effective_from, effective_to)` window that covers it —
+ *       exactly like the activation hook's `runWithTrigger` — even when the caller's
+ *       `ruleSnapshotId` argument names a different (now-superseded, or still-active) set.
+ *       `ruleSnapshotId` is still validated and still stamped on the run row for provenance,
+ *       but it no longer drives resolution.
  *   (b) the entry point refuses a call with no ambient transaction instead of silently opening
  *       one of its own (the payroll contract: the run commits with payroll, never before it).
  *   (c) the write-free preflight: a tie on a LATER date of one subject leaves THAT WHOLE SUBJECT
@@ -127,25 +133,28 @@ function systemRules(prefix: string, otHourly: string): RuleSpec[] {
 }
 
 describe('P4-T09 · payroll snapshot re-run (runInTransaction) and the write-free preflight', () => {
-  it('resolves a SUPERSEDED snapshot over a different active set, inside withTransaction', async () => {
+  it('PD-562: resolves each record by ITS OWN entry_date window, never uniformly from the caller’s ruleSnapshotId', async () => {
     await seedRuleTemplates()
 
-    // The set the payroll run RECORDED, later superseded.
-    const snapshot = await seedDraftRuleSet({
+    // The set active when EARLY_DATE happens — later superseded mid-period.
+    const early = await seedDraftRuleSet({
       id: 'RS-P4-SNAPSHOT',
       name: 'p4 snapshot v1',
       version: 1,
       rules: systemRules('SNAP', '2.0000'),
     })
-    await activateSeededRuleSet(snapshot.id, { effectiveFrom: '2026-01-01' })
+    await activateSeededRuleSet(early.id, { effectiveFrom: '2026-01-01' })
 
-    // A different set becomes the ONLY active one; the snapshot is historical.
-    const { ruleSetId: activeId, supersededId } = await supersedeActiveSystemRuleSetFixture(
+    // A new set activates exactly ON LATE_DATE — PD-351: EARLY_DATE keeps resolving `early`,
+    // LATE_DATE resolves `late`. Payroll's decision-date snapshot is `late` (the set active
+    // at the run's own decision date, per phase-5 spec §2.1/§3.4) — the argument
+    // `runInTransaction` receives below — yet EARLY_DATE must NOT be re-derived under it.
+    const { ruleSetId: lateId, supersededId } = await supersedeActiveSystemRuleSetFixture(
       systemRules('ACT', '9.0000'),
-      { ruleSetId: 'RS-P4-SNAPSHOT-ACTIVE', version: 2 },
+      { ruleSetId: 'RS-P4-SNAPSHOT-ACTIVE', version: 2, effectiveFrom: LATE_DATE },
     )
-    expect(supersededId, 'the incumbent is the snapshot the payroll recorded').toBe(snapshot.id)
-    expect(activeId).not.toBe(snapshot.id)
+    expect(supersededId, 'the incumbent is the earlier set').toBe(early.id)
+    expect(lateId).not.toBe(early.id)
 
     const org = await seedOrgFixture()
     const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
@@ -159,10 +168,16 @@ describe('P4-T09 · payroll snapshot re-run (runInTransaction) and the write-fre
       gradeId: lookups.gradeIds[0],
     })
     await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
-    const record = await seedAttendanceRecordFixture({
+    const earlyRecord = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
       departmentId: org.openDepartmentId,
       entryDate: EARLY_DATE,
+      payableSeconds: 8 * HOUR,
+    })
+    const lateRecord = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: org.openDepartmentId,
+      entryDate: LATE_DATE,
       payableSeconds: 8 * HOUR,
     })
 
@@ -173,8 +188,10 @@ describe('P4-T09 · payroll snapshot re-run (runInTransaction) and the write-fre
     }
     const runner = createClassificationRunner()
 
-    // The PAYROLL shape: the caller already holds the transaction, and the runner joins it.
-    const response = await withTransaction((_tx) => runner.runInTransaction(query, snapshot.id, CTX))
+    // The PAYROLL shape: the caller already holds the transaction, the runner joins it, and
+    // the argument is the DECISION-DATE (late) snapshot — exactly what a payroll run for a
+    // period that ends on/after LATE_DATE would pass.
+    const response = await withTransaction((_tx) => runner.runInTransaction(query, lateId, CTX))
 
     const { rows: runRows } = await ownerPool().query<{
       rule_set_id: string
@@ -184,41 +201,53 @@ describe('P4-T09 · payroll snapshot re-run (runInTransaction) and the write-fre
       `SELECT rule_set_id, trigger_kind, status FROM classification_run WHERE id = $1`,
       [response.run_id],
     )
-    expect(runRows[0]?.rule_set_id, 'the run stores the snapshot id').toBe(snapshot.id)
+    expect(runRows[0]?.rule_set_id, 'the run row stamps the requested (decision-date) snapshot for provenance').toBe(
+      lateId,
+    )
     expect(runRows[0]?.trigger_kind).toBe('payroll_run')
     expect(runRows[0]?.status).toBe('complete')
 
     const { rows: dayRows } = await ownerPool().query<{
+      entry_date: string
       rule_set_id: string
       rule_set_version: number
     }>(
-      `SELECT rule_set_id, rule_set_version FROM day_classification
-        WHERE attendance_record_id = $1`,
-      [record.id],
+      `SELECT to_char(entry_date, 'YYYY-MM-DD') AS entry_date, rule_set_id, rule_set_version
+         FROM day_classification
+        WHERE attendance_record_id = ANY($1::text[])
+        ORDER BY entry_date`,
+      [[earlyRecord.id, lateRecord.id]],
     )
-    expect(dayRows[0]?.rule_set_id, 'the day row stores the snapshot id, not the active one').toBe(
-      snapshot.id,
-    )
-    expect(dayRows[0]?.rule_set_id).not.toBe(activeId)
-    expect(dayRows[0]?.rule_set_version).toBe(1)
+    expect(dayRows).toHaveLength(2)
+    const earlyDay = dayRows.find((row) => row.entry_date === EARLY_DATE)
+    const lateDay = dayRows.find((row) => row.entry_date === LATE_DATE)
+    expect(
+      earlyDay?.rule_set_id,
+      'a date before the later set’s effective_from resolves the EARLIER set, not the run’s requested snapshot (PD-351/PD-562)',
+    ).toBe(early.id)
+    expect(earlyDay?.rule_set_version).toBe(1)
+    expect(
+      lateDay?.rule_set_id,
+      'a date on/after the later set’s effective_from resolves it',
+    ).toBe(lateId)
+    expect(lateDay?.rule_set_version).toBe(2)
 
     const { rows: traceRows } = await ownerPool().query<{
+      subject_ref: { attendance_record_id: string }
       rule_set_id: string
-      rule_set_version: number
       steps: Array<{ kind: string; label?: string; ruleId?: string }>
     }>(
-      `SELECT rule_set_id, rule_set_version, steps FROM resolution_trace
-        WHERE subject_ref->>'attendance_record_id' = $1`,
-      [record.id],
+      `SELECT subject_ref, rule_set_id, steps FROM resolution_trace
+        WHERE subject_ref->>'attendance_record_id' = ANY($1::text[])`,
+      [[earlyRecord.id, lateRecord.id]],
     )
-    expect(traceRows).toHaveLength(1)
-    expect(traceRows[0]?.rule_set_id).toBe(snapshot.id)
-    expect(traceRows[0]?.rule_set_version).toBe(1)
-    const otStep = traceRows[0]?.steps.find(
-      (step) => step.kind === 'rule' && step.label === 'ot_rule',
-    )
-    expect(otStep?.ruleId, 'the snapshot set’s ot_rule won, not the active set’s').toBe('SNAP-OT')
-    expect(otStep?.ruleId).not.toBe('ACT-OT')
+    expect(traceRows).toHaveLength(2)
+    const earlyTrace = traceRows.find((row) => row.subject_ref.attendance_record_id === earlyRecord.id)
+    const lateTrace = traceRows.find((row) => row.subject_ref.attendance_record_id === lateRecord.id)
+    const earlyOtStep = earlyTrace?.steps.find((step) => step.kind === 'rule' && step.label === 'ot_rule')
+    const lateOtStep = lateTrace?.steps.find((step) => step.kind === 'rule' && step.label === 'ot_rule')
+    expect(earlyOtStep?.ruleId, 'the earlier date’s own ot_rule won, not the later set’s').toBe('SNAP-OT')
+    expect(lateOtStep?.ruleId, 'the later date’s own ot_rule won').toBe('ACT-OT')
   })
 
   it('rejects a call with no ambient transaction', async () => {

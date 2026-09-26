@@ -326,6 +326,39 @@ export type PayModelEvaluationInput = {
   resolutionFrom: string | null
   /** T07's rest detail for the trace's `rest_entitlement` input step (weeks, gap, ratio); null until T07. */
   restEntitlementDetail: Record<string, unknown> | null
+  /**
+   * PD-562 (26 Sep 2026, RE-010) — the SAME three date-attributable premium kinds
+   * (`ot_rule`, `rest_day_multiplier`, `ph_multiplier`) resolved separately per rule-set
+   * WINDOW that intersects the period, each window carrying only ITS OWN day-level
+   * seconds subtotal (from `day_classification.rule_set_id`, itself now correctly
+   * per-date — see `classification/runner.ts`'s `runInTransaction`). `evaluator.ts` prices
+   * each window with `buildPremiumLines()` and concatenates the resulting lines, instead
+   * of pricing the WHOLE period once at the run's decision-date snapshot — a rule change
+   * effective mid-period now prices only the days on/after its own `effective_from` at
+   * the new rate, and the days before it keep the old one.
+   *
+   * ABSENT OR EMPTY IS THE COMMON CASE (no activation happened mid-period, so the whole
+   * period resolves ONE window) — `evaluate()` then falls back to the flat
+   * `otRuleParameters`/`restDayMultiplier`/`phMultiplier`/seconds fields above UNCHANGED,
+   * so every existing single-window run, halt and continuity check is byte-identical to
+   * before this field existed. `readContractInputs()` (`run/inputs.ts`) populates it ONLY
+   * when the period's days actually resolve more than one rule set.
+   */
+  premiumWindows?: readonly PremiumWindowInput[]
+}
+
+/** PD-562 — one rule-set window's own premium inputs; see `PayModelEvaluationInput.premiumWindows`. */
+export type PremiumWindowInput = {
+  ruleSetId: string
+  ruleSetVersion: number
+  authorisedOvertimeSeconds: number
+  unauthorisedOvertimeSeconds: number
+  overtimeSeconds: number
+  restDaySeconds: number
+  holidaySeconds: number
+  otRuleParameters: Record<string, unknown> | null
+  restDayMultiplier: string | null
+  phMultiplier: string | null
 }
 
 /** T06 — what `PayrollEvaluator.evaluate` returns: the built lines and the §4.5 trace. */
@@ -344,6 +377,15 @@ export type EvaluatedLine = {
   exactAmount: string
   ruleId: string | null
   sequence: number
+  /**
+   * PD-562 — set ONLY by a premium line priced from a `premiumWindows` entry (a
+   * multi-window run): that window's OWN rule set, for legibility and audit, rather than
+   * the run's decision-date snapshot every other line carries. `undefined`/null for every
+   * other line (basic, SS, tax, …) and for a single-window run — the writer
+   * (`run/compute.ts`) falls back to `input.ruleSnapshotId`/`ruleSetVersion` in both cases.
+   */
+  ruleSetId?: string | null
+  ruleSetVersion?: number | null
   /** PD-433: the `leave_pay` line's leave type (0519); null for every other line_type. */
   leaveTypeId?: string | null
   /**
