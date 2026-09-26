@@ -130,7 +130,10 @@ export class PayrollRunController {
     @Req() request: HttpRequest,
   ): Promise<AssembledPayslipResponse> {
     return notFound(() =>
-      createPayrollSlipReadService().assembled(requestScope(request), personId, query.period),
+      createPayrollSlipReadService().assembled(requestScope(request), personId, query.period, {
+        ...(query.run_id !== undefined ? { runId: query.run_id } : {}),
+        includeVersions: true,
+      }),
     )
   }
 }

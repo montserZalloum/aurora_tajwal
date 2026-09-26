@@ -891,3 +891,49 @@ describe('G-12: the period opens on the business month or on the last one chosen
     expect(storage.data.get('tajwal.p4.period')).toBe('2026-06')
   })
 })
+
+// ── E2E-010: the run versions of the month are history, reachable but not summed ─
+
+describe('P-4 lists the month\'s run versions and opens an earlier one read-only (E2E-010)', () => {
+  const CURRENT_RUN = '01M3E2E010CURRENTRUN000000'
+  const OLD_RUN = '01M3E2E010OLDHALTEDRUN0000'
+  const VERSIONS: NonNullable<AssembledPayslipResponse['versions']> = [
+    { run_id: CURRENT_RUN, version_kind: 'payment', sequence: 2, run_status: 'frozen', started_at: '2026-08-01T05:00:00.000Z', net: '1238.4860', halted: false, is_current: true },
+    { run_id: OLD_RUN, version_kind: 'payment', sequence: 1, run_status: 'halted', started_at: '2026-08-01T02:00:00.000Z', net: '1003.8228', halted: true, is_current: false },
+  ]
+
+  it('offers a «الإصدار» picker, reads run_id= for an earlier version, and locks its lines behind a banner', async () => {
+    serveP4({ ...ASSEMBLED, run_id: CURRENT_RUN, versions: VERSIONS })
+    serve('GET', new RegExp(`^/api/persons/[^/]+/payslip\\?.*run_id=${OLD_RUN}`), {
+      body: { ...ASSEMBLED, summed_net: '1003.8228', run_id: OLD_RUN, versions: VERSIONS },
+    })
+    mount()
+    await awaitAssembled()
+
+    const picker = await waitFor(() => screen.getByLabelText('إصدار تشغيل الرواتب') as HTMLSelectElement)
+    expect(picker.value, 'the current version is the one shown by default').toBe(CURRENT_RUN)
+    expect(picker.textContent).toContain('(الحالي)')
+    expect(picker.textContent, 'the halted earlier version is listed with its own net').toContain('1003.8228')
+    expect(document.body.textContent, 'no history banner on the current version').not.toContain('إصدار سابق')
+    expect(screen.queryAllByTitle('القسيمة مقفلة — لا تعديل')).toHaveLength(0)
+
+    fireEvent.change(picker, { target: { value: OLD_RUN } })
+
+    await waitFor(() =>
+      expect(callsTo('GET', new RegExp(`/payslip\\?.*run_id=${OLD_RUN}`)).length).toBeGreaterThan(0),
+    )
+    await waitFor(() => expect(document.body.textContent).toContain('إصدار سابق — الصرف (التشغيل 1)'))
+    await waitFor(() => expect(screen.getAllByTitle('القسيمة مقفلة — لا تعديل').length).toBeGreaterThan(0))
+
+    fireEvent.click(screen.getByText('عرض الإصدار الحالي'))
+    await waitFor(() => expect(document.body.textContent).not.toContain('إصدار سابق —'))
+  })
+
+  it('shows no picker when the month has a single version', async () => {
+    serveP4({ ...ASSEMBLED, run_id: CURRENT_RUN, versions: VERSIONS.slice(0, 1) })
+    mount()
+    await awaitAssembled()
+    await waitFor(() => expect(screen.getAllByText(PERSON_NAME).length).toBeGreaterThan(0))
+    expect(screen.queryByLabelText('إصدار تشغيل الرواتب')).toBeNull()
+  })
+})
