@@ -91,8 +91,10 @@ function makeEmployees(): Employee[] {
       attendanceType: attType,
       from: `${hireYear}-0${1 + Math.floor(rnd() * 8)}-01`,
       to: null,
-      rate: attType === 'شهري' ? monthly : attType === 'يوميات' ? daily : hourly,
-      rateUnit: attType === 'شهري' ? 'شهر' : attType === 'يوميات' ? 'يوم' : 'ساعة',
+      // شفتات carries the monthly salary the shifts model prorates (E2E-006); مقطوع's
+      // unit is still unruled (Q-22) and keeps the generator's old hourly guess.
+      rate: attType === 'شهري' || attType === 'شفتات' ? monthly : attType === 'يوميات' ? daily : hourly,
+      rateUnit: attType === 'شهري' || attType === 'شفتات' ? 'شهر' : attType === 'يوميات' ? 'يوم' : 'ساعة',
       billRate: jt.saleRate,
       otEligible: rnd() > 0.12,
       primary: true,

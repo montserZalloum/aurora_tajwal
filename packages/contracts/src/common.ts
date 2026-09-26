@@ -158,6 +158,14 @@ export const PAY_RATE_KIND_LABEL_AR = {
  * a يوميات man per day, and the roster he happens to work (4x4, 6x1, 12x2, 7x7) changes
  * neither: «بس ستل الريت واحد».
  *
+ * `شفتات` IS MONTHLY (E2E-006, owner ruling 26 Sep). The 21 Sep call was first written
+ * down as شفتات ⇒ hourly, but the number a شفتات contract carries is the salary the
+ * shifts pay model prorates — `basic × salary ÷ المطلوب` (phase-5 spec §2.3, the GAS and
+ * Phosphate files, `pay-model/shifts.ts`) — and leave pay (`salary ÷ 14`) and end of
+ * service read it the same way. «Per hour» is how that salary is SPENT, via the hourly
+ * rate the pricer derives, not the unit it is ENTERED in. Stored as hourly, a real
+ * hourly figure paid ~4 JOD a month and a monthly figure wore the wrong label.
+ *
  * `مقطوع` IS DELIBERATELY ABSENT, and the absence is the point. The client confirmed
  * three of the four units and was never asked the fourth, so nothing here decides it —
  * a lump-sum contract may carry any of the three kinds and this map says so by having
@@ -169,7 +177,7 @@ export const PAY_RATE_KIND_LABEL_AR = {
 export const PAY_RATE_KIND_FOR_ATTENDANCE_TYPE = {
   'شهري': 'monthly',
   'يوميات': 'daily',
-  'شفتات': 'hourly',
+  'شفتات': 'monthly',
 } as const satisfies Partial<Record<AttendanceType, PayRateKind>>
 
 /**

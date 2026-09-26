@@ -114,10 +114,10 @@ function validationFailed(fields: readonly FieldError[], messageEn: string): Dom
 
 /**
  * A mobilization sheet carries ONE rate column and §2.4 says what it means: a DAILY
- * rate. The client's rule of 21 Sep says a شهري man is priced per month and a شفتات man
- * per hour — so a batch declared شهري or شفتات is a sheet of daily numbers about to be
- * written as monthly or hourly ones, and the man's pay would be off by the length of a
- * month.
+ * rate. The client's rule of 21 Sep says a شهري man is priced per month, and a شفتات
+ * man carries a monthly salary too (E2E-006) — so a batch declared شهري or شفتات is a
+ * sheet of daily numbers about to be written as monthly ones, and the man's pay would be
+ * off by the length of a month.
  *
  * Neither available answer is «store it anyway». Re-denominating the column silently
  * multiplies a wage; storing it per day writes the pair the client says cannot exist. So

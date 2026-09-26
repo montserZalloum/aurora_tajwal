@@ -64,7 +64,7 @@ describe('toCreateBody', () => {
     // too — `contractShapeIssues` is the same rule on the other side of the wire.
     expect(toCreateBody(addForm).pay_rate_kind).toBe('daily')
     expect(toCreateBody({ ...addForm, attendance_type: 'شهري' }).pay_rate_kind).toBe('monthly')
-    expect(toCreateBody({ ...addForm, attendance_type: 'شفتات' }).pay_rate_kind).toBe('hourly')
+    expect(toCreateBody({ ...addForm, attendance_type: 'شفتات' }).pay_rate_kind).toBe('monthly')
   })
 
   it('sends the operator\'s own choice for مقطوع, which the client has not ruled', () => {

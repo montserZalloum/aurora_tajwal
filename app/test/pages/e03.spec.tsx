@@ -219,7 +219,7 @@ const third = contractRow({
   job_title_id: JT_OPERATOR,
   job_title_ar: OPERATOR_NAME_AR,
   attendance_type: 'شفتات',
-  pay_rate_kind: 'hourly',
+  pay_rate_kind: 'monthly',
   pay_rate: '2.2500',
   billing_rate: '3.1000',
   effective_from: '2026-05-01',
@@ -869,8 +869,9 @@ describe('adding a third contract', () => {
     // key is SENT rather than omitted, because a screen that silently drops the field
     // and a screen that means "no price" are indistinguishable at the repository.
     expect(body.billing_rate).toBeNull()
-    // شفتات is one of the three the client ruled, so the unit is derived and never typed.
-    expect(body.pay_rate_kind).toBe('hourly')
+    // شفتات is one of the three ruled types, so the unit is derived and never typed —
+    // monthly, the salary the shifts model prorates (E2E-006).
+    expect(body.pay_rate_kind).toBe('monthly')
     // Mandatory on the contract and never a tag (PD-10, third meeting §5.4).
     expect(body.attendance_type).toBe('شفتات')
     expect(body.effective_from).toBe('2026-05-01')
@@ -1170,10 +1171,10 @@ describe('the rate unit and overtime follow the attendance type', () => {
     await seededRows()
 
     openAdd()
-    // شهري ⇒ per month, يوميات ⇒ per day, شفتات ⇒ per hour. «ما رح يكون شهري ويكون ريته
+    // شهري ⇒ per month, يوميات ⇒ per day, شفتات ⇒ per month (E2E-006). «ما رح يكون شهري ويكون ريته
     // يومي»: the unit is not a second decision the operator can get wrong, so the form
     // states it in the rate's own label and offers no control for it.
-    for (const [attendanceType, unit] of [['شهري', 'شهر'], ['يوميات', 'يوم'], ['شفتات', 'ساعة']]) {
+    for (const [attendanceType, unit] of [['شهري', 'شهر'], ['يوميات', 'يوم'], ['شفتات', 'شهر']]) {
       setControl(/نوع الدوام/, attendanceType as string)
       expect(() => control(/وحدة الأجر/)).toThrow()
       expect(control(/ريت أجر الموظف/).closest('div')?.parentElement?.textContent ?? '')

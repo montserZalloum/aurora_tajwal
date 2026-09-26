@@ -19,7 +19,8 @@ import {
  * the layer that actually decides them.
  *
  *   **The rate unit follows the attendance type.** «ما رح يكون شهري ويكون ريته يومي»:
- *   شهري ⇒ per month, يوميات ⇒ per day, شفتات ⇒ per hour. The roster he works (4x4,
+ *   شهري ⇒ per month, يوميات ⇒ per day, شفتات ⇒ per month (E2E-006: the salary the
+ *   shifts model prorates by المطلوب). The roster he works (4x4,
  *   6x1, 12x2, 7x7) is a separate entity and changes nothing — «بس ستل الريت واحد».
  *
  *   **مقطوع is never eligible for overtime.** «في إشي اسمه مقطوع عندي مش مسموح له عمل
@@ -115,7 +116,7 @@ describe('the rate unit follows the attendance type — the validation pipe', ()
   it.each([
     ['شهري', 'monthly'],
     ['يوميات', 'daily'],
-    ['شفتات', 'hourly'],
+    ['شفتات', 'monthly'],
   ] as const)('accepts %s priced per %s', (attendance_type, pay_rate_kind) => {
     const parsed = createContractSchema.safeParse(bodyFor({ attendance_type, pay_rate_kind }))
     expect(parsed.success, JSON.stringify(parsed.error?.issues ?? [])).toBe(true)
@@ -126,7 +127,7 @@ describe('the rate unit follows the attendance type — the validation pipe', ()
     ['شهري', 'hourly'],
     ['يوميات', 'monthly'],
     ['يوميات', 'hourly'],
-    ['شفتات', 'monthly'],
+    ['شفتات', 'hourly'],
     ['شفتات', 'daily'],
   ] as const)('refuses %s priced per %s, on the pay_rate_kind field', (attendance_type, pay_rate_kind) => {
     const parsed = createContractSchema.safeParse(bodyFor({ attendance_type, pay_rate_kind }))
@@ -163,8 +164,7 @@ describe('مقطوع is never eligible for overtime — the validation pipe', ()
   it.each(['شهري', 'يوميات', 'شفتات'] as const)(
     'leaves %s eligible, which is the operator\'s own choice',
     (attendance_type) => {
-      const pay_rate_kind = attendance_type === 'شهري' ? 'monthly'
-        : attendance_type === 'يوميات' ? 'daily' : 'hourly'
+      const pay_rate_kind = attendance_type === 'يوميات' ? 'daily' : 'monthly'
       const parsed = createContractSchema.safeParse(
         bodyFor({ attendance_type, pay_rate_kind, overtime_eligible: true }),
       )
