@@ -470,9 +470,10 @@ export function useAcknowledgeCompletenessWarnings(): UseMutationResult<
 /**
  * `POST /rule-sets/{id}/activate` — `{reason}` → the activated set, or 409
  * `DryRunRequired` / `CompletenessErrors` / `WarningsUnacknowledged` /
- * `AuthorActivatorSame`. Sensitive and audited (spec §2.7): a non-empty `reason` is
- * required or the API answers 422 — this hook sends whatever the caller passes
- * through unchanged, it never defaults a blank reason to satisfy the shape.
+ * `AuthorActivatorSame` / `RuleSetStale` (RE-013). Sensitive and audited (spec
+ * §2.7): a non-empty `reason` is required or the API answers 422 — this hook
+ * sends whatever the caller passes through unchanged, it never defaults a blank
+ * reason to satisfy the shape.
  */
 export function useActivate(
   ruleSetId: string | undefined,
@@ -482,6 +483,67 @@ export function useActivate(
     {
       mutationFn: ({ reason }: { reason: string }) =>
         api.post<RuleSetDetail>(`/rule-sets/${ruleSetId}/activate`, { reason }),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: ['rule-sets'] })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /rule-sets/{id}/retire` (RE-005) — the only cleanup route for a draft or
+ * dry_run_ready set nobody wants any more; refuses `RuleSetFrozen` on anything
+ * else. A9 uses this behind a confirmation modal («حذف المسودة»).
+ */
+export function useRetireRuleSet(): UseMutationResult<RuleSetDetail, ApiError, string> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (ruleSetId: string) => api.post<RuleSetDetail>(`/rule-sets/${ruleSetId}/retire`),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: ['rule-sets'] })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /rule-sets/{id}/rules/{ruleId}/archive` (RE-005) — the route
+ * `rules.rule.archive` already existed for, with nothing reaching it. A10 uses
+ * this behind a confirmation modal («أرشفة القاعدة»).
+ */
+export function useArchiveRule(): UseMutationResult<
+  { ok: true },
+  ApiError,
+  { ruleSetId: string; ruleId: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ ruleSetId, ruleId }: { ruleSetId: string; ruleId: string }) =>
+        api.post<{ ok: true }>(`/rule-sets/${ruleSetId}/rules/${ruleId}/archive`),
+      onSuccess: (_result, { ruleSetId }) => {
+        void client.invalidateQueries({ queryKey: KEYS.ruleSet(ruleSetId) })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /rule-sets/{id}/rebase` (RE-013) — replays a stale draft's own edits onto
+ * a fresh fork of the CURRENT active set. 409 `RuleSetRebaseConflict` when the
+ * same rule identity changed on both sides since their common ancestor.
+ */
+export type RebaseResult = { ruleSetId: string; addedCount: number; removedCount: number; changedCount: number }
+
+export function useRebaseRuleSet(): UseMutationResult<RebaseResult, ApiError, string> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (staleDraftId: string) => api.post<RebaseResult>(`/rule-sets/${staleDraftId}/rebase`),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: ['rule-sets'] })
       },
