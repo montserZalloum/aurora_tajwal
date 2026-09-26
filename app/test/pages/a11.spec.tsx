@@ -487,6 +487,13 @@ describe('the parameter editor is A-10s generated form', () => {
     // hand-written: a template version that adds a parameter must show up on both
     // A-10 and A-11 with no screen edit (spec §3, guardrail 1 — every parameter
     // carries a default, so an unset one still has a value to show).
+    //
+    // UX-001 (26 Sep QA run) filled in `RULE_FIELD_LABEL_AR`/`COMPLETENESS_PARAMETER_LABEL_AR`
+    // for every REAL parameter key, `premium_denominator` included — so a formerly-unlabelled
+    // key is now the wrong falsifier for "the screen has never heard of it". `min_hours`
+    // carries no title on purpose and no map entry (a10.spec.tsx's own TEMPLATE_V2 uses the
+    // same key for the same reason), so it still falls through to the raw wire key —
+    // paramSchema.ts's `fieldLabel()` last resort.
     stubHappyPath((req) =>
       req.method === 'GET' && req.path === '/api/rule-templates'
         ? {
@@ -498,7 +505,7 @@ describe('the parameter editor is A-10s generated form', () => {
                   ...PH_MULTIPLIER_TEMPLATE.parameterSchema,
                   properties: {
                     ...PH_MULTIPLIER_TEMPLATE.parameterSchema.properties,
-                    premium_denominator: { type: 'string', pattern: '^-?\\d+\\.\\d{4}$', default: '248.0000' },
+                    min_hours: { type: 'string', pattern: '^-?\\d+\\.\\d{4}$', default: '248.0000' },
                   },
                 },
               },
@@ -511,7 +518,12 @@ describe('the parameter editor is A-10s generated form', () => {
     expect(await screen.findByDisplayValue('248.0000')).toBeTruthy()
     // Named, not merely present: A-12's fix links focus a rule AND a parameter
     // (third meeting §4.3), which needs the parameter to be addressable by name.
-    expect(screen.getByLabelText(/premium_denominator/)).toBeTruthy()
+    expect(screen.getByLabelText(/min_hours/)).toBeTruthy()
+    // The other half of UX-001: a REAL, known key (`multiplier`, on this same template,
+    // already covered by RULE_FIELD_LABEL_AR) renders its Arabic label, not its wire key —
+    // the two parameters on this one screen prove both branches of `fieldLabel()`'s fallback.
+    expect(screen.getByLabelText('المضاعف')).toBeTruthy()
+    expect(screen.queryByLabelText(/multiplier/)).toBeNull()
   })
 
   it('is A-10s form module, not a second copy of it', () => {
