@@ -108,7 +108,14 @@ const ACTIVATOR = fixtureId('USERPD351ACT', 2)
 
 type Draft = { id: string; hash: string }
 
-/** The `RuleSetRow` shape the activate route returns today (`kernel/rules/index.ts:34-55`). */
+/**
+ * The `RuleSetRow` shape the activate route returns today (`kernel/rules/index.ts:34-55`).
+ *
+ * PD-563 (26 Sep 2026, RE-011/UX-003) added `reprocessing`, populated ONLY on `activate()`'s
+ * own return value (see `gates/p4/rule-activation-whole-population-run.spec.ts`, which pins
+ * it) — every other key here, and their values' shape, is exactly what the route returned
+ * before PD-563.
+ */
 type RuleSetRowKey = keyof RuleSetRow
 const RULE_SET_ROW_KEYS: readonly RuleSetRowKey[] = [
   'id',
@@ -127,6 +134,7 @@ const RULE_SET_ROW_KEYS: readonly RuleSetRowKey[] = [
   'activatedByDisplayName',
   'dryRunReportId',
   'completenessReportId',
+  'reprocessing',
 ]
 
 /** A draft with one `pay_model` rule and the same hash — the raw activation-path base. */

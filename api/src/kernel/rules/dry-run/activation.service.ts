@@ -266,17 +266,29 @@ export function createPgActivationService(): ActivationService {
         // runs ON THIS TRANSACTION, so the supersede, the activation, every run it opens and
         // this audit event commit together or not at all. The consumer returns the run ids
         // it opened; they are REPORTED on the audit event rather than left silent.
-        const runIds = (
-          await ruleSetActivationHooks.run({
-            tx,
-            legalEntityId: set.legalEntityId,
-            ruleSetId,
-            ruleSetKind: set.kind,
-            effectiveFrom,
-            activatedBy: by,
-            realm,
-          })
-        ).flat()
+        const hookResults = await ruleSetActivationHooks.run({
+          tx,
+          legalEntityId: set.legalEntityId,
+          ruleSetId,
+          ruleSetKind: set.kind,
+          effectiveFrom,
+          activatedBy: by,
+          realm,
+        })
+        const runIds = hookResults.flatMap((result) => result.runIds)
+        // PD-563 (RE-011/UX-003) — summed across every consumer (today, exactly one:
+        // classification). Reported on BOTH the audit event's `after` and this method's
+        // own return value, so the activation's HTTP response can say what it actually
+        // reprocessed instead of reading as an ordinary, silent success.
+        const reprocessing = hookResults.reduce(
+          (total, result) => ({
+            recordsRepaid: total.recordsRepaid + result.reprocessing.recordsRepaid,
+            recordsReclassified: total.recordsReclassified + result.reprocessing.recordsReclassified,
+            openPeriodsAffected: total.openPeriodsAffected + result.reprocessing.openPeriodsAffected,
+            closedPeriodsSkipped: total.closedPeriodsSkipped + result.reprocessing.closedPeriodsSkipped,
+          }),
+          { recordsRepaid: 0, recordsReclassified: 0, openPeriodsAffected: 0, closedPeriodsSkipped: 0 },
+        )
 
         await createAuditWriter().write({
           actorId: by,
@@ -291,6 +303,7 @@ export function createPgActivationService(): ActivationService {
             effective_from: effectiveFrom,
             activated_by: by,
             classification_run_ids: runIds,
+            reprocessing,
           },
           reason,
           reasonCodeId: null,
@@ -305,7 +318,7 @@ export function createPgActivationService(): ActivationService {
         )
         const activated = activatedRows[0]
         if (!activated) throw new Error(`rule set ${ruleSetId} vanished during activation`)
-        return mapRuleSet(activated)
+        return { ...mapRuleSet(activated), reprocessing }
       })
     },
   }

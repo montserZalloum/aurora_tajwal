@@ -95,6 +95,18 @@ export type RuleSetDetail = {
   dryRunReportId: string | null
   completenessReportId: string | null
   rules: RuleRow[]
+  /**
+   * PD-563 (26 Sep 2026) — present ONLY on `POST /rule-sets/{id}/activate`'s response
+   * (undefined on a plain GET): what this activation actually reprocessed. See A-9's
+   * activation callout — «التطبيق سيبدأ من اليوم؛ السجلات من اليوم في الأشهر المفتوحة
+   * تُعاد حسبتها تلقائياً؛ الأشهر المقفلة لا تُلمس».
+   */
+  reprocessing?: {
+    recordsRepaid: number
+    recordsReclassified: number
+    openPeriodsAffected: number
+    closedPeriodsSkipped: number
+  }
 }
 
 /** `GET /rule-sets/{a}/diff/{b}` — `RuleSetDiff` (kernel/rules/index.ts). */
