@@ -42,7 +42,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
     const { contract } = await seedWorld(101, 'closed')
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       entryDate: CLOSED_ENTRY_DATE,
       deviceSeconds: 0,
       payableSeconds: 0,
@@ -57,7 +57,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
     const { contract } = await seedWorld(102, 'closed')
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       entryDate: CLOSED_ENTRY_DATE,
       deviceSeconds: 0,
       payableSeconds: 0,
@@ -78,7 +78,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
     await expect(
       seedAttendanceRecordFixture({
         employmentContractId: contract.id,
-        departmentId: contract.departmentId,
+        departmentId: contract.departmentId!,
         entryDate: CLOSED_ENTRY_DATE,
         deviceSeconds: 28800,
         payableSeconds: 28800,
@@ -91,7 +91,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
 
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       entryDate: CLOSED_ENTRY_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
@@ -104,7 +104,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
     const { contract } = await seedWorld(105, 'closed')
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       entryDate: CLOSED_ENTRY_DATE,
       deviceSeconds: 0,
       payableSeconds: 0,
@@ -119,7 +119,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
     const { contract } = await seedWorld(106, 'open')
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       entryDate: OPEN_ENTRY_DATE,
       deviceSeconds: 0,
       payableSeconds: 0,
@@ -182,7 +182,7 @@ describe('day_classification_closed_period_guard (RE-012/PD-565, migration 0724)
     const { contract, worker } = await seedWorld(107, 'closed')
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       entryDate: CLOSED_ENTRY_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
@@ -198,7 +198,7 @@ describe('day_classification_closed_period_guard (RE-012/PD-565, migration 0724)
     const { contract, worker } = await seedWorld(108, 'open')
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       entryDate: OPEN_ENTRY_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,

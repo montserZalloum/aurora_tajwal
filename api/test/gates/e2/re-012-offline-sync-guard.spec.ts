@@ -58,10 +58,10 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
 
   it('a manual_entry command dated inside a closed month is refused, not silently applied', async () => {
     const { org, contract } = await seedWorld(947, 'closed')
-    const device = await ensureSyncDeviceClientFixture({ siteId: org.siteId, departmentId: contract.departmentId })
+    const device = await ensureSyncDeviceClientFixture({ siteId: org.siteId, departmentId: contract.departmentId! })
     const slice = await seedReferenceSliceFixture({
       siteId: org.siteId,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       issuedTo: device.id,
       coversFrom: `${CLOSED_MONTH}-01`,
       coversTo: `${CLOSED_MONTH}-28`,
@@ -71,7 +71,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       kind: 'manual_entry',
       captured_at: ammanInstant(CLOSED_DATE, '19:00'),
       reference_slice_id: slice.id,
-      payload: { contract_id: contract.id, entry_date: CLOSED_DATE, seconds: { seconds: 8 * 3600 } },
+      payload: { contract_id: contract.id, entry_date: CLOSED_DATE, seconds: { seconds: 8 * 3600 }, accepted_suggestion: false, suggested_seconds: null, reason_code_id: null, note: null },
     }
     const body: SyncOutboxInput = { device_client_id: device.id, commands: [command] }
 
@@ -88,10 +88,10 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
 
   it('control: the SAME command dated inside an open month applies', async () => {
     const { org, contract } = await seedWorld(948, 'open')
-    const device = await ensureSyncDeviceClientFixture({ siteId: org.siteId, departmentId: contract.departmentId })
+    const device = await ensureSyncDeviceClientFixture({ siteId: org.siteId, departmentId: contract.departmentId! })
     const slice = await seedReferenceSliceFixture({
       siteId: org.siteId,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       issuedTo: device.id,
       coversFrom: `${OPEN_MONTH}-01`,
       coversTo: `${OPEN_MONTH}-28`,
@@ -101,7 +101,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       kind: 'manual_entry',
       captured_at: ammanInstant(OPEN_DATE, '19:00'),
       reference_slice_id: slice.id,
-      payload: { contract_id: contract.id, entry_date: OPEN_DATE, seconds: { seconds: 8 * 3600 } },
+      payload: { contract_id: contract.id, entry_date: OPEN_DATE, seconds: { seconds: 8 * 3600 }, accepted_suggestion: false, suggested_seconds: null, reason_code_id: null, note: null },
     }
     const body: SyncOutboxInput = { device_client_id: device.id, commands: [command] }
 

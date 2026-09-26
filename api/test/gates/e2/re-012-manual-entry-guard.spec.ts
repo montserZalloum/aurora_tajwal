@@ -77,7 +77,7 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
     const { contract } = await seedWorld(953, 'closed')
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       entryDate: CLOSED_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
@@ -98,7 +98,7 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
     const { contract } = await seedWorld(954, 'open')
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       entryDate: OPEN_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
@@ -118,7 +118,7 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
     const { contract } = await seedWorld(955, 'closed')
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       entryDate: CLOSED_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
@@ -132,7 +132,7 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
     const { contract } = await seedWorld(956, 'open')
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
-      departmentId: contract.departmentId,
+      departmentId: contract.departmentId!,
       entryDate: OPEN_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
