@@ -11,14 +11,38 @@ import {
   type RuleKind,
   type TargetingSubject,
 } from '@tajwal/contracts'
+import type pg from 'pg'
 import { contractSubjects, type ContractSubjectKey } from '../../../kernel/identity/index.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { createResolver, type Resolution } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { currentTx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
 import { rosterDays, type RosterDay } from '../../rostering/index.js'
 import { scopedByLegalEntity } from '../grid/grid-support.js'
 import { shiftStartsFor, type ShiftStart } from '../records/shift-window.js'
+
+/**
+ * RE-008/PD-568/PD-569 follow-up (27 Sep 2026, coordinator) — every read in this file now
+ * goes through the AMBIENT transaction when one is in scope, the SAME `queryable()` pattern
+ * `resolver.ts`, `money/payroll/run/inputs.ts` and `classification/snapshot-resolver.ts`
+ * already use. Before this, every helper here read `appPool()` directly — a SEPARATE
+ * connection, invisible to a caller's own uncommitted transaction (Postgres MVCC) — which is
+ * exactly why `kind-preview.ts`'s dry-run rollback could not preview `lateness_policy`/
+ * `absence_policy` at day grain: calling `attendanceDayFacts()` from inside the preview's
+ * hypothetical activation would have read the CURRENTLY COMMITTED `attendance_record`
+ * (before `repayOpenRecords`'s own re-pay) on a second connection, not what the preview's
+ * own reprocessing just wrote.
+ *
+ * `currentTx()` is `undefined` for every EXISTING caller (`person-month.service.ts`'s T-4
+ * read, `api/test/operations/attendance/day-facts.spec.ts` — neither opens a transaction
+ * around this call), so `queryable()` falls back to `appPool()` exactly as before: this is
+ * additive, not a behaviour change, for every caller outside a transaction.
+ */
+type Queryable = Pick<pg.Pool, 'query'>
+function queryable(): Queryable {
+  return currentTx() ?? appPool()
+}
 
 /**
  * Attendance day facts (attendance-policy review, 24 Sep 2026; phase 1). The ONE place a
@@ -115,7 +139,7 @@ async function loadContracts(ctx: ScopeContext, ids: readonly string[]): Promise
     ctx,
     'ec.legal_entity_id',
   )
-  const { rows } = await appPool().query<ContractRow>(query.text, query.values)
+  const { rows } = await queryable().query<ContractRow>(query.text, query.values)
   return rows
 }
 
@@ -129,7 +153,7 @@ async function loadRecordDays(
   from: string,
   to: string,
 ): Promise<Map<string, RecordDay>> {
-  const { rows } = await appPool().query<{
+  const { rows } = await queryable().query<{
     employment_contract_id: string
     entry_date: string
     payable_seconds: number
@@ -177,7 +201,7 @@ async function loadRecordDays(
  * reads `payslip` the same way): an approved leave day is a fact about the day, not a price.
  */
 async function loadLeaveDays(contractIds: readonly string[], from: string, to: string): Promise<Set<string>> {
-  const { rows } = await appPool().query<{ employment_contract_id: string; date: string }>(
+  const { rows } = await queryable().query<{ employment_contract_id: string; date: string }>(
     `SELECT lr.employment_contract_id, to_char(d::date, 'YYYY-MM-DD') AS date
        FROM leave_request lr
        CROSS JOIN LATERAL generate_series(GREATEST(lr.from_date, $2::date), LEAST(lr.to_date, $3::date),
@@ -196,7 +220,7 @@ async function loadHoldingItems(
   from: string,
   to: string,
 ): Promise<Map<string, QueueKind[]>> {
-  const { rows } = await appPool().query<{ person_id: string; date: string; kind: QueueKind }>(
+  const { rows } = await queryable().query<{ person_id: string; date: string; kind: QueueKind }>(
     `SELECT pe.person_id, to_char(pe.entry_date_provisional, 'YYYY-MM-DD') AS date, q.kind
        FROM review_queue_item q
        JOIN punch_event pe ON pe.id = q.subject_ref ->> 'punch_event_id'
@@ -326,11 +350,11 @@ export async function attendanceDayFacts(
   const { from, to } = query
 
   const [roster, records, leave, holding, shifts] = await Promise.all([
-    rosterDays(contractIds, from, to, 'payroll'),
+    rosterDays(contractIds, from, to, 'payroll', currentTx()),
     loadRecordDays(contractIds, from, to),
     loadLeaveDays(contractIds, from, to),
     loadHoldingItems([...new Set(contracts.map((contract) => contract.person_id))], from, to),
-    shiftStartsFor(appPool(), contractIds, from, to),
+    shiftStartsFor(queryable(), contractIds, from, to),
   ])
   const rosterByKey = new Map(roster.map((day) => [key(day.employment_contract_id, day.date), day]))
   const businessToday = today()
@@ -358,7 +382,7 @@ export async function attendanceDayFacts(
         : undefined,
     }
   })
-  const subjects = await contractSubjects(appPool(), subjectKeys)
+  const subjects = await contractSubjects(queryable(), subjectKeys)
   const subjectByKey = new Map<string, TargetingSubject>()
   workDays.forEach((day, index) => {
     const subject = subjects[index]

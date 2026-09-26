@@ -1,9 +1,10 @@
 import type { PayModelCode } from '@tajwal/contracts'
 import type { DryRunEvaluator } from '../../kernel/rules/index.js'
-import { dryRunEvaluatorRegistry } from '../../kernel/rules/index.js'
+import { dryRunEvaluatorRegistry, payrollPreviewRegistry } from '../../kernel/rules/index.js'
 import { createPayrollDryRunEvaluator as createDryRunEvaluator } from './dry-run-adapter.js'
 import { createPayrollEvaluator as createEvaluator } from './evaluator.js'
 import type { PayModelPricer, PayrollEvaluator } from './index.js'
+import { createPayrollPreviewer } from './run/preview.js'
 import { payModelPricerFor } from './templates/pay-model/index.js'
 
 /**
@@ -36,4 +37,13 @@ export function createPayrollDryRunEvaluator(): DryRunEvaluator {
  */
 export function registerPayrollDryRunEvaluator(): void {
   dryRunEvaluatorRegistry.register('payroll', createDryRunEvaluator)
+}
+
+/**
+ * RE-008 (PD-568) — registers this module's `PayrollPreviewer` on the kernel's second
+ * money seam, the `dryRunEvaluatorRegistry` pattern applied again. Called from
+ * `PayrollRunModule`'s constructor at boot, same as `registerPayrollDryRunEvaluator`.
+ */
+export function registerPayrollPreviewer(): void {
+  payrollPreviewRegistry.register('payroll', createPayrollPreviewer)
 }

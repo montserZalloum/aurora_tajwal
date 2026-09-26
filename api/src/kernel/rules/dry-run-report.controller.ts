@@ -30,6 +30,9 @@ type DryRunReportRow = {
   rows: Array<{ subject: Record<string, unknown>; before: string; after: string; delta: string }>
   summary: Record<string, unknown>
   skipped: Array<{ kind: string; reason: string }>
+  /** RE-008/PD-568 — every one of the 26 kinds, always. */
+  kind_outcomes: Array<{ kind: string; changed: boolean; status: string; outcome?: unknown; reason?: string }>
+  truncated: boolean
 }
 
 @Controller('dry-run-reports')
@@ -48,11 +51,16 @@ export class DryRunReportController {
       period: string
       status: string
       skipped: unknown[]
+      /** RE-008/PD-568 — every one of the 26 kinds, always; the headline never reads as a bare 0. */
+      kind_outcomes: unknown[]
+      truncated: boolean
+      summary: Record<string, unknown>
       trace_id: string
     }
   > {
     const { rows } = await appPool().query<DryRunReportRow>(
-      `SELECT id, rule_set_id, version_hash, period, status, row_count, rows, summary, skipped
+      `SELECT id, rule_set_id, version_hash, period, status, row_count, rows, summary, skipped,
+              kind_outcomes, truncated
          FROM dry_run_report WHERE id = $1`,
       [id],
     )
@@ -75,6 +83,9 @@ export class DryRunReportController {
       period: report.period,
       status: report.status,
       skipped: report.skipped ?? [],
+      kind_outcomes: report.kind_outcomes ?? [],
+      truncated: report.truncated ?? false,
+      summary: report.summary ?? {},
       rows: page,
       total_row_count: report.row_count,
       totals: { delta: deltaTotal },

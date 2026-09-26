@@ -10,6 +10,7 @@ import type {
   DryRunner,
 } from '../index.js'
 import { createPgTraceStore } from '../trace.js'
+import { buildKindPreview } from './kind-preview.js'
 
 /**
  * The dry run (spec §2.5, PRD §4.4 guardrail 3): the only thing standing between an
@@ -62,6 +63,14 @@ export function createPgDryRunner(deps: ReportDeps): DryRunner {
   const traces = createPgTraceStore()
   return {
     async run(ruleSetId: string, period: string, by: string): Promise<DryRunReport> {
+      // RE-008 / PD-568 — the REAL preview: a hypothetical activation, reprocessed with
+      // the SAME hooks a real one runs, inside its OWN transaction that is ALWAYS rolled
+      // back (kind-preview.ts). This runs BEFORE and OUTSIDE the legacy cohort loop
+      // below (which is left byte-identical, on its own transaction, for every P0-P5
+      // gate spec that already pins its `rows`/`summary.changed_subjects` shape) — the
+      // two payloads are merged into ONE report row at the single INSERT below.
+      const kindPreview = await buildKindPreview({ cohorts: deps.cohorts }, ruleSetId, period, by)
+
       return inTransaction(async (tx) => {
         const { rows: setRows } = await tx.query<SetRow>(
           'SELECT id, legal_entity_id, version, version_hash FROM rule_set WHERE id = $1',
@@ -178,19 +187,40 @@ export function createPgDryRunner(deps: ReportDeps): DryRunner {
         )
         const skipped = skippedRows.map((row) => ({ kind: row.kind, reason: SKIPPED_REASON }))
 
+        // RE-008 / PD-568 — the honest headline. `changed_subjects` above is the LEGACY
+        // cohort-monthly count (kept for every P0-P5 spec that pins it); a change whose
+        // only effect is on a non-monthly pay model, a classification-only kind, or the
+        // period being entirely before `effective_from` shows as 0 there WITHOUT being
+        // «0 changed» — `kindPreview` is the real answer, computed for EVERY kind, and
+        // the UI (A-9) reads the headline from THESE fields, never the legacy count alone.
         const summary: Record<string, unknown> = {
           evaluated_subjects: rows.length,
           changed_subjects: changed,
           skipped_kinds: skipped.length,
           // PD-385: subjects the cohort form could not price, with the reason, by name.
           skipped_subjects: skippedSubjects,
+          effective_from: kindPreview.effectiveFrom,
+          period_before_effective: kindPreview.periodBeforeEffective,
+          period_before_effective_message: kindPreview.periodBeforeEffective
+            ? `لا أثر لهذا التغيير على هذه الفترة لأنه يسري اعتباراً من ${kindPreview.effectiveFrom}`
+            : null,
+          evaluated_contracts: kindPreview.evaluatedContracts,
+          affected_contracts: kindPreview.affectedContracts,
+          unaffected_contracts: kindPreview.unaffectedContracts,
+          net_payroll_delta: kindPreview.netPayrollDelta,
+          reprocessing: kindPreview.reprocessing,
+          not_previewable: kindPreview.kindOutcomes
+            .filter((outcome) => outcome.status === 'not_previewable')
+            .map((outcome) => ({ kind: outcome.kind, reason: outcome.reason })),
+          employee_deltas: kindPreview.employeeDeltas,
         }
 
         const id = ulid()
         await tx.query(
           `INSERT INTO dry_run_report
-             (id, rule_set_id, version_hash, period, ran_by, status, row_count, rows, summary, skipped)
-           VALUES ($1, $2, $3, $4, $5, 'complete', $6, $7::jsonb, $8::jsonb, $9::jsonb)`,
+             (id, rule_set_id, version_hash, period, ran_by, status, row_count, rows, summary,
+              skipped, kind_outcomes, truncated)
+           VALUES ($1, $2, $3, $4, $5, 'complete', $6, $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb, $11)`,
           [
             id,
             ruleSetId,
@@ -201,6 +231,8 @@ export function createPgDryRunner(deps: ReportDeps): DryRunner {
             JSON.stringify(rows),
             JSON.stringify(summary),
             JSON.stringify(skipped),
+            JSON.stringify(kindPreview.kindOutcomes),
+            kindPreview.truncated,
           ],
         )
         // The pointer activation later follows: this set was last dry-run in THIS report.
@@ -215,6 +247,8 @@ export function createPgDryRunner(deps: ReportDeps): DryRunner {
           rows,
           skipped,
           summary,
+          kindOutcomes: kindPreview.kindOutcomes,
+          truncated: kindPreview.truncated,
         }
       })
     },

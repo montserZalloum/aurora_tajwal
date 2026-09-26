@@ -28,7 +28,9 @@ import {
   useActivate, useDryRun, useDryRunReport, useForkRuleSet, useRebaseRuleSet, useRetireRuleSet,
   useRuleSet, useRuleSetDiff, useRuleSets, useRuleTemplates, RULE_SET_STATUS_AR,
 } from '../../api/rules'
-import type { DryRunRow, RuleRow, RuleSetDetail, RuleSetDiff, RuleSetListRow, RuleSetStatus } from '../../api/rules'
+import type {
+  DryRunKindOutcome, DryRunRow, RuleRow, RuleSetDetail, RuleSetDiff, RuleSetListRow, RuleSetStatus,
+} from '../../api/rules'
 import { usePage } from '../../api/query-plumbing'
 import { useMe } from '../../api/auth'
 import { useDepartmentNames, usePersonNames, useSiteNames, useUserNames } from '../../api/name-resolvers'
@@ -89,6 +91,38 @@ type DryRunSubjectDisplay = Partial<TargetingSubject> & {
 
 function ruleKindLabel(kind: string): string {
   return RULE_KIND_LABEL_AR[kind as keyof typeof RULE_KIND_LABEL_AR] ?? '—'
+}
+
+/**
+ * RE-008/PD-568 — one line of Arabic describing a `DryRunKindOutcome`'s own `outcome`
+ * object (`kind-preview.ts`'s own per-kind shapes). This is deliberately a plain-text
+ * summary and not a typed renderer: the outcome shapes differ by kind FAMILY (money vs.
+ * classification vs. queue vs. billing), and a screen-level text line is what makes
+ * every one of the 26 kinds show something concrete without a bespoke component per kind.
+ */
+function kindOutcomeText(o: DryRunKindOutcome): string {
+  if (o.status === 'not_previewable') return `تعذّرت المعاينة: ${o.reason ?? 'سبب غير محدد'}`
+  const out = o.outcome ?? {}
+  if (!o.changed) return String(out.note ?? 'لا تغيير')
+  if (typeof out.total_delta === 'string') {
+    return `صافي التغيير ${out.total_delta} عن ${out.evaluated_contracts ?? 0} عقد`
+  }
+  if (typeof out.changed_records === 'number') {
+    return `${out.changed_records} سجل تغيّر — ${String(out.note ?? '')}`
+  }
+  if (typeof out.matched_subjects === 'number') {
+    return `${out.matched_subjects} موضوع خاضع لقاعدة تغيّرت — ${String(out.note ?? '')}`
+  }
+  if (typeof out.open_queue_items_affected === 'number') {
+    return `${out.open_queue_items_affected} عنصر طابور مفتوح خاضع لقاعدة تغيّرت` +
+      (typeof out.blocks_close_items === 'number' && out.blocks_close_items > 0
+        ? ` (منها ${out.blocks_close_items} يمنع الإقفال)`
+        : '')
+  }
+  if (typeof out.affected_subjects === 'number') {
+    return `${out.affected_subjects} موضوع متأثر — ${String(out.note ?? '')}`
+  }
+  return String(out.note ?? 'قاعدة هذا النوع تغيّرت')
 }
 
 /**
@@ -251,6 +285,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // active row entirely and either show or hide this section wrongly.
   const currentDiffQuery = useRuleSetDiff(detail?.staleAgainst?.activeId, detail?.id)
   const dryRunQuery = useDryRunReport(detail?.dryRunReportId ?? undefined)
+
+  // RE-008/PD-568 — the headline must never read as a bare 0 for a reason other than
+  // "genuinely nothing changed". `summary` carries the real preview's own numbers
+  // (net_payroll_delta, period_before_effective, not_previewable) alongside the legacy
+  // `totals.delta`/`total_row_count` every earlier spec already pins.
+  const dryRunSummary = dryRunQuery.data?.summary
+  const dryRunPeriodBeforeEffective = dryRunSummary?.period_before_effective === true
+  const dryRunNotPreviewable = Array.isArray(dryRunSummary?.not_previewable)
+    ? (dryRunSummary!.not_previewable as Array<{ kind: string; reason?: string }>)
+    : []
+  const dryRunNetDelta =
+    typeof dryRunSummary?.net_payroll_delta === 'string'
+      ? dryRunSummary.net_payroll_delta
+      : dryRunQuery.data?.totals.delta
 
   const fork = useForkRuleSet()
   const activate = useActivate(effectiveId)
@@ -527,10 +575,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <KpiCard label="مسودات قيد المراجعة" value={<Num value={pendingCount} kind="int" bold />} icon={<Pencil className="w-5 h-5" />} tone="amber" context={pendingCount > 0 ? 'يتطلب تشغيل جاف قبل التفعيل' : 'لا توجد مسوّدة معلّقة'} />
         <KpiCard
           label="صافي تغيير آخر تشغيل جاف مرفق"
-          value={dryRunQuery.data?.totals.delta ? <Num value={dryRunQuery.data.totals.delta} kind="money" bold /> : '—'}
+          value={
+            !dryRunQuery.data
+              ? '—'
+              : dryRunPeriodBeforeEffective
+                ? <span className="text-sm font-bold text-slate-600">لا أثر — الفترة قبل تاريخ السريان</span>
+                : dryRunNotPreviewable.length > 0
+                  ? <span className="text-sm font-bold text-amber-700">تعذّرت معاينة {dryRunNotPreviewable.length} نوع</span>
+                  : dryRunNetDelta
+                    ? <Num value={dryRunNetDelta} kind="money" bold />
+                    : '—'
+          }
           icon={<Banknote className="w-5 h-5" />}
-          tone="blue"
-          context={dryRunQuery.data ? <span>عن <Num value={dryRunQuery.data.total_row_count} kind="int" /> موظفاً — {dryRunQuery.data.period}</span> : 'لا يوجد تقرير محمَّل'}
+          tone={dryRunPeriodBeforeEffective || dryRunNotPreviewable.length > 0 ? 'amber' : 'blue'}
+          context={
+            dryRunPeriodBeforeEffective
+              ? String(dryRunSummary?.period_before_effective_message ?? '')
+              : dryRunQuery.data
+                ? <span>عن <Num value={dryRunQuery.data.total_row_count} kind="int" /> موظفاً — {dryRunQuery.data.period}</span>
+                : 'لا يوجد تقرير محمَّل'
+          }
         />
         <KpiCard label="عدد الإصدارات" value={<Num value={ruleSetsQuery.data?.total_row_count ?? 0} kind="int" bold />} icon={<History className="w-5 h-5" />} tone="slate" context="لكل مجموعات القواعد" />
       </div>
@@ -746,12 +810,82 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <span className="flex items-center gap-3">
                         <Stat label="الفترة" value={<Code>{dryRunQuery.data.period}</Code>} />
                         <RowCount n={dryRunQuery.data.total_row_count} label="موظف متأثر" />
+                        {typeof dryRunQuery.data.summary?.evaluated_contracts === 'number' && (
+                          <>
+                            <Stat label="عقود مُقيَّمة" value={<Num value={dryRunQuery.data.summary.evaluated_contracts as number} kind="int" />} />
+                            <Stat label="عقود متأثرة" value={<Num value={dryRunQuery.data.summary.affected_contracts as number} kind="int" />} />
+                            <Stat label="عقود غير متأثرة" value={<Num value={dryRunQuery.data.summary.unaffected_contracts as number} kind="int" />} />
+                          </>
+                        )}
                       </span>
                       <span className="flex items-center gap-1.5">
                         <span className="text-slate-500">صافي التغيير الإجمالي</span>
-                        <Num value={dryRunQuery.data.totals.delta ?? '0.0000'} kind="money" bold />
+                        <Num value={dryRunNetDelta ?? dryRunQuery.data.totals.delta ?? '0.0000'} kind="money" bold />
                       </span>
                     </div>
+
+                    {/* RE-008/PD-568 — the period-before-effective-date case: NOT a "0 changed". */}
+                    {dryRunPeriodBeforeEffective && (
+                      <Callout tone="slate" icon={<AlertTriangle className="w-4 h-4" />} title="لا أثر لهذا التغيير على هذه الفترة">
+                        {String(dryRunSummary?.period_before_effective_message ?? '')}
+                      </Callout>
+                    )}
+
+                    {/* RE-008/PD-568 — what a REAL activation right now would automatically
+                        reprocess (PD-563's own shape, computed here inside a rolled-back
+                        transaction rather than merely promised). */}
+                    {(() => {
+                      const reprocessing = dryRunQuery.data?.summary?.reprocessing as
+                        | { recordsRepaid?: number; recordsReclassified?: number; openPeriodsAffected?: number; closedPeriodsSkipped?: number }
+                        | undefined
+                      if (!reprocessing) return null
+                      return (
+                        <div className="text-[11px] text-slate-600 flex flex-wrap gap-3">
+                          <span>سيُعاد حساب <b>{reprocessing.recordsRepaid ?? 0}</b> سجل حضور (تقريب/سماحية)</span>
+                          <span>وإعادة تصنيف <b>{reprocessing.recordsReclassified ?? 0}</b> يوم عمل</span>
+                          <span>عبر <b>{reprocessing.openPeriodsAffected ?? 0}</b> فترة مفتوحة</span>
+                          {(reprocessing.closedPeriodsSkipped ?? 0) > 0 && (
+                            <span className="text-amber-700">و<b>{reprocessing.closedPeriodsSkipped}</b> فترة مقفلة لن تُلمس</span>
+                          )}
+                        </div>
+                      )
+                    })()}
+
+                    {dryRunQuery.data.truncated && (
+                      <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="تقرير مبتور">
+                        عدد الفترات المحاسبية المفتوحة لهذا الشهر أكبر من الحد الذي عالجه هذا التشغيل الجاف — النتائج أعلاه جزئية.
+                      </Callout>
+                    )}
+
+                    {/* RE-008/PD-568 — EVERY one of the 26 kinds, always. `not_previewable`
+                        kinds are surfaced prominently (their own amber callout), never as a
+                        silent gap the headline number could be mistaken for. */}
+                    {dryRunQuery.data.kind_outcomes.length > 0 && (
+                      <Card title="أثر كل نوع قاعدة" dense>
+                        <ul className="divide-y divide-slate-100">
+                          {dryRunQuery.data.kind_outcomes.map((o) => (
+                            <li key={o.kind} className="px-2 py-1.5 flex items-start gap-2 text-[11px]">
+                              <Badge tone={o.status === 'not_previewable' ? 'red' : o.changed ? 'blue' : 'slate'} mono>
+                                {ruleKindLabel(o.kind)}
+                              </Badge>
+                              <span className={o.status === 'not_previewable' ? 'text-red-700 font-medium' : 'text-slate-700'}>
+                                {kindOutcomeText(o)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </Card>
+                    )}
+
+                    {dryRunNotPreviewable.length > 0 && (
+                      <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title={`لا يمكن معاينة أثر تغيير ${dryRunNotPreviewable.length} نوع`}>
+                        <ul className="list-disc pr-4 space-y-0.5">
+                          {dryRunNotPreviewable.map((n, i) => (
+                            <li key={i}>لا يمكن معاينة أثر تغيير {ruleKindLabel(n.kind)}: {n.reason ?? 'سبب غير محدد'}</li>
+                          ))}
+                        </ul>
+                      </Callout>
+                    )}
 
                     {dryRunQuery.data.skipped.length > 0 && (
                       <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="أنواع لم يُحتسب لها — لا مُقيِّم مسجَّل بعد">
