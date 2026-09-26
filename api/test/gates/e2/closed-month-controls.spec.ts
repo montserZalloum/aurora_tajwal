@@ -16,7 +16,8 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * E2E-013…016: the post-close controls. After a month closes the path is فروقات, never an
  * edit, and each write below must say so up front with P-2's own 409 `PeriodClosed`:
  *
- *   E2E-013 · a contract amendment effective inside (or before) a closed month;
+ *   E2E-013 · a contract amendment effective inside (or before) a closed month, and its
+ *             twin, a contract close that would stop covering days of a closed month;
  *   E2E-014 · a review-queue decision on an attendance item of a closed month (the detail
  *             carries `period_closed`, so T-7 renders it read-only);
  *   E2E-015 · T-1/T-4's reads lock every day of a closed month (`locked_days`);
@@ -87,6 +88,36 @@ describe('closed-month controls (E2E-013…016)', () => {
         changes: { pay_rate: '1020' },
         reason: 'تعديل بعد الشهر المقفل',
       })
+      expect(res.status, res.text).toBeLessThan(300)
+    })
+  })
+
+  describe('E2E-013 · contract close', () => {
+    async function close(contractId: string, effectiveTo: string) {
+      const reasonCodeId = await seedReasonCode({ domain: 'identity', code: 'CONTRACT_END' })
+      return agent
+        .post(`/api/contracts/${contractId}/close`)
+        .send({ effective_to: effectiveTo, reason_code_id: reasonCodeId, note: 'إغلاق عقد' })
+    }
+
+    it('refuses a close that stops covering days of a closed month', async () => {
+      const { contract } = await seedMay('closed', 934)
+      const res = await close(contract.id, `${P5_PERIOD_MAY}-15`)
+      expect(res.status, res.text).toBe(409)
+      expect(res.body.code).toBe('PeriodClosed')
+      expect(res.body.details?.year_month).toBe(P5_PERIOD_MAY)
+    })
+
+    it('refuses a close dated before a closed month it would uncover', async () => {
+      const { contract } = await seedMay('closed', 935)
+      const res = await close(contract.id, '2026-04-10')
+      expect(res.status, res.text).toBe(409)
+      expect(res.body.code).toBe('PeriodClosed')
+    })
+
+    it('accepts a close on the first day after the closed month', async () => {
+      const { contract } = await seedMay('closed', 936)
+      const res = await close(contract.id, '2026-06-01')
       expect(res.status, res.text).toBeLessThan(300)
     })
   })
