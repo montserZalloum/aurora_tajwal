@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common'
+import { CLASSIFICATION_QUEUE_KINDS, PHASE_3_QUEUE_KINDS } from '@tajwal/contracts'
 import type {
   QueueCandidate,
   QueueKind,
@@ -136,11 +137,28 @@ export type QueueItemDbRow = {
   reason_code_id: string | null
   created_at: Date
   updated_at: Date
+  closed_period_id: string | null
+  closed_period_year_month: string | null
 }
 
 /** One `SELECT`, reused by every read: the row plus the joins its `*_name_ar` fields need.
  *  `person.master_job_number` is `ReviewQueueItemRow.job_no` (0103): the schema's own name
  *  for the column, restated in the API as T-7's own name for it (queue.ts:303). */
+/**
+ * E2E-014: the kinds a closed month freezes — the attendance and classification items whose
+ * decision would change a contract-day's classification (and so the pay). Billing and
+ * payroll-control items keep their own lifecycle past the payroll close: the billing run
+ * acknowledges `billing_no_rate` through `resolve()` after the month has closed.
+ */
+const PERIOD_LOCKED_QUEUE_KINDS_SQL = [
+  ...PHASE_3_QUEUE_KINDS,
+  ...CLASSIFICATION_QUEUE_KINDS,
+  'cross_statement_duplicate',
+  'negative_rest_gap',
+]
+  .map((kind) => `'${kind}'`)
+  .join(', ')
+
 export const QUEUE_ITEM_DETAIL_SELECT = `
   SELECT
     q.id, q.legal_entity_id, q.kind, q.severity, q.subject_ref, q.subject_key, q.evidence,
@@ -162,12 +180,32 @@ export const QUEUE_ITEM_DETAIL_SELECT = `
     q.deferred_until, q.defer_reason_code_id,
     q.resolution_kind, q.resolution_ref, q.resolution_note,
     q.resolved_by, q.resolved_at, q.reason_code_id,
-    q.created_at, q.updated_at
+    q.created_at, q.updated_at,
+    closed_period.id AS closed_period_id, trim(closed_period.year_month) AS closed_period_year_month
   FROM review_queue_item q
   LEFT JOIN site ON site.id = q.site_id
   LEFT JOIN department ON department.id = q.department_id
   LEFT JOIN person ON person.id = q.person_id
   LEFT JOIN role esc_role ON esc_role.id = q.escalates_to_role_id
+  -- E2E-014: the item's month, closed for its department (or its contract's), if it is.
+  -- The month is the subject's own date when it carries one, else the item's period.
+  -- Plain joins, never a subquery with its own filter clause: \`scoped()\` appends the
+  -- entity predicate with AND as soon as the text contains that keyword, which would
+  -- bind it to a join condition instead of the row filter. \`accounting_period\` is
+  -- unique per department-month, so this joins at most one row.
+  LEFT JOIN employment_contract subject_contract
+    ON q.department_id IS NULL
+   AND subject_contract.id = q.subject_ref->>'employment_contract_id'
+  LEFT JOIN accounting_period closed_period
+    ON q.kind IN (${PERIOD_LOCKED_QUEUE_KINDS_SQL})
+   AND closed_period.status = 'closed'
+   AND closed_period.department_id = COALESCE(q.department_id, subject_contract.department_id)
+   AND closed_period.year_month = COALESCE(
+         CASE
+           WHEN COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
+           THEN left(COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date'), 7)
+         END,
+         trim(q.period))
 `
 
 type MinimalQueryable = { query: Tx['query'] }
@@ -277,5 +315,6 @@ export function mapQueueItemRow(row: QueueItemDbRow, now: Date): ReviewQueueItem
 
     created_at: row.created_at.toISOString(),
     updated_at: row.updated_at.toISOString(),
+    period_closed: row.closed_period_id !== null,
   }
 }

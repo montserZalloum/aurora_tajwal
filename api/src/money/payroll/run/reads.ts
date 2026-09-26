@@ -31,7 +31,13 @@ const PAYSLIP_READ_COLUMNS = `
   p.net::text AS net, p.trace_id, p.status, p.halt_reason, trim(p.period_ref) AS period_ref,
   person.name_ar AS person_name_ar, person.master_job_number,
   jt.name_ar AS job_title_ar, site.name_ar AS site_name_ar, department.name_ar AS department_name_ar,
-  ec.effective_from::text AS start_date`
+  ec.effective_from::text AS start_date,
+  (slip_run.frozen OR COALESCE(slip_period.status = 'closed', false)) AS locked`
+
+/** E2E-016: the joins `locked` reads — the slip's run and that run's accounting period. */
+const PAYSLIP_LOCK_JOINS = `
+  JOIN payroll_run slip_run ON slip_run.id = p.payroll_run_id
+  LEFT JOIN accounting_period slip_period ON slip_period.id = slip_run.accounting_period_id`
 
 function mapLine(row: Record<string, unknown>): PayslipLineWire {
   const hourClass = (row['hour_class'] as string | null) ?? null
@@ -93,6 +99,7 @@ function mapSlip(row: Record<string, unknown>): PayslipRow {
     site_name_ar: (row['site_name_ar'] as string | null) ?? null,
     department_name_ar: (row['department_name_ar'] as string | null) ?? null,
     start_date: (row['start_date'] as string | null) ?? null,
+    locked: Boolean(row['locked']),
   }
 }
 
@@ -106,6 +113,7 @@ async function loadSlipScoped(ctx: ScopeContext, payslipId: string): Promise<Rec
                JOIN job_title jt ON jt.id = ec.job_title_id
                JOIN site ON site.id = ec.site_id
                LEFT JOIN department ON department.id = ec.department_id
+               ${PAYSLIP_LOCK_JOINS}
               WHERE p.id = $1`,
       values: [payslipId],
     },
@@ -213,6 +221,7 @@ export function createPayrollSlipReadService() {
                    JOIN job_title jt ON jt.id = ec.job_title_id
                    JOIN site ON site.id = ec.site_id
                    LEFT JOIN department ON department.id = ec.department_id
+                   ${PAYSLIP_LOCK_JOINS}
                   WHERE p.person_id = $1 AND p.period_ref = $2
                     AND r.status IN ('completed', 'halted', 'frozen')`,
           values: [personId, period],

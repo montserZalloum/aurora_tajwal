@@ -29,6 +29,7 @@ import {
   type DailySheetStatus,
 } from './grid-support.js'
 import { readAttendanceClassificationCoverage } from './classification-coverage-reader.js'
+import { closedMonthDays } from './closed-month-days.js'
 
 /**
  * `GET /attendance/person-month?person=&period=` (spec §4, T-4; P3-T11a).
@@ -86,7 +87,7 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     ...new Set(contractRows.map((row) => row.department_id).filter((id): id is string => id !== null)),
   ]
 
-  const [roster, records, sheetsByDepartment, alerts, contractBuckets, dayFacts, classificationCoverage] = await Promise.all([
+  const [roster, records, sheetsByDepartment, alerts, contractBuckets, dayFacts, classificationCoverage, lockedDays] = await Promise.all([
     rosterDays(contractIds, start, lastDay, 'payroll'),
     fetchRecords(pool, ctx, contractIds, start, lastDay),
     fetchDailySheetStatuses(pool, ctx, departmentIds, start, lastDay),
@@ -96,6 +97,7 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     // this read carries no grace, no absence definition and no lateness formula.
     attendanceDayFacts(ctx, { employmentContractIds: contractIds, from: start, to: lastDay }),
     readAttendanceClassificationCoverage({ ctx, contractIds, from: start, to: lastDay }),
+    closedMonthDays(departmentIds, query.period, daysInMonth),
   ])
   const recordIds = records.map((record) => record.id)
   const adjusted = await fetchAdjustedRecordIds(pool, recordIds)
@@ -205,7 +207,7 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     attendance: sumAttendanceSummaries(rows.map((row) => row.attendance)),
     person_days: personDays,
     alerts,
-    locked_days: [],
+    locked_days: lockedDays,
     trace_id: ulid(),
   }
 }

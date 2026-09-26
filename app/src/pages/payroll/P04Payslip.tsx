@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
-  ReceiptText, Printer, ShieldCheck, Wallet, AlertTriangle, Building2, Users, Pencil, History,
+  ReceiptText, Printer, ShieldCheck, Wallet, AlertTriangle, Building2, Users, Pencil, History, Lock,
 } from 'lucide-react'
 import { PAYROLL_RUN_STATUS_LABEL_AR } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
@@ -125,6 +125,12 @@ function LineRow({
   )
 }
 
+/** E2E-016: a settled slip, or one whose run is frozen / period closed (`locked`, from the
+ *  server) — a frozen close snapshot's slips stay `computed`, so status alone never locks. */
+function isSlipLocked(slip: PayslipRow): boolean {
+  return slip.status === 'settled' || slip.locked === true
+}
+
 function SlipCards({
   slip, lines, stepsByLine, onOverride, leaveTypeNames, readOnly = false,
 }: {
@@ -139,7 +145,7 @@ function SlipCards({
 }) {
   const { earn, ssEmployee, ssEmployer, advances, otherDeductions } = groupSlipLines(lines)
   const stepFor = (line: PayslipLineWire) => stepsByLine.get(line.id) ?? []
-  const locked = readOnly || slip.status === 'settled'
+  const locked = readOnly || isSlipLocked(slip)
 
   return (
     <div className="shrink-0 grid grid-cols-1 lg:grid-cols-3 gap-3">
@@ -399,7 +405,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {selectedRef?.master_job_number}
                   </Code>
                   <Badge tone={slip.status === 'halted' ? 'red' : 'slate'}>{PAYSLIP_STATUS_AR[slip.status]}</Badge>
-                  {slip.status === 'settled' && <Badge tone="slate">مقفل</Badge>}
+                  {isSlipLocked(slip) && <Badge tone="slate">مقفل</Badge>}
                   {slip.is_person_primary && <Badge tone="blue">رئيسي</Badge>}
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5">
@@ -421,6 +427,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {haltLabel && (
         <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title={`القسيمة محجوبة — ${haltLabel}`}>
           حالة القسيمة وصلت من الخادم؛ لا يُصرف أي مبلغ في هذه الحالة قبل معالجة سبب الحجب.
+        </Callout>
+      )}
+
+      {slip && slip.status !== 'settled' && slip.locked === true && (
+        <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="القسيمة مقفلة — لا تعديل">
+          الشهر مقفل وتشغيل الرواتب مجمَّد؛ أي تصحيح على هذه القسيمة يتم عبر فروقات في فترة لاحقة.
         </Callout>
       )}
 
@@ -462,7 +474,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {lines.length === 0
               ? <div className="px-3 py-1.5 text-[10px] text-slate-400">لا توجد بنود شخصية لهذه الفترة</div>
               : lines.map((l) => (
-                <LineRow key={l.id} line={l} steps={stepsByLine.get(l.id) ?? []} onOverride={setOverrideLine} locked={viewingHistory || assembled?.status === 'settled'} leaveTypeNames={leaveTypeNames} />
+                <LineRow key={l.id} line={l} steps={stepsByLine.get(l.id) ?? []} onOverride={setOverrideLine} locked={viewingHistory || assembled?.status === 'settled' || slips.some(isSlipLocked)} leaveTypeNames={leaveTypeNames} />
               ))}
           </div>
         </Card>

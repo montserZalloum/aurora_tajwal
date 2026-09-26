@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import {
   ListChecks, ShieldAlert, Clock3, CheckCircle2, PauseCircle, ArrowUpRight,
-  ChevronRight, Scale, Users, AlertTriangle, Link2,
+  ChevronRight, Scale, Users, AlertTriangle, Link2, Lock,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
@@ -592,6 +592,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           return (
                             <button
                               key={c.key}
+                              disabled={detail.period_closed === true}
                               onClick={() => setChoice((prev) => ({ ...prev, [detail.id]: c.key }))}
                               className={cn('text-right border rounded transition', isTouch ? 'p-3 min-h-[64px]' : 'p-2.5', picked ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-300' : 'border-slate-200 hover:border-slate-300 bg-white')}
                             >
@@ -613,6 +614,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         <p className="text-[10px] text-emerald-700 mt-2 flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> تم تسجيل الاختيار — اضغط «حل» لاعتماده وإزالة البند من الطابور.</p>
                       )}
                     </Card>
+                  )}
+
+                  {/* E2E-014: a closed month's item takes no decision (409 `PeriodClosed`). */}
+                  {detail.period_closed && (
+                    <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="الشهر مقفل — التصحيح عبر الفروقات">
+                      رواتب شهر هذا البند مقفلة، فلا يصل أي قرار هنا إلى القسيمة. البند للعرض فقط؛ أي تصحيح يتم عبر الفروقات في فترة لاحقة.
+                    </Callout>
                   )}
 
                   <Card title="الإجراءات" icon={<Users className="w-3.5 h-3.5" />}>
@@ -639,7 +647,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           touch={isTouch}
                           variant="success"
                           icon={<CheckCircle2 className="w-3.5 h-3.5" />}
-                          disabled={resolveMutation.isPending}
+                          disabled={resolveMutation.isPending || detail.period_closed === true}
                           onClick={() => startResolve(detail, rk)}
                         >
                           {/* Exactly one admissible judgement (no ref to name) is the
@@ -647,12 +655,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           {detail.admissible_resolutions.length === 1 && detail.resolution_ref_field[rk] === null ? 'حل' : RESOLUTION_LABEL_AR[rk]}
                         </Button>
                       ))}
-                      <Button touch={isTouch} variant="secondary" icon={<PauseCircle className="w-3.5 h-3.5" />} onClick={() => openDefer(detail)}>تأجيل مع سبب</Button>
+                      <Button touch={isTouch} variant="secondary" icon={<PauseCircle className="w-3.5 h-3.5" />} disabled={detail.period_closed === true} onClick={() => openDefer(detail)}>تأجيل مع سبب</Button>
                       <Button
                         touch={isTouch}
                         variant="secondary"
                         icon={<ArrowUpRight className="w-3.5 h-3.5" />}
-                        disabled={detail.escalated_at !== null || escalateMutation.isPending}
+                        disabled={detail.escalated_at !== null || escalateMutation.isPending || detail.period_closed === true}
                         onClick={() => escalateItem(detail)}
                       >
                         تصعيد

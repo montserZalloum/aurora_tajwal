@@ -937,3 +937,38 @@ describe('P-4 lists the month\'s run versions and opens an earlier one read-only
     expect(screen.queryByLabelText('إصدار تشغيل الرواتب')).toBeNull()
   })
 })
+
+// ── E2E-016: a frozen close snapshot's slip is locked ─────────────────────────
+
+describe('P-4 locks the line overrides of a frozen / closed-period slip (E2E-016)', () => {
+  it('renders every «تجاوز» disabled with the فروقات hint when the server marks the slip locked', async () => {
+    // A frozen close snapshot's slips stay `computed`; only the server's `locked` says so.
+    const lockedSlips = SLIPS.map((slip) => ({ ...slip, locked: true }))
+    serveP4({ ...ASSEMBLED, slips: lockedSlips })
+    serve('GET', new RegExp(`^/api/payslips/${PRIMARY_SLIP}$`), {
+      body: { payslip: lockedSlips[0], lines: PRIMARY_LINES },
+    })
+    mount()
+    await awaitAssembled()
+
+    await waitFor(() => expect(screen.getByText('القسيمة مقفلة — لا تعديل')).toBeTruthy())
+    const overrideButtons = screen
+      .queryAllByRole('button')
+      .filter((button) => (button.textContent ?? '').trim() === 'تجاوز') as HTMLButtonElement[]
+    expect(overrideButtons.length).toBeGreaterThan(0)
+    expect(overrideButtons.every((button) => button.disabled)).toBe(true)
+  })
+
+  it('leaves «تجاوز» enabled on an open slip', async () => {
+    serveP4()
+    mount()
+    await awaitAssembled()
+    const first = await waitFor(() => {
+      const found = screen.queryAllByRole('button').find((button) => (button.textContent ?? '').trim() === 'تجاوز')
+      if (!found) throw new Error('no «تجاوز» yet')
+      return found as HTMLButtonElement
+    })
+    expect(first.disabled).toBe(false)
+    expect(screen.queryByText('القسيمة مقفلة — لا تعديل')).toBeNull()
+  })
+})

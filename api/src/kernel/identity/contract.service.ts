@@ -1,6 +1,7 @@
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  PeriodClosed,
   contractShapeIssues,
   type AmendContractInput,
   type CloseContractInput,
@@ -153,6 +154,40 @@ function isExclusionViolation(error: unknown): boolean {
  * closed union — it is the code for a dated row whose validity conflicts with the write —
  * and `details.overlapping_contract_id` is the answer to «مع أي عقد؟».
  */
+/**
+ * E2E-013: a contract write that changes its terms over days a CLOSED month already paid
+ * would make the contract history stop matching the frozen payslip, and any later
+ * date-keyed read (coverage, EOS/leave `last_basic`, a reopen) would see terms nobody
+ * paid. After close the path is فروقات, never an edit. The changed days are
+ * `[from, to)` — an amendment's new terms, or the days a close stops covering — and the
+ * earliest closed month of the given departments overlapping them refuses with the same
+ * 409 `PeriodClosed` P-2's run start returns. `to` null is open-ended.
+ */
+async function assertNoClosedPeriodOver(
+  tx: Tx,
+  departmentIds: readonly (string | null)[],
+  from: string,
+  to: string | null,
+): Promise<void> {
+  const ids = [...new Set(departmentIds.filter((id): id is string => id !== null))]
+  if (ids.length === 0) return
+  const { rows } = await tx.query<{ id: string; year_month: string; status: string }>(
+    `SELECT id, trim(year_month) AS year_month, status
+       FROM accounting_period
+      WHERE department_id = ANY($1::text[])
+        AND status = 'closed'
+        AND year_month >= to_char($2::date, 'YYYY-MM')
+        AND ($3::date IS NULL OR to_date(year_month, 'YYYY-MM') < $3::date)
+      ORDER BY year_month
+      LIMIT 1`,
+    [ids, from, to],
+  )
+  const closed = rows[0]
+  if (closed) {
+    throw new PeriodClosed({ periodId: closed.id, yearMonth: closed.year_month, status: closed.status })
+  }
+}
+
 function samePostOverlap(overlappingId: string | undefined): DomainError {
   return new DomainError({
     code: DOMAIN_ERROR_CODES.DatedRowStarted,
@@ -556,6 +591,12 @@ export class PgContractService implements ContractService {
         pay_rate_kind: fields.payRateKind,
         overtime_eligible: fields.overtimeEligible,
       })
+      await assertNoClosedPeriodOver(
+        tx,
+        [predecessor.department_id, fields.departmentId],
+        input.effective_from,
+        predecessor.effective_to,
+      )
 
       // ONE date on both rows: `effective_to` is the first day NOT covered and
       // `effective_from` is the first day covered, so the same value is «cleanly split».
@@ -656,6 +697,9 @@ export class PgContractService implements ContractService {
       // PD-39: `effective_to` is the first day the contract is NOT live. A7's «gone by
       // July» is 2026-07-01 and not 2026-06-30 — the two read the same in English and
       // differ by a day of two men's June pay in a half-open schema.
+      // E2E-013's twin: a close stops covering `[effective_to, old end)`, and a closed month
+      // inside that span was paid on this contract.
+      await assertNoClosedPeriodOver(tx, [before.department_id], input.effective_to, before.effective_to)
       await closeContractRow(tx, contractId, input.effective_to, input.reason_code_id)
       if (before.is_primary) await setPersonPrimaryContract(tx, before.person_id, null)
 
