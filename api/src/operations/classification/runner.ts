@@ -45,7 +45,7 @@ import {
   type QueueItemWrite,
 } from '../attendance/index.js'
 import { legalEntityCodeById, queueItemSlaFor } from '../attendance/records/records-support.js'
-import { type RosterDay, rosterDays } from '../rostering/index.js'
+import { type RosterDay, rosterDay, rosterDays } from '../rostering/index.js'
 import { buildContinuityGuard } from './continuity-guard.js'
 import { buildDayInput } from './day-input.js'
 import { classificationInputHash } from './input-hash.js'
@@ -170,6 +170,11 @@ type RosterSourceRefShape = { kind: 'pattern_day' | 'transition_day_override'; i
  */
 type RunPreload = {
   roster: Map<string, RosterDay | null>
+  /**
+   * E2E-004 — every roster day the run's window reaches, ONE day past its last entry date, so
+   * a midnight crossing can read the day it lands on. Absent key = no roster that day.
+   */
+  rosterWindow: Map<string, RosterDay>
   rosterSource: Map<string, RosterSourceRefShape | null>
   legalEntityCode: string
   /** Every record's targeting subject, by record id — the shared runtime builder, batched. */
@@ -979,6 +984,7 @@ export function buildClassificationRunner(
       firstPass,
       midnightParams.bucket_source,
       multiplierResolution.multipliers,
+      preload,
     )
 
     const finalBuckets = midnight.applied
@@ -1235,6 +1241,7 @@ export function buildClassificationRunner(
     firstPass: FirstPassResult,
     defaultSource: MidnightSplitSource,
     multipliers: ResolvedMultipliers,
+    preload?: RunPreload,
   ): Promise<{
     applied: boolean
     source: MidnightSplitSource
@@ -1255,9 +1262,9 @@ export function buildClassificationRunner(
       return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
     }
 
-    // The entry-day cover is the only one §2.3 reads: a work cover crosses INTO the PH,
-    // the converted public_holiday cover crosses OUT of it (PD-349). A rest cover has
-    // nothing to subtract.
+    // The entry-day cover picks the orientation: a work cover can cross INTO a PH, the
+    // converted public_holiday cover crosses OUT of it (PD-349). A rest cover has nothing
+    // to subtract. The next day only gates whether the crossing touches a PH (below).
     const crossing =
       dayInput.roster.kind === 'public_holiday'
         ? 'reverse'
@@ -1268,9 +1275,23 @@ export function buildClassificationRunner(
       return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
     }
 
+    // E2E-004 — BR-5a splits only a crossing that TOUCHES a recognised PH: one side of the
+    // midnight is the PH and the other is not. The day the shift lands on is read from the
+    // same contract's roster, whose `public_holiday` cover is this phase's recognition
+    // evidence (PD-349, `day-input.ts`). A work day into a non-PH day is an ordinary night
+    // shift; a PH into another PH day (a holiday block) stays whole-day holiday.
+    const nextDate = addDays(inDate, 1)
+    const nextDay =
+      preload === undefined
+        ? await rosterDay(record.employment_contract_id, nextDate, 'payroll', tx)
+        : (preload.rosterWindow.get(runKey(record.employment_contract_id, nextDate)) ?? null)
+    const nextIsPh = nextDay?.day_kind === 'public_holiday'
+    if ((crossing === 'forward') !== nextIsPh) {
+      return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
+    }
+
     // Amman's local midnight after the entry day, as an instant. Jordan is UTC+03, the
     // same fixed offset the phase-2/3 fixtures and their spans use.
-    const nextDate = addDays(inDate, 1)
     const midnightInstant = new Date(`${nextDate}T00:00:00+03:00`)
     const actual = firstPass.actualSeconds
     const rawPhSeconds =
@@ -2056,9 +2077,13 @@ async function loadRunInputs(
     rosterSource.set(key, null)
   }
 
-  const rosterRows = await rosterDays(contracts, from, to, 'payroll', tx)
+  // One day past the window: a crossing on the last entry date reads the day it lands on
+  // (E2E-004), and `rosterWindow` answers that read for every record.
+  const rosterRows = await rosterDays(contracts, from, addDays(to, 1), 'payroll', tx)
+  const rosterWindow = new Map<string, RosterDay>()
   for (const day of rosterRows) {
     const key = runKey(day.employment_contract_id, day.date)
+    rosterWindow.set(key, day)
     if (roster.has(key)) roster.set(key, day)
   }
 
@@ -2102,7 +2127,7 @@ async function loadRunInputs(
     tx,
     records.map((record) => record.id),
   )
-  return { roster, rosterSource, legalEntityCode, subjects }
+  return { roster, rosterWindow, rosterSource, legalEntityCode, subjects }
 }
 
 async function loadRosterSource(
