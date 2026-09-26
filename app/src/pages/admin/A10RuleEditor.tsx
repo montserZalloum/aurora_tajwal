@@ -175,7 +175,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const onSubmit = handleSubmit((values) => {
     if (isLocked || !setId || conditions.length === 0) return
-    const rule: Omit<RuleRow, 'id' | 'ruleSetId'> = {
+    // RE-001's second bug: leaving `id` out unconditionally meant "editing" an
+    // existing rule (`?rule=<id>`) always inserted a duplicate instead. Sending the
+    // rule's own id lets `saveRule()`'s same-set-ownership check update it in place;
+    // a brand-new rule (no `existingRule`) still sends none, so it inserts as before.
+    const rule: Omit<RuleRow, 'id' | 'ruleSetId'> & { id?: string } = {
+      ...(existingRule ? { id: existingRule.id } : {}),
       kind: values.kind,
       targeting,
       priority: values.priority,

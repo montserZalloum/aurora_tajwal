@@ -263,15 +263,13 @@ function shownScopeLevel(): string {
 }
 
 /**
- * spec §4's endpoint table writes the rule payload in snake_case (`scope_level`)
- * while `api/src/kernel/rules/index.ts` types it camelCase (`scopeLevel`). The two
- * documents disagree and P0-T16 will settle it; what this file is actually asserting
- * is the VALUE — that the level the editor declares is the level the targeting
- * implies — so it reads whichever key the implementer chose rather than pretending
- * to know.
+ * spec §4's endpoint table writes the rule payload in snake_case (`scope_level`,
+ * `template_id`) — settled by RE-001: `envelope.spec.ts`'s HTTP-level 422 cases
+ * already send that shape, and the wire body camelCase (`scopeLevel`) would only
+ * match the service's OWN in-process type, not what a client posts.
  */
 function declaredScopeLevel(body: Record<string, any>): unknown {
-  return body.scope_level ?? body.scopeLevel
+  return body.scope_level
 }
 
 const clickButton = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
@@ -424,6 +422,12 @@ describe('the scope level follows the targeting (third meeting §4.2)', () => {
     const body = save.body
     expect(body.kind).toBe('ph_multiplier')
     expect(body.priority).toBe(30)
+    // RE-001: the server's own type (`kernel/rules/index.ts`) and `saveRule()`'s
+    // validator both read `template_id`, matching spec §4's endpoint table and
+    // `envelope.spec.ts`'s HTTP-level 422 cases — `templateId` reaches the server as
+    // `undefined` and every save fails regardless of kind, targeting or parameters.
+    expect(body.template_id).toBe(TEMPLATE_V1.id)
+    expect(body.templateId).toBeUndefined()
 
     // The AST, in the grammar the server validates with — not a private shape the
     // editor invented and the API has to guess at.
@@ -440,6 +444,29 @@ describe('the scope level follows the targeting (third meeting §4.2)', () => {
     // an editor that has an opinion about scope, and only `scopeLevelOf` may.
     expect(scopeLevelOf(body.targeting)).toBe(SCOPE_LEVELS.person)
     expect(declaredScopeLevel(body)).toBe(SCOPE_LEVELS.person)
+
+    // A brand-new rule (no `?rule=` deep link) carries no id — `saveRule()`'s
+    // same-set-ownership check inserts one rather than mistaking this for an edit.
+    expect(body.id).toBeUndefined()
+  })
+})
+
+/* ── RE-001's second bug: an "edit" must update the rule, not duplicate it ──── */
+
+describe('saving an existing rule sends its id, so the save updates it instead of duplicating it', () => {
+  it('carries the deep-linked rule\'s own id', async () => {
+    renderEditor('?set=RS-V2&rule=RUL-2200')
+    await screen.findByLabelText('المضاعف')
+    clickButton(/حفظ/)
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    const body = sent[0].body
+    // Before this fix, `A10RuleEditor.tsx`'s `onSubmit` built
+    // `Omit<RuleRow, 'id' | 'ruleSetId'>` unconditionally — even for a rule opened via
+    // `?rule=<id>` — so every "edit" reached the server with no id at all and
+    // `saveRule()` inserted a fresh row every time.
+    expect(body.id).toBe(RULE_SITE_AND_PERSON.id)
+    expect(body.template_id).toBe(RULE_SITE_AND_PERSON.templateId)
   })
 })
 

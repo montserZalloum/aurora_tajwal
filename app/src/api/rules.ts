@@ -341,17 +341,44 @@ export function useForkRuleSet(): UseMutationResult<RuleSetDetail, ApiError, str
   )
 }
 
-/** `POST /rule-sets/{id}/rules` — 409 if the set is not a draft (INV-15), 422 per-field from the template's schema. */
+/**
+ * `POST /rule-sets/{id}/rules` — 409 if the set is not a draft (INV-15), 422 per-field
+ * from the template's schema. One endpoint does both create and edit: pass `id` (an
+ * existing rule already on this set) to update it in place, or omit it for a new
+ * rule — `RuleSetService.saveRule()`'s own same-set-ownership check decides which.
+ *
+ * spec §4's endpoint table writes the payload in snake_case (`scope_level`,
+ * `template_id`) — confirmed live by `envelope.spec.ts`'s HTTP-level 422 cases, which
+ * send exactly that shape — while `RuleRow` here (and the service's own type) is
+ * camelCase, since that is what a GET response and the rest of this file already
+ * are. This hook is therefore the one place that translates: RE-001 was every save
+ * failing 422 because nothing did.
+ */
 export function useSaveRule(): UseMutationResult<
   RuleRow,
   ApiError,
-  { ruleSetId: string; rule: Omit<RuleRow, 'id' | 'ruleSetId'> }
+  { ruleSetId: string; rule: Omit<RuleRow, 'id' | 'ruleSetId'> & { id?: string } }
 > {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ ruleSetId, rule }: { ruleSetId: string; rule: Omit<RuleRow, 'id' | 'ruleSetId'> }) =>
-        api.post<RuleRow>(`/rule-sets/${ruleSetId}/rules`, rule),
+      mutationFn: ({
+        ruleSetId,
+        rule,
+      }: {
+        ruleSetId: string
+        rule: Omit<RuleRow, 'id' | 'ruleSetId'> & { id?: string }
+      }) =>
+        api.post<RuleRow>(`/rule-sets/${ruleSetId}/rules`, {
+          id: rule.id,
+          kind: rule.kind,
+          targeting: rule.targeting,
+          priority: rule.priority,
+          scope_level: rule.scopeLevel,
+          template_id: rule.templateId,
+          parameters: rule.parameters,
+          notes: rule.notes,
+        }),
       onSuccess: (_saved, { ruleSetId }) => {
         void client.invalidateQueries({ queryKey: KEYS.ruleSet(ruleSetId) })
       },

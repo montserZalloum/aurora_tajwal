@@ -163,7 +163,12 @@ export class RuleSetController {
   @Post(':id/rules')
   async createRule(@Param('id') ruleSetId: string, @Body() body: Record<string, unknown>): Promise<RuleRow> {
     const rule: Omit<RuleRow, 'ruleSetId'> = {
-      id: '',
+      // RE-001: an unconditional `id: ''` made every save an INSERT, even a
+      // deep-linked "edit" of an existing rule (A-10 never sent one either — both
+      // halves of that bug are fixed together). `saveRule()`'s same-set-ownership
+      // check (rule-set.service.ts) is what actually decides insert vs. update; this
+      // is only the wire read of whichever the caller meant.
+      id: typeof body['id'] === 'string' ? body['id'] : '',
       kind: body['kind'] as RuleKind,
       targeting: body['targeting'] as Targeting,
       priority: typeof body['priority'] === 'number' ? body['priority'] : 0,
