@@ -1472,6 +1472,89 @@ describe('a client is created and archived, never deleted', () => {
       ).toBeGreaterThan(readsBefore),
     )
   })
+
+  it('puts a 409 ClientCodeExists on the code field, keeps the form open, and clears it on reopen (E2E-003)', async () => {
+    serveSeededState()
+    const message = 'رمز العميل «CL-01» مستخدم من قبل لعميل آخر (بما فيها العملاء المؤرشفون)'
+    serve('POST', /^\/api\/clients$/, () => ({
+      status: 409,
+      body: {
+        code: 'ClientCodeExists',
+        message_ar: message,
+        message_en: 'client code "CL-01" is already used by another client (archived ones included)',
+        details: { code: 'CL-01' },
+        trace_id: '01JTRACE00000000000000409',
+      },
+    }))
+    mount()
+    await waitFor(() => clientRow(CEMENTRA_NAME))
+
+    fireEvent.click(actionButton(/عميل جديد/, '§4 gives A-1 POST /clients'))
+    const form = openDialog()
+    fireEvent.change(fieldControl(/الرمز/, form), { target: { value: 'CL-01' } })
+    fireEvent.change(fieldControl(/الاسم بالعرب/, form), { target: { value: 'عميل مكرر' } })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+
+    await waitFor(() =>
+      expect(
+        fieldOf(fieldControl(/الرمز/, openDialog())).textContent,
+        'the duplicate-code refusal did not land on the code field',
+      ).toContain(message),
+    )
+    expect(openDialog().textContent, 'the generic server error is what the user was shown').not.toContain('حدث خطأ غير متوقع')
+
+    fireEvent.click(within(openDialog()).getByRole('button', { name: /إلغاء/ }))
+    fireEvent.click(actionButton(/عميل جديد/, 'reopen'))
+    expect(openDialog().textContent, 'the last attempt’s refusal greeted a fresh form').not.toContain(message)
+  })
+
+  it('edits the selected client\'s code and names with a full PUT that keeps status and tags', async () => {
+    serveSeededState()
+    serve('PUT', new RegExp(`^/api/clients/${CEMENTRA_ID}$`), (req) => ({ body: { ...CEMENTRA, ...req.body } }))
+    mount()
+    await waitFor(() => clientRow(CEMENTRA_NAME))
+    fireEvent.click(clientRow(CEMENTRA_NAME))
+
+    fireEvent.click(actionButton(/تعديل بيانات العميل/, 'A-1 offers no way to correct a client\'s code or name'))
+    const form = openDialog()
+    expect((fieldControl(/الرمز/, form) as HTMLInputElement).value, 'the dialog did not open on the current code').toBe('CL-01')
+    fireEvent.change(fieldControl(/الرمز/, form), { target: { value: 'CL-11' } })
+    fireEvent.change(fieldControl(/الاسم بالعرب/, form), { target: { value: 'سمنترا للإسمنت' } })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+
+    await waitFor(() => expect(callsTo('PUT', /^\/api\/clients\//), 'no PUT /clients/{id} went out').toHaveLength(1))
+    const [put] = callsTo('PUT', /^\/api\/clients\//)
+    expect(put?.path).toBe(`/api/clients/${CEMENTRA_ID}`)
+    expect(put?.body, 'the PUT is a full replacement and must carry the untouched fields back').toEqual({
+      code: 'CL-11',
+      name_ar: 'سمنترا للإسمنت',
+      name_en: 'Cementra Cement',
+      tags: ['عميل استراتيجي'],
+      status: 'active',
+    })
+    await waitFor(() => expect(screen.queryByRole('dialog'), 'the dialog stayed open after a saved edit').toBeNull())
+  })
+
+  it('puts a 409 ClientCodeExists from the edit on the code field (E2E-003)', async () => {
+    serveSeededState()
+    const message = 'رمز العميل «CL-02» مستخدم من قبل لعميل آخر (بما فيها العملاء المؤرشفون)'
+    serve('PUT', new RegExp(`^/api/clients/${CEMENTRA_ID}$`), () => ({
+      status: 409,
+      body: { code: 'ClientCodeExists', message_ar: message, message_en: 'client code "CL-02" is already used', details: { code: 'CL-02' } },
+    }))
+    mount()
+    await waitFor(() => clientRow(CEMENTRA_NAME))
+    fireEvent.click(clientRow(CEMENTRA_NAME))
+
+    fireEvent.click(actionButton(/تعديل بيانات العميل/, 'no edit control'))
+    fireEvent.change(fieldControl(/الرمز/, openDialog()), { target: { value: 'CL-02' } })
+    fireEvent.click(within(openDialog()).getByRole('button', { name: /حفظ/ }))
+
+    await waitFor(() =>
+      expect(fieldOf(fieldControl(/الرمز/, openDialog())).textContent, 'the refusal did not land on the code field').toContain(message),
+    )
+    expect(openDialog().textContent).not.toContain('حدث خطأ غير متوقع')
+  })
 })
 
 // ── the first contract (POST /commercial-contracts) ─────────────────────────

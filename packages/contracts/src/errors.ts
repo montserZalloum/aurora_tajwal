@@ -117,6 +117,12 @@ export const DOMAIN_ERROR_CODES = {
    * a domain refusal and not a 422 — the same shape as `DeviceSerialExists`.
    */
   SiteCodeExists: 'SiteCodeExists',
+  /**
+   * `POST /clients` or `PUT /clients/{id}` with a code another client already carries
+   * (archived ones included — `client.code` is UNIQUE, 0101:34, constraint
+   * `client_code_key`). 409, `details` = `{ code }`; `SiteCodeExists`'s shape (E2E-003).
+   */
+  ClientCodeExists: 'ClientCodeExists',
   /** A new reference to an archived lookup row. 409 — the row stays, the reference does not. */
   ArchivedReference: 'ArchivedReference',
   /**

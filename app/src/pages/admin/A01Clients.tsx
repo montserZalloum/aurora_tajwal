@@ -6,6 +6,7 @@ import {
 import {
   commercialContractSuccessorSchema,
   createClientSchema,
+  updateClientSchema,
   createCommercialContractSchema,
   updateCommercialContractSchema,
   CLIENT_STATUSES,
@@ -31,7 +32,7 @@ import { SearchSelect, type SearchSelectOption } from '../../ui/SearchSelect'
 import { fmtDate } from '../../lib/format'
 import { businessToday } from '../../lib/business-date'
 import {
-  useArchiveClient, useClients, useCommercialContracts, useCreateClient,
+  useArchiveClient, useClients, useCommercialContracts, useCreateClient, useUpdateClient,
   useCreateCommercialContract, useCreateContractSuccessor, usePriceListsOfContracts, useSites,
   useUnarchiveClient, useUpdateCommercialContract,
 } from '../../api/org'
@@ -346,6 +347,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const createClient = useCreateClient()
+  const updateClient = useUpdateClient()
   const archiveClient = useArchiveClient()
   const unarchiveClient = useUnarchiveClient()
   const createContract = useCreateCommercialContract()
@@ -359,6 +361,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [nNameEn, setNNameEn] = useState('')
   const [nStatus, setNStatus] = useState<ClientStatus>('active')
   const [newClientError, setNewClientError] = useState<string>()
+
+  const [clientEditOpen, setClientEditOpen] = useState(false)
+  const [eCode, setECode] = useState('')
+  const [eNameAr, setENameAr] = useState('')
+  const [eNameEn, setENameEn] = useState('')
+  const [clientEditError, setClientEditError] = useState<string>()
 
   /** One dialogue for both moves; which verb it carries is the selected row's `archived_at`. */
   const [archiveOpen, setArchiveOpen] = useState(false)
@@ -382,6 +390,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function openNewClient() {
     setNCode(''); setNNameAr(''); setNNameEn(''); setNStatus('active')
     setNewClientError(undefined)
+    // A refusal from the last attempt must not greet the next form.
+    createClient.reset()
     setNewClientOpen(true)
   }
 
@@ -397,11 +407,56 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       setNewClientError('راجع الرمز والاسم بالعربية — كلاهما مطلوب')
       return
     }
+    setNewClientError(undefined)
     createClient.mutate(parsed.data, {
       onSuccess: () => {
         setNewClientOpen(false)
       },
+      onError: (err) => {
+        // `client.code` is UNIQUE, archived clients included (0101:34): the server's 409
+        // lands on the code field, where the user can change it (E2E-003).
+        if (err.code === 'ClientCodeExists') setNewClientError(err.messageAr || err.messageEn)
+      },
     })
+  }
+
+  /**
+   * «تعديل بيانات العميل» — the code and the two names. `PUT /clients/{id}` is a FULL
+   * replacement, so the fields this dialogue does not show (status, tags) go back exactly
+   * as the row holds them. Every contract, site and invoice points at the client's id, so
+   * a new code re-labels them and orphans nothing.
+   */
+  function openClientEdit() {
+    if (!selected) return
+    setECode(selected.code); setENameAr(selected.name_ar); setENameEn(selected.name_en ?? '')
+    setClientEditError(undefined)
+    updateClient.reset()
+    setClientEditOpen(true)
+  }
+
+  function submitClientEdit() {
+    if (!selected) return
+    const parsed = updateClientSchema.safeParse({
+      code: eCode.trim(),
+      name_ar: eNameAr.trim(),
+      name_en: eNameEn.trim() === '' ? null : eNameEn.trim(),
+      tags: [...selected.tags],
+      status: selected.status,
+    })
+    if (!parsed.success) {
+      setClientEditError('راجع الرمز والاسم بالعربية — كلاهما مطلوب')
+      return
+    }
+    setClientEditError(undefined)
+    updateClient.mutate(
+      { id: selected.id, body: parsed.data },
+      {
+        onSuccess: () => setClientEditOpen(false),
+        onError: (err) => {
+          if (err.code === 'ClientCodeExists') setClientEditError(err.messageAr || err.messageEn)
+        },
+      },
+    )
   }
 
   function openCreate() {
@@ -665,6 +720,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 >
                   إصدار جديد للعقد
                 </Button>
+                <Button
+                  variant="secondary" icon={<Pencil className="w-3.5 h-3.5" />}
+                  disabled={!selected} onClick={openClientEdit}
+                >
+                  تعديل بيانات العميل
+                </Button>
                 {lifecycleVerb === 'unarchive' ? (
                   <Button
                     variant="secondary" icon={<ArchiveRestore className="w-3.5 h-3.5" />}
@@ -881,6 +942,36 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Select value={nStatus} onChange={(e) => setNStatus(e.target.value as ClientStatus)}>
               {CLIENT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
             </Select>
+          </Field>
+        </div>
+      </Modal>
+
+      {/* ── edit the client's code and names ───────────────────────────── */}
+      <Modal
+        open={clientEditOpen} onClose={() => setClientEditOpen(false)}
+        title={`تعديل بيانات العميل — ${selected?.name_ar ?? ''}`} icon={<Pencil className="w-4 h-4" />}
+        refId={selected?.code}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setClientEditOpen(false)}>إلغاء</Button>
+            <Button variant="primary" onClick={submitClientEdit} disabled={updateClient.isPending}>حفظ التعديل</Button>
+          </>
+        }
+      >
+        {updateClient.isError && updateClient.error.code !== 'ClientCodeExists' && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر حفظ التعديل">
+            {updateClient.error.messageAr || updateClient.error.messageEn}
+          </Callout>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="الرمز" required error={clientEditError}>
+            <Input value={eCode} onChange={(e) => setECode(e.target.value)} />
+          </Field>
+          <Field label="الاسم بالعربية" required>
+            <Input value={eNameAr} onChange={(e) => setENameAr(e.target.value)} />
+          </Field>
+          <Field label="الاسم بالإنجليزية">
+            <Input value={eNameEn} onChange={(e) => setENameEn(e.target.value)} />
           </Field>
         </div>
       </Modal>

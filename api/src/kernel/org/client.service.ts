@@ -1,11 +1,32 @@
 import { ulid } from 'ulid'
-import type { ClientRow, CreateClientInput, UpdateClientInput } from '@tajwal/contracts'
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type ClientRow,
+  type CreateClientInput,
+  type UpdateClientInput,
+} from '@tajwal/contracts'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
 import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import type { ClientListQuery, ClientService } from './index.js'
-import { onlyRow } from './support.js'
+import { isUniqueViolation, onlyRow } from './support.js'
+
+/**
+ * `client.code` is UNIQUE (0101:34, constraint `client_code_key`) — archived clients
+ * included, since archiving keeps the row (INV-10). Without this mapping the raw `23505`
+ * reached A-1 as the generic «حدث خطأ غير متوقع في الخادم» (E2E-003).
+ */
+function clientCodeExistsError(code: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ClientCodeExists,
+    status: 409,
+    messageAr: `رمز العميل «${code}» مستخدم من قبل لعميل آخر (بما فيها العملاء المؤرشفون)`,
+    messageEn: `client code "${code}" is already used by another client (archived ones included)`,
+    details: { code },
+  })
+}
 
 /**
  * `client` (PRD §3.2.1, migration 0101). No dated overlap here — `client` is the
@@ -108,12 +129,24 @@ export class PgClientService implements ClientService {
   }
 
   async create(input: CreateClientInput, ctx: WriteContext): Promise<ClientRow> {
-    return inTransaction(() => this.repo.create(input, ctx))
+    // Caught outside `inTransaction`, as `site.service.ts` does: the transaction that hit
+    // `23505` has already rolled back by the time this runs.
+    try {
+      return await inTransaction(() => this.repo.create(input, ctx))
+    } catch (error) {
+      if (isUniqueViolation(error, 'client_code_key')) throw clientCodeExistsError(input.code)
+      throw error
+    }
   }
 
   async update(id: string, input: UpdateClientInput, ctx: WriteContext): Promise<ClientRow> {
     const before = await this.get(id)
-    return inTransaction(() => this.repo.update(id, input, ctx, before))
+    try {
+      return await inTransaction(() => this.repo.update(id, input, ctx, before))
+    } catch (error) {
+      if (isUniqueViolation(error, 'client_code_key')) throw clientCodeExistsError(input.code)
+      throw error
+    }
   }
 
   async archive(id: string, ctx: WriteContext): Promise<ClientRow> {
