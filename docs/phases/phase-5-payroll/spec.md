@@ -403,6 +403,8 @@ freeze(run):  frozen = true; the payment version is frozen at close (§2.17)
 
 Idempotency: `start_run` carries `Idempotency-Key`; a replay returns the existing run. Budget: one department of 456 contracts with ~25 lines each in < 30 s; all departments (~1,100) in < 5 min as a background job (§7.1).
 
+**PD-562 (26 Sep 2026) amends the line above and §3.4.** `rule_snapshot_id := rule_set active on decision_date(period)` remains true, but ONLY for PERIOD-attributable kinds (`pay_model`, `ss_policy`, `ss_allocation`, `income_tax`, `eos`, `leave_policy`, `allowance_proration`, `rest_proration`, `fingerprint_exempt_policy`) — the same set §2.2's inputs already treat as one rollup per contract-period. A DATE-attributable kind (`ot_rule`, `rest_day_multiplier`, `ph_multiplier`, `ot_authorization`, `midnight_ph`, `qualifying_day`, `classification_source`, `rounding`, `grace_policy`, `transition_day`) is governed by the rule set effective ON EACH DAY, never by `rule_snapshot_id`. Concretely: `compute(run)`'s classification re-run (`classification/runner.ts`'s `runInTransaction`) resolves every record by its OWN `entry_date` through PD-351's window, exactly like the activation hook; `evaluate()` (§2.4) prices `ot_rule`/`rest_day_multiplier`/`ph_multiplier` per rule-set window when a contract-period's days span more than one (`PayModelEvaluationInput.premiumWindows`), not once at `rule_snapshot_id`. This supersedes PD-542 (3)'s "payroll start re-runs classification … with its rule snapshot" for date-attributable kinds — see PD-562 for the full kind table and root cause (RE-010, rules-engine QA run-01).
+
 ### 2.2 Inputs the run reads (and never recomputes)
 
 | Input | Source (phase) | Used by |
@@ -445,6 +447,8 @@ ot_rule variants: multiplier (1.25) · flat_per_hour (1.00 JD) · same_rate · m
 ```
 
 `basic_hourly_on(d)` = `salary ÷ d` for monthly/shifts, the day rate ÷ divisor for daily-wage. `INV-16` was checked at activation (phase 0); at run time a premium denominator above the basic denominator is a halt.
+
+**PD-562 (26 Sep 2026).** The three formulas above (`overtime`, `rest_day_work`, `holiday_work`) run PER RULE-SET WINDOW when a contract-period's days resolved more than one system rule set (a mid-period activation) — `ot_rule`/`rest_day_multiplier`/`ph_multiplier` are date-attributable, so a rule effective from the 16th prices only the 16th-onward hours at the new rate; the 1st–15th keep the rate that governed them. Each window's hours never priced as a premium (no rule resolves for that window) fold to basic PER WINDOW, not once for the whole period. Each resulting line carries its OWN window's `rule_set_id`/`rule_set_version` (reusing `payslip_line`'s existing columns); a period with no mid-period activation resolves exactly one window and every formula/line is unchanged from before this note.
 
 ### 2.5 Rest entitlement (`BR-6a`, `BR-7`, `BR-23`, PRD §5.5.2) — `rule_kind = rest_proration`
 
