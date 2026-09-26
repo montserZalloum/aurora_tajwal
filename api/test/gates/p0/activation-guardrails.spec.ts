@@ -565,3 +565,204 @@ describe('phase-0 gate · the stale-report guard fires from a REAL edit', () => 
     ).rejects.toMatchObject({ code: DOMAIN_ERROR_CODES.DryRunRequired })
   })
 })
+
+/**
+ * RE-013 (26 Sep QA run, P0) — the run's own headline finding: activating an
+ * ordinary-looking draft whose `forked_from_id` is not the CURRENTLY active
+ * system set silently reverts every rule change made since the fork, with no
+ * warning anywhere. `activation.service.ts`'s guardrail 0 refuses it outright;
+ * `rule-set.service.ts`'s `rebase()` is the supported way forward.
+ */
+describe('phase-0 gate · RE-013 — a stale fork cannot silently revert live rules', () => {
+  // `attachDryRunReport`/`attachCompletenessReport` (fixtures/p0) insert the report
+  // ROW but do not point `rule_set.dry_run_report_id`/`completeness_report_id` at it
+  // — `activate()` reads those pointers, not the newest row for the set (the same
+  // gap `attachAndPointCompletenessReport` above works around for the RE-009 tests).
+  async function readyToActivate(ruleSetId: string, versionHash: string): Promise<void> {
+    const dryRunId = await attachDryRunReport(ruleSetId, { versionHash })
+    const completenessId = await attachCompletenessReport(ruleSetId, { versionHash, errorCount: 0 })
+    await ownerPool().query(
+      'UPDATE rule_set SET dry_run_report_id = $2, completeness_report_id = $3 WHERE id = $1',
+      [ruleSetId, dryRunId, completenessId],
+    )
+  }
+
+  async function seedActiveV1(): Promise<{ v1Id: string; payModelTemplateId: string; restDayTemplateId: string }> {
+    const templates = await seedTemplates()
+    const payModel = templates.get('pay_model')!
+    const restDay = templates.get('rest_day_multiplier')!
+    const v1Id = fixtureId('SETRE13V1', 1)
+    await seedDraftRuleSet({
+      id: v1Id,
+      name: 're-013 system v1',
+      version: 1,
+      rules: [
+        {
+          id: fixtureId('RULERE13PM', 1),
+          kind: 'pay_model',
+          targeting: target('legal_entity', 'eq', LEGAL_ENTITY),
+          scopeLevel: SCOPE_LEVELS.system,
+          templateId: payModel.id,
+          parameters: { enabled: true, salary: '600.0000', denominator_hours_per_day: 8 },
+        },
+        {
+          id: fixtureId('RULERE13RD', 1),
+          kind: 'rest_day_multiplier',
+          targeting: target('legal_entity', 'eq', LEGAL_ENTITY),
+          scopeLevel: SCOPE_LEVELS.system,
+          templateId: restDay.id,
+          parameters: { enabled: true, multiplier: '1.5000' },
+        },
+      ],
+    })
+    await activateSeededRuleSet(v1Id, { by: 'system', effectiveFrom: '2026-01-01' })
+    return { v1Id, payModelTemplateId: payModel.id, restDayTemplateId: restDay.id }
+  }
+
+  it('refuses a draft forked from a system set that has since been superseded', async () => {
+    await seedTwoStaffAccounts()
+    const { v1Id } = await seedActiveV1()
+    const ruleSets = createRuleSetService()
+    const activation = createActivationService()
+
+    // The exact reproduction: fork v1 TWICE (RE-005's own "forked twice" scenario).
+    const staleDraft = await ruleSets.fork(v1Id, AUTHOR)
+    const freshDraft = await ruleSets.fork(v1Id, AUTHOR)
+
+    // Activate the SECOND fork first — it supersedes v1 and becomes the new active set.
+    await readyToActivate(freshDraft.id, freshDraft.versionHash!)
+    const activated = await activation.activate(freshDraft.id, ACTIVATOR, REASON)
+    expect(activated.status).toBe('active')
+
+    // The FIRST fork is now stale: its ancestor (v1) is superseded.
+    await readyToActivate(staleDraft.id, staleDraft.versionHash!)
+    const error = await refused(() => activation.activate(staleDraft.id, ACTIVATOR, REASON))
+
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.RuleSetStale)
+    expect(error.status).toBe(409)
+    expect((error.details as { forkedFromId?: string }).forkedFromId).toBe(v1Id)
+    expect((error.details as { currentActiveId?: string }).currentActiveId).toBe(freshDraft.id)
+    expect((error.details as { currentActiveVersion?: number }).currentActiveVersion).toBe(freshDraft.version)
+    expect((await stateOf(staleDraft.id)).status, 'the stale draft must stay a draft, untouched').toBe('draft')
+
+    // And July's own protection holds regardless — no active-set count corruption.
+    expect(await activeSystemSetCount()).toBe('1')
+  })
+
+  it('still activates a draft forked from whatever set IS currently active', async () => {
+    // The regression this guardrail must never cause: an ordinary, non-stale fork
+    // (the overwhelmingly common case) activates exactly as before.
+    await seedTwoStaffAccounts()
+    const { v1Id } = await seedActiveV1()
+    const ruleSets = createRuleSetService()
+    const draft = await ruleSets.fork(v1Id, AUTHOR)
+    await readyToActivate(draft.id, draft.versionHash!)
+
+    const activated = await createActivationService().activate(draft.id, ACTIVATOR, REASON)
+    expect(activated.status).toBe('active')
+  })
+
+  it("rebase() replays a stale draft's own edit onto the current active set with no conflict", async () => {
+    await seedTwoStaffAccounts()
+    const { v1Id, payModelTemplateId, restDayTemplateId } = await seedActiveV1()
+    const ruleSets = createRuleSetService()
+    const activation = createActivationService()
+
+    const staleDraft = await ruleSets.fork(v1Id, AUTHOR)
+    // The stale draft's OWN edit: a higher salary on the PAY_MODEL rule.
+    const staleRule = (await ruleSets.get(staleDraft.id)).rules.find((r) => r.templateId === payModelTemplateId)!
+    await ruleSets.saveRule(staleDraft.id, {
+      id: staleRule.id,
+      kind: staleRule.kind,
+      targeting: staleRule.targeting,
+      priority: staleRule.priority,
+      scopeLevel: staleRule.scopeLevel,
+      templateId: staleRule.templateId,
+      parameters: { enabled: true, salary: '750.0000', denominator_hours_per_day: 8 },
+    }, AUTHOR)
+
+    // Someone else forks v1 independently and activates an edit on the OTHER rule
+    // (rest_day_multiplier) — a genuinely unrelated identity, no overlap at all.
+    const freshDraft = await ruleSets.fork(v1Id, AUTHOR)
+    const freshRule = (await ruleSets.get(freshDraft.id)).rules.find((r) => r.templateId === restDayTemplateId)!
+    await ruleSets.saveRule(freshDraft.id, {
+      id: freshRule.id,
+      kind: freshRule.kind,
+      targeting: freshRule.targeting,
+      priority: freshRule.priority,
+      scopeLevel: freshRule.scopeLevel,
+      templateId: freshRule.templateId,
+      parameters: { enabled: true, multiplier: '1.7500' },
+    }, AUTHOR)
+    await readyToActivate(freshDraft.id, await ruleSets.versionHash(freshDraft.id))
+    await activation.activate(freshDraft.id, ACTIVATOR, REASON)
+
+    // Confirm the stale draft is indeed stale before rebasing it.
+    await readyToActivate(staleDraft.id, await ruleSets.versionHash(staleDraft.id))
+    await expect(
+      activation.activate(staleDraft.id, ACTIVATOR, REASON),
+    ).rejects.toMatchObject({ code: DOMAIN_ERROR_CODES.RuleSetStale })
+
+    const rebased = await ruleSets.rebase(staleDraft.id, AUTHOR)
+    expect(rebased.changedCount).toBe(1)
+    expect(rebased.addedCount).toBe(0)
+    expect(rebased.removedCount).toBe(0)
+
+    const rebasedSet = await ruleSets.get(rebased.ruleSetId)
+    expect(rebasedSet.forkedFromId).toBe(freshDraft.id)
+    // Both edits survive: the stale draft's salary bump AND the fresh draft's multiplier bump.
+    const rebasedPayModel = rebasedSet.rules.find((r) => r.templateId === payModelTemplateId)
+    const rebasedRestDay = rebasedSet.rules.find((r) => r.templateId === restDayTemplateId)
+    expect(rebasedPayModel?.parameters.salary).toBe('750.0000')
+    expect(rebasedRestDay?.parameters.multiplier).toBe('1.7500')
+
+    // The rebased draft activates normally — it is no longer stale.
+    await readyToActivate(rebased.ruleSetId, await ruleSets.versionHash(rebased.ruleSetId))
+    const finalActivation = await activation.activate(rebased.ruleSetId, ACTIVATOR, REASON)
+    expect(finalActivation.status).toBe('active')
+  })
+
+  it('rebase() refuses with a conflict when both sides changed the SAME rule identity', async () => {
+    await seedTwoStaffAccounts()
+    const { v1Id, payModelTemplateId } = await seedActiveV1()
+    const ruleSets = createRuleSetService()
+
+    const staleDraft = await ruleSets.fork(v1Id, AUTHOR)
+    const staleRule = (await ruleSets.get(staleDraft.id)).rules.find((r) => r.templateId === payModelTemplateId)!
+    await ruleSets.saveRule(staleDraft.id, {
+      id: staleRule.id,
+      kind: staleRule.kind,
+      targeting: staleRule.targeting,
+      priority: staleRule.priority,
+      scopeLevel: staleRule.scopeLevel,
+      templateId: staleRule.templateId,
+      parameters: { enabled: true, salary: '750.0000', denominator_hours_per_day: 8 },
+    }, AUTHOR)
+
+    // The current active set changed the SAME rule identity (same kind/targeting/
+    // priority) to a DIFFERENT value — a genuine collision.
+    const freshDraft = await ruleSets.fork(v1Id, AUTHOR)
+    const freshRule = (await ruleSets.get(freshDraft.id)).rules.find((r) => r.templateId === payModelTemplateId)!
+    await ruleSets.saveRule(freshDraft.id, {
+      id: freshRule.id,
+      kind: freshRule.kind,
+      targeting: freshRule.targeting,
+      priority: freshRule.priority,
+      scopeLevel: freshRule.scopeLevel,
+      templateId: freshRule.templateId,
+      parameters: { enabled: true, salary: '900.0000', denominator_hours_per_day: 8 },
+    }, AUTHOR)
+    await readyToActivate(freshDraft.id, await ruleSets.versionHash(freshDraft.id))
+    await createActivationService().activate(freshDraft.id, ACTIVATOR, REASON)
+
+    const error = await refused(() => ruleSets.rebase(staleDraft.id, AUTHOR))
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.RuleSetRebaseConflict)
+    expect(error.status).toBe(409)
+    const conflicts = (error.details as { conflicts?: Array<{ staleAction: string; currentAction: string }> }).conflicts
+    expect(conflicts).toHaveLength(1)
+    expect(conflicts?.[0]).toMatchObject({ staleAction: 'changed', currentAction: 'changed' })
+
+    // Refused whole: nothing was written — no new draft, the stale draft untouched.
+    expect((await stateOf(staleDraft.id)).status).toBe('draft')
+  })
+})

@@ -161,7 +161,11 @@ export class RuleSetController {
 
   @RequirePermission('rules.rule.create')
   @Post(':id/rules')
-  async createRule(@Param('id') ruleSetId: string, @Body() body: Record<string, unknown>): Promise<RuleRow> {
+  async createRule(
+    @Param('id') ruleSetId: string,
+    @Body() body: Record<string, unknown>,
+    @Req() request: HttpRequest,
+  ): Promise<RuleRow> {
     const rule: Omit<RuleRow, 'ruleSetId'> = {
       // RE-001: an unconditional `id: ''` made every save an INSERT, even a
       // deep-linked "edit" of an existing rule (A-10 never sent one either — both
@@ -182,7 +186,44 @@ export class RuleSetController {
     // validated inside saveRule() (rule.service.ts, P0-T08/T09, untouched
     // here). Re-validating at this layer would just be a second place for the
     // two checks to disagree.
-    return await createRuleSetService().saveRule(ruleSetId, rule)
+    return await createRuleSetService().saveRule(ruleSetId, rule, requestScope(request).principal.userAccountId)
+  }
+
+  /**
+   * RE-005 (26 Sep QA run): the only cleanup route for a draft/dry_run_ready set
+   * nobody wants any more — a soft delete onto `retired` (see the service's own
+   * comment for why never a hard DELETE). Refuses `RuleSetFrozen` on anything else.
+   */
+  @RequirePermission('rules.rule_set.retire')
+  @Post(':id/retire')
+  async retire(@Param('id') ruleSetId: string, @Req() request: HttpRequest): Promise<RuleSetRow> {
+    return createRuleSetService().retire(ruleSetId, requestScope(request).principal.userAccountId)
+  }
+
+  /**
+   * RE-005: archives one rule on a draft/dry_run_ready set. `rules.rule.archive`
+   * already existed in the matrix with no route to reach it.
+   */
+  @RequirePermission('rules.rule.archive')
+  @Post(':id/rules/:ruleId/archive')
+  async archiveRule(
+    @Param('id') ruleSetId: string,
+    @Param('ruleId') ruleId: string,
+    @Req() request: HttpRequest,
+  ): Promise<{ ok: true }> {
+    await createRuleSetService().archiveRule(ruleSetId, ruleId, requestScope(request).principal.userAccountId)
+    return { ok: true }
+  }
+
+  /**
+   * RE-013's rebase: replays a stale draft's own edits onto a fresh fork of the
+   * CURRENT active system set. 409 `RuleSetRebaseConflict` when the same rule
+   * identity changed on both sides since their common ancestor.
+   */
+  @RequirePermission('rules.rule_set.rebase')
+  @Post(':id/rebase')
+  async rebase(@Param('id') staleDraftId: string, @Req() request: HttpRequest): Promise<unknown> {
+    return createRuleSetService().rebase(staleDraftId, requestScope(request).principal.userAccountId)
   }
 
   @RequirePermission('rules.rule_set.activate')

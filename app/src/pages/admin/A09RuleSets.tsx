@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   GitBranch, GitFork, History, PlayCircle, CheckCircle2, AlertTriangle, ShieldCheck,
-  Plus, Pencil, Minus, ChevronLeft, Banknote, TestTube,
+  Plus, Pencil, Minus, ChevronLeft, Banknote, TestTube, Trash2, GitPullRequestArrow,
 } from 'lucide-react'
 import { conditionsOf } from '@tajwal/contracts'
 import type { Condition, Targeting, TargetingSubject } from '@tajwal/contracts'
@@ -25,8 +25,8 @@ import { SITES } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
 import { currentPeriod } from '../../lib/business-date'
 import {
-  useActivate, useDryRun, useDryRunReport, useForkRuleSet, useRuleSet, useRuleSetDiff, useRuleSets,
-  useRuleTemplates, RULE_SET_STATUS_AR,
+  useActivate, useDryRun, useDryRunReport, useForkRuleSet, useRebaseRuleSet, useRetireRuleSet,
+  useRuleSet, useRuleSetDiff, useRuleSets, useRuleTemplates, RULE_SET_STATUS_AR,
 } from '../../api/rules'
 import type { DryRunRow, RuleRow, RuleSetDiff, RuleSetListRow, RuleSetStatus } from '../../api/rules'
 import { usePage } from '../../api/query-plumbing'
@@ -126,6 +126,68 @@ function diffEntriesOf(diff: RuleSetDiff | undefined): DiffEntry[] {
   ]
 }
 
+/**
+ * The per-rule diff list, extracted so RE-013's "الفرق عن النسخة النشطة الآن" can
+ * render the exact same shape as the original "الفرق عن السابق" tab without a
+ * second, drifting copy of this markup.
+ */
+function DiffEntryList({
+  entries,
+  ruleKindLabel,
+  templateLabel,
+}: {
+  entries: DiffEntry[]
+  ruleKindLabel: (kind: string) => React.ReactNode
+  templateLabel: (id: string) => React.ReactNode
+}) {
+  return (
+    <div className="space-y-2">
+      {entries.map((entry, i) => (
+        <div key={i} className="flex items-start gap-2 p-2 border border-slate-200 rounded">
+          <DiffTypeIcon type={entry.type} />
+          <div className="min-w-0 flex-1">
+            {entry.type === 'changed' ? (
+              <>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-slate-800">قاعدة معدَّلة</span>
+                  <RefTag>معرّف القاعدة: {entry.change.ruleId}</RefTag>
+                </div>
+                <div className="mt-1 space-y-1">
+                  {entry.change.parameters.map((p) => (
+                    <div key={p.name} className="flex items-center gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1 w-fit">
+                      <RefTag>{p.name}</RefTag>
+                      <DiffValue v={p.before} />
+                      <ChevronLeft className="w-3 h-3 text-slate-300" />
+                      <DiffValue v={p.after} />
+                    </div>
+                  ))}
+                  {entry.change.priority && (
+                    <div className="flex items-center gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1 w-fit">
+                      <RefTag>priority</RefTag>
+                      <DiffValue v={entry.change.priority.before} />
+                      <ChevronLeft className="w-3 h-3 text-slate-300" />
+                      <DiffValue v={entry.change.priority.after} />
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-slate-800">{ruleKindLabel(entry.rule.kind)}</span>
+                  <RefTag>{templateLabel(entry.rule.templateId)}</RefTag>
+                </div>
+                <div className="mt-1"><ScopeChain chain={conditionLabels(entry.rule.targeting)} /></div>
+                {entry.rule.notes && <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{entry.rule.notes}</p>}
+              </>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // ── screen ────────────────────────────────────────────────────────────────
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
@@ -138,15 +200,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const detailQuery = useRuleSet(effectiveId)
   const detail = detailQuery.data
+  // Declared here (ahead of the diff/rebase hooks below that read it) rather than
+  // further down beside the other derived values — RE-013's second diff query
+  // needs it as an argument. Shares the KPI card's own limitation: `rows` is the
+  // current PAGE of the list, not every rule set, so this can miss the active row
+  // on a page it does not appear on; the server-side 409 stays exact regardless.
+  const activeRow = rows.find((r) => r.status === 'active')
   const templatesQuery = useRuleTemplates()
   const templates = templatesQuery.data?.rows ?? []
 
   const [tab, setTab] = useState<'diff' | 'dryrun'>('diff')
   const diffQuery = useRuleSetDiff(detail?.forkedFromId ?? undefined, detail?.id)
+  // RE-013: the diff above compares a draft against its own IMMEDIATE parent —
+  // exactly the reference point the QA run found misleading for a stale draft
+  // («الفرق عن السابق» showed 3 dead rules and said nothing about every real
+  // change the currently active set carries that this draft would discard). This
+  // second diff compares against whatever IS active right now; A-9 shows it
+  // ADDITIONALLY, not instead, and only when the two references actually differ.
+  const currentDiffQuery = useRuleSetDiff(
+    activeRow && activeRow.id !== detail?.forkedFromId ? activeRow.id : undefined,
+    detail?.id,
+  )
   const dryRunQuery = useDryRunReport(detail?.dryRunReportId ?? undefined)
 
   const fork = useForkRuleSet()
   const activate = useActivate(effectiveId)
+  const retire = useRetireRuleSet()
+  const rebase = useRebaseRuleSet()
 
   // `rules.dry_run.run` (matrix.ts): super_admin/project_manager/hr/payroll_accountant
   // only — the same line that keeps site_manager off `rules.rule_set.activate`. A-9
@@ -154,13 +234,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // pattern (`useMe().permissions.includes(...)`, e.g. A02Sites's `canCreateSite`)
   // rather than inventing a local one.
   const meQuery = useMe()
-  const canRunDryRun = meQuery.data?.permissions.includes('rules.dry_run.run') ?? false
+  // Review finding (item 7): the original RE-004 fix wrote `data?.permissions.includes(...)`
+  // — the `?.` guards `data` but not `permissions` itself, so any `GET /auth/me`
+  // response shaped without that key (a 200 with an unexpected body, a mocked
+  // fixture that forgets the field) throws mid-render and blanks the whole
+  // screen. The extra `?.` costs nothing and A12/A10's own new gates use it.
+  const canRunDryRun = meQuery.data?.permissions?.includes('rules.dry_run.run') ?? false
+  // RE-005/RE-013: retiring a draft and rebasing a stale one are both authoring
+  // acts (matrix.ts's `RULE_AUTHORING_PERMISSIONS`) — the same holders as «تفريع».
+  const canRetire = meQuery.data?.permissions?.includes('rules.rule_set.retire') ?? false
+  const canRebase = meQuery.data?.permissions?.includes('rules.rule_set.rebase') ?? false
   const dryRun = useDryRun(effectiveId)
   const [dryRunPeriod, setDryRunPeriod] = useState(currentPeriod)
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [justActivated, setJustActivated] = useState<string>()
+  const [retireConfirmOpen, setRetireConfirmOpen] = useState(false)
 
   useEffect(() => {
     if (!justActivated) return
@@ -168,7 +258,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return () => window.clearTimeout(t)
   }, [justActivated])
 
-  const activeRow = rows.find((r) => r.status === 'active')
   const pendingCount = ruleSetsQuery.data?.totals.pending_count ?? 0
   const userIds = useMemo(
     () => Array.from(new Set([
@@ -207,6 +296,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const canActivate = detail && (detail.status === 'draft' || detail.status === 'dry_run_ready')
+
+  // RE-013 (26 Sep QA run): a draft's `forkedFromId` may no longer be the CURRENT
+  // active system set — a newer draft may have activated ahead of it since the
+  // fork. The server refuses activation of a stale draft with `RuleSetStale`
+  // (409); this is the client-side warning shown BEFORE the click, so an author
+  // never discovers it only from a rejected request. `activeRow` shares the KPI
+  // card's own limitation above (`rows` is the current PAGE, not every rule set) —
+  // acceptable for a warning that is advisory; the 409 backstop is exact regardless.
+  const isStale = Boolean(
+    detail
+    && canActivate
+    && detail.kind === 'system'
+    && detail.forkedFromId
+    && activeRow
+    && activeRow.id !== detail.forkedFromId
+    && activeRow.id !== detail.id,
+  )
   // Whether the ATTACHED report's `version_hash` still matches `detail.versionHash`
   // is knowable from fields already on hand (no new backend field needed) and is
   // shown as a note in the dry-run tab below — but it is deliberately NOT folded into
@@ -220,13 +326,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // already surfaced (`activate.isError` below).
   const missingDryRun = !detail?.dryRunReportId
   const missingCompleteness = !detail?.completenessReportId
-  const activateDisabled = !detail || missingDryRun || missingCompleteness
+  const activateDisabled = !detail || missingDryRun || missingCompleteness || isStale
   const activateReasonId = 'a9-activate-blocked-reason'
-  const activateBlockedText = missingDryRun
-    ? 'يتطلب تشغيل جاف كامل مرتبط بهذه النسخة قبل التفعيل — لا يوجد تقرير مرفق بعد'
-    : missingCompleteness
-      ? 'يتطلب تقرير اكتمال بلا أخطاء قبل التفعيل — لم يُشغَّل فحص الاكتمال على هذه النسخة بعد'
-      : ''
+  const activateBlockedText = isStale
+    ? `مبنية على إصدار قديم (${activeRow ? `الإصدار النشط الآن هو v${activeRow.version}` : 'ظهر إصدار أحدث'}) — أعد البناء على الإصدار الحالي أو فرّع مسودة جديدة قبل التفعيل`
+    : missingDryRun
+      ? 'يتطلب تشغيل جاف كامل مرتبط بهذه النسخة قبل التفعيل — لا يوجد تقرير مرفق بعد'
+      : missingCompleteness
+        ? 'يتطلب تقرير اكتمال بلا أخطاء قبل التفعيل — لم يُشغَّل فحص الاكتمال على هذه النسخة بعد'
+        : ''
   // Same fields, shown rather than enforced (see the note above): a report attached
   // to a hash that no longer matches the set's current one is likely stale, so the
   // dry-run tab flags it — but this can lag exactly like the paragraph above says, so
@@ -448,6 +556,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </Button>
                   </span>
                 )}
+                {isStale && canRebase && (
+                  <Button
+                    variant="secondary"
+                    icon={<GitPullRequestArrow className="w-3.5 h-3.5" />}
+                    onClick={() => detail && rebase.mutate(detail.id, { onSuccess: (result) => setSelectedId(result.ruleSetId) })}
+                    disabled={rebase.isPending}
+                  >
+                    {rebase.isPending ? 'جارٍ إعادة البناء…' : 'إعادة البناء على الإصدار الحالي'}
+                  </Button>
+                )}
                 <Button
                   variant="primary"
                   icon={<PlayCircle className="w-3.5 h-3.5" />}
@@ -460,6 +578,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {activateDisabled && (
                   <span id={activateReasonId} className="text-[10px] text-amber-700 max-w-xs">{activateBlockedText}</span>
                 )}
+                {canRetire && (
+                  <Button
+                    variant="ghost"
+                    icon={<Trash2 className="w-3.5 h-3.5" />}
+                    onClick={() => setRetireConfirmOpen(true)}
+                  >
+                    حذف المسودة
+                  </Button>
+                )}
               </div>
             ) : detail?.status === 'active' ? (
               <Badge tone="emerald" dot>نشط الآن</Badge>
@@ -470,6 +597,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         >
           {detail && (
             <>
+              {isStale && (
+                <Callout
+                  tone="amber"
+                  icon={<AlertTriangle className="w-4 h-4" />}
+                  title="مبنية على إصدار قديم"
+                  right={<RefTag>RE-013</RefTag>}
+                >
+                  هذه المسودة مُفرَّعة عن نسخة سبق تجاوزها —
+                  {' '}<b>{activeRow ? `الإصدار النشط الآن هو v${activeRow.version}` : 'ظهر إصدار نشط أحدث'}</b>.
+                  تفعيلها الآن سيتجاهل كل تعديل جرى منذ التفريع بصمت. استخدم «إعادة البناء على الإصدار الحالي» لتكرار
+                  تعديلاتك الخاصة فوق الإصدار الحالي، أو فرّع مسودة جديدة وأعد التعديل يدوياً.
+                </Callout>
+              )}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 pb-3 border-b border-slate-100">
                 <Stat label="ساري من" value={detail.effectiveFrom ? <Code>{fmtDate(detail.effectiveFrom)}</Code> : <span className="text-slate-400">— لم يُفعَّل بعد</span>} />
                 <Stat
@@ -512,51 +652,39 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 ) : diffEntries.length === 0 ? (
                   <Callout tone="slate" title="لا فرق بين هذا الإصدار وسابقه">لم تتغيّر أي قاعدة بعد التفريع.</Callout>
                 ) : (
-                  <div className="space-y-2">
-                    {diffEntries.map((entry, i) => (
-                      <div key={i} className="flex items-start gap-2 p-2 border border-slate-200 rounded">
-                        <DiffTypeIcon type={entry.type} />
-                        <div className="min-w-0 flex-1">
-                          {entry.type === 'changed' ? (
-                            <>
-                              <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <span className="text-xs font-bold text-slate-800">قاعدة معدَّلة</span>
-                                <RefTag>معرّف القاعدة: {entry.change.ruleId}</RefTag>
-                              </div>
-                              <div className="mt-1 space-y-1">
-                                {entry.change.parameters.map((p) => (
-                                  <div key={p.name} className="flex items-center gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1 w-fit">
-                                    <RefTag>{p.name}</RefTag>
-                                    <DiffValue v={p.before} />
-                                    <ChevronLeft className="w-3 h-3 text-slate-300" />
-                                    <DiffValue v={p.after} />
-                                  </div>
-                                ))}
-                                {entry.change.priority && (
-                                  <div className="flex items-center gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1 w-fit">
-                                    <RefTag>priority</RefTag>
-                                    <DiffValue v={entry.change.priority.before} />
-                                    <ChevronLeft className="w-3 h-3 text-slate-300" />
-                                    <DiffValue v={entry.change.priority.after} />
-                                  </div>
-                                )}
-                              </div>
-                            </>
-                          ) : (
-                            <>
-                              <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <span className="text-xs font-bold text-slate-800">{ruleKindLabel(entry.rule.kind)}</span>
-                                <RefTag>{templateLabel(entry.rule.templateId)}</RefTag>
-                              </div>
-                              <div className="mt-1"><ScopeChain chain={conditionLabels(entry.rule.targeting)} /></div>
-                              {entry.rule.notes && <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{entry.rule.notes}</p>}
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <DiffEntryList entries={diffEntries} ruleKindLabel={ruleKindLabel} templateLabel={templateLabel} />
                 )
+              )}
+
+              {/*
+                RE-013: shown ADDITIONALLY to the diff above, only when the two
+                reference points actually differ — an author reading only «الفرق
+                عن السابق» on a stale draft cannot see what activation would
+                really discard, because that tab compares against the immediate
+                parent, not against what is live now.
+              */}
+              {tab === 'diff' && activeRow && activeRow.id !== detail.forkedFromId && activeRow.id !== detail.id && (
+                <div className="mt-3 pt-3 border-t border-slate-100">
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                    <span className="text-xs font-bold text-amber-800">
+                      الفرق عن النسخة النشطة الآن (v{activeRow.version}) — ما تفقده هذه المسودة فعلاً عند التفعيل
+                    </span>
+                  </div>
+                  {currentDiffQuery.isPending ? (
+                    <Callout tone="slate" title="جارٍ تحميل الفرق عن النسخة النشطة…">—</Callout>
+                  ) : currentDiffQuery.isError ? (
+                    <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل الفرق عن النسخة النشطة">
+                      {currentDiffQuery.error.messageAr || currentDiffQuery.error.messageEn}
+                    </Callout>
+                  ) : (
+                    <DiffEntryList
+                      entries={diffEntriesOf(currentDiffQuery.data)}
+                      ruleKindLabel={ruleKindLabel}
+                      templateLabel={templateLabel}
+                    />
+                  )}
+                </div>
               )}
 
               {tab === 'dryrun' && (
@@ -651,6 +779,39 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {activate.isError && (
           <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم التفعيل">
             {activate.error.messageAr || activate.error.messageEn}
+          </Callout>
+        )}
+      </Modal>
+
+      <Modal
+        open={retireConfirmOpen}
+        onClose={() => setRetireConfirmOpen(false)}
+        title={detail ? <span>حذف المسودة <Code>v{detail.version}</Code></span> : 'حذف المسودة'}
+        icon={<Trash2 className="w-4 h-4" />}
+        refId="RE-005"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRetireConfirmOpen(false)}>تراجع</Button>
+            <Button
+              variant="primary"
+              icon={<Trash2 className="w-3.5 h-3.5" />}
+              onClick={() => detail && retire.mutate(detail.id, {
+                onSuccess: () => { setRetireConfirmOpen(false); setSelectedId(undefined) },
+              })}
+              disabled={retire.isPending}
+            >
+              {retire.isPending ? 'جارٍ الحذف…' : 'تأكيد الحذف'}
+            </Button>
+          </>
+        }
+      >
+        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="لا يمكن التراجع عن هذا الإجراء">
+          ستُسحب هذه المسودة نهائياً — لن تظهر ضمن المسودات القابلة للتفعيل، ولن يمكن تعديلها أو إعادتها بعد ذلك.
+          هذا لا يؤثر على أي إصدار نشط أو مؤرشف؛ فقط المسودة الحالية.
+        </Callout>
+        {retire.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر حذف المسودة">
+            {retire.error.messageAr || retire.error.messageEn}
           </Callout>
         )}
       </Modal>

@@ -57,6 +57,17 @@ export type AuditAction =
    */
   | 'confirm'
   | 'unconfirm'
+  /**
+   * Migration 0720 (RE-006, 26 Sep QA run). `run` is a completeness check or dry
+   * run executed against a rule set; `acknowledge` is a human accepting one or
+   * more completeness warnings by code; `retire` is a draft or `dry_run_ready`
+   * rule set withdrawn without ever activating (RE-005); `rebase` is a stale
+   * draft's own edits replayed onto the current active set (RE-013).
+   */
+  | 'run'
+  | 'acknowledge'
+  | 'retire'
+  | 'rebase'
 
 export type AuditEvent = {
   id: string

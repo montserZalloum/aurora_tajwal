@@ -177,6 +177,8 @@ export type SeedRuleSetOptions = {
   versionHash?: string
   createdBy?: string
   rules?: RuleSpec[]
+  /** RE-013: the ancestor this draft was forked from, for the stale-fork gate specs. */
+  forkedFromId?: string
 }
 
 /** A draft rule set with its rules. Drafts are editable; the freeze starts at activation. */
@@ -186,8 +188,8 @@ export async function seedDraftRuleSet(options: SeedRuleSetOptions = {}): Promis
 }> {
   const id = options.id ?? fixtureId('SET', options.version ?? 1)
   await ownerPool().query(
-    `INSERT INTO rule_set (id, name, kind, status, version, version_hash, created_by)
-     VALUES ($1, $2, $3, 'draft', $4, $5, $6)`,
+    `INSERT INTO rule_set (id, name, kind, status, version, version_hash, created_by, forked_from_id)
+     VALUES ($1, $2, $3, 'draft', $4, $5, $6, $7)`,
     [
       id,
       options.name ?? `system v${options.version ?? 1}`,
@@ -195,6 +197,7 @@ export async function seedDraftRuleSet(options: SeedRuleSetOptions = {}): Promis
       options.version ?? 1,
       options.versionHash ?? `hash-v${options.version ?? 1}`,
       options.createdBy ?? 'author',
+      options.forkedFromId ?? null,
     ],
   )
   const ruleIds: string[] = []

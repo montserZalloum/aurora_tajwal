@@ -228,7 +228,7 @@ export async function siteProfileApply(
         templateId: copy.rule.templateId,
         parameters: copy.rule.parameters,
         notes: copy.rule.notes,
-      })
+      }, by)
     }
 
     // The entity is the DRAFT: that is the row that came into existence, and naming it

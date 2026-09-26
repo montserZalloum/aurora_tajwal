@@ -1117,3 +1117,181 @@ async function settle() {
     })
   }
 }
+
+// ── RE-013 / RE-005 (26 Sep QA run) ──────────────────────────────────────────
+//
+// hr holds `rules.rule_set.fork`/`rules.rule_set.retire`/`rules.rule_set.rebase`
+// (matrix.ts) — the authoring side of the split, same as project_manager holds
+// `rules.rule_set.activate` on the activation side above.
+const ME_HR = {
+  ...ME_PROJECT_MANAGER,
+  user: { id: '01USER0000000000000HR001', login: 'hr@tajwal.jo', display_name: 'الموارد البشرية' },
+  roles: ['hr'],
+  permissions: ['rules.dry_run.run', 'rules.rule_set.fork', 'rules.rule_set.retire', 'rules.rule_set.rebase'],
+}
+
+const V1_SUPERSEDED: ApiRuleSetRow = {
+  ...v1Active,
+  status: 'superseded',
+  effective_to: '2026-09-26',
+  superseded_by: `${V1}9`,
+}
+const V2_ACTIVE: ApiRuleSetRow = {
+  ...v1Active,
+  id: `${V1}9`,
+  version: 2,
+  status: 'active',
+  effective_from: '2026-09-26',
+  forked_from_id: V1,
+}
+const STALE_DRAFT: ApiRuleSetRow = {
+  ...v2Draft,
+  id: `${V1}8`,
+  // A real stale fork would also be numbered v2 (fork() computes source.version+1
+  // from whatever it forked, so two independent forks of v1 both land on 2) — given
+  // a DIFFERENT number here purely so `versionRow(n)` below can find this row
+  // unambiguously; RE-005's own "two same-version rows" ambiguity is a separate,
+  // already-filed UX finding this fixture is not trying to re-litigate.
+  version: 3,
+  status: 'draft',
+  forked_from_id: V1, // stale: v1 is superseded, V2_ACTIVE is current
+}
+
+const EMPTY_DIFF = { added: [], removed: [], changed: [] }
+
+describe('RE-013 — a draft whose ancestor has been superseded shows a warning and cannot activate', () => {
+  beforeEach(() => {
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([V1_SUPERSEDED, V2_ACTIVE, STALE_DRAFT]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${STALE_DRAFT.id}$`), {
+      body: detailOf(STALE_DRAFT, { dryRunReportId: DRY_RUN_REPORT, completenessReportId: COMPLETENESS_REPORT }),
+    })
+    serve('GET', new RegExp(`^/api/rule-sets/${V1}/diff/${STALE_DRAFT.id}$`), { body: EMPTY_DIFF })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2_ACTIVE.id}/diff/${STALE_DRAFT.id}$`), { body: EMPTY_DIFF })
+    serve('GET', new RegExp(`^/api/dry-run-reports/${DRY_RUN_REPORT}`), { body: DRY_RUN_REPORT_BODY })
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_HR })
+  })
+
+  it('shows the «مبنية على إصدار قديم» warning and disables «تفعيل»', async () => {
+    mount()
+    await waitFor(() => versionRow(3))
+    await select(3, STALE_DRAFT.id)
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/مبنية على إصدار قديم/).length,
+        'A-9 shows no staleness warning for a draft forked from a superseded set',
+      ).toBeGreaterThan(0),
+    )
+
+    const activateButton = await waitFor(() => screen.getByRole('button', { name: 'تفعيل' }))
+    expect((activateButton as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getAllByText(/أعد البناء على الإصدار الحالي|إعادة البناء/).length).toBeGreaterThan(0)
+  })
+
+  it('offers «إعادة البناء على الإصدار الحالي» and switches to the new draft it creates', async () => {
+    const REBASED = `${V1}7`
+    serve('POST', new RegExp(`^/api/rule-sets/${STALE_DRAFT.id}/rebase$`), {
+      body: { ruleSetId: REBASED, addedCount: 0, removedCount: 0, changedCount: 1 },
+    })
+    serve('GET', new RegExp(`^/api/rule-sets/${REBASED}$`), {
+      body: detailOf({ ...V2_ACTIVE, id: REBASED, version: 3, status: 'draft', forked_from_id: V2_ACTIVE.id }, {
+        dryRunReportId: null,
+        completenessReportId: null,
+      }),
+    })
+
+    mount()
+    await waitFor(() => versionRow(3))
+    await select(3, STALE_DRAFT.id)
+
+    const rebaseButton = await waitFor(() => screen.getByRole('button', { name: /إعادة البناء على الإصدار الحالي/ }))
+    fireEvent.click(rebaseButton)
+
+    await waitFor(() =>
+      expect(
+        callsTo('POST', new RegExp(`^/api/rule-sets/${STALE_DRAFT.id}/rebase$`)).length,
+        'clicking «إعادة البناء» sent no POST /rule-sets/{id}/rebase',
+      ).toBeGreaterThan(0),
+    )
+    await waitFor(() =>
+      expect(
+        callsTo('GET', new RegExp(`^/api/rule-sets/${REBASED}$`)).length,
+        'A-9 did not switch to the newly rebased draft the server returned',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('shows the diff against the CURRENT active set, not only against the immediate (stale) parent', async () => {
+    serve('GET', new RegExp(`^/api/rule-sets/${V2_ACTIVE.id}/diff/${STALE_DRAFT.id}$`), { body: DIFF_V1_TO_V2 })
+
+    mount()
+    await waitFor(() => versionRow(3))
+    await select(3, STALE_DRAFT.id)
+    openDiff()
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', new RegExp(`^/api/rule-sets/${V2_ACTIVE.id}/diff/${STALE_DRAFT.id}$`)).length,
+        'A-9 never asked for the diff against the CURRENT active set',
+      ).toBeGreaterThan(0),
+    )
+    expect(screen.getAllByText(/الفرق عن النسخة النشطة/).length).toBeGreaterThan(0)
+  })
+})
+
+describe('RE-005 — a draft can be deleted', () => {
+  beforeEach(() => {
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(v2Draft, { dryRunReportId: null, completenessReportId: null }),
+    })
+    serve('GET', new RegExp(`^/api/rule-sets/${V1}/diff/${V2}$`), { body: EMPTY_DIFF })
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_HR })
+  })
+
+  it('shows «حذف المسودة» behind a confirmation before it calls the API', async () => {
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/retire$`), {
+      body: detailOf({ ...v2Draft, status: 'retired' }, { dryRunReportId: null, completenessReportId: null }),
+    })
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+
+    const deleteButton = await waitFor(() => screen.getByRole('button', { name: 'حذف المسودة' }))
+    fireEvent.click(deleteButton)
+
+    // Clicking the trigger alone must not call the API — a confirmation stands between.
+    await settle()
+    expect(callsTo('POST', new RegExp(`^/api/rule-sets/${V2}/retire$`))).toHaveLength(0)
+
+    const confirmButtons = screen.getAllByRole('button', { name: /تأكيد الحذف/ })
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]!)
+
+    await waitFor(() =>
+      expect(
+        callsTo('POST', new RegExp(`^/api/rule-sets/${V2}/retire$`)).length,
+        'confirming «حذف المسودة» sent no POST /rule-sets/{id}/retire',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('surfaces the server refusal when a non-draft set cannot be retired', async () => {
+    const FROZEN_REFUSAL = {
+      code: 'RuleSetFrozen',
+      message_ar: 'مجموعة القواعد بحالة نشط ولا يمكن تعديلها (INV-15) — انسخها إلى مسودة جديدة',
+      message_en: 'rule set is active and immutable (INV-15)',
+    }
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/retire$`), { status: 409, body: FROZEN_REFUSAL })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: 'حذف المسودة' })))
+    const confirmButtons = screen.getAllByRole('button', { name: /تأكيد الحذف/ })
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]!)
+
+    await waitFor(() =>
+      expect(screen.getAllByText(FROZEN_REFUSAL.message_ar).length).toBeGreaterThan(0),
+    )
+  })
+})

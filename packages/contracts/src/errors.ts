@@ -35,6 +35,19 @@ export const DOMAIN_ERROR_CODES = {
   AuthorActivatorSame: 'AuthorActivatorSame',
   /** A write against a rule set that is no longer a draft. 409 (INV-15). */
   RuleSetFrozen: 'RuleSetFrozen',
+  /**
+   * RE-013 (26 Sep QA run). `activate()` on a draft whose `forked_from_id` is not
+   * the set CURRENTLY active for its scope. 409, `details` names the version the
+   * draft was forked from and the version that is active now — the only two facts
+   * an author needs to decide whether to rebase or discard.
+   */
+  RuleSetStale: 'RuleSetStale',
+  /**
+   * `rebase()` (RE-013) found the same rule identity changed by both the stale
+   * draft and the current active set since their common ancestor. 409 — neither
+   * edit is silently discarded; `details.conflicts` names every colliding rule.
+   */
+  RuleSetRebaseConflict: 'RuleSetRebaseConflict',
   /** A repository call made without a ScopeContext. 500 — a bug, surfaced loudly. */
   MissingScopeContext: 'MissingScopeContext',
   /** A sensitive action attempted without a reason. 422. */
