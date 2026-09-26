@@ -12,6 +12,12 @@ import type { ActivationService, CompletenessRow, RuleSetRow, RuleSetStatus } fr
  *
  * The guardrails, in the order the gate pins them:
  *
+ *   0. RuleSetStale        — RE-013 (26 Sep QA run): a `kind = 'system'` draft's
+ *                            `forked_from_id` must still be the set CURRENTLY
+ *                            active for its legal entity. Checked FIRST, before
+ *                            any report is even loaded — an author reviving an old
+ *                            fork should be told it is stale before being told
+ *                            anything about its reports.
  *   1. DryRunRequired      — a COMPLETE dry-run report bound to the set's CURRENT
  *                            version hash. A report from before the last edit is
  *                            worse than none: it looks like diligence while
@@ -112,6 +118,81 @@ export function createPgActivationService(): ActivationService {
             messageEn: `rule set is ${set.status}, not a draft — only a draft can be activated (INV-15)`,
             details: { ruleSetId, status: set.status },
           })
+        }
+
+        // Guardrail 0 (RE-013, 26 Sep QA run) — a draft's ancestor must still be
+        // the CURRENTLY active set, or activation silently reverts every rule
+        // change made since the fork.
+        //
+        // A "currently active" set is well-defined only for `kind = 'system'`:
+        // `rule_set_one_active_system` admits at most one active row per legal
+        // entity for that kind, and every path that reaches THIS function with a
+        // real rule set — a plain fork() or `siteProfileApply()` (which forks the
+        // active SYSTEM set and copies the profile's rules onto the result,
+        // `site-profile.apply.ts:210-213`) — produces a draft whose OWN `kind` is
+        // `'system'`, inherited from whatever it forked. A `site_profile`-kind row
+        // (the profile TEMPLATE itself, e.g. "Site profile — Phosphate") is never
+        // forked-and-activated by that name in the product today: nothing in this
+        // codebase ever sets a `site_profile` row to `active`, there is no unique
+        // index making one "the" active profile of anything, and `clone()`/
+        // `update()` are the profile's own edit path (site-profile.controller.ts's
+        // own comment: "not exercised by any gate spec yet"). So a `site_profile`
+        // draft's `forked_from_id` has no analogous "current" to go stale against
+        // — this check is a deliberate no-op for that kind, recorded here rather
+        // than guessed at silently.
+        if (set.kind === 'system') {
+          const { rows: activeRows } = await tx.query<{ id: string; version: number; name: string }>(
+            `SELECT id, version, name FROM rule_set
+              WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active'`,
+            [set.legalEntityId],
+          )
+          const currentActive = activeRows[0]
+          // No active system set yet at all is the true bootstrap case (a brand
+          // new legal entity whose very first system set is being activated for
+          // the first time through this path) — nothing to be stale against, so
+          // the check does not fire. Likewise `forked_from_id IS NULL`: `fork()`
+          // ALWAYS sets it (rule-set.service.ts), so the only rows that carry a
+          // null one are the seed's own foundational row (written directly as
+          // `active`, never through this function) — a real draft reaching
+          // `activate()` with no ancestor at all is not a shape this product's
+          // write paths produce, so there is nothing here to compare against.
+          if (currentActive && set.forkedFromId !== null && currentActive.id !== set.forkedFromId) {
+            const forkedFromRows = set.forkedFromId
+              ? (
+                await tx.query<{ version: number; name: string }>(
+                  'SELECT version, name FROM rule_set WHERE id = $1',
+                  [set.forkedFromId],
+                )
+              ).rows
+              : []
+            const forkedFrom = forkedFromRows[0]
+            const forkedFromLabel = forkedFrom
+              ? `${forkedFrom.name} v${forkedFrom.version}`
+              : set.forkedFromId
+                ? `معرّف الإصدار ${set.forkedFromId}`
+                : 'بلا مسودة أصل'
+            throw new DomainError({
+              code: DOMAIN_ERROR_CODES.RuleSetStale,
+              status: 409,
+              messageAr:
+                `هذه المسودة مبنية على إصدار قديم (${forkedFromLabel}) — الإصدار النشط حالياً هو ` +
+                `${currentActive.name} v${currentActive.version}. أعد البناء على الإصدار الحالي، أو ` +
+                'فرّع مسودة جديدة وأعد التعديل عليها، قبل التفعيل.',
+              messageEn:
+                `rule set ${ruleSetId} was forked from ` +
+                `${forkedFrom ? `${forkedFrom.name} v${forkedFrom.version}` : String(set.forkedFromId)}, ` +
+                `which is no longer the active set — ${currentActive.name} v${currentActive.version} is ` +
+                'active now. Activating this draft would silently revert every rule change made ' +
+                'since the fork. Rebase onto the current active set, or fork again and redo the edit.',
+              details: {
+                ruleSetId,
+                forkedFromId: set.forkedFromId,
+                forkedFromVersion: forkedFrom?.version ?? null,
+                currentActiveId: currentActive.id,
+                currentActiveVersion: currentActive.version,
+              },
+            })
+          }
         }
 
         // Guardrail 3a — the dry run, bound to the CURRENT stored hash.

@@ -6,6 +6,7 @@ import {
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { createAuditWriter } from '../../audit/index.js'
 import { contractSubjects } from '../../identity/rule-subject.js'
 import { createRuleSetService } from '../authoring.factories.js'
 import { createCompiler } from '../targeting/compiler.js'
@@ -646,6 +647,24 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
           id,
         ])
 
+        // RE-006 (26 Sep QA run): a completeness-check run left no audit trail
+        // either — see fork()'s own note in rule-set.service.ts for the same gap.
+        await createAuditWriter().write({
+          actorId: by,
+          actorRole: null,
+          realm: null,
+          entityType: 'rule_set',
+          entityId: ruleSetId,
+          action: 'run',
+          before: null,
+          after: { completenessReportId: id, cohortCount: cohorts.length, errorCount, warningCount },
+          reason: null,
+          reasonCodeId: null,
+          ip: null,
+          station: null,
+          requestId: null,
+        })
+
         return {
           id,
           ruleSetId,
@@ -663,8 +682,8 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
 
     async acknowledge(reportId: string, warningKeys: string[], by: string): Promise<CompletenessReport> {
       return inTransaction(async (tx) => {
-        const { rows: existing } = await tx.query<{ rows: CompletenessRow[] }>(
-          'SELECT rows FROM completeness_report WHERE id = $1',
+        const { rows: existing } = await tx.query<{ rule_set_id: string; rows: CompletenessRow[] }>(
+          'SELECT rule_set_id, rows FROM completeness_report WHERE id = $1',
           [reportId],
         )
         const current = existing[0]
@@ -693,6 +712,26 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         )
         const row = rows[0]
         if (!row) throw new Error(`completeness_report ${reportId} vanished during acknowledge`)
+
+        // RE-006/RE-007: a warning acknowledgement is a decision that unblocks
+        // activation (INV-16) — it needs the same audit trail as the activation
+        // it unblocks, naming who accepted which codes and when.
+        await createAuditWriter().write({
+          actorId: by,
+          actorRole: null,
+          realm: null,
+          entityType: 'rule_set',
+          entityId: current.rule_set_id,
+          action: 'acknowledge',
+          before: null,
+          after: { completenessReportId: reportId, acknowledgedWarnings: accepted },
+          reason: null,
+          reasonCodeId: null,
+          ip: null,
+          station: null,
+          requestId: null,
+        })
+
         return mapReport(row)
       })
     },

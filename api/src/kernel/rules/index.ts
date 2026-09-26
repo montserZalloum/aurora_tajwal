@@ -190,9 +190,53 @@ export interface RuleSetService {
   /** A new draft at version + 1 with every rule copied, pointing at the same template versions. */
   fork(id: string, by: string): Promise<RuleSetRow>
   diff(a: string, b: string): Promise<RuleSetDiff>
-  saveRule(ruleSetId: string, rule: Omit<RuleRow, 'ruleSetId'>): Promise<RuleRow>
+  saveRule(ruleSetId: string, rule: Omit<RuleRow, 'ruleSetId'>, by?: string): Promise<RuleRow>
   /** The hash activation reports are bound to. */
   versionHash(id: string): Promise<string>
+  /**
+   * RE-005: withdraws a `draft`/`dry_run_ready` set that nobody activated — a soft
+   * delete onto the `retired` status the schema already reserved (0006_rules.sql),
+   * never a hard DELETE (rule/report FKs reference the row, and INV-15's own
+   * freeze trigger applies to `retired` exactly as it does to `active`/`superseded`:
+   * once retired, the set is done changing, forever). Refuses on anything but a
+   * draft/dry_run_ready (RuleSetFrozen).
+   */
+  retire(id: string, by: string): Promise<RuleSetRow>
+  /**
+   * RE-005: archives one rule within a DRAFT/dry_run_ready set (`archived_at`) —
+   * the `rules.rule.archive` permission already existed with no route to reach it.
+   * Refuses if the rule does not belong to `ruleSetId` (a clean 422, never a
+   * cross-set write) or the set is not writable (RuleSetFrozen).
+   */
+  archiveRule(ruleSetId: string, ruleId: string, by: string): Promise<void>
+  /**
+   * RE-013's rebase: forks the CURRENT active system set and replays `staleDraftId`'s
+   * OWN rule-level edits (relative to `staleDraftId.forkedFromId`, computed the same
+   * way `diff()` does) onto it. Refuses with `RuleSetRebaseConflict` (409) the moment
+   * a rule identity was touched by BOTH the stale draft and the current active set
+   * since their common ancestor — neither edit is silently discarded.
+   */
+  rebase(staleDraftId: string, by: string): Promise<RebaseResult>
+}
+
+/** One rule identity (kind, targeting, priority — never a rule id, which a fork always reissues) that `rebase()` found edited on both sides of the same fork. */
+export type RebaseConflict = {
+  kind: RuleKind
+  targeting: Targeting
+  priority: number
+  staleAction: 'changed' | 'removed' | 'added'
+  currentAction: 'changed' | 'removed' | 'added'
+}
+
+export type RebaseResult = {
+  /** The new draft `rebase()` created — a fork of the current active set with the replay applied. */
+  ruleSetId: string
+  /** Rules added, unchanged, from the stale draft's own additions. */
+  addedCount: number
+  /** Rules removed (archived) on the new draft, mirroring the stale draft's own removals. */
+  removedCount: number
+  /** Rules whose parameters/template were replayed from the stale draft onto the new draft. */
+  changedCount: number
 }
 
 export type RuleSetDiff = {
