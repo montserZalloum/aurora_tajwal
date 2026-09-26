@@ -35,6 +35,7 @@ import {
   type DailySheetStatus,
 } from './grid-support.js'
 import { readAttendanceClassificationCoverage } from './classification-coverage-reader.js'
+import { closedMonthDays } from './closed-month-days.js'
 import { personMonth } from './person-month.service.js'
 
 /**
@@ -297,6 +298,8 @@ async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<G
     if (record.payable_seconds !== 0) entry.people.add(record.person_id)
   }
 
+  const lockedDays = await closedMonthDays([query.department], query.period, daysInMonth)
+  const lockedDaySet = new Set(lockedDays)
   const columnTotals: GridColumnTotal[] = []
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = dateOf(query.period, day)
@@ -306,7 +309,7 @@ async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<G
       date,
       hours: hoursOf(agg?.total ?? 0),
       headcount: agg?.people.size ?? 0,
-      locked: false,
+      locked: lockedDaySet.has(day),
     })
   }
 
@@ -330,7 +333,7 @@ async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<G
     period: query.period,
     classification_coverage: classificationCoverage.coverage,
     days_in_month: daysInMonth,
-    locked_days: [],
+    locked_days: lockedDays,
     groups,
     column_totals: columnTotals,
     total_row_count: totalRowCount,

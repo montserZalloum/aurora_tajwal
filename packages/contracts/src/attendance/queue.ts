@@ -423,6 +423,11 @@ export type ReviewQueueItemRow = {
 
   created_at: string
   updated_at: string
+  /** E2E-014: the item's month is `closed` in its department's `accounting_period`. A
+   *  decision can no longer reach the frozen pay (the classifier skips a locked day), so
+   *  resolve/defer/escalate answer 409 `PeriodClosed` and T-7 renders the item read-only;
+   *  the correction is فروقات in a later period. */
+  period_closed?: boolean
 }
 
 /* ────────────────────────────────────────────────────────────── resolution_ref shape */

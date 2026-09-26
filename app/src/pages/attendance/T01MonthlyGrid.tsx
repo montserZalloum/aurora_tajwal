@@ -902,6 +902,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
+      {/* E2E-015: a closed month locks every column (`locked_days`, from the server). */}
+      {grid && grid.locked_days.length > 0 && grid.locked_days.length === grid.days_in_month && (
+        <Callout tone="slate" title="الشهر مقفل" icon={<Lock className="w-3.5 h-3.5" />} className="shrink-0">
+          رواتب هذا الشهر مقفلة لهذا القسم؛ الدوام للعرض فقط، وأي تصحيح يتم عبر الفروقات في فترة لاحقة.
+        </Callout>
+      )}
+
       <Card
         title="شبكة الدوام — موظف × يوم"
         icon={<Table2 className="w-3.5 h-3.5" />}

@@ -291,6 +291,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
           </Card>
 
+          {/* E2E-015: a closed month locks every column (`locked_days`, from the server). */}
+          {monthData.locked_days.length > 0 && monthData.locked_days.length === monthData.days_in_month && (
+            <Callout tone="slate" title="الشهر مقفل" icon={<Lock className="w-3.5 h-3.5" />}>
+              رواتب هذا الشهر مقفلة؛ الدوام للعرض فقط، وأي تصحيح يتم عبر الفروقات في فترة لاحقة.
+            </Callout>
+          )}
+
           {monthData.alerts.length > 0 && (
             <Callout tone={monthData.alerts.some((a) => a.kind === 'over_24h_person_day') ? 'red' : 'amber'} title="تنبيهات اليوم الشخصي" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
               {monthData.alerts.map((a) => (

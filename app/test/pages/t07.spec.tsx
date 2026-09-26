@@ -791,3 +791,27 @@ describe('T-7 review queue pagination and server predicates (§8)', () => {
     )
   })
 })
+
+describe('an item of a closed month is read-only (E2E-014)', () => {
+  it('disables resolve, defer and escalate and names the فروقات route when the server marks the month closed', async () => {
+    const target = rows.find((r) => r.id === DEFAULT_KIND_ROWS[OVERDUE_IDX]!.id)!
+    target.period_closed = true
+    mount()
+    await awaitList()
+
+    fireEvent.click(rowAt(OVERDUE_IDX))
+    await waitFor(() => expect(screen.getByText('الشهر مقفل — التصحيح عبر الفروقات')).toBeTruthy())
+    expect((screen.getByRole('button', { name: 'حل' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'تأجيل مع سبب' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'تصعيد' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('keeps an open month item decidable', async () => {
+    mount()
+    await awaitList()
+    fireEvent.click(rowAt(OVERDUE_IDX))
+    const resolve = await waitFor(() => screen.getByRole('button', { name: 'حل' }) as HTMLButtonElement)
+    expect(resolve.disabled).toBe(false)
+    expect(screen.queryByText('الشهر مقفل — التصحيح عبر الفروقات')).toBeNull()
+  })
+})

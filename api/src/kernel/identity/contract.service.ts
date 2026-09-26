@@ -1,6 +1,7 @@
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  PeriodClosed,
   contractShapeIssues,
   type AmendContractInput,
   type CloseContractInput,
@@ -153,6 +154,38 @@ function isExclusionViolation(error: unknown): boolean {
  * closed union — it is the code for a dated row whose validity conflicts with the write —
  * and `details.overlapping_contract_id` is the answer to «مع أي عقد؟».
  */
+/**
+ * E2E-013: an amendment dated inside (or before) a CLOSED month would close the
+ * predecessor mid-month and put the new terms over days a frozen payslip already paid —
+ * the contract history would stop matching the pay, and any later date-keyed read
+ * (coverage, EOS/leave `last_basic`, a reopen) would see terms nobody paid. After close
+ * the path is فروقات, never an edit, so the earliest closed month at or after the
+ * effective date — in the predecessor's department or the successor's — refuses with the
+ * same 409 `PeriodClosed` P-2's run start returns.
+ */
+async function assertNoClosedPeriodFrom(
+  tx: Tx,
+  departmentIds: readonly (string | null)[],
+  from: string,
+): Promise<void> {
+  const ids = [...new Set(departmentIds.filter((id): id is string => id !== null))]
+  if (ids.length === 0) return
+  const { rows } = await tx.query<{ id: string; year_month: string; status: string }>(
+    `SELECT id, trim(year_month) AS year_month, status
+       FROM accounting_period
+      WHERE department_id = ANY($1::text[])
+        AND status = 'closed'
+        AND year_month >= to_char($2::date, 'YYYY-MM')
+      ORDER BY year_month
+      LIMIT 1`,
+    [ids, from],
+  )
+  const closed = rows[0]
+  if (closed) {
+    throw new PeriodClosed({ periodId: closed.id, yearMonth: closed.year_month, status: closed.status })
+  }
+}
+
 function samePostOverlap(overlappingId: string | undefined): DomainError {
   return new DomainError({
     code: DOMAIN_ERROR_CODES.DatedRowStarted,
@@ -556,6 +589,11 @@ export class PgContractService implements ContractService {
         pay_rate_kind: fields.payRateKind,
         overtime_eligible: fields.overtimeEligible,
       })
+      await assertNoClosedPeriodFrom(
+        tx,
+        [predecessor.department_id, fields.departmentId],
+        input.effective_from,
+      )
 
       // ONE date on both rows: `effective_to` is the first day NOT covered and
       // `effective_from` is the first day covered, so the same value is «cleanly split».

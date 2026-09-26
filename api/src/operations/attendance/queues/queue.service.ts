@@ -3,6 +3,7 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   PHASE_3_QUEUE_KINDS,
+  PeriodClosed,
   QUEUE_KIND_LABEL_AR,
   QUEUE_KINDS,
   RESOLUTION_KIND_LABEL_AR,
@@ -178,6 +179,7 @@ export class PgQueueService implements QueueService {
       // them — Postgres refuses with 23514, which the error filter renders as a 500. Caught
       // HERE, before the UPDATE, as a real 409 instead.
       assertQueueItemStatusAdmits('defer', before)
+      assertQueueItemPeriodOpen(before)
 
       // NEVER moves due_at (PD-155: a deferral is the human saying "not yet", never a way to
       // push the SLA out) and, just as deliberately, never checks `reason_code.requires_note`
@@ -208,6 +210,7 @@ export class PgQueueService implements QueueService {
       // them is `review_queue_item_unresolved_is_clean` refusing with 23514 — a 500 unless
       // caught here first.
       assertQueueItemStatusAdmits('escalate', before)
+      assertQueueItemPeriodOpen(before)
 
       // The HUMAN escalation — a different mechanism from the hourly
       // `escalateOverdueQueueItems` job (queues/escalation.job.ts), which this method does
@@ -238,6 +241,7 @@ export class PgQueueService implements QueueService {
       // UPDATE would succeed silently and replace who settled the ticket, and when, with
       // whoever clicked last — never raised by Postgres, so it can only be caught here.
       assertQueueItemStatusAdmits('resolve', before)
+      assertQueueItemPeriodOpen(before)
 
       // PD-112: the 422 is a DomainError raised HERE, never a Zod refinement — the schema
       // has no path parameter to check the kind against. `admissibleResolutionKinds()`
@@ -331,6 +335,22 @@ function assertQueueItemStatusAdmits(
     messageAr: `العنصر ${queueItemSubject(before)} محلول بالفعل — لا يمكن تنفيذ الإجراء عليه`,
     messageEn: `the review item ${queueItemSubject(before)} is already resolved — '${action}' is not admissible once an item is resolved`,
     details: { queue_item_id: before.id, status: before.status, action },
+  })
+}
+
+/**
+ * E2E-014: an item of a CLOSED month takes no decision. Classification of a closed
+ * contract-day is locked (`locked_skipped`, money/payroll/close/lock.ts), so a resolution
+ * could never reach the frozen pay, and a deferral or an escalation would only hand that
+ * dead end to someone else. The refusal is P-2's own 409 `PeriodClosed`, which routes the
+ * correction to فروقات. `assign` stays open: it names who owns the item, and decides nothing.
+ */
+function assertQueueItemPeriodOpen(before: QueueItemDbRow): void {
+  if (before.closed_period_id === null) return
+  throw new PeriodClosed({
+    periodId: before.closed_period_id,
+    yearMonth: before.closed_period_year_month ?? '',
+    status: 'closed',
   })
 }
 

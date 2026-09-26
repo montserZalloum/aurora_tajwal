@@ -107,7 +107,8 @@ export default function MidnightPhChoice({
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
   const decide = useDecideMidnightPh()
 
-  const locked = snapshot?.locked ?? false
+  // E2E-014: the server's closed-month flag locks the decision as the evidence's own does.
+  const locked = (snapshot?.locked ?? false) || item.period_closed === true
   const effectiveReason = reasonCodeId || reasonCodes[0]?.id || ''
   const canDecide =
     snapshot !== null && !locked && chosen !== null && effectiveReason !== '' && !decide.isPending
