@@ -19,7 +19,12 @@ import type { ScreenDef } from '../../nav/screens'
 import { useRuleSet, useRuleTemplates, useSaveRule, RULE_SET_STATUS_AR } from '../../api/rules'
 import type { RuleRow } from '../../api/rules'
 import { ApiError } from '../../api/client'
+import { useAllDepartments, useClients, useSites } from '../../api/org'
+import { useJobTitles, useLookup } from '../../api/lookups'
+import { useTags } from '../../api/tags'
+import { usePersons } from '../../api/identity'
 import { GroupBox } from './rule-editor/ConditionBuilder'
+import type { Catalogues } from './rule-editor/ConditionBuilder'
 import { ParamsForm } from './rule-editor/ParamsForm'
 import { defaultsFromSchema } from './rule-editor/paramSchema'
 import {
@@ -94,6 +99,45 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const templatesQuery = useRuleTemplates(kind)
   const templates = templatesQuery.data?.rows ?? []
   const selectedTemplate = templates.find((t) => t.id === templateId)
+
+  // RE-003: the targeting builder's value pickers, live rather than
+  // `@tajwal/seed-data` — see `ConditionBuilder.tsx`'s own note on why each maps to
+  // the id (or, for `tag`, the code) the resolver's subject vector actually carries,
+  // and why `grade` is the one attribute still excepted. Every list here is the
+  // catalogue a picker reads (`useSites()` etc. with no page window default to the
+  // same 500-row `OPTION_PAGE` A-2/A-11's own pickers use), fetched regardless of
+  // which attribute is currently selected — one extra idle query per unused attribute
+  // costs far less than a picker that has to load on first use of a condition row
+  // that already exists.
+  const sitesQuery = useSites()
+  const departmentsQuery = useAllDepartments()
+  const clientsQuery = useClients()
+  const jobTitlesQuery = useJobTitles()
+  const nationalitiesQuery = useLookup('nationalities')
+  const tagsQuery = useTags()
+  const personsQuery = usePersons()
+  const catalogues: Catalogues = useMemo(() => ({
+    options: {
+      site: sitesQuery.data?.rows.map((s) => ({ value: s.id, label: s.name_ar })),
+      department: departmentsQuery.data?.rows.map((d) => ({ value: d.id, label: d.name_ar })),
+      client: clientsQuery.data?.rows.map((c) => ({ value: c.id, label: c.name_ar })),
+      job_title: jobTitlesQuery.data?.rows.map((j) => ({ value: j.id, label: j.name_ar })),
+      nationality: nationalitiesQuery.data?.rows.map((n) => ({ value: n.id, label: n.name_ar })),
+      // A retired tag (`retired_at`) is not a value a NEW condition should still bind
+      // to — the same "the default list is what a picker may still offer" rule A-1/
+      // A-6's own archived rows follow.
+      tag: tagsQuery.data?.rows
+        .filter((t) => !t.retired_at)
+        .map((t) => ({ value: t.code, label: t.name_ar })),
+    },
+    persons: (personsQuery.data?.rows ?? []).map((p) => ({
+      value: p.id,
+      label: p.master_job_number ? `${p.name_ar} — ${p.master_job_number}` : p.name_ar,
+    })),
+  }), [
+    sitesQuery.data, departmentsQuery.data, clientsQuery.data,
+    jobTitlesQuery.data, nationalitiesQuery.data, tagsQuery.data, personsQuery.data,
+  ])
 
   const saveRule = useSaveRule()
 
@@ -258,6 +302,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 group={root} depth={0} disabled={isLocked}
                 onSetLogic={handleSetLogic} onAddCondition={handleAddCondition}
                 onAddSubgroup={handleAddSubgroup} onRemove={handleRemove} onUpdateCondition={handleUpdateCondition}
+                catalogues={catalogues}
               />
             </Card>
 

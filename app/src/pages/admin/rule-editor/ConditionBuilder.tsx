@@ -4,7 +4,7 @@ import type { Condition, TargetingAttr, TargetingOp } from '@tajwal/contracts'
 import { Select, Input } from '../../../ui/Field'
 import { Button, IconButton } from '../../../ui/Button'
 import { cn } from '../../../lib/utils'
-import { SITES, JOB_TITLES, TAGS, CLIENTS, NATIONALITIES, GRADES, EMPLOYEES } from '@tajwal/seed-data'
+import { GRADES } from '@tajwal/seed-data'
 import { defaultValueFor, isListOp, operatorsForAttr } from './targeting'
 import type { EditCondition, EditGroup, EditNode } from './targeting'
 import { ATTR_LABEL_AR, OP_LABEL_AR } from './vocab'
@@ -13,35 +13,66 @@ import { ATTR_LABEL_AR, OP_LABEL_AR } from './vocab'
  * The Layer-1 targeting builder (spec §2.1, third meeting §4.2). Every attribute and
  * operator on screen is the closed set from `@tajwal/contracts` — `TARGETING_ATTRS`
  * for the «الخاصية» select, `operatorsForAttr` (mirroring `conditionSchema`) for
- * «العملية» — never a list invented here. `person` gets its own picker («الأشخاص»)
- * over the seed employee cohort (spec §5) because a job number on its own is not
- * something a payroll accountant can check against the person they meant to exclude.
+ * «العملية» — never a list invented here.
+ *
+ * RE-003: the VALUE each mapped attribute offers now comes from the live database
+ * (`Catalogues`, built once in `A10RuleEditor.tsx` and threaded down here), not from
+ * `@tajwal/seed-data` — `api/src/kernel/identity/rule-subject.ts`'s subject vector is
+ * what actually gets compared against a saved condition at resolution time, and it
+ * carries the real row id for every organisational attribute (`s.id`, `department_id`,
+ * `client_id`, `job_title_id`, `nationality_id`) and the real CODE for `tag`
+ * (`tagCodesLateralSql`'s `t.code`) — never a `@tajwal/seed-data` id or display name
+ * that happens to read the same in Arabic. `person` gets its own picker («الأشخاص»)
+ * over the live person register (`usePersons`, phase 1) for the same reason: the
+ * compiler's `person` condition reads `subject.person_id`, which is `person.id`, not a
+ * job number — a value a payroll accountant cannot check against the person they
+ * meant to exclude on its own, which is why the picker still shows a name.
+ *
+ * `grade` is the one attribute still on the seed catalogue, and deliberately so:
+ * grades are per JOB TITLE, never global (`useJobTitleGrades`, lookups.ts — "an LP
+ * welder at 40/day and an HP welder at 80/day are one title at two grades"), and this
+ * builder has no job_title condition to hang a scoped grade picker off. There is no
+ * flat, title-independent grade list to fetch. Left as-is, noted here rather than
+ * silently "fixed" into something that still does not match a real grade id.
  */
 
-const DEPARTMENTS = Array.from(new Set(SITES.flatMap((s) => s.departments)))
+/** One option a mapped attribute's `<Select>` offers — the real database value, and
+ *  the label a person reads. Built once, from live data, in `A10RuleEditor.tsx`. */
+export type AttrOption = { value: string; label: string }
+
+/** Every mapped attribute this builder can offer live options for. Absent (not merely
+ *  empty) means "not loaded yet" — `ValueControl` falls back to a freeform text input
+ *  rather than rendering a `<Select>` with nothing in it. */
+export type Catalogues = {
+  options: Partial<Record<TargetingAttr, AttrOption[]>>
+  /** The person picker's own cohort — a dedicated control, not `optionsForAttr`. */
+  persons: AttrOption[]
+}
+
 /** No shared data source names attendance types; kept as a local, deterministic
  *  constant per `app/AGENTS.md` ("define it as a module-level const inside your own
  *  page file" when the shared layer has nothing for it). */
 const ATTENDANCE_TYPES = ['شهري', 'شفتات', 'يوميات', 'مقطوع']
 
-function optionsForAttr(attr: TargetingAttr): { value: string; label: string }[] | undefined {
+function optionsForAttr(attr: TargetingAttr, catalogues: Catalogues): AttrOption[] | undefined {
   switch (attr) {
-    case 'site': return SITES.map((s) => ({ value: s.id, label: s.name }))
-    case 'department': return DEPARTMENTS.map((d) => ({ value: d, label: d }))
+    case 'site': return catalogues.options.site
+    case 'department': return catalogues.options.department
     case 'attendance_type': return ATTENDANCE_TYPES.map((a) => ({ value: a, label: a }))
-    case 'job_title': return JOB_TITLES.map((j) => ({ value: j.code, label: j.name }))
+    case 'job_title': return catalogues.options.job_title
     case 'grade': return GRADES.map((g) => ({ value: g, label: g }))
-    case 'nationality': return NATIONALITIES.map((n) => ({ value: n, label: n }))
-    case 'client': return CLIENTS.map((c) => ({ value: c.id, label: c.name }))
-    case 'tag': return TAGS.map((t) => ({ value: t.name, label: t.name }))
+    case 'nationality': return catalogues.options.nationality
+    case 'client': return catalogues.options.client
+    case 'tag': return catalogues.options.tag
     default: return undefined
   }
 }
 
-function ValueControl({ cond, disabled, onChange }: {
+function ValueControl({ cond, disabled, onChange, catalogues }: {
   cond: EditCondition
   disabled: boolean
   onChange: (value: Condition['value']) => void
+  catalogues: Catalogues
 }) {
   const { attr, op } = cond
 
@@ -62,8 +93,8 @@ function ValueControl({ cond, disabled, onChange }: {
         }}
       >
         {!multi && <option value="">— اختر شخصاً —</option>}
-        {EMPLOYEES.map((emp) => (
-          <option key={emp.jobNo} value={emp.jobNo}>{emp.name} — {emp.jobNo}</option>
+        {catalogues.persons.map((person) => (
+          <option key={person.value} value={person.value}>{person.label}</option>
         ))}
       </Select>
     )
@@ -88,7 +119,7 @@ function ValueControl({ cond, disabled, onChange }: {
     )
   }
 
-  const options = optionsForAttr(attr)
+  const options = optionsForAttr(attr, catalogues)
 
   if (isListOp(op)) {
     const values = Array.isArray(cond.value) ? (cond.value as string[]) : []
@@ -138,11 +169,12 @@ function ValueControl({ cond, disabled, onChange }: {
   return <Input aria-label="القيمة" disabled={disabled} value={scalar} onChange={(e) => onChange(e.target.value)} />
 }
 
-function ConditionRow({ cond, disabled, onUpdate, onRemove }: {
+function ConditionRow({ cond, disabled, onUpdate, onRemove, catalogues }: {
   cond: EditCondition
   disabled: boolean
   onUpdate: (id: string, patch: Partial<EditCondition>) => void
   onRemove: (id: string) => void
+  catalogues: Catalogues
 }) {
   const ops = operatorsForAttr(cond.attr)
 
@@ -168,7 +200,7 @@ function ConditionRow({ cond, disabled, onUpdate, onRemove }: {
       >
         {ops.map((o) => <option key={o} value={o}>{OP_LABEL_AR[o]}</option>)}
       </Select>
-      <ValueControl cond={cond} disabled={disabled} onChange={(value) => onUpdate(cond.id, { value })} />
+      <ValueControl cond={cond} disabled={disabled} onChange={(value) => onUpdate(cond.id, { value })} catalogues={catalogues} />
       <IconButton
         type="button" icon={<Trash2 className="w-3 h-3" />} disabled={disabled}
         onClick={() => onRemove(cond.id)} className="mr-auto"
@@ -177,7 +209,9 @@ function ConditionRow({ cond, disabled, onUpdate, onRemove }: {
   )
 }
 
-export function GroupBox({ group, depth, disabled, onSetLogic, onAddCondition, onAddSubgroup, onRemove, onUpdateCondition }: {
+export function GroupBox({
+  group, depth, disabled, onSetLogic, onAddCondition, onAddSubgroup, onRemove, onUpdateCondition, catalogues,
+}: {
   group: EditGroup
   depth: number
   disabled: boolean
@@ -186,6 +220,7 @@ export function GroupBox({ group, depth, disabled, onSetLogic, onAddCondition, o
   onAddSubgroup: (groupId: string) => void
   onRemove: (id: string) => void
   onUpdateCondition: (id: string, patch: Partial<EditCondition>) => void
+  catalogues: Catalogues
 }) {
   return (
     <div className={cn('border rounded p-2 space-y-1.5', depth === 0 ? 'border-blue-200 bg-blue-50/30' : 'border-slate-300 bg-slate-50')}>
@@ -212,12 +247,17 @@ export function GroupBox({ group, depth, disabled, onSetLogic, onAddCondition, o
         {group.children.length === 0 && <div className="text-[10px] text-slate-400 py-1">لا توجد شروط — أضف شرطاً</div>}
         {group.children.map((child: EditNode) => (
           child.kind === 'condition'
-            ? <ConditionRow key={child.id} cond={child} disabled={disabled} onUpdate={onUpdateCondition} onRemove={onRemove} />
+            ? (
+              <ConditionRow
+                key={child.id} cond={child} disabled={disabled}
+                onUpdate={onUpdateCondition} onRemove={onRemove} catalogues={catalogues}
+              />
+            )
             : (
               <GroupBox
                 key={child.id} group={child} depth={depth + 1} disabled={disabled}
                 onSetLogic={onSetLogic} onAddCondition={onAddCondition} onAddSubgroup={onAddSubgroup}
-                onRemove={onRemove} onUpdateCondition={onUpdateCondition}
+                onRemove={onRemove} onUpdateCondition={onUpdateCondition} catalogues={catalogues}
               />
             )
         ))}

@@ -4,7 +4,6 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SCOPE_LEVELS, TARGETING_ATTRS, conditionsOf, scopeLevelOf } from '@tajwal/contracts'
 import type { Targeting } from '@tajwal/contracts'
-import { EMPLOYEES } from '@tajwal/seed-data'
 import { SCREENS } from '../../src/nav/screens'
 import A10RuleEditor from '../../src/pages/admin/A10RuleEditor'
 import { KIND_LABEL_AR } from '../../src/pages/admin/rule-editor/vocab'
@@ -48,11 +47,22 @@ import { KIND_LABEL_AR } from '../../src/pages/admin/rule-editor/vocab'
 const A10 = SCREENS.find((s) => s.id === 'A-10')!
 
 /**
- * The person the rule excludes. `person_id` in P0 is the seed job number: there is
- * no `/persons` endpoint in spec §4 and no `person` table until phase 1, so the
- * picker's cohort is `packages/seed-data` (spec §6, CONVENTIONS §6).
+ * The person the rule excludes. RE-003: `person_id` on the resolver's own subject
+ * vector (`api/src/kernel/identity/rule-subject.ts`, `p.id AS person_id`) is
+ * `person.id`, never the job number — phase 1 landed `GET /persons` and the picker
+ * now reads it, so this is a `PersonListRow` (`packages/contracts`'s shape), not a
+ * `@tajwal/seed-data` `EMPLOYEES` entry.
  */
-const EXCLUDED = EMPLOYEES.find((e) => e.siteId === 'JPMC')!
+const EXCLUDED = {
+  id: '01PERSON00000000000JPMC1',
+  master_job_number: '80010',
+  name_ar: 'حسن كامل المومني',
+  status: 'active' as const,
+  sites: ['JPMC'],
+  attendance_types: ['شفتات'] as const,
+  tags: [],
+  merged: false,
+}
 
 /* ── fixtures: the shapes `api/src/kernel/rules/index.ts` actually declares ──── */
 
@@ -113,7 +123,7 @@ const RULE_SITE_AND_PERSON = {
   targeting: {
     all: [
       { attr: 'site', op: 'eq', value: 'JPMC' },
-      { attr: 'person', op: 'not_in', value: [EXCLUDED.jobNo] },
+      { attr: 'person', op: 'not_in', value: [EXCLUDED.id] },
     ],
   } as Targeting,
   priority: 20,
@@ -189,6 +199,18 @@ let saveReply: () => Response
 let fetchMock: ReturnType<typeof vi.fn>
 
 /**
+ * Per-test additions to the shared fetchMock's GET routes — RE-003's own tests use
+ * this to serve a real site/department/client/job_title/nationality/tag catalogue
+ * WITHOUT changing what every test above them gets: those all rely on the OTHER
+ * mapped attributes having no route at all, which is what makes `ConditionBuilder.tsx`
+ * fall back to a freeform input and lets `change(..., 'JPMC')` keep working unmodified.
+ */
+let extraGetRoutes: Array<{ pattern: RegExp; body: unknown }>
+function serveExtra(pattern: RegExp, body: unknown) {
+  extraGetRoutes.push({ pattern, body })
+}
+
+/**
  * A response FACTORY, as in `api-client.spec.ts`: a body stream can be consumed
  * once, so every call builds a fresh Response rather than handing back a shared one.
  */
@@ -197,6 +219,7 @@ const json = (body: unknown, status = 200) =>
 
 beforeEach(() => {
   sent = []
+  extraGetRoutes = []
   saveReply = () => json(RULE_SITE_AND_PERSON)
   fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input)
@@ -215,8 +238,19 @@ beforeEach(() => {
     if (url.startsWith('/api/rule-templates')) {
       return json({ rows: TEMPLATES, total_row_count: TEMPLATES.length })
     }
+    // RE-003: the person picker's live cohort. Every OTHER mapped attribute
+    // (site/department/client/job_title/nationality/tag) has no route here on
+    // purpose — `ConditionBuilder.tsx` falls back to a freeform input when its
+    // catalogue has not loaded, which is exactly what lets `addCondition()`'s plain
+    // `change(..., 'JPMC')` above keep working unmodified.
+    if (url.startsWith('/api/persons')) {
+      return json({ rows: [EXCLUDED], total_row_count: 1 })
+    }
     const setId = /^\/api\/rule-sets\/([^/?]+)/.exec(url)?.[1]
     if (setId && RULE_SETS[setId]) return json(RULE_SETS[setId])
+
+    const extra = extraGetRoutes.find((route) => route.pattern.test(url))
+    if (extra) return json(extra.body)
 
     return json({ code: 'NotFound', message_ar: 'غير موجود', message_en: 'not found' }, 404)
   })
@@ -356,6 +390,93 @@ describe('the targeting builder speaks the contracts grammar', () => {
   })
 })
 
+/* ── RE-003: the value pickers read the live database, not @tajwal/seed-data ── */
+
+describe('the targeting value pickers read the live catalogue', () => {
+  // The exact repro from the QA run: a real site named identically to a
+  // `@tajwal/seed-data` demo entry, but with the real site's own database id — the
+  // one thing that actually matters at resolution time.
+  const SITE_PHOSPHATE = { id: 'dd8151159a25fc5ea014d085e3', name_ar: 'الفوسفات — الشيدية' }
+  const DEPT_QA_PHX = { id: '01M3CRGXNHA5NKZX0BTBS059P0', name_ar: 'قسم QA-PHX-D1' }
+  const CLIENT_REAL = { id: 'CL-REAL-01', name_ar: 'شركة سمنترا' }
+  const JOB_TITLE_REAL = { id: 'JT-REAL-01', name_ar: 'مشغّل رافعة' }
+  const NATIONALITY_REAL = { id: 'NAT-REAL-01', name_ar: 'أردني' }
+  const TAG_REAL = { id: 'TAG-REAL-01', code: 'night-shift', name_ar: 'دوام ليلي', retired_at: null }
+  const TAG_RETIRED = { id: 'TAG-RETIRED-01', code: 'old-tag', name_ar: 'تاغ مسحوب', retired_at: '2025-01-01T00:00:00Z' }
+
+  async function openValuePicker(attr: string) {
+    renderEditor('?set=RS-V2')
+    addCondition()
+    change(await screen.findByLabelText('الخاصية'), attr)
+    return (await screen.findByLabelText('القيمة')) as HTMLSelectElement
+  }
+
+  it('site: offers the real site id under the demo-lookalike Arabic name, and saves that id', async () => {
+    serveExtra(/^\/api\/sites/, { rows: [SITE_PHOSPHATE], total_row_count: 1 })
+    const picker = await openValuePicker('site')
+
+    // The seed catalogue's own "الفوسفات — الشيدية" carries id `'JPMC'` — RE-003's
+    // whole point is that the two must never be interchangeable.
+    expect(picker.tagName, 'no live sites loaded yet — the field should still offer one to pick, not stay a freeform box once data exists').toBe('SELECT')
+    const options = [...picker.options]
+    expect(options.some((o) => o.value === SITE_PHOSPHATE.id && o.textContent === SITE_PHOSPHATE.name_ar)).toBe(true)
+    expect(options.some((o) => o.value === 'JPMC'), 'the seed id must not appear now that live data answered').toBe(false)
+
+    change(picker, SITE_PHOSPHATE.id)
+    change(await screen.findByLabelText('نوع القاعدة'), 'ph_multiplier')
+    change(await screen.findByLabelText('قالب الاحتساب'), TEMPLATE_V1.id)
+    clickButton(/حفظ/)
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    const conditions = conditionsOf(sent[0].body.targeting as Targeting)
+    expect(conditions[0].value).toBe(SITE_PHOSPHATE.id)
+  })
+
+  it('department: is pickable at all, by its real id — RE-003\'s named "cannot be expressed" gap', async () => {
+    serveExtra(/^\/api\/departments/, { rows: [DEPT_QA_PHX], total_row_count: 1 })
+    const picker = await openValuePicker('department')
+
+    expect(picker.tagName).toBe('SELECT')
+    const options = [...picker.options]
+    // The seed catalogue's 27 demo department NAMES never included this one — that
+    // was RE-003's "no way at all through the UI" half.
+    expect(options.some((o) => o.value === DEPT_QA_PHX.id && o.textContent === DEPT_QA_PHX.name_ar)).toBe(true)
+  })
+
+  it('client, job_title and nationality each offer the live row\'s id, not a seed one', async () => {
+    serveExtra(/^\/api\/clients/, { rows: [CLIENT_REAL], total_row_count: 1 })
+    serveExtra(/^\/api\/job-titles/, { rows: [JOB_TITLE_REAL], total_row_count: 1 })
+    serveExtra(/^\/api\/lookups\/nationalities/, { rows: [NATIONALITY_REAL], total_row_count: 1 })
+
+    for (const [attr, row] of [
+      ['client', CLIENT_REAL],
+      ['job_title', JOB_TITLE_REAL],
+      ['nationality', NATIONALITY_REAL],
+    ] as const) {
+      cleanup()
+      const picker = await openValuePicker(attr)
+      expect(picker.tagName, `${attr}'s value control did not become a live-backed select`).toBe('SELECT')
+      const options = [...picker.options]
+      expect(
+        options.some((o) => o.value === row.id && o.textContent === row.name_ar),
+        `${attr} does not offer ${row.id} (${row.name_ar})`,
+      ).toBe(true)
+    }
+  })
+
+  it('tag: offers the live CODE (what the resolver actually compares), and excludes a retired one', async () => {
+    serveExtra(/^\/api\/tags/, { rows: [TAG_REAL, TAG_RETIRED], total_row_count: 2 })
+    const picker = await openValuePicker('tag')
+
+    expect(picker.tagName).toBe('SELECT')
+    const options = [...picker.options]
+    // `tagCodesLateralSql` (api/src/kernel/identity/subject-vector.ts) resolves a tag
+    // condition against `t.code`, never `t.id` or its display name.
+    expect(options.some((o) => o.value === TAG_REAL.code && o.textContent === TAG_REAL.name_ar)).toBe(true)
+    expect(options.some((o) => o.value === TAG_RETIRED.code), 'a retired tag must not still be offered').toBe(false)
+  })
+})
+
 /* ── the centrepiece: gate §3 check 3 ───────────────────────────────────────── */
 
 describe('the scope level follows the targeting (third meeting §4.2)', () => {
@@ -380,11 +501,11 @@ describe('the scope level follows the targeting (third meeting §4.2)', () => {
     const ops = screen.getAllByLabelText('العملية')
     change(ops[ops.length - 1], 'not_in')
     const picker = screen.getByLabelText('الأشخاص') as HTMLSelectElement
-    change(picker, EXCLUDED.jobNo)
+    change(picker, EXCLUDED.id)
 
     // The picker names people. A payroll accountant cannot check an exclusion list of
     // job numbers against the person they meant to exclude.
-    expect(picker.selectedOptions[0]?.textContent ?? '').toContain(EXCLUDED.name)
+    expect(picker.selectedOptions[0]?.textContent ?? '').toContain(EXCLUDED.name_ar)
 
     // gate §3.3, the visible half: adding the person condition moves the rule up the
     // chain on its own. If it does not, an author can leave the level at «موقع» and
@@ -407,7 +528,7 @@ describe('the scope level follows the targeting (third meeting §4.2)', () => {
     change(attrs[attrs.length - 1], 'person')
     const ops = screen.getAllByLabelText('العملية')
     change(ops[ops.length - 1], 'not_in')
-    change(screen.getByLabelText('الأشخاص'), EXCLUDED.jobNo)
+    change(screen.getByLabelText('الأشخاص'), EXCLUDED.id)
 
     change(screen.getByLabelText('الأولوية'), '30')
     clickButton(/حفظ/)
@@ -437,7 +558,7 @@ describe('the scope level follows the targeting (third meeting §4.2)', () => {
       ['person', 'not_in'],
     ])
     expect(conditions[0].value).toBe('JPMC')
-    expect(conditions[1].value).toEqual([EXCLUDED.jobNo])
+    expect(conditions[1].value).toEqual([EXCLUDED.id])
 
     // The declared level equals the level the targeting implies. This is the exact
     // pair the API re-checks on save (spec §1.2); an editor that posts them apart is
