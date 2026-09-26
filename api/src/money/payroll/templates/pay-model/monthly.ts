@@ -1,5 +1,5 @@
-import { Dec } from '@tajwal/contracts'
-import type { PayModelEvaluationInput, PayModelPricer } from '../../index.js'
+import { Dec, type DecimalValue } from '@tajwal/contracts'
+import type { EvaluatedLine, PayModelEvaluationInput, PayModelPricer } from '../../index.js'
 import {
   entitledRational,
   holidayAllowanceSeconds,
@@ -75,15 +75,45 @@ export function createMonthlyPricer(): PayModelPricer {
           exactAmount: '0',
           ruleId: input.ruleId,
         }),
-        line({
-          lineType: 'holiday_allowance',
-          hourClass: 'holiday_allowance',
-          quantitySeconds: input.holidayAllowanceSeconds,
-          unitRate: scale20(hourly),
-          exactAmount: '0',
-          ruleId: input.ruleId,
-        }),
+        ...holidayAllowanceLines(input, hourly),
       ]
     },
   }
+}
+
+/**
+ * PD-562 follow-up (26 Sep 2026) — the common case (`holidayAllowanceWindows` absent, or
+ * exactly one window) is the SAME single `exactAmount: '0'` display line as always
+ * (PD-364: the money is inside `basic`'s one division, never per-line here). Two or more
+ * windows means one such line PER WINDOW instead, `quantitySeconds` split by window and
+ * each tagged with THAT window's OWN `ruleSetId`/`ruleSetVersion` — legibility only; the
+ * money is still the SAME single `basic` division, fed the SUM of every window's seconds
+ * (`run/compute.ts`'s `holidayAllowanceWindowsFor`).
+ */
+function holidayAllowanceLines(input: PayModelEvaluationInput, hourly: DecimalValue): EvaluatedLine[] {
+  const windows = input.holidayAllowanceWindows
+  if (!windows || windows.length <= 1) {
+    return [
+      line({
+        lineType: 'holiday_allowance',
+        hourClass: 'holiday_allowance',
+        quantitySeconds: input.holidayAllowanceSeconds,
+        unitRate: scale20(hourly),
+        exactAmount: '0',
+        ruleId: input.ruleId,
+      }),
+    ]
+  }
+  return windows.map((window) =>
+    line({
+      lineType: 'holiday_allowance',
+      hourClass: 'holiday_allowance',
+      quantitySeconds: window.seconds,
+      unitRate: scale20(hourly),
+      exactAmount: '0',
+      ruleId: input.ruleId,
+      ruleSetId: window.ruleSetId,
+      ruleSetVersion: window.ruleSetVersion,
+    }),
+  )
 }

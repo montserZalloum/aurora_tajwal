@@ -53,7 +53,6 @@ import { createCachedLiveResolver } from './live-resolver.js'
 import { buildMultiplierResolver } from './multipliers.js'
 import { buildPersonDayClassificationService } from './person-day.js'
 import { buildMidnightPhSecondPass } from './second-pass-midnight-ph.js'
-import { createSnapshotResolver } from './snapshot-resolver.js'
 import {
   buildClassificationSourceRegistry,
   UnregisteredClassificationSourceError,
@@ -569,10 +568,28 @@ export function buildClassificationRunner(
   /**
    * Phase 5's in-transaction entry point (spec §2.9). Callable ONLY when an ambient
    * transaction is already open: payroll re-runs classification inside its own
-   * transaction with the rule snapshot it recorded, so this method never opens or commits
-   * a transaction of its own. It resolves all seven kinds from the EXACT snapshot set
-   * (active or superseded), not from whichever system set is active by date, and records
-   * that same id on the run, the day rows, the input hashes and the traces.
+   * transaction, so this method never opens or commits a transaction of its own.
+   *
+   * PD-562 (26 Sep 2026) — SUPERSEDES this function's earlier "one snapshot for the whole
+   * scope" behaviour (PD-542 (3)'s "with its rule snapshot"). RE-010 found that resolving
+   * every record from ONE explicit rule set (`createSnapshotResolver`) erases a
+   * classification-level rule's date scoping the instant payroll runs: a rule activated
+   * mid-period ends up governing the WHOLE period, contradicting PD-351 (a date resolves
+   * the rule set whose window covers IT, not whichever set is active/requested now) and
+   * the activation hook's own `runWithTrigger` path, which already resolves per-record by
+   * `entry_date`. The owner ruling (26 Sep): a date-attributable quantity — and all seven
+   * kinds this runner resolves (`classification_source`, `midnight_ph`,
+   * `ot_authorization`, `ot_rule`, `rest_day_multiplier`, `ph_multiplier`,
+   * `qualifying_day`) are date-attributable — is governed by the rule set effective ON
+   * THAT DATE, full stop, whether the caller is a live write, an activation, or a payroll
+   * run. This method now resolves through `createCachedLiveResolver()` — the SAME
+   * `status IN ('active','superseded')` + `[effective_from, effective_to)` window
+   * resolution `runWithTrigger` already uses — so a payroll-triggered re-run can no
+   * longer change a `day_classification` row that was already correct for its own date.
+   * `ruleSnapshotId` stays required and validated (`validateRuleSnapshot`): it is still
+   * the decision-date PERIOD-LEVEL set payroll stamps on the run row and on
+   * `rule_snapshot_id` for provenance (phase-5 spec §2.1/§3.4, PD-562) — it is simply no
+   * longer the set every record resolves FROM.
    */
   async function runInTransaction(
     query: RunClassificationQuery,
@@ -606,13 +623,15 @@ export function buildClassificationRunner(
         ruleSetId: snapshot.id,
         actorId: ctx.actorId,
       })
+      // PD-562: per-record, per-date as-of resolution (PD-351), not the snapshot resolver.
+      // `snapshot.id` above is validated and stamped on the run row for provenance only.
       const { counters, halts } = await processRecords(
         tx,
         legalEntityId,
         records,
         runId,
         ctx,
-        createSerializedResolver(createSnapshotResolver(snapshot.id)),
+        createSerializedResolver(createCachedLiveResolver()),
       )
       await finishRun(tx, runId, counters, halts)
       return { run_id: runId }
@@ -1900,7 +1919,10 @@ async function resolveActiveRuleSet(
  * Validates a payroll's explicit `rule_snapshot_id` (spec §2.9): the exact `rule_set` must
  * belong to the CALLER's legal entity, be `kind = 'system'`, and be a usable immutable
  * snapshot — `active` or `superseded`, never a draft, dry-run-ready, retired or
- * site-profile set. The snapshot resolver is then authoritative for the record's date.
+ * site-profile set. PD-562: this id is stamped on the run row for provenance (the
+ * decision-date period-level set payroll requested); each record's own classification
+ * still resolves per its `entry_date` (`createCachedLiveResolver()`, PD-351), not from
+ * this snapshot.
  */
 async function validateRuleSnapshot(
   tx: Tx,

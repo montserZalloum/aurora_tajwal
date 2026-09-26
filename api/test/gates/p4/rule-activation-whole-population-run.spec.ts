@@ -107,7 +107,15 @@ const FORKER = fixtureId('F12BFORK', 3)
 const TIE_OT_A = 'RULE-P4-FIX12B-OT-A'
 const TIE_OT_B = 'RULE-P4-FIX12B-OT-B'
 
-/** The `RuleSetRow` shape the activate route returns today (`kernel/rules/index.ts:34-55`). */
+/**
+ * The `RuleSetRow` shape the activate route returns (`kernel/rules/index.ts:34-55`).
+ *
+ * PD-563 (26 Sep 2026, RE-011/UX-003) deliberately widened this ONLY on `activate()`'s own
+ * return value (never on a plain GET/list read): `reprocessing` reports what this
+ * activation actually touched (records repaid, reclassified, open/closed periods) instead
+ * of an ordinary, silent success. `reprocessing` is added here for that reason — every
+ * other key, and their values' shape, is exactly what the route returned before PD-563.
+ */
 type RuleSetRowKey = keyof RuleSetRow
 const RULE_SET_ROW_KEYS: readonly RuleSetRowKey[] = [
   'id',
@@ -126,6 +134,7 @@ const RULE_SET_ROW_KEYS: readonly RuleSetRowKey[] = [
   'activatedByDisplayName',
   'dryRunReportId',
   'completenessReportId',
+  'reprocessing',
 ]
 
 // ------------------------------------------------------------------ the clock, never hard-coded

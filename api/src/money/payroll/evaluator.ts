@@ -93,11 +93,36 @@ export function createPayrollEvaluator(): PayrollEvaluator {
         }
       }
 
-      // PD-407 (P5-FIX-06): worked holiday/rest hours no rule prices as a premium are
-      // BASIC hours — the day's kind stays phase 4's, the hours are never silently unpaid.
-      const { input: folded, steps: foldSteps } = foldUnpricedWork(input)
+      // PD-562 (26 Sep 2026, RE-010) — a multi-window contract-period (its days resolved
+      // more than one rule set — see `PayModelEvaluationInput.premiumWindows`) prices its
+      // `ot_rule`/`rest_day_multiplier`/`ph_multiplier` premiums PER WINDOW, each at that
+      // window's own rule; the common single-window case is the UNCHANGED path below
+      // (PD-407's `foldUnpricedWork` + one `buildPremiumLines` call).
+      const multiWindow = (input.premiumWindows?.length ?? 0) > 0
+      let folded: PayModelEvaluationInput
+      let foldSteps: ResolutionTraceStep[]
+      let windowPremiumLines: EvaluatedLine[] = []
+      let windowSteps: ResolutionTraceStep[] = []
+      if (multiWindow) {
+        const priced = priceMultiWindowPremiums(input)
+        windowPremiumLines = priced.lines
+        windowSteps = priced.steps
+        folded =
+          priced.additionalBasicSeconds > 0
+            ? { ...input, basicSeconds: input.basicSeconds + priced.additionalBasicSeconds }
+            : input
+        foldSteps = []
+      } else {
+        // PD-407 (P5-FIX-06): worked holiday/rest hours no rule prices as a premium are
+        // BASIC hours — the day's kind stays phase 4's, the hours are never silently unpaid.
+        const unpriced = foldUnpricedWork(input)
+        folded = unpriced.input
+        foldSteps = unpriced.steps
+      }
       const pricer = payModelPricerFor(folded.templateCode)
-      const priced: EvaluatedLine[] = [...pricer.price(folded), ...buildPremiumLines(folded)]
+      const priced: EvaluatedLine[] = multiWindow
+        ? [...pricer.price(folded), ...windowPremiumLines]
+        : [...pricer.price(folded), ...buildPremiumLines(folded)]
       const built = toPayslipLines(priced)
       basicHours = new Dec(folded.basicSeconds).div(3600)
       const basicLine = built.find((entry) => entry.lineType === 'basic')
@@ -131,6 +156,7 @@ export function createPayrollEvaluator(): PayrollEvaluator {
           from: 'day_classification rollup (phase 4)',
         },
         ...foldSteps,
+        ...windowSteps,
         // A pricer may carry its own trace steps on a line (BR-20's flat_cycle names the
         // overtime hours it priced at the plain rate); they ride the contract trace here.
         ...priced.flatMap((entry) => entry.trace ?? []),
@@ -218,6 +244,78 @@ function foldUnpricedWork(input: PayModelEvaluationInput): {
   }
   if (steps.length === 0) return { input, steps }
   return { input: { ...input, basicSeconds, holidaySeconds, restDaySeconds }, steps }
+}
+
+/**
+ * PD-562 (26 Sep 2026, RE-010) — the multi-window twin of `foldUnpricedWork` +
+ * `buildPremiumLines`, for a contract-period whose days resolved MORE THAN ONE rule set
+ * (`input.premiumWindows`, populated only then). For EACH window: fold that window's own
+ * unpriced holiday/rest seconds into a basic-seconds ADDITION (PD-407's rule, applied per
+ * window instead of once — a window with no `ph_multiplier` folds only ITS holiday hours,
+ * not the whole period's), then price that window's own authorised/unauthorised OT and
+ * remaining rest/holiday seconds with the SAME `buildPremiumLines` every single-window run
+ * uses, tagging every resulting line with the window's OWN `ruleSetId`/`ruleSetVersion`
+ * (`EvaluatedLine.ruleSetId`, PD-562) instead of the run's decision-date snapshot. A
+ * period with exactly one window and the SAME seconds/multipliers as the flat fields
+ * produces byte-identical lines to the single-window path — this function only runs when
+ * a real mid-period rule-set boundary exists.
+ */
+function priceMultiWindowPremiums(input: PayModelEvaluationInput): {
+  lines: EvaluatedLine[]
+  additionalBasicSeconds: number
+  steps: ResolutionTraceStep[]
+} {
+  const windows = input.premiumWindows ?? []
+  let additionalBasicSeconds = 0
+  const lines: EvaluatedLine[] = []
+  const windowNotes: string[] = []
+  for (const w of windows) {
+    let restDaySeconds = w.restDaySeconds
+    let holidaySeconds = w.holidaySeconds
+    if (w.phMultiplier === null && holidaySeconds > 0) {
+      additionalBasicSeconds += holidaySeconds
+      holidaySeconds = 0
+    }
+    if (w.restDayMultiplier === null && restDaySeconds > 0) {
+      additionalBasicSeconds += restDaySeconds
+      restDaySeconds = 0
+    }
+    const windowedInput: PayModelEvaluationInput = {
+      ...input,
+      authorisedOvertimeSeconds: w.authorisedOvertimeSeconds,
+      unauthorisedOvertimeSeconds: w.unauthorisedOvertimeSeconds,
+      overtimeSeconds: w.overtimeSeconds,
+      restDaySeconds,
+      holidaySeconds,
+      otRuleParameters: w.otRuleParameters,
+      restDayMultiplier: w.restDayMultiplier,
+      phMultiplier: w.phMultiplier,
+    }
+    for (const line of buildPremiumLines(windowedInput)) {
+      lines.push({ ...line, ruleSetId: w.ruleSetId, ruleSetVersion: w.ruleSetVersion })
+    }
+    windowNotes.push(
+      `${w.ruleSetId}@v${w.ruleSetVersion}: authorised_ot=${w.authorisedOvertimeSeconds}s ` +
+        `rest=${w.restDaySeconds}s holiday=${w.holidaySeconds}s`,
+    )
+  }
+  const steps: ResolutionTraceStep[] = windowNotes.map((note, index) => ({
+    kind: 'input',
+    label: 'premium_window',
+    value: `window ${index + 1}/${windowNotes.length}`,
+    from: `PD-562: ${note}`,
+  }))
+  if (additionalBasicSeconds > 0) {
+    steps.push({
+      kind: 'input',
+      label: 'premium_window_unpriced_as_basic',
+      value: stated4(new Dec(additionalBasicSeconds).div(3600)),
+      from:
+        'PD-407/PD-562: a window with no ph_multiplier/rest_day_multiplier rule prices its ' +
+        'worked holiday/rest hours as basic hours',
+    })
+  }
+  return { lines, additionalBasicSeconds, steps }
 }
 
 function payModelStep(input: PayModelEvaluationInput): ResolutionTraceStep {

@@ -8,6 +8,7 @@ import { today } from '../../platform/time.js'
 import {
   attendanceRecordWriteHooks,
   classificationRequestHooks,
+  createPayableService,
   overtimeAuthorisationHooks,
 } from '../attendance/index.js'
 import {
@@ -136,12 +137,25 @@ export class ClassificationModule {
       }
 
       const runIds: string[] = []
+      // PD-563 (RE-011/UX-003) — the payable layer (rounding, grace) is never re-invoked
+      // by reclassification; recompute it FIRST, per record, per period, so classification
+      // (below) reads the recomputed payable seconds — same order the import pipeline
+      // already uses (`attributeAndPay`: pay, then classify).
+      let recordsRepaid = 0
+      let recordsReclassified = 0
+      const openPeriodsTouched = new Set<string>()
+      const closedPeriodsSkipped = new Set<string>()
       for (const period of await activationPeriods(
         event.tx,
         event.legalEntityId,
         event.effectiveFrom,
       )) {
         const fromDate = periodStartAtOrAfter(period, event.effectiveFrom)
+        const repay = await repayOpenRecords(event.tx, event.legalEntityId, fromDate, period)
+        recordsRepaid += repay.recordsRepaid
+        for (const key of repay.openPeriods) openPeriodsTouched.add(key)
+        for (const key of repay.closedPeriods) closedPeriodsSkipped.add(key)
+
         publishClassificationRunEvent({
           phase: 'started',
           scopeKind: 'legal_entity',
@@ -157,10 +171,19 @@ export class ClassificationModule {
         // joins the ambient transaction) and publish the SAME payload shape the controller
         // does, so the two producers cannot drift.
         const summary = await runsQuery.get(scope, run_id)
+        recordsReclassified += summary.changed_count
         publishClassificationRunEvent({ phase: 'completed', runId: run_id, summary })
         runIds.push(run_id)
       }
-      return runIds
+      return {
+        runIds,
+        reprocessing: {
+          recordsRepaid,
+          recordsReclassified,
+          openPeriodsAffected: openPeriodsTouched.size,
+          closedPeriodsSkipped: closedPeriodsSkipped.size,
+        },
+      }
     })
 
     // P4-FIX-12c — the roster refresh queue's THIRD consumer (spec §2.9, PD-335, 0405).
@@ -268,4 +291,74 @@ async function activationPeriods(
 function periodStartAtOrAfter(period: string, effectiveFrom: string): string {
   const first = `${period}-01`
   return first >= effectiveFrom ? first : effectiveFrom
+}
+
+/** One consumer-local period's re-pay result — see `repayOpenRecords`. */
+type RepayResult = {
+  recordsRepaid: number
+  /** `${department_id}|${year_month}` keys this call actually recomputed (open). */
+  openPeriods: ReadonlySet<string>
+  /** `${department_id}|${year_month}` keys this call refused to touch (closed). */
+  closedPeriods: ReadonlySet<string>
+}
+
+/**
+ * PD-563 (26 Sep 2026, RE-011) — recomputes `attendance_record.payable_seconds`
+ * (`payable.service.ts`'s rounding/grace, resolved per record by ITS OWN `entry_date`,
+ * PD-351) for every record this activation's window reaches, in THIS SAME transaction —
+ * the step neither this hook nor payroll's `runInTransaction` ever performed before,
+ * which is why an activated `rounding`/`grace_policy` change had no effect on
+ * already-imported attendance (RE-011) until an operator separately reran T-5's
+ * import-batch action.
+ *
+ * CLOSED PERIODS ARE SKIPPED, NEVER TOUCHED (same guarantee `createAccountingPeriodLock`
+ * gives the classification runner's `periodLock`, reused here at the query level rather
+ * than per record: a closed month's attendance is frozen — a rule activated mid-period
+ * must not silently re-round or re-grace it). The activation still reports the skip
+ * (`closedPeriods`) rather than staying silent about it.
+ *
+ * Bounded to exactly the same (legal-entity, period, `entry_date >= fromDate`) window
+ * `activationPeriods`/`periodStartAtOrAfter` already compute for the classification run
+ * below — on the QA run's own department-scoped activations this is ~8 records, matching
+ * the classification hook's own `changed_count`.
+ */
+async function repayOpenRecords(
+  tx: Tx,
+  legalEntityId: string,
+  fromDate: string,
+  period: string,
+): Promise<RepayResult> {
+  const { rows } = await tx.query<{
+    id: string
+    department_id: string | null
+    year_month: string
+    closed: boolean
+  }>(
+    `SELECT ar.id, ec.department_id, to_char(ar.entry_date, 'YYYY-MM') AS year_month,
+            (ap.status = 'closed') AS closed
+       FROM attendance_record ar
+       JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+       LEFT JOIN accounting_period ap
+         ON ap.department_id = ec.department_id
+        AND ap.year_month = to_char(ar.entry_date, 'YYYY-MM')
+      WHERE ar.legal_entity_id = $1
+        AND ar.entry_date >= $2::date
+        AND to_char(ar.entry_date, 'YYYY-MM') = $3`,
+    [legalEntityId, fromDate, period],
+  )
+  const payable = createPayableService()
+  const openPeriods = new Set<string>()
+  const closedPeriods = new Set<string>()
+  let recordsRepaid = 0
+  for (const row of rows) {
+    const periodKey = `${row.department_id ?? 'none'}|${row.year_month}`
+    if (row.closed) {
+      closedPeriods.add(periodKey)
+      continue
+    }
+    openPeriods.add(periodKey)
+    await payable.payable(row.id)
+    recordsRepaid++
+  }
+  return { recordsRepaid, openPeriods, closedPeriods }
 }

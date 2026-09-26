@@ -111,6 +111,9 @@ function buildMonth(options: MonthOptions = {}): ContractDayInput[] {
       qualifiesAsWorkedDay: basicSeconds > 0,
       approvedLeave: leave[day] ?? null,
       employed: employed.has(day),
+      // PD-562 follow-up: this unit spec exercises T07's pure arithmetic, not the
+      // multi-window grouping — a single, unnamed governing set for every day.
+      ruleSetId: 'RS-REST-HOLIDAY-UNIT',
     }
   })
 }

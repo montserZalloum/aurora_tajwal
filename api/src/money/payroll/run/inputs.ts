@@ -14,6 +14,7 @@ import { currentTx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { createSnapshotResolver } from '../../../operations/classification/index.js'
 import { rosterDays } from '../../../operations/rostering/index.js'
+import type { PremiumWindowInput } from '../index.js'
 
 /**
  * P5-T05 — `readPayrollInputs` (PD-363: the run reads every input of spec §2.2 into one
@@ -68,6 +69,13 @@ export type PayrollClassifiedDay = {
   actualSeconds: number
   qualifiesAsWorkedDay: boolean
   rosterDayKind: 'work' | 'rest' | 'public_holiday' | 'unassigned'
+  /**
+   * PD-562 follow-up (26 Sep 2026) — the `rule_set_id` `day_classification` stamped for
+   * THIS date (null for a date with no row, `hasRecord: false`). `holiday_allowance`'s
+   * windowing groups PH dates by this field, exactly like `premiumSecondsByRuleSet` groups
+   * OT/rest/PH seconds for the premium kinds.
+   */
+  ruleSetId: string | null
 }
 
 export type PayrollLeaveRequest = {
@@ -148,6 +156,24 @@ export type PayrollInputs = {
   resolved: Partial<Record<RuleKind, ResolvedRule>>
   /** A per-subject halt; when set the contract is not priced. */
   halt: { reason: 'no_rule' | 'ambiguous_rule'; ruleIds: string[] } | null
+  /**
+   * PD-562 — populated ONLY when this contract's days resolve MORE THAN ONE rule set
+   * (`day_classification.rule_set_id`, now correctly per-date). See
+   * `PayModelEvaluationInput.premiumWindows` (`money/payroll/index.ts`) for the full
+   * rationale; absent/empty is the common, unchanged case.
+   */
+  premiumWindows?: readonly PremiumWindowInput[]
+  /**
+   * PD-562 follow-up (26 Sep 2026) — one entry per window `holiday_allowance` resolves for
+   * (the SAME rule-set keys as `premiumWindows`); `run/compute.ts` sums each window's own
+   * PH days into `PayModelEvaluationInput.holidayAllowanceWindows`. Absent under the same
+   * condition `premiumWindows` is.
+   */
+  holidayAllowanceWindowParams?: readonly {
+    ruleSetId: string
+    ruleSetVersion: number
+    parameters: Record<string, unknown> | null
+  }[]
 }
 
 const RULE_KINDS_TO_RESOLVE: readonly RuleKind[] = [
@@ -469,6 +495,99 @@ async function resolveRules(
   return { resolved, halt: null }
 }
 
+/**
+ * The date-attributable kinds a window resolves (PD-562, plus the follow-up's
+ * `holiday_allowance`): `ot_rule`/`rest_day_multiplier`/`ph_multiplier` feed
+ * `premiumWindows`; `holiday_allowance` feeds `holidayAllowanceWindowParams` — its
+ * per-day CONTRIBUTION (needs the real `ContractDayInput[]`) is summed in `run/compute.ts`,
+ * not here.
+ */
+const PREMIUM_WINDOW_KINDS: readonly RuleKind[] = [
+  'ot_rule',
+  'rest_day_multiplier',
+  'ph_multiplier',
+  'holiday_allowance',
+]
+
+/** A parameter of a resolved rule, or `undefined` when the rule is absent or `enabled: false`
+ *  — the SAME rule `run/compute.ts`'s `enabledParameter` applies to the decision-date resolve,
+ *  reproduced here (not imported) because `compute.ts` imports FROM this file, not the other way. */
+function enabledMultiplier(parameters: Record<string, unknown> | undefined): string | null {
+  if (!parameters || parameters['enabled'] === false) return null
+  const multiplier = parameters['multiplier']
+  return typeof multiplier === 'string' ? multiplier : null
+}
+
+/**
+ * PD-562 (26 Sep 2026, RE-010) — one rule-set window's own `ot_rule`/`rest_day_multiplier`/
+ * `ph_multiplier` resolution, from THAT rule set alone (`createSnapshotResolver`, correct
+ * here because the caller already knows the exact set — the same reasoning
+ * `snapshot-resolver.ts`'s docblock now gives for payroll's period-level kinds, applied
+ * instead to a KNOWN historical window rather than the decision-date set). `NoRuleResolves`/
+ * `AmbiguousRuleResolution` propagate as the SAME per-subject halt `resolveRules` raises —
+ * every rule set carries a system-wide default for these kinds (INV-15), so this should
+ * only ever fire for a set that predates the kind's own introduction.
+ */
+async function resolvePremiumWindowKinds(
+  ruleSetId: string,
+  subject: TargetingSubject,
+): Promise<{
+  otRuleParameters: Record<string, unknown> | null
+  restDayMultiplier: string | null
+  phMultiplier: string | null
+  holidayAllowanceParameters: Record<string, unknown> | null
+  ruleSetVersion: number
+  halt: PayrollInputs['halt']
+}> {
+  const resolver = createSnapshotResolver(ruleSetId)
+  let otRuleParameters: Record<string, unknown> | null = null
+  let restDayMultiplier: string | null = null
+  let phMultiplier: string | null = null
+  let holidayAllowanceParameters: Record<string, unknown> | null = null
+  let ruleSetVersion = 0
+  for (const kind of PREMIUM_WINDOW_KINDS) {
+    try {
+      const resolution = await resolver.resolve(kind, subject, subject.date)
+      ruleSetVersion = resolution.step.ruleSetVersion ?? ruleSetVersion
+      if (kind === 'ot_rule') otRuleParameters = resolution.parameters
+      if (kind === 'rest_day_multiplier') restDayMultiplier = enabledMultiplier(resolution.parameters)
+      if (kind === 'ph_multiplier') phMultiplier = enabledMultiplier(resolution.parameters)
+      if (kind === 'holiday_allowance') holidayAllowanceParameters = resolution.parameters
+    } catch (error) {
+      if (error instanceof NoRuleResolves) {
+        return {
+          otRuleParameters,
+          restDayMultiplier,
+          phMultiplier,
+          holidayAllowanceParameters,
+          ruleSetVersion,
+          halt: { reason: 'no_rule', ruleIds: [] },
+        }
+      }
+      if (error instanceof AmbiguousRuleResolution) {
+        const rules = error.details['rules']
+        return {
+          otRuleParameters,
+          restDayMultiplier,
+          phMultiplier,
+          holidayAllowanceParameters,
+          ruleSetVersion,
+          halt: { reason: 'ambiguous_rule', ruleIds: Array.isArray(rules) ? rules.map(String) : [] },
+        }
+      }
+      throw error
+    }
+  }
+  return {
+    otRuleParameters,
+    restDayMultiplier,
+    phMultiplier,
+    holidayAllowanceParameters,
+    ruleSetVersion,
+    halt: null,
+  }
+}
+
 /** The employment day window, in calendar days the contract was live in the period. */
 function employedDays(contract: ContractRow, window: PeriodWindow): number {
   const start = contract.effective_from > window.periodStart ? contract.effective_from : window.periodStart
@@ -499,10 +618,40 @@ function periodDates(window: PeriodWindow): string[] {
   return dates
 }
 
+/** One rule set's own subtotal of the day-attributable premium seconds (PD-562). */
+type PremiumSecondsSubtotal = {
+  authorisedOvertimeSeconds: number
+  unauthorisedOvertimeSeconds: number
+  overtimeSeconds: number
+  restDaySeconds: number
+  holidaySeconds: number
+}
+
+function emptyPremiumSecondsSubtotal(): PremiumSecondsSubtotal {
+  return {
+    authorisedOvertimeSeconds: 0,
+    unauthorisedOvertimeSeconds: 0,
+    overtimeSeconds: 0,
+    restDaySeconds: 0,
+    holidaySeconds: 0,
+  }
+}
+
 async function readRollup(
   contract: ContractRow,
   window: PeriodWindow,
-): Promise<{ rollup: PayrollRollup; days: PayrollClassifiedDay[] }> {
+): Promise<{
+  rollup: PayrollRollup
+  days: PayrollClassifiedDay[]
+  /**
+   * PD-562 — the SAME premium seconds the whole-period `rollup` sums, grouped by the
+   * `rule_set_id` that governed EACH day (`day_classification.rule_set_id`, per-date since
+   * `runInTransaction`'s fix). Map insertion order is chronological (the query orders by
+   * `entry_date`), so the first key is the earliest window. A period with no mid-period
+   * activation has exactly one key — the common case.
+   */
+  premiumSecondsByRuleSet: Map<string, PremiumSecondsSubtotal>
+}> {
   const { rows } = await queryable().query<{
     entry_date: string
     basic_seconds: number
@@ -515,11 +664,12 @@ async function readRollup(
     actual_seconds: number
     qualifies_as_worked_day: boolean | null
     roster_day_kind: string | null
+    rule_set_id: string | null
   }>(
     `SELECT to_char(entry_date, 'YYYY-MM-DD') AS entry_date, basic_seconds, overtime_seconds,
             authorised_overtime_seconds, unauthorised_overtime_seconds, rest_day_seconds,
             holiday_seconds, ph_allowance_seconds, actual_seconds, qualifies_as_worked_day,
-            roster_day_kind
+            roster_day_kind, rule_set_id
        FROM day_classification
       WHERE employment_contract_id = $1 AND entry_date BETWEEN $2::date AND $3::date
       ORDER BY entry_date`,
@@ -537,6 +687,7 @@ async function readRollup(
     actualSeconds: 0,
   }
   const days: PayrollClassifiedDay[] = []
+  const premiumSecondsByRuleSet = new Map<string, PremiumSecondsSubtotal>()
   for (const row of rows) {
     // PD-436: a classified day the contract is not LIVE on (`effective_to` is the first
     // day NOT covered) is never priced — a stray record past the boundary falls back to
@@ -557,9 +708,19 @@ async function readRollup(
       actualSeconds: row.actual_seconds ?? 0,
       qualifiesAsWorkedDay: row.qualifies_as_worked_day === true,
       rosterDayKind: normaliseDayKind(row.roster_day_kind),
+      ruleSetId: row.rule_set_id,
     })
+    if (row.rule_set_id !== null) {
+      const subtotal = premiumSecondsByRuleSet.get(row.rule_set_id) ?? emptyPremiumSecondsSubtotal()
+      subtotal.authorisedOvertimeSeconds += row.authorised_overtime_seconds ?? 0
+      subtotal.unauthorisedOvertimeSeconds += row.unauthorised_overtime_seconds ?? 0
+      subtotal.overtimeSeconds += row.overtime_seconds ?? 0
+      subtotal.restDaySeconds += row.rest_day_seconds ?? 0
+      subtotal.holidaySeconds += row.holiday_seconds ?? 0
+      premiumSecondsByRuleSet.set(row.rule_set_id, subtotal)
+    }
   }
-  return { rollup, days }
+  return { rollup, days, premiumSecondsByRuleSet }
 }
 
 function normaliseDayKind(kind: string | null): PayrollClassifiedDay['rosterDayKind'] {
@@ -786,7 +947,48 @@ async function readContractInputs(
   if (cycle?.pay_model_rule_id && !halt) {
     resolved.pay_model = await resolveCyclePayModel(run, cycle, subject)
   }
-  const { rollup, days } = await readRollup(contract, window)
+  const { rollup, days, premiumSecondsByRuleSet } = await readRollup(contract, window)
+  // PD-562 (RE-010) — build the multi-window premium split ONLY when the period's own
+  // days actually resolve more than one rule set (a mid-period activation). The common
+  // case (one set governs the whole period) leaves `premiumWindows` undefined and every
+  // downstream reader takes the unchanged, single-window path.
+  let premiumWindows: PremiumWindowInput[] | undefined
+  // PD-562 follow-up (26 Sep 2026) — `holiday_allowance`'s own per-window PARAMETERS
+  // (not seconds: the per-day contribution needs the real `ContractDayInput[]`, built
+  // later in `run/compute.ts`, which sums each window's PH days with these parameters —
+  // `holidayDayContribution`, `templates/holiday-allowance.ts`).
+  let holidayAllowanceWindowParams:
+    | Array<{ ruleSetId: string; ruleSetVersion: number; parameters: Record<string, unknown> | null }>
+    | undefined
+  let premiumWindowHalt: PayrollInputs['halt'] = null
+  if (!halt && premiumSecondsByRuleSet.size > 1) {
+    premiumWindows = []
+    holidayAllowanceWindowParams = []
+    for (const [ruleSetId, seconds] of premiumSecondsByRuleSet) {
+      const resolvedWindow = await resolvePremiumWindowKinds(ruleSetId, subject)
+      if (resolvedWindow.halt) {
+        premiumWindowHalt = resolvedWindow.halt
+        break
+      }
+      premiumWindows.push({
+        ruleSetId,
+        ruleSetVersion: resolvedWindow.ruleSetVersion,
+        authorisedOvertimeSeconds: seconds.authorisedOvertimeSeconds,
+        unauthorisedOvertimeSeconds: seconds.unauthorisedOvertimeSeconds,
+        overtimeSeconds: seconds.overtimeSeconds,
+        restDaySeconds: seconds.restDaySeconds,
+        holidaySeconds: seconds.holidaySeconds,
+        otRuleParameters: resolvedWindow.otRuleParameters,
+        restDayMultiplier: resolvedWindow.restDayMultiplier,
+        phMultiplier: resolvedWindow.phMultiplier,
+      })
+      holidayAllowanceWindowParams.push({
+        ruleSetId,
+        ruleSetVersion: resolvedWindow.ruleSetVersion,
+        parameters: resolvedWindow.holidayAllowanceParameters,
+      })
+    }
+  }
   const { byDate, requiredSeconds } = await readPattern(contract.id, window)
   const calendarDays = daysBetween(window.periodStart, window.periodEnd)
   const employed = employedDays(contract, window)
@@ -818,6 +1020,7 @@ async function readContractInputs(
       actualSeconds: 0,
       qualifiesAsWorkedDay: false,
       rosterDayKind: normaliseDayKind(pattern?.dayKind ?? null),
+      ruleSetId: null,
     }
   })
 
@@ -887,7 +1090,9 @@ async function readContractInputs(
     payrollSetting: await readPayrollSetting(window.legalEntityId),
     authorisationGateOff,
     resolved,
-    halt,
+    halt: halt ?? premiumWindowHalt,
+    premiumWindows,
+    holidayAllowanceWindowParams,
   }
 }
 
