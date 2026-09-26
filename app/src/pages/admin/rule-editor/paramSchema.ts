@@ -24,6 +24,15 @@ export type JsonSchemaProperty = {
   default?: unknown
   enum?: string[]
   items?: JsonSchemaObject
+  /**
+   * `anyOf: [{...}, {"type":"null"}]` — the JSON Schema idiom for "optional, and its
+   * absence is spelled `null`, not simply missing". `ot_rule.base_override`
+   * (`packages/contracts/src/rules/templates/ot_rule.ts`, `templateMoney.nullable()`)
+   * compiles to exactly this shape, and it is `required` in the schema at the same
+   * time — RE-002: a field can be BOTH, because `null` ("no override, compute from
+   * the rest") is itself the schema-valid present value, not an absent one.
+   */
+  anyOf?: JsonSchemaProperty[]
 }
 
 export type JsonSchemaObject = {
@@ -59,10 +68,30 @@ export function fieldLabel(name: string, prop: JsonSchemaProperty): string {
   return prop.title ?? RULE_FIELD_LABEL_AR[name as keyof typeof RULE_FIELD_LABEL_AR] ?? name
 }
 
+/**
+ * True when `null` is one of this property's allowed shapes — `type: 'null'`
+ * directly, or (the common case) an `anyOf` branch of `{"type":"null"}`.
+ */
+export function isNullable(prop: JsonSchemaProperty): boolean {
+  return prop.type === 'null' || (prop.anyOf ?? []).some((branch) => branch.type === 'null')
+}
+
+/**
+ * Where a property's real `type`/`pattern` live: itself, if it declares `type`
+ * directly, or its `anyOf` branch that is not `{"type":"null"}` — `fieldKind()`'s
+ * plain `prop.type` read left every `anyOf` schema falling through to `'string'`
+ * (RE-002), whether or not that was the branch that actually had one.
+ */
+function typedBranch(prop: JsonSchemaProperty): JsonSchemaProperty {
+  if (prop.type !== undefined) return prop
+  return (prop.anyOf ?? []).find((branch) => branch.type !== undefined && branch.type !== 'null') ?? prop
+}
+
 export function fieldKind(prop: JsonSchemaProperty): 'boolean' | 'integer' | 'number' | 'string' {
-  if (prop.type === 'boolean') return 'boolean'
-  if (prop.type === 'integer') return 'integer'
-  if (prop.type === 'number') return 'number'
+  const branch = typedBranch(prop)
+  if (branch.type === 'boolean') return 'boolean'
+  if (branch.type === 'integer') return 'integer'
+  if (branch.type === 'number') return 'number'
   return 'string'
 }
 
@@ -79,6 +108,7 @@ export function fieldKind(prop: JsonSchemaProperty): 'boolean' | 'integer' | 'nu
 export function registerRulesFor(name: string, prop: JsonSchemaProperty, required: boolean): any {
   const label = fieldLabel(name, prop)
   const kind = fieldKind(prop)
+  const nullable = isNullable(prop)
 
   if (kind === 'boolean') return {}
 
@@ -86,8 +116,12 @@ export function registerRulesFor(name: string, prop: JsonSchemaProperty, require
     return {
       valueAsNumber: true,
       validate: (value: unknown) => {
+        // RE-002: `required` alone used to answer "is empty an error", which is
+        // wrong for a nullable-but-required parameter — `null` (empty here, since
+        // `valueAsNumber` turns a blank box into `NaN`, and `JSON.stringify(NaN)` is
+        // `null` on the wire) is that field's own schema-valid "no override".
         if (value === undefined || value === null || Number.isNaN(value as number)) {
-          return required ? `${label} مطلوب — أدخل رقماً` : true
+          return required && !nullable ? `${label} مطلوب — أدخل رقماً` : true
         }
         if (kind === 'integer' && !Number.isInteger(value as number)) {
           return `${label} يجب أن يكون عدداً صحيحاً`
@@ -97,10 +131,23 @@ export function registerRulesFor(name: string, prop: JsonSchemaProperty, require
     }
   }
 
-  const rules: Record<string, unknown> = {}
-  if (required) rules.required = `${label} مطلوب`
-  if (typeof prop.pattern === 'string') {
-    rules.pattern = { value: new RegExp(prop.pattern), message: `${label} — صيغة غير صحيحة` }
+  // A `validate` function rather than RHF's declarative `required`/`pattern` rules:
+  // both of those need to agree with `nullable` on what "empty" means, and a single
+  // function reading the one value once is simpler to get right than keeping two
+  // separate rules in step with a third flag.
+  const pattern = typedBranch(prop).pattern
+  return {
+    // The schema-valid empty state of a nullable field is `null`, never `''` — a
+    // plain text input cannot tell the two apart, so this is what turns "the box is
+    // blank" into the value the server's `anyOf` schema (and RE-002's fix) expects.
+    ...(nullable ? { setValueAs: (value: unknown) => (value === '' ? null : value) } : {}),
+    validate: (value: unknown) => {
+      const empty = value === '' || value === null || value === undefined
+      if (empty) return required && !nullable ? `${label} مطلوب` : true
+      if (typeof pattern === 'string' && !new RegExp(pattern).test(String(value))) {
+        return `${label} — صيغة غير صحيحة`
+      }
+      return true
+    },
   }
-  return rules
 }

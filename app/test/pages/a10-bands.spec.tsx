@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SCOPE_LEVELS } from '@tajwal/contracts'
 import type { RuleSetDetail, RuleRow, TemplateRow } from '../../src/api/rules'
 import { fieldLabel } from '../../src/pages/admin/rule-editor/paramSchema'
 import { SCREENS } from '../../src/nav/screens'
@@ -122,6 +123,58 @@ const DRAFT: RuleSetDetail = {
   rules: [],
 }
 
+/**
+ * RE-002 — `ot_rule` v2's `base_override`: `anyOf: [{type: 'string', pattern: …},
+ * {type: 'null'}]`, `required` at the same time, `default: null`. This is the shape
+ * `packages/contracts/src/rules/templates/ot_rule.ts`'s `templateMoney.nullable()`
+ * compiles to — a nullable-but-required parameter whose OWN schema-valid default is
+ * empty, not a value this file invents for the test.
+ */
+const OT_TEMPLATE_NULLABLE: TemplateRow = {
+  id: 'TPL-OT-BASE-OVERRIDE-1',
+  kind: 'ot_rule',
+  code: 'default',
+  templateVersion: 2,
+  implementationKey: 'NotImplementedTemplate',
+  parameterSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['enabled', 'base_override'],
+    properties: {
+      enabled: { type: 'boolean', title: 'مفعّلة', default: true },
+      base_override: {
+        title: 'القيمة البديلة',
+        anyOf: [
+          { type: 'string', pattern: '^-?\\d+(\\.\\d{1,4})?$' },
+          { type: 'null' },
+        ],
+        default: null,
+      },
+    },
+  },
+}
+
+const RULE_OT_NULL_OVERRIDE: RuleRow = {
+  id: 'RUL-OT-NULLOVERRIDE',
+  ruleSetId: 'RS-T16B-OT',
+  kind: 'ot_rule',
+  targeting: { all: [{ attr: 'site', op: 'eq', value: 'JPMC' }] },
+  priority: 10,
+  scopeLevel: SCOPE_LEVELS.site,
+  templateId: OT_TEMPLATE_NULLABLE.id,
+  // The seed's own deliberate, schema-valid value (RE-002's repro): no override,
+  // computed from the rest — not a value this fixture invented to provoke the bug.
+  parameters: { enabled: true, base_override: null },
+}
+
+/** A second, separate draft so this fixture's rule can never leak into the bands
+ *  tests above by way of a shared `DRAFT.rules` array. */
+const DRAFT_OT: RuleSetDetail = {
+  ...DRAFT,
+  id: 'RS-T16B-OT',
+  rules: [RULE_OT_NULL_OVERRIDE],
+}
+
 let sent: Array<{ url: string; method: string; body: Record<string, unknown> }> = []
 let fetchMock: ReturnType<typeof vi.fn>
 
@@ -153,11 +206,15 @@ beforeEach(() => {
     if (url.startsWith('/api/rule-templates')) {
       const query = new URL(url, 'http://tajwal.test').searchParams
       const kind = query.get('kind')
-      const rows = [CLASSIFICATION_TEMPLATE, GENERIC_ARRAY_TEMPLATE].filter((row) => !kind || row.kind === kind)
+      const rows = [CLASSIFICATION_TEMPLATE, GENERIC_ARRAY_TEMPLATE, OT_TEMPLATE_NULLABLE]
+        .filter((row) => !kind || row.kind === kind)
       return json({ rows, total_row_count: rows.length })
     }
     if (url === `/api/rule-sets/${DRAFT.id}` || url.startsWith(`/api/rule-sets/${DRAFT.id}?`)) {
       return json(DRAFT)
+    }
+    if (url === `/api/rule-sets/${DRAFT_OT.id}` || url.startsWith(`/api/rule-sets/${DRAFT_OT.id}?`)) {
+      return json(DRAFT_OT)
     }
     return json({ code: 'NotFound', message_ar: 'المورد غير موجود', message_en: 'not found' }, 404)
   })
@@ -175,6 +232,17 @@ function renderEditor() {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/admin/rule-editor?set=${DRAFT.id}`]}>
+        <A10RuleEditor screen={A10} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+function renderEditorOn(search: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/admin/rule-editor${search}`]}>
         <A10RuleEditor screen={A10} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -281,5 +349,56 @@ describe('A-10 edits schema-declared object arrays as tables', () => {
     for (const [key, label] of Object.entries(labels)) {
       expect(fieldLabel(key, { type: 'string' })).toBe(label)
     }
+  })
+})
+
+/* ── RE-002: a nullable-but-required parameter's own default must be savable ── */
+
+describe('a nullable parameter (ot_rule.base_override) is savable at its own default', () => {
+  it('loads the seeded null value with no validation error, and saves it back as null unchanged', async () => {
+    renderEditorOn(`/admin/rule-editor?set=${DRAFT_OT.id}&rule=${RULE_OT_NULL_OVERRIDE.id}`)
+
+    const override = (await screen.findByLabelText('القيمة البديلة')) as HTMLInputElement
+    // The seed's own value — blank, because it is `null`, not because the field
+    // failed to load.
+    expect(override.value).toBe('')
+
+    clickButton(/^حفظ$/)
+    // Before RE-002's fix, `handleSubmit`'s own validation failed right here — React
+    // Hook Form's `required` rule reads `null` (the field's own schema-valid default)
+    // as missing — and the click above produced zero requests, `aria-invalid="true"`
+    // on a field nobody touched.
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(override.getAttribute('aria-invalid')).not.toBe('true')
+    const parameters = sent[0].body.parameters as Record<string, unknown>
+    expect(parameters.base_override).toBeNull()
+  })
+
+  it('still enforces the pattern once a real value is typed', async () => {
+    renderEditorOn(`/admin/rule-editor?set=${DRAFT_OT.id}&rule=${RULE_OT_NULL_OVERRIDE.id}`)
+
+    const override = (await screen.findByLabelText('القيمة البديلة')) as HTMLInputElement
+    change(override, 'not-a-number')
+    clickButton(/^حفظ$/)
+
+    // `nullable` only excuses EMPTY — it does not turn off the schema's own pattern
+    // for a value that is actually present.
+    await waitFor(() => expect(override.getAttribute('aria-invalid')).toBe('true'))
+    expect(sent).toHaveLength(0)
+  })
+
+  it('sends the typed value, then null again once the box is cleared', async () => {
+    renderEditorOn(`/admin/rule-editor?set=${DRAFT_OT.id}&rule=${RULE_OT_NULL_OVERRIDE.id}`)
+
+    const override = (await screen.findByLabelText('القيمة البديلة')) as HTMLInputElement
+    change(override, '2.5000')
+    clickButton(/^حفظ$/)
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect((sent[0].body.parameters as Record<string, unknown>).base_override).toBe('2.5000')
+
+    change(override, '')
+    clickButton(/^حفظ$/)
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect((sent[1].body.parameters as Record<string, unknown>).base_override).toBeNull()
   })
 })
