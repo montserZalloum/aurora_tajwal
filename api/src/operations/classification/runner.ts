@@ -315,6 +315,8 @@ type PlannedRecord = {
   traceId: string | null
   queueItems: QueueItemPlan[]
   reconcile: PersistReconcile | null
+  /** E2E-012 — the record whose crossing no longer splits, so an open choice is moot. */
+  midnightMoot: string | null
 }
 
 type RunCounters = {
@@ -1096,6 +1098,7 @@ export function buildClassificationRunner(
     })
 
     const reconcile = reconcilePlanOf(record, authorisation)
+    const midnightMoot = midnight.applied ? null : record.id
 
     if (existing && existing.input_hash === inputHash) {
       const unchangedRow = mapDayRow(existing)
@@ -1108,6 +1111,7 @@ export function buildClassificationRunner(
         traceId: existing.trace_id,
         queueItems: [],
         reconcile,
+        midnightMoot,
       }
     }
 
@@ -1191,6 +1195,7 @@ export function buildClassificationRunner(
       traceId,
       queueItems,
       reconcile,
+      midnightMoot,
     }
   }
 
@@ -1231,7 +1236,9 @@ export function buildClassificationRunner(
             (kind) => slaByKind.get(kind) ?? EMPTY_QUEUE_ITEM_SLA,
           )
     const closed = await reconcileQueuedAuthorisations(tx, legalEntityId, reconciles, ctx.actorId)
-    return { opened, closed }
+    const mootMidnight = plans.flatMap((plan) => (plan.midnightMoot === null ? [] : [plan.midnightMoot]))
+    const closedMidnight = await resolveMootMidnightChoices(tx, legalEntityId, mootMidnight, ctx.actorId)
+    return { opened, closed: closed + closedMidnight }
   }
 
   async function resolveMidnight(
@@ -1408,6 +1415,43 @@ async function reconcileQueuedAuthorisations(
     [
       JSON.stringify(payload),
       'أُغلق البند بأثر رجعي — اعتماد الساعات الإضافية أزال الاستثناء',
+      actorId,
+      legalEntityId,
+    ],
+  )
+  return rowCount ?? 0
+}
+
+/**
+ * E2E-012 — a re-classification that no longer splits a crossing at midnight (a classifier
+ * fix, a roster or holiday change) leaves that crossing's open `midnight_ph_choice` item
+ * asking for a choice between distributions that no longer exist. Close it with a reason,
+ * as the person-day alerts close a stale item. Like the authorisation reconcile, this runs
+ * even on an unchanged input hash, so a day already re-classified still sheds its orphan.
+ * `acknowledged` is a system resolution here, not one a reviewer can pick (PD-116).
+ */
+async function resolveMootMidnightChoices(
+  tx: Tx,
+  legalEntityId: string,
+  attendanceRecordIds: readonly string[],
+  actorId: string,
+): Promise<number> {
+  if (attendanceRecordIds.length === 0) return 0
+  const { rowCount } = await tx.query(
+    `UPDATE review_queue_item
+        SET status = 'resolved',
+            resolution_kind = 'acknowledged',
+            resolution_ref = NULL,
+            resolution_note = $2,
+            resolved_by = $3,
+            resolved_at = now()
+      WHERE kind = 'midnight_ph_choice'
+        AND legal_entity_id = $4
+        AND status <> 'resolved'
+        AND subject_ref->>'attendance_record_id' = ANY($1::text[])`,
+    [
+      attendanceRecordIds,
+      'البند لم يعد قائماً — إعادة التصنيف لم تعد تقسم الوردية عند منتصف الليل',
       actorId,
       legalEntityId,
     ],

@@ -55,6 +55,7 @@ import { currentPeriod, shiftPeriod } from '../lib/business-date'
 
 export type {
   AssembledPayslipResponse,
+  AssembledPayslipVersion,
   FreezePayrollRunResponse,
   PayrollPeriodBlocking,
   PayrollPeriodRow,
@@ -113,8 +114,8 @@ const KEYS = {
     ['payroll', 'diff', a ?? null, b ?? null] as const,
   payslip: (id: string | null | undefined) => ['payroll', 'payslip', id ?? null] as const,
   payslipTrace: (id: string | null | undefined) => ['payroll', 'payslip-trace', id ?? null] as const,
-  assembled: (person: string | null | undefined, period: string | null | undefined) =>
-    ['payroll', 'assembled', person ?? null, period ?? null] as const,
+  assembled: (person: string | null | undefined, period: string | null | undefined, runId?: string | null) =>
+    ['payroll', 'assembled', person ?? null, period ?? null, runId ?? null] as const,
   /** The prefix every payroll read shares — a write invalidates them together. */
   all: () => ['payroll'] as const,
 }
@@ -309,13 +310,16 @@ export function usePayslipTrace(
 export function useAssembledPayslip(
   personId: string | null | undefined,
   period: string | null | undefined,
+  /** E2E-010: an earlier run version from the response's `versions`; omitted ⇒ the current one. */
+  runId?: string | null,
 ): UseQueryResult<AssembledPayslipResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   const search = new URLSearchParams()
   if (period) search.set('period', period)
+  if (runId) search.set('run_id', runId)
   return useQuery(
     {
-      queryKey: KEYS.assembled(personId, period),
+      queryKey: KEYS.assembled(personId, period, runId),
       queryFn: () => api.get<AssembledPayslipResponse>(`/persons/${personId}/payslip?${search.toString()}`),
       enabled: hasProvider && !!personId && !!period,
     },

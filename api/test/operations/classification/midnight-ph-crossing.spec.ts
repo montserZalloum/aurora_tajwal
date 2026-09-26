@@ -8,7 +8,11 @@ import {
   seedPersonFixture,
 } from '../../fixtures/p1/index.js'
 import { seedHolidayFixture, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
-import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
+import {
+  seedAttendanceRecordFixture,
+  seedAttendanceRuleLayer,
+  seedReviewQueueItemFixture,
+} from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -189,5 +193,93 @@ describe('E2E-004 · BR-5a splits only a crossing that touches a recognised PH',
       await runner.reclassify(world.recordIds.get(c.entry)!, CTX)
       expect(await classificationOf(world.recordIds.get(c.entry)!), c.name).toEqual(c.expected)
     }
+  })
+})
+
+/**
+ * E2E-012 — the item the old split opened on the work → work crossing (05-26) outlived the
+ * fix: re-classification stopped splitting, but nothing closed the choice, so T-7 asked for
+ * 23 decisions about distributions that no longer existed. Each path below starts from that
+ * orphan and must close it with a reason, and must leave the two real PH crossings' choices
+ * open. The unchanged-hash path is the QA database's own state: the day was already
+ * re-classified by the P-2 audit run before the fix landed.
+ */
+describe('E2E-012 · a crossing that no longer splits closes its orphaned midnight choice', () => {
+  const ORPHAN_ENTRY = '2026-05-26'
+  let world: World
+  beforeEach(async () => {
+    world = await seedWorld()
+  })
+
+  async function plantOrphan(): Promise<string> {
+    const item = await seedReviewQueueItemFixture({
+      kind: 'midnight_ph_choice',
+      subjectRef: { attendance_record_id: world.recordIds.get(ORPHAN_ENTRY)! },
+      severity: 'critical',
+    })
+    return item.id
+  }
+
+  async function itemState(id: string) {
+    const { rows } = await ownerPool().query<{
+      status: string
+      resolution_kind: string | null
+      resolution_note: string | null
+      resolved_by: string | null
+    }>(
+      `SELECT status, resolution_kind, resolution_note, resolved_by
+         FROM review_queue_item WHERE id = $1`,
+      [id],
+    )
+    return rows[0]
+  }
+
+  async function unresolvedMidnightChoices(): Promise<number> {
+    const { rows } = await ownerPool().query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM review_queue_item
+        WHERE kind = 'midnight_ph_choice' AND status <> 'resolved'`,
+    )
+    return rows[0]?.n ?? 0
+  }
+
+  const RESOLVED = {
+    status: 'resolved',
+    resolution_kind: 'acknowledged',
+    resolution_note: expect.stringContaining('منتصف الليل'),
+    resolved_by: CTX.actorId,
+  }
+
+  it('the batched run closes it when the day is (re)written', async () => {
+    const orphan = await plantOrphan()
+    const { run_id } = await createClassificationRunner().run(
+      { scope: 'person', ref: world.personId, period: PERIOD },
+      CTX,
+    )
+
+    expect(await itemState(orphan)).toEqual(RESOLVED)
+    // The two crossings that really touch a PH keep their open choice.
+    expect(await unresolvedMidnightChoices()).toBe(2)
+    const { rows } = await ownerPool().query<{ queue_items_closed: number }>(
+      `SELECT queue_items_closed FROM classification_run WHERE id = $1`,
+      [run_id],
+    )
+    expect(rows[0]?.queue_items_closed).toBe(1)
+  })
+
+  it('the batched run closes it on an unchanged input hash too', async () => {
+    const runner = createClassificationRunner()
+    await runner.run({ scope: 'person', ref: world.personId, period: PERIOD }, CTX)
+    const orphan = await plantOrphan()
+    await runner.run({ scope: 'person', ref: world.personId, period: PERIOD }, CTX)
+
+    expect(await itemState(orphan)).toEqual(RESOLVED)
+    expect(await unresolvedMidnightChoices()).toBe(2)
+  })
+
+  it('the single-record reclassify path closes it', async () => {
+    const orphan = await plantOrphan()
+    await createClassificationRunner().reclassify(world.recordIds.get(ORPHAN_ENTRY)!, CTX)
+
+    expect(await itemState(orphan)).toEqual(RESOLVED)
   })
 })

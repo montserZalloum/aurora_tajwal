@@ -64,20 +64,35 @@ export async function readAttendanceClassificationCoverage(input: {
         in_flight: null,
         in_flight_error: null,
         last_run_at: null,
+        period_closed: false,
       },
       contracts: new Map(),
     }
   }
 
   const pool = appPool()
-  const [countsResult, metadataResult] = await Promise.all([
+  const [countsResult, metadataResult, closedResult] = await Promise.all([
     pool.query<CoverageRow>(
       `SELECT employment_contract_id, records, classified, missing, stale, halted
          FROM classification_coverage($1::text[], $2::date, $3::date)`,
       [contractIds, input.from, input.to],
     ),
     readCoverageMetadata(pool, input),
+    // E2E-012 — the accounting-period lock the runner honours (`close/lock.ts`): a contract
+    // whose department-month is closed is skipped, so re-classifying it does nothing.
+    pool.query<{ open_contracts: number }>(
+      `SELECT count(*)::int AS open_contracts
+         FROM employment_contract ec
+        WHERE ec.id = ANY($1::text[])
+          AND NOT EXISTS (
+            SELECT 1 FROM accounting_period ap
+             WHERE ap.department_id = ec.department_id
+               AND ap.year_month = to_char($2::date, 'YYYY-MM')
+               AND ap.status = 'closed')`,
+      [contractIds, input.from],
+    ),
   ])
+  const periodClosed = (closedResult.rows[0]?.open_contracts ?? 0) === 0
   const rowByContract = new Map(
     countsResult.rows.map((row) => [row.employment_contract_id, row]),
   )
@@ -142,6 +157,7 @@ export async function readAttendanceClassificationCoverage(input: {
       in_flight: inFlight,
       in_flight_error: inFlight === 'failed' ? newestFailure?.in_flight_error ?? failureMessage(null) : null,
       last_run_at: lastRunAt,
+      period_closed: periodClosed,
     },
     contracts,
   }

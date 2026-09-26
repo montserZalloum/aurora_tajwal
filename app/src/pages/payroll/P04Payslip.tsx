@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import {
-  ReceiptText, Printer, ShieldCheck, Wallet, AlertTriangle, Building2, Users, Pencil, Lock,
+  ReceiptText, Printer, ShieldCheck, Wallet, AlertTriangle, Building2, Users, Pencil, History, Lock,
 } from 'lucide-react'
-import { Page, Control, EmptyState } from '../../ui/Page'
+import { PAYROLL_RUN_STATUS_LABEL_AR } from '@tajwal/contracts'
+import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { Badge } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
@@ -17,9 +18,11 @@ import { useRememberedPeriod } from '../../lib/remembered-choice'
 import { usePersons } from '../../api/identity'
 import { useLeaveTypes } from '../../api/leave'
 import {
+  PAYROLL_VERSION_KIND_AR,
   useAssembledPayslip,
   usePayslip,
   usePayslipTrace,
+  type AssembledPayslipVersion,
   type PayslipLineWire,
   type PayslipRow,
 } from '../../api/payroll'
@@ -129,9 +132,11 @@ function isSlipLocked(slip: PayslipRow): boolean {
 }
 
 function SlipCards({
-  slip, lines, stepsByLine, onOverride, leaveTypeNames,
+  slip, lines, stepsByLine, onOverride, leaveTypeNames, readOnly = false,
 }: {
   slip: PayslipRow
+  /** E2E-010: an earlier run version is history — its lines take no override. */
+  readOnly?: boolean
   lines: PayslipLineWire[]
   stepsByLine: Map<string, TraceStep[]>
   onOverride: (line: PayslipLineWire) => void
@@ -140,7 +145,7 @@ function SlipCards({
 }) {
   const { earn, ssEmployee, ssEmployer, advances, otherDeductions } = groupSlipLines(lines)
   const stepFor = (line: PayslipLineWire) => stepsByLine.get(line.id) ?? []
-  const locked = isSlipLocked(slip)
+  const locked = readOnly || isSlipLocked(slip)
 
   return (
     <div className="shrink-0 grid grid-cols-1 lg:grid-cols-3 gap-3">
@@ -238,6 +243,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [personId, setPersonId] = useState<string | null>(null)
   const [picked, setPicked] = useState<PersonRef | null>(null)
   const [tab, setTab] = useState<string | null>(null)
+  /** E2E-010: null ⇒ the current run version; otherwise an earlier one from `versions`. */
+  const [runId, setRunId] = useState<string | null>(null)
   const [overrideLine, setOverrideLine] = useState<PayslipLineWire | null>(null)
   const [printOpen, setPrintOpen] = useState(false)
 
@@ -250,8 +257,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const selectedRef: PersonRef | null =
     picked ?? (person ? { id: person.id, name_ar: person.name_ar, master_job_number: person.master_job_number } : null)
 
-  const assembledQuery = useAssembledPayslip(selectedPersonId, period)
+  const assembledQuery = useAssembledPayslip(selectedPersonId, period, runId)
   const assembled = assembledQuery.data
+  const versions = assembled?.versions ?? []
+  const shownVersion = versions.find((v) => v.run_id === assembled?.run_id) ?? null
+  const viewingHistory = shownVersion !== null && !shownVersion.is_current
+  const currentVersion = versions.find((v) => v.is_current) ?? null
+  const chooseVersion = (next: string) => {
+    setRunId(next === currentVersion?.run_id ? null : next)
+    setTab(null)
+  }
   const slips = assembled?.slips ?? []
   const primarySlipId = assembled?.primary_payslip_id ?? slips[0]?.id ?? null
   const activeId = tab ?? primarySlipId
@@ -333,13 +348,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <PersonPicker
               value={selectedPersonId}
               selected={selectedRef}
-              onChange={(next) => { setPicked(next); setPersonId(next?.id ?? null); setTab(null) }}
+              onChange={(next) => { setPicked(next); setPersonId(next?.id ?? null); setTab(null); setRunId(null) }}
               className="w-72"
             />
           </Control>
           <Control label="الفترة">
-            <MonthPicker value={period} onChange={(p) => { setPeriod(p); setTab(null) }} />
+            <MonthPicker value={period} onChange={(p) => { setPeriod(p); setTab(null); setRunId(null) }} />
           </Control>
+          {versions.length > 1 && (
+            <Control label="الإصدار">
+              <ControlSelect
+                aria-label="إصدار تشغيل الرواتب"
+                value={assembled?.run_id ?? ''}
+                onChange={(event) => chooseVersion(event.target.value)}
+              >
+                {versions.map((v) => (
+                  <option key={v.run_id} value={v.run_id}>{versionLabel(v)}</option>
+                ))}
+              </ControlSelect>
+            </Control>
+          )}
         </>
       }
       actions={
@@ -349,6 +377,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
     >
       {assemblyBanner(assembledQuery)}
+
+      {viewingHistory && shownVersion && (
+        <Callout
+          tone="amber"
+          icon={<History className="w-3.5 h-3.5" />}
+          title={`إصدار سابق — ${PAYROLL_VERSION_KIND_AR[shownVersion.version_kind]} (التشغيل ${shownVersion.sequence})`}
+        >
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <span>هذه القسيمة من تشغيل سابق لهذا الشهر، للاطلاع فقط ولا تُعدَّل بنودها. المعتمد هو الإصدار الحالي.</span>
+            <Button variant="secondary" onClick={() => chooseVersion(currentVersion?.run_id ?? '')}>عرض الإصدار الحالي</Button>
+          </div>
+        </Callout>
+      )}
 
       {assembled && slip && (
         <Card className="shrink-0" bodyClass="p-3">
@@ -433,7 +474,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {lines.length === 0
               ? <div className="px-3 py-1.5 text-[10px] text-slate-400">لا توجد بنود شخصية لهذه الفترة</div>
               : lines.map((l) => (
-                <LineRow key={l.id} line={l} steps={stepsByLine.get(l.id) ?? []} onOverride={setOverrideLine} locked={assembled?.status === 'settled' || slips.some(isSlipLocked)} leaveTypeNames={leaveTypeNames} />
+                <LineRow key={l.id} line={l} steps={stepsByLine.get(l.id) ?? []} onOverride={setOverrideLine} locked={viewingHistory || assembled?.status === 'settled' || slips.some(isSlipLocked)} leaveTypeNames={leaveTypeNames} />
               ))}
           </div>
         </Card>
@@ -444,7 +485,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ) : payslipQuery.isLoading ? (
         <EmptyState icon={<ReceiptText className="w-5 h-5" />} title="جارٍ تحميل القسيمة…" />
       ) : slip ? (
-        <SlipCards slip={slip} lines={lines} stepsByLine={stepsByLine} onOverride={setOverrideLine} leaveTypeNames={leaveTypeNames} />
+        <SlipCards slip={slip} lines={lines} stepsByLine={stepsByLine} onOverride={setOverrideLine} leaveTypeNames={leaveTypeNames} readOnly={viewingHistory} />
       ) : (
         <EmptyState icon={<ReceiptText className="w-5 h-5" />} title="لا توجد قسيمة لهذا الشخص في هذه الفترة" />
       )}
@@ -456,6 +497,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="text-center border-b-2 border-slate-800 pb-2 mb-3">
             <div className="text-sm font-bold text-slate-800">شركة تجوال لإدارة الموارد البشرية</div>
             <div className="text-[11px] text-slate-500">قسيمة راتب — {slip?.period_ref}</div>
+            {viewingHistory && shownVersion && (
+              <div className="text-[11px] font-bold text-amber-700 mt-1">إصدار سابق — {versionLabel(shownVersion)}</div>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] mb-3">
             <div className="flex justify-between border-b border-dotted border-slate-300 py-0.5"><span className="text-slate-500">الاسم</span><span className="font-bold">{selectedRef?.name_ar}</span></div>
@@ -483,6 +527,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
     </Page>
   )
+}
+
+/**
+ * E2E-010 — one run version in the «الإصدار» picker: kind, run number, run state, the
+ * person's net in that version, and which one is current.
+ */
+function versionLabel(v: AssembledPayslipVersion): string {
+  const parts = [
+    PAYROLL_VERSION_KIND_AR[v.version_kind],
+    `التشغيل ${v.sequence}`,
+    PAYROLL_RUN_STATUS_LABEL_AR[v.run_status],
+    `الصافي ${v.net}`,
+  ]
+  if (v.halted) parts.push('فيه قسيمة محجوبة')
+  return `${parts.join(' · ')}${v.is_current ? ' (الحالي)' : ''}`
 }
 
 /** The loading / error / empty strip above the assembled view. */

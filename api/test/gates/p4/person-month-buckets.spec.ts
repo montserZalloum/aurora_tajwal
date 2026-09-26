@@ -13,6 +13,7 @@ import {
 } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
+import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { ownerPool } from '../../setup.js'
 
@@ -442,6 +443,22 @@ describe('person-month-buckets · T-4 per-contract buckets from day_classificati
       in_flight: null,
     })
     expect(complete.classification_coverage.last_run_at).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/)
+  })
+
+  it('E2E-012 · period_closed is true only when every contract’s department-month is closed', async () => {
+    const world = await seedWorld(false)
+    expect((await fetchMonth(world.personId, PERIOD)).classification_coverage.period_closed).toBe(false)
+
+    // One of the two departments closed: contract C is skipped, A/B would still re-classify.
+    await seedAccountingPeriodFixture({ departmentId: world.departmentId, yearMonth: PERIOD, status: 'closed' })
+    expect((await fetchMonth(world.personId, PERIOD)).classification_coverage.period_closed).toBe(false)
+
+    // Another month's close does not lock this one.
+    await seedAccountingPeriodFixture({ departmentId: world.closedDepartmentId, yearMonth: '2026-04', status: 'closed' })
+    expect((await fetchMonth(world.personId, PERIOD)).classification_coverage.period_closed).toBe(false)
+
+    await seedAccountingPeriodFixture({ departmentId: world.closedDepartmentId, yearMonth: PERIOD, status: 'closed' })
+    expect((await fetchMonth(world.personId, PERIOD)).classification_coverage.period_closed).toBe(true)
   })
 
   it('shows request precedence and the known Arabic failure for the person-month scope', async () => {
