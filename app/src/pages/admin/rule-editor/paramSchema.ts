@@ -1,4 +1,4 @@
-import { RULE_FIELD_LABEL_AR } from '@tajwal/contracts'
+import { COMPLETENESS_PARAMETER_LABEL_AR, RULE_FIELD_LABEL_AR } from '@tajwal/contracts'
 
 /**
  * Reads the JSON Schema a `rule_template.parameter_schema` row carries (guardrail 1,
@@ -62,10 +62,25 @@ export function defaultsFromSchema(schema: Record<string, unknown> | undefined):
   return out
 }
 
-/** `min_hours` in `a10.spec.tsx`'s `TEMPLATE_V2` carries no `title` on purpose — known
- *  parameters use the contracts label, while other versioned fields retain their key. */
+/**
+ * `min_hours` in `a10.spec.tsx`'s `TEMPLATE_V2` carries no `title` on purpose — known
+ * parameters use a contracts label, while other versioned fields retain their key.
+ *
+ * UX-001 (26 Sep QA run): this used to read `RULE_FIELD_LABEL_AR` alone — a ~27-entry
+ * map — and fell through to the raw wire key (`multiplier`, `basic_hourly`, `mode`, …)
+ * for most of the ~113 real parameter keys across every rule kind's template, including
+ * inside inline validation text (`registerRulesFor` calls this too). `COMPLETENESS_PARAMETER_LABEL_AR`
+ * is the completeness check's own, far more complete map (it already covers every name
+ * in `COMPLETENESS_PARAMETER_NAMES`, asserted by a contracts-level spec) — checked
+ * second, never first, so a field-specific override in `RULE_FIELD_LABEL_AR` still wins.
+ */
 export function fieldLabel(name: string, prop: JsonSchemaProperty): string {
-  return prop.title ?? RULE_FIELD_LABEL_AR[name as keyof typeof RULE_FIELD_LABEL_AR] ?? name
+  return (
+    prop.title
+    ?? RULE_FIELD_LABEL_AR[name as keyof typeof RULE_FIELD_LABEL_AR]
+    ?? COMPLETENESS_PARAMETER_LABEL_AR[name as keyof typeof COMPLETENESS_PARAMETER_LABEL_AR]
+    ?? name
+  )
 }
 
 /**
