@@ -1,8 +1,17 @@
-import { Money, RULE_KINDS, type RuleKind, type TargetingSubject } from '@tajwal/contracts'
+import type { AttendanceDayFact, QueueKind, ResolvedQueueSla } from '@tajwal/contracts'
+import {
+  Money,
+  NoRuleResolves,
+  queueSlaParameters,
+  resolveQueueSla,
+  RULE_KINDS,
+  type RuleKind,
+  type TargetingSubject,
+} from '@tajwal/contracts'
 import { withTransaction, type Tx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
-import { payrollPreviewRegistry, ruleSetActivationHooks } from '../index.js'
-import { createTargetingCompiler } from '../resolution.factories.js'
+import { dayFactsPreviewRegistry, payrollPreviewRegistry, ruleSetActivationHooks } from '../index.js'
+import { createResolver, createTargetingCompiler } from '../resolution.factories.js'
 import { loadCandidatesByKind, mergedParameters, rankCandidates, type Candidate } from '../completeness/candidates.js'
 import type { CohortSource, DryRunKindOutcome, DryRunReprocessingSummary } from '../index.js'
 
@@ -140,6 +149,10 @@ export type KindPreviewPayload = {
 
 const MAX_ACCOUNTING_PERIODS = 25
 const MAX_SAMPLE = 20
+/** PD-569 (27 Sep 2026 follow-up) — the day-facts (T-4) grain's own bound, separate from
+ *  `MAX_ACCOUNTING_PERIODS`: lateness/absence previews per contract-DAY, over the whole
+ *  period, which is a different cost shape than one payroll run per department. */
+const MAX_DAYFACT_CONTRACTS = 30
 
 class PreviewRollback extends Error {
   constructor(public readonly payload: KindPreviewPayload) {
@@ -311,6 +324,135 @@ async function simulate(
   const compiler = createTargetingCompiler()
   const subjects = await deps.cohorts.enumerate(period)
 
+  // Used by both the money/classification kinds (BILLING_KINDS below) and the day-facts
+  // grain (immediately below) — moved up because the day-facts BEFORE call must run before
+  // the hypothetical activation flip, same as the payroll BEFORE call.
+  const compilerSubjectFor = (s: TargetingSubject): TargetingSubject => ({ ...s, date: effectiveFrom })
+  function matchedPersonIdsFor(kind: RuleKind): Set<string> {
+    const rules = [...(byKind.active.get(kind) ?? []), ...(byKind.draft.get(kind) ?? [])]
+    const matched = new Set<string>()
+    if (rules.length === 0) return matched
+    for (const subject of subjects) {
+      const s = compilerSubjectFor(subject)
+      if (subject.person_id && rules.some((rule) => compiler.matches(rule.targeting, s))) {
+        matched.add(subject.person_id)
+      }
+    }
+    return matched
+  }
+  function matchedSubjectCount(kind: RuleKind): number {
+    const rules = [...(byKind.active.get(kind) ?? []), ...(byKind.draft.get(kind) ?? [])]
+    if (rules.length === 0) return 0
+    const matched = new Set<string>()
+    for (const subject of subjects) {
+      const s = compilerSubjectFor(subject)
+      if (rules.some((rule) => compiler.matches(rule.targeting, s))) {
+        matched.add(subject.person_id ?? JSON.stringify(subject))
+      }
+    }
+    return matched.size
+  }
+
+  // -------------------------------------------------------------- day-facts grain (T-4)
+  //
+  // 27 Sep 2026 follow-up (PD-569 closed) — `lateness_policy`/`absence_policy` are now
+  // previewed at DAY grain, the SAME transaction, via `dayFactsPreviewRegistry`'s real
+  // `attendanceDayFacts()` call (day-facts.ts's own reads now go through the ambient
+  // transaction — see that file's own comment). `grace_policy` is included in the trigger
+  // set: a grace-minutes change does not change grace_policy's OWN classification/payable
+  // outcome numbers in every case, but it DOES change how much of an arrival counts as
+  // late — the SAME cascading-effect principle MONEY_KINDS already applies (income_tax
+  // moving on an unchanged rule, found empirically by this file's own falsifier).
+  const dayFactsTriggerKinds: readonly RuleKind[] = ['lateness_policy', 'absence_policy', 'grace_policy']
+  const dayFactsPersonIds = new Set<string>()
+  // Only a kind whose OWN rule actually DIFFERS between the active set and the draft
+  // (`changedKindsOf`, not merely "has at least one rule") contributes matched subjects —
+  // `matchedPersonIdsFor` matches every subject a kind's rule reaches REGARDLESS of
+  // whether that rule differs, which for a system-scoped `grace_policy` is everyone; the
+  // gate here is what limits the day-facts grain to subjects an actual CHANGE reaches.
+  for (const kind of dayFactsTriggerKinds) {
+    if (!changedKinds.has(kind)) continue
+    for (const id of matchedPersonIdsFor(kind)) dayFactsPersonIds.add(id)
+  }
+
+  const dayFactsPreviewer = dayFactsPreviewRegistry.current()
+  let dayFactsContractIds: string[] = []
+  let dayFactsTruncated = false
+  if (dayFactsPersonIds.size > 0) {
+    const { rows: contractRows } = await tx.query<{ id: string }>(
+      `SELECT id FROM employment_contract
+        WHERE legal_entity_id = $1 AND person_id = ANY($2::text[])
+          AND effective_from <= $3::date AND (effective_to IS NULL OR effective_to > $3::date)
+        ORDER BY id`,
+      [set.legal_entity_id, [...dayFactsPersonIds], periodEnd],
+    )
+    dayFactsTruncated = contractRows.length > MAX_DAYFACT_CONTRACTS
+    dayFactsContractIds = (dayFactsTruncated ? contractRows.slice(0, MAX_DAYFACT_CONTRACTS) : contractRows).map(
+      (row) => row.id,
+    )
+  }
+  const beforeDayFacts =
+    dayFactsPreviewer && dayFactsContractIds.length > 0
+      ? await dayFactsPreviewer.preview({
+          employmentContractIds: dayFactsContractIds,
+          from: periodStart,
+          to: periodEnd,
+          asOf: effectiveFrom,
+          legalEntityId: set.legal_entity_id,
+          by,
+          realm: 'staff',
+        })
+      : []
+
+  // -------------------------------------------------------------- queue_sla (before)
+  //
+  // 27 Sep 2026 follow-up (PD-569 closed) — `resolveQueueSla`/`queueSlaParameters` are
+  // PURE functions in `@tajwal/contracts` (no new seam needed); `createResolver()` is the
+  // kernel's own factory, already tx-aware. `review_queue_item.due_at` is
+  // `detected_at + due_after_hours` (the same formula the writer sets it with,
+  // `operations/attendance/cleaning/parameters.ts`'s `resolveQueueSlaForEntity`) — computed
+  // here for real, before → after, per open item, rather than left as a bare count.
+  const { rows: legalEntityRows } = await tx.query<{ code: string }>(
+    'SELECT code FROM legal_entity WHERE id = $1',
+    [set.legal_entity_id],
+  )
+  const legalEntityCode = legalEntityRows[0]?.code ?? set.legal_entity_id
+  const { rows: queueRows } = await tx.query<{
+    id: string
+    kind: QueueKind
+    due_at: string | null
+    blocks_close: boolean
+    detected_at: string
+    site_id: string | null
+  }>(
+    `SELECT id, kind, due_at::text AS due_at, blocks_close, detected_at::text AS detected_at, site_id
+       FROM review_queue_item
+      WHERE legal_entity_id = $1 AND status IN ('open', 'deferred')
+        AND queue_sla_rule_id = ANY($2::text[])`,
+    [
+      set.legal_entity_id,
+      [...new Set([...(byKind.active.get('queue_sla') ?? []), ...(byKind.draft.get('queue_sla') ?? [])].map((r) => r.id))],
+    ],
+  )
+  async function resolveQueueSlaFor(kind: QueueKind, site: string | null, date: string): Promise<ResolvedQueueSla | null> {
+    try {
+      const resolution = await createResolver().resolve(
+        'queue_sla',
+        { legal_entity: legalEntityCode, site: site ?? undefined, tags: [], date },
+        date,
+      )
+      return resolveQueueSla(queueSlaParameters.parse(resolution.parameters), kind)
+    } catch (error) {
+      if (error instanceof NoRuleResolves) return null
+      throw error
+    }
+  }
+  const beforeQueueSla = new Map<string, ResolvedQueueSla | null>()
+  for (const row of queueRows) {
+    const key = `${row.kind}|${row.site_id ?? ''}`
+    if (!beforeQueueSla.has(key)) beforeQueueSla.set(key, await resolveQueueSlaFor(row.kind, row.site_id, effectiveFrom))
+  }
+
   // -------------------------------------------------------------- accounting periods in scope
   const { rows: periodRows } = await tx.query<{
     id: string
@@ -425,6 +567,89 @@ async function simulate(
     }
   }
 
+  const afterDayFacts =
+    dayFactsPreviewer && dayFactsContractIds.length > 0
+      ? await dayFactsPreviewer.preview({
+          employmentContractIds: dayFactsContractIds,
+          from: periodStart,
+          to: periodEnd,
+          asOf: effectiveFrom,
+          legalEntityId: set.legal_entity_id,
+          by,
+          realm: 'staff',
+        })
+      : []
+
+  // -------------------------------------------------------------- (d) diff — day facts (T-4)
+  const ABSENCE_RELEVANT_STATUSES = new Set(['absent', 'pending', 'not_assessed'])
+  const dayFactKey = (fact: AttendanceDayFact): string => `${fact.employment_contract_id}|${fact.date}`
+  const beforeDayFactByKey = new Map(beforeDayFacts.map((f) => [dayFactKey(f), f]))
+  const afterDayFactByKey = new Map(afterDayFacts.map((f) => [dayFactKey(f), f]))
+  const dayFactAllKeys = new Set([...beforeDayFactByKey.keys(), ...afterDayFactByKey.keys()])
+
+  // 27 Sep 2026 follow-up (PD-569) — a genuinely discovered temporal constraint, not a
+  // gap in this seam: `day-facts.ts`'s `statusOf` marks EVERY date `>= today()` (i.e.
+  // `effectiveFrom`, the SAME date any real activation stamps) as `upcoming`
+  // UNCONDITIONALLY — a day that has not ended cannot be judged present/absent/late yet,
+  // whatever punches it already carries. Since the reprocessing window is ALSO
+  // `entry_date >= effectiveFrom` (PD-351/PD-562), the FIRST date a lateness/grace change
+  // could ever govern (today) is exactly the date `attendanceDayFacts` refuses to judge —
+  // so a preview of "activate right now" can legitimately show ZERO changed days for
+  // lateness/absence even when the underlying rule genuinely changed: the change is real,
+  // it is simply not yet OBSERVABLE before today ends. Computed here for real (not
+  // asserted): true when every day-fact this preview reached, for a date on/after
+  // `effectiveFrom`, reads `upcoming` on both sides.
+  const reachableDayFacts = [...afterDayFactByKey.values()].filter((f) => f.date >= effectiveFrom)
+  const allReachableDaysUpcoming =
+    reachableDayFacts.length > 0 && reachableDayFacts.every((f) => f.status === 'upcoming')
+
+  type LatenessChange = {
+    employmentContractId: string
+    date: string
+    beforeCountedSeconds: number | null
+    afterCountedSeconds: number | null
+    beforeNotAssessed: string | null
+    afterNotAssessed: string | null
+  }
+  type AbsenceChange = {
+    employmentContractId: string
+    date: string
+    beforeStatus: string
+    afterStatus: string
+  }
+  const latenessChanges: LatenessChange[] = []
+  const absenceChanges: AbsenceChange[] = []
+  for (const k of dayFactAllKeys) {
+    const b = beforeDayFactByKey.get(k)
+    const a = afterDayFactByKey.get(k)
+    const employmentContractId = b?.employment_contract_id ?? a?.employment_contract_id
+    const date = b?.date ?? a?.date
+    if (employmentContractId === undefined || date === undefined) continue
+    const beforeCounted = b?.lateness?.counted_seconds ?? null
+    const afterCounted = a?.lateness?.counted_seconds ?? null
+    const beforeNotAssessed = b?.lateness_not_assessed ?? null
+    const afterNotAssessed = a?.lateness_not_assessed ?? null
+    if (beforeCounted !== afterCounted || beforeNotAssessed !== afterNotAssessed) {
+      latenessChanges.push({
+        employmentContractId,
+        date,
+        beforeCountedSeconds: beforeCounted,
+        afterCountedSeconds: afterCounted,
+        beforeNotAssessed,
+        afterNotAssessed,
+      })
+    }
+    const beforeStatus = b?.status ?? null
+    const afterStatus = a?.status ?? null
+    if (
+      beforeStatus !== afterStatus &&
+      ((beforeStatus && ABSENCE_RELEVANT_STATUSES.has(beforeStatus)) ||
+        (afterStatus && ABSENCE_RELEVANT_STATUSES.has(afterStatus)))
+    ) {
+      absenceChanges.push({ employmentContractId, date, beforeStatus: beforeStatus ?? '—', afterStatus: afterStatus ?? '—' })
+    }
+  }
+
   // -------------------------------------------------------------- (d) diff — payroll
   const contractIds = new Set([...beforeSlips.keys(), ...afterSlips.keys()])
   const employeeDeltas: KindPreviewLineDelta[] = []
@@ -500,26 +725,40 @@ async function simulate(
   const unaffectedContracts = Math.max(0, evaluatedContracts - affectedContracts)
 
   // -------------------------------------------------------------- (d) diff — non-money kinds
-  const compilerSubjectFor = (s: TargetingSubject): TargetingSubject => ({ ...s, date: effectiveFrom })
-  function matchedSubjectCount(kind: RuleKind): number {
-    const rules = [...(byKind.active.get(kind) ?? []), ...(byKind.draft.get(kind) ?? [])]
-    if (rules.length === 0) return 0
-    const matched = new Set<string>()
-    for (const subject of subjects) {
-      const s = compilerSubjectFor(subject)
-      if (rules.some((rule) => compiler.matches(rule.targeting, s))) {
-        matched.add(subject.person_id ?? JSON.stringify(subject))
-      }
-    }
-    return matched.size
+  // (`compilerSubjectFor`/`matchedSubjectCount`/`matchedPersonIdsFor`, and `queueRows`/
+  // `beforeQueueSla`, are defined earlier — both BEFORE calls need to run before the
+  // hypothetical activation flip.)
+  const afterQueueSla = new Map<string, ResolvedQueueSla | null>()
+  for (const row of queueRows) {
+    const key = `${row.kind}|${row.site_id ?? ''}`
+    if (!afterQueueSla.has(key)) afterQueueSla.set(key, await resolveQueueSlaFor(row.kind, row.site_id, effectiveFrom))
   }
-
-  const { rows: queueRows } = await tx.query<{ id: string; kind: string; due_at: string | null; blocks_close: boolean }>(
-    `SELECT id, kind, due_at::text AS due_at, blocks_close FROM review_queue_item
-      WHERE legal_entity_id = $1 AND status IN ('open', 'deferred')
-        AND queue_sla_rule_id = ANY($2::text[])`,
-    [set.legal_entity_id, [...new Set([...(byKind.active.get('queue_sla') ?? []), ...(byKind.draft.get('queue_sla') ?? [])].map((r) => r.id))]],
-  )
+  const HOUR_MS = 3_600_000
+  const queueSlaChanges = queueRows
+    .map((row) => {
+      const key = `${row.kind}|${row.site_id ?? ''}`
+      const before = beforeQueueSla.get(key) ?? null
+      const after = afterQueueSla.get(key) ?? null
+      const detectedAtMs = Date.parse(row.detected_at)
+      const beforeDueAt = before ? new Date(detectedAtMs + Number(before.due_after_hours) * HOUR_MS).toISOString() : row.due_at
+      const afterDueAt = after ? new Date(detectedAtMs + Number(after.due_after_hours) * HOUR_MS).toISOString() : row.due_at
+      return {
+        id: row.id,
+        kind: row.kind,
+        before_due_at: beforeDueAt,
+        after_due_at: afterDueAt,
+        before_escalates_to: before?.escalates_to_role ?? null,
+        after_escalates_to: after?.escalates_to_role ?? null,
+        before_blocks_close: before?.blocks_close ?? row.blocks_close,
+        after_blocks_close: after?.blocks_close ?? row.blocks_close,
+      }
+    })
+    .filter(
+      (row) =>
+        row.before_due_at !== row.after_due_at ||
+        row.before_escalates_to !== row.after_escalates_to ||
+        row.before_blocks_close !== row.after_blocks_close,
+    )
 
   const { rows: billableRows } = await tx.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM attendance_record
@@ -601,6 +840,65 @@ async function simulate(
       }
     }
 
+    if (POLICY_KINDS.includes(kind)) {
+      // 27 Sep 2026 follow-up (PD-569 closed) — computed UNCONDITIONALLY, the SAME reason
+      // MONEY_KINDS is: `grace_policy` cascades into `lateness_policy`'s own day-level
+      // outcome without `lateness_policy` itself ever changing (a grace-minutes change
+      // flips which arrivals count as late, found empirically by this file's own
+      // falsifier). If `dayFactsPreviewRegistry` has no registered consumer, or no subject
+      // matched any of the three trigger kinds, this is `not_previewable` with the real
+      // reason — never a silent 0.
+      if (!dayFactsPreviewer) {
+        return {
+          kind,
+          changed: kindChanged,
+          status: 'not_previewable' as const,
+          reason: 'operations/attendance لم يسجّل معاينة أيام الحضور (dayFactsPreviewRegistry) في هذه العملية',
+        }
+      }
+      const changes = kind === 'lateness_policy' ? latenessChanges : absenceChanges
+      const changed = changes.length > 0
+      const sample = subjects[0]
+      const beforeWinner = sample && active ? winnerFor(byKind.active, kind, compilerSubjectFor(sample), compiler) : undefined
+      const afterWinner = sample ? winnerFor(byKind.draft, kind, compilerSubjectFor(sample), compiler) : undefined
+      const anyTriggerChanged = dayFactsTriggerKinds.some((k) => changedKinds.has(k))
+      if (!changed && !anyTriggerChanged) {
+        return {
+          kind,
+          changed: false,
+          status: 'computed' as const,
+          outcome: { note: 'لا فرق بين قواعد هذا النوع، ولا يوم تغيّرت حالته أو تأخيره — لا تغيير' },
+        }
+      }
+      // A trigger kind changed but no day differs YET — never a silent 0: if every day
+      // this preview could reach is still `upcoming` (today has not ended), say so by
+      // name; otherwise this genuinely is a real change with zero observed effect.
+      const note =
+        !changed && allReachableDaysUpcoming
+          ? 'التغيير حقيقي لكن لا يمكن رصد أثره بعد — أقرب تاريخ يسري عليه هو اليوم، وهو «لم ينتهِ بعد» ولا يُحكم عليه قبل انتهائه؛ سيظهر الأثر عند تكرار المعاينة بعد اليوم'
+          : 'قياس فقط، لا يُسعَّر (PD-545) — أيام محددة تغيّرت حالتها أو تأخيرها، بالاسم، قبل/بعد'
+      return {
+        kind,
+        changed,
+        status: 'computed' as const,
+        outcome: {
+          matched_contracts: dayFactsContractIds.length,
+          truncated: dayFactsTruncated,
+          changed_days: changes.length,
+          rule_changed: kindChanged,
+          not_yet_observable: !changed && allReachableDaysUpcoming,
+          before_rule_parameters: beforeWinner
+            ? mergedParameters(beforeWinner.parameters, beforeWinner.parameterSchema)
+            : null,
+          after_rule_parameters: afterWinner
+            ? mergedParameters(afterWinner.parameters, afterWinner.parameterSchema)
+            : null,
+          sample: changes.slice(0, MAX_SAMPLE),
+          note,
+        },
+      }
+    }
+
     if (!kindChanged) {
       return {
         kind,
@@ -610,31 +908,10 @@ async function simulate(
       }
     }
 
-    if (POLICY_KINDS.includes(kind)) {
-      const matched = matchedSubjectCount(kind)
-      const sample = subjects[0]
-      const beforeWinner = sample && active ? winnerFor(byKind.active, kind, compilerSubjectFor(sample), compiler) : undefined
-      const afterWinner = sample ? winnerFor(byKind.draft, kind, compilerSubjectFor(sample), compiler) : undefined
-      return {
-        kind,
-        changed: true,
-        status: 'computed' as const,
-        outcome: {
-          matched_subjects: matched,
-          before_rule_parameters: beforeWinner
-            ? mergedParameters(beforeWinner.parameters, beforeWinner.parameterSchema)
-            : null,
-          after_rule_parameters: afterWinner
-            ? mergedParameters(afterWinner.parameters, afterWinner.parameterSchema)
-            : null,
-          note:
-            'قياس فقط، لا يُسعَّر (PD-545) — عدد الموضوعات الخاضعة لقاعدة تغيّرت، ومعاملات القاعدة قبل/بعد؛ ' +
-            'إعادة حساب حالة كل يوم (تأخير/غياب) بالتفصيل غير محاكاة داخل هذا التراجع (قيد PD-568)',
-        },
-      }
-    }
-
     if (QUEUE_KINDS.includes(kind)) {
+      // 27 Sep 2026 follow-up (PD-569 closed) — `resolveQueueSla` is a pure function
+      // (`@tajwal/contracts`), so the real before → after `due_at`/`escalates_to_role`/
+      // `blocks_close` is computed here, per open item, rather than left as a bare count.
       return {
         kind,
         changed: true,
@@ -642,8 +919,9 @@ async function simulate(
         outcome: {
           open_queue_items_affected: queueRows.length,
           blocks_close_items: queueRows.filter((r) => r.blocks_close).length,
-          sample: queueRows.slice(0, MAX_SAMPLE).map((r) => ({ id: r.id, kind: r.kind, due_at: r.due_at })),
-          note: 'العناصر المفتوحة الخاضعة حالياً لقاعدة غيّرتها هذه المسودة؛ الموعد الجديد يُحسب عند أول دورة تصعيد بعد التفعيل',
+          changed_items: queueSlaChanges.length,
+          sample: queueSlaChanges.slice(0, MAX_SAMPLE),
+          note: 'العناصر المفتوحة الخاضعة لقاعدة غيّرتها هذه المسودة، بموعدها الجديد المحسوب فعلياً — لا عدّاً فقط',
         },
       }
     }

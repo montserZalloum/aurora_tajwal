@@ -6,10 +6,20 @@ import {
   createDryRunner,
   createMonthlyEvaluator,
   createRuleSetService,
+  dayFactsPreviewRegistry,
   type DryRunKindOutcome,
 } from '../../../src/kernel/rules/index.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 import { today } from '../../../src/platform/time.js'
 import { fixtureId, seedDraftRuleSet, seedUser, type RuleSpec } from '../../fixtures/p0/index.js'
+import {
+  seedContractFixture,
+  seedLookupsFixture,
+  seedOrgFixture,
+  seedPersonFixture,
+} from '../../fixtures/p1/index.js'
+import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
 import { seedAccountingPeriodFixture, seedPayrollMonthFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -128,6 +138,10 @@ function outcomeOf(report: { kindOutcomes?: DryRunKindOutcome[] }, kind: RuleKin
   if (!found) throw new Error(`no kind_outcomes entry for ${kind} — RE-008 forbids a silent absence`)
   return found
 }
+
+/** A private sentinel to force `withTransaction` to roll back, the same technique
+ *  `kind-preview.ts`'s own `PreviewRollback` uses. */
+class RollbackForTest extends Error {}
 
 describe('RE-008 / PD-568 · the dry run really previews every kind, for real', () => {
   let app: TestApp
@@ -300,20 +314,53 @@ describe('RE-008 / PD-568 · the dry run really previews every kind, for real', 
     expect(outcome.sample.some((row) => row.id === itemId)).toBe(true)
   })
 
-  it('lateness_policy: measurement-only, never money — a real matched-subject count and the resolved-parameter diff', async () => {
+  it('lateness_policy: a real grace cascade reports WHY it shows 0 days, never a bare 0 (27 Sep 2026 follow-up)', async () => {
     const period = today().slice(0, 7)
+    const todayStr = today()
+
+    // grace_policy stays at its template default (lateness_grace_minutes: 15) on the
+    // active set — asserted below, not assumed. lateness_policy.count_mode stays at its
+    // default ('from_shift_start') on BOTH sets: this falsifier's whole point is that
+    // lateness_policy's own outcome moves WITHOUT lateness_policy's own rule changing —
+    // grace_policy is the only rule this draft touches.
     await seedPayrollRuleLayer({ effectiveFrom: '2026-01-01' })
-    await seedPayrollMonthFixture({
-      period,
-      attendanceType: 'شهري',
-      payRateKind: 'monthly',
-      payRate: '600.0000',
-      hoursPerDay: 8,
-      classify: false,
+    const { rows: activeGraceRows } = await ownerPool().query<{ parameters: { lateness_grace_minutes: number } }>(
+      `SELECT r.parameters FROM rule r JOIN rule_set s ON s.id = r.rule_set_id
+        WHERE s.status = 'active' AND r.kind = 'grace_policy' ORDER BY r.priority ASC LIMIT 1`,
+    )
+    expect(activeGraceRows[0]?.parameters.lateness_grace_minutes).toBe(15)
+
+    const org = await seedOrgFixture()
+    const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+    const person = await seedPersonFixture({ n: 1 })
+    const contract = await seedContractFixture({
+      n: 1,
+      personId: person.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[0],
+      gradeId: lookups.gradeIds[0],
+      effectiveFrom: '2025-01-01',
+    })
+    // officeId's shift (seedShiftTypesFixture): window_start 07:00 Asia/Amman, 8h. No
+    // rest weekdays at all (SeedRosterCoverOptions' own default), so "today" is a WORK
+    // day whatever weekday it happens to be when this spec runs.
+    await seedRosterCoverFixture({ contractIds: [contract.id], period, hours: 8 })
+
+    // Arrival 07:20 Amman — 20 minutes (1200 s) after the 07:00 shift start.
+    await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: org.openDepartmentId,
+      entryDate: todayStr,
+      deviceSeconds: 8 * HOUR,
+      payableSeconds: 8 * HOUR,
+      manualInAt: `${todayStr}T07:20:00+03:00`,
+      manualOutAt: `${todayStr}T15:20:00+03:00`,
     })
 
     const draft = await seedOverrideDraft('RF568LATE', 2, {
-      lateness_policy: { enabled: true, count_mode: 'beyond_grace' },
+      // A real change (15 → 30 minutes) — but see the finding below.
+      grace_policy: { enabled: true, lateness_grace_minutes: 30 },
     })
 
     const report = await createDryRunner({
@@ -321,17 +368,130 @@ describe('RE-008 / PD-568 · the dry run really previews every kind, for real', 
       cohorts: createContractCohortSource(),
     }).run(draft.id, period, fixtureId('RF568DRYBY', 4))
 
+    // grace_policy itself is a CLASSIFICATION_KIND (payable-layer, PAYABLE_KINDS) — its
+    // OWN outcome is the attendance_record.payable_seconds diff (unaffected here: lateness
+    // is measurement-only and never moves payable seconds, PD-545) — asserted separately
+    // from lateness_policy's cascaded outcome below, never conflated.
+    const graceOutcome = outcomeOf(report, 'grace_policy')
+    expect(graceOutcome.status).toBe('computed')
+
+    // FINDING (27 Sep 2026 follow-up, recorded in PD-569): `day-facts.ts`'s own `statusOf`
+    // marks EVERY date on/after `today()` as `upcoming`, UNCONDITIONALLY — a day that has
+    // not ended cannot be judged present/absent/late, whatever punches it already
+    // carries. A real activation ALSO always stamps `effective_from = today()` (PD-351),
+    // so the FIRST date the new grace value could ever govern (today) is exactly the date
+    // this file refuses to judge. This is not a gap in the seam fix (day-facts.ts DOES
+    // read through the ambient transaction now — see the direct seam falsifier below,
+    // which proves it) — it is a genuine, discovered property of "preview activating
+    // right now": the change is real, and `not_yet_observable` says so explicitly, rather
+    // than a bare, misleading 0.
     const latenessOutcome = outcomeOf(report, 'lateness_policy')
     expect(latenessOutcome.status).toBe('computed')
-    expect(latenessOutcome.changed).toBe(true)
     const outcome = latenessOutcome.outcome as {
-      matched_subjects: number
-      before_rule_parameters: { count_mode: string } | null
-      after_rule_parameters: { count_mode: string } | null
+      changed_days: number
+      rule_changed: boolean
+      not_yet_observable: boolean
+      note: string
     }
-    expect(outcome.matched_subjects).toBeGreaterThanOrEqual(1)
-    expect(outcome.before_rule_parameters?.count_mode).toBe('from_shift_start')
-    expect(outcome.after_rule_parameters?.count_mode).toBe('beyond_grace')
+    expect(outcome.rule_changed, 'lateness_policy’s OWN rule never changed in this draft').toBe(false)
+    expect(outcome.changed_days).toBe(0)
+    expect(
+      outcome.not_yet_observable,
+      'a real cascading change with zero OBSERVABLE days must say why, not read as "no effect"',
+    ).toBe(true)
+    expect(outcome.note).toContain('لم ينتهِ بعد')
+  })
+
+  it('day-facts seam: attendanceDayFacts reads the AMBIENT transaction, not the last committed state (27 Sep 2026 follow-up)', async () => {
+    // A direct, narrow proof of the fix: `loadLeaveDays` (one of the four `appPool()`
+    // sites this follow-up moved onto `queryable()`) is exercised with an UNCOMMITTED
+    // `leave_request` row. `statusOf` checks `onLeave` BEFORE the `upcoming` check
+    // (day-facts.ts's own order), so this reaches a real status difference on TODAY
+    // itself — sidestepping the "today is upcoming" finding above entirely, and giving a
+    // clean before/inside/after proof without needing to touch any frozen rule_set row
+    // (INV-15 would refuse an UPDATE on the active set's own rules; this test never tries).
+    const todayStr = today()
+    const period = todayStr.slice(0, 7)
+
+    const org = await seedOrgFixture()
+    const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+    const person = await seedPersonFixture({ n: 3 })
+    const contract = await seedContractFixture({
+      n: 3,
+      personId: person.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[0],
+      gradeId: lookups.gradeIds[0],
+      effectiveFrom: '2025-01-01',
+    })
+    await seedRosterCoverFixture({ contractIds: [contract.id], period, hours: 8 })
+
+    const previewer = dayFactsPreviewRegistry.current()
+    if (!previewer) throw new Error('dayFactsPreviewRegistry has no consumer registered — createTestApp() should have booted one')
+    const legalEntityId = await ownerPool()
+      .query<{ legal_entity_id: string }>('SELECT legal_entity_id FROM employment_contract WHERE id = $1', [contract.id])
+      .then((r) => r.rows[0]!.legal_entity_id)
+    const previewArgs = {
+      employmentContractIds: [contract.id],
+      from: todayStr,
+      to: todayStr,
+      asOf: todayStr,
+      legalEntityId,
+      by: fixtureId('RF568SEAMBY', 1),
+      realm: 'staff' as const,
+    }
+
+    const { rows: leaveTypeRows } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM leave_type WHERE legal_entity_id = $1 LIMIT 1`,
+      [legalEntityId],
+    )
+    let leaveTypeId = leaveTypeRows[0]?.id
+    if (!leaveTypeId) {
+      leaveTypeId = fixtureId('RF568LVTP', 1)
+      await ownerPool().query(
+        `INSERT INTO leave_type
+           (id, legal_entity_id, code, name_ar, annual_entitlement_days, carries_over, expires_with_contract_year)
+         VALUES ($1, $2, 'ANNUAL', 'إجازة سنوية', 14, true, false)`,
+        [leaveTypeId, legalEntityId],
+      )
+    }
+
+    // BEFORE, outside any transaction: no leave request exists yet — today is NOT 'leave'
+    // (it is 'upcoming', per the finding above, but definitely not 'leave').
+    const before = await previewer.preview(previewArgs)
+    expect(before[0]?.status).not.toBe('leave')
+
+    // Inside ONE transaction, insert an APPROVED leave request covering today — NEVER
+    // COMMITTED. The INSERT runs on `tx` itself (not `ownerPool()`, a separate connection),
+    // so it is genuinely uncommitted on the SAME connection `currentTx()` hands back.
+    const leaveRequestId = fixtureId('RF568LVRQ', 1)
+    await withTransaction(async (tx) => {
+      await tx.query(
+        `INSERT INTO leave_request
+           (id, person_id, employment_contract_id, leave_type_id, from_date, to_date, days, status,
+            approved_by, decided_at)
+         VALUES ($1, $2, $3, $4, $5::date, $5::date, 1, 'approved',
+                 (SELECT id FROM user_account LIMIT 1), now())`,
+        [leaveRequestId, person.id, contract.id, leaveTypeId, todayStr],
+      )
+      // The SEAM: called from INSIDE this transaction, `currentTx()` is this transaction's
+      // own client — `day-facts.ts`'s `queryable()` (specifically `loadLeaveDays`) must
+      // read THIS uncommitted INSERT, not the last committed state on a second connection.
+      const inside = await previewer.preview(previewArgs)
+      expect(
+        inside[0]?.status,
+        'the seam fix: attendanceDayFacts must see this transaction’s OWN uncommitted leave request',
+      ).toBe('leave')
+      throw new RollbackForTest()
+    }).catch((error) => {
+      if (!(error instanceof RollbackForTest)) throw error
+    })
+
+    // AFTER the rollback, outside any transaction again: the leave request never
+    // committed, so today reads exactly as it did before — no leak.
+    const after = await previewer.preview(previewArgs)
+    expect(after[0]?.status, 'no leak: the rolled-back leave request must not persist').toBe(before[0]?.status)
   })
 
   it('period-before-effective-date: never a bare 0 — the report says WHY there is no effect', async () => {
