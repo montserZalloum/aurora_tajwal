@@ -1432,10 +1432,19 @@ async function seedAuthWorld(): Promise<AuthWorld> {
     gradeId: lookups.gradeIds[0],
   })
   await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+  // deviceSeconds matches payableSeconds (both 13 h, already a multiple of the system set's
+  // default nearest_quarter/900s step): a device_seconds = 0 / payable_seconds != 0 pair is
+  // impossible in production — attendance_payable_only_by_layer() (0301) only lets a nonzero
+  // payable_seconds through when payable.service.ts's OWN layer set it, and that layer always
+  // derives it FROM device_seconds. Left at the old device_seconds = 0 default, PD-563's own
+  // repayOpenRecords (this fixture's seedAttendanceRuleLayer() below activates the system set,
+  // which now re-pays every OPEN record its window reaches) recomputed payable_seconds from
+  // that 0 and silently zeroed the fixture's 5 h of overtime before classification ever ran.
   const record = await seedAttendanceRecordFixture({
     employmentContractId: contract.id,
     departmentId: org.openDepartmentId,
     entryDate: ENTRY_DATE,
+    deviceSeconds: 13 * HOUR,
     payableSeconds: 13 * HOUR,
   })
   await seedAttendanceRuleLayer()
