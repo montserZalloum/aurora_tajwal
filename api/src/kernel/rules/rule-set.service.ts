@@ -12,6 +12,7 @@ import type {
   RuleSetRow,
   RuleSetService,
   RuleSetStatus,
+  StaleAgainst,
   TemplateRow,
 } from './index.js'
 import { assertRuleSaveable, assertSetWritable } from './rule.service.js'
@@ -186,6 +187,35 @@ async function readSet(queryable: Pick<Tx, 'query'>, id: string): Promise<RuleSe
   return mapRuleSet(row)
 }
 
+/**
+ * RE-013 follow-up (coordinator, 26 Sep 2026): the ONE function both `activate()`'s
+ * guardrail 0 and `RuleSetService.get()` call, so a draft's server-computed
+ * staleness and the guardrail that actually enforces it can never disagree — A-9
+ * used to derive "is this draft stale" from `activeRow` off the CURRENT PAGE of
+ * `GET /rule-sets`, which misses the active row the moment it is not on that page.
+ *
+ * `null` covers every case where staleness does not apply or cannot be determined
+ * yet: `kind !== 'system'` (no "currently active" concept for a site_profile row,
+ * `activation.service.ts`'s own comment explains why), no `forked_from_id` (the
+ * bootstrap/foundational-row shape), no active system set exists yet for the legal
+ * entity (first-ever activation), or the ancestor IS the current active set (not
+ * stale at all).
+ */
+export async function computeStaleAgainst(
+  queryable: Pick<Tx, 'query'>,
+  set: { kind: 'system' | 'site_profile'; legalEntityId: string; forkedFromId: string | null },
+): Promise<StaleAgainst> {
+  if (set.kind !== 'system' || set.forkedFromId === null) return null
+  const { rows } = await queryable.query<{ id: string; version: number; name: string }>(
+    `SELECT id, version, name FROM rule_set
+      WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active'`,
+    [set.legalEntityId],
+  )
+  const currentActive = rows[0]
+  if (!currentActive || currentActive.id === set.forkedFromId) return null
+  return { activeId: currentActive.id, activeVersion: currentActive.version, activeName: currentActive.name }
+}
+
 export class PgRuleSetService implements RuleSetService {
   private async rulesOf(ruleSetId: string): Promise<RuleRow[]> {
     return rulesIn(appPool(), ruleSetId)
@@ -193,7 +223,8 @@ export class PgRuleSetService implements RuleSetService {
 
   async get(id: string): Promise<RuleSetRow & { rules: RuleRow[] }> {
     const set = await readSet(appPool(), id)
-    return { ...set, rules: await this.rulesOf(id) }
+    const staleAgainst = await computeStaleAgainst(appPool(), set)
+    return { ...set, staleAgainst, rules: await this.rulesOf(id) }
   }
 
   /**
