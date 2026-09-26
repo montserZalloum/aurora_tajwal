@@ -1117,15 +1117,32 @@ export async function computeRun(
   ctx: WriteContext & { legalEntityId?: string },
   prefetched?: PayrollInputs[],
 ): Promise<void> {
-  await withTransaction(async (tx) => {
-    const run = await tx.query<{
-      legal_entity_id: string
-      status: string
-      rule_snapshot_id: string
-      rule_set_version: number
-      accounting_period_id: string | null
-      pay_cycle_id: string | null
-    }>(
+  await withTransaction((tx) => runComputeInline(tx, runId, ctx, prefetched))
+}
+
+/**
+ * `computeRun`'s body, taking an AMBIENT transaction instead of opening its own
+ * (RE-008, PD-568). `computeRun` above is the only production caller and keeps its own
+ * `withTransaction` wrapper unchanged (byte-identical behaviour). The dry-run preview
+ * (`kernel/rules/dry-run/dry-runner.ts`) is the second caller: it runs this SAME function —
+ * the real payroll input reader and evaluator, unmodified — inside its own transaction,
+ * against a throwaway `payroll_run` row it inserts and rolls back itself, so a preview
+ * prices exactly what a real run would price, never a re-implementation that can drift.
+ */
+export async function runComputeInline(
+  tx: Tx,
+  runId: string,
+  ctx: WriteContext & { legalEntityId?: string },
+  prefetched?: PayrollInputs[],
+): Promise<void> {
+  const run = await tx.query<{
+    legal_entity_id: string
+    status: string
+    rule_snapshot_id: string
+    rule_set_version: number
+    accounting_period_id: string | null
+    pay_cycle_id: string | null
+  }>(
       `SELECT legal_entity_id, status, rule_snapshot_id, rule_set_version, accounting_period_id, pay_cycle_id
          FROM payroll_run WHERE id = $1 FOR UPDATE`,
       [runId],
@@ -1195,7 +1212,6 @@ export async function computeRun(
       total: inputs.length,
       status,
     })
-  })
 }
 
 /** Exposed for the job handler: the app pool for a failure mark, outside the run's tx. */

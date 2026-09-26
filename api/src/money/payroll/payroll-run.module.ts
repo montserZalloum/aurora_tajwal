@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common'
-import { registerPayrollDryRunEvaluator } from './pay-model.factories.js'
+import { registerPayrollDryRunEvaluator, registerPayrollPreviewer } from './pay-model.factories.js'
 import { PayrollRunController } from './payroll-run.controller.js'
 
 /**
@@ -25,10 +25,15 @@ import { PayrollRunController } from './payroll-run.controller.js'
  * money; the money module registers its evaluator here (the P4-FIX-12b pattern). The registry
  * is keyed by consumer name, so the second `AppModule` construction `createTestApp()`
  * performs per spec file REPLACES this registration rather than stacking a duplicate.
+ *
+ * RE-008 (PD-568) — the SAME boot call also registers this module's `PayrollPreviewer`
+ * on `payrollPreviewRegistry`, the kernel's second money seam: the real dry run now
+ * prices every kind through the actual payroll evaluator, never a cohort stand-in.
  */
 @Module({ controllers: [PayrollRunController] })
 export class PayrollRunModule {
   constructor() {
     registerPayrollDryRunEvaluator()
+    registerPayrollPreviewer()
   }
 }

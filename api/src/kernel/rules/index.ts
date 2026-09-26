@@ -9,6 +9,7 @@ import type {
   Targeting,
   TargetingSubject,
 } from '@tajwal/contracts'
+import type { Tx } from '../../platform/db/tx.js'
 
 /**
  * kernel/rules — the engine every later phase resolves against (PRD §4).
@@ -338,6 +339,15 @@ export interface CompletenessChecker {
 }
 
 // ------------------------------------------------------------------ P0-T13
+/** One payroll line's before/after (RE-008, PD-568) — a `DryRunRow`'s own breakdown. */
+export type DryRunLineDelta = {
+  lineType: string
+  hourClass: string | null
+  before: string
+  after: string
+  delta: string
+}
+
 export type DryRunRow = {
   subject: Partial<TargetingSubject>
   person_name_ar?: string | null
@@ -346,6 +356,36 @@ export type DryRunRow = {
   delta: string
   traceBeforeId?: string
   traceAfterId?: string
+  /** RE-008/PD-568: the payslip's own line-by-line before/after, when the subject priced. */
+  lines?: DryRunLineDelta[]
+}
+
+/**
+ * RE-008 (PD-568): one rule kind's own outcome — the report's promise that EVERY kind
+ * says something concrete, never a bare "0 changed" standing in for "not computed".
+ * `status: 'computed'` always carries a non-empty `outcome` object shaped for that
+ * kind's own family (payroll deltas, day-classification buckets, attendance records,
+ * T-4 facts, queue items, affected subjects, billing lines — spec kind by kind);
+ * `status: 'not_previewable'` is the ONLY escape, and it is refused unless `reason`
+ * names a REAL, specific obstacle (never "not implemented" alone).
+ */
+export type DryRunKindOutcome = {
+  kind: RuleKind
+  /** Whether this kind's rules actually differ between the active set and the draft. */
+  changed: boolean
+  status: 'computed' | 'not_previewable'
+  /** Present when `status: 'computed'` — the kind-shaped outcome object (spec PD-568). */
+  outcome?: Record<string, unknown>
+  /** Present when `status: 'not_previewable'` — a specific, named obstacle. */
+  reason?: string
+}
+
+/** PD-563's own shape, reused here: what a REAL activation would reprocess right now. */
+export type DryRunReprocessingSummary = {
+  recordsRepaid: number
+  recordsReclassified: number
+  openPeriodsAffected: number
+  closedPeriodsSkipped: number
 }
 
 export type DryRunReport = {
@@ -364,6 +404,10 @@ export type DryRunReport = {
   /** Templates with no evaluator yet. Reported as skipped, never as a zero delta. */
   skipped: Array<{ kind: RuleKind; reason: string }>
   summary: Record<string, unknown>
+  /** RE-008/PD-568: every one of the 26 kinds, always — never silently absent. */
+  kindOutcomes?: DryRunKindOutcome[]
+  /** RE-008/PD-568: a hard cap on affected-contract computation was hit. */
+  truncated?: boolean
 }
 
 /**
@@ -381,6 +425,59 @@ export interface DryRunEvaluator {
 
 export interface DryRunner {
   run(ruleSetId: string, period: string, by: string): Promise<DryRunReport>
+}
+
+/**
+ * RE-008 / PD-568 — one payroll line's before/after (a `PayrollPreviewer`'s own output
+ * shape, mirrored 1:1 into `DryRunLineDelta` by the runner).
+ */
+export type PayrollPreviewLine = {
+  lineType: string
+  hourClass: string | null
+  amount: string
+  ruleId: string | null
+  ruleSetId: string | null
+}
+
+/** One contract's slip as a preview run priced it. */
+export type PayrollPreviewSlip = {
+  personId: string
+  employmentContractId: string
+  personNameAr: string | null
+  jobNo: string | null
+  gross: string
+  deductions: string
+  net: string
+  status: string
+  haltReason: string | null
+  lines: PayrollPreviewLine[]
+}
+
+export type PayrollPreviewResult = {
+  accountingPeriodId: string
+  departmentId: string | null
+  slips: PayrollPreviewSlip[]
+}
+
+/**
+ * RE-008 (PD-568) — the SECOND money seam, alongside `dryRunEvaluatorRegistry` (PD-362).
+ * The kernel declares it and never imports `money/payroll`; `money/payroll` registers the
+ * real implementation at boot (`PayrollRunModule`, the P4-FIX-12b pattern every seam here
+ * follows). `preview()` runs the REAL `readPayrollInputs` + evaluator (`runComputeInline`,
+ * `money/payroll/run/compute.ts`) against a THROWAWAY `payroll_run` row it inserts on the
+ * CALLER's own transaction (`tx`) — it never opens its own transaction and never deletes
+ * its own row: the caller (the dry-run engine) is the one guaranteeing the whole
+ * transaction rolls back, always, so nothing this call writes can ever be committed.
+ */
+export interface PayrollPreviewer {
+  preview(args: {
+    tx: Tx
+    accountingPeriodId: string
+    ruleSnapshotId: string
+    ruleSetVersion: number
+    by: string
+    realm: 'staff' | 'external'
+  }): Promise<PayrollPreviewResult>
 }
 
 export interface ActivationService {
@@ -425,6 +522,15 @@ export {
  */
 export { dryRunEvaluatorRegistry } from './dry-run-evaluator-registry.js'
 export type { DryRunEvaluatorFactory } from './dry-run-evaluator-registry.js'
+
+/**
+ * RE-008 / PD-568 — the payroll-preview registry, `dryRunEvaluatorRegistry`'s own
+ * pattern: the kernel declares the seam, `money/payroll` registers the real
+ * `PayrollPreviewer` at boot, and the new dry runner calls it inside its own
+ * always-rolled-back transaction.
+ */
+export { payrollPreviewRegistry } from './payroll-preview-registry.js'
+export type { PayrollPreviewerFactory } from './payroll-preview-registry.js'
 
 /**
  * P4-FIX-12b — the activation hook point (spec §2.9). The kernel declares it; the
