@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest'
+import { defaultLegalEntityId, seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
+import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
+import { P5_PERIOD_MAY, seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
+import { ownerPool } from '../../setup.js'
+
+/**
+ * RE-012/PD-565 — migration 0724's two BEFORE INSERT/UPDATE triggers, the DATABASE backstop
+ * behind every service-layer `PeriodClosed` guard this lane added. Proven directly with SQL
+ * as the OWNER role — bypassing every service, every controller, every guard above it — so a
+ * future writer that forgets the service-layer check (or a hand-run script) still cannot move
+ * a closed month's numbers. `restrict_violation` = SQLSTATE 23001 (PD-151/R-30's discipline,
+ * `inv-15.spec.ts:22`'s own citation) surfaces here as the trigger's own message text, the
+ * same discipline `inv-15.spec.ts` uses (`rejects.toThrow(/regex/)` over the raised text).
+ */
+
+const CLOSED_ENTRY_DATE = `${P5_PERIOD_MAY}-10`
+const OPEN_PERIOD = '2026-06'
+const OPEN_ENTRY_DATE = `${OPEN_PERIOD}-10`
+
+async function seedWorld(n: number, monthStatus: 'closed' | 'open') {
+  const org = await seedOrgFixture()
+  const worker = await seedPersonFixture({ n, nameAr: 'عامل قيد الفحص' })
+  const contract = await seedContractFixture({
+    n,
+    personId: worker.id,
+    siteId: org.siteId,
+    departmentId: org.openDepartmentId,
+  })
+  if (monthStatus === 'closed') {
+    await seedAccountingPeriodFixture({
+      departmentId: org.openDepartmentId,
+      yearMonth: P5_PERIOD_MAY,
+      status: 'closed',
+    })
+  }
+  return { org, worker, contract }
+}
+
+describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)', () => {
+  it("refuses a direct UPDATE of device_seconds on a closed month's row", async () => {
+    const { contract } = await seedWorld(101, 'closed')
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId,
+      entryDate: CLOSED_ENTRY_DATE,
+      deviceSeconds: 0,
+      payableSeconds: 0,
+    })
+
+    await expect(
+      ownerPool().query('UPDATE attendance_record SET device_seconds = 30000 WHERE id = $1', [record.id]),
+    ).rejects.toThrow(/closed.*inputs are frozen after close/s)
+  })
+
+  it("refuses a direct UPDATE of payable_seconds on a closed month's row", async () => {
+    const { contract } = await seedWorld(102, 'closed')
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId,
+      entryDate: CLOSED_ENTRY_DATE,
+      deviceSeconds: 0,
+      payableSeconds: 0,
+    })
+
+    // `attendance_record_closed_period_guard` sorts before `attendance_record_payable_guard`
+    // alphabetically, so it fires FIRST on the same BEFORE UPDATE event — this closed-month
+    // write never reaches PD-110's own guard at all, and needs no `tajwal.payable_recompute`
+    // bypass to prove it.
+    await expect(
+      ownerPool().query('UPDATE attendance_record SET payable_seconds = 28800 WHERE id = $1', [record.id]),
+    ).rejects.toThrow(/closed.*inputs are frozen after close/s)
+  })
+
+  it("refuses an INSERT with a nonzero payable_seconds into a closed month (PD-110's zero-capture exception does not cover this)", async () => {
+    const { contract } = await seedWorld(103, 'closed')
+
+    await expect(
+      seedAttendanceRecordFixture({
+        employmentContractId: contract.id,
+        departmentId: contract.departmentId,
+        entryDate: CLOSED_ENTRY_DATE,
+        deviceSeconds: 28800,
+        payableSeconds: 28800,
+      }),
+    ).rejects.toThrow(/closed.*inputs are frozen after close/s)
+  })
+
+  it('lets a zero-payable capture INSERT through — evidence landing, not money moving (PD-110)', async () => {
+    const { contract } = await seedWorld(104, 'closed')
+
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId,
+      entryDate: CLOSED_ENTRY_DATE,
+      deviceSeconds: 28800,
+      payableSeconds: 0,
+    })
+    const { rows } = await ownerPool().query<{ id: string }>('SELECT id FROM attendance_record WHERE id = $1', [record.id])
+    expect(rows).toHaveLength(1)
+  })
+
+  it('lets bookkeeping-only UPDATEs through (no watched column moved)', async () => {
+    const { contract } = await seedWorld(105, 'closed')
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId,
+      entryDate: CLOSED_ENTRY_DATE,
+      deviceSeconds: 0,
+      payableSeconds: 0,
+    })
+
+    await expect(
+      ownerPool().query('UPDATE attendance_record SET synced_at = now() WHERE id = $1', [record.id]),
+    ).resolves.toBeDefined()
+  })
+
+  it('control: the SAME write succeeds on an open month', async () => {
+    const { contract } = await seedWorld(106, 'open')
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId,
+      entryDate: OPEN_ENTRY_DATE,
+      deviceSeconds: 0,
+      payableSeconds: 0,
+    })
+
+    await expect(
+      ownerPool().query('UPDATE attendance_record SET device_seconds = 30000 WHERE id = $1', [record.id]),
+    ).resolves.toBeDefined()
+  })
+})
+
+describe('day_classification_closed_period_guard (RE-012/PD-565, migration 0724)', () => {
+  /** The exact working column list `person-day-layer.spec.ts` (p4) already proves against
+   *  this schema — copied rather than re-derived, so this file cannot disagree with it about
+   *  a column this migration does not touch. */
+  async function insertClassification(
+    recordId: string,
+    contractId: string,
+    personId: string,
+    entryDate: string,
+    ruleSetId: string,
+    runId: string,
+  ): Promise<void> {
+    await ownerPool().query(
+      `INSERT INTO day_classification
+         (id, legal_entity_id, attendance_record_id, employment_contract_id, person_id, entry_date,
+          roster_seconds, roster_day_kind, actual_seconds, basic_seconds, overtime_seconds,
+          rest_day_seconds, holiday_seconds, ph_allowance_seconds, authorised_overtime_seconds,
+          unauthorised_overtime_seconds, midnight_split_applied, midnight_split_source, rule_set_id,
+          rule_set_version, trace_id, classification_source, standard_day_applied,
+          qualifies_as_worked_day, resolved_multipliers, midnight_decision_id, input_hash,
+          computed_by_run_id)
+       VALUES ('DC-RE012-' || $1, $7, $1, $2, $3, $4::date, 28800, 'work',
+               0, 0, 0, 0, 0, 0, 0, 0, false, NULL, $5, 1, NULL, 'roster_comparison',
+               false, true, '{}'::jsonb, NULL, 're012-' || $1, $6)`,
+      [recordId, contractId, personId, entryDate, ruleSetId, runId, await defaultLegalEntityId()],
+    )
+  }
+
+  async function seedRuleSetAndRun(tag: string, period: string, personId: string): Promise<{ ruleSetId: string; runId: string }> {
+    const ruleSetId = `RS-RE012-${tag}`
+    const runId = `CRUN-RE012-${tag}`
+    await ownerPool().query(
+      `INSERT INTO rule_set (id, legal_entity_id, name, kind, status, version, created_by)
+       VALUES ($1, default_legal_entity_id(), 're012 fixture', 'system', 'draft', 1, 'fixture')
+       ON CONFLICT (id) DO NOTHING`,
+      [ruleSetId],
+    )
+    await ownerPool().query(
+      `INSERT INTO classification_run
+         (id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, status, rule_set_id)
+       VALUES ($1, default_legal_entity_id(), 'person', $2, $3, 'manual', 'running', $4)
+       ON CONFLICT (id) DO NOTHING`,
+      [runId, personId, period, ruleSetId],
+    )
+    return { ruleSetId, runId }
+  }
+
+  it('refuses a direct INSERT into a closed month — every row here is computed, no capture exception', async () => {
+    const { contract, worker } = await seedWorld(107, 'closed')
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId,
+      entryDate: CLOSED_ENTRY_DATE,
+      deviceSeconds: 28800,
+      payableSeconds: 0,
+    })
+    const { ruleSetId, runId } = await seedRuleSetAndRun('CLOSED', P5_PERIOD_MAY, worker.id)
+
+    await expect(
+      insertClassification(record.id, contract.id, worker.id, CLOSED_ENTRY_DATE, ruleSetId, runId),
+    ).rejects.toThrow(/closed.*classification is frozen after close/s)
+  })
+
+  it('control: the SAME insert succeeds on an open month', async () => {
+    const { contract, worker } = await seedWorld(108, 'open')
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId,
+      entryDate: OPEN_ENTRY_DATE,
+      deviceSeconds: 28800,
+      payableSeconds: 0,
+    })
+    const { ruleSetId, runId } = await seedRuleSetAndRun('OPEN', OPEN_PERIOD, worker.id)
+
+    await expect(
+      insertClassification(record.id, contract.id, worker.id, OPEN_ENTRY_DATE, ruleSetId, runId),
+    ).resolves.toBeUndefined()
+  })
+})

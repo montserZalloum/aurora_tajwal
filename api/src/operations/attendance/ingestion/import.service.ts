@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common'
 import { createHash } from 'node:crypto'
 import { ulid } from 'ulid'
-import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError, PeriodClosed } from '@tajwal/contracts'
 import type {
   BadgeReprocessOutcome,
   CleaningActionKind,
@@ -1316,6 +1316,45 @@ async function roleIdForCode(code: string): Promise<string | null> {
  * the right one to resolve the rule against (PD-122; mirrors `alerts.service.ts`'s own
  * `queueItemSlaFor` for `over_16h_person_day`/`over_24h_person_day`).
  */
+/**
+ * RE-012/PD-565 — a pair `attributeAndPay` skipped for landing in an already-closed month
+ * never gets a silent zero. The actual refusal is upstream, in `attribution.service.ts`'s
+ * `attribute()`: it never reaches `upsertAttributedRecord` for a closed (department,
+ * entry_date), so no `attendance_record` exists to name here — this only WRITES the
+ * explanation, onto the batch's own `warnings` (INV-18's precedent,
+ * `recordUnsubjectedGeographicFinding` above), the same jsonb-append and the same
+ * `completed` → `completed_with_warnings` flip, so T-5 shows why a punch produced nothing
+ * rather than a byte-identical "success" that hides a closed month was in the batch at all.
+ */
+async function recordClosedPeriodSkip(
+  personId: string,
+  entryDate: string,
+  yearMonth: string,
+  batchId: string,
+  legalEntityId: string,
+): Promise<void> {
+  const warning: ImportWarning = {
+    code: 'closed_period_skipped',
+    message_ar: warningAr(
+      `قيد بتاريخ ${entryDate} يقع في الفترة المحاسبية ${yearMonth} المقفلة — لم يُنشأ له سجل ` +
+        'حضور ولم يُحتسب راتبه؛ أي تصحيح يمر عبر الفروقات',
+    ),
+    message_en:
+      `a punch for person ${personId} on ${entryDate} falls in the already-closed accounting ` +
+      `period ${yearMonth} — no attendance_record was created and nothing was priced; the ` +
+      'correction path is settlement components (فروقات), never a silent recompute',
+    source_row_no: null,
+    detail: { person_id: personId, entry_date: entryDate, year_month: yearMonth },
+  }
+  await appPool().query(
+    `UPDATE import_batch
+        SET warnings = warnings || $2::jsonb,
+            status = CASE WHEN status = 'completed' THEN 'completed_with_warnings' ELSE status END
+      WHERE id = $1 AND legal_entity_id = $3`,
+    [batchId, JSON.stringify([warning]), legalEntityId],
+  )
+}
+
 async function attributeAndPay(
   batchId: string,
   legalEntityId: string,
@@ -1343,9 +1382,9 @@ async function attributeAndPay(
     else pairsByPerson.set(pair.person_id, [pair.id])
   }
   const paidRecordGroups = await runImportGroups(
-    [...pairsByPerson.values()],
+    [...pairsByPerson.entries()],
     importWorkerLimit(appPool().options.max),
-    async (pairIds) => {
+    async ([personId, pairIds]) => {
       const paidRecordIds: string[] = []
       // The service factories return stateless transaction-per-call adapters. Pairs for one
       // person nevertheless remain serial, preserving their original in_at order.
@@ -1357,6 +1396,14 @@ async function attributeAndPay(
         if (outcome.outcome === 'attributed') {
           await payable.payable(outcome.record_id)
           paidRecordIds.push(outcome.record_id)
+        } else if (outcome.outcome === 'period_closed') {
+          // RE-012/PD-565: `attribution.service.ts` already refused to write anything for
+          // this pair — no attendance_record, no device_seconds, nothing for `payable()` to
+          // touch. This only records WHY, on the batch's own warnings, so a fresh import or
+          // a reparse that surfaces a punch inside an already-closed month is never a silent
+          // zero. `rerun()`'s upfront refusal (below) is the whole-batch case; this is the
+          // per-pair one it cannot see (a batch that mostly targets an open month).
+          await recordClosedPeriodSkip(personId, outcome.entry_date, outcome.year_month, batchId, legalEntityId)
         }
       }
       return paidRecordIds
@@ -2351,8 +2398,13 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
 
   /**
    * `POST /imports/{id}/rerun` (PD-318), in order: (a) one scoped read of the WHOLE row →
-   * 404; (b) the reparse SHAPE refusal — no `source_file_key` — 422 on `reparse`, before
-   * any write, so a healthy batch a bad request names is never flipped to `'failed'`
+   * 404; (a.1) RE-012/PD-565: the closed-period refusal — 409 `PeriodClosed`, the SAME error
+   * E2E-013's contract guard and E2E-014's queue guard already throw, if the batch's OWN
+   * existing `attendance_record` footprint already lands in a closed month. Before any
+   * write, and before the reparse checks, so a rerun of an already-closed batch is refused
+   * up front rather than discovered mid-pipeline; (b) the reparse SHAPE refusal — no
+   * `source_file_key` — 422 on `reparse`, before any write, so a healthy batch a bad request
+   * names is never flipped to `'failed'`
    * (PD-341 removed the second refusal PD-321 listed here, `source_kind = 'filo_xls'`: its
    * sole premise was that no `.xls` reader existed, and P3-T23 landed it); (c) if
    * `reparse`, the object read, the parse through the batch's OWN source_kind parser
@@ -2392,6 +2444,34 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
     const existingRow = scopedRows[0]
     if (!existingRow) throw new Error(`import.service: import_batch ${id} does not exist`)
     const batch = mapBatchRow(existingRow)
+
+    // (a.1) RE-012/PD-565: refuse the WHOLE rerun, before any write, if the batch's own
+    // existing footprint (the attendance records its prior pass already produced) lands in
+    // a month already closed for that record's department. This is the exact RE-012 repro —
+    // rerunning July's own completed batch after July closed — and it is a whole-batch
+    // refusal, never a partial one: a batch already fully processed into a closed month has
+    // nothing left for a rerun to safely redo. A batch whose reparse would discover NEW rows
+    // in a closed month (never seen by this check, since it only reads rows already there)
+    // is still caught per-record by `attributeAndPay`'s own backstop below.
+    const { rows: closedRows } = await pool.query<{ id: string; year_month: string }>(
+      `SELECT DISTINCT ap.id, trim(ap.year_month) AS year_month
+         FROM punch_pair pp
+         JOIN attendance_record ar
+           ON ar.person_id = pp.person_id
+          AND ar.employment_contract_id = pp.employment_contract_id
+          AND ar.entry_date = pp.entry_date
+         JOIN accounting_period ap
+           ON ap.department_id = ar.department_id
+          AND ap.year_month = to_char(ar.entry_date, 'YYYY-MM')
+        WHERE pp.import_batch_id = $1 AND ap.status = 'closed'
+        ORDER BY year_month
+        LIMIT 1`,
+      [id],
+    )
+    const closedPeriod = closedRows[0]
+    if (closedPeriod) {
+      throw new PeriodClosed({ periodId: closedPeriod.id, yearMonth: closedPeriod.year_month, status: 'closed' })
+    }
 
     // (b) the reparse SHAPE refusal — before any write. PD-341: the `filo_xls` refusal PD-321
     // listed here is gone — its only premise was that no `.xls` reader existed; P3-T23 landed

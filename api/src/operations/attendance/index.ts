@@ -361,12 +361,18 @@ export interface PairingService {
 export type AttributionStep = 'work_code' | 'roster_window' | 'sole_active_contract'
 
 /**
- * §2.7's two endings, and they are a union because they are genuinely different events.
+ * §2.7's three endings, and they are a union because they are genuinely different events.
  *
  * A record was upserted, or nobody could say whose day this was and a supervisor has been
  * asked. Step 4's configurable fallback is OFFERED in the queue item and never applied
  * here: attributing a man's hours to a contract on a guess is the failure this whole chain
  * exists to prevent.
+ *
+ * RE-012: a chain that resolved a contract (steps 1-3) but whose (department, entry_date)
+ * is an already-CLOSED `accounting_period` never reaches `upsertAttributedRecord` at all —
+ * the closed month's attendance/payroll inputs stay exactly as they were. This is the
+ * backstop `attributeAndPay()` (import.service.ts) relies on for import, rerun AND badge
+ * reprocess alike, since all three call `attribute()` through this one chain.
  */
 export type AttributionOutcome =
   | {
@@ -377,6 +383,13 @@ export type AttributionOutcome =
       step: AttributionStep
     }
   | { outcome: 'ambiguous'; queue_item_id: string; candidate_contract_ids: readonly string[] }
+  | {
+      outcome: 'period_closed'
+      employment_contract_id: string
+      entry_date: string
+      department_id: string
+      year_month: string
+    }
 
 /** FR-EMP-15 — one pair to one (person, contract, entry day), or to a supervisor. */
 export interface AttributionService {

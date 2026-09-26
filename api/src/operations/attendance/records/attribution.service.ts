@@ -222,6 +222,34 @@ export function createAttributionService(): AttributionService {
   }
 }
 
+/**
+ * RE-012: the resolved contract's DEPARTMENT for the resolved ENTRY DAY — the same pair
+ * `createAccountingPeriodLock` (money/payroll/close/lock.ts) and `assertNoClosedPeriodOver`
+ * (kernel/identity/contract.service.ts) already check, duplicated here rather than imported
+ * because `operations/attendance` has no dependency on `money/payroll` (CONVENTIONS §1's
+ * arrow direction) and the check is one indexed lookup, not a service. A contract with no
+ * department (`contract.departmentId IS NULL`) is not scoped to any `accounting_period` and
+ * is never locked by this check — the same convention `createAccountingPeriodLock` already
+ * accepts for that case.
+ */
+async function closedPeriodFor(
+  tx: Tx,
+  departmentId: string | null,
+  entryDate: string,
+): Promise<{ id: string; year_month: string } | null> {
+  if (departmentId === null) return null
+  const { rows } = await tx.query<{ id: string; year_month: string }>(
+    `SELECT id, trim(year_month) AS year_month
+       FROM accounting_period
+      WHERE department_id = $1
+        AND year_month = to_char($2::date, 'YYYY-MM')
+        AND status = 'closed'
+      LIMIT 1`,
+    [departmentId, entryDate],
+  )
+  return rows[0] ?? null
+}
+
 async function attribute(
   tx: Tx,
   pairId: string,
@@ -229,6 +257,21 @@ async function attribute(
   contract: ContractRow,
   step: 'work_code' | 'roster_window' | 'sole_active_contract',
 ): Promise<AttributionOutcome> {
+  // RE-012: refuse the WRITE, not the resolution — the chain above already answered whose
+  // day this is; a closed month just means the answer is never persisted (§2.9's فروقات
+  // path, PeriodClosed's own words). `pairId`'s punch stays exactly as `resolveBatch` left
+  // it — no attendance_record, no device_seconds, no payable, nothing for classification to
+  // enqueue — and the caller (`attributeAndPay`) counts and reports it.
+  const closed = await closedPeriodFor(tx, contract.departmentId, pair.entryDate)
+  if (closed && contract.departmentId !== null) {
+    return {
+      outcome: 'period_closed',
+      employment_contract_id: contract.id,
+      entry_date: pair.entryDate,
+      department_id: contract.departmentId,
+      year_month: closed.year_month,
+    }
+  }
   const { recordId } = await upsertAttributedRecord(tx, pairId, {
     personId: pair.personId,
     employmentContractId: contract.id,
