@@ -176,7 +176,12 @@ describe('PD-563 · rule-set activation re-pays rounding on open records, skips 
     // closed, itself BEFORE the coming activation's effective_from — proves the simpler,
     // always-true guarantee: a period this activation's window never reaches is never
     // touched, closed or not.
-    await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: closedMonth, status: 'closed' })
+    //
+    // RE-012's 0724 db trigger now refuses to INSERT a nonzero-payable attendance_record
+    // into an already-closed department-month — the same guarantee reality enforces
+    // (import/manual-entry can only write while the month is open). So the record is
+    // seeded FIRST, while the month is still open, and the period is closed AFTER, exactly
+    // as an accounting close happens on top of attendance that already exists.
     const closedRecord = await seedAttendanceRecordFixture({
       employmentContractId: closedContract.id,
       departmentId: org.openDepartmentId,
@@ -184,22 +189,24 @@ describe('PD-563 · rule-set activation re-pays rounding on open records, skips 
       deviceSeconds: DEVICE_SECONDS,
       payableSeconds: OLD_QUARTER_SECONDS,
     })
+    await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: closedMonth, status: 'closed' })
 
     // A CLOSED record INSIDE the activation's OWN window (dated today), on a DIFFERENT
     // department (2) whose current month is closed — exercises the closed-period SKIP
     // itself, not just "outside the window entirely". The draft below also targets
     // department 2 with nearest_half, so a change here would be visible if the guard failed.
-    await seedAccountingPeriodFixture({
-      departmentId: closedOrg.openDepartmentId,
-      yearMonth: todayDate.slice(0, 7),
-      status: 'closed',
-    })
+    // Same ordering fix: write the record while open, then close.
     const closedTodayRecord = await seedAttendanceRecordFixture({
       employmentContractId: closedTodayContract.id,
       departmentId: closedOrg.openDepartmentId,
       entryDate: todayDate,
       deviceSeconds: DEVICE_SECONDS,
       payableSeconds: OLD_QUARTER_SECONDS,
+    })
+    await seedAccountingPeriodFixture({
+      departmentId: closedOrg.openDepartmentId,
+      yearMonth: todayDate.slice(0, 7),
+      status: 'closed',
     })
 
     // The draft: nearest_half for BOTH departments under test (org 1's open department and
