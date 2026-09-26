@@ -37,7 +37,7 @@ import {
  */
 
 const SALARY = '2480.0000'
-const BASIC_HOURLY = '10.0000' // 2480 / (8 * 31)
+// basic_hourly = 2480 / (8 × 31) = 10.0000, folded into the formulas below directly.
 
 const OT_A = {
   enabled: true,
@@ -190,6 +190,9 @@ describe('PD-562 · a mid-month rule-set boundary prices each window’s premium
     expect(ot).toHaveLength(1)
     // 16 h × 10.0000 × 1.5000 = 240.0000 — the flat fields, uniform, exactly as before PD-562.
     expect(ot[0]?.amount).toBe('240.0000')
-    expect(ot[0]?.ruleSetId, 'no window ⇒ falls back to the run’s decision-date snapshot').toBeUndefined()
+    // `templates/pay-model/common.ts`'s `line()` sets `ruleSetId: null` for a line that
+    // names no window (never `undefined`) — `run/compute.ts`'s `line.ruleSetId ??
+    // input.ruleSnapshotId` treats both the same, falling back to the decision-date snapshot.
+    expect(ot[0]?.ruleSetId, 'no window ⇒ falls back to the run’s decision-date snapshot').toBeNull()
   })
 })

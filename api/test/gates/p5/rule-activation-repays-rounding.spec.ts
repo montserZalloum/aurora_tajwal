@@ -34,7 +34,6 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * and be counted as skipped.
  */
 
-const HOUR = 3600
 const AUTHOR = fixtureId('RF563WHO', 1)
 const ACTIVATOR = fixtureId('RF563DOER', 2)
 const REASON = 'PD-563 falsifier — rounding activation must re-pay open records'

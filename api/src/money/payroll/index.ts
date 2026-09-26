@@ -345,6 +345,23 @@ export type PayModelEvaluationInput = {
    * when the period's days actually resolve more than one rule set.
    */
   premiumWindows?: readonly PremiumWindowInput[]
+  /**
+   * PD-562 follow-up (26 Sep 2026) — `holiday_allowance` is date-attributable per PH day
+   * (T07's `createHolidayAllowanceCalculator`, `templates/holiday-allowance.ts`): closes
+   * the limitation PD-562 originally flagged as unfixed. The DENIAL verdict
+   * (`discontinuity`/`denial_cutoff`) stays a period-wide gate, computed once by the
+   * unchanged `compute()` call at the run's decision-date parameters (continuity is a
+   * property of the WHOLE period's attendance, not of one date) — but when the verdict is
+   * NOT denied, each PH day's OWN allowance seconds are priced under the rule set that
+   * governed ITS OWN date (`holidayDayContribution`, same file), grouped into this array.
+   * `holidayAllowanceSeconds` above is then the SUM of every window's `seconds` — the
+   * SAME scalar `pay_model.monthly`'s single-division formula (PD-364/BR-7) already reads,
+   * now computed correctly per window instead of at one flat rate. Absent/one entry is the
+   * common case: `createMonthlyPricer` emits ONE `holiday_allowance` line as it always did;
+   * two or more windows means it emits one line PER window, each tagged with that window's
+   * `ruleSetId`/`ruleSetVersion` (`EvaluatedLine.ruleSetId`, reusing PD-562's own field).
+   */
+  holidayAllowanceWindows?: readonly HolidayAllowanceWindowInput[]
 }
 
 /** PD-562 — one rule-set window's own premium inputs; see `PayModelEvaluationInput.premiumWindows`. */
@@ -359,6 +376,14 @@ export type PremiumWindowInput = {
   otRuleParameters: Record<string, unknown> | null
   restDayMultiplier: string | null
   phMultiplier: string | null
+}
+
+/** PD-562 follow-up — one rule-set window's own PH-day allowance seconds; see
+ *  `PayModelEvaluationInput.holidayAllowanceWindows`. */
+export type HolidayAllowanceWindowInput = {
+  ruleSetId: string
+  ruleSetVersion: number
+  seconds: number
 }
 
 /** T06 — what `PayrollEvaluator.evaluate` returns: the built lines and the §4.5 trace. */
@@ -440,6 +465,14 @@ export type ContractDayInput = {
   approvedLeave: { leaveTypeCode: string; countsTowardRestWeek: boolean } | null
   /** Whether the contract was live on this date (employment scoping — v1.1 correction 1). */
   employed: boolean
+  /**
+   * PD-562 follow-up (26 Sep 2026) — the `rule_set_id` that actually governed THIS date's
+   * `day_classification` row (`run/inputs.ts`'s `readRollup`), null for a date with no row.
+   * `holiday_allowance` is date-attributable per PH day (a PH day's own rate); T07's
+   * calculator groups PH days by this field to price each rule-set window's own days at
+   * ITS OWN resolved parameters instead of the run's decision-date snapshot for every day.
+   */
+  ruleSetId: string | null
 }
 
 /** T07 — what the rest-entitlement calculator is handed for one contract-period. */
