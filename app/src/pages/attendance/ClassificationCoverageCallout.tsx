@@ -84,6 +84,18 @@ export function ClassificationCoverageCallout({
     : coverage.in_flight === 'failed'
   const showAction = actionable && canRun && !isForbidden && uniqueTargets.length > 0
   const showOwner = actionable && !canRun
+  // E2E-012 — a complete month can still hold buckets from an older classifier (a fix
+  // deployed after the run). Re-classifying is idempotent (unchanged inputs are no-ops), so
+  // offer it quietly — only where the reader says the month is open (`period_closed`, T-1/T-4):
+  // the runner skips a closed month, and a reader that does not say (P-11) gets no button.
+  const showRerun =
+    message === null &&
+    coverage.status === 'complete' &&
+    coverage.in_flight === null &&
+    coverage.period_closed === false &&
+    canRun &&
+    !isForbidden &&
+    uniqueTargets.length > 0
 
   async function classifyNow() {
     if (uniqueTargets.length === 0 || submitting) return
@@ -105,6 +117,29 @@ export function ClassificationCoverageCallout({
   const mutationError = enqueue.error instanceof ApiError
     ? enqueue.error.messageAr || enqueue.error.messageEn
     : null
+
+  if (showRerun) {
+    return (
+      <div
+        className="flex items-center justify-between gap-2 px-1 text-[10px] text-slate-500"
+        data-testid="classification-rerun"
+      >
+        <span>
+          التصنيف مكتمل لهذا الشهر. إن تغيّرت قواعد الاحتساب بعد آخر تصنيف، أعد التصنيف لتحديث الإجماليات.
+          {mutationError && <span className="block mt-0.5 text-red-600">{mutationError}</span>}
+        </span>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={submitting}
+          onClick={() => void classifyNow()}
+          icon={submitting ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" /> : undefined}
+        >
+          أعد التصنيف
+        </Button>
+      </div>
+    )
+  }
 
   if (!isForbidden && message === null) return null
 

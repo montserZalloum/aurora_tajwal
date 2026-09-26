@@ -319,6 +319,39 @@ describe('T-4 classification coverage callout (PD-542)', () => {
     ])
   })
 
+  // E2E-012 — a complete month may still show an older classifier's buckets; an authorised
+  // user can re-queue it, except when the month is closed (the runner would skip it).
+  it('offers «أعد التصنيف» on a complete month and queues every department/contract scope', async () => {
+    await mount({
+      coverage: { ...coverage('complete'), period_closed: false },
+      permissions: ['classification.run.execute'],
+    })
+    await loadedMonth()
+    expect(screen.queryByTestId('classification-coverage-callouts')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'أعد التصنيف' }))
+
+    await waitFor(() => expect(callsTo('POST', /^\/api\/classification\/requests\?/)).toHaveLength(2))
+    const requests = callsTo('POST', /^\/api\/classification\/requests\?/).map((call) => new URL(call.url, window.location.origin))
+    expect(requests.map((request) => [request.searchParams.get('scope'), request.searchParams.get('ref')])).toEqual([
+      ['department', DEPARTMENT_ID],
+      ['contract', CONTRACT_WITHOUT_DEPARTMENT],
+    ])
+  })
+
+  it('hides «أعد التصنيف» on a closed month and without the run permission', async () => {
+    await mount({
+      coverage: { ...coverage('complete'), period_closed: true },
+      permissions: ['classification.run.execute'],
+    })
+    await loadedMonth()
+    expect(screen.queryByRole('button', { name: 'أعد التصنيف' })).toBeNull()
+    cleanup()
+
+    await mount({ coverage: { ...coverage('complete'), period_closed: false } })
+    await loadedMonth()
+    expect(screen.queryByRole('button', { name: 'أعد التصنيف' })).toBeNull()
+  })
+
   it('shows a not-permitted details callout alongside attendance coverage and inside the person-day card', async () => {
     await mount({ coverage: coverage('none'), personDayStatus: 403 })
     await loadedMonth()
