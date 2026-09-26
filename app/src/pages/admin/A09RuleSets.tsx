@@ -28,7 +28,7 @@ import {
   useActivate, useDryRun, useDryRunReport, useForkRuleSet, useRebaseRuleSet, useRetireRuleSet,
   useRuleSet, useRuleSetDiff, useRuleSets, useRuleTemplates, RULE_SET_STATUS_AR,
 } from '../../api/rules'
-import type { DryRunRow, RuleRow, RuleSetDiff, RuleSetListRow, RuleSetStatus } from '../../api/rules'
+import type { DryRunRow, RuleRow, RuleSetDetail, RuleSetDiff, RuleSetListRow, RuleSetStatus } from '../../api/rules'
 import { usePage } from '../../api/query-plumbing'
 import { useMe } from '../../api/auth'
 import { useDepartmentNames, usePersonNames, useSiteNames, useUserNames } from '../../api/name-resolvers'
@@ -89,6 +89,33 @@ type DryRunSubjectDisplay = Partial<TargetingSubject> & {
 
 function ruleKindLabel(kind: string): string {
   return RULE_KIND_LABEL_AR[kind as keyof typeof RULE_KIND_LABEL_AR] ?? '—'
+}
+
+/**
+ * UX-003 (PD-563): the activation success callout's numbers — recomputed here
+ * rather than hard-coded, because a same-day activation that touches nothing (a
+ * kind that is not date-attributable, or an empty open-period window) is a real,
+ * expected zero and must read as one, not as an empty sentence with «0» in it.
+ */
+function reprocessingSummary(r: NonNullable<RuleSetDetail['reprocessing']>): React.ReactNode {
+  const touchedAnything = r.recordsRepaid > 0 || r.recordsReclassified > 0
+  return (
+    <>
+      {touchedAnything ? (
+        <>
+          أُعيدت حسبة <Num value={r.recordsRepaid} kind="int" bold /> سجل حضور وأُعيد تصنيف{' '}
+          <Num value={r.recordsReclassified} kind="int" bold /> يوماً في{' '}
+          <Num value={r.openPeriodsAffected} kind="int" bold /> شهر مفتوح
+        </>
+      ) : (
+        'لم يتأثر أي سجل حضور في الأشهر المفتوحة بهذا التفعيل'
+      )}
+      {r.closedPeriodsSkipped > 0 && (
+        <>؛ تُرك <Num value={r.closedPeriodsSkipped} kind="int" bold /> شهر مقفل دون تغيير</>
+      )}
+      .
+    </>
+  )
 }
 
 
@@ -216,11 +243,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // («الفرق عن السابق» showed 3 dead rules and said nothing about every real
   // change the currently active set carries that this draft would discard). This
   // second diff compares against whatever IS active right now; A-9 shows it
-  // ADDITIONALLY, not instead, and only when the two references actually differ.
-  const currentDiffQuery = useRuleSetDiff(
-    activeRow && activeRow.id !== detail?.forkedFromId ? activeRow.id : undefined,
-    detail?.id,
-  )
+  // ADDITIONALLY, not instead, and only when the draft is actually stale.
+  //
+  // RE-013 follow-up (coordinator, 26 Sep 2026): reads `detail.staleAgainst` — a
+  // server-computed field (`GET /rule-sets/{id}`, `computeStaleAgainst()`) — not
+  // `activeRow` off the current PAGE of `GET /rule-sets`, which could miss the
+  // active row entirely and either show or hide this section wrongly.
+  const currentDiffQuery = useRuleSetDiff(detail?.staleAgainst?.activeId, detail?.id)
   const dryRunQuery = useDryRunReport(detail?.dryRunReportId ?? undefined)
 
   const fork = useForkRuleSet()
@@ -249,7 +278,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [reason, setReason] = useState('')
-  const [justActivated, setJustActivated] = useState<string>()
+  // PD-563 (UX-003): the full activation response, not only its id — `reprocessing`
+  // (present ONLY on activate()'s own response, never on a plain GET) is what the
+  // success callout below reports with real numbers.
+  const [justActivated, setJustActivated] = useState<RuleSetDetail>()
   const [retireConfirmOpen, setRetireConfirmOpen] = useState(false)
 
   useEffect(() => {
@@ -301,18 +333,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // active system set — a newer draft may have activated ahead of it since the
   // fork. The server refuses activation of a stale draft with `RuleSetStale`
   // (409); this is the client-side warning shown BEFORE the click, so an author
-  // never discovers it only from a rejected request. `activeRow` shares the KPI
-  // card's own limitation above (`rows` is the current PAGE, not every rule set) —
-  // acceptable for a warning that is advisory; the 409 backstop is exact regardless.
-  const isStale = Boolean(
-    detail
-    && canActivate
-    && detail.kind === 'system'
-    && detail.forkedFromId
-    && activeRow
-    && activeRow.id !== detail.forkedFromId
-    && activeRow.id !== detail.id,
-  )
+  // never discovers it only from a rejected request.
+  //
+  // RE-013 follow-up (coordinator, 26 Sep 2026): reads the server-computed
+  // `detail.staleAgainst` (`GET /rule-sets/{id}`) rather than deriving staleness
+  // from `activeRow` off the current PAGE of `GET /rule-sets` — that page could
+  // simply not contain the active row, which would silently hide (or, on a
+  // differently-sorted page, wrongly show) this warning. `staleAgainst` is
+  // computed by the SAME function (`computeStaleAgainst()`) the 409 guardrail
+  // calls, so this warning and the server's refusal can never disagree.
+  const isStale = Boolean(detail && canActivate && detail.staleAgainst)
   // Whether the ATTACHED report's `version_hash` still matches `detail.versionHash`
   // is knowable from fields already on hand (no new backend field needed) and is
   // shown as a note in the dry-run tab below — but it is deliberately NOT folded into
@@ -329,7 +359,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const activateDisabled = !detail || missingDryRun || missingCompleteness || isStale
   const activateReasonId = 'a9-activate-blocked-reason'
   const activateBlockedText = isStale
-    ? `مبنية على إصدار قديم (${activeRow ? `الإصدار النشط الآن هو v${activeRow.version}` : 'ظهر إصدار أحدث'}) — أعد البناء على الإصدار الحالي أو فرّع مسودة جديدة قبل التفعيل`
+    ? `مبنية على إصدار قديم (${detail?.staleAgainst ? `الإصدار النشط الآن هو v${detail.staleAgainst.activeVersion}` : 'ظهر إصدار أحدث'}) — أعد البناء على الإصدار الحالي أو فرّع مسودة جديدة قبل التفعيل`
     : missingDryRun
       ? 'يتطلب تشغيل جاف كامل مرتبط بهذه النسخة قبل التفعيل — لا يوجد تقرير مرفق بعد'
       : missingCompleteness
@@ -362,7 +392,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         onSuccess: (activated) => {
           setConfirmOpen(false)
           setReason('')
-          setJustActivated(activated.id)
+          setJustActivated(activated)
         },
       },
     )
@@ -482,7 +512,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {justActivated && (
         <Callout tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} title="تم التفعيل بنجاح">
-          أُرشف الإصدار النشط السابق تلقائياً. القواعد الجديدة سارية اعتباراً من اليوم.
+          <p>أُرشف الإصدار النشط السابق تلقائياً. القواعد الجديدة سارية اعتباراً من اليوم.</p>
+          {/* PD-563/UX-003: what activation ITSELF just reprocessed automatically — never
+              undefined on a real activate() response, but guarded since `justActivated`'s
+              type is the general RuleSetDetail shape. */}
+          {justActivated.reprocessing && (
+            <p className="mt-1">{reprocessingSummary(justActivated.reprocessing)}</p>
+          )}
         </Callout>
       )}
 
@@ -605,7 +641,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   right={<RefTag>RE-013</RefTag>}
                 >
                   هذه المسودة مُفرَّعة عن نسخة سبق تجاوزها —
-                  {' '}<b>{activeRow ? `الإصدار النشط الآن هو v${activeRow.version}` : 'ظهر إصدار نشط أحدث'}</b>.
+                  {' '}<b>{detail.staleAgainst ? `الإصدار النشط الآن هو v${detail.staleAgainst.activeVersion}` : 'ظهر إصدار نشط أحدث'}</b>.
                   تفعيلها الآن سيتجاهل كل تعديل جرى منذ التفريع بصمت. استخدم «إعادة البناء على الإصدار الحالي» لتكرار
                   تعديلاتك الخاصة فوق الإصدار الحالي، أو فرّع مسودة جديدة وأعد التعديل يدوياً.
                 </Callout>
@@ -657,18 +693,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )}
 
               {/*
-                RE-013: shown ADDITIONALLY to the diff above, only when the two
-                reference points actually differ — an author reading only «الفرق
-                عن السابق» on a stale draft cannot see what activation would
-                really discard, because that tab compares against the immediate
-                parent, not against what is live now.
+                RE-013: shown ADDITIONALLY to the diff above, only when the
+                draft is actually stale (`detail.staleAgainst`, server-computed —
+                see the `currentDiffQuery` note above) — an author reading only
+                «الفرق عن السابق» on a stale draft cannot see what activation
+                would really discard, because that tab compares against the
+                immediate parent, not against what is live now.
               */}
-              {tab === 'diff' && activeRow && activeRow.id !== detail.forkedFromId && activeRow.id !== detail.id && (
+              {tab === 'diff' && detail.staleAgainst && (
                 <div className="mt-3 pt-3 border-t border-slate-100">
                   <div className="flex items-center gap-1.5 mb-2">
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
                     <span className="text-xs font-bold text-amber-800">
-                      الفرق عن النسخة النشطة الآن (v{activeRow.version}) — ما تفقده هذه المسودة فعلاً عند التفعيل
+                      الفرق عن النسخة النشطة الآن (v{detail.staleAgainst.activeVersion}) — ما تفقده هذه المسودة فعلاً عند التفعيل
                     </span>
                   </div>
                   {currentDiffQuery.isPending ? (
@@ -761,8 +798,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </>
         }
       >
-        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="هذا القرار يعيد تسعير كشف رواتب فعلي">
-          سيستبدل هذا الإصدار الإصدارَ النشط الحالي فور التفعيل. لا يمكن التراجع إلا بتفعيل مسوّدة جديدة لاحقاً.
+        {/*
+          Review finding (UX-003, PD-563): the title used to read «هذا القرار يعيد تسعير
+          كشف رواتب فعلي» ("this decision re-prices an actual payslip") — stale since
+          PD-562/563: activation itself never produces or re-prices a payslip; it only
+          reprocesses ATTENDANCE (rounding/grace/classification) in open periods, per the
+          callout below. The irreversibility warning stays — it is still true and unrelated
+          to the payroll claim being removed.
+        */}
+        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="سيستبدل هذا الإصدار الإصدارَ النشط الحالي">
+          فور التفعيل. لا يمكن التراجع إلا بتفعيل مسوّدة جديدة لاحقاً.
+        </Callout>
+
+        <Callout tone="blue" icon={<ShieldCheck className="w-4 h-4" />} title="ماذا يحدث فور التفعيل">
+          تسري القواعد الجديدة اعتباراً من اليوم. تُعاد حسبة سجلات الحضور من اليوم فصاعداً في الأشهر المفتوحة
+          تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقفلة. لإظهار الأثر في كشف رواتب فعلي، يلزم
+          تشغيل رواتب جديد يُصدر كشوفاً جديدة — التفعيل نفسه لا يُصدر أو يُعدّل أي كشف.
         </Callout>
 
         <Field label="سبب التفعيل" required hint="يُسجَّل مع محضر التدقيق (spec §2.7) — سبب فارغ يرفضه الخادم بخطأ 422">

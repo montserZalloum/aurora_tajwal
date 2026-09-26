@@ -3,6 +3,7 @@ import { createAuditWriter } from '../../audit/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
 import { ruleSetActivationHooks } from '../activation-hooks.js'
+import { computeStaleAgainst } from '../index.js'
 import type { ActivationService, CompletenessRow, RuleSetRow, RuleSetStatus } from '../index.js'
 
 /**
@@ -140,59 +141,49 @@ export function createPgActivationService(): ActivationService {
         // draft's `forked_from_id` has no analogous "current" to go stale against
         // — this check is a deliberate no-op for that kind, recorded here rather
         // than guessed at silently.
-        if (set.kind === 'system') {
-          const { rows: activeRows } = await tx.query<{ id: string; version: number; name: string }>(
-            `SELECT id, version, name FROM rule_set
-              WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active'`,
-            [set.legalEntityId],
-          )
-          const currentActive = activeRows[0]
-          // No active system set yet at all is the true bootstrap case (a brand
-          // new legal entity whose very first system set is being activated for
-          // the first time through this path) — nothing to be stale against, so
-          // the check does not fire. Likewise `forked_from_id IS NULL`: `fork()`
-          // ALWAYS sets it (rule-set.service.ts), so the only rows that carry a
-          // null one are the seed's own foundational row (written directly as
-          // `active`, never through this function) — a real draft reaching
-          // `activate()` with no ancestor at all is not a shape this product's
-          // write paths produce, so there is nothing here to compare against.
-          if (currentActive && set.forkedFromId !== null && currentActive.id !== set.forkedFromId) {
-            const forkedFromRows = set.forkedFromId
-              ? (
-                await tx.query<{ version: number; name: string }>(
-                  'SELECT version, name FROM rule_set WHERE id = $1',
-                  [set.forkedFromId],
-                )
-              ).rows
-              : []
-            const forkedFrom = forkedFromRows[0]
-            const forkedFromLabel = forkedFrom
-              ? `${forkedFrom.name} v${forkedFrom.version}`
-              : set.forkedFromId
-                ? `معرّف الإصدار ${set.forkedFromId}`
-                : 'بلا مسودة أصل'
-            throw new DomainError({
-              code: DOMAIN_ERROR_CODES.RuleSetStale,
-              status: 409,
-              messageAr:
-                `هذه المسودة مبنية على إصدار قديم (${forkedFromLabel}) — الإصدار النشط حالياً هو ` +
-                `${currentActive.name} v${currentActive.version}. أعد البناء على الإصدار الحالي، أو ` +
-                'فرّع مسودة جديدة وأعد التعديل عليها، قبل التفعيل.',
-              messageEn:
-                `rule set ${ruleSetId} was forked from ` +
-                `${forkedFrom ? `${forkedFrom.name} v${forkedFrom.version}` : String(set.forkedFromId)}, ` +
-                `which is no longer the active set — ${currentActive.name} v${currentActive.version} is ` +
-                'active now. Activating this draft would silently revert every rule change made ' +
-                'since the fork. Rebase onto the current active set, or fork again and redo the edit.',
-              details: {
-                ruleSetId,
-                forkedFromId: set.forkedFromId,
-                forkedFromVersion: forkedFrom?.version ?? null,
-                currentActiveId: currentActive.id,
-                currentActiveVersion: currentActive.version,
-              },
-            })
-          }
+        // RE-013 follow-up (coordinator, 26 Sep 2026): `computeStaleAgainst()` is
+        // the ONE function this guardrail and `RuleSetService.get()`'s
+        // `staleAgainst` field both call — A-9 used to derive staleness from
+        // whatever page of `GET /rule-sets` happened to be loaded, which could
+        // disagree with this guardrail the moment the active row was not on
+        // that page. Now both read the same live query, so they cannot.
+        const staleAgainst = await computeStaleAgainst(tx, set)
+        if (staleAgainst) {
+          const forkedFromRows = set.forkedFromId
+            ? (
+              await tx.query<{ version: number; name: string }>(
+                'SELECT version, name FROM rule_set WHERE id = $1',
+                [set.forkedFromId],
+              )
+            ).rows
+            : []
+          const forkedFrom = forkedFromRows[0]
+          const forkedFromLabel = forkedFrom
+            ? `${forkedFrom.name} v${forkedFrom.version}`
+            : set.forkedFromId
+              ? `معرّف الإصدار ${set.forkedFromId}`
+              : 'بلا مسودة أصل'
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.RuleSetStale,
+            status: 409,
+            messageAr:
+              `هذه المسودة مبنية على إصدار قديم (${forkedFromLabel}) — الإصدار النشط حالياً هو ` +
+              `${staleAgainst.activeName} v${staleAgainst.activeVersion}. أعد البناء على الإصدار الحالي، أو ` +
+              'فرّع مسودة جديدة وأعد التعديل عليها، قبل التفعيل.',
+            messageEn:
+              `rule set ${ruleSetId} was forked from ` +
+              `${forkedFrom ? `${forkedFrom.name} v${forkedFrom.version}` : String(set.forkedFromId)}, ` +
+              `which is no longer the active set — ${staleAgainst.activeName} v${staleAgainst.activeVersion} is ` +
+              'active now. Activating this draft would silently revert every rule change made ' +
+              'since the fork. Rebase onto the current active set, or fork again and redo the edit.',
+            details: {
+              ruleSetId,
+              forkedFromId: set.forkedFromId,
+              forkedFromVersion: forkedFrom?.version ?? null,
+              currentActiveId: staleAgainst.activeId,
+              currentActiveVersion: staleAgainst.activeVersion,
+            },
+          })
         }
 
         // Guardrail 3a — the dry run, bound to the CURRENT stored hash.

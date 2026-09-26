@@ -950,6 +950,112 @@ describe('activate', () => {
   })
 })
 
+// ── UX-003 / PD-563 (26 Sep QA run) ──────────────────────────────────────────
+
+describe('UX-003 (PD-563) — the confirm modal states the real, automatic effect of activation, and the success callout reports it with numbers', () => {
+  const readyDraft = { ...v2Draft, status: 'dry_run_ready' as const }
+
+  function serveReadyV2() {
+    serveSeededState()
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, readyDraft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(readyDraft, {
+        dryRunReportId: DRY_RUN_REPORT,
+        completenessReportId: COMPLETENESS_REPORT,
+      }),
+    })
+  }
+
+  it('states, before confirming, that open-period attendance is reprocessed automatically and closed months are untouched — and never claims activation itself re-prices a payslip', async () => {
+    serveReadyV2()
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^تفعيل/ })))
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/تُعاد حسبة سجلات الحضور من اليوم فصاعداً في الأشهر المفتوحة/).length,
+        'the confirm modal never states the PD-563 automatic-reprocessing effect',
+      ).toBeGreaterThan(0),
+    )
+    expect(screen.getAllByText(/لا تُمسّ الأشهر المقفلة/).length).toBeGreaterThan(0)
+    // The stale claim RE-fix review found: activation does not itself re-price a payslip.
+    expect(screen.queryByText(/يعيد تسعير كشف رواتب فعلي/)).toBeNull()
+    // But since A-9 mentions payroll at all here, it must say plainly a new run is
+    // still needed to produce one.
+    expect(screen.getAllByText(/يلزم تشغيل رواتب جديد/).length).toBeGreaterThan(0)
+  })
+
+  it('reports the real reprocessing numbers after a successful activation', async () => {
+    serveReadyV2()
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/activate$`), {
+      body: {
+        ...detailOf({ ...readyDraft, status: 'active' }, {
+          dryRunReportId: DRY_RUN_REPORT,
+          completenessReportId: COMPLETENESS_REPORT,
+        }),
+        reprocessing: {
+          recordsRepaid: 42,
+          recordsReclassified: 17,
+          openPeriodsAffected: 2,
+          closedPeriodsSkipped: 1,
+        },
+      },
+    })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^تفعيل/ })))
+    confirmActivation('اعتماد تعديل التقريب')
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/أُعيدت حسبة/).length,
+        'the success callout does not report what activation actually reprocessed',
+      ).toBeGreaterThan(0),
+    )
+    const pageText = (document.body.textContent ?? '').replace(/\s+/g, ' ')
+    expect(pageText).toMatch(/42/)
+    expect(pageText).toMatch(/17/)
+    expect(pageText).toMatch(/تُرك.*1.*شهر مقفل/)
+  })
+
+  it('reads as a real, expected zero rather than an empty or broken sentence when nothing was reprocessed', async () => {
+    serveReadyV2()
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/activate$`), {
+      body: {
+        ...detailOf({ ...readyDraft, status: 'active' }, {
+          dryRunReportId: DRY_RUN_REPORT,
+          completenessReportId: COMPLETENESS_REPORT,
+        }),
+        reprocessing: {
+          recordsRepaid: 0,
+          recordsReclassified: 0,
+          openPeriodsAffected: 0,
+          closedPeriodsSkipped: 0,
+        },
+      },
+    })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^تفعيل/ })))
+    confirmActivation('لا تعديل يستدعي إعادة حسبة')
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/لم يتأثر أي سجل حضور في الأشهر المفتوحة/).length,
+        'a genuine zero must read as a real answer, not a blank or malformed sentence',
+      ).toBeGreaterThan(0),
+    )
+    // Zero closed-period skips are not worth a clause — nothing was even in scope.
+    expect(screen.queryByText(/شهر مقفل دون تغيير/)).toBeNull()
+  })
+})
+
 // ── RE-dry-run: a draft can now be dry-run from the UI ──────────────────────
 //
 // Before this fix, `useDryRun` (`app/src/api/rules.ts`) was called nowhere — A-9
@@ -1163,7 +1269,14 @@ describe('RE-013 — a draft whose ancestor has been superseded shows a warning 
   beforeEach(() => {
     serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([V1_SUPERSEDED, V2_ACTIVE, STALE_DRAFT]) })
     serve('GET', new RegExp(`^/api/rule-sets/${STALE_DRAFT.id}$`), {
-      body: detailOf(STALE_DRAFT, { dryRunReportId: DRY_RUN_REPORT, completenessReportId: COMPLETENESS_REPORT }),
+      body: {
+        ...detailOf(STALE_DRAFT, { dryRunReportId: DRY_RUN_REPORT, completenessReportId: COMPLETENESS_REPORT }),
+        // RE-013 follow-up: `staleAgainst` is server-computed (`computeStaleAgainst()`)
+        // and MUST be present for A-9 to detect staleness at all — it no longer
+        // derives this from `activeRow` off the (possibly-paged, possibly-missing-
+        // the-active-row) `GET /rule-sets` list.
+        staleAgainst: { activeId: V2_ACTIVE.id, activeVersion: V2_ACTIVE.version, activeName: SYSTEM_SET_NAME },
+      },
     })
     serve('GET', new RegExp(`^/api/rule-sets/${V1}/diff/${STALE_DRAFT.id}$`), { body: EMPTY_DIFF })
     serve('GET', new RegExp(`^/api/rule-sets/${V2_ACTIVE.id}/diff/${STALE_DRAFT.id}$`), { body: EMPTY_DIFF })
@@ -1219,6 +1332,30 @@ describe('RE-013 — a draft whose ancestor has been superseded shows a warning 
         'A-9 did not switch to the newly rebased draft the server returned',
       ).toBeGreaterThan(0),
     )
+  })
+
+  it('detects staleness even when the active row is NOT on the current page of GET /rule-sets (RE-013 follow-up)', async () => {
+    // The regression this fix exists for: the list omits V2_ACTIVE entirely — the
+    // exact shape of "the active row is on another page" — yet the warning must
+    // still show, because it now reads the server-computed `detail.staleAgainst`
+    // (`GET /rule-sets/{id}`), never `rows.find(status==='active')` off this list.
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([V1_SUPERSEDED, STALE_DRAFT]) })
+
+    mount()
+    await waitFor(() => versionRow(3))
+    await select(3, STALE_DRAFT.id)
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/مبنية على إصدار قديم/).length,
+        'the active row was missing from the LIST, and the warning disappeared with it — staleness must not depend on that page',
+      ).toBeGreaterThan(0),
+    )
+    // The version number named in the warning still comes from `staleAgainst`,
+    // not from a row this page never had.
+    expect(screen.getAllByText(/الإصدار النشط الآن هو v2/).length).toBeGreaterThan(0)
+    const activateButton = await waitFor(() => screen.getByRole('button', { name: 'تفعيل' }))
+    expect((activateButton as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('shows the diff against the CURRENT active set, not only against the immediate (stale) parent', async () => {
