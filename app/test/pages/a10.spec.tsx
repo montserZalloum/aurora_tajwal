@@ -750,3 +750,132 @@ describe('the fix link from A-12 lands on the rule and the parameter it names', 
     await waitFor(() => expect(document.activeElement).toBe(multiplier))
   })
 })
+
+/* ── RE-005 (26 Sep QA run): archiving a rule from a draft ──────────────────── */
+
+const ME_WITH_ARCHIVE = {
+  user: { id: '01USER0000000000000HR001', login: 'hr@tajwal.jo', display_name: 'الموارد البشرية' },
+  realm: 'staff',
+  roles: ['hr'],
+  permissions: ['rules.rule.archive'],
+  scopes: [],
+  field_visibility: {},
+}
+
+describe('review finding (item 7, RE-003) — a truncated targeting catalogue is disclosed, not silent', () => {
+  it('shows a warning when a picker catalogue (e.g. persons) is cut off at OPTION_PAGE', async () => {
+    // A self-contained stub for this one test — `total_row_count` exceeds `rows`,
+    // the exact shape `truncatedOf()` (query-plumbing.ts) reads as truncated.
+    fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = String(input)
+      const method = (init.method ?? 'GET').toUpperCase()
+      if (method !== 'GET') return saveReply()
+      if (url.startsWith('/api/rule-templates')) return json({ rows: TEMPLATES, total_row_count: TEMPLATES.length })
+      if (url.startsWith('/api/persons')) return json({ rows: [EXCLUDED], total_row_count: 600 })
+      const setId = /^\/api\/rule-sets\/([^/?]+)/.exec(url)?.[1]
+      if (setId && RULE_SETS[setId]) return json(RULE_SETS[setId])
+      return json({ code: 'NotFound', message_ar: 'غير موجود', message_en: 'not found' }, 404)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderEditor('?set=RS-V2&rule=RUL-2200')
+    await screen.findByLabelText('المضاعف')
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/مقتطعة/).length,
+        'A-10 gives no signal that a targeting picker catalogue is incomplete',
+      ).toBeGreaterThan(0),
+    )
+  })
+})
+
+describe('RE-005 — a rule can be archived from a draft', () => {
+  it('shows «أرشفة القاعدة» for a role that holds rules.rule.archive, and sends the archive request only after confirming', async () => {
+    serveExtra(/^\/api\/auth\/me$/, ME_WITH_ARCHIVE)
+    renderEditor('?set=RS-V2&rule=RUL-2200')
+    await screen.findByLabelText('المضاعف')
+
+    const archiveButton = await screen.findByRole('button', { name: /أرشفة القاعدة/ })
+    fireEvent.click(archiveButton)
+
+    // The trigger alone must not call the API.
+    expect(sent.filter((s) => s.url.includes('/archive'))).toHaveLength(0)
+
+    const confirmButtons = screen.getAllByRole('button', { name: /تأكيد الأرشفة/ })
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]!)
+
+    await waitFor(() =>
+      expect(
+        sent.filter((s) => s.method === 'POST' && s.url.includes('/rules/RUL-2200/archive')).length,
+        'confirming «أرشفة القاعدة» sent no POST /rule-sets/{id}/rules/{ruleId}/archive',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('hides «أرشفة القاعدة» for a role that does not hold rules.rule.archive', async () => {
+    serveExtra(/^\/api\/auth\/me$/, { ...ME_WITH_ARCHIVE, roles: ['site_manager'], permissions: [] })
+    renderEditor('?set=RS-V2&rule=RUL-2200')
+    await screen.findByLabelText('المضاعف')
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /أرشفة القاعدة/ })).toBeNull())
+  })
+
+  it('hides «أرشفة القاعدة» once the set is no longer a draft (locked)', async () => {
+    serveExtra(/^\/api\/auth\/me$/, ME_WITH_ARCHIVE)
+    renderEditor('?set=RS-V1&rule=RUL-1100')
+    await screen.findByLabelText('المضاعف')
+
+    expect(screen.queryByRole('button', { name: /أرشفة القاعدة/ })).toBeNull()
+  })
+})
+
+/* ── UX-002 (26 Sep QA run): unsaved-changes protection ──────────────────────── */
+
+describe('UX-002 — A-10 warns before an unsaved edit is discarded', () => {
+  it('blocks a hard reload/close (beforeunload) once a field has been edited, and not before', async () => {
+    renderEditor('?set=RS-V2&rule=RUL-2200')
+    const multiplier = (await screen.findByLabelText('المضاعف')) as HTMLInputElement
+
+    // Nothing edited yet — beforeunload must not be interfered with.
+    const cleanEvent = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(cleanEvent)
+    expect(cleanEvent.defaultPrevented).toBe(false)
+
+    change(multiplier, '3.0000')
+    await waitFor(() => expect(multiplier.value).toBe('3.0000'))
+
+    const dirtyEvent = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(dirtyEvent)
+    expect(
+      dirtyEvent.defaultPrevented,
+      'an edited, unsaved rule must call preventDefault() on beforeunload',
+    ).toBe(true)
+  })
+
+  it('confirms before an in-app navigation click discards an unsaved targeting edit (Layer 1, outside the form)', async () => {
+    renderEditor('?set=RS-V2&rule=RUL-2200')
+    await screen.findByLabelText('المضاعف')
+
+    // A Layer-1 edit (remove a condition) touches NOTHING in react-hook-form's own
+    // dirty state — this is the exact gap `targetingDirty` exists to cover. The
+    // remove `IconButton` (ConditionBuilder.tsx) carries no aria-label, so it is
+    // found by its icon's lucide class rather than by accessible name.
+    const removeIcon = document.querySelector('button svg.lucide-trash-2')
+    const removeButton = removeIcon?.closest('button')
+    if (!removeButton) throw new Error('no remove-condition button found on the page')
+    fireEvent.click(removeButton)
+
+    const link = document.createElement('a')
+    link.href = '/admin/rule-sets'
+    link.textContent = 'إلى A-9'
+    document.body.appendChild(link)
+
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    fireEvent.click(link)
+    expect(confirmSpy, 'clicking an in-app link with unsaved Layer-1 edits must ask for confirmation').toHaveBeenCalled()
+
+    confirmSpy.mockRestore()
+    link.remove()
+  })
+})
