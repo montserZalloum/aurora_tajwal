@@ -528,18 +528,57 @@ export function useSiteCatalogue(): UseQueryResult<ListResponse<SiteRow>, ApiErr
 }
 
 /** `GET /reason-codes` — the closed vocabulary (migration 0004). Free text cannot be
- *  counted across two hundred exceptions, which is the whole point of the table. */
-export function useReasonCodes(domain?: string): UseQueryResult<ListResponse<ReasonCodeRow>, ApiError> & { truncated: boolean } {
+ *  counted across two hundred exceptions, which is the whole point of the table.
+ *  `page` defaults to `OPTION_PAGE` (the "load it all for a picker" size) for every
+ *  existing caller — a picker never paginates its own vocabulary — and is only
+ *  overridden by A-21, the one screen that lists the WHOLE catalogue across domains
+ *  and needs real pagination rather than the picker's 500-row ceiling. */
+export function useReasonCodes(
+  domain?: string,
+  page: PageParams = OPTION_PAGE,
+): UseQueryResult<ListResponse<ReasonCodeRow>, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const query = useQuery<ListResponse<ReasonCodeRow>, ApiError>(
     {
-      queryKey: KEYS.reasonCodes(domain, OPTION_PAGE),
-      queryFn: () => api.get<ListResponse<ReasonCodeRow>>(`/reason-codes${qs({ domain }, OPTION_PAGE)}`),
+      queryKey: KEYS.reasonCodes(domain, page),
+      queryFn: () => api.get<ListResponse<ReasonCodeRow>>(`/reason-codes${qs({ domain }, page)}`),
       enabled: hasProvider,
     },
     client,
   )
   return { ...query, truncated: truncatedOf(query.data) }
+}
+
+/** `POST /reason-codes` body — `reason-code.controller.ts`'s own `createReasonCodeSchema`
+ *  (not exported from `@tajwal/contracts`; mirrored here rather than duplicated as a
+ *  second zod schema, since the client only ever sends it, never validates it locally
+ *  before the server does). `domain` is deliberately a free string, not a closed enum
+ *  (migration 0004 puts no `CHECK` on it, `db/seed/p5/reason-codes.ts`'s header records
+ *  the same finding) — A-21's own domain field offers the known list plus «أخرى». */
+export type ReasonCodeCreateInput = {
+  domain: string
+  code: string
+  name_ar: string
+  name_en?: string | null
+  requires_note?: boolean
+  requires_approval?: boolean
+}
+
+/** `POST /reason-codes` (`audit.reason_code.create`, super_admin only) — A-21's only
+ *  write. The list is the source of truth (CONVENTIONS §6): invalidate every
+ *  `reason-codes` query rather than splice one row into whichever page/domain was
+ *  showing, since a second domain's cached page must also learn the total grew. */
+export function useCreateReasonCode(): UseMutationResult<ReasonCodeRow, ApiError, ReasonCodeCreateInput> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (input: ReasonCodeCreateInput) => api.post<ReasonCodeRow>('/reason-codes', input),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: ['reason-codes'] })
+      },
+    },
+    client,
+  )
 }
 
 /**

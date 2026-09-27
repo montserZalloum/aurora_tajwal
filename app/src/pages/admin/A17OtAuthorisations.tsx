@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   FileCheck2, Plus, Save, AlertTriangle, Paperclip, User, Users, Building2,
-  PackageOpen, FileSignature, CheckCircle2, ShieldAlert, XCircle,
+  PackageOpen, FileSignature, CheckCircle2, ShieldAlert, XCircle, ExternalLink,
 } from 'lucide-react'
 import { Hours, type OtAuthorizationStatus, type OtScopeKind, type OtUnauthorisedReason } from '@tajwal/contracts'
 import { Page, Control, ControlSelect } from '../../ui/Page'
@@ -32,6 +33,7 @@ import { useContracts, useReasonCodes, usePersons } from '../../api/identity'
 import { usePage } from '../../api/query-plumbing'
 import { useAllDepartments, useSites, useWorkPackages } from '../../api/org'
 import { useUsers } from '../../api/users'
+import { useMe } from '../../api/auth'
 import { useDepartmentNames, usePersonNames, useUserNames, useWorkPackageNames } from '../../api/name-resolvers'
 
 /**
@@ -195,6 +197,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reasonCodesQuery = useReasonCodes('overtime_authorization')
   const createAuthorization = useCreateAuthorization()
   const revokeAuthorization = useRevokeAuthorization()
+  // R2-008: `overtime_authorization` seeds no reason codes anywhere (PD-570) — the
+  // select below would otherwise sit on its loading placeholder forever with no
+  // explanation. `canManageReasonCodes` decides whether this session sees a link to
+  // go add one (A-21) or only the fact that none exist yet.
+  const meQuery = useMe()
+  const canManageReasonCodes = meQuery.data?.permissions?.includes('audit.reason_code.create') ?? false
 
   // R2-002-class fix: the create form's own pickers, live — see the module note above
   // `Draft` for what each field names server-side and why.
@@ -334,10 +342,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       const result = await reasonCodesQuery.refetch()
       reasonCodeId = result.data?.rows[0]?.id ?? ''
       if (!reasonCodeId) {
+        // R2-008: distinguish a genuinely empty catalogue (permanent, until someone
+        // adds a code from A-21) from a transient load failure — "retry" is a
+        // misleading instruction when retrying changes nothing.
         setNotice(
           result.error
             ? refusalOf(result.error)
-            : 'تعذّر تحميل رموز أسباب التفويض من الخادم — أعد المحاولة قبل حفظ التفويض.',
+            : 'لا توجد رموز أسباب لاعتماد العمل الإضافي بعد — أضِفها من شاشة رموز الأسباب (A-21) قبل حفظ التفويض؛ إعادة المحاولة لا تغيّر شيئًا.',
         )
         return
       }
@@ -682,8 +693,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Input type="number" numeric min={0} value={draft.ceilingHours} onChange={(e) => setDraft((d) => ({ ...d, ceilingHours: e.target.value }))} />
           </Field>
           <Field label="رمز السبب" required>
-            <Select value={effectiveReasonCodeId} onChange={(e) => setDraft((d) => ({ ...d, reasonCodeId: e.target.value }))}>
-              {reasonCodes.length === 0 && <option value="">…تُحمَّل الرموز</option>}
+            <Select
+              value={effectiveReasonCodeId}
+              onChange={(e) => setDraft((d) => ({ ...d, reasonCodeId: e.target.value }))}
+              disabled={reasonCodesQuery.isSuccess && reasonCodes.length === 0}
+            >
+              {reasonCodesQuery.isPending && <option value="">…تُحمَّل الرموز</option>}
+              {reasonCodesQuery.isSuccess && reasonCodes.length === 0 && <option value="">لا رموز متاحة</option>}
               {reasonCodes.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
             </Select>
           </Field>
@@ -703,6 +719,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Select>
           </Field>
         </div>
+
+        {/* R2-008 (PD-570): `overtime_authorization` seeds no reason codes anywhere,
+            so an empty select here is a permanent, not a transient, condition —
+            never leave it silently blank. */}
+        {reasonCodesQuery.isSuccess && reasonCodes.length === 0 && (
+          <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لا يمكن حفظ تفويض جديد الآن">
+            لا توجد رموز أسباب لاعتماد العمل الإضافي بعد — أضِفها من شاشة رموز الأسباب، ولا يمكن حفظ تفويض جديد قبل ذلك.{' '}
+            {canManageReasonCodes ? (
+              <Link to="/admin/reason-codes" className="inline-flex items-center gap-1 font-bold text-blue-700 hover:underline">
+                <ExternalLink className="w-3 h-3" />فتح شاشة رموز الأسباب (A-21)
+              </Link>
+            ) : (
+              'يلزم لذلك صلاحية «audit.reason_code.create» التي لا تحملها جلستك الحالية — اطلبها من مسؤول النظام.'
+            )}
+          </Callout>
+        )}
 
         <Field label="ملاحظة" hint="تُحفظ مع القيد ولا يمكن تحريرها لاحقًا">
           <Textarea value={draft.note} onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))} placeholder="سبب الحاجة للعمل الإضافي…" />

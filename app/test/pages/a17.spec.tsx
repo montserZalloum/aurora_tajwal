@@ -998,3 +998,123 @@ describe('the outstanding list is what the server says, never the prototype\'s n
     expect((within(outstandingCard()).getByText(/محسوب عن/).textContent ?? '')).toContain('0')
   })
 })
+
+// ── R2-008 (PD-570): an empty `overtime_authorization` catalogue is a permanent
+// condition, and the form must say so — never a silent blank select and never a
+// "retry" prompt that implies trying again would help ──────────────────────────
+
+/** `MeResponse` (`app/src/api/auth.ts`) — mirrors `a09.spec.tsx:97-104`'s own fixture
+ *  shape. `audit.reason_code.create` is super_admin-only (`matrix.ts:814`); `hr`
+ *  below holds the READ code only (`matrix.ts:808`), the split this block exists to
+ *  exercise on both sides. */
+const ME_SUPER_ADMIN_RC = {
+  user: { id: '01USER0000000000000SA01', login: 'sa@tajwal.jo', display_name: 'مدير النظام' },
+  realm: 'staff',
+  roles: ['super_admin'],
+  permissions: ['audit.reason_code.read', 'audit.reason_code.create'],
+  scopes: [],
+  field_visibility: {},
+}
+const ME_HR_RC = {
+  ...ME_SUPER_ADMIN_RC,
+  user: { id: '01USER0000000000000HR002', login: 'hr2@tajwal.jo', display_name: 'الموارد البشرية' },
+  roles: ['hr'],
+  permissions: ['audit.reason_code.read'],
+}
+
+describe('R2-008 · an empty reason-code catalogue for `overtime_authorization` is explained, not hidden', () => {
+  it('super_admin (holds audit.reason_code.create) sees the Arabic message AND a live link to A-21', async () => {
+    serve('GET', /^\/api\/reason-codes(\?|$)/, { body: { rows: [], total_row_count: 0, totals: {} } })
+    serve('GET', /^\/api\/auth\/me(\?|$)/, { body: ME_SUPER_ADMIN_RC })
+
+    mount()
+    const dialog = openCreateDialog()
+
+    // The exact sentence the brief requires, so an unrelated Arabic refusal never
+    // satisfies this test by accident. `getAllByText` (not `getByText`): the persistent
+    // Callout and a later submit-time notice can legitimately both carry this sentence
+    // at once, the same "matched twice, on purpose" shape `a10.spec.tsx` hit under R2-007.
+    await waitFor(() =>
+      expect(
+        within(dialog).queryAllByText(/لا توجد رموز أسباب لاعتماد العمل الإضافي بعد/).length,
+        'A-17 never rendered the empty-catalogue message for `overtime_authorization`',
+      ).toBeGreaterThan(0),
+    )
+    await waitFor(() =>
+      expect(
+        within(dialog).getByText(/أضِفها من شاشة رموز الأسباب/),
+        'the empty-catalogue message dropped the pointer to where a code gets added',
+      ).toBeTruthy(),
+    )
+
+    // super_admin holds `audit.reason_code.create` — a real link to A-21, not just text.
+    const link = within(dialog).getByRole('link', { name: /رموز الأسباب/ }) as HTMLAnchorElement
+    expect(link.getAttribute('href'), 'the link does not point at A-21\'s route').toBe('/admin/reason-codes')
+
+    // The reason-code select itself never sits on a silently blank/loading state forever.
+    const reasonSelect = selectFor(dialog, 'رمز السبب')
+    expect(reasonSelect.disabled, 'the reason-code select stayed enabled with nothing pickable in it').toBe(true)
+  })
+
+  it('a session without audit.reason_code.create sees the message but no link, and names the missing permission', async () => {
+    serve('GET', /^\/api\/reason-codes(\?|$)/, { body: { rows: [], total_row_count: 0, totals: {} } })
+    serve('GET', /^\/api\/auth\/me(\?|$)/, { body: ME_HR_RC })
+
+    mount()
+    const dialog = openCreateDialog()
+
+    await waitFor(() =>
+      expect(within(dialog).queryAllByText(/لا توجد رموز أسباب لاعتماد العمل الإضافي بعد/).length).toBeGreaterThan(0),
+    )
+    expect(
+      within(dialog).queryByRole('link', { name: /رموز الأسباب/ }),
+      'a session with no audit.reason_code.create was given a link it cannot use',
+    ).toBeNull()
+    await waitFor(() =>
+      expect(
+        within(dialog).getByText(/audit\.reason_code\.create/),
+        'the no-permission branch never names the permission that is missing',
+      ).toBeTruthy(),
+    )
+  })
+
+  it('submitting anyway states a permanent condition, never a "retry" instruction that implies retrying helps', async () => {
+    serve('GET', /^\/api\/reason-codes(\?|$)/, { body: { rows: [], total_row_count: 0, totals: {} } })
+    serve('GET', /^\/api\/auth\/me(\?|$)/, { body: ME_HR_RC })
+
+    mount()
+    const dialog = openCreateDialog()
+    await waitFor(() => expect(selectFor(dialog, 'الموقع').options.length).toBeGreaterThan(0))
+    fillWhateverElseIsRequired(dialog)
+    const file = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'a.pdf', { type: 'application/pdf' })
+    fireEvent.change(documentInput(dialog), { target: { files: [file] } })
+    fireEvent.click(submitButton(dialog))
+    await settle()
+
+    expect(
+      callsTo('POST', /^\/api\/overtime-authorizations$/),
+      'a create request went out with no reason code to attach — the empty catalogue must block the request',
+    ).toHaveLength(0)
+    expect(
+      screen.queryByText(/أعد المحاولة قبل حفظ التفويض/),
+      'the old message told a supervisor to retry a condition retrying cannot fix',
+    ).toBeNull()
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText(/لا توجد رموز أسباب لاعتماد العمل الإضافي بعد/).length,
+        'the submit-time refusal does not name the actual, permanent cause',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('a non-empty catalogue (the default fixture) never shows the empty-state message', async () => {
+    mount()
+    const dialog = openCreateDialog()
+    await waitFor(() => expect(selectFor(dialog, 'رمز السبب').options.length).toBeGreaterThan(0))
+    expect(
+      within(dialog).queryByText(/لا توجد رموز أسباب لاعتماد العمل الإضافي بعد/),
+      'the empty-state message showed even though the catalogue has a row',
+    ).toBeNull()
+    expect(selectFor(dialog, 'رمز السبب').disabled).toBe(false)
+  })
+})

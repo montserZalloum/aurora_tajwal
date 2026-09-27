@@ -34,7 +34,7 @@ const IGNORE = ['not wrapped in act', 'validateDOMNesting', 'unique "key"', 'War
  */
 const PAGE_NOT_YET_CREATED = new Set(['B-7'])
 
-describe('all 84 screens render without throwing', () => {
+describe('all 85 screens render without throwing', () => {
   for (const s of SCREENS) {
     it(`${s.id} — ${s.titleAr}`, async () => {
       if (PAGE_NOT_YET_CREATED.has(s.id)) return
