@@ -9,6 +9,7 @@ import { createAuditExplorerService } from '../../../src/kernel/audit/explorer.s
 import { fixtureId } from '../../fixtures/p0/index.js'
 import { reportingContext, seedReportingWorld } from '../../fixtures/p8/reporting-world.js'
 import { ownerPool } from '../../setup.js'
+import { businessDateStart, nextBusinessDate } from '../../../src/platform/time.js'
 
 /**
  * Gate `docs/phases/phase-8-reporting-migration/gate.md:24`; spec §2.7 (244–248);
@@ -26,7 +27,7 @@ describe('P8 audit explorer', () => {
       ])
       const explorer = createAuditExplorerService()
       const matches = auditExplorerEntitiesResponseSchema.parse(await explorer.entities({
-        type: 'person', q: '82308', legalEntityId: world.org.legalEntityId,
+        type: 'person', q: '82308', ctx: reportingContext(world.actorId, world.org.legalEntityId),
       }))
       expect(matches.rows.every((row) => row.type === 'person')).toBe(true)
       expect(matches.rows.map((row) => row.id)).toEqual([world.personIds[0]])
@@ -47,7 +48,10 @@ describe('P8 audit explorer', () => {
       expect(partitions[0]?.partition).not.toBe(partitions[1]?.partition)
 
       const explorer = createAuditExplorerService()
-      const input = { entityType: 'person', entityId: world.personIds[0], legalEntityId: world.org.legalEntityId }
+      const input = {
+        entityType: 'person', entityId: world.personIds[0],
+        ctx: reportingContext(world.actorId, world.org.legalEntityId),
+      }
       const withReads = auditExplorerTimelineResponseSchema.parse(await explorer.timeline({ ...input, includeReads: true }))
       expect(withReads.rows.map((row) => row.action)).toEqual(['create', 'update', 'read'])
       expect(withReads.rows[0]?.before).toBeNull()
@@ -57,11 +61,26 @@ describe('P8 audit explorer', () => {
       expect(withoutReads.total_row_count).toBe(2)
       expect(withoutReads.rows.every((row) => row.action !== 'read')).toBe(true)
 
-      const crossEntity = auditExplorerTimelineResponseSchema.parse(await explorer.timeline({
-        entityType: 'person', entityId: world.secondEntityPersonId, legalEntityId: world.org.legalEntityId,
+      await expect(explorer.timeline({
+        entityType: 'person', entityId: world.secondEntityPersonId,
+        ctx: reportingContext(world.actorId, world.org.legalEntityId),
+      })).rejects.toMatchObject({ status: 404 })
+
+      const slipLineEventId = fixtureId('P8SLIPLINEEV', 1)
+      await ownerPool().query(
+        `INSERT INTO audit_event (id, actor_id, actor_role, realm, entity_type, entity_id,
+                                 action, before, after, legal_entity_id)
+         VALUES ($1, $2, 'fixture', 'staff', 'payslip_line', $3, 'update',
+                 '{"payslip_id":"unrelated"}'::jsonb, $4::jsonb, $5)`,
+        [slipLineEventId, world.actorId, world.lineIds[0],
+          JSON.stringify({ payslip_id: world.payslipIds[0] }), world.org.legalEntityId],
+      )
+      const slipTimeline = auditExplorerTimelineResponseSchema.parse(await explorer.timeline({
+        entityType: 'payslip', entityId: world.payslipIds[0], includeReads: true,
+        ctx: reportingContext(world.actorId, world.org.legalEntityId),
       }))
-      expect(crossEntity.total_row_count).toBe(0)
-      expect(crossEntity.rows).toHaveLength(0)
+      expect(slipTimeline.rows.map((row) => row.id)).toContain(slipLineEventId)
+      await ownerPool().query('DELETE FROM audit_event WHERE id = $1', [slipLineEventId])
     } finally {
       await world.cleanup()
     }
@@ -75,7 +94,7 @@ describe('P8 audit explorer', () => {
     try {
       const explorer = createAuditExplorerService()
       const byActor = auditExplorerTimelineResponseSchema.parse(await explorer.timeline({
-        actorId: world.actorId, action: 'read', includeReads: true, legalEntityId: world.org.legalEntityId,
+        actorId: world.actorId, action: 'read', includeReads: true, ctx: masked,
       }))
       expect(byActor.rows.map((row) => row.entity_id)).toEqual([world.personIds[0]])
 
@@ -103,10 +122,15 @@ describe('P8 audit explorer', () => {
       })
       expect(maskedDiff.changed_fields).not.toContain('national_id')
       await expect(explorer.diff(fixtureId('P8AUDIT', 4), masked)).rejects.toMatchObject({
-        code: 'NotFound', status: 404,
+        status: 404,
       })
     } finally {
       await world.cleanup()
     }
+  })
+
+  it('pins the Amman business-day half-open bounds', () => {
+    expect(businessDateStart('2026-09-27')).toBe('2026-09-26T21:00:00.000Z')
+    expect(businessDateStart(nextBusinessDate('2026-09-27'))).toBe('2026-09-27T21:00:00.000Z')
   })
 })

@@ -31,6 +31,8 @@ export type WriteContext = {
   reason?: string
   ip?: string
   station?: string
+  /** Known entity for in-process/system writes whose actor has no user_account row. */
+  legalEntityId?: string
   /**
    * The rest of what kernel/audit needs to write a complete `audit_event`
    * alongside the write (spec §2.7) — optional additions to the original P0-T04
@@ -73,9 +75,11 @@ export abstract class Repository<Row extends EntityRow> {
     const row = await apply(tx)
     const rowId = row['id']
     const entityId = ctx.entityId !== undefined ? ctx.entityId : typeof rowId === 'string' ? rowId : null
+    const rowLegalEntityId = row['legal_entity_id']
 
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: typeof rowLegalEntityId === 'string' ? rowLegalEntityId : ctx.legalEntityId,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: this.table,
@@ -116,8 +120,10 @@ export abstract class Repository<Row extends EntityRow> {
         const rowId = row['id']
         const entityId =
           ctx.entityId !== undefined ? ctx.entityId : typeof rowId === 'string' ? rowId : null
+        const rowLegalEntityId = row['legal_entity_id']
         return {
           actorId: ctx.actorId,
+          legalEntityId: typeof rowLegalEntityId === 'string' ? rowLegalEntityId : ctx.legalEntityId,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: this.table,

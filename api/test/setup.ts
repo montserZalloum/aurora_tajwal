@@ -130,6 +130,9 @@ export async function ensureReferenceData(): Promise<void> {
   // from `support/app.ts`, which already imports `ownerPool` FROM here — that would be a
   // cycle. Keep the two in sync if either changes.
   await ownerPool().query(
+    'DELETE FROM audit_event WHERE legal_entity_id IN (SELECT id FROM legal_entity WHERE NOT is_default)',
+  )
+  await ownerPool().query(
     `DELETE FROM session WHERE user_account_id IN
        (SELECT id FROM user_account WHERE legal_entity_id IN
          (SELECT id FROM legal_entity WHERE NOT is_default))`,

@@ -393,8 +393,9 @@ type AuthAuditEvent = {
 }
 
 const AUTH_AUDIT_SQL =
-  'INSERT INTO audit_event (id, actor_id, realm, entity_type, entity_id, action, ip) ' +
-  "VALUES ($1, $2, $3, 'user_account', $4, $5, $6)"
+  'INSERT INTO audit_event (id, actor_id, legal_entity_id, realm, entity_type, entity_id, action, ip) ' +
+  "SELECT $1, $2, COALESCE((SELECT u.legal_entity_id FROM user_account u WHERE u.id = $2), " +
+  "default_legal_entity_id()), $3, 'user_account', $4, $5, $6"
 
 function authAuditParams(event: AuthAuditEvent): unknown[] {
   return [ulid(), event.actorId, event.realm, event.entityId, event.action, event.ip ?? null]
