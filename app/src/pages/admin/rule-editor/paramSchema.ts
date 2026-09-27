@@ -95,6 +95,82 @@ export function fieldLabel(name: string, prop: JsonSchemaProperty): string {
 }
 
 /**
+ * R2-007 (rules-engine QA run 02): the leaf label for a parameter OR array-column
+ * key, standalone — the same lookup `fieldLabel` and the server's own
+ * `parameterLeafLabelAr` (`api/src/kernel/rules/rule.service.ts`) use, so a nested
+ * array-row error names its field with the SAME Arabic word the column header and a
+ * server 422 already use, never a raw wire key like `rate`/`up_to`.
+ */
+export function leafLabelAr(key: string): string {
+  return (
+    RULE_FIELD_LABEL_AR[key as keyof typeof RULE_FIELD_LABEL_AR]
+    ?? COMPLETENESS_PARAMETER_LABEL_AR[key as keyof typeof COMPLETENESS_PARAMETER_LABEL_AR]
+    ?? key
+  )
+}
+
+/** «الشرائح — الصف 3 — المعدل» for a nested array-row error path, built from bare
+ *  wire keys alone (`leafLabelAr`) — the FALLBACK `flattenParameterErrors` uses when
+ *  its caller supplies no schema-aware `labelFor` (or that callback declines a
+ *  path). A row is named ONE-BASED («الصف 3»), never the zero-based array index an
+ *  author never typed and should never have to translate. */
+export function rowAwareLabel(segments: readonly string[]): string {
+  const parts: string[] = []
+  let index = 0
+  while (index < segments.length) {
+    const segment = segments[index]!
+    const next = segments[index + 1]
+    parts.push(leafLabelAr(segment))
+    if (next !== undefined && /^\d+$/.test(next)) {
+      parts.push(`الصف ${Number(next) + 1}`)
+      index += 2
+      continue
+    }
+    index += 1
+  }
+  return parts.join(' — ')
+}
+
+/** One React Hook Form leaf error, loosened to the one field this file reads off it. */
+type LeafFieldError = { message?: string }
+
+/**
+ * R2-007: flattens React Hook Form's NESTED `errors.parameters` object — a scalar
+ * leaf's plain `{message}`, or an `ArrayObjectParam` row's own nested
+ * `{[rowIndex]: {[columnName]: {message}}}` — into one line per failing field,
+ * GENERICALLY (no `RuleKind`/parameter name hard-coded): whatever shape a template's
+ * own schema produces, every leaf that carries a `message` becomes one summary row.
+ *
+ * `labelFor`, when given, resolves each leaf's Arabic label THROUGH THE SCHEMA
+ * (`ParamsForm`'s own `fieldLabel`/`prop.title` — a template can override a column's
+ * title, e.g. `a10-bands.spec.tsx`'s own fixtures) — the SAME label already shown
+ * beside the field, never a second, possibly-disagreeing lookup. Falls back to
+ * `rowAwareLabel`'s bare-key reading when omitted or when it returns `undefined`
+ * (a path this file's own schema-walk cannot resolve, e.g. a version the browser's
+ * `@tajwal/contracts` has not caught up to yet — RE-002's own reasoning for reading
+ * the SERVER's schema rather than assuming one).
+ */
+export function flattenParameterErrors(
+  errors: Record<string, unknown> | undefined,
+  labelFor?: (segments: readonly string[]) => string | undefined,
+  pathSegments: readonly string[] = [],
+): Array<{ path: string; label: string; message: string }> {
+  const out: Array<{ path: string; label: string; message: string }> = []
+  if (!errors) return out
+  for (const [key, value] of Object.entries(errors)) {
+    if (value === null || value === undefined || typeof value !== 'object') continue
+    const segments = [...pathSegments, key]
+    const message = (value as LeafFieldError).message
+    if (typeof message === 'string') {
+      out.push({ path: segments.join('.'), label: labelFor?.(segments) ?? rowAwareLabel(segments), message })
+      continue
+    }
+    out.push(...flattenParameterErrors(value as Record<string, unknown>, labelFor, segments))
+  }
+  return out
+}
+
+/**
  * True when `null` is one of this property's allowed shapes — `type: 'null'`
  * directly, or (the common case) an `anyOf` branch of `{"type":"null"}`.
  */

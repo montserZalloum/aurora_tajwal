@@ -177,18 +177,23 @@ const DRAFT_OT: RuleSetDetail = {
 
 let sent: Array<{ url: string; method: string; body: Record<string, unknown> }> = []
 let fetchMock: ReturnType<typeof vi.fn>
+/** R2-007: a test that needs the server to REFUSE the save (a 422 the client-side
+ *  validation would not itself have caught) overrides this before rendering. */
+let saveReply: (() => Response) | null = null
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 beforeEach(() => {
   sent = []
+  saveReply = null
   fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
     if (method !== 'GET') {
       const body = init.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
       sent.push({ url, method, body })
+      if (saveReply) return saveReply()
       const saved: RuleRow = {
         id: 'RUL-T16B-SAVED',
         ruleSetId: DRAFT.id,
@@ -400,5 +405,95 @@ describe('a nullable parameter (ot_rule.base_override) is savable at its own def
     clickButton(/^حفظ$/)
     await waitFor(() => expect(sent).toHaveLength(2))
     expect((sent[1].body.parameters as Record<string, unknown>).base_override).toBeNull()
+  })
+})
+
+/* ── R2-007 (rules-engine QA run 02): an array-row's own validation error is silent ── */
+
+describe('R2-007 · an array-row cell that blocks the save shows the SAME inline error a scalar field would', () => {
+  it('a client-side pattern violation on a band cell renders inline, aria-invalid, and in the parameter-error summary — never a silent no-op', async () => {
+    renderEditor()
+    await selectTemplate('classification_source', CLASSIFICATION_TEMPLATE.id)
+
+    const checkout = await screen.findByRole('table', { name: 'شرائح وقت الانصراف' })
+    const otHours = within(checkout).getByLabelText('الساعات الإضافية — الصف 1') as HTMLInputElement
+    // `ot_hours`'s own pattern (`^\d+(\.\d{1,4})?$`) refuses free text — the SAME
+    // `registerRulesFor` the scalar path already uses (R2-005's own file comment).
+    change(otHours, 'abc')
+
+    addSiteTarget()
+    clickButton(/^حفظ$/)
+
+    // The safety property already held (RE-005's own retest confirmed it): the save
+    // must still be BLOCKED, client-side, before this fix and after.
+    await waitFor(() => expect(otHours.getAttribute('aria-invalid')).toBe('true'))
+    expect(sent, 'an invalid band cell must never reach the server').toHaveLength(0)
+
+    // What R2-007 fixes: the row's OWN inline error, next to the cell — the same
+    // treatment the scalar path already gives every other parameter on this screen.
+    const describedBy = otHours.getAttribute('aria-describedby')
+    expect(describedBy, 'the invalid cell names no element describing why it failed').toBeTruthy()
+    const inlineMessage = document.getElementById(describedBy!)?.textContent ?? ''
+    expect(inlineMessage.length, 'the cell points at an empty error element').toBeGreaterThan(0)
+    expect(inlineMessage).toMatch(/صيغة غير صحيحة/)
+
+    // AND the form-level summary («تعذّر الحفظ — راجع المعاملات المعلَّمة») — generic,
+    // not income_tax-specific: this fixture's own `checkout_bands` is a completely
+    // different kind/parameter, and the summary still names its row by the SAME
+    // Arabic column label («الساعات الإضافية»), never the raw wire key `ot_hours`.
+    expect(screen.getByText('تعذّر الحفظ — راجع المعاملات المعلَّمة')).toBeTruthy()
+    const summaryItems = screen.getAllByText(/صيغة غير صحيحة/)
+    expect(summaryItems.length, 'the message must appear both inline and in the summary').toBeGreaterThan(1)
+    expect(screen.getByText(/الساعات الإضافية/, { selector: 'li' })).toBeTruthy()
+  })
+
+  it('a server 422 naming a NESTED array path (parameters.checkout_bands.0.ot_hours) renders at the SAME cell', async () => {
+    renderEditor()
+    await selectTemplate('classification_source', CLASSIFICATION_TEMPLATE.id)
+    saveReply = () =>
+      json(
+        {
+          code: 'ValidationFailed',
+          message_ar: 'تعذّر حفظ القاعدة — راجع الحقول المعلّمة',
+          message_en: 'the rule payload failed validation',
+          details: {
+            fields: [
+              {
+                // The EXACT dotted path `rule.service.ts`'s own recursive validator
+                // builds for a nested array-item field — identical to the path
+                // `register()` binds this cell under (`ParamsForm.tsx`'s own
+                // `fieldPath`), so `setError(f.path, …)` (`A10RuleEditor.tsx`) lands
+                // in the SAME React Hook Form slot this fix now reads for rendering.
+                path: 'parameters.checkout_bands.0.ot_hours',
+                code: 'out_of_range',
+                message_ar: 'الساعات الإضافية يجب أن لا يتجاوز 10',
+                message_en: 'ot_hours must not exceed 10',
+              },
+            ],
+          },
+          trace_id: '01TRACE0000000000000000011',
+        },
+        422,
+      )
+
+    const checkout = await screen.findByRole('table', { name: 'شرائح وقت الانصراف' })
+    const otHours = within(checkout).getByLabelText('الساعات الإضافية — الصف 1') as HTMLInputElement
+    // A value the CLIENT's own pattern accepts (it is a valid decimal string) — only
+    // the server's own business bound refuses it, so this proves the 422 path alone,
+    // never the client-side `registerRulesFor` check, drives the rendering.
+    change(otHours, '99.0000')
+
+    addSiteTarget()
+    clickButton(/^حفظ$/)
+    await waitFor(() => expect(sent).toHaveLength(1))
+
+    await waitFor(() => expect(otHours.getAttribute('aria-invalid')).toBe('true'))
+    const describedBy = otHours.getAttribute('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    expect(document.getElementById(describedBy!)?.textContent).toBe('الساعات الإضافية يجب أن لا يتجاوز 10')
+    // A plain-string query would only match the cell's own exact-text span — the
+    // summary's `<li>` combines the label and the message in one text node — so a
+    // regex (a substring test) is what proves BOTH places carry it.
+    expect(screen.getAllByText(/الساعات الإضافية يجب أن لا يتجاوز 10/).length).toBeGreaterThan(1)
   })
 })

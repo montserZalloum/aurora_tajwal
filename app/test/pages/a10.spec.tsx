@@ -721,7 +721,12 @@ describe('a 422 lands on the field the server named', () => {
     // The server's own Arabic, verbatim. The client cannot know why the template
     // rejected a value — the schema lives on the template row and can change with a
     // version — so a generic "حدث خطأ" throws away the only usable half of the reply.
-    expect(await screen.findByText(/المضاعف يجب أن يكون رقماً عشرياً/)).toBeTruthy()
+    // R2-007: the message now legitimately appears TWICE — inline under the field
+    // (unchanged) and once more in the parameter-error summary (`ParamsForm`'s own
+    // new Callout) — so `findAllByText`, never the ambiguity-refusing `findByText`.
+    await waitFor(() =>
+      expect(screen.getAllByText(/المضاعف يجب أن يكون رقماً عشرياً/).length).toBeGreaterThan(0),
+    )
     // `details.fields[].path` is a dotted path into the payload precisely so a form
     // can bind without parsing prose (`packages/contracts/src/errors.ts`).
     await waitFor(() => expect(multiplier.getAttribute('aria-invalid')).toBe('true'))
