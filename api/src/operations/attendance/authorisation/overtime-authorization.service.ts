@@ -22,6 +22,7 @@ import {
   AUTHORIZATION_DOCUMENT_BUCKET,
   AUTHORIZATION_ROW_COLUMNS,
   AUTHORIZATION_ROW_JOINS,
+  assertAuthorisationPeriodOpen,
   mapAuthorizationRow,
   scopedByLegalEntity,
   type AuthorisationWriteContext,
@@ -82,6 +83,12 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
       const legalEntityId = ctx.legalEntityId
 
       return inTransaction(async (tx) => {
+        // R2-010/PD-565: refused up front, before the document lands in the object store —
+        // an authorisation dated inside a closed month is a payroll/classification input
+        // that would silently never take effect (the classification runner's own
+        // periodLock skips it three layers downstream); named here instead.
+        await assertAuthorisationPeriodOpen(tx, body.department_id, body.from_date, body.to_date)
+
         const stored = await deps.objects.put({
           bucket: AUTHORIZATION_DOCUMENT_BUCKET,
           file: {
@@ -214,6 +221,11 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
         if (!before) {
           throw new Error(`overtime_authorization ${id} does not exist`)
         }
+
+        // R2-010/PD-565: refused up front too — revoking a closed-month authorisation is the
+        // same class of mutation as creating one; the ROW's own window, since a revoke body
+        // carries no dates of its own.
+        await assertAuthorisationPeriodOpen(tx, before.department_id, before.from_date, before.to_date)
 
         // PD-344: the reason code must resolve in the CALLER's legal entity before anything
         // moves — the schema cannot see tenancy and 0303's FK does not enforce it.
