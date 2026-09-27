@@ -14,6 +14,7 @@ import type {
   HoldPaymentInstructionInput,
   PaymentFileResponse,
   PaymentInstructionRow,
+  PaymentScopesResponse,
   PaymentsQuery,
   PaymentsResponse as ContractPaymentsResponse,
   PutPaymentChannelDataInput,
@@ -58,6 +59,7 @@ export type {
   PaymentFileResponse,
   PaymentFileRow,
   PaymentInstructionRow,
+  PaymentScopesResponse,
   PaymentsQuery,
   PutPaymentChannelDataInput,
   RecallPaymentFileInput,
@@ -91,6 +93,7 @@ const KEYS = {
     ['disbursement', 'held', params.scope ?? null, params.channel ?? null, params.page ?? 1, params.limit ?? 50] as const,
   /** The prefix every disbursement read shares — a write invalidates them together. */
   all: () => ['disbursement'] as const,
+  scopes: () => ['disbursement', 'payment-scopes'] as const,
 }
 
 // ── the settlement read + assembly ───────────────────────────────────────────
@@ -153,6 +156,19 @@ export function useSettleSettlement(): UseMutationResult<
 }
 
 // ── the instruction list + held list (P-10, T23 imports these) ───────────────
+
+/** `GET /payments/scopes` → settlement months that have at least one instruction. */
+export function usePaymentScopes(): UseQueryResult<PaymentScopesResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.scopes(),
+      queryFn: () => api.get<PaymentScopesResponse>('/payments/scopes'),
+      enabled: hasProvider,
+    },
+    client,
+  )
+}
 
 /**
  * `GET /payments?scope=&channel=&status=` (PD-94) → `{rows, total_row_count}`.

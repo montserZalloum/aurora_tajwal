@@ -25,6 +25,7 @@ import {
   type HoldPaymentInstructionInput,
   type PaymentFileResponse,
   type PaymentInstructionRow,
+  type PaymentScopesResponse,
   type PaymentsQuery,
   type PaymentsResponse,
   type PutPaymentChannelDataInput,
@@ -152,6 +153,13 @@ export class DisbursementController {
     return notFound(() =>
       createPaymentInstructionService().setChannelData(instructionId, body, writeContextFor(request)),
     )
+  }
+
+  /** The months with payment instructions; shares the instruction-read gate with P-10. */
+  @RequirePermission('disbursement.instruction.read')
+  @Get('payments/scopes')
+  async scopes(@Req() request: HttpRequest): Promise<PaymentScopesResponse> {
+    return createPaymentInstructionService().scopes(requestScope(request))
   }
 
   /**

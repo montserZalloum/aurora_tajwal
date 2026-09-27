@@ -9,6 +9,7 @@ import {
   type PaymentChannel,
   type PaymentInstructionRow,
   type PaymentListTotals,
+  type PaymentScopesResponse,
   type PaymentsQuery,
   type PaymentsResponse,
   type PutPaymentChannelDataInput,
@@ -171,6 +172,25 @@ export function createPaymentInstructionService(): PaymentInstructionService {
 
         return row
       })
+    },
+
+    /** P-10's picker uses the same settlement period that the list filters on. */
+    async scopes(ctx: ScopeContext): Promise<PaymentScopesResponse> {
+      const query = scoped(
+        {
+          text: `SELECT DISTINCT s.period_ref
+                   FROM payment_instruction pi
+                   JOIN settlement s ON s.id = pi.settlement_id`,
+          values: [],
+        },
+        ctx,
+        { legal_entity: 'pi.legal_entity_id' },
+      )
+      const { rows } = await appPool().query<{ period_ref: string }>(
+        `${query.text} ORDER BY s.period_ref DESC`,
+        query.values,
+      )
+      return { scopes: rows.map((row) => String(row.period_ref)) }
     },
 
     /**

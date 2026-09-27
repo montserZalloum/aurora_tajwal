@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { id } from '../common.js'
+import { id, periodString } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 import { paymentListTotalsSchema } from '../list-totals.js'
 import { validateChannelData } from './channels.js'
@@ -107,3 +107,9 @@ export const paymentsResponseSchema = z.strictObject({
   totals: paymentListTotalsSchema,
 })
 export type PaymentsResponse = z.infer<typeof paymentsResponseSchema>
+
+/** `GET /payments/scopes` — settlement periods that have at least one instruction. */
+export const paymentScopesResponseSchema = z.strictObject({
+  scopes: z.array(periodString),
+})
+export type PaymentScopesResponse = z.infer<typeof paymentScopesResponseSchema>
