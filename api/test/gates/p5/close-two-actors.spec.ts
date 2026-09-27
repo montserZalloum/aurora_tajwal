@@ -68,6 +68,8 @@ describe('p5 gate · close two actors', () => {
       departmentId: org.openDepartmentId,
       yearMonth: P5_PERIOD_MAY,
     })
+    // E2E-009: propose refuses a month with no completed payment run.
+    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     const { agent } = await app.asStaff()
 
     const proposed = await agent

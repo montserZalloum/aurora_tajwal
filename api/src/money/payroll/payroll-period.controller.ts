@@ -18,6 +18,7 @@ import {
   proposeClosePeriodSchema,
   reopenPeriodSchema,
   updatePayrollSettingsSchema,
+  withdrawClosePeriodSchema,
   type ApproveClosePeriodInput,
   type ClosePeriodResponse,
   type CloseBlockersResponse,
@@ -27,6 +28,7 @@ import {
   type ProposeClosePeriodInput,
   type ReopenPeriodInput,
   type UpdatePayrollSettingsInput,
+  type WithdrawClosePeriodInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -75,7 +77,8 @@ type OverrideBlockerBody = z.infer<typeof overrideBlockerSchema>
  * P5-T15 — the accounting-period HTTP surface (spec §4, §2.17; BR-19, FR-WFL-5).
  *
  * `GET /payroll/periods?site=&from=&to=` (P-1's matrix) · `POST …/{id}/propose-close` ·
- * `POST …/{id}/approve-close` · `POST …/{id}/reopen` · `GET/PUT /payroll/settings`.
+ * `POST …/{id}/approve-close` · `POST …/{id}/withdraw-close` · `POST …/{id}/reopen` ·
+ * `GET/PUT /payroll/settings`.
  *
  * Every route that addresses a period by id is `scoped()`: a foreign entity's id is the
  * same does-not-exist a missing id is — 404 in the envelope, never 403 (PD-191). The three
@@ -119,6 +122,24 @@ export class PayrollPeriodController {
   ): Promise<ClosePeriodResponse> {
     return notFound(() =>
       createAccountingPeriodService().approveClose(periodId, body, writeContextFor(request)),
+    )
+  }
+
+  /**
+   * E2E-009: a `proposed` month back to `open`/`reopened` — the proposer withdraws or the
+   * approver sends it back, so either close permission may do it (OR-ed). A reason is
+   * mandatory (`reason_code_id` or a note).
+   */
+  @RequirePermission('payroll.period.propose_close', 'payroll.period.approve_close')
+  @HttpCode(200)
+  @Post('payroll/periods/:periodId/withdraw-close')
+  async withdrawClose(
+    @Param('periodId') periodId: string,
+    @Body(zodBody(withdrawClosePeriodSchema)) body: WithdrawClosePeriodInput,
+    @Req() request: HttpRequest,
+  ): Promise<ClosePeriodResponse> {
+    return notFound(() =>
+      createAccountingPeriodService().withdrawClose(periodId, body, writeContextFor(request)),
     )
   }
 

@@ -4,7 +4,7 @@ import { useDepartmentsOfSites, useSites } from '../../api/org'
 import { payrollMonthsBack } from '../../api/payroll'
 import {
   Lock, LockOpen, ShieldAlert, CheckCircle2, Send, History, Archive,
-  AlertTriangle, ListChecks,
+  AlertTriangle, ListChecks, Undo2,
 } from 'lucide-react'
 import {
   AUDIT_ACTION_LABEL_AR,
@@ -35,6 +35,7 @@ import {
   usePayrollPeriods,
   useProposeClosePeriod,
   useReopenPeriod,
+  useWithdrawClosePeriod,
   type PayrollBlockingItems,
 } from '../../api/periods'
 import { usePayrollRuns, PAYROLL_VERSION_KIND_AR } from '../../api/payroll'
@@ -172,6 +173,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [reopenOpen, setReopenOpen] = useState(false)
   const [reopenReasonCode, setReopenReasonCode] = useState('')
   const [reopenNote, setReopenNote] = useState('')
+  const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const [withdrawNote, setWithdrawNote] = useState('')
   const [overrideTarget, setOverrideTarget] = useState<{ queue_item_id: string; kind: QueueKind; halt_reason?: PayslipHaltReason | null } | null>(null)
   const [overrideReasonCode, setOverrideReasonCode] = useState('')
   const [overrideNote, setOverrideNote] = useState('')
@@ -251,6 +254,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const propose = useProposeClosePeriod()
   const approve = useApproveClosePeriod()
   const reopen = useReopenPeriod()
+  const withdraw = useWithdrawClosePeriod()
+  const withdrawNoteTrimmed = withdrawNote.trim()
+  // The proposer withdraws or the approver sends it back — either close permission (E2E-009).
+  const canWithdraw = (me?.permissions ?? []).some((code) =>
+    code === 'payroll.period.propose_close' || code === 'payroll.period.approve_close')
 
   const reopenReasonCodes = reopenReasonCodesQuery.data?.rows ?? []
   const overrideReasonCodes = overrideReasonCodesQuery.data?.rows ?? []
@@ -287,6 +295,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         note: overrideNoteTrimmed === '' ? null : overrideNoteTrimmed,
       },
       { onSuccess: () => { setOverrideTarget(null); setOverrideReasonCode(''); setOverrideNote('') } },
+    )
+  }
+
+  function submitWithdraw() {
+    if (!periodId || withdrawNoteTrimmed.length < 3) return
+    withdraw.mutate(
+      { id: periodId, body: { reason_code_id: null, note: withdrawNoteTrimmed } },
+      { onSuccess: () => { setWithdrawOpen(false); setWithdrawNote('') } },
     )
   }
 
@@ -406,6 +422,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Field>
         {reopen.error && (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّرت إعادة الفتح">{reopen.error.messageAr}</Callout>
+        )}
+      </Modal>
+
+      <Modal
+        open={withdrawOpen}
+        onClose={() => setWithdrawOpen(false)}
+        title="سحب اقتراح الإقفال"
+        icon={<Undo2 className="w-4 h-4" />}
+        refId="E2E-009"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setWithdrawOpen(false)}>إلغاء</Button>
+            <Button variant="danger" disabled={withdrawNoteTrimmed.length < 3 || withdraw.isPending} onClick={submitWithdraw}>تأكيد السحب</Button>
+          </>
+        }
+      >
+        <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="ما الذي يفعله السحب">
+          يعود القسم إلى حالة «{STATE_LABEL_AR.open}» (أو «{STATE_LABEL_AR.reopened}» إن كان قد أعيد فتحه)، فيمكن تشغيل الرواتب في P-2 من جديد ثم اقتراح الإقفال مرة أخرى.
+        </Callout>
+        <Field label="سبب السحب" required hint="إلزامي — يُحفظ في سجل التدقيق.">
+          <Textarea value={withdrawNote} onChange={(e) => setWithdrawNote(e.target.value)} placeholder="مثال: إعادة تشغيل الرواتب بعد تسجيل أجر الضمان المسجَّل" />
+        </Field>
+        {withdraw.error && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر سحب الاقتراح">{withdraw.error.messageAr}</Callout>
         )}
       </Modal>
 
@@ -705,6 +745,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
             <Button variant="primary" icon={<Send className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || propose.isPending || proposeDisabledByRole} onClick={submitPropose}>اقتراح الإقفال</Button>
             <Button variant="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || approve.isPending || approveDisabledByRole} onClick={submitApprove}>اعتماد الإقفال</Button>
+            {status === 'proposed' && (
+              <Button variant="secondary" icon={<Undo2 className="w-3.5 h-3.5" />} disabled={!periodId || !canWithdraw} onClick={() => setWithdrawOpen(true)}>سحب الاقتراح</Button>
+            )}
             <Button variant="danger" icon={<LockOpen className="w-3.5 h-3.5" />} disabled={!periodId} onClick={() => setReopenOpen(true)}>إعادة الفتح</Button>
           </div>
 

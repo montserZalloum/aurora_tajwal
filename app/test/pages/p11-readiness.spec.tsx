@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClassificationCoverageResponse, ClassificationRequestRow } from '@tajwal/contracts'
@@ -340,5 +340,66 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
     servePeriod(status)
     mount()
     await waitFor(() => expect(screen.getByTestId('payment-run-readiness').textContent).toContain(expected))
+  })
+})
+
+describe('P-11 withdraws a proposed close (E2E-009)', () => {
+  function serveProposed() {
+    serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
+      body: {
+        rows: [{
+          accounting_period_id: PERIOD_ID,
+          department_id: DEPARTMENT_ID,
+          year_month: PERIOD,
+          status: 'proposed',
+          blocking: [],
+          target_day: 5,
+          days_late: 0,
+          alert: false,
+          payment_run_status: 'halted',
+        }],
+        total_row_count: 1,
+      },
+    })
+  }
+
+  it('sends the withdraw with its reason and names the way back to P-2', async () => {
+    serveBase({ coverage: coverage('complete'), permissions: ['payroll.period.read', 'payroll.period.propose_close'] })
+    serveProposed()
+    serve('POST', new RegExp(`^/api/payroll/periods/${PERIOD_ID}/withdraw-close$`), {
+      body: { period_id: PERIOD_ID, status: 'open' },
+    })
+    mount()
+    const open = await waitFor(() => screen.getByRole('button', { name: 'سحب الاقتراح' }))
+    await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false))
+    open.click()
+    await waitFor(() => expect(document.body.textContent).toContain('فيمكن تشغيل الرواتب في P-2 من جديد'))
+    const confirm = screen.getByRole('button', { name: 'تأكيد السحب' }) as HTMLButtonElement
+    expect(confirm.disabled, 'the reason is mandatory').toBe(true)
+
+    const reason = [...document.querySelectorAll('textarea')].find((t) => t.placeholder.includes('أجر الضمان')) as HTMLTextAreaElement
+    fireEvent.change(reason, { target: { value: 'إعادة تشغيل الرواتب' } })
+    await waitFor(() => expect(confirm.disabled).toBe(false))
+    confirm.click()
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url.endsWith('/withdraw-close'))).toBe(true))
+    const sent = calls.find((call) => call.method === 'POST' && call.url.endsWith('/withdraw-close'))
+    expect(JSON.parse(String(sent?.init.body))).toEqual({ reason_code_id: null, note: 'إعادة تشغيل الرواتب' })
+  })
+
+  it('offers no withdraw on an open month, and disables it without a close permission', async () => {
+    serveBase({ coverage: coverage('complete') })
+    mount()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'اقتراح الإقفال' })).toBeTruthy())
+    expect(screen.queryByRole('button', { name: 'سحب الاقتراح' })).toBeNull()
+
+    cleanup()
+    routes = []
+    serveBase({ coverage: coverage('complete'), permissions: ['payroll.period.read'] })
+    serveProposed()
+    mount()
+    const button = await waitFor(() => screen.getByRole('button', { name: 'سحب الاقتراح' }) as HTMLButtonElement)
+    await waitFor(() => expect(document.body.textContent).toContain('مقترح للإقفال'))
+    expect(button.disabled).toBe(true)
   })
 })

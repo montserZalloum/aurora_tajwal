@@ -14,6 +14,7 @@ import type {
   PayrollPeriodsResponse,
   ProposeClosePeriodInput,
   ReopenPeriodInput,
+  WithdrawClosePeriodInput,
 } from '@tajwal/contracts'
 import { createOverrideService } from '../../../kernel/audit/index.js'
 import { effectiveIdentities } from '../../../kernel/iam/index.js'
@@ -32,6 +33,7 @@ import {
   writePeriodAudit,
   type ActorCtx,
   type BlockingItem,
+  type PeriodRow,
 } from './support.js'
 import { closeHooks, type CloseHookEvent } from './close-hooks.js'
 
@@ -62,6 +64,8 @@ async function runCloseHooks(event: CloseHookEvent): Promise<void> {
  *
  * The two-step close. `proposeClose` refuses while a resolved-`blocks_close` queue item is
  * open — listed BY KIND WITH OWNER (A-19) — or while the period's latest run halts slips;
+ * `proposeClose` also refuses a month with no completed payment run (E2E-009), and
+ * `withdrawClose` returns a `proposed` month to `open`/`reopened` with a reason.
  * `approveClose` requires a DIFFERENT actor (`accounting_period_segregation`, 0502's CHECK),
  * freezes the payment run as `snapshot_run_id` through T05's `freeze()` (never an UPDATE of
  * `frozen` here), and closes the period. `reopen` names a reason code, supersedes the month's
@@ -108,6 +112,12 @@ export function createAccountingPeriodService(
         const blockers = await collectBlockers(tx, period)
         if (blockers.length > 0) {
           throw new BlockingItems({ items: blockers })
+        }
+        // E2E-009: approval freezes a completed/frozen payment run and a `proposed` month
+        // cannot start a new run, so a month proposed without one could never close. Propose
+        // refuses it with approval's own reason code.
+        if (!(await latestPaymentRun(tx, period.id))) {
+          throw noPaymentRun(period, 'propose')
         }
         await tx.query(
           `UPDATE accounting_period
@@ -185,13 +195,7 @@ export function createAccountingPeriodService(
         if (!run) {
           // The close snapshot IS the payment run (spec §1.1 PLAN, §2.17). With no payment
           // version there is nothing to freeze and nothing to point `snapshot_run_id` at.
-          throw new DomainError({
-            code: DOMAIN_ERROR_CODES.ValidationFailed,
-            status: 409,
-            messageAr: 'لا توجد نسخة دفع مكتملة لهذه الفترة — لا يمكن الإقفال',
-            messageEn: `period ${period.year_month} has no completed payment run to freeze (reason: no_payment_run)`,
-            details: { period_id: period.id, reason: 'no_payment_run' },
-          })
+          throw noPaymentRun(period, 'approve')
         }
         // T05's freeze, never an UPDATE of `frozen` here: the payment version is frozen at
         // close (§2.17, PD-374). Freeze first, so a failed period update leaves a retryable
@@ -223,6 +227,69 @@ export function createAccountingPeriodService(
           reasonCodeId: _input.reason_code_id ?? null,
         })
         return { period_id: period.id, status: 'closed' }
+      })
+    },
+
+    async withdrawClose(
+      periodId: string,
+      input: WithdrawClosePeriodInput,
+      ctx,
+    ): Promise<ClosePeriodResponse> {
+      const actorCtx = ctx as ActorCtx
+      const scope = scopeFromWrite(actorCtx)
+      const note = input.note?.trim() || null
+      if (!input.reason_code_id && !note) {
+        // Defensive: `withdrawClosePeriodSchema` already refuses this as a 422 at the edge.
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ReasonRequired,
+          status: 422,
+          messageAr: 'سبب سحب اقتراح الإقفال مطلوب (رمز سبب أو ملاحظة)',
+          messageEn: 'withdraw-close requires a reason_code_id or a note',
+          details: { period_id: periodId },
+        })
+      }
+      return withTransaction(async (tx) => {
+        const period = await lockPeriodScoped(tx, scope, periodId)
+        if (period.status !== 'proposed') {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: `لا يمكن سحب اقتراح إقفال فترة حالتها ${ACCOUNTING_PERIOD_STATUS_LABEL_AR[period.status as keyof typeof ACCOUNTING_PERIOD_STATUS_LABEL_AR]}`,
+            messageEn: `period ${period.year_month} is ${period.status}; only a proposed period can be withdrawn`,
+            details: { period_id: period.id, status: period.status },
+          })
+        }
+        // E2E-009: the month goes back to where it was proposed from — `reopened` when it
+        // has been reopened before (the count and reason stay), else `open` — so P-2 can
+        // start a new run. The proposer is cleared; segregation is judged at the next propose.
+        const { rows } = await tx.query<{ status: 'open' | 'reopened' }>(
+          `UPDATE accounting_period
+              SET status = CASE WHEN reopened_count > 0 THEN 'reopened' ELSE 'open' END,
+                  proposed_by = NULL, proposed_at = NULL
+            WHERE id = $1
+        RETURNING status`,
+          [period.id],
+        )
+        const status = rows[0]?.status ?? 'open'
+        await writePeriodAudit({
+          ctx: note ? { ...actorCtx, reason: note } : actorCtx,
+          entityId: period.id,
+          action: 'update',
+          before: { status: period.status, proposed_by: period.proposed_by },
+          after: { status, proposed_by: null, withdrawn: true },
+          reasonCodeId: input.reason_code_id ?? null,
+        })
+        // The approval_action «withdraw» row and the close_state_change notification are an
+        // `after_withdraw` subscriber — `surfaces/workflow/subscriptions/close.ts`.
+        await runCloseHooks({
+          phase: 'after_withdraw',
+          period,
+          actor: actorCtx,
+          tx,
+          reasonCodeId: input.reason_code_id ?? null,
+          note,
+        })
+        return { period_id: period.id, status }
       })
     },
 
@@ -304,6 +371,25 @@ export function createAccountingPeriodService(
       })
     },
   }
+}
+
+/**
+ * 409 `no_payment_run`: the month has no `completed`/`frozen` payment run. Approval has
+ * nothing to freeze; propose (E2E-009) refuses too, because a `proposed` month cannot
+ * start the run it would need.
+ */
+function noPaymentRun(period: PeriodRow, step: 'propose' | 'approve'): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr: step === 'propose'
+      ? 'لا توجد نسخة دفع مكتملة لهذه الفترة — شغّل الرواتب في P-2 حتى تكتمل نسخة الدفع قبل اقتراح الإقفال'
+      : 'لا توجد نسخة دفع مكتملة لهذه الفترة — لا يمكن الإقفال',
+    messageEn: step === 'propose'
+      ? `period ${period.year_month} has no completed payment run; complete one before proposing the close (reason: no_payment_run)`
+      : `period ${period.year_month} has no completed payment run to freeze (reason: no_payment_run)`,
+    details: { period_id: period.id, reason: 'no_payment_run' },
+  })
 }
 
 /* ─────────────────────────────────────────── P6-T11 · the override-blocker route */

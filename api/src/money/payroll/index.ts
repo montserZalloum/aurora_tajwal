@@ -69,6 +69,7 @@ import type {
   PutSsWageBoundInput,
   PutTaxBracketsInput,
   ReopenPeriodInput,
+  WithdrawClosePeriodInput,
   ReviewAdvanceInput,
   SettlementComponentsListQuery,
   SettlementComponentsListResponse,
@@ -912,6 +913,12 @@ export interface AccountingPeriodService {
   approveClose(
     periodId: string,
     input: ApproveClosePeriodInput,
+    ctx: WriteContext,
+  ): Promise<ClosePeriodResponse>
+  /** E2E-009: `proposed` → `open`/`reopened`, with a reason, so payroll can be re-run. */
+  withdrawClose(
+    periodId: string,
+    input: WithdrawClosePeriodInput,
     ctx: WriteContext,
   ): Promise<ClosePeriodResponse>
   reopen(periodId: string, input: ReopenPeriodInput, ctx: WriteContext): Promise<ClosePeriodResponse>

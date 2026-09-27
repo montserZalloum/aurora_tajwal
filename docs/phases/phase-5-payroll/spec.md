@@ -606,7 +606,11 @@ diff(a, b): per person, per line_type: {before, after, delta, reason}, reason �
 propose_close(period): actor has payroll.period.propose_close; blocking items := open review_queue_item
             with queue_sla.blocks_close for the department × month, listed BY KIND WITH OWNER (A-19);
             unauthorised_overtime and negative_rest_gap block by default (third meeting §1.2; §5.3.8);
-            halted slips block; a blocking item may be overridden with a reason (sensitive, audited)
+            halted slips block; a blocking item may be overridden with a reason (sensitive, audited);
+            a completed/frozen payment run must exist, else 409 `no_payment_run` (E2E-009, PD-547)
+withdraw_close(period): actor has propose_close OR approve_close; proposed → open (reopened when
+            reopened_count > 0), proposer cleared; reason code or note mandatory; audit +
+            approval_action(decision = withdraw) (E2E-009, PD-547)
 approve_close(period): a DIFFERENT actor with payroll.period.approve_close; freezes the payment run as
             snapshot_run_id; period.status = closed; the target day raises an ALERT, never a lock (§5.5.9)
 reopen(period, reason): top permission + reason code; reopened_count += 1; audit; downstream: the
@@ -664,6 +668,7 @@ Envelope, idempotency, `trace_id`, totals with row counts as `CONVENTIONS.md` §
 | `GET /persons/{id}/payslip?period=` | → the ASSEMBLED السلب: sibling slips, primary marker, person-level lines, halves | P-4 |
 | `GET /payroll/periods?site=&from=&to=` | → department × month matrix with state, blocking counts by kind + owner, target-day alert | P-1 |
 | `POST /payroll/periods/{id}/propose-close` · `POST …/approve-close` · `POST …/reopen` | `{reason_code_id, note}` | 409 `BlockingItems` listing them; 409 `SameActor` |
+| `POST /payroll/periods/{id}/withdraw-close` (E2E-009, PD-547) | `{reason_code_id?, note?}` — one required | 409 when the period is not `proposed`; 422 with no reason |
 | `POST /settlements` | `{pay_cycle_id \| period, person_id}` → settlement with `net_payable` | assembles halves + siblings; `TRUNC` once |
 | `GET /settlements/{id}` · `POST /settlements/{id}/settle` | | creates the payment instruction |
 | `POST /settlement-components` · `PUT /settlement-components/{id}` | `{payslip_id, settlement_category_id, amount, target_period, reason}` | P-7; amount signed; no free text category |
