@@ -863,6 +863,11 @@ async function simulate(
         status: 'computed' as const,
         outcome: {
           evaluated_contracts: evaluatedContracts,
+          // R2-UX-001 (rules-engine QA run 02): the count THIS kind's own targeting
+          // actually matched, distinct from `evaluated_contracts` (the whole run's
+          // global reachable-contract count) — so a reader does not have to infer
+          // "0 of N" from an empty `sample_lines` array alone.
+          matched_lines: lines.length,
           total_delta: total.toString(),
           sample_lines: lines.slice(0, MAX_SAMPLE).map(([key, v]) => ({ line: key, delta: v.total.toString() })),
           // R2-001: a REAL multi-window split (PD-562), never collapsed — the per-window
@@ -871,6 +876,23 @@ async function simulate(
             .flatMap(([key, v]) => v.windowSamples.map((sample) => ({ line: key, ...sample })))
             .slice(0, MAX_SAMPLE),
           rule_changed: kindChanged,
+          // R2-UX-001: the ONE branch PD-568's own MONEY_KINDS design was built to
+          // cover — a rule that DID change but priced to an exact-zero total because
+          // it matched nobody — had no explanatory note at all, unlike every sibling
+          // branch (the truly-unchanged path above, and every other kind family
+          // below). `changed` here is the PRICED-total flag; `kindChanged` (carried
+          // separately as `rule_changed`) is "did the rule change" — a reader seeing
+          // bare zeros with no note cannot tell "the rule matched nobody" from "the
+          // rule matched some population that priced to zero by coincidence" or "an
+          // evaluator gap". Only fires when the rule DID change AND priced to a real
+          // zero (the truly-unchanged case above already carries its own note).
+          ...(!changed && kindChanged
+            ? {
+                note: lines.length === 0
+                  ? 'القاعدة تغيّرت لكن لم تُطبَّق على أي عقد من العقود المُقيَّمة — لا تغيير في المبلغ لأنها لم تُطابق أحداً'
+                  : 'القاعدة تغيّرت وطابقت عقوداً من العقود المُقيَّمة، لكن أثرها المالي صفر تماماً بعد الحساب',
+              }
+            : {}),
         },
       }
     }

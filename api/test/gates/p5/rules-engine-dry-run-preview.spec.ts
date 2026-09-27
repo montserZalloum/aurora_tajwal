@@ -1,4 +1,4 @@
-import { Money, RULE_KINDS, type RuleKind } from '@tajwal/contracts'
+import { Money, RULE_KINDS, SCOPE_LEVELS, type RuleKind } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createContractCohortSource } from '../../../src/kernel/identity/index.js'
 import {
@@ -12,7 +12,7 @@ import {
 import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 import { today } from '../../../src/platform/time.js'
-import { fixtureId, seedDraftRuleSet, seedUser, type RuleSpec } from '../../fixtures/p0/index.js'
+import { fixtureId, seedDraftRuleSet, seedUser, target, type RuleSpec } from '../../fixtures/p0/index.js'
 import {
   seedContractFixture,
   seedLookupsFixture,
@@ -749,5 +749,88 @@ describe('RE-008 / PD-568 · the dry run really previews every kind, for real', 
     await expect(
       createActivationService().activate(draft.id, fixtureId('RF568GATEACT', 1), 'RE-008 gate falsifier'),
     ).rejects.toMatchObject({ code: 'DryRunRequired' })
+  })
+
+  it('R2-UX-001: a MONEY_KINDS rule that changed but matched none of the evaluated contracts carries a note, not a bare zero', async () => {
+    // rules-engine QA run 02 (27 Sep 2026): PD-568's own MONEY_KINDS branch was built
+    // to cover exactly this case — `kindChanged: true` (the rule set differs) but
+    // `total_delta: "0.0000"` (it priced to nothing) — and shipped with no `note`,
+    // unlike every sibling branch the same fix built (the truly-unchanged path, and
+    // every classification/policy/queue_sla/billing family).
+    await seedPayrollRuleLayer({ effectiveFrom: '2026-01-01' })
+    const period = today().slice(0, 7)
+    const month = await seedPayrollMonthFixture({
+      period,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '2400.0000',
+      hoursPerDay: 8,
+      classify: true,
+    })
+    const openPeriod = await seedAccountingPeriodFixture({
+      departmentId: month.department.id,
+      yearMonth: period,
+    })
+    expect(openPeriod.id).toBeTruthy()
+
+    // A draft that adds an EXTRA rest_day_multiplier candidate targeted at a person
+    // who does not exist — the rule set for this kind genuinely differs (an extra
+    // candidate is a fingerprint the active set never had, `changedKindsOf`'s own
+    // size/fingerprint comparison), yet it can never win resolution for anyone, so
+    // the winning rule — and every priced line — is byte-identical to the active set.
+    const active = await activeSystemSetRules()
+    const restBase = active.rows.find((row) => row.kind === 'rest_day_multiplier')
+    if (!restBase) throw new Error('no rest_day_multiplier rule in the active system set')
+    const rules: RuleSpec[] = active.rows.map((row, index) => ({
+      id: fixtureId(`RFUX${row.kind.replaceAll('_', '').slice(0, 6)}`, index + 1),
+      kind: row.kind,
+      targeting: row.targeting,
+      priority: row.priority,
+      scopeLevel: row.scope_level,
+      templateId: row.template_id,
+      parameters: row.parameters,
+    }))
+    rules.push({
+      id: fixtureId('RFUXNOMATCH', 1),
+      kind: 'rest_day_multiplier',
+      targeting: target('person', 'in', ['01PERSON0000NONEXISTENT01']),
+      priority: 999,
+      scopeLevel: SCOPE_LEVELS.person,
+      templateId: restBase.template_id,
+      // Wildly different from the base rule's own multiplier — if this candidate ever
+      // won for the real contract, the delta below would be large and obvious, not zero.
+      parameters: { enabled: true, multiplier: '9.0000' },
+    })
+    const draft = await seedDraftRuleSet({
+      id: fixtureId('SETRFUX', 2),
+      name: 'R2-UX-001 draft',
+      version: 2,
+      forkedFromId: active.id,
+      createdBy: fixtureId('RFUXAUTHOR', 1),
+      rules,
+    })
+
+    const dryRunner = await seedUser({ id: fixtureId('RFUXDRYBY', 1), login: 'r2ux001-dry-runner' })
+    const report = await createDryRunner({
+      evaluator: createMonthlyEvaluator(),
+      cohorts: createContractCohortSource(),
+    }).run(draft.id, period, dryRunner.id)
+
+    const restOutcome = outcomeOf(report, 'rest_day_multiplier')
+    expect(restOutcome.status).toBe('computed')
+    // The priced total genuinely did not move — the unmatched candidate never won.
+    expect(restOutcome.changed).toBe(false)
+    const outcome = restOutcome.outcome as {
+      total_delta: string
+      rule_changed: boolean
+      matched_lines: number
+      note?: string
+    }
+    expect(outcome.total_delta).toBe('0.0000')
+    // The fact the OLD validator's own root-cause bug hid: the rule set DID change.
+    expect(outcome.rule_changed, 'the extra candidate must register as a real change').toBe(true)
+    expect(outcome.matched_lines).toBe(0)
+    expect(outcome.note, 'R2-UX-001: a changed-but-zero-match outcome must not be a bare 0').toBeTruthy()
+    expect(outcome.note?.length ?? 0).toBeGreaterThan(0)
   })
 })

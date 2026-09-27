@@ -670,6 +670,49 @@ describe('the active set shows the reports attached to it', () => {
     )
   })
 
+  // R2-UX-001 (rules-engine QA run 02): a MONEY_KINDS outcome that changed
+  // (`rule_changed: true`) but priced to an exact zero (nobody matched) used to have
+  // no `note` at all — `kindOutcomeText`'s own `if (!o.changed) return
+  // String(out.note ?? 'لا تغيير')` branch silently fell back to the generic
+  // "no change" text, indistinguishable from a kind that never had a rule touched.
+  // `kind-preview.ts` now supplies that `note`; this only proves the SAME text
+  // path A-9 already had renders it once it exists — no A-9 code changed for this.
+  it('shows the changed-but-matched-nobody note instead of a generic «لا تغيير»', async () => {
+    serveSeededState()
+    serve('GET', new RegExp(`^/api/dry-run-reports/${DRY_RUN_REPORT}`), {
+      body: {
+        ...DRY_RUN_REPORT_BODY,
+        kind_outcomes: [
+          ...DRY_RUN_REPORT_BODY.kind_outcomes,
+          {
+            kind: 'ph_multiplier',
+            changed: false,
+            status: 'computed',
+            outcome: {
+              evaluated_contracts: 4,
+              total_delta: '0.0000',
+              sample_lines: [],
+              rule_changed: true,
+              matched_lines: 0,
+              note: 'القاعدة تغيّرت لكن لم تُطبَّق على أي عقد من العقود المُقيَّمة — لا تغيير في المبلغ لأنها لم تُطابق أحداً',
+            },
+          },
+        ],
+      },
+    })
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(1, V1)
+    openDryRun()
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/لم تُطبَّق على أي عقد/).length,
+        'a changed-but-zero-match outcome must show its own note, not the generic «لا تغيير»',
+      ).toBeGreaterThan(0),
+    )
+  })
+
   it('shows a not_previewable kind prominently, never folded into the headline as a zero', async () => {
     serveSeededState()
     mount()
