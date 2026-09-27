@@ -45,10 +45,14 @@ export function migrationScope(
   throw forbiddenError('the migration write requires the caller ScopeContext')
 }
 
-export function requireEntityWideScope(context: MigrationContext, legalEntityId: string): ScopeContext {
+export function requireEntityWideScope(
+  context: MigrationContext,
+  legalEntityId: string,
+  resource = 'opening-balance action',
+): ScopeContext {
   const scope = migrationScope(context)
   if (!hasEntityWideScope(scope, legalEntityId)) {
-    throw forbiddenError('this opening-balance action requires a legal-entity-wide data scope')
+    throw forbiddenError(`this ${resource} requires a legal-entity-wide data scope`)
   }
   return scope
 }

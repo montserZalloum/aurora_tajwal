@@ -132,7 +132,9 @@ export function migrationWriteContext(
 export async function migrationReadContext(
   actorId: string,
   asOf = '2026-09-01',
-  permissions: readonly string[] = ['reporting.report.run', 'payroll.eos.read', 'identity.person.read'],
+  permissions: readonly string[] = [
+    'reporting.report.run', 'payroll.eos.read', 'identity.person.read',
+  ],
 ): Promise<ScopeContext> {
   const legalEntityId = await defaultLegalEntityId()
   return {
@@ -145,6 +147,7 @@ export async function migrationReadContext(
     },
     scopes: [{ kind: 'legal_entity', ref: legalEntityId }],
     asOf,
+    fieldVisibility: {},
   }
 }
 

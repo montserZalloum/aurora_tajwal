@@ -24,6 +24,7 @@ import { createSemanticRegistry as semanticRegistry } from './semantic.service.j
 import { compileReportFilter as filterCompiler } from './filter-compiler.js'
 import { createReportQueryBuilder as reportQueryBuilder } from './query-builder.service.js'
 import { createReportTemplateService as reportTemplateService } from './template.service.js'
+import { createFixedReportRegistryImpl } from './fixed/registry.js'
 
 /**
  * The root-to-read-permission boundary for authored and fixed reports (A-23).
@@ -132,7 +133,7 @@ export interface FixedReportRegistry {
   run(key: string, params: Record<string, unknown>, ctx: ScopeContext): Promise<FixedReportResult>
 }
 export function createFixedReportRegistry(): FixedReportRegistry {
-  return owedBy('FixedReportRegistry', 'P8-T11')
+  return createFixedReportRegistryImpl()
 }
 
 /** Close-hook entry point; implementations join the accounting-period transaction. */

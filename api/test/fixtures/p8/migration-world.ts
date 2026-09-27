@@ -20,6 +20,7 @@ import {
 } from '../p1/index.js'
 import { seedLeaveTypesFixture } from '../p5/index.js'
 import { seedReasonCode } from '../p0/index.js'
+import { seedReportingCatalog } from './reporting-world.js'
 import { ownerPool } from '../../setup.js'
 
 export const MIGRATION_AS_OF = '2026-09-01'
@@ -366,6 +367,7 @@ function makeOverrideRegister(
 /** Seeds only synthetic persons, contracts, and reference rows; no migration outcomes. */
 export async function seedMigrationWorld(): Promise<MigrationWorld> {
   const org = await seedOrgFixture({ n: 821 })
+  await seedReportingCatalog()
   const lookups = await seedLookupsFixture({ n: 821, commercialContractId: org.commercialContractId })
   const leaveTypeIds = await seedLeaveTypesFixture()
   const codes = [

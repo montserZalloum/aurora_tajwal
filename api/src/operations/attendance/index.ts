@@ -96,10 +96,9 @@ import type { WriteContext } from '../../platform/db/repository.js'
  * is the correct red. Registering a controller that threw would turn fifty-one of those
  * correct 404s into 500s and change what every one of them proves.
  *
- * There is no `ImportService`, no `POST /punches/pair` method and no manual-entry service
- * on `PunchSourceRunner` — still, though every one of those routes is served now (wave 1A,
- * P3-T32): their controllers own their own service factories inside the module, and the
- * barrel exposes only the port other modules call.
+ * The ingestion report port is also public because the fixed reports surface reads its
+ * cleaning report through the service that owns it (R-11). HTTP-only import operations
+ * remain behind their attendance controllers.
  */
 
 /* ─────────────────────────────────────────────────────── T05 · ingestion */
@@ -186,6 +185,9 @@ export type IngestContext = {
 export interface PunchSourceRunner {
   ingest(rows: readonly PunchRow[], ctx: IngestContext): Promise<ImportResult>
 }
+
+export { createImportService } from './ingestion/import.service.js'
+export type { ImportService } from './ingestion/import.service.js'
 
 /* ────────────────────────────────────────────────────────── T06 · FILO */
 

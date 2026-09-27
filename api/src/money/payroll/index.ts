@@ -790,7 +790,11 @@ export interface AdvanceService {
 
 /** T11 — Σ vouchers per cycle vs Σ withheld on slips (§2.12, H3). */
 export interface AdvanceReconciliationService {
-  reconcile(ctx: ScopeContext, cycle: string): Promise<AdvanceReconciliationResponse>
+  reconcile(
+    ctx: ScopeContext,
+    cycle: string,
+    options?: { raiseQueueItems?: boolean; personIds?: readonly string[] },
+  ): Promise<AdvanceReconciliationResponse>
 }
 
 /** T11 — the H2 recovery state machine and its second-approver write-off. */

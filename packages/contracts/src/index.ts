@@ -111,6 +111,7 @@ export {
   NoBillingRate,
   NoRuleResolves,
   OpeningBalanceAfterClose,
+  OpeningBatchNotFound,
   OpeningBatchPosted,
   OpeningLeaveDoesNotCarry,
   OpenQueueItems,

@@ -3,7 +3,7 @@ import {
   DomainError,
 } from '@tajwal/contracts'
 import { createAuthService, type ScopeContext } from '../../kernel/iam/index.js'
-import { SERVED_REPORT_ROOTS } from './roots.js'
+import { SERVED_REPORT_ROOTS, SERVICE_BACKED_FIXED_ROOTS } from './roots.js'
 
 export { SERVED_REPORT_ROOTS } from './roots.js'
 
@@ -52,7 +52,7 @@ export function rootView(root: string): string {
 }
 
 export function ensureRootPermission(root: string, ctx: ScopeContext): void {
-  if (!SERVED_REPORT_ROOTS.has(root)) {
+  if (!SERVED_REPORT_ROOTS.has(root) && !SERVICE_BACKED_FIXED_ROOTS.has(root)) {
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.ValidationFailed,
       status: 422,

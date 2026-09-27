@@ -111,6 +111,7 @@ export interface AuditWriter {
    */
   writeMany(events: readonly Omit<AuditEvent, 'id' | 'at'>[]): Promise<string[]>
   query(filter: {
+    legalEntityId?: string
     entityType?: string
     entityId?: string
     actorId?: string
@@ -228,6 +229,7 @@ function mapAuditRow(row: AuditRow): AuditEvent {
 
 /** Builds the WHERE clause for `query()` — every clause is optional and additive. */
 function buildAuditFilter(filter: {
+  legalEntityId?: string
   entityType?: string
   entityId?: string
   actorId?: string
@@ -236,6 +238,10 @@ function buildAuditFilter(filter: {
 }): { where: string; values: unknown[] } {
   const conditions: string[] = []
   const values: unknown[] = []
+  if (filter.legalEntityId) {
+    values.push(filter.legalEntityId)
+    conditions.push(`a.legal_entity_id = $${values.length}`)
+  }
   if (filter.entityType) {
     values.push(filter.entityType)
     conditions.push(`a.entity_type = $${values.length}`)
