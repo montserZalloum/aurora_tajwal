@@ -101,8 +101,8 @@ it('calls every spec §4 opening-balance route over HTTP and checks permission a
     const noMigrationReason = await enterer.agent.post('/api/overrides/migrate').send({ rows: [migrationRow] })
     const migrated = await enterer.agent.post('/api/overrides/migrate').send({ rows: [migrationRow], reason: 'Import the synthetic standing register row.' })
     const migrationId = (migrated.body?.migration_id as string | undefined) ?? '00000000-0000-4000-8000-000000000005'
-    const missingApprovalReason = await verifier.agent.post(`/api/overrides/${migrationId}/approve`).send({})
-    const approval = await verifier.agent.post(`/api/overrides/${migrationId}/approve`).send({ reason: 'Independent synthetic second reviewer.' })
+    const missingApprovalReason = await verifier.agent.post(`/api/overrides/migrate/${migrationId}/approve`).send({})
+    const approval = await verifier.agent.post(`/api/overrides/migrate/${migrationId}/approve`).send({ reason: 'Independent synthetic second reviewer.' })
 
     expect(denied.status).toBe(403)
     expect(opened.status).toBe(201)

@@ -113,7 +113,7 @@ it('migrates the standing register by two hands, preserves ledger entries, and b
     expect(replacement.status).toBe(201)
     expect(replacement.body).toMatchObject({ created: 1, unexplained: 0 })
     const replacementMigrationId = replacement.body.migration_id as string
-    const approved = await replacementApprover.agent.post(`/api/overrides/${replacementMigrationId}/approve`).send({ reason: 'Second reviewer approved corrected synthetic source.' })
+    const approved = await replacementApprover.agent.post(`/api/overrides/migrate/${replacementMigrationId}/approve`).send({ reason: 'Second reviewer approved corrected synthetic source.' })
     expect(approved.status).toBe(200)
   } finally {
     await app.close()
