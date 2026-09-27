@@ -33,8 +33,8 @@ const BUILDER_DEFINITIONS = {
     filters: null, group_by: [], totals: ['pot','employee_share','employer_share'], sort: [], params: [],
   }),
   hire_date_coverage: reportDefinitionSchema.parse({
-    columns: ['person_id','master_job_number','person_name_ar','status','hire_date','plan_status','source_ref'],
-    filters: null, group_by: [], totals: [], sort: [], params: [],
+    columns: ['person_id','master_job_number','person_name_ar','status','hire_date','plan_status','source_ref','persons_with_hire_date_plan','persons_without_hire_date_plan'],
+    filters: null, group_by: [], totals: ['persons_with_hire_date_plan','persons_without_hire_date_plan'], sort: [], params: [],
   }),
   cross_statement_duplicates: reportDefinitionSchema.parse({
     columns: ['id','kind','severity','subject_ref','subject_key','person_id','person_name_ar','job_no','site_id','department_id','detected_at'],
@@ -87,7 +87,7 @@ export async function seedReportTemplates(ownerId = userAccountId('U-152')): Pro
       `INSERT INTO report_template
          (id,legal_entity_id,key,name_ar,kind,root,definition,layout,version,status,owner_id,created_at,published_at,review_state)
        VALUES ($1,default_legal_entity_id(),$2,$3,'fixed',$4,$5::jsonb,$6::jsonb,1,'published',$7,'2026-09-01T00:00:00Z','2026-09-01T00:00:00Z',$8)
-       ON CONFLICT (id) DO NOTHING`,
+       ON CONFLICT (id) DO UPDATE SET definition = EXCLUDED.definition, layout = EXCLUDED.layout`,
       [seedId('report_template', `fixed:${key}:1`), key, nameAr, `fixed:${key}`, JSON.stringify(definition), layout === null ? null : JSON.stringify(layout), ownerId, reviewState],
     )
   }

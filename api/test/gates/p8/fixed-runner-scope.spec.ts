@@ -22,6 +22,7 @@ describe('P8 fixed report runner data scope', () => {
         roles: ['payroll_accountant'],
         permissions: [
           'reporting.report.run',
+          'identity.person.read',
           'payroll.advance.read',
           'payroll.run.read',
           'audit.audit_event.read',
@@ -29,6 +30,9 @@ describe('P8 fixed report runner data scope', () => {
           'billing.profitability.read',
           'billing.coverage.read',
           'payroll.payslip.read',
+          'payroll.ss.read',
+          'payroll.eos.read',
+          'rostering.variance.read',
         ],
       },
       fieldVisibility: {
@@ -290,6 +294,54 @@ describe('P8 fixed report runner data scope', () => {
         .rejects.toBeInstanceOf(NotFoundException)
     } finally {
       await ownerPool().query('DELETE FROM import_batch WHERE id = $1', [batch.id])
+      await world.cleanup()
+    }
+  })
+
+  it('scopes hire-date coverage, payslip statements, and stored EOS rows to the site', async () => {
+    const world = await seedReportingWorld()
+    const eosIds = [fixtureId('P8SCOPEEOS', 1), fixtureId('P8SCOPEEOS', 2)]
+    const sitePersonIds = new Set([world.personIds[0]!, world.personIds[2]!, world.eosGatePersonId])
+    await ownerPool().query(
+      `INSERT INTO eos_accrual
+         (id, legal_entity_id, person_id, as_of, hire_date, service_days, service_years,
+          last_basic_wage, template_code, enrolled_service_share, accrued, confirmed)
+       VALUES
+         ($1, $3, $4, DATE '2026-09-01', DATE '2026-01-01', 243, 0.665, 1000, 'default', 0, 665, false),
+         ($2, $3, $5, DATE '2026-09-01', DATE '2026-01-01', 243, 0.665, 1000, 'default', 0, 665, false)`,
+      [eosIds[0], eosIds[1], world.org.legalEntityId, world.personIds[0], world.personIds[1]],
+    )
+    try {
+      const registry = createFixedReportRegistry()
+      const context = sitePayrollAccountant(world)
+      const hireDate = await registry.run('hire_date_coverage', {}, context)
+      const payslips = await registry.run('payslip_statement', { period: '2026-08' }, context)
+      const eos = await registry.run('eos_accrual', { as_of: '2026-09-01' }, context)
+
+      expect(hireDate.rows.length).toBeGreaterThan(0)
+      expect(hireDate.rows.every((row) => sitePersonIds.has(String(row['person_id'])))).toBe(true)
+      expect(payslips.rows.length).toBeGreaterThan(0)
+      expect(payslips.rows.every((row) => sitePersonIds.has(String(row['person_id'])))).toBe(true)
+      expect(eos.rows.map((row) => row['person_id'])).toContain(world.personIds[0])
+      expect(eos.rows.map((row) => row['person_id'])).not.toContain(world.personIds[1])
+      expect(eos.rows.every((row) => !Object.hasOwn(row, 'legal_entity_id'))).toBe(true)
+    } finally {
+      await ownerPool().query('DELETE FROM eos_accrual WHERE id = ANY($1::text[])', [eosIds])
+      await world.cleanup()
+    }
+  })
+
+  it('filters roster variance rows by the caller site department set', async () => {
+    const world = await seedReportingWorld()
+    try {
+      const result = await createFixedReportRegistry().run('roster_variance', {
+        period: '2026-08',
+      }, sitePayrollAccountant(world))
+
+      expect(result.rows.length).toBeGreaterThan(0)
+      expect(result.rows.every((row) => row['department_id'] === world.org.openDepartmentId)).toBe(true)
+      expect(result.rows.some((row) => row['department_id'] === world.secondOrg.openDepartmentId)).toBe(false)
+    } finally {
       await world.cleanup()
     }
   })

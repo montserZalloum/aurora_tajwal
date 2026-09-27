@@ -5,11 +5,13 @@ import {
   dateRangeFilter,
   decimalPercent,
   equalFilter,
+  entityBoundContext,
   fixedScoped,
   invalidFixedParams,
   monthBounds,
   optionalParam,
   readModelReport,
+  readModelCount,
   requiredParam,
 } from './common.js'
 import { ensureRootPermission } from '../root-permissions.js'
@@ -17,7 +19,7 @@ import { ensureRootPermission } from '../root-permissions.js'
 type ReportRow = Record<string, unknown>
 
 function entityScoped(query: { text: string; values: unknown[] }, ctx: ScopeContext) {
-  return fixedScoped(query, ctx, { legal_entity: 'rc.legal_entity_id' })
+  return fixedScoped(query, entityBoundContext(ctx), { legal_entity: 'rc.legal_entity_id' })
 }
 
 async function exceptionReasonCodes(rows: readonly ReportRow[], ctx: ScopeContext): Promise<Map<string, string>> {
@@ -63,8 +65,7 @@ async function fullSetReasonedCount(
   const reasonedFilter: NonNullable<ReportDefinition['filters']> = {
     any: reasonedCodes.map((row) => equalFilter('reason_code_id', row.id)),
   }
-  const summary = await readModelReport('exceptions_ledger', params, ctx, [...filters, reasonedFilter])
-  return summary.total_row_count
+  return readModelCount('exceptions_ledger', params, ctx, [...filters, reasonedFilter])
 }
 
 export async function runExceptionsLedger(params: Record<string, unknown>, ctx: ScopeContext) {

@@ -13,6 +13,7 @@ import { createDeclarationService } from '../../../operations/rostering/index.js
 import { createImportService } from '../../../operations/attendance/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { businessDateStart, nextBusinessDate } from '../../../platform/time.js'
+import { ROW_LIMIT } from '../run-drain.js'
 import {
   createAdvanceReconciliationService,
   createPayrollDiffService,
@@ -218,6 +219,21 @@ export async function runCleaningReport(params: Record<string, unknown>, ctx: Sc
 export async function runRosterVariance(params: Record<string, unknown>, ctx: ScopeContext) {
   fixedRead('roster_variance', ctx)
   const period = reportPeriod(params, ctx)
+  const departmentScope = fixedScoped({
+    text: `SELECT d.id AS department_id
+             FROM department d
+             JOIN site s ON s.id = d.site_id AND s.legal_entity_id = d.legal_entity_id
+            WHERE d.legal_entity_id = $1`,
+    values: [ctx.principal.legalEntityId],
+  }, ctx, {
+    legal_entity: 'd.legal_entity_id',
+    client: 's.client_id',
+    site: 'd.site_id',
+    department: 'd.id',
+  })
+  const { rows: departmentRows } = await appPool().query<{ department_id: string }>(departmentScope.text, departmentScope.values)
+  const allowedDepartments = new Set(departmentRows.map((row) => row.department_id))
+  if (allowedDepartments.size === 0) return fixedResult('roster_variance', [], ctx)
   const query: VarianceQuery = {
     period,
     page: 1,
@@ -228,14 +244,16 @@ export async function runRosterVariance(params: Record<string, unknown>, ctx: Sc
     ...(optionalParam(params, 'department') ? { department: optionalParam(params, 'department') } : {}),
   }
   const service = createDeclarationService()
-  const first = await service.variance(ctx, query)
+  const entityContext = entityBoundServiceContext(ctx)
+  const first = await service.variance(entityContext, query)
   const varianceRows = [...first.rows]
   for (let page = 2; varianceRows.length < first.total_row_count; page += 1) {
-    const next = await service.variance(ctx, { ...query, page })
+    const next = await service.variance(entityContext, { ...query, page })
     if (next.rows.length === 0) break
     varianceRows.push(...next.rows)
   }
-  const rows: Row[] = varianceRows.map((row) => ({
+  const inScopeRows = varianceRows.filter((row) => allowedDepartments.has(row.department_id))
+  const rows: Row[] = inScopeRows.map((row) => ({
     department_id: row.department_id,
     department_name_ar: row.department_name_ar,
     site_id: row.site_id,
@@ -250,7 +268,7 @@ export async function runRosterVariance(params: Record<string, unknown>, ctx: Sc
     unmapped_codes: row.unmapped_codes,
   }))
   return fixedResult('roster_variance', rows, ctx, {
-    totalRowCount: first.total_row_count,
+    totalRowCount: rows.length,
   })
 }
 
@@ -519,11 +537,15 @@ export async function runAdvancesReconciliation(params: Record<string, unknown>,
   })
   const unmatched = result.unmatched_rows.filter((row) => personIds.has(row.person_id))
   const rows = unmatched.map((row) => ({
-    ...row,
     pay_cycle_id: result.pay_cycle_id,
     header_vouchered_total: result.vouchered_total,
     header_withheld_total: result.withheld_total,
     header_gap: result.gap,
+    person_id: row.person_id,
+    voucher_no: row.voucher_no,
+    vouchered: row.vouchered,
+    withheld: row.withheld,
+    gap: row.gap,
     total_row_count: result.total_row_count,
   }))
   return fixedResult('advances_reconciliation', rows, ctx, {
@@ -543,6 +565,7 @@ export async function runAdvancesReconciliation(params: Record<string, unknown>,
 
 export async function runOpeningBalanceReconciliation(params: Record<string, unknown>, ctx: ScopeContext) {
   fixedRead('opening_balance_reconciliation', ctx)
+  requireEntityWideScope(ctx, ctx.principal.legalEntityId, 'opening balance reconciliation')
   const batchId = optionalParam(params, 'batch_id')
   if (!batchId) return fixedResult('opening_balance_reconciliation', [], ctx)
   await createOpeningBalanceBatchService().get(batchId, ctx)
@@ -578,6 +601,26 @@ type EosPerson = {
   client_id: string | null
   department_id: string | null
   work_package_id: string | null
+  total_row_count: string
+}
+
+type FixedEosRow = {
+  id: string | null
+  person_id: string
+  person_name_ar: string
+  master_job_number: string
+  as_of: string
+  hire_date: string
+  service_days: number | null
+  service_years: string | null
+  last_basic_wage: string | null
+  reason: 'no_active_contract' | 'eos_wage_base_unsupported' | 'not_computed' | null
+  template_code: string | null
+  enrolment_date: string | null
+  enrolled_service_share: string | null
+  accrued: string | null
+  trace_id: string | null
+  confirmed: boolean
 }
 
 function eosPersonScopeColumns(): Partial<Record<ScopeKind, string>> {
@@ -599,11 +642,11 @@ async function scopedEosPersons(
   const values: unknown[] = [asOf, ctx.principal.legalEntityId]
   const personFilter = personId ? ` AND p.id = $${values.push(personId)}` : ''
   const activeFilter = onlyActivePeople ? " AND p.status = 'active'" : ''
-  const query = fixedScoped({
+  const scopedQuery = fixedScoped({
     text: `SELECT p.id, p.legal_entity_id, p.name_ar, p.master_job_number,
                   to_char(p.hire_date, 'YYYY-MM-DD') AS hire_date,
                   ec.pay_rate_kind, ec.site_id, COALESCE(wp.client_id, s.client_id) AS client_id,
-                  ec.department_id, ec.work_package_id
+                  ec.department_id, ec.work_package_id, count(*) OVER()::text AS total_row_count
              FROM person p
              LEFT JOIN LATERAL (
                SELECT c.site_id, c.department_id, c.work_package_id, c.pay_rate_kind
@@ -618,6 +661,11 @@ async function scopedEosPersons(
             WHERE p.legal_entity_id = $2${activeFilter}${personFilter}`,
     values,
   }, ctx, eosPersonScopeColumns())
+  const rowLimitParameter = `$${scopedQuery.values.length + 1}`
+  const query = {
+    text: `SELECT * FROM (${scopedQuery.text}) AS scoped_person ORDER BY id LIMIT ${rowLimitParameter}`,
+    values: [...scopedQuery.values, ROW_LIMIT],
+  }
   const { rows } = await appPool().query<EosPerson>(query.text, query.values)
   return rows
 }
@@ -652,7 +700,6 @@ export async function assertEosPersonVisible(personId: string, asOf: string, ctx
   fixedRead('eos_accrual', ctx)
   const persons = await scopedEosPersons(ctx, asOf, personId)
   if (persons.length === 0) {
-    const { NotFoundException } = await import('@nestjs/common')
     throw new NotFoundException('person not found in the current report scope')
   }
 }
@@ -667,22 +714,36 @@ export async function runEosAccrual(params: Record<string, unknown>, ctx: ScopeC
   const persons = await scopedEosPersons(ctx, asOf, undefined, true)
   if (persons.length === 0) return fixedResult('eos_accrual', [], ctx)
   const personIds = persons.map((person) => person.id)
-  const rowsQuery = fixedScoped({
-    text: `SELECT r.* FROM rm_fixed_eos_accrual r
+  const scopedStoredRows = fixedScoped({
+    text: `SELECT r.legal_entity_id, r.id, r.person_id, r.person_name_ar, r.master_job_number,
+                  r.as_of, r.hire_date, r.service_days, r.service_years, r.last_basic_wage,
+                  r.reason, r.template_code, r.enrolment_date, r.enrolled_service_share,
+                  r.accrued, r.trace_id, r.confirmed
+             FROM rm_fixed_eos_accrual r
             WHERE r.legal_entity_id = $1 AND r.as_of <= $2::date
               AND r.person_id = ANY($3::text[])`,
     values: [ctx.principal.legalEntityId, asOf, personIds],
-  }, ctx, { legal_entity: 'r.legal_entity_id' })
-  const { rows: storedRaw } = await appPool().query<Row>(rowsQuery.text, rowsQuery.values)
-  const stored = storedRaw.map(({ legal_entity_id: _legalEntityId, client_id: _clientId, site_id: _siteId,
-    department_id: _departmentId, work_package_id: _workPackageId, ...row }) => row)
-  const storedByPerson = new Map<string, Row>()
-  for (const row of stored) {
-    const personId = String(row['person_id'])
-    const existing = storedByPerson.get(personId)
-    if (!existing || String(row['as_of']) > String(existing['as_of'])) storedByPerson.set(personId, row)
+  }, entityBoundServiceContext(ctx), { legal_entity: 'r.legal_entity_id' })
+  const storedLimitParameter = `$${scopedStoredRows.values.length + 1}`
+  const rowsQuery = {
+    text: `SELECT DISTINCT ON (r.person_id)
+                  r.id, r.person_id, r.person_name_ar, r.master_job_number,
+                  to_char(r.as_of, 'YYYY-MM-DD') AS as_of,
+                  to_char(r.hire_date, 'YYYY-MM-DD') AS hire_date,
+                  r.service_days, r.service_years, r.last_basic_wage, r.reason,
+                  r.template_code, to_char(r.enrolment_date, 'YYYY-MM-DD') AS enrolment_date,
+                  r.enrolled_service_share, r.accrued, r.trace_id, r.confirmed
+             FROM (${scopedStoredRows.text}) r
+            ORDER BY r.person_id, r.as_of DESC, r.id DESC
+            LIMIT ${storedLimitParameter}`,
+    values: [...scopedStoredRows.values, ROW_LIMIT],
   }
-  const allRows = persons.map((person) => {
+  const { rows: stored } = await appPool().query<FixedEosRow>(rowsQuery.text, rowsQuery.values)
+  const storedByPerson = new Map<string, FixedEosRow>()
+  for (const row of stored) {
+    storedByPerson.set(row.person_id, row)
+  }
+  const allRows: FixedEosRow[] = persons.map((person) => {
     const storedRow = storedByPerson.get(person.id)
     if (storedRow) return storedRow
     const reason = person.pay_rate_kind === null
@@ -691,11 +752,6 @@ export async function runEosAccrual(params: Record<string, unknown>, ctx: ScopeC
         ? 'not_computed'
         : 'eos_wage_base_unsupported'
     return {
-      legal_entity_id: person.legal_entity_id,
-      client_id: person.client_id,
-      site_id: person.site_id,
-      department_id: person.department_id,
-      work_package_id: person.work_package_id,
       id: null,
       person_id: person.id,
       person_name_ar: person.name_ar,
@@ -714,7 +770,9 @@ export async function runEosAccrual(params: Record<string, unknown>, ctx: ScopeC
       confirmed: false,
     }
   })
-  return fixedResult('eos_accrual', allRows, ctx, { totalRowCount: allRows.length })
+  return fixedResult('eos_accrual', allRows, ctx, {
+    totalRowCount: Number(persons[0]?.total_row_count ?? '0'),
+  })
 }
 
 export async function runAuditTimeline(params: Record<string, unknown>, ctx: ScopeContext) {
@@ -727,7 +785,7 @@ export async function runAuditTimeline(params: Record<string, unknown>, ctx: Sco
   const entityType = optionalParam(params, 'entity_type')
   const entityId = optionalParam(params, 'entity_id')
   const actorId = optionalParam(params, 'actor_id')
-  const limit = optionalInteger(params, 'limit', 500)
+  const limit = Math.min(optionalInteger(params, 'limit', 500), ROW_LIMIT)
   if (from && to && from > to) throw invalidFixedParams('from must not be after to', { parameter: 'from/to' })
   let fromInstant: string | undefined
   let toExclusive: string | undefined
@@ -740,7 +798,8 @@ export async function runAuditTimeline(params: Record<string, unknown>, ctx: Sco
   }
   const rows: AuditEvent[] = []
   let totalRowCount = 0
-  for (let offset = 0; ; offset += limit) {
+  for (let offset = 0; offset < ROW_LIMIT; offset += limit) {
+    const pageLimit = Math.min(limit, ROW_LIMIT - offset)
     const result = await createAuditWriter().query({
       legalEntityId: ctx.principal.legalEntityId,
       ...(entityType ? { entityType } : {}),
@@ -748,12 +807,12 @@ export async function runAuditTimeline(params: Record<string, unknown>, ctx: Sco
       ...(actorId ? { actorId } : {}),
       ...(fromInstant ? { from: fromInstant } : {}),
       ...(toExclusive ? { to: toExclusive } : {}),
-      limit,
+      limit: pageLimit,
       offset,
     })
     rows.push(...result.rows)
     totalRowCount = result.total_row_count
-    if (rows.length >= totalRowCount || result.rows.length === 0) break
+    if (rows.length >= totalRowCount || result.rows.length < pageLimit) break
   }
   const mapped = rows.map((event) => ({
     id: event.id,

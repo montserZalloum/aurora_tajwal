@@ -408,6 +408,8 @@ const fields: FieldSpec[] = [
   identity('fixed:hire_date_coverage','hire_date','تاريخ التعيين','hire_date','date'),
   identity('fixed:hire_date_coverage','plan_status','حالة خطة التحقق','plan_status','enum'),
   identity('fixed:hire_date_coverage','source_ref','مرجع المصدر','source_ref'),
+  f('fixed:hire_date_coverage','persons_with_hire_date_plan','عدد الأشخاص بخطة تحقق','int',{ source: 'persons_with_hire_date_plan', measure: true, summable: true }),
+  f('fixed:hire_date_coverage','persons_without_hire_date_plan','عدد الأشخاص دون خطة تحقق','int',{ source: 'persons_without_hire_date_plan', measure: true, summable: true }),
 
   // Fixed EOS — mirrors EosAccrualRow; wage is protected by contract-rate visibility.
   identity('fixed:eos_accrual','id','معرّف الاحتساب','id'),

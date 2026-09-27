@@ -55,6 +55,13 @@ export function fixedScoped(
   return { ...scopedQuery, text: `${scopedQuery.text} ${connector} FALSE` }
 }
 
+export function entityBoundContext(ctx: ScopeContext): ScopeContext {
+  return {
+    ...ctx,
+    scopes: [{ kind: 'legal_entity', ref: ctx.principal.legalEntityId }],
+  }
+}
+
 export function requiredParam(params: Record<string, unknown>, key: string): string {
   const value = params[key]
   if (typeof value !== 'string' || value.trim() === '') {
@@ -185,7 +192,7 @@ function scopeTemplate(query: { text: string; values: unknown[] }, ctx: ScopeCon
   const scope = {
     legal_entity: 't.legal_entity_id',
   } satisfies Partial<Record<ScopeKind, string>>
-  return fixedScoped(query, ctx, scope)
+  return fixedScoped(query, entityBoundContext(ctx), scope)
 }
 
 export async function fixedTemplateDefinition(
@@ -213,6 +220,32 @@ export async function fixedTemplateDefinition(
 
 export type ReportFilter = NonNullable<ReportDefinition['filters']>
 
+function definitionWithFilters(seeded: ReportDefinition, filters: readonly ReportFilter[]): ReportDefinition {
+  const conditions = [...(seeded.filters ? [seeded.filters] : []), ...filters]
+  return {
+    ...seeded,
+    filters: conditions.length === 0
+      ? null
+      : conditions.length === 1
+        ? conditions[0]!
+        : { all: conditions },
+  }
+}
+
+export async function readModelCount(
+  key: string,
+  params: Record<string, unknown>,
+  ctx: ScopeContext,
+  filters: readonly ReportFilter[] = [],
+): Promise<number> {
+  const root = `fixed:${key}`
+  ensureRootPermission(root, ctx)
+  const seeded = await fixedTemplateDefinition(key, ctx)
+  const definition = definitionWithFilters(seeded, filters)
+  const preview = await createReportQueryBuilder().preview({ root, definition, params }, ctx)
+  return preview.total_row_count
+}
+
 export async function readModelReport(
   key: string,
   params: Record<string, unknown>,
@@ -222,15 +255,7 @@ export async function readModelReport(
   const root = `fixed:${key}`
   ensureRootPermission(root, ctx)
   const seeded = await fixedTemplateDefinition(key, ctx)
-  const conditions = [...(seeded.filters ? [seeded.filters] : []), ...filters]
-  const definition: ReportDefinition = {
-    ...seeded,
-    filters: conditions.length === 0
-      ? null
-      : conditions.length === 1
-        ? conditions[0]!
-        : { all: conditions },
-  }
+  const definition = definitionWithFilters(seeded, filters)
   const builder = createReportQueryBuilder()
   const [result, preview] = await Promise.all([
     builder.run(root, definition, params, ctx),
