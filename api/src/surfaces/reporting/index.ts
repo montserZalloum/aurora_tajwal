@@ -21,7 +21,6 @@ import type {
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { CloseHookEvent } from '../../money/payroll/close/close-hooks.js'
 import type { Tx } from '../../platform/db/tx.js'
-import { owedBy } from '../../operations/attendance/not-implemented.js'
 import { createSemanticRegistry as semanticRegistry } from './semantic.service.js'
 import { compileReportFilter as filterCompiler } from './filter-compiler.js'
 import { createReportQueryBuilder as reportQueryBuilder } from './query-builder.service.js'

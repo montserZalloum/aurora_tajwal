@@ -48,7 +48,8 @@ describe('P8 INV-09 report totals', () => {
   it('matches SQL sums for every fixed builder report and the authored payslip report', async () => {
     const world = await seedReportingWorld()
     try {
-      const ctx = reportingContext(world.actorId, world.org.legalEntityId)
+      // INV-09 compares totals with source sums, so every bound value must be readable.
+      const ctx = reportingContext(world.actorId, world.org.legalEntityId, undefined, 'visible')
       const fixed = createFixedReportRegistry()
       const runs = createReportRunService()
       await seedReportingFixedTemplate('profitability')
@@ -83,9 +84,12 @@ describe('P8 INV-09 report totals', () => {
             values: [world.org.openDepartmentId],
           },
           // exceptions_ledger: no summed measure (W2-15 — delta mixes units across domains).
+          // A-18: the statement is at payslip-LINE grain, so the header net repeats per line and is not
+          // summable; the additive measure is line_amount over the current version's lines.
           payslip_statement: {
-            field: 'net',
-            sql: `SELECT COALESCE(SUM(net), 0)::text AS value, count(*)::int AS row_count FROM payslip
+            field: 'line_amount',
+            sql: `SELECT COALESCE(SUM(line_amount), 0)::text AS value, count(*)::int AS row_count
+                    FROM rm_fixed_payslip_statement
                    WHERE legal_entity_id = $1 AND period_ref = '2026-08'`,
             values: [world.org.legalEntityId],
           },
@@ -132,7 +136,8 @@ describe('P8 INV-09 report totals', () => {
         [world.org.legalEntityId],
       )
       const definition = reportDefinitionSchema.parse({ columns: ['net'], totals: ['net'] })
-      const ctx = reportingContext(world.actorId, world.org.legalEntityId)
+      // INV-09 compares totals with source sums, so every bound value must be readable.
+      const ctx = reportingContext(world.actorId, world.org.legalEntityId, undefined, 'visible')
       const templates = createReportTemplateService()
       const unfilteredTemplate = await templates.create({ name_ar: 'صفحات الرواتب', root: 'payslip', definition }, ctx)
       await templates.publish(unfilteredTemplate.id, ctx)
@@ -189,7 +194,8 @@ describe('P8 INV-09 report totals', () => {
   it('stores instant cells in the same ISO wire shape as preview', async () => {
     const world = await seedReportingWorld()
     try {
-      const ctx = reportingContext(world.actorId, world.org.legalEntityId)
+      // INV-09 compares totals with source sums, so every bound value must be readable.
+      const ctx = reportingContext(world.actorId, world.org.legalEntityId, undefined, 'visible')
       const definition = reportDefinitionSchema.parse({ columns: ['at'], sort: [{ field: 'at', dir: 'asc' }] })
       const templates = createReportTemplateService()
       const template = await templates.create({ name_ar: 'أوقات القيود', root: 'exception_ledger', definition }, ctx)
@@ -218,7 +224,8 @@ describe('P8 INV-09 report totals', () => {
   it('stores grouped int totals as decimal strings matching preview', async () => {
     const world = await seedReportingWorld()
     try {
-      const ctx = reportingContext(world.actorId, world.org.legalEntityId)
+      // INV-09 compares totals with source sums, so every bound value must be readable.
+      const ctx = reportingContext(world.actorId, world.org.legalEntityId, undefined, 'visible')
       const definition = reportDefinitionSchema.parse({
         columns: ['department_id', 'declared_posts'],
         group_by: ['department_id'],

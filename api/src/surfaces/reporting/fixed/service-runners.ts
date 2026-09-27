@@ -638,6 +638,8 @@ async function scopedEosPersons(
   asOf: string,
   personId?: string,
   onlyActivePeople = false,
+  // Only the EOS report itself is capped (R-19); scope sets for other runners must be complete.
+  rowLimit?: number,
 ): Promise<EosPerson[]> {
   const values: unknown[] = [asOf, ctx.principal.legalEntityId]
   const personFilter = personId ? ` AND p.id = $${values.push(personId)}` : ''
@@ -661,11 +663,12 @@ async function scopedEosPersons(
             WHERE p.legal_entity_id = $2${activeFilter}${personFilter}`,
     values,
   }, ctx, eosPersonScopeColumns())
-  const rowLimitParameter = `$${scopedQuery.values.length + 1}`
-  const query = {
-    text: `SELECT * FROM (${scopedQuery.text}) AS scoped_person ORDER BY id LIMIT ${rowLimitParameter}`,
-    values: [...scopedQuery.values, ROW_LIMIT],
-  }
+  const query = rowLimit === undefined
+    ? { text: `SELECT * FROM (${scopedQuery.text}) AS scoped_person ORDER BY id`, values: scopedQuery.values }
+    : {
+        text: `SELECT * FROM (${scopedQuery.text}) AS scoped_person ORDER BY id LIMIT $${scopedQuery.values.length + 1}`,
+        values: [...scopedQuery.values, rowLimit],
+      }
   const { rows } = await appPool().query<EosPerson>(query.text, query.values)
   return rows
 }
@@ -711,7 +714,7 @@ export async function runEosAccrual(params: Record<string, unknown>, ctx: ScopeC
     throw invalidFixedParams('as_of must use YYYY-MM-DD', { parameter: 'as_of' })
   }
   // Person rows establish the permitted cohort before the stored EOS view is read (R-11/A-19).
-  const persons = await scopedEosPersons(ctx, asOf, undefined, true)
+  const persons = await scopedEosPersons(ctx, asOf, undefined, true, ROW_LIMIT)
   if (persons.length === 0) return fixedResult('eos_accrual', [], ctx)
   const personIds = persons.map((person) => person.id)
   const scopedStoredRows = fixedScoped({

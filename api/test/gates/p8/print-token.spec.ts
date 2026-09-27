@@ -47,8 +47,9 @@ describe('P8 one-time print token', () => {
       expect(stored[0]?.token_hash).toBe(digest)
       expect(stored[0]?.token_hash).toMatch(/^[a-f0-9]{64}$/)
       const expiresAt = Date.parse(issued.expires_at)
-      expect(expiresAt).toBeGreaterThanOrEqual(issueStart + 60_000)
-      expect(expiresAt).toBeLessThanOrEqual(issueEnd + 60_000)
+      // expires_at is the DATABASE's now() + 60 s (R-13); allow 1 s of host/DB clock skew.
+      expect(expiresAt).toBeGreaterThanOrEqual(issueStart + 60_000 - 1_000)
+      expect(expiresAt).toBeLessThanOrEqual(issueEnd + 60_000 + 1_000)
       expect(stored[0]?.consumed_at).toBeNull()
       const { rows: columns } = await ownerPool().query<{ column_name: string }>(
         `SELECT column_name FROM information_schema.columns WHERE table_name = 'print_token'`,

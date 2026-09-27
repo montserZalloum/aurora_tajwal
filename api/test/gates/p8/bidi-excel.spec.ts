@@ -27,7 +27,12 @@ describe('P8 bidi Excel export', () => {
       const maskedCtx = reportingContext(world.actorId, world.org.legalEntityId, undefined, 'masked')
       const ctx = {
         ...maskedCtx,
-        fieldVisibility: { ...maskedCtx.fieldVisibility, person: { ...maskedCtx.fieldVisibility?.person, ss_registered_wage: 'visible' as const } },
+        fieldVisibility: {
+          ...maskedCtx.fieldVisibility,
+          person: { ...maskedCtx.fieldVisibility?.person, ss_registered_wage: 'visible' as const },
+          // payslip_statement's line amounts are bound to pay_rate (T11 / A-17): readable here.
+          employment_contract: { ...maskedCtx.fieldVisibility?.employment_contract, pay_rate: 'visible' as const },
+        },
       }
       const templates = createReportTemplateService()
 
