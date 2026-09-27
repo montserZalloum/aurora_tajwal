@@ -126,7 +126,7 @@ describe('INV-21 · the schema refusal (0303) — an authorisation cannot exist 
   beforeEach(async () => {
     const org = await seedOrgFixture()
     departmentId = org.openDepartmentId
-    reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'OTAUTH' })
+    reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'OTAUTH' })
   })
 
   it('raises 23502 not_null_violation naming document_key when the column is omitted', async () => {
@@ -226,7 +226,7 @@ describe('INV-21 · the 422 without a document (spec §4, `spec.md:447`)', () =>
     agent = (await app.asStaff()).agent
     const org = await seedOrgFixture()
     departmentId = org.openDepartmentId
-    reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'OTAUTH' })
+    reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'OTAUTH' })
   })
 
   it(`POST /overtime-authorizations answers 422 for every field but ${AUTHORIZATION_DOCUMENT_PART} — RED until P3-T10 registers the controller`, async () => {

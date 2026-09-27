@@ -12,6 +12,7 @@ import {
   type OpenAdvanceRecoveryInput,
 } from '@tajwal/contracts'
 import { createOverrideService } from '../../../kernel/audit/index.js'
+import { createLookupService } from '../../../kernel/lookups/index.js'
 import { raiseQueueItems } from '../../../operations/attendance/index.js'
 import { payrollQueueSlaFor } from '../queue-sla.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
@@ -145,6 +146,9 @@ export function createAdvanceRecoveryService(): AdvanceRecoveryDetectionService 
     ): Promise<AdvanceRecoveryResponse> {
       return inTransaction(async (tx) => {
         const recovery = await resolveRecovery(tx, recoveryId, ctx)
+        // PD-571: the reason comes from A-6's «أسباب السلف» — a live `advance` reason,
+        // never another domain's code (the FK alone accepts any) nor a retired one.
+        await createLookupService().assertReferenceable('advance-reasons', [input.reason_code_id])
         if (input.second_approver_id === ctx.actorId) {
           throw new SameActor({ periodId: recovery.id, actorId: ctx.actorId })
         }

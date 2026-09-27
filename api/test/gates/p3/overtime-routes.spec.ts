@@ -72,7 +72,7 @@ describe('P3-T28 · overtime revoke and unauthorised routes (PD-179, PD-343)', (
       requestedBy: 'p3-t28-requester',
       authorisedBy: 'p3-t28-authoriser',
     })
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'P3T28REVOKE' })
+    const reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'P3T28REVOKE' })
     const note = 'أُلغي التفويض بعد تعديل خطة الموقع'
     const { agent, userAccountId } = await app.asStaff()
 
@@ -243,8 +243,8 @@ describe('P3-T28 · overtime revoke and unauthorised routes (PD-179, PD-343)', (
       requestedBy: 'p3-t28-repeat-requester',
       authorisedBy: 'p3-t28-repeat-authoriser',
     })
-    const firstReason = await seedReasonCode({ domain: 'attendance', code: 'P3T28FIRST' })
-    const secondReason = await seedReasonCode({ domain: 'attendance', code: 'P3T28SECOND' })
+    const firstReason = await seedReasonCode({ domain: 'overtime_authorization', code: 'P3T28FIRST' })
+    const secondReason = await seedReasonCode({ domain: 'overtime_authorization', code: 'P3T28SECOND' })
     const first = await app.asStaff()
     const second = await app.asStaff()
 

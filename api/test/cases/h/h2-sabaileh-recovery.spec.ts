@@ -144,7 +144,7 @@ describe('H2 · Sabaileh — two advances in 8 days, no earnings row anywhere', 
       voucherNo: 'H2-VOUCHER-4',
       channel: 'cash',
     })
-    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'H2WRITEOFF' })
+    const reasonCodeId = await seedReasonCode({ domain: 'advance', code: 'H2WRITEOFF' })
     const opened = await createAdvanceRecoveryService().open(advanceId, { last_known_contact: null, note: null }, CTX)
 
     // The writer naming himself as the second approver is the refusal (spec §2.12).

@@ -46,7 +46,7 @@ async function seedWorld(monthStatus: 'closed' | 'open', n: number) {
   const org = await seedOrgFixture({ n })
   const yearMonth = monthStatus === 'closed' ? CLOSED_MONTH : OPEN_MONTH
   await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth, status: monthStatus })
-  const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: `R2010${n}` })
+  const reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: `R2010${n}` })
   return { org, reasonCodeId }
 }
 
@@ -113,7 +113,7 @@ describe('R2-010/PD-565 — an overtime authorisation refuses a closed month', (
       const org = await seedOrgFixture({ n: 9802 })
       await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: CLOSED_MONTH, status: 'closed' })
       // The month straddling into is left OPEN — only the closed one should be named.
-      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'R20109802' })
+      const reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'R20109802' })
       const { agent } = await app.asStaff()
       const requestedBy = (await seedUser({ id: 'r2010-req-2' })).id
       const before = { auths: await authCount(), objects: await storedObjectCount() }
@@ -166,7 +166,7 @@ describe('R2-010/PD-565 — an overtime authorisation refuses a closed month', (
       requestedBy: 'r2010-revoke-requester',
       authorisedBy: 'r2010-revoke-authoriser',
     })
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'R20109804' })
+    const reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'R20109804' })
     const { agent } = await app.asStaff()
 
     const response = await agent
@@ -195,7 +195,7 @@ describe('R2-010/PD-565 — an overtime authorisation refuses a closed month', (
       requestedBy: 'r2010-revoke-open-requester',
       authorisedBy: 'r2010-revoke-open-authoriser',
     })
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'R20109805' })
+    const reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'R20109805' })
     const { agent } = await app.asStaff()
 
     const response = await agent

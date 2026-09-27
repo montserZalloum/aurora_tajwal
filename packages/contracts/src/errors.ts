@@ -137,6 +137,12 @@ export const DOMAIN_ERROR_CODES = {
    * `client_code_key`). 409, `details` = `{ code }`; `SiteCodeExists`'s shape (E2E-003).
    */
   ClientCodeExists: 'ClientCodeExists',
+  /**
+   * `POST /lookups/{kind}` with a code the list already carries (archived rows included —
+   * archiving keeps the row, INV-10). 409, `details` = `{ kind, code }`; `ClientCodeExists`'s
+   * shape. Before PD-571 the raw `23505` reached A-6 as the generic server error.
+   */
+  LookupCodeExists: 'LookupCodeExists',
   /** A new reference to an archived lookup row. 409 — the row stays, the reference does not. */
   ArchivedReference: 'ArchivedReference',
   /**

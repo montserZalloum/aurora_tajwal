@@ -24,6 +24,7 @@ import {
   AUTHORIZATION_ROW_JOINS,
   assertAuthorisationPeriodOpen,
   mapAuthorizationRow,
+  otReasonFieldError,
   scopedByLegalEntity,
   type AuthorisationWriteContext,
   type AuthorizationDocumentUpload,
@@ -229,19 +230,21 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
 
         // PD-344: the reason code must resolve in the CALLER's legal entity before anything
         // moves — the schema cannot see tenancy and 0303's FK does not enforce it.
-        const { rows: reasonRows } = await tx.query<{ id: string }>(
-          'SELECT id FROM reason_code WHERE id = $1 AND legal_entity_id = $2',
+        const { rows: reasonRows } = await tx.query<{ id: string; domain: string; retired_at: Date | null }>(
+          'SELECT id, domain, retired_at FROM reason_code WHERE id = $1 AND legal_entity_id = $2',
           [input.reason_code_id, legalEntityId],
         )
-        if (!reasonRows[0]) {
-          const fields: FieldError[] = [
-            {
+        // PD-571: and it must be a live A-21 OT reason — the list A-17's revoke dialog offers.
+        const reasonError = reasonRows[0]
+          ? otReasonFieldError(reasonRows[0], 'سبب الإلغاء')
+          : {
               path: 'reason_code_id',
               code: 'not_found',
               message_en: 'no reason_code row named by reason_code_id',
               message_ar: 'سبب الإلغاء غير موجود',
-            },
-          ]
+            }
+        if (reasonError) {
+          const fields: FieldError[] = [reasonError]
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.ValidationFailed,
             status: 422,

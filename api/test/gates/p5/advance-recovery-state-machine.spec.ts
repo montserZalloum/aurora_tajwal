@@ -145,7 +145,7 @@ describe('gate p5 · advance-recovery-state-machine: detected → … → closed
       voucherNo: 'GATE-H2-VOUCHER-3',
       channel: 'cash',
     })
-    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'GATEH2WO' })
+    const reasonCodeId = await seedReasonCode({ domain: 'advance', code: 'GATEH2WO' })
     const opened = await createAdvanceRecoveryService().open(
       advanceId,
       { last_known_contact: null, note: null },
@@ -170,6 +170,30 @@ describe('gate p5 · advance-recovery-state-machine: detected → … → closed
     ).rejects.toMatchObject({ status: 422 })
     // A registered, different approver: the write-off lands and the balance is the override's effect.
     const approver = await seedUser({ id: 'GATE-H2-APPROVER', login: 'gate-h2-approver' })
+    // PD-571: the reason is an A-6 «أسباب السلف» row — another domain's code is a 422 and
+    // a retired advance reason a 409, and neither moves the recovery.
+    const payrollCode = await seedReasonCode({ domain: 'payroll', code: 'GATEH2PAY' })
+    await expect(
+      createAdvanceRecoveryService().writeOff(
+        opened.recovery.id,
+        { reason_code_id: payrollCode, second_approver_id: approver.id, note: null },
+        CTX,
+      ),
+    ).rejects.toMatchObject({ status: 422, code: 'ValidationFailed' })
+    const retired = await seedReasonCode({ domain: 'advance', code: 'GATEH2OLD' })
+    await ownerPool().query(`UPDATE reason_code SET retired_at = now() WHERE id = $1`, [retired])
+    await expect(
+      createAdvanceRecoveryService().writeOff(
+        opened.recovery.id,
+        { reason_code_id: retired, second_approver_id: approver.id, note: null },
+        CTX,
+      ),
+    ).rejects.toMatchObject({ status: 409, code: 'ArchivedReference' })
+    const { rows: still } = await ownerPool().query<{ stage: string }>(
+      `SELECT stage FROM advance_recovery WHERE id = $1`,
+      [opened.recovery.id],
+    )
+    expect(still[0]?.stage, 'a refused reason leaves the recovery open').not.toBe('closed')
     const written = await createAdvanceRecoveryService().writeOff(
       opened.recovery.id,
       { reason_code_id: reasonCodeId, second_approver_id: approver.id, note: 'شطب' },

@@ -244,6 +244,44 @@ export type UpdateExchangeHouseInput = z.infer<typeof updateExchangeHouseSchema>
 export const exchangeHouseRowSchema = createExchangeHouseSchema.extend(lookupRowMetaSchema.shape)
 export type ExchangeHouseRow = z.infer<typeof exchangeHouseRowSchema>
 
+// ------------------------------------------- SS and advance reasons (PD-571)
+
+/**
+ * «أسباب الضمان الاجتماعي» and «أسباب السلف» — two reason vocabularies the owner put under
+ * A-6 (27 Sep 2026, PD-571) rather than A-21: plain code-and-name lists with nothing
+ * domain-specific to carry, which is what a reference list is.
+ *
+ * Unlike the other seven they have no table of their own. They are `reason_code` rows in
+ * the `ss` and `advance` domains, because the columns that point at them already point at
+ * `reason_code` — `ss_assessment.warning_reason_code_id` (0508),
+ * `advance_recovery.write_off_reason_code_id` (0507) — and so do `override.reason_code_id
+ * NOT NULL` and `audit_event.reason_code_id` (0004), which a write-off fills with the same
+ * id. A separate table would orphan the override ledger RP-3 reports over. Archive here
+ * is `reason_code.retired_at`, surfaced as `archived_at` like every other row on this wire.
+ */
+export const createReasonListItemSchema = z.object({
+  code,
+  name_ar: nameAr,
+  name_en: nameEn,
+})
+export type CreateReasonListItemInput = z.infer<typeof createReasonListItemSchema>
+
+export const updateReasonListItemSchema = createReasonListItemSchema.omit({ code: true })
+export type UpdateReasonListItemInput = z.infer<typeof updateReasonListItemSchema>
+
+export const reasonListItemRowSchema = createReasonListItemSchema.extend(lookupRowMetaSchema.shape)
+export type ReasonListItemRow = z.infer<typeof reasonListItemRowSchema>
+
+/**
+ * The `reason_code.domain` each reason-list kind is scoped to. A-21 does not offer these
+ * domains: one vocabulary, one editor.
+ */
+export const LOOKUP_REASON_DOMAIN_BY_KIND = {
+  'ss-reasons': 'ss',
+  'advance-reasons': 'advance',
+} as const
+export type ReasonLookupKind = keyof typeof LOOKUP_REASON_DOMAIN_BY_KIND
+
 // --------------------------------------------------------- non-labour kind
 
 /**
@@ -277,6 +315,8 @@ export const LOOKUP_KINDS = [
   'allowance-types',
   'settlement-categories',
   'non-labor-kinds',
+  'ss-reasons',
+  'advance-reasons',
 ] as const
 export type LookupKind = (typeof LOOKUP_KINDS)[number]
 
@@ -331,6 +371,8 @@ export const LOOKUP_ENTITY_BY_KIND: Record<LookupKind, string> = {
   'allowance-types': 'allowance_type',
   'settlement-categories': 'settlement_category',
   'non-labor-kinds': 'non_labor_kind',
+  'ss-reasons': 'reason_code',
+  'advance-reasons': 'reason_code',
 }
 
 /** The POST body for each kind, so one controller and one A-6 form serve all six. */
@@ -342,6 +384,8 @@ export const LOOKUP_CREATE_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   'allowance-types': createAllowanceTypeSchema,
   'settlement-categories': createSettlementCategorySchema,
   'non-labor-kinds': createNonLaborKindSchema,
+  'ss-reasons': createReasonListItemSchema,
+  'advance-reasons': createReasonListItemSchema,
 }
 
 /** The PUT body for each kind. `code` is absent from all six on purpose. */
@@ -353,6 +397,8 @@ export const LOOKUP_UPDATE_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   'allowance-types': updateAllowanceTypeSchema,
   'settlement-categories': updateSettlementCategorySchema,
   'non-labor-kinds': updateNonLaborKindSchema,
+  'ss-reasons': updateReasonListItemSchema,
+  'advance-reasons': updateReasonListItemSchema,
 }
 
 /** The list/read row for each kind, every one of them carrying `usage_count`. */
@@ -364,6 +410,8 @@ export const LOOKUP_ROW_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   'allowance-types': allowanceTypeRowSchema,
   'settlement-categories': settlementCategoryRowSchema,
   'non-labor-kinds': nonLaborKindRowSchema,
+  'ss-reasons': reasonListItemRowSchema,
+  'advance-reasons': reasonListItemRowSchema,
 }
 
 // --------------------------------------------------------------- job title

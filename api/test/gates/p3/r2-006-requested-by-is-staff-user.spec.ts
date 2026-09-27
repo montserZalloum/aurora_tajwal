@@ -58,7 +58,7 @@ describe('R2-006 · requested_by must name a real staff user_account', () => {
     userAccountId = staff.userAccountId
     const org = await seedOrgFixture()
     departmentId = org.openDepartmentId
-    reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'R2006OT' })
+    reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'R2006OT' })
   })
 
   function baseRequest(requestedBy: string, idempotencyKey: string) {
