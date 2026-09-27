@@ -636,3 +636,4 @@ export { effectiveIdentities } from './delegation-resolution.js'
  * money.
  */
 export { commercialOwnersOf } from './external.service.js'
+export { requireReason } from './external.service.js'

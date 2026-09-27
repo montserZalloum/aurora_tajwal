@@ -8,6 +8,7 @@ import type {
   MigrationControlTotalRow,
   OpeningBalanceBatchRow,
   OpeningBalanceBatchesResponse,
+  OpeningBalanceBatchDetailResponse,
   OpeningBalancePasteDiffResponse,
   OpeningBalancePasteRequest,
   OpeningBalancePlanCreate,
@@ -25,15 +26,26 @@ import type {
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { owedBy } from '../../operations/attendance/not-implemented.js'
+import {
+  createBatchService,
+  createControlTotalService,
+  createExplanationService,
+  createPlanService,
+  createPostingService,
+  createReconciliationService,
+  createVerificationService,
+} from './opening-balance.service.js'
+import { createFinancialAccountService } from './financial-account.service.js'
 
 export interface OpeningBalanceBatchService {
   list(ctx: ScopeContext): Promise<OpeningBalanceBatchesResponse>
+  get(id: string, ctx: ScopeContext): Promise<OpeningBalanceBatchDetailResponse>
   open(input: CreateOpeningBalanceBatchRequest, ctx: WriteContext): Promise<OpeningBalanceBatchRow>
   close(id: string, input: CloseOpeningBalanceBatchRequest, ctx: WriteContext): Promise<OpeningBalanceBatchRow>
   void(id: string, input: VoidOpeningBalanceBatchRequest, ctx: WriteContext): Promise<OpeningBalanceBatchRow>
 }
 export function createOpeningBalanceBatchService(): OpeningBalanceBatchService {
-  return owedBy('OpeningBalanceBatchService', 'P8-T05')
+  return createBatchService()
 }
 
 export interface OpeningBalancePlanService {
@@ -44,14 +56,14 @@ export interface OpeningBalancePlanService {
   void(id: string, input: VoidOpeningBalancePlanRequest, ctx: WriteContext): Promise<OpeningBalancePlanRow>
 }
 export function createOpeningBalancePlanService(): OpeningBalancePlanService {
-  return owedBy('OpeningBalancePlanService', 'P8-T05')
+  return createPlanService()
 }
 
 export interface OpeningBalanceVerificationService {
   verify(id: string, input: VerifyOpeningBalancePlanRequest, ctx: WriteContext): Promise<OpeningBalancePlanRow>
 }
 export function createOpeningBalanceVerificationService(): OpeningBalanceVerificationService {
-  return owedBy('OpeningBalanceVerificationService', 'P8-T05')
+  return createVerificationService()
 }
 
 export interface MigrationControlTotalService {
@@ -59,28 +71,28 @@ export interface MigrationControlTotalService {
   supply(batchId: string, input: SupplyControlTotalsRequest, ctx: WriteContext): Promise<MigrationControlTotalRow[]>
 }
 export function createMigrationControlTotalService(): MigrationControlTotalService {
-  return owedBy('MigrationControlTotalService', 'P8-T05')
+  return createControlTotalService()
 }
 
 export interface OpeningBalanceReconciliationService {
   reconcile(batchId: string, ctx: ScopeContext): Promise<MigrationControlTotalRow[]>
 }
 export function createOpeningBalanceReconciliationService(): OpeningBalanceReconciliationService {
-  return owedBy('OpeningBalanceReconciliationService', 'P8-T05')
+  return createReconciliationService()
 }
 
 export interface OpeningBalanceExplanationService {
   explain(batchId: string, key: string, input: ExplainControlTotalRequest, ctx: WriteContext): Promise<MigrationControlTotalRow>
 }
 export function createOpeningBalanceExplanationService(): OpeningBalanceExplanationService {
-  return owedBy('OpeningBalanceExplanationService', 'P8-T05')
+  return createExplanationService()
 }
 
 export interface OpeningBalancePostingService {
   post(batchId: string, ctx: WriteContext): Promise<PostOpeningBalanceBatchResponse>
 }
 export function createOpeningBalancePostingService(): OpeningBalancePostingService {
-  return owedBy('OpeningBalancePostingService', 'P8-T05')
+  return createPostingService()
 }
 
 export interface OpeningBalancePasteService {
@@ -102,7 +114,12 @@ export function createStandingOverrideMigrationService(): StandingOverrideMigrat
 export interface FinancialAccountMigrationState {
   person_id: string
   advances: {
-    rows: AdvanceListResponse['rows']
+    rows: Array<AdvanceListResponse['rows'][number] & {
+      closed_at: string | null
+      installment_count: number
+      posted_installment_count: number
+      outstanding_balance: string
+    }>
     total_row_count: number
     totals: { approved_amount: string; outstanding_balance: string }
   }
@@ -113,5 +130,5 @@ export interface FinancialAccountMigrationService {
   read(personId: string, ctx: ScopeContext): Promise<FinancialAccountMigrationState>
 }
 export function createFinancialAccountMigrationService(): FinancialAccountMigrationService {
-  return owedBy('FinancialAccountMigrationService', 'P8-T05b')
+  return createFinancialAccountService()
 }

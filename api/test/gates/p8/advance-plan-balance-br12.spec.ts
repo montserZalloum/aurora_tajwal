@@ -30,6 +30,18 @@ it('enforces BR-12 installment totals and due periods, reads 666.6667, and price
     migrationWriteContext(actors.entererId),
   )
   const plans = createOpeningBalancePlanService()
+  await expectServiceError(
+    () => plans.create(batch.id, {
+      ...advance,
+      source_ref: `${advance.source_ref}/zero-generated-installment`,
+      amount: '0.0001',
+      voucher_no: 'SYN-MIG-BR12-ZERO-SPLIT',
+      installments: undefined,
+      installments_total: 2,
+      installments_posted: 0,
+    }, migrationWriteContext(actors.entererId)),
+    { status: 422, code: 'InstallmentsDoNotSum' },
+  )
   const badSum = { ...advance, installments: advance.installments?.map((row, index) => index === 2 ? { ...row, amount: '333.3333' } : row) }
   await expectServiceError(
     () => plans.create(batch.id, badSum, migrationWriteContext(actors.entererId)),

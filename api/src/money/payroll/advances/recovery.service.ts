@@ -304,8 +304,9 @@ async function resolveRecovery(
 async function balanceOf(tx: Queryable, advance: AdvanceDbRow): Promise<Money> {
   const { rows } = (await tx.query(
     `SELECT COALESCE(SUM(amount), 0)::text AS total FROM advance_installment
-      WHERE advance_id = $1 AND posted_payslip_line_id IS NOT NULL`,
-    [advance.id],
+      WHERE advance_id = $1 AND legal_entity_id = $2
+        AND (posted_payslip_line_id IS NOT NULL OR migration_posted)`,
+    [advance.id, advance.legal_entity_id],
   )) as { rows: Array<{ total: string }> }
   const posted = Money.of(rows[0]?.total ?? '0', 4)
   return advanceAmountOf(advance).sub(posted)

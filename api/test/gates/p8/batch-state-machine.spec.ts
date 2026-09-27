@@ -20,9 +20,30 @@ it('enforces batch states and resets verification and reconciliation after write
     migrationWriteContext(actors.entererId),
   )
   expect(batch.status).toBe('open')
+  const readContext = await migrationReadContext(actors.entererId)
+  await expectServiceError(
+    () => createOpeningBalanceReconciliationService().reconcile(batch.id, readContext),
+    { status: 422, code: 'ValidationFailed' },
+  )
   const plans = createOpeningBalancePlanService()
   const entered = [] as Awaited<ReturnType<typeof plans.create>>[]
   for (const input of world.planInputs) entered.push(await plans.create(batch.id, input, migrationWriteContext(actors.entererId)))
+  const firstHireInput = world.planInputs.find((row) => row.kind === 'hire_date')
+  const secondHireInput = world.planInputs.find((row) => row.kind === 'hire_date' && row.person_id !== firstHireInput?.person_id)
+  const secondHirePlan = entered.find((row) => row.kind === 'hire_date' && row.person_id === secondHireInput?.person_id)
+  const firstHireSubject = world.subjects.find((row) => row.person.id === firstHireInput?.person_id)
+  if (!firstHireInput || firstHireInput.kind !== 'hire_date' || !secondHireInput || secondHireInput.kind !== 'hire_date' || !secondHirePlan || !firstHireSubject) {
+    throw new Error('synthetic A-16 hire-date plans are missing')
+  }
+  await expectServiceError(
+    () => plans.update(secondHirePlan.id, {
+      ...secondHireInput,
+      person_id: firstHireInput.person_id,
+      employment_contract_id: firstHireSubject.contract.id,
+      source_ref: `${secondHireInput.source_ref}/update-a16-clash`,
+    }, migrationWriteContext(actors.entererId)),
+    { status: 409, code: 'ValidationFailed' },
+  )
   await expect(ownerPool().query<{ status: string }>('SELECT status FROM opening_balance_batch WHERE id = $1', [batch.id])).resolves.toMatchObject({ rows: [{ status: 'entering' }] })
   const verifiedRows = await verifyPlans(entered, actors.verifierId)
   expect(verifiedRows).toHaveLength(60)
@@ -67,12 +88,21 @@ it('enforces batch states and resets verification and reconciliation after write
   const totalsAfterWrite = await controlTotals.list(batch.id, await migrationReadContext(actors.entererId))
   expect(totalsAfterWrite).toHaveLength(11)
   expect(totalsAfterWrite.every((row) => row.status === 'pending')).toBe(true)
+  await controlTotals.supply(batch.id, world.controlTotals, migrationWriteContext(actors.entererId))
+  const beforeReverification = await totals.reconcile(batch.id, await migrationReadContext(actors.entererId))
+  expect(beforeReverification.find((row) => row.key === 'hire_date_verified_count')?.status).toBe('mismatch')
+  await expect(ownerPool().query<{ status: string }>('SELECT status FROM opening_balance_batch WHERE id = $1', [batch.id]))
+    .resolves.toMatchObject({ rows: [{ status: 'reconciling' }] })
   const reverified = await createOpeningBalanceVerificationService().verify(
     changedAfterReconcile.id,
     { note: 'Only the edited source cell is re-verified after reconciliation reset.' },
     migrationWriteContext(actors.verifierId),
   )
   expect(reverified.status).toBe('verified')
+  await expect(ownerPool().query<{ status: string }>('SELECT status FROM opening_balance_batch WHERE id = $1', [batch.id]))
+    .resolves.toMatchObject({ rows: [{ status: 'entering' }] })
+  const totalsAfterVerification = await controlTotals.list(batch.id, await migrationReadContext(actors.entererId))
+  expect(totalsAfterVerification.every((row) => row.status === 'pending')).toBe(true)
   await controlTotals.supply(batch.id, world.controlTotals, migrationWriteContext(actors.entererId))
   await totals.reconcile(batch.id, await migrationReadContext(actors.entererId))
   await createOpeningBalancePostingService().post(batch.id, migrationWriteContext(actors.posterId))
@@ -83,6 +113,13 @@ it('enforces batch states and resets verification and reconciliation after write
   )
   await expectServiceError(
     () => batchService.close(batch.id, { reason: 'Synthetic final close attempt.' }, migrationWriteContext(actors.posterId)),
+    { status: 409, code: 'OpeningBatchPosted' },
+  )
+  await expectServiceError(
+    () => batchService.open(
+      { as_of_date: '2026-09-01', label_ar: 'دفعة ثانية بعد الترحيل', control_source: 'customer', customer_control_sheet_key: 'synthetic/second-posted-batch.xlsx' },
+      migrationWriteContext(actors.entererId),
+    ),
     { status: 409, code: 'OpeningBatchPosted' },
   )
 })

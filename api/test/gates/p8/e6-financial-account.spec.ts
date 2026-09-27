@@ -7,7 +7,9 @@
 import { expect, it } from 'vitest'
 import { Dec } from '@tajwal/contracts'
 import { createFinancialAccountMigrationService, createMigrationControlTotalService, createOpeningBalancePostingService, createOpeningBalanceReconciliationService } from '../../../src/surfaces/migration/index.js'
+import { allowedPermissions } from '../../authz/matrix.js'
 import { createTestApp } from '../../support/app.js'
+import { fixtureId, seedUser } from '../../fixtures/p0/index.js'
 import { migrationReadContext, migrationWriteContext, openAndEnterMigrationBatch, seedMigrationActors, verifyPlans } from '../../fixtures/p8/migration-fixtures.js'
 import { seedMigrationWorld } from '../../fixtures/p8/migration-world.js'
 
@@ -27,13 +29,45 @@ it('E-6 reads the posted opening advance and held suspense from the financial-ac
 
     const account = await createFinancialAccountMigrationService().read(subject.person.id, await migrationReadContext(staff.userAccountId))
     expect(account.advances.totals.outstanding_balance).toBe('666.6667')
+    const migratedAdvance = account.advances.rows.find((row) => row.person_id === subject.person.id)
+    expect(migratedAdvance).toMatchObject({
+      approved_amount: '1000.0000',
+      installment_count: 3,
+      posted_installment_count: 1,
+      outstanding_balance: '666.6667',
+      closed_at: null,
+    })
+    expect(account.advances.totals.approved_amount).toBe('1000.0000') // the person's own disbursed advances — E-6 is one person's account
     expect(new Dec(account.suspense.balance).toFixed(2)).toBe('568.33')
     expect(account.suspense.held).toBe(true)
 
     const response = await staff.agent.get(`/api/persons/${subject.person.id}/financial-account`)
     expect(response.status).toBe(200)
     expect(response.body.advances.totals.outstanding_balance).toBe('666.6667')
+    expect(response.body.advances.rows.find((row: { person_id: string }) => row.person_id === subject.person.id)).toMatchObject({
+      installment_count: 3,
+      posted_installment_count: 1,
+      outstanding_balance: '666.6667',
+      closed_at: null,
+    })
+    expect(response.body.advances.totals.approved_amount).toBe('1000.0000')
     expect(new Dec(response.body.suspense.balance).toFixed(2)).toBe('568.33')
+
+    const siteReader = await seedUser({
+      id: fixtureId('P8E6SITEREADER', 1),
+      login: 'p8-e6-site-reader',
+      realm: 'staff',
+      roles: [{
+        code: 'payroll_accountant',
+        permissions: [...allowedPermissions('payroll_accountant'), 'identity.person.read'],
+      }],
+      scopes: [{ kind: 'site', ref: subject.contract.siteId }],
+    })
+    const siteScoped = await app.as(siteReader.id)
+    const siteResponse = await siteScoped.get(`/api/persons/${subject.person.id}/financial-account`)
+    expect(siteResponse.status).toBe(200)
+    expect(siteResponse.body.person_id).toBe(subject.person.id)
+    expect(siteResponse.body.advances.totals.outstanding_balance).toBe('666.6667')
   } finally {
     await app.close()
   }

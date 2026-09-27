@@ -8,6 +8,10 @@ export const IAM_SENSITIVE_ACTIONS = [
   'iam.external.offboard',
   'iam.delegation.create',
   'iam.delegation.revoke',
+  'payroll.opening_balance.verify',
+  'payroll.opening_balance.explain',
+  'payroll.opening_balance.post',
+  'payroll.opening_balance.internal_close',
 ] as const
 export type IamSensitiveAction = (typeof IAM_SENSITIVE_ACTIONS)[number]
 export const IAM_SENSITIVE_ACTION_LABEL_AR = {
@@ -19,6 +23,10 @@ export const IAM_SENSITIVE_ACTION_LABEL_AR = {
   'iam.external.offboard': 'إنهاء تمثيل العميل',
   'iam.delegation.create': 'إنشاء تفويض',
   'iam.delegation.revoke': 'إلغاء تفويض',
+  'payroll.opening_balance.verify': 'اعتماد بند رصيد افتتاحي',
+  'payroll.opening_balance.explain': 'شرح فرق رصيد افتتاحي',
+  'payroll.opening_balance.post': 'ترحيل الأرصدة الافتتاحية',
+  'payroll.opening_balance.internal_close': 'اعتماد إقفال داخلي للأرصدة الافتتاحية',
 } as const satisfies Record<IamSensitiveAction, string>
 
 /** Grant subjects named by the IAM overlap error. */

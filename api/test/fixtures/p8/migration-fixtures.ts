@@ -22,7 +22,7 @@ import {
 } from '../../../src/surfaces/migration/index.js'
 import { ownerPool } from '../../setup.js'
 import { defaultLegalEntityId } from '../p1/index.js'
-import { seedAccountingPeriodFixture, seedPayrollRunFixture, seedPayslipFixture } from '../p5/index.js'
+import { seedAccountingPeriodFixture, seedPayrollRuleLayer, seedPayrollRunFixture, seedPayslipFixture } from '../p5/index.js'
 import { fixtureId, seedUser } from '../p0/index.js'
 import type { MigrationWorld } from './migration-world.js'
 
@@ -32,6 +32,8 @@ export type MigrationActors = {
   posterId: string
   approverId: string
 }
+
+let syntheticMigrationEntityId: string | undefined
 
 export type EnteredMigrationBatch = {
   batchId: string
@@ -49,6 +51,7 @@ export type SeptemberPayrollSubject = {
 export async function seedSeptemberPayrollSubject(subject: MigrationWorld['subjects'][number]): Promise<SeptemberPayrollSubject> {
   const departmentId = subject.contract.departmentId
   if (!departmentId) throw new Error('synthetic September payroll subject requires a department')
+  await seedPayrollRuleLayer()
   const period = await seedAccountingPeriodFixture({ departmentId, yearMonth: '2026-09' })
   const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id })
   const payslip = await seedPayslipFixture({
@@ -64,7 +67,6 @@ export async function seedSeptemberPayrollSubject(subject: MigrationWorld['subje
       lineType: 'basic',
       hourClass: 'basic',
       quantitySeconds: 208 * 60 * 60,
-      quantity: '208.00',
       unitRate: '2.30769230769230769231',
       exactAmount: '480.0000',
     }],
@@ -83,6 +85,7 @@ export const SYNTHETIC_BATCH_REQUEST: CreateOpeningBalanceBatchRequest = {
 }
 
 export async function seedMigrationActors(): Promise<MigrationActors> {
+  syntheticMigrationEntityId = await defaultLegalEntityId()
   const [enterer, verifier, poster, approver] = await Promise.all([
     seedUser({ login: 'p8-migration-enterer' }),
     seedUser({ login: 'p8-migration-verifier' }),
@@ -101,13 +104,28 @@ export function migrationWriteContext(
   actorId: string,
   reason = 'Synthetic Phase 8 regression action',
   actorRole = 'payroll_accountant',
-): WriteContext {
+): WriteContext & { legalEntityId: string; scopeContext: ScopeContext } {
+  if (!syntheticMigrationEntityId) {
+    throw new Error('seedMigrationActors must establish the synthetic migration entity before a write context is made')
+  }
   return {
     actorId,
     actorRole,
     realm: 'staff',
     requestId: `p8-migration-${actorId.slice(-8)}`,
     reason,
+    legalEntityId: syntheticMigrationEntityId,
+    scopeContext: {
+      principal: {
+        userAccountId: actorId,
+        realm: 'staff',
+        roles: [actorRole],
+        permissions: ['payroll.opening_balance.manage', 'payroll.opening_balance.verify', 'payroll.opening_balance.explain', 'payroll.opening_balance.post', 'payroll.opening_balance.internal_close'],
+        legalEntityId: syntheticMigrationEntityId,
+      },
+      scopes: [{ kind: 'legal_entity', ref: syntheticMigrationEntityId }],
+      asOf: '2026-09-01',
+    },
   }
 }
 

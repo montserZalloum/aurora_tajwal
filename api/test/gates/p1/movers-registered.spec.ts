@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { ulid } from 'ulid'
 import {
   moverRegistry,
   type Mover,
   type MoverRegistry,
 } from '../../../src/kernel/identity/index.js'
 import { ownerPool } from '../../setup.js'
+import { inTransaction } from '../../../src/platform/db/tx.js'
+import { defaultLegalEntityId, seedPersonFixture } from '../../fixtures/p1/index.js'
+import { seedUser } from '../../fixtures/p0/index.js'
 
 /**
  * Phase-1 exit gate, `gate.md` §2, row `gates/p1/movers-registered.spec.ts` —
@@ -309,5 +313,69 @@ describe('FR-EMP-5 gate · every person-keyed table has a registered Mover', () 
         .flatMap((mover) => mover.personColumns.map((column) => `${mover.table}.${column}`))
         .toSorted(),
     )
+  })
+
+  it('rechecks opening-plan conflicts inside the move transaction and moves all statuses when clear', async () => {
+    const probe = probeRegistry()
+    const mover = probe.movers.find((candidate) => candidate.table === 'opening_balance_plan')
+    expect(mover, 'opening_balance_plan must be registered as a Mover').toBeDefined()
+    if (!mover) throw new Error('opening_balance_plan mover is missing')
+
+    const legalEntityId = await defaultLegalEntityId()
+    const [survivor, merged, actor] = await Promise.all([
+      seedPersonFixture({ n: 981, nameAr: 'شخص باق اصطناعي', masterJobNumber: 'SYN-MOVE-981', nationalId: null }),
+      seedPersonFixture({ n: 982, nameAr: 'شخص مدمج اصطناعي', masterJobNumber: 'SYN-MOVE-982', nationalId: null }),
+      seedUser({ login: 'p8-opening-plan-mover-actor' }),
+    ])
+    const batchId = ulid()
+    await ownerPool().query(
+      `INSERT INTO opening_balance_batch
+         (id, legal_entity_id, as_of_date, label_ar, status, opened_by, control_source)
+       VALUES ($1, $2, '2026-09-01', 'دفعة اختبار نقل خطط اصطناعية', 'open', $3, 'customer')`,
+      [batchId, legalEntityId, actor.id],
+    )
+    const mergedPlanId = ulid()
+    const survivorPlanId = ulid()
+    const voidPlanId = ulid()
+    const insertPlan = async (id: string, personId: string, status: string) => ownerPool().query(
+      `INSERT INTO opening_balance_plan
+         (id, batch_id, legal_entity_id, person_id, kind, status, hire_date, source_ref, entered_by)
+       VALUES ($1, $2, $3, $4, 'hire_date', $5, '2025-01-01', $6, $7)`,
+      [id, batchId, legalEntityId, personId, status, `SYNTHETIC/MOVER/${id}`, actor.id],
+    )
+    await insertPlan(mergedPlanId, merged.id, 'entered')
+    await insertPlan(survivorPlanId, survivor.id, 'verified')
+    await insertPlan(voidPlanId, merged.id, 'void')
+
+    await expect(
+      inTransaction((tx) => mover.move(merged.id, survivor.id, tx)),
+    ).rejects.toMatchObject({
+      code: 'MergeConflict',
+      status: 409,
+      details: {
+        constraint: 'opening_balance_plan_batch_person_kind_unique',
+        plan_ids: [{ merged: mergedPlanId, survivor: survivorPlanId }],
+      },
+    })
+    const beforeClear = await ownerPool().query<{ id: string; person_id: string }>(
+      `SELECT id, person_id FROM opening_balance_plan WHERE id = ANY($1::text[]) ORDER BY id`,
+      [[mergedPlanId, survivorPlanId, voidPlanId]],
+    )
+    expect(beforeClear.rows).toEqual([
+      { id: mergedPlanId, person_id: merged.id },
+      { id: survivorPlanId, person_id: survivor.id },
+      { id: voidPlanId, person_id: merged.id },
+    ].toSorted((a, b) => a.id.localeCompare(b.id)))
+
+    await ownerPool().query('DELETE FROM opening_balance_plan WHERE id = $1', [survivorPlanId])
+    await expect(inTransaction((tx) => mover.move(merged.id, survivor.id, tx))).resolves.toBe(2)
+    const afterClear = await ownerPool().query<{ id: string; person_id: string; status: string }>(
+      `SELECT id, person_id, status FROM opening_balance_plan WHERE id = ANY($1::text[]) ORDER BY id`,
+      [[mergedPlanId, voidPlanId]],
+    )
+    expect(afterClear.rows).toEqual([
+      { id: mergedPlanId, person_id: survivor.id, status: 'entered' },
+      { id: voidPlanId, person_id: survivor.id, status: 'void' },
+    ].toSorted((a, b) => a.id.localeCompare(b.id)))
   })
 })

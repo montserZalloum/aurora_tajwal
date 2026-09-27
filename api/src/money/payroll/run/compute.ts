@@ -805,7 +805,8 @@ async function runPersonLevelPass(
         if (slip.payslipId === primary.payslipId) slip.netSoFar = totals.net
       }
     }
-    const advanceLines = await createAdvanceService().repaymentLines(passInput, ctx)
+    const advanceContext = { ...ctx, legalEntityId }
+    const advanceLines = await createAdvanceService().repaymentLines(passInput, advanceContext)
     if (advanceLines.length > 0) {
       await appendLines(
         tx,
@@ -830,7 +831,7 @@ async function runPersonLevelPass(
         if (lineId) {
           await createAdvanceService().markPosted(
             [{ advanceInstallmentIds: instalmentIds, payslipLineId: lineId }],
-            ctx,
+            advanceContext,
           )
         }
       }

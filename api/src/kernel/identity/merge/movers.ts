@@ -765,6 +765,80 @@ const PHASE_7_MOVERS: readonly Mover[] = [
   tableMover({ entity: 'quotation_lines', table: 'quotation_line', personColumn: 'person_id' }),
 ]
 
+/** A-16/W1-1 — one live opening plan per batch/key cannot be combined during a merge. */
+const OPENING_BALANCE_PLAN_CONFLICTS_SQL = `
+  SELECT m.id AS merged_plan_id, s.id AS survivor_plan_id
+    FROM opening_balance_plan m
+    JOIN opening_balance_plan s
+      ON s.legal_entity_id = m.legal_entity_id
+     AND s.batch_id = m.batch_id
+     AND s.person_id = $2
+     AND s.kind = m.kind
+     AND s.status <> 'void'
+   WHERE m.person_id = $1
+     AND m.status <> 'void'
+     AND (
+       (m.kind = 'advance_plan' AND m.voucher_no = s.voucher_no)
+       OR (m.kind = 'leave_balance' AND m.leave_type_id = s.leave_type_id)
+       OR m.kind IN ('ss_registered_wage', 'hire_date', 'withheld_unvouchered')
+     )
+   ORDER BY m.batch_id, m.kind, m.id
+`
+
+async function openingBalancePlanConflicts(
+  mergedPersonId: string,
+  survivorPersonId: string,
+): Promise<Array<{ merged_plan_id: string; survivor_plan_id: string }>> {
+  const { rows } = await appPool().query<{ merged_plan_id: string; survivor_plan_id: string }>(
+    OPENING_BALANCE_PLAN_CONFLICTS_SQL,
+    [mergedPersonId, survivorPersonId],
+  )
+  return rows
+}
+
+const openingBalancePlanMover: Mover = (() => {
+  const plain = tableMover({
+    entity: 'opening_balance_plans',
+    table: 'opening_balance_plan',
+    personColumn: 'person_id',
+    conflicts: async (mergedPersonId, survivorPersonId) => {
+      const rows = await openingBalancePlanConflicts(mergedPersonId, survivorPersonId)
+      return rows.length === 0 ? [] : [{
+        reason:
+          'both people hold a non-void opening plan in the same batch on a one-per-person key; ' +
+          'void one plan explicitly before merging — plans are never combined automatically',
+        sample: rows.slice(0, SAMPLE_LIMIT).flatMap((row) => [row.merged_plan_id, row.survivor_plan_id]),
+      }]
+    },
+  })
+  return {
+    ...plain,
+    async move(mergedPersonId, survivorPersonId, tx): Promise<number> {
+      const { rows } = await tx.query<{ merged_plan_id: string; survivor_plan_id: string }>(
+        OPENING_BALANCE_PLAN_CONFLICTS_SQL,
+        [mergedPersonId, survivorPersonId],
+      )
+      if (rows.length > 0) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.MergeConflict,
+          status: 409,
+          messageAr: 'لا يمكن دمج الملفّين: لكل منهما بند رصيد افتتاحي حي بالمفتاح نفسه — ألغِ أحد البندين ثم أعد الدمج',
+          messageEn: 'these two files cannot be merged: both hold a live opening-balance plan on the same key; void one explicitly, then merge',
+          details: {
+            survivor: survivorPersonId,
+            merged: mergedPersonId,
+            constraint: 'opening_balance_plan_batch_person_kind_unique',
+            plan_ids: rows.map((row) => ({ merged: row.merged_plan_id, survivor: row.survivor_plan_id })),
+          },
+        })
+      }
+      return plain.move(mergedPersonId, survivorPersonId, tx)
+    },
+  }
+})()
+
+const PHASE_8_MOVERS: readonly Mover[] = [openingBalancePlanMover]
+
 class InMemoryMoverRegistry implements MoverRegistry {
   /** Keyed by table, which is what makes the second registration for one table a throw. */
   private readonly movers = new Map<string, Mover>()
@@ -811,6 +885,7 @@ for (const mover of PHASE_3_MOVERS) REGISTRY.register(mover)
 for (const mover of PHASE_4_MOVERS) REGISTRY.register(mover)
 for (const mover of PHASE_5_MOVERS) REGISTRY.register(mover)
 for (const mover of PHASE_7_MOVERS) REGISTRY.register(mover)
+for (const mover of PHASE_8_MOVERS) REGISTRY.register(mover)
 
 export function registry(): MoverRegistry {
   return REGISTRY

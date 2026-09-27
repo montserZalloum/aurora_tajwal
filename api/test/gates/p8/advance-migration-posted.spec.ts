@@ -79,8 +79,8 @@ it('treats a pre-cutover installment as posted across balance, repayment, markPo
     note: 'Synthetic write-off reads only the remaining 666.6667 balance.',
   }, migrationWriteContext(actors.posterId))
   const writeOffOverride = await ownerPool().query<{ computed_value: string; applied_value: string; money_effect: string | null }>(
-    `SELECT computed_value::text, applied_value::text, money_effect::text
-       FROM "override" WHERE subject_ref->>'advance' = $1 ORDER BY created_at DESC LIMIT 1`,
+    `SELECT computed_value #>> '{}' AS computed_value, applied_value #>> '{}' AS applied_value, money_effect::text
+       FROM "override" WHERE subject_ref->>'advance' = $1 ORDER BY proposed_at DESC LIMIT 1`,
     [advanceId],
   )
   expect(writeOffOverride.rows[0]).toEqual({ computed_value: '666.6667', applied_value: '0.0000', money_effect: '-666.6667' })

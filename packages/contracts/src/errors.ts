@@ -1023,7 +1023,7 @@ export class OpeningBalanceAfterClose extends DomainError {
       code: DOMAIN_ERROR_CODES.OpeningBalanceAfterClose,
       status: 409,
       messageAr: `الفترة المحاسبية ${args.yearMonth} مقفلة — للأرصدة اللاحقة استخدم مسار الفروقات أو التجاوز`,
-      messageEn: `accounting period ${args.yearMonth} is ${args.status}; route later balances through an adjustment or override`,
+      messageEn: `accounting period ${args.yearMonth} is ${args.status}; route later balances through فروقات (adjustments) or overrides (تجاوز)`,
       details: { period_id: args.periodId, year_month: args.yearMonth, status: args.status },
     })
   }

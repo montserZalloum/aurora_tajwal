@@ -5,6 +5,7 @@
  */
 import { expect, it } from 'vitest'
 import { createOverrideService } from '../../../src/kernel/audit/index.js'
+import { allowedPermissions } from '../../authz/matrix.js'
 import {
   createMigrationControlTotalService,
   createOpeningBalanceBatchService,
@@ -15,6 +16,8 @@ import {
 } from '../../../src/surfaces/migration/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, seedSecondLegalEntity } from '../../support/app.js'
+import { fixtureId, seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
+import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import {
   migrationReadContext,
   migrationWriteContext,
@@ -54,9 +57,14 @@ it('calls every spec §4 opening-balance route over HTTP and checks permission a
     const voidSubject = await enterer.agent.post(`/api/opening-balances/batches/${batchId}/plans`).send(secondInput)
     const voidId = (voidSubject.body?.id as string | undefined) ?? '00000000-0000-4000-8000-000000000003'
     const missingVoidReason = await enterer.agent.post(`/api/opening-balances/plans/${voidId}/void`).send({})
+    const payrollVoidReasonId = await seedReasonCode({ domain: 'payroll', code: 'SYN-VOID-NOT-MIG' })
+    const wrongDomainVoid = await enterer.agent.post(`/api/opening-balances/plans/${voidId}/void`).send({
+      reason_code_id: payrollVoidReasonId, note: 'Synthetic void reason from the wrong domain.',
+    })
     const voided = await enterer.agent.post(`/api/opening-balances/plans/${voidId}/void`).send({
       reason_code_id: world.reasonCodeIds['MIG-EXEMPT'], note: 'Synthetic row entered for the HTTP void route.',
     })
+    const updateVoided = await enterer.agent.put(`/api/opening-balances/plans/${voidId}`).send(secondInput)
 
     const pasteSubject = world.subjects[30]
     if (!pasteSubject) throw new Error('synthetic paste person is missing')
@@ -106,7 +114,9 @@ it('calls every spec §4 opening-balance route over HTTP and checks permission a
     expect(verified.status).toBe(200)
     expect(voidSubject.status).toBe(201)
     expect(missingVoidReason.status).toBe(422)
+    expect(wrongDomainVoid.status).toBe(422)
     expect(voided.status).toBe(201)
+    expect(updateVoided.status).toBe(409)
     expect(paste.status).toBe(201)
     expect(applied.status).toBe(201)
     expect(supplied.status).toBe(200)
@@ -231,6 +241,85 @@ it('requires internal_close and its recorded reason for a reconciled internal-so
     )
     expect(audit.rows).toHaveLength(1)
     expect(audit.rows[0]).toMatchObject({ action: 'apply', actor_id: internalCloser.userAccountId, reason: 'Synthetic internal control close approved by authorized user.', count: '60' })
+  } finally {
+    await app.close()
+  }
+})
+
+it('uses the site actor scope for plan entry and requires entity-wide scope to post', async () => {
+  const world = await seedMigrationWorld()
+  const actors = await seedMigrationActors()
+  const inScopeSubject = world.batchPlanSubjects[0]
+  const planTemplate = world.planInputs[0]
+  const withheldTemplate = world.planInputs.find((row) => row.kind === 'withheld_unvouchered')
+  if (!inScopeSubject || !planTemplate || !withheldTemplate || withheldTemplate.kind !== 'withheld_unvouchered') {
+    throw new Error('synthetic site-scope subjects are missing')
+  }
+
+  const outsideOrg = await seedOrgFixture({ n: 822 })
+  const outsidePerson = await seedPersonFixture({ n: 9901, nationalId: null })
+  const outsideContract = await seedContractFixture({
+    n: 9901,
+    personId: outsidePerson.id,
+    siteId: outsideOrg.siteId,
+    departmentId: outsideOrg.openDepartmentId,
+    jobTitleId: inScopeSubject.contract.jobTitleId,
+    attendanceType: 'شهري',
+    payRateKind: 'monthly',
+    payRate: '480.0000',
+    isPrimary: true,
+  })
+  const entered = await openAndEnterMigrationBatch(world, actors)
+  const inSiteSubjects = world.batchPlanSubjects.filter((subject) => subject.contract.siteId === inScopeSubject.contract.siteId)
+  const inSitePersonIds = new Set(inSiteSubjects.map((subject) => subject.person.id))
+  const inSitePlanSubject = inSiteSubjects.find((subject) =>
+    !world.planInputs.some((row) => row.kind === 'withheld_unvouchered' && row.person_id === subject.person.id),
+  )
+  if (!inSitePlanSubject) throw new Error('synthetic in-site person without a withheld plan is missing')
+  const siteAccount = await seedUser({
+    id: fixtureId('P8SCOPEACCOUNT', 1),
+    login: 'p8-site-scoped-payroll-accountant',
+    realm: 'staff',
+    roles: [{ code: 'payroll_accountant', permissions: [...allowedPermissions('payroll_accountant')] }],
+    scopes: [{ kind: 'site', ref: inScopeSubject.contract.siteId }],
+  })
+  const app = await createTestApp()
+  try {
+    const siteActor = await app.as(siteAccount.id)
+    const batchList = await siteActor.get('/api/opening-balances/batches')
+    const batchDetail = await siteActor.get(`/api/opening-balances/batches/${entered.batchId}`)
+    expect(batchList.status).toBe(200)
+    expect(batchList.body.rows.some((row: Record<string, unknown>) => row.id === entered.batchId)).toBe(true)
+    expect(batchDetail.status).toBe(200)
+    expect(batchDetail.body.plans.every((row: Record<string, unknown>) => inSitePersonIds.has(row.person_id as string))).toBe(true)
+    expect(batchDetail.body.plans).toHaveLength(entered.plans.filter((row) => inSitePersonIds.has(row.person_id)).length)
+    expect(batchDetail.body.control_totals).toEqual([])
+    const controlTotals = await siteActor.get(`/api/opening-balances/batches/${entered.batchId}/control-totals`)
+    const reconciliation = await siteActor.get(`/api/opening-balances/batches/${entered.batchId}/reconciliation`)
+    expect(controlTotals.status).toBe(403)
+    expect(reconciliation.status).toBe(403)
+
+    const inScopePlan = await siteActor.post(`/api/opening-balances/batches/${entered.batchId}/plans`).send({
+      ...withheldTemplate,
+      person_id: inSitePlanSubject.person.id,
+      employment_contract_id: inSitePlanSubject.contract.id,
+      source_ref: 'SYNTHETIC/site-scope/in-site-person',
+    })
+    expect(inScopePlan.status).toBe(201)
+
+    const outOfScopePlan = await siteActor.post(`/api/opening-balances/batches/${entered.batchId}/plans`).send({
+      ...planTemplate,
+      person_id: outsidePerson.id,
+      employment_contract_id: outsideContract.id,
+      source_ref: 'SYNTHETIC/site-scope/out-of-site-person',
+    })
+    expect(outOfScopePlan.status).toBe(404)
+
+    const post = await siteActor.post(`/api/opening-balances/batches/${entered.batchId}/post`).send({
+      reason: 'Synthetic site-scoped actor cannot post an entity-wide batch.',
+    })
+    expect(post.status).toBe(403)
+    expect(post.body.code).toBe('PermissionDenied')
   } finally {
     await app.close()
   }
