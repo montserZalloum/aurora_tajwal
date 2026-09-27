@@ -2,12 +2,15 @@ import { NotFoundException } from '@nestjs/common'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  ExportRowsChanged,
   Hours,
+  reportTemplateRowSchema,
   type ReportDefinition,
   type ReportPreviewRequest,
   type ReportPreviewResponse,
   type ReportRowsPageResponse,
   type ReportRunRow,
+  type ReportTemplateRow,
   type SemanticFieldRow,
 } from '@tajwal/contracts'
 import type { PoolClient } from 'pg'
@@ -373,6 +376,228 @@ function assertRunScope(run: {
   }
 }
 
+export const REPORT_EXPORT_PAGE_SIZE = 5_000
+
+export type ReportRunRowsExportReader = {
+  template: ReportTemplateRow
+  runLegalEntityId: string
+  legalEntityNameAr: string
+  requestedByDisplayName: string
+  params: Record<string, unknown>
+  stableTimestamp: string
+  sourceRowCount: number
+  storedRowCount: number
+  storedKeys: string[]
+  totals: ReportRowsPageResponse['totals']
+  fields: SemanticFieldRow[]
+  nextPage(size: number): Promise<Record<string, unknown>[]>
+  close(commit?: boolean): Promise<void>
+}
+
+function instantIso(value: Date | string | null): string | null {
+  if (value === null) return null
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString()
+}
+
+function projectStoredRunRow(
+  data: DbRow,
+  fieldMap: ReadonlyMap<string, SemanticFieldRow>,
+  ctx: ScopeContext,
+): Record<string, unknown> {
+  const projected: Record<string, unknown> = {}
+  const masked: Record<string, true> = {}
+  const storedMasked = data._masked && typeof data._masked === 'object'
+    ? data._masked as Record<string, unknown>
+    : {}
+  for (const [key, value] of Object.entries(data)) {
+    if (key === '_masked') continue
+    const field = fieldMap.get(key)
+    if (!field) continue
+    const rule = visibility(field, ctx)
+    if (rule === 'hidden') continue
+    if (rule === 'masked' || storedMasked[key] === true || value === MASKED_VALUE) {
+      projected[key] = MASKED_VALUE
+      masked[key] = true
+    } else {
+      projected[key] = value
+    }
+  }
+  if (Object.keys(masked).length > 0) projected._masked = masked
+  return projected
+}
+
+/** A read-only snapshot over the same scoped and re-projected rows used by `/rows` (W2-18). */
+export async function openReportRunRowsExportReader(
+  run: ReportRunRow,
+  ctx: ScopeContext,
+): Promise<ReportRunRowsExportReader> {
+  if (ctx.fieldVisibility === undefined) throw new MissingScopeContext('reporting field visibility')
+  const connection = await appPool().connect()
+  try {
+    await connection.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
+    const headerQuery = importScoped({
+      text: `SELECT r.id AS run_id, r.legal_entity_id AS run_legal_entity_id,
+                    r.scope_snapshot, r.row_count AS source_row_count, r.totals, r.params,
+                    r.queued_at AS run_queued_at, r.finished_at AS run_finished_at,
+                    t.id AS template_id, t.legal_entity_id AS template_legal_entity_id,
+                    t.key AS template_key, t.name_ar AS template_name_ar,
+                    t.kind AS template_kind, t.root AS template_root,
+                    t.definition AS template_definition, t.layout AS template_layout,
+                    t.version AS template_version, t.status AS template_status,
+                    t.owner_id AS template_owner_id, t.created_at AS template_created_at,
+                    t.published_at AS template_published_at, t.superseded_by AS template_superseded_by,
+                    t.review_state AS template_review_state,
+                    le.name_ar AS legal_entity_name_ar,
+                    u.display_name AS requested_by_display_name,
+                    row_keys.stored_keys
+               FROM report_run r
+               JOIN report_template t ON t.id = r.template_id AND t.legal_entity_id = r.legal_entity_id
+               JOIN legal_entity le ON le.id = r.legal_entity_id
+               LEFT JOIN user_account u ON u.id = r.requested_by AND u.legal_entity_id = r.legal_entity_id
+               LEFT JOIN LATERAL (
+                 SELECT COALESCE(
+                          array_agg(DISTINCT field_keys.field_key ORDER BY field_keys.field_key)
+                            FILTER (WHERE field_keys.field_key <> '_masked'),
+                          ARRAY[]::text[]
+                        ) AS stored_keys
+                   FROM report_run_row rrw
+                   JOIN report_run row_run ON row_run.id = rrw.run_id
+                   CROSS JOIN LATERAL jsonb_object_keys(rrw.data) AS field_keys(field_key)
+                  WHERE rrw.run_id = r.id
+                    AND row_run.legal_entity_id = r.legal_entity_id
+                    AND rrw.run_id = $1
+                    AND row_run.legal_entity_id = $2
+               ) row_keys ON TRUE
+              WHERE r.id = $1 AND r.legal_entity_id = $2`,
+      values: [run.id, ctx.principal.legalEntityId],
+    }, ctx, { legal_entity: 'r.legal_entity_id' })
+    const { rows: headers } = await connection.query<{
+      run_id: string
+      run_legal_entity_id: string
+      scope_snapshot: Record<string, unknown>
+      source_row_count: number | null
+      totals: ReportRowsPageResponse['totals'] | null
+      params: Record<string, unknown>
+      run_queued_at: Date | string
+      run_finished_at: Date | string | null
+      template_id: string
+      template_legal_entity_id: string
+      template_key: string
+      template_name_ar: string
+      template_kind: ReportTemplateRow['kind']
+      template_root: string
+      template_definition: ReportTemplateRow['definition']
+      template_layout: ReportTemplateRow['layout']
+      template_version: number
+      template_status: ReportTemplateRow['status']
+      template_owner_id: string
+      template_created_at: Date | string
+      template_published_at: Date | string | null
+      template_superseded_by: string | null
+      template_review_state: ReportTemplateRow['review_state']
+      legal_entity_name_ar: string
+      requested_by_display_name: string | null
+      stored_keys: string[]
+    }>(headerQuery.text, headerQuery.values)
+    const header = headers[0]
+    if (!header) throw new NotFoundException('report run not found')
+    assertRunScope({ legal_entity_id: header.run_legal_entity_id, scope_snapshot: header.scope_snapshot }, ctx)
+    ensureRootPermission(header.template_root, ctx)
+    const template = reportTemplateRowSchema.parse({
+      id: header.template_id,
+      legal_entity_id: header.template_legal_entity_id,
+      key: header.template_key,
+      name_ar: header.template_name_ar,
+      kind: header.template_kind,
+      root: header.template_root,
+      definition: header.template_definition,
+      layout: header.template_layout,
+      version: header.template_version,
+      status: header.template_status,
+      owner_id: header.template_owner_id,
+      created_at: instantIso(header.template_created_at),
+      published_at: instantIso(header.template_published_at),
+      superseded_by: header.template_superseded_by,
+      review_state: header.template_review_state,
+    })
+    const fields = await semanticFieldsForRoot(template.root, connection)
+    const fieldMap = new Map(fields.map((field) => [field.key, field]))
+    const countQuery = importScoped({
+      text: `SELECT count(*)::int AS stored_row_count
+               FROM report_run_row rrw
+               JOIN report_run r ON r.id = rrw.run_id
+              WHERE r.id = $1 AND r.legal_entity_id = $2`,
+      values: [header.run_id, header.run_legal_entity_id],
+    }, ctx, { legal_entity: 'r.legal_entity_id' })
+    const { rows: counts } = await connection.query<{ stored_row_count: number }>(countQuery.text, countQuery.values)
+    const storedRowCount = counts[0]?.stored_row_count ?? 0
+    const storedTotals = header.totals ?? run.totals ?? {}
+    const totals: ReportRowsPageResponse['totals'] = {}
+    for (const [key, total] of Object.entries(storedTotals)) {
+      const field = fieldMap.get(key)
+      if (!field) continue
+      const rule = visibility(field, ctx)
+      if (rule === 'hidden') continue
+      totals[key] = rule === 'masked' ? { ...total, value: MASKED_VALUE } : total
+    }
+    let lastSeq = 0
+    let delivered = 0
+    let closed = false
+
+    return {
+      template,
+      runLegalEntityId: header.run_legal_entity_id,
+      legalEntityNameAr: header.legal_entity_name_ar,
+      requestedByDisplayName: header.requested_by_display_name ?? 'غير متاح',
+      params: header.params,
+      stableTimestamp: instantIso(header.run_finished_at ?? header.run_queued_at)!,
+      sourceRowCount: header.source_row_count ?? 0,
+      storedRowCount,
+      storedKeys: header.stored_keys,
+      totals,
+      fields,
+      async nextPage(size: number): Promise<Record<string, unknown>[]> {
+        if (!Number.isSafeInteger(size) || size < 1 || size > REPORT_EXPORT_PAGE_SIZE) {
+          throw new Error('report export page size violates the internal keyset reader invariant')
+        }
+        if (delivered >= storedRowCount) return []
+        const rowQuery = importScoped({
+          text: `SELECT rrw.seq, rrw.data
+                   FROM report_run_row rrw
+                   JOIN report_run r ON r.id = rrw.run_id
+                  WHERE r.id = $1 AND r.legal_entity_id = $2`,
+          values: [header.run_id, header.run_legal_entity_id],
+        }, ctx, { legal_entity: 'r.legal_entity_id' })
+        const afterParameter = rowQuery.values.length + 1
+        const limitParameter = rowQuery.values.length + 2
+        const { rows: storedRows } = await connection.query<{ seq: number; data: DbRow }>(
+          `${rowQuery.text} AND rrw.seq > $${afterParameter} ORDER BY rrw.seq LIMIT $${limitParameter}`,
+          [...rowQuery.values, lastSeq, size],
+        )
+        if (storedRows.length === 0 || delivered + storedRows.length > storedRowCount) {
+          throw new ExportRowsChanged(run.id)
+        }
+        lastSeq = storedRows[storedRows.length - 1]!.seq
+        delivered += storedRows.length
+        return storedRows.map(({ data }) => projectStoredRunRow(data, fieldMap, ctx))
+      },
+      async close(commit = false): Promise<void> {
+        if (closed) return
+        closed = true
+        try {
+          await connection.query(commit ? 'COMMIT' : 'ROLLBACK')
+        } finally {
+          connection.release()
+        }
+      },
+    }
+  } catch (error) {
+    await connection.query('ROLLBACK').catch(() => {})
+    connection.release()
+    throw error
+  }
+}
+
 export function createReportQueryBuilder() {
   return {
     async validate(
@@ -524,28 +749,7 @@ export function createReportQueryBuilder() {
           `${rowQuery.text} ORDER BY rrw.seq LIMIT $${rowQuery.values.length + 1} OFFSET $${rowQuery.values.length + 2}`,
           [...rowQuery.values, size, offset],
         )
-        const rows = rowsResult.rows.map(({ data }) => {
-          const projected: Record<string, unknown> = {}
-          const masked: Record<string, true> = {}
-          const storedMasked = data._masked && typeof data._masked === 'object'
-            ? data._masked as Record<string, unknown>
-            : {}
-          for (const [key, value] of Object.entries(data)) {
-            if (key === '_masked') continue
-            const field = fieldMap.get(key)
-            if (!field) continue
-            const rule = visibility(field, ctx)
-            if (rule === 'hidden') continue
-            if (rule === 'masked' || storedMasked[key] === true || value === MASKED_VALUE) {
-              projected[key] = MASKED_VALUE
-              masked[key] = true
-            } else {
-              projected[key] = value
-            }
-          }
-          if (Object.keys(masked).length) projected._masked = masked
-          return projected
-        })
+        const rows = rowsResult.rows.map(({ data }) => projectStoredRunRow(data, fieldMap, ctx))
         const totals: ReportRowsPageResponse['totals'] = {}
         for (const [key, total] of Object.entries(stored.totals ?? run.totals ?? {})) {
           const field = fieldMap.get(key)

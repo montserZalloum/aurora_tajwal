@@ -224,13 +224,18 @@ async function assertExportVisibility(run: ReportRunRow, template: RunTemplate, 
     ])]
   } else {
     const query = scoped({
-      text: `SELECT rrw.data FROM report_run_row rrw
+      text: `SELECT DISTINCT field_keys.field_key
+               FROM report_run_row rrw
                JOIN report_run r ON r.id = rrw.run_id
+               CROSS JOIN LATERAL jsonb_object_keys(rrw.data) AS field_keys(field_key)
               WHERE rrw.run_id = $1 AND r.legal_entity_id = $2`,
       values: [run.id, run.legal_entity_id],
     }, reportScope(ctx), { legal_entity: 'r.legal_entity_id' })
-    const { rows } = await appPool().query<{ data: Record<string, unknown> }>(`${query.text} ORDER BY rrw.seq LIMIT 1`, query.values)
-    usedKeys = Object.keys(rows[0]?.data ?? {}).filter((key) => key !== '_masked')
+    const { rows } = await appPool().query<{ field_key: string }>(
+      `${query.text} AND field_keys.field_key <> '_masked' ORDER BY field_keys.field_key`,
+      query.values,
+    )
+    usedKeys = rows.map(({ field_key }) => field_key)
   }
   const fields = await semanticFieldsForRoot(template.kind === 'fixed' ? `fixed:${template.key}` : template.root)
   const storedMap = snapshotVisibility as Record<string, Record<string, string>>

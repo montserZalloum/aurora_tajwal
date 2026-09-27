@@ -27,9 +27,27 @@ const dayFormatter = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 })
 
+const businessDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: BUSINESS_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+})
+
 /** The business date an instant falls on, in Asia/Amman. */
 export function toBusinessDate(at: Date): BusinessDate {
   return dayFormatter.format(at)
+}
+
+/** An instant represented as its Asia/Amman wall-clock date and time. */
+export function toBusinessDateTime(at: Date): string {
+  if (Number.isNaN(at.getTime())) throw new TypeError('not a valid instant')
+  const parts = new Map(businessDateTimeFormatter.formatToParts(at).map(({ type, value }) => [type, value]))
+  return `${parts.get('year')}-${parts.get('month')}-${parts.get('day')}T${parts.get('hour')}:${parts.get('minute')}:${parts.get('second')}`
 }
 
 /** Today's business date. The only place the clock is read for a date. */

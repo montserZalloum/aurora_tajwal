@@ -22,7 +22,13 @@ describe('P8 bidi Excel export', () => {
     try {
       await seedUser({ id: userAccountId('U-152') })
       await seedReportTemplates()
-      const ctx = reportingContext(world.actorId, world.org.legalEntityId, undefined, 'masked')
+      // national_id masked (the mask assertion) while the precision probe's ss_registered_wage stays
+      // readable — the shared helper ties both to one toggle, which would mask the probe itself.
+      const maskedCtx = reportingContext(world.actorId, world.org.legalEntityId, undefined, 'masked')
+      const ctx = {
+        ...maskedCtx,
+        fieldVisibility: { ...maskedCtx.fieldVisibility, person: { ...maskedCtx.fieldVisibility?.person, ss_registered_wage: 'visible' as const } },
+      }
       const templates = createReportTemplateService()
 
       const personTemplate = await templates.create({
