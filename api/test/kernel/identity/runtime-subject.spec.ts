@@ -298,7 +298,9 @@ describe('runtime targeting subject — no hand-built contract subjects in api/s
    * shared builder to project: cleaning windows resolve per SITE before attribution, the
    * T-15 policy report per DEPARTMENT, SS allocation per PERSON across contracts, tax and
    * end-of-service per ENTITY. The two billing files keep a lineage-only fallback for a line
-   * with no contract behind it (non-labour).
+   * with no contract behind it (non-labour). The dry-run preview (PD-568) re-resolves
+   * `queue_sla` per SITE for open queue items, the same subject the live queue writer
+   * builds in `cleaning/parameters.ts`.
    */
   const ALLOWED = new Set([
     'operations/attendance/cleaning/parameters.ts',
@@ -308,6 +310,7 @@ describe('runtime targeting subject — no hand-built contract subjects in api/s
     'money/payroll/eos/service.ts',
     'money/billing/corrections/detector.ts',
     'money/billing/run/service.ts',
+    'kernel/rules/dry-run/kind-preview.ts',
   ])
   const API_SRC = path.resolve(import.meta.dirname, '../../../src')
 
