@@ -3,22 +3,23 @@ import { id, moneyString } from '../common.js'
 
 const subjectRef = z.strictObject({
   person_id: id,
-  employment_contract_id: id,
+  employment_contract_id: id.optional(),
   migration: z.strictObject({ kind: z.string().min(1) }),
 })
 
 export const standingOverrideMigrationRowSchema = z.strictObject({
-  person_id: id,
-  employment_contract_id: id,
+  /** Optional source-side hints; the service resolves identity from job_number (R-16). */
+  person_id: id.optional(),
+  employment_contract_id: id.optional(),
   job_number: z.string().min(1),
   reason_code: z.string().min(1),
-  reason_code_id: id,
+  reason_code_id: id.optional(),
   computed_value: moneyString,
   applied_value: moneyString,
-  money_effect: moneyString.nullable(),
+  money_effect: moneyString.nullable().optional(),
   source_ref: z.string().min(1),
   note: z.string().nullable(),
-  subject_ref: subjectRef,
+  subject_ref: subjectRef.optional(),
   rule_kind: z.enum(['rest_day_multiplier', 'ph_multiplier', 'ot_rule', 'holiday_allowance']).optional(),
   parameters: z.record(z.string(), z.unknown()).optional(),
   follow_up: z.literal('identity.contract.amend').optional(),
@@ -31,6 +32,11 @@ export const standingOverrideMigrationRequestSchema = z.strictObject({
   reason: z.string().min(3).max(1000).optional(),
 })
 export type StandingOverrideMigrationRequest = z.infer<typeof standingOverrideMigrationRequestSchema>
+
+export const approveStandingOverrideMigrationRequestSchema = z.strictObject({
+  reason: z.string().optional(),
+})
+export type ApproveStandingOverrideMigrationRequest = z.infer<typeof approveStandingOverrideMigrationRequestSchema>
 
 export const standingOverrideMigrationFollowUpSchema = z.strictObject({
   source_ref: z.string().min(1),

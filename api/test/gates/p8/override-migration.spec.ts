@@ -45,9 +45,31 @@ it('migrates the standing register by two hands, preserves ledger entries, and b
   }
   const baseRateRow = world.overrideRegister.find((row) => row.follow_up === 'identity.contract.amend')
   if (!baseRateRow || baseRateRow.rule_kind !== undefined) throw new Error('synthetic base-rate follow-up row missing')
+  const personalRateRow = world.overrideRegister.find((row) => row.rule_kind !== undefined)
+  if (!personalRateRow) throw new Error('synthetic personal-rate row missing')
+  const deniedSourceRef = `${personalRateRow.source_ref}/without-rule-permissions`
+  const beforeDeniedDrafts = await ownerPool().query<{ count: string }>(
+    "SELECT count(*)::text FROM rule_set WHERE kind = 'system' AND status = 'draft'",
+  )
+  await expectServiceError(
+    () => migration.migrate(
+      [{ ...personalRateRow, source_ref: deniedSourceRef }],
+      migrationWriteContext(actors.entererId, 'Check personal-rate migration grants', 'payroll_accountant'),
+    ),
+    { status: 403, code: 'PermissionDenied' },
+  )
+  const deniedOverrides = await ownerPool().query<{ count: string }>(
+    'SELECT count(*)::text FROM "override" WHERE source_ref = $1', [deniedSourceRef],
+  )
+  const afterDeniedDrafts = await ownerPool().query<{ count: string }>(
+    "SELECT count(*)::text FROM rule_set WHERE kind = 'system' AND status = 'draft'",
+  )
+  expect(deniedOverrides.rows[0]?.count).toBe('0')
+  expect(afterDeniedDrafts.rows[0]?.count).toBe(beforeDeniedDrafts.rows[0]?.count)
+
   const created = await migration.migrate(
     world.overrideRegister,
-    migrationWriteContext(actors.entererId, 'Migrate synthetic standing override register', 'payroll_accountant'),
+    withRuleDraftPermissions(migrationWriteContext(actors.entererId, 'Migrate synthetic standing override register', 'payroll_accountant')),
   )
   const migrationId = created.migration_id
   expect(created.created).toBe(40)
@@ -174,3 +196,16 @@ it('migrates the standing register by two hands, preserves ledger entries, and b
   const finalDrafts = await ownerPool().query<{ count: string }>("SELECT count(*)::text FROM rule_set WHERE kind = 'system' AND status = 'draft'")
   expect(Number(finalDrafts.rows[0]?.count ?? '0')).toBe(initialDraftCount + 1)
 })
+
+function withRuleDraftPermissions(context: ReturnType<typeof migrationWriteContext>): ReturnType<typeof migrationWriteContext> {
+  return {
+    ...context,
+    scopeContext: {
+      ...context.scopeContext,
+      principal: {
+        ...context.scopeContext.principal,
+        permissions: [...context.scopeContext.principal.permissions, 'rules.rule_set.fork', 'rules.rule.create'],
+      },
+    },
+  }
+}

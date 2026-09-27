@@ -1,9 +1,18 @@
-import { Controller, Get, Query } from '@nestjs/common'
-import { overrideAuditListQuerySchema } from '@tajwal/contracts'
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common'
+import {
+  approveStandingOverrideMigrationRequestSchema,
+  overrideAuditListQuerySchema,
+  standingOverrideMigrationRequestSchema,
+  type ApproveStandingOverrideMigrationRequest,
+  type StandingOverrideMigrationRequest,
+} from '@tajwal/contracts'
+import type { HttpRequest } from '../../platform/http/http-request.js'
 import { appPool } from '../../platform/db/pool.js'
 import { pageOf, pagedList, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
+import { createStandingOverrideMigrationService } from '../../surfaces/migration/index.js'
 
 /**
  * `GET /api/overrides/audit?subject=` (spec §4). Read-only listing over `"override"`
@@ -48,5 +57,41 @@ export class OverrideController {
       orderBy: ['proposed_at DESC', 'id DESC'],
       page: pageOf(parsed),
     })
+  }
+
+  @RequirePermission('audit.override.migrate')
+  @Post('migrate')
+  async migrate(
+    @Body(zodBody(standingOverrideMigrationRequestSchema)) body: StandingOverrideMigrationRequest,
+    @Req() request: HttpRequest,
+  ) {
+    return createStandingOverrideMigrationService().migrate(body.rows, writeContextFor(request, body.reason))
+  }
+
+  @RequirePermission('audit.override.approve')
+  @HttpCode(200)
+  @Post('migrate/:migration_id/approve')
+  async approveMigration(
+    @Param('migration_id') migrationId: string,
+    @Body(zodBody(approveStandingOverrideMigrationRequestSchema)) body: ApproveStandingOverrideMigrationRequest,
+    @Req() request: HttpRequest,
+  ) {
+    const context = writeContextFor(request, body.reason)
+    return createStandingOverrideMigrationService().approve(migrationId, context, body.reason ?? '')
+  }
+}
+
+function writeContextFor(request: HttpRequest, reason?: string) {
+  const scope = requestScope(request)
+  return {
+    actorId: scope.principal.userAccountId,
+    actorRole: scope.principal.roles[0] ?? '',
+    realm: scope.principal.realm,
+    requestId: request.requestId,
+    reason,
+    ip: request.ip,
+    legalEntityId: scope.principal.legalEntityId,
+    permissions: scope.principal.permissions,
+    scopeContext: scope,
   }
 }

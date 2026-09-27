@@ -36,8 +36,8 @@ it('calls every spec §4 opening-balance route over HTTP and checks permission a
       as_of_date: '2026-09-01', label_ar: 'دفعة HTTP اصطناعية', control_source: 'customer', customer_control_sheet_key: 'synthetic/http.xlsx',
     })
 
-    const enterer = await app.asStaffWith(['payroll.opening_balance.manage', 'audit.override.migrate', 'reporting.report.run'], { login: 'p8-http-enterer' })
-    const verifier = await app.asStaffWith(['payroll.opening_balance.verify', 'audit.override.migrate'], { login: 'p8-http-verifier' })
+    const enterer = await app.asStaffWith(['payroll.opening_balance.manage', 'audit.override.migrate', 'reporting.report.run', 'rules.rule_set.fork', 'rules.rule.create'], { login: 'p8-http-enterer' })
+    const verifier = await app.asStaffWith(['payroll.opening_balance.verify', 'audit.override.approve'], { login: 'p8-http-verifier' })
     const explainAndPost = await app.asStaffWith(['payroll.opening_balance.explain', 'payroll.opening_balance.post'], { login: 'p8-http-post-actor' })
     const opened = await enterer.agent.post('/api/opening-balances/batches').send({
       as_of_date: '2026-09-01', label_ar: 'دفعة HTTP اصطناعية', control_source: 'customer', customer_control_sheet_key: 'synthetic/http.xlsx',
