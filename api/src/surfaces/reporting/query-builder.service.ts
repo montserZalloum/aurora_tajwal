@@ -122,6 +122,9 @@ async function prepare(
     values,
   }
   const scopeResult = importScoped(inner, ctx)
+  // Counted BEFORE the filter compiler appends its binds to the same array: the unfiltered
+  // count re-runs the scoped CTE alone and must bind only the scope's values.
+  const scopedValueCount = scopeResult.values.length
   const filterSql = effectiveDefinition.filters
     ? compileReportFilter(effectiveDefinition.filters, validated.fields, scopeResult.values)
     : 'TRUE'
@@ -131,7 +134,7 @@ async function prepare(
     validated,
     filterSql,
     values: scopeResult.values,
-    scopedValueCount: scopeResult.values.length,
+    scopedValueCount,
     scopedCte: scopeResult.text,
   }
 }
