@@ -588,6 +588,12 @@ export const DOMAIN_ERROR_CODES = {
   FieldNotFilterable: 'FieldNotFilterable',
   /** A stored export contains fields the current reader may not see. 403. */
   ExportVisibilityNarrower: 'ExportVisibilityNarrower',
+  /** The immutable stored row set no longer matches its checked export count. 409. */
+  ExportRowsChanged: 'ExportRowsChanged',
+  /** An export exceeds the supported workbook or archive limits. 413. */
+  ExportTooLarge: 'ExportTooLarge',
+  /** A report export could not be generated. 500, with diagnostics kept server-side. */
+  ExportGenerationFailed: 'ExportGenerationFailed',
   /** A requested report export failed or its run has not succeeded. 409. */
   ReportExportUnavailable: 'ReportExportUnavailable',
   /** The print bundle is missing or stale at export time. 500. */
@@ -1108,6 +1114,42 @@ export class ExportVisibilityNarrower extends DomainError {
       status: 403,
       messageAr: 'صلاحية رؤية الحقول الحالية أضيق من صلاحية التصدير المحفوظ',
       messageEn: 'the stored export contains fields outside the current caller visibility',
+      details: { run_id: runId },
+    })
+  }
+}
+
+export class ExportRowsChanged extends DomainError {
+  constructor(runId: string) {
+    super({
+      code: DOMAIN_ERROR_CODES.ExportRowsChanged,
+      status: 409,
+      messageAr: 'تغيّرت صفوف التشغيل أثناء إنشاء التصدير',
+      messageEn: 'stored report rows changed while the export was being generated',
+      details: { run_id: runId },
+    })
+  }
+}
+
+export class ExportTooLarge extends DomainError {
+  constructor(runId: string) {
+    super({
+      code: DOMAIN_ERROR_CODES.ExportTooLarge,
+      status: 413,
+      messageAr: 'حجم التقرير يتجاوز الحد المدعوم لملف Excel',
+      messageEn: 'the report exceeds the supported Excel export limits',
+      details: { run_id: runId },
+    })
+  }
+}
+
+export class ExportGenerationFailed extends DomainError {
+  constructor(runId: string) {
+    super({
+      code: DOMAIN_ERROR_CODES.ExportGenerationFailed,
+      status: 500,
+      messageAr: 'تعذّر إنشاء ملف التقرير',
+      messageEn: 'the report export could not be generated',
       details: { run_id: runId },
     })
   }

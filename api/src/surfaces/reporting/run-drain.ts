@@ -27,7 +27,7 @@ import type {
   XlsxExporter,
 } from './index.js'
 
-const ROW_LIMIT = 50_000
+export const ROW_LIMIT = 50_000
 const ROW_INSERT_CHUNK = 1_000
 const REPORT_EXPORT_BUCKET = 'report-exports'
 

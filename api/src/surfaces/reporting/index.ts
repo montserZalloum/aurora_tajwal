@@ -29,6 +29,7 @@ import { createReportTemplateService as reportTemplateService } from './template
 import { createReportRunService as reportRunService } from './run.service.js'
 import { createReportScheduleService as reportScheduleService, onAccountingPeriodClosed as reportScheduleClosed } from './schedule.service.js'
 import type { ReportScheduleAuditRequest } from './schedule.service.js'
+import { createExcelJsXlsxExporter } from './export/xlsx.js'
 import {
   configureReportRunDrainer,
   createReportRunDrainer,
@@ -150,7 +151,7 @@ export interface XlsxExporter {
   export(run: ReportRunRow, ctx: ScopeContext): Promise<Uint8Array>
 }
 export function createXlsxExporter(): XlsxExporter {
-  return owedBy('XlsxExporter', 'P8-T09')
+  return createExcelJsXlsxExporter()
 }
 
 export interface PdfExporter {
