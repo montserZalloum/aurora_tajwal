@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:print": "vite build --config vite.print.config.ts",
     "typecheck": "tsc -b",
     "lint": "oxlint",
     "test": "vitest run",

@@ -4,6 +4,7 @@ import type {
   ReportScheduleService,
   ReportTemplateService,
   SemanticRegistry,
+  PrintDataService,
 } from './index.js'
 
 export const REPORTING_SERVICES = Symbol('REPORTING_SERVICES')
@@ -13,4 +14,5 @@ export type ReportingServices = {
   templates: ReportTemplateService
   runs: ReportRunService
   schedules: ReportScheduleService
+  printData: PrintDataService
 }

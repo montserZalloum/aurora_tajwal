@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  background: #fff;
+  color: #0f172a;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+}
+
+.num {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-document {
+  direction: rtl;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+}
+
+.print-loading,
+.print-error {
+  padding: 2rem;
+  font-size: 12px;
+  direction: rtl;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+}
+
+.print-table {
+  overflow: visible !important;
+}
+
+.print-table table {
+  width: 100%;
+}
+
+@page {
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    width: auto;
+    min-height: 0;
+    background: #fff !important;
+  }
+
+  .print-document {
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr,
+  article,
+  section {
+    break-inside: avoid;
+  }
+
+  .print-table {
+    overflow: visible !important;
+  }
+}

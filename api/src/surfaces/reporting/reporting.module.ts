@@ -4,6 +4,7 @@ import {
   createReportRunService,
   createReportScheduleService,
   createReportTemplateService,
+  createPrintDataService,
   createSemanticRegistry,
   onAccountingPeriodClosed,
   startReportRunDrain,
@@ -13,11 +14,12 @@ import { ReportTemplatesController } from './template.controller.js'
 import { REPORTING_SERVICES } from './reporting.providers.js'
 import { ReportRunsController } from './run.controller.js'
 import { ReportSchedulesController } from './schedule.controller.js'
+import { PrintDataController } from './print.controller.js'
 import { closeHooks } from '../../money/payroll/index.js'
 import type { ReportingServices } from './reporting.providers.js'
 
 @Module({
-  controllers: [SemanticFieldsController, ReportTemplatesController, ReportRunsController, ReportSchedulesController],
+  controllers: [SemanticFieldsController, ReportTemplatesController, ReportRunsController, ReportSchedulesController, PrintDataController],
   providers: [{
     provide: REPORTING_SERVICES,
     useFactory: () => ({
@@ -26,6 +28,7 @@ import type { ReportingServices } from './reporting.providers.js'
       templates: createReportTemplateService(),
       runs: createReportRunService(),
       schedules: createReportScheduleService(),
+      printData: createPrintDataService(),
     }),
   }],
 })

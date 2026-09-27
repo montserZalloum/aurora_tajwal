@@ -28,6 +28,7 @@ import { createReportQueryBuilder as reportQueryBuilder } from './query-builder.
 import { createReportTemplateService as reportTemplateService } from './template.service.js'
 import { createReportRunService as reportRunService } from './run.service.js'
 import { createReportScheduleService as reportScheduleService, onAccountingPeriodClosed as reportScheduleClosed } from './schedule.service.js'
+import { createPdfExporter as pdfExporter, createPrintDataService as printDataService } from './export/pdf.js'
 import type { ReportScheduleAuditRequest } from './schedule.service.js'
 import {
   configureReportRunDrainer,
@@ -157,15 +158,20 @@ export interface PdfExporter {
   export(run: ReportRunRow, ctx: ScopeContext): Promise<Uint8Array>
 }
 export function createPdfExporter(): PdfExporter {
-  return owedBy('PdfExporter', 'P8-T10')
+  return pdfExporter(createPrintDataService())
 }
 
 export interface PrintDataService {
   issue(runId: string, ctx: ScopeContext): Promise<PrintTokenIssueResponse>
-  consume(token: string): Promise<unknown>
+  consume(token: string, ctx?: ScopeContext): Promise<unknown>
 }
+let sharedPrintDataService: PrintDataService | undefined
 export function createPrintDataService(): PrintDataService {
-  return owedBy('PrintDataService', 'P8-T10')
+  sharedPrintDataService ??= printDataService({
+    getRunService: () => createReportRunService(),
+    queryBuilder: createReportQueryBuilder(),
+  })
+  return sharedPrintDataService
 }
 
 export interface FixedReportRegistry {
