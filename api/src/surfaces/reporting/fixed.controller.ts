@@ -3,7 +3,6 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   eosQuerySchema,
-  type FixedReportResult,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import type { ScopeContext } from '../../kernel/iam/index.js'
@@ -14,7 +13,6 @@ import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createFixedReportRegistry } from './index.js'
 import { assertEosPersonVisible } from './fixed/service-runners.js'
-import { exceptionReasonCodeMap } from './fixed/read-model-runners.js'
 import { projectFixedRows } from './fixed/common.js'
 
 const SYNCHRONOUS_KEYS = new Set([
@@ -132,14 +130,8 @@ export class FixedReportsController {
       if (reason) params['reason'] = reason
       if (unexplained === 'true') params['unexplained'] = true
       const result = await createFixedReportRegistry().run('exceptions_ledger', params, ctx)
-      const reasonCodes = await exceptionReasonCodeMap(result.rows, ctx)
-      const rows: Array<Record<string, unknown>> = result.rows.map((row) => ({
-        ...row,
-        reason_code: reasonCodes.get(String(row['reason_code_id'] ?? '')) ?? null,
-      }))
-      const response: FixedReportResult = { ...result, rows }
-      await auditSynchronousRead(request, ctx, pathKey, response.total_row_count)
-      return response
+      await auditSynchronousRead(request, ctx, pathKey, result.total_row_count)
+      return result
     }
 
     const key = pathKey.replaceAll('-', '_')
@@ -164,12 +156,7 @@ export class FixedReportsController {
     const reason = one(query, 'reason')
     if (reason) params['reason'] = reason
     const result = await createFixedReportRegistry().run('exceptions_ledger', params, ctx)
-    const reasonCodes = await exceptionReasonCodeMap(result.rows, ctx)
-    const rows: Array<Record<string, unknown>> = result.rows.map((row) => ({
-      ...row,
-      reason_code: reasonCodes.get(String(row['reason_code_id'] ?? '')) ?? null,
-    }))
     await auditSynchronousRead(request, ctx, 'exceptions-ledger', result.total_row_count)
-    return { ...result, rows }
+    return result
   }
 }

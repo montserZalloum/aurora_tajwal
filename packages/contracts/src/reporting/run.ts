@@ -85,8 +85,9 @@ export const reportPreviewResponseSchema = z.strictObject({
 })
 export type ReportPreviewResponse = z.infer<typeof reportPreviewResponseSchema>
 
-/** Fixed report runners add report-specific KPIs to the common preview/run result. */
+/** Fixed reports return their full runner result; authored previews keep the 200-row cap. */
 export const fixedReportResultSchema = reportPreviewResponseSchema.extend({
+  rows: z.array(reportRunResultRowSchema),
   kpis: z.record(z.string(), z.string()),
 })
 export type FixedReportResult = z.infer<typeof fixedReportResultSchema>

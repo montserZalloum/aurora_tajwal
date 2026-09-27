@@ -7,6 +7,7 @@
 import { expect, it } from 'vitest'
 import { Dec } from '@tajwal/contracts'
 import { createOverrideService } from '../../../src/kernel/audit/index.js'
+import { drainReportRuns } from '../../../src/surfaces/reporting/index.js'
 import {
   createMigrationControlTotalService,
   createOpeningBalancePostingService,
@@ -92,6 +93,8 @@ it('POST report-runs eos_accrual marks a non-enrolled stored-row report as not_c
     })
     expect(started.status).toBe(202)
     expect(started.body.run_id).toBeTruthy()
+    // R-2: auto-drain is off under test; the spec drains the queued run itself.
+    await drainReportRuns()
     const page = await staff.agent.get(`/api/report-runs/${started.body.run_id}/rows?page=1&size=50`)
     expect(page.status).toBe(200)
     expect(page.body.rows).toEqual(expect.arrayContaining([

@@ -1,7 +1,8 @@
+import { NotFoundException } from '@nestjs/common'
 import {
   Money,
-  OpeningBatchNotFound,
   type CoverageReadQuery,
+  type CoverageCommitmentSnapshotRow,
   type ProfitabilityReadQuery,
   type VarianceQuery,
 } from '@tajwal/contracts'
@@ -62,8 +63,8 @@ function reportPeriod(params: Record<string, unknown>, ctx: ScopeContext): strin
 
 export async function runPayrollVersionDiff(params: Record<string, unknown>, ctx: ScopeContext) {
   fixedRead('payroll_version_diff', ctx)
-  const personIds = await scopedReportPersonIds(ctx)
-  if (personIds.size === 0) return fixedResult('payroll_version_diff', [], ctx)
+  const contractIds = await scopedReportEmploymentContractIds(ctx)
+  if (contractIds.size === 0) return fixedResult('payroll_version_diff', [], ctx)
   const serviceCtx = entityBoundServiceContext(ctx)
   const explicitRunA = optionalParam(params, 'run_a')
   const explicitRunB = optionalParam(params, 'run_b')
@@ -92,13 +93,29 @@ export async function runPayrollVersionDiff(params: Record<string, unknown>, ctx
     runB ??= candidates[0]!.id
   }
   const result = await createPayrollDiffService().diff(serviceCtx, runA, runB)
-  const rows = result.rows.filter((row) => personIds.has(row.person_id))
+  const scopedRows = result.rows.filter((row) => contractIds.has(row.employment_contract_id))
+  const rows: Row[] = scopedRows.map((row) => ({
+      person_id: row.person_id,
+      employment_contract_id: row.employment_contract_id,
+      person_name_ar: row.person_name_ar,
+      master_job_number: row.master_job_number,
+      job_title_ar: row.job_title_ar,
+      site_name_ar: row.site_name_ar,
+      department_name_ar: row.department_name_ar,
+      start_date: row.start_date,
+      line_type: row.line_type,
+      before: row.before,
+      after: row.after,
+      delta: row.delta,
+      reason: row.reason,
+      reason_ref: row.reason_ref,
+  }))
   const totalRowCount = rows.length
-  const total = (key: 'before' | 'after' | 'delta'): string => Money.sum(
-    rows.map((row) => row[key] === null ? Money.zero(4) : Money.of(row[key]!, 4)),
-    4,
-  ).toString()
-  return fixedResult('payroll_version_diff', rows as unknown as Row[], ctx, {
+  const total = (key: 'before' | 'after' | 'delta'): string => Money.sum(scopedRows.map((row) => {
+    const value = key === 'before' ? row.before : key === 'after' ? row.after : row.delta
+    return value === null ? Money.zero(4) : Money.of(value, 4)
+  }), 4).toString()
+  return fixedResult('payroll_version_diff', rows, ctx, {
     totals: {
       before: { value: total('before'), row_count: totalRowCount },
       after: { value: total('after'), row_count: totalRowCount },
@@ -122,8 +139,11 @@ export async function runCleaningReport(params: Record<string, unknown>, ctx: Sc
       values: [batchId, ctx.principal.legalEntityId],
     }, ctx, { legal_entity: 'b.legal_entity_id', client: 's.client_id', site: 'b.site_id' })
     const { rows: visibleBatches } = await appPool().query<{ id: string }>(batchQuery.text, batchQuery.values)
-    if (visibleBatches.length === 0 && !hasEntityWideScope(ctx, ctx.principal.legalEntityId)) {
-      requireEntityWideScope(ctx, ctx.principal.legalEntityId, 'cleaning report for an out-of-scope batch')
+    if (visibleBatches.length === 0) {
+      if (!hasEntityWideScope(ctx, ctx.principal.legalEntityId)) {
+        requireEntityWideScope(ctx, ctx.principal.legalEntityId, 'cleaning report for an out-of-scope batch')
+      }
+      throw new NotFoundException('import batch not found')
     }
     batchIds = [batchId]
   } else {
@@ -132,17 +152,22 @@ export async function runCleaningReport(params: Record<string, unknown>, ctx: Sc
     const year = Number(yearText)
     const month = Number(monthText)
     const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
-    const from = `${period}-01`
-    const to = `${period}-${String(lastDay).padStart(2, '0')}`
-    const ids: string[] = []
-    for (let page = 1; ; page += 1) {
-      const listed = await importService.list(ctx, { from, to, page, limit: 100 })
-      ids.push(...listed.rows.map((row) => row.id))
-      if (ids.length >= listed.total_row_count || listed.rows.length === 0) break
-    }
-    batchIds = ids
+    const from = businessDateStart(`${period}-01`)
+    const to = businessDateStart(nextBusinessDate(`${period}-${String(lastDay).padStart(2, '0')}`))
+    const batchQuery = fixedScoped({
+      text: `SELECT b.id FROM import_batch b
+              LEFT JOIN site s
+                ON s.id = b.site_id AND s.legal_entity_id = b.legal_entity_id
+             WHERE b.legal_entity_id = $1 AND b.imported_at >= $2::timestamptz
+               AND b.imported_at < $3::timestamptz`,
+      values: [ctx.principal.legalEntityId, from, to],
+    }, ctx, { legal_entity: 'b.legal_entity_id', client: 's.client_id', site: 'b.site_id' })
+    const { rows: visibleBatches } = await appPool().query<{ id: string }>(batchQuery.text, batchQuery.values)
+    batchIds = visibleBatches.map((row) => row.id)
   }
-  const reports = await Promise.all(batchIds.map((id) => importService.cleaningReport(id, ctx)))
+  const visiblePersonIds = await scopedReportPersonIds(ctx)
+  const serviceCtx = entityBoundServiceContext(ctx)
+  const reports = await Promise.all(batchIds.map((id) => importService.cleaningReport(id, serviceCtx)))
   const rows: Row[] = reports.flatMap((report) => [
     ...report.rows.map((group) => ({
       import_batch_id: report.import_batch_id,
@@ -166,7 +191,7 @@ export async function runCleaningReport(params: Record<string, unknown>, ctx: Sc
       review_item_id: entry.review_item_id,
       sighting_id: entry.sighting_id,
       punch_id: entry.punch.id,
-      candidate_person_ids: entry.candidate_person_ids,
+      candidate_person_ids: entry.candidate_person_ids.filter((personId) => visiblePersonIds.has(personId)),
     })),
   ])
   const totalActions = reports.reduce((sum, report) => sum + report.action_total_row_count, 0)
@@ -204,13 +229,27 @@ export async function runRosterVariance(params: Record<string, unknown>, ctx: Sc
   }
   const service = createDeclarationService()
   const first = await service.variance(ctx, query)
-  const rows = [...first.rows]
-  for (let page = 2; rows.length < first.total_row_count; page += 1) {
+  const varianceRows = [...first.rows]
+  for (let page = 2; varianceRows.length < first.total_row_count; page += 1) {
     const next = await service.variance(ctx, { ...query, page })
     if (next.rows.length === 0) break
-    rows.push(...next.rows)
+    varianceRows.push(...next.rows)
   }
-  return fixedResult('roster_variance', rows as unknown as Row[], ctx, {
+  const rows: Row[] = varianceRows.map((row) => ({
+    department_id: row.department_id,
+    department_name_ar: row.department_name_ar,
+    site_id: row.site_id,
+    site_name_ar: row.site_name_ar,
+    period: row.period,
+    declared_heads: row.declared_heads,
+    employed_heads: row.employed_heads,
+    declared_seconds: row.declared_seconds,
+    roster_seconds: row.roster_seconds,
+    head_gap: row.head_gap,
+    seconds_gap: row.seconds_gap,
+    unmapped_codes: row.unmapped_codes,
+  }))
+  return fixedResult('roster_variance', rows, ctx, {
     totalRowCount: first.total_row_count,
   })
 }
@@ -278,23 +317,47 @@ async function profitabilityQueries(params: Record<string, unknown>, ctx: ScopeC
   const scopeKind = profitabilityScopeKind(params, ctx)
   const scopeRef = optionalParam(params, 'scope_ref')
   const { from, to } = profitabilityRange(params, ctx)
-  if (scopeRef) return [{ scope_kind: scopeKind, scope_ref: scopeRef, from, to }]
-  if (optionalParam(params, 'scope_kind')) {
+  if (!scopeRef && optionalParam(params, 'scope_kind')) {
     throw invalidFixedParams('scope_ref is required with scope_kind', { parameter: 'scope_ref' })
   }
   const refs = await profitabilityScopeRefs(scopeKind, from, to, ctx)
+  if (scopeRef) {
+    return refs.includes(scopeRef) ? [{ scope_kind: scopeKind, scope_ref: scopeRef, from, to }] : []
+  }
   return refs.map((ref) => ({ scope_kind: scopeKind, scope_ref: ref, from, to }))
 }
 
 export async function runProfitability(params: Record<string, unknown>, ctx: ScopeContext) {
   fixedRead('profitability', ctx)
   const queries = await profitabilityQueries(params, ctx)
-  const results = await Promise.all(queries.map((query) => createProfitabilityService().read(ctx, query)))
+  const serviceCtx = entityBoundServiceContext(ctx)
+  const results = await Promise.all(queries.map((query) => createProfitabilityService().read(serviceCtx, query)))
   const counts: Record<string, number> = {}
   for (const result of results) {
     for (const [key, value] of Object.entries(result.row_counts)) counts[key] = (counts[key] ?? 0) + value
   }
-  const rows = results.flatMap((result) => result.rows.map(({ legal_entity_id: _legalEntityId, ...row }) => row as unknown as Row))
+  const rows: Row[] = results.flatMap((result) => result.rows.map((row) => ({
+    id: row.id,
+    scope_kind: row.scope_kind,
+    scope_ref: row.scope_ref,
+    period: row.period,
+    revenue: row.revenue,
+    labour_cost: row.labour_cost,
+    non_labour_cost: row.non_labour_cost,
+    special_month_gap: row.special_month_gap,
+    roster_variance: row.roster_variance,
+    margin: row.margin,
+    coverage_gap: row.coverage_gap,
+    unbilled_cost: row.unbilled_cost,
+    corrections_applied: row.corrections_applied,
+    cost_basis: row.cost_basis,
+    row_counts: row.row_counts,
+    invoice_ids: row.invoice_ids,
+    credit_note_ids: row.credit_note_ids,
+    payroll_run_ids: row.payroll_run_ids,
+    computed_at: row.computed_at,
+    trace_id: row.trace_id,
+  })))
   const kpis = Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, String(value)]))
   return fixedResult('profitability', rows, ctx, { kpis })
 }
@@ -302,8 +365,15 @@ export async function runProfitability(params: Record<string, unknown>, ctx: Sco
 export async function runSpecialPeriodGap(params: Record<string, unknown>, ctx: ScopeContext) {
   fixedRead('special_period_gap', ctx)
   const queries = await profitabilityQueries(params, ctx)
-  const results = await Promise.all(queries.map((query) => createProfitabilityService().read(ctx, query)))
-  const rows = results.flatMap((result) => result.lines.special_month_gap as unknown as Row[])
+  const serviceCtx = entityBoundServiceContext(ctx)
+  const results = await Promise.all(queries.map((query) => createProfitabilityService().read(serviceCtx, query)))
+  const rows: Row[] = results.flatMap((result) => result.lines.special_month_gap.map((line) => ({
+    scope_ref: line.scope_ref,
+    period: line.period,
+    amount: line.amount,
+    row_count: line.row_count,
+    trace_id: line.trace_id,
+  })))
   return fixedResult('special_period_gap', rows, ctx, {
     kpis: { row_count: String(results.reduce((sum, result) => sum + (result.row_counts['special_month_gap'] ?? 0), 0)) },
   })
@@ -353,13 +423,75 @@ export async function runCoverageCommitment(params: Record<string, unknown>, ctx
     contracts = [...new Set(contractRows.map((row) => row.commercial_contract_id))]
   }
   const rows: Array<{ row: Row; department: string }> = []
+  const serviceCtx = entityBoundServiceContext(ctx)
   for (const contract of contracts) {
-    const first = await service.read(ctx, coverageQuery({ ...params, period, contract }, 1))
-    rows.push(...first.rows.map((row) => ({ row: row as unknown as Row, department: row.department_id })))
+    const departmentsQuery = fixedScoped({
+      text: `SELECT DISTINCT cs.department_id
+               FROM coverage_commitment_snapshot cs
+               JOIN commercial_contract cc
+                 ON cc.id = cs.commercial_contract_id AND cc.legal_entity_id = cs.legal_entity_id
+               JOIN department d
+                 ON d.id = cs.department_id AND d.legal_entity_id = cs.legal_entity_id
+               LEFT JOIN site s
+                 ON s.id = d.site_id AND s.legal_entity_id = d.legal_entity_id
+               LEFT JOIN work_package wp
+                 ON wp.commercial_contract_id = cc.id AND wp.legal_entity_id = cc.legal_entity_id
+              WHERE cs.legal_entity_id = $1 AND cs.commercial_contract_id = $2 AND cs.period = $3`,
+      values: [ctx.principal.legalEntityId, contract, period],
+    }, ctx, {
+      legal_entity: 'cs.legal_entity_id',
+      client: 'cc.client_id',
+      site: 'd.site_id',
+      department: 'cs.department_id',
+      work_package: 'wp.id',
+    })
+    const { rows: allowedDepartmentRows } = await appPool().query<{ department_id: string }>(departmentsQuery.text, departmentsQuery.values)
+    const allowedDepartments = new Set(allowedDepartmentRows.map((row) => row.department_id))
+    if (allowedDepartments.size === 0) continue
+    const first = await service.read(serviceCtx, coverageQuery({ ...params, period, contract }, 1))
+    rows.push(...first.rows
+      .filter((row) => allowedDepartments.has(row.department_id))
+      .map((row: CoverageCommitmentSnapshotRow) => ({ row: {
+        commercial_contract_id: row.commercial_contract_id,
+        department_id: row.department_id,
+        period: row.period,
+        declared_posts: row.declared_posts,
+        declared_seconds: row.declared_seconds,
+        employed_heads: row.employed_heads,
+        employed_roster_seconds: row.employed_roster_seconds,
+        delivered_seconds: row.delivered_seconds,
+        ot_covered_seconds: row.ot_covered_seconds,
+        coverage_pct: row.coverage_pct,
+        gap_seconds: row.gap_seconds,
+        gap_value: row.gap_value,
+        ot_cover_margin: row.ot_cover_margin,
+        declaration_ids: row.declaration_ids,
+        trace_id: row.trace_id,
+        computed_at: row.computed_at,
+      }, department: row.department_id })))
     for (let page = 2; (page - 1) * 500 < first.total_row_count; page += 1) {
-      const next = await service.read(ctx, coverageQuery({ ...params, period, contract }, page))
+      const next = await service.read(serviceCtx, coverageQuery({ ...params, period, contract }, page))
       if (next.rows.length === 0) break
-      rows.push(...next.rows.map((row) => ({ row: row as unknown as Row, department: row.department_id })))
+      rows.push(...next.rows
+        .filter((row) => allowedDepartments.has(row.department_id))
+        .map((row: CoverageCommitmentSnapshotRow) => ({ row: {
+          commercial_contract_id: row.commercial_contract_id,
+          department_id: row.department_id,
+          period: row.period,
+          declared_posts: row.declared_posts,
+          declared_seconds: row.declared_seconds,
+          employed_heads: row.employed_heads,
+          employed_roster_seconds: row.employed_roster_seconds,
+          delivered_seconds: row.delivered_seconds,
+          ot_covered_seconds: row.ot_covered_seconds,
+          coverage_pct: row.coverage_pct,
+          gap_seconds: row.gap_seconds,
+          gap_value: row.gap_value,
+          ot_cover_margin: row.ot_cover_margin,
+          declaration_ids: row.declaration_ids,
+          trace_id: row.trace_id,
+          computed_at: row.computed_at,
+        }, department: row.department_id })))
     }
   }
   const mapped = rows.map(({ row }) => {
@@ -379,6 +511,8 @@ export async function runAdvancesReconciliation(params: Record<string, unknown>,
   const personIds = await scopedReportPersonIds(ctx)
   if (personIds.size === 0) return fixedResult('advances_reconciliation', [], ctx)
   const cycle = optionalParam(params, 'cycle') ?? reportPeriod(params, ctx)
+  // P5 advances and reconciliation rows carry no employment_contract_id, so the scoped
+  // person cohort is the available attribution rule for this service response.
   const result = await createAdvanceReconciliationService().reconcile(entityBoundServiceContext(ctx), cycle, {
     raiseQueueItems: false,
     personIds: [...personIds],
@@ -411,17 +545,9 @@ export async function runOpeningBalanceReconciliation(params: Record<string, unk
   fixedRead('opening_balance_reconciliation', ctx)
   const batchId = optionalParam(params, 'batch_id')
   if (!batchId) return fixedResult('opening_balance_reconciliation', [], ctx)
-  try {
-    await createOpeningBalanceBatchService().get(batchId, ctx)
-  } catch (error) {
-    if (error instanceof OpeningBatchNotFound) {
-      const { NotFoundException } = await import('@nestjs/common')
-      throw new NotFoundException('opening balance batch not found')
-    }
-    throw error
-  }
+  await createOpeningBalanceBatchService().get(batchId, ctx)
   const controls = await createMigrationControlTotalService().list(batchId, ctx)
-  const rows = controls.map((row) => ({
+  const rows: Row[] = controls.map((row) => ({
     key: row.key,
     label_ar: row.label_ar,
     unit: row.unit,
@@ -436,7 +562,7 @@ export async function runOpeningBalanceReconciliation(params: Record<string, unk
   }))
   const statuses = { pending: 0, match: 0, mismatch: 0, explained: 0 }
   for (const row of controls) statuses[row.status] += 1
-  return fixedResult('opening_balance_reconciliation', rows as unknown as Row[], ctx, {
+  return fixedResult('opening_balance_reconciliation', rows, ctx, {
     kpis: Object.fromEntries(Object.entries(statuses).map(([key, value]) => [`${key}_count`, String(value)])),
   })
 }
@@ -500,6 +626,26 @@ async function scopedReportPersonIds(ctx: ScopeContext): Promise<Set<string>> {
   // Establish the permitted person cohort before an entity-level service query runs.
   const persons = await scopedEosPersons(ctx, ctx.asOf)
   return new Set(persons.map((person) => person.id))
+}
+
+async function scopedReportEmploymentContractIds(ctx: ScopeContext): Promise<Set<string>> {
+  const query = fixedScoped({
+    text: `SELECT c.id
+             FROM employment_contract c
+             JOIN site s ON s.id = c.site_id AND s.legal_entity_id = c.legal_entity_id
+             LEFT JOIN work_package wp
+               ON wp.id = c.work_package_id AND wp.legal_entity_id = c.legal_entity_id
+            WHERE c.legal_entity_id = $1`,
+    values: [ctx.principal.legalEntityId],
+  }, ctx, {
+    legal_entity: 'c.legal_entity_id',
+    client: 'COALESCE(wp.client_id, s.client_id)',
+    site: 'c.site_id',
+    department: 'c.department_id',
+    work_package: 'c.work_package_id',
+  })
+  const { rows } = await appPool().query<{ id: string }>(query.text, query.values)
+  return new Set(rows.map((row) => row.id))
 }
 
 export async function assertEosPersonVisible(personId: string, asOf: string, ctx: ScopeContext): Promise<void> {

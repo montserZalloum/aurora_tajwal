@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { fixtureId } from '../../fixtures/p0/index.js'
+import { seedIdentifierFixture } from '../../fixtures/p1/index.js'
+import { seedImportBatchFixture, seedPunchEventsFixture } from '../../fixtures/p3/index.js'
 import { seedAdvanceFixture } from '../../fixtures/p5/index.js'
 import { reportingContext, seedReportingWorld } from '../../fixtures/p8/reporting-world.js'
 import { createFixedReportRegistry } from '../../../src/surfaces/reporting/index.js'
 import { MASKED_VALUE } from '../../../src/kernel/iam/index.js'
 import { ownerPool } from '../../setup.js'
+import { NotFoundException } from '@nestjs/common'
 
 describe('P8 fixed report runner data scope', () => {
-  function sitePayrollAccountant(world: Awaited<ReturnType<typeof seedReportingWorld>>): ReturnType<typeof reportingContext> {
-    const context = reportingContext(world.actorId, world.org.legalEntityId, [
-      { kind: 'site', ref: world.org.siteId },
-    ])
+  function payrollAccountant(
+    world: Awaited<ReturnType<typeof seedReportingWorld>>,
+    scopes: ReturnType<typeof reportingContext>['scopes'],
+  ): ReturnType<typeof reportingContext> {
+    const context = reportingContext(world.actorId, world.org.legalEntityId, scopes)
     return {
       ...context,
       principal: {
@@ -21,6 +25,10 @@ describe('P8 fixed report runner data scope', () => {
           'payroll.advance.read',
           'payroll.run.read',
           'audit.audit_event.read',
+          'attendance.import.run',
+          'billing.profitability.read',
+          'billing.coverage.read',
+          'payroll.payslip.read',
         ],
       },
       fieldVisibility: {
@@ -29,6 +37,10 @@ describe('P8 fixed report runner data scope', () => {
         employment_contract: { ...context.fieldVisibility?.employment_contract, pay_rate: 'visible' },
       },
     }
+  }
+
+  function sitePayrollAccountant(world: Awaited<ReturnType<typeof seedReportingWorld>>): ReturnType<typeof reportingContext> {
+    return payrollAccountant(world, [{ kind: 'site', ref: world.org.siteId }])
   }
 
   it('limits advances reconciliation and payroll version diff to the site persons', async () => {
@@ -98,7 +110,11 @@ describe('P8 fixed report runner data scope', () => {
     const world = await seedReportingWorld()
     try {
       await expect(createFixedReportRegistry().run('audit_timeline', {}, sitePayrollAccountant(world)))
-        .rejects.toMatchObject({ status: 403 })
+        .rejects.toMatchObject({
+          code: 'PermissionDenied',
+          status: 403,
+          message: 'this audit timeline requires a legal-entity-wide data scope',
+        })
     } finally {
       await world.cleanup()
     }
@@ -136,6 +152,144 @@ describe('P8 fixed report runner data scope', () => {
       expect(event?.['after']).toMatchObject({ ss_registered_wage: MASKED_VALUE })
     } finally {
       await ownerPool().query('DELETE FROM audit_event WHERE id = $1', [eventId])
+      await world.cleanup()
+    }
+  })
+
+  it('returns empty fixed profitability, gap, and coverage rows for an explicit other-site request', async () => {
+    const world = await seedReportingWorld()
+    const profitId = fixtureId('P8SCOPEPROFIT', 1)
+    const coverageId = fixtureId('P8SCOPECOVER', 1)
+    await ownerPool().query(
+      `INSERT INTO profitability_snapshot
+         (id, scope_kind, scope_ref, period, revenue, labour_cost, special_month_gap, row_counts)
+       VALUES ($1, 'site', $2, '2026-08', '1200.0000', '300.0000', '17.0000', '{"special_month_gap":1}')`,
+      [profitId, world.secondOrg.siteId],
+    )
+    await ownerPool().query(
+      `INSERT INTO coverage_commitment_snapshot
+         (id, commercial_contract_id, department_id, period, declared_posts, declared_seconds,
+          employed_heads, employed_roster_seconds, delivered_seconds, ot_covered_seconds,
+          coverage_pct, gap_seconds, gap_value, ot_cover_margin)
+       VALUES ($1, $2, $3, '2026-08', 1, 28800, 1, 28800, 28000, 0, 97.2222, 800, 12.0000, 1.0000)`,
+      [coverageId, world.secondOrg.commercialContractId, world.secondOrg.openDepartmentId],
+    )
+
+    try {
+      const context = sitePayrollAccountant(world)
+      const registry = createFixedReportRegistry()
+      const scopeRequest = {
+        scope_kind: 'site',
+        scope_ref: world.secondOrg.siteId,
+        from: '2026-08',
+        to: '2026-08',
+      }
+      const profitability = await registry.run('profitability', scopeRequest, context)
+      const gap = await registry.run('special_period_gap', scopeRequest, context)
+      const coverage = await registry.run('coverage_commitment', {
+        commercial_contract_id: world.secondOrg.commercialContractId,
+        period: '2026-08',
+      }, context)
+      const inScopeProfitability = await registry.run('profitability', { period: '2026-08' }, context)
+
+      expect(profitability.rows).toEqual([])
+      expect(gap.rows).toEqual([])
+      expect(coverage.rows).toEqual([])
+      expect(inScopeProfitability.rows.length).toBeGreaterThan(0)
+      expect(inScopeProfitability.rows.every((row) => !Object.hasOwn(row, 'componentTraceIds'))).toBe(true)
+    } finally {
+      await ownerPool().query('DELETE FROM profitability_snapshot WHERE id = $1', [profitId])
+      await ownerPool().query('DELETE FROM coverage_commitment_snapshot WHERE id = $1', [coverageId])
+      await world.cleanup()
+    }
+  })
+
+  it('scopes unfiltered cleaning batches and candidate people before returning rows', async () => {
+    const world = await seedReportingWorld()
+    const siteABatch = await seedImportBatchFixture({ siteId: world.org.siteId, quarantinedCount: 1 })
+    const siteBBatch = await seedImportBatchFixture({ siteId: world.secondOrg.siteId, quarantinedCount: 1 })
+    await ownerPool().query(
+      `UPDATE import_batch SET imported_at = TIMESTAMPTZ '2026-09-25 12:00:00+03'
+        WHERE id = ANY($1::text[])`,
+      [[siteABatch.id, siteBBatch.id]],
+    )
+    const deviceSerial = 'P8-T11-SCOPE-A-DEVICE'
+    const siteBDeviceSerial = 'P8-T11-SCOPE-B-DEVICE'
+    const siteAIdentifier = await seedIdentifierFixture({
+      id: fixtureId('P8SCOPEDID', 1),
+      personId: world.personIds[0]!,
+      kind: 'client_badge',
+      value: 'P8-SCOPE-AMBIGUOUS',
+      scopeDeviceSerial: deviceSerial,
+      scopeSiteId: world.org.siteId,
+    })
+    const outOfScopeIdentifier = await seedIdentifierFixture({
+      id: fixtureId('P8SCOPEDID', 2),
+      personId: world.personIds[1]!,
+      kind: 'biotime_id',
+      value: 'P8-SCOPE-AMBIGUOUS',
+      scopeDeviceSerial: deviceSerial,
+      scopeSiteId: world.org.siteId,
+    })
+    const siteAEvents = await seedPunchEventsFixture(siteABatch.id, [{
+      deviceSerial,
+      rawBadge: 'P8-SCOPE-AMBIGUOUS',
+      punchedAt: '2026-09-25T08:00:00.000Z',
+      punchState: 'check_in',
+      resolutionStatus: 'quarantined',
+      resolutionReason: 'ambiguous_badge',
+      entryDateProvisional: '2026-09-25',
+    }], { deviceSiteId: world.org.siteId })
+    const siteBEvents = await seedPunchEventsFixture(siteBBatch.id, [{
+      deviceSerial: siteBDeviceSerial,
+      rawBadge: 'P8-SCOPE-UNKNOWN',
+      punchedAt: '2026-09-25T09:00:00.000Z',
+      punchState: 'check_in',
+      resolutionStatus: 'quarantined',
+      resolutionReason: 'unknown_badge',
+      entryDateProvisional: '2026-09-25',
+    }], { deviceSiteId: world.secondOrg.siteId })
+
+    try {
+      const result = await createFixedReportRegistry().run('cleaning_report', {
+        period: '2026-09',
+      }, sitePayrollAccountant(world))
+      expect(result.rows.length).toBeGreaterThan(0)
+      expect(result.rows.every((row) => row['import_batch_id'] === siteABatch.id)).toBe(true)
+      const quarantined = result.rows.find((row) => row['row_kind'] === 'quarantined')
+      expect(quarantined?.['candidate_person_ids']).toEqual([world.personIds[0]])
+      expect(quarantined?.['candidate_person_ids']).not.toContain(world.personIds[1])
+    } finally {
+      await ownerPool().query('DELETE FROM punch_event WHERE id = ANY($1::text[])', [[
+        ...siteAEvents.events.map((event) => event.id),
+        ...siteBEvents.events.map((event) => event.id),
+      ]])
+      await ownerPool().query('DELETE FROM person_identifier WHERE id = ANY($1::text[])', [[
+        siteAIdentifier.id,
+        outOfScopeIdentifier.id,
+      ]])
+      await ownerPool().query('DELETE FROM import_batch WHERE id = ANY($1::text[])', [[siteABatch.id, siteBBatch.id]])
+      await world.cleanup()
+    }
+  })
+
+  it('fails closed for an unmapped department scope and returns a typed 404 for a missing batch', async () => {
+    const world = await seedReportingWorld()
+    const batch = await seedImportBatchFixture({ siteId: world.org.siteId })
+    try {
+      const departmentContext = payrollAccountant(world, [
+        { kind: 'department', ref: world.org.openDepartmentId },
+      ])
+      await expect(createFixedReportRegistry().run('cleaning_report', { batch_id: batch.id }, departmentContext))
+        .rejects.toMatchObject({ code: 'PermissionDenied', status: 403 })
+
+      const entityContext = payrollAccountant(world, [
+        { kind: 'legal_entity', ref: world.org.legalEntityId },
+      ])
+      await expect(createFixedReportRegistry().run('cleaning_report', { batch_id: 'P8-T11-MISSING-BATCH' }, entityContext))
+        .rejects.toBeInstanceOf(NotFoundException)
+    } finally {
+      await ownerPool().query('DELETE FROM import_batch WHERE id = $1', [batch.id])
       await world.cleanup()
     }
   })

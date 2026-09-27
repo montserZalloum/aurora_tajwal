@@ -91,6 +91,7 @@ const EXPOSURE_REASONS: Readonly<Record<string, string>> = {
   'fixed:ss_coverage_exceptions.pot': 'Protects the registered wage used as the Social Security contribution base.',
   'fixed:ss_coverage_exceptions.employee_share': 'Protects the employee contribution calculated from registered wage.',
   'fixed:ss_coverage_exceptions.employer_share': 'Protects the employer contribution calculated from registered wage.',
+  'fixed:ss_coverage_exceptions.ceiling_applied': 'Protects the registered wage ceiling used by the Social Security contribution calculation.',
   'fixed:cross_statement_duplicates.subject_ref': 'Protects identifying values carried by a duplicate-review reference.',
   'fixed:payslip_statement.line_amount': 'Protects payroll statement line amounts under contract-rate visibility.',
   'fixed:payslip_statement.gross': 'Protects payroll statement gross pay under contract-rate visibility.',
@@ -222,6 +223,7 @@ const fields: FieldSpec[] = [
   f('fixed:exceptions_ledger','applied_value','القيمة المطبقة','text',{ source: 'applied_value', visibilityEntity: 'person', visibilityField: 'ss_registered_wage' }),
   money('fixed:exceptions_ledger','delta','الفرق','delta','person','ss_registered_wage',false),
   identity('fixed:exceptions_ledger','reason_code_id','معرّف السبب','reason_code_id'),
+  identity('fixed:exceptions_ledger','reason_code','رمز السبب','reason_code'),
   identity('fixed:exceptions_ledger','note','التفسير','note'),
 
   // profitability — every money value is required to reconcile the existing profitability projection.
@@ -395,7 +397,7 @@ const fields: FieldSpec[] = [
   identity('fixed:ss_coverage_exceptions','warning_reason_code_id','معرّف سبب التحذير','warning_reason_code_id'),
   identity('fixed:ss_coverage_exceptions','warning_acknowledged_by','المقر بالتحذير','warning_acknowledged_by'),
   identity('fixed:ss_coverage_exceptions','warning_acknowledged_at','وقت الإقرار','warning_acknowledged_at','instant'),
-  money('fixed:ss_coverage_exceptions','ceiling_applied','السقف المطبق','ceiling_applied',undefined,undefined,false),
+  money('fixed:ss_coverage_exceptions','ceiling_applied','السقف المطبق','ceiling_applied','person','ss_registered_wage',false),
   identity('fixed:ss_coverage_exceptions','payroll_run_id','معرّف تشغيل الرواتب','payroll_run_id'),
 
   // Fixed hire-date coverage — identity and evidence show which active file still lacks verified provenance.
@@ -481,7 +483,12 @@ const fields: FieldSpec[] = [
 
 const ROOTS = [...new Set(fields.map((row) => row.root))].toSorted()
 export const P8_READ_MODEL_COLUMNS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  [...SERVED_REPORT_ROOTS].map((root) => [root, [...new Set([...SCOPE_COLUMNS, ...fields.filter((row) => row.root === root).map((row) => row.source ?? row.key)])]]),
+  [...SERVED_REPORT_ROOTS].map((root) => [root, [...new Set([
+    ...SCOPE_COLUMNS,
+    // RP-3 resolves reason_code through the reason_code table after the view query.
+    ...fields.filter((row) => row.root === root && !(root === 'fixed:exceptions_ledger' && row.key === 'reason_code'))
+      .map((row) => row.source ?? row.key),
+  ])]]),
 )
 
 export async function seedSemanticFields(): Promise<void> {

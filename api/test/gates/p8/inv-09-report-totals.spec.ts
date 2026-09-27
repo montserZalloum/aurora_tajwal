@@ -58,7 +58,8 @@ describe('P8 INV-09 report totals', () => {
         const output = await fixed.run(key, { period: '2026-08' }, ctx)
         if (['profitability', 'coverage_commitment', 'exceptions_ledger', 'hire_date_coverage', 'payslip_statement'].includes(key)) {
           expect(output.total_row_count, `${key} has source rows`).toBeGreaterThan(0)
-          expect(Object.keys(output.totals), `${key} has full-set totals`).not.toHaveLength(0)
+          // W2-15: the ledger's delta mixes units across domains, so it sums nothing.
+          if (key !== 'exceptions_ledger') expect(Object.keys(output.totals), `${key} has full-set totals`).not.toHaveLength(0)
         }
         for (const total of Object.values(output.totals)) {
           expect(total.row_count, `${key} total row_count is the full filtered set`).toBe(output.total_row_count)
@@ -81,13 +82,7 @@ describe('P8 INV-09 report totals', () => {
                    WHERE department_id = $1 AND period = '2026-08'`,
             values: [world.org.openDepartmentId],
           },
-          exceptions_ledger: {
-            field: 'delta',
-            sql: `SELECT COALESCE(SUM(delta), 0)::text AS value, count(*)::int AS row_count FROM exception_ledger_entry
-                   WHERE legal_entity_id = $1 AND at >= TIMESTAMPTZ '2026-08-01 00:00:00+00'
-                     AND at < TIMESTAMPTZ '2026-09-01 00:00:00+00'`,
-            values: [world.org.legalEntityId],
-          },
+          // exceptions_ledger: no summed measure (W2-15 — delta mixes units across domains).
           payslip_statement: {
             field: 'net',
             sql: `SELECT COALESCE(SUM(net), 0)::text AS value, count(*)::int AS row_count FROM payslip

@@ -46,7 +46,13 @@ export function fixedScoped(
   const applicable = Object.fromEntries(Object.entries(columns).filter(([kind]) =>
     kind === 'legal_entity' || scopes.some((scope) => scope.kind === kind),
   )) as Partial<Record<ScopeKind, string>>
-  return scoped(query, { ...ctx, scopes }, applicable)
+  const scopedQuery = scoped(query, { ...ctx, scopes }, applicable)
+  const hasUnmappedGrant = scopes.some((scope) =>
+    scope.kind !== 'legal_entity' && columns[scope.kind] === undefined,
+  )
+  if (!hasUnmappedGrant) return scopedQuery
+  const connector = /\bwhere\b/i.test(scopedQuery.text) ? 'AND' : 'WHERE'
+  return { ...scopedQuery, text: `${scopedQuery.text} ${connector} FALSE` }
 }
 
 export function requiredParam(params: Record<string, unknown>, key: string): string {
@@ -97,9 +103,13 @@ export async function projectFixedRows(root: string, rows: readonly Row[], ctx: 
 }
 
 function sumField(field: SemanticFieldRow, rows: readonly Row[]): string {
+  let scale = 0
   const total = rows.reduce((sum, row) => {
     const value = row[field.key]
-    return value === null || value === undefined ? sum : sum.add(new Dec(String(value)))
+    if (value === null || value === undefined) return sum
+    const exact = String(value)
+    scale = Math.max(scale, exact.split('.')[1]?.length ?? 0)
+    return sum.add(new Dec(exact))
   }, new Dec('0'))
   if (field.data_type === 'hours') {
     const seconds = Number(total.toString())
@@ -108,7 +118,12 @@ function sumField(field: SemanticFieldRow, rows: readonly Row[]): string {
     }
     return Hours.fromSeconds(seconds).toDecimalHours().toString()
   }
-  return total.toString()
+  const rendered = total.toString()
+  if (scale === 0) return rendered
+  const negative = rendered.startsWith('-')
+  const unsigned = negative ? rendered.slice(1) : rendered
+  const [integer, fraction = ''] = unsigned.split('.')
+  return `${negative ? '-' : ''}${integer}.${fraction.padEnd(scale, '0')}`
 }
 
 function generatedTotals(
@@ -139,7 +154,7 @@ export async function fixedResult(
   ensureRootPermission(root, ctx)
   if (ctx.fieldVisibility === undefined) throw new MissingScopeContext('fixed report field visibility')
   const fields = await semanticFieldsForRoot(root)
-  const projected = await projectFixedRows(root, rows.slice(0, 200), ctx)
+  const projected = await projectFixedRows(root, rows, ctx)
   const totals = options.totals ?? generatedTotals(rows, fields, ctx)
   const visibleTotals: FixedReportResult['totals'] = {}
   for (const [fieldKey, total] of Object.entries(totals)) {
@@ -216,9 +231,14 @@ export async function readModelReport(
         ? conditions[0]!
         : { all: conditions },
   }
-  const result = await createReportQueryBuilder().preview({ root, definition, params }, ctx)
+  const builder = createReportQueryBuilder()
+  const [result, preview] = await Promise.all([
+    builder.run(root, definition, params, ctx),
+    builder.preview({ root, definition, params }, ctx),
+  ])
   return {
     ...result,
+    unfiltered_row_count: preview.unfiltered_row_count,
     kpis: { total_row_count: String(result.total_row_count) },
   }
 }

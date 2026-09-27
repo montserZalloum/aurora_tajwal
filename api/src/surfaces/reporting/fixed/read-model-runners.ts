@@ -114,8 +114,14 @@ export async function runExceptionsLedger(params: Record<string, unknown>, ctx: 
   const reasonedCount = await fullSetReasonedCount(params, ctx, filters)
   const unreasonedCount = result.total_row_count - reasonedCount
   const reasonedPercent = decimalPercent(reasonedCount, result.total_row_count)
+  const reasonCodes = await exceptionReasonCodes(result.rows, ctx)
+  const rows = result.rows.map((row) => ({
+    ...row,
+    reason_code: reasonCodes.get(String(row['reason_code_id'] ?? '')) ?? null,
+  }))
   return {
     ...result,
+    rows,
     kpis: {
       ...result.kpis,
       reasoned_count: String(reasonedCount),
@@ -186,9 +192,3 @@ export async function runMonthlyStatement(params: Record<string, unknown>, ctx: 
   }
   return readModelReport('monthly_statement', params, ctx, [equalFilter('period_ref', period)])
 }
-
-export async function exceptionReasonCodeMap(rows: readonly ReportRow[], ctx: ScopeContext): Promise<Map<string, string>> {
-  return exceptionReasonCodes(rows, ctx)
-}
-
-export type ReadModelReportContext = ScopeContext
