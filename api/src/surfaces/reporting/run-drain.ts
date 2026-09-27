@@ -280,6 +280,8 @@ function progress(run: ReportRunRow, phase: string, rowsDone: number, status: Re
   }
 }
 
+// R-12 audits a run over person-level data. Some person-grain roots (rm_payslip,
+// rm_attendance_day, rm_classified_day) carry the job number, not person_id — both count.
 async function hasPersonIdColumn(root: string): Promise<boolean> {
   const { rows } = await appPool().query<{ exposes_person_id: boolean }>(
     `SELECT (
@@ -287,12 +289,12 @@ async function hasPersonIdColumn(root: string): Promise<boolean> {
          SELECT 1
            FROM pg_attribute a
           WHERE a.attrelid = to_regclass($1)
-            AND a.attname = 'person_id'
+            AND a.attname IN ('person_id', 'master_job_number')
             AND a.attnum > 0
             AND NOT a.attisdropped
        ) OR EXISTS (
          SELECT 1 FROM semantic_field
-          WHERE root = $2 AND source_expr = 'person_id' AND deprecated_at IS NULL
+          WHERE root = $2 AND source_expr IN ('person_id', 'master_job_number') AND deprecated_at IS NULL
        )
      ) AS exposes_person_id`,
     [`public.rm_${root.replace(/^fixed:/, 'fixed_')}`, root],
