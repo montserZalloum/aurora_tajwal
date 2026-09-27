@@ -7,3 +7,11 @@ export const SERVED_REPORT_ROOTS = new Set<string>([
   'fixed:cross_statement_duplicates', 'fixed:eos_accrual',
   'fixed:payslip_statement', 'fixed:monthly_statement',
 ])
+
+/** Fixed report keys backed by existing services rather than an rm_* view. */
+export const SERVICE_BACKED_FIXED_ROOTS = new Set<string>([
+  'fixed:profitability', 'fixed:roster_variance', 'fixed:special_period_gap',
+  'fixed:advances_reconciliation', 'fixed:opening_balance_reconciliation',
+  'fixed:cleaning_report', 'fixed:payroll_version_diff', 'fixed:coverage_commitment',
+  'fixed:audit_timeline',
+])

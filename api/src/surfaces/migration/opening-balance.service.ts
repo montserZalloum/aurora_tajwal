@@ -5,6 +5,7 @@ import {
   DomainError,
   InstallmentsDoNotSum,
   InFlightSourceBeforeCutover,
+  OpeningBatchNotFound,
   OpeningBalanceAfterClose,
   OpeningBatchPosted,
   OpeningLeaveDoesNotCarry,
@@ -186,7 +187,7 @@ async function loadBatch(
   const values = [id, entityId]
   const { rows } = await queryable.query<BatchDbRow>(`${text}${lock ? ' FOR UPDATE' : ''}`, values)
   const row = rows[0]
-  if (!row) throw new Error(`opening balance batch ${id} does not exist`)
+  if (!row) throw new OpeningBatchNotFound(id)
   return row
 }
 

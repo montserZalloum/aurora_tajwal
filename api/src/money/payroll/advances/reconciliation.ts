@@ -31,9 +31,19 @@ import { traceMoney } from './support.js'
 
 export function createAdvanceReconciliationService(): AdvanceReconciliationService {
   return {
-    async reconcile(ctx: ScopeContext, cycle: string): Promise<AdvanceReconciliationResponse> {
+    async reconcile(
+      ctx: ScopeContext,
+      cycle: string,
+      options: { raiseQueueItems?: boolean; personIds?: readonly string[] } = {},
+    ): Promise<AdvanceReconciliationResponse> {
       return inTransaction(async (tx) => {
         const legalEntityId = ctx.principal.legalEntityId
+        const withPersonIds = (column: string, values: unknown[]) => options.personIds === undefined
+          ? { suffix: '', values }
+          : {
+              suffix: ` AND ${column} = ANY($${values.length + 1}::text[])`,
+              values: [...values, [...options.personIds]],
+            }
 
         const cycleQuery = scoped(
           { text: `SELECT id FROM pay_cycle WHERE id = $1`, values: [cycle] },
@@ -44,6 +54,8 @@ export function createAdvanceReconciliationService(): AdvanceReconciliationServi
         const isCycle = cycles.length > 0
         const isPeriod = !isCycle && /^\d{4}-(0[1-9]|1[0-2])$/.test(cycle)
 
+        const voucherValues = isCycle || isPeriod ? [cycle] : []
+        const voucherPeople = withPersonIds('a.person_id', voucherValues)
         const voucherQuery = scoped(
           {
             text:
@@ -57,12 +69,14 @@ export function createAdvanceReconciliationService(): AdvanceReconciliationServi
                 : isPeriod
                   ? ` AND EXISTS (SELECT 1 FROM advance_installment ai
                                    WHERE ai.advance_id = a.id AND ai.due_period = $1)`
-                  : ''),
-            values: isCycle || isPeriod ? [cycle] : [],
+                  : '') + voucherPeople.suffix,
+            values: voucherPeople.values,
           },
           ctx,
           { legal_entity: 'a.legal_entity_id' },
         )
+        const withheldValues = isCycle || isPeriod ? [cycle] : []
+        const withheldPeople = withPersonIds('p.person_id', withheldValues)
         const withheldQuery = scoped(
           {
             text:
@@ -71,12 +85,14 @@ export function createAdvanceReconciliationService(): AdvanceReconciliationServi
                  JOIN payslip p ON p.id = pl.payslip_id` +
               (isCycle ? ` JOIN payroll_run r ON r.id = p.payroll_run_id` : '') +
               ` WHERE pl.line_type = 'advance_repayment'` +
-              (isCycle ? ` AND r.pay_cycle_id = $1` : isPeriod ? ` AND p.period_ref = $1` : ''),
-            values: isCycle || isPeriod ? [cycle] : [],
+              (isCycle ? ` AND r.pay_cycle_id = $1` : isPeriod ? ` AND p.period_ref = $1` : '') + withheldPeople.suffix,
+            values: withheldPeople.values,
           },
           ctx,
           { legal_entity: 'pl.legal_entity_id' },
         )
+        const openingWithheldValues = isPeriod ? [cycle] : []
+        const openingWithheldPeople = withPersonIds('a.person_id', openingWithheldValues)
         const openingWithheldQuery = scoped(
           {
             text:
@@ -87,8 +103,8 @@ export function createAdvanceReconciliationService(): AdvanceReconciliationServi
                 WHERE ai.migration_posted AND a.opening_balance_plan_id IS NOT NULL
                   AND ai.legal_entity_id = a.legal_entity_id
                   AND p.legal_entity_id = a.legal_entity_id` +
-              (isCycle ? ' AND FALSE' : isPeriod ? ' AND ai.due_period = $1' : ''),
-            values: isPeriod ? [cycle] : [],
+              (isCycle ? ' AND FALSE' : isPeriod ? ' AND ai.due_period = $1' : '') + openingWithheldPeople.suffix,
+            values: openingWithheldPeople.values,
           },
           ctx,
           { legal_entity: 'a.legal_entity_id' },
@@ -150,7 +166,7 @@ export function createAdvanceReconciliationService(): AdvanceReconciliationServi
           })
         }
 
-        if (!gap.isZero()) {
+        if (!gap.isZero() && options.raiseQueueItems !== false) {
           await raiseQueueItems(
             tx,
             [

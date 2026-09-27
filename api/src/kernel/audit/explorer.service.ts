@@ -380,6 +380,15 @@ function projectAuditDocument(
   return projected
 }
 
+/** Fixed audit reports use the explorer's payload projection so nested values obey the same mask rules. */
+export function projectAuditPayload(
+  entityType: string,
+  document: Record<string, unknown> | null,
+  ctx: ScopeContext,
+): Record<string, unknown> | null {
+  return projectAuditDocument(entityType, document, ctx)
+}
+
 function namedSensitiveField(
   ownerEntity: string,
   entry: Record<string, unknown>,

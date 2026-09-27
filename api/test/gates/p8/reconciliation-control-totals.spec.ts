@@ -173,7 +173,7 @@ describe('gate p8 · reconciliation-control-totals (A-15 / R-9)', () => {
     const report = await createFixedReportRegistry().run(
       'opening-balance-reconciliation',
       { batch_id: batch.batchId },
-      await migrationReadContext(actors.entererId),
+      await migrationReadContext(actors.entererId, '2026-09-01', ['payroll.opening_balance.manage']),
     )
     expect(report.rows).toHaveLength(11)
     expect(report.rows.every((row) => row.live_value === row.system_value)).toBe(true)

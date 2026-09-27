@@ -59,6 +59,17 @@ export async function seedReportingFixedTemplate(key: string): Promise<string> {
   return id
 }
 
+/** Seed the Phase 8 report metadata shared by reporting and migration read gates. */
+export async function seedReportingCatalog(): Promise<void> {
+  await seedRoles()
+  await seedReportingVisibility()
+  await seedSemanticFields()
+  const ownerId = userAccountId('U-152')
+  const { rows } = await ownerPool().query('SELECT 1 FROM user_account WHERE id = $1', [ownerId])
+  if (rows.length === 0) await seedUser({ id: ownerId })
+  await seedReportTemplates()
+}
+
 /** Published authored subject for run/read gates; it is not a report run or result. */
 export async function seedReportingAuthoredPayslipTemplate(): Promise<string> {
   await seedUser({ id: userAccountId('U-152') })
@@ -98,6 +109,7 @@ export async function seedReportingWorld(options: { payslipCount?: number } = {}
   await seedReportingVisibility()
   await seedSemanticFields()
   await seedUser({ id: userAccountId('U-153') })
+  await seedReportTemplates(userAccountId('U-153'))
   const org = await seedOrgFixture()
   const secondOrg = await seedOrgFixture({ n: 2, clientCode: 'P8-CST-02', siteCode: 'P8-STE-02' })
   const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
@@ -267,6 +279,19 @@ export async function seedReportingWorld(options: { payslipCount?: number } = {}
         SET status = 'applied', approved_by = $2, approved_at = TIMESTAMPTZ '2026-08-16 09:00:00+00',
             applied_at = TIMESTAMPTZ '2026-08-16 09:01:00+00'
       WHERE id = $1`, [liveUnexplainedOverrideId, actorId],
+  )
+  // The ledger trigger uses transaction time; keep this synthetic August period witness in its requested month.
+  await ownerPool().query(
+    `UPDATE exception_ledger_entry
+        SET at = CASE
+          WHEN override_id = $1 AND kind = 'applied' THEN TIMESTAMPTZ '2026-08-14 09:01:00+00'
+          WHEN override_id = $1 AND kind = 'reversal' THEN TIMESTAMPTZ '2026-08-15 09:00:00+00'
+          WHEN override_id = $2 THEN TIMESTAMPTZ '2026-08-16 09:01:00+00'
+          ELSE at
+        END
+      WHERE legal_entity_id = default_legal_entity_id()
+        AND override_id = ANY($3::text[])`,
+    [overrideId, liveUnexplainedOverrideId, [overrideId, liveUnexplainedOverrideId]],
   )
   const secondEntityOverrideId = fixtureId('P8OVERRIDE', 3)
   await ownerPool().query(

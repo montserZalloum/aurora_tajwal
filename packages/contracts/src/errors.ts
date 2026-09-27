@@ -572,6 +572,8 @@ export const DOMAIN_ERROR_CODES = {
   // ---------------------------------------------------------------- phase 8
   /** A batch has control keys that are absent or unresolved at post time. 409. */
   ReconciliationIncomplete: 'ReconciliationIncomplete',
+  /** A legal-entity-scoped opening-balance batch lookup has no matching row. 404. */
+  OpeningBatchNotFound: 'OpeningBatchNotFound',
   /** A person is in a department whose accounting period has closed on or after cutover. 409. */
   OpeningBalanceAfterClose: 'OpeningBalanceAfterClose',
   /** A posted opening batch prevents legacy leave-opening writes. 409. */
@@ -1019,6 +1021,18 @@ export class ReconciliationIncomplete extends DomainError {
       messageAr: 'لا يمكن ترحيل الأرصدة — توجد مفاتيح مطابقة ناقصة أو غير محسومة',
       messageEn: 'opening balances cannot post while reconciliation keys are missing or unresolved',
       details: { keys: [...keys] },
+    })
+  }
+}
+
+export class OpeningBatchNotFound extends DomainError {
+  constructor(batchId: string) {
+    super({
+      code: DOMAIN_ERROR_CODES.OpeningBatchNotFound,
+      status: 404,
+      messageAr: 'دفعة الأرصدة الافتتاحية غير موجودة',
+      messageEn: 'opening balance batch not found',
+      details: { batch_id: batchId },
     })
   }
 }

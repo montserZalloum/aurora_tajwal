@@ -11,6 +11,7 @@ import {
 } from './index.js'
 import { SemanticFieldsController } from './semantic.controller.js'
 import { ReportTemplatesController } from './template.controller.js'
+import { FixedReportsController } from './fixed.controller.js'
 import { REPORTING_SERVICES } from './reporting.providers.js'
 import { ReportRunsController } from './run.controller.js'
 import { ReportSchedulesController } from './schedule.controller.js'
@@ -19,7 +20,7 @@ import { closeHooks } from '../../money/payroll/index.js'
 import type { ReportingServices } from './reporting.providers.js'
 
 @Module({
-  controllers: [SemanticFieldsController, ReportTemplatesController, ReportRunsController, ReportSchedulesController, PrintDataController],
+  controllers: [SemanticFieldsController, ReportTemplatesController, FixedReportsController, ReportRunsController, ReportSchedulesController, PrintDataController],
   providers: [{
     provide: REPORTING_SERVICES,
     useFactory: () => ({

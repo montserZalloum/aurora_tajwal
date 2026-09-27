@@ -22,6 +22,7 @@ import {
 } from '../p1/index.js'
 import { seedLeaveTypesFixture } from '../p5/index.js'
 import { seedReasonCode } from '../p0/index.js'
+import { seedReportingCatalog } from './reporting-world.js'
 import { ownerPool } from '../../setup.js'
 
 export const MIGRATION_AS_OF = '2026-09-01'
@@ -384,6 +385,7 @@ async function seedOverrideMigrationRuleSet(): Promise<void> {
 /** Seeds synthetic people, reference rows, and the rule set the migration gate forks (R-16). */
 export async function seedMigrationWorld(): Promise<MigrationWorld> {
   const org = await seedOrgFixture({ n: 821 })
+  await seedReportingCatalog()
   const lookups = await seedLookupsFixture({ n: 821, commercialContractId: org.commercialContractId })
   const leaveTypeIds = await seedLeaveTypesFixture()
   const codes = [

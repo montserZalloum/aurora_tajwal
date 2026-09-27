@@ -26,6 +26,7 @@ import { createSemanticRegistry as semanticRegistry } from './semantic.service.j
 import { compileReportFilter as filterCompiler } from './filter-compiler.js'
 import { createReportQueryBuilder as reportQueryBuilder } from './query-builder.service.js'
 import { createReportTemplateService as reportTemplateService } from './template.service.js'
+import { createFixedReportRegistryImpl } from './fixed/registry.js'
 import { createReportRunService as reportRunService } from './run.service.js'
 import { createReportScheduleService as reportScheduleService, onAccountingPeriodClosed as reportScheduleClosed } from './schedule.service.js'
 import { createPdfExporter as pdfExporter, createPrintDataService as printDataService } from './export/pdf.js'
@@ -180,7 +181,7 @@ export interface FixedReportRegistry {
   run(key: string, params: Record<string, unknown>, ctx: ScopeContext): Promise<FixedReportResult>
 }
 export function createFixedReportRegistry(): FixedReportRegistry {
-  return owedBy('FixedReportRegistry', 'P8-T11')
+  return createFixedReportRegistryImpl()
 }
 
 /** Close-hook entry point; implementations join the accounting-period transaction. */

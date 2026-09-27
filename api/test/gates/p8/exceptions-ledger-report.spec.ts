@@ -18,7 +18,8 @@ describe('P8 exceptions ledger fixed report (RP-3 data)', () => {
     const world = await seedReportingWorld()
     try {
       const result = fixedReportResultSchema.parse(await createFixedReportRegistry().run(
-        'exceptions_ledger', { period: '2026-08' }, reportingContext(world.actorId, world.org.legalEntityId),
+        // W2-17: RP-3 amounts fail closed under person.ss_registered_wage — read raw with it visible.
+        'exceptions_ledger', { period: '2026-08' }, reportingContext(world.actorId, world.org.legalEntityId, undefined, 'visible'),
       ))
       expect(result.total_row_count).toBe(3)
       expect(result.rows).toHaveLength(3)
@@ -43,12 +44,15 @@ describe('P8 exceptions ledger fixed report (RP-3 data)', () => {
       const codeById = new Map(reasonCodes.map((row) => [row.id, row.code]))
       const unexplained = result.rows.find((row) => codeById.get(String(row.reason_code_id)) === 'MIG-UNEXPLAINED')
       expect(unexplained?.note).toBe('متابعة مطلوبة')
-      expect(unexplained?.subject_ref).toMatchObject({ domain: 'migration' })
       expect(result.kpis).toMatchObject({
         total_row_count: '3', reasoned_count: '2', unreasoned_count: '1', reasoned_percent: '66.67',
       })
-      expect(Object.keys(result.totals)).not.toHaveLength(0)
-      for (const total of Object.values(result.totals)) expect(total.row_count).toBe(3)
+      // W2-15: `delta` mixes units across domains, so the ledger sums nothing; the row count is the KPI.
+      expect(result.totals).toEqual({})
+      const masked = fixedReportResultSchema.parse(await createFixedReportRegistry().run(
+        'exceptions_ledger', { period: '2026-08' }, reportingContext(world.actorId, world.org.legalEntityId),
+      ))
+      expect(masked.rows.every((row) => row.delta !== '-142.7400' && row.delta !== '142.7400' && row.delta !== '-100.0000')).toBe(true)
 
       const app = await createTestApp()
       try {

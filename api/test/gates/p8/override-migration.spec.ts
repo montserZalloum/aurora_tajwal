@@ -154,7 +154,7 @@ it('migrates the standing register by two hands, preserves ledger entries, and b
   )
   expect(replacementLedger.rows[0]).toMatchObject({ count: '1', applied_count: '1' })
   const immutableOverrides = await ownerPool().query<{ id: string; status: string; source_ref: string | null; computed_value: string; applied_value: string; proposed_by: string; approved_by: string | null }>(
-    `SELECT id, status, source_ref, computed_value::text, applied_value::text, proposed_by, approved_by
+    `SELECT id, status, source_ref, computed_value #>> '{}' AS computed_value, applied_value #>> '{}' AS applied_value, proposed_by, approved_by
        FROM "override" WHERE id = ANY($1::text[])`, [proposed],
   )
   expect(immutableOverrides.rows).toHaveLength(40)
