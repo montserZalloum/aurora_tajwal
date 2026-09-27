@@ -193,6 +193,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const canApproveDraft = permissions.includes('identity.onboarding.approve')
   const canRejectDraft = permissions.includes('identity.onboarding.reject')
   const canCreateDraft = permissions.includes('identity.onboarding.create')
+  const canSubmitDraft = permissions.includes('identity.onboarding.submit')
 
   const showReview = reviewing && !!draftParam
   const showQueue = !showReview && canApproveDraft && !captureRevealed
@@ -216,7 +217,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const siteNameById = (id: string) => siteRows.find((s) => s.id === id)?.name_ar ?? id
   const suggestions = ocr?.fields ?? []
   const weak = suggestions.filter((f) => f.confidence < LOW_CONFIDENCE && !corrected[f.field])
-  const submitted = draft?.status === 'submitted' || draft?.status === 'approved' || draft?.status === 'rejected'
+  // Rejection is correctable in this wizard and remains `rejected` until submit succeeds.
+  const submitted = draft?.status === 'submitted' || draft?.status === 'approved'
   const idDocument = documents.id_passport
 
   // ── review view data ────────────────────────────────────────────────────────
@@ -400,10 +402,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   /**
-   * «متابعة التعبئة» — load an unsent draft back into the wizard from what the server
-   * holds: the draft row, the documents already uploaded against its person, and the OCR
-   * reading it stored. Nothing is re-created or re-uploaded; the next «التالي» writes to
-   * the SAME draft id, and the reading is not asked for twice.
+   * «متابعة التعبئة» / «تصحيح وإعادة الإرسال» — load an unsent or rejected draft back
+   * into the wizard from what the server holds: the draft row, uploaded documents and its
+   * OCR reading. Nothing is re-created; the next «التالي» writes to the same draft id.
    */
   function resumeDraft(row: OnboardingDraft, uploaded: PersonDocument[]) {
     const extras = row as DraftWithExtras
@@ -576,6 +577,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {reviewed.rejection_reason
                 ? <>سبب الرفض كما سجّلته الموارد البشرية: {reviewed.rejection_reason}</>
                 : 'رُفض الملف دون سبب مسجّل.'}
+              {canCreateDraft && canSubmitDraft && (
+                <div className="mt-2">
+                  <Button
+                    variant="primary"
+                    touch
+                    icon={<Pencil className="w-4 h-4" />}
+                    onClick={() => resumeDraft(reviewed, reviewDocumentRows)}
+                    disabled={reviewDocuments.isPending}
+                  >
+                    تصحيح وإعادة الإرسال
+                  </Button>
+                </div>
+              )}
             </Callout>
           )}
 
@@ -789,6 +803,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {showCapture && (
         <>
+      {draft?.status === 'rejected' && (
+        <Callout className="shrink-0" tone="red" icon={<XCircle className="w-3.5 h-3.5" />} title="سبب الرفض">
+          {draft.rejection_reason ?? 'رُفض الملف دون سبب مسجّل.'}
+        </Callout>
+      )}
       {/* step indicator — big, one primary action per step (DS-54) */}
       <div className="shrink-0 flex items-stretch gap-2">
         {STEPS.map((s) => {
