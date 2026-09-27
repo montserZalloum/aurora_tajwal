@@ -97,7 +97,7 @@ describe('gate p5 · ss-pot-warning-requires-reason: acknowledging a pot warning
 
   it('the admissible shape carries a reason_code_id (negative control for the 422)', async () => {
     const { path } = await warnedSubject(8702)
-    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'SSPOTACK' })
+    const reasonCodeId = await seedReasonCode({ domain: 'ss', code: 'SSPOTACK' })
     const staff = await app.asStaff()
     const response = await staff.agent.post(path).send({ reason_code_id: reasonCodeId, note: 'فارق الوعاء' })
     expect(response.status, `expected 200, never 403 — got ${response.status} (${response.text})`).toBe(200)
@@ -109,9 +109,32 @@ describe('gate p5 · ss-pot-warning-requires-reason: acknowledging a pot warning
     expect(rows[0]?.warning_acknowledged_by).not.toBeNull()
   })
 
+  it('PD-571: a reason from another domain, or a retired ss reason, is refused and nothing is acknowledged', async () => {
+    const { path } = await warnedSubject(8704)
+    const foreignDomain = await seedReasonCode({ domain: 'payroll', code: 'SSPOTPAY' })
+    const retired = await seedReasonCode({ domain: 'ss', code: 'SSPOTOLD' })
+    await ownerPool().query(`UPDATE reason_code SET retired_at = now() WHERE id = $1`, [retired])
+    const staff = await app.asStaff()
+
+    const wrong = await staff.agent.post(path).send({ reason_code_id: foreignDomain, note: 'نطاق آخر' })
+    expect(wrong.status, `a payroll-domain code is not an SS reason — got ${wrong.status} (${wrong.text})`).toBe(422)
+    expect(wrong.body.code).toBe('ValidationFailed')
+
+    const old = await staff.agent.post(path).send({ reason_code_id: retired, note: 'مؤرشف' })
+    expect(old.status, `an archived SS reason takes no new reference — got ${old.status} (${old.text})`).toBe(409)
+    expect(old.body.code).toBe('ArchivedReference')
+
+    const { rows } = await ownerPool().query<{ warning_acknowledged_by: string | null }>(
+      `SELECT warning_acknowledged_by FROM ss_assessment WHERE person_id = $1 AND year_month = '2026-05'`,
+      [path.split('/')[3]],
+    )
+    expect(rows.length, 'the warned assessment exists').toBeGreaterThan(0)
+    expect(rows.every((row) => row.warning_acknowledged_by === null), 'nothing was acknowledged').toBe(true)
+  })
+
   it('TENANCY — a first-entity person in the path is 404 to a caller in the second legal entity', async () => {
     const { path } = await warnedSubject(8703)
-    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'SSPOTACK2' })
+    const reasonCodeId = await seedReasonCode({ domain: 'ss', code: 'SSPOTACK2' })
     const { agent } = await app.asStaffOf(second.id)
     const response = await agent.post(path).send({ reason_code_id: reasonCodeId, note: 'foreign' })
     expectTenancy404(response, 'POST /api/ss-assessments/{person}/{month}/acknowledge-warning')

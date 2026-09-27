@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  List, Globe2, FileSignature, Landmark, Banknote, Wallet, Scale, Boxes,
+  List, Globe2, FileSignature, Landmark, Banknote, Wallet, Scale, Boxes, ShieldCheck, HandCoins,
   Plus, Pencil, Archive, ArchiveRestore, CheckCircle2, ShieldAlert, AlertTriangle, EyeOff,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
@@ -49,7 +49,14 @@ import { usePage } from '../../api/query-plumbing'
  *
  * Two of the prototype's eight tabs are gone because they were never lookups: departments
  * are dated rows under a site (`GET /sites/{id}/departments`, spec §1.4) and reason codes
- * are phase 0's own paged endpoint with its own permission.
+ * are phase 0's own paged endpoint with its own permission (A-21).
+ *
+ * Two reason vocabularies came BACK, by owner decision (PD-571, 27 Sep 2026): «أسباب
+ * الضمان الاجتماعي» (P-8's pot-warning acknowledgement and coverage override) and «أسباب السلف» (P-6's
+ * write-off) are plain code-and-name lists, so they are edited here like any other list —
+ * archive, usage count, the lookup permissions. Their rows are still `reason_code` rows in
+ * the `ss` / `advance` domains, because the ledger and audit columns that cite them point
+ * at `reason_code`. OT-authorisation reasons stay on A-21, which may grow OT-specific fields.
  */
 
 type DomainMeta = {
@@ -99,6 +106,16 @@ const DOMAINS: DomainMeta[] = [
     kind: 'non-labor-kinds', label: 'أنواع البنود غير العمالية', icon: <Boxes className="w-3.5 h-3.5" />,
     refId: 'FR-BIL-9', nameLabel: 'نوع البند', countLabel: 'نوع بند', hasNameEn: false,
     note: 'مواد وعدد وآليات تُفوتر مستقلة عن ساعات العمل — تغذّي دليل البنود في A-3/A-4.',
+  },
+  {
+    kind: 'ss-reasons', label: 'أسباب الضمان الاجتماعي', icon: <ShieldCheck className="w-3.5 h-3.5" />,
+    refId: 'P-8', nameLabel: 'السبب', countLabel: 'سبب', hasNameEn: true,
+    note: 'يُختار منها سبب إقرار تنبيه الوعاء وسبب تجاوز قرار التغطية في شاشة الضمان الاجتماعي (P-8). السبب المؤرشف لا يُطرح لقيد جديد، ويبقى ظاهراً على القيود السابقة.',
+  },
+  {
+    kind: 'advance-reasons', label: 'أسباب السلف', icon: <HandCoins className="w-3.5 h-3.5" />,
+    refId: 'P-6', nameLabel: 'السبب', countLabel: 'سبب', hasNameEn: true,
+    note: 'يُختار منها سبب شطب رصيد السلفة في شاشة السلف (P-6). السبب المؤرشف لا يُطرح لشطب جديد، ويبقى ظاهراً على عمليات الشطب السابقة.',
   },
 ]
 
@@ -161,6 +178,8 @@ function payloadFor(domain: DomainMeta, form: FormState): LookupCreateInput {
     case 'nationalities':
     case 'contract-types':
     case 'exchange-houses':
+    case 'ss-reasons':
+    case 'advance-reasons':
       return { ...base, name_en: form.name_en.trim() || null }
     case 'allowance-types':
       return { ...base, kind: form.kind, taxable: form.taxable, prorated: form.prorated }
@@ -329,7 +348,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           footer={
             <div className="space-y-1">
               <div className="text-slate-400 leading-relaxed">
-                كل قائمة جدول مستقل بمحرِّره. الأقسام ورموز الأسباب ليست قوائم مرجعية ولها مصادرها الخاصة.
+                كل قائمة جدول مستقل بمحرِّره. الأقسام ليست قائمة مرجعية، وأسباب اعتماد العمل الإضافي وبقية رموز الأسباب تُدار من شاشة «رموز الأسباب» (A-21).
               </div>
             </div>
           }

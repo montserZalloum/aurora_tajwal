@@ -31,7 +31,7 @@ import { isShippedDefaultClosePolicy } from '../close-policy.service.js'
  * matrix already restricts `propose_close`/`approve_close` to, so there is nothing
  * this check would catch that the guard has not already decided.
  *
- * `after_propose`/`after_approve`/`after_reopen`: `approval_action(subject_kind =
+ * `after_propose`/`after_approve`/`after_withdraw`/`after_reopen`: `approval_action(subject_kind =
  * 'accounting_period')` — one row per decision, no station (a payroll object has no
  * station; M8 case 1's own pin) — and a `close_state_change` notification to "the
  * department's stations" (spec §2.7): the holders, within scope, of the roles on the
@@ -39,6 +39,8 @@ import { isShippedDefaultClosePolicy } from '../close-policy.service.js'
  * phase 6); a department with no chain covering it (`ChainNotResolved`) falls back to
  * the close policy's own two roles (PD-471 — nothing wider).
  */
+
+type CloseDecision = 'propose' | 'approve' | 'withdraw' | 'reopen'
 
 async function departmentLocation(
   tx: Tx,
@@ -131,19 +133,21 @@ async function requireClosePolicyRole(
 
 /**
  * `approval_action(subject_kind = 'accounting_period')` (spec §2.3, §2.7) — one row
- * per propose/approve/reopen, no station (a payroll object has no station; M8 case
+ * per propose/approve/withdraw/reopen, no station (a payroll object has no station; M8 case
  * 1's own pin). `subject_ref` is plain TEXT on this table (0601), the period id.
  */
 async function writeCloseAction(
   tx: Tx,
   period: PeriodRow,
   actor: WriteContext,
-  decision: 'propose' | 'approve' | 'reopen',
+  decision: CloseDecision,
+  reason: { reasonCodeId: string | null; note: string | null },
 ): Promise<void> {
   await tx.query(
-    `INSERT INTO approval_action (id, subject_kind, subject_ref, station_id, actor_id, decision, at)
-     VALUES ($1, 'accounting_period', $2, NULL, $3, $4, now())`,
-    [ulid(), period.id, actor.actorId, decision],
+    `INSERT INTO approval_action
+       (id, subject_kind, subject_ref, station_id, actor_id, decision, reason_code_id, note, at)
+     VALUES ($1, 'accounting_period', $2, NULL, $3, $4, $5, $6, now())`,
+    [ulid(), period.id, actor.actorId, decision, reason.reasonCodeId, reason.note],
   )
 }
 
@@ -158,7 +162,7 @@ async function notifyCloseStateChange(
   tx: Tx,
   period: PeriodRow,
   bodyAr: string,
-  action: 'propose' | 'approve' | 'reopen',
+  action: CloseDecision,
 ): Promise<void> {
   const router = createNotificationRouter()
   const runId = ulid()
@@ -206,17 +210,23 @@ async function notifyCloseStateChange(
   }
 }
 
-const CLOSE_STATE_CHANGE_BODY_AR: Record<'propose' | 'approve' | 'reopen', (actorName: string, period: PeriodRow) => string> = {
+const CLOSE_STATE_CHANGE_BODY_AR: Record<CloseDecision, (actorName: string, period: PeriodRow) => string> = {
   propose: (actorName, period) => `اقترح ${actorName} إقفال فترة ${period.year_month}`,
   approve: (actorName, period) => `اعتمد ${actorName} إقفال فترة ${period.year_month} وتم تجميدها`,
+  withdraw: (actorName, period) => `سحب ${actorName} اقتراح إقفال فترة ${period.year_month} وأعادها مفتوحة`,
   reopen: (actorName, period) => `أعاد ${actorName} فتح فترة ${period.year_month} بعد إقفالها`,
 }
 
 async function afterCloseAction(
   event: CloseHookEvent,
-  decision: 'propose' | 'approve' | 'reopen',
+  decision: CloseDecision,
 ): Promise<void> {
-  await writeCloseAction(event.tx, event.period, event.actor, decision)
+  // A withdraw carries its reason on its own row; the other decisions keep theirs on the
+  // audit_event (the rows they wrote before E2E-009 named none).
+  const reason = decision === 'withdraw'
+    ? { reasonCodeId: event.reasonCodeId ?? null, note: event.note ?? null }
+    : { reasonCodeId: null, note: null }
+  await writeCloseAction(event.tx, event.period, event.actor, decision, reason)
   const actorName = await actorDisplayName(event.tx, event.actor.actorId)
   await notifyCloseStateChange(
     event.tx,
@@ -236,6 +246,8 @@ async function onCloseHook(event: CloseHookEvent): Promise<void> {
       return afterCloseAction(event, 'propose')
     case 'after_approve':
       return afterCloseAction(event, 'approve')
+    case 'after_withdraw':
+      return afterCloseAction(event, 'withdraw')
     case 'after_reopen':
       return afterCloseAction(event, 'reopen')
   }

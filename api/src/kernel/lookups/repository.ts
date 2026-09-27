@@ -2,6 +2,17 @@ import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import type { Tx } from '../../platform/db/tx.js'
 
 /**
+ * PD-571: the two reason-list kinds live in `reason_code`, one domain each, whose archive
+ * column is `retired_at`. `scope` pins every UPDATE to that domain, so
+ * `/lookups/ss-reasons/<an OT code's id>` finds no row instead of editing A-21's vocabulary.
+ * Every other table passes nothing and keeps `archived_at` with no extra predicate.
+ */
+export type RowScope = {
+  archivedColumn?: string
+  scope?: { column: string; value: string }
+}
+
+/**
  * A tiny generic write path over ONE table, shared by every service in this module —
  * the six A-6 lookups, `job_title` and `grade`. `Repository.writeAudited`
  * (platform/db/repository.ts) is what makes the `audit_event` impossible to forget;
@@ -16,8 +27,22 @@ import type { Tx } from '../../platform/db/tx.js'
  * carries its own copy of this same shape rather than importing across the boundary.
  */
 export class RowRepository extends Repository<Record<string, unknown>> {
-  constructor(protected readonly table: string) {
+  constructor(
+    protected readonly table: string,
+    private readonly rowScope: RowScope = {},
+  ) {
     super()
+  }
+
+  private get archivedColumn(): string {
+    return this.rowScope.archivedColumn ?? 'archived_at'
+  }
+
+  /** `WHERE id = $1`, plus the scope predicate at `$next` when there is one. */
+  private whereId(next: number): { sql: string; values: unknown[] } {
+    const scope = this.rowScope.scope
+    if (!scope) return { sql: 'WHERE id = $1', values: [] }
+    return { sql: `WHERE id = $1 AND ${scope.column} = $${next}`, values: [scope.value] }
   }
 
   /**
@@ -62,13 +87,15 @@ export class RowRepository extends Repository<Record<string, unknown>> {
       { ...ctx, action: ctx.action ?? 'update', entityId: id, before },
       async (tx: Tx) => {
         const sets = columns.map((column, index) => `${column} = $${index + 2}`)
-        const values: unknown[] = [id, ...columns.map((column) => input[column] ?? null)]
+        const where = this.whereId(columns.length + 2)
+        const values: unknown[] = [id, ...columns.map((column) => input[column] ?? null), ...where.values]
         const { rows } = await tx.query(
-          `UPDATE ${this.table} SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
+          `UPDATE ${this.table} SET ${sets.join(', ')} ${where.sql} RETURNING *`,
           values,
         )
         const row = rows[0]
-        if (!row) throw new Error(`${this.table} ${id} not found`)
+        // Worded «does not exist» so `notFoundOn404` answers 404, not 500 (job-title.service.ts's note).
+        if (!row) throw new Error(`${this.table} ${id} does not exist`)
         return row
       },
     )
@@ -83,12 +110,14 @@ export class RowRepository extends Repository<Record<string, unknown>> {
     return this.writeAudited(
       { ...ctx, action: 'archive', entityId: id, reason: reason ?? ctx.reason },
       async (tx: Tx) => {
+        const where = this.whereId(2)
         const { rows } = await tx.query(
-          `UPDATE ${this.table} SET archived_at = now() WHERE id = $1 RETURNING *`,
-          [id],
+          `UPDATE ${this.table} SET ${this.archivedColumn} = now() ${where.sql} RETURNING *`,
+          [id, ...where.values],
         )
         const row = rows[0]
-        if (!row) throw new Error(`${this.table} ${id} not found`)
+        // Worded «does not exist» so `notFoundOn404` answers 404, not 500 (job-title.service.ts's note).
+        if (!row) throw new Error(`${this.table} ${id} does not exist`)
         return row
       },
     )
@@ -105,12 +134,14 @@ export class RowRepository extends Repository<Record<string, unknown>> {
     return this.writeAudited(
       { ...ctx, action: 'activate', entityId: id, reason: reason ?? ctx.reason },
       async (tx: Tx) => {
+        const where = this.whereId(2)
         const { rows } = await tx.query(
-          `UPDATE ${this.table} SET archived_at = NULL WHERE id = $1 RETURNING *`,
-          [id],
+          `UPDATE ${this.table} SET ${this.archivedColumn} = NULL ${where.sql} RETURNING *`,
+          [id, ...where.values],
         )
         const row = rows[0]
-        if (!row) throw new Error(`${this.table} ${id} not found`)
+        // Worded «does not exist» so `notFoundOn404` answers 404, not 500 (job-title.service.ts's note).
+        if (!row) throw new Error(`${this.table} ${id} does not exist`)
         return row
       },
     )

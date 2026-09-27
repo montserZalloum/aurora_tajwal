@@ -174,6 +174,38 @@ export function multipartPart(part: MultipartPart | undefined): AuthorizationDoc
  * — the department is the anchor because `create()` already binds the write to it — and a
  * disagreement is the same per-field 422 as a reference that resolved to nothing.
  */
+/**
+ * PD-571: the one `reason_code.domain` an OT authorisation's reason may come from — A-17's
+ * own `useReasonCodes('overtime_authorization')`, edited on A-21. The FK into `reason_code`
+ * accepts any domain, so without this an SS, advance or payroll code (or a retired OT code
+ * A-17 no longer offers) would authorise overtime through the API.
+ */
+export const OT_AUTHORIZATION_REASON_DOMAIN = 'overtime_authorization'
+
+/** The per-field refusal for a reason that resolved but is not a live OT reason, or null. */
+export function otReasonFieldError(
+  row: { domain: string; retired_at: Date | string | null },
+  messageAr: string,
+): FieldError | null {
+  if (row.domain !== OT_AUTHORIZATION_REASON_DOMAIN) {
+    return {
+      path: 'reason_code_id',
+      code: 'wrong_domain',
+      message_en: `reason_code_id is a '${row.domain}' reason, not an '${OT_AUTHORIZATION_REASON_DOMAIN}' one (A-21)`,
+      message_ar: `${messageAr} ليس من أسباب اعتماد العمل الإضافي — اختر سبباً من شاشة رموز الأسباب (A-21)`,
+    }
+  }
+  if (row.retired_at !== null) {
+    return {
+      path: 'reason_code_id',
+      code: 'retired',
+      message_en: 'reason_code_id names a retired reason code',
+      message_ar: `${messageAr} مؤرشف ولا يُستخدم لقيد جديد`,
+    }
+  }
+  return null
+}
+
 export async function assertCreateReferencesResolve(
   body: CreateAuthorizationInput,
   ctx: ScopeContext,
@@ -190,7 +222,7 @@ export async function assertCreateReferencesResolve(
     ctx,
   )
   const reasonCodeQuery = scopedByLegalEntity(
-    { text: 'SELECT legal_entity_id FROM reason_code WHERE id = $1', values: [body.reason_code_id] },
+    { text: 'SELECT legal_entity_id, domain, retired_at FROM reason_code WHERE id = $1', values: [body.reason_code_id] },
     ctx,
   )
   // R2-006 (rules-engine QA run 02): `requested_by` names the STAFF USER who requested the
@@ -209,7 +241,7 @@ export async function assertCreateReferencesResolve(
   const [scopeRefResult, departmentResult, reasonCodeResult, requestedByResult] = await Promise.all([
     pool.query<{ legal_entity_id: string }>(scopeRefQuery.text, scopeRefQuery.values),
     pool.query<{ legal_entity_id: string }>(departmentQuery.text, departmentQuery.values),
-    pool.query<{ legal_entity_id: string }>(reasonCodeQuery.text, reasonCodeQuery.values),
+    pool.query<{ legal_entity_id: string; domain: string; retired_at: Date | null }>(reasonCodeQuery.text, reasonCodeQuery.values),
     pool.query<{ legal_entity_id: string }>(requestedByQuery.text, requestedByQuery.values),
   ])
   const scopeRefRow = scopeRefResult.rows[0]
@@ -241,6 +273,9 @@ export async function assertCreateReferencesResolve(
       message_en: 'no reason_code row named by reason_code_id',
       message_ar: 'سبب الطلب غير موجود',
     })
+  } else {
+    const domainError = otReasonFieldError(reasonCodeRow, 'سبب الطلب')
+    if (domainError) fields.push(domainError)
   }
   if (!requestedByRow) {
     fields.push({

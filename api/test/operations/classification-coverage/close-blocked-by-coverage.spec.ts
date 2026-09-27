@@ -18,7 +18,7 @@ import {
   supersedeActiveSystemRuleSetFixture,
 } from '../../fixtures/p3/index.js'
 import { seedRoles } from '../../../db/seed/access-control.js'
-import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
+import { seedAccountingPeriodFixture, seedPayrollRunFixture } from '../../fixtures/p5/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -287,6 +287,8 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const staff = await app.asStaff()
     const ctx = actorContext(staff.userAccountId, org.legalEntityId)
+    // E2E-009: propose refuses a month with no completed payment run.
+    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     await expect(createAccountingPeriodService().proposeClose(period.id, { reason_code_id: null, note: null }, ctx)).resolves.toMatchObject({
       status: 'proposed',
     })
@@ -346,6 +348,8 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
         note: 'تجاوز معتمد لتصنيف الشهر',
       }, ctx),
     ).resolves.toMatchObject({ period_id: period.id, queue_item_id: syntheticId })
+    // E2E-009: propose refuses a month with no completed payment run.
+    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     await expect(createAccountingPeriodService().proposeClose(period.id, { reason_code_id: null, note: null }, ctx)).resolves.toMatchObject({
       status: 'proposed',
     })
@@ -375,6 +379,8 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
         note: 'تجاوز معتمد لتصنيف الشهر',
       }, ctx),
     ).resolves.toMatchObject({ period_id: period.id, queue_item_id: realItemId })
+    // E2E-009: propose refuses a month with no completed payment run.
+    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     await expect(createAccountingPeriodService().proposeClose(period.id, { reason_code_id: null, note: null }, ctx)).resolves.toMatchObject({
       status: 'proposed',
     })

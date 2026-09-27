@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { heldPaymentsResponseSchema, paymentsResponseSchema } from '@tajwal/contracts'
+import { heldPaymentsResponseSchema, paymentScopesResponseSchema, paymentsResponseSchema } from '@tajwal/contracts'
 import { seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import {
@@ -55,13 +55,14 @@ describe('gate p5 · payments-list: GET /payments is scoped, filtered and counte
   async function seedInstruction(options: {
     n: number
     channel: 'bank' | 'cash' | 'wallet' | 'exchange_house'
+    periodRef?: string
     status?: 'normal' | 'موقف'
     heldReasonCodeId?: string
   }): Promise<{ id: string; personId: string; personNameAr: string }> {
     const person = await seedPersonFixture({ n: options.n })
     const { id: settlementId } = await seedSettlementFixture({
       personId: person.id,
-      periodRef: P5_PERIOD_MAY,
+      periodRef: options.periodRef ?? P5_PERIOD_MAY,
       payslipIds: [`GATE-LIST-SLIP-${options.n}`],
       gross: '568.3300',
       deductions: '0.0000',
@@ -101,6 +102,21 @@ describe('gate p5 · payments-list: GET /payments is scoped, filtered and counte
     expect(envelope.rows[0]?.channel).toBe('bank')
     expect(envelope.rows[0]?.person_name_ar).toBe(seeded.personNameAr)
     expect(envelope.rows[0]?.settlement_period_ref).toBe(P5_PERIOD_MAY)
+  })
+
+  it('lists distinct settlement periods newest first and scopes them to the legal entity', async () => {
+    await seedInstruction({ n: 9111, channel: 'bank', periodRef: '2026-04' })
+    await seedInstruction({ n: 9112, channel: 'bank', periodRef: P5_PERIOD_MAY })
+
+    const control = await app.asStaff()
+    const response = await control.agent.get('/api/payments/scopes')
+    expect(response.status, response.text).toBe(200)
+    expect(paymentScopesResponseSchema.parse(response.body).scopes).toEqual([P5_PERIOD_MAY, '2026-04'])
+
+    const { agent } = await app.asStaffOf(second.id)
+    const otherEntity = await agent.get('/api/payments/scopes')
+    expect(otherEntity.status, otherEntity.text).toBe(200)
+    expect(paymentScopesResponseSchema.parse(otherEntity.body).scopes).toEqual([])
   })
 
   it('accepts canonical paging and keeps payment money/channel totals over the full set (CONVENTIONS §4)', async () => {

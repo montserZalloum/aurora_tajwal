@@ -324,8 +324,11 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
     expect(sameDayAgain, 'a second run the same day writes nothing new (dedupe)').toBe(0)
 
     // propose-close still works AFTER the target day — alerts, never locks (FR-WFL-5).
+    const junePeriod = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: '2026-06' })
+    // E2E-009: propose refuses a month with no completed payment run.
+    await seedPayrollRunFixture({ accountingPeriodId: junePeriod.id, versionKind: 'payment', status: 'completed' })
     const afterTarget = await proposer.agent
-      .post(`/api/payroll/periods/${(await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: '2026-06' })).id}/propose-close`)
+      .post(`/api/payroll/periods/${junePeriod.id}/propose-close`)
       .set('Idempotency-Key', 'm8-4-after-target')
       .send({})
     expect(afterTarget.status, 'FR-WFL-5: an alert never blocks propose-close').toBe(200)

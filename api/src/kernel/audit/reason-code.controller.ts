@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Post, Query, Req } from '@nestjs/common'
 import { ulid } from 'ulid'
-import { reasonCodeListQuerySchema } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError, LOOKUP_REASON_DOMAIN_BY_KIND, reasonCodeListQuerySchema } from '@tajwal/contracts'
 import { z } from 'zod'
 import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
@@ -24,7 +24,9 @@ const createReasonCodeSchema = z.object({
   domain: z.string().min(1).max(60),
   code: z.string().min(1).max(60),
   name_ar: z.string().min(1),
-  name_en: z.string().optional(),
+  // A-21 sends `null` for a blank English name (its `ReasonCodeCreateInput` says so); `.optional()`
+  // alone refused that with a bare 422, so no reason could be added without one (PD-571 walk).
+  name_en: z.string().nullish(),
   requires_note: z.boolean().optional().default(false),
   requires_approval: z.boolean().optional().default(false),
 })
@@ -94,9 +96,25 @@ export class ReasonCodeController {
     return result
   }
 
+  /**
+   * PD-571: the `ss` and `advance` vocabularies are edited through A-6
+   * (`/lookups/ss-reasons`, `/lookups/advance-reasons`), which audits, archives and
+   * counts them. A second, unaudited door into the same rows would split one list
+   * across two editors, so this route refuses those two domains.
+   */
   @RequirePermission('audit.reason_code.create')
   @Post()
   async create(@Body(zodBody(createReasonCodeSchema)) body: CreateReasonCodeInput): Promise<ReasonCodeRow> {
+    const lookupKind = Object.entries(LOOKUP_REASON_DOMAIN_BY_KIND).find(([, domain]) => domain === body.domain)?.[0]
+    if (lookupKind) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 422,
+        messageAr: 'هذا النطاق يُدار من «القوائم المرجعية» (A-6) — أضِف السبب من هناك',
+        messageEn: `reason domain '${body.domain}' is managed through /lookups/${lookupKind} (PD-571)`,
+        details: { field: 'domain', lookup_kind: lookupKind },
+      })
+    }
     const id = ulid()
     const { rows } = await appPool().query<ReasonCodeRow>(
       `INSERT INTO reason_code (id, domain, code, name_ar, name_en, requires_note, requires_approval)

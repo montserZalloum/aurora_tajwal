@@ -34,6 +34,14 @@ const SENSITIVE = new Set<string>(SENSITIVE_PERMISSIONS)
 const BASE32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
 /** A deterministic, readable, ULID-shaped id: `prefix` padded out to 26 characters. */
+/** `length` Crockford base32 characters of sha256(`text`) — a stable, collision-resistant id body. */
+function digest32(text: string, length: number): string {
+  const bytes = createHash('sha256').update(text).digest()
+  let out = ''
+  for (let index = 0; out.length < length; index += 1) out += BASE32[bytes[index]! % 32]
+  return out
+}
+
 export function fixtureId(prefix: string, n = 1): string {
   const head = prefix.toUpperCase().replaceAll(/[^0-9A-HJKMNP-TV-Z]/g, '0')
   const tail = String(n).padStart(4, '0').replaceAll(/[^0-9]/g, '0')
@@ -399,10 +407,15 @@ export async function seedReasonCode(
   // ~50 attendance specs that adjust, defer or authorise without a note never meant to
   // seed a code that demands one — which the T08 writer now enforces server-side.
   const domain = options.domain ?? 'payroll'
-  const id = fixtureId(
-    `RSN${domain.replaceAll('_', '')}${(options.code ?? 'ADJ').replaceAll('_', '')}`,
-    1,
-  )
+  const natural = `RSN${domain.replaceAll('_', '')}${(options.code ?? 'ADJ').replaceAll('_', '')}`
+  // PD-571: `fixtureId` keeps 22 characters of the prefix, so a long domain truncated the
+  // CODE away — every `overtime_authorization` code became RSN0VERT0MEA0TH0R0ZAT00N…
+  // and the second one raised 23505 on the primary key (grace-vs-discretion hit the same
+  // with `attendance_discretion`). A prefix that would be cut is replaced by a digest of
+  // (domain, code); one that fits keeps the id it always had.
+  const id = natural.length <= 22
+    ? fixtureId(natural, 1)
+    : fixtureId(`RSN${digest32(`${domain}|${options.code ?? 'ADJ'}`, 19)}`, 1)
   await ownerPool().query(
     `INSERT INTO reason_code (id, domain, code, name_ar, requires_note)
      VALUES ($1, $2, $3, $3, $4) ON CONFLICT (domain, code) DO NOTHING`,

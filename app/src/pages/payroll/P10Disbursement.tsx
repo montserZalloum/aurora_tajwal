@@ -24,6 +24,7 @@ import {
   useHoldPayment,
   usePaymentFileExport,
   usePaymentInstructions,
+  usePaymentScopes,
   usePutPaymentChannelData,
   useRecallPaymentFile,
   useReleasePayment,
@@ -37,6 +38,7 @@ import {
 import type { ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
 import { PAYMENT_INSTRUCTION_STATUS_LABEL_AR, WALLET_PROVIDER_LABEL_AR } from '@tajwal/contracts'
+import { currentPeriod } from '../../lib/business-date'
 
 /**
  * P-10 «الصرف وتعليمات الدفع» — wired to the phase-5 `/payments` surface (spec §4,
@@ -57,8 +59,6 @@ import { PAYMENT_INSTRUCTION_STATUS_LABEL_AR, WALLET_PROVIDER_LABEL_AR } from '@
  * their reads answer and resolve the target instruction at action time (re-reading the
  * held list if it has not loaded yet), so the page never assumes a fetch has settled.
  */
-
-const SCOPE_OPTIONS = ['2026-08', '2026-09']
 
 /** ASCII channel → icon; a closed record keyed by the wire code (PD-357). */
 const CHANNEL_ICON: Record<PaymentChannel, React.ReactNode> = {
@@ -113,7 +113,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const instructionsPage = usePage('instructions')
   const heldPage = usePage('held')
   const [active, setActive] = useState<PaymentChannel>(PAYMENT_CHANNELS[0])
-  const [scope, setScope] = useState(SCOPE_OPTIONS[0])
+  const [selectedScope, setSelectedScope] = useState<string | null>(null)
   const [editorOpen, setEditorOpen] = useState(false)
   const [editorRow, setEditorRow] = useState<PaymentInstructionRow | null>(null)
   const [draft, setDraft] = useState<Record<string, string>>({})
@@ -124,6 +124,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [recallReason, setRecallReason] = useState('')
   const [generated, setGenerated] = useState<CreatePaymentFileResponse | null>(null)
 
+  const scopeQuery = usePaymentScopes()
+  const availableScopes = scopeQuery.data?.scopes ?? []
+  // The API orders these periods newest first; the current business month is only the empty-data fallback.
+  const scopeOptions = availableScopes.length > 0 ? availableScopes : [currentPeriod()]
+  const scope = selectedScope ?? scopeOptions[0] ?? currentPeriod()
   const activeChannel = active
   const instructionsQuery = usePaymentInstructions({ scope, channel: activeChannel, page: instructionsPage.page, limit: instructionsPage.limit })
   const channelTotalsQuery = usePaymentInstructions({ scope, page: 1, limit: 1 })
@@ -335,8 +340,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="نطاق الملف">
-            <ControlSelect value={scope} onChange={(e) => { setScope(e.target.value); instructionsPage.resetPage(); heldPage.resetPage() }}>
-              {SCOPE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+            <ControlSelect value={scope} onChange={(e) => { setSelectedScope(e.target.value); instructionsPage.resetPage(); heldPage.resetPage() }}>
+              {scopeOptions.map((option) => <option key={option} value={option}>{option}</option>)}
             </ControlSelect>
           </Control>
           <Button variant="secondary" className="!text-[10px]" onClick={() => openEditor(null)}>

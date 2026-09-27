@@ -21,6 +21,9 @@ import type {
   LookupKind,
   NationalityRow,
   NonLaborKindRow,
+  CreateReasonListItemInput,
+  ReasonListItemRow,
+  UpdateReasonListItemInput,
   SettlementCategoryRow,
   UpdateAllowanceTypeInput,
   UpdateBankInput,
@@ -116,6 +119,8 @@ export type LookupRowByKind = {
   'allowance-types': AllowanceTypeRow
   'settlement-categories': SettlementCategoryRow
   'non-labor-kinds': NonLaborKindRow
+  'ss-reasons': ReasonListItemRow
+  'advance-reasons': ReasonListItemRow
 }
 
 /** The `POST` body per kind. */
@@ -127,6 +132,8 @@ export type LookupCreateByKind = {
   'allowance-types': CreateAllowanceTypeInput
   'settlement-categories': CreateSettlementCategoryInput
   'non-labor-kinds': CreateNonLaborKindInput
+  'ss-reasons': CreateReasonListItemInput
+  'advance-reasons': CreateReasonListItemInput
 }
 
 /**
@@ -143,6 +150,8 @@ export type LookupUpdateByKind = {
   'allowance-types': UpdateAllowanceTypeInput
   'settlement-categories': UpdateSettlementCategoryInput
   'non-labor-kinds': UpdateNonLaborKindInput
+  'ss-reasons': UpdateReasonListItemInput
+  'advance-reasons': UpdateReasonListItemInput
 }
 
 /**
@@ -224,6 +233,10 @@ export interface LookupService {
    * lookup calls it — kernel/identity for `nationality_id` and `contract_type_id`,
    * person-adjacent writes for `bank_id` — so "archive blocks new references"
    * (`lookups.spec.ts`) is enforced in one place rather than remembered in five.
+   *
+   * For the two reason-list kinds (PD-571) it also refuses an id that is not a
+   * `reason_code` of THAT kind's domain: the FK into `reason_code` accepts any domain, so
+   * without this an OT or payroll code would be a valid SS acknowledgement.
    */
   assertReferenceable(kind: LookupKind, ids: readonly string[]): Promise<void>
 }

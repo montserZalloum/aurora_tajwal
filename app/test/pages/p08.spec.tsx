@@ -175,11 +175,12 @@ function serveAssessments(rows: SsAssessmentRow[] = [assessment()]) {
   serve('GET', /^\/api\/sites(\?.*)?$/, {
     body: { rows: [{ id: SITE, legal_entity_id: 'TAJWAL', client_id: 'C-1', code: 'JPMC', name_ar: 'منجم الفوسفات' }], total_row_count: 1, totals: {} },
   })
-  serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
+  // PD-571: SS reasons come from A-6's reference list, not from /reason-codes.
+  serve('GET', /^\/api\/lookups\/ss-reasons(\?.*)?$/, {
     body: {
-      rows: [{ id: 'RC-SS-1', domain: 'ss', code: 'RC-SS-1', name_ar: 'سبب اختبار', name_en: null, requires_note: false, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }],
+      rows: [{ id: 'RC-SS-1', code: 'RC-SS-1', name_ar: 'سبب اختبار', name_en: null, archived_at: null, usage_count: 0 }],
       total_row_count: 1,
-      totals: {},
+      totals: { archived_count: 0, unreferenced_count: 1 },
     },
   })
 }
@@ -332,7 +333,7 @@ describe('P-8 the warning and the reservation (gate §3.5)', () => {
 
     const reason = within(drawer()).queryAllByRole('combobox')[0] as HTMLSelectElement | undefined
     if (!reason) throw new Error('the acknowledge form exposes no reason-code control')
-    fireEvent.change(reason, { target: { value: reason.options[0]?.value ?? '' } })
+    fireEvent.change(reason, { target: { value: 'RC-SS-1' } })
     if (!clickIf(/تأكيد|إقرار|حفظ/)) throw new Error('the acknowledge form offers no confirm control')
     await waitFor(() => {
       if (callsTo('POST', /\/acknowledge-warning$/).length === 0) {
@@ -342,7 +343,7 @@ describe('P-8 the warning and the reservation (gate §3.5)', () => {
     const [call] = callsTo('POST', /\/acknowledge-warning$/)
     expect(call.url).toBe(`/api/ss-assessments/${assessment().person_id}/${MONTH}/acknowledge-warning`)
     const body = bodyOf(call)
-    expect(typeof body.reason_code_id, 'the acknowledge body carries no reason_code_id').toBe('string')
+    expect(body.reason_code_id, 'the acknowledge body carries the chosen SS reason').toBe('RC-SS-1')
     expect(Object.keys(body).sort(), 'the acknowledge body is not `acknowledgeSsWarningSchema`').toEqual([
       'note',
       'reason_code_id',
@@ -381,7 +382,7 @@ describe('P-8 the override drawer and the resolved policy chain (spec §6.5 P-8)
     if (potInput) fireEvent.change(potInput, { target: { value: '1200.0000' } })
     const reason = within(drawer()).queryAllByRole('combobox')[0] as HTMLSelectElement | undefined
     if (!reason) throw new Error('the override drawer exposes no reason-code control')
-    fireEvent.change(reason, { target: { value: reason.options[0]?.value ?? '' } })
+    fireEvent.change(reason, { target: { value: 'RC-SS-1' } })
     if (!clickIf(/حفظ التجاوز|حفظ|تطبيق/)) throw new Error('the override drawer offers no save control')
 
     await waitFor(() => {
@@ -396,7 +397,20 @@ describe('P-8 the override drawer and the resolved policy chain (spec §6.5 P-8)
       'pot',
       'reason_code_id',
     ])
-    expect(typeof body.reason_code_id, 'the override carries no reason_code_id').toBe('string')
+    expect(body.reason_code_id, 'the override carries the chosen SS reason').toBe('RC-SS-1')
+  })
+
+  it('PD-571: the reason selects read A-6\'s «أسباب الضمان الاجتماعي», start unselected, and explain an empty list', async () => {
+    serveAssessments([assessment({ pot_warning: 'pot_below_actual', posting_payslip_id: null, pot: '300.0000' })])
+    serve('GET', /^\/api\/lookups\/ss-reasons(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: { archived_count: 0, unreferenced_count: 0 } } })
+    mount()
+    await settle()
+    if (!clickIf(/إقرار|إقرار التنبيه|acknowledge|تأكيد التنبيه/)) throw new Error('no acknowledge control')
+    await waitFor(() => expect(within(drawer()).getByText('لا توجد أسباب ضمان اجتماعي بعد')).toBeTruthy())
+    const reason = within(drawer()).getByRole('combobox', { name: 'سبب الإقرار' }) as HTMLSelectElement
+    expect(reason.value, 'nothing is pre-chosen').toBe('')
+    expect(callsTo('GET', /^\/api\/reason-codes/), 'P-8 no longer reads /reason-codes').toHaveLength(0)
+    expect(callsTo('GET', /^\/api\/lookups\/ss-reasons/).length).toBeGreaterThan(0)
   })
 
   it('renders the ScopeChain of the resolved ss_policy from the served trace', async () => {

@@ -25,6 +25,7 @@ import type {
   NationalityRow,
   NonLaborKindRow,
   PayRateKind,
+  ReasonListItemRow,
   SettlementCategoryRow,
   SettlementSign,
   UpdateJobTitleInput,
@@ -83,6 +84,7 @@ export type {
   NationalityRow,
   NonLaborKindRow,
   PayRateKind,
+  ReasonListItemRow,
   SettlementCategoryRow,
   SettlementSign,
   UpdateJobTitleInput,
@@ -120,6 +122,8 @@ export type LookupRowByKind = {
   'allowance-types': AllowanceTypeRow
   'settlement-categories': SettlementCategoryRow
   'non-labor-kinds': NonLaborKindRow
+  'ss-reasons': ReasonListItemRow
+  'advance-reasons': ReasonListItemRow
 }
 
 /**

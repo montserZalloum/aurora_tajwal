@@ -105,7 +105,7 @@ describe('G3 · enrolment decides coverage over the day formula (BR-9a/BR-9e)', 
   it('نديم: 14 days charged 45.00 by a person-scope enrolment override', async () => {
     await seedPayrollRuleLayer()
     const month = await dailyMonth(false, 14)
-    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'G3ENROL' })
+    const reasonCodeId = await seedReasonCode({ domain: 'ss', code: 'G3ENROL' })
 
     // The person-scope override: the external enrolment list beats the formula (case G3).
     const body: OverrideSsAssessmentInput = {

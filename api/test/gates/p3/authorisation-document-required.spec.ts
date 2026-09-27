@@ -164,7 +164,7 @@ describe('authorisation-document-required · the end-to-end path INV-21 leaves t
       userAccountId = staff.userAccountId
       const org = await seedOrgFixture()
       departmentId = org.openDepartmentId
-      reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'OTAUTH' })
+      reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'OTAUTH' })
     })
 
     it('POST /api/overtime-authorizations with a real document answers 201, and the document is already a real stored_object row — RED until P3-T10 registers the controller', async () => {
@@ -294,7 +294,7 @@ describe('authorisation-document-required · the end-to-end path INV-21 leaves t
       userAccountId = staff.userAccountId
       const org = await seedOrgFixture()
       departmentId = org.openDepartmentId
-      reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'OTAUTH' })
+      reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'OTAUTH' })
     })
 
     it('POST with requested_by = the caller\'s own account is refused 409 BEFORE any document is stored — RED until P3-T10 registers the controller', async () => {
@@ -386,7 +386,7 @@ describe('authorisation-document-required · the end-to-end path INV-21 leaves t
         // Seeded directly (`seedOvertimeAuthorizationFixture` — see the file header on why
         // this is legitimate HERE and not in cases A/B: this test is about the READ path's
         // joins, not about who writes the object, so no ordering claim is being hand-rolled).
-        const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'OTAUTH' })
+        const reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'OTAUTH' })
         const originalName = 'p3-adr-readback.pdf'
         const stored = await seedStoredObjectFixture({
           originalName,

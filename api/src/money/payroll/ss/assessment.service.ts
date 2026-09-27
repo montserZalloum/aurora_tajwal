@@ -21,6 +21,7 @@ import {
 } from "../../../kernel/audit/index.js";
 import { scoped, type ScopeContext } from "../../../kernel/iam/index.js";
 import { createTraceStore } from "../../../kernel/rules/index.js";
+import { createLookupService } from "../../../kernel/lookups/index.js";
 import { appPool } from "../../../platform/db/pool.js";
 import { pageOf, pagedList } from "../../../platform/http/pagination.js";
 import { currentTx, inTransaction } from "../../../platform/db/tx.js";
@@ -794,6 +795,8 @@ export function createSsAssessmentService(): SsAssessmentService {
       ctx: WriteContext,
     ): Promise<{ override_id: string; status: string }> {
       await requirePerson(personId, ctx);
+      // PD-571: P-8 offers the same «أسباب الضمان الاجتماعي» list here as for a warning.
+      await createLookupService().assertReferenceable("ss-reasons", [input.reason_code_id]);
       const override = await createOverrideService().propose({
         subjectRef: {
           ss_assessment: { person_id: personId, year_month: yearMonth },
@@ -835,6 +838,10 @@ export function createSsAssessmentService(): SsAssessmentService {
         });
       }
       const entityId = await requirePerson(personId, ctx);
+      // PD-571: the reason comes from A-6's «أسباب الضمان الاجتماعي» — a live `ss`
+      // reason, never another domain's code (the FK alone accepts any) nor a retired one.
+      // After the tenancy check, so a foreign person is still a 404 first.
+      await createLookupService().assertReferenceable("ss-reasons", [input.reason_code_id]);
 
       return await inTransaction(async (tx) => {
         const { rows } = await tx.query<{ pot_warning: string }>(

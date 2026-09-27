@@ -19,7 +19,7 @@ import type { PeriodRow } from './support.js'
  * `before_propose`/`before_approve` run BEFORE the period's own status/segregation
  * checks are acted on and BEFORE any write — a subscriber may THROW a `DomainError`
  * (the policy refusal) and `periods.service.ts` lets it propagate, writing nothing.
- * `after_propose`/`after_approve`/`after_reopen` run INSIDE the same transaction,
+ * `after_propose`/`after_approve`/`after_withdraw` (E2E-009)/`after_reopen` run INSIDE the same transaction,
  * immediately after the period's own `UPDATE accounting_period`, so the
  * `approval_action` row and the notification are part of the same commit-or-rollback
  * unit as the close itself.
@@ -28,7 +28,13 @@ import type { PeriodRow } from './support.js'
  * reason code where the caller supplied one; reopen's is NOT optional — spec's
  * `reopenPeriodSchema` already requires it) so a subscriber never needs to re-derive it.
  */
-export type CloseHookPhase = 'before_propose' | 'after_propose' | 'before_approve' | 'after_approve' | 'after_reopen'
+export type CloseHookPhase =
+  | 'before_propose'
+  | 'after_propose'
+  | 'before_approve'
+  | 'after_approve'
+  | 'after_withdraw'
+  | 'after_reopen'
 
 export type CloseHookEvent = {
   phase: CloseHookPhase
@@ -37,6 +43,8 @@ export type CloseHookEvent = {
   /** The service's own transaction — the hook joins it, never opens one. */
   tx: Tx
   reasonCodeId?: string | null
+  /** E2E-009: a withdraw's free-text reason, carried to its `approval_action` row. */
+  note?: string | null
 }
 
 export const closeHooks = createHookRegistry<CloseHookEvent, void>('payroll_close')

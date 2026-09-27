@@ -11,6 +11,7 @@ import type {
   PayrollSettings,
   ProposeClosePeriodInput,
   ReopenPeriodInput,
+  WithdrawClosePeriodInput,
   UpdatePayrollSettingsInput,
 } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
@@ -255,6 +256,29 @@ export function useApproveClosePeriod(): UseMutationResult<
     {
       mutationFn: ({ id, body }: { id: string; body: ApproveClosePeriodInput }) =>
         api.post<ClosePeriodResponse>(`/payroll/periods/${id}/approve-close`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.all() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /payroll/periods/{id}/withdraw-close` (E2E-009, `withdrawClosePeriodSchema` — a
+ * `reason_code_id` or a note REQUIRED) → `{period_id, status}`: a `proposed` month goes back
+ * to `open` (or `reopened`) so P-2 can run it again.
+ */
+export function useWithdrawClosePeriod(): UseMutationResult<
+  ClosePeriodResponse,
+  ApiError,
+  { id: string; body: WithdrawClosePeriodInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: WithdrawClosePeriodInput }) =>
+        api.post<ClosePeriodResponse>(`/payroll/periods/${id}/withdraw-close`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },

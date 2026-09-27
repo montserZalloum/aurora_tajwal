@@ -14,7 +14,8 @@ import { PersonPicker } from '../../ui/PersonPicker'
 import { SearchSelect } from '../../ui/SearchSelect'
 import { Modal, Drawer } from '../../ui/Modal'
 import { Segmented } from '../../ui/Tabs'
-import { usePersons, useReasonCodes } from '../../api/identity'
+import { usePersons } from '../../api/identity'
+import { useLookup } from '../../api/lookups'
 import { useUsers } from '../../api/users'
 import { messageOf } from '../../lib/api-errors'
 import {
@@ -120,7 +121,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reconciliationQuery = useAdvanceReconciliation()
   const personsQuery = usePersons(OPTION_PAGE)
   const usersQuery = useUsers()
-  const reasonCodesQuery = useReasonCodes('advance')
+  // PD-571: advance reasons are A-6's «أسباب السلف» list (archived rows excluded).
+  const reasonCodesQuery = useLookup('advance-reasons')
 
   const persons = personsQuery.data?.rows ?? []
   const serverRows = advancesQuery.data?.rows ?? []
@@ -594,6 +596,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   ))}
                 </Select>
               </Field>
+              {reasonCodesQuery.isSuccess && reasonCodes.length === 0 && (
+                <Callout tone="amber" title="لا توجد أسباب سلف بعد">
+                  أضِفها من «القوائم المرجعية» (A-6) ← «أسباب السلف».
+                </Callout>
+              )}
               <Field label="المعتمد الثاني" required>
                 <SearchSelect
                   aria-label="المعتمد الثاني"

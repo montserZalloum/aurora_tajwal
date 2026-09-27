@@ -251,14 +251,14 @@ describe('creating a reason code posts createReasonCodeSchema\'s exact shape', (
   })
 
   it('«أخرى» reveals a free-text domain field, and THAT value is what gets posted', async () => {
-    serve('POST', /^\/api\/reason-codes$/, () => ({ status: 201, body: { ...CREATED_OT_ROW, domain: 'ss', id: 'RC-SS-NEW' } }))
+    serve('POST', /^\/api\/reason-codes$/, () => ({ status: 201, body: { ...CREATED_OT_ROW, domain: 'site_visit', id: 'RC-SV-NEW' } }))
 
     mount()
     fireEvent.click(await screen.findByRole('button', { name: /إضافة رمز/ }))
     fireEvent.change(selectFor('النطاق'), { target: { value: '__custom__' } })
     const customInput = inputFor('نطاق آخر')
-    fireEvent.change(customInput, { target: { value: 'ss' } })
-    fireEvent.change(inputFor('الرمز'), { target: { value: 'RC-SS-99' } })
+    fireEvent.change(customInput, { target: { value: 'site_visit' } })
+    fireEvent.change(inputFor('الرمز'), { target: { value: 'RC-SV-99' } })
     fireEvent.change(inputFor('التسمية بالعربية'), { target: { value: 'إقرار جديد' } })
     fireEvent.click(screen.getByRole('button', { name: /^حفظ/ }))
 
@@ -267,6 +267,25 @@ describe('creating a reason code posts createReasonCodeSchema\'s exact shape', (
       if (posts.length === 0) throw new Error('the custom-domain create sent nothing')
       return posts
     })
-    expect(bodyOf(post!.init)['domain']).toBe('ss')
+    expect(bodyOf(post!.init)['domain']).toBe('site_visit')
+  })
+
+  it('PD-571: ss and advance are not offered, and typing either as «أخرى» blocks the save', async () => {
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: /إضافة رمز/ }))
+    const values = Array.from(selectFor('النطاق').options).map((o) => o.value)
+    expect(values).not.toContain('ss')
+    expect(values).not.toContain('advance')
+    expect(values, 'A-21 remains the OT-authorisation reason editor').toContain('overtime_authorization')
+
+    fireEvent.change(selectFor('النطاق'), { target: { value: '__custom__' } })
+    fireEvent.change(inputFor('نطاق آخر'), { target: { value: 'advance' } })
+    fireEvent.change(inputFor('الرمز'), { target: { value: 'ADV-1' } })
+    fireEvent.change(inputFor('التسمية بالعربية'), { target: { value: 'سبب' } })
+    expect(screen.getByText(/يُدار من «القوائم المرجعية» \(A-6\)/)).toBeTruthy()
+    const save = screen.getByRole('button', { name: /^حفظ/ }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    fireEvent.click(save)
+    expect(callsTo('POST', /^\/api\/reason-codes$/)).toHaveLength(0)
   })
 })

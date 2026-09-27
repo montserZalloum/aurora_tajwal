@@ -111,6 +111,8 @@ const LOOKUP_KINDS = [
   'allowance-types',
   'settlement-categories',
   'non-labor-kinds',
+  'ss-reasons',
+  'advance-reasons',
 ] as const
 type LookupKind = (typeof LOOKUP_KINDS)[number]
 
@@ -387,6 +389,14 @@ const NON_LABOR_KINDS: RowMeta[] = [
   { id: '7182930405162738495061720a', code: 'REFRACTORY', name_ar: 'حراريات', archived_at: null, usage_count: 0 },
 ]
 
+/** PD-571: `reason_code` rows in the `ss` / `advance` domains, served as ordinary lookup rows. */
+const SS_REASONS: RowMeta[] = [
+  { id: '8293040516273849506172830b', code: 'SS-TEST-1', name_ar: 'سبب ضمان للاختبار', archived_at: null, usage_count: 2 },
+]
+const ADVANCE_REASONS: RowMeta[] = [
+  { id: '930405162738495061728394c0', code: 'ADV-TEST-1', name_ar: 'سبب سلفة للاختبار', archived_at: null, usage_count: 0 },
+]
+
 const CATALOGUE: Record<LookupKind, AnyLookupRow[]> = {
   nationalities: NATIONALITIES,
   'contract-types': CONTRACT_TYPES,
@@ -395,6 +405,8 @@ const CATALOGUE: Record<LookupKind, AnyLookupRow[]> = {
   'allowance-types': ALLOWANCE_TYPES,
   'settlement-categories': SETTLEMENT_CATEGORIES,
   'non-labor-kinds': NON_LABOR_KINDS,
+  'ss-reasons': SS_REASONS,
+  'advance-reasons': ADVANCE_REASONS,
 }
 
 /** The list envelope every list endpoint returns (CONVENTIONS §4, `ListResponse`). */
@@ -710,6 +722,8 @@ describe('the lookup rail', () => {
     await showTab(/أنواع البدلات/, 'allowance-types')
     await showTab(/فئات التسويات/, 'settlement-categories')
     await showTab(/البنود غير العمالية/, 'non-labor-kinds')
+    await showTab(/أسباب الضمان الاجتماعي/, 'ss-reasons')
+    await showTab(/أسباب السلف/, 'advance-reasons')
 
     for (const kind of LOOKUP_KINDS) {
       expect(
@@ -1037,6 +1051,39 @@ describe('البنوك', () => {
 })
 
 // ── «البدلات والاستقطاعات» (PD-47) ───────────────────────────────────────────
+
+describe('PD-571 · أسباب الضمان الاجتماعي / أسباب السلف', () => {
+  it('lists the served SS reasons with their usage count, and creates one with code + names only', async () => {
+    serveCatalogue()
+    serve('POST', /^\/api\/lookups\/ss-reasons$/, () => ({
+      body: { id: 'a0b1c2d3e4f5061728394a5b6c', code: 'SS-NEW', name_ar: 'سبب جديد', name_en: 'New', archived_at: null, usage_count: 0 },
+    }))
+    mount()
+    await showTab(/أسباب الضمان الاجتماعي/, 'ss-reasons')
+    const row = await awaitRow('سبب ضمان للاختبار')
+    expect(within(row).getByText('2')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /إضافة عنصر/ }))
+    typeInto(/^الرمز/, 'SS-NEW')
+    typeInto(/^السبب/, 'سبب جديد')
+    typeInto(/بالإنجليزية/, 'New')
+    clickLast(/حفظ/, 'the create dialog')
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/lookups\/ss-reasons$/)
+      if (posts.length === 0) throw new Error('the create dialog sent nothing')
+      return posts
+    })
+    expect(bodyOf(post?.init ?? {})).toEqual({ code: 'SS-NEW', name_ar: 'سبب جديد', name_en: 'New' })
+  })
+
+  it('offers archive on an advance reason, like every other list', async () => {
+    serveCatalogue()
+    mount()
+    await showTab(/أسباب السلف/, 'advance-reasons')
+    const row = await awaitRow('سبب سلفة للاختبار')
+    expect(within(row).queryAllByRole('button', { name: /أرشفة/ }).length).toBeGreaterThan(0)
+  })
+})
 
 describe('أنواع البدلات والاستقطاعات', () => {
   it('shows a deduction as a deduction, never as a بدل', async () => {

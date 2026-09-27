@@ -13,6 +13,7 @@ import {
   P5_PERIOD_MAY,
   seedAccountingPeriodFixture,
   seedPayrollRuleLayer,
+  seedPayrollRunFixture,
 } from '../../fixtures/p5/index.js'
 import {
   createTestApp,
@@ -85,6 +86,8 @@ describe('p5 gate · an open unauthorised_overtime item blocks the close until i
       departmentId: org.openDepartmentId,
       yearMonth: P5_PERIOD_MAY,
     })
+    // E2E-009: propose refuses a month with no completed payment run.
+    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     const blocking = await seedReviewQueueItemFixture({
       kind: 'unauthorised_overtime',
       subjectRef: { employment_contract_id: contract.id, entry_date: '2026-05-14' },

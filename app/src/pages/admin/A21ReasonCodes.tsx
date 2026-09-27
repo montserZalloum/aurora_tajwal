@@ -40,6 +40,12 @@ import { usePage } from '../../api/query-plumbing'
  * records the same finding) — it is deliberately open vocabulary, so the create
  * form offers every domain the product's own `useReasonCodes('<domain>')` call
  * sites and seed loaders actually use, plus «أخرى» for anything not yet listed here.
+ *
+ * PD-571 (owner decision, 27 Sep 2026): A-21 stays the dedicated editor for OT-authorisation
+ * reasons, which may grow OT-specific fields. The `ss` and `advance` domains moved to A-6's
+ * reference lists («أسباب الضمان الاجتماعي» / «أسباب السلف»), so they are not offered
+ * here and the server refuses them on `POST /reason-codes`; their rows still show in the
+ * unfiltered list, labelled with where they are edited.
  */
 
 /** Every domain the codebase itself reads reason codes for, or seeds them into —
@@ -57,8 +63,12 @@ const KNOWN_DOMAINS: ReadonlyArray<{ value: string; label: string; source: strin
   { value: 'workflow', label: 'سير العمل (رفض اعتماد العميل)', source: 'p6/reason-codes.ts RC-W1…W4 · C-1/C-2' },
   { value: 'close', label: 'إقفال/فتح الشهر (تجاوز)', source: 'p6/reason-codes.ts RC-CL1…CL3 · P-11' },
   { value: 'overtime_authorization', label: 'اعتماد العمل الإضافي', source: 'A-17 — لا رموز مزروعة بعد (R2-008)' },
-  { value: 'ss', label: 'الضمان الاجتماعي', source: 'P-8 — لا رموز مزروعة بعد' },
-  { value: 'advance', label: 'السلف', source: 'P-6 — لا رموز مزروعة بعد' },
+]
+
+/** PD-571: the reason domains A-6 edits. Labelled here, never offered. */
+const LOOKUP_MANAGED_DOMAINS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'ss', label: 'أسباب الضمان الاجتماعي (تُدار من A-6)' },
+  { value: 'advance', label: 'أسباب السلف (تُدار من A-6)' },
 ]
 const CUSTOM_DOMAIN = '__custom__'
 
@@ -96,7 +106,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const rows = listQuery.data?.rows ?? []
   const create = useCreateReasonCode()
 
-  const domainLabel = (value: string) => KNOWN_DOMAINS.find((d) => d.value === value)?.label ?? value
+  const domainLabel = (value: string) =>
+    [...KNOWN_DOMAINS, ...LOOKUP_MANAGED_DOMAINS].find((d) => d.value === value)?.label ?? value
+  const customDomain = form.customDomain.trim()
+  const customIsLookupManaged =
+    form.domain === CUSTOM_DOMAIN && LOOKUP_MANAGED_DOMAINS.some((d) => d.value === customDomain)
 
   function openCreate() {
     setForm(emptyForm(domainFilter || undefined))
@@ -105,7 +119,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function submit() {
     const domain = form.domain === CUSTOM_DOMAIN ? form.customDomain.trim() : form.domain
-    if (!domain || !form.code.trim() || !form.name_ar.trim()) return
+    if (!domain || !form.code.trim() || !form.name_ar.trim() || customIsLookupManaged) return
     create.mutate(
       {
         domain,
@@ -181,6 +195,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         الخادم يوفّر القراءة والإضافة فقط لهذا الجدول؛ رمز أُدخل خطأً يُستبدَل برمز جديد بدلاً من تعديله (كما يفعل الرمز في «القوائم المرجعية» A-6).
       </Callout>
 
+      <Callout tone="blue" title="أسباب الضمان الاجتماعي وأسباب السلف ليست هنا">
+        تُدار هاتان القائمتان من «القوائم المرجعية» (A-6) — إضافةً وتعديلاً وأرشفة. هذه الشاشة مخصّصة لأسباب اعتماد العمل الإضافي وبقية رموز الأسباب.
+      </Callout>
+
       <Card
         title="رموز الأسباب"
         icon={<MessageSquareText className="w-4 h-4" />}
@@ -227,7 +245,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button variant="secondary" onClick={() => setDialogOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submit} disabled={create.isPending}>حفظ</Button>
+            <Button variant="primary" onClick={submit} disabled={create.isPending || customIsLookupManaged}>حفظ</Button>
           </>
         }
       >
@@ -241,6 +259,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {form.domain === CUSTOM_DOMAIN && (
             <Field label="نطاق آخر" required hint="حروف وأرقام لاتينية وشرطة سفلية — يطابق ما تقرأه الشاشة بـ useReasonCodes('...')">
               <Input value={form.customDomain} onChange={(e) => setForm({ ...form, customDomain: e.target.value })} className="ltr text-left" />
+              {customIsLookupManaged && (
+                <span className="text-red-600 text-xs">هذا النطاق يُدار من «القوائم المرجعية» (A-6) — أضِف السبب من هناك.</span>
+              )}
             </Field>
           )}
           <Field label="الرمز" required hint="حروف وأرقام لاتينية، فريد داخل النطاق">

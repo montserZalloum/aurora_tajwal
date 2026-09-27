@@ -1452,7 +1452,7 @@ async function seedAuthWorld(): Promise<AuthWorld> {
   await ownerPool().query(
     `UPDATE rule_set SET effective_from = '2026-01-01' WHERE kind = 'system' AND status = 'active'`,
   )
-  const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'P4FIX12COT' })
+  const reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'P4FIX12COT' })
   // R2-006: requested_by now names a real staff user_account (assertCreateReferencesResolve
   // checks it exists) — a second staff account, distinct from the session's own.
   const requester = await seedUser({ id: 'p4-fix-12c-requester' })

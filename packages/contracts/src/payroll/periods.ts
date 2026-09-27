@@ -84,6 +84,23 @@ export const reopenPeriodSchema = z.strictObject({
 })
 export type ReopenPeriodInput = z.infer<typeof reopenPeriodSchema>
 
+/**
+ * `POST /payroll/periods/{id}/withdraw-close` (E2E-009) — a `proposed` month goes back to
+ * `open` (or `reopened`) so payroll can be re-run: the proposer withdraws, or the approver
+ * sends it back. A reason is mandatory — a `reason_code_id` or a note.
+ */
+export const withdrawClosePeriodSchema = z
+  .strictObject({
+    reason_code_id: id.nullable().default(null),
+    note: z.string().trim().max(1000).nullable().default(null),
+  })
+  .superRefine((body, ctx) => {
+    if (!body.reason_code_id && !body.note) {
+      ctx.addIssue({ code: 'custom', message: 'a reason_code_id or a note is required', path: ['note'] })
+    }
+  })
+export type WithdrawClosePeriodInput = z.infer<typeof withdrawClosePeriodSchema>
+
 export const closePeriodResponseSchema = z.strictObject({
   period_id: id,
   status: accountingPeriodStatus,

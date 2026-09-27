@@ -14,7 +14,7 @@ import { Field, Select, Textarea, Input, ReadOnly } from '../../ui/Field'
 import { Modal, Drawer } from '../../ui/Modal'
 import { ScopeChain } from '../../ui/Trace'
 import { useSites } from '../../api/org'
-import { useReasonCodes } from '../../api/identity'
+import { useLookup } from '../../api/lookups'
 import { messageOf } from '../../lib/api-errors'
 import { useTrace } from '../../api/rules'
 import {
@@ -58,7 +58,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const assessmentsQuery = useSsAssessments({ period, site: site || undefined, warning: warning || undefined, page, limit })
   const sitesQuery = useSites(undefined, OPTION_PAGE)
-  const reasonCodesQuery = useReasonCodes('ss')
+  // PD-571: SS reasons are A-6's «أسباب الضمان الاجتماعي» list (archived rows excluded).
+  const reasonCodesQuery = useLookup('ss-reasons')
 
   const acknowledge = useAcknowledgeSsWarning()
   const override = useOverrideSsAssessment()
@@ -83,6 +84,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const rows = assessmentsQuery.data?.rows ?? []
   const total = assessmentsQuery.data?.total_row_count ?? 0
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
+  // Without a placeholder a one-reason list could never fire onChange; without this note an
+  // empty one reads as a broken form. The list is edited in A-6, not here.
+  const noReasons = reasonCodesQuery.isSuccess && reasonCodes.length === 0 ? (
+    <Callout tone="amber" title="لا توجد أسباب ضمان اجتماعي بعد">
+      أضِفها من «القوائم المرجعية» (A-6) ← «أسباب الضمان الاجتماعي».
+    </Callout>
+  ) : reasonCodesQuery.isError ? (
+    <Callout tone="red" title="تعذّر تحميل أسباب الضمان الاجتماعي">{messageOf(reasonCodesQuery.error)}</Callout>
+  ) : null
   const sites = sitesQuery.data?.rows ?? []
 
   const kpi = {
@@ -306,10 +316,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {WARNING_LABEL[ackTarget.pot_warning]} — الوعاء <Num value={ackTarget.pot ?? '—'} kind="money" /> مقابل حصص مستحقة على الأجر الفعلي. الإقرار يتطلب سبباً موثَّقاً (§5.5.6).
             </Callout>
             <Field label="سبب الإقرار" required hint="لا يمكن إقرار تنبيه بلا سبب">
-              <Select value={ackReason} onChange={(e) => setAckReason(e.target.value)}>
+              <Select value={ackReason} onChange={(e) => setAckReason(e.target.value)} aria-label="سبب الإقرار">
+                <option value="">— اختر سبباً —</option>
                 {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
               </Select>
             </Field>
+            {noReasons}
             <Field label="ملاحظة">
               <Textarea value={ackNote} onChange={(e) => setAckNote(e.target.value)} placeholder="تفاصيل الإقرار…" />
             </Field>
@@ -336,10 +348,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Input numeric type="number" min={0} step={0.0001} value={ovPot} onChange={(e) => setOvPot(e.target.value)} />
             </Field>
             <Field label="سبب التجاوز" required>
-              <Select value={ovReason} onChange={(e) => setOvReason(e.target.value)}>
+              <Select value={ovReason} onChange={(e) => setOvReason(e.target.value)} aria-label="سبب التجاوز">
+                <option value="">— اختر سبباً —</option>
                 {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
               </Select>
             </Field>
+            {noReasons}
             <Field label="أساس التغطية">
               <Select value={ovBasis} onChange={(e) => setOvBasis(e.target.value as SsCoverageBasis)}>
                 {SS_COVERAGE_BASES.map((b) => <option key={b} value={b}>{SS_COVERAGE_BASIS_LABEL_AR[b]}</option>)}

@@ -2,6 +2,7 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   LOOKUP_ENTITY_BY_KIND,
+  LOOKUP_REASON_DOMAIN_BY_KIND,
   type LookupKind,
   type LookupListTotals,
 } from '@tajwal/contracts'
@@ -19,7 +20,8 @@ import type {
   LookupService,
   LookupUpdateByKind,
 } from './index.js'
-import { dateOrNull, RowRepository } from './repository.js'
+import { isUniqueViolation } from '../org/support.js'
+import { dateOrNull, RowRepository, type RowScope } from './repository.js'
 
 /**
  * `LookupService` and `LookupReferenceRegistry` (`kernel/lookups/index.ts`) over the
@@ -27,6 +29,11 @@ import { dateOrNull, RowRepository } from './repository.js'
  * reason the interface's own doc comment gives: they differ by three or four columns and
  * share every rule that matters — an eighth lookup is a row in `LOOKUP_CONFIG` below,
  * never an eighth service. `exchange-houses` cost exactly that: three lines and a table.
+ *
+ * `ss-reasons` and `advance-reasons` (PD-571) are the two kinds without a table of their
+ * own: each is `reason_code` narrowed to one domain, archived through `retired_at`. The
+ * config carries both facts, and every statement below reads them from here, so a list,
+ * a count, an edit and an archive can never reach another domain's row.
  */
 
 type LookupConfig = {
@@ -34,6 +41,19 @@ type LookupConfig = {
   table: string
   /** Columns beyond `id` / `archived_at`, in the order the CREATE payload carries them. */
   createColumns: readonly string[]
+  /** `retired_at` for the reason kinds; `archived_at` otherwise. */
+  archivedColumn?: string
+  /** The `reason_code.domain` a reason kind is pinned to. */
+  scope?: { column: string; value: string }
+}
+
+function reasonKind(domain: string): LookupConfig {
+  return {
+    table: 'reason_code',
+    createColumns: ['code', 'name_ar', 'name_en'],
+    archivedColumn: 'retired_at',
+    scope: { column: 'domain', value: domain },
+  }
 }
 
 const LOOKUP_CONFIG: Record<LookupKind, LookupConfig> = {
@@ -56,6 +76,28 @@ const LOOKUP_CONFIG: Record<LookupKind, LookupConfig> = {
     createColumns: ['code', 'name_ar', 'sign'],
   },
   'non-labor-kinds': { table: LOOKUP_ENTITY_BY_KIND['non-labor-kinds'], createColumns: ['code', 'name_ar'] },
+  'ss-reasons': reasonKind(LOOKUP_REASON_DOMAIN_BY_KIND['ss-reasons']),
+  'advance-reasons': reasonKind(LOOKUP_REASON_DOMAIN_BY_KIND['advance-reasons']),
+}
+
+function archivedColumnOf(kind: LookupKind): string {
+  return LOOKUP_CONFIG[kind].archivedColumn ?? 'archived_at'
+}
+
+function repositoryFor(kind: LookupKind): RowRepository {
+  const { table, archivedColumn, scope } = LOOKUP_CONFIG[kind]
+  const rowScope: RowScope = {}
+  if (archivedColumn) rowScope.archivedColumn = archivedColumn
+  if (scope) rowScope.scope = scope
+  return new RowRepository(table, rowScope)
+}
+
+/** Pushes the kind's scope predicate (if any) onto `conditions`/`values`, aliased by `prefix`. */
+function pushScope(kind: LookupKind, conditions: string[], values: unknown[], prefix = ''): void {
+  const scope = LOOKUP_CONFIG[kind].scope
+  if (!scope) return
+  values.push(scope.value)
+  conditions.push(`${prefix}${scope.column} = $${values.length}`)
 }
 
 function updateColumnsFor(kind: LookupKind): readonly string[] {
@@ -71,7 +113,7 @@ function toRow<K extends LookupKind>(
 ): LookupRowByKind[K] {
   const row: Record<string, unknown> = { id: raw['id'] }
   for (const column of LOOKUP_CONFIG[kind].createColumns) row[column] = raw[column]
-  row['archived_at'] = dateOrNull(raw['archived_at'])
+  row['archived_at'] = dateOrNull(raw[archivedColumnOf(kind)])
   row['usage_count'] = usageCount
   return row as LookupRowByKind[K]
 }
@@ -119,6 +161,19 @@ const REFERENCES: readonly LookupReference[] = [
     // an operator should see before retiring it.
     liveWhere: null,
   },
+  {
+    // PD-571. A P-8 acknowledgement is history; every one that cited the reason counts.
+    kind: 'ss-reasons',
+    table: 'ss_assessment',
+    column: 'warning_reason_code_id',
+    liveWhere: null,
+  },
+  {
+    kind: 'advance-reasons',
+    table: 'advance_recovery',
+    column: 'write_off_reason_code_id',
+    liveWhere: null,
+  },
 ]
 
 export class PgLookupReferenceRegistry implements LookupReferenceRegistry {
@@ -157,7 +212,8 @@ export class PgLookupService implements LookupService {
     const { table } = LOOKUP_CONFIG[kind]
     const conditions: string[] = []
     const values: unknown[] = []
-    if (!query.includeArchived) conditions.push('archived_at IS NULL')
+    pushScope(kind, conditions, values)
+    if (!query.includeArchived) conditions.push(`${archivedColumnOf(kind)} IS NULL`)
     if (query.q) {
       values.push(`%${query.q}%`)
       conditions.push(`(code ILIKE $${values.length} OR name_ar ILIKE $${values.length})`)
@@ -182,9 +238,11 @@ export class PgLookupService implements LookupService {
     totals: LookupListTotals
   }> {
     const { table } = LOOKUP_CONFIG[kind]
+    const archivedColumn = archivedColumnOf(kind)
     const conditions: string[] = []
     const values: unknown[] = []
-    if (!query.includeArchived) conditions.push('l.archived_at IS NULL')
+    pushScope(kind, conditions, values, 'l.')
+    if (!query.includeArchived) conditions.push(`l.${archivedColumn} IS NULL`)
     if (query.q) {
       values.push(`%${query.q}%`)
       conditions.push(`(l.code ILIKE $${values.length} OR l.name_ar ILIKE $${values.length})`)
@@ -198,7 +256,8 @@ export class PgLookupService implements LookupService {
     })
     const usageCount = usageExpressions.length > 0 ? `(${usageExpressions.join(' + ')})::int` : '0::int'
     const response = await pagedList<Record<string, unknown>, LookupListTotals>(appPool(), {
-      select: `l.*, ${usageCount} AS usage_count`,
+      // The totals below read `archived_at`; a reason kind exposes its `retired_at` under that name.
+      select: `l.*, ${archivedColumn === 'archived_at' ? '' : `l.${archivedColumn} AS archived_at, `}${usageCount} AS usage_count`,
       from: `${table} l`,
       where: conditions.join(' AND '),
       values,
@@ -223,9 +282,17 @@ export class PgLookupService implements LookupService {
 
   async get<K extends LookupKind>(kind: K, id: string): Promise<LookupRowByKind[K]> {
     const { table } = LOOKUP_CONFIG[kind]
-    const { rows } = await appPool().query<Record<string, unknown>>(`SELECT * FROM ${table} WHERE id = $1`, [id])
+    const conditions = ['id = $1']
+    const values: unknown[] = [id]
+    pushScope(kind, conditions, values)
+    const { rows } = await appPool().query<Record<string, unknown>>(
+      `SELECT * FROM ${table} WHERE ${conditions.join(' AND ')}`,
+      values,
+    )
     const row = rows[0]
-    if (!row) throw new Error(`${table} ${id} not found`)
+    // «does not exist» is what `notFoundOn404` maps to a 404; a reason kind's scope makes
+    // another domain's id land here too.
+    if (!row) throw new Error(`${table} ${id} does not exist`)
     const counts = await usageCountsFor(kind, [id])
     return toRow(kind, row, counts.get(id) ?? 0)
   }
@@ -235,13 +302,36 @@ export class PgLookupService implements LookupService {
     input: LookupCreateByKind[K],
     ctx: WriteContext,
   ): Promise<LookupRowByKind[K]> {
-    const { table, createColumns } = LOOKUP_CONFIG[kind]
+    const { table, createColumns, scope } = LOOKUP_CONFIG[kind]
     const id = ulid()
-    return inTransaction(async () => {
-      const repo = new RowRepository(table)
-      const raw = await repo.insert(id, createColumns, input as Record<string, unknown>, ctx)
-      return toRow(kind, raw, 0)
-    })
+    try {
+      return await inTransaction(async () => {
+        const repo = repositoryFor(kind)
+        const raw = await repo.insert(
+          id,
+          createColumns,
+          input as Record<string, unknown>,
+          ctx,
+          scope ? { [scope.column]: scope.value } : {},
+        )
+        return toRow(kind, raw, 0)
+      })
+    } catch (error) {
+      // `code` is each list's only natural key: `<table>_code_key` on the A-6 tables (0102,
+      // 0611), `reason_code_domain_code_key` for the reason kinds (0004).
+      const constraint = scope ? `${table}_${scope.column}_code_key` : `${table}_code_key`
+      if (isUniqueViolation(error, constraint)) {
+        const code = String((input as Record<string, unknown>)['code'])
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.LookupCodeExists,
+          status: 409,
+          messageAr: `الرمز «${code}» مستخدم من قبل في هذه القائمة (بما فيها القيم المؤرشفة)`,
+          messageEn: `code "${code}" already exists in ${kind} (archived rows included)`,
+          details: { kind, code },
+        })
+      }
+      throw error
+    }
   }
 
   async update<K extends LookupKind>(
@@ -250,9 +340,8 @@ export class PgLookupService implements LookupService {
     input: LookupUpdateByKind[K],
     ctx: WriteContext,
   ): Promise<LookupRowByKind[K]> {
-    const { table } = LOOKUP_CONFIG[kind]
     return inTransaction(async () => {
-      const repo = new RowRepository(table)
+      const repo = repositoryFor(kind)
       const raw = await repo.update(id, updateColumnsFor(kind), input as Record<string, unknown>, ctx)
       const counts = await usageCountsFor(kind, [id])
       return toRow(kind, raw, counts.get(id) ?? 0)
@@ -265,9 +354,8 @@ export class PgLookupService implements LookupService {
     input: { reason: string | null },
     ctx: WriteContext,
   ): Promise<LookupRowByKind[K]> {
-    const { table } = LOOKUP_CONFIG[kind]
     return inTransaction(async () => {
-      const repo = new RowRepository(table)
+      const repo = repositoryFor(kind)
       const raw = await repo.archive(id, input.reason, ctx)
       const counts = await usageCountsFor(kind, [id])
       return toRow(kind, raw, counts.get(id) ?? 0)
@@ -280,9 +368,8 @@ export class PgLookupService implements LookupService {
     input: { reason: string | null },
     ctx: WriteContext,
   ): Promise<LookupRowByKind[K]> {
-    const { table } = LOOKUP_CONFIG[kind]
     return inTransaction(async () => {
-      const repo = new RowRepository(table)
+      const repo = repositoryFor(kind)
       const raw = await repo.unarchive(id, input.reason, ctx)
       const counts = await usageCountsFor(kind, [id])
       return toRow(kind, raw, counts.get(id) ?? 0)
@@ -296,9 +383,28 @@ export class PgLookupService implements LookupService {
    */
   async assertReferenceable(kind: LookupKind, ids: readonly string[]): Promise<void> {
     if (ids.length === 0) return
-    const { table } = LOOKUP_CONFIG[kind]
+    const { table, scope } = LOOKUP_CONFIG[kind]
+    if (scope) {
+      // PD-571: `reason_code`'s FK accepts every domain; this kind accepts only its own.
+      const { rows: known } = await appPool().query<{ id: string }>(
+        `SELECT id FROM ${table} WHERE id = ANY($1) AND ${scope.column} = $2`,
+        [ids, scope.value],
+      )
+      const knownIds = new Set(known.map((row) => row.id))
+      const unknownIds = ids.filter((candidate) => !knownIds.has(candidate))
+      if (unknownIds.length > 0) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ValidationFailed,
+          status: 422,
+          messageAr: 'السبب المختار ليس من هذه القائمة المرجعية — اختر سبباً من القائمة',
+          messageEn: `reason ${unknownIds.join(', ')} is not a ${kind} row (reason_code.domain = '${scope.value}')`,
+          details: { kind, ids: unknownIds, field: 'reason_code_id' },
+        })
+      }
+    }
+    const archivedColumn = archivedColumnOf(kind)
     const { rows } = await appPool().query<{ id: string }>(
-      `SELECT id FROM ${table} WHERE id = ANY($1) AND archived_at IS NOT NULL`,
+      `SELECT id FROM ${table} WHERE id = ANY($1) AND ${archivedColumn} IS NOT NULL`,
       [ids],
     )
     if (rows.length === 0) return

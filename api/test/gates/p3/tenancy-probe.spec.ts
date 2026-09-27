@@ -430,7 +430,7 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
     it('a department_id in the first entity is an unresolvable reference to a caller in the second — was RED until P3-FIX-06', async () => {
       await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
         const org = await seedOrgFixture()
-        const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'T29PROBE8' })
+        const reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'T29PROBE8' })
         const { agent } = await app.asStaffOf(second.id)
 
         const response = await agent
@@ -567,7 +567,7 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
         )
         await ownerPool().query(
           `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar, requires_note)
-           VALUES ($1, $2, 'attendance', 'T29E2REASON', 'سبب الكيان الثاني', false)`,
+           VALUES ($1, $2, 'overtime_authorization', 'T29E2REASON', 'سبب الكيان الثاني', false)`,
           [reasonCodeId, second.id],
         )
         // R2-006: requested_by now names a real staff user_account, and (S1) it must
@@ -621,7 +621,7 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
       requestedBy: 'p3-t29-revoke-requester',
       authorisedBy: 'p3-t29-revoke-authoriser',
     })
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'T29PROBEREVOKE' })
+    const reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'T29PROBEREVOKE' })
     const body = { reason_code_id: reasonCodeId, note: 'entity-one control' }
 
     // POSITIVE CONTROL FIRST (PD-191): the route exists and its own entity can mutate the row.

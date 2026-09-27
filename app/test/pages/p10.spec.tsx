@@ -12,6 +12,7 @@ import {
 } from '@tajwal/contracts'
 import P10Disbursement from '../../src/pages/payroll/P10Disbursement'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { currentPeriod, shiftPeriod } from '../../src/lib/business-date'
 
 /**
  * P-10 «الصرف وتعليمات الدفع» against the real API (phase-5 spec §6.5 «P-10»;
@@ -200,14 +201,20 @@ function callsTo(method: string, pattern: RegExp) {
   return calls.filter((call) => call.method === method && pattern.test(call.url))
 }
 
+function scopeFromUrl(url: string): string | null {
+  return new URL(url, 'http://test').searchParams.get('scope')
+}
+
 function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown> {
   return JSON.parse(String(call?.init.body ?? '{}')) as Record<string, unknown>
 }
 
 function serveBase() {
+  serve('GET', /^\/api\/payments\/scopes(\?.*)?$/, { body: { scopes: ['2026-08'] } })
   serve('GET', /^\/api\/payments(\?.*)?$/, {
     body: { rows: [instruction()], total_row_count: 1, totals: {} },
   })
+  serve('GET', /^\/api\/payments\/held(\?.*)?$/, { body: { rows: [], total_row_count: 0 } })
   serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
     body: {
       rows: [{ id: 'RC-HOLD', domain: 'payroll', code: 'RC-HOLD', name_ar: 'سبب حجز', name_en: null, requires_note: false, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }],
@@ -265,6 +272,47 @@ describe('P-10 channel tabs come from the served instructions (spec §6.5 P-10)'
     const labels = Array.from(document.querySelectorAll('button, [role="tab"]')).map((el) => el.textContent ?? '')
     expect(labels.some((l) => l.includes(PAYMENT_CHANNEL_LABEL_AR.wallet)), 'the served wallet channel has no tab').toBe(true)
     expect(PAYMENT_CHANNELS, 'PAYMENT_CHANNELS moved').toContain('wallet')
+  })
+
+  it('offers server periods and sends the selected May 2026 scope to both instruction reads', async () => {
+    const scopes = Array.from(new Set([shiftPeriod(currentPeriod(), 1), '2026-08', '2026-05']))
+      .sort((left, right) => right.localeCompare(left))
+    serveBase()
+    serve('GET', /^\/api\/payments\/scopes(\?.*)?$/, {
+      body: { scopes },
+    })
+    mount()
+
+    const picker = document.querySelector('select') as HTMLSelectElement | null
+    if (!picker) throw new Error('P-10 exposes no scope picker')
+    await waitFor(() => {
+      expect(Array.from(picker.options).map((option) => option.value)).toEqual(scopes)
+    })
+    expect(picker.value).toBe(scopes[0])
+    await waitFor(() => {
+      expect(callsTo('GET', /^\/api\/payments(\?.*)?$/).some((call) => scopeFromUrl(call.url) === scopes[0])).toBe(true)
+      expect(callsTo('GET', /^\/api\/payments\/held(\?.*)?$/).some((call) => scopeFromUrl(call.url) === scopes[0])).toBe(true)
+    })
+
+    fireEvent.change(picker, { target: { value: '2026-05' } })
+    await waitFor(() => {
+      expect(callsTo('GET', /^\/api\/payments(\?.*)?$/).some((call) => scopeFromUrl(call.url) === '2026-05')).toBe(true)
+      expect(callsTo('GET', /^\/api\/payments\/held(\?.*)?$/).some((call) => scopeFromUrl(call.url) === '2026-05')).toBe(true)
+    })
+  })
+
+  it('uses the current business month when no instructions have a period yet', async () => {
+    serveBase()
+    serve('GET', /^\/api\/payments\/scopes(\?.*)?$/, { body: { scopes: [] } })
+    mount()
+
+    const picker = document.querySelector('select') as HTMLSelectElement | null
+    if (!picker) throw new Error('P-10 exposes no scope picker')
+    await waitFor(() => {
+      expect(callsTo('GET', /^\/api\/payments\/scopes(\?.*)?$/).length).toBeGreaterThan(0)
+      expect(Array.from(picker.options).map((option) => option.value)).toEqual([currentPeriod()])
+    })
+    expect(picker.value).toBe(currentPeriod())
   })
 })
 

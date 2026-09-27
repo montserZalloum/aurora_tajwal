@@ -257,8 +257,9 @@ function serveList(rows: AdvanceRow[] = [advance()]) {
       totals: {},
     },
   })
-  serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
-    body: { rows: [{ id: 'RC-01', domain: 'advance', code: 'RC-01', name_ar: 'سبب اختبار', name_en: null, requires_note: false, requires_approval: false, created_at: '2026-01-01T00:00:00Z', retired_at: null }], total_row_count: 1, totals: {} },
+  // PD-571: advance reasons come from A-6's reference list, not from /reason-codes.
+  serve('GET', /^\/api\/lookups\/advance-reasons(\?.*)?$/, {
+    body: { rows: [{ id: 'RC-01', code: 'RC-01', name_ar: 'سبب اختبار', name_en: null, archived_at: null, usage_count: 0 }], total_row_count: 1, totals: { archived_count: 0, unreferenced_count: 1 } },
   })
 }
 
@@ -578,5 +579,22 @@ describe('the recovery drawer opens and steps through the contract stages (spec 
     }
     // The served reply's stage is what the drawer now shows.
     await waitFor(() => expect(document.body.textContent ?? '', 'the served `contacted` stage is not reflected').toMatch(/contacted|تم التواصل|التواصل/))
+  })
+
+  it('PD-571: the write-off reason select offers A-6\'s «أسباب السلف», never /reason-codes', async () => {
+    serveList([advance({ status: 'disbursed', approved_amount: APPROVED_AMOUNT, voucher_no: VOUCHER_NO })])
+    serve('POST', /^\/api\/advances\/[^/]+\/recovery$/, { body: { recovery: recovery({ stage: 'detected' }) } })
+    mount()
+    await settle()
+    if (!clickIf(/استرجاع|تحصيل|recovery/)) throw new Error('P-6 offers no recovery control on a disbursed advance')
+    const reasonSelect = await waitFor(() => {
+      const found = within(modal()).queryAllByRole('combobox').find((el) =>
+        Array.from((el as HTMLSelectElement).options).some((o) => o.textContent === '— اختر سبباً —'),
+      ) as HTMLSelectElement | undefined
+      if (!found || found.options.length < 2) throw new Error('the write-off reason select has not loaded')
+      return found
+    })
+    expect(Array.from(reasonSelect.options).map((o) => o.value)).toEqual(['', 'RC-01'])
+    expect(callsTo('GET', /^\/api\/reason-codes/), 'P-6 no longer reads /reason-codes').toHaveLength(0)
   })
 })
