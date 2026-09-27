@@ -7,6 +7,8 @@ import type {
   ReportPreviewRequest,
   ReportPreviewResponse,
   ReportRunEnqueueResponse,
+  ReportRunEnqueueRequest,
+  ReportRunHistoryResponse,
   ReportRowsPageResponse,
   ReportRunRow,
   ReportScheduleRequest,
@@ -24,6 +26,24 @@ import { createSemanticRegistry as semanticRegistry } from './semantic.service.j
 import { compileReportFilter as filterCompiler } from './filter-compiler.js'
 import { createReportQueryBuilder as reportQueryBuilder } from './query-builder.service.js'
 import { createReportTemplateService as reportTemplateService } from './template.service.js'
+import { createReportRunService as reportRunService } from './run.service.js'
+import { createReportScheduleService as reportScheduleService, onAccountingPeriodClosed as reportScheduleClosed } from './schedule.service.js'
+import type { ReportScheduleAuditRequest } from './schedule.service.js'
+import {
+  configureReportRunDrainer,
+  createReportRunDrainer,
+  startReportRunDrain,
+  type ReportRunDrainer,
+} from './run-drain.js'
+
+function productionDrainer(): ReportRunDrainer {
+  return configureReportRunDrainer(() => createReportRunDrainer({
+    queryBuilder: createReportQueryBuilder(),
+    fixedRegistry: createFixedReportRegistry,
+    xlsxExporter: createXlsxExporter,
+    pdfExporter: createPdfExporter,
+  }))
+}
 
 /**
  * The root-to-read-permission boundary for authored and fixed reports (A-23).
@@ -52,6 +72,12 @@ export function compileReportFilter(tree: FilterTree, fields: readonly SemanticF
 
 export interface ReportQueryBuilder {
   preview(request: ReportPreviewRequest, ctx: ScopeContext): Promise<ReportPreviewResponse>
+  validate(root: string, definition: ReportDefinition, params: Record<string, unknown>, ctx: ScopeContext): Promise<void>
+  run(root: string, definition: ReportDefinition, params: Record<string, unknown>, ctx: ScopeContext, rowLimit?: number): Promise<{
+    rows: Record<string, unknown>[]
+    total_row_count: number
+    totals: Record<string, { value: string; row_count: number }>
+  }>
   rows(run: ReportRunRow, page: number, size: number, ctx: ScopeContext): Promise<ReportRowsPageResponse>
   totals(root: string, definition: ReportDefinition, params: Record<string, unknown>, ctx: ScopeContext): Promise<Record<string, { value: string; row_count: number }>>
 }
@@ -73,36 +99,51 @@ export function createReportTemplateService(): ReportTemplateService {
 }
 
 export interface ReportRunService {
-  enqueue(input: { template_id?: string; key?: string; params: Record<string, unknown>; exports: readonly ('xlsx' | 'pdf')[] }, ctx: ScopeContext): Promise<ReportRunEnqueueResponse>
+  enqueue(input: ReportRunEnqueueRequest & { trace_id?: string }, ctx: ScopeContext): Promise<ReportRunEnqueueResponse>
   get(id: string, ctx: ScopeContext): Promise<ReportRunRow>
   rows(id: string, page: number, size: number, ctx: ScopeContext): Promise<ReportRowsPageResponse>
+  history(query: { template?: string; status?: string; from?: string; page: number; size: number }, ctx: ScopeContext): Promise<ReportRunHistoryResponse>
+  export(id: string, format: 'xlsx' | 'pdf', ctx: ScopeContext): Promise<{ run: ReportRunRow; bytes: Uint8Array; contentType: string }>
   drainReportRuns(): Promise<void>
   sweepReportSchedules(now: Date): Promise<void>
   whenReportDrainIdle(): Promise<void>
 }
 export function createReportRunService(): ReportRunService {
-  return owedBy('ReportRunService', 'P8-T08')
+  return reportRunService({
+    drainer: productionDrainer(),
+    queryBuilder: createReportQueryBuilder(),
+    fixedRegistry: createFixedReportRegistry,
+    xlsxExporter: createXlsxExporter,
+    pdfExporter: createPdfExporter,
+  })
 }
 export function drainReportRuns(): Promise<void> {
-  return owedBy('drainReportRuns', 'P8-T08')
+  return productionDrainer().drainReportRuns()
 }
 export function whenReportDrainIdle(): Promise<void> {
-  return owedBy('whenReportDrainIdle', 'P8-T08')
+  return productionDrainer().whenReportDrainIdle()
 }
 
 export interface ReportScheduleService {
   list(ctx: ScopeContext): Promise<ReportScheduleRow[]>
-  create(input: ReportScheduleRequest, ctx: ScopeContext): Promise<ReportScheduleRow>
-  update(id: string, input: ReportScheduleRequest, ctx: ScopeContext): Promise<ReportScheduleRow>
-  pause(id: string, ctx: ScopeContext): Promise<ReportScheduleRow>
-  resume(id: string, ctx: ScopeContext): Promise<ReportScheduleRow>
+  get(id: string, ctx: ScopeContext): Promise<ReportScheduleRow>
+  create(input: ReportScheduleRequest, ctx: ScopeContext, request?: ReportScheduleAuditRequest): Promise<ReportScheduleRow>
+  update(id: string, input: ReportScheduleRequest, ctx: ScopeContext, request?: ReportScheduleAuditRequest): Promise<ReportScheduleRow>
+  pause(id: string, ctx: ScopeContext, request?: ReportScheduleAuditRequest): Promise<ReportScheduleRow>
+  resume(id: string, ctx: ScopeContext, request?: ReportScheduleAuditRequest): Promise<ReportScheduleRow>
   sweepReportSchedules(now: Date): Promise<void>
 }
 export function createReportScheduleService(): ReportScheduleService {
-  return owedBy('ReportScheduleService', 'P8-T08')
+  return reportScheduleService()
 }
 export function sweepReportSchedules(now: Date): Promise<void> {
-  return owedBy('sweepReportSchedules', 'P8-T08', { now })
+  return reportRunService({
+    drainer: productionDrainer(),
+    queryBuilder: createReportQueryBuilder(),
+    fixedRegistry: createFixedReportRegistry,
+    xlsxExporter: createXlsxExporter,
+    pdfExporter: createPdfExporter,
+  }).sweepReportSchedules(now)
 }
 
 export interface XlsxExporter {
@@ -137,5 +178,7 @@ export function createFixedReportRegistry(): FixedReportRegistry {
 
 /** Close-hook entry point; implementations join the accounting-period transaction. */
 export function onAccountingPeriodClosed(event: CloseHookEvent, tx: Tx): Promise<void> {
-  return owedBy('onAccountingPeriodClosed', 'P8-T08', { event, tx })
+  return reportScheduleClosed(event, tx)
 }
+
+export { startReportRunDrain }

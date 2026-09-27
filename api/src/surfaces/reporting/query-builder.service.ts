@@ -14,7 +14,7 @@ import type { PoolClient } from 'pg'
 import { MASKED_VALUE, MissingScopeContext, scoped, type ScopeContext, type ScopeKind } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { compileReportFilter } from './filter-compiler.js'
-import { validateReportDefinition, type ValidatedDefinition } from './definition-validation.js'
+import { validateReportDefinition, visibilityOf, type ValidatedDefinition } from './definition-validation.js'
 import { ensureRootPermission, rootView } from './root-permissions.js'
 import { semanticFieldsForRoot } from './semantic.service.js'
 
@@ -99,6 +99,8 @@ type Prepared = {
   filterSql: string
   values: unknown[]
   scopedValueCount: number
+  /** Selected columns the viewer sees unmasked — the only ones a tiebreak may order by (R-10). */
+  tieBreakColumns: string[]
   scopedCte: string
 }
 
@@ -135,6 +137,10 @@ async function prepare(
     filterSql,
     values: scopeResult.values,
     scopedValueCount,
+    tieBreakColumns: validated.columns.filter((key) => {
+      const field = validated.byKey.get(key)
+      return field !== undefined && visibilityOf(field, ctx) === 'visible'
+    }),
     scopedCte: scopeResult.text,
   }
 }
@@ -154,21 +160,34 @@ function selectedRows(prepared: Prepared, alias = 'r'): string {
   if (keys.length === 0) return '1 AS "_row"'
   return keys.map((key) => {
     const field = fields.get(key)!
-    const aggregate = prepared.definition.group_by.length > 0
-      && !prepared.definition.group_by.includes(key)
-      && prepared.definition.totals.includes(key)
-    if (prepared.definition.group_by.length > 0 && !prepared.definition.group_by.includes(key) && !aggregate) {
-      throw validation(`grouped column ${key} must be a group key or a total`, { field: key })
-    }
-    const expression = aggregate
-      ? field.data_type === 'money'
-        ? `COALESCE(SUM(${alias}.${field.source_expr}), 0::${totalNumericType(prepared.root, field)})::${totalNumericType(prepared.root, field)}`
-        : field.data_type === 'int' || field.data_type === 'hours'
-          ? `COALESCE(SUM(${alias}.${field.source_expr}), 0::integer)`
-          : `SUM(${alias}.${field.source_expr})`
-      : `${alias}.${field.source_expr}`
-    return `${expression} AS ${quote(key)}`
+    const expression = selectedExpression(prepared, key, alias)
+    const wireExpression = field.data_type === 'instant'
+      ? `to_char(${expression} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`
+      : ['int', 'money', 'hours', 'decimal', 'ratio'].includes(field.data_type)
+        ? `(${expression})::text`
+        : expression
+    // Keep JSONB cells on preview's wire shape; JSON conversion would reformat instants
+    // and turn bigint values into JS numbers (CONVENTIONS §3, R-10).
+    return `${wireExpression} AS ${quote(key)}`
   }).join(', ')
+}
+
+function selectedExpression(prepared: Prepared, key: string, alias = 'r'): string {
+  const field = prepared.validated.byKey.get(key)!
+  const aggregate = prepared.definition.group_by.length > 0
+    && !prepared.definition.group_by.includes(key)
+    && prepared.definition.totals.includes(key)
+  if (prepared.definition.group_by.length > 0 && !prepared.definition.group_by.includes(key) && !aggregate) {
+    throw validation(`grouped column ${key} must be a group key or a total`, { field: key })
+  }
+  if (!aggregate) return `${alias}.${field.source_expr}`
+  if (field.data_type === 'money') {
+    return `COALESCE(SUM(${alias}.${field.source_expr}), 0::${totalNumericType(prepared.root, field)})::${totalNumericType(prepared.root, field)}`
+  }
+  if (field.data_type === 'int' || field.data_type === 'hours') {
+    return `COALESCE(SUM(${alias}.${field.source_expr}), 0::integer)`
+  }
+  return `SUM(${alias}.${field.source_expr})`
 }
 
 function quote(identifier: string): string {
@@ -222,7 +241,6 @@ function projectRow(row: DbRow, prepared: Prepared, ctx: ScopeContext): Record<s
 }
 
 function orderSql(prepared: Prepared): string {
-  if (prepared.definition.sort.length === 0) return ''
   const sorts = prepared.definition.sort.map(({ field, dir }) => {
     const semantic = prepared.validated.byKey.get(field)!
     const aggregate = prepared.definition.group_by.length > 0
@@ -234,7 +252,15 @@ function orderSql(prepared: Prepared): string {
     const expression = aggregate ? `SUM(r.${semantic.source_expr})` : `r.${semantic.source_expr}`
     return `${expression} ${dir.toUpperCase()} NULLS LAST`
   })
-  return ` ORDER BY ${sorts.join(', ')}`
+  // Keep previews and persisted sequence numbers stable when the declared sort ties (spec §2.1).
+  // Only visible columns: ordering by a masked value would leak its ranking to the viewer (R-10);
+  // group keys are already required visible.
+  const tieBreakers = (prepared.definition.group_by.length > 0
+    ? prepared.definition.group_by
+    : prepared.tieBreakColumns)
+    .map((key) => `${selectedExpression(prepared, key)} ASC NULLS LAST`)
+  const order = [...sorts, ...tieBreakers]
+  return order.length === 0 ? '' : ` ORDER BY ${order.join(', ')}`
 }
 
 function groupSql(prepared: Prepared): string {
@@ -349,6 +375,15 @@ function assertRunScope(run: {
 
 export function createReportQueryBuilder() {
   return {
+    async validate(
+      root: string,
+      definition: ReportDefinition,
+      params: Record<string, unknown>,
+      ctx: ScopeContext,
+    ): Promise<void> {
+      await prepare(root, definition, params, ctx, 'run')
+    },
+
     async preview(request: ReportPreviewRequest, ctx: ScopeContext): Promise<ReportPreviewResponse> {
       const prepared = await prepare(request.root, request.definition, request.params, ctx, 'preview')
       return withReadSnapshot(async (connection) => {
@@ -389,6 +424,57 @@ export function createReportQueryBuilder() {
       })
     },
 
+    async run(
+      root: string,
+      definition: ReportDefinition,
+      params: Record<string, unknown>,
+      ctx: ScopeContext,
+      rowLimit = 50_000,
+    ): Promise<{
+      rows: Record<string, unknown>[]
+      total_row_count: number
+      totals: Record<string, { value: string; row_count: number }>
+    }> {
+      if (!Number.isSafeInteger(rowLimit) || rowLimit < 1 || rowLimit > 50_000) {
+        throw validation('report run row limit is outside the supported range', { row_limit: rowLimit })
+      }
+      const prepared = await prepare(root, definition, params, ctx, 'run')
+      const windowOrder = orderSql(prepared).trim()
+      const limitParameter = prepared.values.length + 1
+      const sql = `${filteredCte(prepared)},
+        totals AS MATERIALIZED (
+          SELECT ${totalsSelect(prepared)} FROM filtered_rows r
+        ),
+        numbered_rows AS MATERIALIZED (
+          SELECT row_number() OVER (${windowOrder || ''}) AS __seq,
+                 ${selectedRows(prepared)}
+            FROM filtered_rows r${groupSql(prepared)}
+        ),
+        page_rows AS MATERIALIZED (
+          SELECT * FROM numbered_rows ORDER BY __seq LIMIT $${limitParameter}
+        )
+        SELECT totals.row_count AS __row_count,
+               ${prepared.definition.totals.map((_, index) => `totals.total_${index} AS __total_${index}`).join(',') || 'NULL::text AS __no_totals'},
+               page_rows.__seq, to_jsonb(page_rows) - '__seq' AS __data
+          FROM totals LEFT JOIN page_rows ON TRUE
+         ORDER BY page_rows.__seq`
+      return withReadSnapshot(async (connection) => {
+        const result = await connection.query<DbRow>(sql, [...prepared.values, rowLimit])
+        const first = result.rows[0]
+        const totalsRow: TotalsRow = { row_count: Number(first?.__row_count ?? 0) }
+        prepared.definition.totals.forEach((_, index) => {
+          totalsRow[`total_${index}`] = first?.[`__total_${index}`] as string | number | null | undefined ?? null
+        })
+        return {
+          rows: result.rows
+            .filter((row) => row.__data !== null && row.__data !== undefined)
+            .map((row) => projectRow(row.__data as DbRow, prepared, ctx)),
+          total_row_count: totalsRow.row_count,
+          totals: totalsFromRow(totalsRow, prepared, ctx),
+        }
+      })
+    },
+
     async rows(run: ReportRunRow, page: number, size: number, ctx: ScopeContext): Promise<ReportRowsPageResponse> {
       if (ctx.fieldVisibility === undefined) throw new MissingScopeContext('reporting field visibility')
       assertValidPage(page, size)
@@ -422,6 +508,18 @@ export function createReportQueryBuilder() {
                   WHERE r.id = $1 AND r.legal_entity_id = $2`,
           values: [stored.id, stored.legal_entity_id],
         }, ctx, entityOnly)
+        const countQuery = importScoped({
+          text: `SELECT count(*)::int AS stored_row_count
+                   FROM report_run_row rrw
+                   JOIN report_run r ON r.id = rrw.run_id
+                  WHERE r.id = $1 AND r.legal_entity_id = $2`,
+          values: [stored.id, stored.legal_entity_id],
+        }, ctx, entityOnly)
+        // INV-09 row_count remains the source count; page totals count materialized result rows.
+        const { rows: countRows } = await connection.query<{ stored_row_count: number }>(
+          countQuery.text,
+          countQuery.values,
+        )
         const rowsResult = await connection.query<{ seq: number; data: DbRow }>(
           `${rowQuery.text} ORDER BY rrw.seq LIMIT $${rowQuery.values.length + 1} OFFSET $${rowQuery.values.length + 2}`,
           [...rowQuery.values, size, offset],
@@ -429,13 +527,16 @@ export function createReportQueryBuilder() {
         const rows = rowsResult.rows.map(({ data }) => {
           const projected: Record<string, unknown> = {}
           const masked: Record<string, true> = {}
+          const storedMasked = data._masked && typeof data._masked === 'object'
+            ? data._masked as Record<string, unknown>
+            : {}
           for (const [key, value] of Object.entries(data)) {
             if (key === '_masked') continue
             const field = fieldMap.get(key)
             if (!field) continue
             const rule = visibility(field, ctx)
             if (rule === 'hidden') continue
-            if (rule === 'masked') {
+            if (rule === 'masked' || storedMasked[key] === true || value === MASKED_VALUE) {
               projected[key] = MASKED_VALUE
               masked[key] = true
             } else {
@@ -455,7 +556,7 @@ export function createReportQueryBuilder() {
           rows,
           page,
           size,
-          total_row_count: stored.row_count ?? run.row_count ?? 0,
+          total_row_count: countRows[0]?.stored_row_count ?? 0,
           totals,
         }
       })

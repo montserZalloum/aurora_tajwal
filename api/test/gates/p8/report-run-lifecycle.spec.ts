@@ -31,7 +31,9 @@ describe('P8 report run lifecycle', () => {
       const complete = reportRunRowSchema.parse(await service.get(runId, ctx))
       expect(complete.status).toBe('succeeded')
       expect(complete.scope_snapshot).toEqual(ctx)
-      const progress = events.map((event) => reportRunProgressEventSchema.parse(event))
+      const progress = events
+        .filter((event) => (event as { kind?: unknown }).kind === 'report_run_progress')
+        .map((event) => reportRunProgressEventSchema.parse(event))
       expect(progress.length).toBeGreaterThan(0)
       expect(progress.every((event) => event.run_id === runId && event.recipient_user_id === world.actorId)).toBe(true)
       expect(progress.map((event) => event.status)).toContain('running')

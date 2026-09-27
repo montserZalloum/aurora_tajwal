@@ -33,7 +33,7 @@ export function requireFieldVisibility(ctx: ScopeContext): void {
   if (ctx.fieldVisibility === undefined) throw new MissingScopeContext('reporting field visibility')
 }
 
-function visibilityOf(field: SemanticFieldRow, ctx: ScopeContext): 'visible' | 'masked' | 'hidden' {
+export function visibilityOf(field: SemanticFieldRow, ctx: ScopeContext): 'visible' | 'masked' | 'hidden' {
   if (!field.visibility_entity || !field.visibility_field) return 'visible'
   return ctx.fieldVisibility?.[field.visibility_entity]?.[field.visibility_field] ?? 'visible'
 }

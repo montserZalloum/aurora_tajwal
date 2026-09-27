@@ -5,6 +5,19 @@ import { reportDefinitionSchema } from './definition.js'
 
 export const REPORT_RUN_STATUSES = ['queued','running','succeeded','failed','partial'] as const
 export const REPORT_RUN_TRIGGERS = ['manual','scheduled','preview'] as const
+export const REPORT_EXPORT_FORMATS = ['xlsx','pdf'] as const
+
+export const reportRunEnqueueRequestSchema = z.strictObject({
+  template_id: id.optional(),
+  key: z.string().regex(/^[a-z][a-z0-9_]*$/).optional(),
+  params: z.record(z.string(), z.unknown()).default({}),
+  exports: z.array(z.enum(REPORT_EXPORT_FORMATS)).default([]),
+}).superRefine((request, ctx) => {
+  if ((request.template_id === undefined) === (request.key === undefined)) {
+    ctx.addIssue({ code: 'custom', path: ['template_id'], message: 'provide exactly one of template_id or key' })
+  }
+})
+export type ReportRunEnqueueRequest = z.infer<typeof reportRunEnqueueRequestSchema>
 
 export const reportRunRowSchema = z.strictObject({
   id,
@@ -21,10 +34,13 @@ export const reportRunRowSchema = z.strictObject({
   started_at: instantString.nullable(),
   finished_at: instantString.nullable(),
   status: z.enum(REPORT_RUN_STATUSES),
+  requested_exports: z.array(z.enum(REPORT_EXPORT_FORMATS)),
   row_count: z.int().nonnegative().nullable(),
   totals: z.record(z.string(), z.object({ value: z.string(), row_count: z.int().nonnegative() })).nullable(),
+  kpis: z.record(z.string(), z.string()),
   error: z.string().nullable(),
   export_keys: z.record(z.string(), z.string()).nullable(),
+  export_errors: z.record(z.string(), z.string()),
   trace_id: z.string().nullable(),
 })
 export type ReportRunRow = z.infer<typeof reportRunRowSchema>
@@ -52,6 +68,14 @@ export type ReportPreviewRequest = z.infer<typeof reportPreviewRequestSchema>
 
 export const reportRunEnqueueResponseSchema = z.strictObject({ run_id: id })
 export type ReportRunEnqueueResponse = z.infer<typeof reportRunEnqueueResponseSchema>
+
+export const reportRunHistoryResponseSchema = z.strictObject({
+  rows: z.array(reportRunRowSchema),
+  page: z.int().positive(),
+  size: z.int().positive(),
+  total_row_count: z.int().nonnegative(),
+})
+export type ReportRunHistoryResponse = z.infer<typeof reportRunHistoryResponseSchema>
 
 export const reportPreviewResponseSchema = z.strictObject({
   rows: z.array(reportRunResultRowSchema).max(200),

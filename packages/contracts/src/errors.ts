@@ -588,6 +588,8 @@ export const DOMAIN_ERROR_CODES = {
   FieldNotFilterable: 'FieldNotFilterable',
   /** A stored export contains fields the current reader may not see. 403. */
   ExportVisibilityNarrower: 'ExportVisibilityNarrower',
+  /** A requested report export failed or its run has not succeeded. 409. */
+  ReportExportUnavailable: 'ReportExportUnavailable',
   /** The print bundle is missing or stale at export time. 500. */
   PrintBundleMissing: 'PrintBundleMissing',
 } as const
@@ -1107,6 +1109,18 @@ export class ExportVisibilityNarrower extends DomainError {
       messageAr: 'صلاحية رؤية الحقول الحالية أضيق من صلاحية التصدير المحفوظ',
       messageEn: 'the stored export contains fields outside the current caller visibility',
       details: { run_id: runId },
+    })
+  }
+}
+
+export class ReportExportUnavailable extends DomainError {
+  constructor(args: { run_id: string; format?: 'xlsx' | 'pdf'; code: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.ReportExportUnavailable,
+      status: 409,
+      messageAr: 'التصدير المطلوب غير متاح حالياً',
+      messageEn: 'the requested report export is unavailable',
+      details: args,
     })
   }
 }
