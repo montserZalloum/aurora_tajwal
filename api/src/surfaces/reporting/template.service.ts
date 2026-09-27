@@ -69,6 +69,17 @@ function conflict(messageEn: string, details: Record<string, unknown> = {}): Dom
   })
 }
 
+function assertAuthoredRoot(root: string): void {
+  if (!root.startsWith('fixed:')) return
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.FieldNotFilterable,
+    status: 422,
+    messageAr: 'الجذور الثابتة متاحة من دليل التقارير فقط',
+    messageEn: 'fixed report roots are catalogue-only and cannot back authored templates',
+    details: { field: root, use: 'authored_template' },
+  })
+}
+
 function assertFiltersCompile(
   definition: ReportTemplateRow['definition'],
   fields: readonly SemanticFieldRow[],
@@ -148,6 +159,7 @@ export function createReportTemplateService() {
     },
 
     async create(input: CreateReportTemplateRequest, ctx: ScopeContext): Promise<ReportTemplateRow> {
+      assertAuthoredRoot(input.root)
       ensureRootPermission(input.root, ctx)
       const checked = await validateReportDefinition(input.root, input.definition, ctx, 'save')
       assertFiltersCompile(input.definition, checked.fields)
@@ -170,6 +182,7 @@ export function createReportTemplateService() {
     },
 
     async update(id: string, input: CreateReportTemplateRequest, ctx: ScopeContext): Promise<ReportTemplateRow> {
+      assertAuthoredRoot(input.root)
       return inTransaction(async (tx) => {
         const existing = await selectTemplate(id, ctx, tx, true)
         if (existing.status !== 'draft' || existing.kind !== 'authored') {

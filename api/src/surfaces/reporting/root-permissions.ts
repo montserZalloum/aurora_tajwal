@@ -52,7 +52,8 @@ export function rootView(root: string): string {
 }
 
 export function ensureRootPermission(root: string, ctx: ScopeContext): void {
-  if (!SERVED_REPORT_ROOTS.has(root)) {
+  // Fixed service-backed runners have a permission root but no query-builder view (A-11).
+  if (!Object.hasOwn(ROOT_READ_PERMISSION, root)) {
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.ValidationFailed,
       status: 422,

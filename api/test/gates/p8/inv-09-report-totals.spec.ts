@@ -144,6 +144,21 @@ describe('P8 INV-09 report totals', () => {
       const service = createReportRunService()
       const { run_id: runId } = await service.enqueue({ template_id: unfilteredTemplate.id, params: {}, exports: [] }, ctx)
       await service.drainReportRuns()
+      const { rows: storedScale } = await ownerPool().query<{ value: string; cell_type: string }>(
+        `SELECT data->>'net' AS value, jsonb_typeof(data->'net') AS cell_type
+         FROM report_run_row
+          WHERE run_id = $1 AND data->>'net' LIKE '1000%'
+          ORDER BY seq LIMIT 1`,
+        [runId],
+      )
+      expect(storedScale).toEqual([{ value: '1000.0000', cell_type: 'string' }])
+      const { rows: storedPrecision } = await ownerPool().query<{ value: string; cell_type: string }>(
+        `SELECT data->>'net' AS value, jsonb_typeof(data->'net') AS cell_type
+         FROM report_run_row
+          WHERE run_id = $1 AND data->>'net' LIKE '1234567890%'`,
+        [runId],
+      )
+      expect(storedPrecision).toEqual([{ value: '12345678901234.6789', cell_type: 'string' }])
       reportRunRowSchema.parse(await service.get(runId, ctx))
       const page1 = await service.rows(runId, 1, 1, ctx)
       const page3 = await service.rows(runId, 3, 1, ctx)
@@ -171,6 +186,70 @@ describe('P8 INV-09 report totals', () => {
       expect(filteredPage.totals.net).toEqual({ value: filteredSql[0]?.value, row_count: Number(filteredSql[0]?.row_count) })
       expect(filteredPage.total_row_count).not.toBe(page1.total_row_count)
       expect(filteredPage.totals.net?.value).not.toBe(page1.totals.net?.value)
+    } finally {
+      await world.cleanup()
+    }
+  })
+
+  it('stores instant cells in the same ISO wire shape as preview', async () => {
+    const world = await seedReportingWorld()
+    try {
+      const ctx = reportingContext(world.actorId, world.org.legalEntityId)
+      const definition = reportDefinitionSchema.parse({ columns: ['at'], sort: [{ field: 'at', dir: 'asc' }] })
+      const templates = createReportTemplateService()
+      const template = await templates.create({ name_ar: 'أوقات القيود', root: 'exception_ledger', definition }, ctx)
+      await templates.publish(template.id, ctx)
+      const builder = createReportQueryBuilder()
+      const preview = await builder.preview({ root: 'exception_ledger', definition, params: {} }, ctx)
+      expect(preview.rows.length).toBeGreaterThan(0)
+
+      const runs = createReportRunService()
+      const { run_id: runId } = await runs.enqueue({ template_id: template.id, params: {}, exports: [] }, ctx)
+      await runs.drainReportRuns()
+      const { rows: stored } = await ownerPool().query<{ value: string; cell_type: string }>(
+        `SELECT data->>'at' AS value, jsonb_typeof(data->'at') AS cell_type
+           FROM report_run_row WHERE run_id = $1 ORDER BY seq`,
+        [runId],
+      )
+
+      expect(stored.map((row) => row.value)).toEqual(preview.rows.map((row) => row.at))
+      expect(stored.every((row) => row.cell_type === 'string')).toBe(true)
+      expect(stored.every((row) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(row.value))).toBe(true)
+    } finally {
+      await world.cleanup()
+    }
+  })
+
+  it('stores grouped int totals as decimal strings matching preview', async () => {
+    const world = await seedReportingWorld()
+    try {
+      const ctx = reportingContext(world.actorId, world.org.legalEntityId)
+      const definition = reportDefinitionSchema.parse({
+        columns: ['department_id', 'declared_posts'],
+        group_by: ['department_id'],
+        totals: ['declared_posts'],
+        sort: [{ field: 'department_id', dir: 'asc' }],
+      })
+      const templates = createReportTemplateService()
+      const template = await templates.create({ name_ar: 'المناوبات المعلنة', root: 'coverage_commitment', definition }, ctx)
+      await templates.publish(template.id, ctx)
+      const builder = createReportQueryBuilder()
+      const preview = await builder.preview({ root: 'coverage_commitment', definition, params: {} }, ctx)
+      expect(preview.rows.length).toBeGreaterThan(0)
+
+      const runs = createReportRunService()
+      const { run_id: runId } = await runs.enqueue({ template_id: template.id, params: {}, exports: [] }, ctx)
+      await runs.drainReportRuns()
+      const { rows: stored } = await ownerPool().query<{ value: string; cell_type: string }>(
+        `SELECT data->>'declared_posts' AS value, jsonb_typeof(data->'declared_posts') AS cell_type
+           FROM report_run_row WHERE run_id = $1 ORDER BY seq`,
+        [runId],
+      )
+      const completed = await runs.get(runId, ctx)
+
+      expect(stored.map((row) => row.value)).toEqual(preview.rows.map((row) => row.declared_posts))
+      expect(stored.every((row) => row.cell_type === 'string')).toBe(true)
+      expect(completed.totals?.declared_posts).toEqual(preview.totals.declared_posts)
     } finally {
       await world.cleanup()
     }
