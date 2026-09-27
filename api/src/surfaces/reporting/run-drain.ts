@@ -82,7 +82,7 @@ function runFromDb(row: DbReportRun): ReportRunRow {
   })
 }
 
-function scopeFromSnapshot(snapshot: Record<string, unknown>): ScopeContext {
+export function scopeFromSnapshot(snapshot: Record<string, unknown>): ScopeContext {
   const principal = snapshot.principal
   const scopes = snapshot.scopes
   const asOf = snapshot.asOf

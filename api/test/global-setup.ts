@@ -1,3 +1,8 @@
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { readdir, readFile } from 'node:fs/promises'
+import { relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
 import type { TestProject } from 'vitest/node'
@@ -37,6 +42,55 @@ declare module 'vitest' {
 }
 
 const MIGRATIONS = fileURLToPath(new URL('../db/migrations', import.meta.url))
+const REPOSITORY_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+const PRINT_BUNDLE = resolve(REPOSITORY_ROOT, 'app/dist-print')
+
+async function sourceFiles(directory: string): Promise<string[]> {
+  try {
+    const entries = await readdir(directory, { withFileTypes: true })
+    const nested = await Promise.all(entries.map((entry) => {
+      const path = resolve(directory, entry.name)
+      return entry.isDirectory() ? sourceFiles(path) : [path]
+    }))
+    return nested.flat()
+  } catch {
+    return []
+  }
+}
+
+async function printSourceHash(): Promise<{ sha256: string; files: number }> {
+  const appRoot = resolve(REPOSITORY_ROOT, 'app')
+  const files = (await Promise.all(['src/print', 'src/ui'].map((path) => sourceFiles(resolve(appRoot, path)))))
+    .flat()
+    .toSorted((a, b) => relative(appRoot, a).localeCompare(relative(appRoot, b)))
+  const hash = createHash('sha256')
+  for (const file of files) {
+    hash.update(relative(appRoot, file).replaceAll('\\', '/'))
+    hash.update('\0')
+    hash.update(await readFile(file))
+    hash.update('\0')
+  }
+  return { sha256: hash.digest('hex'), files: files.length }
+}
+
+async function ensurePrintBundle(): Promise<void> {
+  const htmlPath = resolve(PRINT_BUNDLE, 'print.html')
+  if (!existsSync(htmlPath)) {
+    execFileSync('pnpm', ['-C', 'app', 'build:print'], { cwd: REPOSITORY_ROOT, stdio: 'inherit' })
+    return
+  }
+  try {
+    const bundleHash = JSON.parse(readFileSync(resolve(PRINT_BUNDLE, 'build-hash.json'), 'utf8')) as { sha256?: unknown }
+    const sourceHash = await printSourceHash()
+    if (bundleHash.sha256 !== sourceHash.sha256) {
+      // eslint-disable-next-line no-console
+      console.warn(`[p8 print] dist-print is stale (bundle ${String(bundleHash.sha256 ?? 'missing')}, source ${sourceHash.sha256}); rebuild with pnpm -C app build:print`)
+    }
+  } catch {
+    // eslint-disable-next-line no-console
+    console.warn('[p8 print] dist-print has no readable build-hash.json; rebuild with pnpm -C app build:print')
+  }
+}
 
 /** How many workers `vitest.config.ts` asks for — the two must agree, so both read this. */
 export function testWorkerCount(): number {
@@ -78,6 +132,7 @@ async function createClone(admin: pg.Client, base: string, clone: string): Promi
 export async function setup(project: TestProject): Promise<void> {
   if (process.env.VITEST_PERF === '1') return
   loadEnv()
+  await ensurePrintBundle()
   const config = dbConfig()
   const workers = testWorkerCount()
   const base = databaseNameOf(config.ownerUrl)
