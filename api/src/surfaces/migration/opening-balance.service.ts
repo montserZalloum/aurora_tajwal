@@ -569,6 +569,41 @@ async function advanceInstallments(
   return ordered
 }
 
+async function assertNoA16PlanKeyConflict(
+  tx: Pick<Tx, 'query'>,
+  batch: BatchDbRow,
+  input: OpeningBalancePlanCreate,
+  context: MigrationContext,
+  excludePlanId?: string,
+): Promise<void> {
+  if (!['advance_plan', 'leave_balance', 'ss_registered_wage', 'hire_date', 'withheld_unvouchered'].includes(input.kind)) return
+  const voucherNo = input.kind === 'advance_plan' ? input.voucher_no : null
+  const leaveTypeId = input.kind === 'leave_balance' ? input.leave_type_id : null
+  const query = scoped({
+    text: `SELECT p.id FROM opening_balance_plan p
+            WHERE p.batch_id = $1 AND p.legal_entity_id = $2 AND p.person_id = $3
+              AND p.kind = $4 AND p.status <> 'void'
+              AND ($4 <> 'advance_plan' OR p.voucher_no IS NOT DISTINCT FROM $5::text)
+              AND ($4 <> 'leave_balance' OR p.leave_type_id IS NOT DISTINCT FROM $6::text)
+              AND ($7::text IS NULL OR p.id <> $7)
+            LIMIT 1`,
+    values: [batch.id, batch.legal_entity_id, input.person_id, input.kind,
+      voucherNo, leaveTypeId,
+      excludePlanId ?? null],
+  }, migrationScope(context), {})
+  const { rows } = await tx.query<{ id: string }>(query.text, query.values)
+  if (rows[0]) {
+    const field = input.kind === 'advance_plan' ? 'voucher_no' : input.kind === 'leave_balance' ? 'leave_type_id' : 'kind'
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr: 'يوجد بند ترحيل غير ملغى بالمفتاح نفسه',
+      messageEn: 'a non-void plan already exists for this person and one-per-person key',
+      details: { person_id: input.person_id, kind: input.kind, field, plan_id: rows[0].id },
+    })
+  }
+}
+
 async function validatePlan(
   tx: Tx,
   batch: BatchDbRow,
@@ -578,6 +613,7 @@ async function validatePlan(
 ): Promise<{ input: OpeningBalancePlanCreate; installments: InstallmentDbRow[] }> {
   const input = exactInput(inputValue)
   await assertPersonAndContract(tx, input, batch.legal_entity_id, context)
+  await assertNoA16PlanKeyConflict(tx, batch, input, context, excludePlanId)
   await assertNoClosedPeriod(tx, input.person_id, batch.legal_entity_id, batch.as_of_date, context)
   if ((input.kind === 'suspense' || input.kind === 'withheld_unvouchered') && new Dec(input.amount).decimalPlaces() > 2) {
     throw validationError('amount for suspense balances may have at most two decimal places', { field: 'amount' })
@@ -687,6 +723,21 @@ async function validatePlan(
     }
   }
   return { input, installments: [] }
+}
+
+async function validatePlanEntry(
+  tx: Tx,
+  batchId: string,
+  inputValue: OpeningBalancePlanCreate,
+  ctx: MigrationWriteContext,
+  lockBatch: boolean,
+): Promise<{ entityId: string; batch: BatchDbRow; input: OpeningBalancePlanCreate; installments: InstallmentDbRow[] }> {
+  const entityId = await entityForWrite(ctx, tx)
+  await assertPersonInScope(tx, inputValue.person_id, entityId, ctx)
+  const batch = await loadPlanBatch(tx, batchId, entityId, ctx, lockBatch)
+  await assertBatchWritable(batch)
+  const { input, installments } = await validatePlan(tx, batch, inputValue, ctx)
+  return { entityId, batch, input, installments }
 }
 
 function planPayload(input: OpeningBalancePlanCreate) {
@@ -928,13 +979,15 @@ export function createPlanService(): OpeningBalancePlanService {
       return mapPlan(await loadPlan(appPool(), id, ctx.principal.legalEntityId, ctx))
     },
 
+    async validate(batchId: string, inputValue: OpeningBalancePlanCreate, ctx: MigrationWriteContext): Promise<void> {
+      await inTransaction(async (tx) => {
+        await validatePlanEntry(tx, batchId, inputValue, ctx, false)
+      })
+    },
+
     async create(batchId: string, inputValue: OpeningBalancePlanCreate, ctx: MigrationWriteContext): Promise<OpeningBalancePlanRow> {
       return inTransaction(async (tx) => {
-        const entityId = await entityForWrite(ctx, tx)
-        await assertPersonInScope(tx, inputValue.person_id, entityId, ctx)
-        const batch = await loadPlanBatch(tx, batchId, entityId, ctx, true)
-        await assertBatchWritable(batch)
-        const { input, installments } = await validatePlan(tx, batch, inputValue, ctx)
+        const { entityId, batch, input, installments } = await validatePlanEntry(tx, batchId, inputValue, ctx, true)
         const payload = planPayload(input)
         const id = ulid()
         try {

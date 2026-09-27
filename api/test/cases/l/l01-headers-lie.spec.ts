@@ -13,6 +13,6 @@ it('L1 maps a misleading leave header only through the explicit column map', asy
   expect(sheet.rows[0]?.[1]).toBe('ساعات الاجازة الرسمية')
   const diff = await createOpeningBalancePasteService().diff(batchId, sheet.request, migrationWriteContext(actors.entererId))
   expect(sheet.request.mapping.B).toEqual({ field: 'days', unit: 'days' })
-  expect(diff.rows[0]?.values.days).toBe('8.00')
+  expect(diff.rows[0]?.values.days).toEqual({ value: '8.00', unit: 'days' })
   expect(await tableCount('SELECT count(*) FROM opening_balance_plan WHERE batch_id = $1', [batchId])).toBe(0)
 })

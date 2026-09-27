@@ -80,7 +80,7 @@ it('calls every spec §4 opening-balance route over HTTP and checks permission a
     const reconciled = await enterer.agent.post(`/api/opening-balances/batches/${batchId}/reconcile`).send({})
     const unexplained = world.controlTotals.find((row) => row.key === 'advances_total')
     if (!unexplained) throw new Error('synthetic advances_total control is missing')
-    const missingExplainReason = await enterer.agent.post(`/api/opening-balances/batches/${batchId}/control-totals/${unexplained.key}/explain`).send({
+    const missingExplainReason = await explainAndPost.agent.post(`/api/opening-balances/batches/${batchId}/control-totals/${unexplained.key}/explain`).send({
       reason_code_id: world.reasonCodeIds['MIG-CONTROL-EXPLAINED'], note: '',
     })
     const entererExplain = await enterer.agent.post(`/api/opening-balances/batches/${batchId}/control-totals/${unexplained.key}/explain`).send({

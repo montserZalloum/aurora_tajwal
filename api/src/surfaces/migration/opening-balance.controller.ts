@@ -4,6 +4,8 @@ import {
   createOpeningBalanceBatchRequestSchema,
   explainControlTotalRequestSchema,
   openingBalancePlanCreateSchema,
+  openingBalancePasteRequestSchema,
+  applyOpeningBalancePasteRequestSchema,
   supplyControlTotalsRequestSchema,
   verifyOpeningBalancePlanRequestSchema,
   voidOpeningBalanceBatchRequestSchema,
@@ -17,6 +19,8 @@ import {
   type OpeningBalanceBatchesResponse,
   type OpeningBalancePlanCreate,
   type OpeningBalancePlanRow,
+  type OpeningBalancePasteRequest,
+  type ApplyOpeningBalancePasteRequest,
   type PostOpeningBalanceBatchResponse,
   type SupplyControlTotalsRequest,
   type VerifyOpeningBalancePlanRequest,
@@ -34,6 +38,7 @@ import {
   createOpeningBalanceExplanationService,
   createOpeningBalancePlanService,
   createOpeningBalancePostingService,
+  createOpeningBalancePasteService,
   createOpeningBalanceReconciliationService,
   createOpeningBalanceVerificationService,
 } from './index.js'
@@ -100,6 +105,27 @@ export class OpeningBalanceController {
     @Req() request: HttpRequest,
   ): Promise<OpeningBalancePlanRow> {
     return notFound(() => createOpeningBalancePlanService().create(batchId, body, writeContextFor(request)))
+  }
+
+  @RequirePermission('payroll.opening_balance.manage')
+  @Post('opening-balances/batches/:id/paste')
+  paste(
+    @Param('id') batchId: string,
+    @Body(zodBody(openingBalancePasteRequestSchema)) body: OpeningBalancePasteRequest,
+    @Req() request: HttpRequest,
+  ) {
+    return notFound(() => createOpeningBalancePasteService().diff(batchId, body, writeContextFor(request)))
+  }
+
+  @RequirePermission('payroll.opening_balance.manage')
+  @Post('opening-balances/batches/:id/paste/:diffId/apply')
+  applyPaste(
+    @Param('id') batchId: string,
+    @Param('diffId') diffId: string,
+    @Body(zodBody(applyOpeningBalancePasteRequestSchema)) body: ApplyOpeningBalancePasteRequest,
+    @Req() request: HttpRequest,
+  ) {
+    return notFound(() => createOpeningBalancePasteService().apply(diffId, body, writeContextFor(request), batchId))
   }
 
   @RequirePermission('payroll.opening_balance.manage')
