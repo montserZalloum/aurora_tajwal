@@ -1,5 +1,7 @@
 import { ownerPool } from '../owner-pool.js'
 import { seedId } from '../ids.js'
+import { SERVED_REPORT_ROOTS } from '../../../src/surfaces/reporting/roots.js'
+import { staticEnumSourceFor } from '../../../src/surfaces/reporting/enum-domains.js'
 
 type SemanticType = 'text' | 'enum' | 'bool' | 'date' | 'instant' | 'int' | 'hours' | 'money' | 'decimal' | 'ratio'
 type FieldSpec = {
@@ -21,7 +23,7 @@ const money = (root: string, key: string, labelAr: string, source = key, visibil
   f(root,key,labelAr,'money',{ source, measure: true, summable, ...(visibilityEntity ? { visibilityEntity, visibilityField } : {}) })
 const hours = (root: string, key: string, labelAr: string, source = key): FieldSpec => f(root,key,labelAr,'hours',{ source, measure: true, summable: true })
 const identity = (root: string, key: string, labelAr: string, source = key, dataType: SemanticType = 'text', visibilityEntity?: string, visibilityField?: string): FieldSpec =>
-  f(root,key,labelAr,dataType,{ source, ...(visibilityEntity ? { visibilityEntity, visibilityField } : {}) })
+  f(root,key,labelAr,dataType,{ source, ...(dataType === 'enum' ? { enumSource: staticEnumSourceFor(root, key) ?? undefined } : {}), ...(visibilityEntity ? { visibilityEntity, visibilityField } : {}) })
 
 /**
  * The source_expr allowlist is also the T03 read-model contract: each root exposes these
@@ -84,7 +86,7 @@ const fields: FieldSpec[] = [
   identity('person','national_id','الرقم الوطني','national_id','text','person','national_id'),
   identity('person','passport_no','رقم جواز السفر','passport_no','text','person','passport_no'),
   identity('person','birth_date','تاريخ الميلاد','birth_date','date','person','birth_date'),
-  money('person','ss_registered_wage','الأجر المسجل للضمان','ss_registered_wage','person','ss_registered_wage'),
+  money('person','ss_registered_wage','الأجر المسجل للضمان','ss_registered_wage','person','ss_registered_wage'), // additive over the person grain: Σ = the insured wage base (orchestrator, reverses W1-19)
   // Identity/payment coordinates let an authorized person match the employee's disbursement record.
   identity('person','iban','رقم الآيبان','iban','text','person_disbursement_profile','iban'),
   identity('person','wallet_phone','هاتف المحفظة','wallet_phone','text','person_disbursement_profile','wallet_phone'),
@@ -102,16 +104,16 @@ const fields: FieldSpec[] = [
   identity('employment_contract','person_id','معرّف الشخص','person_id'),
   identity('employment_contract','employment_contract_id','معرّف العقد','employment_contract_id'),
 
-  // attendance_day — the operational dimensions identify the dated day; hours remain exact decimal strings.
+  // attendance_day — the operational dimensions identify the dated day; hours stay integer seconds until output.
   identity('attendance_day','job_no','رقم الموظف','master_job_number'),
   identity('attendance_day','name','الاسم','person_name_ar'),
   identity('attendance_day','site','الموقع','site_name_ar','enum'),
   identity('attendance_day','department','القسم','department_name_ar','enum'),
-  hours('attendance_day','basic_hours','ساعات أساسية'),
-  hours('attendance_day','ot_hours','ساعات إضافية'),
-  hours('attendance_day','rest_hours','ساعات راحة'),
-  hours('attendance_day','holiday_hours','ساعات عطلة رسمية'),
-  hours('attendance_day','total_hours','إجمالي الساعات'),
+  hours('attendance_day','basic_hours','ساعات أساسية','basic_seconds'),
+  hours('attendance_day','ot_hours','ساعات إضافية','overtime_seconds'),
+  hours('attendance_day','rest_hours','ساعات راحة','rest_day_seconds'),
+  hours('attendance_day','holiday_hours','ساعات عطلة رسمية','holiday_seconds'),
+  hours('attendance_day','total_hours','إجمالي الساعات','total_seconds'),
   identity('attendance_day','entry_date','تاريخ الدوام','entry_date','date'),
 
   // classified_day — SS enrollment/wage and classification buckets feed coverage and billing checks.
@@ -120,10 +122,10 @@ const fields: FieldSpec[] = [
   identity('classified_day','site','الموقع','site_name_ar','enum'),
   f('classified_day','ss_enrolled','مشترك ضمان اجتماعي','bool',{ source: 'ss_enrolled' }),
   money('classified_day','insurance_wage','الوعاء التأميني','ss_registered_wage','person','ss_registered_wage',false),
-  hours('classified_day','billable_hours','ساعات قابلة للفوترة'),
-  hours('classified_day','non_billable_hours','ساعات غير قابلة للفوترة'),
-  money('classified_day','ss_employee','حصة العامل للضمان','ss_employee'),
-  money('classified_day','ss_employer','حصة الشركة للضمان','ss_employer'),
+  hours('classified_day','billable_hours','ساعات قابلة للفوترة','billable_seconds'),
+  hours('classified_day','non_billable_hours','ساعات غير قابلة للفوترة','non_billable_seconds'),
+  money('classified_day','ss_employee','حصة العامل للضمان','ss_employee',undefined,undefined,false),
+  money('classified_day','ss_employer','حصة الشركة للضمان','ss_employer',undefined,undefined,false),
 
   // payslip — money columns reconcile payroll; the ratio is non-summable by design (A-13).
   identity('payslip','job_no','رقم الموظف','master_job_number'),
@@ -134,9 +136,10 @@ const fields: FieldSpec[] = [
   money('payslip','net','الصافي'),
   money('payslip','ss_employee','حصة العامل للضمان'),
   money('payslip','ss_employer','حصة الشركة للضمان'),
+  identity('payslip','payroll_run_id','معرّف تشغيل الرواتب','payroll_run_id'),
+  identity('payslip','version_kind','نوع النسخة','version_kind','enum'),
   identity('payslip','payslip_status','حالة القسيمة','status','enum'),
   f('payslip','held','موقوف للصرف','bool',{ source: 'held' }),
-  money('payslip','advance_balance','رصيد السلفة','advance_balance',undefined,undefined,false),
   f('payslip','overtime_pay_percent','نسبة الإضافي %','ratio',{ source: 'overtime_pay_percent', measure: true, summable: false }),
   identity('payslip','period','الفترة','period_ref','text'),
   identity('payslip','payslip_id','معرّف القسيمة','payslip_id'),
@@ -147,7 +150,9 @@ const fields: FieldSpec[] = [
   identity('billing_line','entry_date','تاريخ الدوام','entry_date','date'),
   identity('billing_line','period','فترة العمل','period_of_work'),
   identity('billing_line','hour_class','فئة الساعات','hour_class','enum'),
-  hours('billing_line','quantity_hours','الكمية بالساعات','quantity_hours'),
+  hours('billing_line','quantity_hours','الكمية بالساعات','quantity_seconds'),
+  identity('billing_line','uom','وحدة القياس','uom','enum'),
+  identity('billing_line','status','حالة السطر','status','enum'),
   money('billing_line','unit_rate','سعر الوحدة','unit_rate','billing_line','unit_rate',false),
   money('billing_line','amount','المبلغ','amount','billing_line','amount'),
   money('billing_line','exact_amount','المبلغ الدقيق','exact_amount','billing_line','exact_amount'),
@@ -196,6 +201,7 @@ const fields: FieldSpec[] = [
   // profitability — every money value is required to reconcile the existing profitability projection.
   identity('profitability','site','الموقع','site_name_ar','enum'),
   identity('profitability','client','العميل','client_name_ar','enum'),
+  identity('profitability','scope_kind','مستوى النطاق','scope_kind','enum'),
   money('profitability','revenue','الإيراد','revenue','profitability_snapshot','revenue'),
   money('profitability','cost','التكلفة','labour_cost','profitability_snapshot','labour_cost'),
   money('profitability','non_labor_cost','تكلفة غير عمالية','non_labour_cost','profitability_snapshot','non_labour_cost'),
@@ -213,7 +219,7 @@ const fields: FieldSpec[] = [
   identity('coverage_commitment','period','الفترة','period','text'),
   f('coverage_commitment','declared_posts','المناوبات المعلنة','int',{ source: 'declared_posts', measure: true, summable: true }),
   f('coverage_commitment','employed_heads','عدد العاملين','int',{ source: 'employed_heads', measure: true, summable: true }),
-  hours('coverage_commitment','delivered_hours','الساعات المنفذة','delivered_hours'),
+  hours('coverage_commitment','delivered_hours','الساعات المنفذة','delivered_seconds'),
   money('coverage_commitment','gap_value','قيمة فجوة التغطية','gap_value','coverage_commitment_snapshot','gap_value'),
   money('coverage_commitment','ot_cover_margin','هامش تغطية الإضافي','ot_cover_margin','coverage_commitment_snapshot','ot_cover_margin'),
   f('coverage_commitment','coverage_pct','نسبة التغطية','ratio',{ source: 'coverage_pct', measure: true, summable: false }),
@@ -381,14 +387,14 @@ const fields: FieldSpec[] = [
   identity('fixed:eos_accrual','master_job_number','رقم الموظف','master_job_number'),
   identity('fixed:eos_accrual','as_of','تاريخ الاحتساب','as_of','date'),
   identity('fixed:eos_accrual','hire_date','تاريخ التعيين','hire_date','date'),
-  f('fixed:eos_accrual','service_days','أيام الخدمة','int',{ source: 'service_days', measure: true, summable: true }),
+  f('fixed:eos_accrual','service_days','أيام الخدمة','int',{ source: 'service_days', measure: true, summable: false }),
   f('fixed:eos_accrual','service_years','سنوات الخدمة','ratio',{ source: 'service_years', measure: true, summable: false }),
   money('fixed:eos_accrual','last_basic_wage','آخر أجر أساسي','last_basic_wage','employment_contract','pay_rate',false),
   f('fixed:eos_accrual','reason','سبب عدم الاحتساب','enum',{ source: 'reason', enumSource: 'eos_accrual_reason' }),
   identity('fixed:eos_accrual','template_code','رمز القالب','template_code'),
   identity('fixed:eos_accrual','enrolment_date','تاريخ الانتساب','enrolment_date','date'),
   f('fixed:eos_accrual','enrolled_service_share','حصة الخدمة المنتسبة','ratio',{ source: 'enrolled_service_share', measure: true, summable: false }),
-  money('fixed:eos_accrual','accrued','المستحق'),
+  money('fixed:eos_accrual','accrued','المستحق','accrued',undefined,undefined,false),
   identity('fixed:eos_accrual','trace_id','معرّف التتبع','trace_id'),
   f('fixed:eos_accrual','confirmed','مؤكد','bool',{ source: 'confirmed' }),
 
@@ -428,22 +434,26 @@ const fields: FieldSpec[] = [
   identity('fixed:payslip_statement','master_job_number','رقم الموظف','master_job_number'),
   identity('fixed:payslip_statement','person_name_ar','اسم الموظف','person_name_ar'),
   identity('fixed:payslip_statement','period_ref','الفترة','period_ref','text'),
+  identity('fixed:payslip_statement','payroll_run_id','معرّف تشغيل الرواتب','payroll_run_id'),
+  identity('fixed:payslip_statement','version_kind','نوع النسخة','version_kind','enum'),
   identity('fixed:payslip_statement','line_type','نوع السطر','line_type','enum'),
   identity('fixed:payslip_statement','line_label_ar','وصف السطر','line_label_ar'),
   money('fixed:payslip_statement','line_amount','مبلغ السطر'),
-  money('fixed:payslip_statement','gross','الإجمالي'),
-  money('fixed:payslip_statement','deductions','الاستقطاعات'),
-  money('fixed:payslip_statement','net','الصافي'),
+  money('fixed:payslip_statement','gross','الإجمالي','gross',undefined,undefined,false),
+  money('fixed:payslip_statement','deductions','الاستقطاعات','deductions',undefined,undefined,false),
+  money('fixed:payslip_statement','net','الصافي','net',undefined,undefined,false),
   f('fixed:payslip_statement','trace_id','معرّف التتبع','text',{ source: 'trace_id' }),
 
   // Fixed monthly statement slot — only stable keys are seeded until the customer supplies its layout.
   identity('fixed:monthly_statement','person_id','معرّف الشخص','person_id'),
   identity('fixed:monthly_statement','period_ref','الفترة','period_ref','text'),
+  identity('fixed:monthly_statement','settlement_id','معرّف التسوية','settlement_id'),
+  identity('fixed:monthly_statement','pay_cycle_id','معرّف دورة الدفع','pay_cycle_id'),
 ]
 
 const ROOTS = [...new Set(fields.map((row) => row.root))].toSorted()
 export const P8_READ_MODEL_COLUMNS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  ROOTS.map((root) => [root, [...new Set([...SCOPE_COLUMNS, ...fields.filter((row) => row.root === root).map((row) => row.source ?? row.key)])]]),
+  [...SERVED_REPORT_ROOTS].map((root) => [root, [...new Set([...SCOPE_COLUMNS, ...fields.filter((row) => row.root === root).map((row) => row.source ?? row.key)])]]),
 )
 
 export async function seedSemanticFields(): Promise<void> {
@@ -456,6 +466,11 @@ export async function seedSemanticFields(): Promise<void> {
   const protectedKeys = new Set<string>()
   for (const field of fields) {
     if (!roots.has(field.root)) throw new Error(`semantic field ${field.root}.${field.key} has no read model root`)
+    // T11 owns service-backed fixed rows: keep their semantic metadata but do not
+    // validate them against a view the read-model lane intentionally does not create.
+    if (SERVED_REPORT_ROOTS.has(field.root) && !(field.root in P8_READ_MODEL_COLUMNS)) {
+      throw new Error(`semantic field ${field.root}.${field.key} has no read-model column contract`)
+    }
     const source = field.source ?? field.key
     if (!/^[a-z_][a-z0-9_]*$/.test(source)) throw new Error(`semantic field ${field.root}.${field.key} has an invalid source column`)
     if ((field.visibilityEntity === undefined) !== (field.visibilityField === undefined)) {
@@ -467,6 +482,24 @@ export async function seedSemanticFields(): Promise<void> {
       const reasonKey = `${field.root}.${field.key}`
       if (!EXPOSURE_REASONS[reasonKey]) throw new Error(`semantic field ${reasonKey} is missing its exposure reason`)
       protectedKeys.add(reasonKey)
+    }
+  }
+  const { rows: viewColumns } = await pool.query<{ table_name: string; column_name: string }>(
+    `SELECT table_name, column_name FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name LIKE 'rm_%'
+      ORDER BY table_name, ordinal_position`,
+  )
+  const actualByView = new Map<string, string[]>()
+  for (const row of viewColumns) {
+    const columns = actualByView.get(row.table_name) ?? []
+    columns.push(row.column_name)
+    actualByView.set(row.table_name, columns)
+  }
+  for (const [root, expected] of Object.entries(P8_READ_MODEL_COLUMNS)) {
+    const viewName = root.startsWith('fixed:') ? `rm_fixed_${root.slice('fixed:'.length)}` : `rm_${root}`
+    const actual = actualByView.get(viewName) ?? []
+    if (actual.length !== expected.length || expected.some((column) => !actual.includes(column))) {
+      throw new Error(`read-model view ${viewName} does not match P8_READ_MODEL_COLUMNS`)
     }
   }
   for (const reasonKey of Object.keys(EXPOSURE_REASONS)) {
