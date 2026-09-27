@@ -77,13 +77,30 @@ export function createAdvanceReconciliationService(): AdvanceReconciliationServi
           ctx,
           { legal_entity: 'pl.legal_entity_id' },
         )
+        const openingWithheldQuery = scoped(
+          {
+            text:
+              `SELECT a.person_id, ai.amount::text AS amount
+                 FROM advance_installment ai
+                 JOIN advance a ON a.id = ai.advance_id
+                 JOIN person p ON p.id = a.person_id
+                WHERE ai.migration_posted AND a.opening_balance_plan_id IS NOT NULL
+                  AND ai.legal_entity_id = a.legal_entity_id
+                  AND p.legal_entity_id = a.legal_entity_id` +
+              (isCycle ? ' AND FALSE' : isPeriod ? ' AND ai.due_period = $1' : ''),
+            values: isPeriod ? [cycle] : [],
+          },
+          ctx,
+          { legal_entity: 'a.legal_entity_id' },
+        )
 
-        const [vouchers, withheld] = await Promise.all([
+        const [vouchers, withheld, openingWithheld] = await Promise.all([
           tx.query<{ person_id: string; amount: string; voucher_no: string | null }>(
             voucherQuery.text,
             voucherQuery.values,
           ),
           tx.query<{ person_id: string; amount: string }>(withheldQuery.text, withheldQuery.values),
+          tx.query<{ person_id: string; amount: string }>(openingWithheldQuery.text, openingWithheldQuery.values),
         ])
 
         type Bucket = { vouchered: Money; withheld: Money; vouchers: string[] }
@@ -101,6 +118,10 @@ export function createAdvanceReconciliationService(): AdvanceReconciliationServi
           if (row.voucher_no !== null) bucket.vouchers.push(row.voucher_no)
         }
         for (const row of withheld.rows) {
+          const bucket = bucketOf(row.person_id)
+          bucket.withheld = bucket.withheld.add(Money.of(row.amount, 4))
+        }
+        for (const row of openingWithheld.rows) {
           const bucket = bucketOf(row.person_id)
           bucket.withheld = bucket.withheld.add(Money.of(row.amount, 4))
         }

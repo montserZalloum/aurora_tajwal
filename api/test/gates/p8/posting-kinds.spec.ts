@@ -37,7 +37,55 @@ it('posts all eight plan kinds to audited domain records and rejects invalid sou
     { status: 409, code: 'ValidationFailed' },
   )
   expect((voucherError as Error).message).toMatch(/voucher_no|voucher/i)
-  for (const input of world.planInputs) await plans.create(batch.id, input, migrationWriteContext(actors.entererId))
+  const entered: Awaited<ReturnType<typeof plans.create>>[] = []
+  const preservedSocialSecurity = world.planInputs.find((row) => row.kind === 'ss_registered_wage')
+  if (!preservedSocialSecurity || preservedSocialSecurity.kind !== 'ss_registered_wage') {
+    throw new Error('synthetic SS preservation subject missing')
+  }
+  const existingSsNumber = 'SYN-SS-EXISTING-8206'
+  const existingSsEnrolledFrom = '2017-04-05'
+  await ownerPool().query(
+    'UPDATE person SET ss_number = $2, ss_enrolled_from = $3::date WHERE id = $1',
+    [preservedSocialSecurity.person_id, existingSsNumber, existingSsEnrolledFrom],
+  )
+  const postInputs = world.planInputs.map((row) =>
+    row.kind === 'ss_registered_wage' && row.person_id === preservedSocialSecurity.person_id
+      ? { ...row, ss_number: null, ss_enrolled_from: null }
+      : row,
+  )
+  const unenrolledSocialSecurity = postInputs.find(
+    (row) => row.kind === 'ss_registered_wage' && row.person_id !== preservedSocialSecurity.person_id,
+  )
+  if (!unenrolledSocialSecurity || unenrolledSocialSecurity.kind !== 'ss_registered_wage') {
+    throw new Error('synthetic unenrolled SS plan subject missing')
+  }
+  await ownerPool().query(
+    'UPDATE person SET ss_enrolled = true, ss_enrolled_from = $2::date WHERE id = $1',
+    [unenrolledSocialSecurity.person_id, '2019-02-03'],
+  )
+  const postInputsWithUnenrollment = postInputs.map((row) =>
+    row.kind === 'ss_registered_wage' && row.person_id === unenrolledSocialSecurity.person_id
+      ? { ...row, ss_enrolled: false, ss_enrolled_from: null }
+      : row,
+  )
+  let duplicateVoucherChecked = false
+  for (const input of postInputsWithUnenrollment) {
+    entered.push(await plans.create(batch.id, input, migrationWriteContext(actors.entererId)))
+    if (input.kind === 'advance_plan' && !duplicateVoucherChecked) {
+      const otherAdvance = world.planInputs.find((row) => row.kind === 'advance_plan' && row.person_id !== input.person_id)
+      if (!otherAdvance || otherAdvance.kind !== 'advance_plan') throw new Error('second synthetic advance plan is missing')
+      const duplicateVoucher = await expectServiceError(
+        () => plans.create(batch.id, {
+          ...otherAdvance,
+          voucher_no: input.voucher_no,
+          source_ref: `${otherAdvance.source_ref}/duplicate-voucher`,
+        }, migrationWriteContext(actors.entererId)),
+        { status: 409, code: 'ValidationFailed' },
+      )
+      expect((duplicateVoucher as Error).message).toMatch(/voucher_no|voucher/i)
+      duplicateVoucherChecked = true
+    }
+  }
   const transfer = world.planInputs.find((row) => row.kind === 'in_flight_transfer')
   if (!transfer || transfer.kind !== 'in_flight_transfer') throw new Error('synthetic transfer plan missing')
   await expectServiceError(
@@ -46,6 +94,21 @@ it('posts all eight plan kinds to audited domain records and rejects invalid sou
   )
   const review = world.planInputs.find((row) => row.kind === 'open_review_item')
   if (!review || review.kind !== 'open_review_item') throw new Error('synthetic open-review plan missing')
+  const foreignReviewContract = world.subjects.find((row) => row.person.id !== review.person_id)
+  if (!foreignReviewContract) throw new Error('synthetic foreign review-contract subject missing')
+  const foreignContract = await expectServiceError(
+    () => plans.create(batch.id, {
+      ...review,
+      review_kind: 'unauthorised_overtime',
+      review_subject_ref: {
+        employment_contract_id: foreignReviewContract.contract.id,
+        entry_date: '2026-08-31',
+      },
+      source_ref: `${review.source_ref}/foreign-contract`,
+    }, migrationWriteContext(actors.entererId)),
+    { status: 422, code: 'ValidationFailed' },
+  )
+  expect((foreignContract as Error).message).toMatch(/employment_contract_id/i)
   const invalidKind = await expectServiceError(
     () => plans.create(batch.id, { ...review, review_kind: 'not_in_allowlist' } as never, migrationWriteContext(actors.entererId)),
     { status: 422 },
@@ -77,8 +140,7 @@ it('posts all eight plan kinds to audited domain records and rejects invalid sou
   )
   expect((wrongSubject as Error).message).toMatch(/review_subject_ref/i)
 
-  const entered: Awaited<ReturnType<typeof plans.create>>[] = []
-  for (const input of world.planInputs) entered.push(await plans.create(batch.id, input, migrationWriteContext(actors.entererId)))
+  // A-16: the plans entered above are the batch's plans — entering them again is a uniqueness clash.
   await verifyPlans(entered, actors.verifierId)
   await createMigrationControlTotalService().supply(batch.id, world.controlTotals, migrationWriteContext(actors.entererId))
   await createOpeningBalanceReconciliationService().reconcile(batch.id, await migrationReadContext(actors.entererId))
@@ -109,8 +171,8 @@ it('posts all eight plan kinds to audited domain records and rejects invalid sou
       expect(new Dec(source?.kind === 'withheld_unvouchered' ? source.amount : '0.00').toFixed(2)).toBe(row.amount)
     }
   }
-  expect(amounts.rows.some((row) => row.source === 'opening_held' && row.amount === '568.33' && row.source_ref === entered.find((plan) => plan.kind === 'suspense' && plan.amount === '568.33')?.id)).toBe(true)
-  expect(amounts.rows.some((row) => row.source === 'opening_withheld_unvouchered' && row.amount === '6470.00' && row.source_ref === entered.find((plan) => plan.kind === 'withheld_unvouchered' && plan.amount === '6470.00')?.id)).toBe(true)
+  expect(amounts.rows.some((row) => row.source === 'opening_held' && row.amount === '568.33' && row.source_ref === entered.find((plan) => plan.kind === 'suspense' && plan.amount != null && new Dec(plan.amount).eq('568.33'))?.id)).toBe(true)
+  expect(amounts.rows.some((row) => row.source === 'opening_withheld_unvouchered' && row.amount === '6470.00' && row.source_ref === entered.find((plan) => plan.kind === 'withheld_unvouchered' && plan.amount != null && new Dec(plan.amount).eq('6470.00'))?.id)).toBe(true)
   const transferPersonIds = world.planInputs.filter((row) => row.kind === 'in_flight_transfer').map((row) => row.person_id)
   expect(await tableCount("SELECT count(*) FROM internal_transfer WHERE status = 'draft' AND person_id = ANY($1::text[])", [transferPersonIds])).toBe(2)
   const reviewPersonIds = world.planInputs.filter((row) => row.kind === 'open_review_item').map((row) => row.person_id)
@@ -180,7 +242,15 @@ it('posts all eight plan kinds to audited domain records and rejects invalid sou
     const saved = await ownerPool().query<{ ss_registered_wage: string | null; ss_enrolled: boolean; ss_number: string | null; ss_enrolled_from: string | null }>(
       'SELECT ss_registered_wage::text, ss_enrolled, ss_number, ss_enrolled_from::text FROM person WHERE id = $1', [plan.person_id],
     )
-    expect(saved.rows[0]).toMatchObject({ ss_registered_wage: plan.amount, ss_enrolled: true, ss_number: plan.ss_number, ss_enrolled_from: plan.ss_enrolled_from })
+    expect(saved.rows[0]).toMatchObject({ ss_registered_wage: plan.amount, ss_enrolled: plan.ss_enrolled })
+    if (plan.person_id === preservedSocialSecurity.person_id) {
+      expect(saved.rows[0]).toMatchObject({ ss_number: existingSsNumber, ss_enrolled_from: existingSsEnrolledFrom })
+    } else if (plan.person_id === unenrolledSocialSecurity.person_id) {
+      expect(plan.ss_enrolled).toBe(false)
+      expect(saved.rows[0]).toMatchObject({ ss_enrolled: false, ss_enrolled_from: null })
+    } else {
+      expect(saved.rows[0]).toMatchObject({ ss_number: plan.ss_number, ss_enrolled_from: plan.ss_enrolled_from })
+    }
     expect(person).toBeDefined()
   }
 

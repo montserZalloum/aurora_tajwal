@@ -11,7 +11,7 @@ import {
 import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
-import { createAuditWriter } from '../audit/index.js'
+import { createAuditWriter, type AuditAction } from '../audit/index.js'
 import { project, type ScopeContext } from '../iam/index.js'
 import type { ListResult, PersonListQuery, PersonService } from './index.js'
 import {
@@ -269,7 +269,12 @@ export class PgPersonService implements PersonService {
     })
   }
 
-  async update(id: string, input: UpdatePersonInput, ctx: ScopeContext): Promise<PersonRow> {
+  async update(
+    id: string,
+    input: UpdatePersonInput,
+    ctx: ScopeContext,
+    audit?: { action?: AuditAction; reasonCodeId?: string | null },
+  ): Promise<PersonRow> {
     return inTransaction(async (tx) => {
       // Scoped, so a write is refused for exactly the rows a read is (P1-FIX-05): an
       // account that cannot see a man may not edit or archive him either, and the
@@ -304,7 +309,7 @@ export class PgPersonService implements PersonService {
         })
       }
 
-      await updatePerson(tx, id, patch)
+      await updatePerson(tx, id, patch, before.legal_entity_id)
       const after = await readPersonRowOrThrow(tx, id)
 
       await createAuditWriter().write({
@@ -313,11 +318,11 @@ export class PgPersonService implements PersonService {
         realm: ctx.principal.realm,
         entityType: 'person',
         entityId: id,
-        action: 'update',
+        action: audit?.action ?? 'update',
         before: mapPersonRow(before, false),
         after: mapPersonRow(after, false),
         reason: reason.length > 0 ? reason : null,
-        reasonCodeId: null,
+        reasonCodeId: audit?.reasonCodeId ?? null,
         ip: null,
         station: null,
         requestId: null,

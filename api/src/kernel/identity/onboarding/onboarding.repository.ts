@@ -25,6 +25,7 @@ import type { Queryable } from '../person.repository.js'
 export type OnboardingDraftDbRow = {
   id: string
   person_id: string
+  legal_entity_id: string
   person_name_ar: string | null
   site_id: string
   submitted_by: string
@@ -38,7 +39,7 @@ export type OnboardingDraftDbRow = {
 }
 
 const DRAFT_COLUMNS = `
-  od.id, od.person_id, p.name_ar AS person_name_ar, od.site_id, od.submitted_by, od.submitted_at, od.status,
+  od.id, od.person_id, p.legal_entity_id, p.name_ar AS person_name_ar, od.site_id, od.submitted_by, od.submitted_at, od.status,
   od.reviewed_by, od.reviewed_at, od.rejection_reason, od.ocr_suggestions, od.created_at
 `
 

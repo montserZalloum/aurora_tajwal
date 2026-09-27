@@ -174,8 +174,8 @@ export type AdvanceRow = {
   person_id: string
   status: AdvanceStatus
   requested_amount: string
-  approved_amount: string
-  voucher_no: string
+  approved_amount: string | null
+  voucher_no: string | null
   requested_at: string
   closed_at: string | null
   installment_count: number
@@ -192,6 +192,7 @@ export type InstallmentRow = {
   /** POSTED, not due — BR-12. A scheduled deduction is not a recovered one (case H6). */
   posted: boolean
   posted_payslip_line_id: string | null
+  migration_posted: boolean
 }
 
 export type LedgerRow = {
@@ -1154,6 +1155,7 @@ export const MERGE_ENTITY_AR: Record<string, string> = {
   mobilization_rows: 'صفوف حشد',
   onboarding_drafts: 'مسودات إدخال ميداني',
   user_accounts: 'حسابات مستخدمين',
+  opening_balance_plans: 'خطط الأرصدة الافتتاحية',
 }
 
 export const ADVANCE_STATUS_AR: Record<AdvanceStatus, string> = {

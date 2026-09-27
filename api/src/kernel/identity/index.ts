@@ -165,7 +165,12 @@ export interface PersonService {
    */
   create(input: CreatePersonInput, ctx: ScopeContext): Promise<PersonRow>
   /** `hire_date` may be CORRECTED but never cleared — A10's whole point (FR-MIG-2). */
-  update(id: string, input: UpdatePersonInput, ctx: ScopeContext): Promise<PersonRow>
+  update(
+    id: string,
+    input: UpdatePersonInput,
+    ctx: ScopeContext,
+    audit?: { action?: 'update' | 'apply'; reasonCodeId?: string | null },
+  ): Promise<PersonRow>
   /**
    * `status = 'archived'` with `archived_at`; the row stays (INV-10). Archiving is also
    * what frees a national id for the survivor, because `person_national_id_live` excludes
@@ -580,5 +585,8 @@ export type { ContractSubjectKey, SubjectPlacement } from './rule-subject.js'
 // `operations/attendance/index.ts` (workflow → identity, CONVENTIONS §1).
 export { onboardingSubmittedHooks } from './onboarding/onboarding-hooks.js'
 export { badgeMappedHooks } from './onboarding/badge-mapped-hooks.js'
+export { personInScopeClause, personScopeColumns } from './person.repository.js'
+export { readFinancialAccount, registerFinancialAccountReader } from './financial-account-reader.js'
+export type { FinancialAccountReader, FinancialAccountReadState } from './financial-account-reader.js'
 export type { BadgeMappedEvent } from './onboarding/badge-mapped-hooks.js'
 export type { OnboardingSubmittedEvent } from './onboarding/onboarding-hooks.js'

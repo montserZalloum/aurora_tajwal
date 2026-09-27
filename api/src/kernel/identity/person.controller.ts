@@ -21,7 +21,13 @@ import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import type { ScopeKind } from '../iam/index.js'
-import { createIdentifierService, createPersonService, type PersonListQuery } from './index.js'
+import {
+  createIdentifierService,
+  createPersonService,
+  readFinancialAccount,
+  type FinancialAccountReadState,
+  type PersonListQuery,
+} from './index.js'
 
 /**
  * `/api/persons` and `/api/persons/{id}/identifiers` (spec §4).
@@ -56,8 +62,8 @@ function scopeParam(
  * shape whose rows nothing can produce is a contract nobody validates against.
  * `e06.spec.tsx` pins the same shape from the other side.
  */
-type AccountListEnvelope = {
-  rows: never[]
+type AccountListEnvelope<Row = never> = {
+  rows: Row[]
   total_row_count: number
   /** Server-computed over the whole set. Decimal STRINGS, days included (INV-5). */
   totals: Record<string, string>
@@ -74,7 +80,7 @@ export type FinancialAccountResponse = {
   master_job_number: string | null
   as_of: string
   current_advance: null
-  advances: AccountListEnvelope
+  advances: AccountListEnvelope<FinancialAccountReadState['advances']['rows'][number]>
   ledger: AccountListEnvelope
   leave: AccountListEnvelope
   suspense: { balance: string; opened_at: string | null; reason: string | null; held: boolean }
@@ -210,18 +216,13 @@ export class PersonController {
   }
 
   /**
-   * `GET /persons/{id}/financial-account` — E-6, and phase 1's answer to it is an empty
-   * one (spec §8's deviation table: «wired to a real endpoint that returns empty ledgers»,
-   * because its data is phase 5's and the screen still runs on the API rather than on
-   * fake data).
+   * `GET /persons/{id}/financial-account` — E-6's envelope, with phase-5 advances and
+   * opening suspense now supplied by P8-T05b (A-9). The audit read and identity labels
+   * stay here; the migration service owns the financial tables.
    *
    * Note what this is NOT. It is not a 404, not a 501 and not an empty body: it is a
-   * complete, well-formed account whose ledgers happen to hold nothing, with
-   * `total_row_count: 0` stated three times over and `as_of` saying which day the
-   * balances are for — a balance without a date is not a balance. E-6's job is to render
-   * that as an ANSWER rather than as an absence, and `e06.spec.tsx` asserts that the
-   * loading, empty and error states are three different renders, because a screen that
-   * shows nothing for three different reasons has told the user nothing.
+   * complete account with its requested as-of date. The E-6 endpoint keeps the original
+   * response envelope while exposing the phase-5 advance rows and entity-scoped suspense.
    *
    * The shape is fixed HERE and in `e06.spec.tsx` together (P1-FIX-20). Phase 5 fills the
    * rows; it does not get to change the envelope underneath a wired screen. Every
@@ -241,24 +242,26 @@ export class PersonController {
     } catch (error) {
       notFound(error)
     }
+    const migration = await readFinancialAccount(id, ctx)
+    const advances = migration?.advances ?? {
+      rows: [],
+      total_row_count: 0,
+      totals: { approved_amount: '0.0000', outstanding_balance: '0.0000' },
+    }
     return {
       person_id: person.id,
       person_name_ar: person.name_ar,
       master_job_number: person.master_job_number,
       as_of: ctx.asOf,
       current_advance: null,
-      advances: {
-        rows: [],
-        total_row_count: 0,
-        totals: { approved_amount: '0.0000', outstanding_balance: '0.0000' },
-      },
+      advances,
       ledger: {
         rows: [],
         total_row_count: 0,
         totals: { debit: '0.0000', credit: '0.0000', closing_balance: '0.0000' },
       },
       leave: { rows: [], total_row_count: 0, totals: { available_days: '0.0' } },
-      suspense: { balance: '0.0000', opened_at: null, reason: null, held: false },
+      suspense: migration?.suspense ?? { balance: '0.0000', opened_at: null, reason: null, held: false },
       trace_id: request.traceId,
     }
   }

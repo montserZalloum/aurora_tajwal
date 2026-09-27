@@ -216,7 +216,7 @@ export class PgOnboardingService implements OnboardingService {
       }
 
       const patch = personPatchFrom(input)
-      if (Object.keys(patch).length > 0) await updatePerson(tx, row.person_id, patch)
+      if (Object.keys(patch).length > 0) await updatePerson(tx, row.person_id, patch, row.legal_entity_id)
       if (input.site_id !== undefined) await updateDraftSite(tx, id, input.site_id)
 
       const after = mapOnboardingDraft(await readDraftRowOrThrow(tx, id))

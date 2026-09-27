@@ -44,8 +44,8 @@ const LOADING = 'جارٍ التحميل…'
 const FAILED = 'تعذّر تحميل هذا القسم'
 
 /** A decimal the server sent, or an em dash — never a zero this screen made up. */
-function Amount({ value, tone, bold }: { value: string | undefined; tone?: 'auto' | 'bad' | 'good' | 'total'; bold?: boolean }) {
-  if (value === undefined) return <span className="text-slate-300">—</span>
+function Amount({ value, tone, bold }: { value: string | null | undefined; tone?: 'auto' | 'bad' | 'good' | 'total'; bold?: boolean }) {
+  if (value == null) return <span className="text-slate-300">—</span>
   return <Num value={value} tone={tone} bold={bold} />
 }
 
@@ -170,10 +170,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-2">
         <KpiCard
           label="الرصيد الجاري للسلفة"
-          value={<Amount value={data?.ledger.totals.closing_balance} tone="auto" bold />}
+          value={<Amount value={data?.advances.totals.outstanding_balance} tone="auto" bold />}
           icon={<Landmark className="w-4 h-4" />}
           tone="blue"
-          context="رصيد إقفال الكشف كما احتسبه الخادم"
+          context="الرصيد المتبقي بعد الأقساط المرحّلة كما احتسبه الخادم"
         />
         <KpiCard
           label="رصيد الأمانات (موقف)"

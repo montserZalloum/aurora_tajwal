@@ -121,7 +121,7 @@ type ApiAdvanceRow = {
   person_id: string
   status: 'requested' | 'under_review' | 'approved' | 'disbursed' | 'completed' | 'rejected' | 'cancelled'
   requested_amount: string
-  approved_amount: string
+  approved_amount: string | null
   /** INV-17: `NOT NULL AND <> ''`. Every voucher carries a person key. */
   voucher_no: string
   requested_at: string
@@ -336,7 +336,7 @@ const CURRENT_ADVANCE: ApiCurrentAdvance = {
 
 /**
  * Three lines of a statement four hundred and twelve lines long. The gap between
- * the two numbers is the whole fixture: `totals.closing_balance` is 1,750.0000 over
+ * the two numbers is the whole fixture: `totals.closing_balance` is 500.0000 over
  * all 412 rows, while the last row on the page closes at 2,500.0000. Re-adding what
  * is on screen is exactly the SUBTOTAL-over-a-filtered-range that hid 42,368 JOD
  * (case L2, and the reason INV-9 exists).
@@ -425,12 +425,12 @@ const FILLED_ACCOUNT: ApiFinancialAccount = {
       },
     ],
     total_row_count: 1,
-    totals: { approved_amount: '450.0000', outstanding_balance: '0.0000' },
+    totals: { approved_amount: '450.0000', outstanding_balance: '1750.0000' },
   },
   ledger: {
     rows: LEDGER_PAGE,
     total_row_count: 412,
-    totals: { debit: '4200.0000', credit: '2450.0000', closing_balance: '1750.0000' },
+    totals: { debit: '4200.0000', credit: '2450.0000', closing_balance: '500.0000' },
   },
   leave: {
     rows: LEAVE_PAGE,
@@ -1059,10 +1059,9 @@ describe('when phase 5 starts filling the ledger', () => {
       "the ledger states a count that is not the server's total_row_count",
     ).toContain('412')
 
-    // And the closing balance is `totals.closing_balance` over all 412 rows —
-    // 1,750.0000 — not the 2,500.0000 the last visible row closes at. Both are
-    // real numbers on this page; only one of them is what the man still owes.
-    expect(within(ledger).getAllByText('1,750.0000').length).toBeGreaterThan(0)
+    // The ledger closes at 500.0000; the separate advance KPI below must read its
+    // 1,750.0000 outstanding total instead of borrowing this ledger balance.
+    expect(within(ledger).getAllByText('500.0000').length).toBeGreaterThan(0)
   })
 
   it('renders every amount as the exact string the server sent', async () => {
@@ -1123,6 +1122,25 @@ describe('when phase 5 starts filling the ledger', () => {
       (plan.textContent ?? ''),
       'the raw status enum is being shown instead of its Arabic label',
     ).not.toMatch(/disbursed|completed/)
+  })
+
+  it('renders a null approved amount as an em dash', async () => {
+    const accountWithNullApproval: ApiFinancialAccount = {
+      ...FILLED_ACCOUNT,
+      advances: {
+        ...FILLED_ACCOUNT.advances,
+        rows: FILLED_ACCOUNT.advances.rows.map((row) => ({ ...row, approved_amount: null })),
+      },
+    }
+    serveAccount({ [PERSON]: { body: accountWithNullApproval } })
+    mount()
+
+    const row = await waitFor(() => {
+      const found = screen.getByText('VCH-P5-00311').closest('tr')
+      if (!found) throw new Error('the closed advance row is not on screen')
+      return found
+    })
+    expect(within(row).getByText('—')).toBeTruthy()
   })
 
   it('shows the reconciliation the server computed rather than one done in the browser', async () => {

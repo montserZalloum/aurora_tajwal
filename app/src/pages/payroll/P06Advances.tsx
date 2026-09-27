@@ -356,9 +356,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'posted',
       header: 'الحالة',
-      render: (r) => (r.posted_payslip_line_id
-        ? <Badge tone="emerald">مُرحّل</Badge>
-        : <Badge tone="slate">غير مُرحّل</Badge>),
+      render: (r) => (r.migration_posted
+        ? <Badge tone="emerald">مرحّل قبل التشغيل</Badge>
+        : r.posted_payslip_line_id
+          ? <Badge tone="emerald">مُرحّل</Badge>
+          : <Badge tone="slate">غير مُرحّل</Badge>),
     },
   ]
 

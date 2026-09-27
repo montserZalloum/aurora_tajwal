@@ -5,8 +5,10 @@
  * Opening batch and annual leave plan are synthetic subjects/outcomes made by the seam.
  */
 import { expect, it } from 'vitest'
+import { allowedPermissions } from '../../authz/matrix.js'
 import { createMigrationControlTotalService, createOpeningBalancePostingService, createOpeningBalanceReconciliationService } from '../../../src/surfaces/migration/index.js'
 import { createTestApp } from '../../support/app.js'
+import { fixtureId, seedUser } from '../../fixtures/p0/index.js'
 import { openAndEnterMigrationBatch, migrationReadContext, migrationWriteContext, seedMigrationActors, verifyPlans } from '../../fixtures/p8/migration-fixtures.js'
 import { seedMigrationWorld } from '../../fixtures/p8/migration-world.js'
 
@@ -43,6 +45,27 @@ it('locks the phase-5 leave opening route once a legal entity posts its opening 
     })
     expect(response.status).toBe(409)
     expect(response.body).toMatchObject({ code: 'OpeningBatchPosted' })
+
+    const subject = world.subjects.find((row) => row.person.id === annual.person_id)
+    if (!subject) throw new Error('synthetic site-scoped leave subject is missing')
+    const siteAccount = await seedUser({
+      id: fixtureId('P8LEAVESITEREADER', 1),
+      login: 'p8-leave-opening-site-reader',
+      realm: 'staff',
+      roles: [{ code: 'payroll_accountant', permissions: [...allowedPermissions('payroll_accountant'), 'payroll.leave.opening_balance'] }],
+      scopes: [{ kind: 'site', ref: subject.contract.siteId }],
+    })
+    const siteActor = await app.as(siteAccount.id)
+    const siteResponse = await siteActor.post('/api/leave-balances/opening').send({
+      person_id: annual.person_id,
+      leave_type_id: annual.leave_type_id,
+      as_of: '2026-09-01',
+      opening_days: annual.days,
+      contract_year_anchor: annual.contract_year_anchor,
+      reason_code_id: null,
+    })
+    expect(siteResponse.status).toBe(409)
+    expect(siteResponse.body).toMatchObject({ code: 'OpeningBatchPosted' })
   } finally {
     await app.close()
   }
