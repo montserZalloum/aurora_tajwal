@@ -43,7 +43,7 @@ function eraseRegion(image: PNG, box: { x: number; y: number; width: number; hei
 }
 
 async function runIdBox(pdfBytes: Uint8Array, runId: string): Promise<{ x: number; y: number; width: number; height: number } | undefined> {
-  const document = await getDocument({ data: pdfBytes }).promise
+  const document = await getDocument({ data: new Uint8Array(pdfBytes) }).promise
   const page = await document.getPage(1)
   const viewport = page.getViewport({ scale: 100 / 72 })
   const items = (await page.getTextContent()).items.filter((item) => 'str' in item) as unknown as TextItem[]
@@ -89,16 +89,25 @@ describe('P8 bidi PDF', () => {
       const reconciliationBytes = await exporter.export(reconciliation, ctx)
       const calendarBytes = await exporter.export(calendar, ctx)
 
-      const statementPdf = await getDocument({ data: statementBytes }).promise
+      const statementPdf = await getDocument({ data: new Uint8Array(statementBytes) }).promise
       const statementPage = await statementPdf.getPage(1)
       const statementItems = (await statementPage.getTextContent()).items
         .filter((item) => 'str' in item) as unknown as TextItem[]
-      const statementText = statementItems.map((item) => item.str).join(' ')
+      expect(statementItems.length).toBeGreaterThan(0)
+      // W2-23: Chromium maps shaped Arabic glyphs to presentation forms and pdf.js returns its
+      // items in VISUAL order, so joining items can never read logically. Logical text is what a
+      // reader copies out; poppler's layout extraction reconstructs it (and is the gate's toolchain).
+      const statementDir = mkdtempSync(join(tmpdir(), 'p8-bidi-text-'))
+      const statementPath = join(statementDir, 'statement.pdf')
+      writeFileSync(statementPath, statementBytes)
+      const statementText = execFileSync('pdftotext', ['-layout', '-enc', 'UTF-8', statementPath, '-'], { encoding: 'utf8' })
+        .normalize('NFKC').replaceAll(/[\u200e\u200f\u2066-\u2069\u202a-\u202e]/g, '')
+      rmSync(statementDir, { recursive: true, force: true })
       expect(statementText).toContain('عمر السكري')
       expect(statementText).toContain('82308')
       expect(statementText.indexOf('عمر السكري')).toBeLessThan(statementText.indexOf('82308'))
 
-      const calendarPdf = await getDocument({ data: calendarBytes }).promise
+      const calendarPdf = await getDocument({ data: new Uint8Array(calendarBytes) }).promise
       const calendarPage = await calendarPdf.getPage(1)
       const calendarItems = (await calendarPage.getTextContent()).items
         .filter((item) => 'str' in item) as unknown as TextItem[]
