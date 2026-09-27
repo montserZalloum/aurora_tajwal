@@ -36,6 +36,7 @@ import {
   createVerificationService,
 } from './opening-balance.service.js'
 import { createFinancialAccountService } from './financial-account.service.js'
+import { createPasteDiffService } from './paste/diff.js'
 
 export interface OpeningBalanceBatchService {
   list(ctx: ScopeContext): Promise<OpeningBalanceBatchesResponse>
@@ -51,6 +52,7 @@ export function createOpeningBalanceBatchService(): OpeningBalanceBatchService {
 export interface OpeningBalancePlanService {
   list(batchId: string, ctx: ScopeContext): Promise<OpeningBalancePlanRow[]>
   get(id: string, ctx: ScopeContext): Promise<OpeningBalancePlanRow>
+  validate(batchId: string, input: OpeningBalancePlanCreate, ctx: WriteContext): Promise<void>
   create(batchId: string, input: OpeningBalancePlanCreate, ctx: WriteContext): Promise<OpeningBalancePlanRow>
   update(id: string, input: OpeningBalancePlanCreate, ctx: WriteContext): Promise<OpeningBalancePlanRow>
   void(id: string, input: VoidOpeningBalancePlanRequest, ctx: WriteContext): Promise<OpeningBalancePlanRow>
@@ -97,10 +99,10 @@ export function createOpeningBalancePostingService(): OpeningBalancePostingServi
 
 export interface OpeningBalancePasteService {
   diff(batchId: string, input: OpeningBalancePasteRequest, ctx: WriteContext): Promise<OpeningBalancePasteDiffResponse>
-  apply(diffId: string, input: ApplyOpeningBalancePasteRequest, ctx: WriteContext): Promise<ApplyOpeningBalancePasteResponse>
+  apply(diffId: string, input: ApplyOpeningBalancePasteRequest, ctx: WriteContext, expectedBatchId?: string): Promise<ApplyOpeningBalancePasteResponse>
 }
 export function createOpeningBalancePasteService(): OpeningBalancePasteService {
-  return owedBy('OpeningBalancePasteService', 'P8-T06')
+  return createPasteDiffService(createOpeningBalancePlanService())
 }
 
 export interface StandingOverrideMigrationService {

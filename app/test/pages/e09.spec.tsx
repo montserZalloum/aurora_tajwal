@@ -157,12 +157,24 @@ function contractPayloads() {
   }))
   const pasteDiff = openingBalancePasteDiffResponseSchema.parse({
     diff_id: 'SYNTHETIC-P8-E09-DIFF',
+    mapping: {
+      A: { field: 'job_number', unit: 'identifier' },
+      B: { field: 'amount', unit: 'JOD' },
+      C: { field: 'voucher_no', unit: 'text' },
+    },
     rows: [
-      { row_number: 2, person: { person_id: PERSON_ID, master_job_number: 'SYN-82001' }, values: { amount: '1000.0000', voucher_no: 'SYN-E09-1000' }, warnings: [], errors: [] },
-      { row_number: 3, person: { person_id: PERSON_ID, master_job_number: 'SYN-82002' }, values: { amount: '200.0000' }, warnings: ['Name differs from person resolved by job number.'], errors: ['G3: malformed voucher date 19-4--2026.'] },
+      { row_number: 2, person: { person_id: PERSON_ID, master_job_number: 'SYN-82001' }, values: { amount: { value: '1000.0000', unit: 'JOD' }, voucher_no: { value: 'SYN-E09-1000', unit: 'text' } }, warnings: [], errors: [] },
+      { row_number: 3, person: { person_id: PERSON_ID, master_job_number: 'SYN-82002' }, values: { amount: { value: '200.0000', unit: 'JOD' } }, warnings: ['Name differs from person resolved by job number.'], errors: ['G3: malformed voucher date 19-4--2026.'] },
     ],
-    computed_totals: { amount: '1200.0000' },
-    sheet_totals_ignored: { amount: '1150.0000' },
+    computed_totals: { amount: { value: '1200.0000', unit: 'JOD' } },
+    unattributed_totals: {},
+    sheet_totals_ignored: [{
+      row_number: 4,
+      label_columns: ['A'],
+      raw_text: 'إجمالي الورقة',
+      totals: { amount: { value: '1150.0000', unit: 'JOD' } },
+      errors: [],
+    }],
   })
   const overrides = overrideListResponseSchema.parse({
     rows: [
@@ -247,7 +259,7 @@ function installFetchStub() {
       openingBalancePasteRequestSchema.parse(sentBody)
       body = openingBalancePasteDiffResponseSchema.parse(payload.pasteDiff)
     }
-    else if (path.endsWith('/apply') && method === 'POST') body = applyOpeningBalancePasteResponseSchema.parse({ applied_plan_count: 1 })
+    else if (path.endsWith('/apply') && method === 'POST') body = applyOpeningBalancePasteResponseSchema.parse({ applied_plan_count: 1, skipped: [] })
     else if (path.endsWith('/verify') && method === 'POST') {
       const planId = path.split('/').at(-2)
       const target = payload.plans.find((plan) => plan.id === planId) ?? payload.plans[0]
