@@ -167,6 +167,14 @@ export { RULE_SET_STATUS_LABEL_AR, RULE_SET_STATUSES } from './rules/status.js'
 export type { RuleSetStatus } from './rules/status.js'
 
 export {
+  MONEY_PARAMETER_BOUNDS,
+  moneyBoundPhraseAr,
+  moneyBoundViolation,
+  moneyParameterBound,
+} from './rules/parameter-bounds.js'
+export type { MoneyParameterBound } from './rules/parameter-bounds.js'
+
+export {
   dryRunReportQuerySchema,
   ruleSetListQuerySchema,
   ruleTemplateListQuerySchema,

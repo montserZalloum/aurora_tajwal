@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { HOUR_CLASS_LABEL_AR } from '@tajwal/contracts'
 import { Field, Input, Checkbox, Select } from '../../../ui/Field'
 import { Button } from '../../../ui/Button'
+import type { RuleKind } from '@tajwal/contracts'
 import type { TemplateRow } from '../../../api/rules'
 import { fieldKind, fieldLabel, isRequiredParam, registerRulesFor, schemaProperties, type JsonSchemaObject, type JsonSchemaProperty } from './paramSchema'
 
@@ -14,10 +15,11 @@ type ArrayParamProps = {
   control: Control<FieldValues>
   register: UseFormRegister<FieldValues>
   setValue: UseFormSetValue<FieldValues>
+  ruleKind: RuleKind
 }
 
 /** R-36: only object-item arrays become row editors; scalar arrays keep their text field. */
-function ArrayObjectParam({ name, property, disabled, control, register, setValue }: ArrayParamProps) {
+function ArrayObjectParam({ name, property, disabled, control, register, setValue, ruleKind }: ArrayParamProps) {
   const path = `parameters.${name}`
   const itemSchema = property.items as JsonSchemaObject
   const columns = Object.entries(itemSchema.properties ?? {})
@@ -71,7 +73,13 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                   const fieldPath = `${path}.${rowIndex}.${columnName}`
                   const registration = register(
                     fieldPath as any,
-                    registerRulesFor(columnName, column, (itemSchema.required ?? []).includes(columnName)),
+                    registerRulesFor(
+                      columnName,
+                      column,
+                      (itemSchema.required ?? []).includes(columnName),
+                      ruleKind,
+                      `${name}.${columnName}`,
+                    ),
                   )
                   const cellSource = row[columnName]
                   const cellValue = cellSource === null || cellSource === undefined ? '' : String(cellSource)
@@ -213,6 +221,7 @@ export function ParamsForm({
               control={control}
               register={register}
               setValue={setValue}
+              ruleKind={template.kind}
             />
           )
         }
@@ -227,20 +236,20 @@ export function ParamsForm({
           <div key={name} className="min-w-0">
             {kind === 'boolean' ? (
               <div className="flex items-center h-full pt-4">
-                <Checkbox label={label} {...common} {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name)))} />
+                <Checkbox label={label} {...common} {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name), template.kind))} />
               </div>
             ) : kind === 'integer' || kind === 'number' ? (
               <Field label={label}>
                 <Input
                   type="number" numeric {...common}
-                  {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name)))}
+                  {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name), template.kind))}
                 />
               </Field>
             ) : (
               <Field label={label}>
                 <Input
                   {...common}
-                  {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name)))}
+                  {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name), template.kind))}
                 />
               </Field>
             )}

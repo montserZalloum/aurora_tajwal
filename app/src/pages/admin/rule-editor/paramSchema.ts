@@ -1,4 +1,11 @@
-import { COMPLETENESS_PARAMETER_LABEL_AR, RULE_FIELD_LABEL_AR } from '@tajwal/contracts'
+import {
+  COMPLETENESS_PARAMETER_LABEL_AR,
+  RULE_FIELD_LABEL_AR,
+  moneyBoundPhraseAr,
+  moneyBoundViolation,
+  moneyParameterBound,
+  type RuleKind,
+} from '@tajwal/contracts'
 
 /**
  * Reads the JSON Schema a `rule_template.parameter_schema` row carries (guardrail 1,
@@ -24,6 +31,10 @@ export type JsonSchemaProperty = {
   default?: unknown
   enum?: string[]
   items?: JsonSchemaObject
+  minimum?: number
+  maximum?: number
+  exclusiveMinimum?: number
+  exclusiveMaximum?: number
   /**
    * `anyOf: [{...}, {"type":"null"}]` — the JSON Schema idiom for "optional, and its
    * absence is spelled `null`, not simply missing". `ot_rule.base_override`
@@ -115,19 +126,39 @@ export function fieldKind(prop: JsonSchemaProperty): 'boolean' | 'integer' | 'nu
  * validation guardrail1 promises: nothing that fails the template's own schema
  * leaves the browser. `pattern` is the schema's `pattern` VERBATIM (e.g. the
  * decimal-string check on a money-like parameter, INV-5) — never a rule this file
- * invented.
+ * invented. `minimum`/`maximum`/`exclusiveMinimum`/`exclusiveMaximum` are likewise the
+ * schema's own (R2-005: `grace_policy`, `queue_sla` and others already declare these —
+ * this used to render the field with no ceiling at all, matching the pre-fix server
+ * gap exactly).
+ *
+ * `kind`/`pathKey` (R2-005) let a money-shaped (decimal-string) field also check
+ * `MONEY_PARAMETER_BOUNDS` (`@tajwal/contracts`) — the business floor/ceiling JSON
+ * Schema's `pattern` cannot express (a decimal string's sign and magnitude), shared
+ * with the server's save-time validator so the inline error here and the 422 the
+ * server would otherwise raise agree. `pathKey` is the DOTTED SEMANTIC PATH the
+ * table is keyed by (array indices excluded — `brackets.rate`, not `brackets.0.rate`);
+ * callers that do not have a bound to offer (an unversioned kind, an array-item cell
+ * whose caller has not threaded one through) simply omit `kind`, and this file falls
+ * back to schema-only checks, same as before this fix.
  */
 // React Hook Form's `RegisterOptions` type is keyed to a static field-value shape;
 // this form's fields are generated at runtime from the server schema, so the rule
 // set is built as a plain object here and handed to `register` untyped.
-export function registerRulesFor(name: string, prop: JsonSchemaProperty, required: boolean): any {
+export function registerRulesFor(
+  name: string,
+  prop: JsonSchemaProperty,
+  required: boolean,
+  kind?: RuleKind,
+  pathKey: string = name,
+): any {
   const label = fieldLabel(name, prop)
-  const kind = fieldKind(prop)
+  const fkind = fieldKind(prop)
   const nullable = isNullable(prop)
 
-  if (kind === 'boolean') return {}
+  if (fkind === 'boolean') return {}
 
-  if (kind === 'integer' || kind === 'number') {
+  if (fkind === 'integer' || fkind === 'number') {
+    const branch = typedBranch(prop)
     return {
       valueAsNumber: true,
       validate: (value: unknown) => {
@@ -138,8 +169,21 @@ export function registerRulesFor(name: string, prop: JsonSchemaProperty, require
         if (value === undefined || value === null || Number.isNaN(value as number)) {
           return required && !nullable ? `${label} مطلوب — أدخل رقماً` : true
         }
-        if (kind === 'integer' && !Number.isInteger(value as number)) {
+        if (fkind === 'integer' && !Number.isInteger(value as number)) {
           return `${label} يجب أن يكون عدداً صحيحاً`
+        }
+        const numeric = value as number
+        if (branch.minimum !== undefined && numeric < branch.minimum) {
+          return `${label} يجب أن لا يقل عن ${branch.minimum}`
+        }
+        if (branch.maximum !== undefined && numeric > branch.maximum) {
+          return `${label} يجب أن لا يتجاوز ${branch.maximum}`
+        }
+        if (branch.exclusiveMinimum !== undefined && numeric <= branch.exclusiveMinimum) {
+          return `${label} يجب أن يكون أكبر من ${branch.exclusiveMinimum}`
+        }
+        if (branch.exclusiveMaximum !== undefined && numeric >= branch.exclusiveMaximum) {
+          return `${label} يجب أن يكون أصغر من ${branch.exclusiveMaximum}`
         }
         return true
       },
@@ -151,6 +195,7 @@ export function registerRulesFor(name: string, prop: JsonSchemaProperty, require
   // function reading the one value once is simpler to get right than keeping two
   // separate rules in step with a third flag.
   const pattern = typedBranch(prop).pattern
+  const bound = kind === undefined ? undefined : moneyParameterBound(kind, pathKey)
   return {
     // The schema-valid empty state of a nullable field is `null`, never `''` — a
     // plain text input cannot tell the two apart, so this is what turns "the box is
@@ -161,6 +206,9 @@ export function registerRulesFor(name: string, prop: JsonSchemaProperty, require
       if (empty) return required && !nullable ? `${label} مطلوب` : true
       if (typeof pattern === 'string' && !new RegExp(pattern).test(String(value))) {
         return `${label} — صيغة غير صحيحة`
+      }
+      if (bound !== undefined && moneyBoundViolation(bound, String(value)) !== undefined) {
+        return `${label} يجب أن يكون ${moneyBoundPhraseAr(bound)}`
       }
       return true
     },

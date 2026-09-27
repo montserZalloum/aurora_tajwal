@@ -651,6 +651,40 @@ describe('the parameter form is generated from parameter_schema', () => {
     // holds, so a payload it rejects has no business being sent.
     expect(sent).toHaveLength(0)
   })
+
+  // R2-005 (rules-engine QA run 02): a negative/zero/huge multiplier is a valid
+  // decimal STRING (it matches the money-shape `pattern` the schema above declares),
+  // so the pattern-only check the previous test exercises would let it through. The
+  // business bound (`MONEY_PARAMETER_BOUNDS`, `@tajwal/contracts`, shared with the
+  // server's `assertParametersValid`) is what this test is for.
+  it.each(['-1.5000', '0.0000', '999999.0000'])(
+    'marks the multiplier and posts nothing for an out-of-range value (%s)',
+    async (value) => {
+      renderEditor('?set=RS-V2&rule=RUL-2200')
+      const multiplier = (await screen.findByLabelText('المضاعف')) as HTMLInputElement
+
+      change(multiplier, value)
+      clickButton(/حفظ/)
+
+      await waitFor(() => expect(multiplier.getAttribute('aria-invalid')).toBe('true'))
+      const describedBy = multiplier.getAttribute('aria-describedby')
+      expect(describedBy, 'the invalid input must point at the message explaining it').toBeTruthy()
+      expect((document.getElementById(describedBy!)?.textContent ?? '').trim().length).toBeGreaterThan(0)
+
+      expect(sent).toHaveLength(0)
+    },
+  )
+
+  it('still accepts an ordinary, in-range multiplier', async () => {
+    renderEditor('?set=RS-V2&rule=RUL-2200')
+    const multiplier = (await screen.findByLabelText('المضاعف')) as HTMLInputElement
+
+    change(multiplier, '2.5000')
+    clickButton(/حفظ/)
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(multiplier.getAttribute('aria-invalid')).not.toBe('true')
+  })
 })
 
 /* ── the server has the last word ───────────────────────────────────────────── */
