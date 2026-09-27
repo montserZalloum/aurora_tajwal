@@ -139,7 +139,7 @@ export async function seedReportingWorld(options: { payslipCount?: number } = {}
     `INSERT INTO person (id, legal_entity_id, master_job_number, name_ar, name_en, national_id,
                          hire_date, ss_registered_wage, status, created_by)
      VALUES ($1, default_legal_entity_id(), 'P8-EOS-01', 'موظف اختبار نهاية الخدمة',
-             'Synthetic EOS gate subject', '8800000999', DATE '2019-03-01', '480.0000', 'active', 'p8-fixture')`,
+             'Synthetic EOS gate subject', '8899000999', DATE '2019-03-01', '480.0000', 'active', 'p8-fixture')`,
     [eosGatePersonId],
   )
 

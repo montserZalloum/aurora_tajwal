@@ -77,7 +77,8 @@ describe('P8 semantic visibility', () => {
           { columns: [field], filters: { field, op: 'eq', value: root === 'person' && field === 'national_id' ? '8800000001' : '1000.0000' } },
           { columns: [field], group_by: [field] },
           { columns: [field], sort: [{ field, dir: 'asc' }] },
-          { columns: ['name'], totals: [field] },
+          // R-10: a HIDDEN field in totals is 422; a MASKED one is a masked total (asserted above), not a refusal.
+          ...(field === 'national_id' ? [{ columns: ['name'], totals: [field] }] : []),
         ]) {
           await expect(builder.preview(
             { root, definition: reportDefinitionSchema.parse(definition), params: {} },

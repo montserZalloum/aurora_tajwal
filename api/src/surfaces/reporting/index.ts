@@ -20,67 +20,43 @@ import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { CloseHookEvent } from '../../money/payroll/close/close-hooks.js'
 import type { Tx } from '../../platform/db/tx.js'
 import { owedBy } from '../../operations/attendance/not-implemented.js'
+import { createSemanticRegistry as semanticRegistry } from './semantic.service.js'
+import { compileReportFilter as filterCompiler } from './filter-compiler.js'
+import { createReportQueryBuilder as reportQueryBuilder } from './query-builder.service.js'
+import { createReportTemplateService as reportTemplateService } from './template.service.js'
 
 /**
  * The root-to-read-permission boundary for authored and fixed reports (A-23).
  * Each code exists in api/test/authz/matrix.ts PERMISSIONS / GRID; services and
  * fixtures read this table instead of copying permission strings.
  */
-export const ROOT_READ_PERMISSION = {
-  person: 'identity.person.read',
-  employment_contract: 'identity.contract.read',
-  attendance_day: 'attendance.attendance_record.read',
-  classified_day: 'payroll.ss.read',
-  payslip: 'payroll.payslip.read',
-  billing_line: 'billing.billing_sheet.read',
-  advance: 'payroll.advance.read',
-  exception_ledger: 'reporting.exception.read',
-  profitability: 'billing.profitability.read',
-  coverage_commitment: 'billing.coverage.read',
-  roster_assignment: 'rostering.assignment.read',
-  'fixed:profitability': 'billing.profitability.read',
-  'fixed:roster_variance': 'rostering.variance.read',
-  'fixed:special_period_gap': 'rostering.special_period.read',
-  'fixed:exceptions_ledger': 'reporting.exception.read',
-  'fixed:ss_coverage_exceptions': 'payroll.ss.read',
-  'fixed:advances_reconciliation': 'payroll.advance.read',
-  'fixed:opening_balance_reconciliation': 'payroll.opening_balance.manage',
-  'fixed:cleaning_report': 'attendance.import.run',
-  'fixed:cross_statement_duplicates': 'payroll.payslip.read',
-  'fixed:payroll_version_diff': 'payroll.run.read',
-  'fixed:coverage_commitment': 'billing.coverage.read',
-  'fixed:hire_date_coverage': 'identity.person.read',
-  'fixed:eos_accrual': 'payroll.eos.read',
-  'fixed:payslip_statement': 'payroll.payslip.read',
-  'fixed:audit_timeline': 'audit.audit_event.read',
-  'fixed:monthly_statement': 'payroll.payslip.read',
-} as const satisfies Readonly<Record<string, string>>
+export { ROOT_READ_PERMISSION } from './root-permissions.js'
 
 export interface SemanticRegistry {
   list(ctx: ScopeContext, root?: string): Promise<SemanticFieldsResponse>
   get(root: string, key: string): Promise<SemanticFieldRow | null>
 }
 export function createSemanticRegistry(): SemanticRegistry {
-  return owedBy('SemanticRegistry', 'P8-T03')
+  return semanticRegistry()
 }
 
 export interface ReportFilterCompiler {
   compileReportFilter(tree: FilterTree, fields: readonly SemanticFieldRow[], values: unknown[]): string
 }
 export function createReportFilterCompiler(): ReportFilterCompiler {
-  return owedBy('ReportFilterCompiler', 'P8-T04')
+  return { compileReportFilter: filterCompiler }
 }
 export function compileReportFilter(tree: FilterTree, fields: readonly SemanticFieldRow[], values: unknown[]): string {
-  return owedBy('compileReportFilter', 'P8-T04', { tree, fields, values })
+  return filterCompiler(tree, fields, values)
 }
 
 export interface ReportQueryBuilder {
   preview(request: ReportPreviewRequest, ctx: ScopeContext): Promise<ReportPreviewResponse>
   rows(run: ReportRunRow, page: number, size: number, ctx: ScopeContext): Promise<ReportRowsPageResponse>
-  totals(definition: ReportDefinition, params: Record<string, unknown>, ctx: ScopeContext): Promise<Record<string, { value: string; row_count: number }>>
+  totals(root: string, definition: ReportDefinition, params: Record<string, unknown>, ctx: ScopeContext): Promise<Record<string, { value: string; row_count: number }>>
 }
 export function createReportQueryBuilder(): ReportQueryBuilder {
-  return owedBy('ReportQueryBuilder', 'P8-T04')
+  return reportQueryBuilder()
 }
 
 export interface ReportTemplateService {
@@ -93,7 +69,7 @@ export interface ReportTemplateService {
   retire(id: string, input: RetireReportTemplateRequest, ctx: ScopeContext): Promise<ReportTemplateRow>
 }
 export function createReportTemplateService(): ReportTemplateService {
-  return owedBy('ReportTemplateService', 'P8-T04')
+  return reportTemplateService()
 }
 
 export interface ReportRunService {

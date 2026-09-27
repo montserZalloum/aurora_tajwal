@@ -41,6 +41,7 @@ import { SyncModule } from './surfaces/sync/sync.module.js'
 import { WorkflowModule } from './surfaces/workflow/workflow.module.js'
 import { PortalsModule } from './surfaces/portals/portals.module.js'
 import { MigrationModule } from './surfaces/migration/migration.module.js'
+import { ReportingModule } from './surfaces/reporting/reporting.module.js'
 import { LookupsModule } from './kernel/lookups/lookups.module.js'
 import { PriceListModule } from './kernel/org/price-list.module.js'
 import { IamPhase1Module } from './kernel/iam/iam-phase1.module.js'
@@ -189,6 +190,7 @@ import { EventsController } from './platform/sse.js'
     WorkflowModule,
     PortalsModule,
     MigrationModule,
+    ReportingModule,
   ],
   controllers: [
     HealthController,
