@@ -78,6 +78,39 @@ const BILLING_KINDS: readonly RuleKind[] = ['billing_recognition', 'billing_ot',
 const PAYABLE_KINDS = new Set<RuleKind>(['rounding', 'grace_policy'])
 
 /**
+ * R2-001 (rules-engine QA run 02, 27 Sep 2026) — one `(line_type, hour_class)` key's
+ * amount for one payslip, SUMMED over every WINDOW a premium split into (PD-562: a
+ * mid-period rule change prices the SAME `rest_day_work`/`overtime`/`holiday_work` key
+ * as TWO OR MORE lines, one per rule-set window, `evaluator.ts`'s
+ * `priceMultiWindowPremiums`). The bug this closes: building the per-key map with
+ * `new Map(lines.map(line => [key, ...]))` lets the SECOND window's line silently
+ * OVERWRITE the first under the same key — a dry run for `rest_day_multiplier`
+ * 1.50→1.75 effective mid-month reported `total_delta -298.0928` when the real
+ * activation's own effect was `+49.68` (one window's real amount replaced by the
+ * other's, never added). `windows` keeps every window's own amount/rule_set_id/rule_id
+ * — the per-window detail the SUM would otherwise discard — for line-level detail.
+ */
+type AggregatedSlipLine = {
+  amount: Money
+  windows: ReadonlyArray<{ ruleSetId: string | null; ruleId: string | null; amount: string }>
+}
+
+function aggregateSlipLines(
+  lines: ReadonlyArray<{ lineType: string; hourClass: string | null; amount: string; ruleId: string | null; ruleSetId: string | null }>,
+): Map<string, AggregatedSlipLine> {
+  const out = new Map<string, AggregatedSlipLine>()
+  for (const line of lines) {
+    const key = `${line.lineType}|${line.hourClass ?? ''}`
+    const entry = out.get(key) ?? { amount: Money.zero(), windows: [] }
+    out.set(key, {
+      amount: entry.amount.add(Money.of(line.amount)),
+      windows: [...entry.windows, { ruleSetId: line.ruleSetId, ruleId: line.ruleId, amount: line.amount }],
+    })
+  }
+  return out
+}
+
+/**
  * A `payslip_line`'s OWN `rule_id` is not usable to attribute a line to a rule KIND: every
  * premium line a window prices carries `input.ruleId` — the resolved PAY_MODEL rule's id,
  * copied onto every line `buildPremiumLines` builds, never overridden per premium kind
@@ -475,7 +508,7 @@ async function simulate(
   const beforeClassification = await snapshotClassification(tx, set.legal_entity_id, periodStart, periodEnd)
   const beforePayable = await snapshotPayable(tx, set.legal_entity_id, periodStart, periodEnd)
 
-  const beforeSlips = new Map<string, { personNameAr: string | null; net: string; lines: Map<string, { amount: string; ruleId: string | null }> }>()
+  const beforeSlips = new Map<string, { personNameAr: string | null; net: string; lines: Map<string, AggregatedSlipLine> }>()
   if (previewer && active) {
     for (const ap of boundedPeriods) {
       const result = await previewer.preview({
@@ -490,7 +523,7 @@ async function simulate(
         beforeSlips.set(slip.employmentContractId, {
           personNameAr: slip.personNameAr,
           net: slip.net,
-          lines: new Map(slip.lines.map((line) => [`${line.lineType}|${line.hourClass ?? ''}`, { amount: line.amount, ruleId: line.ruleId }])),
+          lines: aggregateSlipLines(slip.lines),
         })
       }
     }
@@ -546,7 +579,7 @@ async function simulate(
   const afterClassification = await snapshotClassification(tx, set.legal_entity_id, periodStart, periodEnd)
   const afterPayable = await snapshotPayable(tx, set.legal_entity_id, periodStart, periodEnd)
 
-  const afterSlips = new Map<string, { personNameAr: string | null; net: string; lines: Map<string, { amount: string; ruleId: string | null }> }>()
+  const afterSlips = new Map<string, { personNameAr: string | null; net: string; lines: Map<string, AggregatedSlipLine> }>()
   if (previewer) {
     for (const ap of boundedPeriods) {
       const result = await previewer.preview({
@@ -561,7 +594,7 @@ async function simulate(
         afterSlips.set(slip.employmentContractId, {
           personNameAr: slip.personNameAr,
           net: slip.net,
-          lines: new Map(slip.lines.map((line) => [`${line.lineType}|${line.hourClass ?? ''}`, { amount: line.amount, ruleId: line.ruleId }])),
+          lines: aggregateSlipLines(slip.lines),
         })
       }
     }
@@ -653,7 +686,21 @@ async function simulate(
   // -------------------------------------------------------------- (d) diff — payroll
   const contractIds = new Set([...beforeSlips.keys(), ...afterSlips.keys()])
   const employeeDeltas: KindPreviewLineDelta[] = []
-  const lineDeltasByKey = new Map<string, Money>()
+  /**
+   * R2-001 — `total` is the SUM of every contract's own (already window-summed,
+   * `aggregateSlipLines`) delta for this key; `windowSamples` keeps a bounded few
+   * REAL multi-window splits (before OR after has more than one window) for line
+   * detail, never collapsed by the aggregate.
+   */
+  type LineAggregate = {
+    total: Money
+    windowSamples: Array<{
+      employmentContractId: string
+      before: AggregatedSlipLine['windows']
+      after: AggregatedSlipLine['windows']
+    }>
+  }
+  const lineDeltasByKey = new Map<string, LineAggregate>()
   let affectedContracts = 0
 
   for (const contractId of contractIds) {
@@ -675,11 +722,20 @@ async function simulate(
     for (const key of lineKeys) {
       const bLine = b?.lines.get(key)
       const aLine = a?.lines.get(key)
-      const bAmount = bLine ? Money.of(bLine.amount) : Money.zero()
-      const aAmount = aLine ? Money.of(aLine.amount) : Money.zero()
+      // R2-001: the FULL (already SUMMED over every window) amount — never one
+      // window's line silently standing in for the whole key.
+      const bAmount = bLine?.amount ?? Money.zero()
+      const aAmount = aLine?.amount ?? Money.zero()
       const delta = aAmount.sub(bAmount)
       if (delta.isZero()) continue
-      lineDeltasByKey.set(key, (lineDeltasByKey.get(key) ?? Money.zero()).add(delta))
+      const entry = lineDeltasByKey.get(key) ?? { total: Money.zero(), windowSamples: [] }
+      entry.total = entry.total.add(delta)
+      const beforeWindows = bLine?.windows ?? []
+      const afterWindows = aLine?.windows ?? []
+      if ((beforeWindows.length > 1 || afterWindows.length > 1) && entry.windowSamples.length < MAX_SAMPLE) {
+        entry.windowSamples.push({ employmentContractId: contractId, before: beforeWindows, after: afterWindows })
+      }
+      lineDeltasByKey.set(key, entry)
     }
   }
   const netPayrollDelta = Money.sum(employeeDeltas.map((d) => Money.of(d.delta))).toString()
@@ -791,7 +847,7 @@ async function simulate(
         }
       }
       const lines = [...lineDeltasByKey.entries()].filter(([key]) => kindForLineKey(key) === kind)
-      const total = Money.sum(lines.map(([, v]) => v))
+      const total = Money.sum(lines.map(([, v]) => v.total))
       const changed = !total.isZero()
       if (!changed && !kindChanged) {
         return {
@@ -808,7 +864,12 @@ async function simulate(
         outcome: {
           evaluated_contracts: evaluatedContracts,
           total_delta: total.toString(),
-          sample_lines: lines.slice(0, MAX_SAMPLE).map(([key, v]) => ({ line: key, delta: v.toString() })),
+          sample_lines: lines.slice(0, MAX_SAMPLE).map(([key, v]) => ({ line: key, delta: v.total.toString() })),
+          // R2-001: a REAL multi-window split (PD-562), never collapsed — the per-window
+          // amounts the aggregate SUM above folds together, kept for line detail.
+          window_samples: lines
+            .flatMap(([key, v]) => v.windowSamples.map((sample) => ({ line: key, ...sample })))
+            .slice(0, MAX_SAMPLE),
           rule_changed: kindChanged,
         },
       }

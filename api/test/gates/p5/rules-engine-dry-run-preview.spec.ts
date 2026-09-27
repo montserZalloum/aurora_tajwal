@@ -1,4 +1,4 @@
-import { RULE_KINDS, type RuleKind } from '@tajwal/contracts'
+import { Money, RULE_KINDS, type RuleKind } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createContractCohortSource } from '../../../src/kernel/identity/index.js'
 import {
@@ -9,6 +9,7 @@ import {
   dayFactsPreviewRegistry,
   type DryRunKindOutcome,
 } from '../../../src/kernel/rules/index.js'
+import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 import { today } from '../../../src/platform/time.js'
 import { fixtureId, seedDraftRuleSet, seedUser, type RuleSpec } from '../../fixtures/p0/index.js'
@@ -20,7 +21,12 @@ import {
 } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
-import { seedAccountingPeriodFixture, seedPayrollMonthFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
+import {
+  payslipLines,
+  seedAccountingPeriodFixture,
+  seedPayrollMonthFixture,
+  seedPayrollRuleLayer,
+} from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -248,6 +254,145 @@ describe('RE-008 / PD-568 · the dry run really previews every kind, for real', 
     ).toBe(expectedNet)
     expect(report.summary?.net_payroll_delta).not.toBe('0.0000')
     expect(report.summary?.period_before_effective).toBe(false)
+  })
+
+  it('R2-001: a premium split across TWO rule-set windows sums, never overwrites — dry run == hand-computed == real activation + payroll run', async () => {
+    // rules-engine QA run 02, 27 Sep 2026 (orchestrator-confirmed in code): building the
+    // per-key line map with `new Map(lines.map(line => [key, ...]))` let the SECOND
+    // window's line silently OVERWRITE the first under the same (line_type, hour_class)
+    // key — a mid-period rest_day_multiplier change reported total_delta -298.0928 when
+    // the real activation's own effect was +49.68. This falsifier reproduces the SHAPE
+    // (two rest days in one contract-period, one before `effective_from`, one on/after
+    // it, so AFTER prices TWO windows for the SAME `rest_day_work|rest_day` key while
+    // BEFORE prices only one) and proves three independently-computed numbers agree.
+    const period = today().slice(0, 7)
+    const todayStr = today()
+    const todayDay = Number(todayStr.slice(8, 10))
+    expect(todayDay, 'this falsifier needs a day earlier in the month than today').toBeGreaterThan(1)
+    const day1Str = `${period}-01`
+    const [y, m] = period.split('-').map(Number) as [number, number]
+    const calendarDays = new Date(y, m, 0).getDate()
+
+    await seedPayrollRuleLayer({ effectiveFrom: '2026-01-01' })
+    const { rows: activeRestRows } = await ownerPool().query<{ parameters: { multiplier: string } }>(
+      `SELECT r.parameters FROM rule r JOIN rule_set s ON s.id = r.rule_set_id
+        WHERE s.status = 'active' AND r.kind = 'rest_day_multiplier' ORDER BY r.priority ASC LIMIT 1`,
+    )
+    expect(activeRestRows[0]?.parameters.multiplier).toBe('1.5000')
+
+    const SALARY = String(calendarDays * 80) + '.0000' // basic_hourly = SALARY / (8 × calendarDays) = 10.0000 exactly
+    const month = await seedPayrollMonthFixture({
+      period,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: SALARY,
+      hoursPerDay: 8,
+      // Every OTHER day of the month is an ORDINARY work day, auto-populated with its
+      // own 8h record (`seedPayrollMonthFixture`'s own default `workedDays`) — a real
+      // payroll `start()` needs full classification coverage, so nothing here is left
+      // as a gap. Only the two test dates are overridden to `rest`.
+      restDates: [day1Str, todayStr],
+      secondsByDay: { 1: 8 * HOUR, [todayDay]: 8 * HOUR },
+      classify: true,
+    })
+    const openPeriod = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: period })
+
+    // Both worked rest days are `out_of_roster` until accepted (§5.3.8(1)) — accept
+    // BOTH, exactly as the single-day falsifier above does, so neither's real payable
+    // recompute (activation's own `repayOpenRecords`) withholds it.
+    const acceptor = await seedUser({ id: fixtureId('RF568R2ACCEPT', 1), login: 'r2001-rest-acceptor' })
+    await ownerPool().query(
+      `UPDATE attendance_record SET out_of_roster_accepted_by = $2, out_of_roster_accepted_at = now()
+        WHERE employment_contract_id = $1 AND entry_date IN ($3::date, $4::date)`,
+      [month.contract.id, acceptor.id, day1Str, todayStr],
+    )
+
+    // -------------------------------------------------------------- (1) REAL, BEFORE any change
+    const payrollActor = await seedUser({ id: fixtureId('RF568R2PAY', 1), login: 'r2001-payroll-actor' })
+    const CTX = { actorId: payrollActor.id, actorRole: 'system', realm: 'staff' as const, requestId: fixtureId('RF568R2REQ', 1) }
+    const runBefore = await createPayrollRunService().start(
+      { accounting_period_id: openPeriod.id, version_kind: 'audit' },
+      CTX,
+    )
+    const { rows: slipBeforeRows } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM payslip WHERE payroll_run_id = $1 AND employment_contract_id = $2`,
+      [runBefore.run_id, month.contract.id],
+    )
+    const slipBeforeId = slipBeforeRows[0]?.id
+    if (!slipBeforeId) throw new Error('R2-001 falsifier: the BEFORE run produced no payslip')
+    const linesBefore = await payslipLines(slipBeforeId)
+    const restLinesBefore = linesBefore.filter((l) => l['line_type'] === 'rest_day_work')
+    const realBefore = restLinesBefore.reduce((sum, l) => sum.add(Money.of(String(l['amount']))), Money.zero())
+    // ONE window (nothing reclassified yet) — one line, the whole 16h at the OLD rate.
+    expect(restLinesBefore, 'BEFORE: no window split yet').toHaveLength(1)
+    expect(realBefore.toString()).toBe('240.0000') // 16h × 10.0000 × 1.5000
+
+    // -------------------------------------------------------------- (2) the dry run
+    const NEW_MULTIPLIER = '1.7500'
+    const draft = await seedOverrideDraft('RF568R2WIN', 2, {
+      rest_day_multiplier: { enabled: true, multiplier: NEW_MULTIPLIER },
+    })
+    const dryRunner = await seedUser({ id: fixtureId('RF568R2DRY', 1), login: 'r2001-dry-runner' })
+    const report = await createDryRunner({
+      evaluator: createMonthlyEvaluator(),
+      cohorts: createContractCohortSource(),
+    }).run(draft.id, period, dryRunner.id)
+
+    // First-principles hand computation (NOT read off the evaluator):
+    //   day1 (< effective_from): stays at the OLD rate on BOTH sides of the dry run —
+    //     8h × 10.0000 × 1.5000 = 120.0000, contributing ZERO to the delta.
+    //   today (>= effective_from): OLD rate before (120.0000), NEW rate after
+    //     (8h × 10.0000 × 1.7500 = 140.0000) — contributes +20.0000.
+    //   total delta = 0 + 20.0000 = 20.0000.
+    const HAND_COMPUTED_DELTA = '20.0000'
+    const restOutcome = outcomeOf(report, 'rest_day_multiplier')
+    expect(restOutcome.status).toBe('computed')
+    const dryOutcome = restOutcome.outcome as { total_delta: string }
+    expect(
+      dryOutcome.total_delta,
+      'R2-001: summed over both windows, never one window overwriting the other',
+    ).toBe(HAND_COMPUTED_DELTA)
+
+    // -------------------------------------------------------------- (3) REAL activation + payroll run
+    const activator = await seedUser({ id: fixtureId('RF568R2ACT', 1), login: 'r2001-activator' })
+    await ownerPool().query(
+      `INSERT INTO completeness_report (id, rule_set_id, version_hash, ran_by, cohort_count, error_count, warning_count, rows)
+       VALUES ($1, $2, $3, $4, 1, 0, 0, '[]'::jsonb)`,
+      [fixtureId('RF568R2CMPL', 1), draft.id, 'hash-v2', activator.id],
+    )
+    await ownerPool().query('UPDATE rule_set SET completeness_report_id = $2 WHERE id = $1', [
+      draft.id,
+      fixtureId('RF568R2CMPL', 1),
+    ])
+    const activated = await createActivationService().activate(draft.id, activator.id, 'R2-001 falsifier')
+    expect(activated.status).toBe('active')
+
+    const runAfter = await createPayrollRunService().start(
+      { accounting_period_id: openPeriod.id, version_kind: 'audit' },
+      CTX,
+    )
+    const { rows: slipAfterRows } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM payslip WHERE payroll_run_id = $1 AND employment_contract_id = $2`,
+      [runAfter.run_id, month.contract.id],
+    )
+    const slipAfterId = slipAfterRows[0]?.id
+    if (!slipAfterId) throw new Error('R2-001 falsifier: the AFTER run produced no payslip')
+    const linesAfter = await payslipLines(slipAfterId)
+    const restLinesAfter = linesAfter.filter((l) => l['line_type'] === 'rest_day_work')
+    // TWO windows now — day1's own line (unchanged, OLD rate) and today's (NEW rate) —
+    // the exact shape `evaluator.ts`'s `priceMultiWindowPremiums` produces per PD-562.
+    expect(restLinesAfter, 'AFTER: a real two-window split').toHaveLength(2)
+    const realAfter = restLinesAfter.reduce((sum, l) => sum.add(Money.of(String(l['amount']))), Money.zero())
+    const realDelta = realAfter.sub(realBefore)
+
+    expect(realAfter.toString(), 'real activation + payroll run: 120.0000 (day1, unchanged) + 140.0000 (today, new rate)').toBe(
+      '260.0000',
+    )
+    expect(realDelta.toString(), 'the real activation + payroll run’s own delta').toBe(HAND_COMPUTED_DELTA)
+    expect(
+      dryOutcome.total_delta,
+      'the dry run, the hand computation and the real activation + payroll run all agree',
+    ).toBe(realDelta.toString())
   })
 
   it('rounding: a real payable-seconds change, reported as a real count, never a zero', async () => {
