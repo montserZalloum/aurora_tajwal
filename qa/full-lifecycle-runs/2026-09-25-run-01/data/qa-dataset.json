@@ -1,0 +1,1460 @@
+{
+  "run_id": "2026-09-25-run-01",
+  "source_period": {
+    "from": "2026-07-01",
+    "through": "2026-07-31",
+    "context_window_to": "2026-08-01"
+  },
+  "client": {
+    "code": "QA-PHX",
+    "name_ar": "شركة QA للفوسفات",
+    "name_en": null,
+    "tags": [],
+    "status": "active"
+  },
+  "commercial_contract": {
+    "code": "QA-PHX-CC-01",
+    "valid_from": "2026-01-01",
+    "valid_to": null,
+    "price_list_required_for_payroll": false,
+    "price_list_id": null,
+    "billable_default": false,
+    "client_approval_enabled": false,
+    "synthetic_only": true
+  },
+  "price_list": {
+    "required_for_payroll": false,
+    "create": false,
+    "reason": "No billing comparison is requested in this lane."
+  },
+  "job_titles": [
+    {
+      "code": "QA-PHX-JT-01",
+      "name_ar": "مسمى QA-PHX-JT-01",
+      "name_en": null,
+      "is_billing_title": false
+    }
+  ],
+  "grades": [
+    {
+      "code": "QA-PHX-G-01",
+      "name_ar": "درجة QA-PHX-G-01",
+      "sort_order": 1
+    }
+  ],
+  "site": {
+    "code": "QA-PHX-S1",
+    "name_ar": "موقع QA-PHX-S1",
+    "name_en": null,
+    "timezone": "Asia/Amman",
+    "client_code": "QA-PHX"
+  },
+  "department": {
+    "code": "QA-PHX-D1",
+    "name_ar": "قسم QA-PHX-D1",
+    "name_en": null,
+    "opened_on": "2026-01-01",
+    "site_code": "QA-PHX-S1",
+    "outside_base_contract": false
+  },
+  "device": {
+    "serial": "QA-PHX-DEV-01",
+    "name": "QA Phoenix BioTime Device 01",
+    "model": null,
+    "site_code": "QA-PHX-S1",
+    "badge_source": "device",
+    "connection": "export_file",
+    "has_credentials": false,
+    "synthetic_only": true
+  },
+  "shift_types": [
+    {
+      "code": "QA-PHX-SH-12D",
+      "name_ar": "شفت QA صباحي 12 ساعة",
+      "window_start": "06:00",
+      "window_end": "18:00",
+      "handover_moment": null,
+      "synthetic_window": true
+    },
+    {
+      "code": "QA-PHX-SH-12N",
+      "name_ar": "شفت QA مسائي 12 ساعة",
+      "window_start": "18:00",
+      "window_end": "06:00",
+      "handover_moment": null,
+      "synthetic_window": true
+    },
+    {
+      "code": "QA-PHX-SH-06M",
+      "name_ar": "شفت QA صباحي انتقالي 6 ساعات",
+      "window_start": "06:00",
+      "window_end": "12:00",
+      "handover_moment": null,
+      "synthetic_window": true
+    },
+    {
+      "code": "QA-PHX-SH-06A",
+      "name_ar": "شفت QA مسائي انتقالي 6 ساعات",
+      "window_start": "12:00",
+      "window_end": "18:00",
+      "handover_moment": null,
+      "synthetic_window": true
+    }
+  ],
+  "aliases": {
+    "QA-E01": {
+      "display_name_ar": "موظف QA-E01 تجريبي",
+      "badge": "9101",
+      "attendance_type": "شفتات",
+      "pay_model": "shifts",
+      "pay_rate_kind_ui_schema": "hourly",
+      "source_salary_rate_jod": "763.00",
+      "allowances": [],
+      "advances": [],
+      "other_deductions": [],
+      "national_id": null,
+      "source_contract_dates": "UNVERIFIED: the provided source sheets do not state hire/effective-to dates.",
+      "qa_fixture_dates": {
+        "hire_date": "2026-01-01",
+        "contract_valid_from": "2026-01-01",
+        "contract_valid_to": null,
+        "synthetic_only": true
+      },
+      "source_refs": {
+        "transaction": {
+          "file": "Transaction_July_2026.xlsx",
+          "sheet": "20260804",
+          "section_start_row": 774,
+          "section_end_row": 805
+        },
+        "salary": {
+          "file": "Phosphate_Salary_7_2026.xlsx",
+          "sheet": "SALARY",
+          "row": 57
+        },
+        "attendance": {
+          "file": "Phosphate_Salary_7_2026.xlsx",
+          "sheet": "الدوام",
+          "row": 32
+        },
+        "roster": {
+          "file": "Phosphate_Salary_7_2026.xlsx",
+          "sheet": "Roster",
+          "row": 5
+        }
+      },
+      "roster": {
+        "pattern_code": "QA-PHX-P-A2",
+        "period_kind": "date_range",
+        "period_start": "2026-07-01",
+        "period_end": "2026-07-31",
+        "cycle_code": "QA-PHX-C-A2",
+        "cycle_length_days": 14,
+        "anchor_date": "2026-01-04",
+        "shift_sequence": [
+          {
+            "shift_code": "QA-PHX-SH-12N",
+            "days": 7
+          },
+          {
+            "shift_code": null,
+            "days": 7
+          }
+        ],
+        "days": [
+          {
+            "date": "2026-07-01",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-02",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-03",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-04",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-05",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-06",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-07",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-08",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-09",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-10",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-11",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-12",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-13",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-14",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-15",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-16",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-17",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-18",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-19",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-20",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-21",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-22",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-23",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-24",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-25",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-26",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-27",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-28",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-29",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-30",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-31",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          }
+        ],
+        "clock_window_status": "UNVERIFIED from source; synthetic UI clock windows require confirmation."
+      },
+      "source_sheet_profile": {
+        "customer_attendance_worked_days": 14,
+        "customer_attendance_absent_scheduled_dates": [],
+        "customer_sheet_attendance_hours": 168.0,
+        "customer_sheet_required_hours": 168.0,
+        "customer_sheet_basic_hours": 168.0,
+        "customer_sheet_ot_125_hours": 0.0,
+        "customer_sheet_rest_day_hours": 0.0,
+        "fridays_with_customer_attendance": [
+          "2026-07-10",
+          "2026-07-24"
+        ]
+      },
+      "customer_salary_sheet": {
+        "attendance_hours_total": 168.0,
+        "roster_required_hours": 168.0,
+        "basic_hours": 168.0,
+        "ot_125_hours": 0.0,
+        "holiday_hours": 0.0,
+        "rest_day_hours": 0.0,
+        "basic_jod": 763.0,
+        "ot_125_jod": 0.0,
+        "holiday_allowance_jod": 0.0,
+        "ot_15_or_rest_jod": 0.0,
+        "overtime_total_jod": 0.0,
+        "allowances_jod": 0.0,
+        "gross_jod": 763.0,
+        "ss_employee_jod": 57.225,
+        "advances_jod": 0.0,
+        "other_deductions_jod": 0.0,
+        "net_jod": 705.775,
+        "displayed_bank_jod": 705.77,
+        "pay_type": "شفتات",
+        "salary_jod": 763.0
+      }
+    },
+    "QA-E02": {
+      "display_name_ar": "موظف QA-E02 تجريبي",
+      "badge": "9102",
+      "attendance_type": "شفتات",
+      "pay_model": "shifts",
+      "pay_rate_kind_ui_schema": "hourly",
+      "source_salary_rate_jod": "1010.00",
+      "allowances": [],
+      "advances": [],
+      "other_deductions": [],
+      "national_id": null,
+      "source_contract_dates": "UNVERIFIED: the provided source sheets do not state hire/effective-to dates.",
+      "qa_fixture_dates": {
+        "hire_date": "2026-01-01",
+        "contract_valid_from": "2026-01-01",
+        "contract_valid_to": null,
+        "synthetic_only": true
+      },
+      "source_refs": {
+        "transaction": {
+          "file": "Transaction_July_2026.xlsx",
+          "sheet": "20260804",
+          "section_start_row": 1002,
+          "section_end_row": 1042
+        },
+        "salary": {
+          "file": "Phosphate_Salary_7_2026.xlsx",
+          "sheet": "SALARY",
+          "row": 50
+        },
+        "attendance": {
+          "file": "Phosphate_Salary_7_2026.xlsx",
+          "sheet": "الدوام",
+          "row": 25
+        },
+        "roster": {
+          "file": "Phosphate_Salary_7_2026.xlsx",
+          "sheet": "Roster",
+          "row": 11
+        }
+      },
+      "roster": {
+        "pattern_code": "QA-PHX-P-B4",
+        "period_kind": "date_range",
+        "period_start": "2026-07-01",
+        "period_end": "2026-07-31",
+        "cycle_code": "QA-PHX-C-B4",
+        "cycle_length_days": 28,
+        "anchor_date": "2026-01-01",
+        "shift_sequence": [
+          {
+            "shift_code": "QA-PHX-SH-12N",
+            "days": 3
+          },
+          {
+            "shift_code": null,
+            "days": 7
+          },
+          {
+            "shift_code": "QA-PHX-SH-06A",
+            "days": 1
+          },
+          {
+            "shift_code": "QA-PHX-SH-12D",
+            "days": 6
+          },
+          {
+            "shift_code": "QA-PHX-SH-06M",
+            "days": 1
+          },
+          {
+            "shift_code": null,
+            "days": 6
+          },
+          {
+            "shift_code": "QA-PHX-SH-12N",
+            "days": 4
+          }
+        ],
+        "days": [
+          {
+            "date": "2026-07-01",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-02",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-03",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-04",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 11.5
+          },
+          {
+            "date": "2026-07-05",
+            "roster_hours": 6.0,
+            "shift_code": "QA-PHX-SH-06M",
+            "day_kind": "work",
+            "customer_attendance_hours": 6.0
+          },
+          {
+            "date": "2026-07-06",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-07",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-08",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-09",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-10",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-11",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-12",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-13",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-14",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-15",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-16",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-17",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-18",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12N",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-19",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-20",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-21",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-22",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-23",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-24",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-25",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-26",
+            "roster_hours": 6.0,
+            "shift_code": "QA-PHX-SH-06A",
+            "day_kind": "work",
+            "customer_attendance_hours": 6.0
+          },
+          {
+            "date": "2026-07-27",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-28",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-29",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-30",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-31",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          }
+        ],
+        "clock_window_status": "UNVERIFIED from source; synthetic UI clock windows require confirmation."
+      },
+      "source_sheet_profile": {
+        "customer_attendance_worked_days": 17,
+        "customer_attendance_absent_scheduled_dates": [
+          "2026-07-29"
+        ],
+        "customer_sheet_attendance_hours": 191.5,
+        "customer_sheet_required_hours": 204.0,
+        "customer_sheet_basic_hours": 191.5,
+        "customer_sheet_ot_125_hours": 0.0,
+        "customer_sheet_rest_day_hours": 0.0,
+        "fridays_with_customer_attendance": [
+          "2026-07-03",
+          "2026-07-17",
+          "2026-07-31"
+        ]
+      },
+      "customer_salary_sheet": {
+        "attendance_hours_total": 191.5,
+        "roster_required_hours": 204.0,
+        "basic_hours": 191.5,
+        "ot_125_hours": 0.0,
+        "holiday_hours": 0.0,
+        "rest_day_hours": 0.0,
+        "basic_jod": 948.1127450980392,
+        "ot_125_jod": 0.0,
+        "holiday_allowance_jod": 0.0,
+        "ot_15_or_rest_jod": 0.0,
+        "overtime_total_jod": 0.0,
+        "allowances_jod": 0.0,
+        "gross_jod": 948.1127450980392,
+        "ss_employee_jod": 75.75,
+        "advances_jod": 0.0,
+        "other_deductions_jod": 0.0,
+        "net_jod": 872.3627450980392,
+        "displayed_bank_jod": 872.36,
+        "pay_type": "شفتات",
+        "salary_jod": 1010.0
+      }
+    },
+    "QA-E03": {
+      "display_name_ar": "موظف QA-E03 تجريبي",
+      "badge": "9103",
+      "attendance_type": "شفتات",
+      "pay_model": "shifts",
+      "pay_rate_kind_ui_schema": "hourly",
+      "source_salary_rate_jod": "1391.10",
+      "allowances": [],
+      "advances": [],
+      "other_deductions": [],
+      "national_id": null,
+      "source_contract_dates": "UNVERIFIED: the provided source sheets do not state hire/effective-to dates.",
+      "qa_fixture_dates": {
+        "hire_date": "2026-01-01",
+        "contract_valid_from": "2026-01-01",
+        "contract_valid_to": null,
+        "synthetic_only": true
+      },
+      "source_refs": {
+        "transaction": {
+          "file": "Transaction_July_2026.xlsx",
+          "sheet": "20260804",
+          "section_start_row": 1043,
+          "section_end_row": 1086
+        },
+        "salary": {
+          "file": "Phosphate_Salary_7_2026.xlsx",
+          "sheet": "SALARY",
+          "row": 41
+        },
+        "attendance": {
+          "file": "Phosphate_Salary_7_2026.xlsx",
+          "sheet": "الدوام",
+          "row": 16
+        },
+        "roster": {
+          "file": "Phosphate_Salary_7_2026.xlsx",
+          "sheet": "Roster",
+          "row": 4
+        }
+      },
+      "roster": {
+        "pattern_code": "QA-PHX-P-A1",
+        "period_kind": "date_range",
+        "period_start": "2026-07-01",
+        "period_end": "2026-07-31",
+        "cycle_code": "QA-PHX-C-A1",
+        "cycle_length_days": 14,
+        "anchor_date": "2026-01-04",
+        "shift_sequence": [
+          {
+            "shift_code": "QA-PHX-SH-06A",
+            "days": 1
+          },
+          {
+            "shift_code": "QA-PHX-SH-12D",
+            "days": 6
+          },
+          {
+            "shift_code": "QA-PHX-SH-06A",
+            "days": 1
+          },
+          {
+            "shift_code": null,
+            "days": 6
+          }
+        ],
+        "days": [
+          {
+            "date": "2026-07-01",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-02",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-03",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-04",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-05",
+            "roster_hours": 6.0,
+            "shift_code": "QA-PHX-SH-06A",
+            "day_kind": "work",
+            "customer_attendance_hours": 5.5
+          },
+          {
+            "date": "2026-07-06",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-07",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-08",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-09",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-10",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-11",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-12",
+            "roster_hours": 6.0,
+            "shift_code": "QA-PHX-SH-06A",
+            "day_kind": "work",
+            "customer_attendance_hours": 6.0
+          },
+          {
+            "date": "2026-07-13",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-14",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-15",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-16",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-17",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-18",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-19",
+            "roster_hours": 6.0,
+            "shift_code": "QA-PHX-SH-06A",
+            "day_kind": "work",
+            "customer_attendance_hours": 5.5
+          },
+          {
+            "date": "2026-07-20",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-21",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-22",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-23",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-24",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-25",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 18.0
+          },
+          {
+            "date": "2026-07-26",
+            "roster_hours": 6.0,
+            "shift_code": "QA-PHX-SH-06A",
+            "day_kind": "work",
+            "customer_attendance_hours": 6.0
+          },
+          {
+            "date": "2026-07-27",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-28",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-29",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-30",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-31",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          }
+        ],
+        "clock_window_status": "UNVERIFIED from source; synthetic UI clock windows require confirmation."
+      },
+      "source_sheet_profile": {
+        "customer_attendance_worked_days": 20,
+        "customer_attendance_absent_scheduled_dates": [],
+        "customer_sheet_attendance_hours": 221.0,
+        "customer_sheet_required_hours": 168.0,
+        "customer_sheet_basic_hours": 167.0,
+        "customer_sheet_ot_125_hours": 6.0,
+        "customer_sheet_rest_day_hours": 48.0,
+        "fridays_with_customer_attendance": [
+          "2026-07-10",
+          "2026-07-24"
+        ]
+      },
+      "customer_salary_sheet": {
+        "attendance_hours_total": 221.0,
+        "roster_required_hours": 168.0,
+        "basic_hours": 167.0,
+        "ot_125_hours": 6.0,
+        "holiday_hours": 0.0,
+        "rest_day_hours": 48.0,
+        "basic_jod": 1382.819642857143,
+        "ot_125_jod": 42.06955645161291,
+        "holiday_allowance_jod": 0.0,
+        "ot_15_or_rest_jod": 336.5564516129033,
+        "overtime_total_jod": 378.6260080645162,
+        "allowances_jod": 0.0,
+        "gross_jod": 1761.4456509216593,
+        "ss_employee_jod": 104.33250000000001,
+        "advances_jod": 0.0,
+        "other_deductions_jod": 0.0,
+        "net_jod": 1657.1131509216593,
+        "displayed_bank_jod": 1657.11,
+        "pay_type": "شفتات",
+        "salary_jod": 1391.1
+      }
+    },
+    "QA-E04": {
+      "display_name_ar": "موظف QA-E04 تجريبي",
+      "badge": "9104",
+      "attendance_type": "شفتات",
+      "pay_model": "shifts",
+      "pay_rate_kind_ui_schema": "hourly",
+      "source_salary_rate_jod": "1194.20",
+      "allowances": [],
+      "advances": [],
+      "other_deductions": [],
+      "national_id": null,
+      "source_contract_dates": "UNVERIFIED: the provided source sheets do not state hire/effective-to dates.",
+      "qa_fixture_dates": {
+        "hire_date": "2026-01-01",
+        "contract_valid_from": "2026-01-01",
+        "contract_valid_to": null,
+        "synthetic_only": true
+      },
+      "source_refs": {
+        "transaction": {
+          "file": "Transaction_July_2026.xlsx",
+          "sheet": "20260804",
+          "section_start_row": 1670,
+          "section_end_row": 1708
+        },
+        "salary": {
+          "file": "Phosphate_Salary_7_2026.xlsx",
+          "sheet": "SALARY",
+          "row": 43
+        },
+        "attendance": {
+          "file": "Phosphate_Salary_7_2026.xlsx",
+          "sheet": "الدوام",
+          "row": 18
+        },
+        "roster": {
+          "file": "Phosphate_Salary_7_2026.xlsx",
+          "sheet": "Roster",
+          "row": 4
+        }
+      },
+      "roster": {
+        "pattern_code": "QA-PHX-P-A1",
+        "period_kind": "date_range",
+        "period_start": "2026-07-01",
+        "period_end": "2026-07-31",
+        "cycle_code": "QA-PHX-C-A1",
+        "cycle_length_days": 14,
+        "anchor_date": "2026-01-04",
+        "shift_sequence": [
+          {
+            "shift_code": "QA-PHX-SH-06A",
+            "days": 1
+          },
+          {
+            "shift_code": "QA-PHX-SH-12D",
+            "days": 6
+          },
+          {
+            "shift_code": "QA-PHX-SH-06A",
+            "days": 1
+          },
+          {
+            "shift_code": null,
+            "days": 6
+          }
+        ],
+        "days": [
+          {
+            "date": "2026-07-01",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-02",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-03",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-04",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-05",
+            "roster_hours": 6.0,
+            "shift_code": "QA-PHX-SH-06A",
+            "day_kind": "work",
+            "customer_attendance_hours": 6.0
+          },
+          {
+            "date": "2026-07-06",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-07",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-08",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-09",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-10",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-11",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-12",
+            "roster_hours": 6.0,
+            "shift_code": "QA-PHX-SH-06A",
+            "day_kind": "work",
+            "customer_attendance_hours": 6.0
+          },
+          {
+            "date": "2026-07-13",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-14",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-15",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-16",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-17",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-18",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-19",
+            "roster_hours": 6.0,
+            "shift_code": "QA-PHX-SH-06A",
+            "day_kind": "work",
+            "customer_attendance_hours": 6.0
+          },
+          {
+            "date": "2026-07-20",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 16.0
+          },
+          {
+            "date": "2026-07-21",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 15.0
+          },
+          {
+            "date": "2026-07-22",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-23",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-24",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 12.0
+          },
+          {
+            "date": "2026-07-25",
+            "roster_hours": 12.0,
+            "shift_code": "QA-PHX-SH-12D",
+            "day_kind": "work",
+            "customer_attendance_hours": 18.0
+          },
+          {
+            "date": "2026-07-26",
+            "roster_hours": 6.0,
+            "shift_code": "QA-PHX-SH-06A",
+            "day_kind": "work",
+            "customer_attendance_hours": 6.0
+          },
+          {
+            "date": "2026-07-27",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-28",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-29",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-30",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          },
+          {
+            "date": "2026-07-31",
+            "roster_hours": 0.0,
+            "shift_code": null,
+            "day_kind": "rest",
+            "customer_attendance_hours": 0.0
+          }
+        ],
+        "clock_window_status": "UNVERIFIED from source; synthetic UI clock windows require confirmation."
+      },
+      "source_sheet_profile": {
+        "customer_attendance_worked_days": 16,
+        "customer_attendance_absent_scheduled_dates": [],
+        "customer_sheet_attendance_hours": 181.0,
+        "customer_sheet_required_hours": 168.0,
+        "customer_sheet_basic_hours": 168.0,
+        "customer_sheet_ot_125_hours": 13.0,
+        "customer_sheet_rest_day_hours": 0.0,
+        "fridays_with_customer_attendance": [
+          "2026-07-10",
+          "2026-07-24"
+        ]
+      },
+      "customer_salary_sheet": {
+        "attendance_hours_total": 181.0,
+        "roster_required_hours": 168.0,
+        "basic_hours": 168.0,
+        "ot_125_hours": 13.0,
+        "holiday_hours": 0.0,
+        "rest_day_hours": 0.0,
+        "basic_jod": 1194.2,
+        "ot_125_jod": 78.24899193548387,
+        "holiday_allowance_jod": 0.0,
+        "ot_15_or_rest_jod": 0.0,
+        "overtime_total_jod": 78.24899193548387,
+        "allowances_jod": 0.0,
+        "gross_jod": 1272.448991935484,
+        "ss_employee_jod": 89.565,
+        "advances_jod": 0.0,
+        "other_deductions_jod": 0.0,
+        "net_jod": 1182.883991935484,
+        "displayed_bank_jod": 1182.88,
+        "pay_type": "شفتات",
+        "salary_jod": 1194.2
+      }
+    }
+  },
+  "seed_holidays": {
+    "july_2026_dates": [],
+    "status": "UNVERIFIED as customer calendar; QA seed contains no July 2026 holiday."
+  },
+  "qa_run_observations": {
+    "ot_authorization_gate_from": "2026-01-01",
+    "ss_ui_fields": {
+      "ss_enrolled": "E-2 checkbox is editable; U-133 set true for all four canonical aliases; persisted after reload.",
+      "ss_registered_wage": "read-only display; database value remains NULL for all four; no edit path.",
+      "ss_enrolled_from": "not displayed or requested by E-2.",
+      "national_id": "null for QA fixture; no SS number or registered-wage source value was supplied."
+    },
+    "QA-E01": {
+      "original_draft": "one in_progress draft with one placeholder identity document and one placeholder photo; no normal E-7, E-1 search, notifications, or sidebar resume path was found",
+      "downstream_record": "fresh E-7 alternative submitted and approved through the UI; use this approved record for contracts, badge mapping, and assignment",
+      "duplicate_name_warning": "not visible during the fresh QA-E01 E-7 flow while the original same-alias in_progress draft existed; the national ID remained null"
+    },
+    "QA-E03": {
+      "approved_record_count": 3,
+      "harness_pollution": "two extra QA-E03 persons were created by harness retries",
+      "canonical_record": "earliest-created record; E-1 orders by master_job_number then id and a guarded read-only query confirmed this matches created_at then id",
+      "extra_records": "two later-created records; no employment contracts or BioTime badges",
+      "duplicate_name_warning": "No warning was shown in the QA-E03 create-time probe with null national_id; B03 recorded this. docs/requirements.md §7 Identity requires explicit disambiguation for duplicate-name entry. E2E-005 tracks missing disambiguation, without merging or deduplicating by name; PRD-INV-8 forbids name-keyed joins or terminal person verdicts. The two later QA-E03 rows were harness-caused pollution; only earliest-created rank 1 is canonical and gets downstream records."
+    },
+    "roster_window_assumptions": {
+      "source_basis": "Roster sheet shift labels and observed source punch timing; the source roster supplies daily hours but no clock windows.",
+      "windows": {
+        "12h_morning": "06:00-18:00",
+        "12h_evening": "18:00-06:00 crossing midnight",
+        "A1_6h_transition": "12:00-18:00",
+        "B4_2026-07-05": "06:00-12:00",
+        "B4_2026-07-26": "12:00-18:00"
+      },
+      "daily_hours_preserved": true,
+      "cycle_window_note": "B4 cycle sequence uses morning 12h on Jul 1-4 and Jul 27-31, evening 12h on Jul 12-18, morning transition 6h on Jul 5, and afternoon transition 6h on Jul 26."
+    },
+    "ss_ui_observed_state": {
+      "ss_enrolled": true,
+      "aliases": [
+        "QA-E01",
+        "QA-E02",
+        "QA-E03",
+        "QA-E04"
+      ],
+      "ss_registered_wage": null,
+      "ss_enrolled_from": null,
+      "payroll_assessment_pot": null,
+      "payroll_employee_share_jod": "0.0000",
+      "evidence": "data/C01-ss-enrolment.json; data/C02-db.json; screenshots/C01-ss-enrolled-QA-E01.png through C01-ss-enrolled-QA-E04.png"
+    }
+  }
+}

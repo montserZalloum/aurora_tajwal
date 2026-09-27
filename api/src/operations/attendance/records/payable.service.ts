@@ -18,7 +18,7 @@ import type { PayableService } from '../index.js'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { createResolver, type Resolution } from '../../../kernel/rules/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
-import { legalEntityCodeById } from './records-support.js'
+import { recordSubject } from '../../../kernel/identity/index.js'
 import { instantIsLateWithinGrace, shiftWindowFor } from './shift-window.js'
 
 /**
@@ -232,27 +232,14 @@ export function createPayableService(): PayableService {
     async payable(recordId: string): Promise<PayableTrace> {
       return inTransaction(async (tx) => {
         const record = await loadRecord(tx, recordId)
-        const legalEntityCode = await legalEntityCodeById(tx, record.legalEntityId)
-
-        // M1(b)/F8: ONE subject, every contract-grain fact this record carries, passed to
-        // BOTH resolutions below. `?? undefined`, NEVER `?? null` — `compiler.ts`'s
-        // `attributeOf` tests `!== undefined`, and PD-22 makes an ABSENT attribute satisfy a
-        // `not_in` condition, so a `null` (which compiles to the STRING "null" once it
-        // reaches a condition test) can make a scoped rule wrongly match or wrongly exclude.
-        // `tags: []` stays a known narrowing (`overtime-coverage-reader.ts:83-85`'s own
-        // comment): this record's own tag memberships are not read at this station.
-        const subject: TargetingSubject = {
-          legal_entity: legalEntityCode,
-          site: record.siteId,
-          department: record.departmentId ?? undefined,
-          job_title: record.jobTitleId ?? undefined,
-          grade: record.gradeId ?? undefined,
-          contract_type: record.contractTypeId ?? undefined,
-          attendance_type: record.attendanceType,
-          person_id: record.personId,
-          tags: [],
-          date: record.entryDate,
-        }
+        // ONE subject, passed to BOTH resolutions below — the shared runtime builder
+        // (`kernel/identity`'s `recordSubject`): the record's own placement and entry date,
+        // with client, commercial contract and the tags live on that day, exactly the vector
+        // the completeness check certifies. It replaced a hand-built subject that carried
+        // the CONTRACT's site and `tags: []`, so a site-, contract- or tag-targeted rounding
+        // or grace rule could pass the check and never apply here.
+        const subject = await recordSubject(tx, record.id)
+        if (!subject) throw new Error(`PayableService.payable: no targeting subject for ${record.id}`)
 
         // Step 2: rounding. PD-195 — on NoRuleResolves, never throw: report a no-op trace,
         // rule_id null, exact_minutes/per_day, from = to = device_seconds, delta 0.

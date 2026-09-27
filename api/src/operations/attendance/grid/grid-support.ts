@@ -182,9 +182,9 @@ export type DailySheetStatus = 'open' | 'supervisor_signed' | 'client_signed' | 
  * `0305:66-69`'s own CHECK ties every non-`open` status to a supervisor's signature already
  * being on file. This supersedes the two clauses `grid.ts:172-179` and `record.ts:822` used
  * to carry ("closed period, phase 5" / "record left `captured`") — PD-244 overturns both;
- * `GridResponse.locked_days` and `GridColumnTotal.locked` are the OTHER limb PD-143 rules on
- * and stay `false`/`[]` — no phase-3 source closes a whole COLUMN, only a signed sheet locks
- * the one cell under it.
+ * `GridResponse.locked_days` and `GridColumnTotal.locked` are the OTHER limb PD-143 rules on:
+ * phase 3 had no source for them; since E2E-015 a closed `accounting_period` locks the whole
+ * month's columns (`closed-month-days.ts`), while a signed sheet still locks only its cell.
  */
 export function isLockedStatus(status: DailySheetStatus | undefined): boolean {
   return status !== undefined && status !== 'open'

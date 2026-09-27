@@ -12,6 +12,8 @@ import {
   type AccountingPeriodStatus,
   type AuditAction,
   type PayrollPeriodRow,
+  type PayrollRunStatus,
+  type PayslipHaltReason,
   type QueueKind,
   type ClassificationRequestStatus,
 } from '@tajwal/contracts'
@@ -43,6 +45,7 @@ import { QUEUE_KIND_AR } from '../../api/queues'
 import { Name } from '../../ui/Name'
 import { fmtDate, fmtDateTime } from '../../lib/format'
 import { ClassificationCoverageCallout } from '../attendance/ClassificationCoverageCallout'
+import { PAYSLIP_HALT_REASON_AR } from './P04/vocab'
 
 /**
  * P-11 «إقفال الفترة» — wired to the phase-5 `/payroll/periods` surface (spec §4,
@@ -123,6 +126,20 @@ function classificationHaltLabel(halt: Record<string, unknown> | null): string |
   return 'توقّف التصنيف'
 }
 
+/**
+ * E2E-008: a halted slip's blocker names the slip's OWN halt reason. Its `kind` is only the
+ * queue kind the owner is resolved from (`ss_pot_missing` has none and falls back to
+ * `negative_net`), so reading `kind` alone told the accountant «صافي سالب».
+ */
+function blockerLabel(item: { kind: QueueKind; halt_reason?: PayslipHaltReason | null }): string {
+  return item.halt_reason
+    ? `قسيمة محجوبة — ${PAYSLIP_HALT_REASON_AR[item.halt_reason]}`
+    : QUEUE_KIND_AR[item.kind]
+}
+
+/** A payment run approve-close can freeze (`latestPaymentRun`, `close/support.ts`). */
+const PAYMENT_RUN_READY: ReadonlySet<PayrollRunStatus> = new Set(['completed', 'frozen'])
+
 function periodKey(row: PayrollPeriodRow): string {
   return `${row.department_id}::${row.year_month}`
 }
@@ -155,7 +172,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [reopenOpen, setReopenOpen] = useState(false)
   const [reopenReasonCode, setReopenReasonCode] = useState('')
   const [reopenNote, setReopenNote] = useState('')
-  const [overrideTarget, setOverrideTarget] = useState<{ queue_item_id: string; kind: QueueKind } | null>(null)
+  const [overrideTarget, setOverrideTarget] = useState<{ queue_item_id: string; kind: QueueKind; halt_reason?: PayslipHaltReason | null } | null>(null)
   const [overrideReasonCode, setOverrideReasonCode] = useState('')
   const [overrideNote, setOverrideNote] = useState('')
   const periodsPage = usePage('periods')
@@ -226,6 +243,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const targetDay = policy?.target_day_of_month ?? selectedRow?.target_day ?? null
   const closeBlockerItems = blockersQuery.data?.items ?? []
+  // E2E-008: approve-close refuses 409 `no_payment_run` without a completed/frozen payment
+  // run — overrides cannot make a halted run complete, so the checklist must say so itself.
+  const paymentRunStatus = selectedRow?.payment_run_status ?? null
+  const paymentRunReady = paymentRunStatus !== null && PAYMENT_RUN_READY.has(paymentRunStatus)
 
   const propose = useProposeClosePeriod()
   const approve = useApproveClosePeriod()
@@ -291,14 +312,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     : 'حل في T-7'
 
   const blockingCols: Col<PayrollBlockingItems[number]>[] = [
-    { key: 'kind', header: 'نوع الطابور', render: (item) => <span className="font-bold text-slate-800">{QUEUE_KIND_AR[item.kind as QueueKind]}</span> },
+    { key: 'kind', header: 'نوع الطابور', render: (item) => <span className="font-bold text-slate-800">{blockerLabel(item)}</span> },
     { key: 'owner', header: 'المالك (الدور)', render: (item) => <span>{item.owner_role_name_ar ?? '—'}</span> },
     { key: 'queue', header: 'بند الطابور', render: (item) => <span className="text-[10px] text-slate-500">{item.subject ?? '—'}</span> },
     {
       key: 'resolve',
       header: 'الحل',
       align: 'center',
-      render: (item) => (
+      render: (item) => item.halt_reason ? (
+        <Link to="/payroll/run" className="text-[10px] font-bold text-blue-700 underline">عالج السبب ثم أعد التشغيل في P-2</Link>
+      ) : (
         <a
           href={item.kind === 'classification_missing'
             ? blockerHref(item.kind)
@@ -389,7 +412,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={!!overrideTarget}
         onClose={() => setOverrideTarget(null)}
-        title={overrideTarget ? `تجاوز بند حاجب — ${QUEUE_KIND_AR[overrideTarget.kind]}` : 'تجاوز بند حاجب'}
+        title={overrideTarget ? `تجاوز بند حاجب — ${blockerLabel(overrideTarget)}` : 'تجاوز بند حاجب'}
         icon={<LockOpen className="w-4 h-4" />}
         refId="PD-460 · §2.6"
         footer={
@@ -482,11 +505,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           <Card className="shrink-0" title="قائمة التحقق قبل الاقتراح" icon={<ShieldAlert className="w-3.5 h-3.5" />} refId="§5.6" bodyClass="p-3 space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 pb-1.5">
-              <span className="flex items-center gap-1.5">
-                {matrixBlocking.length === 0 ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-500" />}
-                بنود الطوابير الحاجبة للإقفال — <Num value={matrixBlocking.length} kind="int" bold tone={matrixBlocking.length ? 'bad' : 'good'} /> نوع معلَن
-              </span>
+              {blockersQuery.isSuccess ? (
+                // E2E-008: the gate's own list (`collectBlockers`) — halted slips included,
+                // overridden items excluded — not the matrix's queue-item count.
+                <span className="flex items-center gap-1.5">
+                  {closeBlockerItems.length === 0 ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-500" />}
+                  البنود الحاجبة للإقفال — <Num value={closeBlockerItems.length} kind="int" bold tone={closeBlockerItems.length ? 'bad' : 'good'} /> بند
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5">
+                  {matrixBlocking.length === 0 ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-500" />}
+                  بنود الطوابير الحاجبة للإقفال — <Num value={matrixBlocking.length} kind="int" bold tone={matrixBlocking.length ? 'bad' : 'good'} /> نوع معلَن
+                </span>
+              )}
               <RefTag>A-19</RefTag>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 pb-1.5" data-testid="payment-run-readiness">
+              <span className="flex items-center gap-1.5">
+                {paymentRunReady ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-500" />}
+                {paymentRunReady
+                  ? 'نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد'
+                  : paymentRunStatus === null
+                    ? 'لا نسخة دفع لهذه الفترة بعد — لا يمكن اعتماد الإقفال قبل تشغيل نسخة الدفع'
+                    : `نسخة الدفع غير مكتملة (${PAYROLL_RUN_STATUS_LABEL_AR[paymentRunStatus]}) — لا يمكن اعتماد الإقفال حتى تكتمل؛ التجاوز لا يُكملها`}
+              </span>
+              <RefTag>§2.17</RefTag>
             </div>
             <div className="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 pb-1.5">
               <span className="flex items-center gap-1.5">
@@ -628,11 +671,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {closeBlockerItems.map((item) => (
                   <div key={item.queue_item_id} className="p-2.5 flex items-center justify-between gap-2 text-[11px]">
                     <span className="flex items-center gap-2">
-                      <span className="font-bold text-slate-800">{QUEUE_KIND_AR[item.kind]}</span>
+                      <span className="font-bold text-slate-800">{blockerLabel(item)}</span>
                       <span className="text-slate-500">— المالك: {item.owner_role_name_ar ?? '—'}</span>
                       <span className="text-slate-500">— {item.subject ?? '—'}</span>
                     </span>
                     <span className="flex items-center gap-2">
+                      {item.halt_reason && (
+                        <Link to="/payroll/run" className="text-[10px] font-bold text-blue-700 underline" title="التجاوز يُخرج البند من القائمة لكنه لا يُكمل نسخة الدفع المتوقفة">
+                          عالج السبب ثم أعد التشغيل في P-2
+                        </Link>
+                      )}
                       {item.kind === 'classification_missing' && (
                         <Link to={classificationReadinessHref} className="text-[10px] font-bold text-blue-700 underline">
                           افتح جاهزية التصنيف
@@ -643,7 +691,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         variant="secondary"
                         icon={<LockOpen className="w-3 h-3" />}
                         disabled={!canOverride}
-                        onClick={() => setOverrideTarget({ queue_item_id: item.queue_item_id, kind: item.kind })}
+                        onClick={() => setOverrideTarget({ queue_item_id: item.queue_item_id, kind: item.kind, halt_reason: item.halt_reason })}
                       >
                         تجاوز
                       </Button>

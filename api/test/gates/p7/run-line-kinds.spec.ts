@@ -13,6 +13,7 @@ import {
   seedAttendanceDays,
   seedDayClassificationRows,
   seedEngineSubject,
+  setPayableSeconds,
   writeCtx,
 } from '../../fixtures/p7/engine-world.js'
 import { insertRow, seedDocumentsWorld, writeContext } from '../../fixtures/p7/documents-world.js'
@@ -93,9 +94,12 @@ async function seededDay(options: {
 }) {
   const subject = await seedEngineSubject({ n: options.n, billingReady: options.billingReady })
   const rules = await seedDraftRuleSet({})
+  // A classified day is current only when its buckets sum to its payable (0408, PD-543).
+  const payableSeconds = options.payableSeconds
+    ?? (options.basicSeconds ?? 8 * HOUR) + (options.overtimeSeconds ?? 0) + (options.holidaySeconds ?? 0)
   const [record] = await seedAttendanceDays({
     contract: subject.contract,
-    days: [{ date: options.date ?? `${PERIOD}-06`, payableSeconds: options.payableSeconds ?? 8 * HOUR, costChargedToDepartmentId: subject.org.openDepartmentId }],
+    days: [{ date: options.date ?? `${PERIOD}-06`, payableSeconds, costChargedToDepartmentId: subject.org.openDepartmentId }],
   })
   if (!record) throw new Error('run-line-kinds: no attendance record')
   if (options.withClassification !== false) {
@@ -167,7 +171,7 @@ async function insertRestEntitlement(payslipId: string, seconds: number): Promis
 }
 
 describe('P7-T09 · billing run line kinds and re-run safety', () => {
-  it('selects approved records only and counts an approved record with no classification', async () => {
+  it('selects approved records only, and refuses a run over an approved record with no classification (PD-543)', async () => {
     const { subject, record } = await seededDay({ n: 101, withClassification: false })
     await ownerPool().query('UPDATE attendance_record SET status = \'captured\' WHERE id = $1', [record.id])
     const service = createBillingRunService()
@@ -175,25 +179,21 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
     )
-    expect((await runCounts(first.run_id)).records).toBe(0)
+    expect((await runCounts(first.run_id)).records, 'a captured record is not billed and does not hold the run').toBe(0)
 
     await ownerPool().query('UPDATE attendance_record SET status = \'approved\' WHERE id = $1', [record.id])
-    const second = await service.start(
-      { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
-      writeCtx(),
-    )
-    expect((await runCounts(second.run_id)).records).toBe(1)
+    await expect(
+      service.start(
+        { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
+        writeCtx(),
+      ),
+    ).rejects.toMatchObject({ code: 'ClassificationIncomplete', details: { missing: 1, stale: 0 } })
     const { rows: lines } = await ownerPool().query<{ n: string }>(
       `SELECT count(*)::text AS n FROM billing_line
         WHERE attendance_record_id = $1 AND status <> 'void'`,
       [record.id],
     )
     expect(lines[0]?.n).toBe('0')
-    const { rows: trace } = await ownerPool().query<{ produced_value: { unclassified: number } }>(
-      'SELECT produced_value FROM resolution_trace WHERE id = $1',
-      [await runTraceId(second.run_id)],
-    )
-    expect(trace[0]?.produced_value.unclassified).toBe(1)
   })
 
   it('skips a record with no billing title but prices a titled record in the same contract', async () => {
@@ -286,7 +286,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
   })
 
   it('writes rest_pay once from the current payment payroll version', async () => {
-    const { subject } = await seededDay({ n: 102, withClassification: false })
+    const { subject } = await seededDay({ n: 102 })
     await ownerPool().query('UPDATE commercial_contract SET bills_rest_pay = true WHERE id = $1', [subject.org.commercialContractId])
     const audit = await currentPayroll({ subject, versionKind: 'audit', lines: [{ lineType: 'rest_entitlement', hourClass: 'rest_entitlement', quantitySeconds: 4 * HOUR, exactAmount: '0.0000' }] })
     await insertRestEntitlement(audit.payslip.id, 4 * HOUR)
@@ -517,7 +517,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
   })
 
   it('serialises overlapping scopes around rest pay and an invoice', async () => {
-    const { subject } = await seededDay({ n: 119, withClassification: false })
+    const { subject } = await seededDay({ n: 119 })
     await ownerPool().query(
       'UPDATE commercial_contract SET bills_rest_pay = true WHERE id = $1',
       [subject.org.commercialContractId],
@@ -890,6 +890,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
         WHERE attendance_record_id = $1`,
       [record.id],
     )
+    await setPayableSeconds(record.id, 9 * HOUR)
     const second = await service.start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
@@ -962,6 +963,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
         WHERE attendance_record_id = $1`,
       [record.id],
     )
+    await setPayableSeconds(record.id, 9 * HOUR)
     const second = await createBillingRunService().start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
@@ -1005,6 +1007,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
         WHERE attendance_record_id = $1`,
       [record.id],
     )
+    await setPayableSeconds(record.id, 7 * HOUR)
     // Mutate phase-4 directly: this regression proves the run itself refreshes T06
     // before its post-commit detector reads the invoiced record.
     const second = await runService.start(
@@ -1117,12 +1120,14 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
         WHERE attendance_record_id = $1`,
       [record.id],
     )
+    await setPayableSeconds(record.id, 7 * HOUR)
     const b = await service.start(input, writeCtx())
     await ownerPool().query(
       `UPDATE day_classification SET basic_seconds = 8 * 3600, actual_seconds = 8 * 3600
         WHERE attendance_record_id = $1`,
       [record.id],
     )
+    await setPayableSeconds(record.id, 8 * HOUR)
     const again = await service.start(input, writeCtx())
     expect(b.run_id).not.toBe(a.run_id)
     expect(again.run_id).not.toBe(a.run_id)

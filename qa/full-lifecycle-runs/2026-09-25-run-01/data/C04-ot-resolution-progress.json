@@ -1,0 +1,162 @@
+{
+  "stage": "C04",
+  "resolution": "accepted_unauthorised",
+  "sourceAuthEvidence": false,
+  "resolved": [
+    {
+      "alias": "QA-E03",
+      "entry_date": "2026-07-23",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E04",
+      "entry_date": "2026-07-20",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E04",
+      "entry_date": "2026-07-26",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E04",
+      "entry_date": "2026-07-24",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E02",
+      "entry_date": "2026-07-31",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E03",
+      "entry_date": "2026-07-08",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E04",
+      "entry_date": "2026-07-12",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E02",
+      "entry_date": "2026-07-30",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E02",
+      "entry_date": "2026-07-28",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E03",
+      "entry_date": "2026-07-26",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E02",
+      "entry_date": "2026-07-02",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E02",
+      "entry_date": "2026-07-27",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E03",
+      "entry_date": "2026-07-22",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E03",
+      "entry_date": "2026-07-25",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E03",
+      "entry_date": "2026-07-24",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E02",
+      "entry_date": "2026-07-01",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E04",
+      "entry_date": "2026-07-25",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E02",
+      "entry_date": "2026-07-05",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E02",
+      "entry_date": "2026-07-26",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E03",
+      "entry_date": "2026-07-12",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E04",
+      "entry_date": "2026-07-21",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    },
+    {
+      "alias": "QA-E02",
+      "entry_date": "2026-07-03",
+      "resolution": "accepted_unauthorised",
+      "source_authorization_evidence": false,
+      "visible_success": true
+    }
+  ],
+  "last_verified_open_count": 0
+}

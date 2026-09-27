@@ -4,6 +4,8 @@ import { GridController } from './grid/grid.controller.js'
 import { ManualEntryController } from './grid/manual-entry.controller.js'
 import { PasteController } from './grid/paste.controller.js'
 import { drainAttendanceOutOfRoster } from './grid/out-of-roster-drain.js'
+import { startRosterMismatchSweep } from './grid/roster-mismatch-trigger.js'
+import { registerDayFactsPreviewer } from './facts/day-facts-preview.factories.js'
 import { REFRESH_CONSUMERS, registerRefreshDrainHook } from '../rostering/index.js'
 
 /**
@@ -41,5 +43,13 @@ export class AttendanceGridModule {
    */
   constructor() {
     registerRefreshDrainHook(REFRESH_CONSUMERS.attendanceOutOfRoster, drainAttendanceOutOfRoster)
+    // PD-546: the §2.13 detector's boot + hourly sweep over each entity's last finished month
+    // (`roster-mismatch-trigger.ts`). Once per process; a no-op when auto-detect is disabled.
+    startRosterMismatchSweep()
+    // RE-008/PD-568/569 — the dry-run preview's third seam (`dayFactsPreviewRegistry`): the
+    // kernel never imports `operations/attendance`, so this module registers the real
+    // `DayFactsPreviewer` here, the same pattern `PayrollRunModule`/`ClassificationModule`
+    // use for their own seams.
+    registerDayFactsPreviewer()
   }
 }

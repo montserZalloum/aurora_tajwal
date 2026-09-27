@@ -1,0 +1,15 @@
+{
+  "role": "U-133 hr",
+  "initial_status": "proposed",
+  "approval": {
+    "attempted": true,
+    "buttonEnabled": true,
+    "status": null,
+    "response_observed": false,
+    "code": null,
+    "message": "matching POST response not observed within 7s; period state checked after reload",
+    "periodStatus": "proposed"
+  },
+  "snapshot_absent": true,
+  "final_period_status": "proposed"
+}

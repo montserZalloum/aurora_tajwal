@@ -101,10 +101,11 @@ describe('every screen is gated on a permission that exists', () => {
     }
   })
 
-  it('read all 84 screens out of screens.ts — the floor under every claim below', () => {
+  it('read all 85 screens out of screens.ts — the floor under every claim below', () => {
     // Without this, a regex that matched nothing would prove every screen correct.
     // 83 → 84 in the import-template lane: the registry gains T-15 (template management).
-    expect(screens.length, 'app/src/nav/screens.ts declares 84 screens after T-15').toBe(84)
+    // 84 → 85 in R2-008 (PD-570): the registry gains A-21 «رموز الأسباب».
+    expect(screens.length, 'app/src/nav/screens.ts declares 85 screens after A-21').toBe(85)
     expect(
       [...new Set(screens.map((screen) => screen.phase))].toSorted(),
       'every phase that has screens is represented. Phase 4 has none of its own, and one ' +
@@ -119,9 +120,10 @@ describe('every screen is gated on a permission that exists', () => {
 
   it('every P0, P1, P2, P3 and P5 screen names a permission the matrix actually grants', () => {
     const landed = screens.filter((screen) => LANDED_PHASES.has(screen.phase))
-    expect(landed.length, 'the five landed phases own 65 of the 84 screens — P3 added its ' +
+    expect(landed.length, 'the five landed phases own 66 of the 85 screens — P3 added its ' +
       'eighteen (A-15, A-17, A-20, T-1…T-14 and T-15); P5 added its fifteen (A-7, E-10 and ' +
-      'P-1…P-13), each corrected to a landed payroll/disbursement code in P5-T03a').toBe(65)
+      'P-1…P-13), each corrected to a landed payroll/disbursement code in P5-T03a; R2-008 ' +
+      '(PD-570) added P0’s A-21').toBe(66)
 
     // `can()` fails closed, so a code no role holds hides the screen from EVERYBODY —
     // including the roles the matrix grants it to — and the failure is indistinguishable

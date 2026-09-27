@@ -49,6 +49,56 @@ export async function shiftWindowFor(
   return { windowStart: row.window_start, windowEnd: row.window_end, crossesMidnight: row.crosses_midnight }
 }
 
+/** A roster shift's start on one contract-day: the wall-clock time and the instant it names. */
+export type ShiftStart = {
+  /** `HH:MM`, Asia/Amman. */
+  windowStart: string
+  /** The shift start as an ISO instant — the entry date at `windowStart` in Asia/Amman. */
+  startsAt: string
+}
+
+/**
+ * `shiftWindowFor`'s join, set-oriented: every contract-day in `[from, to]` (inclusive) whose
+ * roster pattern day carries a shift type, keyed `${contract}|${date}`. The instant is built in
+ * SQL against the database's own timezone data — never a hand-rolled UTC+3 offset — so a night
+ * shift's start stays on its entry date (BR-5) and an arrival after midnight measures past it.
+ * A day with no covering assignment, or a pattern day with no shift (rest), is absent.
+ */
+export async function shiftStartsFor(
+  tx: Queryable,
+  employmentContractIds: readonly string[],
+  from: string,
+  to: string,
+): Promise<Map<string, ShiftStart>> {
+  const out = new Map<string, ShiftStart>()
+  if (employmentContractIds.length === 0) return out
+  const { rows } = await tx.query<{
+    employment_contract_id: string
+    date: string
+    window_start: string
+    starts_at: Date
+  }>(
+    `SELECT pa.employment_contract_id, to_char(pd.date, 'YYYY-MM-DD') AS date,
+            to_char(st.window_start, 'HH24:MI') AS window_start,
+            ((pd.date + st.window_start) AT TIME ZONE 'Asia/Amman') AS starts_at
+       FROM pattern_assignment pa
+       JOIN pattern_day pd
+         ON pd.roster_pattern_id = pa.roster_pattern_id AND pd.date BETWEEN $2::date AND $3::date
+       JOIN shift_type st ON st.id = pd.shift_type_id
+      WHERE pa.employment_contract_id = ANY($1::text[])
+        AND pa.valid_from <= pd.date
+        AND (pa.valid_to IS NULL OR pd.date < pa.valid_to)`,
+    [[...employmentContractIds], from, to],
+  )
+  for (const row of rows) {
+    out.set(`${row.employment_contract_id}|${row.date}`, {
+      windowStart: row.window_start,
+      startsAt: row.starts_at.toISOString(),
+    })
+  }
+  return out
+}
+
 /**
  * Whether `instant`'s Asia/Amman wall-clock time falls inside `window` — computed in SQL,
  * against the database's own timezone data (`AT TIME ZONE 'Asia/Amman'`, the same conversion

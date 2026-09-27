@@ -286,6 +286,41 @@ async function resolvePeriod(tx: Tx, override: OverrideRow, ctx: ActorCtx): Prom
   return rows[0] ?? null
 }
 
+/**
+ * E2E-016: the refusal `apply` gives a closed period, moved up to PROPOSAL and APPROVAL for
+ * the subjects that name a payslip — a line (`payslip_line`) or a new line on a slip
+ * (`payslip_line_new`). Without it a frozen close snapshot collects two users' work on an
+ * override only `apply` would refuse; after close the path is فروقات in a later period.
+ * A frozen payment run IS the closed period (PD-374), so either one refuses. Subjects that
+ * name no slip are left to `apply`'s own check: their period is not derivable here.
+ */
+async function assertSlipSubjectOpen(tx: Tx, subject: Record<string, unknown>): Promise<void> {
+  const lineRef = subject['payslip_line']
+  const newLine = subject['payslip_line_new']
+  const slipRef =
+    newLine && typeof newLine === 'object' ? (newLine as Record<string, unknown>)['payslip_id'] : undefined
+  if (typeof lineRef !== 'string' && typeof slipRef !== 'string') return
+  const { rows } = await tx.query<{
+    run_id: string
+    id: string | null
+    year_month: string | null
+    status: string | null
+    frozen: boolean
+  }>(
+    `SELECT r.id AS run_id, ap.id, trim(ap.year_month) AS year_month, ap.status, r.frozen
+       FROM payslip p
+       JOIN payroll_run r ON r.id = p.payroll_run_id
+       LEFT JOIN accounting_period ap ON ap.id = r.accounting_period_id
+      WHERE p.id = COALESCE($2, (SELECT payslip_id FROM payslip_line WHERE id = $1))`,
+    [typeof lineRef === 'string' ? lineRef : null, typeof slipRef === 'string' ? slipRef : null],
+  )
+  const row = rows[0]
+  if (row && (row.frozen || row.status === 'closed')) {
+    // A frozen run reads as its closed period, exactly as `apply` maps the schema's P5004.
+    throw new PeriodClosed({ periodId: row.id ?? row.run_id, yearMonth: row.year_month ?? '', status: 'closed' })
+  }
+}
+
 /** Re-derives a slip's gross/deductions/net from its lines (the run's own rule, copied). */
 async function recomputeSlipTotals(
   tx: Tx,
@@ -665,6 +700,7 @@ export function createPayrollOverrideService(): PayrollOverrideService {
           const payslipId = String((newLineSubject as Record<string, unknown>)['payslip_id'] ?? '')
           if (payslipId) await loadOwnSlipId(tx, payslipId, writeCtx)
         }
+        await assertSlipSubjectOpen(tx, subject)
         let effect: Effect | null = null
         try {
           effect = await computeEffect(tx, subject, input.applied_value, writeCtx)
@@ -699,14 +735,15 @@ export function createPayrollOverrideService(): PayrollOverrideService {
       const writeCtx = ctx as ActorCtx
       return withTransaction(async (tx) => {
         await assertOverrideVisible(tx, id, writeCtx)
-        const { rows } = await tx.query<{ proposed_by: string; status: string }>(
-          `SELECT proposed_by, status FROM "override" WHERE id = $1`,
+        const { rows } = await tx.query<{ proposed_by: string; status: string; subject_ref: Record<string, unknown> }>(
+          `SELECT proposed_by, status, subject_ref FROM "override" WHERE id = $1`,
           [id],
         )
         const row = rows[0]
         if (row && row.proposed_by === ctx.actorId) {
           throw new SameActor({ periodId: id, actorId: ctx.actorId })
         }
+        if (row) await assertSlipSubjectOpen(tx, row.subject_ref)
         const reason = ctx.reason ?? (row ? 'اعتماد تجاوز الرواتب' : '')
         const override = await createOverrideService().approve(id, ctx.actorId, reason)
         return { id: override.id }

@@ -11,6 +11,8 @@
  */
 
 import type { QueueKind } from './attendance/enums.js'
+import type { PayslipHaltReason } from './payroll/enums.js'
+import type { ClassificationCoverageStatus } from './classification/coverage.js'
 
 export type ErrorEnvelope = {
   code: string
@@ -33,6 +35,19 @@ export const DOMAIN_ERROR_CODES = {
   AuthorActivatorSame: 'AuthorActivatorSame',
   /** A write against a rule set that is no longer a draft. 409 (INV-15). */
   RuleSetFrozen: 'RuleSetFrozen',
+  /**
+   * RE-013 (26 Sep QA run). `activate()` on a draft whose `forked_from_id` is not
+   * the set CURRENTLY active for its scope. 409, `details` names the version the
+   * draft was forked from and the version that is active now — the only two facts
+   * an author needs to decide whether to rebase or discard.
+   */
+  RuleSetStale: 'RuleSetStale',
+  /**
+   * `rebase()` (RE-013) found the same rule identity changed by both the stale
+   * draft and the current active set since their common ancestor. 409 — neither
+   * edit is silently discarded; `details.conflicts` names every colliding rule.
+   */
+  RuleSetRebaseConflict: 'RuleSetRebaseConflict',
   /** A repository call made without a ScopeContext. 500 — a bug, surfaced loudly. */
   MissingScopeContext: 'MissingScopeContext',
   /** A sensitive action attempted without a reason. 422. */
@@ -116,6 +131,12 @@ export const DOMAIN_ERROR_CODES = {
    * a domain refusal and not a 422 — the same shape as `DeviceSerialExists`.
    */
   SiteCodeExists: 'SiteCodeExists',
+  /**
+   * `POST /clients` or `PUT /clients/{id}` with a code another client already carries
+   * (archived ones included — `client.code` is UNIQUE, 0101:34, constraint
+   * `client_code_key`). 409, `details` = `{ code }`; `SiteCodeExists`'s shape (E2E-003).
+   */
+  ClientCodeExists: 'ClientCodeExists',
   /** A new reference to an archived lookup row. 409 — the row stays, the reference does not. */
   ArchivedReference: 'ArchivedReference',
   /**
@@ -612,11 +633,17 @@ export class DomainError extends Error {
 }
 
 export type ClassificationIncompleteDetails = {
+  /** Billing's refusal (PD-543) states the shared coverage status of the records it would bill. */
+  status?: ClassificationCoverageStatus
+  /** Billing's refusal: how many records the run selected. */
+  records?: number
   missing: number
   stale: number
   halted: number
   gaps: Array<{
     contract: string
+    /** Billing's refusal names the record; payroll's names the contract-day. */
+    attendance_record_id?: string
     person_name_ar: string | null
     job_no: string | null
     date: string
@@ -627,14 +654,28 @@ export type ClassificationIncompleteDetails = {
   scope?: Record<string, string | null>
 }
 
-/** Payroll start refuses missing or stale live-day classification with the blocking gaps. */
+const CLASSIFICATION_INCOMPLETE_MESSAGES = {
+  payroll: {
+    ar: 'لا يمكن بدء الرواتب قبل اكتمال تصنيف سجلات الحضور',
+    en: 'payroll run start refused because classification coverage is incomplete',
+  },
+  billing: {
+    ar: 'لا يمكن تشغيل الفوترة قبل اكتمال تصنيف سجلات الحضور',
+    en: 'billing run refused because classification coverage is incomplete',
+  },
+} as const
+
+/**
+ * Payroll start (PD-542) and a billing run (PD-543) refuse missing or stale live-day
+ * classification with the blocking gaps. One code for both: the gap model is the same.
+ */
 export class ClassificationIncomplete extends DomainError {
-  constructor(details: ClassificationIncompleteDetails) {
+  constructor(details: ClassificationIncompleteDetails, process: 'payroll' | 'billing' = 'payroll') {
     super({
       code: DOMAIN_ERROR_CODES.ClassificationIncomplete,
       status: 409,
-      messageAr: 'لا يمكن بدء الرواتب قبل اكتمال تصنيف سجلات الحضور',
-      messageEn: 'payroll run start refused because classification coverage is incomplete',
+      messageAr: CLASSIFICATION_INCOMPLETE_MESSAGES[process].ar,
+      messageEn: CLASSIFICATION_INCOMPLETE_MESSAGES[process].en,
       details,
     })
   }
@@ -707,6 +748,7 @@ export class BlockingItems extends DomainError {
       owner_role_name_ar?: string | null
       subject?: string | null
       queue_item_id: string
+      halt_reason?: PayslipHaltReason | null
     }>
   }) {
     super({

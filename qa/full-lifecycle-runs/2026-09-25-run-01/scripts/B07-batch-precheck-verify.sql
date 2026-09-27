@@ -1,0 +1,3 @@
+SELECT json_build_object('count', count(*), 'batches', COALESCE(json_agg(json_build_object('source_file_name', ib.source_file_name, 'source_kind', ib.source_kind, 'status', ib.status, 'row_count', ib.row_count, 'inserted_count', ib.inserted_count, 'quarantined_count', ib.quarantined_count, 'serial', d.serial, 'window_start', ib.window_start, 'window_end', ib.window_end, 'checksum', ib.checksum)), '[]'::json))
+      FROM import_batch ib LEFT JOIN device d ON d.id=ib.device_id
+      WHERE ib.source_file_name='QA-PHX-2026-07-transactions.xlsx' AND (d.serial='QA-PHX-DEV-01' OR ib.device_id IS NULL);

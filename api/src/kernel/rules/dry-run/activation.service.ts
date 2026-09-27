@@ -3,7 +3,8 @@ import { createAuditWriter } from '../../audit/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
 import { ruleSetActivationHooks } from '../activation-hooks.js'
-import type { ActivationService, RuleSetRow, RuleSetStatus } from '../index.js'
+import { computeStaleAgainst } from '../index.js'
+import type { ActivationService, CompletenessRow, RuleSetRow, RuleSetStatus } from '../index.js'
 
 /**
  * Activation (spec §2.5, PRD §4.4 guardrails 2–3, PRD §7.3): the moment a rule set
@@ -12,6 +13,12 @@ import type { ActivationService, RuleSetRow, RuleSetStatus } from '../index.js'
  *
  * The guardrails, in the order the gate pins them:
  *
+ *   0. RuleSetStale        — RE-013 (26 Sep QA run): a `kind = 'system'` draft's
+ *                            `forked_from_id` must still be the set CURRENTLY
+ *                            active for its legal entity. Checked FIRST, before
+ *                            any report is even loaded — an author reviving an old
+ *                            fork should be told it is stale before being told
+ *                            anything about its reports.
  *   1. DryRunRequired      — a COMPLETE dry-run report bound to the set's CURRENT
  *                            version hash. A report from before the last edit is
  *                            worse than none: it looks like diligence while
@@ -114,6 +121,71 @@ export function createPgActivationService(): ActivationService {
           })
         }
 
+        // Guardrail 0 (RE-013, 26 Sep QA run) — a draft's ancestor must still be
+        // the CURRENTLY active set, or activation silently reverts every rule
+        // change made since the fork.
+        //
+        // A "currently active" set is well-defined only for `kind = 'system'`:
+        // `rule_set_one_active_system` admits at most one active row per legal
+        // entity for that kind, and every path that reaches THIS function with a
+        // real rule set — a plain fork() or `siteProfileApply()` (which forks the
+        // active SYSTEM set and copies the profile's rules onto the result,
+        // `site-profile.apply.ts:210-213`) — produces a draft whose OWN `kind` is
+        // `'system'`, inherited from whatever it forked. A `site_profile`-kind row
+        // (the profile TEMPLATE itself, e.g. "Site profile — Phosphate") is never
+        // forked-and-activated by that name in the product today: nothing in this
+        // codebase ever sets a `site_profile` row to `active`, there is no unique
+        // index making one "the" active profile of anything, and `clone()`/
+        // `update()` are the profile's own edit path (site-profile.controller.ts's
+        // own comment: "not exercised by any gate spec yet"). So a `site_profile`
+        // draft's `forked_from_id` has no analogous "current" to go stale against
+        // — this check is a deliberate no-op for that kind, recorded here rather
+        // than guessed at silently.
+        // RE-013 follow-up (coordinator, 26 Sep 2026): `computeStaleAgainst()` is
+        // the ONE function this guardrail and `RuleSetService.get()`'s
+        // `staleAgainst` field both call — A-9 used to derive staleness from
+        // whatever page of `GET /rule-sets` happened to be loaded, which could
+        // disagree with this guardrail the moment the active row was not on
+        // that page. Now both read the same live query, so they cannot.
+        const staleAgainst = await computeStaleAgainst(tx, set)
+        if (staleAgainst) {
+          const forkedFromRows = set.forkedFromId
+            ? (
+              await tx.query<{ version: number; name: string }>(
+                'SELECT version, name FROM rule_set WHERE id = $1',
+                [set.forkedFromId],
+              )
+            ).rows
+            : []
+          const forkedFrom = forkedFromRows[0]
+          const forkedFromLabel = forkedFrom
+            ? `${forkedFrom.name} v${forkedFrom.version}`
+            : set.forkedFromId
+              ? `معرّف الإصدار ${set.forkedFromId}`
+              : 'بلا مسودة أصل'
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.RuleSetStale,
+            status: 409,
+            messageAr:
+              `هذه المسودة مبنية على إصدار قديم (${forkedFromLabel}) — الإصدار النشط حالياً هو ` +
+              `${staleAgainst.activeName} v${staleAgainst.activeVersion}. أعد البناء على الإصدار الحالي، أو ` +
+              'فرّع مسودة جديدة وأعد التعديل عليها، قبل التفعيل.',
+            messageEn:
+              `rule set ${ruleSetId} was forked from ` +
+              `${forkedFrom ? `${forkedFrom.name} v${forkedFrom.version}` : String(set.forkedFromId)}, ` +
+              `which is no longer the active set — ${staleAgainst.activeName} v${staleAgainst.activeVersion} is ` +
+              'active now. Activating this draft would silently revert every rule change made ' +
+              'since the fork. Rebase onto the current active set, or fork again and redo the edit.',
+            details: {
+              ruleSetId,
+              forkedFromId: set.forkedFromId,
+              forkedFromVersion: forkedFrom?.version ?? null,
+              currentActiveId: staleAgainst.activeId,
+              currentActiveVersion: staleAgainst.activeVersion,
+            },
+          })
+        }
+
         // Guardrail 3a — the dry run, bound to the CURRENT stored hash.
         const dryRun = set.dryRunReportId
           ? await loadReport(tx, 'dry_run_report', set.dryRunReportId)
@@ -166,10 +238,24 @@ export function createPgActivationService(): ActivationService {
             },
           })
         }
-        const acknowledged = Array.isArray(completeness.acknowledged_warnings)
-          ? completeness.acknowledged_warnings.length
-          : 0
-        if (completeness.warning_count > acknowledged) {
+        // RE-009 (26 Sep QA run): `warning_count` counts ROWS — one per affected
+        // cohort — while `acknowledge()` (checker.ts) stores DISTINCT warning CODES
+        // (`site-profile-apply.spec.ts`'s own comment: "Acknowledgement is by CODE").
+        // Comparing the two counts directly means activation can never pass the
+        // moment more than one cohort shares a code (95 rows, one code, in the QA
+        // run's environment) — the gate must compare like quantities: every warning
+        // CODE the report carries against the codes actually acknowledged, not row
+        // totals against a code total that can never catch up to it.
+        const warningCodes = new Set(
+          (Array.isArray(completeness.rows) ? (completeness.rows as CompletenessRow[]) : [])
+            .filter((row) => row.severity === 'warning')
+            .map((row) => row.code),
+        )
+        const acknowledgedCodes = new Set(
+          Array.isArray(completeness.acknowledged_warnings) ? completeness.acknowledged_warnings : [],
+        )
+        const unacknowledged = [...warningCodes].filter((code) => !acknowledgedCodes.has(code))
+        if (unacknowledged.length > 0) {
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.WarningsUnacknowledged,
             status: 409,
@@ -177,7 +263,12 @@ export function createPgActivationService(): ActivationService {
             messageEn:
               'completeness warnings remain unacknowledged — a warning nobody has to ' +
               'answer for is a warning nobody reads',
-            details: { ruleSetId, warningCount: completeness.warning_count, acknowledged },
+            details: {
+              ruleSetId,
+              warningCount: completeness.warning_count,
+              unacknowledgedCodes: unacknowledged,
+              acknowledged: [...acknowledgedCodes],
+            },
           })
         }
 
@@ -247,17 +338,29 @@ export function createPgActivationService(): ActivationService {
         // runs ON THIS TRANSACTION, so the supersede, the activation, every run it opens and
         // this audit event commit together or not at all. The consumer returns the run ids
         // it opened; they are REPORTED on the audit event rather than left silent.
-        const runIds = (
-          await ruleSetActivationHooks.run({
-            tx,
-            legalEntityId: set.legalEntityId,
-            ruleSetId,
-            ruleSetKind: set.kind,
-            effectiveFrom,
-            activatedBy: by,
-            realm,
-          })
-        ).flat()
+        const hookResults = await ruleSetActivationHooks.run({
+          tx,
+          legalEntityId: set.legalEntityId,
+          ruleSetId,
+          ruleSetKind: set.kind,
+          effectiveFrom,
+          activatedBy: by,
+          realm,
+        })
+        const runIds = hookResults.flatMap((result) => result.runIds)
+        // PD-563 (RE-011/UX-003) — summed across every consumer (today, exactly one:
+        // classification). Reported on BOTH the audit event's `after` and this method's
+        // own return value, so the activation's HTTP response can say what it actually
+        // reprocessed instead of reading as an ordinary, silent success.
+        const reprocessing = hookResults.reduce(
+          (total, result) => ({
+            recordsRepaid: total.recordsRepaid + result.reprocessing.recordsRepaid,
+            recordsReclassified: total.recordsReclassified + result.reprocessing.recordsReclassified,
+            openPeriodsAffected: total.openPeriodsAffected + result.reprocessing.openPeriodsAffected,
+            closedPeriodsSkipped: total.closedPeriodsSkipped + result.reprocessing.closedPeriodsSkipped,
+          }),
+          { recordsRepaid: 0, recordsReclassified: 0, openPeriodsAffected: 0, closedPeriodsSkipped: 0 },
+        )
 
         await createAuditWriter().write({
           actorId: by,
@@ -272,6 +375,7 @@ export function createPgActivationService(): ActivationService {
             effective_from: effectiveFrom,
             activated_by: by,
             classification_run_ids: runIds,
+            reprocessing,
           },
           reason,
           reasonCodeId: null,
@@ -286,7 +390,7 @@ export function createPgActivationService(): ActivationService {
         )
         const activated = activatedRows[0]
         if (!activated) throw new Error(`rule set ${ruleSetId} vanished during activation`)
-        return mapRuleSet(activated)
+        return { ...mapRuleSet(activated), reprocessing }
       })
     },
   }
@@ -299,6 +403,8 @@ type ReportRow = {
   error_count: number
   warning_count: number
   acknowledged_warnings: unknown
+  /** Only populated for `completeness_report` — see guardrail 3b below. */
+  rows: unknown
 }
 
 /** The dry-run and completeness reports share the columns the guardrails read. */
@@ -310,9 +416,10 @@ async function loadReport(
   const columns =
     table === 'dry_run_report'
       ? `rule_set_id, version_hash, status,
-         0 AS error_count, 0 AS warning_count, '[]'::jsonb AS acknowledged_warnings`
+         0 AS error_count, 0 AS warning_count, '[]'::jsonb AS acknowledged_warnings,
+         '[]'::jsonb AS rows`
       : `rule_set_id, version_hash, 'complete' AS status,
-         error_count, warning_count, acknowledged_warnings`
+         error_count, warning_count, acknowledged_warnings, rows`
   const { rows } = await tx.query<ReportRow>(
     `SELECT ${columns} FROM ${table} WHERE id = $1`,
     [id],

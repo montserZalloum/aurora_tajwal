@@ -81,6 +81,30 @@ export const positiveMoneyString = z
   .string()
   .regex(/^\d+(\.\d{1,4})?$/, 'a non-negative decimal string with up to 4 places')
 
+/**
+ * A PATCH shape: every field optional and NO field defaulted.
+ *
+ * Zod 4's `.partial()` keeps each field's `.default()` (org.ts's PUTs say so too), so
+ * `create.partial()` parses `{ site_id }` into a body that ALSO writes every defaulted
+ * field — `national_id: null`, `ss_enrolled: false`… — over the row. A patch must name
+ * only what the caller sent, which is what the repositories' `undefined`-skipping writes
+ * already assume (E2E-007).
+ */
+export type PatchShape<S extends z.ZodRawShape> = {
+  [K in keyof S]: z.ZodOptional<S[K] extends z.ZodDefault<infer Inner> ? Inner : S[K]>
+}
+
+export function patchOf<S extends z.ZodRawShape>(schema: z.ZodObject<S>): z.ZodObject<PatchShape<S>> {
+  return z.object(
+    Object.fromEntries(
+      Object.entries(schema.shape).map(([key, field]) => [
+        key,
+        ((field instanceof z.ZodDefault ? field.unwrap() : field) as z.ZodType).optional(),
+      ]),
+    ) as unknown as PatchShape<S>,
+  )
+}
+
 /** An entity id. Plain strings throughout this package — there are no branded id types. */
 export const id = z.string().min(1).max(64)
 
@@ -134,6 +158,14 @@ export const PAY_RATE_KIND_LABEL_AR = {
  * a يوميات man per day, and the roster he happens to work (4x4, 6x1, 12x2, 7x7) changes
  * neither: «بس ستل الريت واحد».
  *
+ * `شفتات` IS MONTHLY (E2E-006, owner ruling 26 Sep). The 21 Sep call was first written
+ * down as شفتات ⇒ hourly, but the number a شفتات contract carries is the salary the
+ * shifts pay model prorates — `basic × salary ÷ المطلوب` (phase-5 spec §2.3, the GAS and
+ * Phosphate files, `pay-model/shifts.ts`) — and leave pay (`salary ÷ 14`) and end of
+ * service read it the same way. «Per hour» is how that salary is SPENT, via the hourly
+ * rate the pricer derives, not the unit it is ENTERED in. Stored as hourly, a real
+ * hourly figure paid ~4 JOD a month and a monthly figure wore the wrong label.
+ *
  * `مقطوع` IS DELIBERATELY ABSENT, and the absence is the point. The client confirmed
  * three of the four units and was never asked the fourth, so nothing here decides it —
  * a lump-sum contract may carry any of the three kinds and this map says so by having
@@ -145,7 +177,7 @@ export const PAY_RATE_KIND_LABEL_AR = {
 export const PAY_RATE_KIND_FOR_ATTENDANCE_TYPE = {
   'شهري': 'monthly',
   'يوميات': 'daily',
-  'شفتات': 'hourly',
+  'شفتات': 'monthly',
 } as const satisfies Partial<Record<AttendanceType, PayRateKind>>
 
 /**

@@ -176,6 +176,11 @@ describe('M12 (authored) — the employee portal, own data only (spec §2.10; PD
     const body = assembledPayslipResponseSchema.parse(res.body)
     expect(body.person_id).toBe(world.personId)
     expect(body.person_name_ar).toBe('عامل 01')
+    // E2E-010: the run-version history is a staff read — the portal never lists versions.
+    expect(body.versions, 'no audit/post_audit history on the portal').toBeUndefined()
+    expect(body.run_id).toBeUndefined()
+    const withRun = await P.agent.get('/api/portal/me/payslip').query({ period: '2026-05', run_id: '01M3E2E010OLDHALTEDRUN0000' })
+    expect(withRun.status, 'the portal takes no run_id (a validation envelope)').toBe(422)
 
     expect(body.slips.length, 'the primary slip this file seeded').toBeGreaterThan(0)
     expect(body.slips.every((slip) => slip.person_name_ar === 'عامل 01')).toBe(true)

@@ -272,3 +272,73 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
     expect(blockerLink?.getAttribute('href')).not.toContain('/attendance/queues')
   })
 })
+
+describe('P-11 names the halt and the payment-run precondition (E2E-008)', () => {
+  function servePeriod(paymentRunStatus: string | null) {
+    serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
+      body: {
+        rows: [{
+          accounting_period_id: PERIOD_ID,
+          department_id: DEPARTMENT_ID,
+          year_month: PERIOD,
+          status: 'open',
+          blocking: [],
+          target_day: 5,
+          days_late: 0,
+          alert: false,
+          payment_run_status: paymentRunStatus,
+        }],
+        total_row_count: 1,
+      },
+    })
+  }
+
+  function serveHaltedSlipBlocker() {
+    serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD_ID}/close-blockers$`), {
+      body: {
+        items: [{
+          // The owner/SLA fallback kind — the halt reason is what names the cause.
+          kind: 'negative_net',
+          owner_role: 'payroll_accountant',
+          owner_role_name_ar: 'محاسب الرواتب',
+          subject: 'موظف تجريبي — 2026-09',
+          queue_item_id: '01PAYSLIP00000000000000001',
+          halt_reason: 'ss_pot_missing',
+        }],
+      },
+    })
+  }
+
+  it('labels a halted ss_pot_missing slip by its halt reason, never «صافي سالب», and points at P-2', async () => {
+    serveBase({ coverage: coverage('complete') })
+    servePeriod('halted')
+    serveHaltedSlipBlocker()
+    mount()
+    await waitFor(() => expect(document.body.textContent).toContain('قسيمة محجوبة — وعاء الضمان مفقود'))
+    expect(document.body.textContent).not.toContain('صافي سالب')
+    expect(document.body.textContent).toContain('البنود الحاجبة للإقفال — 1 بند')
+    const rerun = Array.from(document.querySelectorAll('a')).find((link) => link.textContent?.includes('أعد التشغيل في P-2'))
+    expect(rerun?.getAttribute('href')).toBe('/payroll/run')
+  })
+
+  it('keeps the checklist red after every blocker is overridden while the payment run is halted', async () => {
+    serveBase({ coverage: coverage('complete') })
+    servePeriod('halted')
+    mount()
+    await waitFor(() => expect(document.body.textContent).toContain('البنود الحاجبة للإقفال — 0 بند'))
+    const line = screen.getByTestId('payment-run-readiness')
+    expect(line.textContent).toContain('نسخة الدفع غير مكتملة (محجوب)')
+    expect(line.textContent).toContain('التجاوز لا يُكملها')
+  })
+
+  it.each([
+    [null, 'لا نسخة دفع لهذه الفترة بعد'],
+    ['completed', 'نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد'],
+    ['frozen', 'نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد'],
+  ] as const)('reads payment_run_status %s as «%s»', async (status, expected) => {
+    serveBase({ coverage: coverage('complete') })
+    servePeriod(status)
+    mount()
+    await waitFor(() => expect(screen.getByTestId('payment-run-readiness').textContent).toContain(expected))
+  })
+})

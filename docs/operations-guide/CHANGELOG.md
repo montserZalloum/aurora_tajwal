@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-09-25 — T-13 review items are generated; the tolerance is a rule (Q-46 resolved)
+
+- **Product change taught (PD-546):** the roster-mismatch detector now runs after every import and hourly, for finished months only, and raises «عدم تطابق مع الروستر» for each contract-month beyond its band. The band is «حد تعارض الروستر الشهري بالساعات» in «سياسة السماحية» (24 h by default; a site profile or a department rule overrides it). T-13's slider starts at «حسب القاعدة» (range 0–48) and offers «العودة إلى القاعدة» once moved.
+- Phase 4 lesson 09 (definitions, step-by-step, what you should know, common mistakes) rewritten; `OPEN_QUESTIONS.md` Q-46 → Resolved.
+
 ## 2026-09-23 — R-2 authors the cycle sequence and its department scope (Q-28 partly resolved, PD-503)
 
 - **Product change taught:** «دورة جديدة» and «محرر التسلسل — …» add and remove pieces («إضافة قطعة», per-piece «حذف القطعة»; each piece «الشفت» — a shift or «راحة» — and «عدد الأيام»; coverage line «تم تغطية X من Y …»; «حفظ» disabled until the pieces cover «طول الدورة» exactly). «دورة جديدة» requires «النطاق» after «الموقع» (disabled until a site is chosen; «كل أقسام الموقع» or one of the site's departments; cleared when the site changes; «اختر النطاق — قسماً محدداً أو «كل أقسام الموقع»» until picked). The list shows a scope badge; the editor shows «النطاق: …» with «(تظهر أنماطها لهذا القسم فقط)» / «(تظهر أنماطها لكل أقسام الموقع)» and cannot change it; the API refuses a scope change once patterns were generated («لا يمكن تغيير نطاق دورة وُلِّدت منها أنماط — أنشئ دورة جديدة للنطاق الآخر»). Generated patterns keep the scope; R-5, R-9 mapping and R-6 offer a department's own + site-wide patterns (a «الموقع بالكامل» flip: site-wide only); the server refuses another department's/site's pattern («النمط لا يناسب عقد الموظف — …»). Still open: «توليد» sends crew offset 0 and one code — crew B remains a Q-28 hand-off.

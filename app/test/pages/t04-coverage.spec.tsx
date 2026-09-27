@@ -2,7 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ClassificationCoverage, PersonMonthResponse, PersonMonthTotals } from '@tajwal/contracts'
+import type {
+  AttendanceMonthSummary,
+  ClassificationCoverage,
+  PersonMonthResponse,
+  PersonMonthTotals,
+} from '@tajwal/contracts'
 import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -64,6 +69,18 @@ function totals(overrides: Partial<PersonMonthTotals> = {}): PersonMonthTotals {
   }
 }
 
+const NO_ATTENDANCE: AttendanceMonthSummary = {
+  present_days: 0,
+  absent_days: 0,
+  pending_days: 0,
+  not_assessed_days: 0,
+  late_days: 0,
+  late_seconds: 0,
+  lateness_not_assessed_days: 0,
+  absent_dates: [],
+  pending_dates: [],
+}
+
 function monthResponse(value: ClassificationCoverage): PersonMonthResponse {
   const cells = Array.from({ length: DAYS }, (_, index) => ({
     day: index + 1,
@@ -80,6 +97,16 @@ function monthResponse(value: ClassificationCoverage): PersonMonthResponse {
     times_unknown: false,
     locked: false,
     suggested_seconds: null,
+    // G-21: the server's day fact; these specs are about classification coverage, not attendance.
+    attendance: {
+      employment_contract_id: '',
+      date: '',
+      status: 'not_assessed' as const,
+      absence_rule_id: null,
+      pending_reasons: [],
+      lateness: null,
+      lateness_not_assessed: null,
+    },
   }))
   const strip = (id: string, departmentId: string | null) => ({
     employment_contract_id: id,
@@ -93,6 +120,7 @@ function monthResponse(value: ClassificationCoverage): PersonMonthResponse {
     employed_days: DAYS,
     cells,
     totals: totals(),
+    attendance: NO_ATTENDANCE,
   })
 
   return {
@@ -105,6 +133,7 @@ function monthResponse(value: ClassificationCoverage): PersonMonthResponse {
     rows: [strip('01CONTRACT000000T4COV01', DEPARTMENT_ID), strip(CONTRACT_WITHOUT_DEPARTMENT, null)],
     total_row_count: 2,
     totals: totals(),
+    attendance: NO_ATTENDANCE,
     person_days: [],
     alerts: [],
     locked_days: [],
@@ -288,6 +317,39 @@ describe('T-4 classification coverage callout (PD-542)', () => {
       ['department', DEPARTMENT_ID, PERIOD],
       ['contract', CONTRACT_WITHOUT_DEPARTMENT, PERIOD],
     ])
+  })
+
+  // E2E-012 — a complete month may still show an older classifier's buckets; an authorised
+  // user can re-queue it, except when the month is closed (the runner would skip it).
+  it('offers «أعد التصنيف» on a complete month and queues every department/contract scope', async () => {
+    await mount({
+      coverage: { ...coverage('complete'), period_closed: false },
+      permissions: ['classification.run.execute'],
+    })
+    await loadedMonth()
+    expect(screen.queryByTestId('classification-coverage-callouts')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'أعد التصنيف' }))
+
+    await waitFor(() => expect(callsTo('POST', /^\/api\/classification\/requests\?/)).toHaveLength(2))
+    const requests = callsTo('POST', /^\/api\/classification\/requests\?/).map((call) => new URL(call.url, window.location.origin))
+    expect(requests.map((request) => [request.searchParams.get('scope'), request.searchParams.get('ref')])).toEqual([
+      ['department', DEPARTMENT_ID],
+      ['contract', CONTRACT_WITHOUT_DEPARTMENT],
+    ])
+  })
+
+  it('hides «أعد التصنيف» on a closed month and without the run permission', async () => {
+    await mount({
+      coverage: { ...coverage('complete'), period_closed: true },
+      permissions: ['classification.run.execute'],
+    })
+    await loadedMonth()
+    expect(screen.queryByRole('button', { name: 'أعد التصنيف' })).toBeNull()
+    cleanup()
+
+    await mount({ coverage: { ...coverage('complete'), period_closed: false } })
+    await loadedMonth()
+    expect(screen.queryByRole('button', { name: 'أعد التصنيف' })).toBeNull()
   })
 
   it('shows a not-permitted details callout alongside attendance coverage and inside the person-day card', async () => {

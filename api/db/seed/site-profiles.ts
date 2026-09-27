@@ -77,6 +77,63 @@ const PROFILES: Profile[] = [
 
 const PROFILE_TARGETING: Targeting = { all: [{ attr: 'site', op: 'not_in', value: ['$PROFILE'] }] }
 
+/**
+ * Key-order-independent deep equality for two JSON-shaped values (`targeting`/`parameters`
+ * round-trip through `jsonb`, whose stored key order need not match a freshly built JS
+ * literal's).
+ */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalJson(item)).join(',')}]`
+  }
+  if (value !== null && typeof value === 'object') {
+    const keys = Object.keys(value as Record<string, unknown>).sort()
+    return `{${keys
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson((value as Record<string, unknown>)[key])}`)
+      .join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+type ExistingRuleRow = {
+  kind: string
+  targeting: Targeting
+  priority: number
+  scope_level: number
+  template_id: string
+  parameters: Record<string, unknown>
+  notes: string | null
+}
+
+/**
+ * RE-006 (`rule-set.service.ts`'s `saveRule`) audits every create/update it is asked to make,
+ * unconditionally — correct for a real edit, but it turns a re-`pnpm db:seed`'s re-authoring
+ * of the four site profiles' 26 rules each into 104 fresh `audit_event` rows every time
+ * (`gates/p0/seed-idempotent.spec.ts`), even though the rule content never moves. `saveRule`
+ * itself is kernel/rules lifecycle code and out of scope here — so the seed skips the call
+ * instead, exactly when the stored row already matches what it is about to write.
+ */
+async function ruleAlreadyMatches(
+  id: string,
+  desired: { kind: string; targeting: Targeting; priority: number; scopeLevel: number; templateId: string; parameters: Record<string, unknown>; notes?: string },
+): Promise<boolean> {
+  const { rows } = await appPool().query<ExistingRuleRow>(
+    'SELECT kind, targeting, priority, scope_level, template_id, parameters, notes FROM rule WHERE id = $1',
+    [id],
+  )
+  const existing = rows[0]
+  if (!existing) return false
+  return (
+    existing.kind === desired.kind &&
+    existing.priority === desired.priority &&
+    existing.scope_level === desired.scopeLevel &&
+    existing.template_id === desired.templateId &&
+    (existing.notes ?? null) === (desired.notes ?? null) &&
+    canonicalJson(existing.targeting) === canonicalJson(desired.targeting) &&
+    canonicalJson(existing.parameters) === canonicalJson(desired.parameters)
+  )
+}
+
 async function insertDraftIfAbsent(ruleSetId: string, name: string): Promise<void> {
   await appPool().query(
     `INSERT INTO rule_set (id, legal_entity_id, name, kind, status, version, created_by)
@@ -99,8 +156,21 @@ async function authorRules(profile: Profile, ruleSetId: string): Promise<void> {
   const ruleSetService = createRuleSetService()
   for (const kind of RULE_KINDS) {
     const { parameters, notes } = buildRuleParameters(kind, profile.code)
+    const id = seedId('rule', `${profile.code}:${kind}`)
+    const desired = {
+      kind: kind as string,
+      targeting: PROFILE_TARGETING,
+      priority: 0,
+      scopeLevel: SCOPE_LEVELS.site,
+      templateId: templateId(kind),
+      parameters,
+      notes: notes ?? undefined,
+    }
+    // See `ruleAlreadyMatches`'s own comment: a re-seed with nothing to change skips the
+    // write rather than re-audit it (RE-006's audit stays exactly once per real edit).
+    if (await ruleAlreadyMatches(id, desired)) continue
     await ruleSetService.saveRule(ruleSetId, {
-      id: seedId('rule', `${profile.code}:${kind}`),
+      id,
       kind: kind as RuleKind,
       targeting: PROFILE_TARGETING,
       priority: 0,

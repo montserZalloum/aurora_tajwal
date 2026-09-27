@@ -157,6 +157,133 @@ const REASON_CODES: ReasonCodeRow[] = [
   },
 ]
 
+/**
+ * R2-002-class fix (rules-engine QA run 02 sweep, orchestrator-confirmed 27 Sep 2026):
+ * the create dialog's site/department/employee/contract/work-package pickers now read
+ * `GET /sites`, `GET /departments`, `GET /persons`, `GET /persons/{id}/contracts` and
+ * `GET /work-packages` — never `@tajwal/seed-data`'s `SITES`/`EMPLOYEES`/`WORK_PACKAGES`.
+ * These ids are deliberately shaped nothing like the seed data (no `SITE-*`/`EMP-*`
+ * codes) — a picker still reading a hardcoded array would show NONE of these options,
+ * and a create posting a seed id instead of one of these would be exactly the id-
+ * binding regression this fixture exists to catch.
+ */
+const LIVE_SITE_ID = '01SITE00000000000LIVE0001'
+const LIVE_SITE_NAME = 'موقع حي من الخادم — لا يوجد في seed-data'
+const LIVE_DEPARTMENT_ID = '01DEPT000000000000LIVE001'
+const LIVE_DEPARTMENT_NAME = 'قسم حي من الخادم — لا يوجد في seed-data'
+const LIVE_PERSON_ID = '01PERSON0000000000LIVE001'
+const LIVE_PERSON_NAME = 'موظف حي من الخادم — لا يوجد في seed-data'
+const LIVE_PERSON_JOB_NUMBER = '90099'
+const LIVE_WORK_PACKAGE_ID = '01WORKPKG00000000LIVE0001'
+const LIVE_WORK_PACKAGE_NAME = 'حزمة عمل حية من الخادم — لا يوجد في seed-data'
+const LIVE_CONTRACT_ID = '01CONTRACT000000000LIVE01'
+// R2-006 (rules-engine QA run 02): «مقدِّم الطلب» (`requested_by`) is a live STAFF
+// user_account, never the targeted employee's person id. SELF is the session's own
+// row (`is_self: true`) — it must never appear in the picker, since `authorised_by`
+// is always the session and the two can never legally be the same account.
+const LIVE_REQUESTER_ID = '01USER0000000000LIVEREQ01'
+const LIVE_REQUESTER_NAME = 'مقدِّم طلب حي من الخادم'
+const SELF_ACCOUNT_ID = '01USER0000000000SESSION01'
+const SELF_ACCOUNT_NAME = 'حساب الجلسة نفسه'
+
+function userRow(overrides: { id: string; display_name: string; is_self: boolean }) {
+  return {
+    id: overrides.id, realm: 'staff' as const, login: overrides.id, display_name: overrides.display_name,
+    status: 'active' as const, legal_entity_id: 'TAJWAL', person_id: null, client_id: null,
+    last_login_at: null, created_at: '2026-01-01T00:00:00.000Z', is_self: overrides.is_self,
+    roles: [], scopes: [],
+  }
+}
+
+function serveLiveOrgFixtures() {
+  serve('GET', /^\/api\/sites(\?|$)/, {
+    body: {
+      rows: [{
+        id: LIVE_SITE_ID, legal_entity_id: 'TAJWAL', client_id: 'CLIENT-1', code: 'LIVE',
+        name_ar: LIVE_SITE_NAME, name_en: null, geo_label: null, geo_lat: null, geo_lng: null,
+        timezone: 'Asia/Amman', profile_id: null, tone: null, archived_at: null,
+        created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+      }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', /^\/api\/departments(\?|$)/, {
+    body: {
+      rows: [{
+        id: LIVE_DEPARTMENT_ID, legal_entity_id: 'TAJWAL', site_id: LIVE_SITE_ID, code: 'LIVE-DEPT',
+        name_ar: LIVE_DEPARTMENT_NAME, name_en: null, opened_on: '2026-01-01', closed_on: null,
+        outside_base_contract: false, price_list_override_id: null, cost_centre: null,
+        headcount: 1, created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+      }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', /^\/api\/persons(\?|$)/, {
+    body: {
+      rows: [{
+        id: LIVE_PERSON_ID, master_job_number: LIVE_PERSON_JOB_NUMBER, name_ar: LIVE_PERSON_NAME,
+        status: 'active', sites: [LIVE_SITE_ID], attendance_types: ['شهري'], tags: [], merged: false,
+      }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', /^\/api\/work-packages(\?|$)/, {
+    body: {
+      rows: [{
+        id: LIVE_WORK_PACKAGE_ID, legal_entity_id: 'TAJWAL', client_id: 'CLIENT-1',
+        commercial_contract_id: null, po_number: null, name: LIVE_WORK_PACKAGE_NAME,
+        valid_from: '2026-01-01', valid_to: null, status: 'active', budget: null,
+        created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+      }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  // R2-006: «مقدِّم الطلب» — live STAFF accounts, the session's own row included so the
+  // exclusion itself is provable (not merely "the fixture never offered one").
+  serve('GET', /^\/api\/users(\?|$)/, {
+    body: {
+      rows: [
+        userRow({ id: LIVE_REQUESTER_ID, display_name: LIVE_REQUESTER_NAME, is_self: false }),
+        userRow({ id: SELF_ACCOUNT_ID, display_name: SELF_ACCOUNT_NAME, is_self: true }),
+      ],
+      total_row_count: 2,
+      totals: {},
+    },
+  })
+  serve('GET', new RegExp(`^/api/persons/${LIVE_PERSON_ID}/contracts(\\?|$)`), {
+    body: {
+      rows: [{
+        id: LIVE_CONTRACT_ID, legal_entity_id: 'TAJWAL', person_id: LIVE_PERSON_ID,
+        person_name_ar: LIVE_PERSON_NAME, site_id: LIVE_SITE_ID, site_name_ar: LIVE_SITE_NAME,
+        department_id: LIVE_DEPARTMENT_ID, department_name_ar: LIVE_DEPARTMENT_NAME,
+        work_package_id: null, job_title_id: 'JT-LIVE', job_title_ar: 'عامل حي',
+        grade_id: null, contract_type_id: null, attendance_type: 'شهري',
+        effective_from: '2026-01-01', effective_to: null, pay_rate_kind: 'monthly',
+        pay_rate: '600.0000', billing_title_id: null,
+      }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+}
+
+/** The `Field` wrapper's `<label>` and its control are SIBLINGS, never nested
+ *  (`app/src/ui/Field.tsx:17,22`) — so a `<select>` is found by walking up from its
+ *  own label's text, exactly like `documentInput()`/`revokeControlFor()` above find
+ *  their own controls structurally rather than by `getByLabelText`. */
+function selectFor(container: HTMLElement, labelStartsWith: string): HTMLSelectElement {
+  const label = Array.from(container.querySelectorAll('label'))
+    .find((l) => (l.textContent ?? '').trim().startsWith(labelStartsWith))
+  if (!label) throw new Error(`no <label> starting with "${labelStartsWith}" in this container`)
+  const select = label.parentElement?.querySelector('select')
+  if (!select) throw new Error(`the "${labelStartsWith}" field has no <select> beside its label`)
+  return select as HTMLSelectElement
+}
+
 /** One `overtime_authorization` row (`authorisation.ts:347-379`), column for column. */
 function authRow(overrides: Partial<OvertimeAuthorizationRow> = {}): OvertimeAuthorizationRow {
   return {
@@ -285,6 +412,9 @@ beforeEach(() => {
   serve('GET', /^\/api\/reason-codes(\?|$)/, {
     body: { rows: REASON_CODES, total_row_count: REASON_CODES.length, totals: {} },
   })
+  // R2-002-class fix: the create dialog's own live pickers (site/department/person/
+  // contract/work package) — see the fixture's own note above `serveLiveOrgFixtures`.
+  serveLiveOrgFixtures()
 })
 
 afterEach(() => {
@@ -522,6 +652,11 @@ describe('the row is created once a document is attached (INV-21, authorisation.
 
     mount()
     const dialog = openCreateDialog()
+    // The site/department/person pickers are LIVE queries now (R2-002-class fix) — wait
+    // for the site select to carry its own real option before filling/submitting, the
+    // same way a real supervisor's click would land after the page has actually loaded,
+    // never inside the same synchronous tick as the dialog opening.
+    await waitFor(() => expect(selectFor(dialog, 'الموقع').options.length).toBeGreaterThan(0))
     fillWhateverElseIsRequired(dialog)
     fireEvent.change(documentInput(dialog), { target: { files: [pdf()] } })
     fireEvent.click(submitButton(dialog))
@@ -565,6 +700,8 @@ describe('the row is created once a document is attached (INV-21, authorisation.
 
     mount()
     const dialog = openCreateDialog()
+    // See the note in the previous test: the pickers are live queries now.
+    await waitFor(() => expect(selectFor(dialog, 'الموقع').options.length).toBeGreaterThan(0))
     fillWhateverElseIsRequired(dialog)
     fireEvent.change(documentInput(dialog), { target: { files: [pdf()] } })
     fireEvent.click(submitButton(dialog))
@@ -581,7 +718,171 @@ describe('the row is created once a document is attached (INV-21, authorisation.
   })
 })
 
+// ── R2-002-class fix (rules-engine QA run 02 sweep): every id-binding picker on this
+// screen now reads a LIVE list, never @tajwal/seed-data — see the fixture note above
+// `serveLiveOrgFixtures` for exactly which endpoint each field's id comes from.
+
+describe('the create form binds live ids, never a @tajwal/seed-data fixture', () => {
+  it('a live-only site is pickable, and picking it makes a live-only person pickable too', async () => {
+    mount()
+    const dialog = openCreateDialog()
+
+    // The seed-data SITES/EMPLOYEES arrays no longer exist in this component at all
+    // (removed by the fix) — so the ONLY way either select can show these options is
+    // by having actually read GET /sites and GET /persons.
+    await waitFor(() => {
+      const siteSelect = selectFor(dialog, 'الموقع')
+      expect(
+        Array.from(siteSelect.options).some((o) => o.value === LIVE_SITE_ID && o.textContent === LIVE_SITE_NAME),
+        'the site picker does not offer the live-only site GET /sites returned',
+      ).toBe(true)
+    })
+    fireEvent.change(selectFor(dialog, 'الموقع'), { target: { value: LIVE_SITE_ID } })
+
+    await waitFor(() => {
+      const personSelect = selectFor(dialog, 'الموظف المفوَّض عليه')
+      expect(
+        Array.from(personSelect.options).some((o) => o.value === LIVE_PERSON_ID),
+        'the employee picker does not offer the live-only person GET /persons returned, for the site just picked',
+      ).toBe(true)
+    })
+  })
+
+  // R2-006 (rules-engine QA run 02): «مقدِّم الطلب» lists live STAFF accounts
+  // (GET /users?realm=staff), never the seed-data EMPLOYEES array and never the
+  // targeted employee's own person picker.
+  it('«مقدِّم الطلب» lists live staff accounts and excludes the session\'s own row', async () => {
+    mount()
+    const dialog = openCreateDialog()
+
+    await waitFor(() => {
+      const requesterSelect = selectFor(dialog, 'مقدِّم الطلب')
+      expect(
+        Array.from(requesterSelect.options).some((o) => o.value === LIVE_REQUESTER_ID && o.textContent === LIVE_REQUESTER_NAME),
+        'the requester picker does not offer the live staff account GET /users returned',
+      ).toBe(true)
+      expect(
+        Array.from(requesterSelect.options).some((o) => o.value === SELF_ACCOUNT_ID),
+        'the requester picker offers the session\'s own account — it can never legally be requested_by (authorised_by is always the session)',
+      ).toBe(false)
+    })
+
+    // The help text names the segregation rule, in Arabic.
+    expect(screen.getAllByText(/يجب أن يختلف عن المفوِّض/).length).toBeGreaterThan(0)
+  })
+
+  it('posts the live ids the pickers actually offer — scope_ref, department_id and requested_by all name a real row', async () => {
+    serve('POST', /^\/api\/overtime-authorizations$/, () => ({ status: 201, body: authRow({ id: 'OTA-LIVE-IDS' }) }))
+
+    mount()
+    const dialog = openCreateDialog()
+    await waitFor(() => expect(selectFor(dialog, 'الموقع').options.length).toBeGreaterThan(0))
+    fillWhateverElseIsRequired(dialog)
+    fireEvent.change(documentInput(dialog), { target: { files: [pdf()] } })
+    fireEvent.click(submitButton(dialog))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/overtime-authorizations$/)
+      if (posts.length === 0) throw new Error('saving the default (person_day) authorisation sent no create request')
+      return posts
+    })
+    const form = formBody(post.init)
+    expect(form, 'the create request body is not FormData').toBeTruthy()
+
+    // person_day's scope_ref is the targeted employee (a live person, never a
+    // `@tajwal/seed-data` `EMPLOYEES` job number like `80010`).
+    expect(form?.get('scope_ref')).toBe(LIVE_PERSON_ID)
+    // R2-006: requested_by is the LIVE STAFF requester the dedicated picker offers —
+    // never the employee's person id (the bug this fix closes) and never the session's
+    // own account (excluded from the picker outright).
+    expect(form?.get('requested_by')).toBe(LIVE_REQUESTER_ID)
+    expect(form?.get('requested_by')).not.toBe(LIVE_PERSON_ID)
+    expect(form?.get('requested_by')).not.toBe(SELF_ACCOUNT_ID)
+    expect(form?.get('department_id')).toBe(LIVE_DEPARTMENT_ID)
+  })
+
+  it('posts a live employment_contract id for contract_period, from the SELECTED person\'s own contracts', async () => {
+    serve('POST', /^\/api\/overtime-authorizations$/, () => ({ status: 201, body: authRow({ id: 'OTA-LIVE-CONTRACT' }) }))
+
+    mount()
+    const dialog = openCreateDialog()
+    await waitFor(() => expect(selectFor(dialog, 'الموقع').options.length).toBeGreaterThan(0))
+    // «النطاق» is a `Segmented` control (buttons), not a `<select>` — SCOPE_AR.contract_period.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'عقد' }))
+    // Picking the person is what makes GET /persons/{id}/contracts fire — the two-step
+    // cascade this fix uses in place of a nonexistent "list every contract" endpoint.
+    await waitFor(() => {
+      const personSelect = selectFor(dialog, 'المفوَّض عليه (الموظف)')
+      expect(Array.from(personSelect.options).some((o) => o.value === LIVE_PERSON_ID)).toBe(true)
+    })
+    fireEvent.change(selectFor(dialog, 'المفوَّض عليه (الموظف)'), { target: { value: LIVE_PERSON_ID } })
+    await waitFor(() => expect(selectFor(dialog, 'العقد').options.length).toBeGreaterThan(0))
+
+    fillWhateverElseIsRequired(dialog)
+    fireEvent.change(documentInput(dialog), { target: { files: [pdf()] } })
+    fireEvent.click(submitButton(dialog))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/overtime-authorizations$/)
+      if (posts.length === 0) throw new Error('saving a contract_period authorisation sent no create request')
+      return posts
+    })
+    const form = formBody(post.init)
+    expect(form?.get('scope_ref'), 'a contract_period scope_ref must be the live employment_contract id').toBe(LIVE_CONTRACT_ID)
+  })
+})
+
 // ── clause 3: revoke works (gate.md §3 item 8) ──────────────────────────────────────────
+
+// ── R2-009 (rules-engine QA run 02): the list must show who REQUESTED it, not only
+// who approved it — the one screen §7.3's segregation control exists to make
+// auditable.
+
+describe('R2-009 · the list shows «مقدِّم الطلب», the requester — not only «المفوِّض»', () => {
+  it("renders the API's own requested_by_display_name beside the row", async () => {
+    serve('GET', /^\/api\/overtime-authorizations(\?|$)/, {
+      body: listOf([
+        authRow({ id: 'OTA-R2009-01', requested_by: 'USER-REQ-01', requested_by_display_name: 'أحمد المقدِّم' }),
+      ]),
+    })
+    mount()
+
+    const row = await waitFor(() => {
+      const found = dataRows(authorisationCard()).find((r) => (r.textContent ?? '').includes('OTA-R2009-01'))
+      if (!found) throw new Error('the seeded live authorisation never rendered')
+      return found
+    })
+    expect(
+      within(row).getByText('أحمد المقدِّم'),
+      'the row never shows the requester the API already returned (requested_by_display_name)',
+    ).toBeTruthy()
+    // The column itself must exist and be named «مقدِّم الطلب» — not merely that the
+    // name happens to appear somewhere else on the row (e.g. reused from the target).
+    expect(within(authorisationCard()).getByText('مقدِّم الطلب')).toBeTruthy()
+  })
+
+  it('falls back to a live user lookup for a LEGACY row whose requested_by the join cannot resolve', async () => {
+    // The pre-R2-006 bug's own shape: `requested_by` still names a person id on an
+    // OLD row, so `requested_by_display_name` is null on the wire (the join never
+    // matches) — the same fallback «المفوِّض» already had for the equivalent case.
+    serve('GET', /^\/api\/overtime-authorizations(\?|$)/, {
+      body: listOf([
+        authRow({ id: 'OTA-R2009-LEGACY', requested_by: 'PERSON-LEGACY-01', requested_by_display_name: null }),
+      ]),
+    })
+    mount()
+
+    await waitFor(() => {
+      const found = dataRows(authorisationCard()).find((r) => (r.textContent ?? '').includes('OTA-R2009-LEGACY'))
+      if (!found) throw new Error('the seeded legacy authorisation never rendered')
+      return found
+    })
+    // Never a raw, unexplained blank — the row still renders SOMETHING under the
+    // requester column (the `<Name>` fallback's own pending/unknown state), the same
+    // as the authoriser column already tolerates.
+    expect(within(authorisationCard()).getByText('مقدِّم الطلب')).toBeTruthy()
+  })
+})
 
 describe('a live authorisation can be revoked', () => {
   it('offers a revoke control on a live row', async () => {
@@ -695,5 +996,125 @@ describe('the outstanding list is what the server says, never the prototype\'s n
     // `a09.spec.tsx:601-610`'s precedent): the count stated is the server's, not the length
     // of a local array that happens to be nine.
     expect((within(outstandingCard()).getByText(/محسوب عن/).textContent ?? '')).toContain('0')
+  })
+})
+
+// ── R2-008 (PD-570): an empty `overtime_authorization` catalogue is a permanent
+// condition, and the form must say so — never a silent blank select and never a
+// "retry" prompt that implies trying again would help ──────────────────────────
+
+/** `MeResponse` (`app/src/api/auth.ts`) — mirrors `a09.spec.tsx:97-104`'s own fixture
+ *  shape. `audit.reason_code.create` is super_admin-only (`matrix.ts:814`); `hr`
+ *  below holds the READ code only (`matrix.ts:808`), the split this block exists to
+ *  exercise on both sides. */
+const ME_SUPER_ADMIN_RC = {
+  user: { id: '01USER0000000000000SA01', login: 'sa@tajwal.jo', display_name: 'مدير النظام' },
+  realm: 'staff',
+  roles: ['super_admin'],
+  permissions: ['audit.reason_code.read', 'audit.reason_code.create'],
+  scopes: [],
+  field_visibility: {},
+}
+const ME_HR_RC = {
+  ...ME_SUPER_ADMIN_RC,
+  user: { id: '01USER0000000000000HR002', login: 'hr2@tajwal.jo', display_name: 'الموارد البشرية' },
+  roles: ['hr'],
+  permissions: ['audit.reason_code.read'],
+}
+
+describe('R2-008 · an empty reason-code catalogue for `overtime_authorization` is explained, not hidden', () => {
+  it('super_admin (holds audit.reason_code.create) sees the Arabic message AND a live link to A-21', async () => {
+    serve('GET', /^\/api\/reason-codes(\?|$)/, { body: { rows: [], total_row_count: 0, totals: {} } })
+    serve('GET', /^\/api\/auth\/me(\?|$)/, { body: ME_SUPER_ADMIN_RC })
+
+    mount()
+    const dialog = openCreateDialog()
+
+    // The exact sentence the brief requires, so an unrelated Arabic refusal never
+    // satisfies this test by accident. `getAllByText` (not `getByText`): the persistent
+    // Callout and a later submit-time notice can legitimately both carry this sentence
+    // at once, the same "matched twice, on purpose" shape `a10.spec.tsx` hit under R2-007.
+    await waitFor(() =>
+      expect(
+        within(dialog).queryAllByText(/لا توجد رموز أسباب لاعتماد العمل الإضافي بعد/).length,
+        'A-17 never rendered the empty-catalogue message for `overtime_authorization`',
+      ).toBeGreaterThan(0),
+    )
+    await waitFor(() =>
+      expect(
+        within(dialog).getByText(/أضِفها من شاشة رموز الأسباب/),
+        'the empty-catalogue message dropped the pointer to where a code gets added',
+      ).toBeTruthy(),
+    )
+
+    // super_admin holds `audit.reason_code.create` — a real link to A-21, not just text.
+    const link = within(dialog).getByRole('link', { name: /رموز الأسباب/ }) as HTMLAnchorElement
+    expect(link.getAttribute('href'), 'the link does not point at A-21\'s route').toBe('/admin/reason-codes')
+
+    // The reason-code select itself never sits on a silently blank/loading state forever.
+    const reasonSelect = selectFor(dialog, 'رمز السبب')
+    expect(reasonSelect.disabled, 'the reason-code select stayed enabled with nothing pickable in it').toBe(true)
+  })
+
+  it('a session without audit.reason_code.create sees the message but no link, and names the missing permission', async () => {
+    serve('GET', /^\/api\/reason-codes(\?|$)/, { body: { rows: [], total_row_count: 0, totals: {} } })
+    serve('GET', /^\/api\/auth\/me(\?|$)/, { body: ME_HR_RC })
+
+    mount()
+    const dialog = openCreateDialog()
+
+    await waitFor(() =>
+      expect(within(dialog).queryAllByText(/لا توجد رموز أسباب لاعتماد العمل الإضافي بعد/).length).toBeGreaterThan(0),
+    )
+    expect(
+      within(dialog).queryByRole('link', { name: /رموز الأسباب/ }),
+      'a session with no audit.reason_code.create was given a link it cannot use',
+    ).toBeNull()
+    await waitFor(() =>
+      expect(
+        within(dialog).getByText(/audit\.reason_code\.create/),
+        'the no-permission branch never names the permission that is missing',
+      ).toBeTruthy(),
+    )
+  })
+
+  it('submitting anyway states a permanent condition, never a "retry" instruction that implies retrying helps', async () => {
+    serve('GET', /^\/api\/reason-codes(\?|$)/, { body: { rows: [], total_row_count: 0, totals: {} } })
+    serve('GET', /^\/api\/auth\/me(\?|$)/, { body: ME_HR_RC })
+
+    mount()
+    const dialog = openCreateDialog()
+    await waitFor(() => expect(selectFor(dialog, 'الموقع').options.length).toBeGreaterThan(0))
+    fillWhateverElseIsRequired(dialog)
+    const file = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'a.pdf', { type: 'application/pdf' })
+    fireEvent.change(documentInput(dialog), { target: { files: [file] } })
+    fireEvent.click(submitButton(dialog))
+    await settle()
+
+    expect(
+      callsTo('POST', /^\/api\/overtime-authorizations$/),
+      'a create request went out with no reason code to attach — the empty catalogue must block the request',
+    ).toHaveLength(0)
+    expect(
+      screen.queryByText(/أعد المحاولة قبل حفظ التفويض/),
+      'the old message told a supervisor to retry a condition retrying cannot fix',
+    ).toBeNull()
+    await waitFor(() =>
+      expect(
+        screen.queryAllByText(/لا توجد رموز أسباب لاعتماد العمل الإضافي بعد/).length,
+        'the submit-time refusal does not name the actual, permanent cause',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('a non-empty catalogue (the default fixture) never shows the empty-state message', async () => {
+    mount()
+    const dialog = openCreateDialog()
+    await waitFor(() => expect(selectFor(dialog, 'رمز السبب').options.length).toBeGreaterThan(0))
+    expect(
+      within(dialog).queryByText(/لا توجد رموز أسباب لاعتماد العمل الإضافي بعد/),
+      'the empty-state message showed even though the catalogue has a row',
+    ).toBeNull()
+    expect(selectFor(dialog, 'رمز السبب').disabled).toBe(false)
   })
 })

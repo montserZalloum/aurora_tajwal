@@ -6,6 +6,8 @@ import {
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { createAuditWriter } from '../../audit/index.js'
+import { contractSubjects } from '../../identity/rule-subject.js'
 import { createRuleSetService } from '../authoring.factories.js'
 import { createCompiler } from '../targeting/compiler.js'
 import type {
@@ -134,6 +136,20 @@ async function holidayUnworkedEmploymentContracts(
     [commercialContractIds, period, `${period}-01`],
   )
 
+  // The run resolves a missing recognition on the shared runtime subject (PD-544,
+  // run/service.ts#recognitionTarget): the contract's own placement, billed against the
+  // work package's commercial contract, with the tags live on the holiday date.
+  const unrecognised = rows.filter((row) => !row.recognition_found)
+  const subjects = await contractSubjects(
+    tx,
+    unrecognised.map((row) => ({
+      employmentContractId: row.employment_contract_id,
+      date: row.holiday_date,
+      commercialContractId: row.commercial_contract,
+    })),
+  )
+  const subjectByRow = new Map(unrecognised.map((row, index) => [row, subjects[index]]))
+
   const billable = new Set<string>()
   for (const row of rows) {
     if (row.recognition_found) {
@@ -143,21 +159,8 @@ async function holidayUnworkedEmploymentContracts(
       continue
     }
 
-    // run/service.ts:1419-1444 resolves with the holiday date and an empty tag set.
-    const subject: TargetingSubject = {
-      legal_entity: row.legal_entity,
-      commercial_contract: row.commercial_contract,
-      site: row.site,
-      attendance_type: row.attendance_type,
-      job_title: row.job_title,
-      person_id: row.person_id,
-      tags: [],
-      date: row.holiday_date,
-    }
-    if (row.client !== null) subject.client = row.client
-    if (row.department !== null) subject.department = row.department
-    if (row.contract_type !== null) subject.contract_type = row.contract_type
-    if (row.grade !== null) subject.grade = row.grade
+    const subject = subjectByRow.get(row)
+    if (!subject) throw new Error(`completeness: no targeting subject for contract ${row.employment_contract_id}`)
 
     const matches = rankCandidates(
       recognitionCandidates.filter((candidate) => compiler.matches(candidate.targeting, subject)),
@@ -644,6 +647,24 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
           id,
         ])
 
+        // RE-006 (26 Sep QA run): a completeness-check run left no audit trail
+        // either — see fork()'s own note in rule-set.service.ts for the same gap.
+        await createAuditWriter().write({
+          actorId: by,
+          actorRole: null,
+          realm: null,
+          entityType: 'rule_set',
+          entityId: ruleSetId,
+          action: 'run',
+          before: null,
+          after: { completenessReportId: id, cohortCount: cohorts.length, errorCount, warningCount },
+          reason: null,
+          reasonCodeId: null,
+          ip: null,
+          station: null,
+          requestId: null,
+        })
+
         return {
           id,
           ruleSetId,
@@ -661,8 +682,8 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
 
     async acknowledge(reportId: string, warningKeys: string[], by: string): Promise<CompletenessReport> {
       return inTransaction(async (tx) => {
-        const { rows: existing } = await tx.query<{ rows: CompletenessRow[] }>(
-          'SELECT rows FROM completeness_report WHERE id = $1',
+        const { rows: existing } = await tx.query<{ rule_set_id: string; rows: CompletenessRow[] }>(
+          'SELECT rule_set_id, rows FROM completeness_report WHERE id = $1',
           [reportId],
         )
         const current = existing[0]
@@ -691,6 +712,26 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         )
         const row = rows[0]
         if (!row) throw new Error(`completeness_report ${reportId} vanished during acknowledge`)
+
+        // RE-006/RE-007: a warning acknowledgement is a decision that unblocks
+        // activation (INV-16) — it needs the same audit trail as the activation
+        // it unblocks, naming who accepted which codes and when.
+        await createAuditWriter().write({
+          actorId: by,
+          actorRole: null,
+          realm: null,
+          entityType: 'rule_set',
+          entityId: current.rule_set_id,
+          action: 'acknowledge',
+          before: null,
+          after: { completenessReportId: reportId, acknowledgedWarnings: accepted },
+          reason: null,
+          reasonCodeId: null,
+          ip: null,
+          station: null,
+          requestId: null,
+        })
+
         return mapReport(row)
       })
     },

@@ -225,7 +225,7 @@ describe('a cold offline start (P3-T37; PD-446; PRD §7.2)', () => {
 })
 
 describe('the screen registry carries a permission per screen', () => {
-  it('gives all 84 screens a permission code', () => {
+  it('gives all 85 screens a permission code', () => {
     // A screen with no permission is a screen the sidebar cannot filter, which means
     // it is shown to everyone.
     const missing = SCREENS.filter((s) => !s.permission)
@@ -234,7 +234,8 @@ describe('the screen registry carries a permission per screen', () => {
       'every screen needs a permission before the sidebar can hide anything',
     ).toEqual([])
     // 83 → 84 in the import-template lane: the registry gains T-15.
-    expect(SCREENS).toHaveLength(84)
+    // 84 → 85 in R2-008 (PD-570): the registry gains A-21 «رموز الأسباب».
+    expect(SCREENS).toHaveLength(85)
   })
 
   it('uses the module.entity.action shape the permission table enforces', () => {

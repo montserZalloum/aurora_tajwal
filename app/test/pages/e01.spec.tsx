@@ -279,6 +279,7 @@ function personRow(over: Partial<PersonRow> & { id: string; name_ar: string }): 
     gender: 'male',
     status: 'active',
     ss_enrolled: true,
+    ss_enrolled_from: null,
     ss_number: null,
     fingerprint_exempt: false,
     primary_contract_id: null,

@@ -467,12 +467,17 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
           'trace_id',
         ])
         expect(envelope.code).toBe('ValidationFailed')
-        // M3: entity 2's caller cannot resolve ANY of the three (all three scoped lookups —
-        // authorisation-support.ts:167-178 — are entity-1 rows), not merely the department.
+        // M3: entity 2's caller cannot resolve ANY of the four (all four scoped lookups —
+        // authorisation-support.ts:167-178 — are entity-1 rows, or in requested_by's case
+        // simply never seeded), not merely the department. R2-006 added the fourth: `requested_by`
+        // is now checked for existence too (a real staff user_account), the same reason the
+        // other three already were — a person id (A-17's own former bug) used to sail through
+        // this exact probe silently.
         const details = envelope.details as { fields: Array<{ path: string }> }
         expect(details.fields.map((f) => f.path).toSorted()).toEqual([
           'department_id',
           'reason_code_id',
+          'requested_by',
           'scope_ref',
         ])
 
@@ -489,8 +494,11 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
         const nonExistentDepartmentId = 'T29-PROBE8-NO-SUCH-DEPARTMENT'
         // M3: parallel to the foreign case field-for-field — a REAL reason code here would
         // leave the control with only two `not_found` fields (department_id, scope_ref)
-        // against the foreign case's three, proving nothing about "foreign = nonexistent".
+        // against the foreign case's four, proving nothing about "foreign = nonexistent".
         const nonExistentReasonCodeId = 'T29-PROBE8-NO-SUCH-REASON-CODE'
+        // R2-006: requested_by is checked for existence too now — a fourth `not_found`
+        // field, parallel to the foreign case above.
+        const nonExistentRequestedBy = 'T29-PROBE8-NO-SUCH-REQUESTER'
 
         const response = await agent
           .post('/api/overtime-authorizations')
@@ -500,7 +508,7 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
           .field('from_date', '2026-08-10')
           .field('to_date', '2026-08-20')
           .field('reason_code_id', nonExistentReasonCodeId)
-          .field('requested_by', 'p3-t29-probe8-control-requester')
+          .field('requested_by', nonExistentRequestedBy)
           .attach(AUTHORIZATION_DOCUMENT_PART, Buffer.from('%PDF-1.4 p3-t29 probe 8 control — not a real PDF'), {
             filename: 'p3-t29-probe8-control.pdf',
             contentType: 'application/pdf',
@@ -523,8 +531,8 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
         const details = envelope.details as { fields: Array<{ path: string }> }
         expect(
           details.fields.map((f) => f.path).toSorted(),
-          'the SAME three fields the foreign case above names — "foreign" and "nonexistent" answer identically',
-        ).toEqual(['department_id', 'reason_code_id', 'scope_ref'])
+          'the SAME four fields the foreign case above names — "foreign" and "nonexistent" answer identically',
+        ).toEqual(['department_id', 'reason_code_id', 'requested_by', 'scope_ref'])
 
         const { rows } = await ownerPool().query<{ count: string }>(
           'SELECT count(*) FROM overtime_authorization',
@@ -562,6 +570,15 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
            VALUES ($1, $2, 'attendance', 'T29E2REASON', 'سبب الكيان الثاني', false)`,
           [reasonCodeId, second.id],
         )
+        // R2-006: requested_by now names a real staff user_account, and (S1) it must
+        // resolve in the SAME legal entity as department_id — seeded raw here, entirely
+        // inside the second entity, the same reason the four rows above are.
+        const requestedById = 'T29-E2-REQUESTER-1'
+        await ownerPool().query(
+          `INSERT INTO user_account (id, legal_entity_id, realm, login, display_name, status, created_by)
+           VALUES ($1, $2, 'staff', 'p3-t29-e2-requester', 'طالب الكيان الثاني', 'active', 'p3-t29-fixture')`,
+          [requestedById, second.id],
+        )
 
         const { agent } = await app.asStaffOf(second.id)
         const response = await agent
@@ -572,7 +589,7 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
           .field('from_date', '2026-08-10')
           .field('to_date', '2026-08-20')
           .field('reason_code_id', reasonCodeId)
-          .field('requested_by', 'p3-t29-probe8-positive-requester')
+          .field('requested_by', requestedById)
           .attach(AUTHORIZATION_DOCUMENT_PART, Buffer.from('%PDF-1.4 p3-t29 positive-write probe — not a real PDF'), {
             filename: 'p3-t29-positive.pdf',
             contentType: 'application/pdf',

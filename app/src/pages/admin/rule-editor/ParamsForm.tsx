@@ -1,11 +1,13 @@
 import type { Control, FieldValues, UseFormRegister, UseFormSetValue } from 'react-hook-form'
 import { useWatch } from 'react-hook-form'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2, AlertTriangle } from 'lucide-react'
 import { HOUR_CLASS_LABEL_AR } from '@tajwal/contracts'
 import { Field, Input, Checkbox, Select } from '../../../ui/Field'
 import { Button } from '../../../ui/Button'
+import { Callout } from '../../../ui/Card'
+import type { RuleKind } from '@tajwal/contracts'
 import type { TemplateRow } from '../../../api/rules'
-import { fieldKind, fieldLabel, isRequiredParam, registerRulesFor, schemaProperties, type JsonSchemaObject, type JsonSchemaProperty } from './paramSchema'
+import { fieldKind, fieldLabel, flattenParameterErrors, isRequiredParam, registerRulesFor, schemaProperties, type JsonSchemaObject, type JsonSchemaProperty } from './paramSchema'
 
 type ArrayParamProps = {
   name: string
@@ -14,10 +16,20 @@ type ArrayParamProps = {
   control: Control<FieldValues>
   register: UseFormRegister<FieldValues>
   setValue: UseFormSetValue<FieldValues>
+  ruleKind: RuleKind
+  /**
+   * R2-007 (rules-engine QA run 02): `errors.parameters[name]` as React Hook Form
+   * actually shapes it for an array-of-objects field — `[rowIndex]?.[columnName]?.
+   * {message}` — never read by this component before this fix, so a row whose OWN
+   * cell failed `registerRulesFor`'s validation (or a server 422 fed back through
+   * `setError('parameters.brackets.2.rate', …)`, the SAME dotted path this file
+   * registers cells under) blocked the save correctly but told the author nothing.
+   */
+  fieldErrors: Record<string, unknown> | undefined
 }
 
 /** R-36: only object-item arrays become row editors; scalar arrays keep their text field. */
-function ArrayObjectParam({ name, property, disabled, control, register, setValue }: ArrayParamProps) {
+function ArrayObjectParam({ name, property, disabled, control, register, setValue, ruleKind, fieldErrors }: ArrayParamProps) {
   const path = `parameters.${name}`
   const itemSchema = property.items as JsonSchemaObject
   const columns = Object.entries(itemSchema.properties ?? {})
@@ -71,7 +83,13 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                   const fieldPath = `${path}.${rowIndex}.${columnName}`
                   const registration = register(
                     fieldPath as any,
-                    registerRulesFor(columnName, column, (itemSchema.required ?? []).includes(columnName)),
+                    registerRulesFor(
+                      columnName,
+                      column,
+                      (itemSchema.required ?? []).includes(columnName),
+                      ruleKind,
+                      `${name}.${columnName}`,
+                    ),
                   )
                   const cellSource = row[columnName]
                   const cellValue = cellSource === null || cellSource === undefined ? '' : String(cellSource)
@@ -80,12 +98,21 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                     label: HOUR_CLASS_LABEL_AR[value as keyof typeof HOUR_CLASS_LABEL_AR],
                   }))
                   const hasMappedEnum = !!enumOptions?.length && enumOptions.every((option) => !!option.label)
+                  // R2-007: the SAME per-field error React Hook Form already records
+                  // for this cell — `registerRulesFor`'s own `validate` (R2-005's bound
+                  // check included) blocks the save correctly today; only the VISUAL
+                  // side was missing.
+                  const cellRowErrors = fieldErrors?.[rowIndex] as Record<string, { message?: string }> | undefined
+                  const cellErr = cellRowErrors?.[columnName]
+                  const cellErrId = `param-error-${name}-${rowIndex}-${columnName}`
 
                   return (
-                    <td key={columnName} className="px-2 py-1.5 align-middle">
+                    <td key={columnName} className="px-2 py-1.5 align-top">
                       {kind === 'boolean' ? (
                         <Checkbox
                           aria-label={cellLabel}
+                          aria-invalid={cellErr ? 'true' : undefined}
+                          aria-describedby={cellErr ? cellErrId : undefined}
                           checked={cellSource === true}
                           disabled={disabled}
                           {...registration}
@@ -94,6 +121,8 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                       ) : hasMappedEnum ? (
                         <Select
                           aria-label={cellLabel}
+                          aria-invalid={cellErr ? 'true' : undefined}
+                          aria-describedby={cellErr ? cellErrId : undefined}
                           value={cellValue}
                           disabled={disabled}
                           {...registration}
@@ -106,6 +135,8 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                       ) : (
                         <Input
                           aria-label={cellLabel}
+                          aria-invalid={cellErr ? 'true' : undefined}
+                          aria-describedby={cellErr ? cellErrId : undefined}
                           type={kind === 'integer' || kind === 'number' ? 'number' : undefined}
                           numeric={kind === 'integer' || kind === 'number'}
                           value={cellValue}
@@ -119,6 +150,11 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                             }
                           }}
                         />
+                      )}
+                      {cellErr && (
+                        <span id={cellErrId} className="block text-[10px] text-red-600 mt-0.5 whitespace-nowrap">
+                          {cellErr.message}
+                        </span>
                       )}
                     </td>
                   )
@@ -195,59 +231,96 @@ export function ParamsForm({
     return <p className="text-[11px] text-slate-500">لا معاملات لهذا القالب.</p>
   }
 
-  return (
-    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-      {props.map(([name, prop]) => {
-        const label = fieldLabel(name, prop)
-        const kind = fieldKind(prop)
-        const path = `parameters.${name}`
-        const err = errors[name]
-        const errId = `param-error-${name}`
-        if (prop.type === 'array' && prop.items?.type === 'object' && prop.items.properties && control && setValue) {
-          return (
-            <ArrayObjectParam
-              key={name}
-              name={name}
-              property={prop}
-              disabled={disabled}
-              control={control}
-              register={register}
-              setValue={setValue}
-            />
-          )
-        }
-        const common = {
-          'aria-label': label,
-          'aria-invalid': err ? ('true' as const) : undefined,
-          'aria-describedby': err ? errId : undefined,
-          disabled,
-        }
+  // R2-007 (rules-engine QA run 02): a form-level summary of EVERY current parameter
+  // error — scalar and nested/array-row alike, generically (no kind/parameter name
+  // hard-coded here) — so a blocked save is never silent even where the inline error
+  // beside the field is easy to miss (a row scrolled out of view, a narrow column).
+  // `labelFor` reads the label through THIS template's own schema (a top-level
+  // property's `title`/contracts label, and for an array param — the row-and-column
+  // shape `ArrayObjectParam` renders — its item schema's own column `title`), so the
+  // summary NEVER disagrees with the label already shown beside the field.
+  const labelFor = (segments: readonly string[]): string | undefined => {
+    const [topName, rowIndexStr, columnName] = segments
+    const topProp = topName === undefined ? undefined : props.find(([name]) => name === topName)?.[1]
+    if (!topProp) return undefined
+    const topLabel = fieldLabel(topName!, topProp)
+    if (rowIndexStr === undefined) return topLabel
+    const columnProp = columnName === undefined ? undefined : topProp.items?.properties?.[columnName]
+    const columnLabel = columnName === undefined
+      ? undefined
+      : columnProp ? fieldLabel(columnName, columnProp) : undefined
+    return [topLabel, `الصف ${Number(rowIndexStr) + 1}`, columnLabel].filter((part) => part !== undefined).join(' — ')
+  }
+  const paramErrors = flattenParameterErrors(errors as unknown as Record<string, unknown>, labelFor)
 
-        return (
-          <div key={name} className="min-w-0">
-            {kind === 'boolean' ? (
-              <div className="flex items-center h-full pt-4">
-                <Checkbox label={label} {...common} {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name)))} />
-              </div>
-            ) : kind === 'integer' || kind === 'number' ? (
-              <Field label={label}>
-                <Input
-                  type="number" numeric {...common}
-                  {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name)))}
-                />
-              </Field>
-            ) : (
-              <Field label={label}>
-                <Input
-                  {...common}
-                  {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name)))}
-                />
-              </Field>
-            )}
-            {err && <span id={errId} className="block text-[10px] text-red-600 mt-0.5">{err.message}</span>}
-          </div>
-        )
-      })}
+  return (
+    <div className="space-y-2">
+      {paramErrors.length > 0 && (
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر الحفظ — راجع المعاملات المعلَّمة">
+          <ul className="list-disc pr-4 space-y-0.5">
+            {paramErrors.map((fieldError) => (
+              <li key={fieldError.path} className="text-[11px]">
+                <b>{fieldError.label}</b>: {fieldError.message}
+              </li>
+            ))}
+          </ul>
+        </Callout>
+      )}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        {props.map(([name, prop]) => {
+          const label = fieldLabel(name, prop)
+          const kind = fieldKind(prop)
+          const path = `parameters.${name}`
+          const err = errors[name]
+          const errId = `param-error-${name}`
+          if (prop.type === 'array' && prop.items?.type === 'object' && prop.items.properties && control && setValue) {
+            return (
+              <ArrayObjectParam
+                key={name}
+                name={name}
+                property={prop}
+                disabled={disabled}
+                control={control}
+                register={register}
+                setValue={setValue}
+                ruleKind={template.kind}
+                fieldErrors={errors[name] as unknown as Record<string, unknown> | undefined}
+              />
+            )
+          }
+          const common = {
+            'aria-label': label,
+            'aria-invalid': err ? ('true' as const) : undefined,
+            'aria-describedby': err ? errId : undefined,
+            disabled,
+          }
+
+          return (
+            <div key={name} className="min-w-0">
+              {kind === 'boolean' ? (
+                <div className="flex items-center h-full pt-4">
+                  <Checkbox label={label} {...common} {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name), template.kind))} />
+                </div>
+              ) : kind === 'integer' || kind === 'number' ? (
+                <Field label={label}>
+                  <Input
+                    type="number" numeric {...common}
+                    {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name), template.kind))}
+                  />
+                </Field>
+              ) : (
+                <Field label={label}>
+                  <Input
+                    {...common}
+                    {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name), template.kind))}
+                  />
+                </Field>
+              )}
+              {err && <span id={errId} className="block text-[10px] text-red-600 mt-0.5">{err.message}</span>}
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

@@ -1,0 +1,49 @@
+{
+  "baseURL": "http://localhost:4273",
+  "projectManager": {
+    "clientListRoute": "/admin/clients",
+    "qaClientVisibleInList": true,
+    "clientListRowCount": 8,
+    "siteCreateAffordanceVisible": true,
+    "qaClientVisibleInSitePicker": true,
+    "roleScopeVerification": {
+      "role": "project_manager",
+      "active_other_client_scope_count": 4,
+      "qa_phx_scope_present": false
+    }
+  },
+  "duplicateCodeProbe": {
+    "precheckClientCount": 1,
+    "countImmediatelyBeforeSubmit": 1,
+    "dialogRemainsOpen": true,
+    "visibleFeedback": "عميل جديد تعذّر إنشاء العميل حدث خطأ غير متوقع في الخادم الرمز * الاسم بالعربية * الاسم بالإنجليزية حالة التعاقد ••• ••• ••• إلغاء حفظ العميل",
+    "postcheckClientCount": 1,
+    "status": "REFUSED_WITH_GENERIC_SERVER_ERROR",
+    "confirmedThroughUI": true
+  },
+  "refreshProbe": {
+    "codePrecheckCount": 0,
+    "formOpenAfterReload": false,
+    "formDataVisibleAfterReload": false,
+    "postcheckEntityCount": 0,
+    "status": "UNSAVED_FORM_CLEARED"
+  },
+  "screenshots": [
+    "screenshots/B10-U140-client-list.png",
+    "screenshots/B10-U140-site-client-picker.png",
+    "screenshots/B10-duplicate-client-before-submit.png",
+    "screenshots/B10-duplicate-client-result.png",
+    "screenshots/B10-unsaved-client-form.png",
+    "screenshots/B10-refresh-after-reload.png"
+  ],
+  "traces": [
+    "traces/B10-U140-client-scope.zip",
+    "traces/B10-U140-site-picker.zip",
+    "traces/B10-duplicate-code.zip",
+    "traces/B10-refresh-form.zip",
+    "traces/B10-refresh-after-reload.zip"
+  ],
+  "noApiBusinessWrites": true,
+  "noSqlWrites": true,
+  "stageVerdict": "FAIL"
+}

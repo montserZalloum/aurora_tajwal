@@ -70,7 +70,8 @@ export class EmployeePortalController {
   @RequirePermission('workflow.employee.view')
   @Get('payslip')
   async payslip(
-    @Query(zodBody(assembledPayslipQuerySchema)) query: AssembledPayslipQuery,
+    // E2E-010: `run_id` (an earlier run version) is a staff read — the portal takes period only.
+    @Query(zodBody(assembledPayslipQuerySchema.pick({ period: true }))) query: Pick<AssembledPayslipQuery, 'period'>,
     @Req() req: HttpRequest,
   ): Promise<AssembledPayslipResponse> {
     return createEmployeePortalService().payslip(query.period, actorContextFrom(req))

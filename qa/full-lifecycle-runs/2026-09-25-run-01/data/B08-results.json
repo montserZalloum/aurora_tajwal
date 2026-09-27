@@ -1,0 +1,169 @@
+{
+  "automaticOnly": true,
+  "manualTriggerUsed": false,
+  "polls": 1,
+  "pollSamples": [
+    {
+      "at": "2026-09-25T19:09:54.020Z",
+      "state": {
+        "batch": {
+          "status": "completed",
+          "row_count": 142,
+          "inserted_count": 142,
+          "quarantined_count": 0,
+          "imported_at": "2026-09-25T18:58:47.135514+00:00",
+          "window_start": "2026-07-01",
+          "window_end": "2026-08-01"
+        },
+        "requests": [
+          {
+            "scope_kind": "department",
+            "period": "2026-07",
+            "status": "complete",
+            "source_kind": "import",
+            "attempts": 1,
+            "requested_at": "2026-09-25T18:58:47.81548+00:00",
+            "started_at": "2026-09-25T18:58:47.81861+00:00",
+            "finished_at": "2026-09-25T18:58:47.955922+00:00"
+          },
+          {
+            "scope_kind": "department",
+            "period": "2026-08",
+            "status": "complete",
+            "source_kind": "import",
+            "attempts": 1,
+            "requested_at": "2026-09-25T18:58:47.81548+00:00",
+            "started_at": "2026-09-25T18:58:47.962191+00:00",
+            "finished_at": "2026-09-25T18:58:47.992531+00:00"
+          }
+        ],
+        "runs": [
+          {
+            "period": "2026-07",
+            "status": "complete",
+            "trigger_kind": "import",
+            "started_at": "2026-09-25T18:58:47.819791+00:00",
+            "finished_at": "2026-09-25T18:58:47.946635+00:00",
+            "record_count": 67,
+            "halted_count": 0,
+            "queue_items_opened": 45
+          },
+          {
+            "period": "2026-08",
+            "status": "complete",
+            "trigger_kind": "import",
+            "started_at": "2026-09-25T18:58:47.962685+00:00",
+            "finished_at": "2026-09-25T18:58:47.984437+00:00",
+            "record_count": 1,
+            "halted_count": 0,
+            "queue_items_opened": 0
+          }
+        ]
+      }
+    }
+  ],
+  "batchUiText": "QA-PHX-2026-07-transactions.xlsx\tQA-PHX-2026-07-transactions.xlsx\tتصدير BioTime\tمكتملة\tالتصنيف: مكتمل\t25/09/2026 21:58\t142\t142\t0\t0",
+  "batchPersistedAfterReload": true,
+  "t1": {
+    "month": "2026-07",
+    "site": "QA-PHX-S1",
+    "department": "QA-PHX-D1",
+    "classificationCoverageCalloutVisible": false,
+    "classificationCoverageText": "No callout rendered for completed coverage",
+    "reloadRetainedSelectionData": true,
+    "visibleText": "عقود\n4\nموقع QA-PHX-S1 · قسم QA-PHX-D1\nأشخاص\n4\nعبر كامل المجموعة المطابقة للفلترة (PRD-INV-9)\nإجمالي الساعات الفعلية\n752.5\nعبر كل الصفوف المطابقة للفلترة — لا المعروضة فقط (PRD-INV-9)\nتنبيهات تجاوز الساعات\n0\n>16س أو >24س بيوم واحد لنفس الشخص عبر عقوده (§2.9)\nدليل الرموز — أربع طبقات بكل خلية\nDS-57 · DS-59\nغياب\nإجازة معتمدة\nعطلة رسمية\nراحة / جمعة\nخارج الروستر\nتعديل يدوي / تجاوز (زاوية 4px)\nآلي\nيدوي\nمقترح\nمرحّل\nعمود مقفل — «مقفل» على الرأس (DS-59)\nوردية ليلية تعبر منتصف الليل — مرة واحدة على يوم الدخول (BR-5)\nشبكة الدوام — موظف × يوم\n§6.4.1 · PRD-INV-7 · PRD-INV-9 · BR-5\nفعلي\nمطلوب\nأساسي\nإض. مفوَّض\nإض. غ.مفوَّض\nراحة\nعطلة\n1\nأربعاء\n2\nخميس\n3\nجمعة\n4\nسبت\n5\nأحد\n6\nإثنين\n7\nثلاثاء\n8\nأربعاء\n9\nخميس\n10\nجمعة\n11\nسبت\n12\nأحد\n13\nإثنين\n14\nثلاثاء\n15\nأربعاء\n16\nخميس\n17\nجمعة\n18\nسبت\n19\nأحد\n20\nإثنين\n21\nثلاثاء\n22\nأربعاء\n23\nخميس\n24\nجمعة\n25\nسبت\n26\nأحد\n27\nإثنين\n28\nثلاثاء\n29\nأربعاء\n30\nخميس\n31\nجمعة\nالاسم / العقد — مجمَّع بالشخص\n179.3\n168\n—\n—\n—\n—\n—\nعقود: 1\nموظف QA-E01 تجريبي\n#88166\n179.3\n168\n89.81666666666666666666666666666666666666\n0\n0\n0\n89.43333333333333333333333333333333333333\n12.8\n12.8\n13.3\n12.5\n13\n13\n12.5\n12.3\n12.8\n13.3\n12.8\n13.3\n12.5\n12.8\nدورة QA-PHX A2 — QA-PHX-P-A2\nشفتات\nQA-PHX-P-A2\nمسمى QA-PHX-JT-01 · موقع QA-PHX-S1\n204.3\n204\n—\n—\n—\n—\n—\nعقود: 1\nموظف QA-E02 تجريبي\n#88161\n204.3\n204\n152.9666666666666666666666666666666666666\n0\n6.25\n0\n45.03333333333333333333333333333333333333\n12.8\n12.8\n12.5\n11.3\n7.3\n12.8\n12.",
+    "screenshot": "screenshots/B08-T1-july-coverage.png"
+  },
+  "t4": [
+    {
+      "alias": "QA-E01",
+      "observedVisible": true,
+      "persistedAfterReload": true,
+      "visibleText": "بيانات الموظف\n§5.4.4\nم\nموظف QA-E01 تجريبي\n#88166\nعدد العقود هذا الشهر\n1\nالشرائط الشهرية — عقد بعقد + الإجمالي الشخصي\n§6.4.1 (T-4) · §5.4.4\n1\nأربعاء\n2\nخميس\n3\nجمعة\n4\nسبت\n5\nأحد\n6\nإثنين\n7\nثلاثاء\n8\nأربعاء\n9\nخميس\n10\nجمعة\n11\nسبت\n12\nأحد\n13\nإثنين\n14\nثلاثاء\n15\nأربعاء\n16\nخميس\n17\nجمعة\n18\nسبت\n19\nأحد\n20\nإثنين\n21\nثلاثاء\n22\nأربعاء\n23\nخميس\n24\nجمعة\n25\nسبت\n26\nأحد\n27\nإثنين\n28\nثلاثاء\n29\nأربعاء\n30\nخميس\n31\nجمعة\nالعقد / الإجمالي\n12.8\n12.8\n13.3\n12.5\n13\n13\n12.5\n12.3\n12.8\n",
+      "screenshot": "screenshots/B08-T4-QA-E01.png"
+    },
+    {
+      "alias": "QA-E02",
+      "observedVisible": true,
+      "persistedAfterReload": true,
+      "visibleText": "بيانات الموظف\n§5.4.4\nم\nموظف QA-E02 تجريبي\n#88161\nعدد العقود هذا الشهر\n1\nالشرائط الشهرية — عقد بعقد + الإجمالي الشخصي\n§6.4.1 (T-4) · §5.4.4\n1\nأربعاء\n2\nخميس\n3\nجمعة\n4\nسبت\n5\nأحد\n6\nإثنين\n7\nثلاثاء\n8\nأربعاء\n9\nخميس\n10\nجمعة\n11\nسبت\n12\nأحد\n13\nإثنين\n14\nثلاثاء\n15\nأربعاء\n16\nخميس\n17\nجمعة\n18\nسبت\n19\nأحد\n20\nإثنين\n21\nثلاثاء\n22\nأربعاء\n23\nخميس\n24\nجمعة\n25\nسبت\n26\nأحد\n27\nإثنين\n28\nثلاثاء\n29\nأربعاء\n30\nخميس\n31\nجمعة\nالعقد / الإجمالي\n12.8\n12.8\n12.5\n11.3\n7.3\n12.8\n12.8\n13.3\n13",
+      "screenshot": "screenshots/B08-T4-QA-E02.png"
+    },
+    {
+      "alias": "QA-E03",
+      "observedVisible": true,
+      "persistedAfterReload": true,
+      "visibleText": "بيانات الموظف\n§5.4.4\nم\nموظف QA-E03 تجريبي\n#88162\nعدد العقود هذا الشهر\n1\nتنبيهات اليوم الشخصي\nتجاوز 16س/يوم\n25/07/2026\nالشرائط الشهرية — عقد بعقد + الإجمالي الشخصي\n§6.4.1 (T-4) · §5.4.4\n1\nأربعاء\n2\nخميس\n3\nجمعة\n4\nسبت\n5\nأحد\n6\nإثنين\n7\nثلاثاء\n8\nأربعاء\n9\nخميس\n10\nجمعة\n11\nسبت\n12\nأحد\n13\nإثنين\n14\nثلاثاء\n15\nأربعاء\n16\nخميس\n17\nجمعة\n18\nسبت\n19\nأحد\n20\nإثنين\n21\nثلاثاء\n22\nأربعاء\n23\nخميس\n24\nجمعة\n25\nسبت\n26\nأحد\n27\nإثنين\n28\nثلاثاء\n29\nأربعاء\n30\nخميس\n31\nجمعة\nالعقد / الإج",
+      "screenshot": "screenshots/B08-T4-QA-E03.png"
+    },
+    {
+      "alias": "QA-E04",
+      "observedVisible": true,
+      "persistedAfterReload": true,
+      "visibleText": "بيانات الموظف\n§5.4.4\nم\nموظف QA-E04 تجريبي\n#88165\nعدد العقود هذا الشهر\n1\nتنبيهات اليوم الشخصي\nتجاوز 16س/يوم\n25/07/2026\nالشرائط الشهرية — عقد بعقد + الإجمالي الشخصي\n§6.4.1 (T-4) · §5.4.4\n1\nأربعاء\n2\nخميس\n3\nجمعة\n4\nسبت\n5\nأحد\n6\nإثنين\n7\nثلاثاء\n8\nأربعاء\n9\nخميس\n10\nجمعة\n11\nسبت\n12\nأحد\n13\nإثنين\n14\nثلاثاء\n15\nأربعاء\n16\nخميس\n17\nجمعة\n18\nسبت\n19\nأحد\n20\nإثنين\n21\nثلاثاء\n22\nأربعاء\n23\nخميس\n24\nجمعة\n25\nسبت\n26\nأحد\n27\nإثنين\n28\nثلاثاء\n29\nأربعاء\n30\nخميس\n31\nجمعة\nالعقد / الإج",
+      "screenshot": "screenshots/B08-T4-QA-E04.png"
+    }
+  ],
+  "database": {
+    "batch": {
+      "count": 1,
+      "status": "completed",
+      "row_count": 142,
+      "inserted_count": 142,
+      "quarantined_count": 0,
+      "imported_at": "2026-09-25T18:58:47.135514+00:00"
+    },
+    "requests": [
+      {
+        "scope_kind": "department",
+        "period": "2026-07",
+        "status": "complete",
+        "attempts": 1,
+        "requested_at": "2026-09-25T18:58:47.81548+00:00",
+        "started_at": "2026-09-25T18:58:47.81861+00:00",
+        "finished_at": "2026-09-25T18:58:47.955922+00:00"
+      },
+      {
+        "scope_kind": "department",
+        "period": "2026-08",
+        "status": "complete",
+        "attempts": 1,
+        "requested_at": "2026-09-25T18:58:47.81548+00:00",
+        "started_at": "2026-09-25T18:58:47.962191+00:00",
+        "finished_at": "2026-09-25T18:58:47.992531+00:00"
+      }
+    ],
+    "runs": [
+      {
+        "period": "2026-07",
+        "status": "complete",
+        "trigger_kind": "import",
+        "started_at": "2026-09-25T18:58:47.819791+00:00",
+        "finished_at": "2026-09-25T18:58:47.946635+00:00",
+        "record_count": 67,
+        "halted_count": 0,
+        "queue_items_opened": 45
+      },
+      {
+        "period": "2026-08",
+        "status": "complete",
+        "trigger_kind": "import",
+        "started_at": "2026-09-25T18:58:47.962685+00:00",
+        "finished_at": "2026-09-25T18:58:47.984437+00:00",
+        "record_count": 1,
+        "halted_count": 0,
+        "queue_items_opened": 0
+      }
+    ]
+  },
+  "elapsedMs": 140,
+  "completedWithinFifteenMinutes": true,
+  "screenshots": [
+    "screenshots/B08-T5-batch-classified.png",
+    "screenshots/B08-T1-july-coverage.png",
+    "screenshots/B08-T4-QA-E01.png",
+    "screenshots/B08-T4-QA-E02.png",
+    "screenshots/B08-T4-QA-E03.png",
+    "screenshots/B08-T4-QA-E04.png"
+  ]
+}

@@ -1,6 +1,8 @@
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  MASKABLE_PERSON_FIELDS,
+  REASONED_PERSON_FIELDS,
   type CreatePersonInput,
   type PersonListRow,
   type PersonRow,
@@ -23,6 +25,7 @@ import {
   readPersonRowOrThrow,
   readScopedPersonRowOrThrow,
   updatePerson,
+  type PersonDbRow,
   type PersonPatch,
 } from './person.repository.js'
 import { searchPersons } from './search.js'
@@ -80,6 +83,7 @@ const UPDATABLE_FIELDS: ReadonlyArray<keyof PersonPatch> = [
   'gender',
   'ss_registered_wage',
   'ss_enrolled',
+  'ss_enrolled_from',
   'ss_number',
   'fingerprint_exempt',
   'phone',
@@ -104,6 +108,43 @@ function patchFrom(input: UpdatePersonInput): PersonPatch {
     if (value !== undefined) (patch as Record<string, unknown>)[field] = value
   }
   return patch
+}
+
+/**
+ * A sensitive field the caller may not SEE is a field the caller may not WRITE (PD-26).
+ * E-2 never sends one — the form holds no value for it — but the endpoint is the boundary,
+ * and a masked field written blind would replace a value its author never read.
+ */
+function assertSensitiveFieldsWritable(input: Record<string, unknown>, ctx: ScopeContext): void {
+  const visibility = ctx.fieldVisibility?.['person']
+  for (const field of MASKABLE_PERSON_FIELDS) {
+    if (input[field] === undefined) continue
+    const rule = visibility?.[field] ?? 'visible'
+    if (rule === 'visible') continue
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.PermissionDenied,
+      status: 403,
+      messageAr: 'لا يمكنك تعديل حقل لا تملك صلاحية رؤيته',
+      messageEn: `field ${field} is ${rule} for this caller and cannot be written`,
+      details: { field },
+    })
+  }
+}
+
+/** `"600"` and `"600.0000"` are the same wage; a NUMERIC's scale is not a change. */
+function sameValue(field: string, before: unknown, after: unknown): boolean {
+  if (field === 'ss_registered_wage' && typeof before === 'string' && typeof after === 'string') {
+    const norm = (v: string) => v.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+    return norm(before) === norm(after)
+  }
+  return (before ?? null) === (after ?? null)
+}
+
+/** QA-165 / BR-16: the reasoned fields this patch actually changes. */
+function reasonedChanges(patch: PersonPatch, before: PersonDbRow): string[] {
+  return REASONED_PERSON_FIELDS.filter(
+    (field) => patch[field] !== undefined && !sameValue(field, before[field], patch[field]),
+  )
 }
 
 export class PgPersonService implements PersonService {
@@ -152,6 +193,7 @@ export class PgPersonService implements PersonService {
   }
 
   async create(input: CreatePersonInput, ctx: ScopeContext): Promise<PersonRow> {
+    assertSensitiveFieldsWritable(input, ctx)
     if (input.national_id !== null) {
       const candidateId = await findLiveNationalIdHolder(appPool(), input.national_id)
       if (candidateId) {
@@ -186,6 +228,7 @@ export class PgPersonService implements PersonService {
         status: 'probation',
         ssRegisteredWage: input.ss_registered_wage,
         ssEnrolled: input.ss_enrolled,
+        ssEnrolledFrom: input.ss_enrolled_from,
         ssNumber: input.ss_number,
         fingerprintExempt: input.fingerprint_exempt,
         phone: input.phone,
@@ -247,7 +290,21 @@ export class PgPersonService implements PersonService {
         }
       }
 
-      await updatePerson(tx, id, patchFrom(input))
+      assertSensitiveFieldsWritable(input, ctx)
+      const patch = patchFrom(input)
+      const reasoned = reasonedChanges(patch, before)
+      const reason = input.reason?.trim() ?? ''
+      if (reasoned.length > 0 && reason.length < 3) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ReasonRequired,
+          status: 422,
+          messageAr: 'تعديل بيانات الضمان أو تاريخ التعيين أو الإعفاء من البصمة يؤثر على الرواتب ويتطلب ذكر السبب',
+          messageEn: `changing ${reasoned.join(', ')} affects pay and requires a reason (BR-16)`,
+          details: { fields: reasoned },
+        })
+      }
+
+      await updatePerson(tx, id, patch)
       const after = await readPersonRowOrThrow(tx, id)
 
       await createAuditWriter().write({
@@ -259,7 +316,7 @@ export class PgPersonService implements PersonService {
         action: 'update',
         before: mapPersonRow(before, false),
         after: mapPersonRow(after, false),
-        reason: null,
+        reason: reason.length > 0 ? reason : null,
         reasonCodeId: null,
         ip: null,
         station: null,

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   GitBranch, GitFork, History, PlayCircle, CheckCircle2, AlertTriangle, ShieldCheck,
-  Plus, Pencil, Minus, ChevronLeft, Banknote,
+  Plus, Pencil, Minus, ChevronLeft, Banknote, TestTube, Trash2, GitPullRequestArrow,
 } from 'lucide-react'
 import { conditionsOf } from '@tajwal/contracts'
 import type { Condition, Targeting, TargetingSubject } from '@tajwal/contracts'
@@ -19,15 +19,20 @@ import { Modal } from '../../ui/Modal'
 import { Tabs } from '../../ui/Tabs'
 import { Field, Textarea, Stat } from '../../ui/Field'
 import { ScopeChain } from '../../ui/Trace'
+import { MonthPicker } from '../../ui/MonthPicker'
 import type { ScreenDef } from '../../nav/screens'
 import { SITES } from '@tajwal/seed-data'
 import { fmtDate } from '../../lib/format'
+import { currentPeriod } from '../../lib/business-date'
 import {
-  useActivate, useDryRunReport, useForkRuleSet, useRuleSet, useRuleSetDiff, useRuleSets,
-  useRuleTemplates, RULE_SET_STATUS_AR,
+  useActivate, useDryRun, useDryRunReport, useForkRuleSet, useRebaseRuleSet, useRetireRuleSet,
+  useRuleSet, useRuleSetDiff, useRuleSets, useRuleTemplates, RULE_SET_STATUS_AR,
 } from '../../api/rules'
-import type { DryRunRow, RuleRow, RuleSetDiff, RuleSetListRow, RuleSetStatus } from '../../api/rules'
+import type {
+  DryRunKindOutcome, DryRunRow, RuleRow, RuleSetDetail, RuleSetDiff, RuleSetListRow, RuleSetStatus,
+} from '../../api/rules'
 import { usePage } from '../../api/query-plumbing'
+import { useMe } from '../../api/auth'
 import { useDepartmentNames, usePersonNames, useSiteNames, useUserNames } from '../../api/name-resolvers'
 import { KIND_LABEL_AR as RULE_KIND_LABEL_AR } from './rule-editor/vocab'
 
@@ -88,6 +93,65 @@ function ruleKindLabel(kind: string): string {
   return RULE_KIND_LABEL_AR[kind as keyof typeof RULE_KIND_LABEL_AR] ?? '—'
 }
 
+/**
+ * RE-008/PD-568 — one line of Arabic describing a `DryRunKindOutcome`'s own `outcome`
+ * object (`kind-preview.ts`'s own per-kind shapes). This is deliberately a plain-text
+ * summary and not a typed renderer: the outcome shapes differ by kind FAMILY (money vs.
+ * classification vs. queue vs. billing), and a screen-level text line is what makes
+ * every one of the 26 kinds show something concrete without a bespoke component per kind.
+ */
+function kindOutcomeText(o: DryRunKindOutcome): string {
+  if (o.status === 'not_previewable') return `تعذّرت المعاينة: ${o.reason ?? 'سبب غير محدد'}`
+  const out = o.outcome ?? {}
+  if (!o.changed) return String(out.note ?? 'لا تغيير')
+  if (typeof out.total_delta === 'string') {
+    return `صافي التغيير ${out.total_delta} عن ${out.evaluated_contracts ?? 0} عقد`
+  }
+  if (typeof out.changed_records === 'number') {
+    return `${out.changed_records} سجل تغيّر — ${String(out.note ?? '')}`
+  }
+  if (typeof out.matched_subjects === 'number') {
+    return `${out.matched_subjects} موضوع خاضع لقاعدة تغيّرت — ${String(out.note ?? '')}`
+  }
+  if (typeof out.open_queue_items_affected === 'number') {
+    return `${out.open_queue_items_affected} عنصر طابور مفتوح خاضع لقاعدة تغيّرت` +
+      (typeof out.blocks_close_items === 'number' && out.blocks_close_items > 0
+        ? ` (منها ${out.blocks_close_items} يمنع الإقفال)`
+        : '')
+  }
+  if (typeof out.affected_subjects === 'number') {
+    return `${out.affected_subjects} موضوع متأثر — ${String(out.note ?? '')}`
+  }
+  return String(out.note ?? 'قاعدة هذا النوع تغيّرت')
+}
+
+/**
+ * UX-003 (PD-563): the activation success callout's numbers — recomputed here
+ * rather than hard-coded, because a same-day activation that touches nothing (a
+ * kind that is not date-attributable, or an empty open-period window) is a real,
+ * expected zero and must read as one, not as an empty sentence with «0» in it.
+ */
+function reprocessingSummary(r: NonNullable<RuleSetDetail['reprocessing']>): React.ReactNode {
+  const touchedAnything = r.recordsRepaid > 0 || r.recordsReclassified > 0
+  return (
+    <>
+      {touchedAnything ? (
+        <>
+          أُعيدت حسبة <Num value={r.recordsRepaid} kind="int" bold /> سجل حضور وأُعيد تصنيف{' '}
+          <Num value={r.recordsReclassified} kind="int" bold /> يوماً في{' '}
+          <Num value={r.openPeriodsAffected} kind="int" bold /> شهر مفتوح
+        </>
+      ) : (
+        'لم يتأثر أي سجل حضور في الأشهر المفتوحة بهذا التفعيل'
+      )}
+      {r.closedPeriodsSkipped > 0 && (
+        <>؛ تُرك <Num value={r.closedPeriodsSkipped} kind="int" bold /> شهر مقفل دون تغيير</>
+      )}
+      .
+    </>
+  )
+}
+
 
 function DiffValue({ v }: { v: unknown }) {
   if (v === undefined || v === null) return <span className="text-slate-300 text-[11px]">—</span>
@@ -123,6 +187,68 @@ function diffEntriesOf(diff: RuleSetDiff | undefined): DiffEntry[] {
   ]
 }
 
+/**
+ * The per-rule diff list, extracted so RE-013's "الفرق عن النسخة النشطة الآن" can
+ * render the exact same shape as the original "الفرق عن السابق" tab without a
+ * second, drifting copy of this markup.
+ */
+function DiffEntryList({
+  entries,
+  ruleKindLabel,
+  templateLabel,
+}: {
+  entries: DiffEntry[]
+  ruleKindLabel: (kind: string) => React.ReactNode
+  templateLabel: (id: string) => React.ReactNode
+}) {
+  return (
+    <div className="space-y-2">
+      {entries.map((entry, i) => (
+        <div key={i} className="flex items-start gap-2 p-2 border border-slate-200 rounded">
+          <DiffTypeIcon type={entry.type} />
+          <div className="min-w-0 flex-1">
+            {entry.type === 'changed' ? (
+              <>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-slate-800">قاعدة معدَّلة</span>
+                  <RefTag>معرّف القاعدة: {entry.change.ruleId}</RefTag>
+                </div>
+                <div className="mt-1 space-y-1">
+                  {entry.change.parameters.map((p) => (
+                    <div key={p.name} className="flex items-center gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1 w-fit">
+                      <RefTag>{p.name}</RefTag>
+                      <DiffValue v={p.before} />
+                      <ChevronLeft className="w-3 h-3 text-slate-300" />
+                      <DiffValue v={p.after} />
+                    </div>
+                  ))}
+                  {entry.change.priority && (
+                    <div className="flex items-center gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1 w-fit">
+                      <RefTag>priority</RefTag>
+                      <DiffValue v={entry.change.priority.before} />
+                      <ChevronLeft className="w-3 h-3 text-slate-300" />
+                      <DiffValue v={entry.change.priority.after} />
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-slate-800">{ruleKindLabel(entry.rule.kind)}</span>
+                  <RefTag>{templateLabel(entry.rule.templateId)}</RefTag>
+                </div>
+                <div className="mt-1"><ScopeChain chain={conditionLabels(entry.rule.targeting)} /></div>
+                {entry.rule.notes && <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{entry.rule.notes}</p>}
+              </>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // ── screen ────────────────────────────────────────────────────────────────
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
@@ -135,19 +261,84 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const detailQuery = useRuleSet(effectiveId)
   const detail = detailQuery.data
+  // Declared here (ahead of the diff/rebase hooks below that read it) rather than
+  // further down beside the other derived values — RE-013's second diff query
+  // needs it as an argument. Shares the KPI card's own limitation: `rows` is the
+  // current PAGE of the list, not every rule set, so this can miss the active row
+  // on a page it does not appear on; the server-side 409 stays exact regardless.
+  const activeRow = rows.find((r) => r.status === 'active')
   const templatesQuery = useRuleTemplates()
   const templates = templatesQuery.data?.rows ?? []
 
   const [tab, setTab] = useState<'diff' | 'dryrun'>('diff')
   const diffQuery = useRuleSetDiff(detail?.forkedFromId ?? undefined, detail?.id)
+  // RE-013: the diff above compares a draft against its own IMMEDIATE parent —
+  // exactly the reference point the QA run found misleading for a stale draft
+  // («الفرق عن السابق» showed 3 dead rules and said nothing about every real
+  // change the currently active set carries that this draft would discard). This
+  // second diff compares against whatever IS active right now; A-9 shows it
+  // ADDITIONALLY, not instead, and only when the draft is actually stale.
+  //
+  // RE-013 follow-up (coordinator, 26 Sep 2026): reads `detail.staleAgainst` — a
+  // server-computed field (`GET /rule-sets/{id}`, `computeStaleAgainst()`) — not
+  // `activeRow` off the current PAGE of `GET /rule-sets`, which could miss the
+  // active row entirely and either show or hide this section wrongly.
+  const currentDiffQuery = useRuleSetDiff(detail?.staleAgainst?.activeId, detail?.id)
   const dryRunQuery = useDryRunReport(detail?.dryRunReportId ?? undefined)
+
+  // RE-008/PD-568 — the headline must never read as a bare 0 for a reason other than
+  // "genuinely nothing changed". `summary` carries the real preview's own numbers
+  // (net_payroll_delta, period_before_effective, not_previewable) alongside the legacy
+  // `totals.delta`/`total_row_count` every earlier spec already pins.
+  const dryRunSummary = dryRunQuery.data?.summary
+  const dryRunPeriodBeforeEffective = dryRunSummary?.period_before_effective === true
+  const dryRunNotPreviewable = Array.isArray(dryRunSummary?.not_previewable)
+    ? (dryRunSummary!.not_previewable as Array<{ kind: string; reason?: string }>)
+    : []
+  const dryRunNetDelta =
+    typeof dryRunSummary?.net_payroll_delta === 'string'
+      ? dryRunSummary.net_payroll_delta
+      : dryRunQuery.data?.totals.delta
 
   const fork = useForkRuleSet()
   const activate = useActivate(effectiveId)
+  const retire = useRetireRuleSet()
+  const rebase = useRebaseRuleSet()
+
+  // `rules.dry_run.run` (matrix.ts): super_admin/project_manager/hr/payroll_accountant
+  // only — the same line that keeps site_manager off `rules.rule_set.activate`. A-9
+  // gates no other action on a permission today, so this follows the app-wide
+  // pattern (`useMe().permissions.includes(...)`, e.g. A02Sites's `canCreateSite`)
+  // rather than inventing a local one.
+  const meQuery = useMe()
+  // Review finding (item 7): the original RE-004 fix wrote `data?.permissions.includes(...)`
+  // — the `?.` guards `data` but not `permissions` itself, so any `GET /auth/me`
+  // response shaped without that key (a 200 with an unexpected body, a mocked
+  // fixture that forgets the field) throws mid-render and blanks the whole
+  // screen. The extra `?.` costs nothing and A12/A10's own new gates use it.
+  const canRunDryRun = meQuery.data?.permissions?.includes('rules.dry_run.run') ?? false
+  // RE-005/RE-013: retiring a draft and rebasing a stale one are both authoring
+  // acts (matrix.ts's `RULE_AUTHORING_PERMISSIONS`) — the same holders as «تفريع».
+  const canRetire = meQuery.data?.permissions?.includes('rules.rule_set.retire') ?? false
+  const canRebase = meQuery.data?.permissions?.includes('rules.rule_set.rebase') ?? false
+  // R2-004 (rules-engine QA run 02): «تفريع» had no permission gate at all — visible
+  // and enabled for a role the matrix denies (super_admin/project_manager), whose
+  // click then correctly 403s server-side. Same holders as retire/rebase.
+  const canFork = meQuery.data?.permissions?.includes('rules.rule_set.fork') ?? false
+  // R2-004's related gap: «تفعيل» was shown/enabled purely off the draft's own
+  // readiness (status/dry-run/completeness/staleness), never off this permission —
+  // a denied author viewing a ready, non-stale draft would see it enabled.
+  const canActivateRuleSet = meQuery.data?.permissions?.includes('rules.rule_set.activate') ?? false
+  const dryRun = useDryRun(effectiveId)
+  const [dryRunPeriod, setDryRunPeriod] = useState(currentPeriod)
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [reason, setReason] = useState('')
-  const [justActivated, setJustActivated] = useState<string>()
+  // PD-563 (UX-003): the full activation response, not only its id — `reprocessing`
+  // (present ONLY on activate()'s own response, never on a plain GET) is what the
+  // success callout below reports with real numbers.
+  const [justActivated, setJustActivated] = useState<RuleSetDetail>()
+  const [retireConfirmOpen, setRetireConfirmOpen] = useState(false)
 
   useEffect(() => {
     if (!justActivated) return
@@ -155,7 +346,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return () => window.clearTimeout(t)
   }, [justActivated])
 
-  const activeRow = rows.find((r) => r.status === 'active')
   const pendingCount = ruleSetsQuery.data?.totals.pending_count ?? 0
   const userIds = useMemo(
     () => Array.from(new Set([
@@ -194,19 +384,60 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const canActivate = detail && (detail.status === 'draft' || detail.status === 'dry_run_ready')
+
+  // RE-013 (26 Sep QA run): a draft's `forkedFromId` may no longer be the CURRENT
+  // active system set — a newer draft may have activated ahead of it since the
+  // fork. The server refuses activation of a stale draft with `RuleSetStale`
+  // (409); this is the client-side warning shown BEFORE the click, so an author
+  // never discovers it only from a rejected request.
+  //
+  // RE-013 follow-up (coordinator, 26 Sep 2026): reads the server-computed
+  // `detail.staleAgainst` (`GET /rule-sets/{id}`) rather than deriving staleness
+  // from `activeRow` off the current PAGE of `GET /rule-sets` — that page could
+  // simply not contain the active row, which would silently hide (or, on a
+  // differently-sorted page, wrongly show) this warning. `staleAgainst` is
+  // computed by the SAME function (`computeStaleAgainst()`) the 409 guardrail
+  // calls, so this warning and the server's refusal can never disagree.
+  const isStale = Boolean(detail && canActivate && detail.staleAgainst)
+  // Whether the ATTACHED report's `version_hash` still matches `detail.versionHash`
+  // is knowable from fields already on hand (no new backend field needed) and is
+  // shown as a note in the dry-run tab below — but it is deliberately NOT folded into
+  // `missingDryRun`/`activateDisabled`: a09.spec.tsx's 409 case (`'shows the API's
+  // Arabic message when the server refuses with 409'`) is written against a report
+  // that WAS current when this page's own GET /rule-sets/{id} answered and went stale
+  // only after — the client's copy of `versionHash` is exactly as out of date as the
+  // report is, so a same-render comparison of the two cannot detect that gap; it can
+  // only ever catch a mismatch the mocked fixture manufactures directly. The 409 the
+  // server sends when activation is attempted anyway is the real backstop, and it is
+  // already surfaced (`activate.isError` below).
   const missingDryRun = !detail?.dryRunReportId
   const missingCompleteness = !detail?.completenessReportId
-  const activateDisabled = !detail || missingDryRun || missingCompleteness
+  const activateDisabled = !detail || missingDryRun || missingCompleteness || isStale
   const activateReasonId = 'a9-activate-blocked-reason'
-  const activateBlockedText = missingDryRun
-    ? 'يتطلب تشغيل جاف كامل مرتبط بهذه النسخة قبل التفعيل — لا يوجد تقرير مرفق بعد'
-    : missingCompleteness
-      ? 'يتطلب تقرير اكتمال بلا أخطاء قبل التفعيل — لم يُشغَّل فحص الاكتمال على هذه النسخة بعد'
-      : ''
+  const activateBlockedText = isStale
+    ? `مبنية على إصدار قديم (${detail?.staleAgainst ? `الإصدار النشط الآن هو v${detail.staleAgainst.activeVersion}` : 'ظهر إصدار أحدث'}) — أعد البناء على الإصدار الحالي أو فرّع مسودة جديدة قبل التفعيل`
+    : missingDryRun
+      ? 'يتطلب تشغيل جاف كامل مرتبط بهذه النسخة قبل التفعيل — لا يوجد تقرير مرفق بعد'
+      : missingCompleteness
+        ? 'يتطلب تقرير اكتمال بلا أخطاء قبل التفعيل — لم يُشغَّل فحص الاكتمال على هذه النسخة بعد'
+        : ''
+  // Same fields, shown rather than enforced (see the note above): a report attached
+  // to a hash that no longer matches the set's current one is likely stale, so the
+  // dry-run tab flags it — but this can lag exactly like the paragraph above says, so
+  // it is a hint next to the report, never a reason to disable «تفعيل».
+  const dryRunStale = Boolean(
+    detail?.dryRunReportId && detail.versionHash && dryRunQuery.data
+      && dryRunQuery.data.version_hash !== detail.versionHash,
+  )
 
   function openActivate() {
     setReason('')
     setConfirmOpen(true)
+  }
+
+  function runDryRun() {
+    if (!effectiveId || dryRun.isPending) return
+    dryRun.mutate({ period: dryRunPeriod }, { onSuccess: () => setTab('dryrun') })
   }
 
   function confirmActivate() {
@@ -217,7 +448,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         onSuccess: (activated) => {
           setConfirmOpen(false)
           setReason('')
-          setJustActivated(activated.id)
+          setJustActivated(activated)
         },
       },
     )
@@ -307,14 +538,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<GitBranch className="w-4 h-4" />}
       actions={
-        <Button
-          variant="secondary"
-          icon={<GitFork className="w-3.5 h-3.5" />}
-          disabled={!effectiveId || fork.isPending}
-          onClick={() => effectiveId && fork.mutate(effectiveId)}
-        >
-          {fork.isPending ? 'جارٍ التفريع…' : 'تفريع'}
-        </Button>
+        canFork && (
+          <Button
+            variant="secondary"
+            icon={<GitFork className="w-3.5 h-3.5" />}
+            disabled={!effectiveId || fork.isPending}
+            onClick={() => effectiveId && fork.mutate(effectiveId)}
+          >
+            {fork.isPending ? 'جارٍ التفريع…' : 'تفريع'}
+          </Button>
+        )
       }
     >
       {ruleSetsQuery.isError && (
@@ -329,9 +562,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
+      {dryRun.isError && (
+        <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر التشغيل الجاف">
+          {dryRun.error.messageAr || dryRun.error.messageEn}
+        </Callout>
+      )}
+
       {justActivated && (
         <Callout tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} title="تم التفعيل بنجاح">
-          أُرشف الإصدار النشط السابق تلقائياً. القواعد الجديدة سارية اعتباراً من اليوم.
+          <p>أُرشف الإصدار النشط السابق تلقائياً. القواعد الجديدة سارية اعتباراً من اليوم.</p>
+          {/* PD-563/UX-003: what activation ITSELF just reprocessed automatically — never
+              undefined on a real activate() response, but guarded since `justActivated`'s
+              type is the general RuleSetDetail shape. */}
+          {justActivated.reprocessing && (
+            <p className="mt-1">{reprocessingSummary(justActivated.reprocessing)}</p>
+          )}
         </Callout>
       )}
 
@@ -340,10 +585,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <KpiCard label="مسودات قيد المراجعة" value={<Num value={pendingCount} kind="int" bold />} icon={<Pencil className="w-5 h-5" />} tone="amber" context={pendingCount > 0 ? 'يتطلب تشغيل جاف قبل التفعيل' : 'لا توجد مسوّدة معلّقة'} />
         <KpiCard
           label="صافي تغيير آخر تشغيل جاف مرفق"
-          value={dryRunQuery.data?.totals.delta ? <Num value={dryRunQuery.data.totals.delta} kind="money" bold /> : '—'}
+          value={
+            !dryRunQuery.data
+              ? '—'
+              : dryRunPeriodBeforeEffective
+                ? <span className="text-sm font-bold text-slate-600">لا أثر — الفترة قبل تاريخ السريان</span>
+                : dryRunNotPreviewable.length > 0
+                  ? <span className="text-sm font-bold text-amber-700">تعذّرت معاينة {dryRunNotPreviewable.length} نوع</span>
+                  : dryRunNetDelta
+                    ? <Num value={dryRunNetDelta} kind="money" bold />
+                    : '—'
+          }
           icon={<Banknote className="w-5 h-5" />}
-          tone="blue"
-          context={dryRunQuery.data ? <span>عن <Num value={dryRunQuery.data.total_row_count} kind="int" /> موظفاً — {dryRunQuery.data.period}</span> : 'لا يوجد تقرير محمَّل'}
+          tone={dryRunPeriodBeforeEffective || dryRunNotPreviewable.length > 0 ? 'amber' : 'blue'}
+          context={
+            dryRunPeriodBeforeEffective
+              ? String(dryRunSummary?.period_before_effective_message ?? '')
+              : dryRunQuery.data
+                ? <span>عن <Num value={dryRunQuery.data.total_row_count} kind="int" /> موظفاً — {dryRunQuery.data.period}</span>
+                : 'لا يوجد تقرير محمَّل'
+          }
         />
         <KpiCard label="عدد الإصدارات" value={<Num value={ruleSetsQuery.data?.total_row_count ?? 0} kind="int" bold />} icon={<History className="w-5 h-5" />} tone="slate" context="لكل مجموعات القواعد" />
       </div>
@@ -392,17 +653,53 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           actions={
             canActivate ? (
               <div className="flex items-center gap-2">
-                <Button
-                  variant="primary"
-                  icon={<PlayCircle className="w-3.5 h-3.5" />}
-                  onClick={openActivate}
-                  disabled={activateDisabled}
-                  aria-describedby={activateDisabled ? activateReasonId : undefined}
-                >
-                  تفعيل
-                </Button>
-                {activateDisabled && (
-                  <span id={activateReasonId} className="text-[10px] text-amber-700 max-w-xs">{activateBlockedText}</span>
+                {canRunDryRun && (
+                  <span className="flex items-center gap-1.5">
+                    <MonthPicker value={dryRunPeriod} onChange={setDryRunPeriod} disabled={dryRun.isPending} />
+                    <Button
+                      variant="secondary"
+                      icon={<TestTube className="w-3.5 h-3.5" />}
+                      onClick={runDryRun}
+                      disabled={dryRun.isPending}
+                    >
+                      {dryRun.isPending ? 'جارٍ التشغيل الجاف…' : 'تشغيل جاف'}
+                    </Button>
+                  </span>
+                )}
+                {isStale && canRebase && (
+                  <Button
+                    variant="secondary"
+                    icon={<GitPullRequestArrow className="w-3.5 h-3.5" />}
+                    onClick={() => detail && rebase.mutate(detail.id, { onSuccess: (result) => setSelectedId(result.ruleSetId) })}
+                    disabled={rebase.isPending}
+                  >
+                    {rebase.isPending ? 'جارٍ إعادة البناء…' : 'إعادة البناء على الإصدار الحالي'}
+                  </Button>
+                )}
+                {canActivateRuleSet && (
+                  <>
+                    <Button
+                      variant="primary"
+                      icon={<PlayCircle className="w-3.5 h-3.5" />}
+                      onClick={openActivate}
+                      disabled={activateDisabled}
+                      aria-describedby={activateDisabled ? activateReasonId : undefined}
+                    >
+                      تفعيل
+                    </Button>
+                    {activateDisabled && (
+                      <span id={activateReasonId} className="text-[10px] text-amber-700 max-w-xs">{activateBlockedText}</span>
+                    )}
+                  </>
+                )}
+                {canRetire && (
+                  <Button
+                    variant="ghost"
+                    icon={<Trash2 className="w-3.5 h-3.5" />}
+                    onClick={() => setRetireConfirmOpen(true)}
+                  >
+                    حذف المسودة
+                  </Button>
                 )}
               </div>
             ) : detail?.status === 'active' ? (
@@ -414,6 +711,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         >
           {detail && (
             <>
+              {isStale && (
+                <Callout
+                  tone="amber"
+                  icon={<AlertTriangle className="w-4 h-4" />}
+                  title="مبنية على إصدار قديم"
+                  right={<RefTag>RE-013</RefTag>}
+                >
+                  هذه المسودة مُفرَّعة عن نسخة سبق تجاوزها —
+                  {' '}<b>{detail.staleAgainst ? `الإصدار النشط الآن هو v${detail.staleAgainst.activeVersion}` : 'ظهر إصدار نشط أحدث'}</b>.
+                  تفعيلها الآن سيتجاهل كل تعديل جرى منذ التفريع بصمت. استخدم «إعادة البناء على الإصدار الحالي» لتكرار
+                  تعديلاتك الخاصة فوق الإصدار الحالي، أو فرّع مسودة جديدة وأعد التعديل يدوياً.
+                </Callout>
+              )}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 pb-3 border-b border-slate-100">
                 <Stat label="ساري من" value={detail.effectiveFrom ? <Code>{fmtDate(detail.effectiveFrom)}</Code> : <span className="text-slate-400">— لم يُفعَّل بعد</span>} />
                 <Stat
@@ -456,72 +766,140 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 ) : diffEntries.length === 0 ? (
                   <Callout tone="slate" title="لا فرق بين هذا الإصدار وسابقه">لم تتغيّر أي قاعدة بعد التفريع.</Callout>
                 ) : (
-                  <div className="space-y-2">
-                    {diffEntries.map((entry, i) => (
-                      <div key={i} className="flex items-start gap-2 p-2 border border-slate-200 rounded">
-                        <DiffTypeIcon type={entry.type} />
-                        <div className="min-w-0 flex-1">
-                          {entry.type === 'changed' ? (
-                            <>
-                              <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <span className="text-xs font-bold text-slate-800">قاعدة معدَّلة</span>
-                                <RefTag>معرّف القاعدة: {entry.change.ruleId}</RefTag>
-                              </div>
-                              <div className="mt-1 space-y-1">
-                                {entry.change.parameters.map((p) => (
-                                  <div key={p.name} className="flex items-center gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1 w-fit">
-                                    <RefTag>{p.name}</RefTag>
-                                    <DiffValue v={p.before} />
-                                    <ChevronLeft className="w-3 h-3 text-slate-300" />
-                                    <DiffValue v={p.after} />
-                                  </div>
-                                ))}
-                                {entry.change.priority && (
-                                  <div className="flex items-center gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1 w-fit">
-                                    <RefTag>priority</RefTag>
-                                    <DiffValue v={entry.change.priority.before} />
-                                    <ChevronLeft className="w-3 h-3 text-slate-300" />
-                                    <DiffValue v={entry.change.priority.after} />
-                                  </div>
-                                )}
-                              </div>
-                            </>
-                          ) : (
-                            <>
-                              <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <span className="text-xs font-bold text-slate-800">{ruleKindLabel(entry.rule.kind)}</span>
-                                <RefTag>{templateLabel(entry.rule.templateId)}</RefTag>
-                              </div>
-                              <div className="mt-1"><ScopeChain chain={conditionLabels(entry.rule.targeting)} /></div>
-                              {entry.rule.notes && <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{entry.rule.notes}</p>}
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <DiffEntryList entries={diffEntries} ruleKindLabel={ruleKindLabel} templateLabel={templateLabel} />
                 )
+              )}
+
+              {/*
+                RE-013: shown ADDITIONALLY to the diff above, only when the
+                draft is actually stale (`detail.staleAgainst`, server-computed —
+                see the `currentDiffQuery` note above) — an author reading only
+                «الفرق عن السابق» on a stale draft cannot see what activation
+                would really discard, because that tab compares against the
+                immediate parent, not against what is live now.
+              */}
+              {tab === 'diff' && detail.staleAgainst && (
+                <div className="mt-3 pt-3 border-t border-slate-100">
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                    <span className="text-xs font-bold text-amber-800">
+                      الفرق عن النسخة النشطة الآن (v{detail.staleAgainst.activeVersion}) — ما تفقده هذه المسودة فعلاً عند التفعيل
+                    </span>
+                  </div>
+                  {currentDiffQuery.isPending ? (
+                    <Callout tone="slate" title="جارٍ تحميل الفرق عن النسخة النشطة…">—</Callout>
+                  ) : currentDiffQuery.isError ? (
+                    <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل الفرق عن النسخة النشطة">
+                      {currentDiffQuery.error.messageAr || currentDiffQuery.error.messageEn}
+                    </Callout>
+                  ) : (
+                    <DiffEntryList
+                      entries={diffEntriesOf(currentDiffQuery.data)}
+                      ruleKindLabel={ruleKindLabel}
+                      templateLabel={templateLabel}
+                    />
+                  )}
+                </div>
               )}
 
               {tab === 'dryrun' && (
                 !detail.dryRunReportId ? (
-                  <Callout tone="slate" title="لا يوجد تقرير تشغيل جاف مرفق بهذه النسخة">شغّل تشغيلاً جافاً لعرض فرق المبلغ لكل موظف قبل التفعيل.</Callout>
+                  <Callout tone="slate" title="لا يوجد تقرير تشغيل جاف مرفق بهذه النسخة">
+                    {canRunDryRun
+                      ? 'استخدم زر «تشغيل جاف» أعلى البطاقة لعرض فرق المبلغ لكل موظف قبل التفعيل.'
+                      : 'شغّل تشغيلاً جافاً لعرض فرق المبلغ لكل موظف قبل التفعيل.'}
+                  </Callout>
                 ) : dryRunQuery.isPending ? (
                   <Callout tone="slate" title="جارٍ تحميل تقرير التشغيل الجاف…">—</Callout>
                 ) : dryRunQuery.isError ? (
                   <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل تقرير التشغيل الجاف">{dryRunQuery.error.messageAr || dryRunQuery.error.messageEn}</Callout>
                 ) : dryRunQuery.data ? (
                   <div className="space-y-3">
+                    {dryRunStale && (
+                      <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="هذا التقرير يعود لنسخة سابقة من القواعد">
+                        عُدِّلت القواعد بعد هذا التشغيل الجاف — الفروق أدناه لا تعكس النسخة الحالية. شغّل تشغيلاً جافاً جديداً قبل التفعيل.
+                      </Callout>
+                    )}
                     <div className="flex items-center justify-between flex-wrap gap-3 text-[11px]">
                       <span className="flex items-center gap-3">
                         <Stat label="الفترة" value={<Code>{dryRunQuery.data.period}</Code>} />
                         <RowCount n={dryRunQuery.data.total_row_count} label="موظف متأثر" />
+                        {typeof dryRunQuery.data.summary?.evaluated_contracts === 'number' && (
+                          <>
+                            <Stat label="عقود مُقيَّمة" value={<Num value={dryRunQuery.data.summary.evaluated_contracts as number} kind="int" />} />
+                            <Stat label="عقود متأثرة" value={<Num value={dryRunQuery.data.summary.affected_contracts as number} kind="int" />} />
+                            <Stat label="عقود غير متأثرة" value={<Num value={dryRunQuery.data.summary.unaffected_contracts as number} kind="int" />} />
+                          </>
+                        )}
                       </span>
                       <span className="flex items-center gap-1.5">
                         <span className="text-slate-500">صافي التغيير الإجمالي</span>
-                        <Num value={dryRunQuery.data.totals.delta ?? '0.0000'} kind="money" bold />
+                        <Num value={dryRunNetDelta ?? dryRunQuery.data.totals.delta ?? '0.0000'} kind="money" bold />
                       </span>
                     </div>
+
+                    {/* RE-008/PD-568 — the period-before-effective-date case: NOT a "0 changed". */}
+                    {dryRunPeriodBeforeEffective && (
+                      <Callout tone="slate" icon={<AlertTriangle className="w-4 h-4" />} title="لا أثر لهذا التغيير على هذه الفترة">
+                        {String(dryRunSummary?.period_before_effective_message ?? '')}
+                      </Callout>
+                    )}
+
+                    {/* RE-008/PD-568 — what a REAL activation right now would automatically
+                        reprocess (PD-563's own shape, computed here inside a rolled-back
+                        transaction rather than merely promised). */}
+                    {(() => {
+                      const reprocessing = dryRunQuery.data?.summary?.reprocessing as
+                        | { recordsRepaid?: number; recordsReclassified?: number; openPeriodsAffected?: number; closedPeriodsSkipped?: number }
+                        | undefined
+                      if (!reprocessing) return null
+                      return (
+                        <div className="text-[11px] text-slate-600 flex flex-wrap gap-3">
+                          <span>سيُعاد حساب <b>{reprocessing.recordsRepaid ?? 0}</b> سجل حضور (تقريب/سماحية)</span>
+                          <span>وإعادة تصنيف <b>{reprocessing.recordsReclassified ?? 0}</b> يوم عمل</span>
+                          <span>عبر <b>{reprocessing.openPeriodsAffected ?? 0}</b> فترة مفتوحة</span>
+                          {(reprocessing.closedPeriodsSkipped ?? 0) > 0 && (
+                            <span className="text-amber-700">و<b>{reprocessing.closedPeriodsSkipped}</b> فترة مقفلة لن تُلمس</span>
+                          )}
+                        </div>
+                      )
+                    })()}
+
+                    {dryRunQuery.data.truncated && (
+                      <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="تقرير مبتور">
+                        عدد الفترات المحاسبية المفتوحة لهذا الشهر أكبر من الحد الذي عالجه هذا التشغيل الجاف — النتائج أعلاه جزئية.
+                      </Callout>
+                    )}
+
+                    {/* RE-008/PD-568 — EVERY one of the 26 kinds, always. `not_previewable`
+                        kinds are surfaced prominently (their own amber callout), never as a
+                        silent gap the headline number could be mistaken for. */}
+                    {dryRunQuery.data.kind_outcomes.length > 0 && (
+                      <Card title="أثر كل نوع قاعدة" dense>
+                        <ul className="divide-y divide-slate-100">
+                          {dryRunQuery.data.kind_outcomes.map((o) => (
+                            <li key={o.kind} className="px-2 py-1.5 flex items-start gap-2 text-[11px]">
+                              <Badge tone={o.status === 'not_previewable' ? 'red' : o.changed ? 'blue' : 'slate'} mono>
+                                {ruleKindLabel(o.kind)}
+                              </Badge>
+                              <span className={o.status === 'not_previewable' ? 'text-red-700 font-medium' : 'text-slate-700'}>
+                                {kindOutcomeText(o)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </Card>
+                    )}
+
+                    {dryRunNotPreviewable.length > 0 && (
+                      <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title={`لا يمكن معاينة أثر تغيير ${dryRunNotPreviewable.length} نوع`}>
+                        <ul className="list-disc pr-4 space-y-0.5">
+                          {dryRunNotPreviewable.map((n, i) => (
+                            <li key={i}>لا يمكن معاينة أثر تغيير {ruleKindLabel(n.kind)}: {n.reason ?? 'سبب غير محدد'}</li>
+                          ))}
+                        </ul>
+                      </Callout>
+                    )}
 
                     {dryRunQuery.data.skipped.length > 0 && (
                       <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="أنواع لم يُحتسب لها — لا مُقيِّم مسجَّل بعد">
@@ -568,8 +946,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </>
         }
       >
-        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="هذا القرار يعيد تسعير كشف رواتب فعلي">
-          سيستبدل هذا الإصدار الإصدارَ النشط الحالي فور التفعيل. لا يمكن التراجع إلا بتفعيل مسوّدة جديدة لاحقاً.
+        {/*
+          Review finding (UX-003, PD-563): the title used to read «هذا القرار يعيد تسعير
+          كشف رواتب فعلي» ("this decision re-prices an actual payslip") — stale since
+          PD-562/563: activation itself never produces or re-prices a payslip; it only
+          reprocesses ATTENDANCE (rounding/grace/classification) in open periods, per the
+          callout below. The irreversibility warning stays — it is still true and unrelated
+          to the payroll claim being removed.
+        */}
+        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="سيستبدل هذا الإصدار الإصدارَ النشط الحالي">
+          فور التفعيل. لا يمكن التراجع إلا بتفعيل مسوّدة جديدة لاحقاً.
+        </Callout>
+
+        <Callout tone="blue" icon={<ShieldCheck className="w-4 h-4" />} title="ماذا يحدث فور التفعيل">
+          تسري القواعد الجديدة اعتباراً من اليوم. تُعاد حسبة سجلات الحضور من اليوم فصاعداً في الأشهر المفتوحة
+          تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقفلة. لإظهار الأثر في كشف رواتب فعلي، يلزم
+          تشغيل رواتب جديد يُصدر كشوفاً جديدة — التفعيل نفسه لا يُصدر أو يُعدّل أي كشف.
         </Callout>
 
         <Field label="سبب التفعيل" required hint="يُسجَّل مع محضر التدقيق (spec §2.7) — سبب فارغ يرفضه الخادم بخطأ 422">
@@ -586,6 +978,39 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {activate.isError && (
           <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم التفعيل">
             {activate.error.messageAr || activate.error.messageEn}
+          </Callout>
+        )}
+      </Modal>
+
+      <Modal
+        open={retireConfirmOpen}
+        onClose={() => setRetireConfirmOpen(false)}
+        title={detail ? <span>حذف المسودة <Code>v{detail.version}</Code></span> : 'حذف المسودة'}
+        icon={<Trash2 className="w-4 h-4" />}
+        refId="RE-005"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRetireConfirmOpen(false)}>تراجع</Button>
+            <Button
+              variant="primary"
+              icon={<Trash2 className="w-3.5 h-3.5" />}
+              onClick={() => detail && retire.mutate(detail.id, {
+                onSuccess: () => { setRetireConfirmOpen(false); setSelectedId(undefined) },
+              })}
+              disabled={retire.isPending}
+            >
+              {retire.isPending ? 'جارٍ الحذف…' : 'تأكيد الحذف'}
+            </Button>
+          </>
+        }
+      >
+        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="لا يمكن التراجع عن هذا الإجراء">
+          ستُسحب هذه المسودة نهائياً — لن تظهر ضمن المسودات القابلة للتفعيل، ولن يمكن تعديلها أو إعادتها بعد ذلك.
+          هذا لا يؤثر على أي إصدار نشط أو مؤرشف؛ فقط المسودة الحالية.
+        </Callout>
+        {retire.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر حذف المسودة">
+            {retire.error.messageAr || retire.error.messageEn}
           </Callout>
         )}
       </Modal>

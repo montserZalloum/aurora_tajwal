@@ -1,0 +1,55 @@
+{
+  "period": null,
+  "versions": [],
+  "contracts": [
+    {
+      "alias": "QA-E01",
+      "pay_rate": 763,
+      "person_id": "01M3CTVH5ZB9XSZEXEBZRYK2EE",
+      "contract_id": "01M3CVQK313PRGBP2HQ1N7RV0M",
+      "ss_enrolled": true,
+      "pay_rate_kind": "hourly",
+      "attendance_type": "شفتات",
+      "ss_enrolled_from": null,
+      "ss_registered_wage": null
+    },
+    {
+      "alias": "QA-E02",
+      "pay_rate": 1010,
+      "person_id": "01M3CS70M92KNGVZYJH3N26TYS",
+      "contract_id": "01M3CVW5VH72CCHHVRHE2HB3S1",
+      "ss_enrolled": true,
+      "pay_rate_kind": "hourly",
+      "attendance_type": "شفتات",
+      "ss_enrolled_from": null,
+      "ss_registered_wage": null
+    },
+    {
+      "alias": "QA-E03",
+      "pay_rate": 1391.1,
+      "person_id": "01M3CS8YQMJYKKRDVP4VHWK679",
+      "contract_id": "01M3CVY7ED8SZPZKVJGA88NJ69",
+      "ss_enrolled": true,
+      "pay_rate_kind": "hourly",
+      "attendance_type": "شفتات",
+      "ss_enrolled_from": null,
+      "ss_registered_wage": null
+    },
+    {
+      "alias": "QA-E04",
+      "pay_rate": 1194.2,
+      "person_id": "01M3CSRMTHHDPJ3E6WBD9P54SG",
+      "contract_id": "01M3CVYB2JYFHNW1ETTKVTV2BE",
+      "ss_enrolled": true,
+      "pay_rate_kind": "hourly",
+      "attendance_type": "شفتات",
+      "ss_enrolled_from": null,
+      "ss_registered_wage": null
+    }
+  ],
+  "department": {
+    "id": "01M3CRGXNHA5NKZX0BTBS059P0",
+    "code": "QA-PHX-D1"
+  },
+  "ot_authorization_gate_from": "2026-01-01"
+}

@@ -1,0 +1,45 @@
+{
+  "role": "U-104 payroll_accountant",
+  "period": "2026-07",
+  "period_id": null,
+  "department_code": "QA-PHX-D1",
+  "initial_status": "open",
+  "initial_blockers": [
+    {
+      "kind": "negative_net",
+      "subject": "صافي سالب\n— المالك: رئيس القسم\n— موظف QA-E04 تجريبي · 88165 · 2026-07 · قسم QA-PHX-D1\nمقفل\nتجاوز"
+    }
+  ],
+  "t7_overtime_items_cleared_before_p11": true,
+  "t7_action_failure": null,
+  "blocker_overrides": [],
+  "override_permission": {
+    "role": "U-104 payroll_accountant",
+    "permission": "payroll.period.override_blocker",
+    "checked": true,
+    "enabled": false
+  },
+  "override_permission_source": "api/test/authz/matrix.ts § permission payroll.period.override_blocker",
+  "blockers_before_proposal": [
+    {
+      "kind": "negative_net",
+      "subject": "صافي سالب\n— المالك: رئيس القسم\n— موظف QA-E04 تجريبي · 88165 · 2026-07 · قسم QA-PHX-D1\nمقفل\nتجاوز"
+    }
+  ],
+  "proposal": {
+    "attempted": false,
+    "status": null,
+    "message": "proposal withheld because the fresh close-blocker GET still contains blockers",
+    "periodStatus": "open"
+  },
+  "self_approval": {
+    "attempted": false,
+    "status": null,
+    "message": null,
+    "periodStatus": "open"
+  },
+  "open_midnight_items": 23,
+  "latest_payment_run_is_halted": true,
+  "frozen_payment_snapshot": false,
+  "close_status": "open"
+}

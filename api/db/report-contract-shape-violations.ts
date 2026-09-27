@@ -3,7 +3,7 @@
  * settled in the call of 21 Sep 2026 — reported, never corrected.
  *
  *   `pay_rate_kind` must follow `attendance_type` for the three the client ruled
- *   (شهري ⇒ monthly, يوميات ⇒ daily, شفتات ⇒ hourly). مقطوع is unruled and excluded.
+ *   (شهري ⇒ monthly, يوميات ⇒ daily, شفتات ⇒ monthly — E2E-006). مقطوع is unruled and excluded.
  *
  *   `overtime_eligible` must be false on a مقطوع contract.
  *
@@ -81,7 +81,7 @@ const RATE_KIND_WHERE = `
   AND ec.pay_rate_kind <> CASE ec.attendance_type
         WHEN 'شهري'   THEN 'monthly'
         WHEN 'يوميات' THEN 'daily'
-        ELSE 'hourly'
+        ELSE 'monthly'
       END`
 
 const OVERTIME_WHERE = `ec.attendance_type = 'مقطوع' AND ec.overtime_eligible = true`
@@ -201,7 +201,7 @@ async function main(): Promise<void> {
     process.stdout.write(
       `\n1. the rate unit does not follow the attendance type — ${rateKind.length} row(s), ` +
         `${paidCount(rateKind)} already on a payslip\n` +
-        '   شهري ⇒ monthly · يوميات ⇒ daily · شفتات ⇒ hourly. مقطوع is unruled and excluded.\n\n',
+        '   شهري ⇒ monthly · يوميات ⇒ daily · شفتات ⇒ monthly. مقطوع is unruled and excluded.\n\n',
     )
     process.stdout.write(table(rateKind))
 

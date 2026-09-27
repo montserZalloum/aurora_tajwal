@@ -4,6 +4,7 @@ import type {
   PayrollPeriodRow,
   PayrollPeriodsQuery,
   PayrollPeriodsResponse,
+  PayrollRunStatus,
   QueueKind,
 } from '@tajwal/contracts'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
@@ -25,6 +26,10 @@ import { queueItemSubject } from '../../../operations/attendance/queues/subject-
  * `blocking` groups the OPEN `review_queue_item`s of the department × month by kind with the
  * count and the kind's resolved `escalates_to_role` (A-19), through the same
  * `resolveQueueSla()` PD-122 keeps as the one place the fallback is applied.
+ *
+ * `payment_run_status` (E2E-008) is approve-close's own precondition, read the way
+ * `latestPaymentRun` reads it: the latest `completed`/`frozen` payment run when there is
+ * one, else the latest payment run of any status — so a `halted` run shows as not ready.
  */
 
 const DEFAULT_TARGET_DAY = 5
@@ -112,6 +117,21 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
         [departmentIds, months],
       )
 
+      const periodIds = periods.map((row) => row.id)
+      const { rows: paymentRuns } = await appPool().query<{
+        accounting_period_id: string
+        status: PayrollRunStatus
+      }>(
+        `SELECT DISTINCT ON (accounting_period_id) accounting_period_id, status
+           FROM payroll_run
+          WHERE accounting_period_id = ANY($1::text[]) AND version_kind = 'payment'
+          ORDER BY accounting_period_id, (status IN ('completed', 'frozen')) DESC, sequence DESC`,
+        [periodIds],
+      )
+      const paymentRunStatus = new Map(
+        paymentRuns.map((row) => [row.accounting_period_id, row.status]),
+      )
+
       const sla = code ? new QueueSlaResolver(code) : null
       const blocking = new Map<string, { owner: string; count: number; subject: string | null }>()
       for (const item of openItems) {
@@ -172,6 +192,7 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
             target_day: targetDay,
             days_late: late,
             alert: late > 0 && status !== 'closed',
+            payment_run_status: period ? (paymentRunStatus.get(period.id) ?? null) : null,
           })
         }
       }

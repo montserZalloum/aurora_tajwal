@@ -5,6 +5,7 @@ import {
   Money,
   NoRuleResolves,
   TaxBracketsMissing,
+  holidayAllowanceParameters,
   type PayModelCode,
   type ResolutionTraceStep,
 } from '@tajwal/contracts'
@@ -25,6 +26,7 @@ import {
   createHolidayAllowanceCalculator,
   createRestEntitlementCalculator,
 } from '../rest.factories.js'
+import { holidayDayContribution } from '../templates/holiday-allowance.js'
 import { createSsAssessmentService } from '../ss.factories.js'
 import { SsPotMissing, SsWageBoundMissing } from '../ss/assessment.service.js'
 import { createIncomeTaxCalculator } from '../tax-eos.factories.js'
@@ -32,6 +34,7 @@ import { toPayslipLine } from '../templates/line-builder.js'
 import type {
   ContractDayInput,
   EvaluatedLine,
+  HolidayAllowanceWindowInput,
   PayModelEvaluationInput,
   PayslipLine,
   PersonLevelPassInput,
@@ -226,7 +229,47 @@ function contractDays(input: PayrollInputs): ContractDayInput[] {
           }
         : null,
       employed: isEmployedOn(input, day.date),
+      ruleSetId: day.ruleSetId,
     }
+  })
+}
+
+/**
+ * PD-562 follow-up (26 Sep 2026) — `holiday_allowance`'s own per-window PH-day
+ * contributions. `input.holidayAllowanceWindowParams` (`run/inputs.ts`) names each window's
+ * resolved parameters; this groups the REAL `ContractDayInput[]` PH days
+ * (`day.rosterDayKind === 'public_holiday' && day.employed`, the SAME predicate
+ * `createHolidayAllowanceCalculator`'s own `holidayDays` filter uses) by `day.ruleSetId`
+ * and sums each group with `holidayDayContribution` — the SAME per-day arithmetic
+ * `compute()`'s single-window loop calls, so the two paths cannot drift. Returns
+ * `undefined` when there is nothing to window (absent `holidayAllowanceWindowParams`, or
+ * the period's own continuity/denial-cutoff verdict already forfeits the WHOLE
+ * allowance) — the caller then falls back to `holiday.allowanceSeconds`, unchanged.
+ */
+function holidayAllowanceWindowsFor(
+  input: PayrollInputs,
+  days: readonly ContractDayInput[],
+  denied: 'discontinuity' | 'denial_cutoff' | null,
+): HolidayAllowanceWindowInput[] | undefined {
+  const windowParams = input.holidayAllowanceWindowParams
+  if (!windowParams || windowParams.length === 0 || denied !== null) return undefined
+  const phDaysByRuleSet = new Map<string, ContractDayInput[]>()
+  for (const day of days) {
+    if (!day.employed || day.rosterDayKind !== 'public_holiday' || day.ruleSetId === null) continue
+    const bucket = phDaysByRuleSet.get(day.ruleSetId) ?? []
+    bucket.push(day)
+    phDaysByRuleSet.set(day.ruleSetId, bucket)
+  }
+  return windowParams.map((window) => {
+    const parsed = holidayAllowanceParameters.parse(window.parameters ?? {})
+    const phDays = phDaysByRuleSet.get(window.ruleSetId) ?? []
+    // The SAME top-level gate `compute()` applies before its own per-day loop
+    // (`holiday-allowance.ts:87`) — a window with `enabled: false` contributes nothing,
+    // never `holidayDayContribution`'s `source`-driven default.
+    const seconds = parsed.enabled
+      ? phDays.reduce((sum, day) => sum + holidayDayContribution(day, parsed), 0)
+      : 0
+    return { ruleSetId: window.ruleSetId, ruleSetVersion: window.ruleSetVersion, seconds }
   })
 }
 
@@ -277,6 +320,7 @@ function buildEvaluatorInput(
   restRational: { gapSeconds: number; workedSum: number; availableSum: number } | null,
   restDetail: Record<string, unknown> | null,
   templateCode: PayModelCode,
+  holidayAllowanceWindows: HolidayAllowanceWindowInput[] | undefined,
 ): PayModelEvaluationInput {
   const payModel = input.resolved.pay_model
   if (!payModel) {
@@ -307,6 +351,7 @@ function buildEvaluatorInput(
     rosterSeconds: input.rosterSeconds,
     restEntitlementSeconds: restSeconds,
     holidayAllowanceSeconds: holidaySeconds,
+    holidayAllowanceWindows,
     restEntitlementRational: restRational,
     templateCode,
     parameters: payModel.parameters,
@@ -316,6 +361,8 @@ function buildEvaluatorInput(
     otRuleParameters: input.resolved.ot_rule?.parameters ?? null,
     restDayMultiplier: typeof restMultiplier === 'string' ? restMultiplier : null,
     phMultiplier: typeof phMultiplier === 'string' ? phMultiplier : null,
+    // PD-562 (RE-010) — passthrough only; absent for the common single-window case.
+    premiumWindows: input.premiumWindows,
     authorisationGateOff: input.authorisationGateOff,
     overtimeSeconds: input.rollup.overtimeSeconds,
     actualSeconds: input.rollup.actualSeconds,
@@ -356,6 +403,7 @@ async function evaluateAndPersist(
   let restDetail: Record<string, unknown> | null = null
   let restRow: RestRow | null = null
   let restFlags: string[] = []
+  let holidayAllowanceWindows: HolidayAllowanceWindowInput[] | undefined
 
   const days = contractDays(input)
   if (monthly) {
@@ -380,7 +428,17 @@ async function evaluateAndPersist(
       ruleId: input.resolved.holiday_allowance?.ruleId ?? null,
     })
     restSeconds = rest.entitledSeconds
-    holidaySeconds = holiday.allowanceSeconds
+    // PD-562 follow-up (26 Sep 2026) — closes the `holiday_allowance` limitation PD-562
+    // originally flagged. The DENIAL verdict (`discontinuity`/`denial_cutoff`) above is a
+    // period-wide continuity decision and stays at the decision-date parameters, UNCHANGED
+    // — but when it is NOT denied, each PH day's own allowance is priced under the rule
+    // set that governed ITS OWN date, not the flat decision-date one, mirroring
+    // `premiumWindows`' treatment of `ot_rule`/`rest_day_multiplier`/`ph_multiplier`.
+    holidayAllowanceWindows = holidayAllowanceWindowsFor(input, days, holiday.denied)
+    holidaySeconds =
+      holidayAllowanceWindows !== undefined
+        ? holidayAllowanceWindows.reduce((sum, w) => sum + w.seconds, 0)
+        : holiday.allowanceSeconds
     restRational = rest.entitledRational
     restDetail = rest.traceDetail
     restFlags = rest.flags
@@ -408,6 +466,7 @@ async function evaluateAndPersist(
     restRational,
     restDetail,
     templateCode,
+    holidayAllowanceWindows,
   )
 
   let evaluated: { lines: PayslipLine[]; trace: ResolutionTraceStep[] }
@@ -489,8 +548,11 @@ async function evaluateAndPersist(
         line.exactAmount,
         line.amount,
         line.ruleId,
-        input.ruleSnapshotId,
-        input.ruleSetVersion,
+        // PD-562 (RE-010) — a premium line priced from a `premiumWindows` entry carries ITS
+        // OWN rule set; every other line (basic, SS, …) falls back to the run's
+        // decision-date snapshot, unchanged.
+        line.ruleSetId ?? input.ruleSnapshotId,
+        line.ruleSetVersion ?? input.ruleSetVersion,
         traceId,
         line.sequence,
         line.leaveTypeId ?? null,
@@ -890,8 +952,8 @@ async function appendLines(
         built.exactAmount,
         built.amount,
         built.ruleId,
-        input.ruleSnapshotId,
-        input.ruleSetVersion,
+        built.ruleSetId ?? input.ruleSnapshotId,
+        built.ruleSetVersion ?? input.ruleSetVersion,
         traceId,
         sequence,
         built.leaveTypeId ?? null,
@@ -1055,15 +1117,32 @@ export async function computeRun(
   ctx: WriteContext & { legalEntityId?: string },
   prefetched?: PayrollInputs[],
 ): Promise<void> {
-  await withTransaction(async (tx) => {
-    const run = await tx.query<{
-      legal_entity_id: string
-      status: string
-      rule_snapshot_id: string
-      rule_set_version: number
-      accounting_period_id: string | null
-      pay_cycle_id: string | null
-    }>(
+  await withTransaction((tx) => runComputeInline(tx, runId, ctx, prefetched))
+}
+
+/**
+ * `computeRun`'s body, taking an AMBIENT transaction instead of opening its own
+ * (RE-008, PD-568). `computeRun` above is the only production caller and keeps its own
+ * `withTransaction` wrapper unchanged (byte-identical behaviour). The dry-run preview
+ * (`kernel/rules/dry-run/dry-runner.ts`) is the second caller: it runs this SAME function —
+ * the real payroll input reader and evaluator, unmodified — inside its own transaction,
+ * against a throwaway `payroll_run` row it inserts and rolls back itself, so a preview
+ * prices exactly what a real run would price, never a re-implementation that can drift.
+ */
+export async function runComputeInline(
+  tx: Tx,
+  runId: string,
+  ctx: WriteContext & { legalEntityId?: string },
+  prefetched?: PayrollInputs[],
+): Promise<void> {
+  const run = await tx.query<{
+    legal_entity_id: string
+    status: string
+    rule_snapshot_id: string
+    rule_set_version: number
+    accounting_period_id: string | null
+    pay_cycle_id: string | null
+  }>(
       `SELECT legal_entity_id, status, rule_snapshot_id, rule_set_version, accounting_period_id, pay_cycle_id
          FROM payroll_run WHERE id = $1 FOR UPDATE`,
       [runId],
@@ -1133,7 +1212,6 @@ export async function computeRun(
       total: inputs.length,
       status,
     })
-  })
 }
 
 /** Exposed for the job handler: the app pool for a failure mark, outside the run's tx. */

@@ -1,0 +1,17 @@
+{
+  "role": "U-152 super_admin",
+  "offered_resolution": "accepted_unauthorised",
+  "item": {
+    "alias": "QA-E03",
+    "entry_date": "2026-07-23"
+  },
+  "repeat_response": {
+    "status": 409,
+    "code": "DatedRowStarted",
+    "message": "UNVERIFIED (the harness did not extract the response message)"
+  },
+  "classification": "HARNESS-RETRY",
+  "cause": "The first UI submission had already persisted accepted_unauthorised. The T-7 list GET includes resolved history rows in total_row_count, while totals.open was 21; the retry selected the same resolved row instead of filtering status. A guarded SELECT confirmed status=resolved and resolution_kind=accepted_unauthorised before the correction.",
+  "business_state_changed_by_repeat": false,
+  "fix": "The rerunnable harness now selects only non-resolved UI GET rows and verifies detail.status before each action."
+}

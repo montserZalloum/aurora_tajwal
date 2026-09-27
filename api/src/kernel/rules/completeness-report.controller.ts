@@ -34,22 +34,28 @@ export class CompletenessReportController {
   }
 
   /**
-   * `warnings` is the FULL set the caller accepts, not a delta — the service
+   * `warningKeys` is the FULL set the caller accepts, not a delta — the service
    * replaces the stored array rather than merging into it. That is deliberate:
    * an acknowledgement is a statement about the whole report as the person read it,
    * and merging would let two people each accept half of something neither of them
    * saw in full.
+   *
+   * RE-009: this used to read `body.warnings` while the client
+   * (`app/src/api/rules.ts`'s `useAcknowledgeCompletenessWarnings`) has always sent
+   * `{ warningKeys }` — the field was always `undefined`, so every acknowledgement
+   * silently stored an empty set (a 201, `acknowledged_by` set, `acknowledged_warnings:
+   * []`) with nothing on the wire to say so.
    */
   @RequirePermission('rules.completeness_report.acknowledge')
   @Post(':id/acknowledge')
   async acknowledge(
     @Param('id') id: string,
-    @Body() body: { warnings?: string[] },
+    @Body() body: { warningKeys?: string[] },
     @Req() request: HttpRequest,
   ): Promise<CompletenessReport> {
     return createCompletenessChecker({ cohorts: createContractCohortSource() }).acknowledge(
       id,
-      body?.warnings ?? [],
+      body?.warningKeys ?? [],
       requestScope(request).principal.userAccountId,
     )
   }

@@ -233,6 +233,10 @@ export const payslipRowSchema = z.strictObject({
   site_name_ar: nameAr.nullable().optional(),
   department_name_ar: nameAr.nullable().optional(),
   start_date: dateString.nullable().optional(),
+  /** E2E-016: the slip's run is frozen or its accounting period is closed — no line
+   *  override may be proposed (the correction is فروقات in a later period). Only the
+   *  payslip reads (`GET /payslips/{id}`, the person's assembled slip) carry it. */
+  locked: z.boolean().optional(),
 })
 export type PayslipRow = z.infer<typeof payslipRowSchema>
 

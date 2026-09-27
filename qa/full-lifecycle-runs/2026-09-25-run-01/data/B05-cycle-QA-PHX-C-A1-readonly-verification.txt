@@ -1,0 +1,1 @@
+{"count" : 1, "rows" : [{"code" : "QA-PHX-C-A1", "length" : 14, "anchor" : "2026-01-04", "sequence" : [{"code" : "QA-PHX-SH-06A", "days" : 1}, {"code" : "QA-PHX-SH-12D", "days" : 6}, {"code" : "QA-PHX-SH-06A", "days" : 1}, {"code" : null, "days" : 6}], "site_code" : "QA-PHX-S1", "department_code" : "QA-PHX-D1"}]}

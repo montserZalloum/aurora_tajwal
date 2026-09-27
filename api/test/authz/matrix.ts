@@ -117,6 +117,11 @@ export const PERMISSIONS = [
   'rules.rule_set.read',
   'rules.rule_set.fork',
   'rules.rule_set.activate',
+  // RE-005/RE-013 (26 Sep QA run): retiring an unwanted draft and rebasing a stale
+  // one onto the current active set are both authoring acts on a draft nobody has
+  // activated yet — same holders as fork/create/update/archive below.
+  'rules.rule_set.retire',
+  'rules.rule_set.rebase',
   'rules.rule.create',
   'rules.rule.update',
   'rules.rule.archive',
@@ -658,6 +663,22 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   'rules.rule_set.activate': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // RE-005: withdrawing a draft/dry_run_ready rule set nobody has activated — the
+  // same "opens/discards a draft" act fork() is, held by the same two roles.
+  'rules.rule_set.retire': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // RE-013: replaying a stale draft's own edits onto the current active set — a
+  // second fork under the hood, so the same authoring holders as fork().
+  'rules.rule_set.rebase': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
     internal_auditor: D, data_entry: D,
     external_client_admin: D, employee_self_service: D,
   },
@@ -2644,6 +2665,8 @@ export function rolesAllowed(permission: PermissionCode): RoleCode[] {
  */
 export const RULE_AUTHORING_PERMISSIONS = [
   'rules.rule_set.fork',
+  'rules.rule_set.retire',
+  'rules.rule_set.rebase',
   'rules.site_profile.apply',
   'rules.rule.create',
   'rules.rule.update',

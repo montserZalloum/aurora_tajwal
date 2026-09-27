@@ -1,0 +1,1 @@
+{"count" : 1, "rows" : [{"pattern_code" : "QA-PHX-P-A2", "valid_from" : "2026-07-01", "valid_to" : null}]}

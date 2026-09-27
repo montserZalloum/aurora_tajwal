@@ -1,6 +1,7 @@
 import {
   queueSlaParameters,
   resolveQueueSla,
+  type PayslipHaltReason,
   type QueueKind,
   type ResolvedQueueSla,
 } from '@tajwal/contracts'
@@ -67,6 +68,8 @@ export type BlockingItem = {
   owner_role_name_ar: string | null
   subject: string | null
   queue_item_id: string
+  /** E2E-008: a halted slip's own reason; null for a queue item or the classification gate. */
+  halt_reason: PayslipHaltReason | null
 }
 
 const PERIOD_COLUMNS = `id, legal_entity_id, department_id, year_month, status, proposed_by,
@@ -140,7 +143,12 @@ export class QueueSlaResolver {
   }
 }
 
-/** A halted slip's reason is not always a queue kind; name the ones that are (spec §3). */
+/**
+ * A halted slip's reason is not always a queue kind; name the ones that are (spec §3). A
+ * reason with no queue kind of its own falls back to `negative_net` for the OWNER/SLA lookup
+ * only — the item carries the slip's `halt_reason`, which is what names the cause (E2E-008:
+ * an `ss_pot_missing` slip was shown to the accountant as «صافي سالب»).
+ */
 const HALT_QUEUE_KIND: Record<string, QueueKind> = {
   negative_net: 'negative_net',
   tax_brackets_empty: 'tax_brackets_missing',
@@ -241,6 +249,7 @@ export async function collectBlockers(
       owner_role_name_ar: null,
       subject: queueItemSubject(item),
       queue_item_id: item.id,
+      halt_reason: null,
     })
     seen.add(item.id)
   }
@@ -274,6 +283,7 @@ export async function collectBlockers(
           owner_role_name_ar: null,
           subject: queueItemSubject(classificationItem),
           queue_item_id: classificationItem.id,
+          halt_reason: null,
         })
         seen.add(classificationItem.id)
       } else {
@@ -287,6 +297,7 @@ export async function collectBlockers(
           owner_role_name_ar: null,
           subject: `تصنيف سجلات الحضور لقسم «${departmentRows[0]?.name_ar ?? period.department_id}» عن شهر ${period.year_month}`,
           queue_item_id: queueItemId,
+          halt_reason: null,
         })
       }
     }
@@ -303,7 +314,7 @@ export async function collectBlockers(
     const { rows: halted } = await tx.query<{
       id: string
       person_id: string
-      halt_reason: string
+      halt_reason: PayslipHaltReason
       site_id: string | null
       person_name_ar: string | null
       job_no: string | null
@@ -341,6 +352,7 @@ export async function collectBlockers(
           department_name_ar: slip.department_name_ar,
         }),
         queue_item_id: queueItemId,
+        halt_reason: slip.halt_reason,
       })
       seen.add(queueItemId)
     }

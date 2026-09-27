@@ -1,0 +1,1013 @@
+{
+  "t6": [
+    {
+      "alias": "QA-E01",
+      "jobNo": "88166",
+      "date": "2026-07-25",
+      "sourceRows": [
+        776,
+        777
+      ],
+      "rawPunchRowCount": 2,
+      "rawPunchRows": [
+        "QA-PHX-DEV-01\t17:15\tدخول\t9101\t\nمعتمدة",
+        "QA-PHX-DEV-01\t05:58\tخروج\t9101\t\nمعتمدة"
+      ],
+      "visibleText": "معتمدة\n2\nمطوية كتكرار\n0\nمستبعدة كضجيج\n0\nغير مقترنة\n0\nزمن الجهاز\n12.7\nΣ أزواج اليوم المغلقة\nالخط الزمني — 24 ساعة\nPRD §6.0(3)\n00\n02\n04\n06\n08\n10\n12\n14\n16\n18\n20\n22\n24\n17:15 · دخول\n05:58 · خروج\nمعتمدة\nمطوية كتكرار\nمستبعدة كضجيج\nالبصمات الخام\nFR-ATT-1/2\n•••\t•••\t•••\t•••\t•••\nQA-PHX-DEV-01\t17:15\tدخول\t9101\t\nمعتمدة\nQA-PHX-DEV-01\t05:58\tخروج\t9101\t\nمعتمدة\n•••\t•••\t•••\t•••\t•••\nالبصمات غير المحسومة\nFR-ATT-2\n•••\t•••\t•••\t•••\t•••\n•••\n•••\t•••\t•••\t•••\t•••\nمحسوب عن 0 بصمة\nقرارات الاقتران\nFR-ATT-3 · BR-5\nدخول 17:15خروج 05:58\n25/07/2026\nآلي — تسلسل الحالة\nثقة آلية\n45,780 ث\nلماذا هذا الاقتران؟\nاقتران يدوي\nFR-ATT-3 · PD-135\nبصمة الدخول\n•••\nبصمة الخروج\n•••\nسبب التعديل\n•••\n•••\n•••\n•••\n•••\n•••\nملاحظة\nتنفيذ الاقتران اليدوي\nالاقتران اليدوي يُسجَّل مع سبب إلزامي، ويظهر فوراً في قرارات الاقتران أعلاه — لا تصحيح صامت (FR-ATT-3، PD-135).\nسجل الإصلاحات والتدقيق\nFR-ATT-12\n\nلا إصلاحات ولا اقترانات يدوية مسجّلة على بصمات هذا اليوم.\n\nلا واجهة تدقيق مخصَّصة لهذا السجل بعد — هذه القائمة مبنية من أزواج اليوم غير الآلية (spec.md:467).",
+      "screenshot": "screenshots/B09-T6-QA-E01.png"
+    },
+    {
+      "alias": "QA-E02",
+      "jobNo": "88161",
+      "date": "2026-07-15",
+      "sourceRows": [
+        1023,
+        1024,
+        1025
+      ],
+      "rawPunchRowCount": 3,
+      "rawPunchRows": [
+        "QA-PHX-DEV-01\t06:39\tخروج\t9102\t\nمعتمدة",
+        "QA-PHX-DEV-01\t17:21\tدخول\t9102\t\nمعتمدة",
+        "QA-PHX-DEV-01\t06:24\tخروج\t9102\t\nمعتمدة"
+      ],
+      "visibleText": "معتمدة\n3\nمطوية كتكرار\n0\nمستبعدة كضجيج\n0\nغير مقترنة\n1\nزمن الجهاز\n13\nΣ أزواج اليوم المغلقة\nالخط الزمني — 24 ساعة\nPRD §6.0(3)\n00\n02\n04\n06\n08\n10\n12\n14\n16\n18\n20\n22\n24\n06:39 · خروج\n17:21 · دخول\n06:24 · خروج\nمعتمدة\nمطوية كتكرار\nمستبعدة كضجيج\nالبصمات الخام\nFR-ATT-1/2\n•••\t•••\t•••\t•••\t•••\nQA-PHX-DEV-01\t06:39\tخروج\t9102\t\nمعتمدة\nQA-PHX-DEV-01\t17:21\tدخول\t9102\t\nمعتمدة\nQA-PHX-DEV-01\t06:24\tخروج\t9102\t\nمعتمدة\n•••\t•••\t•••\t•••\t•••\nالبصمات غير المحسومة\nFR-ATT-2\n•••\t•••\t•••\t•••\t•••\n•••\n•••\t•••\t•••\t•••\t•••\nمحسوب عن 0 بصمة\nقرارات الاقتران\nFR-ATT-3 · BR-5\nدخول 17:21خروج 06:24\n15/07/2026\nآلي — تسلسل الحالة\nثقة آلية\n46,980 ث\nلماذا هذا الاقتران؟\nاقتران يدوي\nFR-ATT-3 · PD-135\nبصمة الدخول\n•••\nبصمة الخروج\n•••\n•••\nسبب التعديل\n•••\n•••\n•••\n•••\n•••\n•••\nملاحظة\nتنفيذ الاقتران اليدوي\nالاقتران اليدوي يُسجَّل مع سبب إلزامي، ويظهر فوراً في قرارات الاقتران أعلاه — لا تصحيح صامت (FR-ATT-3، PD-135).\nسجل الإصلاحات والتدقيق\nFR-ATT-12\n\nلا إصلاحات ولا اقترانات يدوية مسجّلة على بصمات هذا اليوم.\n\nلا واجهة تدقيق مخصَّصة لهذا السجل بعد — هذه القائمة مبنية من أزواج اليوم غير الآلية (spec.md:467).",
+      "screenshot": "screenshots/B09-T6-QA-E02.png"
+    },
+    {
+      "alias": "QA-E03",
+      "jobNo": "88162",
+      "date": "2026-07-25",
+      "sourceRows": [
+        1051,
+        1052
+      ],
+      "rawPunchRowCount": 2,
+      "rawPunchRows": [
+        "QA-PHX-DEV-01\t06:10\tدخول\t9103\t\nمعتمدة",
+        "QA-PHX-DEV-01\t00:20\tخروج\t9103\t\nمعتمدة"
+      ],
+      "visibleText": "معتمدة\n2\nمطوية كتكرار\n0\nمستبعدة كضجيج\n0\nغير مقترنة\n0\nزمن الجهاز\n18.1\nΣ أزواج اليوم المغلقة\nالخط الزمني — 24 ساعة\nPRD §6.0(3)\n00\n02\n04\n06\n08\n10\n12\n14\n16\n18\n20\n22\n24\n06:10 · دخول\n00:20 · خروج\nمعتمدة\nمطوية كتكرار\nمستبعدة كضجيج\nالبصمات الخام\nFR-ATT-1/2\n•••\t•••\t•••\t•••\t•••\nQA-PHX-DEV-01\t06:10\tدخول\t9103\t\nمعتمدة\nQA-PHX-DEV-01\t00:20\tخروج\t9103\t\nمعتمدة\n•••\t•••\t•••\t•••\t•••\nالبصمات غير المحسومة\nFR-ATT-2\n•••\t•••\t•••\t•••\t•••\n•••\n•••\t•••\t•••\t•••\t•••\nمحسوب عن 0 بصمة\nقرارات الاقتران\nFR-ATT-3 · BR-5\nدخول 06:10خروج 00:20\n25/07/2026\nآلي — تسلسل الحالة\nثقة آلية\n65,400 ث\nلماذا هذا الاقتران؟\nاقتران يدوي\nFR-ATT-3 · PD-135\nبصمة الدخول\n•••\nبصمة الخروج\n•••\nسبب التعديل\n•••\n•••\n•••\n•••\n•••\n•••\nملاحظة\nتنفيذ الاقتران اليدوي\nالاقتران اليدوي يُسجَّل مع سبب إلزامي، ويظهر فوراً في قرارات الاقتران أعلاه — لا تصحيح صامت (FR-ATT-3، PD-135).\nسجل الإصلاحات والتدقيق\nFR-ATT-12\n\nلا إصلاحات ولا اقترانات يدوية مسجّلة على بصمات هذا اليوم.\n\nلا واجهة تدقيق مخصَّصة لهذا السجل بعد — هذه القائمة مبنية من أزواج اليوم غير الآلية (spec.md:467).",
+      "screenshot": "screenshots/B09-T6-QA-E03.png"
+    },
+    {
+      "alias": "QA-E04",
+      "jobNo": "88165",
+      "date": "2026-07-22",
+      "sourceRows": [
+        1682,
+        1683,
+        1684
+      ],
+      "rawPunchRowCount": 3,
+      "rawPunchRows": [
+        "QA-PHX-DEV-01\t06:10\tدخول\t9104\t\nمعتمدة",
+        "QA-PHX-DEV-01\t18:04\tدخول\t9104\t\nمستبعدة كضجيج",
+        "QA-PHX-DEV-01\t18:07\tخروج\t9104\t\nمستبعدة كضجيج"
+      ],
+      "visibleText": "معتمدة\n1\nمطوية كتكرار\n0\nمستبعدة كضجيج\n2\nغير مقترنة\n0\nزمن الجهاز\n11.9\nΣ أزواج اليوم المغلقة\nالخط الزمني — 24 ساعة\nPRD §6.0(3)\n00\n02\n04\n06\n08\n10\n12\n14\n16\n18\n20\n22\n24\n06:10 · دخول\n18:04 · دخول\n18:07 · خروج\nمعتمدة\nمطوية كتكرار\nمستبعدة كضجيج\nالبصمات الخام\nFR-ATT-1/2\n•••\t•••\t•••\t•••\t•••\nQA-PHX-DEV-01\t06:10\tدخول\t9104\t\nمعتمدة\nQA-PHX-DEV-01\t18:04\tدخول\t9104\t\nمستبعدة كضجيج\nQA-PHX-DEV-01\t18:07\tخروج\t9104\t\nمستبعدة كضجيج\n•••\t•••\t•••\t•••\t•••\nالبصمات غير المحسومة\nFR-ATT-2\n•••\t•••\t•••\t•••\t•••\n•••\n•••\t•••\t•••\t•••\t•••\nمحسوب عن 0 بصمة\nقرارات الاقتران\nFR-ATT-3 · BR-5\nدخول 06:10خروج 18:07\n22/07/2026\nآلي — نافذة الروستر\nمدعومة بالروستر\n43,020 ث\nلماذا هذا الاقتران؟\nاقتران يدوي\nFR-ATT-3 · PD-135\nبصمة الدخول\n•••\n•••\nبصمة الخروج\n•••\nسبب التعديل\n•••\n•••\n•••\n•••\n•••\n•••\nملاحظة\nتنفيذ الاقتران اليدوي\nالاقتران اليدوي يُسجَّل مع سبب إلزامي، ويظهر فوراً في قرارات الاقتران أعلاه — لا تصحيح صامت (FR-ATT-3، PD-135).\nسجل الإصلاحات والتدقيق\nFR-ATT-12\nآلي — نافذة الروستر\n18:07\n\nلا واجهة تدقيق مخصَّصة لهذا السجل بعد — هذه القائمة مبنية من أزواج اليوم غير الآلية (spec.md:467).",
+      "screenshot": "screenshots/B09-T6-QA-E04.png"
+    }
+  ],
+  "canonicalE03Choice": "earliest-created record; job number 88162",
+  "canonicalPersonChecks": [
+    {
+      "alias": "QA-E01",
+      "created_rank": 1,
+      "contracts": 0,
+      "badges": 0,
+      "attendance_records": 0
+    },
+    {
+      "alias": "QA-E01",
+      "created_rank": 2,
+      "contracts": 1,
+      "badges": 1,
+      "attendance_records": 14
+    },
+    {
+      "alias": "QA-E02",
+      "created_rank": 1,
+      "contracts": 1,
+      "badges": 1,
+      "attendance_records": 18
+    },
+    {
+      "alias": "QA-E03",
+      "created_rank": 1,
+      "contracts": 1,
+      "badges": 1,
+      "attendance_records": 20
+    },
+    {
+      "alias": "QA-E03",
+      "created_rank": 2,
+      "contracts": 0,
+      "badges": 0,
+      "attendance_records": 0
+    },
+    {
+      "alias": "QA-E03",
+      "created_rank": 3,
+      "contracts": 0,
+      "badges": 0,
+      "attendance_records": 0
+    },
+    {
+      "alias": "QA-E04",
+      "created_rank": 1,
+      "contracts": 1,
+      "badges": 1,
+      "attendance_records": 16
+    }
+  ],
+  "queueUiKinds": [
+    {
+      "label": "بصمات غير مقترنة 12 12 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "بصمة يتيمة 11 10 متأخر",
+      "visibleRowCount": 1,
+      "rows": [
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\n—\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف"
+      ]
+    },
+    {
+      "label": "امتداد يتجاوز 20 ساعة 11 11 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "يوم شخص يتجاوز 16 ساعة 13 11 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "يوم شخص يتجاوز 24 ساعة 10 10 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "إسناد ملتبس بين قسمين 10 10 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "بطاقة مجهولة 11 11 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "بطاقة ملتبسة 10 10 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "مرشّح من موقع آخر 10 10 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "عدم تطابق اسم القسم 10 10 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "عدم تطابق مع الروستر 405 12 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "خرق تسلسل حالات البصمة 10 10 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "استحالة جغرافية 10 10 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "تعارض مزامنة 10 10 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "اختلاف بيانات مرجعية قديمة 10 10 متأخر",
+      "visibleRowCount": 0,
+      "rows": []
+    },
+    {
+      "label": "اختيار منتصف الليل / العطلة 23",
+      "visibleRowCount": 23,
+      "rows": [
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف"
+      ]
+    },
+    {
+      "label": "عمل إضافي غير مفوَّض 22",
+      "visibleRowCount": 22,
+      "rows": [
+        "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+        "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف"
+      ]
+    },
+    {
+      "label": "تصنيف الشهر غير مكتمل 0",
+      "visibleRowCount": 0,
+      "rows": []
+    }
+  ],
+  "queueRail": [
+    {
+      "label": "يحجب إقفال الشهر كل الأنواع الحاجبة معاً 0",
+      "disabled": false
+    },
+    {
+      "label": "بصمات غير مقترنة 12 12 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "بصمة يتيمة 11 10 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "امتداد يتجاوز 20 ساعة 11 11 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "يوم شخص يتجاوز 16 ساعة 13 11 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "يوم شخص يتجاوز 24 ساعة 10 10 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "إسناد ملتبس بين قسمين 10 10 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "بطاقة مجهولة 11 11 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "بطاقة ملتبسة 10 10 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "مرشّح من موقع آخر 10 10 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "عدم تطابق اسم القسم 10 10 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "عدم تطابق مع الروستر 405 12 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "خرق تسلسل حالات البصمة 10 10 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "استحالة جغرافية 10 10 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "تعارض مزامنة 10 10 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "اختلاف بيانات مرجعية قديمة 10 10 متأخر",
+      "disabled": false
+    },
+    {
+      "label": "اختيار منتصف الليل / العطلة 23",
+      "disabled": false
+    },
+    {
+      "label": "عمل إضافي غير مفوَّض 22",
+      "disabled": false
+    },
+    {
+      "label": "تكرار عبر الكشوف 0",
+      "disabled": true
+    },
+    {
+      "label": "فجوة راحة سالبة 0",
+      "disabled": true
+    },
+    {
+      "label": "استرداد سلفة معلّق 0",
+      "disabled": true
+    },
+    {
+      "label": "صافي سالب 0",
+      "disabled": true
+    },
+    {
+      "label": "شرائح الضريبة مفقودة 0",
+      "disabled": true
+    },
+    {
+      "label": "الروستر يتجاوز اليوم الاسمي 0",
+      "disabled": true
+    },
+    {
+      "label": "حضور خارج نافذة الدورة 0",
+      "disabled": true
+    },
+    {
+      "label": "فارق وعاء الضمان عن الأجر 0",
+      "disabled": true
+    },
+    {
+      "label": "فجوة مطابقة السلف 0",
+      "disabled": true
+    },
+    {
+      "label": "بند بلا سعر بيع 0",
+      "disabled": true
+    },
+    {
+      "label": "تصحيح فاتورة بانتظار اختيار العميل 0",
+      "disabled": true
+    },
+    {
+      "label": "تصنيف الشهر غير مكتمل 0",
+      "disabled": false
+    }
+  ],
+  "queueTargets": {
+    "count": 45,
+    "items": [
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-05",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-06",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-07",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-08",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-09",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-10",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-11",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-19",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-20",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-21",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-22",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-23",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-24",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E01",
+        "date": "2026-07-25",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E02",
+        "date": "2026-07-12",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E02",
+        "date": "2026-07-13",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E02",
+        "date": "2026-07-14",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E02",
+        "date": "2026-07-15",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E02",
+        "date": "2026-07-16",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E02",
+        "date": "2026-07-17",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E02",
+        "date": "2026-07-18",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E03",
+        "date": "2026-07-25",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "midnight_ph_choice",
+        "alias": "QA-E04",
+        "date": "2026-07-25",
+        "status": "open",
+        "blocks_close": false,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E02",
+        "date": "2026-07-01",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E02",
+        "date": "2026-07-02",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E02",
+        "date": "2026-07-03",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E02",
+        "date": "2026-07-05",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E02",
+        "date": "2026-07-26",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E02",
+        "date": "2026-07-27",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E02",
+        "date": "2026-07-28",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E02",
+        "date": "2026-07-30",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E02",
+        "date": "2026-07-31",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E03",
+        "date": "2026-07-08",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E03",
+        "date": "2026-07-12",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E03",
+        "date": "2026-07-22",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E03",
+        "date": "2026-07-23",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E03",
+        "date": "2026-07-24",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E03",
+        "date": "2026-07-25",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E03",
+        "date": "2026-07-26",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E04",
+        "date": "2026-07-12",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E04",
+        "date": "2026-07-20",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E04",
+        "date": "2026-07-21",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E04",
+        "date": "2026-07-24",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E04",
+        "date": "2026-07-25",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "alias": "QA-E04",
+        "date": "2026-07-26",
+        "status": "open",
+        "blocks_close": true,
+        "resolution_kind": null
+      }
+    ]
+  },
+  "overtimeUi": {
+    "found": true,
+    "visibleRows": [
+      "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tعادية\tمتبقٍ\n47\nس\tغير مكلَّف"
+    ],
+    "detailText": "ساعات غير مفوَّضة\n0.2\nإجمالي الإضافي\n—\nمفوَّض\n0\nنطاق البحث عن التفويض:\n—\n\nسياسة التفويض المطبَّقة: مطلوب\n\nلا يوجد تفويض سارٍ يغطي هذه الساعات — يلزم تفويض بأثر رجعي.\nمنح تفويض بأثر رجعي — A-17\n\nبعد التفويض تُعاد التصنيفات ويُغلق البند في التشغيل التالي.",
+    "availableActions": [
+      "إرفاق تفويض",
+      "قبول غير مفوَّض",
+      "تأجيل مع سبب",
+      "تصعيد"
+    ],
+    "a17LinkAvailable": true
+  },
+  "midnightUi": {
+    "found": true,
+    "visibleRows": [
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E03 تجريبي\n88162\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E02 تجريبي\n88161\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E01 تجريبي\n88166\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف",
+      "موظف QA-E04 تجريبي\n88165\n\tموقع QA-PHX-S1\t\nقسم QA-PHX-D1\n\t25/09/2026\tحرجة\tمتبقٍ\n47\nس\tغير مكلَّف"
+    ],
+    "detailText": "الأولوية للعمل الإضافي\nمختار\nأساسي\n12\nإضافي\n5.9\nراحة\n0\nعطلة رسمية\n0.3\nبدل عطلة\n0\nالأولوية للأساسي\nأساسي\n11.6\nإضافي\n6.2\nراحة\n0\nعطلة رسمية\n0.3\nبدل عطلة\n0\nفرق الساعات الموزون\novertime_first\n0.16666666666666666667\nbasic_first\n-0.16666666666666666667\nالافتراضي المطبَّق: overtime_first\nرمز السبب *\n•••\n•••\n•••\n•••\n•••\n•••\nاعتماد الاختيار\nالاختيار إلزامي في كل عبور، حتى إن طابق الافتراضي.\n\nتسعير الجدول (JOD) يصل مع الرواتب؛ الفرق أعلاه بالساعات الموزونة حتى ذلك الحين.",
+    "candidateCount": 2,
+    "decisionSubmitted": false
+  },
+  "a17Inspection": {
+    "opened": true,
+    "visibleText": "لا سعر مضاعف بلا تفويض، ولا تفويض بلا مستند\nFR-ATT-6 · PRD-INV-21 · §5.3.8\nالساعات الإضافية لا تُختفي أبدًا — تُصنَّف دائمًا مفوَّضة/غير مفوَّضة وتبقى ظاهرة للفوترة وتقارير الامتثال. ما يتحكم به التفويض هو علاوة السعر فقط، لا وجود الساعة نفسها. حقل المستند المساند (document_key) قيد إلزامي على مستوى قاعدة البيانات — تفويض بلا مستند لا يمكن حفظه. والإضافي غير المفوَّض يمنع إقفال الشهر افتراضيًا — القائمة أدناه هي ما يقرأه بوّاب الإقفال.\nسجل التفويضات\nFR-ATT-6\n•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\n•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\n•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\n•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\n•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\n•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\n•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\n•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\n•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\n•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\t•••\nمحسوب عن 8 تفويض\nسجلات غير مفوَّضة\n0\n",
+    "qaOptions": []
+  },
+  "outOfRosterAcceptance": {
+    "dates": [
+      {
+        "date": "2026-07-13",
+        "sourceFile": "Transaction_July_2026.xlsx",
+        "sourceSheet": "20260804",
+        "sourceRows": [
+          1067,
+          1068
+        ],
+        "customerSalaryFile": "Phosphate_Salary_7_2026.xlsx",
+        "customerAttendanceSheet": "الدوام",
+        "customerAttendanceRow": 16,
+        "customerSalarySheet": "SALARY",
+        "customerSalaryRow": 41,
+        "uiAcceptanceButtonVisible": true,
+        "acceptedThroughUi": true,
+        "before": {
+          "count": 1,
+          "out_of_roster": true,
+          "accepted": false,
+          "entry_date": "2026-07-13",
+          "payable_seconds": 0
+        },
+        "after": {
+          "count": 1,
+          "out_of_roster": true,
+          "accepted": true,
+          "accepted_at": "2026-09-25T19:25:19.045929+00:00",
+          "entry_date": "2026-07-13"
+        }
+      },
+      {
+        "date": "2026-07-14",
+        "sourceFile": "Transaction_July_2026.xlsx",
+        "sourceSheet": "20260804",
+        "sourceRows": [
+          1065,
+          1066
+        ],
+        "customerSalaryFile": "Phosphate_Salary_7_2026.xlsx",
+        "customerAttendanceSheet": "الدوام",
+        "customerAttendanceRow": 16,
+        "customerSalarySheet": "SALARY",
+        "customerSalaryRow": 41,
+        "uiAcceptanceButtonVisible": true,
+        "acceptedThroughUi": true,
+        "before": {
+          "count": 1,
+          "out_of_roster": true,
+          "accepted": false,
+          "entry_date": "2026-07-14",
+          "payable_seconds": 0
+        },
+        "after": {
+          "count": 1,
+          "out_of_roster": true,
+          "accepted": true,
+          "accepted_at": "2026-09-25T19:25:20.093408+00:00",
+          "entry_date": "2026-07-14"
+        }
+      },
+      {
+        "date": "2026-07-27",
+        "sourceFile": "Transaction_July_2026.xlsx",
+        "sourceSheet": "20260804",
+        "sourceRows": [
+          1047,
+          1048
+        ],
+        "customerSalaryFile": "Phosphate_Salary_7_2026.xlsx",
+        "customerAttendanceSheet": "الدوام",
+        "customerAttendanceRow": 16,
+        "customerSalarySheet": "SALARY",
+        "customerSalaryRow": 41,
+        "uiAcceptanceButtonVisible": true,
+        "acceptedThroughUi": true,
+        "before": {
+          "count": 1,
+          "out_of_roster": true,
+          "accepted": false,
+          "entry_date": "2026-07-27",
+          "payable_seconds": 0
+        },
+        "after": {
+          "count": 1,
+          "out_of_roster": true,
+          "accepted": true,
+          "accepted_at": "2026-09-25T19:25:21.124506+00:00",
+          "entry_date": "2026-07-27"
+        }
+      },
+      {
+        "date": "2026-07-28",
+        "sourceFile": "Transaction_July_2026.xlsx",
+        "sourceSheet": "20260804",
+        "sourceRows": [
+          1045,
+          1046
+        ],
+        "customerSalaryFile": "Phosphate_Salary_7_2026.xlsx",
+        "customerAttendanceSheet": "الدوام",
+        "customerAttendanceRow": 16,
+        "customerSalarySheet": "SALARY",
+        "customerSalaryRow": 41,
+        "uiAcceptanceButtonVisible": true,
+        "acceptedThroughUi": true,
+        "before": {
+          "count": 1,
+          "out_of_roster": true,
+          "accepted": false,
+          "entry_date": "2026-07-28",
+          "payable_seconds": 0
+        },
+        "after": {
+          "count": 1,
+          "out_of_roster": true,
+          "accepted": true,
+          "accepted_at": "2026-09-25T19:25:22.158963+00:00",
+          "entry_date": "2026-07-28"
+        }
+      }
+    ],
+    "allFourAccepted": true,
+    "persistedAfterReload": true,
+    "finalReadOnlyState": {
+      "rows": [
+        {
+          "date": "2026-07-13",
+          "out_of_roster": true,
+          "accepted": true,
+          "accepted_at": "2026-09-25T19:25:19.045929+00:00"
+        },
+        {
+          "date": "2026-07-14",
+          "out_of_roster": true,
+          "accepted": true,
+          "accepted_at": "2026-09-25T19:25:20.093408+00:00"
+        },
+        {
+          "date": "2026-07-27",
+          "out_of_roster": true,
+          "accepted": true,
+          "accepted_at": "2026-09-25T19:25:21.124506+00:00"
+        },
+        {
+          "date": "2026-07-28",
+          "out_of_roster": true,
+          "accepted": true,
+          "accepted_at": "2026-09-25T19:25:22.158963+00:00"
+        }
+      ],
+      "count": 4
+    },
+    "screenshot": "screenshots/B09-T2-E03-out-of-roster-after-reload.png"
+  },
+  "finalQueueState": {
+    "open": 45,
+    "blocks_close": 22,
+    "by_kind": [
+      {
+        "kind": "midnight_ph_choice",
+        "status": "open",
+        "count": 23
+      },
+      {
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "count": 22
+      }
+    ]
+  },
+  "decisions": {
+    "unauthorisedOvertimeResolved": false,
+    "midnightPhChoicesResolved": false,
+    "duplicateOrphanNoiseResolved": false,
+    "requeueUsed": false
+  },
+  "screenshots": [
+    "screenshots/B09-T6-QA-E01.png",
+    "screenshots/B09-T6-QA-E02.png",
+    "screenshots/B09-T6-QA-E03.png",
+    "screenshots/B09-T6-QA-E04.png",
+    "screenshots/B09-T7-QA-PHX-queue-overview.png",
+    "screenshots/B09-T7-unauthorised-OT-actions.png",
+    "screenshots/B09-T7-midnight-choice-open.png",
+    "screenshots/B09-A17-read-only-form.png",
+    "screenshots/B09-T2-E03-out-of-roster-before.png",
+    "screenshots/B09-T2-E03-out-of-roster-after-reload.png"
+  ]
+}

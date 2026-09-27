@@ -32,6 +32,7 @@ import {
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import type { ExplainableResolution, ExplainableResolver, TraceInsert } from '../../kernel/rules/index.js'
+import { recordSubject, recordSubjects } from '../../kernel/identity/index.js'
 import { createTraceStore } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { Repository } from '../../platform/db/repository.js'
@@ -44,7 +45,7 @@ import {
   type QueueItemWrite,
 } from '../attendance/index.js'
 import { legalEntityCodeById, queueItemSlaFor } from '../attendance/records/records-support.js'
-import { type RosterDay, rosterDays } from '../rostering/index.js'
+import { type RosterDay, rosterDay, rosterDays } from '../rostering/index.js'
 import { buildContinuityGuard } from './continuity-guard.js'
 import { buildDayInput } from './day-input.js'
 import { classificationInputHash } from './input-hash.js'
@@ -52,7 +53,6 @@ import { createCachedLiveResolver } from './live-resolver.js'
 import { buildMultiplierResolver } from './multipliers.js'
 import { buildPersonDayClassificationService } from './person-day.js'
 import { buildMidnightPhSecondPass } from './second-pass-midnight-ph.js'
-import { createSnapshotResolver } from './snapshot-resolver.js'
 import {
   buildClassificationSourceRegistry,
   UnregisteredClassificationSourceError,
@@ -169,8 +169,15 @@ type RosterSourceRefShape = { kind: 'pattern_day' | 'transition_day_override'; i
  */
 type RunPreload = {
   roster: Map<string, RosterDay | null>
+  /**
+   * E2E-004 — every roster day the run's window reaches, ONE day past its last entry date, so
+   * a midnight crossing can read the day it lands on. Absent key = no roster that day.
+   */
+  rosterWindow: Map<string, RosterDay>
   rosterSource: Map<string, RosterSourceRefShape | null>
   legalEntityCode: string
+  /** Every record's targeting subject, by record id — the shared runtime builder, batched. */
+  subjects: Map<string, TargetingSubject>
 }
 
 /** The `(contract, entry-date)` key both preload maps are indexed by. */
@@ -307,6 +314,8 @@ type PlannedRecord = {
   traceId: string | null
   queueItems: QueueItemPlan[]
   reconcile: PersistReconcile | null
+  /** E2E-012 — the record whose crossing no longer splits, so an open choice is moot. */
+  midnightMoot: string | null
 }
 
 type RunCounters = {
@@ -559,10 +568,28 @@ export function buildClassificationRunner(
   /**
    * Phase 5's in-transaction entry point (spec §2.9). Callable ONLY when an ambient
    * transaction is already open: payroll re-runs classification inside its own
-   * transaction with the rule snapshot it recorded, so this method never opens or commits
-   * a transaction of its own. It resolves all seven kinds from the EXACT snapshot set
-   * (active or superseded), not from whichever system set is active by date, and records
-   * that same id on the run, the day rows, the input hashes and the traces.
+   * transaction, so this method never opens or commits a transaction of its own.
+   *
+   * PD-562 (26 Sep 2026) — SUPERSEDES this function's earlier "one snapshot for the whole
+   * scope" behaviour (PD-542 (3)'s "with its rule snapshot"). RE-010 found that resolving
+   * every record from ONE explicit rule set (`createSnapshotResolver`) erases a
+   * classification-level rule's date scoping the instant payroll runs: a rule activated
+   * mid-period ends up governing the WHOLE period, contradicting PD-351 (a date resolves
+   * the rule set whose window covers IT, not whichever set is active/requested now) and
+   * the activation hook's own `runWithTrigger` path, which already resolves per-record by
+   * `entry_date`. The owner ruling (26 Sep): a date-attributable quantity — and all seven
+   * kinds this runner resolves (`classification_source`, `midnight_ph`,
+   * `ot_authorization`, `ot_rule`, `rest_day_multiplier`, `ph_multiplier`,
+   * `qualifying_day`) are date-attributable — is governed by the rule set effective ON
+   * THAT DATE, full stop, whether the caller is a live write, an activation, or a payroll
+   * run. This method now resolves through `createCachedLiveResolver()` — the SAME
+   * `status IN ('active','superseded')` + `[effective_from, effective_to)` window
+   * resolution `runWithTrigger` already uses — so a payroll-triggered re-run can no
+   * longer change a `day_classification` row that was already correct for its own date.
+   * `ruleSnapshotId` stays required and validated (`validateRuleSnapshot`): it is still
+   * the decision-date PERIOD-LEVEL set payroll stamps on the run row and on
+   * `rule_snapshot_id` for provenance (phase-5 spec §2.1/§3.4, PD-562) — it is simply no
+   * longer the set every record resolves FROM.
    */
   async function runInTransaction(
     query: RunClassificationQuery,
@@ -596,13 +623,15 @@ export function buildClassificationRunner(
         ruleSetId: snapshot.id,
         actorId: ctx.actorId,
       })
+      // PD-562: per-record, per-date as-of resolution (PD-351), not the snapshot resolver.
+      // `snapshot.id` above is validated and stamped on the run row for provenance only.
       const { counters, halts } = await processRecords(
         tx,
         legalEntityId,
         records,
         runId,
         ctx,
-        createSerializedResolver(createSnapshotResolver(snapshot.id)),
+        createSerializedResolver(createCachedLiveResolver()),
       )
       await finishRun(tx, runId, counters, halts)
       return { run_id: runId }
@@ -782,11 +811,6 @@ export function buildClassificationRunner(
     // coverage reader is also one per run, so its transaction-stable gate/policy memo is
     // scoped to this run and cannot go stale across runs on a reused runner.
     const split = buildAuthorisationSplitService()
-    // P4-FIX-15: the reader shares the run's cached resolver, so the month's
-    // `ot_authorization` policy candidates load once for the whole run instead of once per
-    // date. Its gate memo and authorisation prefetch stay scoped to this instance/run.
-    const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader(resolver)
-
     const ordered = [...records].toSorted(
       (a, b) =>
         a.entry_date.localeCompare(b.entry_date) ||
@@ -800,6 +824,13 @@ export function buildClassificationRunner(
     // contract's whole month on every call). Read-only, before any write, so the subject
     // preflight stays atomic.
     const preload = ordered.length === 0 ? undefined : await loadRunInputs(tx, legalEntityId, ordered)
+    // P4-FIX-15: the reader shares the run's cached resolver, so the month's
+    // `ot_authorization` policy candidates load once for the whole run instead of once per
+    // date, and the run's batch-loaded subjects, so it never reads a record's subject itself.
+    // Its gate memo and authorisation prefetch stay scoped to this instance/run.
+    const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader(resolver, (record) =>
+      preload?.subjects.get(record.attendance_record_id),
+    )
 
     // PREFLIGHT — resolve every record's rules/source with NO WRITE. A subject that halts
     // on ANY record is then excluded from the persist phase entirely, so none of this
@@ -926,7 +957,7 @@ export function buildClassificationRunner(
     preload?: RunPreload,
   ): Promise<PreparedRecord> {
     const key = runKey(record.employment_contract_id, record.entry_date)
-    const subject = await buildSubject(record, preload?.legalEntityCode)
+    const subject = preload?.subjects.get(record.id) ?? (await buildSubject(tx, record))
 
     const sourceResolution = await resolver.resolve('classification_source', subject, record.entry_date)
     const midnightResolution = await resolver.resolve('midnight_ph', subject, record.entry_date)
@@ -974,6 +1005,7 @@ export function buildClassificationRunner(
       firstPass,
       midnightParams.bucket_source,
       multiplierResolution.multipliers,
+      preload,
     )
 
     const finalBuckets = midnight.applied
@@ -1085,6 +1117,7 @@ export function buildClassificationRunner(
     })
 
     const reconcile = reconcilePlanOf(record, authorisation)
+    const midnightMoot = midnight.applied ? null : record.id
 
     if (existing && existing.input_hash === inputHash) {
       const unchangedRow = mapDayRow(existing)
@@ -1097,6 +1130,7 @@ export function buildClassificationRunner(
         traceId: existing.trace_id,
         queueItems: [],
         reconcile,
+        midnightMoot,
       }
     }
 
@@ -1180,6 +1214,7 @@ export function buildClassificationRunner(
       traceId,
       queueItems,
       reconcile,
+      midnightMoot,
     }
   }
 
@@ -1220,7 +1255,9 @@ export function buildClassificationRunner(
             (kind) => slaByKind.get(kind) ?? EMPTY_QUEUE_ITEM_SLA,
           )
     const closed = await reconcileQueuedAuthorisations(tx, legalEntityId, reconciles, ctx.actorId)
-    return { opened, closed }
+    const mootMidnight = plans.flatMap((plan) => (plan.midnightMoot === null ? [] : [plan.midnightMoot]))
+    const closedMidnight = await resolveMootMidnightChoices(tx, legalEntityId, mootMidnight, ctx.actorId)
+    return { opened, closed: closed + closedMidnight }
   }
 
   async function resolveMidnight(
@@ -1230,6 +1267,7 @@ export function buildClassificationRunner(
     firstPass: FirstPassResult,
     defaultSource: MidnightSplitSource,
     multipliers: ResolvedMultipliers,
+    preload?: RunPreload,
   ): Promise<{
     applied: boolean
     source: MidnightSplitSource
@@ -1250,9 +1288,9 @@ export function buildClassificationRunner(
       return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
     }
 
-    // The entry-day cover is the only one §2.3 reads: a work cover crosses INTO the PH,
-    // the converted public_holiday cover crosses OUT of it (PD-349). A rest cover has
-    // nothing to subtract.
+    // The entry-day cover picks the orientation: a work cover can cross INTO a PH, the
+    // converted public_holiday cover crosses OUT of it (PD-349). A rest cover has nothing
+    // to subtract. The next day only gates whether the crossing touches a PH (below).
     const crossing =
       dayInput.roster.kind === 'public_holiday'
         ? 'reverse'
@@ -1263,9 +1301,23 @@ export function buildClassificationRunner(
       return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
     }
 
+    // E2E-004 — BR-5a splits only a crossing that TOUCHES a recognised PH: one side of the
+    // midnight is the PH and the other is not. The day the shift lands on is read from the
+    // same contract's roster, whose `public_holiday` cover is this phase's recognition
+    // evidence (PD-349, `day-input.ts`). A work day into a non-PH day is an ordinary night
+    // shift; a PH into another PH day (a holiday block) stays whole-day holiday.
+    const nextDate = addDays(inDate, 1)
+    const nextDay =
+      preload === undefined
+        ? await rosterDay(record.employment_contract_id, nextDate, 'payroll', tx)
+        : (preload.rosterWindow.get(runKey(record.employment_contract_id, nextDate)) ?? null)
+    const nextIsPh = nextDay?.day_kind === 'public_holiday'
+    if ((crossing === 'forward') !== nextIsPh) {
+      return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
+    }
+
     // Amman's local midnight after the entry day, as an instant. Jordan is UTC+03, the
     // same fixed offset the phase-2/3 fixtures and their spans use.
-    const nextDate = addDays(inDate, 1)
     const midnightInstant = new Date(`${nextDate}T00:00:00+03:00`)
     const actual = firstPass.actualSeconds
     const rawPhSeconds =
@@ -1389,6 +1441,43 @@ async function reconcileQueuedAuthorisations(
   return rowCount ?? 0
 }
 
+/**
+ * E2E-012 — a re-classification that no longer splits a crossing at midnight (a classifier
+ * fix, a roster or holiday change) leaves that crossing's open `midnight_ph_choice` item
+ * asking for a choice between distributions that no longer exist. Close it with a reason,
+ * as the person-day alerts close a stale item. Like the authorisation reconcile, this runs
+ * even on an unchanged input hash, so a day already re-classified still sheds its orphan.
+ * `acknowledged` is a system resolution here, not one a reviewer can pick (PD-116).
+ */
+async function resolveMootMidnightChoices(
+  tx: Tx,
+  legalEntityId: string,
+  attendanceRecordIds: readonly string[],
+  actorId: string,
+): Promise<number> {
+  if (attendanceRecordIds.length === 0) return 0
+  const { rowCount } = await tx.query(
+    `UPDATE review_queue_item
+        SET status = 'resolved',
+            resolution_kind = 'acknowledged',
+            resolution_ref = NULL,
+            resolution_note = $2,
+            resolved_by = $3,
+            resolved_at = now()
+      WHERE kind = 'midnight_ph_choice'
+        AND legal_entity_id = $4
+        AND status <> 'resolved'
+        AND subject_ref->>'attendance_record_id' = ANY($1::text[])`,
+    [
+      attendanceRecordIds,
+      'البند لم يعد قائماً — إعادة التصنيف لم تعد تقسم الوردية عند منتصف الليل',
+      actorId,
+      legalEntityId,
+    ],
+  )
+  return rowCount ?? 0
+}
+
 /** The `unauthorised_overtime` item for one record's uncovered overtime (spec §2.4). */
 function unauthorisedOvertimeItem(
   legalEntityId: string,
@@ -1462,25 +1551,17 @@ const EMPTY_QUEUE_ITEM_SLA: QueueItemSla = {
 }
 
 /** The rule-targeting subject for one contract-day (PD-238: every contract-grain fact). */
-async function buildSubject(
-  record: AttendanceRow,
-  legalEntityCode?: string,
-): Promise<TargetingSubject> {
-  const legalEntity =
-    legalEntityCode ?? (await inTransaction((tx) => legalEntityCodeById(tx, record.legal_entity_id)))
-  return {
-    legal_entity: legalEntity,
-    client: record.client_id ?? undefined,
-    site: record.site_id,
-    department: record.department_id ?? undefined,
-    contract_type: record.contract_type_id ?? undefined,
-    attendance_type: record.attendance_type,
-    job_title: record.job_title_id ?? undefined,
-    grade: record.grade_id ?? undefined,
-    person_id: record.person_id,
-    tags: [],
-    date: record.entry_date,
-  }
+/**
+ * The record's targeting subject from the shared runtime builder (`kernel/identity`'s
+ * `recordSubject`): its own site/department/work package and entry date, plus the client,
+ * commercial contract and tags the completeness check projects. The hand-built vector it
+ * replaced carried no commercial contract and `tags: []`, so a contract- or tag-targeted
+ * classification rule was certified complete and never won here.
+ */
+async function buildSubject(tx: Tx, record: AttendanceRow): Promise<TargetingSubject> {
+  const subject = await recordSubject(tx, record.id)
+  if (!subject) throw new Error(`classification runner: no targeting subject for record ${record.id}`)
+  return subject
 }
 
 /**
@@ -1838,7 +1919,10 @@ async function resolveActiveRuleSet(
  * Validates a payroll's explicit `rule_snapshot_id` (spec §2.9): the exact `rule_set` must
  * belong to the CALLER's legal entity, be `kind = 'system'`, and be a usable immutable
  * snapshot — `active` or `superseded`, never a draft, dry-run-ready, retired or
- * site-profile set. The snapshot resolver is then authoritative for the record's date.
+ * site-profile set. PD-562: this id is stamped on the run row for provenance (the
+ * decision-date period-level set payroll requested); each record's own classification
+ * still resolves per its `entry_date` (`createCachedLiveResolver()`, PD-351), not from
+ * this snapshot.
  */
 async function validateRuleSnapshot(
   tx: Tx,
@@ -2059,9 +2143,13 @@ async function loadRunInputs(
     rosterSource.set(key, null)
   }
 
-  const rosterRows = await rosterDays(contracts, from, to, 'payroll', tx)
+  // One day past the window: a crossing on the last entry date reads the day it lands on
+  // (E2E-004), and `rosterWindow` answers that read for every record.
+  const rosterRows = await rosterDays(contracts, from, addDays(to, 1), 'payroll', tx)
+  const rosterWindow = new Map<string, RosterDay>()
   for (const day of rosterRows) {
     const key = runKey(day.employment_contract_id, day.date)
+    rosterWindow.set(key, day)
     if (roster.has(key)) roster.set(key, day)
   }
 
@@ -2101,7 +2189,11 @@ async function loadRunInputs(
   }
 
   const legalEntityCode = await legalEntityCodeById(tx, legalEntityId)
-  return { roster, rosterSource, legalEntityCode }
+  const subjects = await recordSubjects(
+    tx,
+    records.map((record) => record.id),
+  )
+  return { roster, rosterWindow, rosterSource, legalEntityCode, subjects }
 }
 
 async function loadRosterSource(

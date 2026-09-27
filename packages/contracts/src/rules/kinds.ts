@@ -38,6 +38,9 @@ export const RULE_KINDS = [
   'income_tax',
   'eos',
   'classification_source',
+  // The attendance-policy review (24 Sep 2026): measurement only, never money.
+  'lateness_policy',
+  'absence_policy',
 ] as const
 
 export type RuleKind = (typeof RULE_KINDS)[number]
@@ -68,6 +71,8 @@ export const RULE_KIND_LABEL_AR = {
   income_tax: 'ضريبة الدخل',
   eos: 'مكافأة نهاية الخدمة',
   classification_source: 'مصدر التصنيف',
+  lateness_policy: 'سياسة التأخير',
+  absence_policy: 'سياسة الغياب',
 } as const satisfies Record<RuleKind, string>
 
 /** The phase that ships each kind's evaluator. Phase 0 registers all of their schemas. */
@@ -96,6 +101,10 @@ export const KIND_IMPLEMENTED_IN: Record<RuleKind, number> = {
   billing_ot: 7,
   correction_policy: 7,
   classification_source: 7, // the abstraction lands in phase 4; the other sources in 7
+  // Post-phase-7 attendance-policy work: evaluated by the attendance day-facts read, a
+  // phase-3 surface (the T-4 month), so they are filed with the phase-3 attendance kinds.
+  lateness_policy: 3,
+  absence_policy: 3,
 }
 
 /** The one evaluator phase 0 implements (spec §2.6). */

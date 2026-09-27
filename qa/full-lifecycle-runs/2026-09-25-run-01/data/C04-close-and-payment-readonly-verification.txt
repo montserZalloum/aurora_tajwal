@@ -1,0 +1,65 @@
+{
+    "runs": [
+        {
+            "frozen": false,
+            "status": "halted",
+            "sequence": 1,
+            "started_at": "2026-09-25T21:10:15.444552+00:00",
+            "finished_at": "2026-09-25T21:10:15.811912+00:00",
+            "version_kind": "audit"
+        },
+        {
+            "frozen": false,
+            "status": "halted",
+            "sequence": 1,
+            "started_at": "2026-09-25T21:10:25.57602+00:00",
+            "finished_at": "2026-09-25T21:10:25.920255+00:00",
+            "version_kind": "payment"
+        },
+        {
+            "frozen": false,
+            "status": "halted",
+            "sequence": 1,
+            "started_at": "2026-09-25T21:10:20.543256+00:00",
+            "finished_at": "2026-09-25T21:10:20.892182+00:00",
+            "version_kind": "post_audit"
+        }
+    ],
+    "slips": [
+        {
+            "alias": "QA-E01",
+            "status": "halted",
+            "halt_reason": "ss_pot_missing"
+        },
+        {
+            "alias": "QA-E02",
+            "status": "halted",
+            "halt_reason": "ss_pot_missing"
+        },
+        {
+            "alias": "QA-E03",
+            "status": "halted",
+            "halt_reason": "ss_pot_missing"
+        },
+        {
+            "alias": "QA-E04",
+            "status": "halted",
+            "halt_reason": "ss_pot_missing"
+        }
+    ],
+    "period": [
+        {
+            "status": "proposed",
+            "approved_by_present": false,
+            "proposed_by_present": true,
+            "snapshot_run_id_present": false
+        }
+    ],
+    "override_count": 4,
+    "override_notes": [
+        "وعاء الضمان المسجل غير متاح؛ القسيمة متوقفة. التجاوز لا يعتمد مبلغاً للصرف، ويسمح فقط بمتابعة اختبار سير الإقفال إلى حين اكتمال نسخة دفع صالحة.",
+        "وعاء الضمان المسجل غير متاح؛ القسيمة متوقفة. التجاوز لا يعتمد مبلغاً للصرف، ويسمح فقط بمتابعة اختبار سير الإقفال إلى حين اكتمال نسخة دفع صالحة.",
+        "وعاء الضمان المسجل غير متاح؛ القسيمة متوقفة. التجاوز لا يعتمد مبلغاً للصرف، ويسمح فقط بمتابعة اختبار سير الإقفال إلى حين اكتمال نسخة دفع صالحة.",
+        "وعاء الضمان المسجل غير متاح؛ القسيمة متوقفة. التجاوز لا يعتمد مبلغاً للصرف، ويسمح فقط بمتابعة اختبار سير الإقفال إلى حين اكتمال نسخة دفع صالحة."
+    ]
+}

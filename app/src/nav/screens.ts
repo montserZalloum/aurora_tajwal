@@ -85,6 +85,14 @@ export const SCREENS: ScreenDef[] = [
   { id: 'A-18', permission: 'iam.external.read', titleAr: 'المستخدمون الخارجيون والتفويضات', summary: 'دعوات ممثلي العميل، تواريخ إعادة التحقق، الكفيل، إنهاء الوصول؛ التفويضات بنطاقها وتواريخها', module: 'admin', group: 'الوصول والحوكمة', device: 'desktop', phase: 'P1 / P6', icon: 'UserPlus', path: '/admin/external-users', component: p('admin', 'A18ExternalUsers') },
   { id: 'A-19', permission: 'workflow.queue_sla.read', titleAr: 'مدد الطوابير والتصعيد', summary: 'لكل نوع طابور: المهلة، جهة التصعيد، هل يحجب الإقفال؛ ولكل محطة: زمن الدوران ودور التصعيد (§5.6)', module: 'admin', group: 'الوصول والحوكمة', device: 'desktop', phase: 'P6', icon: 'AlarmClock', path: '/admin/queue-slas', component: p('admin', 'A19QueueSlas') },
   { id: 'A-20', permission: 'attendance.travel_matrix.manage', titleAr: 'مصفوفة أزمنة التنقّل', summary: 'أزواج المواقع ← أدنى دقائق تنقّل، تغذّي فحص الاستحالة الجغرافية (FR-ATT-5)', module: 'admin', group: 'الأجهزة والدوام', device: 'desktop', phase: 'P3', icon: 'Route', path: '/admin/travel-matrix', component: p('admin', 'A20TravelMatrix') },
+  // R2-008 (PD-570): `reason_code` (migration 0004) had a read/create API and a
+  // permission pair since phase 0, and no screen — PRD.md:1249/:2095 list reason
+  // codes among the lookups "managed from their own screens", but A-06 itself
+  // documents that reason codes are NOT one of its seven lookup tabs ("لها مصادرها
+  // الخاصة"). A-21 is that own screen: every domain the product's `useReasonCodes()`
+  // call sites actually read from, in one place, list + create only (the API has no
+  // edit/archive route to wire).
+  { id: 'A-21', permission: 'audit.reason_code.read', titleAr: 'رموز الأسباب', summary: 'كتالوج الأسباب المُغلق عبر كل النطاقات — تعديل الدوام، التسويات، الاستقطاعات، الإقفال، الفوترة، دمج الهويات، الرواتب، سير العمل، والعمل الإضافي؛ عرض وإضافة فقط (0004)', module: 'admin', group: 'المرجعيات', device: 'desktop', phase: 'P0', icon: 'MessageSquareText', path: '/admin/reason-codes', component: p('admin', 'A21ReasonCodes') },
 
   // ── E — Employee & contracts (10) ──────────────────────────────────────────
   { id: 'E-1', permission: 'identity.person.read', titleAr: 'سجل الموظفين', summary: 'الرقم الوظيفي الموحد، الاسم، المواقع، النوع، الحالة — F3 بحث بالرقم الوظيفي', module: 'employee', group: 'ملفات الموظفين', device: 'desktop', phase: 'P1', icon: 'Users', path: '/employee/list', component: p('employee', 'E01EmployeeList') },

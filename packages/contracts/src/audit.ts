@@ -52,6 +52,16 @@ export const AUDIT_ACTIONS = [
   /** A-8 (migration 0610, PD-482): a holiday BLOCK confirmed / unconfirmed by explicit act. */
   'confirm',
   'unconfirm',
+  /**
+   * Migration 0720 (RE-006, 26 Sep QA run): `run` is a completeness check or dry
+   * run, `acknowledge` is a completeness-warning sign-off, `retire` withdraws a
+   * draft/dry_run_ready rule set (RE-005), `rebase` replays a stale draft's own
+   * edits onto the current active set (RE-013).
+   */
+  'run',
+  'acknowledge',
+  'retire',
+  'rebase',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 export const AUDIT_ACTION_LABEL_AR = {
@@ -76,6 +86,10 @@ export const AUDIT_ACTION_LABEL_AR = {
   flip: 'قلب الروستر',
   confirm: 'تأكيد',
   unconfirm: 'إلغاء تأكيد',
+  run: 'تشغيل فحص',
+  acknowledge: 'إقرار',
+  retire: 'سحب',
+  rebase: 'إعادة بناء',
 } as const satisfies Record<AuditAction, string>
 
 /** The report explorer's seven searchable entity kinds (A-22). */

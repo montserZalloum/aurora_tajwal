@@ -23,6 +23,6 @@ ALTER TABLE review_queue_item ADD CONSTRAINT review_queue_item_kind_check
     'classification_missing'));
 
 COMMENT ON CONSTRAINT review_queue_item_kind_check ON review_queue_item IS
-  'The queue vocabulary. PD-542 appends classification_missing (restated by 0715 after 0709), a department-month blocker '
+  'The queue vocabulary. PD-542 appends classification_missing (restated by 0716 after 0709), a department-month blocker '
   'owned by payroll_accountant with project_manager visibility. TEXT + CHECK by design '
   '(CONVENTIONS §3): a new kind is a migration, never a Postgres enum redeploy.';

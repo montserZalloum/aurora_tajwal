@@ -1,6 +1,7 @@
 import { Dec, Money } from '@tajwal/contracts'
 import type {
   AssembledPayslipResponse,
+  AssembledPayslipVersion,
   PayslipLineWire,
   PayslipResponse,
   PayslipRow,
@@ -30,7 +31,13 @@ const PAYSLIP_READ_COLUMNS = `
   p.net::text AS net, p.trace_id, p.status, p.halt_reason, trim(p.period_ref) AS period_ref,
   person.name_ar AS person_name_ar, person.master_job_number,
   jt.name_ar AS job_title_ar, site.name_ar AS site_name_ar, department.name_ar AS department_name_ar,
-  ec.effective_from::text AS start_date`
+  ec.effective_from::text AS start_date,
+  (slip_run.frozen OR COALESCE(slip_period.status = 'closed', false)) AS locked`
+
+/** E2E-016: the joins `locked` reads — the slip's run and that run's accounting period. */
+const PAYSLIP_LOCK_JOINS = `
+  JOIN payroll_run slip_run ON slip_run.id = p.payroll_run_id
+  LEFT JOIN accounting_period slip_period ON slip_period.id = slip_run.accounting_period_id`
 
 function mapLine(row: Record<string, unknown>): PayslipLineWire {
   const hourClass = (row['hour_class'] as string | null) ?? null
@@ -92,6 +99,7 @@ function mapSlip(row: Record<string, unknown>): PayslipRow {
     site_name_ar: (row['site_name_ar'] as string | null) ?? null,
     department_name_ar: (row['department_name_ar'] as string | null) ?? null,
     start_date: (row['start_date'] as string | null) ?? null,
+    locked: Boolean(row['locked']),
   }
 }
 
@@ -105,6 +113,7 @@ async function loadSlipScoped(ctx: ScopeContext, payslipId: string): Promise<Rec
                JOIN job_title jt ON jt.id = ec.job_title_id
                JOIN site ON site.id = ec.site_id
                LEFT JOIN department ON department.id = ec.department_id
+               ${PAYSLIP_LOCK_JOINS}
               WHERE p.id = $1`,
       values: [payslipId],
     },
@@ -127,6 +136,41 @@ async function loadLines(ctx: ScopeContext, payslipId: string): Promise<PayslipL
   return rows.map(mapLine).toSorted((a, b) => a.sequence - b.sequence)
 }
 
+/**
+ * E2E-010 — the person's slips grouped into run versions, newest first. The current version of
+ * each subject (period or cycle) is its latest started run; `started_at` ties break on id.
+ */
+function runVersionsOf(rows: Record<string, unknown>[]): AssembledPayslipVersion[] {
+  const byRun = new Map<string, { row: Record<string, unknown>; nets: string[]; halted: boolean }>()
+  for (const row of rows) {
+    const runId = String(row['payroll_run_id'])
+    const entry = byRun.get(runId) ?? { row, nets: [], halted: false }
+    entry.nets.push(String(row['net']))
+    entry.halted ||= row['status'] === 'halted'
+    byRun.set(runId, entry)
+  }
+  const startedAt = (row: Record<string, unknown>) => (row['run_started_at'] as Date).toISOString()
+  const ordered = [...byRun.entries()].toSorted(([aId, a], [bId, b]) =>
+    startedAt(b.row).localeCompare(startedAt(a.row)) || bId.localeCompare(aId),
+  )
+  const seenSubjects = new Set<string>()
+  return ordered.map(([runId, { row, nets, halted }]) => {
+    const subject = `${String(row['run_accounting_period_id'] ?? '')}|${String(row['run_pay_cycle_id'] ?? '')}`
+    const isCurrent = !seenSubjects.has(subject)
+    seenSubjects.add(subject)
+    return {
+      run_id: runId,
+      version_kind: row['version_kind'] as AssembledPayslipVersion['version_kind'],
+      sequence: Number(row['run_sequence']),
+      run_status: row['run_status'] as AssembledPayslipVersion['run_status'],
+      started_at: startedAt(row),
+      net: Money.sum(nets.map((net) => Money.of(net, 4)), 4).toString(),
+      halted,
+      is_current: isCurrent,
+    }
+  })
+}
+
 export function createPayrollSlipReadService() {
   return {
     async payslip(ctx: ScopeContext, payslipId: string): Promise<PayslipResponse> {
@@ -147,29 +191,53 @@ export function createPayrollSlipReadService() {
       return { payslip_id: payslipId, lines: traced }
     },
 
+    /**
+     * E2E-010: every run version keeps its own slips (audit → post_audit → payment, re-runs by
+     * sequence), so the assembled السلب reads ONE version per subject (period or cycle): the
+     * CURRENT one — the latest started completed/halted/frozen run, compute.ts's sibling rule —
+     * or the `runId` the caller names. Summing every version multiplied the net and let a
+     * superseded halted slip set the status. `includeVersions` lists every version for P-4's
+     * history; the employee portal leaves it off.
+     */
     async assembled(
       ctx: ScopeContext,
       personId: string,
       period: string,
+      options: { runId?: string; includeVersions?: boolean } = {},
     ): Promise<AssembledPayslipResponse> {
       const query = scoped(
         {
-          // FIX-10 (PD-420): no ORDER BY inside a scoped text — sorted in memory below.
-          text: `SELECT ${PAYSLIP_READ_COLUMNS}
+          // FIX-10 (PD-420): no ORDER BY / GROUP BY inside a scoped text — grouped and sorted
+          // in memory below.
+          text: `SELECT ${PAYSLIP_READ_COLUMNS},
+                        r.version_kind, r.sequence AS run_sequence, r.status AS run_status,
+                        r.started_at AS run_started_at,
+                        r.accounting_period_id AS run_accounting_period_id,
+                        r.pay_cycle_id AS run_pay_cycle_id
                    FROM payslip p
+                   JOIN payroll_run r ON r.id = p.payroll_run_id
                    JOIN person ON person.id = p.person_id
                    JOIN employment_contract ec ON ec.id = p.employment_contract_id
                    JOIN job_title jt ON jt.id = ec.job_title_id
                    JOIN site ON site.id = ec.site_id
                    LEFT JOIN department ON department.id = ec.department_id
-                  WHERE p.person_id = $1 AND p.period_ref = $2`,
+                   ${PAYSLIP_LOCK_JOINS}
+                  WHERE p.person_id = $1 AND p.period_ref = $2
+                    AND r.status IN ('completed', 'halted', 'frozen')`,
           values: [personId, period],
         },
         ctx,
         { legal_entity: 'p.legal_entity_id' },
       )
       const { rows } = await appPool().query(query.text, query.values)
+      const versions = runVersionsOf(rows)
+      const currentRunIds = new Set(versions.filter((version) => version.is_current).map((version) => version.run_id))
+      if (options.runId !== undefined && !versions.some((version) => version.run_id === options.runId)) {
+        throw new Error(`payroll run ${options.runId} does not exist for this person and period`)
+      }
+      const selected = options.runId !== undefined ? new Set([options.runId]) : currentRunIds
       const slips = rows
+        .filter((row) => selected.has(String(row['payroll_run_id'])))
         .map(mapSlip)
         .sort((a, b) => a.employment_contract_id.localeCompare(b.employment_contract_id))
       const primary = slips.find((slip) => slip.is_person_primary) ?? null
@@ -189,6 +257,9 @@ export function createPayrollSlipReadService() {
         halves: slips.map((slip) => ({ period_ref: slip.period_ref, payslip_id: slip.id })),
         summed_net: summedNet,
         status,
+        ...(options.includeVersions
+          ? { run_id: options.runId ?? (slips[0]?.payroll_run_id ?? null), versions }
+          : {}),
       }
     },
   }

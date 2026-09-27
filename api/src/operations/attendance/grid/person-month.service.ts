@@ -1,5 +1,6 @@
 import { ulid } from 'ulid'
 import type {
+  AttendanceDayFact,
   AttendanceType,
   ClassificationCoverage,
   PersonDayAlert,
@@ -17,6 +18,7 @@ import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { toBusinessDate } from '../../../platform/time.js'
 import { rosterDays, type RosterDay } from '../../rostering/index.js'
+import { attendanceDayFacts, summariseAttendanceDays, sumAttendanceSummaries } from '../facts/day-facts.js'
 import {
   deriveDayKind,
   hoursOrNull,
@@ -27,6 +29,7 @@ import {
   type DailySheetStatus,
 } from './grid-support.js'
 import { readAttendanceClassificationCoverage } from './classification-coverage-reader.js'
+import { closedMonthDays } from './closed-month-days.js'
 
 /**
  * `GET /attendance/person-month?person=&period=` (spec §4, T-4; P3-T11a).
@@ -84,18 +87,23 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     ...new Set(contractRows.map((row) => row.department_id).filter((id): id is string => id !== null)),
   ]
 
-  const [roster, records, sheetsByDepartment, alerts, contractBuckets, classificationCoverage] = await Promise.all([
+  const [roster, records, sheetsByDepartment, alerts, contractBuckets, dayFacts, classificationCoverage, lockedDays] = await Promise.all([
     rosterDays(contractIds, start, lastDay, 'payroll'),
     fetchRecords(pool, ctx, contractIds, start, lastDay),
     fetchDailySheetStatuses(pool, ctx, departmentIds, start, lastDay),
     fetchPersonDayAlerts(pool, ctx, query.person, start, lastDay),
     fetchContractBuckets(pool, ctx, contractIds, start, lastDay),
+    // G-21: lateness and absence are the day-facts module's judgement, consumed here —
+    // this read carries no grace, no absence definition and no lateness formula.
+    attendanceDayFacts(ctx, { employmentContractIds: contractIds, from: start, to: lastDay }),
     readAttendanceClassificationCoverage({ ctx, contractIds, from: start, to: lastDay }),
+    closedMonthDays(departmentIds, query.period, daysInMonth),
   ])
   const recordIds = records.map((record) => record.id)
   const adjusted = await fetchAdjustedRecordIds(pool, recordIds)
 
   const rosterByContract = groupByContract(roster, (row) => row.employment_contract_id, (row) => row.date)
+  const factsByContract = groupByContract(dayFacts, (row) => row.employment_contract_id, (row) => row.date)
   const recordsByContract = groupByContract(records, (row) => row.employment_contract_id, (row) => row.entry_date)
 
   const rows: PersonMonthContractStrip[] = []
@@ -116,6 +124,7 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
       adjusted,
       sheetsByDate,
       contractBuckets.get(contract.employment_contract_id),
+      factsByContract.get(contract.employment_contract_id) ?? new Map(),
       coverage,
     )
     rows.push(strip)
@@ -195,9 +204,10 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     rows,
     total_row_count: rows.length,
     totals,
+    attendance: sumAttendanceSummaries(rows.map((row) => row.attendance)),
     person_days: personDays,
     alerts,
-    locked_days: [],
+    locked_days: lockedDays,
     trace_id: ulid(),
   }
 }
@@ -581,6 +591,22 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / msPerDay)
 }
 
+/**
+ * A day the facts module returned nothing for — only possible when the contract fell out of
+ * the caller's scope between the two reads. Rendered as «بلا سياسة غياب», never as absent.
+ */
+function unjudgedDay(employmentContractId: string, date: string): AttendanceDayFact {
+  return {
+    employment_contract_id: employmentContractId,
+    date,
+    status: 'not_assessed',
+    absence_rule_id: null,
+    pending_reasons: [],
+    lateness: null,
+    lateness_not_assessed: null,
+  }
+}
+
 function buildStrip(
   contract: ContractDbRow,
   period: string,
@@ -592,6 +618,7 @@ function buildStrip(
   adjustedRecordIds: Set<string>,
   sheetsByDate: Map<string, DailySheetStatus>,
   buckets: ContractBuckets | undefined,
+  factsByDate: Map<string, AttendanceDayFact>,
   classificationCoverage: ClassificationCoverage,
 ): { strip: PersonMonthContractStrip; totals: PersonMonthTotals } {
   const cells: PersonMonthDayCell[] = []
@@ -630,6 +657,7 @@ function buildStrip(
       times_unknown: record?.times_unknown ?? false,
       locked: isLockedStatus(sheetsByDate.get(date)),
       suggested_seconds: record?.suggested_seconds != null ? { seconds: record.suggested_seconds } : null,
+      attendance: factsByDate.get(date) ?? unjudgedDay(contract.employment_contract_id, date),
     })
 
     if (record) {
@@ -687,6 +715,7 @@ function buildStrip(
     employed_days: employedDays,
     cells,
     totals,
+    attendance: summariseAttendanceDays(cells.map((cell) => cell.attendance)),
   }
 
   return { strip, totals }

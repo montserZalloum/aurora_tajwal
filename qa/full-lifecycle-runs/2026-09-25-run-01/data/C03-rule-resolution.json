@@ -1,0 +1,166 @@
+{
+    "site": {
+        "code": "QA-PHX-S1",
+        "profile_id": null
+    },
+    "contracts": [
+        {
+            "alias": "QA-E01",
+            "pay_rate": "763.0000",
+            "pay_rate_kind": "hourly",
+            "attendance_type": "شفتات",
+            "overtime_eligible": true,
+            "pay_model_override_id": null
+        },
+        {
+            "alias": "QA-E02",
+            "pay_rate": "1010.0000",
+            "pay_rate_kind": "hourly",
+            "attendance_type": "شفتات",
+            "overtime_eligible": true,
+            "pay_model_override_id": null
+        },
+        {
+            "alias": "QA-E03",
+            "pay_rate": "1391.1000",
+            "pay_rate_kind": "hourly",
+            "attendance_type": "شفتات",
+            "overtime_eligible": true,
+            "pay_model_override_id": null
+        },
+        {
+            "alias": "QA-E04",
+            "pay_rate": "1194.2000",
+            "pay_rate_kind": "hourly",
+            "attendance_type": "شفتات",
+            "overtime_eligible": true,
+            "pay_model_override_id": null
+        }
+    ],
+    "active_rule_values": [
+        {
+            "rule_kind": "pay_model",
+            "parameters": {
+                "enabled": true,
+                "days_param": 27,
+                "day_divisor": 8,
+                "ot_rule_ref": null,
+                "rate_source": "personal_flat_day",
+                "fixed_site_rate": "0.0000",
+                "ratio_numerator": "1.0000",
+                "ratio_denominator": "1.0000"
+            },
+            "scope_level": 0,
+            "rule_set_kind": "system",
+            "template_code": "daily_wage",
+            "rule_set_version": 1
+        },
+        {
+            "rule_kind": "ph_multiplier",
+            "parameters": {
+                "enabled": true,
+                "multiplier": "1.5000"
+            },
+            "scope_level": 0,
+            "rule_set_kind": "system",
+            "template_code": "default",
+            "rule_set_version": 1
+        },
+        {
+            "rule_kind": "rest_day_multiplier",
+            "parameters": {
+                "enabled": true,
+                "multiplier": "1.5000"
+            },
+            "scope_level": 0,
+            "rule_set_kind": "system",
+            "template_code": "default",
+            "rule_set_version": 1
+        },
+        {
+            "rule_kind": "ot_rule",
+            "parameters": {
+                "enabled": true,
+                "variant": "multiplier",
+                "multiplier": "1.2500",
+                "basic_hourly": "1.0000",
+                "base_override": null,
+                "basic_denominator": "1.0000",
+                "premium_denominator": "1.0000",
+                "premium_flat_hourly": "1.7500",
+                "ot_base_includes_allowances": false
+            },
+            "scope_level": 0,
+            "rule_set_kind": "system",
+            "template_code": "default",
+            "rule_set_version": 1
+        },
+        {
+            "rule_kind": "ss_policy",
+            "parameters": {
+                "mode": "by_employment_type",
+                "enabled": true,
+                "pot_source": "registered_wage",
+                "day_threshold": 16,
+                "employee_rate": "0.0750",
+                "employer_rate": "0.1425",
+                "min_distinct_days": 16,
+                "threshold_operator": "gte",
+                "first_month_threshold": 16
+            },
+            "scope_level": 0,
+            "rule_set_kind": "system",
+            "template_code": "default",
+            "rule_set_version": 1
+        },
+        {
+            "rule_kind": "midnight_ph",
+            "parameters": {
+                "split": "split_at_midnight",
+                "enabled": true,
+                "bucket_source": "overtime_first"
+            },
+            "scope_level": 0,
+            "rule_set_kind": "system",
+            "template_code": "default",
+            "rule_set_version": 1
+        },
+        {
+            "rule_kind": "pay_model",
+            "parameters": {
+                "amount": "0.0000",
+                "enabled": true,
+                "year_end_bonus_discretionary": true
+            },
+            "scope_level": 0,
+            "rule_set_kind": "system",
+            "template_code": "lump_sum",
+            "rule_set_version": 1
+        },
+        {
+            "rule_kind": "pay_model",
+            "parameters": {
+                "salary": "600.0000",
+                "enabled": true,
+                "denominator_hours_per_day": 8
+            },
+            "scope_level": 0,
+            "rule_set_kind": "system",
+            "template_code": "monthly",
+            "rule_set_version": 1
+        },
+        {
+            "rule_kind": "pay_model",
+            "parameters": {
+                "enabled": true,
+                "premium_denominator_hours": "0.0000",
+                "premium_denominator_source": "basic"
+            },
+            "scope_level": 0,
+            "rule_set_kind": "system",
+            "template_code": "shifts",
+            "rule_set_version": 1
+        }
+    ],
+    "ot_authorization_gate_from": "2026-01-01"
+}

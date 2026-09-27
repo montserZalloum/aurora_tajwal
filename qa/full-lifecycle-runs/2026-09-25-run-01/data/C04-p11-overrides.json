@@ -1,0 +1,26 @@
+{
+  "role": "U-152 super_admin",
+  "permission": "payroll.period.override_blocker",
+  "permission_source": "api/test/authz/matrix.ts § permission payroll.period.override_blocker",
+  "permission_button_enabled": true,
+  "period": "2026-07",
+  "status_after_overrides": "open",
+  "blockers_before": [
+    {
+      "kind": "negative_net",
+      "subject": "صافي سالب\n— المالك: رئيس القسم\n— موظف QA-E04 تجريبي · 88165 · 2026-07 · قسم QA-PHX-D1\nتجاوز"
+    }
+  ],
+  "applied": [
+    {
+      "kind": "negative_net",
+      "alias": "QA-E04",
+      "permission": "payroll.period.override_blocker",
+      "note": "وعاء الضمان المسجل غير متاح؛ القسيمة متوقفة. التجاوز لا يعتمد مبلغاً للصرف، ويسمح فقط بمتابعة اختبار سير الإقفال إلى حين اكتمال نسخة دفع صالحة.",
+      "response_observed": false,
+      "persistence_verified_by": "fresh P-11 UI GET after reload"
+    }
+  ],
+  "action_failure": null,
+  "remaining_blockers": []
+}

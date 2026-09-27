@@ -1,4 +1,4 @@
-import { Hours, holidayAllowanceParameters } from '@tajwal/contracts'
+import { Hours, holidayAllowanceParameters, type HolidayAllowanceParameters } from '@tajwal/contracts'
 import type {
   ContractDayInput,
   HolidayAllowanceCalculator,
@@ -79,6 +79,28 @@ function isWorkedHoliday(day: ContractDayInput): boolean {
   return day.basicSeconds > 0 || day.actualSeconds > 0
 }
 
+/**
+ * PD-562 follow-up (26 Sep 2026) — ONE PH day's own allowance contribution under a GIVEN
+ * (already-parsed) parameter set: `0` for a worked PH day (its hours are `holiday_work`,
+ * priced elsewhere, never allowance — see the file doc comment), the day's own pattern
+ * hours for `source: 'roster_hours_of_day'`, the fixed figure for
+ * `source: 'fixed_hours_per_day'`, `0` for `'none'`. Exported so a multi-window run can
+ * price each rule-set window's OWN PH days at THAT window's own resolved parameters
+ * without duplicating this money arithmetic — `compute()`'s own per-day loop below calls
+ * this SAME function for the single-window case, so the two paths cannot drift.
+ */
+export function holidayDayContribution(
+  day: ContractDayInput,
+  parameters: HolidayAllowanceParameters,
+): number {
+  if (isWorkedHoliday(day)) return 0
+  if (parameters.source === 'roster_hours_of_day') return day.patternSeconds ?? 0
+  if (parameters.source === 'fixed_hours_per_day') {
+    return Hours.fromDecimalHours(String(parameters.fixed_hours_per_day)).seconds
+  }
+  return 0
+}
+
 export function createHolidayAllowanceCalculator(): HolidayAllowanceCalculator {
   return {
     compute(input: HolidayAllowanceInput): HolidayAllowanceResult {
@@ -140,17 +162,8 @@ export function createHolidayAllowanceCalculator(): HolidayAllowanceCalculator {
 
       let allowanceSeconds = 0
       if (denied === null && publicHolidayDates.length > 0) {
-        const fixedSeconds = Hours.fromDecimalHours(
-          String(parameters.fixed_hours_per_day),
-        ).seconds
         for (const day of holidayDays) {
-          if (isWorkedHoliday(day)) continue // holiday_work, not allowance (E2)
-          if (parameters.source === 'roster_hours_of_day') {
-            allowanceSeconds += day.patternSeconds ?? 0
-          } else if (parameters.source === 'fixed_hours_per_day') {
-            allowanceSeconds += fixedSeconds
-          }
-          // 'none' contributes nothing.
+          allowanceSeconds += holidayDayContribution(day, parameters)
         }
       }
 

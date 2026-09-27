@@ -34,8 +34,8 @@ import { SCREENS, type ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
 import { useLookup } from '../../api/lookups'
 import {
-  CHANNELS, EMPTY_DISBURSEMENT, asPercent, editableValue, makePersonForm,
-  toDisbursementBody, toPersonBody,
+  CHANNELS, EMPTY_DISBURSEMENT, REASONED_FIELD_AR, asPercent, editableValue, makePersonForm,
+  reasonedChanges, toDisbursementBody, toPersonBody,
   type DisbursementForm, type PersonForm,
 } from './E02/logic'
 
@@ -154,6 +154,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const base = person.data ? makePersonForm(person.data) : null
   const form: PersonForm | null = base ? { ...base, ...personEdits } : null
+  // QA-165 / BR-16: an edit that changes what the man is paid carries its reason.
+  const [changeReason, setChangeReason] = useState('')
+  const changedReasoned = base && form ? reasonedChanges(base, form) : []
+  const reasonMissing = changedReasoned.length > 0 && changeReason.trim().length < 3
 
   const baseProfile: DisbursementForm = useMemo(() => {
     const row = disbursement.data
@@ -277,10 +281,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )
       return
     }
-    if (!form) return
-    updatePerson.mutate(toPersonBody(form), {
+    if (!form || reasonMissing) return
+    updatePerson.mutate(toPersonBody(form, changedReasoned.length > 0 ? changeReason : undefined), {
       onSuccess: () => {
         setEdits({ personId, person: {}, channel: channelEdits })
+        setChangeReason('')
         setSaved(true)
       },
     })
@@ -553,7 +558,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             icon={<Save className="w-3.5 h-3.5" />}
             shortcut="Ctrl+S"
             onClick={handleSave}
-            disabled={!loaded || updatePerson.isPending || saveDisbursement.isPending}
+            disabled={!loaded || updatePerson.isPending || saveDisbursement.isPending || (activeTab !== 'disbursement' && reasonMissing)}
           >
             حفظ
           </Button>
@@ -586,6 +591,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {updatePerson.isError && (
             <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الحفظ">
               {messageOf(updatePerson.error)}
+            </Callout>
+          )}
+          {changedReasoned.length > 0 && activeTab !== 'disbursement' && (
+            <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="تعديل يؤثر على الرواتب — اذكر السبب">
+              <p className="mb-2">
+                غيّرت: {changedReasoned.map((field) => REASONED_FIELD_AR[field]).join('، ')}. يُحفظ السبب في سجل التدقيق.
+              </p>
+              <Field label="سبب التعديل" required>
+                <Textarea value={changeReason} onChange={(e) => setChangeReason(e.target.value)} rows={2} />
+              </Field>
             </Callout>
           )}
           {saveDisbursement.isError && (
@@ -742,7 +757,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     icon={<ShieldCheck className="w-3.5 h-3.5" />}
                     refId="BR-9"
                   >
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div className="flex items-center gap-2 p-2 bg-slate-50 border border-slate-200 rounded">
                         <Checkbox
                           checked={form.ss_enrolled}
@@ -753,22 +768,39 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <Field label="رقم الضمان الاجتماعي">
                         <Input value={form.ss_number} onChange={(e) => set('ss_number', e.target.value)} dir="ltr" className="text-left" />
                       </Field>
-                      <ReadOnly
+                      <SensitiveField
                         label="راتب الاشتراك المعتمد (JOD)"
-                        refId="§2.5"
-                        value={
-                          loaded.ss_registered_wage === undefined
-                            ? null
-                            : loaded.ss_registered_wage === null
-                              ? <span className="text-slate-300">—</span>
-                              : <Num value={loaded.ss_registered_wage} bold />
-                        }
-                      />
+                        value={loaded.ss_registered_wage}
+                        hint="قد يختلف عن الراتب الفعلي بالاتجاهين (BR-9d)"
+                      >
+                        {(current) => (
+                          <Input
+                            numeric
+                            inputMode="decimal"
+                            value={form.ss_registered_wage ?? current}
+                            onChange={(e) => set('ss_registered_wage', e.target.value)}
+                          />
+                        )}
+                      </SensitiveField>
+                      <Field label="تاريخ الاشتراك في الضمان" hint="تبدأ منه فترة الخدمة المشمولة بالضمان في مكافأة نهاية الخدمة">
+                        <Input
+                          type="date"
+                          numeric
+                          value={form.ss_enrolled_from}
+                          onChange={(e) => set('ss_enrolled_from', e.target.value)}
+                        />
+                      </Field>
                     </div>
+                    {form.ss_enrolled && form.ss_registered_wage !== undefined && !form.ss_registered_wage.trim() && (
+                      <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="راتب الاشتراك غير مسجّل" className="mt-3">
+                        الموظف خاضع للضمان ولا يوجد له راتب اشتراك معتمد، فيتوقف احتساب راتبه في مسيّر الرواتب
+                        ولا يمكن إقفال الشهر حتى يُسجَّل.
+                      </Callout>
+                    )}
                     <p className="text-[10px] text-slate-500 mt-2">
                       يُقتطع <Num value={asPercent(SS_EMPLOYEE_RATE)} kind="num" dp={2} suffix="%" bold /> من الموظف
-                      و<Num value={asPercent(SS_EMPLOYER_RATE)} kind="num" dp={2} suffix="%" bold /> من الشركة. راتب
-                      الاشتراك حقل حسّاس يُقرأ كما أرسله الخادم ولا يُحرَّر من هذه الشاشة (PD-26).
+                      و<Num value={asPercent(SS_EMPLOYER_RATE)} kind="num" dp={2} suffix="%" bold /> من الشركة من راتب
+                      الاشتراك المعتمد. راتب الاشتراك حقل حسّاس يظهر ويُحرَّر فقط لمن يملك صلاحية رؤيته (PD-26).
                     </p>
                   </Card>
 

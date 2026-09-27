@@ -25,6 +25,7 @@ export const RULE_FIELD_LABEL_AR = {
   partial_hour_unit: 'وحدة الساعة الجزئية',
   time_parsing: 'طريقة قراءة الوقت',
   weekday_as_holiday: 'أيام الأسبوع المحسوبة عطلات',
+  roster_mismatch_tolerance_hours: 'حد تعارض الروستر الشهري بالساعات',
 } as const satisfies Record<
   | 'targeting'
   | 'scope_level'
@@ -47,7 +48,8 @@ export const RULE_FIELD_LABEL_AR = {
   | 'calendar_base'
   | 'partial_hour_unit'
   | 'time_parsing'
-  | 'weekday_as_holiday',
+  | 'weekday_as_holiday'
+  | 'roster_mismatch_tolerance_hours',
   string
 >
 
@@ -75,6 +77,7 @@ export const COMPLETENESS_PARAMETER_NAMES = [
   'noise_pair_minutes',
   'max_span_hours',
   'pairing_window_hours',
+  'roster_mismatch_tolerance_hours',
   'bonus_multiplier',
   'fixed_hours_per_day',
   'denial_cutoff',
@@ -137,6 +140,25 @@ export const COMPLETENESS_PARAMETER_NAMES = [
   'employee_rate',
   'employer_rate',
   'pot_source',
+  // UX-001 (26 Sep QA run): `rules-fix.spec.ts` enumerates every parameter key
+  // TEMPLATE_PARAMETER_SCHEMAS actually declares (deep, including array-item
+  // properties) and fails if one is missing here — these sixteen were the gap.
+  'bill_unworked',
+  'condition_kind',
+  'count_mode',
+  'days',
+  'evidence_required',
+  'from_day',
+  'from_year',
+  'incomplete_day',
+  'pay_percentage',
+  'public_holiday',
+  'rate',
+  'sequence',
+  'to_day',
+  'to_year',
+  'up_to',
+  'work_class',
 ] as const
 export type CompletenessParameterName = (typeof COMPLETENESS_PARAMETER_NAMES)[number]
 
@@ -163,6 +185,7 @@ export const COMPLETENESS_PARAMETER_LABEL_AR = {
   noise_pair_minutes: 'دقائق زوج الضجيج',
   max_span_hours: 'الحد الأقصى للامتداد بالساعات',
   pairing_window_hours: 'نافذة الاقتران بالساعات',
+  roster_mismatch_tolerance_hours: 'حد تعارض الروستر الشهري بالساعات',
   bonus_multiplier: 'مضاعف البدل',
   fixed_hours_per_day: 'الساعات الثابتة في اليوم',
   denial_cutoff: 'حد الرفض',
@@ -225,6 +248,22 @@ export const COMPLETENESS_PARAMETER_LABEL_AR = {
   employee_rate: 'معدل الموظف',
   employer_rate: 'معدل صاحب العمل',
   pot_source: 'مصدر الوعاء',
+  bill_unworked: 'فوترة الساعات غير المشتغلة',
+  condition_kind: 'نوع الشرط',
+  count_mode: 'طريقة الاحتساب',
+  days: 'عدد الأيام',
+  evidence_required: 'يتطلب إثباتاً',
+  from_day: 'من يوم',
+  from_year: 'من سنة',
+  incomplete_day: 'معالجة اليوم غير المكتمل',
+  pay_percentage: 'نسبة الدفع',
+  public_holiday: 'العطلة الرسمية',
+  rate: 'المعدل',
+  sequence: 'الترتيب',
+  to_day: 'إلى يوم',
+  to_year: 'إلى سنة',
+  up_to: 'الحد الأعلى للشريحة',
+  work_class: 'فئة العمل',
 } as const satisfies Record<CompletenessParameterName, string>
 
 /** A closed map for the technical rule fields that can reach `FieldError.path`. */

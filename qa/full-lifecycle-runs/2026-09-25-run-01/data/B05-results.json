@@ -1,0 +1,230 @@
+{
+  "shiftTypes": [
+    {
+      "code": "QA-PHX-SH-12D",
+      "window": "06:00-18:00",
+      "action": "reused after guarded SELECT"
+    },
+    {
+      "code": "QA-PHX-SH-12N",
+      "window": "18:00-06:00",
+      "action": "reused after guarded SELECT"
+    },
+    {
+      "code": "QA-PHX-SH-06M",
+      "window": "06:00-12:00",
+      "action": "reused after guarded SELECT"
+    },
+    {
+      "code": "QA-PHX-SH-06A",
+      "window": "12:00-18:00",
+      "action": "reused after guarded SELECT"
+    }
+  ],
+  "cycles": [
+    {
+      "code": "QA-PHX-C-A2",
+      "length": 14,
+      "anchor": "2026-01-04",
+      "segments": [
+        {
+          "shift_code": "QA-PHX-SH-12N",
+          "days": 7
+        },
+        {
+          "shift_code": null,
+          "days": 7
+        }
+      ],
+      "action": "reused after guarded SELECT"
+    },
+    {
+      "code": "QA-PHX-C-B4",
+      "length": 28,
+      "anchor": "2026-01-01",
+      "segments": [
+        {
+          "shift_code": "QA-PHX-SH-12N",
+          "days": 3
+        },
+        {
+          "shift_code": null,
+          "days": 7
+        },
+        {
+          "shift_code": "QA-PHX-SH-06A",
+          "days": 1
+        },
+        {
+          "shift_code": "QA-PHX-SH-12D",
+          "days": 6
+        },
+        {
+          "shift_code": "QA-PHX-SH-06M",
+          "days": 1
+        },
+        {
+          "shift_code": null,
+          "days": 6
+        },
+        {
+          "shift_code": "QA-PHX-SH-12N",
+          "days": 4
+        }
+      ],
+      "action": "reused after guarded SELECT"
+    },
+    {
+      "code": "QA-PHX-C-A1",
+      "length": 14,
+      "anchor": "2026-01-04",
+      "segments": [
+        {
+          "shift_code": "QA-PHX-SH-06A",
+          "days": 1
+        },
+        {
+          "shift_code": "QA-PHX-SH-12D",
+          "days": 6
+        },
+        {
+          "shift_code": "QA-PHX-SH-06A",
+          "days": 1
+        },
+        {
+          "shift_code": null,
+          "days": 6
+        }
+      ],
+      "action": "reused after guarded SELECT"
+    }
+  ],
+  "patterns": [
+    {
+      "code": "QA-PHX-P-A2",
+      "required_hours_preview": 168,
+      "rowAfterReload": true,
+      "rowText": "QA-PHX-P-A2\t\nدورة QA-PHX A2 — QA-PHX-P-A2\n\tموقع QA-PHX-S1\t01/07/2026 – 31/07/2026\tمولَّد\t168.0\t14\tأصلي",
+      "action": "reused existing pattern after guarded SELECT"
+    },
+    {
+      "code": "QA-PHX-P-B4",
+      "required_hours_preview": 204,
+      "rowAfterReload": true,
+      "rowText": "QA-PHX-P-B4\t\nدورة QA-PHX B4 — QA-PHX-P-B4\n\tموقع QA-PHX-S1\t01/07/2026 – 31/07/2026\tمولَّد\t204.0\t18\tأصلي",
+      "action": "reused existing pattern after guarded SELECT"
+    },
+    {
+      "code": "QA-PHX-P-A1",
+      "required_hours_preview": 168,
+      "rowAfterReload": true,
+      "rowText": "QA-PHX-P-A1\t\nدورة QA-PHX A1 — QA-PHX-P-A1\n\tموقع QA-PHX-S1\t01/07/2026 – 31/07/2026\tمولَّد\t168.0\t16\tأصلي",
+      "action": "reused existing pattern after guarded SELECT"
+    }
+  ],
+  "assignments": [
+    {
+      "alias": "QA-E01",
+      "pattern_code": "QA-PHX-P-A2",
+      "valid_from": "2026-07-01",
+      "action": "reused after guarded SELECT",
+      "persistedAfterReload": true
+    },
+    {
+      "alias": "QA-E02",
+      "pattern_code": "QA-PHX-P-B4",
+      "valid_from": "2026-07-01",
+      "action": "reused after guarded SELECT",
+      "persistedAfterReload": true
+    },
+    {
+      "alias": "QA-E03",
+      "pattern_code": "QA-PHX-P-A1",
+      "valid_from": "2026-07-01",
+      "action": "reused after guarded SELECT",
+      "persistedAfterReload": true
+    },
+    {
+      "alias": "QA-E04",
+      "pattern_code": "QA-PHX-P-A1",
+      "valid_from": "2026-07-01",
+      "action": "reused after guarded SELECT",
+      "persistedAfterReload": true
+    }
+  ],
+  "requiredHours": [
+    {
+      "alias": "QA-E01",
+      "expected": 168,
+      "requiredCellText": "168.0",
+      "rowText": "موظف QA-E01 تجريبي\n88166\n\t31\t168.0\t168.0\t\n0.0"
+    },
+    {
+      "alias": "QA-E02",
+      "expected": 204,
+      "requiredCellText": "204.0",
+      "rowText": "موظف QA-E02 تجريبي\n88161\n\t31\t204.0\t204.0\t\n0.0"
+    },
+    {
+      "alias": "QA-E03",
+      "expected": 168,
+      "requiredCellText": "168.0",
+      "rowText": "موظف QA-E03 تجريبي\n88162\n\t31\t168.0\t168.0\t\n0.0"
+    },
+    {
+      "alias": "QA-E04",
+      "expected": 168,
+      "requiredCellText": "168.0",
+      "rowText": "موظف QA-E04 تجريبي\n88165\n\t31\t168.0\t168.0\t\n0.0"
+    }
+  ],
+  "readOnlyVerification": {
+    "shift_count": 4,
+    "cycles": [
+      {
+        "code": "QA-PHX-C-A1",
+        "length": 14,
+        "anchor": "2026-01-04"
+      },
+      {
+        "code": "QA-PHX-C-A2",
+        "length": 14,
+        "anchor": "2026-01-04"
+      },
+      {
+        "code": "QA-PHX-C-B4",
+        "length": 28,
+        "anchor": "2026-01-01"
+      }
+    ],
+    "patterns": [
+      {
+        "code": "QA-PHX-P-A1",
+        "period_kind": "date_range",
+        "from": "2026-07-01",
+        "to": "2026-07-31",
+        "authored": false,
+        "hours": 168
+      },
+      {
+        "code": "QA-PHX-P-A2",
+        "period_kind": "date_range",
+        "from": "2026-07-01",
+        "to": "2026-07-31",
+        "authored": false,
+        "hours": 168
+      },
+      {
+        "code": "QA-PHX-P-B4",
+        "period_kind": "date_range",
+        "from": "2026-07-01",
+        "to": "2026-07-31",
+        "authored": false,
+        "hours": 204
+      }
+    ],
+    "assignments": 4,
+    "extra_e03_contracts": 0,
+    "extra_e03_badges": 0
+  }
+}

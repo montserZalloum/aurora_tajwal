@@ -168,7 +168,7 @@ export const WORK_PACKAGES: WorkPackage[] = CLIENTS.flatMap((c, i) =>
 export type PriceRow = { id: string; listId: string; title: string; grade: string; hourClass: string; rate: number; from: string; to: string | null }
 
 export const PRICE_LISTS = CLIENTS.map((c) => ({
-  id: `PL-${c.id}`, name: `قائمة أسعار ${c.nameEn}`, clientId: c.id,
+  id: `PL-${c.id}`, name: `قائمة أسعار ${c.name}`, clientId: c.id,
   from: c.from, to: c.to, rows: 42 + (c.id.charCodeAt(4) % 20), status: 'سارية' as const,
 }))
 

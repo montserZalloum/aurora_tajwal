@@ -2,8 +2,8 @@ import { Decimal } from 'decimal.js'
 import {
   Dec,
   allowanceProrationParameters,
-  type TargetingSubject,
 } from '@tajwal/contracts'
+import { contractSubject } from '../../../kernel/identity/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { AllowanceCalculator, EvaluatedLine } from '../index.js'
@@ -68,17 +68,11 @@ export function createAllowanceCalculator(): AllowanceCalculator {
       }
 
       const { from, to } = periodBounds(input.periodRef)
-      const subject: TargetingSubject = {
-        legal_entity: contract.legalEntityCode,
-        site: contract.siteId,
-        department: contract.departmentId ?? undefined,
-        contract_type: contract.contractTypeId ?? undefined,
-        attendance_type: contract.attendanceType,
-        job_title: contract.jobTitleId,
-        grade: contract.gradeId ?? undefined,
-        person_id: contract.personId,
-        tags: [],
-        date: to,
+      // The shared runtime builder (`kernel/identity`'s `contractSubject`): client,
+      // commercial contract and tags included, as the completeness check projects them.
+      const subject = await contractSubject(q, { employmentContractId: input.employmentContractId, date: to })
+      if (!subject) {
+        throw new Error(`allowance calculator: no targeting subject for ${input.employmentContractId}`)
       }
       // PD-377: the run resolves through its snapshot and hands the winner in; the unit
       // form (the calculator specs, the P-7 preview) resolves against the active set.

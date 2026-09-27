@@ -1,0 +1,1 @@
+SELECT jsonb_pretty(jsonb_build_object('alias','QA-E01','person_id',p.id,'ss_enrolled',p.ss_enrolled,'ss_registered_wage',p.ss_registered_wage,'ss_enrolled_from',p.ss_enrolled_from,'person_status',p.status)) FROM person p WHERE p.id='01M3CTVH5ZB9XSZEXEBZRYK2EE';

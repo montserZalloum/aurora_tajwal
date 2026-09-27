@@ -2,6 +2,7 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  PeriodClosed,
   gracePolicyParameters,
   Hours,
   type AcceptOutOfRosterInput,
@@ -15,9 +16,9 @@ import {
   type FieldError,
   type ManualEntryInput,
   type SourceFlag,
-  type TargetingSubject,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { recordSubject } from '../../../kernel/identity/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
@@ -73,6 +74,32 @@ async function selectExistingRecordForContractDay(
   )
   const row = rows[0]
   return row ? { id: row.id, personId: row.person_id, version: row.version, payableSeconds: row.payable_seconds } : null
+}
+
+/**
+ * RE-012/PD-565 — the SAME `accounting_period` fact `money/payroll/close/lock.ts`'s
+ * `createAccountingPeriodLock` answers for the classifier, checked up front here, before any
+ * write, so a manual entry/adjustment/out-of-roster acceptance on a closed month gets a
+ * clean 409 `PeriodClosed` (E2E-013/016's own error) rather than discovering the lock only
+ * when `attendanceRecordWriteHooks.run()` throws its own, differently-shaped
+ * `LockedPeriodError` after the row (and its payable trace) were already written and rolled
+ * back. `CONVENTIONS §4` tolerates this per-module duplication of the same guard — the same
+ * choice `contract.service.ts`'s `assertNoClosedPeriodOver` and `queue-support.ts`'s own join
+ * already made.
+ */
+async function assertPeriodOpenForContractDay(tx: Tx, contractId: string, entryDate: string): Promise<void> {
+  const { rows } = await tx.query<{ id: string; year_month: string }>(
+    `SELECT ap.id, trim(ap.year_month) AS year_month
+       FROM employment_contract ec
+       JOIN accounting_period ap ON ap.department_id = ec.department_id
+      WHERE ec.id = $1 AND ap.status = 'closed' AND ap.year_month = to_char($2::date, 'YYYY-MM')
+      LIMIT 1`,
+    [contractId, entryDate],
+  )
+  const closed = rows[0]
+  if (closed) {
+    throw new PeriodClosed({ periodId: closed.id, yearMonth: closed.year_month, status: 'closed' })
+  }
 }
 
 type FullRecordDbRow = {
@@ -188,11 +215,12 @@ type RecordForAdjust = {
   contractTypeId: string | null
   attendanceType: string
   personId: string
+  employmentContractId: string
 }
 
 /** The join `payable.service.ts`'s own `loadRecord` makes, read here too (not imported —
- *  that function is private to its file) because the ceiling check needs the same
- *  `TargetingSubject` the payable layer resolves `grace_policy` against.
+ *  that function is private to its file) for the version and device seconds the ceiling
+ *  check compares; the subject itself comes from the shared runtime builder.
  *
  *  `FOR UPDATE OF ar` (D2) — load-bearing, not caution: D1's own pre-INSERT `payable()` call
  *  reads the running base and must not interleave with a second transaction's adjustment
@@ -215,10 +243,11 @@ async function loadRecordForAdjust(
     contract_type_id: string | null
     attendance_type: string
     person_id: string
+    employment_contract_id: string
   }>(
     `SELECT ar.version, ar.device_seconds, ar.entry_date::text AS entry_date,
             ec.site_id, ec.department_id, ec.job_title_id, ec.grade_id, ec.contract_type_id,
-            ec.attendance_type, ar.person_id
+            ec.attendance_type, ar.person_id, ar.employment_contract_id
        FROM attendance_record ar
        JOIN employment_contract ec ON ec.id = ar.employment_contract_id
       WHERE ar.id = $1 AND ar.legal_entity_id = $2
@@ -238,16 +267,8 @@ async function loadRecordForAdjust(
     contractTypeId: row.contract_type_id,
     attendanceType: row.attendance_type,
     personId: row.person_id,
+    employmentContractId: row.employment_contract_id,
   }
-}
-
-async function legalEntityCode(tx: Tx, legalEntityId: string): Promise<string> {
-  const { rows } = await tx.query<{ code: string }>('SELECT code FROM legal_entity WHERE id = $1', [
-    legalEntityId,
-  ])
-  const code = rows[0]?.code
-  if (code === undefined) throw new Error(`manual-entry.service: no legal_entity row for id ${legalEntityId}`)
-  return code
 }
 
 async function isOverrideApproved(tx: Tx, overrideId: string, legalEntityId: string): Promise<boolean> {
@@ -367,6 +388,8 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
     if (existing) {
       throw attendanceRecordExistsError(input.entry_date, existing, input.contract_id)
     }
+    // RE-012/PD-565: refused up front, before the SAVEPOINT dance and the INSERT below.
+    await assertPeriodOpenForContractDay(tx, input.contract_id, input.entry_date)
 
     const offline: OfflineCaptureContext = {
       channel: 'online',
@@ -439,6 +462,9 @@ async function adjust(
   return inTransaction(async (tx) => {
     const before = await loadRecordForAdjust(tx, recordId, ctx.legalEntityId)
     if (!before) throw new Error(`attendance_record ${recordId} does not exist`)
+    // RE-012/PD-565: refused up front — a closed month's record is never adjusted, whatever
+    // `expected_version` says.
+    await assertPeriodOpenForContractDay(tx, before.employmentContractId, before.entryDate)
     if (before.version !== input.expected_version) {
       // D3/PD-251: the online half of §2.15's optimistic concurrency, a domain refusal with
       // an Arabic message, not a bare Nest exception — the offline channel answers the same
@@ -469,18 +495,10 @@ async function adjust(
       const requestedTo = input.to_seconds.seconds
 
       if (input.kind === 'discretion') {
-        const subject: TargetingSubject = {
-          legal_entity: await legalEntityCode(tx, ctx.legalEntityId),
-          site: before.siteId,
-          department: before.departmentId ?? undefined,
-          job_title: before.jobTitleId ?? undefined,
-          grade: before.gradeId ?? undefined,
-          contract_type: before.contractTypeId ?? undefined,
-          attendance_type: before.attendanceType,
-          person_id: before.personId,
-          tags: [],
-          date: before.entryDate,
-        }
+        // The SAME subject the payable layer resolves `grace_policy` against — the shared
+        // runtime builder, so the ceiling checked here and the one station D applies agree.
+        const subject = await recordSubject(tx, recordId)
+        if (!subject) throw new Error(`attendance_record ${recordId} has no targeting subject`)
         const resolution = await createResolver().resolve('grace_policy', subject, before.entryDate)
         const ceilingParams = gracePolicyParameters.parse(resolution.parameters)
         const ceilingSeconds = Hours.fromDecimalHours(ceilingParams.discretion_ceiling_hours).seconds
@@ -622,13 +640,18 @@ async function acceptOutOfRoster(
       out_of_roster: boolean
       out_of_roster_accepted_by: string | null
       out_of_roster_accepted_at: Date | null
+      employment_contract_id: string
+      entry_date: string
     }>(
-      `SELECT out_of_roster, out_of_roster_accepted_by, out_of_roster_accepted_at
+      `SELECT out_of_roster, out_of_roster_accepted_by, out_of_roster_accepted_at,
+              employment_contract_id, entry_date::text AS entry_date
          FROM attendance_record WHERE id = $1 AND legal_entity_id = $2`,
       [recordId, ctx.legalEntityId],
     )
     const before = rows[0]
     if (!before) throw new Error(`attendance_record ${recordId} does not exist`)
+    // RE-012/PD-565: refused up front — a closed month's out-of-roster day is never accepted.
+    await assertPeriodOpenForContractDay(tx, before.employment_contract_id, before.entry_date)
 
     if (!before.out_of_roster) {
       throw new DomainError({

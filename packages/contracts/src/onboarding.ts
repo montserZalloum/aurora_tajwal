@@ -51,6 +51,7 @@ import {
   id,
   nameAr,
   nameEn,
+  patchOf,
   positiveMoneyString,
   reasonText,
   validitySchema,
@@ -368,9 +369,11 @@ export type CreateOnboardingInput = z.infer<typeof createOnboardingSchema>
 /**
  * `PUT /onboarding/{id}` — the engineer's corrections after OCR. Every field is optional
  * because a correction is a subset, and it is the same shape as create so the two cannot
- * drift into accepting different things.
+ * drift into accepting different things. `patchOf`, not `.partial()`: a partial keeps the
+ * defaults, so E-7's `{ site_id }` alone wiped the draft's national id, passport,
+ * nationality, birth date and phone.
  */
-export const updateOnboardingSchema = createOnboardingSchema.partial()
+export const updateOnboardingSchema = patchOf(createOnboardingSchema)
 export type UpdateOnboardingInput = z.infer<typeof updateOnboardingSchema>
 
 /**

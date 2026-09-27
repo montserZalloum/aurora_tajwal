@@ -1,0 +1,165 @@
+{
+  "contracts": [
+    {
+      "alias": "QA-E01",
+      "rowCount": 1,
+      "canonicalRowUsed": "single approved row",
+      "reused": true,
+      "payRateEnteredJod": "763.00",
+      "unitDisplayed": "JOD / hour (ساعة)",
+      "visibleContext": {
+        "rateTextVisible": true,
+        "hourlyUnitVisible": true,
+        "shiftTypeVisible": true,
+        "overtimeEligibleVisible": true,
+        "primaryVisible": true,
+        "effectiveFromVisible": true
+      }
+    },
+    {
+      "alias": "QA-E02",
+      "rowCount": 1,
+      "canonicalRowUsed": "single approved row",
+      "reused": true,
+      "payRateEnteredJod": "1010.00",
+      "unitDisplayed": "JOD / hour (ساعة)",
+      "visibleContext": {
+        "rateTextVisible": true,
+        "hourlyUnitVisible": true,
+        "shiftTypeVisible": true,
+        "overtimeEligibleVisible": true,
+        "primaryVisible": true,
+        "effectiveFromVisible": true
+      }
+    },
+    {
+      "alias": "QA-E03",
+      "rowCount": 3,
+      "canonicalRowUsed": "earliest-created first E-1 row",
+      "reused": true,
+      "payRateEnteredJod": "1391.10",
+      "unitDisplayed": "JOD / hour (ساعة)",
+      "visibleContext": {
+        "rateTextVisible": true,
+        "hourlyUnitVisible": true,
+        "shiftTypeVisible": true,
+        "overtimeEligibleVisible": true,
+        "primaryVisible": true,
+        "effectiveFromVisible": true
+      }
+    },
+    {
+      "alias": "QA-E04",
+      "rowCount": 1,
+      "canonicalRowUsed": "single approved row",
+      "reused": true,
+      "payRateEnteredJod": "1194.20",
+      "unitDisplayed": "JOD / hour (ساعة)",
+      "visibleContext": {
+        "rateTextVisible": true,
+        "hourlyUnitVisible": true,
+        "shiftTypeVisible": true,
+        "overtimeEligibleVisible": true,
+        "primaryVisible": true,
+        "effectiveFromVisible": true
+      }
+    }
+  ],
+  "ssUi": {
+    "enrolledCheckboxVisible": true,
+    "registeredWageEditable": false,
+    "enrolledFromInputVisible": false
+  },
+  "persisted": [
+    {
+      "name_ar": "موظف QA-E01 تجريبي",
+      "pay_rate": "763.0000",
+      "site_code": "QA-PHX-S1",
+      "is_primary": true,
+      "created_rank": 1,
+      "effective_to": null,
+      "pay_rate_kind": "hourly",
+      "contract_count": 1,
+      "effective_from": "2026-01-01",
+      "job_title_code": "QA-PHX-JT-01",
+      "attendance_type": "شفتات",
+      "department_code": "QA-PHX-D1",
+      "overtime_eligible": true
+    },
+    {
+      "name_ar": "موظف QA-E02 تجريبي",
+      "pay_rate": "1010.0000",
+      "site_code": "QA-PHX-S1",
+      "is_primary": true,
+      "created_rank": 1,
+      "effective_to": null,
+      "pay_rate_kind": "hourly",
+      "contract_count": 1,
+      "effective_from": "2026-01-01",
+      "job_title_code": "QA-PHX-JT-01",
+      "attendance_type": "شفتات",
+      "department_code": "QA-PHX-D1",
+      "overtime_eligible": true
+    },
+    {
+      "name_ar": "موظف QA-E03 تجريبي",
+      "pay_rate": "1391.1000",
+      "site_code": "QA-PHX-S1",
+      "is_primary": true,
+      "created_rank": 1,
+      "effective_to": null,
+      "pay_rate_kind": "hourly",
+      "contract_count": 1,
+      "effective_from": "2026-01-01",
+      "job_title_code": "QA-PHX-JT-01",
+      "attendance_type": "شفتات",
+      "department_code": "QA-PHX-D1",
+      "overtime_eligible": true
+    },
+    {
+      "name_ar": "موظف QA-E03 تجريبي",
+      "pay_rate": null,
+      "site_code": null,
+      "is_primary": null,
+      "created_rank": 2,
+      "effective_to": null,
+      "pay_rate_kind": null,
+      "contract_count": 0,
+      "effective_from": null,
+      "job_title_code": null,
+      "attendance_type": null,
+      "department_code": null,
+      "overtime_eligible": null
+    },
+    {
+      "name_ar": "موظف QA-E03 تجريبي",
+      "pay_rate": null,
+      "site_code": null,
+      "is_primary": null,
+      "created_rank": 3,
+      "effective_to": null,
+      "pay_rate_kind": null,
+      "contract_count": 0,
+      "effective_from": null,
+      "job_title_code": null,
+      "attendance_type": null,
+      "department_code": null,
+      "overtime_eligible": null
+    },
+    {
+      "name_ar": "موظف QA-E04 تجريبي",
+      "pay_rate": "1194.2000",
+      "site_code": "QA-PHX-S1",
+      "is_primary": true,
+      "created_rank": 1,
+      "effective_to": null,
+      "pay_rate_kind": "hourly",
+      "contract_count": 1,
+      "effective_from": "2026-01-01",
+      "job_title_code": "QA-PHX-JT-01",
+      "attendance_type": "شفتات",
+      "department_code": "QA-PHX-D1",
+      "overtime_eligible": true
+    }
+  ]
+}

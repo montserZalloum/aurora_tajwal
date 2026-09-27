@@ -95,6 +95,28 @@ export type RuleSetDetail = {
   dryRunReportId: string | null
   completenessReportId: string | null
   rules: RuleRow[]
+  /**
+   * PD-563 (26 Sep 2026) — present ONLY on `POST /rule-sets/{id}/activate`'s response
+   * (undefined on a plain GET): what this activation actually reprocessed. See A-9's
+   * activation callout — «التطبيق سيبدأ من اليوم؛ السجلات من اليوم في الأشهر المفتوحة
+   * تُعاد حسبتها تلقائياً؛ الأشهر المقفلة لا تُلمس».
+   */
+  reprocessing?: {
+    recordsRepaid: number
+    recordsReclassified: number
+    openPeriodsAffected: number
+    closedPeriodsSkipped: number
+  }
+  /**
+   * RE-013 follow-up (coordinator, 26 Sep 2026) — present on `GET /rule-sets/{id}`
+   * (never on `activate()`'s own response, where it is meaningless). `null` when
+   * not stale; computed server-side by `computeStaleAgainst()`
+   * (`kernel/rules/rule-set.service.ts`) — the SAME function `activate()`'s 409
+   * `RuleSetStale` guardrail calls, so A-9's warning and the server's refusal can
+   * never disagree about what "stale" means. Deliberately NOT derived from
+   * whatever page of `GET /rule-sets` happens to be loaded.
+   */
+  staleAgainst?: { activeId: string; activeVersion: number; activeName: string } | null
 }
 
 /** `GET /rule-sets/{a}/diff/{b}` — `RuleSetDiff` (kernel/rules/index.ts). */
@@ -129,6 +151,20 @@ export type DryRunRow = {
   traceAfterId?: string
 }
 
+/**
+ * RE-008/PD-568 — one rule kind's own outcome, always present for all 26 kinds. A
+ * `status: 'computed'` outcome is shaped per kind family (see `kind-preview.ts`'s own
+ * comment for the exact shapes); `not_previewable` is refused unless `reason` names a
+ * real, specific obstacle — NEVER a stand-in for "0 changed".
+ */
+export type DryRunKindOutcome = {
+  kind: string
+  changed: boolean
+  status: 'computed' | 'not_previewable'
+  outcome?: Record<string, unknown>
+  reason?: string
+}
+
 /** `GET /dry-run-reports/{id}` and the (synchronous, see `useDryRun` below) response of `POST .../dry-run`. */
 export type DryRunReport = {
   id: string
@@ -139,6 +175,12 @@ export type DryRunReport = {
   rows: DryRunRow[]
   /** Kinds with no evaluator yet — reported as skipped, never as a zero delta (spec §3). */
   skipped: Array<{ kind: string; reason: string }>
+  /** RE-008/PD-568 — every one of the 26 kinds, always; the headline never reads as a bare 0. */
+  kind_outcomes: DryRunKindOutcome[]
+  /** RE-008/PD-568 — true when the affected-contract computation hit its cost bound. */
+  truncated: boolean
+  /** RE-008/PD-568 — evaluated/affected/unaffected counts, net delta, reprocessing, etc. */
+  summary?: Record<string, unknown>
   /** INV-9: computed by the server over the FULL population, never the page. */
   total_row_count: number
   totals: { delta?: string } & Record<string, unknown>
@@ -341,17 +383,44 @@ export function useForkRuleSet(): UseMutationResult<RuleSetDetail, ApiError, str
   )
 }
 
-/** `POST /rule-sets/{id}/rules` — 409 if the set is not a draft (INV-15), 422 per-field from the template's schema. */
+/**
+ * `POST /rule-sets/{id}/rules` — 409 if the set is not a draft (INV-15), 422 per-field
+ * from the template's schema. One endpoint does both create and edit: pass `id` (an
+ * existing rule already on this set) to update it in place, or omit it for a new
+ * rule — `RuleSetService.saveRule()`'s own same-set-ownership check decides which.
+ *
+ * spec §4's endpoint table writes the payload in snake_case (`scope_level`,
+ * `template_id`) — confirmed live by `envelope.spec.ts`'s HTTP-level 422 cases, which
+ * send exactly that shape — while `RuleRow` here (and the service's own type) is
+ * camelCase, since that is what a GET response and the rest of this file already
+ * are. This hook is therefore the one place that translates: RE-001 was every save
+ * failing 422 because nothing did.
+ */
 export function useSaveRule(): UseMutationResult<
   RuleRow,
   ApiError,
-  { ruleSetId: string; rule: Omit<RuleRow, 'id' | 'ruleSetId'> }
+  { ruleSetId: string; rule: Omit<RuleRow, 'id' | 'ruleSetId'> & { id?: string } }
 > {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ ruleSetId, rule }: { ruleSetId: string; rule: Omit<RuleRow, 'id' | 'ruleSetId'> }) =>
-        api.post<RuleRow>(`/rule-sets/${ruleSetId}/rules`, rule),
+      mutationFn: ({
+        ruleSetId,
+        rule,
+      }: {
+        ruleSetId: string
+        rule: Omit<RuleRow, 'id' | 'ruleSetId'> & { id?: string }
+      }) =>
+        api.post<RuleRow>(`/rule-sets/${ruleSetId}/rules`, {
+          id: rule.id,
+          kind: rule.kind,
+          targeting: rule.targeting,
+          priority: rule.priority,
+          scope_level: rule.scopeLevel,
+          template_id: rule.templateId,
+          parameters: rule.parameters,
+          notes: rule.notes,
+        }),
       onSuccess: (_saved, { ruleSetId }) => {
         void client.invalidateQueries({ queryKey: KEYS.ruleSet(ruleSetId) })
       },
@@ -413,19 +482,17 @@ export function useCompleteness(
 
 /**
  * Records that a human accepted these warnings (spec §2.4; `checker.ts`'s
- * `acknowledge(reportId, warningKeys, by)`), and now reachable at
- * POST /api/completeness-reports/{id}/acknowledge. Previously NOT behind a route in the
- * landed API — no controller exposes it (`rule-set.controller.ts` and
- * `dry-run-report.controller.ts` are the only two kernel/rules controllers
- * registered in `app.module.ts`). This calls the route the endpoint is documented
- * to land at (`a12.spec.tsx`'s own comment: "Expected route: POST
- * /api/completeness-reports/{id}/acknowledge") so A-12 is correct the moment it
- * ships; until then this 404s against a real server. Flagged in the task report.
+ * `acknowledge(reportId, warningKeys, by)`), at
+ * `POST /api/completeness-reports/{id}/acknowledge` — `CompletenessReportController`,
+ * registered in `app.module.ts` alongside every other `kernel/rules` controller.
  *
  * `warningKeys` REPLACES the acknowledged set on the server (it is not additive —
  * `checker.ts` does `SET acknowledged_warnings = $2::jsonb`), so a caller
  * acknowledging one more warning must pass the union of what was already
- * acknowledged plus the new code, not the new code alone.
+ * acknowledged plus the new code, not the new code alone. RE-009: the controller
+ * used to read `body.warnings` — a key this hook never sent — so every
+ * acknowledgement silently stored an empty set; both sides now agree on
+ * `warningKeys`, the name the service itself uses.
  */
 export function useAcknowledgeCompletenessWarnings(): UseMutationResult<
   CompletenessReport,
@@ -445,9 +512,10 @@ export function useAcknowledgeCompletenessWarnings(): UseMutationResult<
 /**
  * `POST /rule-sets/{id}/activate` — `{reason}` → the activated set, or 409
  * `DryRunRequired` / `CompletenessErrors` / `WarningsUnacknowledged` /
- * `AuthorActivatorSame`. Sensitive and audited (spec §2.7): a non-empty `reason` is
- * required or the API answers 422 — this hook sends whatever the caller passes
- * through unchanged, it never defaults a blank reason to satisfy the shape.
+ * `AuthorActivatorSame` / `RuleSetStale` (RE-013). Sensitive and audited (spec
+ * §2.7): a non-empty `reason` is required or the API answers 422 — this hook
+ * sends whatever the caller passes through unchanged, it never defaults a blank
+ * reason to satisfy the shape.
  */
 export function useActivate(
   ruleSetId: string | undefined,
@@ -457,6 +525,67 @@ export function useActivate(
     {
       mutationFn: ({ reason }: { reason: string }) =>
         api.post<RuleSetDetail>(`/rule-sets/${ruleSetId}/activate`, { reason }),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: ['rule-sets'] })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /rule-sets/{id}/retire` (RE-005) — the only cleanup route for a draft or
+ * dry_run_ready set nobody wants any more; refuses `RuleSetFrozen` on anything
+ * else. A9 uses this behind a confirmation modal («حذف المسودة»).
+ */
+export function useRetireRuleSet(): UseMutationResult<RuleSetDetail, ApiError, string> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (ruleSetId: string) => api.post<RuleSetDetail>(`/rule-sets/${ruleSetId}/retire`),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: ['rule-sets'] })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /rule-sets/{id}/rules/{ruleId}/archive` (RE-005) — the route
+ * `rules.rule.archive` already existed for, with nothing reaching it. A10 uses
+ * this behind a confirmation modal («أرشفة القاعدة»).
+ */
+export function useArchiveRule(): UseMutationResult<
+  { ok: true },
+  ApiError,
+  { ruleSetId: string; ruleId: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ ruleSetId, ruleId }: { ruleSetId: string; ruleId: string }) =>
+        api.post<{ ok: true }>(`/rule-sets/${ruleSetId}/rules/${ruleId}/archive`),
+      onSuccess: (_result, { ruleSetId }) => {
+        void client.invalidateQueries({ queryKey: KEYS.ruleSet(ruleSetId) })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /rule-sets/{id}/rebase` (RE-013) — replays a stale draft's own edits onto
+ * a fresh fork of the CURRENT active set. 409 `RuleSetRebaseConflict` when the
+ * same rule identity changed on both sides since their common ancestor.
+ */
+export type RebaseResult = { ruleSetId: string; addedCount: number; removedCount: number; changedCount: number }
+
+export function useRebaseRuleSet(): UseMutationResult<RebaseResult, ApiError, string> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (staleDraftId: string) => api.post<RebaseResult>(`/rule-sets/${staleDraftId}/rebase`),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: ['rule-sets'] })
       },

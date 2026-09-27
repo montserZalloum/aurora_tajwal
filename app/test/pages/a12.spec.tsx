@@ -212,6 +212,33 @@ const ACKNOWLEDGED_REPORT = {
   acknowledgedAt: '2026-09-02T07:15:00.000Z',
 }
 
+/**
+ * RE-009 — a second row sharing the SAME code as `WARNING`, for the KPI test below.
+ * A distinct `site` marker only so a failure message could name the row; nothing
+ * here asserts on it individually.
+ */
+const WARNING_SAME_CODE: CompletenessRow = {
+  ...WARNING,
+  cohort: { ...WARNING.cohort, site: 'الحسا الثانية' },
+}
+
+const ROWS_MULTI_WARNING = [WARNING, WARNING_SAME_CODE]
+
+const REPORT_MULTI_WARNING = {
+  ...REPORT,
+  errorCount: 0,
+  warningCount: ROWS_MULTI_WARNING.length,
+  rows: ROWS_MULTI_WARNING,
+  total_row_count: ROWS_MULTI_WARNING.length,
+}
+
+const ACKNOWLEDGED_REPORT_MULTI_WARNING = {
+  ...REPORT_MULTI_WARNING,
+  acknowledgedWarnings: ['premium_below_basic'],
+  acknowledgedBy: '01USERACCOUNTANT',
+  acknowledgedAt: '2026-09-02T07:15:00.000Z',
+}
+
 /** `GET /rule-sets` — v1 active, v2 the draft under test (spec §4). */
 const RULE_SETS = {
   rows: [
@@ -257,11 +284,36 @@ let fetchMock: ReturnType<typeof vi.fn>
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
+/**
+ * RE-007 (26 Sep QA run): the acknowledge button's visibility depends on
+ * `GET /api/auth/me`'s `permissions`. Defaults to an activator
+ * (super_admin/project_manager, matrix.ts) so every EXISTING test in this file —
+ * none of which cares about the permission gate — keeps seeing the button it did
+ * before. Tests for the gate itself override this per-case.
+ */
+let meResponse: unknown = {
+  user: { id: '01USERACTIVATOR', login: 'pm@tajwal.jo', display_name: 'مدير المشروع' },
+  realm: 'staff',
+  roles: ['project_manager'],
+  permissions: ['rules.completeness_report.acknowledge'],
+  scopes: [],
+  field_visibility: {},
+}
+
 beforeEach(() => {
+  meResponse = {
+    user: { id: '01USERACTIVATOR', login: 'pm@tajwal.jo', display_name: 'مدير المشروع' },
+    realm: 'staff',
+    roles: ['project_manager'],
+    permissions: ['rules.completeness_report.acknowledge'],
+    scopes: [],
+    field_visibility: {},
+  }
   fetchMock = vi.fn((input: unknown, init?: RequestInit) => {
     const url = String(input)
     const method = init?.method ?? 'GET'
 
+    if (url.includes('/api/auth/me')) return Promise.resolve(json(meResponse))
     // The specific POSTs first: both paths contain "/rule-sets".
     if (method === 'POST' && url.includes('/completeness-check')) return Promise.resolve(json(REPORT))
     if (method === 'POST' && url.includes('acknowledge')) return Promise.resolve(json(ACKNOWLEDGED_REPORT))
@@ -645,5 +697,114 @@ describe('a report with errors blocks activation', () => {
       expect(page).toMatch(/محجوب|لا يمكن|يمنع/)
       expect(page).toContain(String(REPORT.errorCount))
     })
+  })
+})
+
+// ── RE-009: the "still needs acknowledgement" count is over CODES, not rows ──
+
+describe('the unacknowledged-warning count is over codes, not rows (RE-009)', () => {
+  it('reads zero once the one shared code is acknowledged, even though two rows carry it', async () => {
+    // Scoped to this test: two warning rows, one code — the shape the QA run's
+    // report had (95 rows, one code), scaled down to what the assertion needs.
+    // `warningCount - acknowledgedWarnings.length` (the pre-fix arithmetic) would
+    // read 2 before acknowledging and STILL 1 after — never zero, because it
+    // subtracts a code count from a row count.
+    // Reassign the SHARED `fetchMock` (not a fresh one stubbed on top of it) — every
+    // helper above (`postsMatching`, `recordedCalls`) reads calls off that one variable.
+    fetchMock = vi.fn((input: unknown, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url.includes('/api/auth/me')) return Promise.resolve(json(meResponse))
+      if (method === 'POST' && url.includes('/completeness-check')) {
+        return Promise.resolve(json(REPORT_MULTI_WARNING))
+      }
+      if (method === 'POST' && url.includes('acknowledge')) {
+        return Promise.resolve(json(ACKNOWLEDGED_REPORT_MULTI_WARNING))
+      }
+      if (url.includes('/rule-sets')) return Promise.resolve(json(RULE_SETS))
+      return Promise.resolve(json({ rows: [], total_row_count: 0, totals: {} }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderScreen()
+    fireEvent.click(await screen.findByRole('button', { name: /فحص/ }))
+    await waitFor(() => expect(findingRows()).toHaveLength(ROWS_MULTI_WARNING.length))
+
+    const pageText = () => (document.body.textContent ?? '').replace(/\s+/g, ' ')
+    await waitFor(() => expect(pageText()).toMatch(/تحذير بحاجة لإقرار صريح/))
+
+    // Acknowledge via whichever row's button — clicking either one signs the CODE,
+    // not that one row, and the union both send is the code both rows share.
+    const [firstAckButton] = screen.getAllByRole('button', { name: /إقرار|اعتماد|أقرّ/ })
+    fireEvent.click(firstAckButton!)
+    await waitFor(() => expect(postsMatching('acknowledge')).toHaveLength(1))
+    expect(JSON.stringify(postsMatching('acknowledge')[0]?.body ?? {})).toContain('premium_below_basic')
+
+    await waitFor(() =>
+      expect(
+        pageText(),
+        'two rows share one code, and that code was acknowledged — nothing should still read as needing one',
+      ).not.toMatch(/تحذير بحاجة لإقرار صريح/),
+    )
+  })
+})
+
+// ── RE-007 (26 Sep QA run): the acknowledge button is permission-gated, and a
+//    failed acknowledge is no longer silent ──────────────────────────────────
+
+describe('RE-007 — «إقرار صريح» is hidden for a role that cannot use it, and a refusal is shown', () => {
+  it('hides the acknowledge control for a role without rules.completeness_report.acknowledge (e.g. payroll_accountant)', async () => {
+    meResponse = {
+      user: { id: '01USERPAYACC', login: 'pay@tajwal.jo', display_name: 'محاسب رواتب' },
+      realm: 'staff',
+      roles: ['payroll_accountant'],
+      permissions: ['rules.completeness_check.run'],
+      scopes: [],
+      field_visibility: {},
+    }
+    await runCheck()
+
+    expect(
+      ackControl(warningRow()),
+      'a role holding only rules.completeness_check.run must not see a control it gets 403 for',
+    ).toBeNull()
+    // The screen still says WHY, rather than just removing the row's action silently.
+    expect((warningRow().textContent ?? '')).toMatch(/لا تملك صلاحية الإقرار/)
+  })
+
+  it('shows the acknowledge control for an activator (super_admin/project_manager)', async () => {
+    await runCheck()
+    expect(ackControl(warningRow())).not.toBeNull()
+  })
+
+  it('shows the server refusal in a callout when acknowledge 403s, instead of doing nothing visible', async () => {
+    fetchMock = vi.fn((input: unknown, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url.includes('/api/auth/me')) return Promise.resolve(json(meResponse))
+      if (method === 'POST' && url.includes('/completeness-check')) return Promise.resolve(json(REPORT))
+      if (method === 'POST' && url.includes('acknowledge')) {
+        return Promise.resolve(json({
+          code: 'PermissionDenied',
+          message_ar: 'لا تملك صلاحية إقرار تحذيرات الاكتمال',
+          message_en: 'missing rules.completeness_report.acknowledge',
+        }, 403))
+      }
+      if (url.includes('/rule-sets')) return Promise.resolve(json(RULE_SETS))
+      return Promise.resolve(json({ rows: [], total_row_count: 0, totals: {} }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await runCheck()
+    const control = ackControl(warningRow())
+    if (!control) throw new Error('no acknowledge control found to click')
+    fireEvent.click(control)
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText('لا تملك صلاحية إقرار تحذيرات الاكتمال').length,
+        'A-12 must show the server refusal, not fail silently (RE-007)',
+      ).toBeGreaterThan(0),
+    )
   })
 })

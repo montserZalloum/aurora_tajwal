@@ -2,12 +2,14 @@
 
 **Status:** plan only. Nothing in `app/`, `api/`, `packages/`, the database or the tests has been changed. Implementation needs the owner's explicit approval.
 
-**Revision 2 — 24 Sep 2026.** This revision applies the owner's decisions:
+**Revision 3 — 25 Sep 2026.** Every decision is now settled (§12). Revision 3 records D-5 to D-10 and D-12. It also turns the payment-file item into **CH-1**, a proposed change to intended behaviour rather than a confirmed bug (§8.2). **These decisions do not authorise implementation.**
+
+**Revision 2 — 24 Sep 2026.** This revision applied the owner's decisions:
 
 - There is no share-link or snapshot feature.
 - Availability follows permissions and authorized scope, never role names.
 - Existing issues are split into foundation blockers, module prerequisites and independent bugs.
-- Two high-priority fixes (§8) are separated out.
+- High-priority items (§8) are separated out.
 - Every screen stays in scope, including disconnected ones.
 - The persistence and lifetime defaults are approved.
 
@@ -45,7 +47,10 @@ Five facts from the audit shape the design:
 4. **Many writes take their target from filter state or from a silent first-row fallback** (§2.7). The write-safety rules in §3.8 are part of every integration.
 5. **Some screens are disconnected or mock.** Billing on `main`, B-7's unwritten page, E-9 and RP-1..3 fall in this group. They stay in scope with explicit dependencies (§6.9), and they are not rebuilt by this feature.
 
-The plan has three parts: a shared foundation, backend params, and one integration package per module (§9). Two high-priority fixes found by the audit are specified separately (§8) and do not wait for the feature. A registry test makes coverage enforceable: every screen must declare its context spec, including the screens that use none.
+The plan has three parts: a shared foundation, backend params, and one integration package per module (§9). Two items found by the audit are specified separately (§8) and do not wait for the feature:
+
+- **HP-1** is a high-priority authorization fix.
+- **CH-1** is a proposed change to the payment file's intended behaviour. It is reviewed on its own. A registry test makes coverage enforceable: every screen must declare its context spec, including the screens that use none.
 
 ---
 
@@ -176,7 +181,7 @@ The plan has three parts: a shared foundation, backend params, and one integrati
 | R-9 | declaration import | client → first contract → site → department + period |
 | P-2 | payroll run | picker → **`cells[0]`**; Run stays enabled |
 | P-11 | close actions | picker → **`periods[0]`**; `periodId ?? year_month` gives a 404 for never-run months (`:104-106`) |
-| P-10 | generate payment file | screen shows a month; the file takes every unfiled instruction of the channel (§8, HP-2) |
+| P-10 | generate payment file | screen shows a month; the file takes every unfiled instruction of the channel, by design today (§8.2, CH-1) |
 | P-12 | settlement | preview uses the month; the write uses the cycle if one is chosen |
 | P-6 / P-7 / P-9 | new record | `persons[0]` |
 | C-1 / C-2 | batch approve | page department + day/month |
@@ -256,11 +261,14 @@ resolve(field):
 
 ### 3.4 Lifetime across navigation, reload and back/forward (Settled)
 
-- **Where page overrides live.** Explicit page selections live in the URL of that history entry.
-  - Discrete picks push a new history entry. Typed search replaces the current one.
+- **Where page overrides live.** Explicit page selections live in the URL of the current visit's history entry.
+- **Filter changes replace, never push (D-5).** Every change to a context field or other page filter is written with `setSearchParams(…, { replace: true })`, so it rewrites the current visit's URL instead of adding a history entry.
+  - **Back returns to the previous navigation entry**, meaning the previous screen or visit. It never undoes one filter at a time.
   - An old URL value never keeps overriding the user, because the user's change **is** the URL.
+  - **Paging follows the same rule, which is a change.** `usePage` currently calls `setSearch(...)` without `{ replace: true }` (`api/query-plumbing.ts:112-128`), so every page turn pushes a history entry today. Switching it to replace is a shared-foundation change in WP-1 (§7.1, FB-2). It affects Back behaviour on every paged screen.
+- **Only real navigation pushes a history entry.** That means the sidebar, menus, screen search, and links that open another screen or record, such as E-1 → E-2.
 - **Sidebar, menus and screen search open a screen fresh.** Every field inherits from the global context.
-- **Browser back/forward restores that visit's local selections.**
+- **Browser back/forward restores each visit's local selections as they were last left**, because each visit's URL holds its final state.
 - **Reload** keeps the URL overrides and re-reads the tab's context.
 - **Existing deep links are preserved** (§2.6). Their params become explicit selections on arrival.
   - Screens that read them once today become two-way.
@@ -289,13 +297,16 @@ Validation runs when the context is restored at tab start, after login, and when
 - **Contract pickers** (T-8, R-6 "one person", R-5 create, P-5 new request) preselect a contract only when **exactly one** of the employee's contracts matches the page scope.
 - **Department grids** (T-1, T-2, T-3) highlight and scroll to the employee. The data and totals stay department-wide (INV-9).
 - **Merged employees.** A merged-away employee resolves to the survivor, and the panel shows «دُمج في …».
+- **Views are never switched automatically (D-7).** A screen with views, levels or tabs keeps the one it is on and applies only the dimensions relevant to that view. Examples are T-14's department/employee level, P-4's per-contract/assembled tabs, and T-1's density.
+  - On T-14's department level, the context's department applies and the employee does not. On the employee level, the reverse holds.
+  - A value that is not relevant to the current view is listed in the context bar as «غير مطبَّق في هذا العرض».
 
 ### 3.7 Month semantics per time shape
 
 | Time shape | How a global month applies |
 |---|---|
 | Calendar month | directly |
-| Day (T-2, T-6, T-9, C-1) | derived. Keep the page's day if it falls inside the month; otherwise today for the current month, or the first day of the month (D-6) |
+| Day (T-2, T-6, T-9, C-1) | **Fallback only (D-6):** today when the month is the current month, otherwise the first day of the month. An explicitly selected or deep-linked date (URL `date=`, C-1 `?date`) is never overridden. The remembered day (`useRememberedDay`) is used only when no global month applies |
 | Week (T-3) | the week containing the derived day |
 | Year (A-8, R-5) | the month's year, with the month highlighted |
 | Accounting period (P-1, P-2, P-11) | with the department, preselect **only on an exact match** |
@@ -303,7 +314,7 @@ Validation runs when the context is restored at tab start, after login, and when
 | Range: B-4 | `to = month`, `from = month − 11` |
 | Range: RP-4, T-5, A-17 | the month's bounds (T-5 is labelled «تاريخ الاستيراد») |
 | As-of date (E-2, E-3, P-5, E-10, A-5, A-16) | **not applied**, because as-of dates feed write defaults such as `valid_from` |
-| Settlement month (P-10, P-12) | directly; P-10 depends on HP-2 (§8) |
+| Settlement month (P-10, P-12) | directly on P-12. On P-10 only after CH-1 (§8.2), which defines an instruction's month as its settlement's `period_ref` |
 
 ### 3.8 Write-operation safety rules
 
@@ -322,8 +333,9 @@ Validation runs when the context is restored at tab start, after login, and when
   - E-8 batch
 - **W-4. Snapshot on open.** A dialog, form or preview captures its target when it opens and is never retargeted afterwards.
 - **W-5. Dirty guard.** A screen with unsaved edits, an open write dialog or a pending selection registers `useContextChangeGuard(dirty)`. The panel then refuses to apply («لديك تعديلات غير محفوظة…»).
-- **W-6. The server's truth wins over the screen's claim.** P-10 does not inherit the month until HP-2 is resolved (§8).
-- **W-7. Security writes never inherit.** A-13 grants, A-18 invites and delegations, and A-10 rule targeting.
+- **W-6. The server's truth wins over the screen's claim.** P-10 does not inherit the month until CH-1 is approved and landed (§8.2). Until then P-10 shows a callout saying the file covers every unfiled instruction of the channel.
+- **W-7. Security writes never inherit.** This covers A-13 grants, A-18 invites and delegations, and A-10 rule targeting.
+  - **A-18's invitation form requires an explicit client selection (D-9).** The client field starts empty, not on the context client and not on the first client. The form cannot be submitted until a client is chosen.
 
 ### 3.9 Exports, totals and reports
 
@@ -350,7 +362,11 @@ Validation runs when the context is restored at tab start, after login, and when
   - the employee's placements in the month
 - **Only the dimensions the session may use are shown** (§3.1). A missing dimension is simply absent, with no disabled control or "no permission" message.
 - **Changes are staged** and applied together with «تطبيق». The footer has «إيقاف مؤقت / استئناف», «مسح الكل» and «إلغاء».
-- **Keyboard:** `Ctrl+Shift+K` opens the panel (D-10).
+- **An accessible button, with no shortcut for now (D-10, shortcut deferred).**
+  - The chip is a real `<button>` with `aria-haspopup="dialog"`, `aria-expanded`, and an `aria-label` that reads the full summary («سياق العمل: …، تعديل»). Its visible label is text plus an icon, so it is not colour-dependent.
+  - Opening the panel moves focus to its first control. `Esc` and «إلغاء» close it and return focus to the button.
+  - Tab order runs through the panel in RTL order. The panel is announced as a labelled dialog region.
+  - Hit targets are at least 24 px, and the chip is reachable on touch devices.
 - **Narrow viewports:** the StatusBar mirrors the summary.
 
 ### 4.2 The page context bar
@@ -379,7 +395,7 @@ Validation runs when the context is restored at tab start, after login, and when
 Everything below is derived from §3.1's permission rules and needs no realm-specific code. Realm appears only where the server itself distinguishes it.
 
 - **External client representatives** can read their own client's departments through `portals.client.view` and hold no org or person read codes. They see department (from `/portal/client/departments`) and month. Their client name is shown read-only.
-- **Self-service employees** hold no org or person read codes, so they see month only. Whether the control is shown when month is the only dimension is D-8.
+- **Self-service employees** hold no org or person read codes, so they see month only. **The month-only control is included (D-8).** It drives S-1's shared month, which today is `useState(currentPeriod())` (`S01EmployeePortal.tsx:172`).
 - **Provisioned tablets** (T-10/T-11) show a read-only «الجهاز: <site>» chip. The context never changes the device site.
 
 ### 4.5 Copy
@@ -539,7 +555,7 @@ Each dimension is shown to a session only if §3.1 allows it. A cell never overr
 | A-15 أجهزة البصمة | P | F | — | — | — | Seed `siteFilter`; pass `site_id` to unresolved badges | Create-dialog site = W | — | `A15Devices.tsx:96-176` | 7 |
 | A-16 التاغات | — | — | P | X | F | Employee / department → `subject_ref` for matching tag kinds | X: as-of feeds the membership `from` | — | `A16Tags.tsx:56-307` | 7 |
 | A-17 تفويضات الإضافي | — | F | F | F | F | `site`, `department`, `period`; `person` on unauthorised; `scope_kind=person_*` on the list | Person filter misses contract/department-scoped rows → label it; the create form is not used as a W target | PR-A1 | `A17OtAuthorisations.tsx:83-153` | 7 |
-| A-18 المستخدمون الخارجيون | F | F | F | — | — | Client → `/users/external`; delegations → `scope` | Invite client: D-9 | PR-A2 | `A18ExternalUsers.tsx:109-190` | 7 |
+| A-18 المستخدمون الخارجيون | F | F | F | — | — | Client → `/users/external`; delegations → `scope` | Invite client: explicit selection required, never inherited (D-9, W-7) | PR-A2 | `A18ExternalUsers.tsx:109-190` | 7 |
 | A-19 مدد الطوابير | — | F | F | — | — | Overdue panel → `/review-queue?site&department` | Panel title changes when narrowed | — | `A19QueueSlas.tsx:66` | 7 |
 | A-20 مصفوفة التنقّل | P | H | — | — | — | `?site=` narrowing / highlight; client narrows the axes | — | PR-A3 | `A20TravelMatrix.tsx:54-130` | 7 |
 
@@ -591,7 +607,7 @@ Each dimension is shown to a session only if §3.1 allows it. A cell never overr
 | T-11 حالة المزامنة | — | X | — | — | — | **Excluded**; «الجهاز» chip | Wiring would re-provision the tablet | — | `T11SyncStatus.tsx:345-360` | 3 |
 | T-12 صحة الأجهزة | P | F | — | — | — | `site` | — | PR-T3 | `T12DeviceHealth.tsx:92-228` | 3 |
 | T-13 تعارض الروستر | P | F | F | F | F | Add `person` (API ready) | — | — | `T13RosterMismatch.tsx:53-171` | 3 |
-| T-14 الروستر مقابل الفعلي | P | F | F | F | F | Each level seeded from its own dimension (D-7) | Exactly one of department/person per request | — | `T14RosterVsActual.tsx:156-254` | 3 |
+| T-14 الروستر مقابل الفعلي | P | F | F | F | F | Keep the current level; apply only that level's dimension (department or employee); never switch level (D-7) | Exactly one of department/person per request | — | `T14RosterVsActual.tsx:156-254` | 3 |
 | T-15 قوالب الاستيراد | — | — | — | — | — | none | — | — | `T15ImportTemplates.tsx` | 3 |
 
 ### 6.6 Payroll (P-1 … P-13)
@@ -607,7 +623,7 @@ Each dimension is shown to a session only if §3.1 allows it. A cell never overr
 | P-7 التسويات | F\* | F\* | F\* | F | F | `person`, `period`; a real month picker | Create person/period = W | — | `P07Settlements.tsx:59-257` | 6 |
 | P-8 الضمان الاجتماعي | F\* | F | F\* | F | F\* | `period`, `site`; `person/department/client` (B-6) | A multi-site person appears under each site | — | `P08SocialSecurity.tsx:54-240` | 6 |
 | P-9 دورة التواريخ الحرة | — | — | — | D | W | Month → "cycles overlapping" list only | Never seeds declaration dates | PR-P3 | `P09FreeDateCycle.tsx:52-320` | 6 |
-| P-10 الصرف | F\* | F\* | F\* | X until HP-2 | F\* | Month inherits **only after HP-2**; until then X with a callout | **W-6**; see §8 | PR-P4, HP-2 | `P10Disbursement.tsx:60-565` | 6 |
+| P-10 الصرف | F\* | F\* | F\* | X until CH-1 | F\* | Month inherits **only after CH-1** (default = the selected month, «كل الأشهر» explicit); until then X with a callout | **W-6**; the pre-generation summary is part of CH-1 (§8.2) | PR-P4, CH-1 | `P10Disbursement.tsx:60-565` | 6 |
 | P-11 إقفال الفترة | F\* | F | P | D | — | As P-2; exact-match preselect | **W-2 + `ScopeConfirm`** | PR-P1, PR-P2 | `P11Close.tsx:104-282` | 6 |
 | P-12 تجميع التسوية | — | P | — | F | R | Employee fallback; month | `ScopeConfirm` names cycle vs month | — | `P12SettlementAssembly.tsx:54-216` | 6 |
 | P-13 التحويلات الداخلية | F\* | F\* | F\* | F | F | Wire `period`, `person` (API ready) | Org = "either side" (B-6) | PR-P5 | `P13Transfers.tsx:82-267` | 6 |
@@ -661,9 +677,12 @@ Each dimension is shown to a session only if §3.1 allows it. A cell never overr
 
 ### 7.1 Shared-foundation blockers
 
-Only one existing defect blocks the shared foundation. It is part of WP-1.
+Two existing behaviours block the shared foundation. Both are part of WP-1.
 
 - **FB-1. Browser storage is not user-scoped.** The `remembered-choice` keys (`lib/remembered-choice.ts`) survive a user switch. They act as page fallbacks on T-2, T-6, T-8 and P-4, so the account-isolation guarantee in §5.6 cannot hold while they leak. The foundation's user-scoped storage helper replaces them.
+- **FB-2. Paging pushes history entries.** `usePage` writes `page`/`limit` without `{ replace: true }` (`api/query-plumbing.ts:112-128`), so every page turn adds a Back step. D-5 requires filter and paging changes to replace the current visit's URL.
+  - This is a one-place change in the shared hook.
+  - It changes Back behaviour on every paged screen, so it lands in WP-1 with its own test and is not scattered across the modules.
 
 Everything else the foundation needs is new work, not a fix: explicit-vs-fallback tracking, a single "all" encoding and the URL codec.
 
@@ -709,11 +728,16 @@ These are real, and they are recorded here so they are not lost. They are **not*
 
 ---
 
-## 8. High-priority fixes, separate from this feature
+## 8. Items separate from this feature
 
-Both were found by the audit. Neither depends on the Work Context, and both should be scheduled on their own. They are **specified, not implemented**.
+Both items were found by the audit, and neither depends on the Work Context. Each is scheduled, reviewed and tested on its own. Both are **specified, not implemented**.
 
-### HP-1: Client-portal sheet reads ignore the representative's data scope
+| Item | Nature | Priority |
+|---|---|---|
+| HP-1 | **Confirmed authorization defect.** The API does not enforce a scope that the UI and PD-473 promise | High; a separate planned fix |
+| CH-1 | **Proposed change to existing intended behaviour.** The payment file's entity-wide scope is documented as intentional; the owner's decision D-12 changes it | Independently reviewable change; not a bug fix |
+
+### 8.1 HP-1: Client-portal sheet reads ignore the representative's data scope
 
 - **Finding.**
   - `GET /portal/client/sheets/daily` and `/monthly` call `readSheet()` (`api/src/surfaces/portals/client-portal.service.ts:126-145`), which checks only `assertDepartmentInClient`, meaning the department's site belongs to the rep's client.
@@ -747,35 +771,88 @@ Both were found by the audit. Neither depends on the Work Context, and both shou
   - Keep `portal-read-audited.spec.ts` green, and add the denied-read audit assertion for case (a).
   - App side: none needed. C-1/C-2 already pick from the served list.
 
-### HP-2: The P-10 payment file does not match the month the screen shows
+### 8.2 CH-1: Payment-file scope follows the selected month (proposed change, D-12)
 
-- **Finding.**
-  - P-10 shows instructions filtered by `scope` = settlement month (`GET /payments?scope=`, filtered server-side on `settlement.period_ref`).
-  - «توليد ملف الدفع» posts `{scope, channel}`.
-  - The file service **records** `scope` as `scope_ref`, but files **every** `normal`, unfiled instruction of that channel in the legal entity (`api/src/money/disbursement/file.service.ts:28-37` header comment, `normalInstructions()` at `:258-275`).
-  - The held list (`GET /payments/held?scope=`) ignores `scope` as well (`suspense.service.ts:38-40`).
-  - **The server behaviour is documented as intentional** in the service header ("scope is RECORDED on the file … and never narrows the instruction set"). The defect is the mismatch between what the screen implies and what the file contains. The screen also hard-codes its month options (PR-P4).
-- **Reproduce** (api test or dev DB):
-  1. Create settled instructions for the same channel in two months, M1 and M2, none filed.
-  2. On P-10 choose M1: the list shows only M1's instructions.
-  3. Generate the file. `instruction_count` and `total` include **M1 + M2**, and the file's `scope_ref` says M1.
-- **Intended behaviour: needs the owner's ruling (D-12).**
-  - **Option A (recommended).** The file honours the month. `generate` files only the normal, unfiled instructions whose settlement `period_ref = scope`. The held list honours `scope` too.
-    - An explicit «كل الأشهر» scope stays available for a deliberate catch-up file, and is stated as such in `scope_ref`.
-    - The file is then exactly what the screen shows.
-  - **Option B.** Keep the entity-wide file. P-10 then must say so before generation: a preview of the real count and total across months, and a confirmation «الملف يشمل كل التعليمات غير المُصدَّرة لهذه القناة (أيلول + آب)». `scope_ref` is recorded as «all», not the displayed month.
-  - Either way, the UI's list count, the confirmation and the generated file must agree.
-- **Verify.** With the repro data:
-  - Option A: the M1 file contains only M1, and M2 stays unfiled; «كل الأشهر» files both.
-  - Option B: the preview shows M1+M2 before generation, and the file matches the preview.
-  - In both: the held list agrees with the chosen scope (A) or states that it is entity-wide (B).
-- **Regression coverage.**
-  - A new `api/test/gates/p5/payment-file-scope.spec.ts` covering the two-month repro, the chosen option's semantics, held-list scoping and `scope_ref` truthfulness.
-  - Keep `payment-file-recall.spec.ts`, `inv-13.spec.ts` (held excluded by construction) and `cases/i/i3-mawqoof-actually-holds.spec.ts` green.
-  - App: a `p10.spec.tsx` case asserting that the confirmation states the file's real scope.
-- **Link to this feature.** P-10's month dimension stays **X** (with a callout) until HP-2 lands (W-6).
+**Classification.** This is a change to intended behaviour, not a confirmed pre-existing bug.
 
----
+- The file service states its current design explicitly: "`scope` is RECORDED on the file (`scope_ref`) and never narrows the instruction set" (`api/src/money/disbursement/file.service.ts:28-37`). The held list documents the same thing (`suspense.service.ts:38-40`).
+- The problem is that P-10 shows a month-filtered list, while generation files every normal, unfiled instruction of the channel. The owner has decided (D-12) that the file should follow the selected month by default.
+- CH-1 is its own change set, with its own contract change, specs and review. It does not ride along with any Work Context package.
+
+**Current behaviour (for the record).**
+- `GET /payments?scope=` filters on `settlement.period_ref` (`instruction.service.ts:176-195`).
+- `POST /payments/files {scope, channel}` files every `status='normal' AND payment_file_id IS NULL` instruction of the channel in the caller's legal entity (`normalInstructions()`, `file.service.ts:258-275`), and records `scope` as `scope_ref`.
+- `GET /payments/held?scope=` ignores `scope`.
+- P-10's month options are hard-coded (PR-P4).
+
+**Which month an instruction belongs to (precise definition).**
+
+An instruction's month is **its settlement's `period_ref`** (`payment_instruction.settlement_id → settlement.period_ref`, `CHAR(7)` `yyyy-MM`, `0510_settlement_and_payment.sql:49-50`). That column is set once, when the settlement is assembled (`settlement.service.ts:75-89`):
+
+- **Monthly settlement** (no pay cycle): the payroll month requested at assembly, `input.period`. That is the month whose payslips are being paid.
+- **Free-date-cycle settlement:** the month of the cycle's `period_end`, or of `period_start` when the cycle is open-ended, taken as a business date in Asia/Amman (`businessDate(cycle.period_end ?? cycle.period_start)`).
+
+It is **not** any of these: the instruction's creation time, `settled_at`, the file's generation date or the bank value date.
+
+This is the same column P-10's list already filters on, so the list and the file use one definition. A settlement that is superseded and re-settled keeps its `period_ref`.
+
+**Intended behaviour.**
+1. **Scope values.** A scope is either a month `yyyy-MM` (the default) or the explicit token `all` («كل الأشهر»).
+   - P-10 opens on the month from the Work Context once integrated, and otherwise on the current business month. The hard-coded options are replaced (PR-P4).
+   - «كل الأشهر» is a deliberate choice the user makes, never a fallback.
+2. **Authorized scope.** Both scopes stay inside the caller's authorized data: today that is the caller's legal entity through `scoped()`.
+   - If payroll reads gain finer data scopes later, the same predicate applies to the summary and to generation.
+   - «كل الأشهر» never crosses the authorized scope.
+3. **Pre-generation summary.** A new read, `POST /payments/files/preview {scope, channel}` (or `GET` with the same params), returns:
+   - the scope, with its Arabic label: «أيلول 2026» or «كل الأشهر»
+   - the channel
+   - the **instruction count**, the **total** (Money, 2 dp, INV-9) and, for `all`, a per-month breakdown
+   - the count and total of **held (موقف)** instructions in the same scope that are **excluded** (INV-13), for information
+   - a `preview_hash` over the ordered instruction ids
+
+   P-10 shows this summary in its confirmation («توليد ملف الدفع: أيلول 2026 · تحويل بنكي · 142 تعليمة · 58,310.25 د.أ»), using `ScopeConfirm` (W-3).
+4. **Generation enforces the same scope.** `POST /payments/files {scope, channel, preview_hash}` selects exactly the summary's set: `normal`, unfiled, of the channel, in the authorized scope, and `settlement.period_ref = scope` unless the scope is `all`.
+   - If the set changed since the preview (the hash differs), the request is refused with a 409 and the user re-previews. This mirrors the E-8 mobilisation `preview_hash` pattern.
+   - `scope_ref` records the real scope (`yyyy-MM` or `all`).
+   - The file's `instruction_count` and `total` equal the summary.
+5. **Held list.** `GET /payments/held?scope=` honours the same scope definition.
+6. **Unchanged:** held instructions are excluded by construction (INV-13, `payment_instruction_filed_is_normal`); recall (PD-379); and the sha256 evidence on files.
+
+**Reproduce (the current behaviour this changes).**
+1. Settle instructions for the same channel in two months, M1 and M2, and leave them unfiled.
+2. On P-10, choose M1. The list shows only M1.
+3. Generate. The file's count and total include M1 **and** M2, while `scope_ref` says M1.
+
+**Verify (after CH-1).**
+- **Month scope:**
+  - The M1 preview shows M1 only; generating files M1 only; M2 stays unfiled; `scope_ref = M1`.
+  - The count and total equal the preview.
+- **«كل الأشهر»:**
+  - The preview shows M1 + M2 with a per-month breakdown, and the file contains both with `scope_ref = all`.
+- **Cycle settlement:** its instructions appear under the month of the cycle's end, and nowhere else.
+- **Stale preview:** a new settlement between preview and generate gives a 409, and no file is written.
+- **Held instructions:** they appear in the preview's excluded figures, never in the file, and the held list agrees with the scope.
+- **Other legal entities:** their instructions never appear in either scope.
+
+**Regression coverage (independently reviewable).**
+- A new `api/test/gates/p5/payment-file-scope.spec.ts` covers:
+  - (a) the two-month repro under the month scope;
+  - (b) `all`;
+  - (c) a free-date-cycle settlement's month;
+  - (d) the stale `preview_hash` 409;
+  - (e) held instructions excluded and reported;
+  - (f) legal-entity isolation;
+  - (g) `scope_ref` truthfulness.
+- Keep these green: `payment-file-recall.spec.ts`, `invariants/inv-13.spec.ts`, `cases/i/i3-mawqoof-actually-holds.spec.ts` and the P-10 gate item (phase-5 `gate.md` §8).
+- Contracts: `createPaymentFileSchema` gains `preview_hash`, a new preview schema is added, and the `scope` rule becomes `yyyy-MM | 'all'` (`packages/contracts/src/payroll/payments.ts:23-97`).
+- App: `p10.spec.tsx` covers:
+  - the month picker replacing the hard-coded options;
+  - the confirmation showing the preview's real scope, count and total;
+  - «كل الأشهر» as an explicit option;
+  - the 409 re-preview path.
+- A DECISIONS entry records the change in intended behaviour, citing D-12 and superseding the file-service header's statement.
+
+**Link to this feature.** P-10's month dimension stays **X** with the W-6 callout until CH-1 is approved and landed. After that it inherits like any month field, and the pre-generation summary is the write confirmation.
 
 ## 9. Work packages
 
@@ -791,13 +868,18 @@ Every applicable screen stays in scope. The packages sequence the work; they do 
 - **WP-3: Attendance.** T-1..T-15 with PR-T1..PR-T3.
 - **WP-4: Roster.** R-1..R-11 with PR-R1..PR-R3.
 - **WP-5: Employees.** E-1..E-10 with PR-E1..PR-E3. E-9 waits on Dep-1.
-- **WP-6: Payroll.** P-1..P-13 with PR-P1..PR-P5. P-10's month waits on HP-2.
+- **WP-6: Payroll.** P-1..P-13 with PR-P1..PR-P5. P-10's month waits on CH-1.
 - **WP-7: Admin.** A-1..A-20 with PR-A1..PR-A3.
 - **WP-8: Portals, notifications, reports, Home.** RP-4 with PR-X1. RP-1..3 wait on Dep-3.
 - **WP-9: Billing.** B-1..B-7, **after Dep-2** (p7-w3 merge), written against the merged pages.
 - **WP-10: Journeys, walk and docs.** The cross-module journeys (§11.4), then the ops guide and end-user training updates.
 
-Parallel lanes follow the project's worktree and lane-DB recipes. HP-1 and HP-2 are scheduled independently of all of the above.
+Parallel lanes follow the project's worktree and lane-DB recipes.
+
+**Separate from the packages above:**
+- **HP-1** is a high-priority authorization fix with its own branch, review and specs.
+- **CH-1** is a proposed behaviour change with its own branch, review, DECISIONS entry and specs.
+- Neither is part of any Work Context package, and neither waits for one. Only P-10's month integration waits for CH-1.
 
 **Completion.** The feature is complete when all of the following hold:
 
@@ -827,7 +909,7 @@ All of these are **additive** params on strict schemas: contract + service predi
 
 - **Every new param keeps the endpoint's existing scope semantics.** A value outside the caller's scope yields an empty list or 404, never data.
 - **No endpoint is added or widened to expose catalogues a session cannot read** (§3.1).
-- B-3, B-8 and B-9 of revision 1 are retired. B-3 needed no change. B-8 and B-9 are now HP-1 and HP-2 (§8).
+- B-3, B-8 and B-9 of revision 1 are retired. B-3 needed no change. B-8 is now HP-1 (§8.1) and B-9 is now CH-1 (§8.2).
 
 ---
 
@@ -874,13 +956,21 @@ All of these are **additive** params on strict schemas: contract + service predi
   - A dialog's snapshot survives a context change.
   - The dirty guard blocks applying a new context.
 - **Existing deep links** land as explicit selections and survive back/forward. This covers every link in §2.6, T-7's included.
+- **History (D-5):**
+  - A filter change or a page turn does not grow `window.history.length`. The URL is replaced.
+  - A navigation does push an entry.
+- **Views (D-7):** T-14 never changes level because of the context. On each level, only that level's dimension reaches the request, and the other one is listed as «غير مطبَّق في هذا العرض».
+- **A-18 invite (D-9):** the client field starts empty with any context set. Submitting without a client is refused client-side.
+- **Accessibility (D-10):** the context button exposes `aria-expanded` and a full `aria-label`, the panel traps and returns focus, and `Esc` closes it. Check with an axe run on the shell.
 
 ### 11.4 Cross-module journeys (browser walk, playwright-core per the existing walk mechanics)
 
 1. **Supervisor day.**
    - Set site + department + current month, then T-1 → T-2 (derived day; the sign-off confirmation names the scope) → T-7 → T-13 → R-7.
-   - Reload on each screen. Back/forward restores the local overrides.
+   - Change two or three filters on T-13, then press Back once. It returns to the previous screen (T-7), not to an earlier filter state (D-5). Forward returns to T-13 with its last selections.
+   - Reload on each screen keeps its local selections.
    - Opening a screen from the sidebar starts fresh.
+   - On T-2 with the current month in context, the day is today. Switch the context to another month: the day becomes the 1st. Open T-2 from a link carrying `date=`: that date is kept (D-6).
 2. **Follow one employee.**
    - Set the employee + a fixed month, then E-2 (no `?person`) → T-4 → P-4 → P-7 → R-5 → T-6.
    - Opening E-2 from E-1 for another person: the URL wins. Back to E-1 restores its filters.
@@ -893,7 +983,7 @@ All of these are **additive** params on strict schemas: contract + service predi
 5. **Payroll safety.**
    - With a context department + month, P-2 preselects only the exact cell and the confirmation names it.
    - A department-month with no row leaves the target empty. P-11 behaves the same way.
-   - P-10 shows the W-6 callout and does not inherit the month (until HP-2).
+   - P-10 shows the W-6 callout and does not inherit the month (until CH-1). After CH-1, the confirmation shows the pre-generation summary.
 6. **Existing deep links.**
    - R-2 → R-3 `?site&period&cycle`, T-5 ↔ E-4 badge focus, P-1 → T-7 `?kind`, and N-1 → E-7 `?draft` all land correctly with any context set.
    - Back returns to the source screen with its selections intact.
@@ -903,14 +993,14 @@ All of these are **additive** params on strict schemas: contract + service predi
    - After a scope is revoked, the next restore shows «لم يعد متاحاً», with no silent fallback and no request for that field.
 8. **Permission-shaped availability.**
    - A session without `org.client.read` has no client level and sends no `/clients` request.
-   - An external session sees department + month only. A self-service session sees month only (or nothing, per D-8).
+   - An external session sees department + month only. A self-service session sees the month-only control on S-1 (D-8).
    - On tablets, T-10 keeps its device site, and T-11 never changes it.
 9. **Offline.** T-10 with the network off reads the context department and validates it against the cached slice.
 
 ### 11.5 API specs
 
 - One spec per B-item: the new param filters correctly, values outside scope keep the existing semantics, and the strict schemas still reject unknown keys.
-- HP-1 and HP-2 each have their own regression coverage (§8).
+- HP-1 and CH-1 each have their own regression coverage (§8.1, §8.2), reviewed separately from the feature.
 
 ---
 
@@ -932,16 +1022,17 @@ All of these are **additive** params on strict schemas: contract + service predi
 | D-2 | Logout behaviour | **Settled** | Clear the tab's active context; keep that user's saved preference; revalidate saved selections against current permissions and entities on restore |
 | D-3 | Client (and other) dimension availability | **Settled** | Follows permissions, capabilities and authorized scope (§3.1). No role-name rules; no access broadened to make a filter available |
 | D-4 | Lifetime of page overrides | **Settled** | Per visit (URL). The sidebar opens a screen fresh and inheriting. Back/forward restores the previous visit's local selections |
-| D-5 | Push vs replace in history | Open | **Default:** discrete picks push a history entry, and typed search replaces it, so Back undoes one pick at a time without flooding history with keystrokes |
-| D-6 | Day derived from a non-current month (T-2, T-6, T-9, C-1) | Open | **Default:** the first day of the month. *Alternative:* the last day, closer to sign-off habits |
-| D-7 | T-14 when both a department and an employee are in the context | Open | **Default:** keep the page's current level (department/employee), each seeded from its own dimension |
-| D-8 | Showing the control when month is the only available dimension (self-service) | Open | **Default:** show it on S-1 with month only. *Alternative:* hide it entirely for such sessions |
-| D-9 | A-18 invite client prefilled from the context | Open | **Default:** no prefill, because the invite is a security write (W-7). *Alternative:* a visible prefill |
-| D-10 | Keyboard shortcut for the panel | Open | **Default:** `Ctrl+Shift+K` (`Ctrl+K` stays screen search) |
-| D-11 | Disconnected screens (E-9, B-1..B-7, RP-1..3) | **Settled** | In scope, in the matrix and registry with target specs, `blocked-by-dependency`; integrated only when connected and tested; this feature does not rebuild them |
-| D-12 *(new, HP-2)* | Intended payment-file scope | Open | **Default:** Option A, where the file honours the chosen month and «كل الأشهر» stays an explicit choice (§8) |
+| D-5 | Browser history | **Settled** | Filter changes (and paging, FB-2) **replace** the current visit's URL. Only real navigation pushes an entry. Back returns to the previous navigation entry and never undoes individual filters. Each visit's local selections survive reload and back/forward (§3.4) |
+| D-6 | Default day on day screens (T-2, T-6, T-9, C-1) | **Settled** | Today for the current month, the first day for other months. **Fallback only:** an explicitly selected or deep-linked date is never overridden (§3.7) |
+| D-7 | View selection (T-14 and every screen with views, levels or tabs) | **Settled** | Keep the current view and apply only the filters relevant to it. Never switch views automatically (§3.6) |
+| D-8 | Employee self-service | **Settled** | The month-only context control is included (§4.4) |
+| D-9 | External invitations (A-18) | **Settled** | The invitation form requires an explicit client selection. The client is never inherited from the context or defaulted to the first client (W-7) |
+| D-10 | Keyboard shortcut | **Settled (deferred)** | No shortcut for now. A clear, accessible button instead (§4.1) |
+| D-11 | Disconnected screens (E-9, B-1..B-7, RP-1..3) | **Settled** | In scope, in the matrix and registry with target specs, `blocked-by-dependency`. Integrated only when connected and tested. This feature does not rebuild them |
+| D-12 | Payment-file scope (CH-1) | **Settled** | The selected month by default, plus an explicit «كل الأشهر» option within authorized scope. An instruction's month is its settlement's `period_ref`. There is a pre-generation summary (scope, count, totals, excluded held), and generation enforces the same scope through `preview_hash`. It is a proposed change to intended behaviour, reviewed on its own (§8.2) |
 
 - **Settled by the owner in revision 2:** share links are not a requirement. There is no snapshot or share action (§3.4).
+- **No decisions remain open.** Settled decisions do **not** authorise implementation. That includes WP-1…WP-10, HP-1 and CH-1: each needs a separate, explicit instruction from the owner.
 
 ---
 
@@ -952,5 +1043,5 @@ All of these are **additive** params on strict schemas: contract + service predi
 - **Auth and scope:** `app/src/api/auth.ts`, `api/src/kernel/iam/index.ts:129-162`, `api/src/platform/http/validation.pipe.ts`, `api/src/platform/http/permission.guard.ts`, `api/test/authz/matrix.ts`.
 - **Data model:** `api/db/migrations/0101_org.sql`, `0103_identity.sql`, `0200_rostering.sql`, `0311_*.sql`, `0501_pay_cycle.sql`, `0502_accounting_period.sql`.
 - **HP-1:** `api/src/surfaces/portals/{client-portal.service.ts,portal-scope.ts}`, `api/test/gates/p6/portal-scope-predicate.spec.ts`, PD-459, PD-473.
-- **HP-2:** `api/src/money/disbursement/{file.service.ts,suspense.service.ts}`, `packages/contracts/src/payroll/payments.ts:23-97`, `api/test/gates/p5/payment-file-recall.spec.ts`, `api/test/invariants/inv-13.spec.ts`.
+- **CH-1:** `api/src/money/disbursement/{file.service.ts,suspense.service.ts,instruction.service.ts,settlement.service.ts}`, `api/db/migrations/0510_settlement_and_payment.sql`, `packages/contracts/src/payroll/payments.ts:23-97`, `api/test/gates/p5/payment-file-recall.spec.ts`, `api/test/invariants/inv-13.spec.ts`.
 - **Per-screen citations:** the "Code" columns of §6.

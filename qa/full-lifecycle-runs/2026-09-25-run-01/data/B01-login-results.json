@@ -1,0 +1,77 @@
+[
+  {
+    "id": "U-152",
+    "role": "super_admin",
+    "landing": "/",
+    "sidebarLinkCount": 75,
+    "expectedRoutesVisible": [
+      {
+        "route": "/admin/clients",
+        "visible": true
+      },
+      {
+        "route": "/roster/shift-types",
+        "visible": true
+      },
+      {
+        "route": "/attendance/import",
+        "visible": true
+      }
+    ],
+    "reloadStayedAuthenticated": true,
+    "screenshot": "screenshots/B01-U-152-sidebar.png",
+    "trace": "traces/B01-login-U-152.zip"
+  },
+  {
+    "id": "U-133",
+    "role": "hr",
+    "landing": "/",
+    "sidebarLinkCount": 47,
+    "expectedRoutesVisible": [
+      {
+        "route": "/employee/field-onboarding",
+        "visible": true
+      },
+      {
+        "route": "/employee/contracts",
+        "visible": true
+      },
+      {
+        "route": "/employee/id-mapping",
+        "visible": true
+      }
+    ],
+    "reloadStayedAuthenticated": true,
+    "screenshot": "screenshots/B01-U-133-sidebar.png",
+    "trace": "traces/B01-login-U-133.zip"
+  },
+  {
+    "id": "U-104",
+    "role": "payroll_accountant",
+    "landing": "/",
+    "sidebarLinkCount": 51,
+    "expectedRoutesVisible": [],
+    "reloadStayedAuthenticated": true,
+    "screenshot": "screenshots/B01-U-104-sidebar.png",
+    "trace": "traces/B01-login-U-104.zip"
+  },
+  {
+    "id": "U-140",
+    "role": "project_manager",
+    "landing": "/",
+    "sidebarLinkCount": 71,
+    "expectedRoutesVisible": [
+      {
+        "route": "/admin/clients",
+        "visible": true
+      },
+      {
+        "route": "/admin/sites",
+        "visible": true
+      }
+    ],
+    "reloadStayedAuthenticated": true,
+    "screenshot": "screenshots/B01-U-140-sidebar.png",
+    "trace": "traces/B01-login-U-140.zip"
+  }
+]

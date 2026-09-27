@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_MISMATCH_TOLERANCE_SECONDS, Hours, type MismatchResponse, type MismatchRollupRow, type MismatchRow, type SiteRow } from '@tajwal/contracts'
+import { Hours, type MismatchResponse, type MismatchRollupRow, type MismatchRow, type SiteRow } from '@tajwal/contracts'
 import T13RosterMismatch from '../../src/pages/attendance/T13RosterMismatch'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -200,6 +200,10 @@ const SITE_ROW: SiteRow = {
 // ── the fixture: three MismatchRow shapes, typed against the real contract (R-24), none of
 // ── them reusing the prototype's own literal 260/310 (see the header's "reference cases") ──
 
+/** PD-546: an untouched slider sends no band; each row carries its contract's resolved
+ *  `grace_policy` band (24 h here), and the response-level echo is null. */
+const RULE_BAND_SECONDS = 24 * 3600
+
 /**
  * The JPMC rest-day reference case (gate.md item 12; `grid.ts:742-747`). One contract, one
  * row, three days worked on a pattern rest day preserved in `rest_days_worked` — a shape
@@ -228,6 +232,7 @@ const ROW_JPMC: MismatchRow = {
   deviation_vs_roster: { seconds: H('208.5').sub(H('186.0')).seconds },
   deviation_vs_declared: { seconds: H('208.5').sub(H('210.0')).seconds },
   beyond_tolerance: false,
+  tolerance: { seconds: RULE_BAND_SECONDS },
   rest_days_worked: [5, 12, 19],
   review_queue_item_id: null,
 }
@@ -257,6 +262,7 @@ const ROW_TAD: MismatchRow = {
   deviation_vs_roster: { seconds: H('391.5').sub(H('225.5')).seconds },
   deviation_vs_declared: { seconds: H('391.5').sub(H('232.1')).seconds },
   beyond_tolerance: true,
+  tolerance: { seconds: RULE_BAND_SECONDS },
   rest_days_worked: [],
   review_queue_item_id: '01QUEUE00000000000TAD01',
 }
@@ -285,6 +291,7 @@ const ROW_EDGE: MismatchRow = {
   deviation_vs_roster: { seconds: H('180.5').sub(H('180.0')).seconds },
   deviation_vs_declared: { seconds: H('180.5').sub(H('180.0')).seconds },
   beyond_tolerance: true,
+  tolerance: { seconds: RULE_BAND_SECONDS },
   rest_days_worked: [],
   review_queue_item_id: '01QUEUE00000000000EDGE1',
 }
@@ -319,8 +326,9 @@ const NAIVE_RESUM_OF_THE_TWO_VISIBLE_ROWS = Hours.sum([H(ROW_TAD.actual_hours), 
   .toDecimalHours()
   .toString()
 
-/** The slider seeds at PD-311's band (P3-T30) — the contract constant, never a literal. */
-const APPLIED_TOLERANCE_SECONDS = DEFAULT_MISMATCH_TOLERANCE_SECONDS
+/** The slider moved to 6 h — the value the old test sent as a unit trap (6 → 21,600 s). */
+const SLIDER_HOURS = 6
+const SLIDER_SECONDS = SLIDER_HOURS * 3600
 
 function totalsOf(rows: readonly MismatchRow[]): MismatchResponse['totals'] {
   return {
@@ -336,7 +344,7 @@ function totalsOf(rows: readonly MismatchRow[]): MismatchResponse['totals'] {
 /** `mismatch_only=false` (the default, `T13RosterMismatch.tsx:106`): all three rows returned. */
 const DEFAULT_RESPONSE: MismatchResponse = {
   period: '2026-08',
-  tolerance: { seconds: APPLIED_TOLERANCE_SECONDS },
+  tolerance: null,
   rows: ALL_ROWS,
   total_row_count: ALL_ROWS.length,
   totals: totalsOf(ALL_ROWS),
@@ -543,16 +551,36 @@ describe('the request shape is mismatchQuerySchema, never spec §4\'s retired pr
           '(grid.ts:691-696)',
       ).toBe(false)
 
-      // The unit correction itself: 6 (hours, the slider's own default) must become 21,600
-      // (seconds), never sent as the bare `6` (a 3,600× error the mismatch list would not
-      // even fail loudly on — every row would simply show as compliant).
+      // PD-546: untouched, the screen names NO band — the server judges each row against
+      // its contract's own `grace_policy` band, the one the detector raises items against.
       expect(
-        call!.query.get('tolerance_seconds'),
-        `tolerance_seconds is "${call!.query.get('tolerance_seconds')}" — the slider's 6 hours ` +
-          `must cross the wire as ${APPLIED_TOLERANCE_SECONDS} integer seconds (grid.ts:691-696), ` +
-          'never as the bare hour figure "6"',
-      ).toBe(String(APPLIED_TOLERANCE_SECONDS))
+        call!.query.has('tolerance_seconds'),
+        'an untouched slider sent `tolerance_seconds` — the rule band per contract (PD-546) ' +
+          'is only applied when the request names none',
+      ).toBe(false)
     })
+
+    // The unit correction itself: the slider's 6 hours must become 21,600 seconds, never
+    // the bare `6` (a 3,600× error every row would silently pass).
+    fireEvent.change(screen.getByLabelText('حد التسامح بالساعات'), { target: { value: String(SLIDER_HOURS) } })
+    await waitFor(() => {
+      const moved = callsTo('GET', '/api/attendance/mismatch').at(-1)
+      expect(
+        moved!.query.get('tolerance_seconds'),
+        `tolerance_seconds is "${moved!.query.get('tolerance_seconds')}" — the slider's ${SLIDER_HOURS} hours ` +
+          `must cross the wire as ${SLIDER_SECONDS} integer seconds (grid.ts:691-696)`,
+      ).toBe(String(SLIDER_SECONDS))
+    })
+  })
+
+  it('says the band comes from the rule while the slider is untouched, and offers the way back once moved', async () => {
+    mount()
+    await waitForMismatchFetch()
+    expect(await screen.findByText('حسب القاعدة')).toBeTruthy()
+    expect(screen.getByText(/حسب قاعدة سياسة السماحية/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('حد التسامح بالساعات'), { target: { value: String(SLIDER_HOURS) } })
+    fireEvent.click(await screen.findByText('العودة إلى القاعدة'))
+    await waitFor(() => expect(callsTo('GET', '/api/attendance/mismatch').at(-1)!.query.has('tolerance_seconds')).toBe(false))
   })
 
   it('sends the period zero-padded ("2026-08"), never the screen\'s own un-padded state key ("2026-8")', async () => {

@@ -101,19 +101,19 @@ const OUTSIDE_TOGGLE_LABEL = 'يُفوتر بقائمة أسعار خاصة بد
 const CEM_CONTRACTS_ON_FILE = [{ id: CEM_CONTRACT, client_id: 'CL-01', code: 'CNT-CEM-01', valid_from: '2021-01-01', valid_to: null }]
 const CEM_PRICE_LISTS_ON_FILE = [
   {
-    id: WASH_PRICE_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-WASH',
+    id: WASH_PRICE_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-WASH', name_ar: 'أسعار قسم الغسيل',
     valid_from: '2023-09-01', valid_to: null, status: 'active', cloned_from_id: null, created_by: 'seed', created_at: '2023-09-01T00:00:00.000Z',
   },
   {
-    id: CEM_PRICE_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-26',
+    id: CEM_PRICE_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-26', name_ar: 'أسعار سمنترا',
     valid_from: '2026-01-01', valid_to: null, status: 'active', cloned_from_id: null, created_by: 'seed', created_at: '2026-01-01T00:00:00.000Z',
   },
   {
-    id: CEM_DRAFT_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-27-DRAFT',
+    id: CEM_DRAFT_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-27-DRAFT', name_ar: 'أسعار سمنترا الجديدة',
     valid_from: '2027-01-01', valid_to: null, status: 'draft', cloned_from_id: null, created_by: 'seed', created_at: '2026-09-01T00:00:00.000Z',
   },
   {
-    id: CEM_OLD_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-25',
+    id: CEM_OLD_LIST, legal_entity_id: 'TAJWAL', commercial_contract_id: CEM_CONTRACT, code: 'PL-CEM-25', name_ar: 'أسعار سمنترا القديمة',
     valid_from: '2025-01-01', valid_to: '2026-01-01', status: 'superseded', cloned_from_id: null, created_by: 'seed', created_at: '2025-01-01T00:00:00.000Z',
   },
 ]
@@ -1442,7 +1442,7 @@ describe('editing a department', () => {
     await waitFor(() => rowWith('الغسيل'))
 
     // The table names the list WASH bills against by its code, not the ULID.
-    await waitFor(() => expect(within(rowWith('الغسيل')).getByText('PL-CEM-WASH')).toBeTruthy())
+    await waitFor(() => expect(within(rowWith('الغسيل')).getByText('أسعار قسم الغسيل')).toBeTruthy())
 
     openDept('WASH')
     // `price_list_override_id` is a REFERENCE to a price list. A free-text box for a

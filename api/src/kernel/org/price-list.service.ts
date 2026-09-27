@@ -65,7 +65,7 @@ import type {
  * exactly the forbidden thing went on happening). Do not reopen it here.
  */
 
-const PRICE_LIST_COLUMNS = `id, legal_entity_id, commercial_contract_id, code,
+const PRICE_LIST_COLUMNS = `id, legal_entity_id, commercial_contract_id, code, name_ar,
   valid_from::text AS valid_from, valid_to::text AS valid_to, status, cloned_from_id,
   created_by, created_at::text AS created_at`
 
@@ -370,10 +370,10 @@ export class PgPriceListService implements PriceListService {
       const writer = new PriceListWriter()
       const raw = await writer.write({ ...ctx, action: 'create', entityId: id }, async () => {
         const { rows } = await tx.query(
-          `INSERT INTO price_list (id, commercial_contract_id, code, valid_from, valid_to, status, created_by)
-           VALUES ($1, $2, $3, $4::date, $5::date, $6, $7)
+          `INSERT INTO price_list (id, commercial_contract_id, code, name_ar, valid_from, valid_to, status, created_by)
+           VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8)
            RETURNING ${PRICE_LIST_COLUMNS}`,
-          [id, input.commercial_contract_id, input.code, input.valid_from, input.valid_to, input.status, ctx.actorId],
+          [id, input.commercial_contract_id, input.code, input.name_ar ?? input.code, input.valid_from, input.valid_to, input.status, ctx.actorId],
         )
         const row = rows[0]
         if (!row) throw new Error('price_list insert returned no row')
@@ -397,11 +397,11 @@ export class PgPriceListService implements PriceListService {
           // may flip a list to active and slip an update through between the two.
           const { rows } = await tx.query(
             `UPDATE price_list
-                SET commercial_contract_id = $2, code = $3, valid_from = $4::date,
-                    valid_to = $5::date, status = $6
+                SET commercial_contract_id = $2, code = $3, name_ar = $4, valid_from = $5::date,
+                    valid_to = $6::date, status = $7
               WHERE id = $1 AND status = 'draft'
               RETURNING ${PRICE_LIST_COLUMNS}`,
-            [id, input.commercial_contract_id, input.code, input.valid_from, input.valid_to, input.status],
+            [id, input.commercial_contract_id, input.code, input.name_ar ?? current.name_ar, input.valid_from, input.valid_to, input.status],
           )
           const row = rows[0]
           if (!row) {
@@ -438,10 +438,10 @@ export class PgPriceListService implements PriceListService {
       const created = await writer.write({ ...ctx, action: 'create', entityId: newId }, async () => {
         const { rows } = await tx.query(
           `INSERT INTO price_list
-             (id, commercial_contract_id, code, valid_from, valid_to, status, cloned_from_id, created_by)
-           VALUES ($1, $2, $3, $4::date, NULL, 'draft', $5, $6)
+             (id, commercial_contract_id, code, name_ar, valid_from, valid_to, status, cloned_from_id, created_by)
+           VALUES ($1, $2, $3, $4, $5::date, NULL, 'draft', $6, $7)
            RETURNING ${PRICE_LIST_COLUMNS}`,
-          [newId, source.commercial_contract_id, input.code ?? source.code, input.valid_from, id, ctx.actorId],
+          [newId, source.commercial_contract_id, input.code ?? source.code, input.name_ar ?? source.name_ar, input.valid_from, id, ctx.actorId],
         )
         const row = rows[0]
         if (!row) throw new Error('price_list clone insert returned no row')
@@ -488,6 +488,7 @@ export class PgPriceListService implements PriceListService {
       let legalEntityId: string
       let commercialContractId: string
       let code: string
+      let nameAr: string
 
       if (id !== null) {
         const { rows: sourceRows } = await tx.query<PriceListRow>(
@@ -503,6 +504,7 @@ export class PgPriceListService implements PriceListService {
         legalEntityId = source.legal_entity_id
         commercialContractId = source.commercial_contract_id
         code = source.code
+        nameAr = source.name_ar
       } else {
         if (!input.commercial_contract_id || !input.code) {
           throw new DomainError({
@@ -513,11 +515,12 @@ export class PgPriceListService implements PriceListService {
             details: { commercial_contract_id: input.commercial_contract_id ?? null },
           })
         }
-        const { rows: contractRows } = await tx.query<{ id: string; legal_entity_id: string }>(
-          `SELECT id, legal_entity_id
-             FROM commercial_contract
-            WHERE id = $1
-              AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())
+        const { rows: contractRows } = await tx.query<{ id: string; legal_entity_id: string; client_name_ar: string }>(
+          `SELECT cc.id, cc.legal_entity_id, c.name_ar AS client_name_ar
+             FROM commercial_contract cc
+             JOIN client c ON c.id = cc.client_id
+            WHERE cc.id = $1
+              AND cc.legal_entity_id = COALESCE($2::text, default_legal_entity_id())
             FOR SHARE`,
           [input.commercial_contract_id, entityId],
         )
@@ -526,21 +529,23 @@ export class PgPriceListService implements PriceListService {
         legalEntityId = contract.legal_entity_id
         commercialContractId = contract.id
         code = input.code
+        nameAr = `قائمة أسعار ${contract.client_name_ar}`
       }
 
       const writer = new PriceListWriter()
       const created = await writer.write({ ...ctx, action: 'create', entityId: newId }, async () => {
         const { rows } = await tx.query(
           `INSERT INTO price_list
-             (id, legal_entity_id, commercial_contract_id, code, valid_from, valid_to,
+             (id, legal_entity_id, commercial_contract_id, code, name_ar, valid_from, valid_to,
               status, cloned_from_id, created_by)
-           VALUES ($1, $2, $3, $4, $5::date, $6::date, 'active', $7, $8)
+           VALUES ($1, $2, $3, $4, $5, $6::date, $7::date, 'active', $8, $9)
            RETURNING ${PRICE_LIST_COLUMNS}`,
           [
             newId,
             legalEntityId,
             commercialContractId,
             code,
+            nameAr,
             input.valid_from,
             input.valid_to,
             source?.id ?? null,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PersonRow } from '../../src/api/identity'
 import { MASK } from '../../src/api/identity'
 import {
-  editableValue, makePersonForm, asPercent, toDisbursementBody, toPersonBody,
+  editableValue, makePersonForm, asPercent, reasonedChanges, toDisbursementBody, toPersonBody,
   EMPTY_DISBURSEMENT,
   type PersonForm,
 } from '../../src/pages/employee/E02/logic'
@@ -32,6 +32,7 @@ const basePerson: PersonRow = {
   status: 'active',
   ss_registered_wage: '600.0000',
   ss_enrolled: true,
+  ss_enrolled_from: '2026-05-01',
   ss_number: 'SS-82401',
   fingerprint_exempt: false,
   primary_contract_id: '01CONTRACT0000000ATWIL001',
@@ -51,6 +52,7 @@ const fullForm: PersonForm = {
   nationality_id: '',
   status: 'active',
   ss_enrolled: true,
+  ss_enrolled_from: '',
   ss_number: '',
   fingerprint_exempt: false,
   phone: '',
@@ -137,10 +139,34 @@ describe('toPersonBody', () => {
     expect(withKeys.birth_date).toBe('1984-03-11')
   })
   it('keeps the key order the page built', () => {
-    expect(Object.keys(toPersonBody({ ...fullForm, national_id: 'x', passport_no: 'y', birth_date: 'z' }))).toEqual([
-      'name_ar', 'name_en', 'hire_date', 'gender', 'nationality_id', 'status', 'ss_enrolled', 'ss_number',
-      'fingerprint_exempt', 'phone', 'notes', 'national_id', 'passport_no', 'birth_date',
+    expect(Object.keys(toPersonBody({ ...fullForm, national_id: 'x', passport_no: 'y', birth_date: 'z', ss_registered_wage: '1' }))).toEqual([
+      'name_ar', 'name_en', 'hire_date', 'gender', 'nationality_id', 'status', 'ss_enrolled', 'ss_enrolled_from',
+      'ss_number', 'fingerprint_exempt', 'phone', 'notes', 'national_id', 'passport_no', 'birth_date',
+      'ss_registered_wage',
     ])
+  })
+  it('sends the registered SS wage only when the caller may edit it (E2E-007, PD-26)', () => {
+    expect('ss_registered_wage' in toPersonBody(fullForm)).toBe(false)
+    expect(toPersonBody({ ...fullForm, ss_registered_wage: ' 763.0000 ' }).ss_registered_wage).toBe('763.0000')
+    expect(toPersonBody({ ...fullForm, ss_registered_wage: '' }).ss_registered_wage).toBeNull()
+    expect(makePersonForm(basePerson).ss_registered_wage).toBe('600.0000')
+    expect(makePersonForm({ ...basePerson, ss_registered_wage: '•••' }).ss_registered_wage).toBeUndefined()
+    expect(makePersonForm({ ...basePerson, ss_registered_wage: null }).ss_registered_wage).toBe('')
+  })
+  it('names the pay-affecting fields an edit changed, ignoring a NUMERIC scale (QA-165)', () => {
+    const base = makePersonForm(basePerson)
+    expect(reasonedChanges(base, { ...base, name_en: 'x' })).toEqual([])
+    expect(reasonedChanges(base, { ...base, ss_registered_wage: '600' })).toEqual([])
+    expect(reasonedChanges(base, { ...base, ss_registered_wage: '650', hire_date: '2026-05-02' })).toEqual([
+      'ss_registered_wage', 'hire_date',
+    ])
+    expect(toPersonBody(fullForm, '  سبب  ').reason).toBe('سبب')
+    expect('reason' in toPersonBody(fullForm, '   ')).toBe(false)
+  })
+  it('round-trips the SS enrolment date, an empty one as null (QA-157)', () => {
+    expect(makePersonForm(basePerson).ss_enrolled_from).toBe('2026-05-01')
+    expect(toPersonBody({ ...fullForm, ss_enrolled_from: '2026-05-01' }).ss_enrolled_from).toBe('2026-05-01')
+    expect(toPersonBody(fullForm).ss_enrolled_from).toBeNull()
   })
 })
 

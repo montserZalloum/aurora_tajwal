@@ -10,7 +10,9 @@ import { fingerprintExemptPolicyParameters } from './fingerprint_exempt_policy.j
 import { gracePolicyParameters } from './grace_policy.js'
 import { holidayAllowanceParameters } from './holiday_allowance.js'
 import { incomeTaxParameters } from './income_tax.js'
+import { latenessPolicyParameters } from './lateness_policy.js'
 import { leavePolicyParameters } from './leave_policy.js'
+import { absencePolicyParameters } from './absence_policy.js'
 import { midnightPhParameters } from './midnight_ph.js'
 import { otAuthorizationParameters } from './ot_authorization.js'
 import { otRuleParameters } from './ot_rule.js'
@@ -121,6 +123,10 @@ export { ssPolicyParameters } from './ss_policy.js'
 export type { SsPolicyParameters } from './ss_policy.js'
 export { transitionDayParameters } from './transition_day.js'
 export type { TransitionDayParameters } from './transition_day.js'
+export { latenessPolicyParameters, LATENESS_COUNT_MODES } from './lateness_policy.js'
+export type { LatenessPolicyParameters, LatenessCountMode } from './lateness_policy.js'
+export { absencePolicyParameters, INCOMPLETE_DAY_TREATMENTS } from './absence_policy.js'
+export type { AbsencePolicyParameters, IncompleteDayTreatment } from './absence_policy.js'
 
 /** The schema for a kind, so the seed and the editor iterate kinds, not files. */
 export const TEMPLATE_PARAMETER_SCHEMAS: Record<RuleKind, ZodTypeAny> = {
@@ -148,6 +154,8 @@ export const TEMPLATE_PARAMETER_SCHEMAS: Record<RuleKind, ZodTypeAny> = {
   income_tax: incomeTaxParameters,
   eos: eosParameters,
   classification_source: classificationSourceParameters,
+  lateness_policy: latenessPolicyParameters,
+  absence_policy: absencePolicyParameters,
 }
 
 /**
@@ -156,7 +164,8 @@ export const TEMPLATE_PARAMETER_SCHEMAS: Record<RuleKind, ZodTypeAny> = {
  * changed are at v2. `queue_sla` is at v3 for PD-542's close blocker and escalation visibility.
  * `classification_source` was phase 4's v2, and phase 7 moves it to v3
  * beside the billing kinds it calibrates (`billing_ot`, `billing_recognition`,
- * `correction_policy`), which each gain a v2.
+ * `correction_policy`), which each gain a v2. `grace_policy` is at v2 for PD-546's
+ * `roster_mismatch_tolerance_hours`.
  *
  * This lives here, not in the seed, so the A-10 editor can show which version is current
  * without importing the seed. The seed reads it (its own `CURRENT_TEMPLATE_VERSION` was
@@ -176,7 +185,7 @@ export const TEMPLATE_CURRENT_VERSION: Record<RuleKind, number> = {
   ss_allocation: 2,
   leave_policy: 2,
   qualifying_day: 1,
-  grace_policy: 1,
+  grace_policy: 2,
   transition_day: 1,
   midnight_ph: 1,
   billing_recognition: 2,
@@ -187,6 +196,8 @@ export const TEMPLATE_CURRENT_VERSION: Record<RuleKind, number> = {
   income_tax: 2,
   eos: 2,
   classification_source: 3,
+  lateness_policy: 1,
+  absence_policy: 1,
 }
 
 /**

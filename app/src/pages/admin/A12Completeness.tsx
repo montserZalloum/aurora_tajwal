@@ -22,6 +22,7 @@ import {
   useRuleSets,
   useRuleTemplates,
 } from '../../api/rules'
+import { useMe } from '../../api/auth'
 import type { CompletenessCode, CompletenessReport, CompletenessRow, CompletenessSeverity } from '../../api/rules'
 import {
   useClientNames, useDepartmentNames, useJobTitleNames, usePersonNames, useSiteNames,
@@ -161,6 +162,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const runCheck = useCompleteness(ruleSetId)
   const acknowledge = useAcknowledgeCompletenessWarnings()
+  // RE-007 (26 Sep QA run): «إقرار صريح» is activator-only (matrix.ts's
+  // `rules.completeness_report.acknowledge` — super_admin/project_manager, never
+  // the payroll_accountant who ran the check). The button used to be rendered
+  // for every role and the resulting 403 failed completely silently.
+  const meQuery = useMe()
+  const canAcknowledge = meQuery.data?.permissions?.includes('rules.completeness_report.acknowledge') ?? false
 
   function handleAcknowledge(code: string) {
     if (!report) return
@@ -193,7 +200,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const acked = new Set(report?.acknowledgedWarnings ?? [])
   const isBlocking = (r: CompletenessRow) => r.severity === 'error'
   const blockingCount = report?.errorCount ?? 0
-  const unacknowledgedWarnings = report ? report.warningCount - report.acknowledgedWarnings.length : 0
+  // RE-009: `warningCount` is a ROW count (one per affected cohort) and
+  // `acknowledgedWarnings` is a set of distinct CODES (`checker.ts`'s
+  // `acknowledge()`) — subtracting one from the other is the same row-vs-code
+  // mismatch the activation gate had, and shows a nonzero "still needs
+  // acknowledgement" count even once every code on the report has been. Count
+  // unacknowledged CODES instead, the same quantity `activation.service.ts` now
+  // gates on.
+  const warningCodes = new Set(allRows.filter((r) => r.severity === 'warning').map((r) => r.code))
+  const unacknowledgedWarnings = report
+    ? [...warningCodes].filter((code) => !acked.has(code)).length
+    : 0
   const blocked = blockingCount > 0
 
   const filteredRows = allRows.filter((r) => {
@@ -232,7 +249,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {r.severity === 'warning' && (
             acked.has(r.code)
               ? <Badge tone="emerald">مُقَرّ — غير حاجب</Badge>
-              : <Button variant="secondary" onClick={() => handleAcknowledge(r.code)}>إقرار صريح</Button>
+              : canAcknowledge
+                ? <Button variant="secondary" onClick={() => handleAcknowledge(r.code)}>إقرار صريح</Button>
+                : <Badge tone="slate">لا تملك صلاحية الإقرار</Badge>
           )}
           <FixLink to={r.fix_link}>افتح المحرّر</FixLink>
         </div>
@@ -280,6 +299,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
       {runCheck.isError && (
         <Callout tone="red" title="تعذّر تشغيل فحص الاكتمال">{runCheck.error.messageAr || runCheck.error.messageEn}</Callout>
+      )}
+      {/*
+        RE-007: the mutation call site (`handleAcknowledge` above) used to have no
+        `onError`/error rendering at all — a 403 (or any other refusal) left the
+        button exactly as it was, with no toast, no callout, nothing a user with
+        no visibility into network traffic could read. Same pattern as
+        `runCheck.isError`/`ruleSetsQuery.isError` right above it.
+      */}
+      {acknowledge.isError && (
+        <Callout tone="red" icon={<ShieldAlert className="w-4 h-4" />} title="تعذّر إقرار التحذير">
+          {acknowledge.error.messageAr || acknowledge.error.messageEn}
+        </Callout>
       )}
 
       <Callout className="shrink-0" tone="slate" title="نطاق التقرير">

@@ -188,8 +188,8 @@ export async function seedAcceptedQuotation(): Promise<void> {
       [acceptedListId],
     )
     if (existingList.length === 0) {
-      const { rows: sourceRows } = await tx.query<{ id: string; code: string; valid_to: string | null }>(
-        `SELECT id, code, valid_to::text AS valid_to
+      const { rows: sourceRows } = await tx.query<{ id: string; code: string; name_ar: string; valid_to: string | null }>(
+        `SELECT id, code, name_ar, valid_to::text AS valid_to
            FROM price_list
           WHERE id = $1 AND commercial_contract_id = $2
             AND status <> 'draft' AND valid_from <= $3::date
@@ -207,11 +207,11 @@ export async function seedAcceptedQuotation(): Promise<void> {
       )
       await tx.query(
         `INSERT INTO price_list
-           (id, legal_entity_id, commercial_contract_id, code, valid_from, valid_to,
+           (id, legal_entity_id, commercial_contract_id, code, name_ar, valid_from, valid_to,
             status, cloned_from_id, created_by)
-         VALUES ($1, default_legal_entity_id(), $2, $3, $4::date, $5::date,
-                 'active', $6, 'seed')`,
-        [acceptedListId, contractId, source.code, acceptedFrom, source.valid_to, source.id],
+         VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5::date, $6::date,
+                 'active', $7, 'seed')`,
+        [acceptedListId, contractId, source.code, source.name_ar, acceptedFrom, source.valid_to, source.id],
       )
 
       const { rows: sourceItems } = await tx.query<{

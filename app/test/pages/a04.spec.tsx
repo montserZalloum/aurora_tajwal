@@ -111,6 +111,7 @@ function priceList(over: Partial<PriceListRow> & Pick<PriceListRow, 'id'>): Pric
     legal_entity_id: 'TAJWAL',
     commercial_contract_id: CONTRACT,
     code: CODE,
+    name_ar: 'أسعار سمنترا',
     valid_from: '2026-01-01',
     valid_to: null,
     status: 'draft',
@@ -1333,6 +1334,7 @@ describe('a contract\'s first list is created with POST /api/price-lists', () =>
     const created = priceList({
       id: NEW_LIST,
       code: 'PL-CL-02',
+      name_ar: 'أسعار موقع عمّان',
       valid_from: '2028-01-01',
       valid_to: null,
       status: 'draft',
@@ -1354,6 +1356,7 @@ describe('a contract\'s first list is created with POST /api/price-lists', () =>
     fireEvent.click(createControl())
     const codeField = within(dialog()).getByPlaceholderText(/PL/)
     fireEvent.change(codeField, { target: { value: 'PL-CL-02' } })
+    fireEvent.change(within(dialog()).getByPlaceholderText(/أسعار موقع/), { target: { value: 'أسعار موقع عمّان' } })
     const [validFrom] = dialog().querySelectorAll<HTMLInputElement>('input[type="date"]')
     if (validFrom) fireEvent.change(validFrom, { target: { value: '2028-01-01' } })
     fireEvent.click(within(dialog()).getByRole('button', { name: /إنشاء/ }))
@@ -1369,6 +1372,7 @@ describe('a contract\'s first list is created with POST /api/price-lists', () =>
     expect(JSON.parse(String(post?.init.body ?? '{}'))).toEqual({
       commercial_contract_id: CONTRACT,
       code: 'PL-CL-02',
+      name_ar: 'أسعار موقع عمّان',
       valid_from: '2028-01-01',
       valid_to: null,
       status: 'draft',
@@ -1584,6 +1588,7 @@ describe('a draft is activated with PUT /api/price-lists/{id}', () => {
     expect(JSON.parse(String(put?.init.body ?? '{}'))).toEqual({
       commercial_contract_id: CONTRACT,
       code: CODE,
+      name_ar: 'أسعار سمنترا',
       valid_from: '2027-01-01',
       valid_to: null,
       status: 'active',

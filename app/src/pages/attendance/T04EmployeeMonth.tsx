@@ -9,9 +9,16 @@ import { Field, Stat } from '../../ui/Field'
 import { Drawer } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
 import {
+  ATTENDANCE_DAY_STATUS_AR,
   Hours,
+  LATENESS_NOT_ASSESSED_REASON_AR,
+  QUEUE_KIND_LABEL_AR,
+  type AttendanceDayFact,
+  type AttendanceDayStatus,
+  type AttendanceMonthSummary,
   type AttendanceType,
   type ConcurrencyCheckKind,
+  type LatenessFact,
   type PersonDayTotal,
   type SecondsObject,
 } from '@tajwal/contracts'
@@ -19,7 +26,7 @@ import { usePersonMonth, PERSON_DAY_ALERT_AR, type PersonMonthContractStrip } fr
 import { usePersonDay } from '../../api/classification'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import { MonthPicker } from '../../ui/MonthPicker'
-import { currentPeriod } from '../../lib/business-date'
+import { currentPeriod, toBusinessDateTimeLocal } from '../../lib/business-date'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'
@@ -80,6 +87,89 @@ function secondsCell(s: SecondsObject | null) {
   return s === null
     ? <span className="text-slate-300">—</span>
     : <span className="num font-bold">{hoursDisplay(s)}</span>
+}
+
+/**
+ * G-21 — lateness and absence are the SERVER'S day facts (`attendance/facts/day-facts.ts`),
+ * judged by the resolved `grace_policy`, `lateness_policy` and `absence_policy`. This screen
+ * only formats them: it knows no grace value, no counting model and no absence definition.
+ */
+function minutesDisplay(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes} د`
+  const rest = minutes % 60
+  return rest === 0 ? `${(minutes - rest) / 60} س` : `${(minutes - rest) / 60} س ${rest} د`
+}
+
+const ATTENDANCE_STATUS_TONE: Record<AttendanceDayStatus, Tone> = {
+  present: 'emerald',
+  absent: 'red',
+  pending: 'amber',
+  rest: 'slate',
+  public_holiday: 'amber',
+  leave: 'blue',
+  exempt: 'slate',
+  not_rostered: 'slate',
+  not_employed: 'slate',
+  upcoming: 'slate',
+  not_assessed: 'slate',
+}
+
+/** An arrival instant as the Asia/Amman wall clock `HH:MM` — never the browser's zone. */
+function fmtClock(iso: string): string {
+  return toBusinessDateTimeLocal(new Date(iso)).slice(11)
+}
+
+/** The resolved counting model, in words — read off the fact, never assumed. */
+function latenessRuleText(lateness: LatenessFact): string {
+  const grace = lateness.grace_minutes === 0 ? 'بلا سماحية' : `سماحية ${lateness.grace_minutes} د`
+  return lateness.count_mode === 'beyond_grace'
+    ? `${grace} — يُحتسب ما بعد السماحية فقط`
+    : `${grace} — يُحتسب من بداية الوردية بعد تجاوز السماحية`
+}
+
+/** The strip marker: absent red, held amber, late orange — only what the fact says. */
+function attendanceMarker(fact: AttendanceDayFact): { className: string; title: string } | null {
+  if (fact.status === 'absent') return { className: 'bg-red-600', title: 'غائب' }
+  if (fact.status === 'pending') return { className: 'bg-amber-500', title: 'معلّق بانتظار المراجعة' }
+  if (fact.lateness && fact.lateness.counted_seconds > 0) {
+    return { className: 'bg-orange-500', title: `تأخير ${minutesDisplay(fact.lateness.counted_seconds)}` }
+  }
+  return null
+}
+
+function AttendanceSummaryRow({ summary }: { summary: AttendanceMonthSummary }) {
+  return (
+    <div data-testid="attendance-totals" className="mt-2 space-y-1.5">
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+        <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">أيام حضور</div><Num kind="int" value={summary.present_days} bold className="text-base" /></div>
+        <div className="border border-red-200 rounded p-2 bg-red-50"><div className="micro">أيام غياب</div><Num kind="int" value={summary.absent_days} bold className="text-base" tone={summary.absent_days ? 'bad' : 'good'} /></div>
+        <div className="border border-amber-200 rounded p-2 bg-amber-50"><div className="micro">أيام معلّقة</div><Num kind="int" value={summary.pending_days} bold className="text-base" /></div>
+        <div className="border border-orange-200 rounded p-2 bg-orange-50"><div className="micro">أيام تأخير</div><Num kind="int" value={summary.late_days} bold className="text-base" /></div>
+        <div className="border border-orange-200 rounded p-2 bg-orange-50"><div className="micro">مدة التأخير</div><span className="num font-bold text-base text-slate-800">{minutesDisplay(summary.late_seconds)}</span></div>
+      </div>
+      {summary.absent_dates.length > 0 && (
+        <div className="text-[10px] text-slate-600">
+          أيام الغياب: {summary.absent_dates.map((date) => <span key={date} className="num ms-1">{fmtDate(date)}</span>)}
+        </div>
+      )}
+      {summary.pending_dates.length > 0 && (
+        <div className="text-[10px] text-slate-600">
+          أيام معلّقة بانتظار المراجعة: {summary.pending_dates.map((date) => <span key={date} className="num ms-1">{fmtDate(date)}</span>)}
+        </div>
+      )}
+      {summary.not_assessed_days > 0 && (
+        <div className="text-[10px] text-slate-500">
+          <span className="num">{summary.not_assessed_days}</span> يوم عمل بلا حضور لم يُحكم عليه: لا توجد سياسة غياب سارية في تاريخه.
+        </div>
+      )}
+      {summary.lateness_not_assessed_days > 0 && (
+        <div className="text-[10px] text-slate-500">
+          <span className="num">{summary.lateness_not_assessed_days}</span> يوم حضور لم يُقَس تأخيره — افتح اليوم لمعرفة السبب.
+        </div>
+      )}
+    </div>
+  )
 }
 
 /** A malformed `hours` string must not throw at RENDER and blank the whole strip
@@ -201,6 +291,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
           </Card>
 
+          {/* E2E-015: a closed month locks every column (`locked_days`, from the server). */}
+          {monthData.locked_days.length > 0 && monthData.locked_days.length === monthData.days_in_month && (
+            <Callout tone="slate" title="الشهر مقفل" icon={<Lock className="w-3.5 h-3.5" />}>
+              رواتب هذا الشهر مقفلة؛ الدوام للعرض فقط، وأي تصحيح يتم عبر الفروقات في فترة لاحقة.
+            </Callout>
+          )}
+
           {monthData.alerts.length > 0 && (
             <Callout tone={monthData.alerts.some((a) => a.kind === 'over_24h_person_day') ? 'red' : 'amber'} title="تنبيهات اليوم الشخصي" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
               {monthData.alerts.map((a) => (
@@ -251,7 +348,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           key={day}
                           type="button"
                           onClick={() => setDrawerDay(day)}
-                          title={`${row.job_title_ar} — يوم ${day}: ${cell.day_kind}${cell.hours === null ? ' (بلا سجل)' : ` — ${cell.hours}س`}`}
+                          title={`${row.job_title_ar} — يوم ${day}: ${cell.day_kind}${cell.hours === null ? ' (بلا سجل)' : ` — ${cell.hours}س`} — ${ATTENDANCE_DAY_STATUS_AR[cell.attendance.status]}`}
                           style={{ flex: `1 0 ${m.dayW}px` }}
                           className={cn(
                             'relative shrink-0 flex items-center justify-center border-b border-l border-slate-100 outline-none cursor-pointer',
@@ -266,6 +363,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           )}
                           {cell.crosses_midnight && <MoonStar className="absolute bottom-0.5 left-0.5 w-2.5 h-2.5 text-indigo-500" />}
                           {cell.locked && <Lock className="absolute top-0.5 left-0.5 w-2 h-2 text-slate-400" />}
+                          {(() => {
+                            const marker = attendanceMarker(cell.attendance)
+                            return marker ? (
+                              <span className={cn('absolute bottom-0.5 left-0.5 w-1.5 h-1.5 rounded-full', marker.className)} title={marker.title} />
+                            ) : null
+                          })()}
                           {cell.hours !== null && (
                             <span className={cn('num font-bold', m.cellText, isZeroHours(cell.hours) ? 'text-slate-400' : 'text-slate-800')}>{cell.hours}</span>
                           )}
@@ -282,6 +385,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
                       <span>فعلي <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.payable)}</span></span>
                       <span>جهاز <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.device)}</span></span>
+                    </div>
+                    <div data-testid="strip-attendance" className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
+                      <span>غياب <span className="num font-bold text-slate-700">{row.attendance.absent_days}</span></span>
+                      <span>تأخير <span className="num font-bold text-slate-700">{minutesDisplay(row.attendance.late_seconds)}</span></span>
                     </div>
                     {/*
                       Phase 4's five per-contract buckets, server-side in the person-month
@@ -380,6 +487,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Field label={<span className="inline-flex items-center gap-1">راحة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.rest)}</Field>
               <Field label={<span className="inline-flex items-center gap-1">عطلة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.holiday)}</Field>
             </div>
+            <AttendanceSummaryRow summary={monthData.attendance} />
           </Card>
 
           {/*
@@ -462,7 +570,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <Field label="الساعات">{cell.hours === null ? <span className="text-[10px] text-slate-400">بلا سجل (blank)</span> : <Num kind="num" value={cell.hours} bold />}</Field>
                     <Field label="المصدر">{cell.source === null ? <span className="text-slate-300">—</span> : <span className={cn('text-[10px] font-semibold text-slate-700 px-1', SOURCE_UNDERLINE[cell.source])}>{cell.source}</span>}</Field>
                     {cell.locked && <Field label="الحالة"><Badge tone="slate">مقفل</Badge></Field>}
+                    <Field label="الحضور"><Badge tone={ATTENDANCE_STATUS_TONE[cell.attendance.status]}>{ATTENDANCE_DAY_STATUS_AR[cell.attendance.status]}</Badge></Field>
                   </div>
+                  {cell.attendance.lateness && (
+                    <div data-testid="day-lateness" className="text-[10px] text-slate-700 space-y-0.5">
+                      <div>
+                        التأخير المحتسب: <span className="num font-bold">{minutesDisplay(cell.attendance.lateness.counted_seconds)}</span>
+                        {' '}— بداية الوردية <span className="num">{cell.attendance.lateness.expected_start}</span>
+                        {' '}· أول دخول <span className="num">{fmtClock(cell.attendance.lateness.first_in_at)}</span>
+                        {cell.attendance.lateness.within_grace && <Badge tone="slate" className="ms-1">ضمن السماحية</Badge>}
+                      </div>
+                      <div className="text-slate-500">{latenessRuleText(cell.attendance.lateness)}</div>
+                    </div>
+                  )}
+                  {cell.attendance.lateness_not_assessed && (
+                    <div className="text-[10px] text-slate-500">التأخير غير مقاس: {LATENESS_NOT_ASSESSED_REASON_AR[cell.attendance.lateness_not_assessed]}</div>
+                  )}
+                  {cell.attendance.pending_reasons.length > 0 && (
+                    <div className="text-[10px] text-amber-700">
+                      بانتظار المراجعة: {cell.attendance.pending_reasons.map((kind) => QUEUE_KIND_LABEL_AR[kind]).join('، ')}
+                    </div>
+                  )}
                   {cell.adjusted && (
                     <Callout tone="amber" title="تعديل يدوي مطبَّق">تعديل مطبَّق على سجل هذا اليوم.</Callout>
                   )}

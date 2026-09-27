@@ -1,0 +1,488 @@
+[
+    {
+        "rule_kind": "pay_model",
+        "parameters": {
+            "enabled": true,
+            "days_param": 27,
+            "day_divisor": 8,
+            "ot_rule_ref": null,
+            "rate_source": "personal_flat_day",
+            "fixed_site_rate": "0.0000",
+            "ratio_numerator": "1.0000",
+            "ratio_denominator": "1.0000"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "daily_wage",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "rest_proration",
+        "parameters": {
+            "enabled": true,
+            "weighting": "weekly",
+            "nominal_day_hours": 8,
+            "min_qualifying_days": 0,
+            "partial_week_handling": "weighted"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "ph_multiplier",
+        "parameters": {
+            "enabled": true,
+            "multiplier": "1.5000"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "rest_day_multiplier",
+        "parameters": {
+            "enabled": true,
+            "multiplier": "1.5000"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "holiday_allowance",
+        "parameters": {
+            "source": "roster_hours_of_day",
+            "enabled": true,
+            "denial_cutoff": 0,
+            "bonus_multiplier": "1.0000",
+            "fixed_hours_per_day": 8,
+            "requires_continuity": true
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "ot_rule",
+        "parameters": {
+            "enabled": true,
+            "variant": "multiplier",
+            "multiplier": "1.2500",
+            "basic_hourly": "1.0000",
+            "base_override": null,
+            "basic_denominator": "1.0000",
+            "premium_denominator": "1.0000",
+            "premium_flat_hourly": "1.7500",
+            "ot_base_includes_allowances": false
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "ot_authorization",
+        "parameters": {
+            "mode": "required",
+            "enabled": true,
+            "threshold_hours_per_period": "0.0000"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "rounding",
+        "parameters": {
+            "enabled": true,
+            "applied_at": "per_day",
+            "granularity": "nearest_quarter"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "allowance_proration",
+        "parameters": {
+            "enabled": true,
+            "numerator": "worked_days",
+            "cap_percent": "100.0000",
+            "denominator": "pattern_days",
+            "rounding_dp": 2
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "ss_policy",
+        "parameters": {
+            "mode": "by_employment_type",
+            "enabled": true,
+            "pot_source": "registered_wage",
+            "day_threshold": 16,
+            "employee_rate": "0.0750",
+            "employer_rate": "0.1425",
+            "min_distinct_days": 16,
+            "threshold_operator": "gte",
+            "first_month_threshold": 16
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "ss_allocation",
+        "parameters": {
+            "enabled": true,
+            "fallback": "earliest_active_contract",
+            "strategy": "primary_contract"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "leave_policy",
+        "parameters": {
+            "enabled": true,
+            "sick_tiers": [
+                {
+                    "to_day": 14,
+                    "from_day": 1,
+                    "sequence": 1,
+                    "condition_kind": "none",
+                    "pay_percentage": "100.00",
+                    "evidence_required": false
+                },
+                {
+                    "to_day": 28,
+                    "from_day": 15,
+                    "sequence": 2,
+                    "condition_kind": "hospitalised",
+                    "pay_percentage": "100.00",
+                    "evidence_required": true
+                },
+                {
+                    "to_day": 28,
+                    "from_day": 15,
+                    "sequence": 3,
+                    "condition_kind": "medical_committee",
+                    "pay_percentage": "50.00",
+                    "evidence_required": true
+                }
+            ],
+            "annual_tiers": [
+                {
+                    "days": 14,
+                    "to_year": 5,
+                    "from_year": 1
+                },
+                {
+                    "days": 21,
+                    "to_year": null,
+                    "from_year": 6
+                }
+            ],
+            "accrual_window": "per_contract_year",
+            "cap_at_balance": true,
+            "sick_carries_over": false,
+            "counts_toward_rest_week_by_type": {
+                "sick": true,
+                "annual": true,
+                "unpaid": false,
+                "bereavement": true
+            }
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "qualifying_day",
+        "parameters": {
+            "rule": "any_basic_hours",
+            "enabled": true
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "grace_policy",
+        "parameters": {
+            "enabled": true,
+            "max_span_hours": 20,
+            "noise_pair_minutes": 5,
+            "pairing_window_hours": 20,
+            "lateness_grace_minutes": 15,
+            "discretion_ceiling_hours": "1.0000",
+            "duplicate_window_minutes": 3,
+            "roster_mismatch_tolerance_hours": 24,
+            "first_day_back_allowance_enabled": false
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "transition_day",
+        "parameters": {
+            "enabled": true,
+            "strategy": "split_at_handover"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "midnight_ph",
+        "parameters": {
+            "split": "split_at_midnight",
+            "enabled": true,
+            "bucket_source": "overtime_first"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "billing_recognition",
+        "parameters": {
+            "enabled": true,
+            "work_class": null,
+            "bill_unworked": false,
+            "public_holiday": "recognised"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "billing_ot",
+        "parameters": {
+            "source": "from_classification",
+            "enabled": true
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "fingerprint_exempt_policy",
+        "parameters": {
+            "policy": "standard",
+            "enabled": true
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "queue_sla",
+        "parameters": {
+            "by_kind": {
+                "negative_net": {
+                    "blocks_close": true
+                },
+                "negative_rest_gap": {
+                    "blocks_close": true
+                },
+                "tax_brackets_missing": {
+                    "blocks_close": true
+                },
+                "unauthorised_overtime": {
+                    "blocks_close": true
+                },
+                "classification_missing": {
+                    "notify_role": "project_manager",
+                    "blocks_close": true,
+                    "due_after_hours": 24,
+                    "escalates_to_role": "payroll_accountant"
+                },
+                "roster_exceeds_nominal": {
+                    "blocks_close": true
+                }
+            },
+            "enabled": true,
+            "blocks_close": false,
+            "due_after_hours": 48,
+            "escalates_to_role": "department_head"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "correction_policy",
+        "parameters": {
+            "policy": "next_period_adjustment",
+            "enabled": true
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "income_tax",
+        "parameters": {
+            "method": "annualised_monthly",
+            "applies": true,
+            "enabled": true,
+            "brackets": [
+            ],
+            "bracket_source": "table"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "eos",
+        "parameters": {
+            "enabled": true,
+            "wage_base": "last_basic_wage",
+            "year_basis": "365.2500",
+            "months_per_year": 1,
+            "enrolled_service_share": "0.0000",
+            "accrue_after_ssc_enrolment": false
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "classification_source",
+        "parameters": {
+            "source": "roster_comparison",
+            "enabled": true,
+            "night_bands": [
+            ],
+            "time_parsing": "hh:mm",
+            "calendar_base": "roster_comparison",
+            "regular_hours": null,
+            "checkout_bands": [
+            ],
+            "date_overrides": [
+            ],
+            "partial_hour_unit": "0.1",
+            "standard_day_hours": null,
+            "weekday_as_holiday": [
+            ]
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "lateness_policy",
+        "parameters": {
+            "enabled": true,
+            "count_mode": "from_shift_start"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "absence_policy",
+        "parameters": {
+            "enabled": true,
+            "incomplete_day": "pending"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "default",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "pay_model",
+        "parameters": {
+            "amount": "0.0000",
+            "enabled": true,
+            "year_end_bonus_discretionary": true
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "lump_sum",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "pay_model",
+        "parameters": {
+            "salary": "600.0000",
+            "enabled": true,
+            "denominator_hours_per_day": 8
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "monthly",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    },
+    {
+        "rule_kind": "pay_model",
+        "parameters": {
+            "enabled": true,
+            "premium_denominator_hours": "0.0000",
+            "premium_denominator_source": "basic"
+        },
+        "scope_level": 0,
+        "rule_set_kind": "system",
+        "template_code": "shifts",
+        "rule_set_status": "active",
+        "rule_set_version": 1
+    }
+]

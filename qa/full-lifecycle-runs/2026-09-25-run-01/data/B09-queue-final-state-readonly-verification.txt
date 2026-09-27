@@ -1,0 +1,1 @@
+{"open" : 45, "blocks_close" : 22, "by_kind" : [{"kind" : "midnight_ph_choice", "status" : "open", "count" : 23}, {"kind" : "unauthorised_overtime", "status" : "open", "count" : 22}]}

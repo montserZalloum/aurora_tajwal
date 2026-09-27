@@ -9,7 +9,7 @@ import { Badge } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Checkbox } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
-import { Hours, DEFAULT_MISMATCH_TOLERANCE_SECONDS, type MismatchResponse, type MismatchRollupRow, type MismatchRow, type SecondsObject } from '@tajwal/contracts'
+import { Hours, type MismatchResponse, type MismatchRollupRow, type MismatchRow, type SecondsObject } from '@tajwal/contracts'
 import { useMismatch } from '../../api/attendance'
 import { useDepartments, useSites } from '../../api/org'
 import { usePatternNames } from '../../api/name-resolvers'
@@ -35,15 +35,22 @@ function deviationDisplay(s: SecondsObject): string {
   return s.seconds > 0 ? `+${text}` : text
 }
 
+/** A band in whole-hour display, through the contracts' own decimal walk (INV-5). */
+function bandHoursText(s: SecondsObject): string {
+  return Hours.fromSeconds(s.seconds).toDecimalHours().toDecimalPlaces(1).toString()
+}
+
 /**
- * The slider's seed in its own HOURS — PD-311's band (4 h), never the prototype's
- * invented 6. The constant is integer SECONDS; the string walk off `toDecimalHours()`
- * keeps `lint:money` out of it (`Number()`/`.toNumber()` straight on the `Decimal` is
- * the banned shape — a `Number(string)` is not).
+ * PD-546: with the slider untouched the screen sends NO `tolerance_seconds`, so each row is
+ * judged against its contract's own `grace_policy` band — the same one the §2.13 detector
+ * raises its review item against. The distinct bands on the page are summarised here; one
+ * value when every row shares it (the usual case: no site or department override).
  */
-const DEFAULT_TOLERANCE_HOURS = Number(
-  Hours.fromSeconds(DEFAULT_MISMATCH_TOLERANCE_SECONDS).toDecimalHours().toString(),
-)
+function ruleBandsText(rows: readonly MismatchRow[]): string | null {
+  const bands = [...new Set(rows.map((r) => r.tolerance.seconds))].sort((a, b) => a - b)
+  if (bands.length === 0) return null
+  return bands.map((seconds) => bandHoursText({ seconds })).join(' / ')
+}
 
 function Deviation({ value }: { value: SecondsObject }) {
   return <span className={cn('num font-bold', value.seconds < 0 ? 'text-red-500' : 'text-slate-700')}>{deviationDisplay(value)}</span>
@@ -54,8 +61,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [siteId, setSiteId] = useState<string | undefined>(undefined)
   const [departmentId, setDepartmentId] = useState<string | undefined>(undefined)
   /** The slider is HOURS on screen; it crosses the wire as integer `tolerance_seconds` via
-   *  `Hours`, and seeds at PD-311's band (`DEFAULT_TOLERANCE_HOURS`), not the prototype's 6. */
-  const [toleranceHours, setToleranceHours] = useState(DEFAULT_TOLERANCE_HOURS)
+   *  `Hours`. `null` = untouched: the rule's band per contract (PD-546), nothing sent. */
+  const [toleranceHours, setToleranceHours] = useState<number | null>(null)
   const [mismatchOnly, setMismatchOnly] = useState(false)
   const { page, limit, setPage, resetPage } = usePage()
 
@@ -65,12 +72,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     period,
     site: siteId,
     department: departmentId,
-    toleranceSeconds: Hours.fromDecimalHours(String(toleranceHours)).seconds,
+    toleranceSeconds: toleranceHours === null ? undefined : Hours.fromDecimalHours(String(toleranceHours)).seconds,
     mismatchOnly,
     page,
     limit,
   })
   const data = mismatchQuery.data ?? null
+  const ruleBands = data && !data.tolerance ? ruleBandsText(data.rows) : null
+  /** Where the slider sits while untouched: the page's first rule band, else 24 h. */
+  const ruleSliderSeed = data?.rows[0] ? Number(bandHoursText(data.rows[0].tolerance)) : 24
 
   const siteNameById = new Map((sitesQuery.data?.rows ?? []).map((s) => [s.id, s.name_ar]))
   const patternCodes = useMemo(
@@ -103,7 +113,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'verdict', header: 'الحالة', render: (r) => (
         <span className="flex items-center gap-1.5 flex-wrap">
-          <Badge tone={r.beyond_tolerance ? 'red' : 'emerald'}>{r.beyond_tolerance ? 'تعارض' : 'متوافق'}</Badge>
+          <span title={`حد التسامح ± ${bandHoursText(r.tolerance)} س`}><Badge tone={r.beyond_tolerance ? 'red' : 'emerald'}>{r.beyond_tolerance ? 'تعارض' : 'متوافق'}</Badge></span>
           {r.rest_days_worked.length > 0 && (
             <span title={`عمل في أيام راحة النمط: ${r.rest_days_worked.join('، ')}`}><Badge tone="purple">عمل بيوم راحة</Badge></span>
           )}
@@ -165,8 +175,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </ControlSelect>
           </Control>
           <Control label="حد التسامح">
-            <input type="range" min={0} max={20} step={1} value={toleranceHours} onChange={(e) => { resetPage(); setToleranceHours(Number(e.target.value)) }} className="w-24 accent-blue-600 cursor-pointer" />
-            <Num kind="hours" value={toleranceHours} bold className="w-10 text-center" />
+            <input type="range" min={0} max={48} step={1} value={toleranceHours ?? ruleSliderSeed} aria-label="حد التسامح بالساعات" onChange={(e) => { resetPage(); setToleranceHours(Number(e.target.value)) }} className="w-24 accent-blue-600 cursor-pointer" />
+            {toleranceHours === null
+              ? <span className="text-[11px] font-bold text-slate-600 whitespace-nowrap">حسب القاعدة</span>
+              : <>
+                  <Num kind="hours" value={toleranceHours} bold className="w-10 text-center" />
+                  <button type="button" className="text-[11px] text-blue-600 hover:underline whitespace-nowrap" onClick={() => { resetPage(); setToleranceHours(null) }}>العودة إلى القاعدة</button>
+                </>}
           </Control>
           <Checkbox label="التعارضات فقط" checked={mismatchOnly} onChange={(e) => { resetPage(); setMismatchOnly(e.target.checked) }} />
         </>
@@ -176,7 +191,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <KpiCard
           label="تعارضات عند الحد الحالي" tone="red" icon={<AlertTriangle className="w-4 h-4" />}
           value={kpiValue(<Num kind="int" value={data?.totals.mismatch_count ?? 0} tone="bad" />)}
-          context={data && <>حد التسامح المطبَّق ± <Num value={Hours.fromSeconds(data.tolerance.seconds).toDecimalHours().toDecimalPlaces(1).toString()} /> س</>}
+          context={data && (data.tolerance
+            ? <>حد التسامح المطبَّق ± <Num value={bandHoursText(data.tolerance)} /> س</>
+            : <>حسب قاعدة سياسة السماحية{ruleBands && <> ± <Num value={ruleBands} /> س</>}</>)}
         />
         <KpiCard label="ساعات الروستر" tone="blue" icon={<Scale className="w-4 h-4" />} value={kpiValue(<Num value={data?.totals.roster_hours ?? ''} />)} context="ما طالب به النمط" />
         <KpiCard

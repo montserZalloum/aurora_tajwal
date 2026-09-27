@@ -1,0 +1,13 @@
+{
+  "runs_identical": true,
+  "run_1": {
+    "data/expected-values.json": "20aa116e7d0fd1dddec3ec0dd6871fd798b1083d6d2cddf18a77d275b994c767",
+    "data/expected-values.md": "c5270e98b071432d0c44b6e103239b8a473035dce3c1cbe201d8f764300168f6",
+    "data/observed-attendance-priced.json": "823e742a7c1dd9356d5f0289a348d5b1b57e83818d142e926b870196cdc1a426"
+  },
+  "run_2": {
+    "data/expected-values.json": "20aa116e7d0fd1dddec3ec0dd6871fd798b1083d6d2cddf18a77d275b994c767",
+    "data/expected-values.md": "c5270e98b071432d0c44b6e103239b8a473035dce3c1cbe201d8f764300168f6",
+    "data/observed-attendance-priced.json": "823e742a7c1dd9356d5f0289a348d5b1b57e83818d142e926b870196cdc1a426"
+  }
+}

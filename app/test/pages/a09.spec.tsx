@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import A09RuleSets from '../../src/pages/admin/A09RuleSets'
@@ -87,6 +87,33 @@ type ApiRuleSetRow = {
 }
 
 const SYSTEM_SET_NAME = 'مجموعة قواعد النظام'
+
+// ── the session (`GET /api/auth/me`) — the dry-run control's permission gate ────
+//
+// `matrix.ts`: `rules.dry_run.run` is held by super_admin/project_manager/hr/
+// payroll_accountant, not by site_manager — the same split `rules.rule_set.activate`
+// draws. Mirrors `MeResponse` (`app/src/api/auth.ts`).
+
+const ME_PROJECT_MANAGER = {
+  user: { id: '01USER0000000000000PM01', login: 'pm@tajwal.jo', display_name: 'مدير المشروع' },
+  realm: 'staff',
+  roles: ['project_manager'],
+  // matrix.ts: project_manager holds `rules.dry_run.run` and `rules.rule_set.activate`
+  // (the activation side of the split) but NOT fork/retire/rebase (R2-004, rules-engine
+  // QA run 02) — the authoring side ME_HR below holds instead.
+  permissions: ['rules.dry_run.run', 'rules.rule_set.activate'],
+  scopes: [],
+  field_visibility: {},
+}
+
+/** `matrix.ts`: site_manager holds neither `rules.dry_run.run` nor
+ *  `rules.rule_set.activate` — the gap the dry-run control must not paper over. */
+const ME_SITE_MANAGER = {
+  ...ME_PROJECT_MANAGER,
+  user: { id: '01USER0000000000000SM01', login: 'sm@tajwal.jo', display_name: 'مدير موقع' },
+  roles: ['site_manager'],
+  permissions: [],
+}
 
 const v1Active: ApiRuleSetRow = {
   id: V1,
@@ -272,6 +299,41 @@ const DRY_RUN_REPORT_BODY = {
   total_row_count: 650,
   totals: { delta: '4206.9060' },
   trace_id: '01TRACE0000000000000000009',
+  // RE-008/PD-568: the real per-kind preview. `queue_sla` is deliberately the ONE
+  // `not_previewable` entry here, so the fixture proves both the ordinary rendering
+  // AND the prominent-warning rendering in one report.
+  kind_outcomes: [
+    {
+      kind: 'rest_day_multiplier',
+      changed: true,
+      status: 'computed',
+      outcome: { evaluated_contracts: 12, total_delta: '4206.9060', sample_lines: [] },
+    },
+    {
+      kind: 'income_tax',
+      changed: false,
+      status: 'computed',
+      outcome: { note: 'لا فرق بين قواعد هذا النوع، ولا أثر منقول من نوع آخر — لا تغيير' },
+    },
+    {
+      kind: 'queue_sla',
+      changed: true,
+      status: 'not_previewable',
+      reason: 'money/payroll لم يسجّل معاينة الرواتب (payrollPreviewRegistry) في هذه العملية',
+    },
+  ],
+  truncated: false,
+  summary: {
+    evaluated_contracts: 12,
+    affected_contracts: 3,
+    unaffected_contracts: 9,
+    net_payroll_delta: '4206.9060',
+    period_before_effective: false,
+    reprocessing: { recordsRepaid: 8, recordsReclassified: 8, openPeriodsAffected: 1, closedPeriodsSkipped: 0 },
+    not_previewable: [
+      { kind: 'queue_sla', reason: 'money/payroll لم يسجّل معاينة الرواتب (payrollPreviewRegistry) في هذه العملية' },
+    ],
+  },
 }
 
 /** `activation.service.ts` guardrail 3a, envelope and Arabic message verbatim. */
@@ -350,7 +412,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** The seeded starting state: v1 active, both its reports attached, nothing else. */
+/**
+ * The seeded starting state: v1 active, both its reports attached, nothing else, and
+ * a project_manager session (holds `rules.dry_run.run`) — a describe block below
+ * overrides `GET /api/auth/me` where a case needs a session without it.
+ */
 function serveSeededState() {
   serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active]) })
   serve('GET', new RegExp(`^/api/rule-sets/${V1}$`), {
@@ -360,6 +426,7 @@ function serveSeededState() {
     }),
   })
   serve('GET', new RegExp(`^/api/dry-run-reports/${DRY_RUN_REPORT}`), { body: DRY_RUN_REPORT_BODY })
+  serve('GET', /^\/api\/auth\/me$/, { body: ME_PROJECT_MANAGER })
 }
 
 function mount() {
@@ -585,6 +652,91 @@ describe('the active set shows the reports attached to it', () => {
       ).toBeGreaterThan(0),
     )
   })
+
+  // RE-008/PD-568: every one of the 26 kinds, always — a real preview, not the old
+  // cohort-monthly evaluator's «0 changed».
+  it('shows a real per-kind outcome for a kind the old dry run could never price', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(1, V1)
+    openDryRun()
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(new RegExp(KIND_LABEL_AR.rest_day_multiplier)).length,
+        'rest_day_multiplier is priced through the real payroll evaluator now, not skipped',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  // R2-UX-001 (rules-engine QA run 02): a MONEY_KINDS outcome that changed
+  // (`rule_changed: true`) but priced to an exact zero (nobody matched) used to have
+  // no `note` at all — `kindOutcomeText`'s own `if (!o.changed) return
+  // String(out.note ?? 'لا تغيير')` branch silently fell back to the generic
+  // "no change" text, indistinguishable from a kind that never had a rule touched.
+  // `kind-preview.ts` now supplies that `note`; this only proves the SAME text
+  // path A-9 already had renders it once it exists — no A-9 code changed for this.
+  it('shows the changed-but-matched-nobody note instead of a generic «لا تغيير»', async () => {
+    serveSeededState()
+    serve('GET', new RegExp(`^/api/dry-run-reports/${DRY_RUN_REPORT}`), {
+      body: {
+        ...DRY_RUN_REPORT_BODY,
+        kind_outcomes: [
+          ...DRY_RUN_REPORT_BODY.kind_outcomes,
+          {
+            kind: 'ph_multiplier',
+            changed: false,
+            status: 'computed',
+            outcome: {
+              evaluated_contracts: 4,
+              total_delta: '0.0000',
+              sample_lines: [],
+              rule_changed: true,
+              matched_lines: 0,
+              note: 'القاعدة تغيّرت لكن لم تُطبَّق على أي عقد من العقود المُقيَّمة — لا تغيير في المبلغ لأنها لم تُطابق أحداً',
+            },
+          },
+        ],
+      },
+    })
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(1, V1)
+    openDryRun()
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/لم تُطبَّق على أي عقد/).length,
+        'a changed-but-zero-match outcome must show its own note, not the generic «لا تغيير»',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('shows a not_previewable kind prominently, never folded into the headline as a zero', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(1, V1)
+    openDryRun()
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/لا يمكن معاينة أثر تغيير/).length,
+        'a not_previewable kind must get its own prominent warning, not a silent absence',
+      ).toBeGreaterThan(0),
+    )
+    // The headline KPI must say so explicitly rather than showing a bare, misleading
+    // number while a kind could not be previewed.
+    await waitFor(() =>
+      expect(screen.getAllByText(/تعذّرت معاينة/).length, 'the KPI must name the gap, not hide it as a 0').toBeGreaterThan(0),
+    )
+    // The tab's own total line still reports the real net delta the fixture provides —
+    // never zeroed just because one OTHER kind could not be previewed.
+    await waitFor(() =>
+      expect(screen.getAllByText(/4,?206\.9060/).length).toBeGreaterThan(0),
+    )
+  })
 })
 
 // ── the dry-run report table (gate.md §3.5, INV-9) ──────────────────────────
@@ -690,6 +842,9 @@ describe('the dry-run report table', () => {
 describe('fork', () => {
   it('posts to /rule-sets/{id}/fork with an Idempotency-Key and shows the new draft', async () => {
     serveSeededState()
+    // R2-004: project_manager (`serveSeededState()`'s default session) is DENIED
+    // `rules.rule_set.fork` — hr is the authoring-side holder that can actually fork.
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_HR })
 
     let forked = false
     serve('GET', /^\/api\/rule-sets(\?|$)/, () => ({
@@ -719,6 +874,51 @@ describe('fork', () => {
     // the draft on the server drift the moment anyone else forks too.
     const draft = await waitFor(() => versionRow(2))
     expect(within(draft).getByText('مسوّدة')).toBeTruthy()
+  })
+})
+
+// ── R2-004 (rules-engine QA run 02): «تفريع»/«تفعيل» hide, not merely disable, for a
+// role the matrix denies — matching canRetire/canRebase's own established pattern,
+// and no longer relying on the server's 403 alone to tell a denied author it will fail.
+
+describe('R2-004 · fork and activate hide behind their permission, not merely disable', () => {
+  it('hides «تفريع» for a role denied rules.rule_set.fork (server would 403 it anyway)', async () => {
+    serveSeededState() // default session: project_manager, denied fork per matrix.ts
+    mount()
+    await waitFor(() => versionRow(1))
+    expect(screen.queryByRole('button', { name: /تفريع/ })).toBeNull()
+  })
+
+  it('shows «تفريع» for a role holding rules.rule_set.fork', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_HR })
+    mount()
+    await waitFor(() => versionRow(1))
+    expect(await waitFor(() => screen.getByRole('button', { name: /تفريع/ }))).toBeTruthy()
+  })
+
+  it('hides «تفعيل» for a role denied rules.rule_set.activate, even on a ready, non-stale draft', async () => {
+    serveSeededState()
+    // hr: fork/retire/rebase (matrix.ts) — NOT activate. A draft that is fully ready
+    // (dry-run + completeness attached, not stale) is exactly the case R2-004's issue
+    // named: readiness alone used to decide the button's disabled state, never this
+    // permission, so a denied author viewing a ready draft would see it enabled.
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_HR })
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(v2Draft, { dryRunReportId: DRY_RUN_REPORT, completenessReportId: COMPLETENESS_REPORT }),
+    })
+    serve('GET', new RegExp(`^/api/dry-run-reports/${DRY_RUN_REPORT}`), { body: DRY_RUN_REPORT_BODY })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+    await settle()
+
+    expect(screen.queryByRole('button', { name: 'تفعيل' })).toBeNull()
+    // hr's own authoring control on the SAME draft stays visible — the new gate is
+    // scoped to activate alone, not a blanket lockout of the card.
+    expect(await waitFor(() => screen.getByRole('button', { name: 'حذف المسودة' }))).toBeTruthy()
   })
 })
 
@@ -918,5 +1118,501 @@ describe('activate', () => {
     expect(typeof body.reason, 'the activation request carries no reason').toBe('string')
     expect((body.reason ?? '').trim().length, 'the reason is blank').toBeGreaterThan(0)
     expect(headerOf(activate?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+  })
+})
+
+// ── UX-003 / PD-563 (26 Sep QA run) ──────────────────────────────────────────
+
+describe('UX-003 (PD-563) — the confirm modal states the real, automatic effect of activation, and the success callout reports it with numbers', () => {
+  const readyDraft = { ...v2Draft, status: 'dry_run_ready' as const }
+
+  function serveReadyV2() {
+    serveSeededState()
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, readyDraft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(readyDraft, {
+        dryRunReportId: DRY_RUN_REPORT,
+        completenessReportId: COMPLETENESS_REPORT,
+      }),
+    })
+  }
+
+  it('states, before confirming, that open-period attendance is reprocessed automatically and closed months are untouched — and never claims activation itself re-prices a payslip', async () => {
+    serveReadyV2()
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^تفعيل/ })))
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/تُعاد حسبة سجلات الحضور من اليوم فصاعداً في الأشهر المفتوحة/).length,
+        'the confirm modal never states the PD-563 automatic-reprocessing effect',
+      ).toBeGreaterThan(0),
+    )
+    expect(screen.getAllByText(/لا تُمسّ الأشهر المقفلة/).length).toBeGreaterThan(0)
+    // The stale claim RE-fix review found: activation does not itself re-price a payslip.
+    expect(screen.queryByText(/يعيد تسعير كشف رواتب فعلي/)).toBeNull()
+    // But since A-9 mentions payroll at all here, it must say plainly a new run is
+    // still needed to produce one.
+    expect(screen.getAllByText(/يلزم تشغيل رواتب جديد/).length).toBeGreaterThan(0)
+  })
+
+  it('reports the real reprocessing numbers after a successful activation', async () => {
+    serveReadyV2()
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/activate$`), {
+      body: {
+        ...detailOf({ ...readyDraft, status: 'active' }, {
+          dryRunReportId: DRY_RUN_REPORT,
+          completenessReportId: COMPLETENESS_REPORT,
+        }),
+        reprocessing: {
+          recordsRepaid: 42,
+          recordsReclassified: 17,
+          openPeriodsAffected: 2,
+          closedPeriodsSkipped: 1,
+        },
+      },
+    })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^تفعيل/ })))
+    confirmActivation('اعتماد تعديل التقريب')
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/أُعيدت حسبة/).length,
+        'the success callout does not report what activation actually reprocessed',
+      ).toBeGreaterThan(0),
+    )
+    const pageText = (document.body.textContent ?? '').replace(/\s+/g, ' ')
+    expect(pageText).toMatch(/42/)
+    expect(pageText).toMatch(/17/)
+    expect(pageText).toMatch(/تُرك.*1.*شهر مقفل/)
+  })
+
+  it('reads as a real, expected zero rather than an empty or broken sentence when nothing was reprocessed', async () => {
+    serveReadyV2()
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/activate$`), {
+      body: {
+        ...detailOf({ ...readyDraft, status: 'active' }, {
+          dryRunReportId: DRY_RUN_REPORT,
+          completenessReportId: COMPLETENESS_REPORT,
+        }),
+        reprocessing: {
+          recordsRepaid: 0,
+          recordsReclassified: 0,
+          openPeriodsAffected: 0,
+          closedPeriodsSkipped: 0,
+        },
+      },
+    })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^تفعيل/ })))
+    confirmActivation('لا تعديل يستدعي إعادة حسبة')
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/لم يتأثر أي سجل حضور في الأشهر المفتوحة/).length,
+        'a genuine zero must read as a real answer, not a blank or malformed sentence',
+      ).toBeGreaterThan(0),
+    )
+    // Zero closed-period skips are not worth a clause — nothing was even in scope.
+    expect(screen.queryByText(/شهر مقفل دون تغيير/)).toBeNull()
+  })
+})
+
+// ── RE-dry-run: a draft can now be dry-run from the UI ──────────────────────
+//
+// Before this fix, `useDryRun` (`app/src/api/rules.ts`) was called nowhere — A-9
+// only ever DISPLAYED an already-attached report and told the reader to "run a dry
+// run" with no control that did so. A draft could therefore never earn the report
+// `activation.service.ts` requires, and could never be activated from the UI at all.
+
+describe('the dry-run control', () => {
+  // The picker opens on the business clock's month (`MonthPicker`/`currentPeriod`);
+  // pinned so the chosen period below is deterministic whatever day this suite runs.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-10T09:00:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function monthSelect(): HTMLSelectElement {
+    const found = document.querySelector<HTMLSelectElement>('[data-month-picker] select')
+    if (!found) throw new Error('the dry-run control has no MonthPicker')
+    return found
+  }
+
+  function runControl() {
+    return screen.queryAllByRole('button', { name: /^تشغيل جاف/ })
+  }
+
+  it('is shown on a draft for a session holding rules.dry_run.run, and hidden on the active set', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(v2Draft, { dryRunReportId: null, completenessReportId: null }),
+    })
+
+    mount()
+    await waitFor(() => versionRow(1))
+
+    // v1 is active — re-running a dry run against the set already in force is not an
+    // affordance this screen offers.
+    await select(1, V1)
+    await settle()
+    expect(runControl(), 'the active set shows a dry-run control it has no use for').toHaveLength(0)
+
+    // v2 is the draft the fix is for.
+    await select(2, V2)
+    await waitFor(() =>
+      expect(runControl().length, 'a draft with rules.dry_run.run shows no way to run a dry run').toBeGreaterThan(0),
+    )
+  })
+
+  it('is hidden on a draft for a session without rules.dry_run.run', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_SITE_MANAGER })
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(v2Draft, { dryRunReportId: null, completenessReportId: null }),
+    })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', /^\/api\/auth\/me$/).length,
+        'A-9 never asked for GET /api/auth/me — the control cannot be reading a permission it never fetched',
+      ).toBeGreaterThan(0),
+    )
+    await settle()
+    expect(
+      runControl(),
+      'a session without rules.dry_run.run still sees «تشغيل جاف»',
+    ).toHaveLength(0)
+    // R2-004: no real role holds `rules.rule_set.activate` without `rules.dry_run.run`
+    // too (matrix.ts: both are exactly {super_admin, project_manager} ∪ {hr,
+    // payroll_accountant} for the latter) — site_manager correctly loses «تفعيل» now
+    // as well, so this no longer isolates the dry-run gate from it. What this test
+    // still owes: the dry-run gate denying ONE control must not blank the rest of the
+    // draft's own card — checked here against the version header, which carries no
+    // permission gate at all.
+    expect(await waitFor(() => screen.getAllByText(/الإصدار/).length)).toBeGreaterThan(0)
+  })
+
+  it('posts to /rule-sets/{id}/dry-run with the chosen period, and switches to «التشغيل الجاف» on success', async () => {
+    serveSeededState()
+    let ranDryRun = false
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), () => ({
+      body: detailOf(
+        v2Draft,
+        ranDryRun
+          ? { dryRunReportId: DRY_RUN_REPORT, completenessReportId: null }
+          : { dryRunReportId: null, completenessReportId: null },
+      ),
+    }))
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/dry-run$`), () => {
+      ranDryRun = true
+      return { body: DRY_RUN_REPORT_BODY }
+    })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+
+    const run = await waitFor(() => screen.getByRole('button', { name: /^تشغيل جاف/ }))
+    // A period the fixed clock's default month is not, so the request is checked
+    // against a value the control had to be TOLD, not one it happened to open on.
+    fireEvent.change(monthSelect(), { target: { value: '2026-05' } })
+    fireEvent.click(run)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/dry-run$/)
+      if (posts.length === 0) throw new Error('the dry-run control sent nothing')
+      return posts
+    })
+    expect(post?.url).toBe(`/api/rule-sets/${V2}/dry-run`)
+    expect(JSON.parse(String(post?.init.body ?? '{}'))).toEqual({ period: '2026-05' })
+
+    // `activate.mutate`'s success invalidates the rule set's own detail (as fork's
+    // and activate's mutations already do), so the freshly-attached report id comes
+    // back on the next `GET /rule-sets/{id}` and the tab this switched to renders it.
+    await waitFor(() =>
+      expect(screen.getAllByText('EMP-1042').length, 'the fresh report is not shown after the dry run succeeded').toBeGreaterThan(0),
+    )
+  })
+
+  it('shows the API\'s Arabic message when the server refuses the dry run', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(v2Draft, { dryRunReportId: null, completenessReportId: null }),
+    })
+    const DRY_RUN_REFUSED = {
+      code: 'Forbidden',
+      message_ar: 'لا تملك صلاحية تشغيل تشغيل جاف لهذه المجموعة',
+      message_en: 'not permitted to run a dry run for this rule set',
+    }
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/dry-run$`), { status: 403, body: DRY_RUN_REFUSED })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^تشغيل جاف/ })))
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(DRY_RUN_REFUSED.message_ar).length,
+        'the dry-run refusal came back and the user was not told what it said',
+      ).toBeGreaterThan(0),
+    )
+
+    // The refusal replaces nothing — the version list and the draft card stay put.
+    expect(versionRow(1)).toBeTruthy()
+    expect(versionRow(2)).toBeTruthy()
+  })
+})
+
+/**
+ * `settle()` — a few empty microtask turns for a query that has nothing further to
+ * wait on through `waitFor` (e.g. a permission check whose absence is the assertion
+ * itself). Mirrors `app/test/pages/a02.spec.tsx`'s helper of the same name/purpose.
+ */
+async function settle() {
+  for (let i = 0; i < 3; i += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  }
+}
+
+// ── RE-013 / RE-005 (26 Sep QA run) ──────────────────────────────────────────
+//
+// hr holds `rules.rule_set.fork`/`rules.rule_set.retire`/`rules.rule_set.rebase`
+// (matrix.ts) — the authoring side of the split, same as project_manager holds
+// `rules.rule_set.activate` on the activation side above.
+const ME_HR = {
+  ...ME_PROJECT_MANAGER,
+  user: { id: '01USER0000000000000HR001', login: 'hr@tajwal.jo', display_name: 'الموارد البشرية' },
+  roles: ['hr'],
+  permissions: ['rules.dry_run.run', 'rules.rule_set.fork', 'rules.rule_set.retire', 'rules.rule_set.rebase'],
+}
+
+const V1_SUPERSEDED: ApiRuleSetRow = {
+  ...v1Active,
+  status: 'superseded',
+  effective_to: '2026-09-26',
+  superseded_by: `${V1}9`,
+}
+const V2_ACTIVE: ApiRuleSetRow = {
+  ...v1Active,
+  id: `${V1}9`,
+  version: 2,
+  status: 'active',
+  effective_from: '2026-09-26',
+  forked_from_id: V1,
+}
+const STALE_DRAFT: ApiRuleSetRow = {
+  ...v2Draft,
+  id: `${V1}8`,
+  // A real stale fork would also be numbered v2 (fork() computes source.version+1
+  // from whatever it forked, so two independent forks of v1 both land on 2) — given
+  // a DIFFERENT number here purely so `versionRow(n)` below can find this row
+  // unambiguously; RE-005's own "two same-version rows" ambiguity is a separate,
+  // already-filed UX finding this fixture is not trying to re-litigate.
+  version: 3,
+  status: 'draft',
+  forked_from_id: V1, // stale: v1 is superseded, V2_ACTIVE is current
+}
+
+const EMPTY_DIFF = { added: [], removed: [], changed: [] }
+
+describe('RE-013 — a draft whose ancestor has been superseded shows a warning and cannot activate', () => {
+  beforeEach(() => {
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([V1_SUPERSEDED, V2_ACTIVE, STALE_DRAFT]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${STALE_DRAFT.id}$`), {
+      body: {
+        ...detailOf(STALE_DRAFT, { dryRunReportId: DRY_RUN_REPORT, completenessReportId: COMPLETENESS_REPORT }),
+        // RE-013 follow-up: `staleAgainst` is server-computed (`computeStaleAgainst()`)
+        // and MUST be present for A-9 to detect staleness at all — it no longer
+        // derives this from `activeRow` off the (possibly-paged, possibly-missing-
+        // the-active-row) `GET /rule-sets` list.
+        staleAgainst: { activeId: V2_ACTIVE.id, activeVersion: V2_ACTIVE.version, activeName: SYSTEM_SET_NAME },
+      },
+    })
+    serve('GET', new RegExp(`^/api/rule-sets/${V1}/diff/${STALE_DRAFT.id}$`), { body: EMPTY_DIFF })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2_ACTIVE.id}/diff/${STALE_DRAFT.id}$`), { body: EMPTY_DIFF })
+    serve('GET', new RegExp(`^/api/dry-run-reports/${DRY_RUN_REPORT}`), { body: DRY_RUN_REPORT_BODY })
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_HR })
+  })
+
+  it('shows the «مبنية على إصدار قديم» warning and disables «تفعيل»', async () => {
+    // R2-004: `rules.rule_set.activate` and `rules.rule_set.rebase` are disjoint
+    // (matrix.ts) — no role holds both, so this describe block's shared ME_HR session
+    // (needed by the rebase test below) cannot see «تفعيل» at all. This case is about
+    // the activator side of the split.
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_PROJECT_MANAGER })
+    mount()
+    await waitFor(() => versionRow(3))
+    await select(3, STALE_DRAFT.id)
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/مبنية على إصدار قديم/).length,
+        'A-9 shows no staleness warning for a draft forked from a superseded set',
+      ).toBeGreaterThan(0),
+    )
+
+    const activateButton = await waitFor(() => screen.getByRole('button', { name: 'تفعيل' }))
+    expect((activateButton as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getAllByText(/أعد البناء على الإصدار الحالي|إعادة البناء/).length).toBeGreaterThan(0)
+  })
+
+  it('offers «إعادة البناء على الإصدار الحالي» and switches to the new draft it creates', async () => {
+    const REBASED = `${V1}7`
+    serve('POST', new RegExp(`^/api/rule-sets/${STALE_DRAFT.id}/rebase$`), {
+      body: { ruleSetId: REBASED, addedCount: 0, removedCount: 0, changedCount: 1 },
+    })
+    serve('GET', new RegExp(`^/api/rule-sets/${REBASED}$`), {
+      body: detailOf({ ...V2_ACTIVE, id: REBASED, version: 3, status: 'draft', forked_from_id: V2_ACTIVE.id }, {
+        dryRunReportId: null,
+        completenessReportId: null,
+      }),
+    })
+
+    mount()
+    await waitFor(() => versionRow(3))
+    await select(3, STALE_DRAFT.id)
+
+    const rebaseButton = await waitFor(() => screen.getByRole('button', { name: /إعادة البناء على الإصدار الحالي/ }))
+    fireEvent.click(rebaseButton)
+
+    await waitFor(() =>
+      expect(
+        callsTo('POST', new RegExp(`^/api/rule-sets/${STALE_DRAFT.id}/rebase$`)).length,
+        'clicking «إعادة البناء» sent no POST /rule-sets/{id}/rebase',
+      ).toBeGreaterThan(0),
+    )
+    await waitFor(() =>
+      expect(
+        callsTo('GET', new RegExp(`^/api/rule-sets/${REBASED}$`)).length,
+        'A-9 did not switch to the newly rebased draft the server returned',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('detects staleness even when the active row is NOT on the current page of GET /rule-sets (RE-013 follow-up)', async () => {
+    // The regression this fix exists for: the list omits V2_ACTIVE entirely — the
+    // exact shape of "the active row is on another page" — yet the warning must
+    // still show, because it now reads the server-computed `detail.staleAgainst`
+    // (`GET /rule-sets/{id}`), never `rows.find(status==='active')` off this list.
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([V1_SUPERSEDED, STALE_DRAFT]) })
+    // R2-004: same disjoint-permission reasoning as the case above — this one also
+    // asserts against «تفعيل», which ME_HR (this describe's shared session) cannot see.
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_PROJECT_MANAGER })
+
+    mount()
+    await waitFor(() => versionRow(3))
+    await select(3, STALE_DRAFT.id)
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/مبنية على إصدار قديم/).length,
+        'the active row was missing from the LIST, and the warning disappeared with it — staleness must not depend on that page',
+      ).toBeGreaterThan(0),
+    )
+    // The version number named in the warning still comes from `staleAgainst`,
+    // not from a row this page never had.
+    expect(screen.getAllByText(/الإصدار النشط الآن هو v2/).length).toBeGreaterThan(0)
+    const activateButton = await waitFor(() => screen.getByRole('button', { name: 'تفعيل' }))
+    expect((activateButton as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('shows the diff against the CURRENT active set, not only against the immediate (stale) parent', async () => {
+    serve('GET', new RegExp(`^/api/rule-sets/${V2_ACTIVE.id}/diff/${STALE_DRAFT.id}$`), { body: DIFF_V1_TO_V2 })
+
+    mount()
+    await waitFor(() => versionRow(3))
+    await select(3, STALE_DRAFT.id)
+    openDiff()
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', new RegExp(`^/api/rule-sets/${V2_ACTIVE.id}/diff/${STALE_DRAFT.id}$`)).length,
+        'A-9 never asked for the diff against the CURRENT active set',
+      ).toBeGreaterThan(0),
+    )
+    expect(screen.getAllByText(/الفرق عن النسخة النشطة/).length).toBeGreaterThan(0)
+  })
+})
+
+describe('RE-005 — a draft can be deleted', () => {
+  beforeEach(() => {
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(v2Draft, { dryRunReportId: null, completenessReportId: null }),
+    })
+    serve('GET', new RegExp(`^/api/rule-sets/${V1}/diff/${V2}$`), { body: EMPTY_DIFF })
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_HR })
+  })
+
+  it('shows «حذف المسودة» behind a confirmation before it calls the API', async () => {
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/retire$`), {
+      body: detailOf({ ...v2Draft, status: 'retired' }, { dryRunReportId: null, completenessReportId: null }),
+    })
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+
+    const deleteButton = await waitFor(() => screen.getByRole('button', { name: 'حذف المسودة' }))
+    fireEvent.click(deleteButton)
+
+    // Clicking the trigger alone must not call the API — a confirmation stands between.
+    await settle()
+    expect(callsTo('POST', new RegExp(`^/api/rule-sets/${V2}/retire$`))).toHaveLength(0)
+
+    const confirmButtons = screen.getAllByRole('button', { name: /تأكيد الحذف/ })
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]!)
+
+    await waitFor(() =>
+      expect(
+        callsTo('POST', new RegExp(`^/api/rule-sets/${V2}/retire$`)).length,
+        'confirming «حذف المسودة» sent no POST /rule-sets/{id}/retire',
+      ).toBeGreaterThan(0),
+    )
+  })
+
+  it('surfaces the server refusal when a non-draft set cannot be retired', async () => {
+    const FROZEN_REFUSAL = {
+      code: 'RuleSetFrozen',
+      message_ar: 'مجموعة القواعد بحالة نشط ولا يمكن تعديلها (INV-15) — انسخها إلى مسودة جديدة',
+      message_en: 'rule set is active and immutable (INV-15)',
+    }
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/retire$`), { status: 409, body: FROZEN_REFUSAL })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: 'حذف المسودة' })))
+    const confirmButtons = screen.getAllByRole('button', { name: /تأكيد الحذف/ })
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]!)
+
+    await waitFor(() =>
+      expect(screen.getAllByText(FROZEN_REFUSAL.message_ar).length).toBeGreaterThan(0),
+    )
   })
 })

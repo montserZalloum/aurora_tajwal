@@ -1,4 +1,5 @@
 import type {
+  AttendanceDayFact,
   Money,
   ResolutionTrace,
   ResolutionTraceStep,
@@ -9,6 +10,7 @@ import type {
   Targeting,
   TargetingSubject,
 } from '@tajwal/contracts'
+import type { Tx } from '../../platform/db/tx.js'
 
 /**
  * kernel/rules — the engine every later phase resolves against (PRD §4).
@@ -55,7 +57,32 @@ export type RuleSetRow = {
   activatedByDisplayName?: string | null
   dryRunReportId: string | null
   completenessReportId: string | null
+  /**
+   * PD-563 (26 Sep 2026, RE-011/UX-003) — populated ONLY on `activate()`'s own return
+   * value (never on a plain GET/list read): what this activation actually reprocessed,
+   * summed across every `ruleSetActivationHooks` consumer. See
+   * `RuleActivationReprocessingSummary` (`kernel/rules/activation-hooks.ts`).
+   */
+  reprocessing?: {
+    recordsRepaid: number
+    recordsReclassified: number
+    openPeriodsAffected: number
+    closedPeriodsSkipped: number
+  }
+  /**
+   * RE-013 follow-up (coordinator, 26 Sep 2026) — populated on `get()` (never on
+   * `activate()`'s own return, where it is meaningless — an activated set just
+   * became the active one). `null` when the set is not stale, is not `kind =
+   * 'system'`, has no `forked_from_id`, or no active system set exists yet.
+   * Computed by `computeStaleAgainst()` (`rule-set.service.ts`) — the SAME
+   * function `activation.service.ts`'s guardrail 0 calls, so the two can never
+   * disagree about what "stale" means.
+   */
+  staleAgainst?: StaleAgainst
 }
+
+/** See `RuleSetRow.staleAgainst`. */
+export type StaleAgainst = { activeId: string; activeVersion: number; activeName: string } | null
 
 export type TemplateRow = {
   id: string
@@ -190,9 +217,53 @@ export interface RuleSetService {
   /** A new draft at version + 1 with every rule copied, pointing at the same template versions. */
   fork(id: string, by: string): Promise<RuleSetRow>
   diff(a: string, b: string): Promise<RuleSetDiff>
-  saveRule(ruleSetId: string, rule: Omit<RuleRow, 'ruleSetId'>): Promise<RuleRow>
+  saveRule(ruleSetId: string, rule: Omit<RuleRow, 'ruleSetId'>, by?: string): Promise<RuleRow>
   /** The hash activation reports are bound to. */
   versionHash(id: string): Promise<string>
+  /**
+   * RE-005: withdraws a `draft`/`dry_run_ready` set that nobody activated — a soft
+   * delete onto the `retired` status the schema already reserved (0006_rules.sql),
+   * never a hard DELETE (rule/report FKs reference the row, and INV-15's own
+   * freeze trigger applies to `retired` exactly as it does to `active`/`superseded`:
+   * once retired, the set is done changing, forever). Refuses on anything but a
+   * draft/dry_run_ready (RuleSetFrozen).
+   */
+  retire(id: string, by: string): Promise<RuleSetRow>
+  /**
+   * RE-005: archives one rule within a DRAFT/dry_run_ready set (`archived_at`) —
+   * the `rules.rule.archive` permission already existed with no route to reach it.
+   * Refuses if the rule does not belong to `ruleSetId` (a clean 422, never a
+   * cross-set write) or the set is not writable (RuleSetFrozen).
+   */
+  archiveRule(ruleSetId: string, ruleId: string, by: string): Promise<void>
+  /**
+   * RE-013's rebase: forks the CURRENT active system set and replays `staleDraftId`'s
+   * OWN rule-level edits (relative to `staleDraftId.forkedFromId`, computed the same
+   * way `diff()` does) onto it. Refuses with `RuleSetRebaseConflict` (409) the moment
+   * a rule identity was touched by BOTH the stale draft and the current active set
+   * since their common ancestor — neither edit is silently discarded.
+   */
+  rebase(staleDraftId: string, by: string): Promise<RebaseResult>
+}
+
+/** One rule identity (kind, targeting, priority — never a rule id, which a fork always reissues) that `rebase()` found edited on both sides of the same fork. */
+export type RebaseConflict = {
+  kind: RuleKind
+  targeting: Targeting
+  priority: number
+  staleAction: 'changed' | 'removed' | 'added'
+  currentAction: 'changed' | 'removed' | 'added'
+}
+
+export type RebaseResult = {
+  /** The new draft `rebase()` created — a fork of the current active set with the replay applied. */
+  ruleSetId: string
+  /** Rules added, unchanged, from the stale draft's own additions. */
+  addedCount: number
+  /** Rules removed (archived) on the new draft, mirroring the stale draft's own removals. */
+  removedCount: number
+  /** Rules whose parameters/template were replayed from the stale draft onto the new draft. */
+  changedCount: number
 }
 
 export type RuleSetDiff = {
@@ -282,6 +353,15 @@ export interface CompletenessChecker {
 }
 
 // ------------------------------------------------------------------ P0-T13
+/** One payroll line's before/after (RE-008, PD-568) — a `DryRunRow`'s own breakdown. */
+export type DryRunLineDelta = {
+  lineType: string
+  hourClass: string | null
+  before: string
+  after: string
+  delta: string
+}
+
 export type DryRunRow = {
   subject: Partial<TargetingSubject>
   person_name_ar?: string | null
@@ -290,6 +370,36 @@ export type DryRunRow = {
   delta: string
   traceBeforeId?: string
   traceAfterId?: string
+  /** RE-008/PD-568: the payslip's own line-by-line before/after, when the subject priced. */
+  lines?: DryRunLineDelta[]
+}
+
+/**
+ * RE-008 (PD-568): one rule kind's own outcome — the report's promise that EVERY kind
+ * says something concrete, never a bare "0 changed" standing in for "not computed".
+ * `status: 'computed'` always carries a non-empty `outcome` object shaped for that
+ * kind's own family (payroll deltas, day-classification buckets, attendance records,
+ * T-4 facts, queue items, affected subjects, billing lines — spec kind by kind);
+ * `status: 'not_previewable'` is the ONLY escape, and it is refused unless `reason`
+ * names a REAL, specific obstacle (never "not implemented" alone).
+ */
+export type DryRunKindOutcome = {
+  kind: RuleKind
+  /** Whether this kind's rules actually differ between the active set and the draft. */
+  changed: boolean
+  status: 'computed' | 'not_previewable'
+  /** Present when `status: 'computed'` — the kind-shaped outcome object (spec PD-568). */
+  outcome?: Record<string, unknown>
+  /** Present when `status: 'not_previewable'` — a specific, named obstacle. */
+  reason?: string
+}
+
+/** PD-563's own shape, reused here: what a REAL activation would reprocess right now. */
+export type DryRunReprocessingSummary = {
+  recordsRepaid: number
+  recordsReclassified: number
+  openPeriodsAffected: number
+  closedPeriodsSkipped: number
 }
 
 export type DryRunReport = {
@@ -308,6 +418,10 @@ export type DryRunReport = {
   /** Templates with no evaluator yet. Reported as skipped, never as a zero delta. */
   skipped: Array<{ kind: RuleKind; reason: string }>
   summary: Record<string, unknown>
+  /** RE-008/PD-568: every one of the 26 kinds, always — never silently absent. */
+  kindOutcomes?: DryRunKindOutcome[]
+  /** RE-008/PD-568: a hard cap on affected-contract computation was hit. */
+  truncated?: boolean
 }
 
 /**
@@ -325,6 +439,82 @@ export interface DryRunEvaluator {
 
 export interface DryRunner {
   run(ruleSetId: string, period: string, by: string): Promise<DryRunReport>
+}
+
+/**
+ * RE-008 / PD-568 — one payroll line's before/after (a `PayrollPreviewer`'s own output
+ * shape, mirrored 1:1 into `DryRunLineDelta` by the runner).
+ */
+export type PayrollPreviewLine = {
+  lineType: string
+  hourClass: string | null
+  amount: string
+  ruleId: string | null
+  ruleSetId: string | null
+}
+
+/** One contract's slip as a preview run priced it. */
+export type PayrollPreviewSlip = {
+  personId: string
+  employmentContractId: string
+  personNameAr: string | null
+  jobNo: string | null
+  gross: string
+  deductions: string
+  net: string
+  status: string
+  haltReason: string | null
+  lines: PayrollPreviewLine[]
+}
+
+export type PayrollPreviewResult = {
+  accountingPeriodId: string
+  departmentId: string | null
+  slips: PayrollPreviewSlip[]
+}
+
+/**
+ * RE-008 (PD-568) — the SECOND money seam, alongside `dryRunEvaluatorRegistry` (PD-362).
+ * The kernel declares it and never imports `money/payroll`; `money/payroll` registers the
+ * real implementation at boot (`PayrollRunModule`, the P4-FIX-12b pattern every seam here
+ * follows). `preview()` runs the REAL `readPayrollInputs` + evaluator (`runComputeInline`,
+ * `money/payroll/run/compute.ts`) against a THROWAWAY `payroll_run` row it inserts on the
+ * CALLER's own transaction (`tx`) — it never opens its own transaction and never deletes
+ * its own row: the caller (the dry-run engine) is the one guaranteeing the whole
+ * transaction rolls back, always, so nothing this call writes can ever be committed.
+ */
+export interface PayrollPreviewer {
+  preview(args: {
+    tx: Tx
+    accountingPeriodId: string
+    ruleSnapshotId: string
+    ruleSetVersion: number
+    by: string
+    realm: 'staff' | 'external'
+  }): Promise<PayrollPreviewResult>
+}
+
+/**
+ * RE-008 (PD-568/569, 27 Sep 2026 follow-up) — the THIRD money/facts seam, the same
+ * `dryRunEvaluatorRegistry`/`payrollPreviewRegistry` pattern: the kernel declares it and
+ * never imports `operations/attendance`; that module registers the real implementation
+ * (`operations/attendance/facts/day-facts-preview.factories.ts`) at boot
+ * (`AttendanceGridModule`). `preview()` runs `attendanceDayFacts()` — the SAME function
+ * T-4 reads — which now reads through the ambient transaction (`currentTx() ??
+ * appPool()`, `day-facts.ts`'s own `queryable()`) when one is in scope, so calling it from
+ * inside the dry-run's own always-rolled-back transaction sees that transaction's own
+ * uncommitted reprocessing rather than the last COMMITTED state on a second connection.
+ */
+export interface DayFactsPreviewer {
+  preview(args: {
+    employmentContractIds: readonly string[]
+    from: string
+    to: string
+    asOf: string
+    legalEntityId: string
+    by: string
+    realm: 'staff' | 'external'
+  }): Promise<AttendanceDayFact[]>
 }
 
 export interface ActivationService {
@@ -346,6 +536,13 @@ export interface ActivationService {
 // run" instead of "module not found".
 
 export { createTemplateRegistry, createRuleSetService } from './authoring.factories.js'
+/**
+ * RE-013 follow-up: the shared staleness computation `RuleSetService.get()` and
+ * `ActivationService.activate()`'s guardrail 0 both call, so a draft's
+ * server-computed `staleAgainst` and the 409 it would actually get can never
+ * disagree.
+ */
+export { computeStaleAgainst } from './rule-set.service.js'
 export { createTargetingCompiler, createResolver, createTraceStore } from './resolution.factories.js'
 export { createCompletenessChecker, createSeedCohortSource } from './completeness.factories.js'
 // P5-T08: the leave-tier schedule validator, shared by the A-7 save path and the
@@ -369,6 +566,22 @@ export {
  */
 export { dryRunEvaluatorRegistry } from './dry-run-evaluator-registry.js'
 export type { DryRunEvaluatorFactory } from './dry-run-evaluator-registry.js'
+
+/**
+ * RE-008 / PD-568 — the payroll-preview registry, `dryRunEvaluatorRegistry`'s own
+ * pattern: the kernel declares the seam, `money/payroll` registers the real
+ * `PayrollPreviewer` at boot, and the new dry runner calls it inside its own
+ * always-rolled-back transaction.
+ */
+export { payrollPreviewRegistry } from './payroll-preview-registry.js'
+export type { PayrollPreviewerFactory } from './payroll-preview-registry.js'
+
+/**
+ * RE-008 / PD-568/569 — the day-facts preview registry. See `DayFactsPreviewer`'s own
+ * comment (above) for why it exists.
+ */
+export { dayFactsPreviewRegistry } from './day-facts-preview-registry.js'
+export type { DayFactsPreviewerFactory } from './day-facts-preview-registry.js'
 
 /**
  * P4-FIX-12b — the activation hook point (spec §2.9). The kernel declares it; the

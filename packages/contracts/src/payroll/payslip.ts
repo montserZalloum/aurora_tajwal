@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { id, moneyString, periodString } from '../common.js'
 import { TRACE_STEP_KINDS } from '../rules/trace.js'
 import type { ResolutionTraceStep } from '../rules/trace.js'
-import { payslipStatus } from './enums.js'
+import { instantString } from '../attendance/enums.js'
+import { payrollRunStatus, payrollVersionKind, payslipStatus } from './enums.js'
 import { payslipLineRowSchema, payslipRowSchema } from './rows.js'
 
 /**
@@ -82,8 +83,11 @@ export const payslipTraceResponseSchema = z.strictObject({
 })
 export type PayslipTraceResponse = z.infer<typeof payslipTraceResponseSchema>
 
-/** `GET /persons/{id}/payslip?period=` — the ASSEMBLED السلب (spec §2.14, FR-PAY-7). */
-export const assembledPayslipQuerySchema = z.strictObject({ period: periodString })
+/**
+ * `GET /persons/{id}/payslip?period=[&run_id=]` — the ASSEMBLED السلب (spec §2.14, FR-PAY-7).
+ * E2E-010: without `run_id` it is the CURRENT run's; `run_id` names one earlier version.
+ */
+export const assembledPayslipQuerySchema = z.strictObject({ period: periodString, run_id: id.optional() })
 export type AssembledPayslipQuery = z.infer<typeof assembledPayslipQuerySchema>
 
 /** One half of a free-date cycle: its own month's slip (spec §2.14). */
@@ -92,6 +96,23 @@ export const assembledPayslipHalfSchema = z.strictObject({
   payslip_id: id,
 })
 export type AssembledPayslipHalf = z.infer<typeof assembledPayslipHalfSchema>
+
+/**
+ * E2E-010 — one run version holding this person's slips for the month (audit → post_audit →
+ * payment, re-runs by sequence), newest first. `net` is the person's net in THAT version;
+ * `is_current` marks the version the default read assembles.
+ */
+export const assembledPayslipVersionSchema = z.strictObject({
+  run_id: id,
+  version_kind: payrollVersionKind,
+  sequence: z.int().min(1),
+  run_status: payrollRunStatus,
+  started_at: instantString,
+  net: moneyString,
+  halted: z.boolean(),
+  is_current: z.boolean(),
+})
+export type AssembledPayslipVersion = z.infer<typeof assembledPayslipVersionSchema>
 
 export const assembledPayslipResponseSchema = z.strictObject({
   person_id: id,
@@ -104,5 +125,9 @@ export const assembledPayslipResponseSchema = z.strictObject({
   halves: z.array(assembledPayslipHalfSchema),
   summed_net: moneyString,
   status: payslipStatus,
+  /** The run these slips belong to; null when the person has no slip this month. Staff read only. */
+  run_id: id.nullable().optional(),
+  /** Every version, newest first (E2E-010). Staff read only — the employee portal omits it. */
+  versions: z.array(assembledPayslipVersionSchema).optional(),
 })
 export type AssembledPayslipResponse = z.infer<typeof assembledPayslipResponseSchema>

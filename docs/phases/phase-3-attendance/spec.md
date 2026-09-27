@@ -396,7 +396,7 @@ Detection rules by kind (this phase's eleven):
 | `attribution_ambiguous` | §2.7 step 4 |
 | `unknown_badge` / `ambiguous_badge` | §2.4 |
 | `foreign_candidate` / `department_string_mismatch` | §2.3 |
-| `roster_mismatch` | three-way comparison (§2.17) beyond tolerance |
+| `roster_mismatch` | three-way comparison (§2.17) beyond tolerance — finished months only, after each import and on an hourly sweep; band from `grace_policy` (PD-546) |
 | `punch_state_breach` | two consecutive same-state punches not collapsed |
 | `geographic_implausibility` | §2.9 |
 | `sync_conflict` / `stale_reference_disagreement` | §2.15 |
@@ -434,7 +434,7 @@ A pg-boss cron per device (`poll_minutes`) runs `PunchSource.listPunches` for th
 | Kind | Parameters (defaults) | Implemented here | Completeness assertions |
 |---|---|---|---|
 | `rounding` | `granularity ∈ {exact_minutes, nearest_quarter, nearest_half, nearest_hour}` (`nearest_quarter`), `applied_at ∈ {per_day, per_month_total}` (`per_day`, DD-16); **symmetric only** — no `always_up`/`always_down` value exists | §2.8 | every cohort resolves one |
-| `grace_policy` | `lateness_grace_minutes` (15), `discretion_ceiling_hours` (1.0), `first_day_back_allowance_reason_code`, `duplicate_window_minutes` (3), `noise_pair_minutes` (5), `max_span_hours` (20), `pairing_window_hours` (20) | §2.5, §2.8 | every cohort resolves one; ceiling ≥ 0 |
+| `grace_policy` | `lateness_grace_minutes` (15), `discretion_ceiling_hours` (1.0), `first_day_back_allowance_reason_code`, `duplicate_window_minutes` (3), `noise_pair_minutes` (5), `max_span_hours` (20), `pairing_window_hours` (20), `roster_mismatch_tolerance_hours` (24, PD-546) | §2.5, §2.8, §2.17 | every cohort resolves one; ceiling ≥ 0 |
 | `ot_authorization` | `mode ∈ {required, required_above_threshold, not_required}` (`required`), `threshold_hours_per_period` | §2.14 (policy + cover; classification in phase 4) | every cohort with `overtime_eligible = true` resolves one; `not_required` is listed as a reported choice |
 | `queue_sla` | per kind: `due_after_hours` (48), `escalates_to_role` (department head), `blocks_close` (false except `unauthorised_overtime`, `negative_rest_gap` → true) | §2.13 defaults; UI in phase 6 | every queue kind has one |
 | `classification_source` | registered in phase 0; read in phase 4/7 | — | — |

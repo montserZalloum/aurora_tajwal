@@ -6,6 +6,7 @@ import {
   type PayModelCode,
   type TargetingSubject,
 } from '@tajwal/contracts'
+import { contractSubject } from '../../../kernel/identity/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
@@ -103,23 +104,14 @@ async function monthRequiredSeconds(contractId: string, date: string): Promise<n
   return required
 }
 
-/** The contract's targeting subject on `date` — the same projection the run's inputs use. */
-function subjectOf(
+/** The contract's targeting subject on `date` — the shared runtime builder the run's inputs use. */
+async function subjectOf(
   contract: NonNullable<Awaited<ReturnType<typeof loadContract>>>,
   date: string,
-): TargetingSubject {
-  return {
-    legal_entity: contract.legalEntityCode,
-    site: contract.siteId,
-    department: contract.departmentId ?? undefined,
-    contract_type: contract.contractTypeId ?? undefined,
-    attendance_type: contract.attendanceType,
-    job_title: contract.jobTitleId,
-    grade: contract.gradeId ?? undefined,
-    person_id: contract.personId,
-    tags: [],
-    date,
-  }
+): Promise<TargetingSubject> {
+  const subject = await contractSubject(appPool(), { employmentContractId: contract.id, date })
+  if (!subject) throw new Error(`leave pay: no targeting subject for contract ${contract.id}`)
+  return subject
 }
 
 /** The unit form's pay model: the resolved rule's template code and parameters (PD-384). */
@@ -241,8 +233,8 @@ export function createLeavePayCalculator(): LeavePayCalculator {
       const payRate = input.pass?.payRate ?? contract.payRate
       const payModel = input.pass
         ? { code: input.pass.templateCode, parameters: input.pass.payModelParameters }
-        : await resolvePayModel(subjectOf(contract, windowEnd), windowEnd)
-      const policy = input.pass?.leavePolicy ?? (await resolveLeavePolicy(subjectOf(contract, windowEnd), windowEnd))
+        : await resolvePayModel(await subjectOf(contract, windowEnd), windowEnd)
+      const policy = input.pass?.leavePolicy ?? (await resolveLeavePolicy(await subjectOf(contract, windowEnd), windowEnd))
       const requiredSeconds = input.pass?.requiredSeconds ?? (await monthRequiredSeconds(contract.id, request.from_date))
       const roster = input.pass
         ? new Map(Object.entries(input.pass.rosterSecondsByDate).map(([date, seconds]) => [date, { rosterSeconds: seconds, requiredSeconds: 0 }]))

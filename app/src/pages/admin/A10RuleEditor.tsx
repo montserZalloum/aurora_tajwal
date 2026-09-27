@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import type { Control, FieldValues, UseFormRegister, UseFormSetValue } from 'react-hook-form'
 import { useSearchParams } from 'react-router-dom'
 import {
-  SlidersHorizontal, Target, ArrowUpDown, Calculator, Save, AlertTriangle, Lock, StickyNote,
+  SlidersHorizontal, Target, ArrowUpDown, Calculator, Save, AlertTriangle, Lock, StickyNote, Archive,
 } from 'lucide-react'
 import { RULE_KINDS, SCOPE_NAME_BY_LEVEL, conditionsOf, scopeLevelOf } from '@tajwal/contracts'
 import type { FieldError, RuleKind, ScopeName } from '@tajwal/contracts'
@@ -12,14 +12,21 @@ import { Card, Callout } from '../../ui/Card'
 import { Badge, RefTag } from '../../ui/Badge'
 import type { Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
+import { Modal } from '../../ui/Modal'
 import { Field, Input, Select, Textarea } from '../../ui/Field'
 import { Code } from '../../ui/Num'
 import { cn } from '../../lib/utils'
 import type { ScreenDef } from '../../nav/screens'
-import { useRuleSet, useRuleTemplates, useSaveRule, RULE_SET_STATUS_AR } from '../../api/rules'
+import { useArchiveRule, useRuleSet, useRuleTemplates, useSaveRule, RULE_SET_STATUS_AR } from '../../api/rules'
 import type { RuleRow } from '../../api/rules'
 import { ApiError } from '../../api/client'
+import { useMe } from '../../api/auth'
+import { useAllDepartments, useClients, useSites } from '../../api/org'
+import { useJobTitles, useLookup } from '../../api/lookups'
+import { useTags } from '../../api/tags'
+import { usePersons } from '../../api/identity'
 import { GroupBox } from './rule-editor/ConditionBuilder'
+import type { Catalogues } from './rule-editor/ConditionBuilder'
 import { ParamsForm } from './rule-editor/ParamsForm'
 import { defaultsFromSchema } from './rule-editor/paramSchema'
 import {
@@ -28,6 +35,10 @@ import {
 } from './rule-editor/targeting'
 import type { EditCondition, EditGroup } from './rule-editor/targeting'
 import { KIND_LABEL_AR, SCOPE_LABEL_AR } from './rule-editor/vocab'
+
+/** UX-002 (26 Sep QA run): the unsaved-changes copy, shared by the beforeunload prompt and the in-app confirm. */
+const UNSAVED_CHANGES_MESSAGE_AR =
+  'لديك تعديلات غير محفوظة على هذه القاعدة — ستُفقد إن غادرت الآن. هل تريد المغادرة دون حفظ؟'
 
 /**
  * A-10, the rule editor (spec §5, third meeting §4.2, gate.md §3.3) — 660 lines of
@@ -69,7 +80,7 @@ type RuleFormValues = {
 const EMPTY_DEFAULTS: RuleFormValues = { kind: RULE_KINDS[0], templateId: '', priority: 10, notes: '', parameters: {} }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const setId = searchParams.get('set') ?? undefined
   const ruleId = searchParams.get('rule') ?? undefined
   const focusParam = searchParams.get('param') ?? undefined
@@ -84,7 +95,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const {
     register, handleSubmit, watch, setValue, reset, setError, setFocus, control,
-    formState: { errors },
+    formState: { errors, isDirty: formIsDirty },
   } = useForm<RuleFormValues>({ defaultValues: EMPTY_DEFAULTS })
 
   const kind = watch('kind')
@@ -95,9 +106,69 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const templates = templatesQuery.data?.rows ?? []
   const selectedTemplate = templates.find((t) => t.id === templateId)
 
+  // RE-003: the targeting builder's value pickers, live rather than
+  // `@tajwal/seed-data` — see `ConditionBuilder.tsx`'s own note on why each maps to
+  // the id (or, for `tag`, the code) the resolver's subject vector actually carries,
+  // and why `grade` is the one attribute still excepted. Every list here is the
+  // catalogue a picker reads (`useSites()` etc. with no page window default to the
+  // same 500-row `OPTION_PAGE` A-2/A-11's own pickers use), fetched regardless of
+  // which attribute is currently selected — one extra idle query per unused attribute
+  // costs far less than a picker that has to load on first use of a condition row
+  // that already exists.
+  const sitesQuery = useSites()
+  const departmentsQuery = useAllDepartments()
+  const clientsQuery = useClients()
+  const jobTitlesQuery = useJobTitles()
+  const nationalitiesQuery = useLookup('nationalities')
+  const tagsQuery = useTags()
+  const personsQuery = usePersons()
+  const catalogues: Catalogues = useMemo(() => ({
+    options: {
+      site: sitesQuery.data?.rows.map((s) => ({ value: s.id, label: s.name_ar })),
+      department: departmentsQuery.data?.rows.map((d) => ({ value: d.id, label: d.name_ar })),
+      client: clientsQuery.data?.rows.map((c) => ({ value: c.id, label: c.name_ar })),
+      job_title: jobTitlesQuery.data?.rows.map((j) => ({ value: j.id, label: j.name_ar })),
+      nationality: nationalitiesQuery.data?.rows.map((n) => ({ value: n.id, label: n.name_ar })),
+      // A retired tag (`retired_at`) is not a value a NEW condition should still bind
+      // to — the same "the default list is what a picker may still offer" rule A-1/
+      // A-6's own archived rows follow.
+      tag: tagsQuery.data?.rows
+        .filter((t) => !t.retired_at)
+        .map((t) => ({ value: t.code, label: t.name_ar })),
+    },
+    persons: (personsQuery.data?.rows ?? []).map((p) => ({
+      value: p.id,
+      label: p.master_job_number ? `${p.name_ar} — ${p.master_job_number}` : p.name_ar,
+    })),
+  }), [
+    sitesQuery.data, departmentsQuery.data, clientsQuery.data,
+    jobTitlesQuery.data, nationalitiesQuery.data, tagsQuery.data, personsQuery.data,
+  ])
+  // Review finding (RE-003, item 7 of the RE-fix review): every one of these
+  // catalogues is capped at `OPTION_PAGE` (500 rows) with no truncation signal
+  // anywhere near the targeting builder — unlike the template select just below
+  // it, which already shows one. A legal entity with more than 500 people, sites,
+  // departments or job titles would have real rows silently missing from a
+  // picker, indistinguishable from "this value does not exist yet" — exactly the
+  // silent-data-loss shape RE-003 itself was filed to fix, just by size instead
+  // of by source. A full searchable picker is a bigger redesign than this review
+  // owes; a truthful warning is not.
+  const catalogueTruncated = sitesQuery.truncated || departmentsQuery.truncated || clientsQuery.truncated
+    || jobTitlesQuery.truncated || nationalitiesQuery.truncated || tagsQuery.truncated || personsQuery.truncated
+
   const saveRule = useSaveRule()
+  const archiveRule = useArchiveRule()
+  const meQuery = useMe()
+  const canArchiveRule = meQuery.data?.permissions?.includes('rules.rule.archive') ?? false
+  const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false)
 
   const [root, setRoot] = useState<EditGroup>(() => emptyRoot())
+  // UX-002 (26 Sep QA run): `root`'s targeting tree is state OUTSIDE react-hook-
+  // form, so `formState.isDirty` alone misses an author who only edited Layer 1
+  // (added/removed a condition) and touched no form field at all — this is set
+  // by every handler below that mutates `root`, and cleared by the load effect
+  // and by a successful save.
+  const [targetingDirty, setTargetingDirty] = useState(false)
 
   // Loads the rule named by the deep link exactly once per `?rule=` — re-running on
   // every fetch would stomp on the author's own edits. A brand-new rule (no `?rule=`)
@@ -114,6 +185,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         setRoot(emptyRoot())
       }
       initedFor.current = 'new'
+      setTargetingDirty(false)
       return
     }
     if (!detail) return
@@ -133,6 +205,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       reset(EMPTY_DEFAULTS)
       setRoot(emptyRoot())
     }
+    setTargetingDirty(false)
   }, [detail, ruleId, reset])
 
   // spec §2.4 / gate §3 check 4: the fix link from A-12 focuses the named parameter,
@@ -148,11 +221,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (tmpl) setValue('parameters', defaultsFromSchema(tmpl.parameterSchema))
   }
 
-  const handleAddCondition = (groupId: string) => setRoot((r) => addConditionTo(r, groupId))
-  const handleAddSubgroup = (groupId: string) => setRoot((r) => addSubgroupTo(r, groupId))
-  const handleRemove = (id: string) => setRoot((r) => removeEditNode(r, id))
-  const handleUpdateCondition = (id: string, patch: Partial<EditCondition>) => setRoot((r) => updateCondition(r, id, patch))
-  const handleSetLogic = (id: string, logic: 'all' | 'any') => setRoot((r) => setGroupLogic(r, id, logic))
+  const handleAddCondition = (groupId: string) => { setRoot((r) => addConditionTo(r, groupId)); setTargetingDirty(true) }
+  const handleAddSubgroup = (groupId: string) => { setRoot((r) => addSubgroupTo(r, groupId)); setTargetingDirty(true) }
+  const handleRemove = (id: string) => { setRoot((r) => removeEditNode(r, id)); setTargetingDirty(true) }
+  const handleUpdateCondition = (id: string, patch: Partial<EditCondition>) => { setRoot((r) => updateCondition(r, id, patch)); setTargetingDirty(true) }
+  const handleSetLogic = (id: string, logic: 'all' | 'any') => { setRoot((r) => setGroupLogic(r, id, logic)); setTargetingDirty(true) }
 
   const targeting = useMemo(() => toTargeting(root), [root])
   const conditions = useMemo(() => conditionsOf(targeting), [targeting])
@@ -163,6 +236,43 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // retired) is frozen by the database trigger; draft and dry_run_ready still accept
   // writes. DS-59's job is to make that legible before anyone types.
   const isLocked = detail ? detail.status !== 'draft' && detail.status !== 'dry_run_ready' : false
+
+  // UX-002 (26 Sep QA run): the Save card's own copy stresses how much structured
+  // input one rule edit represents (targeting tree + priority + parameter form) —
+  // this is what makes leaving by habit (a sidebar click, a reload) lose it with
+  // no signal at all. `formIsDirty` covers Layer 2/3 (priority, parameters, notes,
+  // kind, template); `targetingDirty` covers Layer 1, which lives outside the
+  // form entirely.
+  const hasUnsavedChanges = !isLocked && (formIsDirty || targetingDirty)
+
+  // The `beforeunload` half (hard reload / tab close) and the in-app half (a
+  // `<Link>` click anywhere on the page — react-router-dom v7 with a plain
+  // `<BrowserRouter>`, as this app uses, has no `useBlocker`/`Prompt`: that hook
+  // only works inside a DATA router, and swapping the whole app onto one is not
+  // this fix's job). A capturing click listener on `document` catches every
+  // in-app navigation `<Link>` renders as an `<a href>`, wherever it lives in the
+  // layout, without this screen reaching into the sidebar's own code.
+  useEffect(() => {
+    if (!hasUnsavedChanges) return
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    function onClickCapture(event: MouseEvent) {
+      const anchor = (event.target as HTMLElement | null)?.closest('a[href]')
+      if (!anchor) return
+      if (!window.confirm(UNSAVED_CHANGES_MESSAGE_AR)) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    document.addEventListener('click', onClickCapture, true)
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload)
+      document.removeEventListener('click', onClickCapture, true)
+    }
+  }, [hasUnsavedChanges])
 
   // The detail route is exempt and accepts no `order` query. This is a bounded sibling
   // set, so keep the resolver's deterministic precedence local to the editor.
@@ -175,7 +285,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const onSubmit = handleSubmit((values) => {
     if (isLocked || !setId || conditions.length === 0) return
-    const rule: Omit<RuleRow, 'id' | 'ruleSetId'> = {
+    // RE-001's second bug: leaving `id` out unconditionally meant "editing" an
+    // existing rule (`?rule=<id>`) always inserted a duplicate instead. Sending the
+    // rule's own id lets `saveRule()`'s same-set-ownership check update it in place;
+    // a brand-new rule (no `existingRule`) still sends none, so it inserts as before.
+    const rule: Omit<RuleRow, 'id' | 'ruleSetId'> & { id?: string } = {
+      ...(existingRule ? { id: existingRule.id } : {}),
       kind: values.kind,
       targeting,
       priority: values.priority,
@@ -187,6 +302,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     saveRule.mutate(
       { ruleSetId: setId, rule },
       {
+        onSuccess: () => setTargetingDirty(false),
         onError: (err) => {
           if (err instanceof ApiError) {
             const fields = (err.details.fields as FieldError[] | undefined) ?? []
@@ -203,6 +319,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     <Page
       screen={screen}
       icon={<SlidersHorizontal className="w-4 h-4" />}
+      actions={
+        // RE-005: archiving is only meaningful for an EXISTING rule on a
+        // writable set — a brand-new, unsaved rule has nothing to archive.
+        existingRule && !isLocked && canArchiveRule ? (
+          <Button
+            variant="ghost"
+            icon={<Archive className="w-3.5 h-3.5" />}
+            onClick={() => setArchiveConfirmOpen(true)}
+          >
+            أرشفة القاعدة
+          </Button>
+        ) : undefined
+      }
       toolbar={
         <>
           <span className="text-[10px] text-slate-400 flex items-center gap-1.5 flex-wrap">
@@ -249,10 +378,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               title="الطبقة 1 — بنّاء الاستهداف" icon={<Target className="w-3.5 h-3.5" />} refId="§4.1"
               actions={isLocked ? <Badge tone="slate">مقفل</Badge> : undefined}
             >
+              {catalogueTruncated && (
+                <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} className="mb-2">
+                  إحدى قوائم الاختيار (الموقع/القسم/العميل/المسمى الوظيفي/الجنسية/التاغ/الموظف) مقتطعة —
+                  ضيّق البحث في الشاشة المصدر إن لم تجد القيمة المطلوبة هنا.
+                </Callout>
+              )}
               <GroupBox
                 group={root} depth={0} disabled={isLocked}
                 onSetLogic={handleSetLogic} onAddCondition={handleAddCondition}
                 onAddSubgroup={handleAddSubgroup} onRemove={handleRemove} onUpdateCondition={handleUpdateCondition}
+                catalogues={catalogues}
               />
             </Card>
 
@@ -400,6 +536,51 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
         </div>
       </form>
+
+      <Modal
+        open={archiveConfirmOpen}
+        onClose={() => setArchiveConfirmOpen(false)}
+        title="أرشفة القاعدة"
+        icon={<Archive className="w-4 h-4" />}
+        refId="RE-005"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setArchiveConfirmOpen(false)}>تراجع</Button>
+            <Button
+              variant="primary"
+              icon={<Archive className="w-3.5 h-3.5" />}
+              disabled={archiveRule.isPending}
+              onClick={() => {
+                if (!setId || !existingRule) return
+                archiveRule.mutate(
+                  { ruleSetId: setId, ruleId: existingRule.id },
+                  {
+                    onSuccess: () => {
+                      setArchiveConfirmOpen(false)
+                      const next = new URLSearchParams(searchParams)
+                      next.delete('rule')
+                      next.delete('param')
+                      setSearchParams(next)
+                    },
+                  },
+                )
+              }}
+            >
+              {archiveRule.isPending ? 'جارٍ الأرشفة…' : 'تأكيد الأرشفة'}
+            </Button>
+          </>
+        }
+      >
+        <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="لا يمكن التراجع عن هذا الإجراء">
+          ستُستثنى هذه القاعدة من التقييم فوراً ضمن هذه المسودة — لا تشارك بعد الآن في الفحص أو في التشغيل الجاف. هذا
+          لا يحذف قاعدة من إصدار نشط أو مؤرشف، فقط قاعدة داخل مسودة قابلة للتعديل.
+        </Callout>
+        {archiveRule.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّرت الأرشفة">
+            {archiveRule.error.messageAr || archiveRule.error.messageEn}
+          </Callout>
+        )}
+      </Modal>
     </Page>
   )
 }

@@ -241,6 +241,12 @@ async function insertAttendanceRecords(
               AS r(id, person_id, contract_id, site_id, department_id, entry_date,
                    payable_seconds, punch_pair_id, manual_in_at, manual_out_at,
                    times_unknown, captured_at)
+       -- RE-012/0724, same reasoning as p3/month.ts's loader: a re-seed's row already
+       -- exists, possibly in a month a later seed phase has since closed, and 0724's
+       -- BEFORE INSERT guard fires per row before the ON CONFLICT clause is consulted.
+       -- Filtering the existing id out of the SELECT keeps this file's own promised
+       -- idempotency (see this file's header comment) true under the new trigger.
+       WHERE NOT EXISTS (SELECT 1 FROM attendance_record ar WHERE ar.id = r.id)
        ON CONFLICT (id) DO NOTHING`,
       [
         ids,
