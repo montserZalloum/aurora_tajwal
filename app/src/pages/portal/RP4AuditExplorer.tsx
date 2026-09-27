@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   History, Search, User, FileText, CalendarDays, Receipt, FileSpreadsheet, SlidersHorizontal,
   ShieldCheck, GitCompare, ListFilter,
 } from 'lucide-react'
+import { RULE_SET_STATUS_LABEL_AR } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, Timeline } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -15,6 +16,7 @@ import { cn } from '../../lib/utils'
 import type { ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
 import { useAudit, type AuditEventRow } from '../../api/audit'
+import { useRuleSets } from '../../api/rules'
 
 // ── Entity picker & paged audit history — §7.4 audit explorer ─────────────
 
@@ -30,32 +32,44 @@ const ENTITY_TYPES: { type: EntityType; icon: React.ReactNode }[] = [
 
 type EntityInstance = { key: string; label: string; sub: string; type: EntityType }
 
-const RULES = [
-  { code: 'RULE-OT1', name: 'قاعدة الإضافي العادي — الفوسفات', scope: 'JPMC · كل الأقسام', version: 'v3' },
-  { code: 'RULE-PH', name: 'قاعدة بدل العطلة الرسمية (2×)', scope: 'كل المواقع', version: 'v5' },
-  { code: 'RULE-FRI', name: 'منع الازدواج — الجمعة داخل بلوك العيد', scope: 'كل المواقع', version: 'v2' },
-  { code: 'RULE-SS', name: 'قاعدة تجميع أيام تغطية الضمان', scope: 'الشت داون (حشد موسمي)', version: 'v4' },
-  { code: 'RULE-REST', name: 'قاعدة استحقاق يوم الراحة (1.5×)', scope: 'كل المواقع', version: 'v3' },
-  { code: 'RULE-SPECIAL', name: 'قاعدة وجه الشهر الخاص', scope: 'سمنترا / الفوسفات', version: 'v2' },
-]
-
 const ATT_DAYS = ['2026-08-24', '2026-08-25', '2026-08-26']
 
-function buildInstances(type: EntityType): EntityInstance[] {
+/**
+ * R2-002 (rules-engine QA run 02): the «قاعدة» (rule) picker used to be a hardcoded
+ * 6-row `RULES` demo list — `RULE-OT1`/`RULE-PH`/… — none of which is a real
+ * `rule_set.id` (real ids are ULIDs), so no activator, author or auditor could ever
+ * point this screen at a real rule set's fork/edit/completeness/acknowledge/retire/
+ * rebase trail (the same "demo data instead of the live DB" root cause RE-003 was
+ * filed and fixed for on A-10's targeting pickers). `ruleInstances` reads the live
+ * `GET /rule-sets` list instead (`useRuleSets()`, unpaged — `OPTION_PAGE`'s 500-row
+ * cap, the same "a picker, not a report" convention every other option-style list in
+ * this app uses), keyed by the REAL `rule_set.id` the API's own `entity_id` expects.
+ */
+function buildInstances(type: EntityType, ruleInstances: EntityInstance[]): EntityInstance[] {
   if (type === 'موظف') return EMPLOYEES.map((e) => ({ key: e.jobNo, label: e.name, sub: `#${e.jobNo} · ${siteById(e.siteId).name}`, type }))
   if (type === 'عقد') return EMPLOYEES.flatMap((e) => e.contracts.map((c) => ({ key: c.id, label: `${e.name} — ${c.id}`, sub: `${siteById(c.siteId).name} · ${c.attendanceType}`, type })))
   if (type === 'يوم دوام') return EMPLOYEES.slice(0, 40).flatMap((e) => ATT_DAYS.map((d) => ({ key: `${e.jobNo}|${d}`, label: `${e.name} — ${fmtDate(d)}`, sub: `${siteById(e.siteId).name} · ${e.department}`, type })))
   if (type === 'قسيمة') return PAYSLIPS.map((p) => ({ key: p.id, label: `قسيمة ${p.name}`, sub: `${p.period} · ${p.status}`, type }))
   if (type === 'فاتورة') return INVOICES.map((i) => ({ key: i.id, label: `${i.id} — ${i.clientName}`, sub: `${i.period} · ${i.status}`, type }))
-  return RULES.map((r) => ({ key: r.code, label: r.name, sub: `${r.scope} · ${r.version}`, type }))
+  return ruleInstances
 }
 
-type Action = 'إنشاء' | 'تعديل' | 'اعتماد' | 'رفض' | 'إقفال' | 'إعادة فتح' | 'تجاوز يدوي' | 'إصدار' | 'تفعيل'
-const ALL_ACTIONS: Action[] = ['إنشاء', 'تعديل', 'اعتماد', 'رفض', 'إقفال', 'إعادة فتح', 'تجاوز يدوي', 'إصدار', 'تفعيل']
+type Action =
+  | 'إنشاء' | 'تعديل' | 'اعتماد' | 'رفض' | 'إقفال' | 'إعادة فتح' | 'تجاوز يدوي' | 'إصدار' | 'تفعيل'
+  // R2-002: the four verbs migration 0720 added to `audit_event.action`'s own CHECK
+  // constraint (RE-006), plus `fork`/`archive` — real, distinct actions this run
+  // confirmed by SQL, none of which `ACTION_LABELS` mapped before this fix (every one
+  // fell through to the generic «تعديل», indistinguishable from an ordinary edit).
+  | 'تفريع' | 'أرشفة' | 'تشغيل فحص' | 'إقرار' | 'سحب' | 'إعادة بناء'
+const ALL_ACTIONS: Action[] = [
+  'إنشاء', 'تعديل', 'اعتماد', 'رفض', 'إقفال', 'إعادة فتح', 'تجاوز يدوي', 'إصدار', 'تفعيل',
+  'تفريع', 'أرشفة', 'تشغيل فحص', 'إقرار', 'سحب', 'إعادة بناء',
+]
 
 const TONE_BY_ACTION: Record<Action, 'blue' | 'emerald' | 'red' | 'amber' | 'slate'> = {
   'إنشاء': 'blue', 'تعديل': 'amber', 'اعتماد': 'emerald', 'رفض': 'red', 'إقفال': 'slate',
   'إعادة فتح': 'blue', 'تجاوز يدوي': 'red', 'إصدار': 'blue', 'تفعيل': 'emerald',
+  'تفريع': 'blue', 'أرشفة': 'slate', 'تشغيل فحص': 'blue', 'إقرار': 'emerald', 'سحب': 'slate', 'إعادة بناء': 'blue',
 }
 
 type FieldDiff = { field: string; before: string; after: string }
@@ -70,6 +84,11 @@ const ACTION_LABELS: Record<string, Action> = {
   approve: 'اعتماد', approved: 'اعتماد', reject: 'رفض', rejected: 'رفض',
   close: 'إقفال', closed: 'إقفال', reopen: 'إعادة فتح', reopened: 'إعادة فتح',
   override: 'تجاوز يدوي', apply: 'تفعيل', applied: 'تفعيل', issue: 'إصدار', issued: 'إصدار',
+  // R2-002: fork/archive were already real actions this run confirmed by SQL;
+  // run/acknowledge/retire/rebase are migration 0720's four new verbs (RE-006) — none
+  // of these six was in this map before, so every one fell through to «تعديل».
+  fork: 'تفريع', archive: 'أرشفة', run: 'تشغيل فحص', acknowledge: 'إقرار',
+  retire: 'سحب', rebase: 'إعادة بناء',
 }
 
 const ENTITY_API_TYPES: Record<EntityType, string> = {
@@ -124,7 +143,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [dateTo, setDateTo] = useState('')
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
 
-  const instances = buildInstances(entityType)
+  // R2-002: the live `rule_set` rows the «قاعدة» picker reads instead of the old
+  // hardcoded `RULES` demo list. Unpaged (`useRuleSets()`'s own `OPTION_PAGE` default,
+  // 500 rows) — a picker, not a report.
+  const ruleSetsQuery = useRuleSets()
+  const ruleInstances = useMemo<EntityInstance[]>(
+    () => (ruleSetsQuery.data?.rows ?? []).map((row) => ({
+      key: row.id,
+      label: row.name,
+      sub: `${RULE_SET_STATUS_LABEL_AR[row.status]} · v${row.version}`,
+      type: 'قاعدة',
+    })),
+    [ruleSetsQuery.data],
+  )
+
+  const instances = buildInstances(entityType, ruleInstances)
   const filteredInstances = instances.filter((i) => !search.trim() || i.label.includes(search.trim()) || i.sub.includes(search.trim()))
   const selectedInstance = instances.find((i) => i.key === selectedKey) ?? instances[0]
 
@@ -140,7 +173,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const changeType = (t: EntityType) => {
     setEntityType(t)
-    const first = buildInstances(t)[0]
+    const first = buildInstances(t, ruleInstances)[0]
     setSelectedKey(first?.key ?? '')
     setSelectedEventId(null)
     auditPage.resetPage()
