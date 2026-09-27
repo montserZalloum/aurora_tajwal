@@ -8,6 +8,7 @@ import {
   activateSeededRuleSet,
   seedDraftRuleSet,
   seedReasonCode,
+  seedUser,
 } from '../../fixtures/p0/index.js'
 import {
   seedContractFixture,
@@ -1452,6 +1453,9 @@ async function seedAuthWorld(): Promise<AuthWorld> {
     `UPDATE rule_set SET effective_from = '2026-01-01' WHERE kind = 'system' AND status = 'active'`,
   )
   const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'P4FIX12COT' })
+  // R2-006: requested_by now names a real staff user_account (assertCreateReferencesResolve
+  // checks it exists) — a second staff account, distinct from the session's own.
+  const requester = await seedUser({ id: 'p4-fix-12c-requester' })
   return {
     actorId: staff.userAccountId,
     agent: staff.agent,
@@ -1460,7 +1464,7 @@ async function seedAuthWorld(): Promise<AuthWorld> {
     contractId: contract.id,
     recordId: record.id,
     reasonCodeId,
-    requesterId: 'p4-fix-12c-requester',
+    requesterId: requester.id,
   }
 }
 

@@ -177,6 +177,23 @@ const LIVE_PERSON_JOB_NUMBER = '90099'
 const LIVE_WORK_PACKAGE_ID = '01WORKPKG00000000LIVE0001'
 const LIVE_WORK_PACKAGE_NAME = 'حزمة عمل حية من الخادم — لا يوجد في seed-data'
 const LIVE_CONTRACT_ID = '01CONTRACT000000000LIVE01'
+// R2-006 (rules-engine QA run 02): «مقدِّم الطلب» (`requested_by`) is a live STAFF
+// user_account, never the targeted employee's person id. SELF is the session's own
+// row (`is_self: true`) — it must never appear in the picker, since `authorised_by`
+// is always the session and the two can never legally be the same account.
+const LIVE_REQUESTER_ID = '01USER0000000000LIVEREQ01'
+const LIVE_REQUESTER_NAME = 'مقدِّم طلب حي من الخادم'
+const SELF_ACCOUNT_ID = '01USER0000000000SESSION01'
+const SELF_ACCOUNT_NAME = 'حساب الجلسة نفسه'
+
+function userRow(overrides: { id: string; display_name: string; is_self: boolean }) {
+  return {
+    id: overrides.id, realm: 'staff' as const, login: overrides.id, display_name: overrides.display_name,
+    status: 'active' as const, legal_entity_id: 'TAJWAL', person_id: null, client_id: null,
+    last_login_at: null, created_at: '2026-01-01T00:00:00.000Z', is_self: overrides.is_self,
+    roles: [], scopes: [],
+  }
+}
 
 function serveLiveOrgFixtures() {
   serve('GET', /^\/api\/sites(\?|$)/, {
@@ -222,6 +239,18 @@ function serveLiveOrgFixtures() {
         created_by: null, created_at: '2026-01-01T00:00:00.000Z',
       }],
       total_row_count: 1,
+      totals: {},
+    },
+  })
+  // R2-006: «مقدِّم الطلب» — live STAFF accounts, the session's own row included so the
+  // exclusion itself is provable (not merely "the fixture never offered one").
+  serve('GET', /^\/api\/users(\?|$)/, {
+    body: {
+      rows: [
+        userRow({ id: LIVE_REQUESTER_ID, display_name: LIVE_REQUESTER_NAME, is_self: false }),
+        userRow({ id: SELF_ACCOUNT_ID, display_name: SELF_ACCOUNT_NAME, is_self: true }),
+      ],
+      total_row_count: 2,
       totals: {},
     },
   })
@@ -719,6 +748,29 @@ describe('the create form binds live ids, never a @tajwal/seed-data fixture', ()
     })
   })
 
+  // R2-006 (rules-engine QA run 02): «مقدِّم الطلب» lists live STAFF accounts
+  // (GET /users?realm=staff), never the seed-data EMPLOYEES array and never the
+  // targeted employee's own person picker.
+  it('«مقدِّم الطلب» lists live staff accounts and excludes the session\'s own row', async () => {
+    mount()
+    const dialog = openCreateDialog()
+
+    await waitFor(() => {
+      const requesterSelect = selectFor(dialog, 'مقدِّم الطلب')
+      expect(
+        Array.from(requesterSelect.options).some((o) => o.value === LIVE_REQUESTER_ID && o.textContent === LIVE_REQUESTER_NAME),
+        'the requester picker does not offer the live staff account GET /users returned',
+      ).toBe(true)
+      expect(
+        Array.from(requesterSelect.options).some((o) => o.value === SELF_ACCOUNT_ID),
+        'the requester picker offers the session\'s own account — it can never legally be requested_by (authorised_by is always the session)',
+      ).toBe(false)
+    })
+
+    // The help text names the segregation rule, in Arabic.
+    expect(screen.getAllByText(/يجب أن يختلف عن المفوِّض/).length).toBeGreaterThan(0)
+  })
+
   it('posts the live ids the pickers actually offer — scope_ref, department_id and requested_by all name a real row', async () => {
     serve('POST', /^\/api\/overtime-authorizations$/, () => ({ status: 201, body: authRow({ id: 'OTA-LIVE-IDS' }) }))
 
@@ -737,11 +789,15 @@ describe('the create form binds live ids, never a @tajwal/seed-data fixture', ()
     const form = formBody(post.init)
     expect(form, 'the create request body is not FormData').toBeTruthy()
 
-    // person_day's scope_ref and requested_by are both the SAME targeted person
-    // (A17OtAuthorisations.tsx's own documented mapping) — the live one, not a
-    // `@tajwal/seed-data` `EMPLOYEES` job number like `80010`.
+    // person_day's scope_ref is the targeted employee (a live person, never a
+    // `@tajwal/seed-data` `EMPLOYEES` job number like `80010`).
     expect(form?.get('scope_ref')).toBe(LIVE_PERSON_ID)
-    expect(form?.get('requested_by')).toBe(LIVE_PERSON_ID)
+    // R2-006: requested_by is the LIVE STAFF requester the dedicated picker offers —
+    // never the employee's person id (the bug this fix closes) and never the session's
+    // own account (excluded from the picker outright).
+    expect(form?.get('requested_by')).toBe(LIVE_REQUESTER_ID)
+    expect(form?.get('requested_by')).not.toBe(LIVE_PERSON_ID)
+    expect(form?.get('requested_by')).not.toBe(SELF_ACCOUNT_ID)
     expect(form?.get('department_id')).toBe(LIVE_DEPARTMENT_ID)
   })
 

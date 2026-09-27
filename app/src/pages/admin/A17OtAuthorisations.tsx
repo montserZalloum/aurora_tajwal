@@ -31,6 +31,7 @@ import {
 import { useContracts, useReasonCodes, usePersons } from '../../api/identity'
 import { usePage } from '../../api/query-plumbing'
 import { useAllDepartments, useSites, useWorkPackages } from '../../api/org'
+import { useUsers } from '../../api/users'
 import { useDepartmentNames, usePersonNames, useUserNames, useWorkPackageNames } from '../../api/name-resolvers'
 
 /**
@@ -50,7 +51,9 @@ import { useDepartmentNames, usePersonNames, useUserNames, useWorkPackageNames }
  *
  *   THE AUTHORISER IS THE SESSION. `authorised_by` is never a form field — the
  *   API takes it from the signed-in user (§7.3 segregation of duties). The form
- *   names «المفوَّض عليه» (`requested_by`) instead: the man the hours are FOR.
+ *   names «مقدِّم الطلب» (`requested_by`) instead: the STAFF USER who requested the
+ *   overtime — never the employee it is for (R2-006) — picked from live staff
+ *   accounts, excluding the session's own (it can never legally be the requester).
  *
  *   THE OUTSTANDING LIST IS THE SERVER'S TRUTH. `GET /overtime/unauthorised`
  *   ships EMPTY in phase 3 by design (the detector is phase 4's,
@@ -97,25 +100,24 @@ const PERIOD = `${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')
  *                     `department_id`), `work_package.id` for work_package.
  *   `department_id`   a live `department.id`, required on every scope kind (recognition
  *                     is configured per department) and server-validated the same way.
- *   `requested_by`    «المفوَّض عليه» — the man the hours are for. 0303 leaves the column
- *                     a bare TEXT with no FK (`inv-21.spec.ts`'s own note) and
- *                     `assertCreateReferencesResolve` never checks it — but the LIST
- *                     query's `LEFT JOIN user_account requested_user ON requested_user.id
- *                     = oa.requested_by` and the controller's segregation check (`body.
- *                     requested_by === scope.principal.userAccountId`) both treat it as a
- *                     `user_account.id`, while this file's own prior note called it "the
- *                     scope ref on the person kinds" (a `person.id`), and no live hook
- *                     anywhere resolves a person to their linked account id
- *                     (`user_account.person_id` is a real, separate column — confirmed in
- *                     `api/src/surfaces/portals/portal-scope.ts` — but `PersonListRow`
- *                     carries no `user_account_id` and the seed's own 8 `user_account` rows
- *                     carry no `person_id` either). This fix keeps the EXISTING mapping
- *                     (`requested_by` = the same targeted person as `scope_ref`/the
- *                     employee picker) and only replaces the SOURCE of that person's id
- *                     with a live one — the `user_account` linkage is a separate, deeper
- *                     contract question this fix does not invent an answer to.
  *
  * `WORK_PACKAGES.title` was never a real field either — `WorkPackageRow.name` is.
+ *
+ * R2-006 (orchestrator ruling, 27 Sep 2026, filed from this very fix): `requested_by`
+ * is settled — it is the STAFF USER who requested the overtime, never the targeted
+ * employee's `person.id` this form used to send (which silently defeated §7.3's
+ * segregation CHECK: a person id can never equal a session's `user_account.id`, so
+ * `requested_by <> authorised_by` always passed, vacuously). 0303's own comment names
+ * the control "the one control that stops a supervisor approving their own overtime",
+ * and the LIST query's `LEFT JOIN user_account requested_user ON requested_user.id =
+ * oa.requested_by` (`authorisation-support.ts`) already treated it as an account id —
+ * A-17 alone disagreed. «مقدِّم الطلب» is now its OWN picker, over live STAFF accounts
+ * (`useUsers({realm: 'staff'})`, the same endpoint A-13 lists from), excluding the
+ * session's own row (`UserRow.is_self` — `authorised_by` is ALWAYS the session, so a
+ * self row can never legally be `requested_by` and is never worth showing). The server
+ * now validates `requested_by` names an existing staff account too
+ * (`assertCreateReferencesResolve`, 422 `not_found` otherwise) — a person id can no
+ * longer slip through even if some future caller bypasses this screen's own picker.
  */
 function departmentsForSite<T extends { site_id: string }>(departments: readonly T[], siteId: string): T[] {
   return departments.filter((d) => d.site_id === siteId)
@@ -133,8 +135,9 @@ function hoursText(seconds: { seconds: number }): string {
 type Draft = {
   scope: OtScopeKind
   siteId: string
-  /** `person.id` — the employee the hours are FOR (`requested_by`), and `scope_ref` on
-   *  the person kinds; also what the contract picker below reads contracts for. */
+  /** `person.id` — the employee the hours are FOR, and `scope_ref` on the person kinds;
+   *  also what the contract picker below reads contracts for. NEVER `requested_by`
+   *  (R2-006) — the employee and the requester are different people in general. */
   targetPersonId: string
   /** `employment_contract.id` — `scope_ref` for `contract_period`. */
   targetContractId: string
@@ -142,6 +145,8 @@ type Draft = {
   targetDeptId: string
   /** `work_package.id` — `scope_ref` for `work_package`. */
   targetPkgId: string
+  /** `user_account.id` (staff realm) — «مقدِّم الطلب», `requested_by` (R2-006). */
+  targetRequesterId: string
   from: string
   to: string
   /** Decimal hours as the supervisor typed them — '' means UNCAPPED (omitted, never '0'). */
@@ -157,6 +162,7 @@ const EMPTY_DRAFT: Draft = {
   targetContractId: '',
   targetDeptId: '',
   targetPkgId: '',
+  targetRequesterId: '',
   from: '2026-08-26',
   to: '2026-08-26',
   ceilingHours: '8',
@@ -212,6 +218,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const effectivePersonId = draft.targetPersonId || sitePersons[0]?.id || ''
   const effectiveDeptId = draft.targetDeptId || siteDepartments[0]?.id || ''
   const effectivePkgId = draft.targetPkgId || workPackages[0]?.id || ''
+  // R2-006: «مقدِّم الطلب» (`requested_by`) — a live STAFF account, never the employee.
+  // `authorised_by` is ALWAYS the session (`ctx.actorId`, `overtime-authorization.service.ts`),
+  // so the session's own row (`is_self`) can never legally be the requester — excluded
+  // outright, the same "the default list is what a picker may still offer" rule A-1/A-6/
+  // A-10's own tag picker already follows for a row that must never be offered.
+  const staffUsersQuery = useUsers({ realm: 'staff' })
+  const staffRequesters = (staffUsersQuery.data?.rows ?? []).filter((u) => !u.is_self && u.status === 'active')
+  const effectiveRequesterId = draft.targetRequesterId || staffRequesters[0]?.id || ''
   // The contract picker for `contract_period` reads the SELECTED person's own contracts,
   // live on the authorisation's own `from` date (never "today" — the contract has to be
   // live on the date the hours are FOR, not on the date somebody happens to be filling
@@ -324,12 +338,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
     }
     // Every id below is now a live row's own id (site/department/person/contract/work
-    // package), never a `@tajwal/seed-data` fixture — `assertCreateReferencesResolve`
-    // (server-side) checks `scope_ref`/`department_id` exist in the caller's own legal
-    // entity; a stale or missing pick here 422s there rather than posting a fiction.
+    // package/staff requester), never a `@tajwal/seed-data` fixture — `assertCreateReferencesResolve`
+    // (server-side) checks `scope_ref`/`department_id`/`requested_by` exist in the caller's
+    // own legal entity; a stale or missing pick here 422s there rather than posting a fiction.
     const scopeRef = scopeRefFor()
-    if (!scopeRef || !effectiveDeptId) {
-      setNotice('تعذّر تحديد المرجع أو القسم — تأكد من تحميل قوائم المواقع والأقسام والموظفين ثم أعد المحاولة.')
+    if (!scopeRef || !effectiveDeptId || !effectiveRequesterId) {
+      setNotice('تعذّر تحديد المرجع أو القسم أو مقدِّم الطلب — تأكد من تحميل القوائم ثم أعد المحاولة.')
       return
     }
     createAuthorization.mutate(
@@ -342,7 +356,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           to_date: draft.scope === 'person_day' ? draft.from : draft.to,
           hours_ceiling: draft.ceilingHours.trim() === '' ? undefined : draft.ceilingHours.trim(),
           reason_code_id: reasonCodeId,
-          requested_by: effectivePersonId,
+          requested_by: effectiveRequesterId,
           note: draft.note.trim() === '' ? undefined : draft.note.trim(),
         },
         file,
@@ -657,6 +671,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Select value={effectiveReasonCodeId} onChange={(e) => setDraft((d) => ({ ...d, reasonCodeId: e.target.value }))}>
               {reasonCodes.length === 0 && <option value="">…تُحمَّل الرموز</option>}
               {reasonCodes.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
+            </Select>
+          </Field>
+          {/* R2-006: «مقدِّم الطلب» — الموظف من طاقم العمل الذي طلب الساعات الإضافية،
+              مختلفٌ دومًا عمّن يعتمدها (أنت، المفوِّض) — الفصل الذي تفرضه المادة §7.3. */}
+          <Field
+            label="مقدِّم الطلب"
+            required
+            hint="من طاقم العمل طلب هذه الساعات — يجب أن يختلف عن المفوِّض (أنت)؛ لا يظهر حسابك في القائمة لهذا السبب"
+          >
+            <Select
+              value={effectiveRequesterId}
+              onChange={(e) => setDraft((d) => ({ ...d, targetRequesterId: e.target.value }))}
+            >
+              {staffRequesters.length === 0 && <option value="">…تُحمَّل الحسابات</option>}
+              {staffRequesters.map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
             </Select>
           </Field>
         </div>

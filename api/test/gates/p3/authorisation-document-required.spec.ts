@@ -169,7 +169,9 @@ describe('authorisation-document-required · the end-to-end path INV-21 leaves t
 
     it('POST /api/overtime-authorizations with a real document answers 201, and the document is already a real stored_object row — RED until P3-T10 registers the controller', async () => {
       await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
-        const REQUESTED_BY = 'p3-adr-success-requester'
+        // R2-006: `requested_by` now names a real staff `user_account` (the server
+        // validates it exists, `assertCreateReferencesResolve`) — never a bare string.
+        const REQUESTED_BY = (await seedUser({ id: 'p3-adr-success-requester' })).id
         const HOURS_CEILING = '20.00'
         const originalName = 'p3-adr-success.pdf'
         const documentBytes = Buffer.from(

@@ -191,15 +191,29 @@ export async function assertCreateReferencesResolve(
     { text: 'SELECT legal_entity_id FROM reason_code WHERE id = $1', values: [body.reason_code_id] },
     ctx,
   )
+  // R2-006 (rules-engine QA run 02): `requested_by` names the STAFF USER who requested the
+  // overtime (0303's `requested_by <> authorised_by` CHECK, PRD §7.3) — never checked for
+  // existence before this fix, so A-17's own bug (posting the targeted employee's PERSON id)
+  // silently passed the CHECK forever (a person id can never equal a session's account id)
+  // while `requested_by_display_name` stayed null and the audit trail named nobody real.
+  // `realm = 'staff'`: the segregation this column exists for is staff-internal (§7.3, "a
+  // supervisor may not approve his own overtime") — an external account requesting overtime
+  // has no meaning here.
+  const requestedByQuery = scopedByLegalEntity(
+    { text: "SELECT legal_entity_id FROM user_account WHERE id = $1 AND realm = 'staff'", values: [body.requested_by] },
+    ctx,
+  )
 
-  const [scopeRefResult, departmentResult, reasonCodeResult] = await Promise.all([
+  const [scopeRefResult, departmentResult, reasonCodeResult, requestedByResult] = await Promise.all([
     pool.query<{ legal_entity_id: string }>(scopeRefQuery.text, scopeRefQuery.values),
     pool.query<{ legal_entity_id: string }>(departmentQuery.text, departmentQuery.values),
     pool.query<{ legal_entity_id: string }>(reasonCodeQuery.text, reasonCodeQuery.values),
+    pool.query<{ legal_entity_id: string }>(requestedByQuery.text, requestedByQuery.values),
   ])
   const scopeRefRow = scopeRefResult.rows[0]
   const departmentRow = departmentResult.rows[0]
   const reasonCodeRow = reasonCodeResult.rows[0]
+  const requestedByRow = requestedByResult.rows[0]
 
   const fields: FieldError[] = []
   if (!scopeRefRow) {
@@ -226,6 +240,14 @@ export async function assertCreateReferencesResolve(
       message_ar: 'سبب الطلب غير موجود',
     })
   }
+  if (!requestedByRow) {
+    fields.push({
+      path: 'requested_by',
+      code: 'not_found',
+      message_en: 'requested_by does not name an existing staff user_account',
+      message_ar: 'مقدِّم الطلب غير موجود — يجب أن يكون حساب مستخدم من طاقم العمل',
+    })
+  }
   // S1: each reference resolved INDIVIDUALLY inside the caller's scope, but a principal
   // scoped to more than one legal entity could still mix them — the department is the
   // anchor (create() binds the write to ITS entity), so scope_ref and reason_code_id must
@@ -244,6 +266,14 @@ export async function assertCreateReferencesResolve(
       code: 'legal_entity_mismatch',
       message_en: 'reason_code_id resolves in a different legal entity than department_id',
       message_ar: 'يعود سبب الطلب إلى كيان قانوني مختلف عن القسم',
+    })
+  }
+  if (requestedByRow && departmentRow && requestedByRow.legal_entity_id !== departmentRow.legal_entity_id) {
+    fields.push({
+      path: 'requested_by',
+      code: 'legal_entity_mismatch',
+      message_en: 'requested_by resolves in a different legal entity than department_id',
+      message_ar: 'يعود مقدِّم الطلب إلى كيان قانوني مختلف عن القسم',
     })
   }
   // 0303's `overtime_authorization_department_scope_agrees` CHECK, restated so a mismatch
