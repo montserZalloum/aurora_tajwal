@@ -537,7 +537,7 @@ describe('INV-3 · PUT /api/assignments answers 409 AssignmentOverlap, and moves
 
     // `asStaff()` holds every permission: this file is about the invariant, not about
     // authorisation, and a 403 arriving in the middle of an overlap assertion tells nobody
-    // anything useful. `api/test/authz/matrix.spec.ts` owns the permission.
+    // anything useful. `api/test/authz/matrix*.spec.ts` owns the permission.
     const { agent } = await app.asStaff()
     const response = await agent.put('/api/assignments').send({
       employment_contract_id: world.contractId,

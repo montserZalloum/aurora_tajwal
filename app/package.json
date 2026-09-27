@@ -9,6 +9,8 @@
     "typecheck": "tsc -b",
     "lint": "oxlint",
     "test": "vitest run",
+    "test:changed": "vitest run --changed main",
+    "test:related": "vitest related --run",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -19,8 +19,8 @@ import { IS_PUBLIC_KEY, requestScope } from './session.guard.js'
  *
  * This is the third time this project has shipped a correct, well-tested component
  * that nothing wired to the request path, and it is the most expensive of the three.
- * `can()` has existed since P0-T07, `api/test/authz/matrix.spec.ts` asserts 1,196 rows
- * of it, and `contextFromSession` carefully filters a session's grants by realm — and
+ * `can()` has existed since P0-T07, and `api/test/authz/matrix*.spec.ts` exhaustively
+ * asserts the role/permission matrix. `contextFromSession` filters a session's grants by realm — and
  * no controller ever called any of it. Every one of the twenty-four phase-0 endpoints
  * was reachable by ANY authenticated session, of EITHER realm. An external client rep
  * could read `GET /api/users` and enumerate every Tajwal staff account.

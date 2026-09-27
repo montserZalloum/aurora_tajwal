@@ -16,7 +16,7 @@ import { seedId } from './ids.js'
  * 11) — all four generated from `api/test/authz/matrix.ts`, DATA, never re-typed
  * here. That is the whole point of the matrix living where a spec can import it
  * too: a permission added to the grid without a matching seed row is a permission
- * `matrix.spec.ts` catches, not one an operator discovers in production.
+ * `matrix*.spec.ts` catches, not one an operator discovers in production.
  */
 
 const ROLE_ID = (code: RoleCode) => seedId('role', code)

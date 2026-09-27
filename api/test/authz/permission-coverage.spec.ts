@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { PERMISSIONS } from './matrix.js'
 
 /**
- * The other half of the matrix: `matrix.spec.ts` proves that every row in the table is
+ * The other half of the matrix: the `matrix*.spec.ts` shards prove that every row is
  * honoured, and this file proves that every permission the CODE actually asks for has a
  * row.
  *

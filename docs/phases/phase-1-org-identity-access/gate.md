@@ -41,7 +41,7 @@ Case texts are `docs/requirements.md` §10 Group A (lines 462–477).
 | `gates/p1/title-rate-not-in-money-path.spec.ts` | "rates live on the contract" | no module under `api/src/money/**` or `api/src/operations/**` references `job_title_grade_rate`; the contract form prefill is the only reader |
 | `gates/p1/lookups.spec.ts` | `FR-EMP-6`, §7-7 | banks are a lookup with SWIFT; a disbursement profile with a free-text bank name is rejected; archive keeps the row and blocks new references |
 | `gates/p1/seed-idempotent.spec.ts` · `seed-witnesses.spec.ts` | | `pnpm db:seed` twice → identical counts; every witness person resolves by job number and its case fixture loads |
-| `authz/matrix.spec.ts` | §8.5 | every `(role, permission)` and `(role, entity, field)` row for phase 0 + phase 1 asserted allow/deny/visible/masked/hidden; the generator fails on a permission that exists in code but not in the matrix |
+| `authz/matrix*.spec.ts` | §8.5 | every `(role, permission)` and `(role, entity, field)` row for phase 0 + phase 1 asserted allow/deny/visible/masked/hidden; the generator fails on a permission that exists in code but not in the matrix |
 | `app/test/pages/a01…a06, a13, a18, e01…e08.spec.tsx` | screens | each wired page renders against msw with OpenAPI examples, shows `total_row_count`, and renders masked values verbatim |
 
 ## 3. Manual — in the running app (`pnpm db:reset && pnpm db:migrate && pnpm db:seed && pnpm dev`)

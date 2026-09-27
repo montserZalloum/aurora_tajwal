@@ -37,7 +37,7 @@ loadEnv()
  *                            constants, `<module>.<entity>.<action>`; activation and
  *                            approval carry `is_sensitive`.
  *   4. `role_permission`   — from the authorisation matrix, so a row added to the
- *                            matrix without a seed row fails `api/test/authz/matrix.spec.ts`.
+ *                            matrix without a seed row fails `api/test/authz/matrix*.spec.ts`.
  *   5. `user_account`      — from seed-data `USERS`, staff realm, argon2 hashes of
  *                            passwords read from `.env.seed` (never committed).
  *   6. `tag`               — from seed-data `TAGS`, `applies_to` including `contract`

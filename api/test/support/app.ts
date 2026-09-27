@@ -64,7 +64,7 @@ export type TestApp = {
    * agent carrying the session cookie together with the account id.
    *
    * Fully permitted on purpose: these three specs are about the platform, not about
-   * authorisation — `api/test/authz/matrix.spec.ts` owns that — and a 403 must never
+   * authorisation — `api/test/authz/matrix*.spec.ts` owns that — and a 403 must never
    * be able to masquerade as a platform failure. Called twice it returns two
    * DIFFERENT accounts, which is what the idempotency actor-scoping test needs.
    */

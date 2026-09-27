@@ -34,7 +34,7 @@ import {
  * `title` (migration 0612) is the third thing and the new one: six kinds are six drawers,
  * not six labels, and «شهادة السلامة» and «رخصة القيادة» are both `certificate`.
  *
- * Authorisation is asserted here and not left to `authz/matrix.spec.ts`, which proves
+ * Authorisation is asserted here and not left to `authz/matrix*.spec.ts`, which prove
  * `can()` in isolation and cannot see a route: the download is guarded by
  * `identity.document.read` — the SAME code the list requires, so a row that is visible is
  * a row that opens and nothing wider — and it is scoped through the document's own person,

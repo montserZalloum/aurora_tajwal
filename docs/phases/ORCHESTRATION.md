@@ -42,17 +42,11 @@ together that Postgres is down is three wasted lanes:
 ```bash
 pnpm install
 pnpm db:up && pnpm db:migrate
-pnpm -C api exec vitest run test/invariants/inv-10.spec.ts   # one cheap real file: proves the harness boots
+pnpm -C api test -- test/invariants/inv-10.spec.ts           # one cheap real file: proves the harness boots
 ```
 
-> **Corrected 4 Sep 2026 (P3 wave 0).** This line used to read
-> `pnpm -C api test -- test/invariants/inv-10.spec.ts`, which **does not filter to that path**:
-> `test` is `vitest run` and the `--` argument is dropped, so the «one cheap file» preflight
-> runs the whole 2,500-test suite. Run beside anything else — a lane verifying, the
-> orchestrator running the previous phase's gate — it is the second vitest that §4 and the
-> «One test database, one vitest at a time» section of `STATUS.md` are about, and it produces
-> exactly the failures that section catalogues. It cost this session three spoiled gate runs
-> before the cause was seen.
+> The API test wrapper removes pnpm's literal `--` before Vitest parses the spec filter, so
+> this command runs only `inv-10.spec.ts`.
 
 If the previous phase's `gate.md` has not been re-run this session, §6's step 3 comes first.
 

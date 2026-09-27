@@ -14,5 +14,5 @@
     "strictPropertyInitialization": false,
     "resolveJsonModule": true
   },
-  "include": ["src", "db", "test"]
+  "include": ["src", "db", "test", "scripts"]
 }

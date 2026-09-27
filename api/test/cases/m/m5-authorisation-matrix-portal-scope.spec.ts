@@ -55,7 +55,7 @@ describe(`M5 §1 (authored) — the matrix generated at portal scope (${PORTAL_S
 
   it.each(PORTAL_SCOPE_ROWS)('$role × $permission → $expect', ({ role, permission, expect: outcome }) => {
     // `can()` is a pure, synchronous check over a hand-built Principal (kernel/iam/
-    // index.ts:518-526) — no DB round trip needed, unlike matrix.spec.ts's own
+    // index.ts:518-526) — no DB round trip needed, unlike the matrix shard tests'
     // generated suite, which also exercises project() and therefore needs a real
     // ScopeContext. This suite is the PERMISSION half only, at portal scope.
     const principal: Principal = {

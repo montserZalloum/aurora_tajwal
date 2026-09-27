@@ -283,7 +283,7 @@ function summaryOf(plan: Plan, code: string): GeneratedPattern {
  * the corpus and 3,224 cells would let a truncated page read as a shorter year.
  *
  * `asStaff()` holds every permission on purpose. Nothing here is about authorisation —
- * `authz/matrix.spec.ts` owns that — and a 403 must never be able to masquerade as a
+ * `authz/matrix*.spec.ts` owns that — and a 403 must never be able to masquerade as a
  * generator defect.
  */
 async function generatePlan(app: TestApp, cycles: CycleFixture): Promise<Plan> {

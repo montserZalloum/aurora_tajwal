@@ -60,7 +60,7 @@ point of compromise for confidentiality, integrity and availability together.
 
 | Actor | Realm | Reaches |
 |---|---|---|
-| Staff (payroll accountant, HR, ops, finance, admin — 8 roles) | `staff` | everything the role/scope/field matrix grants (PRD §7.3, tested by `api/test/authz/matrix.spec.ts`) |
+| Staff (payroll accountant, HR, ops, finance, admin — 8 roles) | `staff` | everything the role/scope/field matrix grants (PRD §7.3, tested by `api/test/authz/matrix*.spec.ts`) |
 | Client rep (external portal) | `external` | the `portals` module only, own site/company data — `EXTERNAL_PERMISSION_MODULES` in `api/src/kernel/iam/index.ts` names the module allowlist explicitly, so a module gains external reach only by being named there |
 | Unauthenticated internet traffic | none | `/api/health`, `/api/openapi.json`, the app's static shell, and the login endpoint itself |
 | An operator with VPS root | — | everything (§2) |

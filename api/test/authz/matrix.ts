@@ -1,7 +1,7 @@
 /**
  * The authorisation matrix — DATA, not a test.
  *
- * Satisfies (with `matrix.spec.ts`, which is generated from this file) the gate.md §2
+ * Satisfies (with the module-sharded `matrix*.spec.ts` suite) the gate.md §2
  * row: "every P0 `(role, permission)` and `(role, entity, field)` row asserted
  * allow/deny — generated from `matrix.ts`, so a row added to the table without a
  * matching seed fails". Green when P0-T07 lands the IAM kernel.
@@ -295,7 +295,7 @@ export const PERMISSIONS = [
   // permission check, so every phase-3 spec is red for the right reason without them. The day
   // P3-T05 registers `ImportsController` with `@RequirePermission('attendance.import.run')`,
   // every L and C spec flips to **403** — a wrong-reason red that reads as an authorisation
-  // defect — and no lane can fix it, because this file, `matrix.spec.ts` and
+  // defect — and no lane can fix it, because this file, `matrix*.spec.ts` and
   // `screen-permissions.spec.ts` are shared and three lanes editing them concurrently is what
   // ORCHESTRATION §2.3 exists to prevent. STATUS.md:85 records the phase-2 version of exactly
   // this: ten of the twelve phase-2 screens gated on a permission that existed nowhere, found
