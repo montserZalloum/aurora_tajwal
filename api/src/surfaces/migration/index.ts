@@ -25,7 +25,7 @@ import type {
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
-import { owedBy } from '../../operations/attendance/not-implemented.js'
+import type { MigrationWriteContext } from './support.js'
 import {
   createBatchService,
   createControlTotalService,
@@ -37,6 +37,7 @@ import {
 } from './opening-balance.service.js'
 import { createFinancialAccountService } from './financial-account.service.js'
 import { createPasteDiffService } from './paste/diff.js'
+import { createStandingOverrideMigrationService as createOverrideMigrationService } from './overrides.service.js'
 
 export interface OpeningBalanceBatchService {
   list(ctx: ScopeContext): Promise<OpeningBalanceBatchesResponse>
@@ -106,11 +107,11 @@ export function createOpeningBalancePasteService(): OpeningBalancePasteService {
 }
 
 export interface StandingOverrideMigrationService {
-  migrate(rows: StandingOverrideMigrationRow[], ctx: WriteContext): Promise<StandingOverrideMigrationResponse>
-  approve(migrationId: string, ctx: WriteContext, reason: string): Promise<ApproveStandingOverrideMigrationResponse>
+  migrate(rows: StandingOverrideMigrationRow[], ctx: MigrationWriteContext): Promise<StandingOverrideMigrationResponse>
+  approve(migrationId: string, ctx: MigrationWriteContext, reason: string): Promise<ApproveStandingOverrideMigrationResponse>
 }
 export function createStandingOverrideMigrationService(): StandingOverrideMigrationService {
-  return owedBy('StandingOverrideMigrationService', 'P8-T12')
+  return createOverrideMigrationService()
 }
 
 export interface FinancialAccountMigrationState {

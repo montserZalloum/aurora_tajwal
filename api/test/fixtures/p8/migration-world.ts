@@ -10,6 +10,8 @@
  */
 import { EMPLOYEES } from '@tajwal/seed-data'
 import type { OpeningBalancePlanCreate, SupplyControlTotalsRequest } from '@tajwal/contracts'
+import { seedRuleTemplates } from '../../../db/seed/templates.js'
+import { seedSystemRuleSet } from '../../../db/seed/system-rule-set.js'
 import {
   seedContractFixture,
   seedLookupsFixture,
@@ -302,7 +304,11 @@ function makeOverrideRegister(
   ) => {
     const subject = subjectAt(subjects, subjectIndex)
     const rule = detail.rule_kind === undefined ? {} : { rule_kind: detail.rule_kind, parameters: detail.parameters ?? {} }
-    const sourcePathForRow = detail.manualPot ? 'verification-scripts/05/manual-pots' : sourcePath[reasonCode]
+    const sourcePathForRow = detail.manualPot
+      ? 'verification-scripts/05/manual-pots'
+      : detail.unexplained
+        ? 'verification-scripts/05/unexplained-anchors'
+        : sourcePath[reasonCode]
     const suffix = `SYNTHETIC/${sourcePathForRow}/${subject.jobNumber}!${String.fromCharCode(65 + (number % 20))}${number + 2}`
     rows.push({
       person_id: subject.person.id,
@@ -363,7 +369,19 @@ function makeOverrideRegister(
   return rows
 }
 
-/** Seeds only synthetic persons, contracts, and reference rows; no migration outcomes. */
+/** Supplies the active system ruleset that R-16 forks for person-scoped rate drafts. */
+async function seedOverrideMigrationRuleSet(): Promise<void> {
+  const { rows: activeRows } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM rule_set
+      WHERE legal_entity_id = default_legal_entity_id()
+        AND kind = 'system' AND status = 'active'`,
+  )
+  if (activeRows.length > 0) return
+  await seedRuleTemplates()
+  await seedSystemRuleSet()
+}
+
+/** Seeds synthetic people, reference rows, and the rule set the migration gate forks (R-16). */
 export async function seedMigrationWorld(): Promise<MigrationWorld> {
   const org = await seedOrgFixture({ n: 821 })
   const lookups = await seedLookupsFixture({ n: 821, commercialContractId: org.commercialContractId })
@@ -381,6 +399,8 @@ export async function seedMigrationWorld(): Promise<MigrationWorld> {
   const reasonCodeIds = Object.fromEntries(await Promise.all(
     codes.map(async (code) => [code, await seedReasonCode({ domain: 'migration', code })] as const),
   )) as Record<string, string>
+
+  await seedOverrideMigrationRuleSet()
 
   const subjects: MigrationSubject[] = []
   const seededEmployees = EMPLOYEES.slice(0, 40)
