@@ -5,6 +5,7 @@ import { reportScheduleRequestSchema } from '@tajwal/contracts'
 import { buildScopeContextForUser } from '../../../src/kernel/iam/index.js'
 import { createAccountingPeriodService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
+import { today } from '../../../src/platform/time.js'
 import {
   createReportScheduleService,
   drainReportRuns,
@@ -13,6 +14,7 @@ import {
 } from '../../../src/surfaces/reporting/index.js'
 import { loadClosePolicies } from '../../../db/seed/p6/close-policies.js'
 import { seedAccountingPeriodFixture, seedPayrollRunFixture } from '../../fixtures/p5/index.js'
+import { seedUser } from '../../fixtures/p0/index.js'
 import { seedReportingFixedTemplate, seedReportingWorld } from '../../fixtures/p8/reporting-world.js'
 import { createTestApp } from '../../support/app.js'
 import { ownerPool } from '../../setup.js'
@@ -38,7 +40,7 @@ describe('P8 report schedules and notifications', () => {
       const creator = await app.asStaffWith(scheduleGrants)
       const recipientA = await app.asStaffWith(scheduleGrants)
       const recipientB = await app.asStaffWith(scheduleGrants)
-      const creatorContext = await buildScopeContextForUser(creator.userAccountId, '2026-09-25')
+      const creatorContext = await buildScopeContextForUser(creator.userAccountId, today())
       const { rows: creatorRows } = await ownerPool().query<{ display_name: string }>(
         'SELECT display_name FROM user_account WHERE id = $1', [creator.userAccountId],
       )
@@ -84,7 +86,7 @@ describe('P8 report schedules and notifications', () => {
       const templateId = await seedReportingFixedTemplate('profitability')
       const creator = await app.asStaffWith(scheduleGrants)
       const recipient = await app.asStaffWith(scheduleGrants)
-      const creatorContext = await buildScopeContextForUser(creator.userAccountId, '2026-09-25')
+      const creatorContext = await buildScopeContextForUser(creator.userAccountId, today())
       const schedule = await createReportScheduleService().create({
         template_id: templateId, cadence: 'daily', anchor_time: '09:00', params: {},
         recipients: [recipient.userAccountId],
@@ -125,11 +127,8 @@ describe('P8 report schedules and notifications', () => {
     try {
       await loadClosePolicies()
       const templateId = await seedReportingFixedTemplate('profitability')
-      const creator = await app.asStaffWith([
-        ...scheduleGrants, 'payroll.period.propose_close',
-      ])
-      const approver = await app.asStaffWith(['payroll.period.approve_close'])
-      const creatorContext = await buildScopeContextForUser(creator.userAccountId, '2026-09-25')
+      const creator = await app.asStaffWith(scheduleGrants)
+      const creatorContext = await buildScopeContextForUser(creator.userAccountId, today())
       const schedule = await createReportScheduleService().create({
         template_id: templateId, cadence: 'monthly_on_close', anchor_time: '09:00', params: {},
         recipients: [creator.userAccountId],
@@ -144,12 +143,24 @@ describe('P8 report schedules and notifications', () => {
            AND p.id = rp.permission_id AND p.code = $2`,
         [creator.userAccountId, rootPermission],
       )
+      const departmentScopes = [
+        { kind: 'department', ref: world.org.openDepartmentId },
+        { kind: 'department', ref: world.secondOrg.openDepartmentId },
+      ]
+      const proposerUser = await seedUser({
+        roles: [{ code: 'payroll_accountant', permissions: [] }],
+        scopes: departmentScopes,
+      })
+      const closeApproverUser = await seedUser({
+        roles: [{ code: 'hr', permissions: [] }],
+        scopes: departmentScopes,
+      })
       const accounting = createAccountingPeriodService()
-      const proposer: WriteContext = {
-        actorId: creator.userAccountId, actorRole: 'payroll_accountant', realm: 'staff', requestId: 'p8-month-close-propose',
+      const proposerContext: WriteContext = {
+        actorId: proposerUser.id, actorRole: 'payroll_accountant', realm: 'staff', requestId: 'p8-month-close-propose',
       }
       const approverContext: WriteContext = {
-        actorId: approver.userAccountId, actorRole: 'hr', realm: 'staff', requestId: 'p8-month-close-approve',
+        actorId: closeApproverUser.id, actorRole: 'hr', realm: 'staff', requestId: 'p8-month-close-approve',
       }
       // approveClose dispatches the after_approve hook, which reaches A-20's
       // onAccountingPeriodClosed entry. Its failed scheduled run must not abort either close.
@@ -157,7 +168,7 @@ describe('P8 report schedules and notifications', () => {
       for (const departmentId of periods) {
         const period = await seedAccountingPeriodFixture({ departmentId, yearMonth: '2026-09' })
         await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment' })
-        await accounting.proposeClose(period.id, { reason_code_id: null, note: null }, proposer)
+        await accounting.proposeClose(period.id, { reason_code_id: null, note: null }, proposerContext)
         const close = await accounting.approveClose(period.id, { reason_code_id: null, note: null }, approverContext)
         expect(close).toEqual({ period_id: period.id, status: 'closed' })
       }

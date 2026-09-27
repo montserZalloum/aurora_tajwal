@@ -12,7 +12,7 @@
  * What it must do — and what `api/test/gates/p0/partition-job-idempotent.spec.ts`
  * holds it to:
  *
- *   - For BOTH partitioned tables, ensure every month from the current one through
+ *   - For every listed partitioned table, ensure every month from the current one through
  *     twelve months ahead has a partition. Twelve ahead, not one: a job that only
  *     ever creates next month erodes the runway from twelve months to one, and then
  *     the first missed run is a refused write rather than a warning.
@@ -44,12 +44,13 @@ import { dbConfig } from '../db/config.js'
 
 /**
  * The two tables migration 0007 partitions monthly (this list never gained the
- * `punch_event` the header comment used to promise — pre-existing, out of scope here)
- * plus 0606's `notification` (spec §1.4, PD-456 — P6-T01a). `notification` is seeded
- * 0..12 months ahead at migration time (0606), the same runway this job maintains from
- * offset 0, so a freshly migrated database has no hole in it for the job to find.
+ * `punch_event` the header comment used to promise — pre-existing, out of scope here),
+ * plus 0606's `notification` (spec §1.4, PD-456 — P6-T01a) and reporting's
+ * `report_run_row` (R-19). Both later tables are maintained on the same owner connection.
  */
-const PARTITIONED_TABLES = ['audit_event', 'resolution_trace', 'notification'] as const
+const PARTITIONED_TABLES = ['audit_event', 'resolution_trace', 'notification', 'report_run_row'] as const
+type PartitionedTable = (typeof PARTITIONED_TABLES)[number]
+const REPORT_RUN_PARTITIONED_TABLES = ['report_run_row'] as const satisfies readonly PartitionedTable[]
 
 /** How far ahead of the current month the job keeps the runway (spec §7, migration 0007). */
 const RUNWAY_MONTHS_AHEAD = 12
@@ -74,7 +75,7 @@ async function partitionsOf(client: pg.Client, table: string): Promise<Set<strin
 }
 
 /**
- * For both partitioned tables, ensures every month from the current one through
+ * For every listed partitioned table, ensures every month from the current one through
  * `RUNWAY_MONTHS_AHEAD` months ahead has a partition, and reports which ones it had
  * to create. All DDL runs through migration 0007's `ensure_month_partitions` /
  * `create_month_partition` — already idempotent — so this function only adds the
@@ -85,12 +86,14 @@ async function partitionsOf(client: pg.Client, table: string): Promise<Set<strin
  * migrations use: creating a partition is DDL, and the application role has no such
  * grant (migration 0002, INV-10).
  */
-export async function runPartitionMaintenance(): Promise<{ created: string[] }> {
+async function maintainPartitions(
+  tables: readonly PartitionedTable[],
+): Promise<{ created: string[] }> {
   const client = new pg.Client({ connectionString: dbConfig().ownerUrl })
   await client.connect()
   try {
     const created: string[] = []
-    for (const table of PARTITIONED_TABLES) {
+    for (const table of tables) {
       const expected: string[] = []
       for (let offset = 0; offset <= RUNWAY_MONTHS_AHEAD; offset++) {
         expected.push(`${table}_${monthSuffix(offset)}`)
@@ -110,4 +113,18 @@ export async function runPartitionMaintenance(): Promise<{ created: string[] }> 
   } finally {
     await client.end()
   }
+}
+
+/**
+ * The scheduled maintenance job keeps the runway for every partitioned table. A report
+ * drain only needs its own result table, so it uses this narrower owner-connection path
+ * instead of running unrelated DDL on its first request (R-19).
+ */
+export async function runReportRunRowPartitionMaintenance(): Promise<{ created: string[] }> {
+  return maintainPartitions(REPORT_RUN_PARTITIONED_TABLES)
+}
+
+/** The scheduled job maintains every table's runway (spec §7, migration 0007). */
+export async function runPartitionMaintenance(): Promise<{ created: string[] }> {
+  return maintainPartitions(PARTITIONED_TABLES)
 }

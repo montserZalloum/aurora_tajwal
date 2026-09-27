@@ -590,6 +590,8 @@ export const DOMAIN_ERROR_CODES = {
   FieldNotFilterable: 'FieldNotFilterable',
   /** A stored export contains fields the current reader may not see. 403. */
   ExportVisibilityNarrower: 'ExportVisibilityNarrower',
+  /** A requested report export failed or its run has not succeeded. 409. */
+  ReportExportUnavailable: 'ReportExportUnavailable',
   /** The print bundle is missing or stale at export time. 500. */
   PrintBundleMissing: 'PrintBundleMissing',
 } as const
@@ -771,13 +773,17 @@ export class BlockingItems extends DomainError {
 
 /** The approver is the proposer (or the releaser the holder). 409, §7.3 segregation. */
 export class SameActor extends DomainError {
-  constructor(args: { periodId: string; actorId: string }) {
+  constructor(args: { periodId?: string; subjectId?: string; actorId: string }) {
     super({
       code: DOMAIN_ERROR_CODES.SameActor,
       status: 409,
       messageAr: 'لا يجوز أن يكون المعتمِد هو مقدِّم الطلب (فصل المهام)',
       messageEn: 'the approver must be a different actor from the proposer (segregation of duties)',
-      details: { period_id: args.periodId, actor_id: args.actorId },
+      details: {
+        ...(args.periodId ? { period_id: args.periodId } : {}),
+        ...(args.subjectId ? { subject_id: args.subjectId } : {}),
+        actor_id: args.actorId,
+      },
     })
   }
 }
@@ -1117,6 +1123,18 @@ export class ExportVisibilityNarrower extends DomainError {
       messageAr: 'صلاحية رؤية الحقول الحالية أضيق من صلاحية التصدير المحفوظ',
       messageEn: 'the stored export contains fields outside the current caller visibility',
       details: { run_id: runId },
+    })
+  }
+}
+
+export class ReportExportUnavailable extends DomainError {
+  constructor(args: { run_id: string; format?: 'xlsx' | 'pdf'; code: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.ReportExportUnavailable,
+      status: 409,
+      messageAr: 'التصدير المطلوب غير متاح حالياً',
+      messageEn: 'the requested report export is unavailable',
+      details: args,
     })
   }
 }

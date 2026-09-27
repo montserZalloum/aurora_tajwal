@@ -10,6 +10,7 @@ import { createAdvanceReconciliationService, createAdvanceRecoveryService, creat
 import { readPayrollInputs } from '../../../src/money/payroll/run/inputs.js'
 import { createMigrationControlTotalService, createOpeningBalancePostingService, createOpeningBalanceReconciliationService } from '../../../src/surfaces/migration/index.js'
 import { migrationReadContext, migrationWriteContext, openAndEnterMigrationBatch, seedMigrationActors, seedSeptemberPayrollSubject, tableCount, verifyPlans } from '../../fixtures/p8/migration-fixtures.js'
+import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedMigrationWorld } from '../../fixtures/p8/migration-world.js'
 import { ownerPool } from '../../setup.js'
 
@@ -74,7 +75,8 @@ it('treats a pre-cutover installment as posted across balance, repayment, markPo
   const recoveryService = createAdvanceRecoveryService()
   const recovery = await recoveryService.open(advanceId, { last_known_contact: null, note: 'Synthetic migration-predicate recovery check.' }, migrationWriteContext(actors.posterId))
   await recoveryService.writeOff(recovery.recovery.id, {
-    reason_code_id: world.reasonCodeIds['MIG-EXEMPT'] ?? '',
+    // PD-571: a write-off's reason is an A-6 «أسباب السلف» row, never a migration-domain code.
+    reason_code_id: await seedReasonCode({ domain: 'advance', code: 'P8AMPWO' }),
     second_approver_id: actors.verifierId,
     note: 'Synthetic write-off reads only the remaining 666.6667 balance.',
   }, migrationWriteContext(actors.posterId))
