@@ -16,9 +16,7 @@ import { Field, Input, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { Segmented } from '../../ui/Tabs'
 import { fmtDate } from '../../lib/format'
-import {
-  SITES, siteById, EMPLOYEES, WORK_PACKAGES, SEED_PERIOD,
-} from '@tajwal/seed-data'
+import { SEED_PERIOD } from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
 import { refusalOf } from '../../lib/api-errors'
 import { useFlash } from '../../lib/use-flash'
@@ -30,8 +28,9 @@ import {
   type OvertimeAuthorizationRow,
   type UnauthorisedOvertimeRow,
 } from '../../api/authorisations'
-import { useReasonCodes } from '../../api/identity'
+import { useContracts, useReasonCodes, usePersons } from '../../api/identity'
 import { usePage } from '../../api/query-plumbing'
+import { useAllDepartments, useSites, useWorkPackages } from '../../api/org'
 import { useDepartmentNames, usePersonNames, useUserNames, useWorkPackageNames } from '../../api/name-resolvers'
 
 /**
@@ -82,16 +81,48 @@ const UNAUTH_REASON_AR: Record<OtUnauthorisedReason, string> = {
 /** «الفترة» the outstanding list is asked about — the current prototype period, آب 2026. */
 const PERIOD = `${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')}`
 
-const DEPT_OPTIONS = SITES.flatMap((s) => s.departments.map((d) => ({ site: s.id, dept: d, label: `${d} — ${s.name}` })))
-const CONTRACT_OPTIONS = EMPLOYEES.flatMap((e) => e.contracts.map((c) => ({
-  id: c.id,
-  site: c.siteId,
-  label: `${e.name} — ${e.jobTitle} · ${siteById(c.siteId)?.name ?? '—'}`,
-}))).slice(0, 80)
-
-const firstEmpOfSite = (siteId: string) => EMPLOYEES.find((e) => e.siteId === siteId)?.jobNo ?? ''
-const firstDeptOfSite = (siteId: string) => DEPT_OPTIONS.find((o) => o.site === siteId)?.label ?? ''
-const firstContractOfSite = (siteId: string) => CONTRACT_OPTIONS.find((c) => c.site === siteId)?.id ?? ''
+/**
+ * R2-002-class fix (rules-engine QA run 02 sweep, orchestrator-confirmed 27 Sep 2026):
+ * every id this form submits now names a LIVE row, sourced the same way RE-003 fixed
+ * A-10's targeting pickers (`useSites`/`useAllDepartments`/`usePersons`, unpaged —
+ * `OPTION_PAGE`'s 500-row cap). Reading `createAuthorizationSchema`/0303/
+ * `assertCreateReferencesResolve` (`packages/contracts/src/attendance/authorisation.ts`,
+ * `api/src/operations/attendance/authorisation/authorisation-support.ts`) for what each
+ * field actually names:
+ *
+ *   `scope_ref`       typed by `scope_kind` via `OT_SCOPE_REF_TARGET` and SERVER-VALIDATED
+ *                     to exist (422 `not_found` otherwise) — `person.id` for person_day/
+ *                     person_period, `employment_contract.id` for contract_period,
+ *                     `department.id` for department_period (and it must then equal
+ *                     `department_id`), `work_package.id` for work_package.
+ *   `department_id`   a live `department.id`, required on every scope kind (recognition
+ *                     is configured per department) and server-validated the same way.
+ *   `requested_by`    «المفوَّض عليه» — the man the hours are for. 0303 leaves the column
+ *                     a bare TEXT with no FK (`inv-21.spec.ts`'s own note) and
+ *                     `assertCreateReferencesResolve` never checks it — but the LIST
+ *                     query's `LEFT JOIN user_account requested_user ON requested_user.id
+ *                     = oa.requested_by` and the controller's segregation check (`body.
+ *                     requested_by === scope.principal.userAccountId`) both treat it as a
+ *                     `user_account.id`, while this file's own prior note called it "the
+ *                     scope ref on the person kinds" (a `person.id`), and no live hook
+ *                     anywhere resolves a person to their linked account id
+ *                     (`user_account.person_id` is a real, separate column — confirmed in
+ *                     `api/src/surfaces/portals/portal-scope.ts` — but `PersonListRow`
+ *                     carries no `user_account_id` and the seed's own 8 `user_account` rows
+ *                     carry no `person_id` either). This fix keeps the EXISTING mapping
+ *                     (`requested_by` = the same targeted person as `scope_ref`/the
+ *                     employee picker) and only replaces the SOURCE of that person's id
+ *                     with a live one — the `user_account` linkage is a separate, deeper
+ *                     contract question this fix does not invent an answer to.
+ *
+ * `WORK_PACKAGES.title` was never a real field either — `WorkPackageRow.name` is.
+ */
+function departmentsForSite<T extends { site_id: string }>(departments: readonly T[], siteId: string): T[] {
+  return departments.filter((d) => d.site_id === siteId)
+}
+function personsForSite<T extends { sites: readonly string[] }>(persons: readonly T[], siteId: string): T[] {
+  return persons.filter((p) => p.sites.includes(siteId))
+}
 
 /** `consumed`/`unauthorised` cross the wire as integer seconds (CONVENTIONS §3);
  *  `Hours` converts once for display — never a bare `seconds / 3600` (INV-5). */
@@ -102,11 +133,15 @@ function hoursText(seconds: { seconds: number }): string {
 type Draft = {
   scope: OtScopeKind
   siteId: string
-  /** The employee the hours are FOR (`requested_by`) — and the scope ref on the person kinds. */
-  targetJobNo: string
-  targetContract: string
-  targetDept: string
-  targetPkg: string
+  /** `person.id` — the employee the hours are FOR (`requested_by`), and `scope_ref` on
+   *  the person kinds; also what the contract picker below reads contracts for. */
+  targetPersonId: string
+  /** `employment_contract.id` — `scope_ref` for `contract_period`. */
+  targetContractId: string
+  /** `department.id` — always `department_id`; also `scope_ref` for `department_period`. */
+  targetDeptId: string
+  /** `work_package.id` — `scope_ref` for `work_package`. */
+  targetPkgId: string
   from: string
   to: string
   /** Decimal hours as the supervisor typed them — '' means UNCAPPED (omitted, never '0'). */
@@ -117,11 +152,11 @@ type Draft = {
 
 const EMPTY_DRAFT: Draft = {
   scope: 'person_day',
-  siteId: SITES[0].id,
-  targetJobNo: firstEmpOfSite(SITES[0].id),
-  targetContract: firstContractOfSite(SITES[0].id),
-  targetDept: firstDeptOfSite(SITES[0].id),
-  targetPkg: WORK_PACKAGES[0]?.id ?? '',
+  siteId: '',
+  targetPersonId: '',
+  targetContractId: '',
+  targetDeptId: '',
+  targetPkgId: '',
   from: '2026-08-26',
   to: '2026-08-26',
   ceilingHours: '8',
@@ -154,6 +189,40 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reasonCodesQuery = useReasonCodes('overtime_authorization')
   const createAuthorization = useCreateAuthorization()
   const revokeAuthorization = useRevokeAuthorization()
+
+  // R2-002-class fix: the create form's own pickers, live — see the module note above
+  // `Draft` for what each field names server-side and why.
+  const sitesQuery = useSites()
+  const departmentsQuery = useAllDepartments()
+  const personsQuery = usePersons()
+  const workPackagesQuery = useWorkPackages()
+  const sites = sitesQuery.data?.rows ?? []
+  const departments = departmentsQuery.data?.rows ?? []
+  const persons = personsQuery.data?.rows ?? []
+  const workPackages = workPackagesQuery.data?.rows ?? []
+  const siteNameById = useMemo(() => new Map(sites.map((s) => [s.id, s.name_ar])), [sites])
+  // Once each vocabulary has loaded the picker shows its first entry for the current
+  // site — the same "effective id" fallback `effectiveReasonCodeId` below already uses
+  // for the same reason: `submit()` resolves a real id before any payload is built, so
+  // an empty one can never leave this screen. `siteId` narrows persons/departments the
+  // same way it always narrowed the seed-data arrays.
+  const effectiveSiteId = draft.siteId || sites[0]?.id || ''
+  const sitePersons = personsForSite(persons, effectiveSiteId)
+  const siteDepartments = departmentsForSite(departments, effectiveSiteId)
+  const effectivePersonId = draft.targetPersonId || sitePersons[0]?.id || ''
+  const effectiveDeptId = draft.targetDeptId || siteDepartments[0]?.id || ''
+  const effectivePkgId = draft.targetPkgId || workPackages[0]?.id || ''
+  // The contract picker for `contract_period` reads the SELECTED person's own contracts,
+  // live on the authorisation's own `from` date (never "today" — the contract has to be
+  // live on the date the hours are FOR, not on the date somebody happens to be filling
+  // this form in). No global "list every contract" endpoint exists (`useContracts` is
+  // per-person, `identity.ts`'s own E-1 shape), so this is a two-step cascade: pick the
+  // man, then pick which of his contracts — driven by the EFFECTIVE person id, so a
+  // contract is already available the moment a site's first person is implied, not only
+  // after an explicit click.
+  const contractsQuery = useContracts(effectivePersonId || undefined, draft.from)
+  const contracts = contractsQuery.data?.rows ?? []
+  const effectiveContractId = draft.targetContractId || contracts[0]?.id || ''
 
   const rows = useMemo(() => [...(authsQuery.data?.rows ?? [])], [authsQuery.data])
   const revokeTarget = rows.find((row) => row.id === revokeId)
@@ -214,11 +283,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return SCOPE_AR[row.scope_kind] + ' · ' + scopeText(row) + ' · ' + fmtDate(row.from_date)
   }
 
-  function scopeRefFor(d: Draft): string {
-    if (d.scope === 'person_day' || d.scope === 'person_period') return d.targetJobNo
-    if (d.scope === 'contract_period') return d.targetContract
-    if (d.scope === 'department_period') return d.targetDept
-    return d.targetPkg
+  // Reads the EFFECTIVE (live) ids — never the raw draft, which may still be '' the
+  // instant a vocabulary has not resolved its own first entry yet.
+  function scopeRefFor(): string {
+    if (draft.scope === 'person_day' || draft.scope === 'person_period') return effectivePersonId
+    if (draft.scope === 'contract_period') return effectiveContractId
+    if (draft.scope === 'department_period') return effectiveDeptId
+    return effectivePkgId
   }
 
   function openCreate() {
@@ -252,17 +323,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         return
       }
     }
+    // Every id below is now a live row's own id (site/department/person/contract/work
+    // package), never a `@tajwal/seed-data` fixture — `assertCreateReferencesResolve`
+    // (server-side) checks `scope_ref`/`department_id` exist in the caller's own legal
+    // entity; a stale or missing pick here 422s there rather than posting a fiction.
+    const scopeRef = scopeRefFor()
+    if (!scopeRef || !effectiveDeptId) {
+      setNotice('تعذّر تحديد المرجع أو القسم — تأكد من تحميل قوائم المواقع والأقسام والموظفين ثم أعد المحاولة.')
+      return
+    }
     createAuthorization.mutate(
       {
         fields: {
           scope_kind: draft.scope,
-          scope_ref: scopeRefFor(draft),
-          department_id: draft.targetDept,
+          scope_ref: scopeRef,
+          department_id: effectiveDeptId,
           from_date: draft.from,
           to_date: draft.scope === 'person_day' ? draft.from : draft.to,
           hours_ceiling: draft.ceilingHours.trim() === '' ? undefined : draft.ceilingHours.trim(),
           reason_code_id: reasonCodeId,
-          requested_by: draft.targetJobNo,
+          requested_by: effectivePersonId,
           note: draft.note.trim() === '' ? undefined : draft.note.trim(),
         },
         file,
@@ -363,7 +443,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const outCols: Col<UnauthorisedOvertimeRow>[] = [
     { key: 'person', header: 'الموظف', render: (r) => <div className="font-bold text-slate-800">{r.person_name_ar}</div> },
     { key: 'dept', header: 'القسم', render: (r) => <span className="text-[11px]">{r.department_name_ar ?? '—'}</span> },
-    { key: 'site', header: 'الموقع', render: (r) => siteById(r.site_id).name },
+    { key: 'site', header: 'الموقع', render: (r) => siteNameById.get(r.site_id) ?? '—' },
     { key: 'date', header: 'التاريخ', render: (r) => <span className="num text-[10px]">{fmtDate(r.entry_date)}</span> },
     { key: 'hours', header: 'ساعات غير مفوَّضة', numeric: true, render: (r) => <Num value={hoursText(r.unauthorised)} tone="bad" bold /> },
     { key: 'reason', header: 'السبب', render: (r) => <Badge tone="amber">{UNAUTH_REASON_AR[r.reason]}</Badge> },
@@ -386,7 +466,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="الموقع">
             <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); authorisationsPage.resetPage() }}>
               <option value="الكل">الكل</option>
-              {SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
           <Control label="النطاق">
@@ -498,55 +578,66 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="grid grid-cols-2 gap-3">
           <Field label="الموقع" required>
             <Select
-              value={draft.siteId}
+              value={effectiveSiteId}
               onChange={(e) => {
                 const siteId = e.target.value
-                setDraft((d) => ({
-                  ...d,
-                  siteId,
-                  targetJobNo: firstEmpOfSite(siteId),
-                  targetDept: firstDeptOfSite(siteId),
-                  targetContract: firstContractOfSite(siteId),
-                }))
+                // A new site invalidates the OLD site's person/department pick — reset
+                // both to '' so the "effective id" fallback picks that site's own first
+                // row, rather than carrying over a person or department from elsewhere.
+                setDraft((d) => ({ ...d, siteId, targetPersonId: '', targetDeptId: '', targetContractId: '' }))
               }}
             >
-              {SITES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </Select>
           </Field>
 
           {/* `department_id` is required on EVERY scope kind (third meeting §1.2:
               recognition is configured per department), not only on «قسم». */}
           <Field label="القسم — يُقيَّد به الاعتراف" required>
-            <Select value={draft.targetDept} onChange={(e) => setDraft((d) => ({ ...d, targetDept: e.target.value }))}>
-              {DEPT_OPTIONS.filter((o) => o.site === draft.siteId).map((o) => <option key={o.label} value={o.label}>{o.label}</option>)}
+            <Select value={effectiveDeptId} onChange={(e) => setDraft((d) => ({ ...d, targetDeptId: e.target.value }))}>
+              {siteDepartments.map((dep) => <option key={dep.id} value={dep.id}>{dep.name_ar}</option>)}
             </Select>
           </Field>
 
           {(draft.scope === 'person_day' || draft.scope === 'person_period') && (
             <Field label="الموظف المفوَّض عليه" required>
-              <Select value={draft.targetJobNo} onChange={(e) => setDraft((d) => ({ ...d, targetJobNo: e.target.value }))}>
-                {EMPLOYEES.filter((e) => e.siteId === draft.siteId).map((e) => <option key={e.jobNo} value={e.jobNo}>{e.name} — {e.jobNo}</option>)}
+              <Select
+                value={effectivePersonId}
+                onChange={(e) => setDraft((d) => ({ ...d, targetPersonId: e.target.value, targetContractId: '' }))}
+              >
+                {sitePersons.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name_ar}{p.master_job_number ? ` — ${p.master_job_number}` : ''}</option>
+                ))}
               </Select>
             </Field>
           )}
           {draft.scope === 'contract_period' && (
-            <Field label="العقد" required>
-              <Select value={draft.targetContract} onChange={(e) => setDraft((d) => ({ ...d, targetContract: e.target.value }))}>
-                {CONTRACT_OPTIONS.filter((c) => c.site === draft.siteId).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            <Field label="العقد" required hint="عقود الشخص المحدَّد أدناه، السارية بتاريخ «من»">
+              <Select value={effectiveContractId} onChange={(e) => setDraft((d) => ({ ...d, targetContractId: e.target.value }))}>
+                {contracts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {(c.person_name_ar ?? c.person_id)} — {c.job_title_ar ?? c.job_title_id} · {c.site_name_ar ?? c.site_id}
+                  </option>
+                ))}
               </Select>
             </Field>
           )}
           {draft.scope === 'work_package' && (
             <Field label="حزمة العمل" required>
-              <Select value={draft.targetPkg} onChange={(e) => setDraft((d) => ({ ...d, targetPkg: e.target.value }))}>
-                {WORK_PACKAGES.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+              <Select value={effectivePkgId} onChange={(e) => setDraft((d) => ({ ...d, targetPkgId: e.target.value }))}>
+                {workPackages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </Select>
             </Field>
           )}
           {draft.scope !== 'person_day' && draft.scope !== 'person_period' && (
             <Field label="المفوَّض عليه (الموظف)" required hint="الشخص الذي تُحسب له الساعات">
-              <Select value={draft.targetJobNo} onChange={(e) => setDraft((d) => ({ ...d, targetJobNo: e.target.value }))}>
-              {EMPLOYEES.filter((e) => e.siteId === draft.siteId).map((e) => <option key={e.jobNo} value={e.jobNo}>{e.name} — {e.jobNo}</option>)}
+              <Select
+                value={effectivePersonId}
+                onChange={(e) => setDraft((d) => ({ ...d, targetPersonId: e.target.value, targetContractId: '' }))}
+              >
+                {sitePersons.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name_ar}{p.master_job_number ? ` — ${p.master_job_number}` : ''}</option>
+                ))}
               </Select>
             </Field>
           )}

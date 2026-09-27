@@ -157,6 +157,104 @@ const REASON_CODES: ReasonCodeRow[] = [
   },
 ]
 
+/**
+ * R2-002-class fix (rules-engine QA run 02 sweep, orchestrator-confirmed 27 Sep 2026):
+ * the create dialog's site/department/employee/contract/work-package pickers now read
+ * `GET /sites`, `GET /departments`, `GET /persons`, `GET /persons/{id}/contracts` and
+ * `GET /work-packages` — never `@tajwal/seed-data`'s `SITES`/`EMPLOYEES`/`WORK_PACKAGES`.
+ * These ids are deliberately shaped nothing like the seed data (no `SITE-*`/`EMP-*`
+ * codes) — a picker still reading a hardcoded array would show NONE of these options,
+ * and a create posting a seed id instead of one of these would be exactly the id-
+ * binding regression this fixture exists to catch.
+ */
+const LIVE_SITE_ID = '01SITE00000000000LIVE0001'
+const LIVE_SITE_NAME = 'موقع حي من الخادم — لا يوجد في seed-data'
+const LIVE_DEPARTMENT_ID = '01DEPT000000000000LIVE001'
+const LIVE_DEPARTMENT_NAME = 'قسم حي من الخادم — لا يوجد في seed-data'
+const LIVE_PERSON_ID = '01PERSON0000000000LIVE001'
+const LIVE_PERSON_NAME = 'موظف حي من الخادم — لا يوجد في seed-data'
+const LIVE_PERSON_JOB_NUMBER = '90099'
+const LIVE_WORK_PACKAGE_ID = '01WORKPKG00000000LIVE0001'
+const LIVE_WORK_PACKAGE_NAME = 'حزمة عمل حية من الخادم — لا يوجد في seed-data'
+const LIVE_CONTRACT_ID = '01CONTRACT000000000LIVE01'
+
+function serveLiveOrgFixtures() {
+  serve('GET', /^\/api\/sites(\?|$)/, {
+    body: {
+      rows: [{
+        id: LIVE_SITE_ID, legal_entity_id: 'TAJWAL', client_id: 'CLIENT-1', code: 'LIVE',
+        name_ar: LIVE_SITE_NAME, name_en: null, geo_label: null, geo_lat: null, geo_lng: null,
+        timezone: 'Asia/Amman', profile_id: null, tone: null, archived_at: null,
+        created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+      }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', /^\/api\/departments(\?|$)/, {
+    body: {
+      rows: [{
+        id: LIVE_DEPARTMENT_ID, legal_entity_id: 'TAJWAL', site_id: LIVE_SITE_ID, code: 'LIVE-DEPT',
+        name_ar: LIVE_DEPARTMENT_NAME, name_en: null, opened_on: '2026-01-01', closed_on: null,
+        outside_base_contract: false, price_list_override_id: null, cost_centre: null,
+        headcount: 1, created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+      }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', /^\/api\/persons(\?|$)/, {
+    body: {
+      rows: [{
+        id: LIVE_PERSON_ID, master_job_number: LIVE_PERSON_JOB_NUMBER, name_ar: LIVE_PERSON_NAME,
+        status: 'active', sites: [LIVE_SITE_ID], attendance_types: ['شهري'], tags: [], merged: false,
+      }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', /^\/api\/work-packages(\?|$)/, {
+    body: {
+      rows: [{
+        id: LIVE_WORK_PACKAGE_ID, legal_entity_id: 'TAJWAL', client_id: 'CLIENT-1',
+        commercial_contract_id: null, po_number: null, name: LIVE_WORK_PACKAGE_NAME,
+        valid_from: '2026-01-01', valid_to: null, status: 'active', budget: null,
+        created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+      }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+  serve('GET', new RegExp(`^/api/persons/${LIVE_PERSON_ID}/contracts(\\?|$)`), {
+    body: {
+      rows: [{
+        id: LIVE_CONTRACT_ID, legal_entity_id: 'TAJWAL', person_id: LIVE_PERSON_ID,
+        person_name_ar: LIVE_PERSON_NAME, site_id: LIVE_SITE_ID, site_name_ar: LIVE_SITE_NAME,
+        department_id: LIVE_DEPARTMENT_ID, department_name_ar: LIVE_DEPARTMENT_NAME,
+        work_package_id: null, job_title_id: 'JT-LIVE', job_title_ar: 'عامل حي',
+        grade_id: null, contract_type_id: null, attendance_type: 'شهري',
+        effective_from: '2026-01-01', effective_to: null, pay_rate_kind: 'monthly',
+        pay_rate: '600.0000', billing_title_id: null,
+      }],
+      total_row_count: 1,
+      totals: {},
+    },
+  })
+}
+
+/** The `Field` wrapper's `<label>` and its control are SIBLINGS, never nested
+ *  (`app/src/ui/Field.tsx:17,22`) — so a `<select>` is found by walking up from its
+ *  own label's text, exactly like `documentInput()`/`revokeControlFor()` above find
+ *  their own controls structurally rather than by `getByLabelText`. */
+function selectFor(container: HTMLElement, labelStartsWith: string): HTMLSelectElement {
+  const label = Array.from(container.querySelectorAll('label'))
+    .find((l) => (l.textContent ?? '').trim().startsWith(labelStartsWith))
+  if (!label) throw new Error(`no <label> starting with "${labelStartsWith}" in this container`)
+  const select = label.parentElement?.querySelector('select')
+  if (!select) throw new Error(`the "${labelStartsWith}" field has no <select> beside its label`)
+  return select as HTMLSelectElement
+}
+
 /** One `overtime_authorization` row (`authorisation.ts:347-379`), column for column. */
 function authRow(overrides: Partial<OvertimeAuthorizationRow> = {}): OvertimeAuthorizationRow {
   return {
@@ -285,6 +383,9 @@ beforeEach(() => {
   serve('GET', /^\/api\/reason-codes(\?|$)/, {
     body: { rows: REASON_CODES, total_row_count: REASON_CODES.length, totals: {} },
   })
+  // R2-002-class fix: the create dialog's own live pickers (site/department/person/
+  // contract/work package) — see the fixture's own note above `serveLiveOrgFixtures`.
+  serveLiveOrgFixtures()
 })
 
 afterEach(() => {
@@ -522,6 +623,11 @@ describe('the row is created once a document is attached (INV-21, authorisation.
 
     mount()
     const dialog = openCreateDialog()
+    // The site/department/person pickers are LIVE queries now (R2-002-class fix) — wait
+    // for the site select to carry its own real option before filling/submitting, the
+    // same way a real supervisor's click would land after the page has actually loaded,
+    // never inside the same synchronous tick as the dialog opening.
+    await waitFor(() => expect(selectFor(dialog, 'الموقع').options.length).toBeGreaterThan(0))
     fillWhateverElseIsRequired(dialog)
     fireEvent.change(documentInput(dialog), { target: { files: [pdf()] } })
     fireEvent.click(submitButton(dialog))
@@ -565,6 +671,8 @@ describe('the row is created once a document is attached (INV-21, authorisation.
 
     mount()
     const dialog = openCreateDialog()
+    // See the note in the previous test: the pickers are live queries now.
+    await waitFor(() => expect(selectFor(dialog, 'الموقع').options.length).toBeGreaterThan(0))
     fillWhateverElseIsRequired(dialog)
     fireEvent.change(documentInput(dialog), { target: { files: [pdf()] } })
     fireEvent.click(submitButton(dialog))
@@ -578,6 +686,93 @@ describe('the row is created once a document is attached (INV-21, authorisation.
       if (!found) throw new Error('the new row never appeared — A-17 is not re-reading GET /overtime-authorizations after create')
       expect(found).toBeTruthy()
     })
+  })
+})
+
+// ── R2-002-class fix (rules-engine QA run 02 sweep): every id-binding picker on this
+// screen now reads a LIVE list, never @tajwal/seed-data — see the fixture note above
+// `serveLiveOrgFixtures` for exactly which endpoint each field's id comes from.
+
+describe('the create form binds live ids, never a @tajwal/seed-data fixture', () => {
+  it('a live-only site is pickable, and picking it makes a live-only person pickable too', async () => {
+    mount()
+    const dialog = openCreateDialog()
+
+    // The seed-data SITES/EMPLOYEES arrays no longer exist in this component at all
+    // (removed by the fix) — so the ONLY way either select can show these options is
+    // by having actually read GET /sites and GET /persons.
+    await waitFor(() => {
+      const siteSelect = selectFor(dialog, 'الموقع')
+      expect(
+        Array.from(siteSelect.options).some((o) => o.value === LIVE_SITE_ID && o.textContent === LIVE_SITE_NAME),
+        'the site picker does not offer the live-only site GET /sites returned',
+      ).toBe(true)
+    })
+    fireEvent.change(selectFor(dialog, 'الموقع'), { target: { value: LIVE_SITE_ID } })
+
+    await waitFor(() => {
+      const personSelect = selectFor(dialog, 'الموظف المفوَّض عليه')
+      expect(
+        Array.from(personSelect.options).some((o) => o.value === LIVE_PERSON_ID),
+        'the employee picker does not offer the live-only person GET /persons returned, for the site just picked',
+      ).toBe(true)
+    })
+  })
+
+  it('posts the live ids the pickers actually offer — scope_ref, department_id and requested_by all name a real row', async () => {
+    serve('POST', /^\/api\/overtime-authorizations$/, () => ({ status: 201, body: authRow({ id: 'OTA-LIVE-IDS' }) }))
+
+    mount()
+    const dialog = openCreateDialog()
+    await waitFor(() => expect(selectFor(dialog, 'الموقع').options.length).toBeGreaterThan(0))
+    fillWhateverElseIsRequired(dialog)
+    fireEvent.change(documentInput(dialog), { target: { files: [pdf()] } })
+    fireEvent.click(submitButton(dialog))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/overtime-authorizations$/)
+      if (posts.length === 0) throw new Error('saving the default (person_day) authorisation sent no create request')
+      return posts
+    })
+    const form = formBody(post.init)
+    expect(form, 'the create request body is not FormData').toBeTruthy()
+
+    // person_day's scope_ref and requested_by are both the SAME targeted person
+    // (A17OtAuthorisations.tsx's own documented mapping) — the live one, not a
+    // `@tajwal/seed-data` `EMPLOYEES` job number like `80010`.
+    expect(form?.get('scope_ref')).toBe(LIVE_PERSON_ID)
+    expect(form?.get('requested_by')).toBe(LIVE_PERSON_ID)
+    expect(form?.get('department_id')).toBe(LIVE_DEPARTMENT_ID)
+  })
+
+  it('posts a live employment_contract id for contract_period, from the SELECTED person\'s own contracts', async () => {
+    serve('POST', /^\/api\/overtime-authorizations$/, () => ({ status: 201, body: authRow({ id: 'OTA-LIVE-CONTRACT' }) }))
+
+    mount()
+    const dialog = openCreateDialog()
+    await waitFor(() => expect(selectFor(dialog, 'الموقع').options.length).toBeGreaterThan(0))
+    // «النطاق» is a `Segmented` control (buttons), not a `<select>` — SCOPE_AR.contract_period.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'عقد' }))
+    // Picking the person is what makes GET /persons/{id}/contracts fire — the two-step
+    // cascade this fix uses in place of a nonexistent "list every contract" endpoint.
+    await waitFor(() => {
+      const personSelect = selectFor(dialog, 'المفوَّض عليه (الموظف)')
+      expect(Array.from(personSelect.options).some((o) => o.value === LIVE_PERSON_ID)).toBe(true)
+    })
+    fireEvent.change(selectFor(dialog, 'المفوَّض عليه (الموظف)'), { target: { value: LIVE_PERSON_ID } })
+    await waitFor(() => expect(selectFor(dialog, 'العقد').options.length).toBeGreaterThan(0))
+
+    fillWhateverElseIsRequired(dialog)
+    fireEvent.change(documentInput(dialog), { target: { files: [pdf()] } })
+    fireEvent.click(submitButton(dialog))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/overtime-authorizations$/)
+      if (posts.length === 0) throw new Error('saving a contract_period authorisation sent no create request')
+      return posts
+    })
+    const form = formBody(post.init)
+    expect(form?.get('scope_ref'), 'a contract_period scope_ref must be the live employment_contract id').toBe(LIVE_CONTRACT_ID)
   })
 })
 
