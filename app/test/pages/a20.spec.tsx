@@ -114,6 +114,31 @@ const SHD = 'SHD' // «الشت داون» — NOT Shidiya.
 const SITE_ORDER = [CEM, JPMC, GLD, GAS, TAD, AMCO, ATR, SHD] as const
 
 /**
+ * R2-002-class fix (rules-engine QA run 02 sweep, orchestrator-confirmed 27 Sep 2026):
+ * the grid's own axis is `GET /sites` now (`useSites()`, `app/src/api/org.ts`), never
+ * `@tajwal/seed-data`'s `SITES` — this fixture's eight ids double as `SiteRow.id` AND
+ * `SiteRow.code` (a real deployment might use a ULID for the former and keep these
+ * short codes only for the latter; either way `A20TravelMatrix.tsx` reads `.id` for
+ * every PUT and `.code` only for the two hard-coded prose mentions, so a fixture that
+ * uses the same string for both stays internally consistent and changes nothing this
+ * file already asserts about symmetric writes, totals or the preview/commit split).
+ */
+function siteRow(id: string): { id: string; legal_entity_id: string; client_id: string; code: string; name_ar: string; name_en: string | null; geo_label: string | null; geo_lat: string | null; geo_lng: string | null; timezone: string; profile_id: string | null; tone: string | null; archived_at: string | null; created_by: string | null; created_at: string } {
+  return {
+    id, legal_entity_id: 'TAJWAL', client_id: 'CLIENT-1', code: id, name_ar: siteNameAr(id),
+    name_en: null, geo_label: null, geo_lat: null, geo_lng: null, timezone: 'Asia/Amman',
+    profile_id: null, tone: null, archived_at: null, created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+  }
+}
+
+/** `GET /sites` for the eight matrix sites — the default every test gets unless it overrides it. */
+function serveSites(ids: readonly string[] = SITE_ORDER) {
+  serve('GET', /^\/api\/sites(\?|$)/, {
+    body: { rows: ids.map(siteRow), total_row_count: ids.length, totals: {} },
+  })
+}
+
+/**
  * `TravelMatrixRow.site_a_id` is ALWAYS the lower of the two ids — the ordered pair is the
  * primary key (`device.ts:614-615`, PD-114, `0304`'s `CHECK (site_a_id < site_b_id)`). Built
  * through this helper rather than hand-ordered so the fixture cannot quietly encode the
@@ -270,6 +295,8 @@ beforeEach(() => {
     )
   })
   vi.stubGlobal('fetch', fetchMock)
+  // R2-002-class fix: the grid's own axis, live. See `serveSites`'s own note.
+  serveSites()
 })
 
 afterEach(() => {
@@ -412,12 +439,73 @@ function kpiValue(label: string): string {
 // ── the landed prototype mounts cleanly (category (c)'s own precondition) ───────────────
 
 describe('the landed prototype mounts cleanly against its own local dataset', () => {
-  it('renders the KPI row, the matrix grid and the detections table without throwing', () => {
+  it('renders the KPI row, the matrix grid and the detections table without throwing', async () => {
     mount()
     expect(screen.getByText('مصفوفة أدنى زمن تنقّل (دقيقة)')).toBeTruthy() // :208
     expect(screen.getByText('تنبيهات الاستحالة الجغرافية الناتجة')).toBeTruthy() // :220
-    // Eight rows of eight columns, one diagonal blank each: 8 × 7 editable cells.
-    expect(screen.getAllByRole('spinbutton')).toHaveLength(SITE_ORDER.length * (SITE_ORDER.length - 1))
+    // Eight rows of eight columns, one diagonal blank each: 8 × 7 editable cells — once
+    // GET /sites (a live query, R2-002-class fix) has actually resolved.
+    await waitFor(() =>
+      expect(screen.getAllByRole('spinbutton')).toHaveLength(SITE_ORDER.length * (SITE_ORDER.length - 1)),
+    )
+  })
+})
+
+// ── R2-002-class fix: the grid's own axis is GET /sites, live, never SITES ──────────────
+
+describe('the matrix axis is GET /sites, live — a site @tajwal/seed-data never had is pickable', () => {
+  const LIVE_SITE_ID = '01SITE0000000000000LIVE01'
+  const LIVE_SITE_NAME = 'موقع حي من الخادم — لا يوجد في seed-data'
+
+  function serveNineSites() {
+    serve('GET', /^\/api\/sites(\?|$)/, {
+      body: {
+        rows: [
+          ...SITE_ORDER.map(siteRow),
+          { ...siteRow(SITE_ORDER[0]), id: LIVE_SITE_ID, code: LIVE_SITE_ID, name_ar: LIVE_SITE_NAME },
+        ],
+        total_row_count: SITE_ORDER.length + 1,
+        totals: {},
+      },
+    })
+  }
+
+  it('renders the live-only site as both a row and a column', async () => {
+    serveNineSites()
+    serveSeededState()
+    mount()
+
+    await waitFor(() => expect(screen.getAllByText(LIVE_SITE_NAME).length).toBeGreaterThan(0))
+    // Nine sites now: 9 × 8 editable cells — a grid still reading the fixed eight-site
+    // `SITES` array could never grow past 8 × 7 no matter what GET /sites answers.
+    await waitFor(() => expect(screen.getAllByRole('spinbutton')).toHaveLength(9 * 8))
+  })
+
+  it("posts the live-only site's own id when its cell is edited — never a @tajwal/seed-data code", async () => {
+    serveNineSites()
+    serveSeededState()
+    mount()
+    await waitFor(() => expect(screen.getAllByText(LIVE_SITE_NAME).length).toBeGreaterThan(0))
+
+    const row = screen.getAllByRole('row').find((r) =>
+      (r.textContent ?? '').includes(LIVE_SITE_NAME) && r.querySelector('input[type="number"]'),
+    )
+    if (!row) throw new Error('no grid row for the live-only site')
+    const firstCell = within(row).getAllByRole('spinbutton')[0] as HTMLInputElement
+    fireEvent.change(firstCell, { target: { value: '42' } })
+    fireEvent.click(saveButton())
+
+    const [put] = await waitFor(() => {
+      const puts = callsTo('PUT', /^\/api\/travel-matrix$/)
+      if (puts.length === 0) throw new Error("editing the live-only site's cell sent no PUT /api/travel-matrix")
+      return puts
+    })
+    const body = putBody(put.init) as { pairs?: Array<{ site_a: string; site_b: string }> }
+    const pair = body.pairs?.[0]
+    expect(
+      pair && [pair.site_a, pair.site_b].includes(LIVE_SITE_ID),
+      "the PUT does not carry the live-only site's own id",
+    ).toBe(true)
   })
 })
 

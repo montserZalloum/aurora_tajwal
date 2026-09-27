@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Route, RotateCcw, Save, CheckCircle2, Info, MapPinned, XCircle } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -7,11 +7,12 @@ import { Num } from '../../ui/Num'
 import { RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { cn } from '../../lib/utils'
-import { SITES, siteById, type Site, type Tone } from '@tajwal/seed-data'
 import type { ScreenDef } from '../../nav/screens'
 import { refusalOf } from '../../lib/api-errors'
 import { useFlash } from '../../lib/use-flash'
 import { useSaveTravelMatrix, useTravelMatrix } from '../../api/devices'
+import { useSites } from '../../api/org'
+import type { SiteRow } from '../../api/org'
 
 /**
  * A-20 «مصفوفة أزمنة التنقّل» — the travel-time matrix, wired to
@@ -45,14 +46,33 @@ function pairKey(a: string, b: string) {
   return [a, b].sort().join('|')
 }
 
-const DOT: Record<Tone, string> = {
+/**
+ * R2-002-class fix (rules-engine QA run 02 sweep, orchestrator-confirmed 27 Sep 2026):
+ * the matrix's own rows AND columns — every site this screen can edit a pair for —
+ * used to be `@tajwal/seed-data`'s `SITES`, so every PUT this screen could ever send
+ * carried a fake `site_a`/`site_b` (`putTravelMatrixSchema`'s `site_a`/`site_b: id`,
+ * `packages/contracts/src/attendance/device.ts`). Now `useSites()` — the same live
+ * list RE-003/A-10/A-17 read — and `SiteRow.tone` is a free `string | null` (not the
+ * seed package's closed `Tone` union), so the dot's colour falls back rather than
+ * assuming every live tone string is one `DOT` happens to have a key for.
+ */
+const DOT: Record<string, string> = {
   blue: 'bg-blue-500', emerald: 'bg-emerald-500', amber: 'bg-amber-500', purple: 'bg-purple-500',
   cyan: 'bg-cyan-500', orange: 'bg-orange-500', pink: 'bg-pink-500', red: 'bg-red-500', slate: 'bg-slate-400',
+}
+function dotClassFor(tone: string | null): string {
+  return DOT[tone ?? ''] ?? 'bg-slate-400'
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const matrixQuery = useTravelMatrix()
   const saveMatrix = useSaveTravelMatrix()
+  // The matrix's own axis, live — see the fix note above `DOT`. Unpaged, the same
+  // `OPTION_PAGE` (500-row) convention every other picker/grid of "every X" uses.
+  const sitesQuery = useSites()
+  const sites = sitesQuery.data?.rows ?? []
+  const siteById = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites])
+  const siteIdByCode = useMemo(() => new Map(sites.map((s) => [s.code, s.id])), [sites])
   // One entry per EDITED unordered pair — editing either mirrored cell lands here.
   const [edits, setEdits] = useState<Record<string, number>>({})
   const [notice, setNotice] = useState<string | null>(null)
@@ -109,22 +129,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!nearest || row.minimum_minutes < nearest.m) nearest = { a: row.site_a_id, b: row.site_b_id, m: row.minimum_minutes }
   }
 
-  const cols: Col<Site>[] = [
+  const cols: Col<SiteRow>[] = [
     {
       key: 'name', header: 'الموقع', sticky: true, width: '170px',
       render: (r) => (
         <div className="flex items-center gap-1.5">
-          <span className={cn('w-2 h-2 rounded-full shrink-0', DOT[r.tone])} />
+          <span className={cn('w-2 h-2 rounded-full shrink-0', dotClassFor(r.tone))} />
           <div className="min-w-0">
-            <div className="font-bold text-slate-800 truncate">{r.name}</div>
-            <div className="text-[9px] text-slate-400 truncate">{r.geo}</div>
+            <div className="font-bold text-slate-800 truncate">{r.name_ar}</div>
+            <div className="text-[9px] text-slate-400 truncate">{r.geo_label ?? ''}</div>
           </div>
         </div>
       ),
     },
-    ...SITES.map((c): Col<Site> => ({
+    ...sites.map((c): Col<SiteRow> => ({
       key: c.id,
-      header: c.name,
+      header: c.name_ar,
       align: 'center',
       width: '68px',
       render: (r) => {
@@ -150,9 +170,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     })),
   ]
 
-  /** A pair mention inside prose: the served minutes, or «غير مقيَّمة» — never a local default. */
-  function pairMention(a: string, b: string) {
-    const m = servedMinutes[pairKey(a, b)]
+  /**
+   * A pair mention inside prose, by SITE CODE (`SiteRow.code` — 'CEM'/'SHD'/… — a short
+   * business code, never the live `SiteRow.id`, which is a ULID this file has no
+   * business hard-coding). Resolved through the live list before the lookup, so a
+   * code that does not (yet) name a real site reads as «غير مقيَّمة», the same honest
+   * answer an unevaluated pair gets — never a crash on a renamed or missing site.
+   */
+  function pairMention(codeA: string, codeB: string) {
+    const idA = siteIdByCode.get(codeA)
+    const idB = siteIdByCode.get(codeB)
+    const m = idA && idB ? servedMinutes[pairKey(idA, idB)] : undefined
     return m === undefined
       ? <span className="font-bold text-slate-500 mx-1">غير مقيَّمة</span>
       : <Num value={m} kind="int" suffix=" دقيقة" bold className="mx-1" />
@@ -185,7 +213,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <div className="shrink-0 grid grid-cols-3 md:grid-cols-6 gap-3">
         <KpiCard
           label="عدد المواقع"
-          value={<Num value={SITES.length} kind="int" />}
+          value={<Num value={sites.length} kind="int" />}
           icon={<MapPinned className="w-4 h-4" />}
           tone="blue"
           context={
@@ -211,12 +239,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           value={nearest ? <Num value={nearest.m} kind="int" suffix=" د" /> : '—'}
           icon={<Route className="w-4 h-4" />}
           tone="emerald"
-          context={nearest ? `${siteById(nearest.a).name} ↔ ${siteById(nearest.b).name}` : 'لا أزواج مقيَّمة بعد'}
+          context={
+            nearest
+              ? `${siteById.get(nearest.a)?.name_ar ?? nearest.a} ↔ ${siteById.get(nearest.b)?.name_ar ?? nearest.b}`
+              : 'لا أزواج مقيَّمة بعد'
+          }
         />
       </div>
 
-      <Card className="shrink-0" title="مصفوفة أدنى زمن تنقّل (دقيقة)" refId="FR-ATT-5" dense footer={<span className="text-[11px] text-slate-500">القطر فارغ عمدًا (نفس الموقع) — الخلية الفارغة زوج غير مقيَّم، والصفر حدّ أدنى قانوني معناه «لا حدّ». تعديل أي خلية يُحدِّث نظيرتها المتماثلة تلقائيًا. <RowCount n={SITES.length} label="موقع" className="mr-1" /></span>}>
-        <DataTable cols={cols} rows={SITES} rowKey={(s) => s.id} />
+      <Card className="shrink-0" title="مصفوفة أدنى زمن تنقّل (دقيقة)" refId="FR-ATT-5" dense footer={<span className="text-[11px] text-slate-500">القطر فارغ عمدًا (نفس الموقع) — الخلية الفارغة زوج غير مقيَّم، والصفر حدّ أدنى قانوني معناه «لا حدّ». تعديل أي خلية يُحدِّث نظيرتها المتماثلة تلقائيًا. <RowCount n={sites.length} label="موقع" className="mr-1" /></span>}>
+        <DataTable cols={cols} rows={sites} rowKey={(s) => s.id} />
       </Card>
 
       <Callout className="shrink-0" tone="slate" icon={<MapPinned className="w-3.5 h-3.5" />} title="ملاحظة جغرافية — موقعان مشتركا الإحداثية">
