@@ -573,13 +573,14 @@ async function assertNoA16PlanKeyConflict(
   tx: Pick<Tx, 'query'>,
   batch: BatchDbRow,
   input: OpeningBalancePlanCreate,
-  context: MigrationContext,
   excludePlanId?: string,
 ): Promise<void> {
   if (!['advance_plan', 'leave_balance', 'ss_registered_wage', 'hire_date', 'withheld_unvouchered'].includes(input.kind)) return
   const voucherNo = input.kind === 'advance_plan' ? input.voucher_no : null
   const leaveTypeId = input.kind === 'leave_balance' ? input.leave_type_id : null
-  const query = scoped({
+  // A-16 is a fact about the whole batch, not a visibility question: a narrower caller must still
+  // see a clashing plan here, or the unique index answers with a bare 23505. Hence no scoped().
+  const query = {
     text: `SELECT p.id FROM opening_balance_plan p
             WHERE p.batch_id = $1 AND p.legal_entity_id = $2 AND p.person_id = $3
               AND p.kind = $4 AND p.status <> 'void'
@@ -590,7 +591,7 @@ async function assertNoA16PlanKeyConflict(
     values: [batch.id, batch.legal_entity_id, input.person_id, input.kind,
       voucherNo, leaveTypeId,
       excludePlanId ?? null],
-  }, migrationScope(context), {})
+  }
   const { rows } = await tx.query<{ id: string }>(query.text, query.values)
   if (rows[0]) {
     const field = input.kind === 'advance_plan' ? 'voucher_no' : input.kind === 'leave_balance' ? 'leave_type_id' : 'kind'
@@ -613,7 +614,7 @@ async function validatePlan(
 ): Promise<{ input: OpeningBalancePlanCreate; installments: InstallmentDbRow[] }> {
   const input = exactInput(inputValue)
   await assertPersonAndContract(tx, input, batch.legal_entity_id, context)
-  await assertNoA16PlanKeyConflict(tx, batch, input, context, excludePlanId)
+  await assertNoA16PlanKeyConflict(tx, batch, input, excludePlanId)
   await assertNoClosedPeriod(tx, input.person_id, batch.legal_entity_id, batch.as_of_date, context)
   if ((input.kind === 'suspense' || input.kind === 'withheld_unvouchered') && new Dec(input.amount).decimalPlaces() > 2) {
     throw validationError('amount for suspense balances may have at most two decimal places', { field: 'amount' })
