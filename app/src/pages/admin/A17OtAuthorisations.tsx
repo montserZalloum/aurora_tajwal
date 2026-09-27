@@ -264,10 +264,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     [rows],
   )
   const authoriserIds = useMemo(() => Array.from(new Set(rows.map((row) => row.authorised_by))), [rows])
+  // R2-009: «مقدِّم الطلب» needs its own name resolved too — the SAME fallback pattern
+  // «المفوِّض» already uses, since a legacy row (pre-R2-006) may still carry a value
+  // `requested_user` never joins (the old bug's own person id), and `requested_by_
+  // display_name` is then `null` on the wire.
+  const requesterIds = useMemo(() => Array.from(new Set(rows.map((row) => row.requested_by))), [rows])
   const personNames = usePersonNames(personScopeIds)
   const departmentNames = useDepartmentNames(departmentScopeIds)
   const workPackageNames = useWorkPackageNames(workPackageScopeIds)
-  const userNames = useUserNames(authoriserIds)
+  const userNames = useUserNames(useMemo(() => [...authoriserIds, ...requesterIds], [authoriserIds, requesterIds]))
 
   const { message: toast, flash } = useFlash()
 
@@ -437,6 +442,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ),
     },
     { key: 'reason', header: 'السبب', render: (a) => <span className="text-[11px] text-slate-600 truncate block max-w-[160px]">{a.reason_code_name_ar}</span> },
+    {
+      // R2-009: the requester was correct on the wire since R2-006's fix (the API
+      // already joins `requested_user`) but never rendered anywhere on this screen —
+      // the one control §7.3's segregation rule exists to make auditable was
+      // invisible on the one screen meant to show it.
+      key: 'requester',
+      header: 'مقدِّم الطلب',
+      render: (a) => a.requested_by_display_name ?? <Name byId={userNames.byId} id={a.requested_by} isPending={userNames.isPending} />,
+    },
     {
       key: 'authoriser',
       header: 'المفوِّض',

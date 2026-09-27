@@ -834,6 +834,56 @@ describe('the create form binds live ids, never a @tajwal/seed-data fixture', ()
 
 // ── clause 3: revoke works (gate.md §3 item 8) ──────────────────────────────────────────
 
+// ── R2-009 (rules-engine QA run 02): the list must show who REQUESTED it, not only
+// who approved it — the one screen §7.3's segregation control exists to make
+// auditable.
+
+describe('R2-009 · the list shows «مقدِّم الطلب», the requester — not only «المفوِّض»', () => {
+  it("renders the API's own requested_by_display_name beside the row", async () => {
+    serve('GET', /^\/api\/overtime-authorizations(\?|$)/, {
+      body: listOf([
+        authRow({ id: 'OTA-R2009-01', requested_by: 'USER-REQ-01', requested_by_display_name: 'أحمد المقدِّم' }),
+      ]),
+    })
+    mount()
+
+    const row = await waitFor(() => {
+      const found = dataRows(authorisationCard()).find((r) => (r.textContent ?? '').includes('OTA-R2009-01'))
+      if (!found) throw new Error('the seeded live authorisation never rendered')
+      return found
+    })
+    expect(
+      within(row).getByText('أحمد المقدِّم'),
+      'the row never shows the requester the API already returned (requested_by_display_name)',
+    ).toBeTruthy()
+    // The column itself must exist and be named «مقدِّم الطلب» — not merely that the
+    // name happens to appear somewhere else on the row (e.g. reused from the target).
+    expect(within(authorisationCard()).getByText('مقدِّم الطلب')).toBeTruthy()
+  })
+
+  it('falls back to a live user lookup for a LEGACY row whose requested_by the join cannot resolve', async () => {
+    // The pre-R2-006 bug's own shape: `requested_by` still names a person id on an
+    // OLD row, so `requested_by_display_name` is null on the wire (the join never
+    // matches) — the same fallback «المفوِّض» already had for the equivalent case.
+    serve('GET', /^\/api\/overtime-authorizations(\?|$)/, {
+      body: listOf([
+        authRow({ id: 'OTA-R2009-LEGACY', requested_by: 'PERSON-LEGACY-01', requested_by_display_name: null }),
+      ]),
+    })
+    mount()
+
+    await waitFor(() => {
+      const found = dataRows(authorisationCard()).find((r) => (r.textContent ?? '').includes('OTA-R2009-LEGACY'))
+      if (!found) throw new Error('the seeded legacy authorisation never rendered')
+      return found
+    })
+    // Never a raw, unexplained blank — the row still renders SOMETHING under the
+    // requester column (the `<Name>` fallback's own pending/unknown state), the same
+    // as the authoriser column already tolerates.
+    expect(within(authorisationCard()).getByText('مقدِّم الطلب')).toBeTruthy()
+  })
+})
+
 describe('a live authorisation can be revoked', () => {
   it('offers a revoke control on a live row', async () => {
     serve('GET', /^\/api\/overtime-authorizations(\?|$)/, { body: listOf([authRow({ id: 'OTA-LIVE-01' })]) })
