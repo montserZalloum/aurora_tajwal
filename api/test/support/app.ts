@@ -353,6 +353,10 @@ export async function seedSecondLegalEntity(): Promise<SecondLegalEntity> {
       const pool = ownerPool()
       const entityId = row.id
 
+      // W1-4: AuditWriter now stamps the actor's real entity, so synthetic events
+      // written by these second-entity actors must be removed before that entity.
+      await pool.query('DELETE FROM audit_event WHERE legal_entity_id = $1', [entityId])
+
       // Dependents of `user_account` first (session/user_role/data_scope), then the
       // accounts themselves — see the type's own doc comment for why this cannot rely on
       // truncateAll() having already run.

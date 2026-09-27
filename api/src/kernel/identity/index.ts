@@ -573,6 +573,8 @@ export { createContractService } from './contract.factories.js'
 export { createContractCohortSource, createIdentityResolver } from './resolve.factories.js'
 export { createMergeService, moverRegistry } from './merge.factories.js'
 
+export { contractScopeClause, personInScopeClause, personScopeColumns } from './person.repository.js'
+
 // The runtime targeting subject (attendance-policy review, 24 Sep 2026): every resolution
 // about a contract or a record on a date builds its subject here, from the same derivation
 // the completeness check's cohort source uses.
@@ -585,7 +587,6 @@ export type { ContractSubjectKey, SubjectPlacement } from './rule-subject.js'
 // `operations/attendance/index.ts` (workflow → identity, CONVENTIONS §1).
 export { onboardingSubmittedHooks } from './onboarding/onboarding-hooks.js'
 export { badgeMappedHooks } from './onboarding/badge-mapped-hooks.js'
-export { personInScopeClause, personScopeColumns } from './person.repository.js'
 export { readFinancialAccount, registerFinancialAccountReader } from './financial-account-reader.js'
 export type { FinancialAccountReader, FinancialAccountReadState } from './financial-account-reader.js'
 export type { BadgeMappedEvent } from './onboarding/badge-mapped-hooks.js'

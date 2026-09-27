@@ -9,6 +9,9 @@ import { appPool } from '../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 
+export { registerAuditEntityScope } from './entity-scope.js'
+export type { AuditEntityScopeResolver } from './entity-scope.js'
+
 /**
  * kernel/audit — the audit spine, reason codes, and the override / exceptions-ledger
  * split (PRD §3.2.8, third meeting §5.2; spec §2.7).
@@ -73,6 +76,8 @@ export type AuditEvent = {
   id: string
   at: string
   actorId: string | null
+  /** Known entity context; otherwise the writer derives the actor's entity. */
+  legalEntityId?: string
   /** Expose the actor's display name beside the immutable actor id in the audit read model. */
   actorDisplayName?: string | null
   actorRole: string | null
@@ -329,6 +334,7 @@ export function createAuditWriter(): AuditWriter {
       const payload = normalized.map((event) => ({
         id: ulid(),
         actor_id: event.actorId,
+        legal_entity_id: event.legalEntityId ?? null,
         actor_role: event.actorRole,
         realm: event.realm,
         entity_type: event.entityType,
@@ -345,13 +351,17 @@ export function createAuditWriter(): AuditWriter {
 
       await tx.query(
         `INSERT INTO audit_event
-           (id, actor_id, actor_role, realm, entity_type, entity_id, action,
+           (id, actor_id, legal_entity_id, actor_role, realm, entity_type, entity_id, action,
             before, after, reason, reason_code_id, ip, station, request_id)
-         SELECT m.id, m.actor_id, m.actor_role, m.realm, m.entity_type, m.entity_id, m.action,
+         SELECT m.id, m.actor_id,
+                COALESCE(m.legal_entity_id,
+                         (SELECT u.legal_entity_id FROM user_account u WHERE u.id = m.actor_id),
+                         default_legal_entity_id()),
+                m.actor_role, m.realm, m.entity_type, m.entity_id, m.action,
                 m.before::jsonb, m.after::jsonb, m.reason, m.reason_code_id, m.ip::inet,
                 m.station, m.request_id
            FROM jsonb_to_recordset($1::jsonb) AS m(
-             id text, actor_id text, actor_role text, realm text, entity_type text,
+             id text, actor_id text, legal_entity_id text, actor_role text, realm text, entity_type text,
              entity_id text, action text, before jsonb, after jsonb, reason text,
              reason_code_id text, ip text, station text, request_id text)`,
         [JSON.stringify(payload)],

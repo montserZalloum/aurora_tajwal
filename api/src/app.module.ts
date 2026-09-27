@@ -45,6 +45,7 @@ import { LookupsModule } from './kernel/lookups/lookups.module.js'
 import { PriceListModule } from './kernel/org/price-list.module.js'
 import { IamPhase1Module } from './kernel/iam/iam-phase1.module.js'
 import { AuditController } from './kernel/audit/audit.controller.js'
+import { AuditExplorerController } from './kernel/audit/explorer.controller.js'
 import { OverrideController } from './kernel/audit/override.controller.js'
 import { ReasonCodeController } from './kernel/audit/reason-code.controller.js'
 import { UserController } from './kernel/iam/user.controller.js'
@@ -196,6 +197,7 @@ import { EventsController } from './platform/sse.js'
     EventsController,
     ReasonCodeController,
     AuditController,
+    AuditExplorerController,
     OverrideController,
     UserController,
     CompletenessReportController,

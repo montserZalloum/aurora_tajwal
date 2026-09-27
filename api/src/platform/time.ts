@@ -53,6 +53,40 @@ export function assertBusinessDate(value: string): BusinessDate {
   return value
 }
 
+/** The UTC instant at which an Amman business date begins, for half-open reads. */
+export function businessDateStart(value: BusinessDate): string {
+  assertBusinessDate(value)
+  const day = new Date(`${value}T00:00:00.000Z`)
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value) {
+    throw new TypeError(`not a real business date: ${value}`)
+  }
+
+  // Find the first instant whose formatted business date is this day. Searching the
+  // timezone formatter avoids baking a UTC offset into the audit API.
+  const span = 48 * 60 * 60 * 1000
+  let low = day.getTime() - span
+  let high = day.getTime() + span
+  while (toBusinessDate(new Date(low)) >= value) low -= span
+  while (toBusinessDate(new Date(high)) < value) high += span
+  while (high - low > 1) {
+    const middle = low + Math.floor((high - low) / 2)
+    if (toBusinessDate(new Date(middle)) < value) low = middle
+    else high = middle
+  }
+  return new Date(high).toISOString()
+}
+
+/** Next calendar business date; used to turn an inclusive date filter into `[from,to)`. */
+export function nextBusinessDate(value: BusinessDate): BusinessDate {
+  assertBusinessDate(value)
+  const day = new Date(`${value}T00:00:00.000Z`)
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value) {
+    throw new TypeError(`not a real business date: ${value}`)
+  }
+  day.setUTCDate(day.getUTCDate() + 1)
+  return day.toISOString().slice(0, 10)
+}
+
 /**
  * The as-of predicate for an effective-dated table, as a SQL fragment with two
  * positional placeholders' worth of the same date:

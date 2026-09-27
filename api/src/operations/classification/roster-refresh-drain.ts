@@ -69,10 +69,12 @@ export async function drainClassificationRefresh(tx: Tx, ctx?: WriteContext): Pr
     // `unauthorised_overtime` item, and 0302 requires a resolver's name on a resolved item —
     // an empty string would satisfy the CHECK and name no one. `system` is the same reserved
     // actor the dev seed activates the rule set as.
-    const runCtx: WriteContext =
-      ctx ?? { actorId: 'system', actorRole: '', realm: 'staff', requestId: ulid() }
     for (const pair of ordered) {
-      if (!withRecords.has(pairKey(pair))) continue
+      const legalEntityId = withRecords.get(pairKey(pair))
+      if (!legalEntityId) continue
+      const runCtx: WriteContext = ctx ?? {
+        actorId: 'system', actorRole: '', realm: 'staff', requestId: ulid(), legalEntityId,
+      }
       const { fromDate, toDate } = periodBounds(pair.period)
       try {
         await dispatcher.dispatch(
@@ -111,9 +113,14 @@ function pairKey(pair: RefreshPair): string {
 async function pairsWithAttendance(
   tx: Tx,
   pairs: readonly RefreshPair[],
-): Promise<Set<string>> {
-  const { rows } = await tx.query<{ employment_contract_id: string; period: string }>(
-    `SELECT DISTINCT ar.employment_contract_id, to_char(ar.entry_date, 'YYYY-MM') AS period
+): Promise<Map<string, string>> {
+  const { rows } = await tx.query<{
+    employment_contract_id: string
+    period: string
+    legal_entity_id: string
+  }>(
+    `SELECT DISTINCT ar.employment_contract_id, to_char(ar.entry_date, 'YYYY-MM') AS period,
+            ar.legal_entity_id
        FROM attendance_record ar
        JOIN unnest($1::text[], $2::text[]) AS pair(employment_contract_id, period)
          ON pair.employment_contract_id = ar.employment_contract_id
@@ -121,7 +128,10 @@ async function pairsWithAttendance(
         AND ar.entry_date <  to_date(pair.period || '-01', 'YYYY-MM-DD') + interval '1 month'`,
     [pairs.map((pair) => pair.employment_contract_id), pairs.map((pair) => pair.period)],
   )
-  return new Set(rows.map((row) => `${row.employment_contract_id}|${row.period}`))
+  return new Map(rows.map((row) => [
+    `${row.employment_contract_id}|${row.period}`,
+    row.legal_entity_id,
+  ]))
 }
 
 /** The inclusive `yyyy-MM-dd` window of one `yyyy-MM` period. */
