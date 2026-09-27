@@ -98,7 +98,10 @@ const ME_PROJECT_MANAGER = {
   user: { id: '01USER0000000000000PM01', login: 'pm@tajwal.jo', display_name: 'مدير المشروع' },
   realm: 'staff',
   roles: ['project_manager'],
-  permissions: ['rules.dry_run.run'],
+  // matrix.ts: project_manager holds `rules.dry_run.run` and `rules.rule_set.activate`
+  // (the activation side of the split) but NOT fork/retire/rebase (R2-004, rules-engine
+  // QA run 02) — the authoring side ME_HR below holds instead.
+  permissions: ['rules.dry_run.run', 'rules.rule_set.activate'],
   scopes: [],
   field_visibility: {},
 }
@@ -796,6 +799,9 @@ describe('the dry-run report table', () => {
 describe('fork', () => {
   it('posts to /rule-sets/{id}/fork with an Idempotency-Key and shows the new draft', async () => {
     serveSeededState()
+    // R2-004: project_manager (`serveSeededState()`'s default session) is DENIED
+    // `rules.rule_set.fork` — hr is the authoring-side holder that can actually fork.
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_HR })
 
     let forked = false
     serve('GET', /^\/api\/rule-sets(\?|$)/, () => ({
@@ -825,6 +831,51 @@ describe('fork', () => {
     // the draft on the server drift the moment anyone else forks too.
     const draft = await waitFor(() => versionRow(2))
     expect(within(draft).getByText('مسوّدة')).toBeTruthy()
+  })
+})
+
+// ── R2-004 (rules-engine QA run 02): «تفريع»/«تفعيل» hide, not merely disable, for a
+// role the matrix denies — matching canRetire/canRebase's own established pattern,
+// and no longer relying on the server's 403 alone to tell a denied author it will fail.
+
+describe('R2-004 · fork and activate hide behind their permission, not merely disable', () => {
+  it('hides «تفريع» for a role denied rules.rule_set.fork (server would 403 it anyway)', async () => {
+    serveSeededState() // default session: project_manager, denied fork per matrix.ts
+    mount()
+    await waitFor(() => versionRow(1))
+    expect(screen.queryByRole('button', { name: /تفريع/ })).toBeNull()
+  })
+
+  it('shows «تفريع» for a role holding rules.rule_set.fork', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_HR })
+    mount()
+    await waitFor(() => versionRow(1))
+    expect(await waitFor(() => screen.getByRole('button', { name: /تفريع/ }))).toBeTruthy()
+  })
+
+  it('hides «تفعيل» for a role denied rules.rule_set.activate, even on a ready, non-stale draft', async () => {
+    serveSeededState()
+    // hr: fork/retire/rebase (matrix.ts) — NOT activate. A draft that is fully ready
+    // (dry-run + completeness attached, not stale) is exactly the case R2-004's issue
+    // named: readiness alone used to decide the button's disabled state, never this
+    // permission, so a denied author viewing a ready draft would see it enabled.
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_HR })
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(v2Draft, { dryRunReportId: DRY_RUN_REPORT, completenessReportId: COMPLETENESS_REPORT }),
+    })
+    serve('GET', new RegExp(`^/api/dry-run-reports/${DRY_RUN_REPORT}`), { body: DRY_RUN_REPORT_BODY })
+
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+    await settle()
+
+    expect(screen.queryByRole('button', { name: 'تفعيل' })).toBeNull()
+    // hr's own authoring control on the SAME draft stays visible — the new gate is
+    // scoped to activate alone, not a blanket lockout of the card.
+    expect(await waitFor(() => screen.getByRole('button', { name: 'حذف المسودة' }))).toBeTruthy()
   })
 })
 
@@ -1208,9 +1259,14 @@ describe('the dry-run control', () => {
       runControl(),
       'a session without rules.dry_run.run still sees «تشغيل جاف»',
     ).toHaveLength(0)
-    // The rest of the draft — the activate button and its reason — stays reachable;
-    // the permission gate must not take the whole card down with it.
-    expect(await waitFor(() => screen.getByRole('button', { name: /^تفعيل/ }))).toBeTruthy()
+    // R2-004: no real role holds `rules.rule_set.activate` without `rules.dry_run.run`
+    // too (matrix.ts: both are exactly {super_admin, project_manager} ∪ {hr,
+    // payroll_accountant} for the latter) — site_manager correctly loses «تفعيل» now
+    // as well, so this no longer isolates the dry-run gate from it. What this test
+    // still owes: the dry-run gate denying ONE control must not blank the rest of the
+    // draft's own card — checked here against the version header, which carries no
+    // permission gate at all.
+    expect(await waitFor(() => screen.getAllByText(/الإصدار/).length)).toBeGreaterThan(0)
   })
 
   it('posts to /rule-sets/{id}/dry-run with the chosen period, and switches to «التشغيل الجاف» on success', async () => {
@@ -1362,6 +1418,11 @@ describe('RE-013 — a draft whose ancestor has been superseded shows a warning 
   })
 
   it('shows the «مبنية على إصدار قديم» warning and disables «تفعيل»', async () => {
+    // R2-004: `rules.rule_set.activate` and `rules.rule_set.rebase` are disjoint
+    // (matrix.ts) — no role holds both, so this describe block's shared ME_HR session
+    // (needed by the rebase test below) cannot see «تفعيل» at all. This case is about
+    // the activator side of the split.
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_PROJECT_MANAGER })
     mount()
     await waitFor(() => versionRow(3))
     await select(3, STALE_DRAFT.id)
@@ -1417,6 +1478,9 @@ describe('RE-013 — a draft whose ancestor has been superseded shows a warning 
     // still show, because it now reads the server-computed `detail.staleAgainst`
     // (`GET /rule-sets/{id}`), never `rows.find(status==='active')` off this list.
     serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([V1_SUPERSEDED, STALE_DRAFT]) })
+    // R2-004: same disjoint-permission reasoning as the case above — this one also
+    // asserts against «تفعيل», which ME_HR (this describe's shared session) cannot see.
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_PROJECT_MANAGER })
 
     mount()
     await waitFor(() => versionRow(3))

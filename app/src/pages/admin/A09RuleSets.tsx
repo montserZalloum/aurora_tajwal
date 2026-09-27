@@ -321,6 +321,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // acts (matrix.ts's `RULE_AUTHORING_PERMISSIONS`) — the same holders as «تفريع».
   const canRetire = meQuery.data?.permissions?.includes('rules.rule_set.retire') ?? false
   const canRebase = meQuery.data?.permissions?.includes('rules.rule_set.rebase') ?? false
+  // R2-004 (rules-engine QA run 02): «تفريع» had no permission gate at all — visible
+  // and enabled for a role the matrix denies (super_admin/project_manager), whose
+  // click then correctly 403s server-side. Same holders as retire/rebase.
+  const canFork = meQuery.data?.permissions?.includes('rules.rule_set.fork') ?? false
+  // R2-004's related gap: «تفعيل» was shown/enabled purely off the draft's own
+  // readiness (status/dry-run/completeness/staleness), never off this permission —
+  // a denied author viewing a ready, non-stale draft would see it enabled.
+  const canActivateRuleSet = meQuery.data?.permissions?.includes('rules.rule_set.activate') ?? false
   const dryRun = useDryRun(effectiveId)
   const [dryRunPeriod, setDryRunPeriod] = useState(currentPeriod)
 
@@ -530,14 +538,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<GitBranch className="w-4 h-4" />}
       actions={
-        <Button
-          variant="secondary"
-          icon={<GitFork className="w-3.5 h-3.5" />}
-          disabled={!effectiveId || fork.isPending}
-          onClick={() => effectiveId && fork.mutate(effectiveId)}
-        >
-          {fork.isPending ? 'جارٍ التفريع…' : 'تفريع'}
-        </Button>
+        canFork && (
+          <Button
+            variant="secondary"
+            icon={<GitFork className="w-3.5 h-3.5" />}
+            disabled={!effectiveId || fork.isPending}
+            onClick={() => effectiveId && fork.mutate(effectiveId)}
+          >
+            {fork.isPending ? 'جارٍ التفريع…' : 'تفريع'}
+          </Button>
+        )
       }
     >
       {ruleSetsQuery.isError && (
@@ -666,17 +676,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {rebase.isPending ? 'جارٍ إعادة البناء…' : 'إعادة البناء على الإصدار الحالي'}
                   </Button>
                 )}
-                <Button
-                  variant="primary"
-                  icon={<PlayCircle className="w-3.5 h-3.5" />}
-                  onClick={openActivate}
-                  disabled={activateDisabled}
-                  aria-describedby={activateDisabled ? activateReasonId : undefined}
-                >
-                  تفعيل
-                </Button>
-                {activateDisabled && (
-                  <span id={activateReasonId} className="text-[10px] text-amber-700 max-w-xs">{activateBlockedText}</span>
+                {canActivateRuleSet && (
+                  <>
+                    <Button
+                      variant="primary"
+                      icon={<PlayCircle className="w-3.5 h-3.5" />}
+                      onClick={openActivate}
+                      disabled={activateDisabled}
+                      aria-describedby={activateDisabled ? activateReasonId : undefined}
+                    >
+                      تفعيل
+                    </Button>
+                    {activateDisabled && (
+                      <span id={activateReasonId} className="text-[10px] text-amber-700 max-w-xs">{activateBlockedText}</span>
+                    )}
+                  </>
                 )}
                 {canRetire && (
                   <Button
