@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EMPLOYEES, KIND_TINT, SOURCE_UNDERLINE } from '@tajwal/seed-data'
 import { Hours, type AttendanceMonthSummary, type PersonMonthContractStrip, type PersonMonthDayCell, type PersonMonthResponse, type PersonMonthTotals, type PersonRow } from '@tajwal/contracts'
 import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
+import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -491,7 +492,7 @@ async function searchFor(query: string) {
   fireEvent.focus(input)
   fireEvent.change(input, { target: { value: query } })
   const option = await waitFor(
-    () => within(screen.getByTestId('person-picker')).getByTestId('person-picker-option'),
+    () => within(screen.getByTestId(TESTIDS.t4.personSearch)).getByTestId(TESTIDS.t4.personSearchOption),
     { timeout: 1500 },
   )
   fireEvent.click(option)
@@ -836,13 +837,13 @@ describe('G-21 — T-4 displays the server’s attendance facts and computes non
     })
     const row = await openMonth()
 
-    const totals = await screen.findByTestId('attendance-totals')
+    const totals = await screen.findByTestId(TESTIDS.t4.attendanceTotals)
     expect(totals.textContent).toContain('أيام غياب')
     expect(totals.textContent).toContain('3 د')
     expect(totals.textContent).toContain('03/08/2026')
 
     fireEvent.click(dayButtonEl(row, 27))
-    const lateness = await screen.findByTestId('day-lateness')
+    const lateness = await screen.findByTestId(TESTIDS.t4.dayLateness)
     expect(lateness.textContent).toContain('3 د')
     expect(lateness.textContent).toContain('07:00')
     expect(lateness.textContent).toContain('07:23')

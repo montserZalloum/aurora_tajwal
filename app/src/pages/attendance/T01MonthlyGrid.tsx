@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import type { ClipboardEvent as RClipboardEvent, KeyboardEvent as RKeyboardEvent } from 'react'
 import { useVirtualizer, observeElementRect } from '@tanstack/react-virtual'
 import {
@@ -232,9 +233,11 @@ function TotalsCells({ values, bold, tone, colW }: { values: GridTotals; bold?: 
 }
 
 function DayCellView({
-  cell, locked, focused, selected, tooltip, onFocus, onClick, onDoubleClick, onKeyDown, onPaste, setRef, m,
+  cell, locked, focused, selected, tooltip, onFocus, onClick, onDoubleClick, onKeyDown, onPaste, setRef, m, rowKey, colKey,
 }: {
   cell: GridCell
+  rowKey: string
+  colKey: string
   locked: boolean
   focused: boolean
   /** The cell is the one whose day detail is open (P4-FIX-08) — a second, distinct ring. */
@@ -250,6 +253,9 @@ function DayCellView({
 }) {
   return (
     <div
+      data-testid={TESTIDS.t1.cell}
+      data-row-key={rowKey}
+      data-col-key={colKey}
       ref={setRef}
       tabIndex={locked ? -1 : 0}
       onFocus={onFocus}
@@ -307,7 +313,7 @@ function DayDetailWhy({ traceId, value }: { traceId: string; value: number }) {
     <div className="pt-1.5 mt-1.5 border-t border-slate-200 flex items-center gap-2">
       <button
         type="button"
-        data-testid="day-detail-why"
+        data-testid={TESTIDS.t1.dayDetailWhy}
         onClick={() => setOpen(true)}
         className="text-[10px] font-bold text-blue-700 hover:underline"
       >
@@ -813,33 +819,35 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الموقع">
-            <ControlSelect value={effectiveSiteId} onChange={(e) => { setSiteId(e.target.value); setDepartmentId('') }}>
+            <ControlSelect data-testid={TESTIDS.t1.site} value={effectiveSiteId} onChange={(e) => { setSiteId(e.target.value); setDepartmentId('') }}>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
           <Control label="القسم">
-            <ControlSelect value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+            <ControlSelect data-testid={TESTIDS.t1.department} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
               <option value="">كل الأقسام</option>
               {departments.map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
             </ControlSelect>
           </Control>
           <Control label="الشهر">
-            <MonthPicker value={period} onChange={setPeriod} />
+            <MonthPicker data-testid={TESTIDS.t1.period} value={period} onChange={setPeriod} />
           </Control>
           <Checkbox
+            data-testid={TESTIDS.t1.exceptionsOnly}
             checked={exceptionsOnly}
             onChange={(e) => setExceptionsOnly(e.target.checked)}
             label="الاستثناءات فقط"
             className={cn('bg-slate-50 border border-slate-300 rounded px-2', isTouch ? 'min-h-[44px] text-sm' : 'py-1.5')}
           />
           <Control label="الكثافة">
-            <Segmented touch={isTouch} value={density} onChange={setDensity} options={DENSITY_OPTIONS} />
+            <Segmented data-testid={TESTIDS.t1.density} touch={isTouch} value={density} onChange={setDensity} options={DENSITY_OPTIONS} />
           </Control>
-          <Button touch={isTouch} variant={showLegend ? 'secondary' : 'ghost'} icon={<BookOpenText className="w-3.5 h-3.5" />} onClick={() => setShowLegend((v) => !v)}>
+          <Button data-testid={TESTIDS.t1.legend} touch={isTouch} variant={showLegend ? 'secondary' : 'ghost'} icon={<BookOpenText className="w-3.5 h-3.5" />} onClick={() => setShowLegend((v) => !v)}>
             دليل الرموز
           </Button>
           <div className="flex items-center gap-2 ms-auto">
             <Button
+              data-testid={TESTIDS.t1.export}
               touch={isTouch} variant="secondary" icon={<Download className="w-3.5 h-3.5" />}
               onClick={() => showToast('تم إعداد ملف التصدير (ExcelJS، bidi-safe) — التنزيل الفعلي يتطلب الاتصال بالخادم')}
             >
@@ -976,7 +984,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 const item = flatItems[vi.index]
                 if (!item) return null
                 return (
-                  <div key={vi.key} style={{ position: 'absolute', top: vi.start, left: 0, width: rowW, height: vi.size }}>
+                  <div
+                    key={vi.key}
+                    data-testid={item.kind === 'group' ? undefined : TESTIDS.t1.row}
+                    data-row-key={item.kind === 'group' ? undefined : item.row.employment_contract_id}
+                    style={{ position: 'absolute', top: vi.start, left: 0, width: rowW, height: vi.size }}
+                  >
                     {item.kind === 'group' ? (
                       <div dir="ltr" className="flex w-max border-y border-slate-300 bg-slate-100" style={{ height: m.GROUP_H }}>
                         <div className="sticky left-0 z-20 bg-slate-100 flex" style={{ width: totalsW }}>
@@ -1033,6 +1046,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                                     onKeyDown={(e) => handleCellKeyDown(e, entry, day)}
                                     onPaste={(e) => handlePaste(e, row, day)}
                                     setRef={setCellRef(key)}
+                                    rowKey={row.employment_contract_id}
+                                    colKey={`${period}-${String(day).padStart(2, '0')}`}
                                   />
                                 )
                               })}
@@ -1078,6 +1093,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
           </div>
           <ClassificationCoverageCallout
+            testIds={{ rerun: TESTIDS.t1.classificationRerun, coverage: TESTIDS.t1.classificationCoverage, action: TESTIDS.t1.classificationAction }}
             coverage={grid.classification_coverage}
             period={grid.period}
             targets={classificationTargets}
@@ -1090,7 +1106,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             set (INV-9). It is never summed from the contract rows above, and while the
             summary is unavailable every classification cell is «—», never 0 (grid.ts:256).
           */}
-          <div dir="ltr" data-testid="classification-totals" className="shrink-0 flex w-max border-t-2 border-blue-200 bg-blue-50">
+          <div dir="ltr" data-testid={TESTIDS.t1.classificationTotals} className="shrink-0 flex w-max border-t-2 border-blue-200 bg-blue-50">
             <div className="sticky left-0 z-20 bg-blue-50 flex" style={{ width: totalsW }}>
               {CLASSIFICATION_TOTALS_COLS.map((c) => {
                 const amount = classification && c.key !== null ? classification.totals[c.key] : null
@@ -1135,6 +1151,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {/* in-place cell editor (F2) */}
       {editor && (
         <div
+          data-testid={TESTIDS.t1.editPopover}
           ref={popoverRef}
           onKeyDown={onEditorKeyDown}
           style={{ top: Math.min(editor.top, window.innerHeight - 260), left: Math.min(Math.max(editor.left, 8), window.innerWidth - 300) }}
@@ -1154,21 +1171,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {/* The hours field stays the DEFAULT mode and the first focusable field. */}
             {editorMode === 'hours' ? (
               <Field label="الساعات المعتمدة" hint="فارغ = بلا سجل — blank ≠ صفر (PRD-INV-7)">
-                <Input numeric type="number" step="0.25" min={0} max={24} autoFocus disabled={writePending} value={draftHours} onChange={(e) => setDraftHours(e.target.value)} />
+                <Input data-testid={TESTIDS.t1.editHours} numeric type="number" step="0.25" min={0} max={24} autoFocus disabled={writePending} value={draftHours} onChange={(e) => setDraftHours(e.target.value)} />
               </Field>
             ) : (
               <div className="flex gap-2">
                 <Field label="من" className="flex-1">
-                  <Input type="time" dir="ltr" autoFocus disabled={writePending} value={draftIn} onChange={(e) => setDraftIn(e.target.value)} />
+                  <Input data-testid={TESTIDS.t1.editClockIn} type="time" dir="ltr" autoFocus disabled={writePending} value={draftIn} onChange={(e) => setDraftIn(e.target.value)} />
                 </Field>
                 <Field label="إلى" className="flex-1">
-                  <Input type="time" dir="ltr" disabled={writePending} value={draftOut} onChange={(e) => setDraftOut(e.target.value)} />
+                  <Input data-testid={TESTIDS.t1.editClockOut} type="time" dir="ltr" disabled={writePending} value={draftOut} onChange={(e) => setDraftOut(e.target.value)} />
                 </Field>
               </div>
             )}
             {/* §8: a totals-only cell has no clock times — the from-to mode is not offered (PD-12). */}
             {!editor.timesUnknown && (
               <Segmented
+                data-testid={TESTIDS.t1.editMode}
                 value={editorMode}
                 onChange={setEditorMode}
                 options={[
@@ -1180,7 +1198,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {draftError && <p className="text-[10px] text-red-600">{draftError}</p>}
             {editor.recordId !== null && (
               <Field label="نوع التعديل" hint="«سماح» يصنعه النظام وحده — لا يُختار هنا (record.ts:412)">
-                <Select disabled={writePending} value={draftKind} onChange={(e) => setDraftKind(e.target.value as AdjustmentWriteKind)}>
+                <Select data-testid={TESTIDS.t1.editKind} disabled={writePending} value={draftKind} onChange={(e) => setDraftKind(e.target.value as AdjustmentWriteKind)}>
                   {ADJUSTMENT_WRITE_KINDS.map((k) => <option key={k} value={k}>{ADJUSTMENT_KIND_AR[k]}</option>)}
                 </Select>
               </Field>
@@ -1189,20 +1207,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <p className="text-[10px] text-red-600">{reasonCodesError}</p>
             ) : (
               <Field label={editor.recordId === null ? 'رمز السبب (اختياري لسجل جديد)' : 'رمز السبب'}>
-                <Select disabled={writePending} value={effectiveReason} onChange={(e) => setDraftReason(e.target.value)}>
+                <Select data-testid={TESTIDS.t1.editReason} disabled={writePending} value={effectiveReason} onChange={(e) => setDraftReason(e.target.value)}>
                   {reasonRows.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar} — {rc.code}</option>)}
                 </Select>
               </Field>
             )}
             <Field label="ملاحظة">
-              <Textarea rows={2} disabled={writePending} value={draftNote} onChange={(e) => setDraftNote(e.target.value)} placeholder="سبب التعديل بالتفصيل — BR-16" />
+              <Textarea data-testid={TESTIDS.t1.editNote} rows={2} disabled={writePending} value={draftNote} onChange={(e) => setDraftNote(e.target.value)} placeholder="سبب التعديل بالتفصيل — BR-16" />
             </Field>
           </div>
           <div className="px-2.5 py-1.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between rounded-b">
             <span className="text-[9px] text-slate-400 num">{writePending ? 'جارٍ الحفظ…' : 'Enter↓ · Tab→ · Esc'}</span>
             <div className="flex items-center gap-1.5">
-              <Button variant="ghost" disabled={writePending} onClick={() => closeEditor(false)}>إلغاء</Button>
-              <Button variant="primary" disabled={writePending || (reasonCodesError !== null && editor.recordId !== null)} onClick={() => closeEditor(true, 'down')}>حفظ</Button>
+              <Button data-testid={TESTIDS.t1.cancelEdit} variant="ghost" disabled={writePending} onClick={() => closeEditor(false)}>إلغاء</Button>
+              <Button data-testid={TESTIDS.t1.saveEdit} variant="primary" disabled={writePending || (reasonCodesError !== null && editor.recordId !== null)} onClick={() => closeEditor(true, 'down')}>حفظ</Button>
             </div>
           </div>
         </div>
@@ -1219,13 +1237,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           // The detail is addressable (`day-detail`) only once the day read has answered:
           // its body — including the «لماذا هذا الرقم؟» action — is present with it, so a
           // consumer never reads a half-rendered panel.
-          data-testid={dayQuery.data ? 'day-detail' : undefined}
+          data-testid={dayQuery.data ? TESTIDS.t1.dayDetail : undefined}
           dir="rtl"
           className="fixed bottom-4 right-4 z-50 w-80 bg-white border border-slate-400 rounded shadow-2xl text-xs animate-zoomIn"
         >
           <div className="bg-slate-800 text-white px-2.5 py-1.5 flex items-center justify-between rounded-t">
             <span className="font-bold">تفصيل اليوم — يوم <span className="num">{selectedDay.day}</span></span>
-            <button type="button" onClick={() => setSelectedDay(null)} className="text-[10px] text-slate-300 hover:text-white">إغلاق</button>
+            <button data-testid={TESTIDS.t1.closeDayDetail} type="button" onClick={() => setSelectedDay(null)} className="text-[10px] text-slate-300 hover:text-white">إغلاق</button>
           </div>
           {dayQuery.isPending ? (
             <div className="p-2.5 text-[10px] text-slate-400">جارٍ تحميل تفصيل اليوم…</div>
@@ -1240,7 +1258,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       {toast && (
-        <div className="fixed bottom-4 left-4 z-50 bg-slate-800 text-white text-xs px-3 py-2 rounded shadow-2xl flex items-center gap-2 animate-fadeIn max-w-sm">
+        <div data-testid={TESTIDS.toast} className="fixed bottom-4 left-4 z-50 bg-slate-800 text-white text-xs px-3 py-2 rounded shadow-2xl flex items-center gap-2 animate-fadeIn max-w-sm">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /> <span>{toast}</span>
         </div>
       )}

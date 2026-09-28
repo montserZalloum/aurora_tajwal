@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   useMutation,
   type UseMutationResult,
@@ -162,7 +163,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<Layers className="w-4 h-4" />}
       actions={
         <div className="flex items-center gap-2">
-          <Button variant="secondary" icon={<Lock className="w-3.5 h-3.5" />} disabled aria-describedby="a11-apply-hint">
+          <Button data-testid={TESTIDS.a11.applyToSite} variant="secondary" icon={<Lock className="w-3.5 h-3.5" />} disabled aria-describedby="a11-apply-hint">
             تطبيق على موقع
           </Button>
           <span id="a11-apply-hint" className="text-[10px] text-slate-500 max-w-[220px] leading-snug">
@@ -214,12 +215,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {rows.map((p) => (
             <Card
               key={p.id}
+              data-testid={TESTIDS.a11.row}
+              data-row-key={p.code}
               title={<span className="flex items-center gap-1.5"><StatusDot tone="blue" />{p.name_ar}</span>}
               refId={p.code}
               actions={
                 <div className="flex items-center gap-1.5">
-                  <Button variant="secondary" icon={<SlidersHorizontal className="w-3.5 h-3.5" />} onClick={() => setParamsFor(p)}>المعاملات</Button>
-                  <Button variant="secondary" icon={<CopyPlus className="w-3.5 h-3.5" />} onClick={() => openClone(p)}>استنساخ</Button>
+                  <Button data-testid={TESTIDS.a11.parameters} variant="secondary" icon={<SlidersHorizontal className="w-3.5 h-3.5" />} onClick={() => setParamsFor(p)}>المعاملات</Button>
+                  <Button data-testid={TESTIDS.a11.clone} variant="secondary" icon={<CopyPlus className="w-3.5 h-3.5" />} onClick={() => openClone(p)}>استنساخ</Button>
                 </div>
               }
               footer={
@@ -251,12 +254,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
           <div className="flex items-center justify-between gap-2 shrink-0">
             <RowCount n={totalRowCount} label="بروفايل" />
-            <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+            <Pager data-testid={TESTIDS.a11.pager} page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
           </div>
         </>
       )}
 
       <Modal
+        data-testid={TESTIDS.a11.cloneDialog}
         open={!!cloneFor}
         onClose={() => setCloneFor(null)}
         title={`استنساخ — ${cloneFor?.name_ar ?? ''}`}
@@ -264,8 +268,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="§4.4 G4"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setCloneFor(null)}>إلغاء</Button>
-            <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={confirmClone} disabled={!draftName.trim() || clone.isPending}>
+            <Button data-testid={TESTIDS.a11.cancelClone} variant="secondary" onClick={() => setCloneFor(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.a11.confirmClone} variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={confirmClone} disabled={!draftName.trim() || clone.isPending}>
               {clone.isPending ? 'جارٍ الإنشاء…' : 'إنشاء المسودة'}
             </Button>
           </>
@@ -275,21 +279,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           مجموعة القواعد كاملة تُنسخ إلى مسودة جديدة، تُفتح للتعديل في محرّر القواعد (A-10) بدل تعبئتها من الصفر.
         </Callout>
         <Field label="اسم المسودة" required>
-          <Input aria-label="اسم المسودة" value={draftName} onChange={(e) => setDraftName(e.target.value)} placeholder="مثال: يوميات — عقد موسمي مخصّص" />
+          <Input data-testid={TESTIDS.a11.cloneName} aria-label="اسم المسودة" value={draftName} onChange={(e) => setDraftName(e.target.value)} placeholder="مثال: يوميات — عقد موسمي مخصّص" />
         </Field>
         <Field label="ملاحظة (اختياري)" hint="تُحفظ مع المسودة عند إنشائها">
-          <Textarea value={draftNote} onChange={(e) => setDraftNote(e.target.value)} placeholder="سبب الاستنساخ أو الفرق المقصود عن البروفايل الأصل…" />
+          <Textarea data-testid={TESTIDS.a11.cloneReason} value={draftNote} onChange={(e) => setDraftNote(e.target.value)} placeholder="سبب الاستنساخ أو الفرق المقصود عن البروفايل الأصل…" />
         </Field>
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.a11.parametersDialog}
         open={!!paramsFor}
         onClose={() => setParamsFor(null)}
         title={`المعاملات — ${paramsFor?.name_ar ?? ''}`}
         icon={<SlidersHorizontal className="w-4 h-4" />}
         refId="spec §5"
         width="max-w-3xl"
-        footer={<Button variant="secondary" onClick={() => setParamsFor(null)}>إغلاق</Button>}
+        footer={<Button data-testid={TESTIDS.a11.closeParameters} variant="secondary" onClick={() => setParamsFor(null)}>إغلاق</Button>}
       >
         <p className="text-[11px] text-slate-500 flex items-start gap-1"><Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />قيَم للاطلاع فقط — التعديل يتم على نسخة مستنسخة عبر محرّر القواعد (A-10).</p>
         {ruleSetQuery.isError ? (

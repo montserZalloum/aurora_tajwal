@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { useSearchParams } from 'react-router-dom'
 import {
   GitMerge, PlusCircle, Star, Ban, Edit3, ShieldCheck, DollarSign,
@@ -287,6 +288,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'primary', header: 'الأساسي', align: 'center', width: '54px',
       render: (c) => (
         <button
+          data-testid={TESTIDS.e3.primary}
+          data-row-key={c.id}
           type="button"
           aria-pressed={c.is_primary}
           aria-label={c.is_primary ? 'العقد الأساسي الحالي' : 'تعيين هذا العقد كعقد أساسي'}
@@ -381,8 +384,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'actions', header: 'إجراءات', align: 'center', width: '80px',
       render: (c) => (
         <div className="flex items-center justify-center gap-1">
-          <IconButton icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openAmend(c)} aria-label="تعديل العقد بتاريخ سريان" title="تعديل العقد بتاريخ سريان" />
-          <IconButton icon={<Ban className="w-3.5 h-3.5" />} onClick={() => openClose(c)} aria-label="إنهاء العقد بتاريخ" title="إنهاء العقد بتاريخ" disabled={c.status !== 'active'} />
+          <IconButton data-testid={TESTIDS.e3.amend} data-row-key={c.id} icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openAmend(c)} aria-label="تعديل العقد بتاريخ سريان" title="تعديل العقد بتاريخ سريان" />
+          <IconButton data-testid={TESTIDS.e3.close} data-row-key={c.id} icon={<Ban className="w-3.5 h-3.5" />} onClick={() => openClose(c)} aria-label="إنهاء العقد بتاريخ" title="إنهاء العقد بتاريخ" disabled={c.status !== 'active'} />
         </div>
       ),
     },
@@ -393,7 +396,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<GitMerge className="w-4 h-4" />}
       actions={
-        <Button variant="primary" icon={<PlusCircle className="w-3.5 h-3.5" />} shortcut="Ctrl+N" onClick={openAdd}>
+        <Button data-testid={TESTIDS.e3.addContract} variant="primary" icon={<PlusCircle className="w-3.5 h-3.5" />} shortcut="Ctrl+N" onClick={openAdd}>
           إضافة عقد جديد
         </Button>
       }
@@ -401,6 +404,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="كما في تاريخ">
             <input
+              data-testid={TESTIDS.e3.asOf}
               type="date"
               value={asOf}
               onChange={(e) => { setAsOf(e.target.value); resetPage() }}
@@ -502,7 +506,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <span className="flex items-center justify-between gap-2">
             <RowCount n={totalRowCount} label="عقد" />
             <span className="flex items-center gap-2">
-              <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+              <Pager data-testid={TESTIDS.e3.pager} page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
               <span className="text-[10px] text-slate-500 flex items-center gap-1">
               <Star className="w-3 h-3 text-amber-500 fill-amber-500" /> العقد الأساسي المعتمد للاستقطاعات المركزية
               </span>
@@ -510,7 +514,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </span>
         }
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.e3.row}
           cols={contractCols}
           rows={rows}
           rowKey={(c) => c.id}
@@ -565,6 +569,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── add a contract ─────────────────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.e3.addDialog}
         open={!!addForm}
         onClose={() => setAddForm(null)}
         title="إضافة عقد عمل تشغيلي جديد"
@@ -572,8 +577,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <span className="text-[10px] text-slate-500 ml-auto">التداخل يقرّره الخادم — لا يُرفض شيء في المتصفح.</span>
-            <Button variant="secondary" onClick={() => setAddForm(null)}>إلغاء</Button>
-            <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAdd} disabled={createContract.isPending}>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setAddForm(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.e3.submitAdd} variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAdd} disabled={createContract.isPending}>
               تثبيت العقد
             </Button>
           </>
@@ -597,13 +602,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
               <Field label="الموقع" required>
-                <SearchSelect value={addForm.site_id} onChange={(site_id) => setAddForm({ ...addForm, site_id, department_id: '' })} options={siteOptions} aria-label="الموقع" emptyLabel="اختر الموقع" />
+                <SearchSelect data-testid={TESTIDS.e3.site} value={addForm.site_id} onChange={(site_id) => setAddForm({ ...addForm, site_id, department_id: '' })} options={siteOptions} aria-label="الموقع" emptyLabel="اختر الموقع" />
               </Field>
               <Field label="القسم">
-                <SearchSelect value={addForm.department_id} onChange={(department_id) => setAddForm({ ...addForm, department_id })} options={departmentOptions} aria-label="القسم" emptyLabel="اختر القسم" />
+                <SearchSelect data-testid={TESTIDS.e3.department} value={addForm.department_id} onChange={(department_id) => setAddForm({ ...addForm, department_id })} options={departmentOptions} aria-label="القسم" emptyLabel="اختر القسم" />
               </Field>
               <Field label="المسمى الوظيفي" required>
-                <SearchSelect value={addForm.job_title_id} onChange={(job_title_id) => setAddForm({ ...addForm, job_title_id })} options={jobTitleOptions} aria-label="المسمى الوظيفي" emptyLabel="اختر المسمى" />
+                <SearchSelect data-testid={TESTIDS.e3.jobTitle} value={addForm.job_title_id} onChange={(job_title_id) => setAddForm({ ...addForm, job_title_id })} options={jobTitleOptions} aria-label="المسمى الوظيفي" emptyLabel="اختر المسمى" />
               </Field>
             </div>
 
@@ -612,6 +617,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <span className="text-[10px] font-bold text-blue-900 block">طرف الموظف والراتب</span>
                 <Field label="نوع الدوام" required>
                   <Select
+                    data-testid={TESTIDS.e3.attendanceType}
                     value={addForm.attendance_type}
                     onChange={(e) => {
                       const attendance_type = e.target.value
@@ -634,7 +640,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   required
                   hint="نصّ عشري كما يخزّنه العمود — لا يُحوَّل إلى رقم في المتصفح"
                 >
-                  <Input numeric value={addForm.pay_rate} onChange={(e) => setAddForm({ ...addForm, pay_rate: e.target.value })} />
+                  <Input data-testid={TESTIDS.e3.payRate} numeric value={addForm.pay_rate} onChange={(e) => setAddForm({ ...addForm, pay_rate: e.target.value })} />
                 </Field>
                 {/* The three the client ruled denominate themselves and the label says so.
                     مقطوع he was never asked about, so the operator states it rather than
@@ -643,6 +649,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {!payRateKindIsLocked(addForm.attendance_type) && (
                   <Field label="وحدة الأجر" required hint="«مقطوع» لم يُحسم بعد — حدّدها بنفسك">
                     <Select
+                      data-testid={TESTIDS.e3.payRateKind}
                       value={addForm.pay_rate_kind}
                       aria-label="وحدة الأجر"
                       onChange={(e) => setAddForm({ ...addForm, pay_rate_kind: e.target.value as PayRateKind })}
@@ -657,6 +664,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="bg-purple-50/50 border border-purple-200 rounded p-2 space-y-2">
                 <span className="text-[10px] font-bold text-purple-900 block">أهلية العمل الإضافي</span>
                 <Checkbox
+                  data-testid={TESTIDS.e3.overtimeEligible}
                   label="مؤهل للعمل الإضافي"
                   checked={addForm.overtime_eligible}
                   disabled={!overtimeAllowedFor(addForm.attendance_type)}
@@ -677,6 +685,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
               <Field label="ساري من تاريخ" required>
                 <Input
+                  data-testid={TESTIDS.e3.effectiveFrom}
                   type="date"
                   numeric
                   value={addForm.effective_from}
@@ -694,6 +703,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Field>
               <Field label="ساري إلى تاريخ (اختياري)">
                 <Input
+                  data-testid={TESTIDS.e3.effectiveTo}
                   type="date"
                   numeric
                   value={addForm.effective_to}
@@ -710,6 +720,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Field>
               <div className="flex items-center pt-4">
                 <Checkbox
+                  data-testid={TESTIDS.e3.isPrimary}
                   label={<span className="flex items-center gap-1"><Star className="w-3 h-3 text-amber-500" /> تعيين كعقد أساسي</span>}
                   checked={addForm.is_primary}
                   onChange={(e) => setAddForm({ ...addForm, is_primary: e.target.checked })}
@@ -722,6 +733,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── amend: close plus successor ────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.e3.amendDialog}
         open={!!amendForm}
         onClose={() => setAmendForm(null)}
         title={amendForm ? `تعديل العقد: ${contractLabel(amendForm.contract)}` : 'تعديل العقد'}
@@ -729,8 +741,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="FR-EMP-6 / DD-9"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setAmendForm(null)}>إلغاء</Button>
-            <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAmend} disabled={amendContract.isPending}>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setAmendForm(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.e3.submitAmend} variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAmend} disabled={amendContract.isPending}>
               اعتماد التعديل
             </Button>
           </>
@@ -752,6 +764,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <Field label="تاريخ المذكرة" hint="التاريخ المكتوب على المذكرة — لا تاريخ السريان">
                 <Input
+                  data-testid={TESTIDS.e3.amendMemoDate}
                   type="date"
                   numeric
                   value={amendForm.memo_date}
@@ -766,6 +779,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Field>
               <Field label="أول يوم بالقيمة الجديدة (تاريخ السريان)" required>
                 <Input
+                  data-testid={TESTIDS.e3.amendEffectiveFrom}
                   type="date"
                   numeric
                   value={amendForm.effective_from}
@@ -784,7 +798,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <Field label="ريت أجر الموظف الجديد" hint="اتركه فارغاً إذا لم يتغيّر">
-                <Input numeric value={amendForm.pay_rate} onChange={(e) => setAmendForm({ ...amendForm, pay_rate: e.target.value })} />
+                <Input data-testid={TESTIDS.e3.amendPayRate} numeric value={amendForm.pay_rate} onChange={(e) => setAmendForm({ ...amendForm, pay_rate: e.target.value })} />
               </Field>
               <Callout tone="slate" icon={<Info className="w-4 h-4" />} title="سعر البيع ليس من هنا">
                 ريت الفوترة للعميل يُدار من العقد التجاري وقائمة الأسعار (A-1، A-4)، ولا يُعدَّل من ملف
@@ -794,6 +808,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <Field label="السبب" required hint="التعديل إجراء حسّاس يُسجَّل في محضر التدقيق (spec §7)">
               <Textarea
+                data-testid={TESTIDS.e3.amendReason}
                 value={amendForm.reason}
                 onChange={(e) => {
                   setAmendForm({ ...amendForm, reason: e.target.value })
@@ -815,6 +830,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── close a contract ───────────────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.e3.closeDialog}
         open={!!closeForm}
         onClose={() => setCloseForm(null)}
         title={closeForm ? `إنهاء العقد: ${contractLabel(closeForm.contract)}` : 'إنهاء العقد'}
@@ -822,8 +838,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="PD-39 / INV-10"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setCloseForm(null)}>إلغاء</Button>
-            <Button variant="danger" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitClose} disabled={closeContract.isPending}>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setCloseForm(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.e3.confirmClose} variant="danger" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitClose} disabled={closeContract.isPending}>
               تأكيد الإنهاء
             </Button>
           </>
@@ -845,10 +861,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <Field label="تاريخ الإغلاق (أول يوم غير ساري)" required>
-                <Input type="date" numeric value={closeForm.effective_to} onChange={(e) => setCloseForm({ ...closeForm, effective_to: e.target.value })} />
+                <Input data-testid={TESTIDS.e3.closeDate} type="date" numeric value={closeForm.effective_to} onChange={(e) => setCloseForm({ ...closeForm, effective_to: e.target.value })} />
               </Field>
               <Field label="السبب" required hint="رمز من دليل الأسباب — لا نصّ حر، حتى تبقى الأسباب قابلة للعدّ">
-                <Select value={closeForm.reason_code_id} onChange={(e) => setCloseForm({ ...closeForm, reason_code_id: e.target.value })}>
+                <Select data-testid={TESTIDS.e3.closeReason} value={closeForm.reason_code_id} onChange={(e) => setCloseForm({ ...closeForm, reason_code_id: e.target.value })}>
                   <option value="">— اختر سبباً —</option>
                   {(reasonCodes.data?.rows ?? []).map((r) => (
                     <option key={r.id} value={r.id}>{r.name_ar} — {r.code}</option>
@@ -858,7 +874,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
 
             <Field label="ملاحظة">
-              <Textarea value={closeForm.note} onChange={(e) => setCloseForm({ ...closeForm, note: e.target.value })} />
+              <Textarea data-testid={TESTIDS.e3.closeNote} value={closeForm.note} onChange={(e) => setCloseForm({ ...closeForm, note: e.target.value })} />
             </Field>
           </>
         )}

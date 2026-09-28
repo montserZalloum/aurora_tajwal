@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../../testids'
 import { AlertTriangle, CheckCircle2, Lock, Scale } from 'lucide-react'
 import {
   Hours,
@@ -136,10 +137,10 @@ export default function MidnightPhChoice({
 
   return (
     <Card title="اختيار منتصف الليل / العطلة" icon={<Scale className="w-3.5 h-3.5" />} refId="BR-5a · PD-349">
-      <div data-testid="midnight-ph-choice" className="space-y-2">
+      <div data-testid={TESTIDS.t7.midnightPhChoice} className="space-y-2">
         {locked && (
           <div
-            data-testid="midnight-ph-locked"
+            data-testid={TESTIDS.t7.locked}
             className="flex items-center gap-1.5 text-[10px] text-slate-500"
           >
             <Badge tone="slate" dot><Lock className="w-3 h-3" /> مقفل</Badge>
@@ -160,7 +161,7 @@ export default function MidnightPhChoice({
                   <button
                     key={col.key}
                     type="button"
-                    data-testid={`midnight-ph-candidate-${col.key}`}
+                    data-testid={TESTIDS.t7.candidate(col.key)}
                     disabled={locked}
                     onClick={() => setChosen(col.key)}
                     className={cn(
@@ -198,7 +199,7 @@ export default function MidnightPhChoice({
             </div>
 
             <div
-              data-testid="midnight-ph-weighted-delta"
+              data-testid={TESTIDS.t7.weightedDelta}
               className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-600 border-t border-slate-100 pt-2"
             >
               <span className="font-bold text-slate-500">فرق الساعات الموزون</span>
@@ -212,7 +213,7 @@ export default function MidnightPhChoice({
               </span>
             </div>
 
-            <div data-testid="midnight-ph-default" className="text-[10px] text-slate-500">
+            <div data-testid={TESTIDS.t7.defaultMarker} className="text-[10px] text-slate-500">
               الافتراضي المطبَّق: <Code>{snapshot.defaultSource}</Code>
             </div>
 
@@ -222,7 +223,7 @@ export default function MidnightPhChoice({
               hint={reasonCodesQuery.isPending ? 'جارٍ تحميل رموز السبب…' : undefined}
             >
               <Select
-                data-testid="midnight-ph-reason"
+                data-testid={TESTIDS.t7.payloadReason}
                 value={effectiveReason}
                 disabled={locked}
                 onChange={(e) => setReasonCodeId(e.target.value)}
@@ -237,7 +238,7 @@ export default function MidnightPhChoice({
 
             <div className="flex items-center gap-2">
               <Button
-                data-testid="midnight-ph-decide"
+                data-testid={TESTIDS.t7.decide}
                 variant="primary"
                 disabled={!canDecide}
                 icon={<CheckCircle2 className="w-3.5 h-3.5" />}

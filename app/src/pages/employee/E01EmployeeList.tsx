@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { useNavigate } from 'react-router-dom'
 import { Users, Search, AlertTriangle, ArrowLeft, Info, Layers, GitMerge } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
@@ -236,6 +237,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
+              data-testid={TESTIDS.e1.search}
               ref={searchRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -252,7 +254,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
 
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.e1.siteFilter} value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }}>
               <option value="all">كل المواقع</option>
               {(sites.data?.rows ?? []).map((s) => (
                 <option key={s.id} value={s.id}>{s.name_ar}</option>
@@ -261,21 +263,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Control>
 
           <Control label="نوع الدوام">
-            <ControlSelect value={attFilter} onChange={(e) => { setAttFilter(e.target.value); resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.e1.attendanceFilter} value={attFilter} onChange={(e) => { setAttFilter(e.target.value); resetPage() }}>
               <option value="all">الكل</option>
               {ATT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </ControlSelect>
           </Control>
 
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.e1.statusFilter} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); resetPage() }}>
               <option value="all">الكل</option>
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{PERSON_STATUS_AR[s]}</option>)}
             </ControlSelect>
           </Control>
 
           <Control label="التاغ">
-            <ControlSelect value={tagFilter} onChange={(e) => { setTagFilter(e.target.value); resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.e1.tagFilter} value={tagFilter} onChange={(e) => { setTagFilter(e.target.value); resetPage() }}>
               <option value="all">كل التاغات</option>
               {(tags.data?.rows ?? []).map((t) => <option key={t.id} value={t.code}>{t.name_ar}</option>)}
             </ControlSelect>
@@ -287,7 +289,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </span>
           <span className="flex items-center gap-2">
             <RowCount n={totalRowCount} label="موظف" />
-            <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+            <Pager data-testid={TESTIDS.e1.pager} page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
           </span>
         </>
       }
@@ -340,10 +342,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         bodyClass="p-0"
         className="flex-1 min-h-0"
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.e1.row}
           cols={cols}
           rows={rows}
-          rowKey={(p) => p.id}
+          rowKey={(p) => p.master_job_number ?? p.id}
           onRowClick={(p) => setOpenId(p.id)}
           selectedKey={openId ?? undefined}
           rowTone={(p) => (p.merged ? 'muted' : p.status === 'suspended' ? 'warn' : undefined)}
@@ -355,6 +357,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Card>
 
       <Drawer
+        data-testid={TESTIDS.e1.drawer}
         open={!!selected}
         onClose={() => setOpenId(null)}
         title={selected?.name_ar ?? ''}
@@ -363,6 +366,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <>
             {canManageContracts && (
               <Button
+                data-testid={TESTIDS.e1.manageContracts}
                 variant="secondary"
                 icon={<GitMerge className="w-3.5 h-3.5" />}
                 onClick={() => selected && nav(`${E3_PATH}?person=${selected.id}`)}
@@ -371,6 +375,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Button>
             )}
             <Button
+              data-testid={TESTIDS.e1.fullProfile}
               variant="ghost"
               icon={<ArrowLeft className="w-3.5 h-3.5" />}
               onClick={() => selected && nav(`${E2_PATH}?id=${selected.id}`)}

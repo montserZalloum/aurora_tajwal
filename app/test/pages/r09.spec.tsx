@@ -12,6 +12,7 @@ import type {
   SiteRow,
 } from '@tajwal/contracts'
 import R09ClientDeclaration from '../../src/pages/roster/R09ClientDeclaration'
+import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -1839,11 +1840,11 @@ describe('entering the client’s declaration on R-9 (Q-30)', () => {
     await openEditor()
 
     fireEvent.click(screen.getByRole('button', { name: 'حذف الصف 2' }))
-    expect(within(screen.getByTestId('kept-codes')).getByText('N')).toBeTruthy()
+    expect(within(screen.getByTestId(TESTIDS.r9.dialogKeptCodes)).getByText('N')).toBeTruthy()
 
     fireEvent.click(previewButton())
     await waitFor(() => previewCard())
-    const kept = within(previewCard()).getByTestId('preview-kept-codes')
+    const kept = within(previewCard()).getByTestId(TESTIDS.r9.previewKeptCodes)
     expect(kept.textContent).toMatch(/تبقى كما هي/)
     expect(within(kept).getByText('N')).toBeTruthy()
     expect((callsTo('POST', IMPORT)[0]?.body?.['rows'] as unknown[]).length, 'the removed row was sent').toBe(1)

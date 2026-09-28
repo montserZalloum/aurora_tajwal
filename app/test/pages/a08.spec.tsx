@@ -12,6 +12,7 @@ import type {
 } from '@tajwal/contracts'
 import A08Holidays from '../../src/pages/admin/A08Holidays'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * A-8 «تقويم العطل الرسمية» against the real API (phase-2 spec §1.4, §2.6, §4 and §5;
@@ -1403,7 +1404,7 @@ describe('a block is six rows, not one row with a length', () => {
     // name used to live in a native `title=` — ~1 s delay, never shown on touch — so
     // every holiday cell now carries its own `role="tooltip"` with the name, the date,
     // the place in the block («اليوم N من M», no block id) and the live affected-pattern count.
-    const third = screen.getByTestId(`ph-day-${EID_BLOCK[2]}`)
+    const third = screen.getByTestId(TESTIDS.a8.publicHolidayDay(EID_BLOCK[2]))
     const tip = within(third).getByRole('tooltip', { hidden: true })
     const text = squash(tip.textContent)
     expect(text).toContain(BLOCK_NAME)
@@ -1415,10 +1416,10 @@ describe('a block is six rows, not one row with a length', () => {
     expect(within(tip).getByText(displayed(EID_BLOCK[2])).closest('.num')).toBeTruthy()
 
     // A single day carries no block line, and the archived Fitr row is not a PH day at all.
-    const single = within(screen.getByTestId(`ph-day-${KING_BIRTHDAY_DATE}`)).getByRole('tooltip', { hidden: true })
+    const single = within(screen.getByTestId(TESTIDS.a8.publicHolidayDay(KING_BIRTHDAY_DATE))).getByRole('tooltip', { hidden: true })
     expect(squash(single.textContent)).toContain(KING_BIRTHDAY_NAME)
     expect(squash(single.textContent)).not.toMatch(/اليوم\s*\d+\s*من/)
-    expect(screen.queryByTestId(`ph-day-${ESTIMATED_FITR_DATE}`)).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.a8.publicHolidayDay(ESTIMATED_FITR_DATE))).toBeNull()
   })
 
   it('shows how many live patterns each DAY actually affects (PD-66)', async () => {

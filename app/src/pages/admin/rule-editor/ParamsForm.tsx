@@ -4,6 +4,7 @@ import { Plus, Trash2, AlertTriangle } from 'lucide-react'
 import { HOUR_CLASS_LABEL_AR } from '@tajwal/contracts'
 import { Field, Input, Checkbox, Select } from '../../../ui/Field'
 import { Button } from '../../../ui/Button'
+import { TESTIDS } from '../../../testids'
 import { Callout } from '../../../ui/Card'
 import type { RuleKind } from '@tajwal/contracts'
 import type { TemplateRow } from '../../../api/rules'
@@ -63,7 +64,7 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
     <div className="col-span-2 min-w-0 md:col-span-3">
       <div className="lbl mb-1">{fieldLabel(name, property)}</div>
       <div className="w-full overflow-auto border border-slate-200 rounded">
-        <table aria-label={fieldLabel(name, property)} className="w-full border-collapse text-xs">
+        <table data-testid={TESTIDS.a10.parameters} aria-label={fieldLabel(name, property)} className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">
               {columns.map(([columnName, column]) => (
@@ -76,7 +77,12 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
           </thead>
           <tbody>
             {rows.map((row, rowIndex) => (
-              <tr key={`${name}-${rowIndex}`} className="border-b border-slate-100">
+              <tr
+                key={`${name}-${rowIndex}`}
+                data-testid={TESTIDS.a10.parameterRow}
+                data-row-key={columns.map(([columnName]) => `${columnName}=${String(row[columnName] ?? '')}`).join('|')}
+                className="border-b border-slate-100"
+              >
                 {columns.map(([columnName, column]) => {
                   const kind = fieldKind(column)
                   const cellLabel = `${fieldLabel(columnName, column)} — الصف ${rowIndex + 1}`
@@ -107,9 +113,12 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                   const cellErrId = `param-error-${name}-${rowIndex}-${columnName}`
 
                   return (
-                    <td key={columnName} className="px-2 py-1.5 align-top">
+                    <td key={columnName} data-testid={TESTIDS.a10.parameterCell} data-row-key={columns.map(([key]) => `${key}=${String(row[key] ?? '')}`).join('|')} data-col-key={columnName} className="px-2 py-1.5 align-top">
                       {kind === 'boolean' ? (
                         <Checkbox
+                          data-testid={TESTIDS.a10.parameterValue}
+                          data-row-key={columns.map(([key]) => `${key}=${String(row[key] ?? '')}`).join('|')}
+                          data-col-key={columnName}
                           aria-label={cellLabel}
                           aria-invalid={cellErr ? 'true' : undefined}
                           aria-describedby={cellErr ? cellErrId : undefined}
@@ -120,6 +129,9 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                         />
                       ) : hasMappedEnum ? (
                         <Select
+                          data-testid={TESTIDS.a10.parameterValue}
+                          data-row-key={columns.map(([key]) => `${key}=${String(row[key] ?? '')}`).join('|')}
+                          data-col-key={columnName}
                           aria-label={cellLabel}
                           aria-invalid={cellErr ? 'true' : undefined}
                           aria-describedby={cellErr ? cellErrId : undefined}
@@ -134,6 +146,9 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                         </Select>
                       ) : (
                         <Input
+                          data-testid={TESTIDS.a10.parameterValue}
+                          data-row-key={columns.map(([key]) => `${key}=${String(row[key] ?? '')}`).join('|')}
+                          data-col-key={columnName}
                           aria-label={cellLabel}
                           aria-invalid={cellErr ? 'true' : undefined}
                           aria-describedby={cellErr ? cellErrId : undefined}
@@ -161,6 +176,7 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
                 })}
                 <td className="px-2 py-1.5 whitespace-nowrap">
                   <Button
+                    data-testid={TESTIDS.a10.removeParameterRow}
                     type="button" variant="ghost" icon={<Trash2 className="w-3 h-3" />}
                     aria-label={`حذف الصف ${rowIndex + 1}`} disabled={disabled}
                     className="px-2 py-1 text-[10px]"
@@ -179,6 +195,7 @@ function ArrayObjectParam({ name, property, disabled, control, register, setValu
             <tr className="border-t border-slate-200">
               <td colSpan={columns.length + 1} className="px-2 py-1.5">
                 <Button
+                  data-testid={TESTIDS.a10.addParameterRow}
                   type="button" variant="secondary" icon={<Plus className="w-3 h-3" />}
                   aria-label="إضافة صف" disabled={disabled}
                   className="px-2 py-1 text-[10px]"
@@ -289,6 +306,7 @@ export function ParamsForm({
             )
           }
           const common = {
+            'data-testid': TESTIDS.a10.parameterField,
             'aria-label': label,
             'aria-invalid': err ? ('true' as const) : undefined,
             'aria-describedby': err ? errId : undefined,

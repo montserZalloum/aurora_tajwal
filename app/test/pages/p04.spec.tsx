@@ -16,6 +16,7 @@ import type {
 } from '@tajwal/contracts'
 import P04Payslip from '../../src/pages/payroll/P04Payslip'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * P-4 «قسيمة الراتب (السلب)» — the wired screen (`P04Payslip.tsx`).
@@ -402,7 +403,7 @@ async function pickPerson(name: string) {
     () => expect(callsTo('GET', /^\/api\/persons\?q=/).length).toBeGreaterThan(0),
     { timeout: 2000 },
   )
-  const option = await waitFor(() => screen.getAllByTestId('person-picker-option')[0], {
+  const option = await waitFor(() => screen.getAllByTestId(TESTIDS.p4.personSearchOption)[0], {
     timeout: 2000,
   })
   fireEvent.click(option)

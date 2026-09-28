@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { GitCompare, TrendingUp, TrendingDown, Wallet, Filter } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -157,7 +158,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="من إصدار">
-            <ControlSelect value={fromId} onChange={(e) => setFromSel(e.target.value)}>
+            <ControlSelect data-testid={TESTIDS.p3.beforeVersion} value={fromId} onChange={(e) => setFromSel(e.target.value)}>
               {runs.map((run) => (
                 <option key={run.id} value={run.id}>
                   {runLabel(run)}
@@ -166,7 +167,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </ControlSelect>
           </Control>
           <Control label="إلى إصدار">
-            <ControlSelect value={toId} onChange={(e) => setToSel(e.target.value)}>
+            <ControlSelect data-testid={TESTIDS.p3.afterVersion} value={toId} onChange={(e) => setToSel(e.target.value)}>
               {runs.map((run) => (
                 <option key={run.id} value={run.id}>
                   {runLabel(run)}
@@ -175,7 +176,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </ControlSelect>
           </Control>
           <Control label="السبب">
-            <ControlSelect value={reasonFilter} onChange={(e) => setReasonFilter(e.target.value as DiffReason | '')}>
+            <ControlSelect data-testid={TESTIDS.p3.differenceKind} value={reasonFilter} onChange={(e) => setReasonFilter(e.target.value as DiffReason | '')}>
               <option value="">كل الأسباب</option>
               {DIFF_REASONS.map((reason) => (
                 <option key={reason} value={reason}>
@@ -240,7 +241,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="p-4 text-[11px] text-slate-500">جارٍ تحميل الفروق…</div>
         ) : (
           <>
-            <DataTable
+            <DataTable rowTestId={TESTIDS.p3.row}
               cols={cols}
               rows={rows}
               rowKey={(r) => `${r.person_id}-${r.employment_contract_id}-${r.line_type}`}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   ShieldCheck, ShieldAlert, AlertTriangle, Users, CheckCircle2, HelpCircle, Sliders, X,
 } from 'lucide-react'
@@ -217,11 +218,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         return (
           <span className="flex items-center gap-1 justify-center flex-wrap">
             {r.pot_warning !== 'none' && (
-              <Button variant="danger" onClick={() => openAck(r)}>إقرار التنبيه</Button>
+              <Button data-testid={TESTIDS.p8.acknowledge} onClick={() => openAck(r)} variant="danger">إقرار التنبيه</Button>
             )}
-            <Button variant="secondary" onClick={() => openOverride(r)}>تجاوز</Button>
+            <Button data-testid={TESTIDS.p8.override} variant="secondary" onClick={() => openOverride(r)}>تجاوز</Button>
             {r.trace_id && (
-              <Button variant="ghost" icon={<HelpCircle className="w-3 h-3" />} onClick={() => setTraceTarget(r)}>لماذا هذا الرقم؟</Button>
+              <Button data-testid={TESTIDS.p8.trace} variant="ghost" icon={<HelpCircle className="w-3 h-3" />} onClick={() => setTraceTarget(r)}>لماذا هذا الرقم؟</Button>
             )}
           </span>
         )
@@ -236,21 +237,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الفترة">
-            <MonthPicker value={period} onChange={(p) => { setPeriod(p); resetPage() }} />
+            <MonthPicker data-testid={TESTIDS.p8.period} value={period} onChange={(p) => { setPeriod(p); resetPage() }} />
           </Control>
           <Control label="الموقع">
-            <ControlSelect value={site} onChange={(e) => { setSite(e.target.value); resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.p8.site} value={site} onChange={(e) => { setSite(e.target.value); resetPage() }}>
               <option value="">كل المواقع</option>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
           <Control label="التنبيه">
-            <ControlSelect value={warning} onChange={(e) => { setWarning(e.target.value as '' | SsPotWarning); resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.p8.warning} value={warning} onChange={(e) => { setWarning(e.target.value as '' | SsPotWarning); resetPage() }}>
               <option value="">الكل</option>
               {SS_POT_WARNINGS.map((w) => <option key={w} value={w}>{WARNING_LABEL[w]}</option>)}
             </ControlSelect>
           </Control>
-          <Button variant="ghost" icon={<Sliders className="w-3.5 h-3.5" />} onClick={() => setBoundsOpen(true)}>حدود الأجر</Button>
+          <Button data-testid={TESTIDS.p8.bounds} variant="ghost" icon={<Sliders className="w-3.5 h-3.5" />} onClick={() => setBoundsOpen(true)}>حدود الأجر</Button>
         </>
       }
     >
@@ -287,11 +288,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={total} label="حالة مقيَّمة" />
-            <Pager page={page} limit={limit} totalRowCount={total} onPage={setPage} />
+            <Pager data-testid={TESTIDS.p8.pager} page={page} limit={limit} totalRowCount={total} onPage={setPage} />
           </div>
         )}
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.p8.row}
           cols={cols}
           rows={rows}
           rowKey={(r) => `${r.person_id}-${r.year_month}`}
@@ -304,6 +305,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* The acknowledgement drawer — a warning is closed only with a reason. */}
       <Drawer
+        data-testid={TESTIDS.p8.ackDrawer}
         open={!!ackTarget}
         onClose={() => setAckTarget(null)}
         title="إقرار تنبيه الوعاء"
@@ -316,18 +318,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {WARNING_LABEL[ackTarget.pot_warning]} — الوعاء <Num value={ackTarget.pot ?? '—'} kind="money" /> مقابل حصص مستحقة على الأجر الفعلي. الإقرار يتطلب سبباً موثَّقاً (§5.5.6).
             </Callout>
             <Field label="سبب الإقرار" required hint="لا يمكن إقرار تنبيه بلا سبب">
-              <Select value={ackReason} onChange={(e) => setAckReason(e.target.value)} aria-label="سبب الإقرار">
+              <Select data-testid={TESTIDS.p8.ackReason} value={ackReason} onChange={(e) => setAckReason(e.target.value)} aria-label="سبب الإقرار">
                 <option value="">— اختر سبباً —</option>
                 {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
               </Select>
             </Field>
             {noReasons}
             <Field label="ملاحظة">
-              <Textarea value={ackNote} onChange={(e) => setAckNote(e.target.value)} placeholder="تفاصيل الإقرار…" />
+              <Textarea data-testid={TESTIDS.p8.ackNote} value={ackNote} onChange={(e) => setAckNote(e.target.value)} placeholder="تفاصيل الإقرار…" />
             </Field>
             <div className="flex justify-end gap-2">
-              <Button onClick={() => setAckTarget(null)}>إلغاء</Button>
-              <Button variant="danger" onClick={submitAck} disabled={!ackReason || acknowledge.isPending}>تأكيد الإقرار</Button>
+              <Button data-testid={TESTIDS.p8.closeDrawer} onClick={() => setAckTarget(null)}>إلغاء</Button>
+              <Button data-testid={TESTIDS.p8.confirmAck} variant="danger" onClick={submitAck} disabled={!ackReason || acknowledge.isPending}>تأكيد الإقرار</Button>
             </div>
             {acknowledge.isError && <Callout tone="red" title="تعذّر الإقرار">{messageOf(acknowledge.error)}</Callout>}
           </>
@@ -336,6 +338,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* The override drawer — pot, coverage basis and a reason. */}
       <Drawer
+        data-testid={TESTIDS.p8.overrideDrawer}
         open={!!overrideTarget}
         onClose={() => setOverrideTarget(null)}
         title="تجاوز قرار التغطية"
@@ -345,26 +348,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {overrideTarget && (
           <>
             <Field label="الوعاء" hint="يُرسل كنص عشري من أربع خانات (INV-5)">
-              <Input numeric type="number" min={0} step={0.0001} value={ovPot} onChange={(e) => setOvPot(e.target.value)} />
+              <Input data-testid={TESTIDS.p8.overridePot} numeric type="number" min={0} step={0.0001} value={ovPot} onChange={(e) => setOvPot(e.target.value)} />
             </Field>
             <Field label="سبب التجاوز" required>
-              <Select value={ovReason} onChange={(e) => setOvReason(e.target.value)} aria-label="سبب التجاوز">
+              <Select data-testid={TESTIDS.p8.reason} value={ovReason} onChange={(e) => setOvReason(e.target.value)} aria-label="سبب التجاوز">
                 <option value="">— اختر سبباً —</option>
                 {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
               </Select>
             </Field>
             {noReasons}
             <Field label="أساس التغطية">
-              <Select value={ovBasis} onChange={(e) => setOvBasis(e.target.value as SsCoverageBasis)}>
+              <Select data-testid={TESTIDS.p8.overrideBasis} value={ovBasis} onChange={(e) => setOvBasis(e.target.value as SsCoverageBasis)}>
                 {SS_COVERAGE_BASES.map((b) => <option key={b} value={b}>{SS_COVERAGE_BASIS_LABEL_AR[b]}</option>)}
               </Select>
             </Field>
             <Field label="ملاحظة">
-              <Textarea value={ovNote} onChange={(e) => setOvNote(e.target.value)} placeholder="تفاصيل التجاوز…" />
+              <Textarea data-testid={TESTIDS.p8.note} value={ovNote} onChange={(e) => setOvNote(e.target.value)} placeholder="تفاصيل التجاوز…" />
             </Field>
             <div className="flex justify-end gap-2">
-              <Button onClick={() => setOverrideTarget(null)}>إلغاء</Button>
-              <Button variant="primary" onClick={submitOverride} disabled={!ovReason || override.isPending}>حفظ التجاوز</Button>
+              <Button data-testid={TESTIDS.p8.closeDrawer} onClick={() => setOverrideTarget(null)}>إلغاء</Button>
+              <Button data-testid={TESTIDS.p8.saveOverride} variant="primary" onClick={submitOverride} disabled={!ovReason || override.isPending}>حفظ التجاوز</Button>
             </div>
             {override.isError && <Callout tone="red" title="تعذّر التجاوز">{messageOf(override.error)}</Callout>}
           </>
@@ -373,12 +376,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* "Why this number?" — the served resolution trace, rendered as the SS scope chain. */}
       <Modal
+        data-testid={TESTIDS.p8.traceDialog}
         open={!!traceTarget}
         onClose={() => setTraceTarget(null)}
         title="لماذا هذا الرقم؟"
         icon={<HelpCircle className="w-4 h-4" />}
         refId="§4.5 · G1"
-        footer={<Button onClick={() => setTraceTarget(null)}>إغلاق</Button>}
+        footer={<Button data-testid={TESTIDS.p8.traceClose} onClick={() => setTraceTarget(null)}>إغلاق</Button>}
       >
         {traceQuery.isLoading && <p className="text-xs text-slate-500">جارٍ جلب سلسلة الاستهداف…</p>}
         {traceQuery.isError && <Callout tone="red" title="تعذّر جلب السلسلة">{messageOf(traceQuery.error)}</Callout>}
@@ -406,12 +410,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* Wage bounds: the effective-dated statutory ceiling/floor (admin, sensitive). */}
       <Modal
+        data-testid={TESTIDS.p8.boundsDialog}
         open={boundsOpen}
         onClose={() => setBoundsOpen(false)}
         title="حدود الأجر للضمان الاجتماعي"
         icon={<Sliders className="w-4 h-4" />}
         refId="§2.9"
-        footer={<Button onClick={() => setBoundsOpen(false)}>إغلاق</Button>}
+        footer={<Button data-testid={TESTIDS.p8.boundsClose} onClick={() => setBoundsOpen(false)}>إغلاق</Button>}
       >
         {boundsOpen && <WageBoundsPanel />}
       </Modal>
@@ -458,14 +463,14 @@ function WageBoundsPanel() {
         </div>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <Field label="ساري من" required><Input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} /></Field>
-        <Field label="الحد الأعلى" required><Input numeric type="number" min={0} step={0.0001} value={ceiling} onChange={(e) => setCeiling(e.target.value)} /></Field>
-        <Field label="الحد الأدنى"><Input numeric type="number" min={0} step={0.0001} value={floor} onChange={(e) => setFloor(e.target.value)} /></Field>
-        <Field label="نسبة العامل"><Input numeric value={employeeRate} onChange={(e) => setEmployeeRate(e.target.value)} placeholder="0.075000" /></Field>
-        <Field label="نسبة صاحب العمل"><Input numeric value={employerRate} onChange={(e) => setEmployerRate(e.target.value)} placeholder="0.142500" /></Field>
+        <Field label="ساري من" required><Input data-testid={TESTIDS.p8.boundFrom} type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} /></Field>
+        <Field label="الحد الأعلى" required><Input data-testid={TESTIDS.p8.boundCeiling} numeric type="number" min={0} step={0.0001} value={ceiling} onChange={(e) => setCeiling(e.target.value)} /></Field>
+        <Field label="الحد الأدنى"><Input data-testid={TESTIDS.p8.boundFloor} numeric type="number" min={0} step={0.0001} value={floor} onChange={(e) => setFloor(e.target.value)} /></Field>
+        <Field label="نسبة العامل"><Input data-testid={TESTIDS.p8.boundEmployeeRate} numeric value={employeeRate} onChange={(e) => setEmployeeRate(e.target.value)} placeholder="0.075000" /></Field>
+        <Field label="نسبة صاحب العمل"><Input data-testid={TESTIDS.p8.boundEmployerRate} numeric value={employerRate} onChange={(e) => setEmployerRate(e.target.value)} placeholder="0.142500" /></Field>
       </div>
       <div className="flex justify-end">
-        <Button variant="primary" onClick={submit} disabled={put.isPending || !validFrom || !ceiling}>حفظ الحدود</Button>
+        <Button data-testid={TESTIDS.p8.saveBounds} variant="primary" onClick={submit} disabled={put.isPending || !validFrom || !ceiling}>حفظ الحدود</Button>
       </div>
       {put.isError && <Callout tone="red" title="تعذّر حفظ الحدود">{messageOf(put.error)}</Callout>}
     </>

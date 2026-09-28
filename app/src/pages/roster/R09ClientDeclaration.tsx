@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   FileInput, Link2, Unlink, AlertTriangle, CheckCircle2,
   FileClock, Users, Info, PenLine,
@@ -445,7 +446,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
 
             {keptCodes.length > 0 && (
-              <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5" data-testid="preview-kept-codes">
+              <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5" data-testid={TESTIDS.r9.previewKeptCodes}>
                 رموز محفوظة لهذه الفترة لم تُذكر في هذه الدفعة — تبقى كما هي (الاستيراد لا يحذف):{' '}
                 {keptCodes.map((row) => <Code key={row.id} className="mx-0.5">{row.declared_shift_code}</Code>)}
               </div>

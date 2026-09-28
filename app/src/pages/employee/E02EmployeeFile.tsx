@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   UserSquare2, FileText, ShieldCheck, CreditCard, Fingerprint, Paperclip,
@@ -443,6 +444,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
                 {canEndTags && tag && (
                   <button
+                    data-testid={TESTIDS.e2.endTag}
                     type="button"
                     aria-label={`إنهاء التاغ ${tag.name_ar}`}
                     title="إنهاء"
@@ -456,7 +458,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             )
           })}
           {canAddTags && (
-            <Button variant="ghost" icon={<Plus className="w-3 h-3" />} onClick={() => openAddTag(c)}>تاغ</Button>
+            <Button data-testid={TESTIDS.e2.addTag} variant="ghost" icon={<Plus className="w-3 h-3" />} onClick={() => openAddTag(c)}>تاغ</Button>
           )}
         </span>
       ),
@@ -516,6 +518,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       // the same one the download needs, so a row that is visible is a row that opens.
       render: (d) => (
         <Button
+          data-testid={TESTIDS.e2.downloadDocument}
           variant="ghost"
           icon={<Download className="w-3 h-3" />}
           aria-label={`تنزيل ${d.title ?? DOCUMENT_KIND_AR[d.kind] ?? 'الوثيقة'}`}
@@ -529,11 +532,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   ]
 
   const tabs: TabDef[] = [
-    { id: 'basic', label: 'البيانات الأساسية', icon: <FileText className="w-3.5 h-3.5" /> },
-    { id: 'compliance', label: 'الضمان والامتثال', icon: <ShieldCheck className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">BR-9</RefTag> },
-    { id: 'disbursement', label: 'قنوات الصرف والمالية', icon: <CreditCard className="w-3.5 h-3.5" /> },
-    { id: 'identifiers', label: 'معرّفات الأجهزة والبصمة', icon: <Fingerprint className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">{identifiers.data?.totals?.live_count ?? 0}</RefTag> },
-    { id: 'documents', label: 'الوثائق والتاغات', icon: <Paperclip className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">{documents.data?.total_row_count ?? 0}</RefTag> },
+    { id: 'basic', label: 'البيانات الأساسية', icon: <FileText className="w-3.5 h-3.5" />, testId: TESTIDS.e2.sectionTab },
+    { id: 'compliance', label: 'الضمان والامتثال', icon: <ShieldCheck className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">BR-9</RefTag>, testId: TESTIDS.e2.sectionTab },
+    { id: 'disbursement', label: 'قنوات الصرف والمالية', icon: <CreditCard className="w-3.5 h-3.5" />, testId: TESTIDS.e2.sectionTab },
+    { id: 'identifiers', label: 'معرّفات الأجهزة والبصمة', icon: <Fingerprint className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">{identifiers.data?.totals?.live_count ?? 0}</RefTag>, testId: TESTIDS.e2.sectionTab },
+    { id: 'documents', label: 'الوثائق والتاغات', icon: <Paperclip className="w-3.5 h-3.5" />, badge: <RefTag className="bg-slate-800 text-slate-400 border-slate-700">{documents.data?.total_row_count ?? 0}</RefTag>, testId: TESTIDS.e2.sectionTab },
   ]
 
   const titleNode = (
@@ -554,6 +557,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           {saved && <span className="text-emerald-600 text-xs font-semibold flex items-center gap-1"><CheckCircle2 className="w-4 h-4" /> تم الحفظ بنجاح</span>}
           <Button
+            data-testid={TESTIDS.e2.save}
             variant="primary"
             icon={<Save className="w-3.5 h-3.5" />}
             shortcut="Ctrl+S"
@@ -568,6 +572,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     >
       <div className="flex-1 min-h-0 flex overflow-hidden">
         <SideTabs
+          data-testid={TESTIDS.e2.tabs}
           tabs={tabs}
           active={activeTab}
           onChange={changeTab}
@@ -599,7 +604,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 غيّرت: {changedReasoned.map((field) => REASONED_FIELD_AR[field]).join('، ')}. يُحفظ السبب في سجل التدقيق.
               </p>
               <Field label="سبب التعديل" required>
-                <Textarea value={changeReason} onChange={(e) => setChangeReason(e.target.value)} rows={2} />
+                <Textarea data-testid={TESTIDS.e2.changeReason} value={changeReason} onChange={(e) => setChangeReason(e.target.value)} rows={2} />
               </Field>
             </Callout>
           )}
@@ -632,6 +637,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[10px] font-semibold text-slate-500">حالة الحساب:</span>
                   <Select
+                    data-testid={TESTIDS.e2.status}
                     value={form.status}
                     aria-label="حالة الحساب"
                     onChange={(e) => set('status', e.target.value as PersonStatus)}
@@ -655,27 +661,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         value={loaded.master_job_number ? <Code className="font-bold">{loaded.master_job_number}</Code> : <span className="text-slate-400">يُسند عند اعتماد الإدخال</span>}
                       />
                       <Field label="الاسم الكامل (بالعربية)" required>
-                        <Input value={form.name_ar} onChange={(e) => set('name_ar', e.target.value)} />
+                        <Input data-testid={TESTIDS.e2.basicNameAr} value={form.name_ar} onChange={(e) => set('name_ar', e.target.value)} />
                       </Field>
                       <Field label="الاسم الكامل (بالإنجليزية)">
-                        <Input value={form.name_en} onChange={(e) => set('name_en', e.target.value)} dir="ltr" className="text-left" />
+                        <Input data-testid={TESTIDS.e2.basicNameEn} value={form.name_en} onChange={(e) => set('name_en', e.target.value)} dir="ltr" className="text-left" />
                       </Field>
 
                       <SensitiveField label="الرقم الوطني" value={loaded.national_id}>
                         {(current) => (
-                          <Input numeric  value={form.national_id ?? current} onChange={(e) => set('national_id', e.target.value)} />
+                          <Input data-testid={TESTIDS.e2.nationalId} numeric  value={form.national_id ?? current} onChange={(e) => set('national_id', e.target.value)} />
                         )}
                       </SensitiveField>
 
                       <SensitiveField label="رقم الجواز / الإقامة" value={loaded.passport_no}>
                         {(current) => (
-                          <Input value={form.passport_no ?? current} onChange={(e) => set('passport_no', e.target.value)} dir="ltr" className="text-left" />
+                          <Input data-testid={TESTIDS.e2.passportNo} value={form.passport_no ?? current} onChange={(e) => set('passport_no', e.target.value)} dir="ltr" className="text-left" />
                         )}
                       </SensitiveField>
 
                       <SensitiveField label="تاريخ الميلاد" value={loaded.birth_date}>
                         {(current) => (
-                          <Input type="date" numeric value={form.birth_date ?? current} onChange={(e) => set('birth_date', e.target.value)} />
+                          <Input data-testid={TESTIDS.e2.birthDate} type="date" numeric value={form.birth_date ?? current} onChange={(e) => set('birth_date', e.target.value)} />
                         )}
                       </SensitiveField>
 
@@ -684,19 +690,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           <span>تاريخ التعيين (Hire Date) <span className="text-red-500">*</span></span>
                           <span className="num text-[9px] text-amber-700 font-bold">FR-MIG-2 NOT NULL</span>
                         </label>
-                        <Input type="date" numeric value={form.hire_date} onChange={(e) => set('hire_date', e.target.value)} className="bg-white border-amber-300" />
+                        <Input data-testid={TESTIDS.e2.hireDate} type="date" numeric value={form.hire_date} onChange={(e) => set('hire_date', e.target.value)} className="bg-white border-amber-300" />
                         <span className="text-[9px] text-amber-700 block mt-0.5">إلزامي لاحتساب مكافأة نهاية الخدمة — يُصحَّح ولا يُفرَّغ</span>
                       </div>
 
                       <Field label="الجنس">
-                        <Select value={form.gender} onChange={(e) => set('gender', e.target.value)}>
+                        <Select data-testid={TESTIDS.e2.gender} value={form.gender} onChange={(e) => set('gender', e.target.value)}>
                           <option value="male">ذكر</option>
                           <option value="female">أنثى</option>
                         </Select>
                       </Field>
 
                       <Field label="الجنسية" hint="من القائمة المرجعية (A-6)">
-                        <Select value={form.nationality_id} onChange={(e) => set('nationality_id', e.target.value)}>
+                        <Select data-testid={TESTIDS.e2.nationality} value={form.nationality_id} onChange={(e) => set('nationality_id', e.target.value)}>
                           <option value="">— غير مسجّلة —</option>
                           {nationalities.data?.rows.map((row) => (
                             <option key={row.id} value={row.id}>{row.name_ar}</option>
@@ -708,7 +714,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       </Field>
 
                       <Field label="الهاتف">
-                        <Input numeric value={form.phone} onChange={(e) => set('phone', e.target.value)} />
+                        <Input data-testid={TESTIDS.e2.phone} numeric value={form.phone} onChange={(e) => set('phone', e.target.value)} />
                       </Field>
                     </div>
                   </Card>
@@ -721,6 +727,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     actions={
                       canManageContracts && personId ? (
                         <Button
+                          data-testid={TESTIDS.e2.manageContracts}
                           variant="secondary"
                           icon={<GitMerge className="w-3 h-3" />}
                           onClick={() => nav(`${E3_PATH}?person=${personId}`)}
@@ -732,12 +739,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     footer={
                       <span className="flex items-center justify-between gap-2">
                         <RowCount n={contracts.data?.total_row_count ?? 0} label="عقد" />
-                        <Pager page={contractsPage.page} limit={contractsPage.limit} totalRowCount={contracts.data?.total_row_count ?? 0} onPage={contractsPage.setPage} />
+                        <Pager data-testid={TESTIDS.e2.contractsPager} page={contractsPage.page} limit={contractsPage.limit} totalRowCount={contracts.data?.total_row_count ?? 0} onPage={contractsPage.setPage} />
                         <span className="text-[10px] text-slate-500">التاغات لكل عقد على حدة — لا على الشخص (PD-10)</span>
                       </span>
                     }
                   >
-                    <DataTable
+                    <DataTable rowTestId={TESTIDS.e2.row}
                       cols={contractCols}
                       rows={contractRows}
                       rowKey={(c) => c.id}
@@ -760,13 +767,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div className="flex items-center gap-2 p-2 bg-slate-50 border border-slate-200 rounded">
                         <Checkbox
+                          data-testid={TESTIDS.e2.ssEnrolled}
                           checked={form.ss_enrolled}
                           onChange={(e) => set('ss_enrolled', e.target.checked)}
                           label={<span className="text-xs font-bold text-slate-700">خاضع للضمان الاجتماعي</span>}
                         />
                       </div>
                       <Field label="رقم الضمان الاجتماعي">
-                        <Input value={form.ss_number} onChange={(e) => set('ss_number', e.target.value)} dir="ltr" className="text-left" />
+                        <Input data-testid={TESTIDS.e2.ssNumber} value={form.ss_number} onChange={(e) => set('ss_number', e.target.value)} dir="ltr" className="text-left" />
                       </Field>
                       <SensitiveField
                         label="راتب الاشتراك المعتمد (JOD)"
@@ -775,6 +783,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       >
                         {(current) => (
                           <Input
+                            data-testid={TESTIDS.e2.ssWage}
                             numeric
                             inputMode="decimal"
                             value={form.ss_registered_wage ?? current}
@@ -784,6 +793,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       </SensitiveField>
                       <Field label="تاريخ الاشتراك في الضمان" hint="تبدأ منه فترة الخدمة المشمولة بالضمان في مكافأة نهاية الخدمة">
                         <Input
+                          data-testid={TESTIDS.e2.ssFrom}
                           type="date"
                           numeric
                           value={form.ss_enrolled_from}
@@ -807,6 +817,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Card title="فئة الإعفاء من البصمة" icon={<Fingerprint className="w-3.5 h-3.5 text-purple-600" />} refId="FR-EMP-11">
                     <div className="p-2.5 bg-purple-50/60 border border-purple-200 rounded space-y-2">
                       <Checkbox
+                        data-testid={TESTIDS.e2.fingerprintExempt}
                         checked={form.fingerprint_exempt}
                         onChange={(e) => set('fingerprint_exempt', e.target.checked)}
                         label={<span className="font-bold text-purple-900">اعتماد هذا الموظف ضمن فئة «معفى من البصمة»</span>}
@@ -831,13 +842,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <Field label="قناة الصرف المعتمدة" required>
-                      <Select value={profile.channel} onChange={(e) => setChannelField('channel', e.target.value)} className="font-bold">
+                      <Select data-testid={TESTIDS.e2.channel} value={profile.channel} onChange={(e) => setChannelField('channel', e.target.value)} className="font-bold">
                         <option value="">— اختر قناة —</option>
                         {CHANNELS.map((c) => <option key={c} value={c}>{DISBURSEMENT_CHANNEL_AR[c]}</option>)}
                       </Select>
                     </Field>
                     <Field label="تاريخ سريان القناة" required hint="يُغلق الصفّ السابق في هذا التاريخ نفسه — بلا يوم مشترك وبلا فجوة">
-                      <Input type="date" numeric value={profile.valid_from} onChange={(e) => setChannelField('valid_from', e.target.value)} />
+                      <Input data-testid={TESTIDS.e2.channelFrom} type="date" numeric value={profile.valid_from} onChange={(e) => setChannelField('valid_from', e.target.value)} />
                     </Field>
                   </div>
 
@@ -849,6 +860,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         hint="من القائمة المرجعية (A-6) — لا يُقبل اسم بنك مكتوباً بنص حر"
                       >
                         <Select
+                          data-testid={TESTIDS.e2.bank}
                           value={profile.bank_id ?? ''}
                           onChange={(e) => setChannelField('bank_id', e.target.value || null)}
                           className="font-bold"
@@ -890,11 +902,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
                       <SensitiveField label="رقم الآيبان (IBAN)" value={disbursement.data ? disbursement.data.iban : ''}>
                         {() => (
-                          <Input numeric value={profile.iban} onChange={(e) => setChannelField('iban', e.target.value)} dir="ltr" className="text-left" />
+                          <Input data-testid={TESTIDS.e2.iban} numeric value={profile.iban} onChange={(e) => setChannelField('iban', e.target.value)} dir="ltr" className="text-left" />
                         )}
                       </SensitiveField>
                       <Field label="اسم المستفيد كما لدى البنك">
-                        <Input value={profile.account_name_en} onChange={(e) => setChannelField('account_name_en', e.target.value)} dir="ltr" className="text-left" />
+                        <Input data-testid={TESTIDS.e2.accountName} value={profile.account_name_en} onChange={(e) => setChannelField('account_name_en', e.target.value)} dir="ltr" className="text-left" />
                       </Field>
                     </div>
                   )}
@@ -902,11 +914,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   {profile.channel === 'wallet' && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-2.5 bg-blue-50/50 border border-blue-200 rounded">
                       <Field label="مزود المحفظة الإلكترونية">
-                        <Input value={profile.wallet_provider} onChange={(e) => setChannelField('wallet_provider', e.target.value)} />
+                        <Input data-testid={TESTIDS.e2.walletProvider} value={profile.wallet_provider} onChange={(e) => setChannelField('wallet_provider', e.target.value)} />
                       </Field>
                       <SensitiveField label="رقم هاتف المحفظة" value={disbursement.data ? disbursement.data.wallet_phone : ''}>
                         {() => (
-                          <Input numeric value={profile.wallet_phone} onChange={(e) => setChannelField('wallet_phone', e.target.value)} />
+                          <Input data-testid={TESTIDS.e2.walletPhone} numeric value={profile.wallet_phone} onChange={(e) => setChannelField('wallet_phone', e.target.value)} />
                         )}
                       </SensitiveField>
                     </div>
@@ -920,6 +932,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         hint="من القائمة المرجعية (A-6) — الاسم يُحفظ مع السجل كما هو وقت الحفظ"
                       >
                         <Select
+                          data-testid={TESTIDS.e2.exchangeHouse}
                           value={profile.exchange_house_id ?? ''}
                           onChange={(e) => setChannelField('exchange_house_id', e.target.value || null)}
                           className="font-bold"
@@ -974,12 +987,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   footer={
                     <span className="flex items-center justify-between gap-2">
                       <RowCount n={identifiers.data?.total_row_count ?? 0} label="معرّف" />
-                      <Pager page={identifiersPage.page} limit={identifiersPage.limit} totalRowCount={identifiers.data?.total_row_count ?? 0} onPage={identifiersPage.setPage} />
+                      <Pager data-testid={TESTIDS.e2.identifiersPager} page={identifiersPage.page} limit={identifiersPage.limit} totalRowCount={identifiers.data?.total_row_count ?? 0} onPage={identifiersPage.setPage} />
                       <span className="text-[10px] text-slate-500">صفّ لكل سلسلة لكل فترة — يُحرَّر مداها من شاشة E-4</span>
                     </span>
                   }
                 >
-                  <DataTable
+                  <DataTable rowTestId={TESTIDS.e2.row}
                     cols={identifierCols}
                     rows={identifierRows}
                       rowKey={(r) => r.id}
@@ -997,6 +1010,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
                         <Field label="اسم الوثيقة" hint="اختياري — يُقترح من اسم الملف ويمكن تعديله">
                           <Input
+                            data-testid={TESTIDS.e2.documentTitle}
                             aria-label="اسم الوثيقة"
                             value={documentDraft.title}
                             maxLength={200}
@@ -1005,6 +1019,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         </Field>
                         <Field label="نوع الوثيقة" required>
                           <Select
+                            data-testid={TESTIDS.e2.documentKind}
                             aria-label="نوع الوثيقة"
                             value={documentDraft.kind}
                             onChange={(e) => setDocumentField('kind', e.target.value as DocumentKind | '')}
@@ -1017,6 +1032,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         </Field>
                         <Field label="تنتهي في" hint="للهوية والشهادات التي لها تاريخ انتهاء">
                           <Input
+                            data-testid={TESTIDS.e2.documentExpires}
                             type="date"
                             aria-label="تاريخ انتهاء الوثيقة"
                             value={documentDraft.expires_on}
@@ -1025,6 +1041,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         </Field>
                         <Field label="الملف" required hint="صورة أو PDF، بحد أقصى ١٠ ميغابايت">
                           <input
+                            data-testid={TESTIDS.e2.documentFile}
                             ref={fileRef}
                             type="file"
                             aria-label="ملف الوثيقة"
@@ -1041,6 +1058,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                             : 'لم يُختَر ملف بعد'}
                         </span>
                         <Button
+                          data-testid={TESTIDS.e2.uploadDocument}
                           variant="primary"
                           icon={<Upload className="w-3 h-3" />}
                           disabled={!canSubmitDocument}
@@ -1060,11 +1078,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     footer={(
                       <span className="flex items-center justify-between gap-2">
                         <RowCount n={documents.data?.total_row_count ?? 0} label="وثيقة" />
-                        <Pager page={documentsPage.page} limit={documentsPage.limit} totalRowCount={documents.data?.total_row_count ?? 0} onPage={documentsPage.setPage} />
+                        <Pager data-testid={TESTIDS.e2.documentsPager} page={documentsPage.page} limit={documentsPage.limit} totalRowCount={documents.data?.total_row_count ?? 0} onPage={documentsPage.setPage} />
                       </span>
                     )}
                   >
-                    <DataTable
+                    <DataTable rowTestId={TESTIDS.e2.row}
                       cols={documentCols}
                       rows={documentRows}
                       rowKey={(d) => d.id}
@@ -1094,7 +1112,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </p>
                     <div className="mt-2">
                       <Field label="ملاحظات إدارية">
-                        <Textarea rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
+                        <Textarea data-testid={TESTIDS.e2.adminNotes} rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
                       </Field>
                     </div>
                   </Card>
@@ -1117,7 +1135,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         >
           {tagAction.mode === 'add' ? (
             <Field label="التاغ" required hint="التاغات التي تنطبق على العقود فقط (A-16)">
-              <Select aria-label="التاغ" value={addTagId} onChange={(e) => setAddTagId(e.target.value)}>
+              <Select data-testid={TESTIDS.e2.tagSelect} aria-label="التاغ" value={addTagId} onChange={(e) => setAddTagId(e.target.value)}>
                 <option value="">— اختر التاغ —</option>
                 {contractTagOptions(tagAction.contract).map((tag) => (
                   <option key={tag.id} value={tag.id}>{tag.name_ar}</option>

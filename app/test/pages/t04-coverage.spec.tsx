@@ -9,6 +9,7 @@ import type {
   PersonMonthTotals,
 } from '@tajwal/contracts'
 import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
+import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -244,11 +245,11 @@ async function mount(options: {
   const input = screen.getByPlaceholderText('اسم أو رقم وظيفي…')
   fireEvent.focus(input)
   fireEvent.change(input, { target: { value: JOB_NO } })
-  fireEvent.click(await waitFor(() => screen.getByTestId('person-picker-option'), { timeout: 1500 }))
+  fireEvent.click(await waitFor(() => screen.getByTestId(TESTIDS.t4.personSearchOption), { timeout: 1500 }))
 }
 
 async function loadedMonth() {
-  await screen.findByTestId('month-totals')
+  await screen.findByTestId(TESTIDS.t4.monthTotals)
   await waitFor(() => expect(monthRequests).toBeGreaterThan(0))
 }
 
@@ -286,7 +287,7 @@ describe('T-4 classification coverage callout (PD-542)', () => {
   it.each(['complete', 'empty'] as const)('renders no coverage callout for %s', async (status) => {
     await mount({ coverage: coverage(status) })
     await loadedMonth()
-    expect(screen.queryByTestId('classification-coverage-callouts')).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t4.classificationCoverage)).toBeNull()
   })
 
   it.each(['pending', 'running'] as const)('shows the blue in-flight state for %s and refreshes the month every five seconds', async (state) => {
@@ -327,7 +328,7 @@ describe('T-4 classification coverage callout (PD-542)', () => {
       permissions: ['classification.run.execute'],
     })
     await loadedMonth()
-    expect(screen.queryByTestId('classification-coverage-callouts')).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t4.classificationCoverage)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'أعد التصنيف' }))
 
     await waitFor(() => expect(callsTo('POST', /^\/api\/classification\/requests\?/)).toHaveLength(2))

@@ -1,9 +1,11 @@
 import { cn } from '../lib/utils'
 import { RefTag } from './Badge'
+import type { TestIdProps } from '../testids'
 
 /** The standard white surface: DS-40 shell for every grouped block on a page. */
 export function Card({
   title, icon, refId, actions, children, className, bodyClass, dense, footer,
+  'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey,
 }: {
   title?: React.ReactNode
   icon?: React.ReactNode
@@ -15,13 +17,13 @@ export function Card({
   bodyClass?: string
   dense?: boolean
   footer?: React.ReactNode
-}) {
+} & TestIdProps) {
   return (
     /* No `min-h-0` here by default: it lets the card shrink below its own content
        in any flex column, and since the card is not a scroll container the content
        then paints past the white surface onto the workspace. A card that is meant
        to fill and scroll a region opts in with `className="flex-1 min-h-0"`. */
-    <section className={cn('card flex flex-col', className)}>
+    <section data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className={cn('card flex flex-col', className)}>
       {(title || actions) && (
         <header className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 shrink-0">
           <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
@@ -48,6 +50,7 @@ export function Card({
 /** DS-40 — KPI tile: micro label, big number, coloured icon chip, context line. */
 export function KpiCard({
   label, value, icon, tone = 'blue', context, className,
+  'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey,
 }: {
   label: string
   value: React.ReactNode
@@ -55,7 +58,7 @@ export function KpiCard({
   tone?: 'blue' | 'emerald' | 'red' | 'amber' | 'purple' | 'slate' | 'orange' | 'cyan' | 'pink'
   context?: React.ReactNode
   className?: string
-}) {
+} & TestIdProps) {
   const chip = {
     blue: 'bg-blue-50 text-blue-600 border-blue-200',
     emerald: 'bg-emerald-50 text-emerald-600 border-emerald-200',
@@ -68,7 +71,7 @@ export function KpiCard({
     pink: 'bg-pink-50 text-pink-600 border-pink-200',
   }[tone]
   return (
-    <div className={cn('card p-2.5 flex items-start justify-between gap-2', className)}>
+    <div data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className={cn('card p-2.5 flex items-start justify-between gap-2', className)}>
       <div className="min-w-0">
         <div className="micro truncate">{label}</div>
         <div className="text-2xl font-bold leading-tight mt-0.5">{value}</div>
@@ -82,6 +85,7 @@ export function KpiCard({
 /** Coloured advisory strip — the amber/blue explanation blocks used across the samples. */
 export function Callout({
   tone = 'blue', title, icon, right, children, className,
+  'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey,
 }: {
   tone?: 'blue' | 'amber' | 'red' | 'emerald' | 'slate' | 'purple'
   title?: React.ReactNode
@@ -89,7 +93,7 @@ export function Callout({
   right?: React.ReactNode
   children?: React.ReactNode
   className?: string
-}) {
+} & TestIdProps) {
   const t = {
     blue: 'bg-blue-50 border-blue-300 text-blue-900',
     amber: 'bg-amber-50 border-amber-300 text-amber-900',
@@ -99,7 +103,7 @@ export function Callout({
     purple: 'bg-purple-50 border-purple-300 text-purple-900',
   }[tone]
   return (
-    <div className={cn('border rounded p-2.5 shadow-sm space-y-1', t, className)}>
+    <div data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className={cn('border rounded p-2.5 shadow-sm space-y-1', t, className)}>
       {(title || right) && (
         <div className="flex items-center justify-between gap-2 font-bold text-xs">
           <span className="flex items-center gap-1.5">{icon}{title}</span>

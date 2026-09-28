@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { Link } from 'react-router-dom'
 import { LayoutDashboard, AlertTriangle, Building2, Filter, Users2, CalendarClock } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
@@ -205,6 +206,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="flex flex-col gap-0.5">
           {r.blocking.map((b) => (
             <Link
+              data-testid={TESTIDS.p1.followQueue}
               key={b.kind}
               to={queuesHref(b.kind)}
               className="inline-flex items-center gap-1.5 hover:underline"
@@ -244,7 +246,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.p1.siteFilter} value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }}>
               <option value="all">كل المواقع</option>
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -255,6 +257,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Control>
           <Control>
             <Checkbox
+              data-testid={TESTIDS.p1.lateOnly}
               checked={lateOnly}
               onChange={(e) => { setLateOnly(e.target.checked); resetPage() }}
               label={
@@ -322,7 +325,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           footer={(
             <div className="flex items-center justify-between gap-3">
               <RowCount n={totalCells} label="خلية فترة" />
-              <Pager page={page} limit={limit} totalRowCount={totalCells} onPage={setPage} />
+              <Pager data-testid={TESTIDS.p1.pager} page={page} limit={limit} totalRowCount={totalCells} onPage={setPage} />
             </div>
           )}
         >
@@ -335,7 +338,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               />
             </div>
           ) : (
-            <DataTable cols={cols} rows={rows} rowKey={(r) => `${r.department_id}::${r.year_month}`} onRowClick={(r) => setSelected(r)} selectedKey={selected ? `${selected.department_id}::${selected.year_month}` : undefined} totals={periodsQuery.data?.totals} totalRowCount={totalCells} />
+            <DataTable rowTestId={TESTIDS.p1.row} cols={cols} rows={rows} rowKey={(r) => `${r.department_id}::${r.year_month}`} onRowClick={(r) => setSelected(r)} selectedKey={selected ? `${selected.department_id}::${selected.year_month}` : undefined} totals={periodsQuery.data?.totals} totalRowCount={totalCells} />
           )}
         </Card>
       </div>
@@ -347,6 +350,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           return (
           <button
             key={`${r.department_id}::${r.year_month}`}
+            data-testid={TESTIDS.p1.openPeriod}
+            data-row-key={`${r.department_id}:${r.year_month}`}
             onClick={() => setSelected(r)}
             className="w-full text-right bg-white border border-slate-200 rounded p-3 min-h-[44px] shadow-sm"
           >
@@ -371,7 +376,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="flex items-center justify-between mt-2 text-[11px]">
               <span className="flex flex-wrap items-center gap-1.5">
                 {r.blocking.map((b) => (
-                  <Link key={b.kind} to={queuesHref(b.kind)} className="inline-flex items-center gap-1">
+                  <Link key={b.kind} data-testid={TESTIDS.p1.followQueue} to={queuesHref(b.kind)} className="inline-flex items-center gap-1">
                     <Badge tone="red">{QUEUE_KIND_AR[b.kind]}</Badge>
                     <Num value={b.count} kind="int" />
                     <span className="flex min-w-0 flex-col text-right">
@@ -394,6 +399,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </div>
 
       <Drawer
+        data-testid={TESTIDS.p1.drawer}
         open={!!selected}
         onClose={() => setSelected(null)}
         title={selected ? `${selected.departmentName} — ${selected.year_month}` : ''}
@@ -458,7 +464,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   hint="القسم جاهز لاقتراح الإقفال — تابع من P-11."
                 />
               ) : (
-                <DataTable
+                <DataTable rowTestId={TESTIDS.p1.row}
                   cols={[
                     {
                       key: 'kind',
@@ -486,6 +492,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       header: 'متابعة',
                       render: (b) => (
                         <Link
+                          data-testid={TESTIDS.p1.followQueue}
                           to={queuesHref(b.kind)}
                           className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline"
                         >

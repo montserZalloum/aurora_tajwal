@@ -1,5 +1,6 @@
 import { AlertTriangle, FileCheck2, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { TESTIDS } from '../../../testids'
 import {
   Hours,
   OT_POLICY_MODE_LABEL_AR,
@@ -91,7 +92,7 @@ export default function UnauthorisedOvertime({ item }: { item: ReviewQueueItemRo
 
   return (
     <Card title="عمل إضافي غير مفوَّض" icon={<FileCheck2 className="w-3.5 h-3.5" />} refId="FR-ATT-6 · INV-21">
-      <div data-testid="unauthorised-overtime" className="space-y-2">
+      <div data-testid={TESTIDS.t7.unauthorisedOvertime} className="space-y-2">
         <div className="grid grid-cols-3 gap-2">
           <Stat
             label="ساعات غير مفوَّضة"
@@ -155,7 +156,7 @@ export default function UnauthorisedOvertime({ item }: { item: ReviewQueueItemRo
         <div className="border-t border-slate-100 pt-2">
           <Link
             to={A17_PATH}
-            data-testid="unauthorised-overtime-a17-link"
+            data-testid={TESTIDS.t7.a17Link}
             className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-600 hover:underline"
           >
             <FileCheck2 className="w-3.5 h-3.5" />

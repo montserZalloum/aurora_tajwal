@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ShieldAlert, CircleSlash2, Shuffle, FileQuestion, ArrowDownUp, ExternalLink,
@@ -105,9 +106,10 @@ function cohortLabel(cohort: CompletenessRow['cohort'], names: CohortNames): Rea
 /** Styled like `Button` (primary), but an `<a>` via `Link` — a real link, not a
  *  button with an onClick (middle-click / open-in-new-tab must work), and never a
  *  `<button>` nested inside it. */
-function FixLink({ to, children }: { to: string; children: React.ReactNode }) {
+function FixLink({ to, children, 'data-testid': testId }: { to: string; children: React.ReactNode; 'data-testid'?: string }) {
   return (
     <Link
+      data-testid={testId}
       to={to}
       className="inline-flex items-center justify-center gap-1.5 rounded border text-xs transition select-none px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white border-transparent shadow-sm font-bold whitespace-nowrap"
     >
@@ -250,10 +252,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             acked.has(r.code)
               ? <Badge tone="emerald">مُقَرّ — غير حاجب</Badge>
               : canAcknowledge
-                ? <Button variant="secondary" onClick={() => handleAcknowledge(r.code)}>إقرار صريح</Button>
+                ? <Button data-testid={TESTIDS.a12.acknowledge} variant="secondary" onClick={() => handleAcknowledge(r.code)}>إقرار صريح</Button>
                 : <Badge tone="slate">لا تملك صلاحية الإقرار</Badge>
           )}
-          <FixLink to={r.fix_link}>افتح المحرّر</FixLink>
+          <FixLink data-testid={TESTIDS.a12.openEditor} to={r.fix_link}>افتح المحرّر</FixLink>
         </div>
       ),
     },
@@ -265,6 +267,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<ShieldAlert className="w-4 h-4" />}
       actions={
         <Button
+          data-testid={TESTIDS.a12.rerun}
           variant="primary"
           icon={<PlayCircle className="w-3.5 h-3.5" />}
           onClick={() => runCheck.mutate(undefined, { onSuccess: (data) => setReport(data) })}
@@ -281,12 +284,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </span>
           </Control>
           <Control label="التصنيف">
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as Category | 'الكل')} className="text-xs font-bold bg-transparent border-0 focus:ring-0 p-0 cursor-pointer">
+            <select data-testid={TESTIDS.a12.categoryFilter} value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as Category | 'الكل')} className="text-xs font-bold bg-transparent border-0 focus:ring-0 p-0 cursor-pointer">
               <option value="الكل">الكل</option>
               {CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
             </select>
           </Control>
-          <Toggle checked={onlyBlocking} onChange={setOnlyBlocking} label="ما الذي يحجب التفعيل؟" />
+          <Toggle data-testid={TESTIDS.a12.onlyBlocking} checked={onlyBlocking} onChange={setOnlyBlocking} label="ما الذي يحجب التفعيل؟" />
           <span className="text-[11px] text-slate-500 flex items-center gap-1">
             <ListFilter className="w-3.5 h-3.5" />
             <Num value={filteredRows.length} kind="int" bold /> من <Num value={allRows.length} kind="int" /> بنداً
@@ -372,7 +375,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             footer={<span className="text-[10px] text-slate-500">{c.hint}</span>}
             dense
           >
-            <DataTable
+            <DataTable rowTestId={TESTIDS.a12.row}
               cols={cols}
               rows={rowsOfCategory}
               rowKey={(r, i) => `${r.code}-${i}-${r.rules.join(',')}`}

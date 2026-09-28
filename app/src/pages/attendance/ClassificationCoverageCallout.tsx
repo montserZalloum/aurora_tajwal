@@ -30,12 +30,14 @@ export function ClassificationCoverageCallout({
   targets,
   forbidden = false,
   onRefresh,
+  testIds,
 }: {
   coverage: ClassificationCoverage
   period: string
   targets: readonly ClassificationRequestTarget[]
   forbidden?: boolean
   onRefresh?: () => unknown
+  testIds: { rerun: string; coverage: string; action: string }
 }) {
   const me = useMe()
   const enqueue = useEnqueueClassification()
@@ -122,13 +124,14 @@ export function ClassificationCoverageCallout({
     return (
       <div
         className="flex items-center justify-between gap-2 px-1 text-[10px] text-slate-500"
-        data-testid="classification-rerun"
+        data-testid={testIds.rerun}
       >
         <span>
           التصنيف مكتمل لهذا الشهر. إن تغيّرت قواعد الاحتساب بعد آخر تصنيف، أعد التصنيف لتحديث الإجماليات.
           {mutationError && <span className="block mt-0.5 text-red-600">{mutationError}</span>}
         </span>
         <Button
+          data-testid={testIds.action}
           type="button"
           variant="secondary"
           disabled={submitting}
@@ -144,7 +147,7 @@ export function ClassificationCoverageCallout({
   if (!isForbidden && message === null) return null
 
   return (
-    <div className="space-y-1.5" data-testid="classification-coverage-callouts">
+    <div className="space-y-1.5" data-testid={testIds.coverage}>
       {isForbidden && (
         <Callout tone="slate" title="تفاصيل التصنيف">
           لا تملك صلاحية عرض تفاصيل التصنيف.
@@ -157,6 +160,7 @@ export function ClassificationCoverageCallout({
           icon={stateIcon}
           right={showAction ? (
             <Button
+              data-testid={testIds.action}
               type="button"
               variant="primary"
               disabled={submitting}

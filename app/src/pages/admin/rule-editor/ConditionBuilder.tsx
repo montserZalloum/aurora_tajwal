@@ -8,6 +8,7 @@ import { GRADES } from '@tajwal/seed-data'
 import { defaultValueFor, isListOp, operatorsForAttr } from './targeting'
 import type { EditCondition, EditGroup, EditNode } from './targeting'
 import { ATTR_LABEL_AR, OP_LABEL_AR } from './vocab'
+import { TESTIDS } from '../../../testids'
 
 /**
  * The Layer-1 targeting builder (spec §2.1, third meeting §4.2). Every attribute and
@@ -82,6 +83,7 @@ function ValueControl({ cond, disabled, onChange, catalogues }: {
     const scalarId = typeof cond.value === 'string' ? cond.value : ''
     return (
       <Select
+        data-testid={TESTIDS.a10.conditionValue}
         aria-label="الأشخاص"
         multiple={multi}
         disabled={disabled}
@@ -107,11 +109,13 @@ function ValueControl({ cond, disabled, onChange, catalogues }: {
     return (
       <span className="flex items-center gap-1.5">
         <Input
+          data-testid={TESTIDS.a10.conditionFrom}
           type="date" numeric aria-label="من" disabled={disabled} value={range.from}
           onChange={(e) => onChange({ from: e.target.value, to: range.to })}
         />
         <span className="text-[10px] text-slate-400">إلى</span>
         <Input
+          data-testid={TESTIDS.a10.conditionTo}
           type="date" numeric aria-label="إلى" disabled={disabled} value={range.to ?? ''}
           onChange={(e) => onChange({ from: range.from, to: e.target.value || null })}
         />
@@ -130,6 +134,8 @@ function ValueControl({ cond, disabled, onChange, catalogues }: {
             const checked = values.includes(o.value)
             return (
               <button
+                data-testid={TESTIDS.a10.conditionOption}
+                data-row-key={o.value}
                 key={o.value}
                 type="button"
                 disabled={disabled}
@@ -148,6 +154,7 @@ function ValueControl({ cond, disabled, onChange, catalogues }: {
     }
     return (
       <Input
+        data-testid={TESTIDS.a10.conditionValue}
         aria-label="القيمة" disabled={disabled} value={values.join(', ')}
         placeholder="قيم مفصولة بفاصلة"
         onChange={(e) => onChange(e.target.value.split(',').map((v) => v.trim()).filter(Boolean))}
@@ -160,13 +167,13 @@ function ValueControl({ cond, disabled, onChange, catalogues }: {
     : ''
   if (options) {
     return (
-      <Select aria-label="القيمة" className="w-44" disabled={disabled} value={scalar} onChange={(e) => onChange(e.target.value)}>
+      <Select data-testid={TESTIDS.a10.conditionValue} aria-label="القيمة" className="w-44" disabled={disabled} value={scalar} onChange={(e) => onChange(e.target.value)}>
         <option value="">— اختر —</option>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </Select>
     )
   }
-  return <Input aria-label="القيمة" disabled={disabled} value={scalar} onChange={(e) => onChange(e.target.value)} />
+  return <Input data-testid={TESTIDS.a10.conditionValue} aria-label="القيمة" disabled={disabled} value={scalar} onChange={(e) => onChange(e.target.value)} />
 }
 
 function ConditionRow({ cond, disabled, onUpdate, onRemove, catalogues }: {
@@ -187,14 +194,16 @@ function ConditionRow({ cond, disabled, onUpdate, onRemove, catalogues }: {
   }
 
   return (
-    <div className="flex items-center gap-1.5 flex-wrap bg-white border border-slate-200 rounded px-2 py-1.5">
+    <div data-testid={TESTIDS.a10.conditionRow} data-row-key={cond.id} className="flex items-center gap-1.5 flex-wrap bg-white border border-slate-200 rounded px-2 py-1.5">
       <Select
+        data-testid={TESTIDS.a10.conditionAttribute}
         className="w-40" aria-label="الخاصية" disabled={disabled} value={cond.attr}
         onChange={(e) => changeAttr(e.target.value as TargetingAttr)}
       >
         {TARGETING_ATTRS.map((a) => <option key={a} value={a}>{ATTR_LABEL_AR[a]}</option>)}
       </Select>
       <Select
+        data-testid={TESTIDS.a10.conditionOperator}
         className="w-28" aria-label="العملية" disabled={disabled} value={cond.op}
         onChange={(e) => changeOp(e.target.value as TargetingOp)}
       >
@@ -202,6 +211,7 @@ function ConditionRow({ cond, disabled, onUpdate, onRemove, catalogues }: {
       </Select>
       <ValueControl cond={cond} disabled={disabled} onChange={(value) => onUpdate(cond.id, { value })} catalogues={catalogues} />
       <IconButton
+        data-testid={TESTIDS.a10.removeCondition}
         type="button" icon={<Trash2 className="w-3 h-3" />} disabled={disabled}
         onClick={() => onRemove(cond.id)} className="mr-auto"
       />
@@ -223,11 +233,13 @@ export function GroupBox({
   catalogues: Catalogues
 }) {
   return (
-    <div className={cn('border rounded p-2 space-y-1.5', depth === 0 ? 'border-blue-200 bg-blue-50/30' : 'border-slate-300 bg-slate-50')}>
+    <div data-testid={TESTIDS.a10.groupRow} data-row-key={group.id} className={cn('border rounded p-2 space-y-1.5', depth === 0 ? 'border-blue-200 bg-blue-50/30' : 'border-slate-300 bg-slate-50')}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {(['all', 'any'] as const).map((l) => (
             <button
+              data-testid={l === 'all' ? TESTIDS.a10.groupAll : TESTIDS.a10.groupAny}
+              data-row-key={group.id}
               key={l} type="button" disabled={disabled}
               onClick={() => onSetLogic(group.id, l)}
               className={cn(
@@ -240,7 +252,7 @@ export function GroupBox({
           ))}
           <span className="text-[10px] text-slate-400">تجمع الشروط أدناه</span>
         </div>
-        {depth > 0 && <IconButton type="button" icon={<Trash2 className="w-3 h-3" />} disabled={disabled} onClick={() => onRemove(group.id)} />}
+        {depth > 0 && <IconButton data-testid={TESTIDS.a10.removeGroup} type="button" icon={<Trash2 className="w-3 h-3" />} disabled={disabled} onClick={() => onRemove(group.id)} />}
       </div>
 
       <div className="space-y-1.5 pr-3 border-r-2 border-slate-200">
@@ -264,9 +276,9 @@ export function GroupBox({
       </div>
 
       <div className="flex items-center gap-2">
-        <Button type="button" variant="ghost" icon={<Plus className="w-3 h-3" />} disabled={disabled} onClick={() => onAddCondition(group.id)}>إضافة شرط</Button>
+        <Button data-testid={TESTIDS.a10.addCondition} type="button" variant="ghost" icon={<Plus className="w-3 h-3" />} disabled={disabled} onClick={() => onAddCondition(group.id)}>إضافة شرط</Button>
         {depth === 0 && (
-          <Button type="button" variant="ghost" icon={<ListTree className="w-3 h-3" />} disabled={disabled} onClick={() => onAddSubgroup(group.id)}>
+          <Button data-testid={TESTIDS.a10.addGroup} type="button" variant="ghost" icon={<ListTree className="w-3 h-3" />} disabled={disabled} onClick={() => onAddSubgroup(group.id)}>
             إضافة مجموعة فرعية
           </Button>
         )}

@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { ChevronDown, X } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { foldArabic } from '../lib/fold-arabic'
+import { childTestId, type TestIdProps } from '../testids'
 
 /**
  * `SearchSelect` — a `<select>` you can type into.
@@ -42,6 +43,10 @@ export function SearchSelect({
   disabled,
   className,
   'aria-label': ariaLabel,
+  optionTestId,
+  inputTestId,
+  clearTestId,
+  toggleTestId,
   ...rest
 }: {
   /** The chosen option's value, or `''` for none. */
@@ -57,8 +62,16 @@ export function SearchSelect({
   disabled?: boolean
   className?: string
   'aria-label'?: string
-  'data-testid'?: string
-}) {
+  optionTestId?: string
+  inputTestId?: string
+  clearTestId?: string
+  toggleTestId?: string
+} & TestIdProps) {
+  const rootTestId = rest['data-testid']
+  const resolvedInputTestId = inputTestId ?? (rootTestId ? childTestId(rootTestId, 'input') : undefined)
+  const resolvedClearTestId = clearTestId ?? (rootTestId ? childTestId(rootTestId, 'clear') : undefined)
+  const resolvedToggleTestId = toggleTestId ?? (rootTestId ? childTestId(rootTestId, 'toggle') : undefined)
+  const resolvedOptionTestId = optionTestId ?? (rootTestId ? childTestId(rootTestId, 'option') : undefined)
   const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
@@ -129,11 +142,12 @@ export function SearchSelect({
   const activeOption = matches[activeIndex]
 
   return (
-    <div data-testid={rest['data-testid']} className={cn('relative min-w-0', className)}>
+    <div data-testid={rest['data-testid']} data-row-key={rest['data-row-key']} data-col-key={rest['data-col-key']} className={cn('relative min-w-0', className)}>
       <div className={cn('fld flex items-center gap-1 p-0 pe-1', disabled && 'bg-slate-100 border-slate-200 cursor-not-allowed', !disabled && 'cursor-pointer')}>
         <input
           ref={inputRef}
           role="combobox"
+          data-testid={resolvedInputTestId}
           data-value={value}
           aria-label={ariaLabel}
           aria-expanded={open}
@@ -160,6 +174,7 @@ export function SearchSelect({
         />
         {clearable && value && !disabled && (
           <button
+            data-testid={resolvedClearTestId}
             type="button"
             aria-label="مسح الاختيار"
             title="مسح"
@@ -172,6 +187,7 @@ export function SearchSelect({
           </button>
         )}
         <ChevronDown
+          data-testid={resolvedToggleTestId}
           className={cn('w-3.5 h-3.5 shrink-0 text-slate-400 transition', open && 'rotate-180')}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => (open ? close() : inputRef.current?.focus())}
@@ -190,6 +206,8 @@ export function SearchSelect({
           {matches.map((option, index) => (
             <li
               key={option.value}
+              data-testid={resolvedOptionTestId}
+              data-row-key={option.value}
               id={`${listId}-${index}`}
               data-value={option.value}
               role="option"

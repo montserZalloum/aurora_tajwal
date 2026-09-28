@@ -15,6 +15,7 @@ import type {
 } from '@tajwal/contracts'
 import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * Phase-4, `app/test/pages/t04-split.spec.tsx` (P4-T12's focused page spec):
@@ -318,7 +319,7 @@ async function openMonth() {
   const input = screen.getByPlaceholderText('اسم أو رقم وظيفي…')
   fireEvent.focus(input)
   fireEvent.change(input, { target: { value: JOB_NO } })
-  fireEvent.click(await waitFor(() => screen.getByTestId('person-picker-option'), { timeout: 1500 }))
+  fireEvent.click(await waitFor(() => screen.getByTestId(TESTIDS.t4.personSearchOption), { timeout: 1500 }))
   return waitFor(
     () => {
       const name = screen.queryByText(CONTRACT_LABEL)
@@ -349,7 +350,7 @@ describe('P4 · T-4 renders the person-day classification split from the server'
     expect(url.searchParams.get('person')).toBe(PERSON_ID)
     expect(url.searchParams.get('period')).toBe(PERIOD)
 
-    const card = await waitFor(() => screen.getByTestId('person-day-classification'), { timeout: 500 })
+    const card = await waitFor(() => screen.getByTestId(TESTIDS.t4.personDayClassification), { timeout: 500 })
     // Day 1: 6.5 h statutory basic + 2.5 h statutory overtime (23400 / 9000 seconds).
     expect(within(card).getAllByText('6.5').length, 'the statutory basic split is missing').toBeGreaterThan(0)
     expect(within(card).getAllByText('2.5').length, 'the statutory overtime split is missing').toBeGreaterThan(0)
@@ -363,7 +364,7 @@ describe('P4 · T-4 renders the person-day classification split from the server'
     // No person-day route served.
     await openMonth()
 
-    expect(screen.queryByTestId('person-day-classification'), 'T-4 invented a compliance view').toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t4.personDayClassification), 'T-4 invented a compliance view').toBeNull()
     // The month itself still renders — the missing classification layer is not fatal.
     expect(screen.getAllByText(JOB_TITLE_AR).length).toBeGreaterThan(0)
   })
@@ -457,7 +458,7 @@ describe('P4 · T-4 renders the per-contract Phase-4 buckets from the server (PD
     serve('GET', /^\/api\/attendance\/person-month/, { body: buildBucketsResponse() })
     await openMonth()
 
-    const classifiedBuckets = within(stripEl(CONTRACT_ID, CONTRACT_LABEL)).getByTestId('strip-buckets')
+    const classifiedBuckets = within(stripEl(CONTRACT_ID, CONTRACT_LABEL)).getByTestId(TESTIDS.t4.stripBuckets)
     for (const [value, field] of [
       ['8', 'basic'],
       ['1', 'ot_authorised'],
@@ -471,7 +472,7 @@ describe('P4 · T-4 renders the per-contract Phase-4 buckets from the server (PD
       ).toBeGreaterThan(0)
     }
 
-    const unclassifiedBuckets = within(stripEl(CONTRACT_ID_2, CONTRACT_LABEL_2)).getByTestId('strip-buckets')
+    const unclassifiedBuckets = within(stripEl(CONTRACT_ID_2, CONTRACT_LABEL_2)).getByTestId(TESTIDS.t4.stripBuckets)
     expect(
       within(unclassifiedBuckets).getAllByText('—').length,
       'an unclassified strip must render «—» for each of the five buckets',
@@ -482,7 +483,7 @@ describe('P4 · T-4 renders the per-contract Phase-4 buckets from the server (PD
     ).toBeNull()
     expect(within(unclassifiedBuckets).queryByText('0.0')).toBeNull()
 
-    const card = screen.getByTestId('month-totals')
+    const card = screen.getByTestId(TESTIDS.t4.monthTotals)
     for (const [value, field] of [
       ['10', 'basic'],
       ['7', 'ot_authorised'],

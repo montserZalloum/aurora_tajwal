@@ -102,6 +102,15 @@ Module boundaries follow PRD §2.3 **exactly**: each module exposes one `index.t
   `pnpm -C api db:test-prune` is a dry run; dropping requires `--apply` plus explicit names, `--older-than <days>`, or `--orphans`. When a lane lands: `pnpm -C api db:test-prune --apply <lane db>` (drops its workers too).
 - `pnpm gate` is the merge gate. `pnpm gate:phase <n>` runs `api/test/gates/p<n>` plus the manual checklist in that phase's `gate.md`.
 
+### Stable UI test ids
+
+- The screen token is the lower-cased `ScreenDef.id` with its dash removed (`P-11` → `p11`). `Page` emits `data-testid="screen-<token>"` from `screen.id`; pages do not set the root themselves. Login uses `screen-login` because it renders before a `ScreenDef` exists.
+- A control uses `<token>-<meaningful-kebab-case-element>` (`p11-propose`, `a8-add-holiday`, `p10-export`). IDs use English names and never come from Arabic labels or screen position. Keep them stable as QA API.
+- A repeated row uses `data-testid="<token>-row"` and a stable business `data-row-key` (job number, `YYYY-MM-DD`, `YYYY-MM`, or code; use a database id only when no stable key exists). Actions inside rows reuse their plain control id and are scoped to the row. Grid cells use `<token>-cell` with both `data-row-key` and `data-col-key`.
+- A dialog root uses `dialog-<name>`; its buttons use `dialog-confirm` and `dialog-cancel`, scoped to the dialog. Toast regions use `toast`; screen error regions use `<token>-error`.
+- UI primitives forward `data-testid` to the rendered DOM control/root, and table rows/cells forward their business keys. Screen selectors live in the React-free `app/src/testids.ts` manifest so app tests and Playwright helpers share the same values.
+- A PR that adds a screen or control on a QA path adds its test ids.
+
 ## 6. Frontend wiring rules (for `app/`)
 
 - The prototype's design law (`design-guidelines.md`, `app/AGENTS.md`) stays in force for anything visual. Phase 0 rewrites `app/AGENTS.md` for the wiring era (the "DO NOT EDIT" list changes; the density and RTL rules do not).

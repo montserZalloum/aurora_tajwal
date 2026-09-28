@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { Clock, Plus, Pencil, AlertTriangle, LogOut, LogIn } from 'lucide-react'
 import { boundarySplit, createShiftTypeSchema } from '@tajwal/contracts'
 import { Page, Control, ControlSelect } from '../../ui/Page'
@@ -249,12 +250,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'act', header: '', width: '150px', align: 'center',
       render: (s) => (
         <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-          <Button variant="secondary" icon={<Pencil className="w-3 h-3" />} onClick={() => openEdit(s)}>تعديل نوع الشفت</Button>
+          <Button data-testid={TESTIDS.r1.edit} variant="secondary" icon={<Pencil className="w-3 h-3" />} onClick={() => openEdit(s)}>تعديل نوع الشفت</Button>
           {!s.retired_at && (
-            <Button variant="ghost" icon={<LogOut className="w-3 h-3" />} onClick={() => retireShiftType.mutate(s.id)}>سحب من الخدمة</Button>
+            <Button data-testid={TESTIDS.r1.retire} variant="ghost" icon={<LogOut className="w-3 h-3" />} onClick={() => retireShiftType.mutate(s.id)}>سحب من الخدمة</Button>
           )}
           {s.retired_at && (
-            <Button variant="ghost" icon={<LogIn className="w-3 h-3" />} onClick={() => setReinstateTarget(s)}>إعادة للخدمة</Button>
+            <Button data-testid={TESTIDS.r1.reinstate} variant="ghost" icon={<LogIn className="w-3 h-3" />} onClick={() => setReinstateTarget(s)}>إعادة للخدمة</Button>
           )}
         </div>
       ),
@@ -266,18 +267,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<Clock className="w-4 h-4" />}
       actions={
-        <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openAdd}>إضافة نوع شفت</Button>
+        <Button data-testid={TESTIDS.r1.addShiftType} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openAdd}>إضافة نوع شفت</Button>
       }
       toolbar={
         <>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => { resetPage(); setSiteFilter(e.target.value) }}>
+            <ControlSelect data-testid={TESTIDS.r1.siteFilter} value={siteFilter} onChange={(e) => { resetPage(); setSiteFilter(e.target.value) }}>
               <option value="">كل المواقع</option>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
           <Control>
-            <Checkbox checked={includeRetired} onChange={(e) => { resetPage(); setIncludeRetired(e.target.checked) }} label="إظهار المسحوبة" />
+            <Checkbox data-testid={TESTIDS.r1.includeRetired} checked={includeRetired} onChange={(e) => { resetPage(); setIncludeRetired(e.target.checked) }} label="إظهار المسحوبة" />
           </Control>
           {shiftTypesQuery.isFetching && <span className="text-[10px] text-slate-400">جارٍ التحميل…</span>}
         </>
@@ -290,7 +291,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           footer={shiftTypesQuery.data && (
             <div className="flex items-center justify-between gap-3">
               <RowCount n={shiftTypesQuery.data.total_row_count} label="نوع شفت" />
-              <Pager page={page} limit={limit} totalRowCount={shiftTypesQuery.data.total_row_count} onPage={setPage} />
+              <Pager data-testid={TESTIDS.r1.pager} page={page} limit={limit} totalRowCount={shiftTypesQuery.data.total_row_count} onPage={setPage} />
             </div>
           )}
         >
@@ -309,7 +310,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {shiftTypesQuery.error.messageAr || shiftTypesQuery.error.messageEn}
             </Callout>
           ) : (
-            <DataTable
+            <DataTable rowTestId={TESTIDS.r1.row}
               cols={cols}
               rows={shifts}
               rowKey={(s) => s.id}
@@ -352,6 +353,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </div>
 
       <Modal
+        data-testid={modal.mode === 'add' ? TESTIDS.r1.addDialog : TESTIDS.r1.editDialog}
         open={modal.open}
         onClose={closeModal}
         title={modal.mode === 'add' ? 'إضافة نوع شفت' : `تحرير — ${modal.form.name}`}
@@ -359,8 +361,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="FR-ROS-3a"
         footer={
           <>
-            <Button variant="ghost" onClick={closeModal}>إلغاء</Button>
-            <Button variant="primary" onClick={save} disabled={writePending}>حفظ</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="ghost" onClick={closeModal}>إلغاء</Button>
+            <Button data-testid={TESTIDS.r1.save} variant="primary" onClick={save} disabled={writePending}>حفظ</Button>
           </>
         }
       >
@@ -371,26 +373,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="الكود" required>
-            <Input value={modal.form.code} disabled={modal.mode === 'edit'} onChange={(e) => setForm({ code: e.target.value.toUpperCase() })} placeholder="SH-XX" numeric />
+            <Input data-testid={TESTIDS.r1.code} value={modal.form.code} disabled={modal.mode === 'edit'} onChange={(e) => setForm({ code: e.target.value.toUpperCase() })} placeholder="SH-XX" numeric />
           </Field>
           <Field label="الاسم" required>
-            <Input value={modal.form.name} onChange={(e) => setForm({ name: e.target.value })} placeholder="مثال: نهاري 8 ساعات" />
+            <Input data-testid={TESTIDS.r1.name} value={modal.form.name} onChange={(e) => setForm({ name: e.target.value })} placeholder="مثال: نهاري 8 ساعات" />
           </Field>
           <Field label="بداية النافذة" required>
-            <Input type="time" value={modal.form.start} onChange={(e) => setForm({ start: e.target.value })} numeric />
+            <Input data-testid={TESTIDS.r1.start} type="time" value={modal.form.start} onChange={(e) => setForm({ start: e.target.value })} numeric />
           </Field>
           <Field label="نهاية النافذة" required>
-            <Input type="time" value={modal.form.end} onChange={(e) => setForm({ end: e.target.value })} numeric />
+            <Input data-testid={TESTIDS.r1.end} type="time" value={modal.form.end} onChange={(e) => setForm({ end: e.target.value })} numeric />
           </Field>
           <Field
             label={<span className="inline-flex items-center gap-1">لحظة التسليم<HelpHint label="شرح لحظة التسليم" title="لحظة التسليم">{HANDOVER_HELP}</HelpHint></span>}
             hint="تقرر أي طاقم يملك اليوم العابر (BR-5) — اتركها فارغة لشفت لا يُسلَّم أبداً"
             error={modal.fieldError ?? undefined}
           >
-            <Input type="time" value={modal.form.handover} onChange={(e) => setForm({ handover: e.target.value })} numeric />
+            <Input data-testid={TESTIDS.r1.handover} type="time" value={modal.form.handover} onChange={(e) => setForm({ handover: e.target.value })} numeric />
           </Field>
           <Field label="نطاق الموقع">
-            <Select value={modal.form.siteId} onChange={(e) => setForm({ siteId: e.target.value })}>
+            <Select data-testid={TESTIDS.r1.scopeSite} value={modal.form.siteId} onChange={(e) => setForm({ siteId: e.target.value })}>
               <option value="">كل المواقع</option>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </Select>
@@ -405,6 +407,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.r1.reinstateDialog}
         open={reinstateTarget !== null}
         onClose={() => setReinstateTarget(null)}
         title="تأكيد إعادة نوع الشفت للخدمة"
@@ -412,8 +415,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         width="max-w-md"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setReinstateTarget(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="ghost" onClick={() => setReinstateTarget(null)}>إلغاء</Button>
             <Button
+              data-testid={TESTIDS.dialog.confirm}
               variant="primary"
               disabled={unretireShiftType.isPending}
               onClick={() => {

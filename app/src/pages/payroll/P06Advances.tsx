@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   HandCoins, Plus, AlertTriangle, ScrollText, RotateCcw, FileText, CalendarClock,
 } from 'lucide-react'
@@ -294,22 +295,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function rowActions(row: AdvanceRow) {
     if (dialogOpen) return <span className="text-[10px] text-slate-400">—</span>
     if (row.status === 'requested') {
-      return <Button variant="secondary" onClick={() => openReview(row)}>مراجعة</Button>
+      return <Button data-testid={TESTIDS.p6.review} variant="secondary" onClick={() => openReview(row)}>مراجعة</Button>
     }
     if (row.status === 'under_review') {
-      return <Button variant="success" onClick={() => approveRow(row)} disabled={approve.isPending}>اعتماد</Button>
+      return <Button data-testid={TESTIDS.p6.approve} variant="success" onClick={() => approveRow(row)} disabled={approve.isPending}>اعتماد</Button>
     }
     if (row.status === 'approved' && !row.voucher_no) {
-      return <Button variant="secondary" onClick={() => { voucher.reset(); setVoucherNo(''); setVoucherTarget(row) }}>سند الصرف</Button>
+      return <Button data-testid={TESTIDS.p6.voucher} variant="secondary" onClick={() => { voucher.reset(); setVoucherNo(''); setVoucherTarget(row) }}>سند الصرف</Button>
     }
     if (row.status === 'approved' && row.voucher_no) {
-      return <Button variant="secondary" onClick={() => disburseRow(row)} disabled={disburse.isPending}>صرف</Button>
+      return <Button data-testid={TESTIDS.p6.disburse} variant="secondary" onClick={() => disburseRow(row)} disabled={disburse.isPending}>صرف</Button>
     }
     if (row.status === 'disbursed' || row.status === 'completed') {
       return (
         <span className="flex items-center gap-1.5 justify-center">
-          <Button variant="ghost" onClick={() => setInstallmentsId(row.id)}>الأقساط</Button>
-          <Button variant="ghost" onClick={() => openRecoveryFor(row)}>استرجاع</Button>
+          <Button data-testid={TESTIDS.p6.installments} variant="ghost" onClick={() => setInstallmentsId(row.id)}>الأقساط</Button>
+          <Button data-testid={TESTIDS.p6.recovery} variant="ghost" onClick={() => openRecoveryFor(row)}>استرجاع</Button>
         </span>
       )
     }
@@ -374,29 +375,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="نافذة الطلب">
             <Segmented
+              data-testid={TESTIDS.p6.windowState}
               value={windowState}
               onChange={setWindowState}
-              options={[{ value: 'open', label: 'مفتوحة' }, { value: 'closed', label: 'مغلقة' }]}
+              options={[
+                { value: 'open', label: 'مفتوحة', testId: TESTIDS.p6.windowOpen },
+                { value: 'closed', label: 'مغلقة', testId: TESTIDS.p6.windowClosed },
+              ]}
             />
           </Control>
           {!dialogOpen && (
-            <Button variant="ghost" icon={<CalendarClock className="w-3.5 h-3.5" />} onClick={() => setWindowOpen(true)}>
+            <Button data-testid={TESTIDS.p6.openWindow} variant="ghost" icon={<CalendarClock className="w-3.5 h-3.5" />} onClick={() => setWindowOpen(true)}>
               فتح نافذة
             </Button>
           )}
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'all' | AdvanceStatus); resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.p6.statusFilter} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'all' | AdvanceStatus); resetPage() }}>
               <option value="all">الكل</option>
               {(Object.keys(STATUS_LABEL) as AdvanceStatus[]).map((s) => (
                 <option key={s} value={s}>{STATUS_LABEL[s]}</option>
               ))}
             </ControlSelect>
           </Control>
-          {toast && <Badge tone="emerald" dot>{toast}</Badge>}
+          {toast && <Badge data-testid={TESTIDS.toast} tone="emerald" dot>{toast}</Badge>}
         </>
       }
       actions={!dialogOpen && (
-        <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={windowState === 'closed'} onClick={() => setNewOpen(true)}>
+        <Button data-testid={TESTIDS.p6.request} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={windowState === 'closed'} onClick={() => setNewOpen(true)}>
           طلب سلفة جديدة
         </Button>
       )}
@@ -422,11 +427,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={total} label="سلفة" />
-            <Pager page={page} limit={limit} totalRowCount={total} onPage={setPage} />
+            <Pager data-testid={TESTIDS.p6.pager} page={page} limit={limit} totalRowCount={total} onPage={setPage} />
           </div>
         )}
       >
-        <DataTable cols={cols} rows={rows} rowKey={(r) => r.id} totals={advancesQuery.data?.totals} totalRowCount={total} />
+        <DataTable rowTestId={TESTIDS.p6.row} cols={cols} rows={rows} rowKey={(r) => r.id} totals={advancesQuery.data?.totals} totalRowCount={total} />
       </Card>
 
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -454,10 +459,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             سجّل ملف العميل مبلغ <Num value={reconciliationQuery.data.gap} kind="money" bold /> د.أ محتجزاً بلا سند صرف، موسوماً ذاتياً «سلم لم توزع» — الفجوة هي ما ردّه الخادم من طلب المطابقة، لا حسبة محلية.
           </Callout>
         )}
-        <DataTable cols={unmatchedCols} rows={unmatched} rowKey={(r) => `${r.person_id}-${r.voucher_no ?? 'none'}`} footer countLabel="حالة" empty="لا توجد فجوات — كل الاقتطاعات مطابقة لسندات" />
+        <DataTable rowTestId={TESTIDS.p6.row} cols={unmatchedCols} rows={unmatched} rowKey={(r) => `${r.person_id}-${r.voucher_no ?? 'none'}`} footer countLabel="حالة" empty="لا توجد فجوات — كل الاقتطاعات مطابقة لسندات" />
       </Card>
 
       <Modal
+        data-testid={TESTIDS.p6.requestDialog}
         open={newOpen}
         onClose={() => setNewOpen(false)}
         title="طلب سلفة جديدة"
@@ -465,23 +471,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="FR-PAY-10"
         footer={
           <>
-            <Button onClick={() => setNewOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitNew} disabled={request.isPending || !effectiveNewPerson || !newAmount.trim()}>
+            <Button data-testid={TESTIDS.dialog.cancel} onClick={() => setNewOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.p6.submitRequest} variant="primary" onClick={submitNew} disabled={request.isPending || !effectiveNewPerson || !newAmount.trim()}>
               إرسال الطلب
             </Button>
           </>
         }
       >
         <Field label="الموظف">
-          <PersonPicker value={effectiveNewPerson || null} onChange={(next) => setNewPerson(next?.id ?? '')} />
+          <PersonPicker data-testid={TESTIDS.p6.personSearch} inputTestId={TESTIDS.p6.personInput} optionTestId={TESTIDS.p6.personOption} value={effectiveNewPerson || null} onChange={(next) => setNewPerson(next?.id ?? '')} />
         </Field>
         <Field label="المبلغ المطلوب" hint="يُرسل كنص عشري من أربع خانات — لا حسبة في الصفحة (INV-5)">
-          <Input numeric type="number" min={0} step={0.0001} value={newAmount} onChange={(e) => setNewAmount(e.target.value)} />
+          <Input data-testid={TESTIDS.p6.newAmount} numeric type="number" min={0} step={0.0001} value={newAmount} onChange={(e) => setNewAmount(e.target.value)} />
         </Field>
         {request.isError && <MutationError error={request.error} />}
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.p6.reviewDialog}
         open={!!reviewTarget}
         onClose={() => setReviewTarget(null)}
         title="مراجعة السلفة"
@@ -489,8 +496,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="FR-PAY-10"
         footer={
           <>
-            <Button onClick={() => setReviewTarget(null)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitReview} disabled={review.isPending}>حفظ المراجعة</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} onClick={() => setReviewTarget(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.p6.submitReview} variant="primary" onClick={submitReview} disabled={review.isPending}>حفظ المراجعة</Button>
           </>
         }
       >
@@ -501,7 +508,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <ReadOnly label="المبلغ المطلوب" value={<Num value={reviewTarget.requested_amount} kind="money" />} />
             </div>
             <Field label="المبلغ المعتمد (قابل للتخفيض فقط)" hint="10 يقبل المبلغ كما هو أو أقل — لا يزيد عن المطلوب">
-              <Input numeric type="number" min={0} step={0.0001} value={reviewAmount} onChange={(e) => setReviewAmount(e.target.value)} />
+              <Input data-testid={TESTIDS.p6.approvedAmount} numeric type="number" min={0} step={0.0001} value={reviewAmount} onChange={(e) => setReviewAmount(e.target.value)} />
             </Field>
             {review.isError && <MutationError error={review.error} />}
           </>
@@ -509,6 +516,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.p6.voucherDialog}
         open={!!voucherTarget}
         onClose={() => setVoucherTarget(null)}
         title="قيد السند"
@@ -516,15 +524,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="INV-17"
         footer={
           <>
-            <Button onClick={() => setVoucherTarget(null)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitVoucher} disabled={voucher.isPending || !voucherNo.trim()}>حفظ السند</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} onClick={() => setVoucherTarget(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.p6.saveVoucher} variant="primary" onClick={submitVoucher} disabled={voucher.isPending || !voucherNo.trim()}>حفظ السند</Button>
           </>
         }
       >
         {voucherTarget && (
           <>
             <Field label="رقم السند" required hint="INV-17 — لا يمكن صرف سلفة بلا رقم سند">
-              <Input value={voucherNo} onChange={(e) => setVoucherNo(e.target.value)} placeholder="VCH-…" />
+              <Input data-testid={TESTIDS.p6.voucherNo} value={voucherNo} onChange={(e) => setVoucherNo(e.target.value)} placeholder="VCH-…" />
             </Field>
             {voucher.isError && <MutationError error={voucher.error} />}
           </>
@@ -532,17 +540,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.p6.installmentsDialog}
         open={!!installmentsId}
         onClose={() => setInstallmentsId(null)}
         title="أقساط السلفة"
         icon={<FileText className="w-4 h-4" />}
         refId="BR-12"
-        footer={<Button onClick={() => setInstallmentsId(null)}>إغلاق</Button>}
+        footer={<Button data-testid={TESTIDS.dialog.confirm} onClick={() => setInstallmentsId(null)}>إغلاق</Button>}
       >
         {installmentsQuery.isLoading && <EmptyState title="جارٍ جلب الأقساط…" />}
         {installmentsQuery.isError && <MutationError error={installmentsQuery.error} />}
         {installmentsQuery.data && (
-          <DataTable
+          <DataTable rowTestId={TESTIDS.p6.row}
             cols={installmentCols}
             rows={installmentsQuery.data.rows}
             rowKey={(r) => String(r.sequence)}
@@ -554,6 +563,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Drawer
+        data-testid={TESTIDS.p6.recoveryDialog}
         open={!!recoveryTarget}
         onClose={() => setRecoveryTarget(null)}
         title="استرجاع السلفة"
@@ -568,26 +578,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
             <Card title="نقل المرحلة" dense bodyClass="p-2.5 space-y-2">
               <Field label="المرحلة">
-                <Select value={stage} onChange={(e) => setStage(e.target.value as AdvanceRecoveryStage)}>
+                <Select data-testid={TESTIDS.p6.stage} value={stage} onChange={(e) => setStage(e.target.value as AdvanceRecoveryStage)}>
                   {ADVANCE_RECOVERY_STAGES.map((s) => (
                     <option key={s} value={s}>{STAGE_LABEL[s]}</option>
                   ))}
                 </Select>
               </Field>
               <Field label="الإجراء التالي في">
-                <Input type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} />
+                <Input data-testid={TESTIDS.p6.nextDue} type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} />
               </Field>
               <Field label="ملاحظة">
-                <Textarea value={stageNote} onChange={(e) => setStageNote(e.target.value)} placeholder="تفاصيل الإجراء…" />
+                <Textarea data-testid={TESTIDS.p6.stageNote} value={stageNote} onChange={(e) => setStageNote(e.target.value)} placeholder="تفاصيل الإجراء…" />
               </Field>
-              <Button variant="primary" onClick={submitStage} disabled={recoveryStage.isPending}>حفظ</Button>
+              <Button data-testid={TESTIDS.p6.saveStage} variant="primary" onClick={submitStage} disabled={recoveryStage.isPending}>حفظ</Button>
               {recoveryStage.isError && <MutationError error={recoveryStage.error} />}
             </Card>
 
             <Card title="شطب السلفة" icon={<AlertTriangle className="w-3.5 h-3.5" />} refId="§7.3" dense bodyClass="p-2.5 space-y-2">
               <p className="text-[11px] text-slate-500">الشطب يتطلب سبباً موثَّقاً ومعتمداً ثانياً — لا يُشطب مال بفاعل واحد.</p>
               <Field label="سبب الشطب" required>
-                <Select value={writeOffReason} onChange={(e) => setWriteOffReason(e.target.value)}>
+                <Select data-testid={TESTIDS.p6.writeOffReason} value={writeOffReason} onChange={(e) => setWriteOffReason(e.target.value)}>
                   <option value="">— اختر سبباً —</option>
                   {reasonCodes.map((rc) => (
                     <option key={rc.id} value={rc.id}>{rc.name_ar}</option>
@@ -601,6 +611,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )}
               <Field label="المعتمد الثاني" required>
                 <SearchSelect
+                  data-testid={TESTIDS.p6.writeOffApprover}
                   aria-label="المعتمد الثاني"
                   value={writeOffApprover}
                   onChange={setWriteOffApprover}
@@ -608,6 +619,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 />
               </Field>
               <Button
+                data-testid={TESTIDS.p6.submitWriteOff}
                 variant="danger"
                 onClick={submitWriteOff}
                 disabled={writeOff.isPending || !writeOffReason || !writeOffApprover.trim()}
@@ -621,6 +633,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Drawer>
 
       <Modal
+        data-testid={TESTIDS.p6.windowDialog}
         open={windowOpen}
         onClose={() => setWindowOpen(false)}
         title="فتح نافذة طلب"
@@ -628,20 +641,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="FR-PAY-10"
         footer={
           <>
-            <Button onClick={() => setWindowOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitWindow} disabled={openWindow.isPending || !windowOpens || !windowCloses}>فتح النافذة</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} onClick={() => setWindowOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.p6.submitWindow} variant="primary" onClick={submitWindow} disabled={openWindow.isPending || !windowOpens || !windowCloses}>فتح النافذة</Button>
           </>
         }
       >
         <Field label="النطاق" hint="مرجع النطاق الذي تُفتح له النافذة">
-          <Input value={windowScope} onChange={(e) => setWindowScope(e.target.value)} placeholder="all" />
+          <Input data-testid={TESTIDS.p6.windowScope} value={windowScope} onChange={(e) => setWindowScope(e.target.value)} placeholder="all" />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="تُفتح في">
-            <Input type="datetime-local" value={windowOpens} onChange={(e) => setWindowOpens(e.target.value)} />
+            <Input data-testid={TESTIDS.p6.windowOpens} type="datetime-local" value={windowOpens} onChange={(e) => setWindowOpens(e.target.value)} />
           </Field>
           <Field label="تُغلق في">
-            <Input type="datetime-local" value={windowCloses} onChange={(e) => setWindowCloses(e.target.value)} />
+            <Input data-testid={TESTIDS.p6.windowCloses} type="datetime-local" value={windowCloses} onChange={(e) => setWindowCloses(e.target.value)} />
           </Field>
         </div>
         {openWindow.isError && <MutationError error={openWindow.error} />}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   MapPinned, Plus, Search, Building2, Users, MapPin, History, CheckCircle2, XCircle,
   DoorClosed, AlertTriangle, Lock,
@@ -382,16 +383,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       actions={
         <div className="flex items-center gap-2">
           {saved && (
-            <span className="text-emerald-600 text-xs font-semibold flex items-center gap-1">
+            <span data-testid={TESTIDS.toast} className="text-emerald-600 text-xs font-semibold flex items-center gap-1">
               <CheckCircle2 className="w-4 h-4" />{saved}
             </span>
           )}
           {canCreateSite && (
-            <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewSite}>
+            <Button data-testid={TESTIDS.a2.addSite} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewSite}>
               موقع جديد
             </Button>
           )}
           <Button
+            data-testid={TESTIDS.a2.departments}
             variant="primary" icon={<Plus className="w-3.5 h-3.5" />}
             disabled={!selectedSite} onClick={openNewDepartment}
           >
@@ -404,6 +406,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="بحث">
             <Search className="w-3 h-3 text-slate-400" />
             <input
+              data-testid={TESTIDS.a2.siteSearch}
               value={query} onChange={(e) => { setQuery(e.target.value); sitesPage.resetPage() }}
               placeholder="اسم الموقع، الموقع الجغرافي…"
               className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none w-44"
@@ -422,6 +425,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="flex items-center justify-between gap-2">
               <RowCount n={siteTotalRowCount} label="موقع" />
               <Pager
+                data-testid={TESTIDS.a2.pager}
                 page={sitesPage.page}
                 limit={sitesPage.limit}
                 totalRowCount={siteTotalRowCount}
@@ -440,7 +444,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               hint={sitesQuery.isPending ? 'جارٍ التحميل…' : 'جرّب تعديل البحث.'}
             />
           ) : (
-            <DataTable
+            <DataTable rowTestId={TESTIDS.a2.row}
               cols={siteCols} rows={sites} rowKey={(s) => s.id}
               onRowClick={(s) => { setSelectedSiteId(s.id); setDrawerDeptId(undefined); departmentsPage.resetPage() }}
               selectedKey={selectedSite?.id}
@@ -490,12 +494,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             refId="§3.2.1"
             actions={
               <Segmented
+                data-testid={TESTIDS.a2.statusFilter}
                 value={deptFilter}
                 onChange={(value) => { setDeptFilter(value); setDrawerDeptId(undefined); departmentsPage.resetPage() }}
                 options={[
-                  { value: 'الكل' as DeptFilter, label: 'الكل' },
-                  { value: 'مفتوحة' as DeptFilter, label: 'مفتوحة' },
-                  { value: 'مغلقة' as DeptFilter, label: 'مغلقة' },
+                  { value: 'الكل' as DeptFilter, label: 'الكل', testId: TESTIDS.a2.allDepartments, rowKey: 'all' },
+                  { value: 'مفتوحة' as DeptFilter, label: 'مفتوحة', testId: TESTIDS.a2.openDepartments, rowKey: 'open' },
+                  { value: 'مغلقة' as DeptFilter, label: 'مغلقة', testId: TESTIDS.a2.closedDepartments, rowKey: 'closed' },
                 ]}
               />
             }
@@ -504,6 +509,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="flex items-center justify-between gap-2">
                   <RowCount n={departmentTotalRowCount} label="قسم" />
                   <Pager
+                    data-testid={TESTIDS.a2.pager}
                     page={departmentsPage.page}
                     limit={departmentsPage.limit}
                     totalRowCount={departmentTotalRowCount}
@@ -522,7 +528,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 hint={departmentsQuery.isPending ? 'جارٍ التحميل…' : 'لم يُفتح أي قسم في هذا الموقع ضمن هذا العرض.'}
               />
             ) : (
-              <DataTable
+              <DataTable rowTestId={TESTIDS.a2.row}
                 cols={deptCols} rows={departments} rowKey={(d) => d.id}
                 onRowClick={(d) => setDrawerDeptId(d.id)} selectedKey={drawerDeptId}
                 totals={departmentsQuery.data?.totals}
@@ -541,6 +547,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── the department inspector ───────────────────────────────────────── */}
       <Drawer
+        data-testid={TESTIDS.a2.inspectorDialog}
         open={!!drawerDept}
         onClose={() => setDrawerDeptId(undefined)}
         title={drawerDept ? `قسم — ${drawerDept.name_ar}` : ''}
@@ -589,13 +596,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── closing is sensitive (§5.8): the reason is part of the action ──── */}
       <Modal
+        data-testid={TESTIDS.a2.closeDepartmentDialog}
         open={closeOpen} onClose={() => setCloseOpen(false)}
         title={drawerDept ? `إغلاق قسم — ${drawerDept.name_ar}` : ''}
         icon={<DoorClosed className="w-4 h-4" />}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setCloseOpen(false)}>إلغاء</Button>
-            <Button variant="danger" onClick={submitClose} disabled={closeDepartment.isPending}>تأكيد الإغلاق</Button>
+            <Button data-testid={TESTIDS.a2.cancel} variant="ghost" onClick={() => setCloseOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.a2.save} variant="danger" onClick={submitClose} disabled={closeDepartment.isPending}>تأكيد الإغلاق</Button>
           </>
         }
       >
@@ -608,21 +616,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           الإغلاق لا يحذف القسم: يُضبط تاريخ الإغلاق ويبقى السجل، فيظل كل ما أشار إلى هذا القسم قابلاً للحل. والقسم الذي يعود لاحقاً يُفتح كسجل جديد بالرمز نفسه.
         </Callout>
         <Field label="تاريخ الإغلاق" required>
-          <Input type="date" numeric value={closedOn} onChange={(e) => setClosedOn(e.target.value)} />
+          <Input data-testid={TESTIDS.a2.departmentCloseDate} type="date" numeric value={closedOn} onChange={(e) => setClosedOn(e.target.value)} />
         </Field>
         <Field label="سبب الإغلاق" required error={closeFormError} hint="لا يقلّ عن ثلاثة أحرف — يُكتب في حدث التدقيق">
-          <Textarea value={closeReason} onChange={(e) => setCloseReason(e.target.value)} />
+          <Textarea data-testid={TESTIDS.a2.departmentCloseReason} value={closeReason} onChange={(e) => setCloseReason(e.target.value)} />
         </Field>
       </Modal>
 
       {/* ── opening a site (org.site.create — narrower than the route's own permission) ── */}
       <Modal
+        data-testid={TESTIDS.a2.newSiteDialog}
         open={siteOpen} onClose={() => setSiteOpen(false)}
         title="موقع جديد" icon={<Plus className="w-4 h-4" />}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setSiteOpen(false)}>إلغاء</Button>
-            <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submitNewSite} disabled={createSite.isPending}>حفظ الموقع</Button>
+            <Button data-testid={TESTIDS.a2.cancel} variant="ghost" onClick={() => setSiteOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.a2.save} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submitNewSite} disabled={createSite.isPending}>حفظ الموقع</Button>
           </>
         }
       >
@@ -633,7 +642,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="العميل" required error={sFieldErrors['client_id']}>
-            <Select value={sClientId} onChange={(e) => setSClientId(e.target.value)}>
+            <Select data-testid={TESTIDS.a2.client} value={sClientId} onChange={(e) => setSClientId(e.target.value)}>
               <option value="" disabled>اختر العميل</option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>{c.name_ar} — {c.code}</option>
@@ -642,25 +651,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {clientsQuery.truncated && <span className="mt-1 block text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</span>}
           </Field>
           <Field label="رمز الموقع" required error={sFieldErrors['code']} hint="حروف وأرقام لاتينية، نقطة، شرطة أو شرطة سفلية">
-            <Input value={sCode} onChange={(e) => setSCode(e.target.value)} />
+            <Input data-testid={TESTIDS.a2.siteCode} value={sCode} onChange={(e) => setSCode(e.target.value)} />
           </Field>
           <Field label="اسم الموقع بالعربية" required error={sFieldErrors['name_ar']}>
-            <Input value={sNameAr} onChange={(e) => setSNameAr(e.target.value)} />
+            <Input data-testid={TESTIDS.a2.siteName} value={sNameAr} onChange={(e) => setSNameAr(e.target.value)} />
           </Field>
           <Field label="الاسم بالإنجليزية" error={sFieldErrors['name_en']}>
-            <Input value={sNameEn} onChange={(e) => setSNameEn(e.target.value)} />
+            <Input data-testid={TESTIDS.a2.siteNameEn} value={sNameEn} onChange={(e) => setSNameEn(e.target.value)} />
           </Field>
           <Field label="اسم المكان" error={sFieldErrors['geo_label']} hint="مثال: الرشادية — الطفيلة">
-            <Input value={sGeoLabel} onChange={(e) => setSGeoLabel(e.target.value)} />
+            <Input data-testid={TESTIDS.a2.siteLocation} value={sGeoLabel} onChange={(e) => setSGeoLabel(e.target.value)} />
           </Field>
           <Field label="خط العرض" error={sFieldErrors['geo_lat']}>
-            <Input numeric value={sGeoLat} onChange={(e) => setSGeoLat(e.target.value)} />
+            <Input data-testid={TESTIDS.a2.siteLatitude} numeric value={sGeoLat} onChange={(e) => setSGeoLat(e.target.value)} />
           </Field>
           <Field label="خط الطول" error={sFieldErrors['geo_lng']}>
-            <Input numeric value={sGeoLng} onChange={(e) => setSGeoLng(e.target.value)} />
+            <Input data-testid={TESTIDS.a2.siteLongitude} numeric value={sGeoLng} onChange={(e) => setSGeoLng(e.target.value)} />
           </Field>
           <Field label="بروفايل الموقع" hint="يُسجَّل البروفايل على الموقع فقط؛ تطبيق قواعده يتم من شاشة بروفايلات المواقع">
-            <Select value={sProfileId} onChange={(e) => setSProfileId(e.target.value)}>
+            <Select data-testid={TESTIDS.a2.siteProfile} value={sProfileId} onChange={(e) => setSProfileId(e.target.value)}>
               <option value="">بدون بروفايل</option>
               {siteProfiles.map((p) => (
                 <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>
@@ -676,12 +685,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── opening a department ───────────────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.a2.newDepartmentDialog}
         open={newOpen} onClose={() => setNewOpen(false)}
         title={`قسم جديد — ${selectedSite?.name_ar ?? ''}`} icon={<Plus className="w-4 h-4" />}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setNewOpen(false)}>إلغاء</Button>
-            <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submitNewDepartment} disabled={createDepartment.isPending}>حفظ القسم</Button>
+            <Button data-testid={TESTIDS.a2.cancel} variant="ghost" onClick={() => setNewOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.a2.save} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submitNewDepartment} disabled={createDepartment.isPending}>حفظ القسم</Button>
           </>
         }
       >
@@ -692,22 +702,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="رمز القسم" required error={dFormError} hint="الرمز هو ما يُعاد فتح القسم به لاحقاً">
-            <Input value={dCode} onChange={(e) => setDCode(e.target.value)} />
+            <Input data-testid={TESTIDS.a2.departmentCode} value={dCode} onChange={(e) => setDCode(e.target.value)} />
           </Field>
           <Field label="اسم القسم" required>
-            <Input value={dNameAr} onChange={(e) => setDNameAr(e.target.value)} />
+            <Input data-testid={TESTIDS.a2.departmentName} value={dNameAr} onChange={(e) => setDNameAr(e.target.value)} />
           </Field>
           <Field label="الاسم بالإنجليزية">
-            <Input value={dNameEn} onChange={(e) => setDNameEn(e.target.value)} />
+            <Input data-testid={TESTIDS.a2.departmentNameEn} value={dNameEn} onChange={(e) => setDNameEn(e.target.value)} />
           </Field>
           <Field label="مركز التكلفة">
-            <Input value={dCostCentre} onChange={(e) => setDCostCentre(e.target.value)} />
+            <Input data-testid={TESTIDS.a2.costCentre} value={dCostCentre} onChange={(e) => setDCostCentre(e.target.value)} />
           </Field>
           <Field label="تاريخ الفتح" required>
-            <Input type="date" numeric value={dOpenedOn} onChange={(e) => setDOpenedOn(e.target.value)} />
+            <Input data-testid={TESTIDS.a2.departmentOpenDate} type="date" numeric value={dOpenedOn} onChange={(e) => setDOpenedOn(e.target.value)} />
           </Field>
           <div className="flex items-end">
-            <Toggle checked={dOutside} onChange={setDOutside} label="خارج العقد الأساسي" />
+            <Toggle data-testid={TESTIDS.a2.departmentOutsideContract} checked={dOutside} onChange={setDOutside} label="خارج العقد الأساسي" />
           </div>
         </div>
         <p className="text-[11px] text-slate-500">
@@ -794,7 +804,7 @@ function DeptDetail({
       ) : (
         <>
           <Field label="تسعير القسم (خارج العقد الأساسي)" refId="FR-BIL-9" hint="القسم الذي لا يغطيه العقد الأساسي للعميل يُفوتر بقائمة أسعار يختارها من قوائم العميل">
-            <Toggle checked={outside} onChange={setOutside} label={PRICING_LABEL_AR.outside} />
+            <Toggle data-testid={TESTIDS.a2.pricingOutsideContract} checked={outside} onChange={setOutside} label={PRICING_LABEL_AR.outside} />
           </Field>
           {outside && (
             <Field
@@ -802,7 +812,7 @@ function DeptDetail({
               hint={priceListsError ? undefined : 'قوائم أسعار هذا العميل — تُدار في شاشة قوائم الأسعار، ولا سعر يُكتب هنا'}
               error={priceListsError ? (priceListsError.messageAr || priceListsError.messageEn) : undefined}
             >
-              <Select value={overrideId} onChange={(e) => setOverrideId(e.target.value)} aria-label="قائمة الأسعار الخاصة">
+              <Select data-testid={TESTIDS.a2.pricingList} value={overrideId} onChange={(e) => setOverrideId(e.target.value)} aria-label="قائمة الأسعار الخاصة">
                 <option value="">{priceListsPending ? 'جارٍ التحميل…' : '— لم تُحدَّد بعد —'}</option>
                 {overrideId !== '' && !offered.some((list) => list.id === overrideId) && (
                   <option value={overrideId}>
@@ -850,10 +860,11 @@ function DeptDetail({
       </div>
 
       <div className="flex justify-between gap-2 pt-2 border-t border-slate-100">
-        <Button variant="danger" icon={<DoorClosed className="w-3.5 h-3.5" />} disabled={locked} onClick={onClose}>
+        <Button data-testid={TESTIDS.a2.closeDepartment} variant="danger" icon={<DoorClosed className="w-3.5 h-3.5" />} disabled={locked} onClick={onClose}>
           إغلاق القسم
         </Button>
         <Button
+          data-testid={TESTIDS.a2.closeInspector}
           variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />}
           disabled={locked || saving}
           onClick={() => onSave(outside, overrideId)}

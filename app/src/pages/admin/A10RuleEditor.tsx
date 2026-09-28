@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { useForm } from 'react-hook-form'
 import type { Control, FieldValues, UseFormRegister, UseFormSetValue } from 'react-hook-form'
 import { useSearchParams } from 'react-router-dom'
@@ -324,6 +325,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         // writable set — a brand-new, unsaved rule has nothing to archive.
         existingRule && !isLocked && canArchiveRule ? (
           <Button
+            data-testid={TESTIDS.a10.archive}
             variant="ghost"
             icon={<Archive className="w-3.5 h-3.5" />}
             onClick={() => setArchiveConfirmOpen(true)}
@@ -395,7 +397,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Card title="الطبقة 3 — القالب والمعاملات" icon={<Calculator className="w-3.5 h-3.5" />} refId="§4.3">
               <div className="grid grid-cols-2 gap-3 mb-3 max-w-xl">
                 <Field label="نوع القاعدة">
-                  <Select aria-label="نوع القاعدة" disabled={isLocked} {...register('kind')}>
+                  <Select data-testid={TESTIDS.a10.ruleKind} aria-label="نوع القاعدة" disabled={isLocked} {...register('kind')}>
                     {RULE_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL_AR[k]}</option>)}
                   </Select>
                 </Field>
@@ -414,6 +416,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <div className="fld bg-slate-50 text-slate-400 flex items-center min-h-[28px]">جارٍ تحميل القوالب…</div>
                   ) : (
                     <Select
+                      data-testid={TESTIDS.a10.template}
                       aria-label="قالب الاحتساب" disabled={isLocked} value={templateId}
                       onChange={(e) => handleTemplateChange(e.target.value)}
                     >
@@ -452,6 +455,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <Card title="ملاحظات" icon={<StickyNote className="w-3.5 h-3.5" />}>
               <Textarea
+                data-testid={TESTIDS.a10.notes}
                 aria-label="ملاحظات" disabled={isLocked}
                 placeholder="سياق اختياري يُحفظ مع القاعدة — لماذا استُثني هذا الشخص أو اعتُمد هذا المضاعف"
                 {...register('notes')}
@@ -465,6 +469,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="grid grid-cols-2 gap-2 mb-2">
                 <Field label="الأولوية" error={errors.priority?.message}>
                   <Input
+                    data-testid={TESTIDS.a10.priority}
                     type="number" numeric aria-label="الأولوية" disabled={isLocked}
                     aria-invalid={errors.priority ? 'true' : undefined}
                     {...register('priority', {
@@ -474,7 +479,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   />
                 </Field>
                 <Field label="مستوى النطاق" hint="محسوب تلقائياً من شروط الاستهداف — spec §2.1">
-                  <div aria-label="مستوى النطاق" className="fld bg-slate-100 border-slate-200 flex items-center min-h-[28px]">
+                  <div data-testid={TESTIDS.a10.targetScope} aria-label="مستوى النطاق" className="fld bg-slate-100 border-slate-200 flex items-center min-h-[28px]">
                     <Badge tone={SCOPE_TONE[scopeName]} dot>{SCOPE_LABEL_AR[scopeName]}</Badge>
                   </div>
                 </Field>
@@ -524,6 +529,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )}
 
               <Button
+                data-testid={TESTIDS.a10.save}
                 type="submit" variant="primary" icon={<Save className="w-3.5 h-3.5" />}
                 className="w-full justify-center" disabled={saveDisabled}
               >
@@ -538,6 +544,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </form>
 
       <Modal
+        data-testid={TESTIDS.a10.archiveDialog}
         open={archiveConfirmOpen}
         onClose={() => setArchiveConfirmOpen(false)}
         title="أرشفة القاعدة"
@@ -545,8 +552,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="RE-005"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setArchiveConfirmOpen(false)}>تراجع</Button>
+            <Button data-testid={TESTIDS.a10.cancelArchive} variant="secondary" onClick={() => setArchiveConfirmOpen(false)}>تراجع</Button>
             <Button
+              data-testid={TESTIDS.a10.confirmArchive}
               variant="primary"
               icon={<Archive className="w-3.5 h-3.5" />}
               disabled={archiveRule.isPending}
