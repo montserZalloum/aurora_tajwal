@@ -107,6 +107,13 @@ export const DOMAIN_ERROR_CODES = {
   /** A user editing their own roles, scopes or field visibility. 409 (spec §2.5). */
   SelfGrant: 'SelfGrant',
   /**
+   * Inviting or relinking an `employee_self_service` login to a person who already has a
+   * live ESS account. 409, `details.user_account_id` names the account already there, the
+   * shape `LookupCodeExists` and `SiteCodeExists` use: the payload is well-formed but the
+   * estate it lands on makes it a conflict, not a field the user mistyped.
+   */
+  EssPersonAlreadyLinked: 'EssPersonAlreadyLinked',
+  /**
    * The session is valid and the principal may not do this. 403, never 401.
    *
    * A 401 here would send an honest client into a login loop it can never win: logging

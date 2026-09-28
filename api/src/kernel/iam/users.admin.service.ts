@@ -2,12 +2,14 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  ESS_ROLE_CODE,
   IAM_GRANT_LABEL_AR,
   type AcceptInvitationInput,
   type DeactivateUserInput,
   type ExternalRepRow,
   type FieldVisibilityRow,
   type InviteUserInput,
+  type LinkUserPersonInput,
   type OffboardUserInput,
   type ReactivateUserInput,
   type ReverifyUserInput,
@@ -95,6 +97,79 @@ class AccountOffboarded extends DomainError {
   }
 }
 
+/**
+ * 422: an `employee_self_service` invite with no `person_id`. The person IS the scope:
+ * S-1 reads only `user_account.person_id` (`employeePersonOf`, portal-scope.ts), so an
+ * ESS login with no person is a portal account that can see nothing and that nobody can
+ * trace to an employee. The API refuses it rather than creating a dead login.
+ */
+class EssPersonRequired extends DomainError {
+  constructor() {
+    super({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'دعوة حساب «الخدمة الذاتية للموظف» تتطلب اختيار الموظف المرتبط بها',
+      messageEn: 'an employee_self_service invitation requires the person it belongs to',
+      details: { field: 'person_id' },
+    })
+  }
+}
+
+/**
+ * 422: `person_id` on anything but an `employee_self_service` invite, or a person link
+ * on a non-ESS account. The link has exactly one meaning — an ESS login's «me» — and a
+ * person bound to an ordinary staff role would be a binding nothing scopes to.
+ */
+class PersonLinkEssOnly extends DomainError {
+  constructor() {
+    super({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'ربط الحساب بموظف متاح لحساب «الخدمة الذاتية للموظف» فقط',
+      messageEn: 'a person link is only accepted on an employee_self_service account',
+      details: { field: 'person_id' },
+    })
+  }
+}
+
+/**
+ * 422: the person a link names does not resolve FOR THIS CALLER — PD-192. The same shape
+ * whether the id is unknown or belongs to another legal entity: distinguishing the two
+ * (a 404 for one, a 422 for the other) would tell a caller that an id exists somewhere
+ * they cannot see. The lookup below is scoped to the caller's legal entity, so a foreign
+ * id is simply "not found for you".
+ */
+class PersonNotInCallerScope extends DomainError {
+  constructor() {
+    super({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'الموظف غير موجود ضمن الكيان',
+      messageEn: 'the person does not resolve within the caller\'s legal entity',
+      details: { field: 'person_id' },
+    })
+  }
+}
+
+/**
+ * 409: the person already has a live `employee_self_service` login. One employee, one
+ * self-service door — a second login for the same person is either a mistake or two
+ * accounts whose audit trails would have to be read together to make sense of either.
+ * Conflict, not validation: the payload is well-formed; the estate it lands on is not.
+ * The message names the account already there so the admin can open IT instead.
+ */
+class EssPersonAlreadyLinked extends DomainError {
+  constructor(existingAccountId: string, login: string | null) {
+    super({
+      code: DOMAIN_ERROR_CODES.EssPersonAlreadyLinked,
+      status: 409,
+      messageAr: `لهذا الموظف حساب خدمة ذاتية قائم بالفعل${login ? ` باسم الدخول ${login}` : ''}`,
+      messageEn: `this person already has an employee_self_service account${login ? ` (${login})` : ''}`,
+      details: { field: 'person_id', user_account_id: existingAccountId },
+    })
+  }
+}
+
 /** True when `error` carries SQLSTATE 23P01 — a `gist EXCLUDE` violation. */
 function isExcludeViolation(error: unknown): boolean {
   return (
@@ -161,6 +236,69 @@ function closingDateFor(row: DatedRow, asOf: BusinessDate): string | null {
   return asOf
 }
 
+/**
+ * Validates a `person_id` about to be written onto a staff `user_account`: the person
+ * resolves WITHIN the caller's legal entity and holds no other live
+ * `employee_self_service` login.
+ *
+ * PD-192: the person lookup is scoped by the caller's legal entity, so an unknown id and
+ * an id of another entity are the SAME 422 `ValidationFailed` — a caller cannot learn
+ * that an id exists by watching which refusal comes back. Both are checked in the
+ * caller's transaction, and the person row is locked so two concurrent links of the same
+ * person cannot both pass the last check. `excludeAccountId` is the account being
+ * relinked: its own current link must not count as a clash.
+ *
+ * The legal-entity rule is not decoration. S-1's `attendance()` read filters
+ * `legal_entity_id = actor.legalEntityId` (employee-portal.service.ts) while its payslip
+ * read is scoped by the same entity, so binding a person from another entity would
+ * create a login that opens to an empty portal — the account would exist and show
+ * nothing. The person's entity is returned so the account can be moved onto it.
+ */
+async function assertPersonLinkable(
+  tx: Tx,
+  personId: string,
+  by: string,
+  excludeAccountId: string | null,
+): Promise<{ legalEntityId: string }> {
+  const { rows: actorRows } = await tx.query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM user_account WHERE id = $1',
+    [by],
+  )
+  const actorEntity = actorRows[0]?.legal_entity_id
+  if (actorEntity === undefined) throw new Error(`user_account ${by} does not exist`)
+
+  const { rows: personRows } = await tx.query<{ legal_entity_id: string }>(
+    // Locked so two concurrent attempts to bind the SAME person serialize here: the
+    // duplicate query below must not run twice against a snapshot that predates either
+    // insert. The invite path creates a new account, so the person row is the only row
+    // both attempts share. Scoped, so a foreign id is indistinguishable from a missing
+    // one (PD-192).
+    'SELECT legal_entity_id FROM person WHERE id = $1 AND legal_entity_id = $2 FOR UPDATE',
+    [personId, actorEntity],
+  )
+  const person = personRows[0]
+  if (!person) throw new PersonNotInCallerScope()
+
+  const { rows: existing } = await tx.query<{ id: string; login: string }>(
+    `SELECT ua.id, ua.login
+       FROM user_account ua
+       JOIN user_role ur ON ur.user_account_id = ua.id
+       JOIN role r ON r.id = ur.role_id AND r.code = $2
+      WHERE ua.person_id = $1
+        AND ua.status <> 'deactivated'
+        AND ($3::text IS NULL OR ua.id <> $3)
+        AND ur.withdrawn_at IS NULL
+        AND ur.valid_from <= CURRENT_DATE
+        AND (ur.valid_to IS NULL OR CURRENT_DATE < ur.valid_to)
+      LIMIT 1`,
+    [personId, ESS_ROLE_CODE, excludeAccountId],
+  )
+  const clash = existing[0]
+  if (clash) throw new EssPersonAlreadyLinked(clash.id, clash.login)
+
+  return { legalEntityId: person.legal_entity_id }
+}
+
 class PgUserAdminService implements UserAdminService {
   constructor(private readonly external: ExternalUserService) {}
 
@@ -195,14 +333,38 @@ class PgUserAdminService implements UserAdminService {
     const asOf = today()
     const id = ulid()
     const expiresAt = await withTransaction(async (tx) => {
+      // The person link is only meaningful on an ESS account, and an ESS account is
+      // meaningless without a person. The role ids in the payload are not enough to
+      // answer this: the law is about the role's CODE, so it is resolved here.
+      const { rows: essRows } = await tx.query<{ id: string }>(
+        'SELECT id FROM role WHERE code = $1',
+        [ESS_ROLE_CODE],
+      )
+      const essRoleId = essRows[0]?.id
+      const isEss = essRoleId !== undefined && input.roles.includes(essRoleId)
+      const personId = input.person_id ?? null
+      if (isEss && personId === null) throw new EssPersonRequired()
+      if (!isEss && personId !== null) throw new PersonLinkEssOnly()
+      const link = personId === null ? null : await assertPersonLinkable(tx, personId, by, null)
+
       const { rows } = await tx.query<{ invitation_expires_at: Date }>(
         `INSERT INTO user_account
            (id, realm, login, display_name, client_id, status, password_hash,
-            invitation_token_hash, invitation_expires_at, created_by)
+            invitation_token_hash, invitation_expires_at, person_id, legal_entity_id, created_by)
          VALUES ($1, 'staff', $2, $3, NULL, 'invited', NULL, $4,
-                 now() + make_interval(hours => $5::int), $6)
+                 now() + make_interval(hours => $5::int), $6,
+                 COALESCE($7::text, default_legal_entity_id()), $8)
          RETURNING invitation_expires_at`,
-        [id, input.login, input.display_name, invitationTokenHash(token), INVITATION_TTL_HOURS, by],
+        [
+          id,
+          input.login,
+          input.display_name,
+          invitationTokenHash(token),
+          INVITATION_TTL_HOURS,
+          personId,
+          link?.legalEntityId ?? null,
+          by,
+        ],
       )
       await grantRolesAndScopes(tx, {
         userAccountId: id,
@@ -217,7 +379,7 @@ class PgUserAdminService implements UserAdminService {
         entityType: 'user_account',
         entityId: id,
         action: 'create',
-        after: { status: 'invited', realm: 'staff', login: input.login },
+        after: { status: 'invited', realm: 'staff', login: input.login, person_id: personId },
       })
       const row = rows[0]
       if (!row) throw new Error(`user_account ${id} was not inserted`)
@@ -225,6 +387,70 @@ class PgUserAdminService implements UserAdminService {
     })
 
     return { user: await loadUserRow(id, by), token, expiresAt }
+  }
+
+  /**
+   * `POST /users/{id}/link-person` — bind or rebind an EXISTING ESS account to a
+   * person. Relinking is the same authority as inviting (`iam.users.invite`): this is
+   * the ESS login's own administration, not a new grant — the role set is untouched,
+   * and only the `person_id` the portal scopes to changes. Sensitive, so `reason` is
+   * required and the audit event carries the before/after link in the same transaction.
+   *
+   * The account is locked (`FOR UPDATE`) before the duplicate check, so a concurrent
+   * link of the same person to two accounts cannot slip through the
+   * one-live-ESS-account-per-person rule.
+   */
+  async linkPerson(
+    userAccountId: string,
+    input: LinkUserPersonInput,
+    actor: Principal,
+  ): Promise<UserRow> {
+    // Reuse the invite authority's own reason prompt: this route carries the same code
+    // (`iam.users.invite`), and `IAM_SENSITIVE_ACTIONS` already lists it.
+    const reason = requireReason(input.reason, 'iam.users.invite')
+    await withTransaction(async (tx) => {
+      const { rows } = await tx.query<{ realm: string; person_id: string | null }>(
+        'SELECT realm, person_id FROM user_account WHERE id = $1 FOR UPDATE',
+        [userAccountId],
+      )
+      const account = rows[0]
+      if (!account) throw new Error(`user_account ${userAccountId} does not exist`)
+      if (account.realm !== 'staff') throw new PersonLinkEssOnly()
+
+      // Only an account that HOLDS the ESS role may carry the link: a person bound to
+      // an ordinary staff account is a binding nothing scopes to, and it would also
+      // make the one-live-ESS-account-per-person check see a login S-1 never serves.
+      const { rows: ess } = await tx.query<{ id: string }>(
+        `SELECT ur.id
+           FROM user_role ur JOIN role r ON r.id = ur.role_id
+          WHERE ur.user_account_id = $1
+            AND r.code = $2
+            AND ur.withdrawn_at IS NULL
+            AND ur.valid_from <= CURRENT_DATE
+            AND (ur.valid_to IS NULL OR CURRENT_DATE < ur.valid_to)
+          LIMIT 1`,
+        [userAccountId, ESS_ROLE_CODE],
+      )
+      if (!ess[0]) throw new PersonLinkEssOnly()
+
+      const link = await assertPersonLinkable(tx, input.person_id, actor.userAccountId, userAccountId)
+      await tx.query(
+        'UPDATE user_account SET person_id = $2, legal_entity_id = $3 WHERE id = $1',
+        [userAccountId, input.person_id, link.legalEntityId],
+      )
+      await writeAudit({
+        actorId: actor.userAccountId,
+        actorRole: actor.roles[0] ?? null,
+        realm: actor.realm,
+        entityType: 'user_account',
+        entityId: userAccountId,
+        action: 'update',
+        before: { person_id: account.person_id },
+        after: { person_id: input.person_id },
+        reason,
+      })
+    })
+    return loadUserRow(userAccountId, actor.userAccountId)
   }
 
   async resendInvitation(userAccountId: string, by: string): Promise<InvitationIssued> {

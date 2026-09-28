@@ -74,6 +74,16 @@ const displayName = z.string().min(1).max(200)
 /** Where the invitation link and the lapse warning go. `external_user_link.contact_email`. */
 const contactEmail = z.email().max(200)
 
+/**
+ * The system role an employee's own self-service login holds (`employee_self_service`,
+ * seeded from the authorisation matrix; spec §2.10). Named here because BOTH the API and
+ * A-13 must recognise that one role by CODE and treat it differently from an ordinary
+ * staff role: an ESS account is bound to exactly one person (`user_account.person_id`),
+ * which is what S-1 scopes every read to — an ESS account with no person is a portal
+ * login with nothing to show.
+ */
+export const ESS_ROLE_CODE = 'employee_self_service'
+
 /** A TIMESTAMPTZ on the wire: ISO 8601 with an offset. Business DATES use `dateString`. */
 const isoTimestamp = z.iso.datetime({ offset: true })
 
@@ -175,6 +185,15 @@ export const inviteUserSchema = z
      * mistake `client_id` guards against, one module over.
      */
     sponsor_user_id: id.nullable().optional(),
+    /**
+     * `user_account.person_id`: the employee an ESS account belongs to. Required when
+     * the invite carries `employee_self_service` (an ESS login with no person shows
+     * nothing at S-1), refused for every other role and for `external` — a client rep
+     * is an employee of the CLIENT, not a person in this register (§5.8). The
+     * role-aware half of the law needs the role CODES, which no schema sees; the
+     * service enforces it and this only keeps the link off the external realm.
+     */
+    person_id: id.nullable().optional(),
     /** Role ids; the service dates the grants from the invitation. `PUT …/roles` redates them. */
     roles: z.array(id),
     /** Scopes, dated the same way. May be empty — `PUT …/scopes` is the maintenance path. */
@@ -204,8 +223,30 @@ export const inviteUserSchema = z
         path: ['sponsor_user_id'],
       })
     }
+    if (invite.realm === 'external' && (invite.person_id ?? null) !== null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a client representative is not a person of this register: person_id is not accepted',
+        path: ['person_id'],
+      })
+    }
   })
 export type InviteUserInput = z.infer<typeof inviteUserSchema>
+
+/**
+ * `POST /users/{id}/link-person` — bind (or rebind) an EXISTING
+ * `employee_self_service` account to a person. `person_id` is the person the login
+ * belongs to; `reason` is required because the link IS the scope: it decides which
+ * person's attendance, payslip, advances and leave the login can read, so moving it is
+ * a change nobody should make silently (§5.8, PD-44). The service refuses a non-ESS
+ * account, a person outside the caller's legal entity, and a person who already has a
+ * live ESS login.
+ */
+export const linkUserPersonSchema = z.object({
+  person_id: id,
+  reason: reasonText,
+})
+export type LinkUserPersonInput = z.infer<typeof linkUserPersonSchema>
 
 /**
  * `POST /users/{id}/accept-invitation` — PUBLIC, and the token is the whole
@@ -557,6 +598,13 @@ export const userRowSchema = z.object({
   legal_entity_id: id,
   /** The person this account belongs to, once there is one; the FK arrives in 0105. */
   person_id: id.nullable(),
+  /**
+   * The linked person's name and job number, joined for the A-13 row so the directory
+   * shows «إبراهيم السعودي — 80228» and not a ULID. Null (or absent) when the account
+   * is bound to no person; a client rep never has one.
+   */
+  person_name_ar: nameAr.nullable().optional(),
+  person_master_job_number: z.string().max(60).nullable().optional(),
   /** Never null for `external`, always null for `staff` — the realm law, read back. */
   client_id: id.nullable(),
   /** Directory information rather than credential state: it answers "who is dormant". */

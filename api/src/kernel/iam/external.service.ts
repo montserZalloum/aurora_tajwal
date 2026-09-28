@@ -1117,6 +1117,8 @@ type UserDbRow = {
   status: 'invited' | 'active' | 'suspended' | 'deactivated'
   legal_entity_id: string
   person_id: string | null
+  person_name_ar: string | null
+  person_master_job_number: string | null
   client_id: string | null
   last_login_at: Date | null
   created_at: Date
@@ -1151,23 +1153,27 @@ export async function loadUserRows(
   const conditions: string[] = []
   if (filter.ids) {
     values.push([...filter.ids])
-    conditions.push(`id = ANY($${values.length})`)
+    conditions.push(`ua.id = ANY($${values.length})`)
   }
   if (filter.realm) {
     values.push(filter.realm)
-    conditions.push(`realm = $${values.length}`)
+    conditions.push(`ua.realm = $${values.length}`)
   }
   if (filter.status) {
     values.push(filter.status)
-    conditions.push(`status = $${values.length}`)
+    conditions.push(`ua.status = $${values.length}`)
   }
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
   const { rows } = await pool.query<UserDbRow>(
-    `SELECT id, realm, login, display_name, status, legal_entity_id, person_id, client_id,
-            last_login_at, created_at
-       FROM user_account ${where}
-      ORDER BY created_at DESC, id`,
+    `SELECT ua.id, ua.realm, ua.login, ua.display_name, ua.status, ua.legal_entity_id,
+            ua.person_id, p.name_ar AS person_name_ar,
+            p.master_job_number AS person_master_job_number,
+            ua.client_id, ua.last_login_at, ua.created_at
+       FROM user_account ua
+       LEFT JOIN person p ON p.id = ua.person_id
+       ${where}
+      ORDER BY ua.created_at DESC, ua.id`,
     values,
   )
   return decorateUserRows(pool, rows, viewerId)
@@ -1223,6 +1229,8 @@ async function decorateUserRows(
     status: row.status,
     legal_entity_id: row.legal_entity_id,
     person_id: row.person_id,
+    person_name_ar: row.person_name_ar,
+    person_master_job_number: row.person_master_job_number,
     client_id: row.client_id,
     last_login_at: iso(row.last_login_at),
     created_at: isoRequired(row.created_at, 'user_account.created_at'),
@@ -1265,15 +1273,18 @@ export async function loadUserRowsPage(
   const conditions: string[] = []
   if (filter.realm) {
     values.push(filter.realm)
-    conditions.push(`realm = $${values.length}`)
+    conditions.push(`ua.realm = $${values.length}`)
   }
   if (filter.status) {
     values.push(filter.status)
-    conditions.push(`status = $${values.length}`)
+    conditions.push(`ua.status = $${values.length}`)
   }
   const result = await pagedList<UserDbRow, UserListTotals>(appPool(), {
-    select: 'id, realm, login, display_name, status, legal_entity_id, person_id, client_id, last_login_at, created_at',
-    from: 'user_account',
+    // The person join is what lets A-13 show «إبراهيم السعودي — 80228» on an ESS row
+    // instead of a ULID; the qualifying aliases keep `status`/`created_at` from being
+    // read off `person`, which has both.
+    select: 'ua.id, ua.realm, ua.login, ua.display_name, ua.status, ua.legal_entity_id, ua.person_id, p.name_ar AS person_name_ar, p.master_job_number AS person_master_job_number, ua.client_id, ua.last_login_at, ua.created_at',
+    from: 'user_account ua LEFT JOIN person p ON p.id = ua.person_id',
     where: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : undefined,
     values,
     orderBy: ['created_at DESC', 'id ASC'],
