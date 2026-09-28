@@ -390,8 +390,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </div>
                     <div className="text-[9px] text-slate-400 truncate">{row.job_title_ar} · {row.site_name_ar}</div>
                     <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
-                      <span>فعلي <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.payable)}</span></span>
-                      <span>جهاز <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.device)}</span></span>
+                      <span title="مدة الحضور من البصمات بعد التقريب — ليست بالضرورة ساعات مدفوعة">حضور <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.payable)}</span></span>
+                      <span title="مجموع أزواج البصمات قبل التقريب">جهاز <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.device)}</span></span>
                     </div>
                     <div data-testid={TESTIDS.t4.stripAttendance} className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
                       <span>غياب <span className="num font-bold text-slate-700">{row.attendance.absent_days}</span></span>
@@ -406,9 +406,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     */}
                     <div data-testid={TESTIDS.t4.stripBuckets} className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
                       <ClassificationBucketCaveatBadge coverage={row.classification_coverage} />
-                      <span>أساسي {secondsCell(row.totals.basic)}</span>
-                      <span>إض. مفوَّض {secondsCell(row.totals.ot_authorised)}</span>
-                      <span>إض. غ.مفوَّض {secondsCell(row.totals.ot_unauthorised)}</span>
+                      <span title="الحضور حتى حد الروستر — هي التي يُحتسب عليها الراتب">أساسي مستحق {secondsCell(row.totals.basic)}</span>
+                      <span title="ساعات زائدة عن الروستر فُوِّضت — تُدفع كإضافي">إض. مفوَّض {secondsCell(row.totals.ot_authorised)}</span>
+                      <span title="حضور زائد عن الروستر مسجَّل فقط — لا يُدفع إلا بعد تفويضه">إض. غ.مفوَّض {secondsCell(row.totals.ot_unauthorised)}</span>
                       <span>راحة {secondsCell(row.totals.rest)}</span>
                       <span>عطلة {secondsCell(row.totals.holiday)}</span>
                     </div>
@@ -489,12 +489,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">أيام مُعدَّلة</div><Num kind="int" value={monthData.totals.adjusted_days} bold className="text-base" /></div>
             </div>
             <div data-testid={TESTIDS.t4.monthTotals} className="grid grid-cols-3 sm:grid-cols-8 gap-2 mt-2">
-              <Field label="جهاز">{secondsCell(monthData.totals.device)}</Field>
-              <Field data-testid={TESTIDS.t4.totalActual} label="فعلي (مدفوع)">{secondsCell(monthData.totals.payable)}</Field>
-              <Field label="مطلوب">{secondsCell(monthData.totals.required)}</Field>
-              <Field label={<span className="inline-flex items-center gap-1">أساسي <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.basic)}</Field>
-              <Field label={<span className="inline-flex items-center gap-1">إض. مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.ot_authorised)}</Field>
-              <Field label={<span className="inline-flex items-center gap-1">إض. غ.مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.ot_unauthorised)}</Field>
+              <Field label="البصمات (قبل التقريب)" hint="مجموع أزواج البصمات كما سُجّلت">{secondsCell(monthData.totals.device)}</Field>
+              <Field data-testid={TESTIDS.t4.totalActual} label="الحضور حسب البصمات" hint="بعد التقريب — ليس بالضرورة مدفوعاً">{secondsCell(monthData.totals.payable)}</Field>
+              <Field label="المطلوب حسب الروستر" hint="ساعات الورديات المسنَدة">{secondsCell(monthData.totals.required)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">الساعات الأساسية المستحقة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.basic)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">إضافي مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>} hint="يُدفع كإضافي">{secondsCell(monthData.totals.ot_authorised)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">إضافي غير مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>} hint="حضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه">{secondsCell(monthData.totals.ot_unauthorised)}</Field>
               <Field label={<span className="inline-flex items-center gap-1">راحة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.rest)}</Field>
               <Field label={<span className="inline-flex items-center gap-1">عطلة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.holiday)}</Field>
             </div>
@@ -508,7 +508,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           */}
           {(personDayRows.length > 0 || personDayQuery.error?.status === 403) && (
             <Card
-              title="التصنيف على مستوى الشخص-اليوم"
+              title="تصنيف ساعات العمل لأغراض الامتثال"
               icon={<UserCheck className="w-3.5 h-3.5" />}
               refId="§5.4.4 · FR-EMP-16 · §5.4.5"
               dense
@@ -520,6 +520,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </Callout>
               ) : (
               <div data-testid={TESTIDS.t4.personDayClassification} className="space-y-2">
+                <p className="text-[11px] text-slate-600">
+                  هذا التصنيف لأغراض التحقق من حدود ساعات العمل (اليوم القانوني) ولا يحدد الساعات المدفوعة أو الإضافي المستحق — تلك في «إجماليات الشهر» أعلاه.
+                </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[10px] text-slate-500">الفحص المطبَّق:</span>
                   {Array.from(new Set(personDayRows.map((row) => row.concurrency_check_kind))).map((kind) => (
@@ -541,8 +544,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         </Badge>
                       </div>
                       <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1 text-[10px] text-slate-600">
-                        <span>أساسي نظامي <span className="num font-bold text-slate-700">{hoursDisplay({ seconds: row.statutory_basic_seconds })}</span></span>
-                        <span>إضافي نظامي <span className={cn('num font-bold', row.statutory_overtime_seconds > 0 ? 'text-amber-700' : 'text-slate-400')}>{hoursDisplay({ seconds: row.statutory_overtime_seconds })}</span></span>
+                        <span>ضمن اليوم القانوني <span className="num font-bold text-slate-700">{hoursDisplay({ seconds: row.statutory_basic_seconds })}</span></span>
+                        <span>فوق اليوم القانوني <span className={cn('num font-bold', row.statutory_overtime_seconds > 0 ? 'text-amber-700' : 'text-slate-400')}>{hoursDisplay({ seconds: row.statutory_overtime_seconds })}</span></span>
                       </div>
                     </div>
                   ))}
@@ -579,7 +582,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1">
                     <Field label="التصنيف"><span className={cn('inline-block px-1.5 py-0.5 rounded text-[10px] font-bold', KIND_TINT[cell.day_kind] || 'bg-slate-100')}>{cell.day_kind}</span></Field>
-                    <Field label="الساعات">{cell.hours === null ? <span className="text-[10px] text-slate-400">بلا سجل (blank)</span> : <Num kind="num" value={cell.hours} bold />}</Field>
+                    <Field label="الحضور حسب البصمات">{cell.hours === null ? <span className="text-[10px] text-slate-400">بلا سجل (blank)</span> : <Num kind="num" value={cell.hours} bold />}</Field>
                     <Field label="المصدر">{cell.source === null ? <span className="text-slate-300">—</span> : <span className={cn('text-[10px] font-semibold text-slate-700 px-1', SOURCE_UNDERLINE[cell.source])}>{cell.source}</span>}</Field>
                     {cell.locked && <Field label="الحالة"><Badge tone="slate">مقفل</Badge></Field>}
                     <Field label="الحضور"><Badge tone={ATTENDANCE_STATUS_TONE[cell.attendance.status]}>{ATTENDANCE_DAY_STATUS_AR[cell.attendance.status]}</Badge></Field>
