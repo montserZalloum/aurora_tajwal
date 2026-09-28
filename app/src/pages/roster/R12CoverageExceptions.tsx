@@ -34,6 +34,7 @@ import {
 } from '../../api/rostering'
 import { useSites, useDepartments } from '../../api/org'
 import { usePersons, type EmploymentContractRow } from '../../api/identity'
+import { usePersonNames } from '../../api/name-resolvers'
 import { useMe } from '../../api/auth'
 import { TESTIDS } from '../../testids'
 import type { ScreenDef } from '../../nav/screens'
@@ -192,7 +193,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     () => new Map((personsQuery.data?.rows ?? []).map((p) => [p.id, p.name_ar])),
     [personsQuery.data],
   )
-  const contractLabel = (c: EmploymentContractRow) => personNameById.get(c.person_id) ?? (personsQuery.isPending ? '…' : c.id)
+  // The site's person list is a capped page; a department's contracts can name people beyond
+  // it, so their names are resolved one by one. A person outside the viewer's data scope
+  // answers 404 and is labelled as such — an id is never shown to the operator.
+  const missingPersonIds = useMemo(
+    () => [...new Set(contracts.map((c) => c.person_id).filter((id) => !personNameById.has(id)))],
+    [contracts, personNameById],
+  )
+  const extraNames = usePersonNames(personsQuery.isPending ? [] : missingPersonIds)
+  const contractLabel = (c: EmploymentContractRow) =>
+    personNameById.get(c.person_id)
+      ?? extraNames.byId.get(c.person_id)
+      ?? (personsQuery.isPending || extraNames.isPending ? '…' : 'موظف خارج نطاق بياناتك')
 
   // ── the draft, its baselines, and the preview that matches it ──
   const [draftContractId, setDraftContractId] = useState('')
