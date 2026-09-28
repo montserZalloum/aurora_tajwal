@@ -97,8 +97,9 @@ describe('phase 5 · every payroll enum is non-empty and unique', () => {
     expect(new Set(values).size).toBe(values.length)
   })
 
-  it('the 22 line types are spec §1.2 verbatim', () => {
-    expect(PAYSLIP_LINE_TYPES).toHaveLength(22)
+  it('the 22 line types of spec §1.2 plus the three negative-net lines of PD-578', () => {
+    expect(PAYSLIP_LINE_TYPES).toHaveLength(25)
+    expect(PAYSLIP_LINE_TYPES).toEqual(expect.arrayContaining(['negative_net_carry', 'employer_absorbed', 'carried_negative_net']))
     expect(PAYSLIP_LINE_TYPES).toContain('settlement_component')
     expect(PAYSLIP_LINE_TYPES).not.toContain('settlement')
   })

@@ -44,9 +44,6 @@ export const PAYSLIP_LINE_TYPES = [
   'negative_net_carry',
   'employer_absorbed',
   'carried_negative_net',
-  'negative_net_carry',
-  'employer_absorbed',
-  'carried_negative_net',
 ] as const
 export type PayslipLineType = (typeof PAYSLIP_LINE_TYPES)[number]
 
