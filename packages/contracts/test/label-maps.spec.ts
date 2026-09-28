@@ -104,6 +104,7 @@ const labelMapValues: Record<string, readonly string[]> = {
     'attendance_adjustment_id',
     'candidate_key',
     'overtime_authorization_id',
+    'payroll_override_id',
   ],
 }
 
