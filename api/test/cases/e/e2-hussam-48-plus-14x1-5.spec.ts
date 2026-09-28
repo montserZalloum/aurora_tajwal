@@ -34,20 +34,22 @@ import { ownerPool } from '../../setup.js'
  *     `entitled_seconds`; the file's per-slot weekly sum vs the weighted total is a
  *     bucket-(c) profile difference.
  *
- * THE ENGINE'S ALLOWANCE IS NOT 48. By PD-66 a rest day inside the PH block stays rest,
- * and by spec.md:483 the allowance is `Σ pattern_day(date).hours` over the PH days that
- * were NOT worked. This Maint pattern has the six-day block as pattern work days, of which
- * 26 and 27 are worked (the 14 h) — so the allowance is the other four days' own hours,
- * 4 × 8 = **32 h**, and the 14 h are priced on the `holiday_work` line at ×1.5. The file's
- * 48 h lump and 37.333 h weekly ratio are its own treatment (PD-366 bucket (c)).
+ * THE ENGINE'S ALLOWANCE IS 48 — THE FILE'S LUMP IS THE RULE. By PD-66 a rest day inside the
+ * PH block stays rest, and by PRD §5.5.3 (owner ruling, 27 Sep 2026) the allowance is
+ * `Σ pattern_day(date).hours` over EVERY recognised PH day, INCLUDING a day that was worked.
+ * This Maint pattern has the six-day block entirely on pattern days, so the allowance is all
+ * six days' own hours, 6 × 8 = **48 h**, and the 14 h worked on 26–27 are *additionally*
+ * priced on the `holiday_work` line at ×1.5 (Hussam is paid twice by design). The BR-6a gap
+ * stays PH-inclusive (248 − 168 = 80 h), so the PH hours are counted once. The file's 37.333 h
+ * weekly component is still its own treatment (PD-366 bucket (c)).
  *
  * ## §2.5 A — the checks this file answers
  *
  * - **Red for the right reason.** `owedBy('PayrollRunService', 'P5-T05')`.
  * - **Reaches the writer.** Pattern, PH block and per-day attendance are the SUBJECT; the
  *   allowance, holiday-work and rest rows are the run's OUTCOME.
- * - **Golden not from the SUT.** 32 h = the four unworked PH days × 8 h (spec.md:483,
- *   PD-66); 14 h = 8 + 6 from the case (v3:261); ×1.5 is `ph_multiplier` default.
+ * - **Golden not from the SUT.** 48 h = the six PH pattern days × 8 h (PRD §5.5.3,
+ *   requirements.md:523); 14 h = 8 + 6 from the case (v3:261); ×1.5 is `ph_multiplier` default.
  * - **Negative control is reachable.** E3 is the companion: no attendance after the block
  *   ⇒ the allowance is 0, so a run that pays here must not pay there.
  * - **Pins sourced.** ×1.5 — ph_multiplier.ts:7 / FR-FRI-7 (requirements.md:200);
@@ -88,7 +90,7 @@ const MAINT_REST_DATES = [
 ]
 
 describe('E2 · Hussam — the Eid allowance at ×1 plus 14 PH hours at ×1.5', () => {
-  it('unworked PH days ⇒ holiday_allowance 32 h; 14 PH hours ⇒ holiday_work at ×1.5; gap 80 h', async () => {
+  it('every PH day ⇒ holiday_allowance 48 h; 14 PH hours ⇒ holiday_work at ×1.5; gap 80 h', async () => {
     await seedPayrollRuleLayer({
       parameters: {
         ph_multiplier: { multiplier: '1.5000' },
@@ -128,9 +130,10 @@ describe('E2 · Hussam — the Eid allowance at ×1 plus 14 PH hours at ×1.5', 
     if (!slipId) throw new Error('E2: the run produced no payslip for the subject')
     const lines = await payslipLines(slipId)
 
-    // 4 unworked PH days (25, 28, 29, 30) × 8 h (spec.md:483; PD-66 keeps a rest day rest).
+    // All six PH pattern days (25–30; none is a rest day here) × 8 h = 48 h — the worked
+    // days 26–27 included (PRD §5.5.3, owner ruling 27 Sep 2026).
     const allowance = lines.find((line) => line.line_type === 'holiday_allowance')
-    expect(allowance?.quantity_seconds, 'spec.md:483 / PD-66 — 4 × 8 h').toBe(32 * HOUR)
+    expect(allowance?.quantity_seconds, 'PRD §5.5.3 — 6 × 8 h, worked days included').toBe(48 * HOUR)
 
     // 14 PH hours worked, stacked at ×1.5 (spec.md:440).
     const holidayWork = lines.find((line) => line.line_type === 'holiday_work')
