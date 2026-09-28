@@ -33,12 +33,16 @@ function rowCounts(inputs: readonly PayrollInputs[]): Record<string, number> {
   let instalmentRows = 0
   let participationRows = 0
   const appliedOverrides = new Set<string>()
+  const negativeNetDecisions = new Set<string>()
+  const carriedNegativeNets = new Set<string>()
   for (const input of inputs) {
     dayRows += input.classifiedDays.length
     patternRows += input.rosterByDate.size
     leaveRows += input.leaveRequests.length
     instalmentRows += input.advanceInstalments.length
     for (const override of input.appliedOverrides) appliedOverrides.add(override.id)
+    for (const decision of input.negativeNetDecisions) negativeNetDecisions.add(decision.overrideId)
+    for (const carried of input.carriedNegativeNets) carriedNegativeNets.add(carried.id)
     if (input.participation) participationRows += 1
   }
   return {
@@ -49,6 +53,8 @@ function rowCounts(inputs: readonly PayrollInputs[]): Record<string, number> {
     leave_request: leaveRows,
     advance_installment: instalmentRows,
     override: appliedOverrides.size,
+    negative_net_decision: negativeNetDecisions.size,
+    carried_negative_net: carriedNegativeNets.size,
     pay_cycle_participation: participationRows,
   }
 }

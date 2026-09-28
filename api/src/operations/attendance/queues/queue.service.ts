@@ -446,6 +446,16 @@ async function kindsRail(ctx: ScopeContext): Promise<ReviewQueueKindRailEntry[]>
   const shipped = new Set<QueueKind>([
     ...(PHASE_3_QUEUE_KINDS as readonly QueueKind[]),
     ...(CLASSIFICATION_QUEUE_KINDS as readonly QueueKind[]),
+    'negative_net',
+    'tax_brackets_missing',
+    'cycle_window_breach',
+    'advance_reconciliation_gap',
+    'advance_recovery',
+    'negative_rest_gap',
+    'cross_statement_duplicate',
+    // Phase 7's billing detectors raise these two (billing/run/service.ts, corrections/detector.ts).
+    'billing_no_rate',
+    'billing_correction_choice',
   ])
   const rail: ReviewQueueKindRailEntry[] = []
   for (const kind of QUEUE_KINDS) {

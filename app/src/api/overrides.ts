@@ -139,8 +139,17 @@ export function useLineOverrides(
   lineId: string | null | undefined,
   params: OverrideListQuery = {},
 ): UseQueryResult<OverrideListResponse, ApiError> & { truncated: boolean } {
-  const { client, hasProvider } = useAmbientClient()
   const subject = lineId ? lineSubject(lineId) : null
+  return useOverrideList(subject, params)
+}
+
+/** A subject-level list reader, also used by person-period decision overrides. */
+export function useOverrideList(
+  subject: string | null | undefined,
+  params: OverrideListQuery = {},
+  enabled = true,
+): UseQueryResult<OverrideListResponse, ApiError> & { truncated: boolean } {
+  const { client, hasProvider } = useAmbientClient()
   const paged = params.page !== undefined || params.limit !== undefined
   const page: PageParams = {
     page: paged ? params.page ?? 1 : OPTION_PAGE.page,
@@ -150,8 +159,8 @@ export function useLineOverrides(
     {
       queryKey: KEYS.list(subject, params),
       queryFn: () => api.get<OverrideListResponse>(`/overrides${qs({ subject: subject ?? undefined, status: params.status }, page)}`),
-      enabled: hasProvider && !!subject,
-      ...keepPreviousWithin(lineId),
+      enabled: hasProvider && enabled && !!subject,
+      ...keepPreviousWithin(subject),
     },
     client,
   )
@@ -164,6 +173,7 @@ export function useLineOverrides(
 function invalidateAfterAction(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: KEYS.all() })
   void client.invalidateQueries({ queryKey: PAYROLL_QUERY_ROOT })
+  void client.invalidateQueries({ queryKey: ['review-queue'] })
 }
 
 /**

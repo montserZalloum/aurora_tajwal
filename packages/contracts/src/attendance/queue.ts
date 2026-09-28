@@ -161,7 +161,7 @@ export type SubjectRefByQueueKind = {
   /** PHASE 5, provisional. One pending recovery per person per period. */
   advance_recovery: { person_id: string; period: string }
   /** PHASE 5, provisional. INV-12's person-level halt: one per person-month. */
-  negative_net: { person_id: string; period: string }
+  negative_net: { person_id: string; period: string; payslip_id?: string }
   /** PHASE 5, provisional. An empty bracket set for a period (§2.10) — keyed by entity + period. */
   tax_brackets_missing: { legal_entity_id: string; period: string }
   /** PHASE 5, provisional. §2.5's monthly-model halt: one per contract-month. */
@@ -455,6 +455,8 @@ export type ResolutionRef = {
   candidate_key?: string
   /** `authorisation_attached`: the `overtime_authorization` that now covers the hours. */
   overtime_authorization_id?: string
+  /** `override_applied`: the approved payroll decision that settles negative net. */
+  payroll_override_id?: string
 }
 
 /** Arabic labels for the technical reference fields shown when a resolution needs one. */
@@ -465,6 +467,7 @@ export const RESOLUTION_REF_FIELD_LABEL_AR = {
   attendance_adjustment_id: 'معرّف تعديل الدوام',
   candidate_key: 'مرجع المرشّح',
   overtime_authorization_id: 'معرّف تفويض العمل الإضافي',
+  payroll_override_id: 'معرّف قرار الرواتب',
 } as const satisfies Record<keyof ResolutionRef, string>
 
 /**
@@ -497,6 +500,7 @@ export const RESOLUTION_REF_FIELD = {
   accepted_unauthorised: null,
   server_version_kept: null,
   offline_version_applied: null,
+  override_applied: 'payroll_override_id',
 } as const satisfies Record<ResolutionKind, keyof ResolutionRef | null>
 
 /**
@@ -641,6 +645,7 @@ export const resolutionRefSchema = z.strictObject({
   attendance_adjustment_id: id.optional(),
   candidate_key: code.optional(),
   overtime_authorization_id: id.optional(),
+  payroll_override_id: id.optional(),
 } satisfies Record<keyof ResolutionRef, z.ZodOptional<z.ZodString>>)
 
 /**

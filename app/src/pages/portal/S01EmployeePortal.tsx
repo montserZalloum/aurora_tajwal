@@ -124,6 +124,9 @@ const LINE_TYPE_LABEL: Record<PayslipLineType, string> = {
   settlement_component: 'بند تسوية',
   transfer_in: 'نقل وارد',
   transfer_out: 'نقل صادر',
+  negative_net_carry: 'ترحيل صافٍ سالب',
+  employer_absorbed: 'تتحمله الشركة',
+  carried_negative_net: 'مُرحَّل من شهر سابق',
 }
 
 const LEAVE_STATUS_LABEL: Record<LeaveRequestStatus, string> = {

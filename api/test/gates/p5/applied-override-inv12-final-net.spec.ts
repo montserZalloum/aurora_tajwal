@@ -107,10 +107,14 @@ describe('p5 gate · INV-12 evaluates the net after applied overrides', () => {
     )
     expect(originalQueue).toHaveLength(1)
 
-    await applySsOverride(sourceLines[0]!.id, '0.0000', 'RECOVER')
+    const appliedOverrideId = await applySsOverride(sourceLines[0]!.id, '0.0000', 'RECOVER')
     await createQueueService().resolve(
       originalQueue[0]!.id,
-      { resolution_kind: 'acknowledged', resolution_ref: null, note: 'حُسم القرار بالتجاوز المعتمد' },
+      {
+        resolution_kind: 'override_applied',
+        resolution_ref: { payroll_override_id: appliedOverrideId },
+        note: 'حُسم القرار بالتجاوز المعتمد',
+      },
       { ...CTX, actorId: 'p5-override-inv12-queue-reviewer' },
     )
 

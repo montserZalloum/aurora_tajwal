@@ -5,6 +5,7 @@ import {
   DomainError,
   Hours,
   Money,
+  NegativeNetDecisionLocked,
   PeriodClosed,
   SameActor,
 } from '@tajwal/contracts'
@@ -19,6 +20,7 @@ import type {
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { createAuditWriter, createOverrideService } from '../../../kernel/audit/index.js'
+import { createQueueService } from '../../../operations/attendance/queues.factories.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { scoped } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
@@ -93,6 +95,7 @@ type OverrideRow = {
 }
 
 type PeriodRow = { id: string; year_month: string; status: string }
+type NegativeNetDecision = 'carry_forward' | 'employer_absorbs' | 'documented_suspension'
 
 /** The list read's row: the strip's fields plus the in-memory sort key. */
 type OverrideListDbRow = {
@@ -105,6 +108,7 @@ type OverrideListDbRow = {
   approved_by: string | null
   proposed_by_display_name: string | null
   approved_by_display_name: string | null
+  reason_code_code: string | null
   proposed_at: string | Date
 }
 
@@ -153,6 +157,7 @@ function mapOverrideListRow(row: OverrideListDbRow): PayrollOverrideRow {
     approved_by_display_name: row.approved_by_display_name,
     applied_value: appliedValueString(row.applied_value),
     money_effect: row.money_effect,
+    reason_code_code: row.reason_code_code,
   }
 }
 
@@ -274,6 +279,21 @@ async function resolvePeriod(tx: Tx, override: OverrideRow, ctx: ActorCtx): Prom
       if (periods[0]) return periods[0]
     }
   }
+  const personId = override.subject_ref['person_id']
+  const periodRef = override.subject_ref['period_ref']
+  if (typeof personId === 'string' && typeof periodRef === 'string') {
+    const entity = await callerEntity(tx, ctx)
+    const { rows } = await tx.query<PeriodRow>(
+      `SELECT ap.id, trim(ap.year_month::text) AS year_month, ap.status
+         FROM payslip p
+         JOIN payroll_run r ON r.id = p.payroll_run_id
+         JOIN accounting_period ap ON ap.id = r.accounting_period_id
+        WHERE p.person_id = $1 AND trim(p.period_ref::text) = $2 AND ap.legal_entity_id = $3
+        ORDER BY r.sequence DESC, p.is_person_primary DESC, p.id LIMIT 1`,
+      [personId, periodRef, entity],
+    )
+    if (rows[0]) return rows[0]
+  }
   // No subject-derived period: the entity's latest period is the one an unanchored override
   // is filed against (an override the phase-0 API created carries no `accounting_period_ref`).
   const entity = await callerEntity(tx, ctx)
@@ -336,7 +356,7 @@ async function recomputeSlipTotals(
  * slip's override. No live settlement containing the slip is a no-op: the slip was never
  * settled.
  */
-async function supersedeSettlement(tx: Tx, slipId: string): Promise<void> {
+export async function supersedeSettlement(tx: Tx, slipId: string): Promise<void> {
   const { rows } = await tx.query<{ payslip_ids: string[] }>(
     `UPDATE settlement SET status = 'superseded'
       WHERE payslip_ids @> ARRAY[$1]::text[] AND status IN ('assembled', 'settled')
@@ -370,6 +390,146 @@ type Effect = {
   moneyEffect: string
   slipNetDelta: Money
   settlementDelta: Money
+}
+
+type NegativeNetTarget = {
+  legalEntityId: string
+  personId: string
+  periodRef: string
+  periodId: string
+  periodStatus: string
+  departmentId: string
+  runId: string
+  summedNet: string
+  amount: string
+  primaryPayslipId: string | null
+  queueItemId: string | null
+  suspensionId: string | null
+}
+
+function negativeNetSubject(subject: Record<string, unknown>): { personId: string; periodRef: string } | null {
+  const personId = subject['person_id']
+  const periodRef = subject['period_ref']
+  return typeof personId === 'string' && typeof periodRef === 'string' ? { personId, periodRef } : null
+}
+
+/** Reads the current negative total, or the open suspended amount for a later conversion. */
+async function readNegativeNetTarget(
+  tx: Tx,
+  subject: Record<string, unknown>,
+  ctx: ActorCtx,
+): Promise<NegativeNetTarget> {
+  const ref = negativeNetSubject(subject)
+  if (!ref) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'قرار الصافي السالب يحتاج الشخص وفترة الراتب',
+      messageEn: 'a negative-net decision requires person_id and period_ref',
+      details: { subject },
+    })
+  }
+  const legalEntityId = await callerEntity(tx, ctx)
+  const { rows: suspensionRows } = await tx.query<{
+    id: string
+    amount: string
+    department_id: string
+    queue_item_id: string
+  }>(
+    `SELECT id, amount::text AS amount, department_id, queue_item_id
+       FROM payroll_negative_net_suspension
+      WHERE legal_entity_id = $1 AND person_id = $2 AND period_ref = $3 AND status = 'open'
+      ORDER BY created_at DESC LIMIT 1`,
+    [legalEntityId, ref.personId, ref.periodRef],
+  )
+  const suspension = suspensionRows[0]
+  const { rows: runRows } = await tx.query<{
+    period_id: string
+    period_status: string
+    department_id: string
+    run_id: string
+    summed_net: string
+    primary_payslip_id: string | null
+  }>(
+    `SELECT ap.id AS period_id, ap.status AS period_status, ap.department_id, r.id AS run_id,
+            SUM(p.net)::text AS summed_net,
+            (array_agg(p.id ORDER BY p.is_person_primary DESC, p.employment_contract_id))[1] AS primary_payslip_id
+       FROM payslip p
+       JOIN payroll_run r ON r.id = p.payroll_run_id
+       JOIN accounting_period ap ON ap.id = r.accounting_period_id
+      WHERE p.person_id = $1 AND trim(p.period_ref::text) = $2 AND ap.legal_entity_id = $3
+        AND r.sequence = (
+          SELECT MAX(r2.sequence) FROM payroll_run r2
+          JOIN payslip p2 ON p2.payroll_run_id = r2.id
+          WHERE r2.accounting_period_id = ap.id AND p2.person_id = $1
+        )
+      GROUP BY ap.id, ap.status, ap.department_id, r.id
+      ORDER BY ap.id LIMIT 1`,
+    [ref.personId, ref.periodRef, legalEntityId],
+  )
+  const run = runRows[0]
+  if (!run && !suspension) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr: 'لا توجد فترة راتب حالية أو تعليق مفتوح لهذا الشخص',
+      messageEn: 'no current payroll run or open suspension exists for this person and period',
+      details: ref,
+    })
+  }
+  const amount = suspension?.amount ?? (run ? Money.of(run.summed_net, 4).abs().toString() : '0.0000')
+  if (!suspension && (!run || Money.of(run.summed_net, 4).cmp(Money.zero(4)) >= 0)) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr: 'لا يوجد صافي سالب مفتوح يحتاج إلى قرار',
+      messageEn: 'there is no open negative net requiring a decision',
+      details: { ...ref, summed_net: run?.summed_net ?? '0.0000' },
+    })
+  }
+  const { rows: queueRows } = await tx.query<{ id: string }>(
+    `SELECT id FROM review_queue_item
+      WHERE kind = 'negative_net' AND subject_key = md5($1::jsonb::text) AND status <> 'resolved'
+      ORDER BY detected_at DESC LIMIT 1`,
+    [JSON.stringify({ person_id: ref.personId, period: ref.periodRef })],
+  )
+  return {
+    legalEntityId,
+    personId: ref.personId,
+    periodRef: ref.periodRef,
+    periodId: run?.period_id ?? '',
+    periodStatus: run?.period_status ?? 'open',
+    departmentId: run?.department_id ?? suspension!.department_id,
+    runId: run?.run_id ?? '',
+    summedNet: suspension ? Money.of(suspension.amount, 4).neg().toString() : run!.summed_net,
+    amount,
+    primaryPayslipId: run?.primary_payslip_id ?? null,
+    queueItemId: queueRows[0]?.id ?? suspension?.queue_item_id ?? null,
+    suspensionId: suspension?.id ?? null,
+  }
+}
+
+async function decisionForReasonCode(tx: Tx, reasonCodeId: string): Promise<NegativeNetDecision> {
+  const { rows } = await tx.query<{ code: string }>(
+    `SELECT code FROM reason_code WHERE id = $1 AND domain = 'payroll'`,
+    [reasonCodeId],
+  )
+  const byCode: Record<string, NegativeNetDecision> = {
+    'RC-P08': 'carry_forward',
+    'RC-P09': 'employer_absorbs',
+    'RC-P10': 'documented_suspension',
+  } as const
+  const decision = rows[0] ? byCode[rows[0].code] : undefined
+  if (!decision) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'رمز السبب لا يطابق أحد قرارات صافي الراتب السالب',
+      messageEn: 'reason code must be RC-P08, RC-P09, or RC-P10 for a negative-net decision',
+      details: { reason_code_id: reasonCodeId },
+    })
+  }
+  return decision
 }
 
 /** The premium lines are pure products `hours × unit_rate × multiplier` (premiums.ts). */
@@ -469,6 +629,27 @@ async function computeEffect(
   appliedValue: string,
   ctx: ActorCtx,
 ): Promise<Effect> {
+  if (negativeNetSubject(subject)) {
+    const target = await readNegativeNetTarget(tx, subject, ctx)
+    const amount = Money.of(appliedValue, 4)
+    if (amount.cmp(Money.of(target.amount, 4)) !== 0) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 422,
+        messageAr: `قيمة القرار يجب أن تطابق المبلغ المفتوح ${target.amount}`,
+        messageEn: `decision amount must match the open amount ${target.amount}`,
+        details: { expected_amount: target.amount, applied_value: appliedValue },
+      })
+    }
+    const nextNet = Money.of(target.summedNet, 4).add(amount).toString()
+    return {
+      computedValue: target.summedNet,
+      appliedValue: amount.toString(),
+      moneyEffect: amount.toString(),
+      slipNetDelta: amount,
+      settlementDelta: (await netPayable2dp(tx, nextNet)).sub(await netPayable2dp(tx, target.summedNet)),
+    }
+  }
   const lineRef = subject['payslip_line']
   if (typeof lineRef === 'string') return effectForLine(tx, lineRef, appliedValue, ctx)
   const newLine = subject['payslip_line_new']
@@ -617,6 +798,271 @@ async function insertLineOverride(
   return lineId
 }
 
+/** One guarded line writer for an override-created positive/carry line and its run replay. */
+export async function applyPayrollDecisionLineOverride(
+  tx: Tx,
+  input: {
+    payslipId: string
+    overrideId: string
+    reasonCodeId: string
+    lineType: 'negative_net_carry' | 'employer_absorbed' | 'carried_negative_net'
+    amount: string
+    ctx: ActorCtx
+  },
+): Promise<{ payslipId: string; gross: string; deductions: string; net: string }> {
+  await enableLineOverrideWrite(tx)
+  const override: OverrideRow = {
+    id: input.overrideId,
+    legal_entity_id: input.ctx.legalEntityId ?? (await callerEntity(tx, input.ctx)),
+    subject_ref: {},
+    computed_value: '0.0000',
+    applied_value: input.amount,
+    money_effect: input.amount,
+    reason_code_id: input.reasonCodeId,
+    note: null,
+    status: 'applied',
+    proposed_by: input.ctx.actorId,
+    approved_by: null,
+    accounting_period_ref: null,
+  }
+  await insertLineOverride(
+    tx,
+    override,
+    { payslip_id: input.payslipId, line_type: input.lineType },
+    input.amount,
+    input.ctx.actorId,
+    input.ctx,
+  )
+  const totals = await recomputeSlipTotals(tx, input.payslipId)
+  await tx.query(
+    `UPDATE payslip SET gross = $2::numeric, deductions = $3::numeric, net = $4::numeric,
+                         status = CASE WHEN $4::numeric >= 0 THEN 'computed' ELSE status END,
+                         halt_reason = CASE WHEN $4::numeric >= 0 THEN NULL ELSE halt_reason END
+      WHERE id = $1`,
+    [input.payslipId, totals.gross, totals.deductions, totals.net],
+  )
+  await supersedeSettlement(tx, input.payslipId)
+  return { payslipId: input.payslipId, ...totals }
+}
+
+function followingMonth(periodRef: string): string {
+  const [year, month] = periodRef.split('-').map(Number)
+  return month === 12 ? `${year! + 1}-01` : `${year}-${String(month! + 1).padStart(2, '0')}`
+}
+
+async function assertCarryTargetOpen(
+  tx: Tx,
+  target: NegativeNetTarget,
+  skipClosedMonths = false,
+): Promise<string> {
+  const firstTargetPeriod = followingMonth(target.periodRef)
+  const { rows } = await tx.query<{ id: string; year_month: string; status: string }>(
+    `SELECT id, year_month, status FROM accounting_period
+      WHERE legal_entity_id = $1 AND department_id = $2 AND year_month >= $3
+        AND status IN ('proposed', 'closed')
+      ORDER BY year_month`,
+    [target.legalEntityId, target.departmentId, firstTargetPeriod],
+  )
+  const blockedByMonth = new Map(rows.map((row) => [row.year_month, row]))
+  if (!skipClosedMonths) {
+    const period = blockedByMonth.get(firstTargetPeriod)
+    if (period) throw new PeriodClosed({ periodId: period.id, yearMonth: firstTargetPeriod, status: period.status })
+    return firstTargetPeriod
+  }
+  let targetPeriod = firstTargetPeriod
+  while (blockedByMonth.has(targetPeriod)) targetPeriod = followingMonth(targetPeriod)
+  return targetPeriod
+}
+
+type NegativeNetDecisionLifecycle = {
+  status: 'applied' | 'stale' | 'voided'
+  decision: 'carry_forward' | 'employer_absorbs' | 'documented_suspension'
+  target_period: string | null
+  carry_status: 'active' | 'cancelled' | null
+}
+
+async function readNegativeNetDecisionLifecycle(
+  tx: Tx,
+  overrideId: string,
+): Promise<NegativeNetDecisionLifecycle | null> {
+  const { rows } = await tx.query<NegativeNetDecisionLifecycle>(
+    `SELECT d.status, d.decision, trim(d.target_period::text) AS target_period, c.status AS carry_status
+       FROM payroll_negative_net_decision d
+       LEFT JOIN payroll_carried_negative_net c ON c.override_id = d.override_id
+      WHERE d.override_id = $1`,
+    [overrideId],
+  )
+  return rows[0] ?? null
+}
+
+async function assertNegativeNetCarryVoidable(
+  tx: Tx,
+  overrideId: string,
+  lifecycle: NegativeNetDecisionLifecycle,
+): Promise<void> {
+  if (lifecycle.decision !== 'carry_forward' || lifecycle.carry_status !== 'active') return
+  const { rows: periods } = await tx.query<{
+    id: string
+    year_month: string
+    status: string
+  }>(
+    `SELECT ap.id, trim(ap.year_month::text) AS year_month, ap.status
+       FROM payroll_carried_negative_net c
+       JOIN accounting_period ap
+         ON ap.legal_entity_id = c.legal_entity_id
+        AND ap.department_id = c.department_id
+        AND ap.year_month = c.to_period
+      WHERE c.override_id = $1 AND c.status = 'active'`,
+    [overrideId],
+  )
+  const target = periods[0]
+  if (target && (target.status === 'proposed' || target.status === 'closed')) {
+    throw new PeriodClosed({ periodId: target.id, yearMonth: target.year_month, status: target.status })
+  }
+  const { rows: consumed } = await tx.query<{ id: string }>(
+    `SELECT r.id
+       FROM payroll_carried_negative_net c
+       JOIN accounting_period ap
+         ON ap.legal_entity_id = c.legal_entity_id
+        AND ap.department_id = c.department_id
+        AND ap.year_month = c.to_period
+       JOIN payroll_run r ON r.accounting_period_id = ap.id
+       JOIN payslip p ON p.payroll_run_id = r.id AND p.person_id = c.person_id
+       JOIN payslip_line l ON l.payslip_id = p.id AND l.override_id = c.override_id
+                            AND l.line_type = 'carried_negative_net'
+      WHERE c.override_id = $1 AND c.status = 'active'
+        AND r.version_kind = 'payment' AND r.status = 'completed'
+      LIMIT 1`,
+    [overrideId],
+  )
+  if (target && consumed[0]) {
+    throw new NegativeNetDecisionLocked({ overrideId, targetPeriod: target.year_month })
+  }
+}
+
+async function applyNegativeNetDecision(
+  tx: Tx,
+  override: OverrideRow,
+  target: NegativeNetTarget,
+  decision: NegativeNetDecision,
+  ctx: ActorCtx,
+): Promise<void> {
+  const amount = Money.of(String(override.applied_value), 4).toString()
+  if (Money.of(amount, 4).cmp(Money.of(target.amount, 4)) !== 0) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr: 'تغيّر المبلغ المفتوح بعد تقديم القرار؛ راجع الصافي وأعد تقديمه',
+      messageEn: 'the open amount changed after proposal; review the net and submit a new decision',
+      details: { expected_amount: target.amount, applied_value: amount },
+    })
+  }
+  const targetPeriod = decision === 'carry_forward'
+    ? await assertCarryTargetOpen(tx, target, target.suspensionId !== null)
+    : null
+  await tx.query(
+    `INSERT INTO payroll_negative_net_decision
+       (override_id, legal_entity_id, person_id, period_ref, decision, amount,
+        target_period, source_queue_item_id, suspension_id)
+     VALUES ($1, $2, $3, $4, $5, $6::numeric, $7, $8, $9)`,
+    [
+      override.id,
+      target.legalEntityId,
+      target.personId,
+      target.periodRef,
+      decision,
+      amount,
+      targetPeriod,
+      target.queueItemId,
+      target.suspensionId,
+    ],
+  )
+  if (target.suspensionId) {
+    await tx.query(
+      `UPDATE payroll_negative_net_suspension
+          SET status = 'resolved', resolved_by_override_id = $2, resolved_at = now()
+        WHERE id = $1 AND status = 'open'`,
+      [target.suspensionId, override.id],
+    )
+  }
+  if (decision === 'carry_forward') {
+    await tx.query(
+      `INSERT INTO payroll_carried_negative_net
+         (id, legal_entity_id, department_id, person_id, from_period, to_period, amount, override_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8)`,
+      [ulid(), target.legalEntityId, target.departmentId, target.personId, target.periodRef, targetPeriod, amount, override.id],
+    )
+  }
+
+  if (!target.suspensionId && decision === 'documented_suspension') {
+    if (!target.queueItemId) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 409,
+        messageAr: 'عنصر مراجعة الصافي السالب غير موجود؛ أعد تشغيل الشهر',
+        messageEn: 'the negative-net review item is missing; re-run the month',
+        details: { person_id: target.personId, period_ref: target.periodRef },
+      })
+    }
+    await tx.query(
+      `INSERT INTO payroll_negative_net_suspension
+         (id, legal_entity_id, person_id, department_id, period_ref, amount, source_override_id, queue_item_id)
+       VALUES ($1, $2, $3, $4, $5, $6::numeric, $7, $8)`,
+      [ulid(), target.legalEntityId, target.personId, target.departmentId, target.periodRef, amount, override.id, target.queueItemId],
+    )
+    const { rows: personSlips } = await tx.query<{ id: string }>(
+      `SELECT id FROM payslip WHERE payroll_run_id = $1 AND person_id = $2`,
+      [target.runId, target.personId],
+    )
+    for (const slip of personSlips) await supersedeSettlement(tx, slip.id)
+    await tx.query(
+      `UPDATE payslip SET status = 'suspended', halt_reason = 'negative_net_suspended', net = 0
+        WHERE payroll_run_id = $1 AND person_id = $2`,
+      [target.runId, target.personId],
+    )
+  } else if (!target.suspensionId && (decision === 'carry_forward' || decision === 'employer_absorbs')) {
+    if (!target.primaryPayslipId) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 409,
+        messageAr: 'لا توجد قسيمة أساسية لهذا القرار؛ أعد تشغيل الشهر',
+        messageEn: 'no primary payslip exists for this decision; re-run the month',
+        details: { person_id: target.personId, period_ref: target.periodRef },
+      })
+    }
+    await applyPayrollDecisionLineOverride(tx, {
+      payslipId: target.primaryPayslipId,
+      overrideId: override.id,
+      reasonCodeId: override.reason_code_id,
+      lineType: decision === 'carry_forward' ? 'negative_net_carry' : 'employer_absorbed',
+      amount,
+      ctx,
+    })
+  }
+
+  if (!target.suspensionId) {
+    if (!target.queueItemId) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 409,
+        messageAr: 'عنصر مراجعة الصافي السالب غير موجود؛ أعد تشغيل الشهر',
+        messageEn: 'the negative-net review item is missing; re-run the month',
+        details: { person_id: target.personId, period_ref: target.periodRef },
+      })
+    }
+    await createQueueService().resolve(
+      target.queueItemId,
+      {
+        resolution_kind: 'override_applied',
+        resolution_ref: { payroll_override_id: override.id },
+        reason_code_id: override.reason_code_id,
+        note: override.note ?? undefined,
+      },
+      ctx,
+    )
+  }
+}
+
 async function proposeSsAssessment(
   subject: Record<string, unknown>,
   input: ProposeOverrideInput,
@@ -675,8 +1121,11 @@ export function createPayrollOverrideService(): PayrollOverrideService {
                         o.status, o.proposed_by, o.approved_by,
                         proposer.display_name AS proposed_by_display_name,
                         approver.display_name AS approved_by_display_name,
-                        o.proposed_at
+                        reason.code AS reason_code_code,
+                        COALESCE(decision.applied_at, o.proposed_at) AS proposed_at
                    FROM "override" o
+                   LEFT JOIN payroll_negative_net_decision decision ON decision.override_id = o.id
+                   LEFT JOIN reason_code reason ON reason.id = o.reason_code_id
                    LEFT JOIN user_account proposer ON proposer.id = o.proposed_by
                    LEFT JOIN user_account approver ON approver.id = o.approved_by${conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''}`,
           values,
@@ -739,12 +1188,37 @@ export function createPayrollOverrideService(): PayrollOverrideService {
           const payslipId = String((newLineSubject as Record<string, unknown>)['payslip_id'] ?? '')
           if (payslipId) await loadOwnSlipId(tx, payslipId, writeCtx)
         }
+        const negativeRef = negativeNetSubject(subject)
+        const negativeTarget = negativeRef ? await readNegativeNetTarget(tx, subject, writeCtx) : null
+        const negativeDecision = negativeRef
+          ? await decisionForReasonCode(tx, input.reason_code_id)
+          : null
+        if (negativeTarget && !negativeTarget.suspensionId && !['open', 'reopened'].includes(negativeTarget.periodStatus)) {
+          throw new PeriodClosed({
+            periodId: negativeTarget.periodId,
+            yearMonth: negativeTarget.periodRef,
+            status: negativeTarget.periodStatus,
+          })
+        }
+        if (negativeTarget?.suspensionId && negativeDecision === 'documented_suspension') {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'التعليق مفتوح بالفعل؛ اختر الترحيل أو تحمّل الشركة',
+            messageEn: 'this negative net is already suspended; choose carry forward or employer absorption',
+            details: { suspension_id: negativeTarget.suspensionId },
+          })
+        }
         await assertSlipSubjectOpen(tx, subject)
         let effect: Effect | null = null
-        try {
+        if (negativeRef) {
           effect = await computeEffect(tx, subject, input.applied_value, writeCtx)
-        } catch {
-          effect = null
+        } else {
+          try {
+            effect = await computeEffect(tx, subject, input.applied_value, writeCtx)
+          } catch {
+            effect = null
+          }
         }
         const override = await createOverrideService().propose({
           subjectRef: subject,
@@ -755,11 +1229,13 @@ export function createPayrollOverrideService(): PayrollOverrideService {
           note: input.note ?? undefined,
           proposedBy: ctx.actorId,
         })
-        if (writeCtx.legalEntityId) {
-          await tx.query(`UPDATE "override" SET legal_entity_id = $2 WHERE id = $1`, [
-            override.id,
-            writeCtx.legalEntityId,
-          ])
+        if (negativeTarget) {
+          await tx.query(
+            `UPDATE "override" SET legal_entity_id = $2, accounting_period_ref = $3 WHERE id = $1`,
+            [override.id, negativeTarget.legalEntityId, negativeTarget.periodId || null],
+          )
+        } else if (writeCtx.legalEntityId) {
+          await tx.query(`UPDATE "override" SET legal_entity_id = $2 WHERE id = $1`, [override.id, writeCtx.legalEntityId])
         }
         // H7: a cancelled-advance subject is a ledger-only deviation — no payslip line is
         // written at apply; the record reaches the ledger through the SAME propose →
@@ -801,7 +1277,11 @@ export function createPayrollOverrideService(): PayrollOverrideService {
         return loadOverride(tx, id)
       })
       const period = await withTransaction((tx) => resolvePeriod(tx, override, writeCtx))
-      if (period && period.status === 'closed') {
+      const negativeRef = negativeNetSubject(override.subject_ref)
+      const negativeTarget = negativeRef
+        ? await withTransaction((tx) => readNegativeNetTarget(tx, override.subject_ref, writeCtx))
+        : null
+      if (period && period.status === 'closed' && !negativeTarget?.suspensionId) {
         throw new PeriodClosed({
           periodId: period.id,
           yearMonth: period.year_month,
@@ -817,7 +1297,18 @@ export function createPayrollOverrideService(): PayrollOverrideService {
           const lineRef = subject['payslip_line']
           const newLine = subject['payslip_line_new']
           let affectedSlip: SlipRow | null = null
-          if (typeof lineRef === 'string') {
+          if (negativeRef) {
+            const decision = await decisionForReasonCode(tx, override.reason_code_id)
+            const target = await readNegativeNetTarget(tx, subject, writeCtx)
+            if (!target.suspensionId && !['open', 'reopened'].includes(target.periodStatus)) {
+              throw new PeriodClosed({
+                periodId: target.periodId,
+                yearMonth: target.periodRef,
+                status: target.periodStatus,
+              })
+            }
+            await applyNegativeNetDecision(tx, override, target, decision, writeCtx)
+          } else if (typeof lineRef === 'string') {
             // A subject line that is not there is a broken override (its slip was superseded
             // or never existed): a 409 naming the line, never a 500 and never a silent apply.
             let line: LineRow
@@ -911,6 +1402,10 @@ export function createPayrollOverrideService(): PayrollOverrideService {
       return withTransaction(async (tx) => {
         await assertOverrideVisible(tx, id, writeCtx)
         const override = await loadOverride(tx, id)
+        const negativeDecision = await readNegativeNetDecisionLifecycle(tx, id)
+        if (negativeDecision?.status === 'applied') {
+          await assertNegativeNetCarryVoidable(tx, id, negativeDecision)
+        }
         const subject = override.subject_ref
         const lineRef = subject['payslip_line']
         const newLine = subject['payslip_line_new']
@@ -974,6 +1469,26 @@ export function createPayrollOverrideService(): PayrollOverrideService {
           }
         }
         await createOverrideService().void(id, ctx.actorId, reasonCodeId)
+        if (negativeDecision?.status === 'applied') {
+          await tx.query(
+            `UPDATE payroll_negative_net_decision SET status = 'voided', voided_at = now()
+              WHERE override_id = $1 AND status = 'applied'`,
+            [id],
+          )
+          await tx.query(
+            `UPDATE payroll_carried_negative_net
+                SET status = 'cancelled', cancelled_at = now(), cancelled_reason = 'decision_voided'
+              WHERE override_id = $1 AND status = 'active'`,
+            [id],
+          )
+          await tx.query(
+            `UPDATE payroll_negative_net_suspension
+                SET status = 'cancelled', cancelled_at = now(), cancelled_by_override_id = $1,
+                    cancelled_reason = 'decision_voided'
+              WHERE source_override_id = $1 AND status = 'open'`,
+            [id],
+          )
+        }
         if (affectedSlip) {
           const totals = await recomputeSlipTotals(tx, affectedSlip.id)
           await tx.query(

@@ -4,7 +4,7 @@ import {
   ListChecks, ShieldAlert, Clock3, CheckCircle2, PauseCircle, ArrowUpRight,
   ChevronRight, Scale, Users, AlertTriangle, Link2, Lock,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Hours,
   QUEUE_KINDS,
@@ -108,6 +108,7 @@ const RESOLUTION_LABEL_AR: Record<ResolutionKind, string> = {
   accepted_unauthorised: 'قبول غير مفوَّض',
   server_version_kept: 'إبقاء نسخة الخادم',
   offline_version_applied: 'تطبيق النسخة غير المتصلة',
+  override_applied: 'تطبيق قرار صافي سالب',
 }
 
 /** P4-T11 — the two classification kinds own their payload rendering (spec §5). The
@@ -127,6 +128,18 @@ const CLASSIFICATION_PAYLOADS: Partial<Record<QueueKind, ComponentType<Classific
  *  the same domain T-1/T-2/T-6's pickers read. */
 const REASON_DOMAIN = 'attendance_correction'
 
+function payslipHrefForNegativeNet(item: ReviewQueueItemDetail): string | null {
+  const evidence = item.evidence as Record<string, unknown>
+  const personId = typeof item.person_id === 'string'
+    ? item.person_id
+    : typeof evidence['person_id'] === 'string'
+      ? evidence['person_id']
+      : null
+  const period = typeof evidence['period'] === 'string' ? evidence['period'] : null
+  if (!personId || !period) return null
+  return `/payroll/payslip?person_id=${encodeURIComponent(personId)}&period=${encodeURIComponent(period)}`
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   /** Null until the list answers — the rail's FIRST entry then becomes the selected kind
    *  (PD-146: the payload is in `QUEUE_KINDS` order, so that is `unpaired_punch`).
@@ -137,12 +150,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    *  render path). The badge is a coarse hours figure; a refetch remounts the rows anyway. */
   const [mountedAt] = useState(() => Date.now())
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
+  const [searchParams] = useSearchParams()
+  const deepLinkedItem = searchParams.get('item')
   const [siteFilter, setSiteFilter] = useState('')
   const [assigneeFilter, setAssigneeFilter] = useState('')
   const [overdueOnly, setOverdueOnly] = useState(false)
 
   const [choice, setChoice] = useState<Record<string, string>>({})
   const { message: flash, flash: notify } = useFlash()
+
+  useEffect(() => {
+    if (deepLinkedItem) setSelectedItemId(deepLinkedItem)
+  }, [deepLinkedItem])
 
   const [deferItemId, setDeferItemId] = useState<string | null>(null)
   const [deferUntil, setDeferUntil] = useState('')
@@ -195,6 +214,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the selected item's detail (PD-116's admissible resolutions ride on it) ──
   const itemQuery = useReviewQueueItem(selectedItemId)
   const detail = itemQuery.data ?? null
+  const negativeNetPayslipHref = detail?.kind === 'negative_net' ? payslipHrefForNegativeNet(detail) : null
   const detailRail = detail ? (kinds.find((k) => k.kind === detail.kind) ?? null) : null
   /** The selected list row — it already carries `evidence`/`candidates`, so a
    *  classification payload can render the moment a row is picked, before the detail
@@ -630,6 +650,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </Callout>
                   )}
 
+                  {detail.kind === 'negative_net' && (
+                    <Callout tone="amber" icon={<ShieldAlert className="w-3.5 h-3.5" />} title="قرار الرواتب من شاشة التشغيل أو القسيمة">
+                      هذا البند للقراءة فقط. سجّل القرار واعتمده من الرواتب؛ بعد التطبيق أعد احتساب الإصدار.
+                      {typeof detail.evidence.payslip_id === 'string' && negativeNetPayslipHref && (
+                        <Link
+                          data-testid={TESTIDS.t7.negativeNetPayslipLink}
+                          to={negativeNetPayslipHref}
+                          className="mr-2 font-bold underline"
+                        >
+                          فتح قسيمة الموظف
+                        </Link>
+                      )}
+                    </Callout>
+                  )}
+
+                  {detail.kind !== 'negative_net' && (
                   <Card title="الإجراءات" icon={<Users className="w-3.5 h-3.5" />}>
                     <div className="flex flex-wrap items-end gap-2">
                       <Field
@@ -697,6 +733,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       </Callout>
                     )}
                   </Card>
+                  )}
                 </>
               ) : null}
             </>

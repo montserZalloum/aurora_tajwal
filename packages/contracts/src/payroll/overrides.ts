@@ -81,6 +81,8 @@ export const payrollOverrideRowSchema = z.strictObject({
   approved_by_display_name: z.string().nullable().optional(),
   applied_value: z.string(),
   money_effect: moneyString.nullable(),
+  /** Present on the payroll reader so a P-4 BR-9e row can name its decision. */
+  reason_code_code: z.string().nullable().optional(),
 })
 export type PayrollOverrideRow = z.infer<typeof payrollOverrideRowSchema>
 

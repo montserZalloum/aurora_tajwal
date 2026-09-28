@@ -362,13 +362,13 @@ function callsTo(method: string, pattern: RegExp) {
   return calls.filter((call) => call.method === method && pattern.test(call.url))
 }
 
-function mount() {
+function mount(initialEntry = P4.path) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
   })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[P4.path]}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <P04Payslip screen={P4} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -786,6 +786,102 @@ describe('P-4 lists a line\'s overrides and acts on them (PD-425)', () => {
       ).toBeGreaterThan(0),
     )
     expect(screen.queryAllByText(/التجاوزات/)).toHaveLength(0)
+  })
+})
+
+describe('P-4 reviews negative-net decision overrides', () => {
+  it('shows the stale-decision notice on a currently payable person', async () => {
+    serveP4({
+      ...ASSEMBLED,
+      summed_net: '10.0000',
+      status: 'computed',
+      slips: ASSEMBLED.slips.map((s, index) => index === 0
+        ? {
+            ...s,
+            net: '10.0000',
+            negative_net_decision_stale: {
+              override_id: '01OVERRIDE000000000P04STALE1',
+              approved_amount: '59.6200',
+              current_net: '10.0000',
+            },
+          }
+        : { ...s, net: '0.0000' }),
+    })
+    mount()
+
+    await awaitAssembled()
+    const notice = await screen.findByTestId(TESTIDS.p4.negativeNetDecisionStale)
+    expect(notice.textContent).toContain('القرار السابق لم يعد مطابقاً للصافي الحالي — يلزم قرار جديد')
+    expect(notice.textContent).toContain('59.6200')
+    expect(notice.textContent).toContain('10.0000')
+  })
+
+  it('shows a pending BR-9e proposal with its separate approval action on the person payslip', async () => {
+    const decisionRow = {
+      ...overrideRow({
+        subject_ref: { person_id: PERSON_ID, period_ref: PERIOD },
+      }),
+      reason_code_code: 'RC-P08',
+    } as PayrollOverrideRow
+    serveP4({
+      ...ASSEMBLED,
+      summed_net: '-59.6200',
+      status: 'halted',
+      slips: ASSEMBLED.slips.map((s) => ({ ...s, status: 'halted', halt_reason: 'negative_net' })),
+    })
+    serve('GET', /^\/api\/overrides(\?.*)?$/, {
+      body: { rows: [decisionRow], total_row_count: 1, totals: {} },
+    })
+    mount()
+
+    await awaitAssembled()
+    expect(await screen.findByTestId(TESTIDS.p4.negativeNetApprove)).toBeTruthy()
+    fireEvent.click(screen.getByTestId(TESTIDS.p4.negativeNetApprove))
+    await waitFor(() => expect(callsTo('POST', /\/api\/overrides\/[^/]+\/approve$/)).toHaveLength(1))
+  })
+
+  it('lets payroll void a blocked carry proposal before choosing another decision', async () => {
+    const decisionRow = {
+      ...overrideRow({
+        subject_ref: { person_id: PERSON_ID, period_ref: PERIOD },
+        status: 'approved',
+        approved_by: APPROVER,
+        approved_by_display_name: APPROVER_NAME,
+      }),
+      reason_code_code: 'RC-P08',
+    } as PayrollOverrideRow
+    serveP4({
+      ...ASSEMBLED,
+      summed_net: '-59.6200',
+      status: 'halted',
+      slips: ASSEMBLED.slips.map((s) => ({ ...s, status: 'halted', halt_reason: 'negative_net' })),
+    })
+    serve('GET', /^\/api\/overrides(\?.*)?$/, {
+      body: { rows: [decisionRow], total_row_count: 1, totals: {} },
+    })
+    serve('POST', new RegExp(`^/api/overrides/${OVERRIDE_ID}/void$`), { body: { id: OVERRIDE_ID } })
+    mount()
+
+    await awaitAssembled()
+    fireEvent.click(await screen.findByTestId(TESTIDS.p4.voidOverride))
+    fireEvent.change(await screen.findByTestId(TESTIDS.p4.voidReason), { target: { value: 'RC-P04' } })
+    fireEvent.click(screen.getByTestId(TESTIDS.p4.confirmVoid))
+    await waitFor(() => expect(callsTo('POST', new RegExp(`/api/overrides/${OVERRIDE_ID}/void$`))).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', new RegExp(`/api/overrides/${OVERRIDE_ID}/void$`))[0]!)).toMatchObject({ reason_code_id: 'RC-P04' })
+  })
+})
+
+describe('P-4 follows the T-7 person and month link', () => {
+  it('opens the linked person-month instead of the remembered month', async () => {
+    vi.stubGlobal('localStorage', memoryStorage({ 'tajwal.p4.period': '2026-07' }))
+    serveP4()
+    mount(`${P4.path}?person_id=${PERSON_ID}&period=2026-05`)
+
+    await waitFor(() => expect((screen.getByLabelText('الشهر') as HTMLSelectElement).value).toBe('2026-05'))
+    await waitFor(() => expect(callsTo('GET', /\/api\/persons\/[^/]+\/payslip\?/).map((call) => new URL(call.url, 'http://p4.test').searchParams.get('period')), 'the P-4 read ignored the linked period/person').toContain('2026-05'))
+    const assembledReads = callsTo('GET', /\/api\/persons\/[^/]+\/payslip\?/)
+    const linkedRead = assembledReads.find((call) => new URL(call.url, 'http://p4.test').searchParams.get('period') === '2026-05')
+    expect(linkedRead && new URL(linkedRead.url, 'http://p4.test').pathname).toBe(`/api/persons/${PERSON_ID}/payslip`)
   })
 })
 

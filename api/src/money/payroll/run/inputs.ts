@@ -110,6 +110,32 @@ export type PayrollAppliedOverride = {
   appliedAt: string
 }
 
+export type PayrollNegativeNetDecision = {
+  overrideId: string
+  personId: string
+  periodRef: string
+  decision: 'carry_forward' | 'employer_absorbs' | 'documented_suspension'
+  amount: string
+  targetPeriod: string | null
+  reasonCodeId: string
+  sourceQueueItemId: string | null
+  suspensionId: string | null
+  appliedAt: string
+  status: 'applied' | 'stale' | 'voided'
+  staleRunId: string | null
+  staleCurrentNet: string | null
+}
+
+export type PayrollCarriedNegativeNet = {
+  id: string
+  overrideId: string
+  personId: string
+  fromPeriod: string
+  toPeriod: string
+  amount: string
+  reasonCodeId: string
+}
+
 export type PayrollInputs = {
   runId: string
   legalEntityId: string
@@ -156,6 +182,8 @@ export type PayrollInputs = {
   leaveRequests: PayrollLeaveRequest[]
   advanceInstalments: PayrollAdvanceInstalment[]
   appliedOverrides: PayrollAppliedOverride[]
+  negativeNetDecisions: PayrollNegativeNetDecision[]
+  carriedNegativeNets: PayrollCarriedNegativeNet[]
   ssWageBound: {
     ceiling: string
     floor: string | null
@@ -1103,6 +1131,8 @@ async function readContractInputs(
     leaveRequests,
     advanceInstalments: await readAdvanceInstalments(contract.person_id, window.periodRef),
     appliedOverrides: [],
+    negativeNetDecisions: [],
+    carriedNegativeNets: [],
     ssWageBound: await readSsWageBound(window.legalEntityId, window.periodEnd),
     payrollSetting: await readPayrollSetting(window.legalEntityId),
     authorisationGateOff,
@@ -1208,6 +1238,27 @@ export async function readPayrollInputs(
       inputs.find((candidate) => candidate.person.id === override.personId && candidate.periodRef === override.periodRef)
     if (input) input.appliedOverrides.push(override)
   }
+  const periodRefs = [...new Set(windows.map((window) => window.periodRef))]
+  const negativeNetDecisions = await readNegativeNetDecisionHistory(run, periodRefs)
+  for (const decision of negativeNetDecisions) {
+    const input = inputs.find(
+      (candidate) =>
+        candidate.person.id === decision.personId &&
+        candidate.periodRef === decision.periodRef &&
+        candidate.contract.isPrimary,
+    ) ?? inputs.find((candidate) => candidate.person.id === decision.personId && candidate.periodRef === decision.periodRef)
+    if (input) input.negativeNetDecisions.push(decision)
+  }
+  const carriedNegativeNets = await readCarriedNegativeNets(run, periodRefs)
+  for (const carried of carriedNegativeNets) {
+    const input = inputs.find(
+      (candidate) =>
+        candidate.person.id === carried.personId &&
+        candidate.periodRef === carried.toPeriod &&
+        candidate.contract.isPrimary,
+    ) ?? inputs.find((candidate) => candidate.person.id === carried.personId && candidate.periodRef === carried.toPeriod)
+    if (input) input.carriedNegativeNets.push(carried)
+  }
   return inputs
 }
 
@@ -1237,7 +1288,8 @@ async function readAppliedOverrides(run: RunRow, periodRefs: readonly string[]):
            FROM payslip_line l
            JOIN payslip p ON p.id = l.payslip_id
            JOIN payroll_run source_run ON source_run.id = p.payroll_run_id
-          WHERE (l.id = o.subject_ref->>'payslip_line' OR l.override_id = o.id)
+          WHERE (o.subject_ref ? 'payslip_line' OR o.subject_ref ? 'payslip_line_new')
+            AND (l.id = o.subject_ref->>'payslip_line' OR l.override_id = o.id)
             AND source_run.accounting_period_id IS NOT DISTINCT FROM $1
             AND source_run.pay_cycle_id IS NOT DISTINCT FROM $2
             AND trim(p.period_ref::text) = ANY($3::text[])
@@ -1260,6 +1312,89 @@ async function readAppliedOverrides(run: RunRow, periodRefs: readonly string[]):
     reasonCodeId: row.reason_code_id,
     sourcePayslipLineId: row.source_payslip_line_id,
     appliedAt: row.applied_at,
+  }))
+}
+
+async function readNegativeNetDecisionHistory(
+  run: RunRow,
+  periodRefs: readonly string[],
+): Promise<PayrollNegativeNetDecision[]> {
+  if (!run.accounting_period_id || periodRefs.length === 0) return []
+  const { rows } = await queryable().query<{
+    override_id: string
+    person_id: string
+    period_ref: string
+    decision: PayrollNegativeNetDecision['decision']
+    amount: string
+    target_period: string | null
+    reason_code_id: string
+    source_queue_item_id: string | null
+    suspension_id: string | null
+    applied_at: string
+    status: PayrollNegativeNetDecision['status']
+    stale_run_id: string | null
+    stale_current_net: string | null
+  }>(
+    `SELECT d.override_id, d.person_id, trim(d.period_ref::text) AS period_ref, d.decision,
+            d.amount::text AS amount, trim(d.target_period::text) AS target_period,
+            o.reason_code_id, d.source_queue_item_id, d.suspension_id, d.applied_at::text AS applied_at,
+            d.status, d.stale_run_id, d.stale_current_net::text AS stale_current_net
+       FROM payroll_negative_net_decision d
+       JOIN "override" o ON o.id = d.override_id
+      WHERE d.legal_entity_id = $1 AND d.period_ref = ANY($2::char(7)[])
+        AND o.accounting_period_ref = $3
+      ORDER BY d.person_id, d.period_ref, d.applied_at, d.override_id`,
+    [run.legal_entity_id, [...new Set(periodRefs)], run.accounting_period_id],
+  )
+  return rows.map((row) => ({
+    overrideId: row.override_id,
+    personId: row.person_id,
+    periodRef: row.period_ref,
+    decision: row.decision,
+    amount: row.amount,
+    targetPeriod: row.target_period,
+    reasonCodeId: row.reason_code_id,
+    sourceQueueItemId: row.source_queue_item_id,
+    suspensionId: row.suspension_id,
+    appliedAt: row.applied_at,
+    status: row.status,
+    staleRunId: row.stale_run_id,
+    staleCurrentNet: row.stale_current_net,
+  }))
+}
+
+async function readCarriedNegativeNets(
+  run: RunRow,
+  periodRefs: readonly string[],
+): Promise<PayrollCarriedNegativeNet[]> {
+  if (!run.accounting_period_id || periodRefs.length === 0) return []
+  const { rows } = await queryable().query<{
+    id: string
+    override_id: string
+    person_id: string
+    from_period: string
+    to_period: string
+    amount: string
+    reason_code_id: string
+  }>(
+    `SELECT c.id, c.override_id, c.person_id, trim(c.from_period::text) AS from_period,
+            trim(c.to_period::text) AS to_period, c.amount::text AS amount, o.reason_code_id
+       FROM payroll_carried_negative_net c
+       JOIN accounting_period ap ON ap.id = $3
+       JOIN "override" o ON o.id = c.override_id AND o.status = 'applied'
+      WHERE c.legal_entity_id = $1 AND c.department_id = ap.department_id
+        AND c.to_period = ANY($2::char(7)[]) AND c.status = 'active'
+      ORDER BY c.person_id, c.from_period, c.id`,
+    [run.legal_entity_id, [...new Set(periodRefs)], run.accounting_period_id],
+  )
+  return rows.map((row) => ({
+    id: row.id,
+    overrideId: row.override_id,
+    personId: row.person_id,
+    fromPeriod: row.from_period,
+    toPeriod: row.to_period,
+    amount: row.amount,
+    reasonCodeId: row.reason_code_id,
   }))
 }
 
@@ -1306,6 +1441,34 @@ export function serializePayrollInputs(inputs: readonly PayrollInputs[]): string
           reason_code_id: override.reasonCodeId,
           source_payslip_line_id: override.sourcePayslipLineId,
           applied_at: override.appliedAt,
+        })),
+      negative_net_decisions: [...input.negativeNetDecisions]
+        .toSorted((a, b) => a.appliedAt.localeCompare(b.appliedAt) || a.overrideId.localeCompare(b.overrideId))
+        .map((decision) => ({
+          override_id: decision.overrideId,
+          person_id: decision.personId,
+          period_ref: decision.periodRef,
+          decision: decision.decision,
+          amount: decision.amount,
+          target_period: decision.targetPeriod,
+          reason_code_id: decision.reasonCodeId,
+          source_queue_item_id: decision.sourceQueueItemId,
+          suspension_id: decision.suspensionId,
+          applied_at: decision.appliedAt,
+          status: decision.status,
+          stale_run_id: decision.staleRunId,
+          stale_current_net: decision.staleCurrentNet,
+        })),
+      carried_negative_nets: [...input.carriedNegativeNets]
+        .toSorted((a, b) => a.fromPeriod.localeCompare(b.fromPeriod) || a.id.localeCompare(b.id))
+        .map((carried) => ({
+          id: carried.id,
+          override_id: carried.overrideId,
+          person_id: carried.personId,
+          from_period: carried.fromPeriod,
+          to_period: carried.toPeriod,
+          amount: carried.amount,
+          reason_code_id: carried.reasonCodeId,
         })),
       advance_instalments: [...input.advanceInstalments].toSorted((a, b) =>
         `${a.advanceId}:${a.sequence}`.localeCompare(`${b.advanceId}:${b.sequence}`),

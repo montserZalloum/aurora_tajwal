@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { id, moneyString, periodString } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 import { payslipHaltReason, payrollRunStatus, payrollVersionKind } from './enums.js'
-import { payrollRunRowSchema, payslipRowSchema } from './rows.js'
+import { negativeNetDecisionStaleNoticeSchema, payrollRunRowSchema, payslipRowSchema } from './rows.js'
 
 /**
  * `POST /payroll/runs`, `GET /payroll/runs` and the SSE progress event (spec §4).
@@ -67,10 +67,19 @@ export const payrollRunHaltSchema = z.strictObject({
   person_id: id,
   reason: payslipHaltReason,
   queue_item_id: id.nullable(),
+  summed_net: moneyString.optional(),
+  payslip_id: id.optional(),
   person_name_ar: z.string().nullable().optional(),
   master_job_number: z.string().nullable().optional(),
 })
 export type PayrollRunHalt = z.infer<typeof payrollRunHaltSchema>
+
+export const payrollRunNoticeSchema = negativeNetDecisionStaleNoticeSchema.extend({
+  person_id: id,
+  reason: z.literal('negative_net_decision_stale'),
+  person_name_ar: z.string().nullable().optional(),
+})
+export type PayrollRunNotice = z.infer<typeof payrollRunNoticeSchema>
 
 /** The run's own counts, computed server-side over the full set (INV-9). */
 export const payrollRunCountsSchema = z.strictObject({
@@ -85,6 +94,7 @@ export type PayrollRunCounts = z.infer<typeof payrollRunCountsSchema>
 export const payrollRunResponseSchema = z.strictObject({
   run: payrollRunRowSchema,
   halts: z.array(payrollRunHaltSchema),
+  notices: z.array(payrollRunNoticeSchema).optional(),
   counts: payrollRunCountsSchema,
   rule_snapshot_id: id,
   rule_set_version: z.int(),

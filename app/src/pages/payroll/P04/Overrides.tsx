@@ -213,7 +213,7 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
 }
 
 /** «إلغاء» — void with a mandatory reason (the reversal the ledger records, BR-16). */
-function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose: () => void }) {
+export function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose: () => void }) {
   const [reasonCodeId, setReasonCodeId] = useState('')
   const [note, setNote] = useState('')
   const reasonCodes = useReasonCodes('payroll')

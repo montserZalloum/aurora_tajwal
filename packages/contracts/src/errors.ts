@@ -426,6 +426,8 @@ export const DOMAIN_ERROR_CODES = {
    * silently. Raises `review_queue(negative_net)`.
    */
   NegativeNet: 'NegativeNet',
+  /** A carried negative-net decision is final once a payment run consumes its target input. 409. */
+  NegativeNetDecisionLocked: 'NegativeNetDecisionLocked',
   /**
    * `GET /payments/files/{id}/export` — the bytes behind a payment file that cannot be
    * handed out as a live file: its stored object is absent from the volume, its digest no
@@ -828,6 +830,19 @@ export class NegativeNet extends DomainError {
         'the person\'s summed net across sibling slips is negative (INV-12); the person ' +
         'halts into review_queue(negative_net) until a reasoned decision is recorded',
       details: { person_id: args.personId, period: args.period, summed_net: args.summedNet },
+    })
+  }
+}
+
+/** A carried negative-net amount has already entered a completed payment version. */
+export class NegativeNetDecisionLocked extends DomainError {
+  constructor(args: { overrideId: string; targetPeriod: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.NegativeNetDecisionLocked,
+      status: 409,
+      messageAr: `لا يمكن إبطال قرار الترحيل بعد احتساب شهر ${args.targetPeriod}`,
+      messageEn: `the carry decision cannot be voided after its target month ${args.targetPeriod} was computed for payment`,
+      details: { override_id: args.overrideId, target_period: args.targetPeriod, reason: 'carry_consumed' },
     })
   }
 }

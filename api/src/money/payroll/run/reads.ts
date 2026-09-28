@@ -29,6 +29,12 @@ const PAYSLIP_READ_COLUMNS = `
   p.id, p.legal_entity_id, p.payroll_run_id, p.person_id, p.employment_contract_id,
   p.is_person_primary, p.gross::text AS gross, p.deductions::text AS deductions,
   p.net::text AS net, p.trace_id, p.status, p.halt_reason, trim(p.period_ref) AS period_ref,
+  (SELECT CASE WHEN d.status = 'stale' THEN jsonb_build_object(
+            'override_id', d.override_id, 'approved_amount', d.amount::text,
+            'current_net', d.stale_current_net::text) END
+     FROM payroll_negative_net_decision d
+    WHERE d.legal_entity_id = p.legal_entity_id AND d.person_id = p.person_id AND d.period_ref = p.period_ref
+    ORDER BY d.applied_at DESC, d.override_id DESC LIMIT 1) AS negative_net_decision_stale,
   person.name_ar AS person_name_ar, person.master_job_number,
   jt.name_ar AS job_title_ar, site.name_ar AS site_name_ar, department.name_ar AS department_name_ar,
   ec.effective_from::text AS start_date,
@@ -93,6 +99,10 @@ function mapSlip(row: Record<string, unknown>): PayslipRow {
     status: row['status'] as PayslipRow['status'],
     halt_reason: (row['halt_reason'] as PayslipRow['halt_reason']) ?? null,
     period_ref: String(row['period_ref']),
+    negative_net_decision_stale:
+      row['negative_net_decision_stale'] && typeof row['negative_net_decision_stale'] === 'object'
+        ? row['negative_net_decision_stale'] as { override_id: string; approved_amount: string; current_net: string }
+        : null,
     person_name_ar: (row['person_name_ar'] as string | null) ?? null,
     master_job_number: (row['master_job_number'] as string | null) ?? null,
     job_title_ar: (row['job_title_ar'] as string | null) ?? null,

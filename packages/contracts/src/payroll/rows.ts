@@ -213,6 +213,12 @@ export type PayrollInputSnapshotRow = z.infer<typeof payrollInputSnapshotRowSche
 // ------------------------------------------------------------------ payslips and lines
 
 /** `payslip` (0504), column for column. NO `net_payable` — that lives on the settlement. */
+export const negativeNetDecisionStaleNoticeSchema = z.strictObject({
+  override_id: id,
+  approved_amount: moneyString,
+  current_net: moneyString,
+})
+
 export const payslipRowSchema = z.strictObject({
   id,
   legal_entity_id: id,
@@ -227,6 +233,7 @@ export const payslipRowSchema = z.strictObject({
   status: payslipStatus,
   halt_reason: payslipHaltReason.nullable(),
   period_ref: periodString,
+  negative_net_decision_stale: negativeNetDecisionStaleNoticeSchema.nullable().optional(),
   person_name_ar: nameAr.nullable().optional(),
   master_job_number: z.string().nullable().optional(),
   job_title_ar: nameAr.nullable().optional(),

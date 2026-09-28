@@ -15,6 +15,7 @@ import type {
 } from '@tajwal/contracts'
 import P02PayrollRun from '../../src/pages/payroll/P02PayrollRun'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * P-2 «تشغيل الرواتب» — the wired screen (`P02PayrollRun.tsx`).
@@ -144,6 +145,7 @@ const HALTS: PayrollRunHalt[] = PAYSLIP_HALT_REASONS.map((reason, index) => ({
   person_id: `${PERSON_ID}${index}`,
   reason,
   queue_item_id: index === PAYSLIP_HALT_REASONS.length - 1 ? null : queueId(reason),
+  ...(reason === 'negative_net' ? { summed_net: '-59.6200' } : {}),
 }))
 
 function runResponse(status: 'running' | 'completed', done: number): PayrollRunResponse {
@@ -246,7 +248,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function serveP2(start: Reply = { status: 202, body: START_RESPONSE }) {
+function serveP2(
+  start: Reply = { status: 202, body: START_RESPONSE },
+  notices?: PayrollRunResponse['notices'],
+) {
   // PD-400: the picker reads the P-1 matrix; this row already has its period id.
   serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
     body: {
@@ -274,7 +279,9 @@ function serveP2(start: Reply = { status: 202, body: START_RESPONSE }) {
   serve('POST', /^\/api\/payroll\/runs$/, start)
   serve('GET', new RegExp(`^/api/payroll/runs/${RUN_ID}$`), () => {
     runPolls += 1
-    return runPolls === 1 ? { body: runResponse('running', 1) } : { body: runResponse('completed', 3) }
+    if (runPolls === 1) return { body: runResponse('running', 1) }
+    const response = runResponse('completed', 3)
+    return { body: notices ? { ...response, notices } : response }
   })
   serve('GET', new RegExp(`^/api/payroll/runs/${RUN_ID}/payslips(\\?.*)?$`), {
     body: PAYSLIPS,
@@ -413,6 +420,58 @@ describe('P-2 starts a run and polls its progress', () => {
         ).toBeGreaterThan(0),
       { timeout: 5000 },
     )
+  })
+})
+
+describe('P-2 records the BR-9e decision as an override proposal', () => {
+  it('opens a reasoned decision dialog from the negative-net blocker with its money effect', async () => {
+    serveP2()
+    serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
+      body: {
+        rows: [
+          ...['RC-P08', 'RC-P09', 'RC-P10'].map((code) => ({
+            id: code,
+            domain: 'payroll',
+            code,
+            name_ar: code === 'RC-P08' ? 'ترحيل' : code === 'RC-P09' ? 'تتحمله الشركة' : 'تعليق موثّق',
+            name_en: null,
+            requires_note: true,
+            requires_approval: true,
+            created_at: LEDGER,
+            retired_at: null,
+          })),
+        ],
+        total_row_count: 3,
+        totals: {},
+      },
+    })
+    mount()
+    await startRun()
+
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p2.negativeNetDecision)).toBeTruthy(), { timeout: 5000 })
+    fireEvent.click(screen.getByTestId(TESTIDS.p2.negativeNetDecision))
+
+    expect(await screen.findByTestId(TESTIDS.p2.negativeNetDecisionDialog)).toBeTruthy()
+    expect(screen.getByTestId(TESTIDS.p2.negativeNetNote)).toBeTruthy()
+    expect(screen.getByTestId(TESTIDS.p2.negativeNetEffect)).toBeTruthy()
+  })
+
+  it('shows the stale-decision notice with approved and current amounts', async () => {
+    serveP2(undefined, [{
+      person_id: PERSON_ID,
+      reason: 'negative_net_decision_stale',
+      override_id: '01OVERRIDE000000000P02STALE1',
+      approved_amount: '59.6200',
+      current_net: '10.0000',
+      person_name_ar: 'موظف الاختبار',
+    }])
+    mount()
+    await startRun()
+
+    const notice = await screen.findByTestId(TESTIDS.p2.negativeNetDecisionStale)
+    expect(notice.textContent).toContain('القرار السابق لم يعد مطابقاً للصافي الحالي — يلزم قرار جديد')
+    expect(notice.textContent).toContain('59.6200')
+    expect(notice.textContent).toContain('10.0000')
   })
 })
 

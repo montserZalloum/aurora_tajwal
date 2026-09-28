@@ -18,6 +18,7 @@ import { PAYROLL_RUN_STATUS_LABEL_AR, PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASON
 import { PAY_CYCLE_STATUS_LABEL_AR } from '@tajwal/contracts'
 import type {
   ClassificationIncompleteDetails,
+  PayrollRunHalt,
   PayCycleHalf,
   PayCycleRow,
   PayrollVersionKind,
@@ -44,6 +45,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 import { useMe } from '../../api/auth'
 import { useReasonCodes } from '../../api/identity'
+import { NegativeNetDecisionDialog } from './P04/NegativeNetDecision'
 
 /**
  * P-2 «تشغيل الرواتب» — WIRED (P5-T19). The start is `POST /payroll/runs`
@@ -83,6 +85,7 @@ const SLIP_STATUS_LABEL: Record<PayslipStatus, string> = {
   approved: 'معتمدة',
   settled: 'مُسدَّدة',
   held: 'موقفة',
+  suspended: 'معلّقة بقرار موثّق',
 }
 
 /**
@@ -149,6 +152,11 @@ const HALT_LEGEND: Record<PayslipHaltReason, { label: string; rule: string; mean
     rule: '§2.18 · INV-10',
     meaning: 'التجاوز المعتمد لا يجد سطر راتب مطابقاً في التشغيل الجديد — تُحجب كشوف الشخص حتى يُراجع القرار.',
   },
+  negative_net_suspended: {
+    label: 'تعليق موثّق',
+    rule: 'قرار الصافي السالب',
+    meaning: 'أُوقف صرف هذا الشهر بقرار موثّق؛ المبلغ باقٍ للمراجعة حتى تحويله إلى ترحيل أو تحمّله من الشركة.',
+  },
 }
 
 const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber' | 'cyan'> = {
@@ -162,6 +170,7 @@ const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber'
   denominator_inversion: 'orange',
   ss_pot_missing: 'red',
   override_unmatched: 'amber',
+  negative_net_suspended: 'purple',
 }
 
 /** PD-542: make the best-effort classification halt evidence readable in the refusal table. */
@@ -230,6 +239,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [classificationOverrideOpen, setClassificationOverrideOpen] = useState(false)
   const [classificationOverrideReasonCode, setClassificationOverrideReasonCode] = useState('')
   const [classificationOverrideNote, setClassificationOverrideNote] = useState('')
+  const [negativeNetDecisionHalt, setNegativeNetDecisionHalt] = useState<PayrollRunHalt | null>(null)
   const runsPage = usePage('runs')
   const payslipsPage = usePage('payslips')
 
@@ -288,6 +298,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const payslipsQuery = usePayrollRunPayslips(terminal ? runId : null, false, { page: payslipsPage.page, limit: payslipsPage.limit })
 
   const halts = runQuery.data?.halts ?? []
+  const staleDecisionNotices = runQuery.data?.notices ?? []
   const counts = runQuery.data?.counts
   const slips = payslipsQuery.data?.rows ?? []
   const totalRowCount = payslipsQuery.data?.total_row_count ?? 0
@@ -420,6 +431,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div>
           <div className="font-semibold text-slate-700">{h.person_name_ar ?? '—'}</div>
           {h.master_job_number && <Code className="text-[10px] text-slate-500">{h.master_job_number}</Code>}
+          {h.reason === 'negative_net' && h.summed_net && !runCycleId && (
+            <Button
+              data-testid={TESTIDS.p2.negativeNetDecision}
+              className="mt-1"
+              variant="primary"
+              onClick={() => setNegativeNetDecisionHalt(h)}
+            >
+              سجّل القرار
+            </Button>
+          )}
         </div>
       ),
     },
@@ -779,10 +800,37 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Card>
       )}
 
+      {terminal && staleDecisionNotices.map((notice) => (
+        <Callout
+          key={`${notice.person_id}-${notice.override_id}`}
+          data-testid={TESTIDS.p2.negativeNetDecisionStale}
+          tone="amber"
+          icon={<AlertTriangle className="w-3.5 h-3.5" />}
+          title="القرار السابق لم يعد مطابقاً للصافي الحالي — يلزم قرار جديد"
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>{notice.person_name_ar ?? 'الشخص'}</span>
+            <span>المبلغ المعتمد <Num value={notice.approved_amount} kind="money" bold /></span>
+            <span>الصافي الحالي <Num value={notice.current_net} kind="money" bold /></span>
+          </div>
+        </Callout>
+      ))}
+
       {terminal && halts.length === 0 && (
         <div className="p-3 flex items-center gap-2 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded">
           <CheckCircle2 className="w-4 h-4" /> لا حالات محجوبة في هذا التشغيل.
         </div>
+      )}
+
+      {negativeNetDecisionHalt && selectedCell && (
+        <NegativeNetDecisionDialog
+          open
+          onClose={() => setNegativeNetDecisionHalt(null)}
+          personId={negativeNetDecisionHalt.person_id}
+          periodRef={selectedCell.year_month}
+          summedNet={negativeNetDecisionHalt.summed_net ?? '0.0000'}
+          mode="p2"
+        />
       )}
 
       {/* The legend is always on screen — it is the vocabulary, not a result. */}

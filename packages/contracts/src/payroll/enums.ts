@@ -41,6 +41,12 @@ export const PAYSLIP_LINE_TYPES = [
   'settlement_component',
   'transfer_in',
   'transfer_out',
+  'negative_net_carry',
+  'employer_absorbed',
+  'carried_negative_net',
+  'negative_net_carry',
+  'employer_absorbed',
+  'carried_negative_net',
 ] as const
 export type PayslipLineType = (typeof PAYSLIP_LINE_TYPES)[number]
 
@@ -81,7 +87,7 @@ export const PAYSLIP_HOUR_CLASS_LABEL_AR = {
 } as const satisfies Record<PayslipHourClass, string>
 
 /** Spec §1.2 PLAN — `payslip.status`. */
-export const PAYSLIP_STATUSES = ['computed', 'halted', 'approved', 'settled', 'held'] as const
+export const PAYSLIP_STATUSES = ['computed', 'halted', 'approved', 'settled', 'held', 'suspended'] as const
 export type PayslipStatus = (typeof PAYSLIP_STATUSES)[number]
 
 /**
@@ -103,6 +109,7 @@ export const PAYSLIP_HALT_REASONS = [
   'denominator_inversion',
   'ss_pot_missing',
   'override_unmatched',
+  'negative_net_suspended',
 ] as const
 export type PayslipHaltReason = (typeof PAYSLIP_HALT_REASONS)[number]
 
