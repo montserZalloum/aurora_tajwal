@@ -4,9 +4,14 @@ import { fmtDateTime } from '../lib/format'
 import { PrintShell } from './components'
 import type { PrintColumn, PrintPayload, PrintRow } from './types'
 
-function PrintCell({ column, row }: { column: PrintColumn; row: PrintRow }) {
+/** column key → raw value → Arabic label, for reports whose enum values have no server label. */
+export type PrintEnumLabels = Record<string, Record<string, string>>
+
+function PrintCell({ column, row, labels }: { column: PrintColumn; row: PrintRow; labels?: PrintEnumLabels }) {
   const value = row[column.key]
   if (value === null || value === undefined || value === '') return <span className="text-slate-400">—</span>
+  const label = typeof value === 'string' ? labels?.[column.key]?.[value] : undefined
+  if (label) return <span dir="auto">{label}</span>
   if (typeof value === 'boolean' || column.data_type === 'bool') {
     return <span>{value === true ? 'نعم' : value === false ? 'لا' : String(value)}</span>
   }
@@ -22,7 +27,7 @@ function PrintCell({ column, row }: { column: PrintColumn; row: PrintRow }) {
   return <span dir="auto">{text}</span>
 }
 
-function columnsFor(payload: PrintPayload): Col<PrintRow>[] {
+function columnsFor(payload: PrintPayload, labels?: PrintEnumLabels): Col<PrintRow>[] {
   return payload.columns.map((column) => {
     const total = payload.totals[column.key]
     const numeric = ['money', 'hours', 'int', 'decimal', 'ratio'].includes(column.data_type)
@@ -30,14 +35,22 @@ function columnsFor(payload: PrintPayload): Col<PrintRow>[] {
       key: column.key,
       header: column.label_ar,
       numeric,
-      render: (row) => <PrintCell column={column} row={row} />,
+      render: (row) => <PrintCell column={column} row={row} labels={labels} />,
       total: total ? () => <Num value={total.value} kind={column.data_type === 'money' ? 'money' : column.data_type === 'hours' ? 'hours' : 'num'} tone="total" /> : undefined,
     }
   })
 }
 
-export function ReportPrint({ payload }: { payload: PrintPayload }) {
-  const columns = columnsFor(payload)
+/** Arabic counted-noun for «صف»: 1 صف · 2 صفان · 3–10 صفوف · 11+ صفاً. */
+function rowCountLabel(count: number): string {
+  if (count === 1) return 'صف'
+  if (count === 2) return 'صفان'
+  if (count >= 3 && count <= 10) return 'صفوف'
+  return 'صفاً'
+}
+
+export function ReportPrint({ payload, labels }: { payload: PrintPayload; labels?: PrintEnumLabels }) {
+  const columns = columnsFor(payload, labels)
   return (
     <PrintShell payload={payload}>
       <DataTable
@@ -46,7 +59,7 @@ export function ReportPrint({ payload }: { payload: PrintPayload }) {
         rowKey={(row, index) => `${String(row.id ?? row.payslip_id ?? row.person_id ?? 'row')}-${index}`}
         footer
         totalRowCount={payload.total_row_count}
-        countLabel="صف"
+        countLabel={rowCountLabel(payload.total_row_count)}
         stickyHead={false}
         dense
         className="print-table"

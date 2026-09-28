@@ -379,7 +379,16 @@ function printPage(key: string): string {
   return 'report'
 }
 
-export function createPdfExporter(printDataService: PrintDataService): PdfExporter {
+export type PdfExportOptions = {
+  /** A-25: blank the `[data-volatile]` band (run id, generation time) so a rasterised
+   *  screenshot baseline is byte-stable. Tests opt in; production prints them. */
+  blankVolatile?: boolean
+}
+
+export function createPdfExporter(
+  printDataService: PrintDataService,
+  options: PdfExportOptions = {},
+): PdfExporter {
   return {
     async export(run: ReportRunRow, ctx: ScopeContext): Promise<Uint8Array> {
       if (!existsSync(resolve(PRINT_BUNDLE, 'print.html'))) throw new PrintBundleMissing(PRINT_BUNDLE)
@@ -420,6 +429,16 @@ export function createPdfExporter(printDataService: PrintDataService): PdfExport
           const pageDocument = Reflect.get(globalThis, 'document') as { fonts?: { ready: Promise<unknown> } }
           await pageDocument.fonts?.ready
         })
+        // A-25's blanking is TEST-ONLY (opt-in): the bidi screenshot baseline needs a stable
+        // run id/generation time, but a production PDF must print both.
+        if (options.blankVolatile) {
+          await page.evaluate(() => {
+            const pageDocument = Reflect.get(globalThis, 'document') as {
+              querySelectorAll: (selector: string) => Iterable<{ textContent: string | null }>
+            }
+            for (const element of pageDocument.querySelectorAll('[data-volatile]')) element.textContent = ''
+          })
+        }
         const orientation = await page.locator('[data-print-page]').getAttribute('data-orientation')
         const pdfBytes = await page.pdf({
           format: 'A4',

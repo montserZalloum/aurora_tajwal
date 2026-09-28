@@ -64,6 +64,17 @@ body,
     display: table-header-group;
   }
 
+  /* The ERP table's totals row is `sticky bottom-0` for the on-screen scroll
+     viewport. Chromium's print layout honours that stickiness against the PAGE
+     box, floating each table's totals over its last row (or ahead of it) and
+     detaching the row from its own table. Printing is not a scroll viewport:
+     put the totals back in normal flow so a person's rows always sit above
+     their own totals (P8-T17 bidi baselines, A-25). */
+  tfoot {
+    display: table-footer-group;
+    position: static !important;
+  }
+
   tr,
   article,
   section {

@@ -40,6 +40,8 @@ export type ReportingWorld = {
   contractIds: string[]
   payslipIds: string[]
   lineIds: string[]
+  /** The synthetic opening-balance batch below; the reconciliation report's real subject. */
+  openingBatchId: string
   secondLegalEntityId: string
   secondEntityPersonId: string
   cleanup: () => Promise<void>
@@ -349,10 +351,30 @@ export async function seedReportingWorld(options: { payslipCount?: number } = {}
     `INSERT INTO migration_control_total
        (id, batch_id, key, label_ar, unit, control_value, supplied_by, source_document_key,
         system_value, live_value, difference, computed_at, status)
-     VALUES ($1, $2, 'ss_registered_wage', 'الأجر المسجل', 'money', '1000.0000', 'synthetic control',
+     VALUES ($1, $2, 'ss_registered_wage', 'الأجر المسجل', 'money', '1000.0000', 'كشف مرجعي اصطناعي',
              'P8-SYNTHETIC-CONTROL', '1000.0000', '1000.0000', '0.0000',
              TIMESTAMPTZ '2026-08-02 12:00:00+00', 'match')`,
     [fixtureId('P8OBTOTAL', 1), openingBatchId],
+  )
+  // Two more synthetic control rows so the reconciliation report baseline shows real Arabic
+  // labels and numerics rather than an empty table (T17 bidi baseline, A-25). They are `pending`:
+  // no plan/reconcile has computed a system_value, and a value-less row must never claim `match`
+  // (R-9 zero tolerance — the service only marks a control it computed; see opening-balance.service.ts:1388-1390).
+  await ownerPool().query(
+    `INSERT INTO migration_control_total
+       (id, batch_id, key, label_ar, unit, control_value, supplied_by, source_document_key, status)
+     SELECT t.id, $1, t.key, t.label_ar, t.unit, t.value::numeric, 'كشف مرجعي اصطناعي',
+            'P8-SYNTHETIC-CONTROL', 'pending'
+       FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
+         AS t(id, key, label_ar, unit, value)`,
+    [
+      openingBatchId,
+      [fixtureId('P8OBTOTAL', 2), fixtureId('P8OBTOTAL', 3)],
+      ['withheld_unvouchered_total', 'leave_liability_days:ANNUAL'],
+      ['المحتجز غير المسند', 'أيام الإجازات المستحقة — سنوية'],
+      ['money', 'days'],
+      ['6470.0000', '12.5000'],
+    ],
   )
 
   const auditEvents = [
@@ -405,6 +427,7 @@ export async function seedReportingWorld(options: { payslipCount?: number } = {}
     contractIds,
     payslipIds,
     lineIds,
+    openingBatchId,
     secondLegalEntityId: second.id,
     secondEntityPersonId,
     async cleanup() {

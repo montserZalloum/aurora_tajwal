@@ -6,12 +6,15 @@ export function PrintHeader({ payload }: { payload: PrintPayload }) {
   const title = payload.layout?.title_ar ?? payload.info.template_name_ar
   return (
     <header className="mb-4 border-b-2 border-slate-700 pb-3">
-      <p className="text-[10px] font-semibold text-slate-500">تقرير تاجوال · {payload.info.template_key}</p>
+      {/* The template's Arabic name is the report's identity; the raw template key is internal jargon. */}
+      <p className="text-[10px] font-semibold text-slate-500">تقرير تاجوال · {payload.info.template_name_ar}</p>
       <h1 className="mt-1 text-xl font-bold text-slate-900">{title}</h1>
       <dl className="mt-3 grid grid-cols-2 gap-x-5 gap-y-1.5 text-[10px] sm:grid-cols-4">
         <div>
           <dt className="text-slate-500">معرّف التشغيل</dt>
-          <dd><Code>{payload.info.id}</Code></dd>
+          {/* A-25: run id and generation time are volatile; the exporter blanks this band so the
+              rasterised baseline is deterministic (the unique run id otherwise differs each render). */}
+          <dd data-volatile><Code>{payload.info.id}</Code></dd>
         </div>
         <div>
           <dt className="text-slate-500">إصدار القالب</dt>
@@ -19,7 +22,7 @@ export function PrintHeader({ payload }: { payload: PrintPayload }) {
         </div>
         <div>
           <dt className="text-slate-500">وقت الإنشاء (بتوقيت عمّان)</dt>
-          <dd><Code>{fmtDateTime(payload.info.generated_at)}</Code></dd>
+          <dd data-volatile><Code>{fmtDateTime(payload.info.generated_at)}</Code></dd>
         </div>
         {payload.info.period_ref && (
           <div>
