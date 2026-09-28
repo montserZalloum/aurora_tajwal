@@ -665,7 +665,7 @@ describe('PD-351 case 3 · the classification runner and live path resolve per r
       payableSeconds: 10 * HOUR,
       deviceSeconds: 10 * HOUR,
     })
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'PD351WRITE' })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'PD351WRITE' })
     const { agent } = await app.asStaff()
 
     const response = await (agent as Agent)

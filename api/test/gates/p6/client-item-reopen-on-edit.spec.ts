@@ -272,12 +272,12 @@ describe('gates/p6 · client-item-reopen-on-edit (spec §2.4 ¶4)', () => {
 async function seedReasonCode(): Promise<{ id: string }> {
   const id = 'P6T02CREOPEN0000000000001'
   await ownerPool().query(
-    `INSERT INTO reason_code (id, domain, code, name_ar) VALUES ($1, 'attendance', 'p6t02c-reopen', 'تصحيح اختبار')
+    `INSERT INTO reason_code (id, domain, code, name_ar) VALUES ($1, 'attendance_correction', 'p6t02c-reopen', 'تصحيح اختبار')
      ON CONFLICT (domain, code) DO NOTHING`,
     [id],
   )
   const { rows } = await ownerPool().query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE domain = 'attendance' AND code = 'p6t02c-reopen'`,
+    `SELECT id FROM reason_code WHERE domain = 'attendance_correction' AND code = 'p6t02c-reopen'`,
   )
   return { id: rows[0]?.id ?? id }
 }

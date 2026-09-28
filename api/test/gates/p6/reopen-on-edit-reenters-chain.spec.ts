@@ -40,12 +40,12 @@ afterAll(async () => {
 async function seedReasonCode(): Promise<{ id: string }> {
   const id = 'P6T04REOPENCHAIN00000001'
   await ownerPool().query(
-    `INSERT INTO reason_code (id, domain, code, name_ar) VALUES ($1, 'attendance', 'p6t04-reopen-chain', 'تصحيح اختبار')
+    `INSERT INTO reason_code (id, domain, code, name_ar) VALUES ($1, 'attendance_correction', 'p6t04-reopen-chain', 'تصحيح اختبار')
      ON CONFLICT (domain, code) DO NOTHING`,
     [id],
   )
   const { rows } = await ownerPool().query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE domain = 'attendance' AND code = 'p6t04-reopen-chain'`,
+    `SELECT id FROM reason_code WHERE domain = 'attendance_correction' AND code = 'p6t04-reopen-chain'`,
   )
   return { id: rows[0]?.id ?? id }
 }
