@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CalendarStripPrint } from './CalendarStripPrint'
 import { PayslipStatementPrint } from './PayslipStatementPrint'
 import { ReconciliationPrint } from './ReconciliationPrint'
 import { ReportPrint } from './ReportPrint'
@@ -34,5 +35,6 @@ export function PrintApp() {
   if (!payload) return <main className="print-loading" dir="rtl">جارٍ إعداد التقرير للطباعة…</main>
   if (payload.kind === 'payslip_statement') return <PayslipStatementPrint payload={payload} />
   if (payload.kind === 'reconciliation') return <ReconciliationPrint payload={payload} />
+  if (payload.kind === 'calendar') return <CalendarStripPrint payload={payload} />
   return <ReportPrint payload={payload} />
 }

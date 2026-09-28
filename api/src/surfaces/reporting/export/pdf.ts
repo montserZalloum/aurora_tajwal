@@ -45,7 +45,7 @@ type PrintLayout = {
 }
 
 type PrintPayload = {
-  kind: 'generic' | 'payslip_statement' | 'reconciliation'
+  kind: 'generic' | 'payslip_statement' | 'reconciliation' | 'calendar'
   info: {
     id: string
     template_key: string
@@ -156,6 +156,7 @@ function assertCurrentVisibility(
 function printKind(key: string): PrintPayload['kind'] {
   if (key === 'payslip_statement') return 'payslip_statement'
   if (key === 'opening_balance_reconciliation') return 'reconciliation'
+  if (key === 'roster_variance') return 'calendar'
   return 'generic'
 }
 

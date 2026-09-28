@@ -54,6 +54,7 @@ import type {
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { Tx } from '../../platform/db/tx.js'
 import type { WriteContext } from '../../platform/db/repository.js'
+import type { VarianceMonthRow, VarianceReadQuery } from './variance.js'
 import { generatePatternsFromCycle } from './generator/yearly-plan.js'
 import { sliceYearlyPlanFromPattern } from './generator/slices.js'
 import type { RowIdSource } from './row-ids.js'
@@ -283,6 +284,15 @@ export interface DeclarationService {
   setMapping(id: string, mappedPatternId: string | null, ctx: WriteContext): Promise<DeclarationRow>
   /** Heads and seconds. The priced column is phase 7 and this response has no field for it. */
   variance(ctx: ScopeContext, query: VarianceQuery): Promise<ListResult<VarianceRow>>
+  /**
+   * The month row plus payroll's roster seconds split by day, for the fixed report's calendar strip
+   * (T10b). `departmentIds` is applied in SQL on both sides; omitted, the read is `variance()`'s set.
+   */
+  varianceMonth(
+    ctx: ScopeContext,
+    query: VarianceReadQuery,
+    departmentIds?: readonly string[],
+  ): Promise<VarianceMonthRow[]>
 }
 
 // --------------------------------------------------------------- free functions
@@ -356,6 +366,7 @@ export {
   suggestedSecondsFor,
 } from './projections/roster-day.js'
 export type { RosterDay, RosterDaySource } from './projections/roster-day.js'
+export type { VarianceMonthRow, VarianceReadQuery } from './variance.js'
 
 /**
  * The refresh queue's consumer registry (PD-118's sibling, PD-117, migration 0298).

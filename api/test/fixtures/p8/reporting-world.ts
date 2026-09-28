@@ -222,7 +222,14 @@ export async function seedReportingWorld(options: { payslipCount?: number } = {}
     [personIds[0]],
   )
   // A real attendance subject supplies an hours measure and a date cell for the XLSX gate.
-  const rosterA = await seedRosterCoverFixture({ contractIds: [contractIds[0] as string], period: '2026-08', siteId: org.siteId })
+  // One irregular rest date (a Wednesday) so the calendar strip's per-day columns can be checked
+  // against exact dates: day 4 is 8 h, day 5 is a rest day («d05 = 0»).
+  const rosterA = await seedRosterCoverFixture({
+    contractIds: [contractIds[0] as string],
+    period: '2026-08',
+    siteId: org.siteId,
+    restDates: ['2026-08-05'],
+  })
   const rosterB = count > 1
     ? await seedRosterCoverFixture({ contractIds: [contractIds[1] as string], period: '2026-08', siteId: secondOrg.siteId })
     : undefined

@@ -4,12 +4,11 @@ import {
   type CoverageReadQuery,
   type CoverageCommitmentSnapshotRow,
   type ProfitabilityReadQuery,
-  type VarianceQuery,
 } from '@tajwal/contracts'
 import { createAuditWriter, type AuditEvent } from '../../../kernel/audit/index.js'
 import { projectAuditPayload } from '../../../kernel/audit/explorer.service.js'
 import { MissingScopeContext, type ScopeContext, type ScopeKind } from '../../../kernel/iam/index.js'
-import { createDeclarationService } from '../../../operations/rostering/index.js'
+import { createDeclarationService, type VarianceReadQuery } from '../../../operations/rostering/index.js'
 import { createImportService } from '../../../operations/attendance/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { businessDateStart, nextBusinessDate } from '../../../platform/time.js'
@@ -232,12 +231,11 @@ export async function runRosterVariance(params: Record<string, unknown>, ctx: Sc
     department: 'd.id',
   })
   const { rows: departmentRows } = await appPool().query<{ department_id: string }>(departmentScope.text, departmentScope.values)
-  const allowedDepartments = new Set(departmentRows.map((row) => row.department_id))
-  if (allowedDepartments.size === 0) return fixedResult('roster_variance', [], ctx)
-  const query: VarianceQuery = {
+  const allowedDepartments = departmentRows.map((row) => row.department_id).toSorted()
+  if (allowedDepartments.length === 0) return fixedResult('roster_variance', [], ctx)
+  // The month read consults no page/limit (W3-5): the whole scoped set is returned.
+  const query: VarianceReadQuery = {
     period,
-    page: 1,
-    limit: optionalInteger(params, 'limit', 500),
     ...(optionalParam(params, 'client') ? { client: optionalParam(params, 'client') } : {}),
     ...(optionalParam(params, 'site') ? { site: optionalParam(params, 'site') } : {}),
     ...(optionalParam(params, 'contract') ? { contract: optionalParam(params, 'contract') } : {}),
@@ -245,28 +243,38 @@ export async function runRosterVariance(params: Record<string, unknown>, ctx: Sc
   }
   const service = createDeclarationService()
   const entityContext = entityBoundServiceContext(ctx)
-  const first = await service.variance(entityContext, query)
-  const varianceRows = [...first.rows]
-  for (let page = 2; varianceRows.length < first.total_row_count; page += 1) {
-    const next = await service.variance(entityContext, { ...query, page })
-    if (next.rows.length === 0) break
-    varianceRows.push(...next.rows)
-  }
-  const inScopeRows = varianceRows.filter((row) => allowedDepartments.has(row.department_id))
-  const rows: Row[] = inScopeRows.map((row) => ({
-    department_id: row.department_id,
-    department_name_ar: row.department_name_ar,
-    site_id: row.site_id,
-    site_name_ar: row.site_name_ar,
-    period: row.period,
-    declared_heads: row.declared_heads,
-    employed_heads: row.employed_heads,
-    declared_seconds: row.declared_seconds,
-    roster_seconds: row.roster_seconds,
-    head_gap: row.head_gap,
-    seconds_gap: row.seconds_gap,
-    unmapped_codes: row.unmapped_codes,
-  }))
+  // W3-5: the caller's department scope is applied in SQL (`= ANY(...)`), never after the fetch.
+  const monthRows = await service.varianceMonth(entityContext, query, allowedDepartments)
+  const rows: Row[] = monthRows.map((row) => {
+    const daily: Record<string, number | null> = {}
+    for (let index = 0; index < 31; index += 1) {
+      const key = `d${String(index + 1).padStart(2, '0')}_rostered_hours`
+      // Days past the month's end are NULL; a roster-less day inside it is an exact zero.
+      daily[key] = index < row.rostered_seconds_by_day.length
+        ? (row.rostered_seconds_by_day[index] ?? 0)
+        : null
+    }
+    return {
+      department_id: row.department_id,
+      department_name_ar: row.department_name_ar,
+      site_id: row.site_id,
+      site_name_ar: row.site_name_ar,
+      period: row.period,
+      declared_heads: row.declared_heads,
+      employed_heads: row.employed_heads,
+      head_gap: row.head_gap,
+      declared_seconds: row.declared_seconds,
+      roster_seconds: row.roster_seconds,
+      seconds_gap: row.seconds_gap,
+      unmapped_codes: row.unmapped_codes,
+      // The month measures again as `hours` so the calendar's totals block prints from the wire
+      // without the page converting seconds (W3-5); the int seconds fields remain for the month report.
+      declared_hours: row.declared_seconds,
+      rostered_hours: row.roster_seconds,
+      variance_hours: row.seconds_gap,
+      ...daily,
+    }
+  })
   return fixedResult('roster_variance', rows, ctx, {
     totalRowCount: rows.length,
   })

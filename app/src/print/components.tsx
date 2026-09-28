@@ -33,8 +33,10 @@ export function PrintHeader({ payload }: { payload: PrintPayload }) {
 }
 
 export function PrintShell({ payload, children }: { payload: PrintPayload; children: React.ReactNode }) {
-  const orientation = payload.layout?.orientation
-    ?? (payload.columns.length > 6 ? 'landscape' : 'portrait')
+  // W3-5: the calendar strip is always landscape, whatever the payload's column count says.
+  const orientation = payload.kind === 'calendar'
+    ? 'landscape'
+    : payload.layout?.orientation ?? (payload.columns.length > 6 ? 'landscape' : 'portrait')
   return (
     <main
       data-print-page

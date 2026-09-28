@@ -7,7 +7,7 @@ export type PrintColumn = {
 export type PrintRow = Record<string, unknown>
 
 export type PrintPayload = {
-  kind: 'generic' | 'payslip_statement' | 'reconciliation'
+  kind: 'generic' | 'payslip_statement' | 'reconciliation' | 'calendar'
   info: {
     id: string
     template_key: string
