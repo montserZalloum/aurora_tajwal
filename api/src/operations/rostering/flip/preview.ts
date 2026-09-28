@@ -492,6 +492,41 @@ export type FlipComputationDeps = {
  * that survives it — every write below happens on a scratch connection inside a
  * transaction that is unconditionally rolled back (`withScratchConnection`).
  */
+/**
+ * 0745: a flip changes the pattern under every day from `effective_from` on. A pending or
+ * approved coverage exception proved its hour balance against the roster of its own window;
+ * a flip inside that window would silently void the proof. Refused — the exception is
+ * revoked (or runs out) first. Confirm recomputes this preview, so it is covered too.
+ */
+async function assertNoCoverageExceptionFrom(
+  tx: Queryable,
+  touched: readonly TouchedContract[],
+  effectiveFrom: string,
+): Promise<void> {
+  if (touched.length === 0) return
+  const { rows } = await tx.query<{ id: string; employment_contract_id: string; from_date: string; to_date: string }>(
+    `SELECT id, employment_contract_id, from_date::text AS from_date, to_date::text AS to_date
+       FROM roster_coverage_exception
+      WHERE employment_contract_id = ANY($1::text[])
+        AND status IN ('pending', 'approved')
+        AND to_date >= $2::date
+      ORDER BY from_date, id
+      LIMIT 1`,
+    [touched.map((t) => t.contractId), effectiveFrom],
+  )
+  const exception = rows[0]
+  if (!exception) return
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.CoverageExceptionOverlap,
+    status: 409,
+    messageAr: `يوجد استثناء تغطية (${exception.from_date} – ${exception.to_date}) على روستر أحد الموظفين المشمولين — اسحبه أو انتظر انتهاءه قبل القلب`,
+    messageEn:
+      `coverage exception ${exception.id} (${exception.from_date}..${exception.to_date}) on contract ` +
+      `${exception.employment_contract_id} rests on the roster this flip would change`,
+    details: { conflicting_exception_id: exception.id, employment_contract_id: exception.employment_contract_id },
+  })
+}
+
 export async function computeFlipPreview(
   input: FlipComputationInput,
   deps: FlipComputationDeps,
@@ -503,6 +538,7 @@ export async function computeFlipPreview(
     const touched = await touchedContracts(tx, candidateIds, input.effective_from)
     const newPattern = await patternCode(tx, input.new_pattern_id)
     await assertPatternFitsTouched(tx, input.new_pattern_id, touched)
+    await assertNoCoverageExceptionFrom(tx, touched, input.effective_from)
     const scopeNameAr = await scopeName(tx, input.scope_kind, input.scope_ref)
 
     const days = new Map<string, TransitionDayPreview>()

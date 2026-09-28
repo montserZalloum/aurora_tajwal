@@ -14,6 +14,12 @@ import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import type { AssignmentService, ListResult } from './index.js'
 import { assignmentOverlapError, withAssignmentWrite, type ConflictingSegment } from './assignment-support.js'
+import {
+  assertAssignmentChangeAllowed,
+  closeChangedRange,
+  putChangedRange,
+  reopenTouchedDays,
+} from './assignment-governance.js'
 import { drainRefreshQueue } from './projections/drain.js'
 import { assignablePatternId, ensureCycleCoverage } from './generator/cycle-cache.js'
 
@@ -336,6 +342,10 @@ export class PgAssignmentService implements AssignmentService {
 
   async put(input: PutAssignmentInput, ctx: WriteContext): Promise<PutAssignmentResult> {
     return inTransaction(async (tx) => {
+      // 0745 governance (`assignment-governance.ts`): no temporary swap by bounded split,
+      // not into a locked month, not under a coverage exception.
+      const changed = await putChangedRange(tx, input)
+      await assertAssignmentChangeAllowed(tx, changed)
       const result = await this.repo.put(input, ctx)
       // 0735: every date of the new segment resolves — the cycle cache is filled over its
       // whole window (open end → the rolling horizon) before the projections are drained.
@@ -346,17 +356,21 @@ export class PgAssignmentService implements AssignmentService {
       // `ctx` travels through so the classification consumer's run carries the writing
       // actor (P4-FIX-12c).
       await drainRefreshQueue(tx, ctx)
+      await reopenTouchedDays(tx, changed, ctx)
       return result
     })
   }
 
   async close(id: string, input: CloseAssignmentInput, ctx: WriteContext): Promise<AssignmentRow> {
     return inTransaction(async (tx) => {
+      const changed = await closeChangedRange(tx, id, input.valid_to)
+      if (changed) await assertAssignmentChangeAllowed(tx, changed)
       const result = await this.repo.close(id, input, ctx)
       // Closing shortens a segment, which the `_old` trigger variant enqueues for the
       // months the segment USED to cover — the same reason the create path enqueues for
       // the months it now covers. `ctx` reaches the classification consumer (P4-FIX-12c).
       await drainRefreshQueue(tx, ctx)
+      if (changed) await reopenTouchedDays(tx, changed, ctx)
       return result
     })
   }

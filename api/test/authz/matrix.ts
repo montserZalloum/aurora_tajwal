@@ -281,6 +281,9 @@ export const PERMISSIONS = [
   'rostering.flip.read',
   'rostering.flip.preview',
   'rostering.flip.confirm',
+  'rostering.coverage_exception.read',
+  'rostering.coverage_exception.request',
+  'rostering.coverage_exception.approve',
   'rostering.projection.read',
   'rostering.transition_day.read',
   'rostering.special_period.read',
@@ -1563,6 +1566,31 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   // flip without a line of code. `project_manager` is the shipped default.
   // Sensitive: it demands a reason (see SENSITIVE_PERMISSIONS above).
   'rostering.flip.confirm': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // 0745 — the temporary coverage exception (R-12). Who can SEE the requests is who can see
+  // the flips: everyone who lives with the roster or pays against it.
+  'rostering.coverage_exception.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // Filing the request is the site's act — the supervisor on shift is the one who knows who
+  // was absent and who covered. Filing changes nothing: a request is not the roster.
+  'rostering.coverage_exception.request': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // Approving changes what the roster demanded — and therefore basic, overtime and absence —
+  // for past days too, so it sits with the flip authority. A DIFFERENT user from the
+  // requester, enforced by the service and by the table's own CHECK (four eyes).
+  'rostering.coverage_exception.approve': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
     internal_auditor: D, data_entry: D,

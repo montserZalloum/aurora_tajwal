@@ -23,6 +23,12 @@ import {
   type BreakdownEntry,
   type CloseAssignmentInput,
   type ConfirmFlipInput,
+  type CoverageExceptionDraft,
+  type CoverageExceptionPreview,
+  type CoverageExceptionRow,
+  type CreateCoverageExceptionInput,
+  type ListCoverageExceptionsQuery,
+  type ProposeCoverageExceptionInput,
   type CreateCycleInput,
   type CreateHolidayCalendarInput,
   type CreateHolidayInput,
@@ -163,6 +169,11 @@ export type {
   BreakdownEntry,
   CloseAssignmentInput,
   ConfirmFlipInput,
+  CoverageExceptionDraft,
+  CoverageExceptionPreview,
+  CoverageExceptionRow,
+  CreateCoverageExceptionInput,
+  ProposeCoverageExceptionInput,
   CreateCycleInput,
   CreateHolidayCalendarInput,
   CreateHolidayInput,
@@ -294,6 +305,7 @@ export type AssignmentListParams = ListAssignmentsQuery & {
   limit?: number
 }
 export type FlipListParams = ListFlipsQuery & { page?: number; limit?: number }
+export type CoverageExceptionListParams = Omit<ListCoverageExceptionsQuery, 'page' | 'limit'> & { page?: number; limit?: number }
 export type TransitionDayListParams = ListTransitionDaysQuery & {
   rule?: TransitionDayRule
   page?: number
@@ -334,6 +346,11 @@ const KEYS = {
   flips: (params?: FlipListParams) => ['rostering', 'flips', 'list', params ?? {}] as const,
   flipsAll: () => ['rostering', 'flips'] as const,
   flip: (id: string | undefined) => ['rostering', 'flips', 'detail', id] as const,
+
+  coverageExceptions: (params?: CoverageExceptionListParams) =>
+    ['rostering', 'coverage-exceptions', 'list', params ?? {}] as const,
+  coverageExceptionsAll: () => ['rostering', 'coverage-exceptions'] as const,
+  coverageException: (id: string | undefined) => ['rostering', 'coverage-exceptions', 'detail', id] as const,
 
   holidayCalendars: (year: number | undefined) => ['rostering', 'holiday-calendars', 'list', year ?? null] as const,
   holidayCalendarsAll: () => ['rostering', 'holiday-calendars'] as const,
@@ -937,6 +954,174 @@ export function useFlip(id: string | undefined): UseQueryResult<FlipEventRow, Ap
       queryKey: KEYS.flip(id),
       queryFn: () => api.get<FlipEventRow>(`/flips/${id}`),
       enabled: hasProvider && !!id,
+    },
+    client,
+  )
+}
+
+// ── the temporary coverage exception (R-12) ─────────────────────────────────
+
+/**
+ * `POST /coverage-exceptions/propose` and `/preview` compute a before/after picture and
+ * write nothing, so neither invalidates. `POST /coverage-exceptions` files a PENDING request
+ * — the roster is untouched until a different user approves it — so it invalidates only
+ * this module's own list. Approve and revoke are the two that change what the roster walk
+ * reads for those dates (approval also reruns classification and reopens the touched
+ * approved days), so they invalidate both projections, the variance, and every
+ * attendance read (T-1 grid, T-4 person-month, …) under the `['attendance']` root.
+ *
+ * Refusals worth knowing through `ApiError.code`: `422 CoverageExceptionUnbalanced`,
+ * `422 CoverageExceptionNotApplicable`, `409 CoverageExceptionTooOld`,
+ * `409 CoverageExceptionOverlap`, `409 PeriodClosed`, `409 SegregationOfDuties` (the
+ * approver is the requester).
+ */
+function invalidateCoverageExceptions(client: ReturnType<typeof useAmbientClient>['client']) {
+  void client.invalidateQueries({ queryKey: KEYS.coverageExceptionsAll() })
+}
+
+function invalidateRosterReads(client: ReturnType<typeof useAmbientClient>['client']) {
+  invalidateCoverageExceptions(client)
+  void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+  void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
+  void client.invalidateQueries({ queryKey: KEYS.rosterVarianceAll() })
+  // `app/src/api/attendance.ts` keys every read under `['attendance', …]` (grid,
+  // person-month, mismatch, roster-vs-actual) — the approval reclassifies those days.
+  void client.invalidateQueries({ queryKey: ['attendance'] })
+}
+
+export function useCoverageExceptions(
+  params?: CoverageExceptionListParams,
+): UseQueryResult<ListResponse<CoverageExceptionRow>, ApiError> & { truncated: boolean } {
+  const { client, hasProvider } = useAmbientClient()
+  const page = params?.page ?? 1
+  const limit = params?.limit ?? 50
+  const query = qs(
+    { status: params?.status, contract: params?.contract, period: params?.period },
+    { page, limit },
+  )
+  const result = useQuery<ListResponse<CoverageExceptionRow>, ApiError>(
+    {
+      queryKey: KEYS.coverageExceptions({ ...params, page, limit }),
+      queryFn: () => api.get<ListResponse<CoverageExceptionRow>>(`/coverage-exceptions${query}`),
+      enabled: hasProvider,
+      placeholderData: keepPreviousData,
+    },
+    client,
+  )
+  return { ...result, truncated: truncatedOf(result.data) }
+}
+
+export function useCoverageException(id: string | undefined): UseQueryResult<CoverageExceptionRow, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.coverageException(id),
+      queryFn: () => api.get<CoverageExceptionRow>(`/coverage-exceptions/${id}`),
+      enabled: hasProvider && !!id,
+    },
+    client,
+  )
+}
+
+export function useProposeCoverageException(): UseMutationResult<
+  CoverageExceptionPreview,
+  ApiError,
+  ProposeCoverageExceptionInput
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: ProposeCoverageExceptionInput) =>
+        api.post<CoverageExceptionPreview>('/coverage-exceptions/propose', body),
+    },
+    client,
+  )
+}
+
+export function usePreviewCoverageException(): UseMutationResult<
+  CoverageExceptionPreview,
+  ApiError,
+  CoverageExceptionDraft
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CoverageExceptionDraft) =>
+        api.post<CoverageExceptionPreview>('/coverage-exceptions/preview', body),
+    },
+    client,
+  )
+}
+
+export function useCreateCoverageException(): UseMutationResult<
+  CoverageExceptionRow,
+  ApiError,
+  CreateCoverageExceptionInput
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (body: CreateCoverageExceptionInput) => api.post<CoverageExceptionRow>('/coverage-exceptions', body),
+      onSuccess: () => invalidateCoverageExceptions(client),
+    },
+    client,
+  )
+}
+
+export function useApproveCoverageException(): UseMutationResult<
+  CoverageExceptionRow,
+  ApiError,
+  { id: string; note: string | null }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, note }: { id: string; note: string | null }) =>
+        api.post<CoverageExceptionRow>(`/coverage-exceptions/${id}/approve`, { note }),
+      onSuccess: () => invalidateRosterReads(client),
+    },
+    client,
+  )
+}
+
+export function useRejectCoverageException(): UseMutationResult<
+  CoverageExceptionRow,
+  ApiError,
+  { id: string; reason: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+        api.post<CoverageExceptionRow>(`/coverage-exceptions/${id}/reject`, { reason }),
+      onSuccess: () => invalidateCoverageExceptions(client),
+    },
+    client,
+  )
+}
+
+export function useRevokeCoverageException(): UseMutationResult<
+  CoverageExceptionRow,
+  ApiError,
+  { id: string; reason: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+        api.post<CoverageExceptionRow>(`/coverage-exceptions/${id}/revoke`, { reason }),
+      onSuccess: () => invalidateRosterReads(client),
+    },
+    client,
+  )
+}
+
+export function useCancelCoverageException(): UseMutationResult<CoverageExceptionRow, ApiError, string> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: (id: string) => api.post<CoverageExceptionRow>(`/coverage-exceptions/${id}/cancel`, {}),
+      onSuccess: () => invalidateCoverageExceptions(client),
     },
     client,
   )

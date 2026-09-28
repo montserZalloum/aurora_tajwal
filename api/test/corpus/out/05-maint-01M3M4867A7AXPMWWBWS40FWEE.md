@@ -1,0 +1,372 @@
+# Corpus reconciliation — 05/maint
+
+Run: `01M3M4867A7AXPMWWBWS40FWEE` · report rows: 158 (INV-9)
+Input truth: internal secondary sources
+
+## Bucket counts
+
+- (a) documented overrides: 76
+- (b) expected deltas: 65
+- (b) verified against 0 derived figures
+- (c) accepted differences: 17
+- (d) defects: 0
+
+## (d) defects
+
+none — bucket (d) is empty
+
+## (a) overrides by class
+
+- احمد علي حسن الداوديه AP: -25.333
+- احمد علي حسن الداوديه AV: 16.12983870967743677419
+- احمد محمد حامد القوابعه AP: -77.332
+- احمد محمد حامد القوابعه AV: -73.11612903225805322581
+- اكرم عبدالله سعيد الروله AP: -13.33332
+- اكرم عبدالله سعيد الروله AV: 2.31418969144460995792
+- انس زيدان عبدالله المرابحه AP: -22.666
+- انس زيدان عبدالله المرابحه AV: 2.15161290322581935483
+- ايوب محمد احمد ابو شيخه AP: -28
+- ايوب محمد احمد ابو شيخه AV: 11.29032258064520967741
+- بلال حاتم عبدالله المرابحه AP: -30.666
+- بلال حاتم عبدالله المرابحه AV: 2.15161290322580967741
+- بهاءالدين محمود عبدربه الزغبي AP: -29.332
+- بهاءالدين محمود عبدربه الزغبي AV: 4.30322580645163032258
+- تامر وليد سليمان الشقارين AP: -70.666
+- تامر وليد سليمان الشقارين AV: -75.26774193548386645162
+- ثائر امين احمد الدغيمات AP: -16
+- حابس ملهى حسين الجويعد AP: -30.666
+- حابس ملهى حسين الجويعد AV: 3.22741935483862580645
+- حسام ابراهيم حمد الزغبي AP: -37.333
+- حسام ابراهيم حمد الزغبي AV: 10.75403225806456129032
+- حسام عصمت محمد الحمراني AP: -13.333300000000001
+- حسام عصمت محمد الحمراني AV: -0.39095307917888982405
+- خالد علي عوض الله عيد AP: -30.666
+- خالد علي عوض الله عيد AV: 3.22741935483864516129
+- خضر خليل خضر خيرالله AP: -32
+- سردام راغافان سيندو راغافان AP: -32
+- سليم محمد يوسف ذياب AP: -58.663
+- سليم محمد يوسف ذياب AV: -108.26602384291730589061
+- سيف عبدالله ماجد الضلاعين AP: -30.666
+- سيف عبدالله ماجد الضلاعين AV: 2.1516129032258032258
+- شادي عواد عايد النبع AP: -27.999
+- شادي عواد عايد النبع AV: 5.99320276497696497695
+- صبري باز حسيب السيد AP: -30.6666
+- صبري باز حسيب السيد AV: 3.22596774193538064516
+- طارق عيسى رزق ابوعليا AP: -26.66666666
+- طارق عيسى رزق ابوعليا AV: 8.60215054838706774193
+- طايل عواد سالم الدليمان الهقيش AP: -74.6656
+- طايل عواد سالم الدليمان الهقيش AV: -73.73099846390163390169
+- عاطف حسن محمد طه AP: -32
+- عبدالله محمود حسن ابو عليا AP: -27.999
+- عبدالله محمود حسن ابو عليا AV: 9.6798387096775032258
+- عبدالهادي حسين فايز زايد AP: -12
+- عبدالهادي حسين فايز زايد AV: 6.4516129032258148387
+- عدي موسى زعل هويمل AP: -32
+- عزالدين نائل صبحي المريدي AP: -19.998
+- عزالدين نائل صبحي المريدي AV: 11.29596774193544838709
+- علاء حسن الخلف AP: -22.666
+- علاء حسن الخلف AV: 3.22741935483866129032
+- عمر عطاالله عبدالصمد جعارات AP: -29.33330000000001
+- عمر عطاالله عبدالصمد جعارات AV: 6.45169354838707419354
+- عمر محمد محمد علي السكري AP: -30.6666
+- عمر محمد محمد علي السكري AV: 6.88206451612903870967
+- عمر مسلم حربي الهويمل AP: -32
+- عمر مسلم حربي الهويمل AV: 19.35483870967746774193
+- عوني ماجد عبدالرحمن نعوم AP: -57.6
+- كايد محمد عبدالله ابو ارقيبه AP: -38.666
+- كايد محمد عبدالله ابو ارقيبه AV: 2.15161290322584838709
+- مؤيد لافي احمد ابوعبيد AP: -29.332
+- مؤيد لافي احمد ابوعبيد AV: 4.30322580645162419354
+- ماجد محمد احمد ابوزيد AP: -32
+- ماجد محمد احمد ابوزيد AV: 12.90322580645164193548
+- محمد حمدي الشبرواي موسى AP: -32
+- محمد صالح شتيوي العايد AP: -16
+- محمد مصطفى منصور عبدالمتجلي AP: -32
+- محمود اسحاق فرهود عيد AP: -32
+- معتز عبدالله محمد جعفر AP: -28
+- معتز عبدالله محمد جعفر AV: 6.45161290322582709677
+- منيب سليمان عيد القاضي AP: -30.666
+- منيب سليمان عيد القاضي AV: 2.15161290322581516129
+- هشام محمود محمد اسماعيل AP: -16
+- حابس ملهى حسين الجويعد BL+BM: -100
+- طايل عواد سالم الدليمان الهقيش BL+BM: -100
+- عزالدين نائل صبحي المريدي BL+BM: -100
+- عمر محمد محمد علي السكري BL+BM: -250
+- محمد مصطفى منصور عبدالمتجلي BL+BM: -200
+
+## (b) figures derived
+
+- احمد علي حسن الداوديه BJ → 16.1294188940091 (explained by AV, BG; residual -0.00038110599091612902)
+- احمد علي حسن الداوديه BU → 16.13 (explained by AV, BG; residual 0.00019999999998387098)
+- احمد محمد حامد القوابعه BJ → -73.1164468509985 (explained by AV; residual -0.00031781874044677419)
+- احمد محمد حامد القوابعه BU → -73.12 (explained by AV; residual -0.00387096774194677419)
+- اكرم عبدالله سعيد الروله BJ → 2.31400834502103 (explained by AV; residual -0.00018134642357995792)
+- اكرم عبدالله سعيد الروله BU → 2.31 (explained by AV; residual -0.00418969144460995792)
+- انس زيدان عبدالله المرابحه BJ → 2.1513917888563 (explained by AV; residual -0.00022111436951935483)
+- انس زيدان عبدالله المرابحه BU → 2.16 (explained by AV; residual 0.00838709677418064517)
+- ايوب محمد احمد ابو شيخه BJ → 11.2900479262672 (explained by AV; residual -0.00027465437800967741)
+- ايوب محمد احمد ابو شيخه BU → 11.29 (explained by AV; residual -0.00032258064520967741)
+- بلال حاتم عبدالله المرابحه BJ → 2.151478187404 (explained by AV; residual -0.00013471582180967741)
+- بلال حاتم عبدالله المرابحه BU → 2.15 (explained by AV; residual -0.00161290322580967741)
+- بهاءالدين محمود عبدربه الزغبي BJ → 4.3029112135177 (explained by AV, BG; residual -0.00030168970812277419)
+- بهاءالدين محمود عبدربه الزغبي BU → 4.3 (explained by AV, BG; residual -0.00321290322582277419)
+- تامر وليد سليمان الشقارين BJ → -75.2679002932551 (explained by AV; residual -0.00015835777123354838)
+- تامر وليد سليمان الشقارين BU → -75.27 (explained by AV; residual -0.00225806451613354838)
+- حابس ملهى حسين الجويعد BJ → 3.2270556067588 (explained by AV; residual -0.00036374807982580645)
+- حابس ملهى حسين الجويعد BU → 103.23 (explained by AV, BL+BM; residual 0.00258064516137419355)
+- حسام ابراهيم حمد الزغبي BJ → 10.7539225806451 (explained by AV; residual -0.00010967741946129032)
+- حسام ابراهيم حمد الزغبي BU → 10.75 (explained by AV; residual -0.00403225806456129032)
+- حسام عصمت محمد الحمراني BJ → -0.3912387096774 (explained by AV; residual -0.00028563049851017595)
+- حسام عصمت محمد الحمراني BU → -0.39 (explained by AV; residual 0.00095307917888982405)
+- خالد علي عوض الله عيد BJ → 3.227264516129 (explained by AV; residual -0.00015483870964516129)
+- خالد علي عوض الله عيد BU → 3.23 (explained by AV; residual 0.00258064516135483871)
+- سليم محمد يوسف ذياب BJ → -108.2663152875176 (explained by AV, BG; residual -0.00025273492287346422)
+- سليم محمد يوسف ذياب BU → -108.27 (explained by AV, BG; residual -0.00393744740527346422)
+- سيف عبدالله ماجد الضلاعين BJ → 2.15146528417825 (explained by AV; residual -0.0001476190475532258)
+- سيف عبدالله ماجد الضلاعين BU → 2.15 (explained by AV; residual -0.0016129032258032258)
+- شادي عواد عايد النبع BJ → 5.9928514592935 (explained by AV; residual -0.00035130568346497695)
+- شادي عواد عايد النبع BU → 6 (explained by AV; residual 0.00679723502303502305)
+- صبري باز حسيب السيد BJ → 3.2258330261135 (explained by AV; residual -0.00013471582188064516)
+- صبري باز حسيب السيد BU → 3.22 (explained by AV; residual -0.00596774193538064516)
+- طارق عيسى رزق ابوعليا BJ → 8.601963298003 (explained by AV; residual -0.00018725038406774193)
+- طارق عيسى رزق ابوعليا BU → 8.6 (explained by AV; residual -0.00215054838706774193)
+- طايل عواد سالم الدليمان الهقيش BJ → -73.73123256528413 (explained by AV; residual -0.00023410138249609831)
+- طايل عواد سالم الدليمان الهقيش BU → 26.27 (explained by AV, BL+BM; residual 0.00099846390163390169)
+- عبدالله محمود حسن ابو عليا BJ → 9.6796110599079 (explained by AV, BG; residual -0.00020829493089290321)
+- عبدالله محمود حسن ابو عليا BU → 9.68 (explained by AV, BG; residual 0.00018064516120709679)
+- عبدالهادي حسين فايز زايد BJ → 6.4514133239832 (explained by AV; residual -0.0001995792426148387)
+- عبدالهادي حسين فايز زايد BU → 6.45 (explained by AV; residual -0.0016129032258148387)
+- عزالدين نائل صبحي المريدي BJ → 11.2957478005865 (explained by AV; residual -0.00021994134894838709)
+- عزالدين نائل صبحي المريدي BU → 111.3 (explained by AV, BL+BM; residual 0.00403225806455161291)
+- علاء حسن الخلف BJ → 3.2272964809384 (explained by AV; residual -0.00012287390026129032)
+- علاء حسن الخلف BU → 3.23 (explained by AV; residual 0.00258064516133870968)
+- عمر عطاالله عبدالصمد جعارات BJ → 6.4514176651304 (explained by AV; residual -0.00027588325667419354)
+- عمر عطاالله عبدالصمد جعارات BU → 6.45 (explained by AV; residual -0.00169354838707419354)
+- عمر محمد محمد علي السكري BJ → 6.881935483871 (explained by AV; residual -0.00012903225803870967)
+- عمر محمد محمد علي السكري BU → 256.88 (explained by AV, BL+BM; residual -0.00206451612903870967)
+- عمر مسلم حربي الهويمل BJ → 19.3547774193549 (explained by AV; residual -0.00006129032256774193)
+- عمر مسلم حربي الهويمل BU → 19.35 (explained by AV; residual -0.00483870967746774193)
+- عوني ماجد عبدالرحمن نعوم BJ → -69.8292969639468 (explained by AV; residual -0.00007495256171688804)
+- عوني ماجد عبدالرحمن نعوم BU → -69.83 (explained by AV; residual -0.00077798861491688804)
+- كايد محمد عبدالله ابو ارقيبه BJ → 2.1513032258065 (explained by AV; residual -0.00030967741934838709)
+- كايد محمد عبدالله ابو ارقيبه BU → 2.15 (explained by AV; residual -0.00161290322584838709)
+- مؤيد لافي احمد ابوعبيد BJ → 4.3029466973886 (explained by AV; residual -0.00027910906302419354)
+- مؤيد لافي احمد ابوعبيد BU → 4.3 (explained by AV; residual -0.00322580645162419354)
+- ماجد محمد احمد ابوزيد BJ → 12.9029903225807 (explained by AV; residual -0.00023548387094193548)
+- ماجد محمد احمد ابوزيد BU → 12.91 (explained by AV; residual 0.00677419354835806452)
+- محمد مصطفى منصور عبدالمتجلي BU → 200 (explained by BL+BM; residual 0)
+- معتز عبدالله محمد جعفر BJ → 6.4513652841783 (explained by AV; residual -0.00024761904752709677)
+- معتز عبدالله محمد جعفر BU → 6.45 (explained by AV; residual -0.00161290322582709677)
+- منيب سليمان عيد القاضي BJ → 2.1514612903226 (explained by AV; residual -0.00015161290321516129)
+- منيب سليمان عيد القاضي BU → -27.85 (explained by AV, BK; residual -0.00161290322581516129)
+- نضال اسماعيل سليمان المرافي BJ → 4.915443625192013 (explained by AV; residual -0.0000709677419365791)
+- نضال اسماعيل سليمان المرافي BU → 4.92 (explained by AV; residual 0.0044854070660504209)
+
+## (c) accepted differences
+
+- احمد علي حسن الداوديه BG: -0.00003870967742064517 (display precision — |Δ| < 0.0001, the cell's INV-6 scale)
+- بهاءالدين محمود عبدربه الزغبي BG: -0.00001290322580754839 (display precision — |Δ| < 0.0001, the cell's INV-6 scale)
+- ثائر امين احمد الدغيمات BJ: -0.0000774193549 (display precision — |Δ| < 0.0009, the cell's INV-6 scale)
+- خضر خليل خضر خيرالله BJ: -0.0001548387095 (display precision — |Δ| < 0.001, the cell's INV-6 scale)
+- سردام راغافان سيندو راغافان BJ: -0.0001387096773 (display precision — |Δ| < 0.0009, the cell's INV-6 scale)
+- سليم محمد يوسف ذياب BG: -0.00003870967742064517 (display precision — |Δ| < 0.0001, the cell's INV-6 scale)
+- عاطف حسن محمد طه BJ: -0.0000935483871 (display precision — |Δ| < 0.0008, the cell's INV-6 scale)
+- عبدالله محمود حسن ابو عليا BG: -0.00001935483871032259 (display precision — |Δ| < 0.0001, the cell's INV-6 scale)
+- عدي موسى زعل هويمل BJ: -0.0001483870967 (display precision — |Δ| < 0.0011, the cell's INV-6 scale)
+- عوني ماجد عبدالرحمن نعوم AV: -69.82922201138508311196 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).
+- محمد حمدي الشبرواي موسى BJ: -0.0000806451613 (display precision — |Δ| < 0.0009, the cell's INV-6 scale)
+- محمد صالح شتيوي العايد BJ: -0.0002415147265 (display precision — |Δ| < 0.001, the cell's INV-6 scale)
+- محمد مصطفى منصور عبدالمتجلي BJ: -0.0001129032259 (display precision — |Δ| < 0.0008, the cell's INV-6 scale)
+- محمود اسحاق فرهود عيد BJ: -0.000405529954 (display precision — |Δ| < 0.001, the cell's INV-6 scale)
+- نضال اسماعيل سليمان المرافي AV: 4.9155145929339495791 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds the weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary with the rest priced separately by §2.5's weighted gap model. File rule, not an engine defect (report §[7]).
+- هشام محمود محمد اسماعيل BJ: -0.0001967741935 (display precision — |Δ| < 0.0009, the cell's INV-6 scale)
+- منيب سليمان عيد القاضي BK: 30 — deleted formula: SALARY!BK67 reads 0, the ledger's rule value is 30.00 (report §…)
+
+## Exceptions (PD-401 item 5)
+
+- applied: 23
+- accepted (خاصة / declared_region): 196
+- unmatched (no line introduced): 1
+- errors: 0
+- unmatched: BH29 احمد محمد حامد القوابعه BH — no leave_pay line for احمد محمد حامد القوابعه (hours cell) — not overridden
+
+## Line collection
+
+- lines collected: 804
+- notes: none
+
+## Input notes
+
+- leave ledgers recorded (not seeded as requests): 4
+- channels mapped to cash (name not known): Arab Bank PLC., البنك الاسلامي الاردني, بنك, بنك, Jordan Ahli Bank PLC, Bank al Etihad, بنك, البنك الإسلامي الاردني, بنك, موقف للمخالصة, Jordan Islamic Bank, بنك, البنك الأهلي, بنك الاتحاد, بنك, بنك, بنك الاتحاد, بنك, بنك الاتحاد, بنك, بنك, بنك, بنك, البنك الاهلي الاردني, Jordan Ahli Bank PLC, تمت المخالصة, بنك, بنك, بنك, Jordan Islamic Bank, بنك, Capital Bank of Jordan, البنك الإسلامي الاردني, بنك
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded

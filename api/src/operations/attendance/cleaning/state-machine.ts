@@ -1,6 +1,6 @@
 import { toBusinessDate } from '../../../platform/time.js'
 import type { PairingRule } from '../index.js'
-import { withinRosterWindow, type RosterShiftWindow } from './roster-window.js'
+import { windowSeconds, withinRosterWindow, type RosterShiftWindow } from './roster-window.js'
 import type { StreamPunch } from './streams.js'
 
 /** One shift the machine formed. `displaced` are the pending check-ins this shift's
@@ -50,6 +50,13 @@ export type MachineResult = {
 /** The roster's expected shift window for one (person, entry date), or `null` when no
  *  `pattern_day` covers it — see `rosterShiftWindowsFor` (roster-window.ts). */
 export type RosterWindowLookup = (personId: string, entryDate: string) => RosterShiftWindow | null
+
+/**
+ * How far past its own EFFECTIVE roster window a shift may run before it is flagged, when
+ * that window is longer than `grace_policy.max_span_hours` (0745's 24-hour coverage day).
+ * Two hours: a late handover at the end of a double shift, not a second shift.
+ */
+export const ROSTER_WINDOW_OVERRUN_MS = 2 * 60 * 60 * 1000
 
 /** A pending check-in. `rescued` marks a punch cleaning discarded as noise that the roster
  *  window readmitted as a NEW SHIFT's start (§2.6): it pairs only when no kept check-in is
@@ -161,12 +168,25 @@ export function runPairingMachine(
     return keptOutAtMs[lo]
   }
 
+  // 0745: the span ceiling for ONE shift. `maxSpanHours` is the policy's answer for an
+  // ordinary shift; a day whose EFFECTIVE roster window is itself longer (an approved 24-hour
+  // coverage exception) is judged against that window plus `ROSTER_WINDOW_OVERRUN_MS`, so the
+  // shift the approver asked for is not flagged as an implausible span. Only ever widens:
+  // every window shorter than the policy ceiling leaves the ceiling exactly as it was.
+  const spanCeilingMs = (personId: string | null | undefined, entryDate: string): number => {
+    if (!roster || !personId) return maxSpanMs
+    const window = roster(personId, entryDate)
+    if (!window) return maxSpanMs
+    const windowMs = windowSeconds(window) * 1000
+    return windowMs > maxSpanMs ? windowMs + ROSTER_WINDOW_OVERRUN_MS : maxSpanMs
+  }
+
   const closeShift = (chosen: PendingIn, outPunch: StreamPunch, displaced: PendingIn[]): void => {
     const entryDate = toBusinessDate(new Date(chosen.punch.punchedAt))
     const outAtMs = new Date(outPunch.punchedAt).getTime()
     const chosenAtMs = new Date(chosen.punch.punchedAt).getTime()
     const durationSeconds = Math.round((outAtMs - chosenAtMs) / 1000)
-    const over20h = outAtMs - chosenAtMs > maxSpanMs
+    const over20h = outAtMs - chosenAtMs > spanCeilingMs(chosen.punch.personId, entryDate)
     shifts.push({
       inPunch: chosen.punch,
       outPunch,

@@ -590,6 +590,57 @@ export const DOMAIN_ERROR_CODES = {
    * longer a draft. 409 — once invoiced the change is a correction (§2.5, §2.7).
    */
   UseCorrection: 'UseCorrection',
+
+  // ---------------------------------------------------------------- coverage exceptions
+  //
+  // The temporary roster coverage exception (0745): a bounded, governed redistribution of
+  // the hours a contract's roster already demands («24 ثم راحة تعويضية»). Requester and
+  // approver refusals reuse `SegregationOfDuties` and `PeriodClosed`; these five are the
+  // exception's own.
+
+  /**
+   * The proposed window's required hours differ from the roster's own over the same days.
+   * 422, `details = { baseline_seconds, proposed_seconds, difference_seconds }`. A coverage
+   * exception redistributes hours; one that adds them is overtime and one that removes them
+   * is absence — neither may be filed under this name.
+   */
+  CoverageExceptionUnbalanced: 'CoverageExceptionUnbalanced',
+  /**
+   * The window cannot carry a coverage exception as requested: a date with no roster, a
+   * public holiday, a special period that gives payroll and billing different hours, a day
+   * list that is not exactly the window, or a distribution identical to the roster. 422,
+   * `details.fields` names each offending date.
+   */
+  CoverageExceptionNotApplicable: 'CoverageExceptionNotApplicable',
+  /**
+   * The window starts further back than the configured past-dated limit. 409,
+   * `details = { from_date, earliest_allowed, max_backdate_days }`.
+   */
+  CoverageExceptionTooOld: 'CoverageExceptionTooOld',
+  /**
+   * A pending or approved exception already covers one of the window's days for this
+   * contract. 409, `details.conflicting_exception_id`.
+   */
+  CoverageExceptionOverlap: 'CoverageExceptionOverlap',
+  /**
+   * The roster under a pending request moved after it was filed (a flip, a holiday, an
+   * assignment edit), so the balance it proved no longer holds. 409 on approve — the remedy
+   * is a new request against today's roster.
+   */
+  CoverageExceptionStale: 'CoverageExceptionStale',
+  /**
+   * A decision that the request's current status does not allow (approve a rejected one,
+   * revoke a pending one, cancel someone else's). 409, `details = { status }`.
+   */
+  CoverageExceptionState: 'CoverageExceptionState',
+  /**
+   * `PUT /assignments` with a BOUNDED segment strictly inside a standing one. 409. The split
+   * would shorten the standing segment and leave every day after the bounded one without a
+   * roster — the ungoverned way to put a worker on another pattern «for a few days». A
+   * temporary change is a coverage exception; a permanent one is a flip or an open-ended
+   * assignment.
+   */
+  AssignmentWouldLeaveGap: 'AssignmentWouldLeaveGap',
 } as const
 
 /**

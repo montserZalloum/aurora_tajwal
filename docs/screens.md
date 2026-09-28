@@ -83,12 +83,13 @@ Three cross-cutting constraints apply to all of them:
 | R-3 | Pattern registry | Desktop | Scoped by (site/department, period); generated vs authored; **deduplication finder** |
 | R-4 | Yearly plan (Phosphate) | Desktop | 403-day plan view; generate monthly slices; boundary-day splits visible |
 | R-5 | Assignment timeline | Desktop | Per employee, dated segments on a calendar strip; drag to split; conflicts blocked |
-| R-6 | Flip | **Touch** (approve/preview only) | Scope (site/department/person), effective date, new pattern, transition-day rule, reason; **preview of المطلوب and pay impact**, list of approved days that will re-open |
+| R-6 | Flip — **permanent** pattern change («قلب الروستر — تغيير دائم للنمط») | **Touch** (approve/preview only) | Scope (site/department/person), effective date, new pattern, transition-day rule, reason; **preview of المطلوب and pay impact**, list of approved days that will re-open. For a temporary cover (24 h then rest) use R-12 |
 | R-7 | المطلوب view | Desktop | Per person/month, derived, with the segment breakdown that produced it — **read-only by construction**; shows المطلوب **and** `roster_hours` side by side (`PRD-INV-22`) |
 | R-8 | Special months | Desktop | Month, pattern, value-or-ratio, payroll face, billing face |
 | R-9 | Client roster declaration | Desktop | Imported client plan (D/N/OFF, "12*2") and its mapping to internal patterns |
 | R-10 | Roster variance | Desktop | Client-declared coverage vs employed reality, priced (`BR-24`) |
 | R-11 | Transition days | Desktop | The `transition_day_override` rows a flip generated: date, outgoing/incoming pattern, hours, rule applied — read-only, generated; the audit trail for the 6-hour boundary day |
+| R-12 | Temporary coverage exception («استثناء تغطية مؤقت») | Desktop | Covering employee, cover date, absent colleague + covered shift/position, compensating rest (default: next scheduled work day); **before/after table of the window's days with totals and the difference — request blocked unless balanced (difference = 0)**; request → approve by a different user → reject / cancel / revoke; list with the full before/after trail (PD-579) |
 
 ## T — Attendance (13) — all P3
 
@@ -174,7 +175,7 @@ Screens do not ship module by module; they ship with the phase that makes them m
 |---|---|
 | **P0 — Foundation** | Application shell + navigation taxonomy for all 81 · A-9, A-10, A-11, A-12, A-16 |
 | **P1 — Org & identity** | A-1…A-6, A-13, A-18 (external-user lifecycle) · E-1…E-8 |
-| **P2 — Rostering** | A-8 · R-1…R-11 |
+| **P2 — Rostering** | A-8 · R-1…R-12 |
 | **P3 — Attendance** | A-15, A-17, A-20 · T-1…T-14 |
 | **P4 — Classification** | No new screens (feeds T-7 queue kinds and P-4's trace) |
 | **P5 — Payroll** | A-7 · E-10 · P-1…P-13 |

@@ -180,9 +180,10 @@ export type {
   VarianceRow,
 } from './declaration.js'
 
-export { requiredHoursQuerySchema, rosterHoursQuerySchema } from './projection.js'
+export { ROSTER_DAY_SOURCES, requiredHoursQuerySchema, rosterHoursQuerySchema } from './projection.js'
 export type {
   BreakdownEntry,
+  RosterDaySource,
   RequiredHoursQuery,
   RequiredHoursResponse,
   RosterHoursQuery,
@@ -191,3 +192,39 @@ export type {
 
 export { asRequiredHours, asRosterHours, unbrand } from './hours.js'
 export type { RequiredHours, RosterHours } from './hours.js'
+
+export {
+  COVERAGE_DAY_KINDS,
+  COVERAGE_EXCEPTION_MAX_DAY_SECONDS,
+  COVERAGE_EXCEPTION_MAX_WINDOW_DAYS,
+  COVERAGE_EXCEPTION_STATUS_LABEL_AR,
+  COVERAGE_EXCEPTION_STATUSES,
+  coverageExceptionDayInputSchema,
+  coverageExceptionDraftSchema,
+  createCoverageExceptionSchema,
+  decideCoverageExceptionSchema,
+  listCoverageExceptionsQuerySchema,
+  proposeCoverageExceptionSchema,
+  rejectCoverageExceptionSchema,
+  revokeCoverageExceptionSchema,
+} from './coverage-exception.js'
+export type {
+  CoverageBaselineDay,
+  CoverageDayKind,
+  CoverageExceptionDayInput,
+  CoverageExceptionDayPreview,
+  CoverageExceptionDayRow,
+  CoverageExceptionDraft,
+  CoverageExceptionIssue,
+  CoverageExceptionPreview,
+  CoverageExceptionRow,
+  CoverageExceptionStatus,
+  CoverageProposedDay,
+  CoverageWindow,
+  CreateCoverageExceptionInput,
+  DecideCoverageExceptionInput,
+  ListCoverageExceptionsQuery,
+  ProposeCoverageExceptionInput,
+  RejectCoverageExceptionInput,
+  RevokeCoverageExceptionInput,
+} from './coverage-exception.js'
