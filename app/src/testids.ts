@@ -188,7 +188,7 @@ export const TESTIDS = {
     pager: 'r1-pager', error: 'r1-error',
   },
   r2: {
-    addCycle: 'r2-add-cycle', row: 'r2-row', name: 'r2-name', site: 'r2-site', cycleSearch: 'r2-cycle-search',
+    addCycle: 'r2-add-cycle', generateRangeNote: 'r2-generate-range-note', row: 'r2-row', name: 'r2-name', site: 'r2-site', cycleSearch: 'r2-cycle-search',
     cycleScope: 'r2-cycle-scope', sequenceCoverage: 'r2-sequence-coverage', save: 'r2-save', edit: 'r2-edit',
     addDialog: 'dialog-new-cycle', copyDialog: 'dialog-copy-cycle',
     segmentRow: 'r2-row', segmentShift: 'r2-segment-shift', segmentDays: 'r2-segment-days',

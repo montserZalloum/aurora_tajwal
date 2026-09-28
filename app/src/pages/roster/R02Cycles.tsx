@@ -721,6 +721,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {generateCycle.error.messageAr || generateCycle.error.messageEn}
               </Callout>
             )}
+            <Callout data-testid={TESTIDS.r2.generateRangeNote} tone="blue" title="هذا المدى للمعاينة فقط">
+              الدورة لا تبدأ من «من تاريخ» — موضعها يُحسب من تاريخ المرجع في الاتجاهين. ومَن يُسنَد إلى نمط مولَّد من هذه الدورة يتبع الدورة نفسها طوال مدة إسناده، قبل هذا المدى وبعده، فلا حاجة لتوليد كل شهر حتى لا يفقد الموظفون روسترهم.
+            </Callout>
             <div className="grid grid-cols-2 gap-3">
               <Field label="من تاريخ" required>
                 <Input data-testid={TESTIDS.r2.generateFrom} type="date" numeric value={generateForm.from} onChange={(e) => setGenerateForm((f) => ({ ...f, from: e.target.value }))} />

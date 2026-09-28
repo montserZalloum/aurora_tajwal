@@ -22,7 +22,7 @@ import {
   usePatternDuplicates,
   usePatterns,
 } from '../../api/rostering'
-import type { DuplicateCandidate, PatternRow, PeriodKind } from '../../api/rostering'
+import type { DuplicateCandidate, PatternRow, StoredPeriodKind } from '../../api/rostering'
 import { useSites } from '../../api/org'
 import { useDepartmentNames, usePatternNames, usePersonNames, useShiftTypeNames } from '../../api/name-resolvers'
 import { useMe } from '../../api/auth'
@@ -40,10 +40,11 @@ import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
  * sets `dedup_of_pattern_id` and moves NOTHING — no assignment, no member, no hours.
  */
 
-const PERIOD_KIND_LABELS: Record<PeriodKind, string> = {
+const PERIOD_KIND_LABELS: Record<StoredPeriodKind, string> = {
   yearly_plan: 'خطة سنوية',
   monthly_slice: 'شريحة شهرية',
   date_range: 'مدى تواريخ',
+  cycle: 'دورة مستمرة',
 }
 
 /** `[first day of period, first day of the next month)` — `GET /patterns/{id}/days` is half-open. */

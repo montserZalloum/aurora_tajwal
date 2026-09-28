@@ -45,6 +45,7 @@ export {
   BOUNDARY_ROLES,
   DAY_KINDS,
   PERIOD_KINDS,
+  STORED_PERIOD_KINDS,
   createPatternSchema,
   listPatternDuplicatesQuerySchema,
   listPatternsQuerySchema,
@@ -66,6 +67,7 @@ export type {
   PatternRow,
   PeriodKind,
   PutPatternDaysInput,
+  StoredPeriodKind,
   SliceInput,
   UpdatePatternInput,
 } from './pattern.js'
