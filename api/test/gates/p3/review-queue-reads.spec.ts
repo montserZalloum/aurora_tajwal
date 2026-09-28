@@ -121,11 +121,22 @@ function assertSanity(response: { status: number; text: string }, allowed: reado
 
 const PAGE_SIZE = 50
 
-/** The kinds whose detectors have landed: phase 3's fifteen plus the two classification kinds
- *  phase 4 shipped (P4-FIX-07). The remaining `QUEUE_KINDS` are not yet shipped. */
+/** The kinds whose detectors have landed: phase 3's fifteen, the two classification kinds
+ *  phase 4 shipped (P4-FIX-07), and every payroll/billing kind that raises an item (R02-012).
+ *  Only `roster_exceeds_nominal` (a halt flag, never a queue item) and `ss_pot_divergence`
+ *  (no detector) stay unshipped. */
 const SHIPPED_QUEUE_KINDS = new Set<QueueKind>([
   ...PHASE_3_QUEUE_KINDS,
   ...CLASSIFICATION_QUEUE_KINDS,
+  'negative_net',
+  'tax_brackets_missing',
+  'cycle_window_breach',
+  'advance_reconciliation_gap',
+  'advance_recovery',
+  'negative_rest_gap',
+  'cross_statement_duplicate',
+  'billing_no_rate',
+  'billing_correction_choice',
 ])
 const NOT_YET_SHIPPED_QUEUE_KINDS = QUEUE_KINDS.filter((kind) => !SHIPPED_QUEUE_KINDS.has(kind))
 
@@ -191,15 +202,9 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
       for (const entry of body.kinds) {
         expect(entry.detector_shipped, entry.kind).toBe(SHIPPED_QUEUE_KINDS.has(entry.kind))
       }
-      // Phase 5 (P5-T02) appended its six kinds after `advance_recovery`; phase 7 (T04s) the
-      // billing run's two after those. Their detectors are owed by the payroll and billing
-      // lanes, so they are greyed too. The first three are the phase-3/4 ones.
-      expect(NOT_YET_SHIPPED_QUEUE_KINDS.slice(0, 3), 'sanity: the contract still names the three phase-3/4 unshipped kinds first').toEqual([
-        'cross_statement_duplicate',
-        'negative_rest_gap',
-        'advance_recovery',
-      ])
-      expect(NOT_YET_SHIPPED_QUEUE_KINDS, 'eleven unshipped kinds: three from phases 3–4, six from phase 5, two from phase 7').toHaveLength(11)
+      // R02-012: every kind with a detector is shipped; only the halt flag
+      // `roster_exceeds_nominal` and the detector-less `ss_pot_divergence` remain greyed.
+      expect(NOT_YET_SHIPPED_QUEUE_KINDS, 'the two unshipped kinds').toEqual(['roster_exceeds_nominal', 'ss_pot_divergence'])
 
       // Every SLA number on the rail is the RESOLVED rule's — what the fixture's own reader
       // answered, never 48 (PD-122). `queue_sla_rule_id` is the rule row it came from.

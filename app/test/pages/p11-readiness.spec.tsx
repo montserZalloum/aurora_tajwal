@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClassificationCoverageResponse, ClassificationRequestRow } from '@tajwal/contracts'
 import P11Close from '../../src/pages/payroll/P11Close'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /** PD-542 · plan §E: P-11 readiness deep links, coverage states, and blocker routing. */
 
@@ -326,7 +327,7 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
     servePeriod('halted')
     mount()
     await waitFor(() => expect(document.body.textContent).toContain('البنود الحاجبة للإقفال — 0 بند'))
-    const line = screen.getByTestId('payment-run-readiness')
+    const line = screen.getByTestId(TESTIDS.p11.paymentRunReadiness)
     expect(line.textContent).toContain('نسخة الدفع غير مكتملة (محجوب)')
     expect(line.textContent).toContain('التجاوز لا يُكملها')
   })
@@ -339,7 +340,7 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
     serveBase({ coverage: coverage('complete') })
     servePeriod(status)
     mount()
-    await waitFor(() => expect(screen.getByTestId('payment-run-readiness').textContent).toContain(expected))
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p11.paymentRunReadiness).textContent).toContain(expected))
   })
 })
 

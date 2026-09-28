@@ -570,8 +570,10 @@ describe('holiday_allowance · continuity, the denial cutoff and the PH algebra'
     expect(result.allowanceSeconds).toBe(4 * 8 * HOUR) // never 40 h — no double-dip
   })
 
-  it('a worked PH day contributes 0 — its hours are holiday_work (E2’s stacking)', () => {
-    // 25–30 with 29 rest; 26 is worked (8 h). Unworked PH: 25,27,28,30 = 4 × 8 h = 32 h.
+  it('a worked PH day contributes its own hours — allowance ×1 plus holiday_work ×1.5 (E2’s stacking)', () => {
+    // 25–30 with 29 rest; 26 is worked (8 h). EVERY PH pattern day counts (owner ruling,
+    // 27 Sep 2026): 25,26,27,28,30 = 5 × 8 h = 40 h. The 8 h worked on 26 are ALSO priced
+    // on holiday_work at ×1.5 — paid twice by design, never once.
     const days = buildMonth({
       restDays: FRIDAYS,
       phDays: PH_BLOCK,
@@ -583,8 +585,8 @@ describe('holiday_allowance · continuity, the denial cutoff and the PH algebra'
     expect(workedHoliday?.rosterDayKind).toBe('public_holiday')
     expect(workedHoliday?.basicSeconds).toBe(0)
     expect(workedHoliday?.actualSeconds).toBe(8 * HOUR)
-    expect(result.publicHolidayDates).toHaveLength(5) // 26 is a PH date, just not paid here
-    expect(result.allowanceSeconds).toBe(4 * 8 * HOUR)
+    expect(result.publicHolidayDates).toHaveLength(5)
+    expect(result.allowanceSeconds).toBe(5 * 8 * HOUR)
   })
 
   it('non-monthly attendance receives nothing and denies nothing (BR-23, E12)', () => {

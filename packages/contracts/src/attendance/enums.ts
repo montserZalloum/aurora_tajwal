@@ -357,6 +357,8 @@ export const RESOLUTION_KINDS = [
   'server_version_kept',
   /** a sync conflict resolved in favour of the offline capture, re-applied */
   'offline_version_applied',
+  /** negative-net override approved and applied; `resolution_ref` = the override id */
+  'override_applied',
 ] as const
 export type ResolutionKind = (typeof RESOLUTION_KINDS)[number]
 
@@ -375,6 +377,7 @@ export const RESOLUTION_KIND_LABEL_AR = {
   accepted_unauthorised: 'مقبولة دون تفويض',
   server_version_kept: 'إبقاء نسخة الخادم',
   offline_version_applied: 'تطبيق النسخة غير المتصلة',
+  override_applied: 'تطبيق قرار صافي سالب',
 } as const satisfies Record<ResolutionKind, string>
 
 /**
@@ -404,12 +407,11 @@ export const RESOLUTION_KINDS_BY_QUEUE_KIND = {
   cross_statement_duplicate: ['acknowledged', 'discarded'],
   negative_rest_gap: ['acknowledged', 'corrected'],
   advance_recovery: ['acknowledged', 'corrected'],
-  // Phase 5 (spec §3). The three reasoned decisions `negative_net` offers (carry
-  // forward / employer absorbs / documented suspension) are OVERRIDES, so the queue
-  // resolution is `acknowledged` with the override ref — not a fourth resolution kind.
+  // Phase 5 (spec §2.19). A payroll override is the reasoned decision; resolution points
+  // at that override so the queue history and decision history cannot drift apart.
   // `ss_pot_divergence` is a warning: the reason is what settles it, so there is no
   // `corrected` data change to record.
-  negative_net: ['acknowledged', 'corrected'],
+  negative_net: ['override_applied'],
   tax_brackets_missing: ['corrected'],
   roster_exceeds_nominal: ['acknowledged', 'corrected'],
   cycle_window_breach: ['acknowledged', 'corrected'],

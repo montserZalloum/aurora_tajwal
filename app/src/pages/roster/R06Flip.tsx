@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   useQuery, type UseQueryResult,
 } from '@tanstack/react-query'
 import {
   Repeat, Building2, Users, User, CalendarClock, RefreshCw, AlertTriangle,
-  CheckCircle2, ArrowRight, History,
+  CheckCircle2, ArrowRight, History, Info,
 } from 'lucide-react'
 import { FLIP_REOPEN_SOURCE_LABEL_AR, FLIP_SCOPE_KIND_LABEL_AR } from '@tajwal/contracts'
 import { Page } from '../../ui/Page'
@@ -35,7 +36,7 @@ import { usePersons, type PersonListRow, type EmploymentContractRow } from '../.
 import type { ScreenDef } from '../../nav/screens'
 
 /**
- * R-6 «قلب الروستر (Flip)» — wired to `POST /api/flips?preview=true`,
+ * R-6 «قلب الروستر — تغيير دائم للنمط» — wired to `POST /api/flips?preview=true`,
  * `POST /api/flips` and `GET /api/flips` (spec §2.3, §4, §5; gate.md §3.6).
  *
  * One idea: a flip is PREVIEWED before it is CONFIRMED, and the confirm carries the
@@ -224,6 +225,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   return (
     <Page screen={screen} icon={<Repeat className="w-4 h-4" />} contentClass="text-sm">
+      <Callout tone="slate" title="تغيير دائم للنمط" icon={<Info className="w-4 h-4" />} data-testid="r6-coverage-hint">
+        قلب الروستر ينقل الموظف إلى نمط جديد من تاريخ السريان فصاعداً. إذا كان المطلوب تغطية مؤقتة — مثلاً 24 ساعة ثم راحة
+        تعويضية والعودة إلى الدورة نفسها — فاستخدم{' '}
+        <Link to="/roster/coverage-exceptions" data-testid="r6-coverage-link" className="font-bold underline">استثناء تغطية مؤقت</Link>.
+      </Callout>
       {step === 'setup' && (
         <>
           <Card title="نطاق القلب وإعداده" icon={<Building2 className="w-4 h-4" />} refId="§5.2.2">

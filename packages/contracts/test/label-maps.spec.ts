@@ -25,6 +25,7 @@ const labelMapValues: Record<string, readonly string[]> = {
   PAY_CYCLE_END_MODE_LABEL_AR: contracts.PAY_CYCLE_END_MODES,
   PAY_CYCLE_STATUS_LABEL_AR: contracts.PAY_CYCLE_STATUSES,
   PAY_RATE_KIND_LABEL_AR: contracts.PAY_RATE_KINDS,
+  CONTRACT_ALLOWANCE_SCOPE_LABEL_AR: contracts.CONTRACT_ALLOWANCE_SCOPE_TYPES,
   CONTRACT_OVERLAP_LABEL_AR: contracts.CONTRACT_OVERLAP_CODES,
   PARTICIPATION_ROUTING_LABEL_AR: contracts.PARTICIPATION_ROUTINGS,
   LEAVE_BALANCE_SOURCE_LABEL_AR: contracts.LEAVE_BALANCE_SOURCES,
@@ -92,6 +93,7 @@ const labelMapValues: Record<string, readonly string[]> = {
   QUOTATION_LINE_KIND_LABEL_AR: contracts.QUOTATION_LINE_KINDS,
   PROFITABILITY_SCOPE_KIND_LABEL_AR: contracts.PROFITABILITY_SCOPE_KINDS,
   COST_BASIS_LABEL_AR: contracts.COST_BASES,
+  COVERAGE_EXCEPTION_STATUS_LABEL_AR: contracts.COVERAGE_EXCEPTION_STATUSES,
   BILLING_INVOICE_BASIS_LABEL_AR: contracts.BILLING_INVOICE_BASES,
   BILLING_CLASSIFICATION_SOURCE_LABEL_AR: contracts.BILLING_CLASSIFICATION_SOURCES,
   BILLING_RUN_STATUS_LABEL_AR: contracts.BILLING_RUN_STATUSES,
@@ -104,6 +106,7 @@ const labelMapValues: Record<string, readonly string[]> = {
     'attendance_adjustment_id',
     'candidate_key',
     'overtime_authorization_id',
+    'payroll_override_id',
   ],
 }
 

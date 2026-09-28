@@ -221,7 +221,8 @@ export function createPaymentInstructionService(): PaymentInstructionService {
                    JOIN settlement s ON s.id = pi.settlement_id
                    JOIN person p ON p.id = pi.person_id
                    LEFT JOIN user_account held ON held.id = pi.held_by
-                   LEFT JOIN user_account released ON released.id = pi.released_by${
+                   LEFT JOIN user_account released ON released.id = pi.released_by
+                   LEFT JOIN payment_file pf ON pf.id = pi.payment_file_id${
                      conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
                    }`,
           values,
@@ -255,14 +256,23 @@ export function createPaymentInstructionService(): PaymentInstructionService {
         const row = await loadInstructionForUpdate(tx, id, ctx)
         const current = mapInstructionRow(row)
         if (current.payment_file_id !== null) {
+          // E2E-R02-011: holding a filed instruction is a status mutation, and the file's
+          // bytes would stop matching it. Which escape hatch applies depends on the file:
+          // a generated file is VOIDED, a transmitted one is RECALLED (runbook 4).
+          const generated = current.payment_file_status === 'generated'
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.BlockingItems,
             status: 409,
-            messageAr: 'الدفعة داخل ملف مُرسل — المسار هو الاستدعاء، لا الإيقاف',
+            messageAr: generated
+              ? 'هذه الدفعة ضمن ملف دفع مُولَّد — ألغِ ملف الدفع أولًا ثم أوقف الصرف'
+              : 'الدفعة داخل ملف مُرسل — المسار هو الاستدعاء، لا الإيقاف',
             messageEn:
-              `payment instruction ${id} is already in transmitted file ${current.payment_file_id}; ` +
-              'recall is the path, not a hold (spec §2.16)',
-            details: { payment_file_id: current.payment_file_id },
+              `payment instruction ${id} is in file ${current.payment_file_id} ` +
+              `(${current.payment_file_status ?? 'unknown'}); void a generated file, recall a transmitted one`,
+            details: {
+              payment_file_id: current.payment_file_id,
+              payment_file_status: current.payment_file_status ?? null,
+            },
           })
         }
 
@@ -357,6 +367,30 @@ export function createPaymentInstructionService(): PaymentInstructionService {
       return run(async (tx) => {
         const row = await loadInstructionForUpdate(tx, id, ctx)
         const current = mapInstructionRow(row)
+        // E2E-R02-011 (owner ruling 28 Sep 2026): an instruction inside a file is FROZEN
+        // until that file is voided (generated) or recalled (transmitted). Any channel-data
+        // change — a coordinate, the channel itself, or a value that would make the row
+        // incomplete — would make the stored bytes and their sha256 describe something
+        // other than the live row, which is exactly what the file's digest exists to
+        // prevent. The old check only refused making a filed instruction incomplete; a
+        // valid-coordinate edit slipped through and broke the file's evidence.
+        if (current.payment_file_id !== null) {
+          const generated = current.payment_file_status === 'generated'
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.BlockingItems,
+            status: 409,
+            messageAr: generated
+              ? 'هذه الدفعة ضمن ملف دفع مُولَّد — ألغِ ملف الدفع أولًا ثم عدّل'
+              : 'هذه الدفعة ضمن ملف دفع أُرسل — استدعِ الملف أولًا ثم عدّل',
+            messageEn:
+              `payment instruction ${id} is in file ${current.payment_file_id} ` +
+              `(${current.payment_file_status ?? 'unknown'}); edit after the file is voided or recalled`,
+            details: {
+              payment_file_id: current.payment_file_id,
+              payment_file_status: current.payment_file_status ?? null,
+            },
+          })
+        }
         // `channel` and `channel_data` are written together: the body names the channel its
         // data is for, and the pair is what `validateChannelData` judges.
         const channel = input.channel
@@ -370,17 +404,6 @@ export function createPaymentInstructionService(): PaymentInstructionService {
             : validation.ok
               ? 'normal'
               : 'incomplete'
-        if (current.payment_file_id !== null && status !== 'normal') {
-          throw new DomainError({
-            code: DOMAIN_ERROR_CODES.BlockingItems,
-            status: 409,
-            messageAr: 'لا يمكن جعل دفعة داخل ملف غير مكتملة',
-            messageEn:
-              `payment instruction ${id} is in file ${current.payment_file_id}; it must stay normal ` +
-              '(0510 payment_instruction_filed_is_normal)',
-            details: { payment_file_id: current.payment_file_id },
-          })
-        }
         await tx.query(
           `UPDATE payment_instruction
               SET channel = $2, channel_data = $3::jsonb, status = $4
@@ -410,6 +433,7 @@ async function loadInstructionForUpdate(
                JOIN person p ON p.id = pi.person_id
                LEFT JOIN user_account held ON held.id = pi.held_by
                LEFT JOIN user_account released ON released.id = pi.released_by
+               LEFT JOIN payment_file pf ON pf.id = pi.payment_file_id
               WHERE pi.id = $1`,
       values: [id],
     },

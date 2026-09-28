@@ -25,6 +25,17 @@ import { pageQuerySchema } from '../pagination.js'
 export const PERIOD_KINDS = ['monthly_slice', 'date_range', 'yearly_plan'] as const
 export type PeriodKind = (typeof PERIOD_KINDS)[number]
 
+/**
+ * Every `roster_pattern.period_kind` a READ can return. `cycle` (migration 0735) is the
+ * one continuous pattern per (cycle, crew offset) that every assignment to a generated
+ * pattern is stored against: its `pattern_day` rows are a cache of the cycle, filled on
+ * demand for each assignment's whole validity window, so a finite snapshot can never end
+ * an employee's roster. It is never posted — nobody creates or generates one by hand —
+ * which is why it is not in `PERIOD_KINDS`.
+ */
+export const STORED_PERIOD_KINDS = [...PERIOD_KINDS, 'cycle'] as const
+export type StoredPeriodKind = (typeof STORED_PERIOD_KINDS)[number]
+
 export const DAY_KINDS = ['work', 'rest', 'public_holiday'] as const
 export type DayKind = (typeof DAY_KINDS)[number]
 
@@ -141,7 +152,7 @@ export type PatternRow = {
   code: string
   name_ar: string
   name_en: string | null
-  period_kind: PeriodKind
+  period_kind: StoredPeriodKind
   period_start: string
   period_end: string
   generated_from_cycle_id: string | null

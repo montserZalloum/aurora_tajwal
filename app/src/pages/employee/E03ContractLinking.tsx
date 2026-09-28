@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { useSearchParams } from 'react-router-dom'
 import {
   GitMerge, PlusCircle, Star, Ban, Edit3, ShieldCheck, DollarSign,
-  CalendarRange, Info, AlertTriangle, CheckCircle2, Layers,
+  CalendarRange, Info, AlertTriangle, CheckCircle2, Layers, Coins,
 } from 'lucide-react'
 import { Page, Control } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -21,9 +22,11 @@ import { fmtDate } from '../../lib/format'
 import { PAY_RATE_KINDS, type PayRateKind } from '@tajwal/contracts'
 import {
   PAY_RATE_KIND_AR,
-  useAmendContract, useCloseContract, useContracts, useCreateContract, usePerson,
-  useReasonCodes, useSetPrimaryContract,
-  type ContractAmendResult, type ContractWarning, type EmploymentContractRow,
+  useAmendContract, useAmendContractAllowance, useCloseContract, useContractAllowances,
+  useContracts, useCreateContract, useCreateContractAllowance, useEndContractAllowance,
+  usePerson, useReasonCodes, useSetPrimaryContract,
+  type ContractAllowanceReadRow, type ContractAmendResult, type ContractWarning,
+  type EmploymentContractRow,
 } from '../../api/identity'
 import { useAllDepartments, useSites } from '../../api/org'
 import { useJobTitles } from '../../api/lookups'
@@ -32,8 +35,12 @@ import { fieldErrorFor, messageOf } from '../../lib/api-errors'
 import { dayAfter, todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
 import {
-  LUMP_SUM_DEFAULT_RATE_KIND, monthRange, overlapIndicatorFor, overtimeAllowedFor,
-  payRateKindFor, payRateKindIsLocked, toAmendChanges, toCreateBody, type AddForm,
+  CONTRACT_ALLOWANCE_SCOPE_LABEL_AR, CONTRACT_ALLOWANCE_SCOPE_TYPES,
+  LUMP_SUM_DEFAULT_RATE_KIND, allowanceIsLive, allowanceScopeLabelAr, emptyAddAllowanceForm,
+  emptyAllowanceForm, liveAllowances, monthRange, overlapIndicatorFor, overtimeAllowedFor,
+  payRateKindFor, payRateKindIsLocked, toAddAllowanceBody, toAllowanceAmendChanges,
+  toAllowanceCreateBody, toAmendChanges, toCreateBody,
+  type AddForm, type AllowanceAmendForm, type AllowanceEndForm, type AllowanceForm,
 } from './E03/logic'
 import { usePage } from '../../api/query-plumbing'
 
@@ -90,6 +97,7 @@ const emptyAddForm = (): AddForm => ({
   site_id: '', department_id: '', job_title_id: '', attendance_type: 'يوميات',
   pay_rate: '', pay_rate_kind: LUMP_SUM_DEFAULT_RATE_KIND, effective_from: '', effective_to: '',
   overtime_eligible: true, is_primary: false,
+  allowance: emptyAddAllowanceForm(),
 })
 
 type AmendForm = {
@@ -105,6 +113,28 @@ type CloseForm = {
   effective_to: string
   reason_code_id: string
   note: string
+}
+
+/**
+ * The live allowances of one contract, shown ON its row (E2E-R02-003). The amount stays the
+ * string the server sent (INV-5) and renders through `<Num>`; a contract with none shows
+ * «—», never a zero. One GET per visible row — the row's allowance is not part of the
+ * contract read model (0513 keeps the amount on its own effective-dated table).
+ */
+function AllowanceCell({ contractId, asOf }: { contractId: string; asOf: string }) {
+  const allowances = useContractAllowances(contractId, true)
+  const live = liveAllowances(allowances.data?.rows ?? [], asOf)
+  if (live.length === 0) return <span className="text-slate-300">—</span>
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {live.map((row) => (
+        <Badge key={row.id} tone="amber">
+          <span>{allowanceScopeLabelAr(row.scope)}</span>
+          <Num value={row.amount} />
+        </Badge>
+      ))}
+    </div>
+  )
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
@@ -129,15 +159,32 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const closeContract = useCloseContract(personId)
   const setPrimary = useSetPrimaryContract(personId)
 
+  // E2E-R02-003 — the recurring allowance verbs, and the state that drives their dialogs.
+  const createAllowance = useCreateContractAllowance()
+  const amendAllowance = useAmendContractAllowance()
+  const endAllowance = useEndContractAllowance()
+
   const [addForm, setAddForm] = useState<AddForm | null>(null)
   const [amendForm, setAmendForm] = useState<AmendForm | null>(null)
   const [closeForm, setCloseForm] = useState<CloseForm | null>(null)
   const [reasonMissing, setReasonMissing] = useState(false)
+  const [addAllowanceReasonMissing, setAddAllowanceReasonMissing] = useState(false)
+
+  /** The contract whose allowance manager is open, and its add/amend/end sub-forms. */
+  const [allowanceContract, setAllowanceContract] = useState<EmploymentContractRow | null>(null)
+  const [allowanceForm, setAllowanceForm] = useState<AllowanceForm | null>(null)
+  const [allowanceAmend, setAllowanceAmend] = useState<AllowanceAmendForm | null>(null)
+  const [allowanceEnd, setAllowanceEnd] = useState<AllowanceEndForm | null>(null)
+  const [allowanceReasonMissing, setAllowanceReasonMissing] = useState(false)
+  const allowances = useContractAllowances(allowanceContract?.id, !!allowanceContract)
 
   /** The server's own advisory, kept on screen after the modal closes — it names the
    *  OTHER contract, which is the reviewer's next question. */
   const [warnings, setWarnings] = useState<ContractWarning[]>([])
   const [amendResult, setAmendResult] = useState<ContractAmendResult | null>(null)
+  /** Set when a contract was created but its add-dialog allowance was refused: the
+   *  contract exists, so the message must survive the modal closing. */
+  const [allowanceFollowUpError, setAllowanceFollowUpError] = useState<string | null>(null)
 
   const rows = contracts.data?.rows ?? []
   const totalRowCount = contracts.data?.total_row_count ?? 0
@@ -171,9 +218,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const openAdd = useCallback(() => {
     createContract.reset()
+    createAllowance.reset()
     setWarnings([])
+    setAllowanceFollowUpError(null)
+    setAddAllowanceReasonMissing(false)
     setAddForm(emptyAddForm())
-  }, [createContract])
+  }, [createContract, createAllowance])
 
   // DS-55 — the key hints printed on the buttons are live, not decoration.
   useEffect(() => {
@@ -186,6 +236,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         setAddForm(null)
         setAmendForm(null)
         setCloseForm(null)
+        setAllowanceForm(null)
+        setAllowanceAmend(null)
+        setAllowanceEnd(null)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -212,14 +265,122 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function submitAdd() {
     if (!addForm) return
+    if (addForm.allowance.enabled && !addForm.allowance.reason.trim()) {
+      setAddAllowanceReasonMissing(true)
+      return
+    }
+    setAddAllowanceReasonMissing(false)
     createContract.mutate(
       toCreateBody(addForm),
       {
         onSuccess: (result) => {
           setWarnings(result.warnings ?? [])
-          setAddForm(null)
+          // The recurring allowance is a SEPARATE row (PD-371): it is created once the
+          // contract exists, over the contract's own window, and never folded into the rate.
+          if (addForm.allowance.enabled && addForm.allowance.amount.trim()) {
+            createAllowance.mutate(
+              {
+                contractId: result.contract.id,
+                ...toAddAllowanceBody(
+                  addForm.allowance,
+                  result.contract.effective_from,
+                  result.contract.effective_to,
+                ),
+              },
+              {
+                onSuccess: () => setAddForm(null),
+                // The contract was created, so a refused allowance is kept for the page to
+                // show rather than dying with the modal.
+                onError: (error) => {
+                  setAllowanceFollowUpError(messageOf(error))
+                  setAddForm(null)
+                },
+              },
+            )
+          } else {
+            setAddForm(null)
+          }
         },
       },
+    )
+  }
+
+  function openAllowances(contract: EmploymentContractRow) {
+    createAllowance.reset()
+    amendAllowance.reset()
+    endAllowance.reset()
+    setAllowanceReasonMissing(false)
+    setAllowanceForm(null)
+    setAllowanceAmend(null)
+    setAllowanceEnd(null)
+    setAllowanceContract(contract)
+  }
+
+  function submitAllowance() {
+    if (!allowanceContract || !allowanceForm) return
+    if (!allowanceForm.reason.trim()) {
+      setAllowanceReasonMissing(true)
+      return
+    }
+    setAllowanceReasonMissing(false)
+    createAllowance.mutate(
+      { contractId: allowanceContract.id, ...toAllowanceCreateBody(allowanceForm) },
+      { onSuccess: () => setAllowanceForm(null) },
+    )
+  }
+
+  /** The add form opens on the contract's own start — the allowance can only live inside it. */
+  function openAllowanceAdd() {
+    createAllowance.reset()
+    setAllowanceReasonMissing(false)
+    setAllowanceForm({
+      ...emptyAllowanceForm(),
+      valid_from: allowanceContract?.effective_from ?? todayIso(),
+    })
+  }
+
+  function openAllowanceAmend(allowance: ContractAllowanceReadRow) {
+    amendAllowance.reset()
+    setAllowanceAmend({
+      allowance,
+      memo_date: '',
+      effective_from: '',
+      amount: '',
+      reason: '',
+    })
+  }
+
+  function submitAllowanceAmend() {
+    if (!allowanceContract || !allowanceAmend) return
+    if (!allowanceAmend.reason.trim()) return
+    amendAllowance.mutate(
+      {
+        contractId: allowanceContract.id,
+        allowanceId: allowanceAmend.allowance.id,
+        effective_from: allowanceAmend.effective_from,
+        changes: toAllowanceAmendChanges(allowanceAmend),
+        reason: allowanceAmend.reason.trim(),
+      },
+      { onSuccess: () => setAllowanceAmend(null) },
+    )
+  }
+
+  function openAllowanceEnd(allowance: ContractAllowanceReadRow) {
+    endAllowance.reset()
+    setAllowanceEnd({ allowance, effective_to: '', reason: '' })
+  }
+
+  function submitAllowanceEnd() {
+    if (!allowanceContract || !allowanceEnd) return
+    if (!allowanceEnd.reason.trim()) return
+    endAllowance.mutate(
+      {
+        contractId: allowanceContract.id,
+        allowanceId: allowanceEnd.allowance.id,
+        effective_to: allowanceEnd.effective_to,
+        reason: allowanceEnd.reason.trim(),
+      },
+      { onSuccess: () => setAllowanceEnd(null) },
     )
   }
 
@@ -287,6 +448,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'primary', header: 'الأساسي', align: 'center', width: '54px',
       render: (c) => (
         <button
+          data-testid={TESTIDS.e3.primary}
+          data-row-key={c.id}
           type="button"
           aria-pressed={c.is_primary}
           aria-label={c.is_primary ? 'العقد الأساسي الحالي' : 'تعيين هذا العقد كعقد أساسي'}
@@ -378,11 +541,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ),
     },
     {
-      key: 'actions', header: 'إجراءات', align: 'center', width: '80px',
+      // E2E-R02-003: the contract's live recurring allowances, beside its rate — separate
+      // from it, never folded in.
+      key: 'allowances', header: 'البدلات', sub: 'Allowances', width: '160px',
+      render: (c) => <AllowanceCell contractId={c.id} asOf={asOf} />,
+    },
+    {
+      key: 'actions', header: 'إجراءات', align: 'center', width: '110px',
       render: (c) => (
         <div className="flex items-center justify-center gap-1">
-          <IconButton icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openAmend(c)} aria-label="تعديل العقد بتاريخ سريان" title="تعديل العقد بتاريخ سريان" />
-          <IconButton icon={<Ban className="w-3.5 h-3.5" />} onClick={() => openClose(c)} aria-label="إنهاء العقد بتاريخ" title="إنهاء العقد بتاريخ" disabled={c.status !== 'active'} />
+          <IconButton data-testid={TESTIDS.e3.allowances} data-row-key={c.id} icon={<Coins className="w-3.5 h-3.5" />} onClick={() => openAllowances(c)} aria-label="بدلات العقد المتكررة" title="بدلات العقد المتكررة" />
+          <IconButton data-testid={TESTIDS.e3.amend} data-row-key={c.id} icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openAmend(c)} aria-label="تعديل العقد بتاريخ سريان" title="تعديل العقد بتاريخ سريان" />
+          <IconButton data-testid={TESTIDS.e3.close} data-row-key={c.id} icon={<Ban className="w-3.5 h-3.5" />} onClick={() => openClose(c)} aria-label="إنهاء العقد بتاريخ" title="إنهاء العقد بتاريخ" disabled={c.status !== 'active'} />
         </div>
       ),
     },
@@ -393,7 +563,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<GitMerge className="w-4 h-4" />}
       actions={
-        <Button variant="primary" icon={<PlusCircle className="w-3.5 h-3.5" />} shortcut="Ctrl+N" onClick={openAdd}>
+        <Button data-testid={TESTIDS.e3.addContract} variant="primary" icon={<PlusCircle className="w-3.5 h-3.5" />} shortcut="Ctrl+N" onClick={openAdd}>
           إضافة عقد جديد
         </Button>
       }
@@ -401,6 +571,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="كما في تاريخ">
             <input
+              data-testid={TESTIDS.e3.asOf}
               type="date"
               value={asOf}
               onChange={(e) => { setAsOf(e.target.value); resetPage() }}
@@ -419,6 +590,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {contracts.isError && (
         <Callout className="shrink-0" tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم تُحمَّل العقود">
           {messageOf(contracts.error)}
+        </Callout>
+      )}
+
+      {allowanceFollowUpError && (
+        <Callout
+          className="shrink-0"
+          tone="red"
+          icon={<AlertTriangle className="w-4 h-4" />}
+          title="حُفظ العقد، لكن رُفض البدل"
+        >
+          {allowanceFollowUpError} — افتح «بدلات العقد» على الصفّ لإعادة المحاولة.
         </Callout>
       )}
 
@@ -502,7 +684,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <span className="flex items-center justify-between gap-2">
             <RowCount n={totalRowCount} label="عقد" />
             <span className="flex items-center gap-2">
-              <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+              <Pager data-testid={TESTIDS.e3.pager} page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
               <span className="text-[10px] text-slate-500 flex items-center gap-1">
               <Star className="w-3 h-3 text-amber-500 fill-amber-500" /> العقد الأساسي المعتمد للاستقطاعات المركزية
               </span>
@@ -510,7 +692,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </span>
         }
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.e3.row}
           cols={contractCols}
           rows={rows}
           rowKey={(c) => c.id}
@@ -565,6 +747,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── add a contract ─────────────────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.e3.addDialog}
         open={!!addForm}
         onClose={() => setAddForm(null)}
         title="إضافة عقد عمل تشغيلي جديد"
@@ -572,8 +755,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <span className="text-[10px] text-slate-500 ml-auto">التداخل يقرّره الخادم — لا يُرفض شيء في المتصفح.</span>
-            <Button variant="secondary" onClick={() => setAddForm(null)}>إلغاء</Button>
-            <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAdd} disabled={createContract.isPending}>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setAddForm(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.e3.submitAdd} variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAdd} disabled={createContract.isPending}>
               تثبيت العقد
             </Button>
           </>
@@ -597,13 +780,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
               <Field label="الموقع" required>
-                <SearchSelect value={addForm.site_id} onChange={(site_id) => setAddForm({ ...addForm, site_id, department_id: '' })} options={siteOptions} aria-label="الموقع" emptyLabel="اختر الموقع" />
+                <SearchSelect data-testid={TESTIDS.e3.site} value={addForm.site_id} onChange={(site_id) => setAddForm({ ...addForm, site_id, department_id: '' })} options={siteOptions} aria-label="الموقع" emptyLabel="اختر الموقع" />
               </Field>
               <Field label="القسم">
-                <SearchSelect value={addForm.department_id} onChange={(department_id) => setAddForm({ ...addForm, department_id })} options={departmentOptions} aria-label="القسم" emptyLabel="اختر القسم" />
+                <SearchSelect data-testid={TESTIDS.e3.department} value={addForm.department_id} onChange={(department_id) => setAddForm({ ...addForm, department_id })} options={departmentOptions} aria-label="القسم" emptyLabel="اختر القسم" />
               </Field>
               <Field label="المسمى الوظيفي" required>
-                <SearchSelect value={addForm.job_title_id} onChange={(job_title_id) => setAddForm({ ...addForm, job_title_id })} options={jobTitleOptions} aria-label="المسمى الوظيفي" emptyLabel="اختر المسمى" />
+                <SearchSelect data-testid={TESTIDS.e3.jobTitle} value={addForm.job_title_id} onChange={(job_title_id) => setAddForm({ ...addForm, job_title_id })} options={jobTitleOptions} aria-label="المسمى الوظيفي" emptyLabel="اختر المسمى" />
               </Field>
             </div>
 
@@ -612,6 +795,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <span className="text-[10px] font-bold text-blue-900 block">طرف الموظف والراتب</span>
                 <Field label="نوع الدوام" required>
                   <Select
+                    data-testid={TESTIDS.e3.attendanceType}
                     value={addForm.attendance_type}
                     onChange={(e) => {
                       const attendance_type = e.target.value
@@ -634,7 +818,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   required
                   hint="نصّ عشري كما يخزّنه العمود — لا يُحوَّل إلى رقم في المتصفح"
                 >
-                  <Input numeric value={addForm.pay_rate} onChange={(e) => setAddForm({ ...addForm, pay_rate: e.target.value })} />
+                  <Input data-testid={TESTIDS.e3.payRate} numeric value={addForm.pay_rate} onChange={(e) => setAddForm({ ...addForm, pay_rate: e.target.value })} />
                 </Field>
                 {/* The three the client ruled denominate themselves and the label says so.
                     مقطوع he was never asked about, so the operator states it rather than
@@ -643,6 +827,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {!payRateKindIsLocked(addForm.attendance_type) && (
                   <Field label="وحدة الأجر" required hint="«مقطوع» لم يُحسم بعد — حدّدها بنفسك">
                     <Select
+                      data-testid={TESTIDS.e3.payRateKind}
                       value={addForm.pay_rate_kind}
                       aria-label="وحدة الأجر"
                       onChange={(e) => setAddForm({ ...addForm, pay_rate_kind: e.target.value as PayRateKind })}
@@ -657,6 +842,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="bg-purple-50/50 border border-purple-200 rounded p-2 space-y-2">
                 <span className="text-[10px] font-bold text-purple-900 block">أهلية العمل الإضافي</span>
                 <Checkbox
+                  data-testid={TESTIDS.e3.overtimeEligible}
                   label="مؤهل للعمل الإضافي"
                   checked={addForm.overtime_eligible}
                   disabled={!overtimeAllowedFor(addForm.attendance_type)}
@@ -677,6 +863,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
               <Field label="ساري من تاريخ" required>
                 <Input
+                  data-testid={TESTIDS.e3.effectiveFrom}
                   type="date"
                   numeric
                   value={addForm.effective_from}
@@ -694,6 +881,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Field>
               <Field label="ساري إلى تاريخ (اختياري)">
                 <Input
+                  data-testid={TESTIDS.e3.effectiveTo}
                   type="date"
                   numeric
                   value={addForm.effective_to}
@@ -710,11 +898,76 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Field>
               <div className="flex items-center pt-4">
                 <Checkbox
+                  data-testid={TESTIDS.e3.isPrimary}
                   label={<span className="flex items-center gap-1"><Star className="w-3 h-3 text-amber-500" /> تعيين كعقد أساسي</span>}
                   checked={addForm.is_primary}
                   onChange={(e) => setAddForm({ ...addForm, is_primary: e.target.checked })}
                 />
               </div>
+            </div>
+
+            {/* E2E-R02-003 — the recurring allowance the contract carries. Optional, and
+                created as its own row over the contract's window; it is never added to the
+                rate above, because payroll prices the two as separate lines (PD-371). */}
+            <div className="bg-amber-50/60 border border-amber-200 rounded p-2 space-y-2">
+              <Checkbox
+                data-testid={TESTIDS.e3.addAllowanceToggle}
+                label={<span className="flex items-center gap-1"><Coins className="w-3 h-3 text-amber-600" /> بدل متكرر على هذا العقد (اختياري — لا يُدمج مع الأجر الأساسي)</span>}
+                checked={addForm.allowance.enabled}
+                onChange={(e) => setAddForm({ ...addForm, allowance: { ...addForm.allowance, enabled: e.target.checked } })}
+              />
+              {addForm.allowance.enabled && (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <Field label="نوع البدل" required>
+                      <Select
+                        data-testid={TESTIDS.e3.addAllowanceScope}
+                        value={addForm.allowance.scope}
+                        onChange={(e) => setAddForm({ ...addForm, allowance: { ...addForm.allowance, scope: e.target.value as AddForm['allowance']['scope'] } })}
+                      >
+                        {CONTRACT_ALLOWANCE_SCOPE_TYPES.map((scope) => (
+                          <option key={scope} value={scope}>{CONTRACT_ALLOWANCE_SCOPE_LABEL_AR[scope]}</option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label="مبلغ البدل (JOD/شهر)" required hint="يُسعَّر حسب نوعه — ولا يُضاف إلى الأجر الأساسي">
+                      <Input
+                        data-testid={TESTIDS.e3.addAllowanceAmount}
+                        numeric
+                        value={addForm.allowance.amount}
+                        onChange={(e) => setAddForm({ ...addForm, allowance: { ...addForm.allowance, amount: e.target.value } })}
+                      />
+                    </Field>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <Field label="ملاحظة">
+                      <Input
+                        data-testid={TESTIDS.e3.addAllowanceNote}
+                        value={addForm.allowance.note}
+                        onChange={(e) => setAddForm({ ...addForm, allowance: { ...addForm.allowance, note: e.target.value } })}
+                      />
+                    </Field>
+                    <Field label="السبب" required hint="سجّل لماذا يُمنح هذا البدل — يُحفظ في محضر التدقيق">
+                      <Input
+                        data-testid={TESTIDS.e3.addAllowanceReason}
+                        value={addForm.allowance.reason}
+                        onChange={(e) => {
+                          setAddForm({ ...addForm, allowance: { ...addForm.allowance, reason: e.target.value } })
+                          if (e.target.value.trim()) setAddAllowanceReasonMissing(false)
+                        }}
+                        aria-invalid={addAllowanceReasonMissing ? 'true' : undefined}
+                        className={cn(addAllowanceReasonMissing && 'border-red-400 bg-red-50/60')}
+                      />
+                      {addAllowanceReasonMissing && (
+                        <span className="block text-[10px] text-red-600 mt-0.5">السبب إلزامي عند إضافة بدل.</span>
+                      )}
+                    </Field>
+                  </div>
+                  {createAllowance.isError && (
+                    <span className="block text-[10px] text-red-600">{messageOf(createAllowance.error)}</span>
+                  )}
+                </>
+              )}
             </div>
           </>
         )}
@@ -722,6 +975,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── amend: close plus successor ────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.e3.amendDialog}
         open={!!amendForm}
         onClose={() => setAmendForm(null)}
         title={amendForm ? `تعديل العقد: ${contractLabel(amendForm.contract)}` : 'تعديل العقد'}
@@ -729,8 +983,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="FR-EMP-6 / DD-9"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setAmendForm(null)}>إلغاء</Button>
-            <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAmend} disabled={amendContract.isPending}>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setAmendForm(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.e3.submitAmend} variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAmend} disabled={amendContract.isPending}>
               اعتماد التعديل
             </Button>
           </>
@@ -752,6 +1006,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <Field label="تاريخ المذكرة" hint="التاريخ المكتوب على المذكرة — لا تاريخ السريان">
                 <Input
+                  data-testid={TESTIDS.e3.amendMemoDate}
                   type="date"
                   numeric
                   value={amendForm.memo_date}
@@ -766,6 +1021,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Field>
               <Field label="أول يوم بالقيمة الجديدة (تاريخ السريان)" required>
                 <Input
+                  data-testid={TESTIDS.e3.amendEffectiveFrom}
                   type="date"
                   numeric
                   value={amendForm.effective_from}
@@ -784,7 +1040,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <Field label="ريت أجر الموظف الجديد" hint="اتركه فارغاً إذا لم يتغيّر">
-                <Input numeric value={amendForm.pay_rate} onChange={(e) => setAmendForm({ ...amendForm, pay_rate: e.target.value })} />
+                <Input data-testid={TESTIDS.e3.amendPayRate} numeric value={amendForm.pay_rate} onChange={(e) => setAmendForm({ ...amendForm, pay_rate: e.target.value })} />
               </Field>
               <Callout tone="slate" icon={<Info className="w-4 h-4" />} title="سعر البيع ليس من هنا">
                 ريت الفوترة للعميل يُدار من العقد التجاري وقائمة الأسعار (A-1، A-4)، ولا يُعدَّل من ملف
@@ -794,6 +1050,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <Field label="السبب" required hint="التعديل إجراء حسّاس يُسجَّل في محضر التدقيق (spec §7)">
               <Textarea
+                data-testid={TESTIDS.e3.amendReason}
                 value={amendForm.reason}
                 onChange={(e) => {
                   setAmendForm({ ...amendForm, reason: e.target.value })
@@ -815,6 +1072,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── close a contract ───────────────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.e3.closeDialog}
         open={!!closeForm}
         onClose={() => setCloseForm(null)}
         title={closeForm ? `إنهاء العقد: ${contractLabel(closeForm.contract)}` : 'إنهاء العقد'}
@@ -822,8 +1080,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="PD-39 / INV-10"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setCloseForm(null)}>إلغاء</Button>
-            <Button variant="danger" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitClose} disabled={closeContract.isPending}>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setCloseForm(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.e3.confirmClose} variant="danger" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitClose} disabled={closeContract.isPending}>
               تأكيد الإنهاء
             </Button>
           </>
@@ -845,10 +1103,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <Field label="تاريخ الإغلاق (أول يوم غير ساري)" required>
-                <Input type="date" numeric value={closeForm.effective_to} onChange={(e) => setCloseForm({ ...closeForm, effective_to: e.target.value })} />
+                <Input data-testid={TESTIDS.e3.closeDate} type="date" numeric value={closeForm.effective_to} onChange={(e) => setCloseForm({ ...closeForm, effective_to: e.target.value })} />
               </Field>
               <Field label="السبب" required hint="رمز من دليل الأسباب — لا نصّ حر، حتى تبقى الأسباب قابلة للعدّ">
-                <Select value={closeForm.reason_code_id} onChange={(e) => setCloseForm({ ...closeForm, reason_code_id: e.target.value })}>
+                <Select data-testid={TESTIDS.e3.closeReason} value={closeForm.reason_code_id} onChange={(e) => setCloseForm({ ...closeForm, reason_code_id: e.target.value })}>
                   <option value="">— اختر سبباً —</option>
                   {(reasonCodes.data?.rows ?? []).map((r) => (
                     <option key={r.id} value={r.id}>{r.name_ar} — {r.code}</option>
@@ -858,8 +1116,236 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
 
             <Field label="ملاحظة">
-              <Textarea value={closeForm.note} onChange={(e) => setCloseForm({ ...closeForm, note: e.target.value })} />
+              <Textarea data-testid={TESTIDS.e3.closeNote} value={closeForm.note} onChange={(e) => setCloseForm({ ...closeForm, note: e.target.value })} />
             </Field>
+          </>
+        )}
+      </Modal>
+
+      {/* ── recurring allowances (E2E-R02-003) ─────────────────────────── */}
+      <Modal
+        data-testid={TESTIDS.e3.allowancesDialog}
+        open={!!allowanceContract}
+        onClose={() => setAllowanceContract(null)}
+        title={allowanceContract ? `بدلات العقد: ${contractLabel(allowanceContract)}` : 'بدلات العقد'}
+        icon={<Coins className="w-4 h-4 text-amber-500" />}
+        refId="§2.8 / PD-371"
+        footer={
+          <>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setAllowanceContract(null)}>إغلاق</Button>
+            <Button data-testid={TESTIDS.e3.addAllowance} variant="primary" icon={<PlusCircle className="w-3.5 h-3.5" />} onClick={allowanceForm ? () => setAllowanceForm(null) : openAllowanceAdd}>
+              {allowanceForm ? 'إلغاء الإضافة' : 'إضافة بدل'}
+            </Button>
+          </>
+        }
+      >
+        {allowanceContract && (
+          <>
+            <Callout tone="amber" icon={<Info className="w-4 h-4" />} title="البدل مبلغ منفصل عن الأجر الأساسي">
+              يُحفظ البدل صفّاً مستقلاً بتاريخ سريان (PD-371)، فلا يُدمج مع الأجر الأساسي، ويظهر في
+              السلب كبندٍ خاص. «عام» يُحتسب بنسبة أيام العمل، و«شخصي» و«بحسب الغرض» مبلغ ثابت.
+            </Callout>
+
+            {allowances.isError && (
+              <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم تُحمَّل البدلات">
+                {messageOf(allowances.error)}
+              </Callout>
+            )}
+
+            {(createAllowance.isError || amendAllowance.isError || endAllowance.isError) && (
+              <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم العملية">
+                {messageOf(createAllowance.error ?? amendAllowance.error ?? endAllowance.error)}
+              </Callout>
+            )}
+
+            <div className="border border-slate-200 rounded overflow-hidden">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 text-slate-500 text-[10px]">
+                  <tr>
+                    <th className="text-right p-2">النوع</th>
+                    <th className="text-right p-2">المبلغ</th>
+                    <th className="text-right p-2">السريان</th>
+                    <th className="text-right p-2">ملاحظة</th>
+                    <th className="text-center p-2">إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(allowances.data?.rows ?? []).length === 0 && (
+                    <tr><td colSpan={5} className="p-3 text-center text-slate-400">
+                      {allowances.isPending ? 'جارٍ التحميل…' : 'لا يوجد بدل على هذا العقد'}
+                    </td></tr>
+                  )}
+                  {(allowances.data?.rows ?? []).map((row) => {
+                    const live = allowanceIsLive(row, asOf)
+                    return (
+                      <tr key={row.id} data-testid={TESTIDS.e3.allowanceRow} data-row-key={row.id} className={cn('border-t border-slate-100', !live && 'text-slate-400')}>
+                        <td className="p-2">
+                          <Badge tone={live ? 'amber' : 'slate'}>{allowanceScopeLabelAr(row.scope)}</Badge>
+                          {!live && <span className="text-[10px] mr-1">منتهٍ</span>}
+                        </td>
+                        <td className="p-2"><Num value={row.amount} bold /></td>
+                        <td className="p-2">
+                          <Code>{fmtDate(row.valid_from)}</Code>
+                          {' — '}
+                          {row.valid_to ? <Code>{fmtDate(row.valid_to)}</Code> : 'مستمر'}
+                        </td>
+                        <td className="p-2 text-[11px]">{row.note ?? '—'}</td>
+                        <td className="p-2">
+                          <div className="flex items-center justify-center gap-1">
+                            <IconButton data-testid={TESTIDS.e3.allowanceAmend} data-row-key={row.id} icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openAllowanceAmend(row)} aria-label="تعديل البدل بتاريخ سريان" title="تعديل البدل بتاريخ سريان" disabled={!live} />
+                            <IconButton data-testid={TESTIDS.e3.allowanceEnd} data-row-key={row.id} icon={<Ban className="w-3.5 h-3.5" />} onClick={() => openAllowanceEnd(row)} aria-label="إنهاء البدل بتاريخ" title="إنهاء البدل بتاريخ" disabled={!live} />
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {allowanceForm && (
+              <div className="border border-amber-200 bg-amber-50/50 rounded p-2 space-y-2">
+                <span className="text-[10px] font-bold text-amber-900 block">بدل جديد</span>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  <Field label="نوع البدل" required>
+                    <Select data-testid={TESTIDS.e3.allowanceScope} value={allowanceForm.scope} onChange={(e) => setAllowanceForm({ ...allowanceForm, scope: e.target.value as AllowanceForm['scope'] })}>
+                      {CONTRACT_ALLOWANCE_SCOPE_TYPES.map((scope) => (
+                        <option key={scope} value={scope}>{CONTRACT_ALLOWANCE_SCOPE_LABEL_AR[scope]}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="المبلغ (JOD)" required>
+                    <Input data-testid={TESTIDS.e3.allowanceAmount} numeric value={allowanceForm.amount} onChange={(e) => setAllowanceForm({ ...allowanceForm, amount: e.target.value })} />
+                  </Field>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  <Field label="ساري من تاريخ" required>
+                    <Input data-testid={TESTIDS.e3.allowanceFrom} type="date" numeric value={allowanceForm.valid_from} onChange={(e) => setAllowanceForm({ ...allowanceForm, valid_from: e.target.value })} />
+                  </Field>
+                  <Field label="ساري إلى تاريخ (اختياري)">
+                    <Input data-testid={TESTIDS.e3.allowanceTo} type="date" numeric value={allowanceForm.valid_to} onChange={(e) => setAllowanceForm({ ...allowanceForm, valid_to: e.target.value })} />
+                  </Field>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  <Field label="ملاحظة">
+                    <Input data-testid={TESTIDS.e3.allowanceNote} value={allowanceForm.note} onChange={(e) => setAllowanceForm({ ...allowanceForm, note: e.target.value })} />
+                  </Field>
+                  <Field label="السبب" required>
+                    <Input
+                      data-testid={TESTIDS.e3.allowanceReason}
+                      value={allowanceForm.reason}
+                      onChange={(e) => {
+                        setAllowanceForm({ ...allowanceForm, reason: e.target.value })
+                        if (e.target.value.trim()) setAllowanceReasonMissing(false)
+                      }}
+                      aria-invalid={allowanceReasonMissing ? 'true' : undefined}
+                      className={cn(allowanceReasonMissing && 'border-red-400 bg-red-50/60')}
+                    />
+                    {allowanceReasonMissing && (
+                      <span className="block text-[10px] text-red-600 mt-0.5">السبب إلزامي عند إضافة بدل.</span>
+                    )}
+                  </Field>
+                </div>
+                <div className="flex justify-end">
+                  <Button data-testid={TESTIDS.e3.submitAllowance} variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAllowance} disabled={createAllowance.isPending}>
+                    حفظ البدل
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </Modal>
+
+      {/* amend an allowance: close plus successor (DD-9) */}
+      <Modal
+        data-testid={TESTIDS.e3.allowanceAmendDialog}
+        open={!!allowanceAmend}
+        onClose={() => setAllowanceAmend(null)}
+        title={allowanceAmend ? `تعديل البدل: ${allowanceScopeLabelAr(allowanceAmend.allowance.scope)}` : 'تعديل البدل'}
+        icon={<Edit3 className="w-4 h-4 text-blue-400" />}
+        refId="FR-EMP-6 / DD-9"
+        footer={
+          <>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setAllowanceAmend(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.e3.submitAllowanceAmend} variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAllowanceAmend} disabled={amendAllowance.isPending}>
+              اعتماد التعديل
+            </Button>
+          </>
+        }
+      >
+        {allowanceAmend && (
+          <>
+            <Callout tone="blue" icon={<Info className="w-4 h-4" />} title="التعديل إغلاق وخلَف، لا تحرير في مكانه">
+              يُغلق البدل الحالي في تاريخ السريان ويُفتح بدل جديد بالمبلغ الجديد في اليوم نفسه،
+              فلا يشتركان بيوم واحد (DD-9).
+            </Callout>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <Field label="تاريخ المذكرة" hint="التاريخ المكتوب على المذكرة — لا تاريخ السريان">
+                <Input
+                  data-testid={TESTIDS.e3.allowanceAmendMemoDate}
+                  type="date"
+                  numeric
+                  value={allowanceAmend.memo_date}
+                  onChange={(e) => setAllowanceAmend({ ...allowanceAmend, memo_date: e.target.value, effective_from: dayAfter(e.target.value) })}
+                />
+              </Field>
+              <Field label="أول يوم بالمبلغ الجديد" required>
+                <Input
+                  data-testid={TESTIDS.e3.allowanceAmendEffectiveFrom}
+                  type="date"
+                  numeric
+                  value={allowanceAmend.effective_from}
+                  onChange={(e) => setAllowanceAmend({ ...allowanceAmend, effective_from: e.target.value })}
+                />
+              </Field>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <Field label="المبلغ الجديد" hint={`الحالي ${allowanceAmend.allowance.amount}`}>
+                <Input data-testid={TESTIDS.e3.allowanceAmendAmount} numeric value={allowanceAmend.amount} onChange={(e) => setAllowanceAmend({ ...allowanceAmend, amount: e.target.value })} />
+              </Field>
+              <Field label="السبب" required>
+                <Textarea
+                  data-testid={TESTIDS.e3.allowanceAmendReason}
+                  value={allowanceAmend.reason}
+                  onChange={(e) => setAllowanceAmend({ ...allowanceAmend, reason: e.target.value })}
+                />
+              </Field>
+            </div>
+          </>
+        )}
+      </Modal>
+
+      {/* end an allowance: a dated close (PD-39) */}
+      <Modal
+        data-testid={TESTIDS.e3.allowanceEndDialog}
+        open={!!allowanceEnd}
+        onClose={() => setAllowanceEnd(null)}
+        title={allowanceEnd ? `إنهاء البدل: ${allowanceScopeLabelAr(allowanceEnd.allowance.scope)}` : 'إنهاء البدل'}
+        icon={<Ban className="w-4 h-4 text-red-400" />}
+        refId="PD-39"
+        footer={
+          <>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setAllowanceEnd(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.e3.confirmAllowanceEnd} variant="danger" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submitAllowanceEnd} disabled={endAllowance.isPending}>
+              تأكيد الإنهاء
+            </Button>
+          </>
+        }
+      >
+        {allowanceEnd && (
+          <>
+            <Callout tone="amber" icon={<Info className="w-4 h-4" />} title="الإنهاء صفّ بتاريخ، لا حذف">
+              تاريخ الإنهاء هو أول يوم لا يكون فيه البدل سارياً (PD-39). يبقى الصفّ بتاريخه للتاريخ.
+            </Callout>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <Field label="تاريخ الإنهاء (أول يوم غير ساري)" required>
+                <Input data-testid={TESTIDS.e3.allowanceEndDate} type="date" numeric value={allowanceEnd.effective_to} onChange={(e) => setAllowanceEnd({ ...allowanceEnd, effective_to: e.target.value })} />
+              </Field>
+              <Field label="السبب" required>
+                <Textarea data-testid={TESTIDS.e3.allowanceEndReason} value={allowanceEnd.reason} onChange={(e) => setAllowanceEnd({ ...allowanceEnd, reason: e.target.value })} />
+              </Field>
+            </div>
           </>
         )}
       </Modal>

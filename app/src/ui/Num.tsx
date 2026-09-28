@@ -1,7 +1,8 @@
 import { cn } from '../lib/utils'
 import { fmtHours, fmtMoney, fmtMoneyString, fmtNum, fmtInt } from '../lib/format'
+import type { TestIdProps } from '../testids'
 
-type Props = {
+type Props = TestIdProps & {
   /**
    * A number for counts, hours and ratios; a STRING for an amount that came from
    * the API. CONVENTIONS §6 asks for two things at once — every number renders
@@ -24,7 +25,7 @@ type Props = {
  * DS-11 / DS-51 — every number in the system renders through here:
  * monospace, tabular, LTR-isolated inside the RTL page, semantically coloured.
  */
-export function Num({ value, kind = 'num', dp, tone = 'auto', bold, suffix, className }: Props) {
+export function Num({ value, kind = 'num', dp, tone = 'auto', bold, suffix, className, 'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey }: Props) {
   const text =
     typeof value === 'string' ? fmtMoneyString(value)
     : kind === 'int' ? fmtInt(value)
@@ -36,6 +37,9 @@ export function Num({ value, kind = 'num', dp, tone = 'auto', bold, suffix, clas
   const resolved = tone === 'auto' ? (negative ? 'bad' : 'plain') : tone
   return (
     <span
+      data-testid={testId}
+      data-row-key={rowKey}
+      data-col-key={colKey}
       className={cn(
         'num',
         bold && 'font-bold',
@@ -52,6 +56,6 @@ export function Num({ value, kind = 'num', dp, tone = 'auto', bold, suffix, clas
 }
 
 /** Latin/code strings (job numbers, IBANs, PO refs) — LTR + mono, DS-51. */
-export function Code({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <span className={cn('num font-medium', className)}>{children}</span>
+export function Code({ children, className, 'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey }: { children: React.ReactNode; className?: string } & TestIdProps) {
+  return <span data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className={cn('num font-medium', className)}>{children}</span>
 }

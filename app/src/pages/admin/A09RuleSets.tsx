@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   GitBranch, GitFork, History, PlayCircle, CheckCircle2, AlertTriangle, ShieldCheck,
   Plus, Pencil, Minus, ChevronLeft, Banknote, TestTube, Trash2, GitPullRequestArrow,
@@ -17,15 +18,15 @@ import type { Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Modal } from '../../ui/Modal'
 import { Tabs } from '../../ui/Tabs'
-import { Field, Textarea, Stat } from '../../ui/Field'
+import { Field, Input, Textarea, Stat } from '../../ui/Field'
 import { ScopeChain } from '../../ui/Trace'
 import { MonthPicker } from '../../ui/MonthPicker'
 import type { ScreenDef } from '../../nav/screens'
 import { SITES } from '@tajwal/seed-data'
-import { fmtDate } from '../../lib/format'
-import { currentPeriod } from '../../lib/business-date'
+import { fmtDate, MONTHS_AR } from '../../lib/format'
+import { businessToday, currentPeriod } from '../../lib/business-date'
 import {
-  useActivate, useDryRun, useDryRunReport, useForkRuleSet, useRebaseRuleSet, useRetireRuleSet,
+  useActivate, useActivationPreview, useDryRun, useDryRunReport, useForkRuleSet, useRebaseRuleSet, useRetireRuleSet,
   useRuleSet, useRuleSetDiff, useRuleSets, useRuleTemplates, RULE_SET_STATUS_AR,
 } from '../../api/rules'
 import type {
@@ -76,6 +77,27 @@ function siteTone(id: string | undefined): Tone {
 /** A decimal-string sign check (never `Number()` — INV-5) used only to pick a row tint. */
 function isNegativeAmount(v: string): boolean {
   return v.trimStart().startsWith('-')
+}
+
+/** Dry-run lines have no stored row id, so identify them by their rule subject. */
+function dryRunRowKey(row: DryRunRow): string {
+  const subject = row.subject
+  return JSON.stringify([
+    subject.legal_entity ?? null,
+    subject.date ?? null,
+    subject.person_id ?? null,
+    subject.client ?? null,
+    subject.commercial_contract ?? null,
+    subject.site ?? null,
+    subject.department ?? null,
+    subject.contract_type ?? null,
+    subject.attendance_type ?? null,
+    subject.job_title ?? null,
+    subject.grade ?? null,
+    subject.nationality ?? null,
+    subject.fingerprint_exempt ?? null,
+    [...(subject.tags ?? [])].sort(),
+  ])
 }
 
 type RuleSetDisplay = {
@@ -150,6 +172,19 @@ function reprocessingSummary(r: NonNullable<RuleSetDetail['reprocessing']>): Rea
       .
     </>
   )
+}
+
+/**
+ * E2E-R02-006 — a `yyyy-MM` month in the clerk's words (month name + year), for the
+ * activation dialog's «سيُعاد احتساب…» line. Never the raw `2026-05`, and the year in
+ * Arabic-Indic digits as the sentence around it is Arabic.
+ */
+const ARABIC_INDIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩']
+function monthLabelAr(yearMonth: string): string {
+  const [year = '', month = ''] = yearMonth.split('-')
+  const name = MONTHS_AR[Number(month) - 1]
+  const yearAr = year.replace(/[0-9]/g, (digit) => ARABIC_INDIC_DIGITS[Number(digit)]!)
+  return name ? `${name} ${yearAr}` : yearMonth
 }
 
 
@@ -334,6 +369,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [reason, setReason] = useState('')
+  // E2E-R02-006 — the day the activated rules take effect. Defaults to the business
+  // today, the only value activation had before the ruling; a past date backdates the
+  // activation into an open month and needs a reason and a preview.
+  const [effectiveFrom, setEffectiveFrom] = useState(() => businessToday())
+  const [businessTodayISO] = useState(() => businessToday())
+  const isPastEffectiveFrom = effectiveFrom !== '' && effectiveFrom < businessTodayISO
+  const activationPreview = useActivationPreview(
+    effectiveId,
+    isPastEffectiveFrom ? effectiveFrom : undefined,
+  )
+  const previewRefused = isPastEffectiveFrom && activationPreview.data?.allowed === false
   // PD-563 (UX-003): the full activation response, not only its id — `reprocessing`
   // (present ONLY on activate()'s own response, never on a plain GET) is what the
   // success callout below reports with real numbers.
@@ -432,6 +478,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function openActivate() {
     setReason('')
+    setEffectiveFrom(businessToday())
     setConfirmOpen(true)
   }
 
@@ -441,13 +488,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function confirmActivate() {
-    if (!effectiveId || !reason.trim()) return
+    if (!effectiveId || !reason.trim() || previewRefused) return
     activate.mutate(
-      { reason: reason.trim() },
+      { reason: reason.trim(), effective_from: effectiveFrom },
       {
         onSuccess: (activated) => {
           setConfirmOpen(false)
           setReason('')
+          setEffectiveFrom(businessToday())
           setJustActivated(activated)
         },
       },
@@ -540,6 +588,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       actions={
         canFork && (
           <Button
+            data-testid={TESTIDS.a9.fork}
             variant="secondary"
             icon={<GitFork className="w-3.5 h-3.5" />}
             disabled={!effectiveId || fork.isPending}
@@ -570,7 +619,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {justActivated && (
         <Callout tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} title="تم التفعيل بنجاح">
-          <p>أُرشف الإصدار النشط السابق تلقائياً. القواعد الجديدة سارية اعتباراً من اليوم.</p>
+          <p>أُرشف الإصدار النشط السابق تلقائياً. القواعد الجديدة سارية اعتباراً من {justActivated.effectiveFrom ? fmtDate(justActivated.effectiveFrom) : 'اليوم'}.</p>
           {/* PD-563/UX-003: what activation ITSELF just reprocessed automatically — never
               undefined on a real activate() response, but guarded since `justActivated`'s
               type is the general RuleSetDetail shape. */}
@@ -614,6 +663,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Callout>
 
       <Card
+        data-testid={TESTIDS.a9.versionList}
         className="shrink-0"
         title={<span className="flex items-center gap-1.5"><History className="w-3.5 h-3.5" />قائمة الإصدارات</span>}
         actions={<Badge tone="slate" mono>{ruleSetsQuery.data?.total_row_count ?? 0}</Badge>}
@@ -621,6 +671,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="flex items-center justify-between gap-2">
             <RowCount n={ruleSetsQuery.data?.total_row_count ?? 0} label="إصدار" />
             <Pager
+              data-testid={TESTIDS.a9.pager}
               page={page}
               limit={limit}
               totalRowCount={ruleSetsQuery.data?.total_row_count ?? 0}
@@ -630,7 +681,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }
         dense
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.a9.row}
           cols={versionCols}
           rows={rows}
           rowKey={(r) => r.id}
@@ -655,8 +706,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="flex items-center gap-2">
                 {canRunDryRun && (
                   <span className="flex items-center gap-1.5">
-                    <MonthPicker value={dryRunPeriod} onChange={setDryRunPeriod} disabled={dryRun.isPending} />
+                    <MonthPicker data-testid={TESTIDS.a9.dryRunPeriod} value={dryRunPeriod} onChange={setDryRunPeriod} disabled={dryRun.isPending} />
                     <Button
+                      data-testid={TESTIDS.a9.dryRun}
                       variant="secondary"
                       icon={<TestTube className="w-3.5 h-3.5" />}
                       onClick={runDryRun}
@@ -668,6 +720,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 )}
                 {isStale && canRebase && (
                   <Button
+                    data-testid={TESTIDS.a9.rebase}
                     variant="secondary"
                     icon={<GitPullRequestArrow className="w-3.5 h-3.5" />}
                     onClick={() => detail && rebase.mutate(detail.id, { onSuccess: (result) => setSelectedId(result.ruleSetId) })}
@@ -679,6 +732,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {canActivateRuleSet && (
                   <>
                     <Button
+                      data-testid={TESTIDS.a9.activate}
                       variant="primary"
                       icon={<PlayCircle className="w-3.5 h-3.5" />}
                       onClick={openActivate}
@@ -694,6 +748,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 )}
                 {canRetire && (
                   <Button
+                    data-testid={TESTIDS.a9.retire}
                     variant="ghost"
                     icon={<Trash2 className="w-3.5 h-3.5" />}
                     onClick={() => setRetireConfirmOpen(true)}
@@ -747,6 +802,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
 
               <Tabs
+                data-testid={TESTIDS.a9.versionTabs}
                 tabs={[
                   { id: 'diff', label: <span>الفرق عن السابق (<span className="num">{diffEntries.length}</span>)</span> },
                   { id: 'dryrun', label: 'التشغيل الجاف' },
@@ -911,10 +967,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       </Callout>
                     )}
 
-                    <DataTable
+                    <DataTable rowTestId={TESTIDS.a9.row}
                       cols={dryRunCols}
                       rows={dryRunQuery.data.rows}
-                      rowKey={(r, i) => `${r.subject.person_id ?? 'row'}-${i}`}
+                      rowKey={dryRunRowKey}
                       rowTone={(r) => isNegativeAmount(r.delta) ? 'danger' : 'ok'}
                       empty="لا صفوف في هذا التقرير"
                     />
@@ -927,6 +983,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       <Modal
+        data-testid={TESTIDS.a9.activationDialog}
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         title={detail ? <span>تأكيد تفعيل <Code>v{detail.version}</Code></span> : 'تأكيد التفعيل'}
@@ -934,12 +991,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="spec §2.7"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setConfirmOpen(false)}>تراجع</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setConfirmOpen(false)}>تراجع</Button>
             <Button
+              data-testid={TESTIDS.a9.confirmActivation}
               variant="primary"
               icon={<CheckCircle2 className="w-3.5 h-3.5" />}
               onClick={confirmActivate}
-              disabled={!reason.trim() || activate.isPending}
+              disabled={!reason.trim() || activate.isPending || previewRefused}
             >
               تأكيد التفعيل
             </Button>
@@ -959,13 +1017,71 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
 
         <Callout tone="blue" icon={<ShieldCheck className="w-4 h-4" />} title="ماذا يحدث فور التفعيل">
-          تسري القواعد الجديدة اعتباراً من اليوم. تُعاد حسبة سجلات الحضور من اليوم فصاعداً في الأشهر المفتوحة
-          تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقفلة. لإظهار الأثر في كشف رواتب فعلي، يلزم
-          تشغيل رواتب جديد يُصدر كشوفاً جديدة — التفعيل نفسه لا يُصدر أو يُعدّل أي كشف.
+          {isPastEffectiveFrom ? (
+            <>
+              تسري القواعد الجديدة اعتباراً من <Code>{fmtDate(effectiveFrom)}</Code>. تُعاد حسبة سجلات الحضور من ذلك
+              التاريخ فصاعداً في الأشهر المفتوحة تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقفلة.
+              لإظهار الأثر في كشف رواتب فعلي، يلزم تشغيل رواتب جديد يُصدر كشوفاً جديدة — التفعيل نفسه لا يُصدر أو
+              يُعدّل أي كشف.
+            </>
+          ) : (
+            <>
+              تسري القواعد الجديدة اعتباراً من اليوم. تُعاد حسبة سجلات الحضور من اليوم فصاعداً في الأشهر المفتوحة
+              تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقفلة. لإظهار الأثر في كشف رواتب فعلي، يلزم
+              تشغيل رواتب جديد يُصدر كشوفاً جديدة — التفعيل نفسه لا يُصدر أو يُعدّل أي كشف.
+            </>
+          )}
         </Callout>
 
+        <Field
+          label="يسري من"
+          required
+          hint={
+            isPastEffectiveFrom
+              ? 'تاريخ سابق — تُعاد حسبة الأشهر المفتوحة من هذا الشهر فصاعداً، ويلزم سبب مكتوب'
+              : 'اليوم افتراضياً؛ اختر تاريخاً سابقاً للتفعيل بأثر رجعي داخل شهر محاسبي مفتوح'
+          }
+        >
+          <Input
+            type="date"
+            value={effectiveFrom}
+            max={businessTodayISO}
+            onChange={(e) => setEffectiveFrom(e.target.value)}
+            data-testid={TESTIDS.a9.effectiveFrom}
+          />
+        </Field>
+
+        {isPastEffectiveFrom && (
+          activationPreview.data ? (
+            activationPreview.data.allowed ? (
+              <div className="text-[11px] text-slate-600" data-testid={TESTIDS.a9.recomputePreview}>
+                {activationPreview.data.recomputeMonths.length > 0 ? (
+                  <>سيُعاد احتساب: {activationPreview.data.recomputeMonths.map(monthLabelAr).join('، ')}</>
+                ) : (
+                  'لا توجد أشهر مفتوحة عليها سجلات حضور لإعادة احتسابها من هذا التاريخ'
+                )}
+              </div>
+            ) : (
+              <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="لا يمكن التفعيل من هذا التاريخ" data-testid={TESTIDS.a9.activationRefusal}>
+                {activationPreview.data.refusalCondition === 'inside_closed' && activationPreview.data.blockingMonth
+                  ? `يمرّ السريان بشهر محاسبي مقفل (${monthLabelAr(activationPreview.data.blockingMonth)}) — اختر تاريخاً قبل هذا الشهر أو افتحه أولاً`
+                  : activationPreview.data.refusalCondition === 'inside_proposed' && activationPreview.data.blockingMonth
+                    ? `يمرّ السريان بشهر محاسبي مقترح للإقفال (${monthLabelAr(activationPreview.data.blockingMonth)}) — اسحب الاقتراح أولاً`
+                    : 'اختر تاريخاً لا يمرّ بأي شهر مقفل أو مقترح للإقفال حتى اليوم'}
+              </Callout>
+            )
+          ) : (
+            <div className="text-[11px] text-slate-400" data-testid={TESTIDS.a9.recomputePreview}>جارٍ حساب الأشهر المفتوحة…</div>
+          )
+        )}
+
         <Field label="سبب التفعيل" required hint="يُسجَّل مع محضر التدقيق (spec §2.7) — سبب فارغ يرفضه الخادم بخطأ 422">
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثال: اعتماد تصحيح مضاعف يوم الراحة بعد مراجعة البروفايل" />
+          <Textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="مثال: اعتماد تصحيح مضاعف يوم الراحة بعد مراجعة البروفايل"
+            data-testid={TESTIDS.a9.activationReason}
+          />
         </Field>
 
         {dryRunQuery.data && (
@@ -983,6 +1099,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.a9.retirementDialog}
         open={retireConfirmOpen}
         onClose={() => setRetireConfirmOpen(false)}
         title={detail ? <span>حذف المسودة <Code>v{detail.version}</Code></span> : 'حذف المسودة'}
@@ -990,8 +1107,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="RE-005"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setRetireConfirmOpen(false)}>تراجع</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setRetireConfirmOpen(false)}>تراجع</Button>
             <Button
+              data-testid={TESTIDS.a9.confirmRetirement}
               variant="primary"
               icon={<Trash2 className="w-3.5 h-3.5" />}
               onClick={() => detail && retire.mutate(detail.id, {

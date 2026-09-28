@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
@@ -8,12 +9,13 @@ import {
   type PaymentChannel,
   type PaymentFileResponse,
   type RecallPaymentFileInput,
+  type VoidPaymentFileInput,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { scoped } from '../../kernel/iam/index.js'
 import { createLocalVolumeObjectStore } from '../../platform/object-store/index.js'
 import { type Tx } from '../../platform/db/tx.js'
-import type { PaymentFileService } from './index.js'
+import type { PaymentFileDownload, PaymentFileService } from './index.js'
 import {
   ensureActor,
   FILE_READ_COLUMNS,
@@ -31,10 +33,11 @@ import {
  * THE FILE QUERY READS `status = 'normal'` ONLY. That is INV-13's whole mechanism: a held or
  * incomplete instruction is invisible to `generate()` BY CONSTRUCTION, not by a filter applied
  * afterwards, and 0510's `payment_instruction_filed_is_normal` is the second rail that makes
- * filing one impossible even if the query ever widened. `scope` is RECORDED on the file
- * (`scope_ref`) and never narrows the instruction set — there is no scope column on
- * `payment_instruction`, and a file is generated over the caller's legal entity (the scoped()
- * predicate).
+ * filing one impossible even if the query ever widened. The file's `scope` NARROWS on the
+ * settlement's `period_ref` (the same predicate the P-10 list uses): a file generated for
+ * 2026-05 holds May's instructions and nothing from another month, which is why `scope_ref`
+ * records the month the file was built for. Generation is also confined to the caller's legal
+ * entity (the scoped() predicate).
  *
  * The cost of a transmitted file is a `sha256` of the exact bytes written to the object store
  * (§7 security): a file whose contents can change while its digest stays is not evidence of
@@ -47,6 +50,11 @@ import {
  * that visible suspense balance — the فروقات line itself is a human's P-7 action against the
  * balance, NEVER an automatic line (PD-379). An automatic settlement component would be a money
  * decision nobody made.
+ *
+ * VOID (E2E-R02-011) is recall's pre-transmission counterpart: a `generated` file is marked
+ * `voided` with who/why/when and its instructions are FREED (`payment_file_id = NULL`) so a
+ * corrected instruction can be filed again. The row and its bytes stay as history (INV-10);
+ * only a generated file voids — a transmitted one is recalled and a terminal one refuses.
  */
 
 function csvField(value: unknown): string {
@@ -102,7 +110,7 @@ export function createPaymentFileService(): PaymentFileService {
       const writeCtx = ctx as DisbursementWriteContext
       const scope = scopeFor(writeCtx)
       return run(async (tx) => {
-        const instructions = await normalInstructions(tx, input.channel, scope)
+        const instructions = await normalInstructions(tx, input.channel, input.scope, scope)
         const amounts = instructions.map((row) => Money.of(String(row['amount']), 2))
         const total = Money.sum(amounts, 2).toString()
         const id = ulid()
@@ -180,6 +188,72 @@ export function createPaymentFileService(): PaymentFileService {
       }
     },
 
+    /**
+     * The bytes, with the recorded digest verified BEFORE they leave the server.
+     *
+     * This is the one route that hands an operator the evidence file a bank received, so
+     * the file row's `sha256` — written at generation from the exact bytes put on the
+     * volume — is the test the bytes must pass. An object missing from the volume, or
+     * bytes whose digest has drifted from that row, is a 409 `PaymentFileUnavailable` and
+     * NOT a quiet re-generation: rebuilding the CSV would produce a file that no longer
+     * matches the hash the row and the audit trail attest to.
+     *
+     * The scope read is `lockFile`'s, so a foreign-entity file is the same does-not-exist a
+     * missing id is (never a 403). The stored content type comes from the object ledger,
+     * the file name from the row the store recorded at upload.
+     */
+    async download(fileId, ctx): Promise<PaymentFileDownload> {
+      const row = await run(async (tx) => lockFile(tx, fileId, ctx))
+      const storageKey = String(row['storage_key'])
+      const recorded = String(row['sha256'])
+
+      // A voided file is history, not a live file: its bytes remain in the store (evidence
+      // that it once existed) but P-10 must not hand them out as if the file still stood.
+      if (row['status'] === 'voided') {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.PaymentFileUnavailable,
+          status: 409,
+          messageAr: 'ملف الدفع ملغى — لا يمكن تنزيله كملف ساري',
+          messageEn: `payment file ${fileId} is voided; a voided file is not a live download`,
+          details: { file_id: fileId, reason: 'voided' },
+        })
+      }
+
+      let stored: { bytes: Uint8Array; contentType: string }
+      try {
+        stored = await createLocalVolumeObjectStore().get(storageKey)
+      } catch {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.PaymentFileUnavailable,
+          status: 409,
+          messageAr: 'ملف الدفع غير متاح — الكائن المخزَّن مفقود ولا يمكن تنزيله',
+          messageEn: `payment file ${fileId} is unavailable: stored object ${storageKey} is missing`,
+          details: { file_id: fileId, reason: 'missing' },
+        })
+      }
+
+      const actual = createHash('sha256').update(stored.bytes).digest('hex')
+      if (actual !== recorded) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.PaymentFileUnavailable,
+          status: 409,
+          messageAr: 'ملف الدفع غير متاح — بصمة الملف المخزَّن لا تطابق البصمة المسجَّلة',
+          messageEn: `payment file ${fileId} is unavailable: stored bytes hash ${actual} does not match recorded ${recorded}`,
+          details: { file_id: fileId, reason: 'hash_mismatch' },
+        })
+      }
+
+      const originalFilename = row['original_filename']
+      return {
+        bytes: stored.bytes,
+        contentType: stored.contentType,
+        fileName:
+          originalFilename === null || originalFilename === undefined
+            ? `payment-file-${fileId}.csv`
+            : String(originalFilename),
+      }
+    },
+
     async transmit(fileId, ctx): Promise<PaymentFileResponse> {
       const writeCtx = ctx as DisbursementWriteContext
       return run(async (tx) => {
@@ -253,19 +327,74 @@ export function createPaymentFileService(): PaymentFileService {
         return { file: recalled }
       })
     },
+
+    /**
+     * E2E-R02-011 — cancel a `generated` (not yet transmitted) file.
+     *
+     * The owner ruling: an instruction inside a generated file must not be edited until its
+     * file is voided, because the stored bytes and hash would stop describing the live row.
+     * Voiding is the escape hatch: it marks the file `voided` with who/why/when, and FREES
+     * its instructions (`payment_file_id = NULL`) so a corrected instruction can be filed
+     * again. The file row and its bytes remain as history — never deleted (INV-10).
+     *
+     * ONLY a `generated` file voids. A `transmitted` file is recalled (runbook 4) — the
+     * money is already out and the recall path is what surfaces it — and a `recalled` or
+     * `voided` file is already terminal. Each refusal names the path that applies.
+     */
+    async void(fileId, input: VoidPaymentFileInput, ctx): Promise<PaymentFileResponse> {
+      const writeCtx = ctx as DisbursementWriteContext
+      const scope = scopeFor(writeCtx)
+      return run(async (tx) => {
+        const file = await lockFile(tx, fileId, scope)
+        if (file['status'] !== 'generated') {
+          const status = String(file['status'])
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.BlockingItems,
+            status: 409,
+            messageAr:
+              status === 'transmitted'
+                ? 'لا يمكن إلغاء ملف أُرسل — المسار هو الاستدعاء وليس الإلغاء'
+                : `لا يمكن إلغاء ملف بحالة «${status}»`,
+            messageEn:
+              `payment file ${fileId} is ${status}; only a generated file voids ` +
+              '(a transmitted file is recalled, E2E-R02-011)',
+            details: { status },
+          })
+        }
+        await ensureActor(tx, ctx.actorId, ctx.realm)
+        await tx.query(
+          `UPDATE payment_file
+              SET status = 'voided', voided_at = now(), voided_by = $2, void_reason_code_id = $3
+            WHERE id = $1`,
+          [fileId, ctx.actorId, input.reason_code_id],
+        )
+        // Free the instructions so an edited one can be filed again. `payment_file_id IS
+        // NULL` is exactly what `normalInstructions` reads, and clearing it cannot trip
+        // `payment_instruction_filed_is_normal` (it holds for a NULL file id).
+        await tx.query('UPDATE payment_instruction SET payment_file_id = NULL WHERE payment_file_id = $1', [
+          fileId,
+        ])
+        const voided = mapFileRow(await lockFile(tx, fileId, scope))
+        await auditFile(writeCtx, 'update', voided)
+        return { file: voided }
+      })
+    },
   }
 }
 
 async function normalInstructions(
   tx: Tx,
   channel: PaymentChannel,
+  periodRef: string,
   scope: ReturnType<typeof scopeFor>,
 ): Promise<Record<string, unknown>[]> {
   const query = scoped(
     {
       text: `SELECT pi.* FROM payment_instruction pi
-              WHERE pi.status = 'normal' AND pi.channel = $1 AND pi.payment_file_id IS NULL`,
-      values: [channel],
+              JOIN settlement s ON s.id = pi.settlement_id
+              WHERE pi.status = 'normal' AND pi.channel = $1 AND pi.payment_file_id IS NULL
+                AND s.period_ref = $2`,
+      values: [channel, periodRef],
     },
     scope,
     { legal_entity: 'pi.legal_entity_id' },
@@ -287,6 +416,7 @@ async function fileInstructions(
                    JOIN person p ON p.id = pi.person_id
                    LEFT JOIN user_account held ON held.id = pi.held_by
                    LEFT JOIN user_account released ON released.id = pi.released_by
+                   LEFT JOIN payment_file pf ON pf.id = pi.payment_file_id
                   WHERE pi.payment_file_id = $1`,
       values: [fileId],
     },
@@ -309,6 +439,7 @@ async function lockFile(
                LEFT JOIN stored_object so ON so.key = pf.storage_key
                LEFT JOIN user_account generated ON generated.id = pf.generated_by
                LEFT JOIN user_account recalled ON recalled.id = pf.recalled_by
+               LEFT JOIN user_account voided ON voided.id = pf.voided_by
               WHERE pf.id = $1`,
       values: [fileId],
     },
@@ -336,7 +467,7 @@ async function auditFile(
     before: null,
     after: after as unknown as Record<string, unknown>,
     reason: ctx.reason ?? null,
-    reasonCodeId: after.recall_reason_code_id,
+    reasonCodeId: after.void_reason_code_id ?? after.recall_reason_code_id,
     ip: ctx.ip ?? null,
     station: ctx.station ?? null,
     requestId: ctx.requestId,

@@ -2,9 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TESTIDS } from '../../src/testids'
 import A09RuleSets from '../../src/pages/admin/A09RuleSets'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { KIND_LABEL_AR } from '../../src/pages/admin/rule-editor/vocab'
+import { businessToday } from '../../src/lib/business-date'
 
 /**
  * A-9 «إصدارات مجموعات القواعد» against the real API (spec §5).
@@ -1614,5 +1616,135 @@ describe('RE-005 — a draft can be deleted', () => {
     await waitFor(() =>
       expect(screen.getAllByText(FROZEN_REFUSAL.message_ar).length).toBeGreaterThan(0),
     )
+  })
+})
+
+// ── E2E-R02-006 (owner ruling 27 Sep 2026) ───────────────────────────────────
+//
+// Activation used to always take effect from today, so a customer who loaded a
+// historical month could never make corrected rules govern it. The dialog now offers
+// «يسري من» (default today); a past date shows the open months it would recompute and
+// is sent to the API as `effective_from`, with the reason still mandatory.
+
+describe('E2E-R02-006 — the activation dialog backdates inside an open month', () => {
+  const readyDraft = { ...v2Draft, status: 'dry_run_ready' as const }
+  const PAST = '2026-05-15'
+
+  const PREVIEW = {
+    effectiveFrom: PAST,
+    isPast: true,
+    reasonRequired: true,
+    allowed: true,
+    refusalCondition: null,
+    blockingMonth: null,
+    recomputeMonths: ['2026-05', '2026-06'],
+  }
+
+  function serveReadyV2() {
+    serveSeededState()
+    serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, readyDraft]) })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), {
+      body: detailOf(readyDraft, {
+        dryRunReportId: DRY_RUN_REPORT,
+        completenessReportId: COMPLETENESS_REPORT,
+      }),
+    })
+  }
+
+  async function openDialogPastDate() {
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(2, V2)
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /^تفعيل/ })))
+    const dateField = (await waitFor(() => screen.getByTestId(TESTIDS.a9.effectiveFrom))) as HTMLInputElement
+    return dateField
+  }
+
+  it('defaults «يسري من» to today, shows the recomputed months for a past date, and sends effective_from', async () => {
+    serveReadyV2()
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}/activation-preview`), { body: PREVIEW })
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/activate$`), {
+      body: detailOf({ ...readyDraft, status: 'active' }, {
+        dryRunReportId: DRY_RUN_REPORT,
+        completenessReportId: COMPLETENESS_REPORT,
+      }),
+    })
+
+    const dateField = await openDialogPastDate()
+    expect(dateField.value, 'the date field must default to the business today').toBe(businessToday())
+
+    fireEvent.change(dateField, { target: { value: PAST } })
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(TESTIDS.a9.recomputePreview).textContent,
+        'the dialog must name the open months a backdate would recompute (E2E-R02-006)',
+      ).toContain('أيار ٢٠٢٦'),
+    )
+    expect(screen.getByTestId(TESTIDS.a9.recomputePreview).textContent).toContain('حزيران ٢٠٢٦')
+
+    fireEvent.change(screen.getByTestId(TESTIDS.a9.activationReason), {
+      target: { value: 'تصحيح قواعد موقع لشهر أيار بعد مراجعة البروفايل' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /تأكيد التفعيل/ }))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/activate$/)
+      if (posts.length === 0) throw new Error('activation sent nothing')
+      return posts
+    })
+    const body = JSON.parse(String(post?.init.body ?? '{}')) as {
+      reason?: string
+      effective_from?: string
+    }
+    expect(body.effective_from, 'the chosen «يسري من» must travel to the API').toBe(PAST)
+    expect((body.reason ?? '').trim().length, 'the reason must still be sent').toBeGreaterThan(0)
+  })
+
+  it('will not confirm a backdated activation without a reason', async () => {
+    serveReadyV2()
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}/activation-preview`), { body: PREVIEW })
+
+    const dateField = await openDialogPastDate()
+    fireEvent.change(dateField, { target: { value: PAST } })
+
+    const confirm = () => screen.getByRole('button', { name: /تأكيد التفعيل/ }) as HTMLButtonElement
+    expect(confirm().disabled, 'a past date with no reason must not be confirmable').toBe(true)
+
+    fireEvent.change(screen.getByTestId(TESTIDS.a9.activationReason), {
+      target: { value: 'تصحيح قواعد شهر سابق' },
+    })
+    expect(confirm().disabled, 'with a reason, a backdated activation is confirmable').toBe(false)
+  })
+
+  it('names the first blocking month when the affected window crosses a closed month (PD-582)', async () => {
+    serveReadyV2()
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}/activation-preview`), {
+      body: {
+        ...PREVIEW,
+        allowed: false,
+        refusalCondition: 'inside_closed',
+        blockingMonth: '2026-04',
+        recomputeMonths: [],
+      },
+    })
+
+    const dateField = await openDialogPastDate()
+    fireEvent.change(dateField, { target: { value: '2026-04-10' } })
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(TESTIDS.a9.activationRefusal).textContent,
+        'the refusal must name the blocking month so the clerk knows which one to open',
+      ).toContain('نيسان ٢٠٢٦'),
+    )
+
+    fireEvent.change(screen.getByTestId(TESTIDS.a9.activationReason), {
+      target: { value: 'محاولة تفعيل بأثر رجعي' },
+    })
+    expect(
+      (screen.getByRole('button', { name: /تأكيد التفعيل/ }) as HTMLButtonElement).disabled,
+      'a refused date must not be confirmable even with a reason',
+    ).toBe(true)
   })
 })

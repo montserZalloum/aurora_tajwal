@@ -125,7 +125,7 @@ vi.mock('../../../src/kernel/lookups/index.js', async (importOriginal) => {
  * A fully permitted staff reader scoped to the whole estate.
  *
  * Fully permitted for the reason `support/app.ts` gives about `asStaff()`: this case is
- * about RATES, not about authorisation — `authz/matrix.spec.ts` owns that — and a 403
+ * about RATES, not about authorisation — `authz/matrix*.spec.ts` owns that — and a 403
  * must never be able to masquerade as a rate failure. Every scope kind is granted
  * because `scoped()` fails CLOSED per dimension (kernel/iam): a context missing the
  * dimension a contract query happens to scope on returns no rows, which would look

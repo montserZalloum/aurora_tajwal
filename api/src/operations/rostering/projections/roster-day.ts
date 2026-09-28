@@ -1,4 +1,4 @@
-import type { DayKind } from '@tajwal/contracts'
+import type { DayKind, RosterDaySource as ContractRosterDaySource } from '@tajwal/contracts'
 import { appPool } from '../../../platform/db/pool.js'
 import type { Tx } from '../../../platform/db/tx.js'
 
@@ -27,7 +27,9 @@ import type { Tx } from '../../../platform/db/tx.js'
  * transaction passes its own handle so it sees its own uncommitted roster.
  */
 
-export type RosterDaySource = 'override' | 'segment' | 'none'
+/** `coverage_exception` (an approved coverage exception day, 0745) outranks `override`
+ *  (the flip's transition day), which outranks `segment` — `rostering_day_overrides()`. */
+export type RosterDaySource = ContractRosterDaySource
 
 /**
  * One day of one contract's roster.
@@ -74,7 +76,7 @@ const DAYS_SQL = `
          d.pattern_code,
          CASE
            WHEN d.source = 'override' THEN incoming_pattern.name_ar
-           WHEN d.source = 'segment' THEN segment_pattern.name_ar
+           WHEN d.source IN ('segment', 'coverage_exception') THEN segment_pattern.name_ar
            ELSE NULL
          END AS pattern_name_ar,
          d.required_seconds,
@@ -91,7 +93,7 @@ const DAYS_SQL = `
       ON segment_assignment.employment_contract_id = d.employment_contract_id
      AND segment_assignment.valid_from <= d.date
      AND (segment_assignment.valid_to IS NULL OR d.date < segment_assignment.valid_to)
-     AND d.source = 'segment'
+     AND d.source IN ('segment', 'coverage_exception')
     LEFT JOIN roster_pattern segment_pattern ON segment_pattern.id = segment_assignment.roster_pattern_id
    ORDER BY d.employment_contract_id, d.date
 `

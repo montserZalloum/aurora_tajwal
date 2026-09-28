@@ -646,6 +646,17 @@ const PHASE_5_MOVERS: readonly Mover[] = [
   tableMover({ entity: 'payment_instructions', table: 'payment_instruction', personColumn: 'person_id' }),
   tableMover({ entity: 'suspense_balances', table: 'suspense_balance', personColumn: 'person_id' }),
   tableMover({ entity: 'advances', table: 'advance', personColumn: 'person_id' }),
+  // PD-578's negative-net decision records follow the man like his slips: a decision, an
+  // open suspension and a carried debt are money history about HIS net, never re-decided by
+  // a merge. The decision table is keyed by its override.
+  tableMover({
+    entity: 'negative_net_decisions',
+    table: 'payroll_negative_net_decision',
+    personColumn: 'person_id',
+    idExpression: 'override_id',
+  }),
+  tableMover({ entity: 'negative_net_suspensions', table: 'payroll_negative_net_suspension', personColumn: 'person_id' }),
+  tableMover({ entity: 'carried_negative_nets', table: 'payroll_carried_negative_net', personColumn: 'person_id' }),
   tableMover({ entity: 'leave_balances', table: 'leave_balance', personColumn: 'person_id' }),
   tableMover({ entity: 'leave_requests', table: 'leave_request', personColumn: 'person_id' }),
   tableMover({ entity: 'internal_transfers', table: 'internal_transfer', personColumn: 'person_id' }),

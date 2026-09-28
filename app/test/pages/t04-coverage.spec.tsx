@@ -9,6 +9,7 @@ import type {
   PersonMonthTotals,
 } from '@tajwal/contracts'
 import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
+import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -81,7 +82,7 @@ const NO_ATTENDANCE: AttendanceMonthSummary = {
   pending_dates: [],
 }
 
-function monthResponse(value: ClassificationCoverage): PersonMonthResponse {
+function monthResponse(value: ClassificationCoverage, monthTotals: PersonMonthTotals = totals()): PersonMonthResponse {
   const cells = Array.from({ length: DAYS }, (_, index) => ({
     day: index + 1,
     date: `${PERIOD}-${String(index + 1).padStart(2, '0')}`,
@@ -132,7 +133,7 @@ function monthResponse(value: ClassificationCoverage): PersonMonthResponse {
     classification_coverage: value,
     rows: [strip('01CONTRACT000000T4COV01', DEPARTMENT_ID), strip(CONTRACT_WITHOUT_DEPARTMENT, null)],
     total_row_count: 2,
-    totals: totals(),
+    totals: monthTotals,
     attendance: NO_ATTENDANCE,
     person_days: [],
     alerts: [],
@@ -192,6 +193,8 @@ async function mount(options: {
   permissions?: string[]
   personDayStatus?: number
   pendingAfterEnqueue?: boolean
+  totals?: PersonMonthTotals
+  personDayRows?: unknown[]
 } = {}) {
   const initialCoverage = options.coverage ?? coverage('none')
   const pendingCoverage = coverage(initialCoverage.status, 'pending')
@@ -208,11 +211,11 @@ async function mount(options: {
   serve('GET', /^\/api\/attendance\/person-month\?/, () => {
     monthRequests += 1
     const switched = options.pendingAfterEnqueue && postedRequests >= 2
-    return { body: monthResponse(switched ? pendingCoverage : initialCoverage) }
+    return { body: monthResponse(switched ? pendingCoverage : initialCoverage, options.totals) }
   })
   serve('GET', /^\/api\/classification\/person-day\?/, {
     status: options.personDayStatus ?? 200,
-    body: { person_id: PERSON_ID, period: PERIOD, rows: [], total_row_count: 0 },
+    body: { person_id: PERSON_ID, period: PERIOD, rows: options.personDayRows ?? [], total_row_count: options.personDayRows?.length ?? 0 },
   })
   serve('GET', /^\/api\/auth\/me$/, {
     body: {
@@ -244,11 +247,11 @@ async function mount(options: {
   const input = screen.getByPlaceholderText('اسم أو رقم وظيفي…')
   fireEvent.focus(input)
   fireEvent.change(input, { target: { value: JOB_NO } })
-  fireEvent.click(await waitFor(() => screen.getByTestId('person-picker-option'), { timeout: 1500 }))
+  fireEvent.click(await waitFor(() => screen.getByTestId(TESTIDS.t4.personSearchOption), { timeout: 1500 }))
 }
 
 async function loadedMonth() {
-  await screen.findByTestId('month-totals')
+  await screen.findByTestId(TESTIDS.t4.monthTotals)
   await waitFor(() => expect(monthRequests).toBeGreaterThan(0))
 }
 
@@ -286,7 +289,7 @@ describe('T-4 classification coverage callout (PD-542)', () => {
   it.each(['complete', 'empty'] as const)('renders no coverage callout for %s', async (status) => {
     await mount({ coverage: coverage(status) })
     await loadedMonth()
-    expect(screen.queryByTestId('classification-coverage-callouts')).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t4.classificationCoverage)).toBeNull()
   })
 
   it.each(['pending', 'running'] as const)('shows the blue in-flight state for %s and refreshes the month every five seconds', async (state) => {
@@ -327,7 +330,7 @@ describe('T-4 classification coverage callout (PD-542)', () => {
       permissions: ['classification.run.execute'],
     })
     await loadedMonth()
-    expect(screen.queryByTestId('classification-coverage-callouts')).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t4.classificationCoverage)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'أعد التصنيف' }))
 
     await waitFor(() => expect(callsTo('POST', /^\/api\/classification\/requests\?/)).toHaveLength(2))
@@ -358,7 +361,7 @@ describe('T-4 classification coverage callout (PD-542)', () => {
 
     expect(screen.getByText('لم يُصنَّف هذا الشهر بعد — الأساسي والإضافي والراحة والعطلة تظهر بعد التصنيف.')).toBeTruthy()
     expect(screen.getAllByText('لا تملك صلاحية عرض تفاصيل التصنيف.').length).toBeGreaterThanOrEqual(2)
-    expect(screen.getByText('التصنيف على مستوى الشخص-اليوم')).toBeTruthy()
+    expect(screen.getByText('تصنيف ساعات العمل لأغراض الامتثال')).toBeTruthy()
   })
 
   it('switches to the in-flight callout after enqueue invalidates attendance', async () => {
@@ -373,5 +376,57 @@ describe('T-4 classification coverage callout (PD-542)', () => {
     await screen.findByText('التصنيف قيد التنفيذ…')
     expect(postedRequests).toBe(2)
     expect(monthRequests).toBeGreaterThan(1)
+  })
+})
+
+function personDayRow(date: string, actual: number, basic: number, overtime: number) {
+  return {
+    id: `01PDAY00000000000${date.replaceAll('-', '')}`, legal_entity_id: 'TAJWAL', person_id: PERSON_ID,
+    entry_date: date, total_actual_seconds: actual, statutory_basic_seconds: basic,
+    statutory_overtime_seconds: overtime, contract_count: 1, contributing_contract_ids: ['01CONTRACT000000T4COV01'],
+    trace_id: null, concurrency_check_kind: 'day_sum_only', over_16h: false, over_24h: false,
+    statutory_day_seconds: 28_800, computed_at: '2026-08-31T09:00:00.000Z', superseded_at: null, superseded_by: null,
+  }
+}
+
+// The demo's July 5 / July 7 shape: attendance, roster-capped basic, the two overtime kinds
+// and the statutory compliance split must read as four different things, not one number.
+describe('T-4 terminology: attendance vs payable vs overtime vs compliance', () => {
+  it('separates attendance, roster, payable basic and the two overtime kinds', async () => {
+    await mount({
+      coverage: coverage('complete'),
+      totals: totals({
+        device: { seconds: 27_120 + 44_760 },
+        payable: { seconds: 27_000 + 45_000 },
+        required: { seconds: 21_600 + 43_200 },
+        basic: { seconds: 21_600 + 43_200 },
+        ot_authorised: { seconds: 0 },
+        ot_unauthorised: { seconds: 5_400 + 1_800 },
+        rest: { seconds: 0 },
+        holiday: { seconds: 0 },
+      }),
+      personDayRows: [personDayRow('2026-08-05', 27_000, 27_000, 0), personDayRow('2026-08-07', 45_000, 28_800, 16_200)],
+    })
+    await loadedMonth()
+
+    expect(screen.queryByText('فعلي (مدفوع)')).toBeNull()
+    const attendance = screen.getByTestId(TESTIDS.t4.totalActual)
+    expect(attendance.querySelector('label')?.textContent).toBe('الحضور حسب البصمات')
+    expect(attendance.querySelector('.num')?.textContent).toMatch(/^20(\.0+)?/)
+    expect(screen.getByText('بعد التقريب — ليس بالضرورة مدفوعاً')).toBeTruthy()
+    expect(screen.getByText('المطلوب حسب الروستر')).toBeTruthy()
+    expect(screen.getByText('الساعات الأساسية المستحقة')).toBeTruthy()
+    expect(screen.getByText('إضافي مفوَّض')).toBeTruthy()
+    expect(screen.getByText('يُدفع كإضافي')).toBeTruthy()
+    expect(screen.getByText('إضافي غير مفوَّض')).toBeTruthy()
+    expect(screen.getByText('حضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه')).toBeTruthy()
+
+    const card = await screen.findByTestId(TESTIDS.t4.personDayClassification)
+    expect(screen.getByText('تصنيف ساعات العمل لأغراض الامتثال')).toBeTruthy()
+    expect(card.textContent).toContain('ولا يحدد الساعات المدفوعة أو الإضافي المستحق')
+    expect(card.textContent).toContain('ضمن اليوم القانوني')
+    expect(card.textContent).toContain('فوق اليوم القانوني')
+    expect(card.textContent).not.toContain('أساسي نظامي')
+    expect(card.textContent).not.toContain('إضافي نظامي')
   })
 })

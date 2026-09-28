@@ -84,6 +84,12 @@ const PAYSLIP_READ_COLUMNS = `
   p.id, p.legal_entity_id, p.payroll_run_id, p.person_id, p.employment_contract_id,
   p.is_person_primary, p.gross::text AS gross, p.deductions::text AS deductions,
   p.net::text AS net, p.trace_id, p.status, p.halt_reason, trim(p.period_ref) AS period_ref,
+  (SELECT CASE WHEN d.status = 'stale' THEN jsonb_build_object(
+            'override_id', d.override_id, 'approved_amount', d.amount::text,
+            'current_net', d.stale_current_net::text) END
+     FROM payroll_negative_net_decision d
+    WHERE d.legal_entity_id = p.legal_entity_id AND d.person_id = p.person_id AND d.period_ref = p.period_ref
+    ORDER BY d.applied_at DESC, d.override_id DESC LIMIT 1) AS negative_net_decision_stale,
   person.name_ar AS person_name_ar, person.master_job_number,
   jt.name_ar AS job_title_ar, site.name_ar AS site_name_ar, department.name_ar AS department_name_ar,
   ec.effective_from::text AS start_date`
@@ -738,9 +744,11 @@ export function createPayrollRunService() {
       const run = await loadRunScoped(ctx, runId)
       const counts = await runCounts(run.id)
       const halts = await enrichHalts(ctx, parseHalts(run.halt_reasons))
+      const notices = await enrichRunNotices(ctx, parseRunNotices(run.halt_reasons))
       return {
         run,
         halts,
+        notices,
         counts,
         rule_snapshot_id: run.rule_snapshot_id,
         rule_set_version: run.rule_set_version,
@@ -935,12 +943,16 @@ function parseHalts(haltReasons: unknown): Array<{
     'ss_reservation_pending',
     'denominator_inversion',
     'ss_pot_missing',
+    'override_unmatched',
+    'negative_net_suspended',
   ])
   if (!Array.isArray(haltReasons)) return []
   const halts: Array<{
     person_id: string
     reason: PayrollRunResponse['halts'][number]['reason']
     queue_item_id: string | null
+    summed_net?: string
+    payslip_id?: string
   }> = []
   for (const entry of haltReasons) {
     if (entry === null || typeof entry !== 'object') continue
@@ -953,9 +965,43 @@ function parseHalts(haltReasons: unknown): Array<{
       person_id: personId,
       reason: reason as PayrollRunResponse['halts'][number]['reason'],
       queue_item_id: typeof queueItemId === 'string' ? queueItemId : null,
+      ...(typeof (entry as { summed_net?: unknown }).summed_net === 'string'
+        ? { summed_net: String((entry as { summed_net: string }).summed_net) }
+        : {}),
+      ...(typeof (entry as { payslip_id?: unknown }).payslip_id === 'string'
+        ? { payslip_id: String((entry as { payslip_id: string }).payslip_id) }
+        : {}),
     })
   }
   return halts
+}
+
+function parseRunNotices(haltReasons: unknown): Array<{
+  person_id: string
+  reason: 'negative_net_decision_stale'
+  override_id: string
+  approved_amount: string
+  current_net: string
+}> {
+  if (!Array.isArray(haltReasons)) return []
+  return haltReasons.flatMap((entry) => {
+    if (entry === null || typeof entry !== 'object') return []
+    const row = entry as Record<string, unknown>
+    if (
+      row['reason'] !== 'negative_net_decision_stale' ||
+      typeof row['person_id'] !== 'string' ||
+      typeof row['override_id'] !== 'string' ||
+      typeof row['approved_amount'] !== 'string' ||
+      typeof row['current_net'] !== 'string'
+    ) return []
+    return [{
+      person_id: row['person_id'],
+      reason: 'negative_net_decision_stale' as const,
+      override_id: row['override_id'],
+      approved_amount: row['approved_amount'],
+      current_net: row['current_net'],
+    }]
+  })
 }
 
 async function enrichHalts(
@@ -983,6 +1029,28 @@ async function enrichHalts(
     ...halt,
     person_name_ar: names.get(halt.person_id)?.name_ar ?? null,
     master_job_number: names.get(halt.person_id)?.master_job_number ?? null,
+  }))
+}
+
+async function enrichRunNotices(
+  ctx: ScopeContext,
+  notices: ReturnType<typeof parseRunNotices>,
+): Promise<NonNullable<PayrollRunResponse['notices']>> {
+  const ids = [...new Set(notices.map((notice) => notice.person_id))]
+  if (ids.length === 0) return []
+  const query = scoped(
+    {
+      text: `SELECT p.id, p.name_ar FROM person p WHERE p.id = ANY($1::text[])`,
+      values: [ids],
+    },
+    ctx,
+    { legal_entity: 'p.legal_entity_id' },
+  )
+  const { rows } = await appPool().query<{ id: string; name_ar: string }>(query.text, query.values)
+  const names = new Map(rows.map((row) => [row.id, row.name_ar]))
+  return notices.map((notice) => ({
+    ...notice,
+    person_name_ar: names.get(notice.person_id) ?? null,
   }))
 }
 
@@ -1043,6 +1111,10 @@ function mapPayslipRow(row: Record<string, unknown>): PayrollRunPayslipsResponse
     halt_reason:
       (row['halt_reason'] as PayrollRunPayslipsResponse['rows'][number]['halt_reason']) ?? null,
     period_ref: String(row['period_ref']),
+    negative_net_decision_stale:
+      row['negative_net_decision_stale'] && typeof row['negative_net_decision_stale'] === 'object'
+        ? row['negative_net_decision_stale'] as { override_id: string; approved_amount: string; current_net: string }
+        : null,
     person_name_ar: (row['person_name_ar'] as string | null) ?? null,
     master_job_number: (row['master_job_number'] as string | null) ?? null,
     job_title_ar: (row['job_title_ar'] as string | null) ?? null,

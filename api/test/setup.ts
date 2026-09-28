@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
-import { beforeAll, afterAll, beforeEach, inject } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, inject } from 'vitest'
 import { loadEnv } from '../src/platform/env.js'
 import { dbConfig } from '../src/platform/db/config.js'
 import { migrate } from '../src/platform/db/migrate.js'
@@ -15,8 +15,10 @@ import { perWorkerDatabaseUrl } from './global-setup.js'
  * Files run in PARALLEL, each worker on its own clone of the test database (see
  * test/global-setup.ts — the clone is what makes the per-test truncation below safe).
  * Migrations are applied once per run (guarded by the runner's advisory lock, so
- * parallel files do not race), and every table is truncated before each TEST — see the
- * `beforeEach` at the foot of this file, not a `beforeAll`. This header said «before each test
+ * parallel files do not race), and every table is truncated before each TEST by default — see
+ * the `beforeEach` at the foot of this file, not a `beforeAll`. A read-only witness suite may
+ * opt into `seedOnceForFile`, which rejects table writes at the database boundary and truncates
+ * again when that suite ends. This header said «before each test
  * file» for three phases and was wrong (PD-147); the grain decides how a heavy spec is
  * structured, because `beforeAll` runs BEFORE the first `beforeEach` and its data is truncated
  * out from under the first `it()`. A spec importing 1,560 corpus punches once and asserting
@@ -38,6 +40,8 @@ process.env.REPORT_RUN_AUTO_DRAIN_DISABLED ??= '1'
 // PD-546: the same for the roster-mismatch detector's post-import runs and hourly sweep; its
 // specs call `detectRosterMismatchesForPeriods` / `sweepRosterMismatches` directly.
 process.env.ROSTER_MISMATCH_AUTO_DETECT_DISABLED ??= '1'
+// 0735: the cycle cache's boot + daily sweep would write pattern_day behind a spec's back.
+process.env.ROSTER_CYCLE_SWEEP_DISABLED ??= '1'
 
 // Spec files run in parallel, one database per worker: global-setup.ts cloned
 // `<base>_w1…wN` before any worker started, and this worker is `VITEST_POOL_ID`. The
@@ -52,6 +56,164 @@ if (inject('perWorkerDatabase') && process.env.VITEST_POOL_ID && process.env.TES
 
 let owner: pg.Pool
 let migrated = false
+
+const SEED_ONCE_GUARD_SCHEMA = 'test_seed_once_read_only_guard'
+
+type SeedOnceRegistration = {
+  active: boolean
+  guardInstalled: boolean
+  sequenceSnapshot: Map<string, string> | null
+}
+
+const seedOnceRegistrations = new Set<SeedOnceRegistration>()
+
+function quoteIdentifier(value: string): string {
+  return `"${value.replaceAll('"', '""')}"`
+}
+
+function quoteLiteral(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`
+}
+
+/**
+ * These triggers are server-side, so they reject writes from both ownerPool and the app
+ * pool, including a write rolled back or caught by a test. The sequence snapshot below
+ * covers nextval/setval, which do not fire table triggers.
+ */
+async function installSeedOnceWriteGuard(): Promise<void> {
+  await removeSeedOnceWriteGuard()
+  await ownerPool().query(`CREATE SCHEMA ${quoteIdentifier(SEED_ONCE_GUARD_SCHEMA)}`)
+  await ownerPool().query(
+    `CREATE FUNCTION ${quoteIdentifier(SEED_ONCE_GUARD_SCHEMA)}.reject_write()
+       RETURNS trigger
+       LANGUAGE plpgsql
+       SET search_path = pg_catalog
+     AS $guard$
+     BEGIN
+       RAISE EXCEPTION 'seed-once witness is read-only: % on %.%',
+         TG_OP, TG_TABLE_SCHEMA, TG_TABLE_NAME
+         USING ERRCODE = '25006';
+     END;
+     $guard$`,
+  )
+  await ownerPool().query(
+    `DO $guard$
+     DECLARE relation record;
+     BEGIN
+       FOR relation IN
+         SELECT n.nspname AS schema_name, c.relname AS table_name
+           FROM pg_class c
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+       LOOP
+         EXECUTE format(
+           'CREATE TRIGGER %I BEFORE INSERT OR UPDATE OR DELETE ON %I.%I '
+             'FOR EACH STATEMENT EXECUTE FUNCTION %I.%I()',
+           'seed_once_no_write', relation.schema_name, relation.table_name,
+           '${SEED_ONCE_GUARD_SCHEMA}', 'reject_write'
+         );
+         EXECUTE format(
+           'CREATE TRIGGER %I BEFORE TRUNCATE ON %I.%I '
+             'FOR EACH STATEMENT EXECUTE FUNCTION %I.%I()',
+           'seed_once_no_truncate', relation.schema_name, relation.table_name,
+           '${SEED_ONCE_GUARD_SCHEMA}', 'reject_write'
+         );
+       END LOOP;
+     END;
+     $guard$`,
+  )
+}
+
+async function removeSeedOnceWriteGuard(): Promise<void> {
+  await ownerPool().query(`DROP SCHEMA IF EXISTS ${quoteIdentifier(SEED_ONCE_GUARD_SCHEMA)} CASCADE`)
+}
+
+async function sequenceSnapshot(): Promise<Map<string, string>> {
+  const { rows: sequences } = await ownerPool().query<{
+    schemaname: string
+    sequencename: string
+  }>(`SELECT schemaname, sequencename FROM pg_sequences WHERE schemaname = 'public' ORDER BY 1, 2`)
+  if (sequences.length === 0) return new Map()
+
+  const reads = sequences
+    .map(({ schemaname, sequencename }) => {
+      const name = `${schemaname}.${sequencename}`
+      const relation = `${quoteIdentifier(schemaname)}.${quoteIdentifier(sequencename)}`
+      return `SELECT ${quoteLiteral(name)}::text AS sequence_name, last_value::text, is_called::text FROM ${relation}`
+    })
+    .join(' UNION ALL ')
+  const { rows } = await ownerPool().query<{
+    sequence_name: string
+    last_value: string
+    is_called: string
+  }>(reads)
+  return new Map(rows.map((row) => [row.sequence_name, `${row.last_value}:${row.is_called}`]))
+}
+
+function sequenceChanges(before: Map<string, string>, after: Map<string, string>): string[] {
+  const names = new Set([...before.keys(), ...after.keys()])
+  return [...names].filter((name) => before.get(name) !== after.get(name)).toSorted()
+}
+
+function currentTestName(): string {
+  return expect.getState().currentTestName ?? '<unknown test>'
+}
+
+/**
+ * Seed a nested group of read-only witnesses once. The setup hook skips its ordinary
+ * per-test truncate only while this group's beforeAll/afterAll window is active. Keeping
+ * this API explicit makes a new use a conscious isolation decision.
+ */
+export function seedOnceForFile(seed: () => Promise<unknown>, timeout = 300_000): void {
+  const registration: SeedOnceRegistration = {
+    active: false,
+    guardInstalled: false,
+    sequenceSnapshot: null,
+  }
+  seedOnceRegistrations.add(registration)
+
+  beforeAll(
+    async () => {
+      if (IS_PERF_RUN) return
+      await truncateAll()
+      await seed()
+      await installSeedOnceWriteGuard()
+      registration.sequenceSnapshot = await sequenceSnapshot()
+      registration.guardInstalled = true
+      registration.active = true
+    },
+    timeout,
+  )
+
+  afterEach(async () => {
+    if (IS_PERF_RUN) return
+    if (!registration.active || !registration.guardInstalled || !registration.sequenceSnapshot) {
+      throw new Error('seedOnceForFile read-only guard was not active for this test')
+    }
+    const changed = sequenceChanges(registration.sequenceSnapshot, await sequenceSnapshot())
+    if (changed.length > 0) {
+      throw new Error(
+        `seedOnceForFile detected sequence writes in ${currentTestName()}: ${changed.join(', ')}`,
+      )
+    }
+  })
+
+  afterAll(async () => {
+    if (IS_PERF_RUN) return
+    try {
+      await removeSeedOnceWriteGuard()
+    } finally {
+      registration.active = false
+      registration.guardInstalled = false
+      registration.sequenceSnapshot = null
+      try {
+        await truncateAll()
+      } finally {
+        seedOnceRegistrations.delete(registration)
+      }
+    }
+  })
+}
 
 /** Owner-privileged pool: setup, fixtures, truncation, and asserting grants. */
 export function ownerPool(): pg.Pool {
@@ -210,6 +372,9 @@ const IS_PERF_RUN = process.env.VITEST_PERF === '1'
 
 beforeAll(async () => {
   if (IS_PERF_RUN) return
+  // A worker killed during a witness suite can leave DDL behind in its clone. Remove it
+  // before reference-data setup so that the next file starts under the ordinary harness.
+  await removeSeedOnceWriteGuard()
   if (!migrated) {
     const config = dbConfig()
     await migrate({
@@ -225,6 +390,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   if (IS_PERF_RUN) return
+  if ([...seedOnceRegistrations].some((registration) => registration.active)) return
   await truncateAll()
 })
 

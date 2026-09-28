@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { GanttChartSquare, AlertTriangle, Split, XCircle, Users, Info, Search, Plus, CheckCircle2 } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -198,13 +199,13 @@ function NewAssignmentForm({ onDone }: { onDone: (outcome: 'opened' | 'split') =
   return (
     <>
       <Field label="الموظف">
-        <PersonPicker value={person?.id ?? null} selected={person} onChange={(next) => { setPerson(next); setContractId(''); putMutation.reset() }} />
+        <PersonPicker data-testid={TESTIDS.r5.person} inputTestId={TESTIDS.r5.personInput} optionTestId={TESTIDS.r5.personOption} value={person?.id ?? null} selected={person} onChange={(next) => { setPerson(next); setContractId(''); putMutation.reset() }} />
       </Field>
       <Field label="تاريخ البدء" refId="FR-ROS-3c" hint="يبدأ من تاريخ بدء العقد ما لم تغيّره. المقطع مفتوح النهاية؛ الإغلاق إجراء منفصل. إن كان للعقد مقطع يغطي هذا التاريخ فسيُقسَم عنده.">
-        <input type="date" className="fld fld-num" value={validFrom} onChange={(e) => { setTypedFrom(e.target.value); setContractId('') }} />
+        <input data-testid={TESTIDS.r5.createValidFrom} type="date" className="fld fld-num" value={validFrom} onChange={(e) => { setTypedFrom(e.target.value); setContractId('') }} />
       </Field>
       <Field label="العقد" hint={person && contractsQuery.isLoading ? 'جارٍ جلب عقود الشخص…' : 'قسم المقطع هو قسم العقد نفسه.'}>
-        <Select value={contract?.id ?? ''} onChange={(e) => setContractId(e.target.value)} disabled={!person}>
+        <Select data-testid={TESTIDS.r5.newContract} value={contract?.id ?? ''} onChange={(e) => setContractId(e.target.value)} disabled={!person}>
           {contracts.length === 0 && <option value="">{person ? '— لا عقد سارٍ في هذا التاريخ —' : '— اختر موظفاً أولاً —'}</option>}
           {contracts.map((c) => (
             <option key={c.id} value={c.id}>
@@ -215,17 +216,17 @@ function NewAssignmentForm({ onDone }: { onDone: (outcome: 'opened' | 'split') =
         {contractsQuery.isError && <p className="text-[10px] text-red-600 mt-1">{messageOf(contractsQuery.error)}</p>}
       </Field>
       <Field label="النمط">
-        <Select value={effectivePatternId} onChange={(e) => setPatternId(e.target.value)} disabled={!contract}>
+        <Select data-testid={TESTIDS.r5.newPattern} value={effectivePatternId} onChange={(e) => setPatternId(e.target.value)} disabled={!contract}>
           <option value="">— اختر نمطاً —</option>
           {patterns.map((p) => <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>)}
         </Select>
         {patternsTruncated && <p className="text-[10px] text-amber-700 mt-1">القائمة مقتطعة — ضيّق البحث</p>}
       </Field>
-      <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={!contract || !effectivePatternId || !validFrom || putMutation.isPending} onClick={submit} className="w-full justify-center">
+      <Button data-testid={TESTIDS.r5.save} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={!contract || !effectivePatternId || !validFrom || putMutation.isPending} onClick={submit} className="w-full justify-center">
         إنشاء الإسناد
       </Button>
       {putMutation.isError && (
-        <div className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1.5 flex items-start gap-1.5">
+        <div data-testid={TESTIDS.r5.error} className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1.5 flex items-start gap-1.5">
           <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
           <span>{messageOf(putMutation.error)}</span>
         </div>
@@ -447,12 +448,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       actions={
         <div className="flex items-center gap-2">
           {created && (
-            <span className="text-emerald-600 text-xs font-semibold flex items-center gap-1">
+            <span data-testid={TESTIDS.toast} className="text-emerald-600 text-xs font-semibold flex items-center gap-1">
               <CheckCircle2 className="w-4 h-4" />{created}
             </span>
           )}
           {canWrite && (
-            <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => { setSelectedId(null); setCreating(true) }}>
+            <Button data-testid={TESTIDS.r5.addAssignment} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => { setSelectedId(null); setCreating(true) }}>
               إسناد جديد
             </Button>
           )}
@@ -463,6 +464,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
+              data-testid={TESTIDS.r5.search}
               value={employeeSearch}
               onChange={(e) => setEmployeeSearch(e.target.value)}
               placeholder="بحث بالاسم أو الرقم الوظيفي…"
@@ -471,13 +473,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             />
           </div>
           <Control label="النمط">
-            <ControlSelect value={filterPattern} onChange={(e) => { resetPage(); setFilterPattern(e.target.value) }}>
+            <ControlSelect data-testid={TESTIDS.r5.patternFilter} value={filterPattern} onChange={(e) => { resetPage(); setFilterPattern(e.target.value) }}>
               <option value="all">كل الأنماط</option>
               {patternOptions.map((code) => <option key={code} value={code}>{patternNameByCode.get(code) ?? '—'} — {code}</option>)}
             </ControlSelect>
           </Control>
           <Control label="التكبير الشهري">
-            <ControlSelect value={zoomMonth} onChange={(e) => { resetPage(); setZoomMonth(e.target.value) }}>
+            <ControlSelect data-testid={TESTIDS.r5.monthZoom} value={zoomMonth} onChange={(e) => { resetPage(); setZoomMonth(e.target.value) }}>
               <option value="all">السنة كاملة</option>
               {MONTHS_AR.map((m, i) => <option key={i} value={String(i + 1)}>{m}</option>)}
             </ControlSelect>
@@ -506,7 +508,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={assignmentsQuery.data && (
           <div className="flex items-center justify-between gap-3">
             <RowCount n={totalRowCount} label="مقطع" />
-            <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+            <Pager data-testid={TESTIDS.r5.pager} page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
           </div>
         )}
       >
@@ -534,7 +536,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             const first = group.segments[0]!
             const siteTone = first.site_id ? siteById.get(first.site_id)?.tone : undefined
             return (
-              <div key={group.contractId} className="flex items-stretch gap-2 border-b border-slate-100 py-1">
+              <div key={group.contractId} data-testid={TESTIDS.r5.row} data-row-key={group.contractId} className="flex items-stretch gap-2 border-b border-slate-100 py-1">
                 <div className="w-40 shrink-0">
                   <div className="text-[11px] font-bold text-slate-800 truncate text-right">
                     {first.person_name_ar ?? '—'}
@@ -552,6 +554,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     const label = segmentLabel(seg, patternNames.byId)
                     return (
                       <button
+                        data-testid={TESTIDS.r5.segment}
+                        data-row-key={`${seg.employment_contract_id}:${seg.valid_from}:${seg.pattern_code}`}
                         key={seg.id}
                         type="button"
                         aria-label={label}
@@ -586,7 +590,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
       </Card>
 
-      <Drawer open={!!selectedSeg} onClose={() => setSelectedId(null)} title={selectedSeg ? `مقطع الإسناد — ${selectedSeg.person_name_ar ?? ''}` : ''} icon={<GanttChartSquare className="w-4 h-4" />}>
+      <Drawer data-testid={TESTIDS.r5.detailsDialog} open={!!selectedSeg} onClose={() => setSelectedId(null)} title={selectedSeg ? `مقطع الإسناد — ${selectedSeg.person_name_ar ?? ''}` : ''} icon={<GanttChartSquare className="w-4 h-4" />}>
         {selectedSeg && (
           <>
             <div className="grid grid-cols-2 gap-2">
@@ -603,6 +607,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="text-xs font-bold flex items-center gap-1.5"><Split className="w-3.5 h-3.5 text-blue-600" /> تقسيم المقطع</div>
               <Field label="تاريخ التقسيم" refId="FR-ROS-3c" hint="يبدأ المقطع الثاني من هذا التاريخ؛ الأول ينتهي في اليوم السابق. الضغط على الشريط عند نقطة معينة يملأ التاريخ من موضع الضغط.">
                 <input
+                  data-testid={TESTIDS.r5.splitDate}
                   type="date"
                   className="fld fld-num"
                   min={addDays(selectedSeg.valid_from, 1)}
@@ -612,7 +617,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 />
               </Field>
               <Field label="نمط المقطع الثاني">
-                <Select value={effectiveSplitPatternId} onChange={(e) => setSplitPatternId(e.target.value)}>
+                <Select data-testid={TESTIDS.r5.splitPattern} value={effectiveSplitPatternId} onChange={(e) => setSplitPatternId(e.target.value)}>
                   <option value="">— اختر نمطاً —</option>
                   {splitPatterns.map((p) => (
                     <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>
@@ -620,11 +625,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </Select>
                 {splitPatternsTruncated && <p className="text-[10px] text-amber-700 mt-1">القائمة مقتطعة — ضيّق البحث</p>}
               </Field>
-              <Button variant="primary" icon={<Split className="w-3.5 h-3.5" />} disabled={!splitDate || !effectiveSplitPatternId || putMutation.isPending} onClick={doSplit} className="w-full justify-center">
+              <Button data-testid={TESTIDS.r5.split} variant="primary" icon={<Split className="w-3.5 h-3.5" />} disabled={!splitDate || !effectiveSplitPatternId || putMutation.isPending} onClick={doSplit} className="w-full justify-center">
                 تقسيم المقطع
               </Button>
               {putMutation.isError && (
-                <div className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1.5 flex items-start gap-1.5">
+                <div data-testid={TESTIDS.r5.error} className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1.5 flex items-start gap-1.5">
                   <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                   <span>{messageOf(putMutation.error)}</span>
                 </div>
@@ -635,6 +640,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="text-xs font-bold flex items-center gap-1.5"><XCircle className="w-3.5 h-3.5 text-red-600" /> إغلاق المقطع</div>
               <Field label="تاريخ الإغلاق" refId="INV-10" hint="حصري — آخر يوم مغطّى هو اليوم السابق لهذا التاريخ.">
                 <input
+                  data-testid={TESTIDS.r5.closeDate}
                   type="date"
                   className="fld fld-num"
                   min={addDays(selectedSeg.valid_from, 1)}
@@ -642,11 +648,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   onChange={(e) => setCloseDate(e.target.value)}
                 />
               </Field>
-              <Button variant="danger" icon={<XCircle className="w-3.5 h-3.5" />} disabled={!closeDate || closeMutation.isPending} onClick={doClose} className="w-full justify-center">
+              <Button data-testid={TESTIDS.r5.close} variant="danger" icon={<XCircle className="w-3.5 h-3.5" />} disabled={!closeDate || closeMutation.isPending} onClick={doClose} className="w-full justify-center">
                 إغلاق المقطع
               </Button>
               {closeMutation.isError && (
-                <div className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1.5 flex items-start gap-1.5">
+                <div data-testid={TESTIDS.r5.error} className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1.5 flex items-start gap-1.5">
                   <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                   <span>{messageOf(closeMutation.error)}</span>
                 </div>
@@ -656,7 +662,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       </Drawer>
 
-      <Drawer open={creating} onClose={() => setCreating(false)} title="إسناد جديد" icon={<Plus className="w-4 h-4" />}>
+      <Drawer data-testid={TESTIDS.r5.assignmentDialog} open={creating} onClose={() => setCreating(false)} title="إسناد جديد" icon={<Plus className="w-4 h-4" />}>
         <NewAssignmentForm
           onDone={(outcome) => {
             setCreating(false)

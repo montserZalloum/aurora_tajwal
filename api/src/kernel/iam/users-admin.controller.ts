@@ -1,10 +1,11 @@
-import { Body, Controller, Get, NotFoundException, Param, Post, Put, Query, Req } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   acceptInvitationSchema,
   deactivateUserSchema,
   externalUsersQuerySchema,
   fieldVisibilityQuerySchema,
   inviteUserSchema,
+  linkUserPersonSchema,
   offboardUserSchema,
   reactivateUserSchema,
   rolesQuerySchema,
@@ -17,6 +18,7 @@ import {
   type ExternalRepRow,
   type FieldVisibilityRow,
   type InviteUserInput,
+  type LinkUserPersonInput,
   type OffboardUserInput,
   type ReactivateUserInput,
   type ReverifyUserInput,
@@ -122,7 +124,26 @@ export class UsersAdminController {
     @Body(zodBody(inviteUserSchema)) body: InviteUserInput,
     @Req() req: HttpRequest,
   ): Promise<InvitationIssued> {
-    return services().invite(body, actorOf(req).userAccountId)
+    return notFoundOnMissing(() => services().invite(body, actorOf(req).userAccountId))
+  }
+
+  /**
+   * `POST /users/{id}/link-person` — bind or rebind an EXISTING ESS account to a
+   * person. Under the SAME authority as `invite`: this is the ESS login's own
+   * administration (the role set does not move; the person S-1 scopes to does), so it
+   * is not a separately grantable cell in the matrix — `resend-invitation` sits under
+   * `invite` for the same reason. Sensitive: `reason` is required (422
+   * `ReasonRequired`) and the audit event carries the before/after link.
+   */
+  @RequirePermission('iam.users.invite')
+  @Post(':id/link-person')
+  @HttpCode(200)
+  async linkPerson(
+    @Param('id') id: string,
+    @Body(zodBody(linkUserPersonSchema)) body: LinkUserPersonInput,
+    @Req() req: HttpRequest,
+  ): Promise<UserRow> {
+    return notFoundOnMissing(() => services().linkPerson(id, body, actorOf(req)))
   }
 
   /**

@@ -119,6 +119,22 @@ export type RuleSetDetail = {
   staleAgainst?: { activeId: string; activeVersion: number; activeName: string } | null
 }
 
+/**
+ * `GET /rule-sets/{id}/activation-preview` (owner ruling 27 Sep 2026, E2E-R02-006) —
+ * what A-9's activation dialog reads for a candidate «يسري من» date: whether a past
+ * date is allowed and which open months it would recompute. Never writes.
+ */
+export type ActivationPreview = {
+  effectiveFrom: string
+  isPast: boolean
+  reasonRequired: boolean
+  allowed: boolean
+  refusalCondition: string | null
+  /** PD-582: the first affected month that is proposed/closed and blocks the date. */
+  blockingMonth: string | null
+  recomputeMonths: string[]
+}
+
 /** `GET /rule-sets/{a}/diff/{b}` — `RuleSetDiff` (kernel/rules/index.ts). */
 export type RuleSetDiff = {
   added: RuleRow[]
@@ -241,6 +257,8 @@ const KEYS = {
   diff: (a: string | undefined, b: string | undefined) => ['rule-sets', 'diff', a, b] as const,
   templates: (params: RuleTemplateListParams) => ['rule-templates', params] as const,
   dryRunReport: (id: string | undefined) => ['dry-run-reports', id] as const,
+  activationPreview: (id: string | undefined, effectiveFrom: string | undefined) =>
+    ['rule-sets', 'activation-preview', id, effectiveFrom] as const,
   trace: (id: string | undefined) => ['traces', id] as const,
 }
 
@@ -344,6 +362,27 @@ export function useDryRunReport(id: string | undefined): UseQueryResult<DryRunRe
       queryKey: KEYS.dryRunReport(id),
       queryFn: () => api.get<DryRunReport>(`/dry-run-reports/${id}`),
       enabled: hasProvider && !!id,
+    },
+    client,
+  )
+}
+
+/**
+ * `GET /rule-sets/{id}/activation-preview?effective_from=` — E2E-R02-006. A-9 reads
+ * this while the clerk chooses «يسري من», so the dialog can say which open months a
+ * backdate would recompute before anything is confirmed.
+ */
+export function useActivationPreview(
+  id: string | undefined,
+  effectiveFrom: string | undefined,
+): UseQueryResult<ActivationPreview, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = qs({ effective_from: effectiveFrom })
+  return useQuery(
+    {
+      queryKey: KEYS.activationPreview(id, effectiveFrom),
+      queryFn: () => api.get<ActivationPreview>(`/rule-sets/${id}/activation-preview${query}`),
+      enabled: hasProvider && !!id && !!effectiveFrom,
     },
     client,
   )
@@ -510,21 +549,25 @@ export function useAcknowledgeCompletenessWarnings(): UseMutationResult<
 }
 
 /**
- * `POST /rule-sets/{id}/activate` — `{reason}` → the activated set, or 409
- * `DryRunRequired` / `CompletenessErrors` / `WarningsUnacknowledged` /
- * `AuthorActivatorSame` / `RuleSetStale` (RE-013). Sensitive and audited (spec
- * §2.7): a non-empty `reason` is required or the API answers 422 — this hook
- * sends whatever the caller passes through unchanged, it never defaults a blank
- * reason to satisfy the shape.
+ * `POST /rule-sets/{id}/activate` — `{reason, effective_from?}` → the activated set,
+ * or 409 `DryRunRequired` / `CompletenessErrors` / `WarningsUnacknowledged` /
+ * `AuthorActivatorSame` / `RuleSetStale` (RE-013), or 422 for a refused backdate.
+ * Sensitive and audited (spec §2.7): a non-empty `reason` is required or the API
+ * answers 422 — this hook sends whatever the caller passes through unchanged, it
+ * never defaults a blank reason to satisfy the shape. `effective_from` (E2E-R02-006)
+ * is the day the rules take effect; absent = today.
  */
 export function useActivate(
   ruleSetId: string | undefined,
-): UseMutationResult<RuleSetDetail, ApiError, { reason: string }> {
+): UseMutationResult<RuleSetDetail, ApiError, { reason: string; effective_from?: string }> {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ reason }: { reason: string }) =>
-        api.post<RuleSetDetail>(`/rule-sets/${ruleSetId}/activate`, { reason }),
+      mutationFn: ({ reason, effective_from }: { reason: string; effective_from?: string }) =>
+        api.post<RuleSetDetail>(`/rule-sets/${ruleSetId}/activate`, {
+          reason,
+          ...(effective_from ? { effective_from } : {}),
+        }),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: ['rule-sets'] })
       },

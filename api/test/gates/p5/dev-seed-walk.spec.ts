@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedAll } from '../../../db/seed/index.js'
-import { ownerPool } from '../../setup.js'
+import { ownerPool, seedOnceForFile } from '../../setup.js'
 import {
   WALK_SECOND_ENTITY_ID,
   WALK_SHUTDOWN_HEADCOUNT,
@@ -33,9 +33,7 @@ const JOB = {
 const SHUTDOWN_DEPT = `d.code = 'SHD-WALK'`
 
 describe('P5 · the dev seed carries gate.md §3 twelve-item walk', () => {
-  beforeEach(async () => {
-    await seedAll()
-  }, 600_000)
+  seedOnceForFile(seedAll, 600_000)
 
   it('item 1 — accounting periods show open / proposed / closed and a late target day', async () => {
     const { rows } = await ownerPool().query<{ status: string; code: string; target: number | null }>(

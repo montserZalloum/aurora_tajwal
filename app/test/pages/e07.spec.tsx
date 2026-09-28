@@ -176,9 +176,9 @@ const SUBMITTED_ROW: ApiOnboardingDraft = { ...draftSubmitted, person_name_ar: N
  * `GET /api/auth/me` — the two sessions this screen distinguishes (`matrix.ts`).
  *
  * The ENGINEER holds `create`/`submit`/`read`: no `approve`, so E-7 opens on the
- * capture flow and the queue is never asked for. HR holds `approve`/`reject`/`read`
- * (and `create`, so the brief's «تسجيل جديد» secondary control still appears): E-7
- * opens on the pending-approval card, which is what a reviewer needs first.
+ * capture flow and the queue is never asked for. HR holds `create`/`submit`/`read` plus
+ * `approve`/`reject`: E-7 opens on the pending-approval card, which is what a reviewer
+ * needs first.
  */
 const ME_ENGINEER = {
   user: { id: ENGINEER, login: 'field@tajwal.jo', display_name: 'مهندس ميداني' },
@@ -193,7 +193,7 @@ const ME_HR = {
   user: { id: HR, login: 'hr@tajwal.jo', display_name: 'موارد بشرية' },
   realm: 'staff' as const,
   roles: ['hr_officer'],
-  permissions: ['identity.onboarding.read', 'identity.onboarding.approve', 'identity.onboarding.reject', 'identity.onboarding.create'],
+  permissions: ['identity.onboarding.read', 'identity.onboarding.approve', 'identity.onboarding.reject', 'identity.onboarding.create', 'identity.onboarding.submit'],
   scopes: [],
   field_visibility: {},
 }
@@ -1520,6 +1520,10 @@ describe('the permission decides which view E-7 opens on', () => {
     expect(screen.getAllByText('سمنترا').length, 'the queue row shows an id where a site name belongs').toBeGreaterThan(0)
     expect(pageText(), 'the submitted date-time the server sent is not on the row').toContain('03/09/2026')
     expect(pageText(), 'the queue never states how many registrations it holds (INV-9)').toMatch(/من أصل/)
+    expect(
+      screen.queryAllByRole('button', { name: /^تصحيح وإعادة الإرسال$/ }),
+      'HR was shown the rejected-draft correction path while reviewing a submitted draft',
+    ).toHaveLength(0)
   })
 
   it('shows the engineer the capture flow and never asks for the queue', async () => {
@@ -1607,6 +1611,14 @@ describe('the ?draft= deep link', () => {
       screen.queryAllByRole('button', { name: /اعتماد|رفض/ }).length,
       'a user without the grant was shown an approve/reject control — the button would 403',
     ).toBe(0)
+    expect(
+      screen.queryAllByRole('button', { name: /^تصحيح وإعادة الإرسال$/ }),
+      'a submitted draft was shown the rejected-draft correction path',
+    ).toHaveLength(0)
+    expect(
+      screen.queryAllByRole('button', { name: /^(التالي|إرسال للاعتماد)$/ }),
+      'a submitted draft was not read-only',
+    ).toHaveLength(0)
     await settle()
     expect(callsTo('POST', /\/approve$/), 'an approval was sent by a user without the grant').toHaveLength(0)
     expect(callsTo('POST', /\/reject$/), 'a rejection was sent by a user without the grant').toHaveLength(0)
@@ -1679,6 +1691,42 @@ describe('the ?draft= deep link', () => {
     )
   })
 
+  it('lets a field user correct and resubmit a rejected draft', async () => {
+    const rejected = {
+      ...draftRejected,
+      person_name_ar: NAME_ON_THE_ID,
+      ocr_suggestions: OCR_FROM_THE_ID_CARD,
+    }
+    serveReview({ me: ME_ENGINEER, draft: rejected })
+    serve('PUT', new RegExp(`^/api/onboarding/${DRAFT}$`), { body: rejected })
+    serve('POST', new RegExp(`^/api/onboarding/${DRAFT}/submit$`), { body: draftSubmitted })
+    mountAt(`${E7.path}?draft=${DRAFT}`)
+
+    await waitFor(() => expect(pageText()).toContain(REJECTION_REASON))
+    fireEvent.click(await waitFor(() => button(/^تصحيح وإعادة الإرسال$/, 'a rejected draft offers no correction path')))
+
+    await waitFor(() => expect(screen.queryAllByText('التقاط صور الوثائق').length).toBeGreaterThan(0))
+    expect(pageText(), 'the correction wizard hid the HR rejection reason').toContain(REJECTION_REASON)
+    next()
+    await waitFor(() => expect(screen.getByText(NAME_ON_THE_ID)).toBeTruthy())
+
+    fireEvent.click(screen.getAllByTitle('تصحيح')[0]!)
+    fireEvent.change(screen.getByDisplayValue(NAME_ON_THE_ID), { target: { value: NAME_AS_HEARD } })
+    fireEvent.click(screen.getByTitle('تأكيد'))
+    next()
+
+    const draftPath = new RegExp(`^/api/onboarding/${DRAFT}$`)
+    await waitFor(() => expect(callsTo('PUT', draftPath)).toHaveLength(1))
+    expect(jsonBody(callsTo('PUT', draftPath)[0]!.init).name_ar).toBe(NAME_AS_HEARD)
+    next()
+    await waitFor(() => expect(callsTo('PUT', draftPath)).toHaveLength(2))
+    next()
+
+    await waitFor(() => expect(callsTo('POST', /\/submit$/)).toHaveLength(1))
+    expect(callsTo('POST', /\/submit$/)[0]?.url).toBe(`/api/onboarding/${DRAFT}/submit`)
+    await waitFor(() => expect(pageText()).toContain('أُرسل الملف المؤقت للاعتماد'))
+  })
+
   it('a stale link shows a not-found callout and a way back, and an approved draft shows no controls', async () => {
     serveReview()
     serve('GET', new RegExp(`^/api/onboarding/${DRAFT}$`), { status: 404, body: DRAFT_NOT_FOUND })
@@ -1703,6 +1751,14 @@ describe('the ?draft= deep link', () => {
       screen.queryAllByRole('button', { name: /اعتماد|رفض/ }).length,
       'an already-approved draft still offers approve/reject controls',
     ).toBe(0)
+    expect(
+      screen.queryAllByRole('button', { name: /^تصحيح وإعادة الإرسال$/ }),
+      'an approved draft offers the rejected-draft correction path',
+    ).toHaveLength(0)
+    expect(
+      screen.queryAllByRole('button', { name: /^(التالي|إرسال للاعتماد)$/ }),
+      'an approved draft was not read-only',
+    ).toHaveLength(0)
   })
 
   it('writes ?draft= into the URL when the engineer submits his own draft', async () => {

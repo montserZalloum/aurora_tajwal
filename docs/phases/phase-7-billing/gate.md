@@ -33,7 +33,7 @@
 | `api/test/gates/p7/quotation-accept-preview.spec.ts` · `quotation-locked-after-send.spec.ts` | accept preview lists every `price_list_item` row (title/grade and person lines) before any write; accept without evidence → 422; a sent quotation rejects edits (409, DS-59 on B-7) |
 | `api/test/gates/p7/non-labor-lines.spec.ts` | a usage row → one `non_labor` billing line → a separate invoice line from labour; kinds come from the lookup, adding one needs no code |
 | `api/test/gates/p7/dependency-law.spec.ts` | `api/src/money/billing` imports nothing from `api/src/money/payroll` except its `index.ts`; `classification` imports nothing from `billing` (dependency-cruiser) |
-| `api/test/authz/matrix.spec.ts` (phase 7 rows) | issue / credit / accept-quotation only for the commercial owner and super admin; site roles see amounts `masked`; the `external` realm gets 403 on every `/billing/*`, `/invoices/*`, `/quotations/*`, `/profitability*` route |
+| `api/test/authz/matrix*.spec.ts` (phase 7 rows) | issue / credit / accept-quotation only for the commercial owner and super admin; site roles see amounts `masked`; the `external` realm gets 403 on every `/billing/*`, `/invoices/*`, `/quotations/*`, `/profitability*` route |
 | `api/test/gates/p7/seed-idempotent.spec.ts` · `profiles-complete-billing.spec.ts` | seeds twice → identical counts; every seeded contract passes the billing completeness assertions; the AMCO-shaped profile resolves `checkout_threshold` with non-empty bands |
 | `app/test/pages/b01…b07.spec.tsx` | the seven screens against msw with OpenAPI examples; `grep -r "AMCO\|آمكو" app/src/pages/billing` returns nothing |
 

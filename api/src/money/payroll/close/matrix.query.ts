@@ -10,6 +10,7 @@ import type {
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { pageOf } from '../../../platform/http/pagination.js'
+import { today } from '../../../platform/time.js'
 import type { PeriodMatrixQuery } from '../index.js'
 import { daysLate, monthRange, QueueSlaResolver } from './support.js'
 import { queueItemSubject } from '../../../operations/attendance/queues/subject-label.js'
@@ -34,11 +35,40 @@ import { queueItemSubject } from '../../../operations/attendance/queues/subject-
 
 const DEFAULT_TARGET_DAY = 5
 
+/** `yyyy-MM` arithmetic for the fallback floor, without constructing a local-time Date. */
+function shiftMonth(yyyyMM: string, delta: number): string {
+  const [year, month] = yyyyMM.split('-').map(Number)
+  const index = year! * 12 + (month! - 1) + delta
+  return `${Math.floor(index / 12)}-${String(((index % 12) + 12) % 12 + 1).padStart(2, '0')}`
+}
+
+/**
+ * R02-008: the earliest month that holds payroll-relevant data for the entity — the
+ * earlier of the entity's first `accounting_period` and the month of its first
+ * `attendance_record.entry_date`. This is deliberately NOT
+ * `legal_entity.ot_authorization_gate_from`: PD-13 makes that gate's date the go-live
+ * from which the OT-authorisation rule applies, and months before it are PARALLEL-RUN
+ * months processed with the gate off (`docs/phases/DECISIONS.md:50`). A real go-live
+ * sits after the parallel-run months, so using it would hide exactly the historical
+ * catch-up months this navigation exists to reach. `employment_contract.effective_from`
+ * is not used either: seeded contracts reach back years before any payroll data, which
+ * would inflate the month list for no reason. When neither source has a row the floor
+ * is the current month minus two — today's default window.
+ */
+async function resolveEarliestYearMonth(legalEntityId: string): Promise<string> {
+  const { rows } = await appPool().query<{ earliest: string | null }>(
+    `SELECT LEAST(
+              (SELECT MIN(trim(year_month)) FROM accounting_period WHERE legal_entity_id = $1),
+              (SELECT to_char(MIN(entry_date), 'YYYY-MM') FROM attendance_record WHERE legal_entity_id = $1)
+            ) AS earliest`,
+    [legalEntityId],
+  )
+  return rows[0]?.earliest ?? shiftMonth(today().slice(0, 7), -2)
+}
+
 export function createPeriodMatrixQuery(): PeriodMatrixQuery {
   return {
     async matrix(ctx: ScopeContext, query: PayrollPeriodsQuery): Promise<PayrollPeriodsResponse> {
-      const months = monthRange(query.from, query.to)
-
       const deptValues: unknown[] = []
       const deptConditions = ['TRUE']
       if (query.site) {
@@ -61,7 +91,10 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
       )
       const departmentIds = departments.map((row) => row.id).toSorted()
 
-      const { rows: entityRows } = await appPool().query<{ code: string; target_day: number }>(
+      const { rows: entityRows } = await appPool().query<{
+        code: string
+        target_day: number
+      }>(
         `SELECT le.code,
                 COALESCE(ps.close_target_day, $2::int) AS target_day
            FROM legal_entity le
@@ -71,6 +104,17 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
       )
       const code = entityRows[0]?.code
       const settingTargetDay = entityRows[0]?.target_day ?? DEFAULT_TARGET_DAY
+
+      // R02-008: the floor P-1/P-2 navigate from — the entity's earliest month with
+      // payroll-relevant data (see `resolveEarliestYearMonth`; NOT the OT gate date,
+      // which sits at go-live, after the parallel-run months).
+      const earliestYearMonth = await resolveEarliestYearMonth(ctx.principal.legalEntityId)
+
+      // R02-008: the matrix never emits a month before that floor, even when the caller
+      // asks for one — a month with no payroll data is not a payroll month.
+      const months = monthRange(query.from, query.to).filter(
+        (month) => month >= earliestYearMonth,
+      )
 
       const { rows: periods } = await appPool().query<{
         id: string
@@ -208,6 +252,7 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
         rows: rows.slice(page.offset, page.offset + page.limit),
         total_row_count: rows.length,
         totals,
+        earliest_year_month: earliestYearMonth,
       }
     },
   }

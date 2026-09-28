@@ -1,7 +1,7 @@
 /**
  * The authorisation matrix — DATA, not a test.
  *
- * Satisfies (with `matrix.spec.ts`, which is generated from this file) the gate.md §2
+ * Satisfies (with the module-sharded `matrix*.spec.ts` suite) the gate.md §2
  * row: "every P0 `(role, permission)` and `(role, entity, field)` row asserted
  * allow/deny — generated from `matrix.ts`, so a row added to the table without a
  * matching seed fails". Green when P0-T07 lands the IAM kernel.
@@ -206,6 +206,11 @@ export const PERMISSIONS = [
   'identity.contract.amend',
   'identity.contract.close',
   'identity.contract.set_primary',
+  // E2E-R02-003: a contract's recurring allowance (0513/0736). Same act on the same E-3
+  // screen as the contract write codes above, and the same roles: HR and the project
+  // manager agree what a man is paid. Reading one is a read of pay data.
+  'identity.allowance.read',
+  'identity.allowance.manage',
   'identity.merge.read',
   'identity.merge.preview',
   'identity.merge.execute',
@@ -276,6 +281,9 @@ export const PERMISSIONS = [
   'rostering.flip.read',
   'rostering.flip.preview',
   'rostering.flip.confirm',
+  'rostering.coverage_exception.read',
+  'rostering.coverage_exception.request',
+  'rostering.coverage_exception.approve',
   'rostering.projection.read',
   'rostering.transition_day.read',
   'rostering.special_period.read',
@@ -295,7 +303,7 @@ export const PERMISSIONS = [
   // permission check, so every phase-3 spec is red for the right reason without them. The day
   // P3-T05 registers `ImportsController` with `@RequirePermission('attendance.import.run')`,
   // every L and C spec flips to **403** — a wrong-reason red that reads as an authorisation
-  // defect — and no lane can fix it, because this file, `matrix.spec.ts` and
+  // defect — and no lane can fix it, because this file, `matrix*.spec.ts` and
   // `screen-permissions.spec.ts` are shared and three lanes editing them concurrently is what
   // ORCHESTRATION §2.3 exists to prevent. STATUS.md:85 records the phase-2 version of exactly
   // this: ten of the twelve phase-2 screens gated on a permission that existed nowhere, found
@@ -515,6 +523,9 @@ export const SENSITIVE_PERMISSIONS = [
   'iam.users.set_scope',
   'iam.role.set_field_visibility',
   'iam.external.offboard',
+  // E2E-R02-003: adding, amending or ending a contract's recurring allowance changes
+  // what a man is paid the next run, and the change is a new effective-dated window.
+  'identity.allowance.manage',
   // Phase 2. Confirming a flip closes one roster segment and opens another for everybody
   // in scope, writes a transition day that both projections then read FIRST, and re-opens
   // every approved day it touched. FR-ROS-6 makes it forward-only precisely because it
@@ -1192,6 +1203,23 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
     internal_auditor: D, data_entry: D,
     external_client_admin: D, employee_self_service: D,
   },
+  // E2E-R02-003. The allowance routes read and write what a man is paid, exactly as the
+  // contract codes above do: the readers are the contract readers, and the write is HR's
+  // and the project manager's.
+  'identity.allowance.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // SENSITIVE. Adding, amending or ending a recurring allowance changes what a man is
+  // paid; §7/BR-16 make the reason mandatory and the write audited.
+  'identity.allowance.manage': {
+    super_admin: D, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
   'identity.merge.read': {
     super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
@@ -1556,6 +1584,31 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   // flip without a line of code. `project_manager` is the shipped default.
   // Sensitive: it demands a reason (see SENSITIVE_PERMISSIONS above).
   'rostering.flip.confirm': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // 0745 — the temporary coverage exception (R-12). Who can SEE the requests is who can see
+  // the flips: everyone who lives with the roster or pays against it.
+  'rostering.coverage_exception.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // Filing the request is the site's act — the supervisor on shift is the one who knows who
+  // was absent and who covered. Filing changes nothing: a request is not the roster.
+  'rostering.coverage_exception.request': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // Approving changes what the roster demanded — and therefore basic, overtime and absence —
+  // for past days too, so it sits with the flip authority. A DIFFERENT user from the
+  // requester, enforced by the service and by the table's own CHECK (four eyes).
+  'rostering.coverage_exception.approve': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
     internal_auditor: D, data_entry: D,

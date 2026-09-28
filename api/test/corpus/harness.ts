@@ -799,7 +799,12 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
       const seedOne = async (
         options: Parameters<typeof seedPayrollMonthFixture>[0],
       ): Promise<PayrollMonthFixture> => {
-        const month = await seedPayrollMonthFixture(options)
+        // 05/shutdown has one department across two months; let the caller classify that
+        // complete department-month once after all 456 people are seeded instead of making
+        // one nearly identical classification run for every person and half-month.
+        const month = await seedPayrollMonthFixture(
+          unit.ref === '05/shutdown' ? { ...options, classify: false } : options,
+        )
         org = month.org
         departmentId = departmentId ?? month.department.id
         if (employee.pay_allowance && isPositiveMoney(employee.pay_allowance)) {
@@ -932,6 +937,16 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
 
   if (!org || departmentId === null) {
     throw new Error(`loadInputs: no employee of ${unit.ref} could be seeded — nothing to run`)
+  }
+
+  if (unit.ref === '05/shutdown' && cycleInput?.halves?.length) {
+    const runner = createClassificationRunner()
+    for (const classificationPeriod of new Set(cycleInput.halves.map((half) => half.year_month))) {
+      await runner.run(
+        { scope: 'department', ref: departmentId, period: classificationPeriod },
+        HARNESS_CTX,
+      )
+    }
   }
 
   // Advances: each file row matched to a person becomes a disbursed advance with ONE

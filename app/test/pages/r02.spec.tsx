@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CycleRow, DepartmentRow, GenerateSummary, ShiftTypeRow, SiteRow } from '@tajwal/contracts'
 import R02Cycles from '../../src/pages/roster/R02Cycles'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * R-2 «تعريفات الدورات» against the real API (spec §4's `/cycles` block and §5's R-2 row).
@@ -1503,13 +1504,13 @@ describe('a cycle is written through the API, not into local state', () => {
 
     fireEvent.click(cycleEntry('CY-CEM-MNT'))
     await waitFor(() =>
-      expect(norm(screen.getByTestId('cycle-scope').textContent)).toMatch(
+      expect(norm(screen.getByTestId(TESTIDS.r2.cycleScope).textContent)).toMatch(
         new RegExp(`${CEM_SITE_NAME} — صيانة سمنترا.*لهذا القسم فقط`),
       ),
     )
     fireEvent.click(cycleEntry('CY-CEM-6X1'))
     await waitFor(() =>
-      expect(norm(screen.getByTestId('cycle-scope').textContent)).toMatch(/كل أقسام الموقع.*لكل أقسام الموقع/),
+      expect(norm(screen.getByTestId(TESTIDS.r2.cycleScope).textContent)).toMatch(/كل أقسام الموقع.*لكل أقسام الموقع/),
     )
   })
 
@@ -1610,6 +1611,19 @@ describe('a cycle is written through the API, not into local state', () => {
 // ── generate (gate.md §3 check 3) ───────────────────────────────────────────
 
 describe('generate answers with its own preview (CONVENTIONS §4)', () => {
+  // 0735: the range is a preview/snapshot; it is not where the cycle begins, and assignments
+  // follow the cycle beyond it — the dialog must say so next to the range fields.
+  it('tells the user the range does not start the cycle nor bound an assignment', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => cycleEntry('CY-CEM-6X1'))
+    await selectCycle(CEMENTRA_6X1)
+    fireEvent.click(actionButton(/توليد/, 'the generate dialog opens from this screen'))
+    const note = within(openDialog()).getByTestId(TESTIDS.r2.generateRangeNote)
+    expect(note.textContent).toContain('الدورة لا تبدأ من «من تاريخ»')
+    expect(note.textContent).toContain('يتبع الدورة نفسها طوال مدة إسناده')
+  })
+
   it('posts the range, the period kind as the API enum, and one pattern code per crew offset', async () => {
     serveSeededState()
     mount()

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../../testids'
 import { ClipboardPaste, Eye, Info, PenLine, Plus, Trash2, ArrowLeftRight, Link2, AlertTriangle } from 'lucide-react'
 import type { DeclarationRow, ImportDeclarationInput } from '@tajwal/contracts'
 import { Modal } from '../../../ui/Modal'
@@ -122,7 +123,7 @@ export function DeclarationEditorModal({
         حذف صف من هذا الجدول لا يحذف الرمز من الإعلان المحفوظ: الرموز الجديدة تُضاف، والموجودة يُحدَّث عدد موظفيها
         وسلسلة دوامها، وأي رمز محفوظ غير مذكور هنا يبقى كما هو.
         {kept.length > 0 && (
-          <div className="mt-1" data-testid="kept-codes">
+          <div className="mt-1" data-testid={TESTIDS.r9.dialogKeptCodes}>
             رموز محفوظة ليست في الجدول وستبقى:{' '}
             {kept.map((row) => <Code key={row.id} className="mx-0.5">{row.declared_shift_code}</Code>)}
           </div>

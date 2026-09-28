@@ -1,6 +1,7 @@
 import { cn } from '../lib/utils'
 import { Badge } from './Badge'
 import type { ScreenDef } from '../nav/screens'
+import { screenTestId } from '../testids'
 
 /**
  * Every screen renders inside this. It supplies the sub-header toolbar
@@ -32,7 +33,7 @@ export function Page({
   const heading = title ?? screen?.titleAr
   const sub = subtitle ?? screen?.summary
   return (
-    <div className={cn('flex-1 flex flex-col min-w-0 min-h-0 bg-slate-100', className)}>
+    <div data-testid={screen ? screenTestId(screen.id) : undefined} className={cn('flex-1 flex flex-col min-w-0 min-h-0 bg-slate-100', className)}>
       <div className="bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-3 shrink-0 shadow-sm">
         <div className="flex items-center gap-3 min-w-0">
           {icon && <div className="p-1.5 bg-blue-50 text-blue-600 rounded border border-blue-200 shrink-0">{icon}</div>}
@@ -64,9 +65,9 @@ export function Page({
 }
 
 /** Toolbar grouping: a labelled control cluster on a light chip. */
-export function Control({ label, children, className }: { label?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function Control({ label, children, className, 'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey }: { label?: React.ReactNode; children: React.ReactNode; className?: string; 'data-testid'?: string; 'data-row-key'?: string; 'data-col-key'?: string }) {
   return (
-    <div className={cn('flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded px-2 py-1', className)}>
+    <div data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className={cn('flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded px-2 py-1', className)}>
       {label && <span className="text-[10px] text-slate-500 font-semibold whitespace-nowrap">{label}</span>}
       {children}
     </div>
@@ -82,9 +83,9 @@ export function ControlSelect({ className, children, ...rest }: React.SelectHTML
   )
 }
 
-export function EmptyState({ icon, title, hint, action }: { icon?: React.ReactNode; title: React.ReactNode; hint?: React.ReactNode; action?: React.ReactNode }) {
+export function EmptyState({ icon, title, hint, action, 'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey }: { icon?: React.ReactNode; title: React.ReactNode; hint?: React.ReactNode; action?: React.ReactNode; 'data-testid'?: string; 'data-row-key'?: string; 'data-col-key'?: string }) {
   return (
-    <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 py-12 text-slate-400">
+    <div data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className="flex-1 flex flex-col items-center justify-center text-center gap-2 py-12 text-slate-400">
       {icon && <div className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center">{icon}</div>}
       <div className="text-xs font-bold text-slate-600">{title}</div>
       {hint && <div className="text-[11px] max-w-sm">{hint}</div>}
@@ -94,11 +95,11 @@ export function EmptyState({ icon, title, hint, action }: { icon?: React.ReactNo
 }
 
 /** Vertical event timeline used by audit / version / approval screens. */
-export function Timeline({ items }: { items: { time: React.ReactNode; title: React.ReactNode; actor?: React.ReactNode; body?: React.ReactNode; tone?: 'blue' | 'emerald' | 'red' | 'amber' | 'slate' }[] }) {
+export function Timeline({ items, 'data-testid': testId }: { items: { time: React.ReactNode; title: React.ReactNode; actor?: React.ReactNode; body?: React.ReactNode; tone?: 'blue' | 'emerald' | 'red' | 'amber' | 'slate'; testId?: string; rowKey?: string }[]; 'data-testid'?: string }) {
   return (
-    <ol className="relative border-r border-slate-200 pr-4 space-y-3 mr-1">
+    <ol data-testid={testId} className="relative border-r border-slate-200 pr-4 space-y-3 mr-1">
       {items.map((it, i) => (
-        <li key={i} className="relative">
+        <li key={i} data-testid={it.testId} data-row-key={it.rowKey} className="relative">
           <span className={cn('absolute -right-[22px] top-1 w-2.5 h-2.5 rounded-full border-2 border-white', {
             blue: 'bg-blue-500', emerald: 'bg-emerald-500', red: 'bg-red-500', amber: 'bg-amber-500', slate: 'bg-slate-400',
           }[it.tone ?? 'slate'])} />

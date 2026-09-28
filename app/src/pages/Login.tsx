@@ -8,6 +8,7 @@ import { Button } from '../ui/Button'
 import { Field, Input, Select } from '../ui/Field'
 import { ApiError } from '../api/client'
 import { useLogin, REALM_LABEL_AR } from '../api/auth'
+import { TESTIDS } from '../testids'
 
 /**
  * The login screen (spec §5). Rendered by `AuthBoundary` in place of the whole
@@ -79,7 +80,7 @@ export default function Login() {
   }
 
   return (
-    <div className="h-screen w-screen flex items-center justify-center bg-slate-100 p-4">
+    <div data-testid={TESTIDS.login.screen} className="h-screen w-screen flex items-center justify-center bg-slate-100 p-4">
       <Card className="w-full max-w-sm">
         <form aria-labelledby={headingId} onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
           <div className="text-center">
@@ -91,7 +92,7 @@ export default function Login() {
           </div>
 
           <Field label="النطاق">
-            <Select {...register('realm')}>
+            <Select data-testid={TESTIDS.login.realm} {...register('realm')}>
               {REALMS.map((r) => (
                 <option key={r} value={r}>{REALM_LABEL_AR[r]}</option>
               ))}
@@ -99,20 +100,20 @@ export default function Login() {
           </Field>
 
           <Field label="اسم المستخدم" required error={errors.login && 'اسم المستخدم مطلوب'}>
-            <Input {...register('login')} autoComplete="username" autoFocus />
+            <Input data-testid={TESTIDS.login.username} {...register('login')} autoComplete="username" autoFocus />
           </Field>
 
           <Field label="كلمة المرور" required error={errors.password && 'كلمة المرور مطلوبة'}>
-            <Input type="password" {...register('password')} autoComplete="current-password" />
+            <Input data-testid={TESTIDS.login.password} type="password" {...register('password')} autoComplete="current-password" />
           </Field>
 
           {login.isError && (
-            <div className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded p-2">
+            <div data-testid={TESTIDS.login.error} className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded p-2">
               {loginErrorMessage(login.error)}
             </div>
           )}
 
-          <Button type="submit" variant="primary" disabled={pending} className="justify-center mt-1">
+          <Button data-testid={TESTIDS.login.submit} type="submit" variant="primary" disabled={pending} className="justify-center mt-1">
             {pending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogInIcon className="w-3.5 h-3.5" />}
             دخول
           </Button>
@@ -126,6 +127,7 @@ export default function Login() {
               </div>
               {devAccounts.map((account) => (
                 <Button
+                  data-testid={account.icon === ShieldCheck ? TESTIDS.login.devSuperAdmin : TESTIDS.login.devHr}
                   key={account.login}
                   type="button"
                   variant="secondary"

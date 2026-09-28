@@ -15,6 +15,7 @@ import type {
 } from '@tajwal/contracts'
 import R05AssignmentTimeline from '../../src/pages/roster/R05AssignmentTimeline'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * R-5 «خط زمن الإسنادات» against the real API (phase-2 spec §2.2, §4 and §5).
@@ -1709,7 +1710,7 @@ describe('«إسناد جديد» opens a first segment through PUT /api/assignm
     fireEvent.change(input, { target: { value: text } })
     await waitFor(() => expect(callsTo('GET', /^\/api\/persons$/).some((c) => c.query.get('q') === text)).toBe(true))
     const option = await waitFor(() => {
-      const found = screen.getAllByTestId('person-picker-option').find((el) => (el.textContent ?? '').includes(text))
+      const found = screen.getAllByTestId(TESTIDS.r5.personOption).find((el) => (el.textContent ?? '').includes(text))
       if (!found) throw new Error(`no picker option for ${text}`)
       return found
     })

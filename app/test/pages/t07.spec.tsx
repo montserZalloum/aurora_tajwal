@@ -22,6 +22,7 @@ import type {
 import type { ReasonCodeRow } from '../../src/api/identity'
 import T07ReviewQueues from '../../src/pages/attendance/T07ReviewQueues'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * T-7 «إجراءات تحت التحقق» — the review queues (`T07ReviewQueues.tsx`, WIRED by
@@ -273,6 +274,16 @@ if (OVERDUE_IDX === -1 || NOT_OVERDUE_IDX === -1) {
 let rows: ReviewQueueItemRow[] = []
 let calls: Array<{ method: string; url: string }> = []
 
+const SHIPPED_NON_PHASE3_QUEUE_KINDS = new Set<string>([
+  'midnight_ph_choice', 'unauthorised_overtime', 'classification_missing',
+  'negative_net', 'tax_brackets_missing', 'cycle_window_breach', 'advance_reconciliation_gap',
+  'advance_recovery', 'negative_rest_gap', 'cross_statement_duplicate',
+])
+
+function isDetectorShipped(kind: (typeof QUEUE_KINDS_CONTRACT)[number]): boolean {
+  return isPhase3QueueKind(kind) || SHIPPED_NON_PHASE3_QUEUE_KINDS.has(kind)
+}
+
 function railEntry(kind: (typeof QUEUE_KINDS_CONTRACT)[number], unresolved: readonly ReviewQueueItemRow[]): ReviewQueueKindRailEntry {
   return {
     kind,
@@ -284,7 +295,7 @@ function railEntry(kind: (typeof QUEUE_KINDS_CONTRACT)[number], unresolved: read
     // queue.ts:50-56 — exactly two of the twenty kinds ever block an accounting close.
     blocks_close: kind === 'unauthorised_overtime' || kind === 'negative_rest_gap',
     queue_sla_rule_id: SLA_RULE_ID,
-    detector_shipped: isPhase3QueueKind(kind),
+    detector_shipped: isDetectorShipped(kind),
   }
 }
 
@@ -451,11 +462,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function mount() {
+function mount(initialEntry = T7.path) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[T7.path]}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <T07ReviewQueues screen={T7} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -558,19 +569,18 @@ describe('the kind rail draws one button per kind the CONTRACT declares — twen
   })
 })
 
-describe('fourteen of the twenty-nine are greyed — the phase-4/5/7/D kinds PHASE_3_QUEUE_KINDS does not cover (gate.md §3a row 7)', () => {
+describe('only kinds without a shipped detector are greyed (gate.md §3a row 7)', () => {
   it('disables exactly as many rail buttons as there are non-phase-3 kinds, not zero', async () => {
     mount()
     await awaitList()
 
-    const expectedDisabledCount = QUEUE_KINDS_CONTRACT.filter((k) => !isPhase3QueueKind(k)).length
+    const expectedDisabledCount = QUEUE_KINDS_CONTRACT.filter((k) => !isDetectorShipped(k)).length
     // Canary for the same reason as above — PHASE_3_QUEUE_KINDS is asserted to
     // stay fifteen (enums.ts:232-248) so "5" below is not a number this file invented.
     expect(PHASE_3_QUEUE_KINDS.length, 'enums.ts:232-248\'s PHASE_3_QUEUE_KINDS moved off fifteen').toBe(15)
-    // Five through phase 4 (three phase-4 + two phase-5 placeholders); eleven once P5-T02
-    // registered phase 5's six payroll kinds; thirteen once phase 7 (T04s) added billing's
-    // two; PD-542 adds the classification coverage item for fourteen.
-    expect(expectedDisabledCount).toBe(14)
+    // Phase-5 payroll kinds with run/queue writers and the phase-3/4 detectors are shipped;
+    // only roster_exceeds_nominal, ss_pot_divergence, and the two billing kinds lack one.
+    expect(expectedDisabledCount).toBe(4)
 
     // Not WHICH kinds — see the header boundary on why no per-kind mapping is
     // asserted. `detector_shipped: false` renders `disabled` (queue.ts:664-666:
@@ -583,6 +593,36 @@ describe('fourteen of the twenty-nine are greyed — the phase-4/5/7/D kinds PHA
       `${disabledCount} of ${railKindButtons().length} rail buttons are disabled — the prototype ` +
         'never greys a kind out, so later-phase kinds read as "clear" instead of "not yet looked for"',
     ).toBe(expectedDisabledCount)
+  })
+})
+
+describe('T-7 opens the linked negative-net item read-only on the person payslip', () => {
+  it('honours ?item=, enables the shipped rail kind, and links to P-4 by person and period', async () => {
+    const itemId = 'RQ-NEGATIVE-NET-1'
+    const personId = 'PERSON-NEGATIVE-NET-1'
+    const payslipId = 'PAYSLIP-NEGATIVE-NET-1'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'negative_net',
+      overdue: false,
+      due_at: '2099-01-01T00:00:00Z',
+      person_id: personId,
+      person_name_ar: 'موظف صافي سالب',
+      subject_ref: { person_id: personId, period: '2026-05' },
+      evidence: { person_id: personId, period: '2026-05', payslip_id: payslipId },
+      blocks_close: true,
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'GET' && call.url === `/api/review-queue/${itemId}`)).toBe(true))
+    const link = await screen.findByTestId(TESTIDS.t7.negativeNetPayslipLink)
+    const kindButton = await waitFor(() => {
+      const found = screen.getAllByTestId(TESTIDS.t7.kind).find((button) => button.getAttribute('data-row-key') === 'negative_net')
+      if (!found) throw new Error('negative_net rail entry has not loaded yet')
+      return found as HTMLButtonElement
+    })
+    expect(kindButton?.disabled, 'negative_net is raised by P-5 and its rail must be open').toBe(false)
+    expect(link.getAttribute('href')).toBe(`/payroll/payslip?person_id=${personId}&period=2026-05`)
   })
 })
 

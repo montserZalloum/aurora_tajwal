@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { TESTIDS } from '../../../testids'
 import { AlertTriangle, Pencil, XCircle } from 'lucide-react'
 import { Callout } from '../../../ui/Card'
 import { Badge } from '../../../ui/Badge'
@@ -90,12 +91,13 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
   const actionError = approve.error ?? apply.error
 
   return (
-    <div className="px-3 py-1.5 bg-amber-50/70 border-b border-amber-100">
+    <div data-testid={TESTIDS.p4.overrideStrip} data-row-key={line.id} className="px-3 py-1.5 bg-amber-50/70 border-b border-amber-100">
       <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
         <div className="micro text-amber-700">التجاوزات — §2.18 · BR-16</div>
         <div className="flex items-center gap-1.5 text-[10px]">
           <label className="text-slate-500">الحالة
             <select
+              data-testid={TESTIDS.p4.statusFilter}
               aria-label="تصفية حالة التجاوز"
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value as OverrideStatus | 'all'); resetPage() }}
@@ -111,6 +113,7 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
           </label>
           <label className="text-slate-500">النوع
             <select
+              data-testid={TESTIDS.p4.typeFilter}
               aria-label="تصفية نوع التجاوز"
               value={typeFilter}
               onChange={(e) => { setTypeFilter(e.target.value); resetPage() }}
@@ -125,7 +128,7 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
         </div>
       </div>
       {rows.map((row) => (
-        <div key={row.id} className="flex items-center justify-between gap-2 py-0.5">
+        <div key={row.id} data-testid={TESTIDS.p4.overrideRow} data-row-key={row.id} className="flex items-center justify-between gap-2 py-0.5">
           <div className="flex items-center gap-1.5 text-[11px] min-w-0 flex-wrap">
             <Badge tone={OVERRIDE_STATUS_TONE[row.status]}>{OVERRIDE_STATUS_LABEL[row.status]}</Badge>
             <span className="text-slate-500">المقترح</span>
@@ -152,6 +155,7 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
             {row.status === 'proposed' && (
               <>
                 <Button
+                  data-testid={TESTIDS.p4.approveOverride}
                   variant="secondary"
                   className="!text-[10px]"
                   disabled={approve.isPending || locked}
@@ -160,6 +164,7 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
                   اعتماد
                 </Button>
                 <Button
+                  data-testid={TESTIDS.p4.voidOverride}
                   variant="ghost"
                   className="!text-red-600 !text-[10px]"
                   disabled={locked}
@@ -172,6 +177,7 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
             {row.status === 'approved' && (
               <>
                 <input
+                  data-testid={TESTIDS.p4.applyReason}
                   aria-label="سبب التطبيق"
                   className="text-[10px] border border-slate-200 rounded px-1.5 py-0.5 w-40"
                   placeholder="سبب التطبيق (BR-16)…"
@@ -179,6 +185,7 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
                   onChange={(e) => setApplyReason(e.target.value)}
                 />
                 <Button
+                  data-testid={TESTIDS.p4.applyOverride}
                   variant="primary"
                   className="!text-[10px]"
                   disabled={apply.isPending || locked || applyReason.trim() === ''}
@@ -198,7 +205,7 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
       )}
       <div className="flex items-center justify-between gap-2 mt-1">
         <RowCount n={totalRowCount} label="تجاوز" />
-        <Pager page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
+        <Pager data-testid={TESTIDS.p4.overridePager} page={page} limit={limit} totalRowCount={totalRowCount} onPage={setPage} />
       </div>
       {voiding && <VoidOverrideModal row={voiding} onClose={() => setVoiding(null)} />}
     </div>
@@ -206,7 +213,7 @@ export function OverrideStrip({ line, locked }: { line: PayslipLineWire; locked?
 }
 
 /** «إلغاء» — void with a mandatory reason (the reversal the ledger records, BR-16). */
-function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose: () => void }) {
+export function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose: () => void }) {
   const [reasonCodeId, setReasonCodeId] = useState('')
   const [note, setNote] = useState('')
   const reasonCodes = useReasonCodes('payroll')
@@ -225,6 +232,7 @@ function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose:
 
   return (
     <Modal
+      data-testid={TESTIDS.p4.voidDialog}
       open
       onClose={onClose}
       title="إلغاء تجاوز"
@@ -233,8 +241,8 @@ function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose:
       refId="§2.18 · BR-16"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>رجوع</Button>
-          <Button variant="danger" onClick={submit} disabled={!reasonCodeId || voidOverride.isPending}>
+          <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={onClose}>رجوع</Button>
+          <Button data-testid={TESTIDS.p4.confirmVoid} variant="danger" onClick={submit} disabled={!reasonCodeId || voidOverride.isPending}>
             تأكيد الإلغاء
           </Button>
         </>
@@ -244,7 +252,7 @@ function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose:
         الإلغاء كتابة عكسية في سجل الاستثناءات، ويلزمه رمز سبب (§2.18).
       </p>
       <Field label="سبب الإلغاء" required>
-        <Select value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
+        <Select data-testid={TESTIDS.p4.voidReason} value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
           <option value="">اختر السبب…</option>
           {(reasonCodes.data?.rows ?? []).map((r) => (
             <option key={r.id} value={r.id}>{r.name_ar}</option>
@@ -255,7 +263,7 @@ function VoidOverrideModal({ row, onClose }: { row: PayrollOverrideRow; onClose:
         <p className="text-[10px] text-red-600">{reasonCodes.error.messageAr || reasonCodes.error.messageEn}</p>
       )}
             <Field label="ملاحظة">
-        <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" />
+        <Textarea data-testid={TESTIDS.p4.voidNote} value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" />
       </Field>
       {voidOverride.error && (
         <p className="text-[11px] text-red-600">{voidOverride.error.messageAr || voidOverride.error.messageEn}</p>
@@ -293,6 +301,7 @@ export function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClos
 
   return (
     <Modal
+      data-testid={TESTIDS.p4.overrideDialog}
       open
       onClose={onClose}
       title="تجاوز يدوي على بند القسيمة"
@@ -301,8 +310,9 @@ export function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClos
       refId="§2.18 · BR-16"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>إلغاء</Button>
+          <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={onClose}>إلغاء</Button>
           <Button
+            data-testid={TESTIDS.p4.submitOverride}
             variant="primary"
             onClick={submit}
             disabled={!appliedValue || !reasonCodeId || propose.isPending}
@@ -325,6 +335,7 @@ export function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClos
 
           <Field label="القيمة المطبَّقة" required>
         <Input
+          data-testid={TESTIDS.p4.appliedValue}
           numeric
           value={appliedValue}
           onChange={(e) => setAppliedValue(e.target.value)}
@@ -356,7 +367,7 @@ export function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClos
       </div>
 
           <Field label="سبب التجاوز" required>
-        <Select value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
+        <Select data-testid={TESTIDS.p4.overrideReason} value={reasonCodeId} onChange={(e) => setReasonCodeId(e.target.value)}>
           <option value="">اختر السبب…</option>
           {(reasonCodes.data?.rows ?? []).map((r) => (
             <option key={r.id} value={r.id}>{r.name_ar}</option>
@@ -368,7 +379,7 @@ export function OverrideModal({ line, onClose }: { line: PayslipLineWire; onClos
       )}
 
               <Field label="ملاحظة">
-        <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" />
+        <Textarea data-testid={TESTIDS.p4.overrideNote} value={note} onChange={(e) => setNote(e.target.value)} placeholder="اختياري" />
       </Field>
 
       {schemaError && <p className="text-[11px] text-red-600">{schemaError}</p>}

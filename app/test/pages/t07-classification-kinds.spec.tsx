@@ -15,6 +15,7 @@ import type {
   ResolutionKind,
 } from '@tajwal/contracts'
 import T07ReviewQueues from '../../src/pages/attendance/T07ReviewQueues'
+import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -39,25 +40,23 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   `api/test/fixtures/p4/ph-crossing-night.json`; the weighted delta is the fixture's own.
  * - **Negative control is reachable.** The two candidates DIFFER (8/0/0/6 vs 6/2/0/6), so a
  *   renderer drawing one column twice cannot pass both.
- * - **Renderer contract.** P4-T11 provides these testids: `midnight-ph-choice`,
- *   `midnight-ph-candidate-<key>`, `midnight-ph-weighted-delta`, `midnight-ph-default`,
- *   `midnight-ph-reason`, `midnight-ph-decide`, `midnight-ph-locked`; `unauthorised-overtime`,
- *   `unauthorised-overtime-a17-link`. The testids are the structural seam; the numbers below are
+ * - **Renderer contract.** P4-T11 provides the `t7-*` testids declared in `TESTIDS.t7`;
+ *   the testids are the structural seam, and the numbers below are
  *   the behaviour.
  * - **Pins sourced.** gate.md §2 (T-7 row), spec §5, DS-59, PD-349 (reverse delta 0).
  * - **msw absent** on purpose — the house convention is an in-file `vi.stubGlobal('fetch')`.
  */
 
 const TESTID = {
-  choice: 'midnight-ph-choice',
-  candidate: (key: string) => `midnight-ph-candidate-${key}`,
-  weightedDelta: 'midnight-ph-weighted-delta',
-  defaultMarker: 'midnight-ph-default',
-  reason: 'midnight-ph-reason',
-  decide: 'midnight-ph-decide',
-  locked: 'midnight-ph-locked',
-  unauthorised: 'unauthorised-overtime',
-  unauthorisedA17: 'unauthorised-overtime-a17-link',
+  choice: TESTIDS.t7.midnightPhChoice,
+  candidate: TESTIDS.t7.candidate,
+  weightedDelta: TESTIDS.t7.weightedDelta,
+  defaultMarker: TESTIDS.t7.defaultMarker,
+  reason: TESTIDS.t7.payloadReason,
+  decide: TESTIDS.t7.decide,
+  locked: TESTIDS.t7.locked,
+  unauthorised: TESTIDS.t7.unauthorisedOvertime,
+  unauthorisedA17: TESTIDS.t7.a17Link,
 } as const
 
 const MIDNIGHT_ID = 'RQ-MIDNIGHT-1'

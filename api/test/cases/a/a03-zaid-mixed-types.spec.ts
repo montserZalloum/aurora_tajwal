@@ -74,7 +74,7 @@ const SUCTION = 'الشافطة'
 /**
  * A fully permitted staff reader over the whole estate. Fully permitted for the reason
  * `support/app.ts` gives about `asStaff()`: this case is about CONCURRENCY, not about
- * authorisation (`authz/matrix.spec.ts` owns that), and a 403 must never be able to
+ * authorisation (`authz/matrix*.spec.ts` owns that), and a 403 must never be able to
  * masquerade as a missing contract. Every scope kind is granted because `scoped()` fails
  * CLOSED per dimension (kernel/iam): a context missing the dimension the query scopes on
  * returns no rows, which looks exactly like the bug this file hunts.

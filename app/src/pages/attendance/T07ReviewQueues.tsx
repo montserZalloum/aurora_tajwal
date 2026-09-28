@@ -1,9 +1,10 @@
 import { useEffect, useState, type ComponentType } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   ListChecks, ShieldAlert, Clock3, CheckCircle2, PauseCircle, ArrowUpRight,
   ChevronRight, Scale, Users, AlertTriangle, Link2, Lock,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Hours,
   QUEUE_KINDS,
@@ -107,6 +108,7 @@ const RESOLUTION_LABEL_AR: Record<ResolutionKind, string> = {
   accepted_unauthorised: 'قبول غير مفوَّض',
   server_version_kept: 'إبقاء نسخة الخادم',
   offline_version_applied: 'تطبيق النسخة غير المتصلة',
+  override_applied: 'تطبيق قرار صافي سالب',
 }
 
 /** P4-T11 — the two classification kinds own their payload rendering (spec §5). The
@@ -126,6 +128,18 @@ const CLASSIFICATION_PAYLOADS: Partial<Record<QueueKind, ComponentType<Classific
  *  the same domain T-1/T-2/T-6's pickers read. */
 const REASON_DOMAIN = 'attendance_correction'
 
+function payslipHrefForNegativeNet(item: ReviewQueueItemDetail): string | null {
+  const evidence = item.evidence as Record<string, unknown>
+  const personId = typeof item.person_id === 'string'
+    ? item.person_id
+    : typeof evidence['person_id'] === 'string'
+      ? evidence['person_id']
+      : null
+  const period = typeof evidence['period'] === 'string' ? evidence['period'] : null
+  if (!personId || !period) return null
+  return `/payroll/payslip?person_id=${encodeURIComponent(personId)}&period=${encodeURIComponent(period)}`
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   /** Null until the list answers — the rail's FIRST entry then becomes the selected kind
    *  (PD-146: the payload is in `QUEUE_KINDS` order, so that is `unpaired_punch`).
@@ -136,12 +150,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    *  render path). The badge is a coarse hours figure; a refetch remounts the rows anyway. */
   const [mountedAt] = useState(() => Date.now())
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
+  const [searchParams] = useSearchParams()
+  const deepLinkedItem = searchParams.get('item')
   const [siteFilter, setSiteFilter] = useState('')
   const [assigneeFilter, setAssigneeFilter] = useState('')
   const [overdueOnly, setOverdueOnly] = useState(false)
 
   const [choice, setChoice] = useState<Record<string, string>>({})
   const { message: flash, flash: notify } = useFlash()
+
+  useEffect(() => {
+    if (deepLinkedItem) setSelectedItemId(deepLinkedItem)
+  }, [deepLinkedItem])
 
   const [deferItemId, setDeferItemId] = useState<string | null>(null)
   const [deferUntil, setDeferUntil] = useState('')
@@ -194,6 +214,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the selected item's detail (PD-116's admissible resolutions ride on it) ──
   const itemQuery = useReviewQueueItem(selectedItemId)
   const detail = itemQuery.data ?? null
+  const negativeNetPayslipHref = detail?.kind === 'negative_net' ? payslipHrefForNegativeNet(detail) : null
   const detailRail = detail ? (kinds.find((k) => k.kind === detail.kind) ?? null) : null
   /** The selected list row — it already carries `evidence`/`candidates`, so a
    *  classification payload can render the moment a row is picked, before the detail
@@ -359,7 +380,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   return (
     <Page screen={screen} icon={<ListChecks className="w-4 h-4" />} scroll={false}>
       {flash && (
-        <Callout tone="emerald" className="shrink-0 mb-3 py-1.5">
+        <Callout data-testid={TESTIDS.toast} tone="emerald" className="shrink-0 mb-3 py-1.5">
           <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" />{flash}</span>
         </Callout>
       )}
@@ -397,6 +418,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           ) : (
             <>
               <button
+                data-testid={TESTIDS.t7.blocksKind}
+                data-row-key="blocks"
                 onClick={() => pickKind('blocks')}
                 className={cn('shrink-0 w-[220px] lg:w-full text-right rounded border p-2 transition',
                   blocksSelected ? 'bg-red-600 border-red-700 text-white shadow-sm' : 'bg-red-50 border-red-200 text-red-800 hover:bg-red-100')}
@@ -411,6 +434,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 return (
                   <button
                     key={entry.kind}
+                    data-testid={TESTIDS.t7.kind}
+                    data-row-key={entry.kind}
                     disabled={!entry.detector_shipped}
                     title={entry.detector_shipped ? undefined : 'لم يُشحن الكاشف بعد'}
                     onClick={() => pickKind(entry.kind)}
@@ -448,25 +473,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <section className={cn('flex-1 min-w-0 min-h-0 flex flex-col gap-2', selectedItemId ? 'hidden lg:flex' : 'flex')}>
           <div className="shrink-0 flex flex-wrap items-center gap-2">
             <Control label="الموقع">
-              <ControlSelect value={siteFilter} onChange={(e) => { resetPage(); setSiteFilter(e.target.value) }}>
+              <ControlSelect data-testid={TESTIDS.t7.siteFilter} value={siteFilter} onChange={(e) => { resetPage(); setSiteFilter(e.target.value) }}>
                 <option value="">الكل</option>
                 {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
               </ControlSelect>
             </Control>
             <Control label="المكلَّف">
-              <ControlSelect value={assigneeFilter} onChange={(e) => { resetPage(); setAssigneeFilter(e.target.value) }}>
+              <ControlSelect data-testid={TESTIDS.t7.assigneeFilter} value={assigneeFilter} onChange={(e) => { resetPage(); setAssigneeFilter(e.target.value) }}>
                 <option value="">الكل</option>
                 {users.map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
               </ControlSelect>
             </Control>
-            <Checkbox label="متأخر فقط" checked={overdueOnly} onChange={(e) => { resetPage(); setOverdueOnly(e.target.checked) }} />
+            <Checkbox data-testid={TESTIDS.t7.overdueOnly} label="متأخر فقط" checked={overdueOnly} onChange={(e) => { resetPage(); setOverdueOnly(e.target.checked) }} />
           </div>
           <Card
             title={kindTitle} icon={<ListChecks className="w-3.5 h-3.5" />} refId={kindRefId} dense className="flex-1 min-h-0 overflow-y-auto"
             footer={list && (
               <div className="flex items-center justify-between gap-3">
                 <RowCount n={list.total_row_count} label="بند" />
-                <Pager page={page} limit={limit} totalRowCount={list.total_row_count} onPage={setPage} />
+                <Pager data-testid={TESTIDS.t7.pager} page={page} limit={limit} totalRowCount={list.total_row_count} onPage={setPage} />
               </div>
             )}
           >
@@ -481,7 +506,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             ) : visibleRows.length === 0 ? (
               <EmptyState icon={<ListChecks className="w-5 h-5" />} title="لا بنود في هذا الطابور" hint="جرّب نوعاً آخر من السكة أو أزل المرشِّحات" />
             ) : (
-              <DataTable
+              <DataTable rowTestId={TESTIDS.t7.row}
                 touch={isTouch}
                 cols={itemCols}
                 rows={visibleRows as ReviewQueueItemRow[]}
@@ -506,7 +531,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Card>
           ) : (
             <>
-              <button onClick={() => setSelectedItemId(null)} className="lg:hidden flex items-center gap-1 text-[11px] text-blue-700 font-bold self-start">
+              <button data-testid={TESTIDS.t7.backToList} onClick={() => setSelectedItemId(null)} className="lg:hidden flex items-center gap-1 text-[11px] text-blue-700 font-bold self-start">
                 <ChevronRight className="w-4 h-4" /> رجوع للقائمة
               </button>
 
@@ -577,9 +602,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   {detail.kind === 'unknown_badge' && (
                     <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="كيف يُحل هذا البند">
                       اربط البطاقة بالموظف من شاشة{' '}
-                      <Link to="/employee/id-mapping" className="font-bold underline">ربط معرّفات البصمة</Link>
+                      <Link data-testid={TESTIDS.t7.identifierMappingLink} to="/employee/id-mapping" className="font-bold underline">ربط معرّفات البصمة</Link>
                       {' '}(«بطاقات غير محلولة»)، ثم أعد تشغيل الدفعة من{' '}
-                      <Link to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>
+                      <Link data-testid={TESTIDS.t7.importBatchLink} to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>
                       . يُغلق البند تلقائياً حين تُنسب كل بصماته.
                     </Callout>
                   )}
@@ -592,6 +617,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           return (
                             <button
                               key={c.key}
+                              data-testid={TESTIDS.t7.candidateChoice}
+                              data-row-key={c.key}
                               disabled={detail.period_closed === true}
                               onClick={() => setChoice((prev) => ({ ...prev, [detail.id]: c.key }))}
                               className={cn('text-right border rounded transition', isTouch ? 'p-3 min-h-[64px]' : 'p-2.5', picked ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-300' : 'border-slate-200 hover:border-slate-300 bg-white')}
@@ -623,6 +650,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </Callout>
                   )}
 
+                  {detail.kind === 'negative_net' && (
+                    <Callout tone="amber" icon={<ShieldAlert className="w-3.5 h-3.5" />} title="قرار الرواتب من شاشة التشغيل أو القسيمة">
+                      هذا البند للقراءة فقط. سجّل القرار واعتمده من الرواتب؛ بعد التطبيق أعد احتساب الإصدار.
+                      {typeof detail.evidence.payslip_id === 'string' && negativeNetPayslipHref && (
+                        <Link
+                          data-testid={TESTIDS.t7.negativeNetPayslipLink}
+                          to={negativeNetPayslipHref}
+                          className="mr-2 font-bold underline"
+                        >
+                          فتح قسيمة الموظف
+                        </Link>
+                      )}
+                    </Callout>
+                  )}
+
+                  {detail.kind !== 'negative_net' && (
                   <Card title="الإجراءات" icon={<Users className="w-3.5 h-3.5" />}>
                     <div className="flex flex-wrap items-end gap-2">
                       <Field
@@ -633,6 +676,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         {/* PD-291 — disabled until the users catalogue has landed; a change
                             posts immediately (queue.ts:505-506 — no un-assign exists). */}
                         <Select
+                          data-testid={TESTIDS.t7.assignee}
                           value={detail.assigned_to ?? ''}
                           disabled={usersQuery.data === undefined}
                           onChange={(e) => { const assignee = e.target.value; if (assignee) assignItem(detail, assignee) }}
@@ -643,6 +687,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       </Field>
                       {detail.admissible_resolutions.map((rk) => (
                         <Button
+                          data-testid={TESTIDS.t7.resolve}
                           key={rk}
                           touch={isTouch}
                           variant="success"
@@ -655,8 +700,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           {detail.admissible_resolutions.length === 1 && detail.resolution_ref_field[rk] === null ? 'حل' : RESOLUTION_LABEL_AR[rk]}
                         </Button>
                       ))}
-                      <Button touch={isTouch} variant="secondary" icon={<PauseCircle className="w-3.5 h-3.5" />} disabled={detail.period_closed === true} onClick={() => openDefer(detail)}>تأجيل مع سبب</Button>
+                      <Button data-testid={TESTIDS.t7.defer} touch={isTouch} variant="secondary" icon={<PauseCircle className="w-3.5 h-3.5" />} disabled={detail.period_closed === true} onClick={() => openDefer(detail)}>تأجيل مع سبب</Button>
                       <Button
+                        data-testid={TESTIDS.t7.escalate}
                         touch={isTouch}
                         variant="secondary"
                         icon={<ArrowUpRight className="w-3.5 h-3.5" />}
@@ -670,10 +716,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {resolvingWith !== null && detail.resolution_ref_field[resolvingWith] && detail.resolution_ref_field[resolvingWith] !== 'candidate_key' && (
                       <div className="flex flex-wrap items-end gap-2 mt-2 border-t border-slate-100 pt-2">
                         <Field label={<span>مرجع الحل — {RESOLUTION_REF_FIELD_LABEL_AR[detail.resolution_ref_field[resolvingWith] as keyof typeof RESOLUTION_REF_FIELD_LABEL_AR]}</span>} className="flex-1 min-w-[180px]">
-                          <Input value={refText} onChange={(e) => setRefText(e.target.value)} placeholder="أدخل المعرّف…" />
+                          <Input data-testid={TESTIDS.t7.resolutionRef} value={refText} onChange={(e) => setRefText(e.target.value)} placeholder="أدخل المعرّف…" />
                         </Field>
-                        <Button variant="primary" disabled={refText.trim() === '' || resolveMutation.isPending} onClick={() => confirmResolveRef(detail)}>تأكيد</Button>
-                        <Button variant="ghost" onClick={() => setResolvingWith(null)}>إلغاء</Button>
+                        <Button data-testid={TESTIDS.t7.confirmResolution} variant="primary" disabled={refText.trim() === '' || resolveMutation.isPending} onClick={() => confirmResolveRef(detail)}>تأكيد</Button>
+                        <Button data-testid={TESTIDS.t7.cancelResolution} variant="ghost" onClick={() => setResolvingWith(null)}>إلغاء</Button>
                       </div>
                     )}
 
@@ -687,6 +733,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       </Callout>
                     )}
                   </Card>
+                  )}
                 </>
               ) : null}
             </>
@@ -695,28 +742,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </div>
 
       <Modal
+        data-testid={TESTIDS.t7.deferDialog}
         open={deferItemId !== null}
         onClose={() => setDeferItemId(null)}
         title="تأجيل البند مع سبب"
         icon={<PauseCircle className="w-4 h-4" />}
         width="max-w-md"
         footer={<>
-          <Button variant="secondary" onClick={() => setDeferItemId(null)}>إلغاء</Button>
-          <Button variant="primary" onClick={confirmDefer} disabled={!deferReady}>تأكيد التأجيل</Button>
+          <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setDeferItemId(null)}>إلغاء</Button>
+          <Button data-testid={TESTIDS.t7.confirmDefer} variant="primary" onClick={confirmDefer} disabled={!deferReady}>تأكيد التأجيل</Button>
         </>}
       >
         {/* `deferQueueItemSchema` requires BOTH an instant and a reason (queue.ts:527-534) —
             the prototype never collected `until`; the wiring adds it. */}
         <Field label="حتى" required>
-          <Input type="datetime-local" numeric value={deferUntil} onChange={(e) => setDeferUntil(e.target.value)} />
+          <Input data-testid={TESTIDS.t7.deferUntil} type="datetime-local" numeric value={deferUntil} onChange={(e) => setDeferUntil(e.target.value)} />
         </Field>
         <Field label="سبب التأجيل" required hint={reasonCodesQuery.isPending ? 'جارٍ تحميل رموز السبب…' : undefined}>
-          <Select value={deferReasonEffective} onChange={(e) => setDeferReason(e.target.value)}>
+          <Select data-testid={TESTIDS.t7.deferReason} value={deferReasonEffective} onChange={(e) => setDeferReason(e.target.value)}>
             {reasonCodes.map((r) => <option key={r.id} value={r.id}>{r.name_ar} — {r.code}</option>)}
           </Select>
         </Field>
         <Field label="ملاحظة (اختياري)">
-          <Textarea value={deferNote} onChange={(e) => setDeferNote(e.target.value)} rows={3} />
+          <Textarea data-testid={TESTIDS.t7.deferNote} value={deferNote} onChange={(e) => setDeferNote(e.target.value)} rows={3} />
         </Field>
         {/* 0302 has `resolution_note` and no defer note — the note is collected for the
             operator's own wording only and goes nowhere on the wire. */}

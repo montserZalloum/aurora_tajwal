@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { MessageSquareText, Plus, AlertTriangle, ShieldAlert, CheckCircle2 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -163,7 +164,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<MessageSquareText className="w-4 h-4" />}
       actions={saved ? (
-        <span className="text-emerald-600 text-xs font-semibold flex items-center gap-1">
+        <span data-testid={TESTIDS.toast} className="text-emerald-600 text-xs font-semibold flex items-center gap-1">
           <CheckCircle2 className="w-4 h-4" />{saved}
         </span>
       ) : undefined}
@@ -206,6 +207,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         actions={
           <div className="flex items-center gap-3">
             <Select
+              data-testid={TESTIDS.a21.domainFilter}
               value={domainFilter}
               onChange={(e) => { setDomainFilter(e.target.value); resetPage() }}
               aria-label="تصفية حسب النطاق"
@@ -214,7 +216,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {KNOWN_DOMAINS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
             </Select>
             {canCreate && (
-              <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreate}>إضافة رمز</Button>
+              <Button data-testid={TESTIDS.a21.addReason} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreate}>إضافة رمز</Button>
             )}
           </div>
         }
@@ -222,21 +224,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           listQuery.data && (
             <span className="flex items-center justify-between gap-3 flex-wrap">
               <RowCount n={listQuery.data.total_row_count} label="رمز سبب" />
-              <Pager page={page} limit={limit} totalRowCount={listQuery.data.total_row_count} onPage={setPage} />
+              <Pager data-testid={TESTIDS.a21.pager} page={page} limit={limit} totalRowCount={listQuery.data.total_row_count} onPage={setPage} />
             </span>
           )
         }
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.a21.row}
           cols={cols}
           rows={rows}
-          rowKey={(r) => r.id}
+          rowKey={(r) => `${r.domain}:${r.code}`}
           totalRowCount={listQuery.data?.total_row_count}
           empty={listQuery.isPending ? 'جارٍ التحميل…' : 'لا توجد رموز أسباب في هذا النطاق بعد'}
         />
       </Card>
 
       <Modal
+        data-testid={TESTIDS.a21.createDialog}
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         title="إضافة رمز سبب"
@@ -244,40 +247,40 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="0004 · PD-570"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setDialogOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submit} disabled={create.isPending || customIsLookupManaged}>حفظ</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setDialogOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.a21.save} variant="primary" onClick={submit} disabled={create.isPending || customIsLookupManaged}>حفظ</Button>
           </>
         }
       >
         <div className="grid grid-cols-2 gap-3">
           <Field label="النطاق" required>
-            <Select value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })}>
+            <Select data-testid={TESTIDS.a21.domain} value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })}>
               {KNOWN_DOMAINS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
               <option value={CUSTOM_DOMAIN}>أخرى…</option>
             </Select>
           </Field>
           {form.domain === CUSTOM_DOMAIN && (
             <Field label="نطاق آخر" required hint="حروف وأرقام لاتينية وشرطة سفلية — يطابق ما تقرأه الشاشة بـ useReasonCodes('...')">
-              <Input value={form.customDomain} onChange={(e) => setForm({ ...form, customDomain: e.target.value })} className="ltr text-left" />
+              <Input data-testid={TESTIDS.a21.customDomain} value={form.customDomain} onChange={(e) => setForm({ ...form, customDomain: e.target.value })} className="ltr text-left" />
               {customIsLookupManaged && (
                 <span className="text-red-600 text-xs">هذا النطاق يُدار من «القوائم المرجعية» (A-6) — أضِف السبب من هناك.</span>
               )}
             </Field>
           )}
           <Field label="الرمز" required hint="حروف وأرقام لاتينية، فريد داخل النطاق">
-            <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="ltr text-left" />
+            <Input data-testid={TESTIDS.a21.code} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="ltr text-left" />
           </Field>
           <Field label="التسمية بالعربية" required>
-            <Input value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
+            <Input data-testid={TESTIDS.a21.nameAr} value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
           </Field>
           <Field label="التسمية بالإنجليزية">
-            <Input value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} className="ltr text-left" />
+            <Input data-testid={TESTIDS.a21.nameEn} value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} className="ltr text-left" />
           </Field>
           <Field label="يتطلب ملاحظة">
-            <Checkbox label="لا يكتمل الاستخدام دون ملاحظة" checked={form.requires_note} onChange={(e) => setForm({ ...form, requires_note: e.target.checked })} />
+            <Checkbox data-testid={TESTIDS.a21.requiresNote} label="لا يكتمل الاستخدام دون ملاحظة" checked={form.requires_note} onChange={(e) => setForm({ ...form, requires_note: e.target.checked })} />
           </Field>
           <Field label="يتطلب اعتماداً إضافياً">
-            <Checkbox label="فعل حسّاس — يحتاج معتمِداً ثانياً" checked={form.requires_approval} onChange={(e) => setForm({ ...form, requires_approval: e.target.checked })} />
+            <Checkbox data-testid={TESTIDS.a21.requiresApproval} label="فعل حسّاس — يحتاج معتمِداً ثانياً" checked={form.requires_approval} onChange={(e) => setForm({ ...form, requires_approval: e.target.checked })} />
           </Field>
         </div>
 

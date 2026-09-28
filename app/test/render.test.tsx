@@ -1,8 +1,11 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest'
 import { render, cleanup } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import type { ComponentType } from 'react'
 import { SCREENS } from '../src/nav/screens'
+import Login from '../src/pages/Login'
+import { REQUIRED_TESTIDS, screenTestId, screenToken } from '../src/testids'
 
 beforeAll(() => {
   window.matchMedia ??= ((q: string) => ({
@@ -20,24 +23,26 @@ beforeAll(() => {
 
 afterEach(cleanup)
 
+it('Login renders its stable root and required controls', () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const { container } = render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter><Login /></MemoryRouter>
+    </QueryClientProvider>,
+  )
+  for (const id of REQUIRED_TESTIDS.login) {
+    expect(container.querySelector(`[data-testid="${id}"]`), `Login is missing required test id ${id}`).not.toBeNull()
+  }
+})
+
 // Resolve page modules directly so Suspense never has to settle.
 const mods = import.meta.glob('../src/pages/*/*.tsx') as Record<string, () => Promise<{ default: ComponentType<any> }>>
 
 const IGNORE = ['not wrapped in act', 'validateDOMNesting', 'unique "key"', 'Warning: React does not recognize']
 
-/**
- * Registry rows whose page module does not exist yet. P7-T04 (wave 0) added B-7
- * («عروض الأسعار», spec §5) to `src/nav/screens.ts`; the page `B07Quotations.tsx` is
- * T16's, and T04 may not create it. The smoke test cannot mount a module that is not
- * there, so it skips this one screen — and the moment T16 lands the file, DELETE this
- * set, or the new page will never be smoke-tested.
- */
-const PAGE_NOT_YET_CREATED = new Set(['B-7'])
-
-describe('all 85 screens render without throwing', () => {
+describe('all 86 screens render without throwing', () => {
   for (const s of SCREENS) {
     it(`${s.id} — ${s.titleAr}`, async () => {
-      if (PAGE_NOT_YET_CREATED.has(s.id)) return
       const prefix = fileOf(s.id)
       // Exactly one depth-2 file may carry a screen's prefix: sibling files of a screen
       // (its modals, hooks, vocab, pure logic) live in a per-screen folder such as `admin/A18/`,
@@ -54,17 +59,24 @@ describe('all 85 screens render without throwing', () => {
 
       const errors: string[] = []
       const spy = vi.spyOn(console, 'error').mockImplementation((...a) => { errors.push(String(a[0])) })
-      let html = ''
+      let container: HTMLElement | null = null
       try {
-        const { container } = render(<MemoryRouter initialEntries={[s.path]}><C screen={s} /></MemoryRouter>)
-        html = container.innerHTML
+        container = render(<MemoryRouter initialEntries={[s.path]}><C screen={s} /></MemoryRouter>).container
       } finally {
         spy.mockRestore()
       }
 
       const real = errors.filter((e) => !IGNORE.some((i) => e.includes(i)))
       expect(real, `${s.id} console errors: ${real.slice(0, 1).join(' | ').slice(0, 400)}`).toHaveLength(0)
-      expect(html.length, `${s.id} rendered empty`).toBeGreaterThan(500)
+      expect(container!.innerHTML.length, `${s.id} rendered empty`).toBeGreaterThan(500)
+      expect(
+        container!.querySelector(`[data-testid="${screenTestId(s.id)}"]`),
+        `${s.id} did not render its Page screen root`,
+      ).not.toBeNull()
+      const required = (REQUIRED_TESTIDS as Record<string, readonly string[]>)[screenToken(s.id)] ?? []
+      for (const id of required) {
+        expect(container!.querySelector(`[data-testid="${id}"]`), `${s.id} is missing required test id ${id}`).not.toBeNull()
+      }
     })
   }
 })

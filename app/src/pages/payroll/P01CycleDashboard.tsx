@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, AlertTriangle, Building2, Filter, Users2, CalendarClock } from 'lucide-react'
+import { LayoutDashboard, AlertTriangle, Building2, Filter, Users2, CalendarClock, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -8,6 +9,7 @@ import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Drawer } from '../../ui/Modal'
+import { IconButton } from '../../ui/Button'
 import { Checkbox } from '../../ui/Field'
 import { useSites, useDepartmentsOfSites } from '../../api/org'
 import { usePayrollPeriods, type PayrollPeriodRow } from '../../api/payroll'
@@ -81,8 +83,7 @@ function queuesHref(kind: QueueKind): string {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [matrixTo] = useState(() => currentPeriod())
-  const matrixFrom = shiftPeriod(matrixTo, -2)
+  const [windowTo, setWindowTo] = useState(() => currentPeriod())
   const [siteFilter, setSiteFilter] = useState('all')
   const [lateOnly, setLateOnly] = useState(false)
   const [selected, setSelected] = useState<MatrixRow | null>(null)
@@ -93,14 +94,47 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // P5-FIX-11: «all sites» needs every site's catalogue — the matrix rows span them.
   const catalogueSiteIds = siteFilter !== 'all' ? [siteFilter] : sites.map((s) => s.id)
   const departments = useDepartmentsOfSites(catalogueSiteIds)
+
+  // R02-008: the served earliest-data month floors the window. The request keeps the
+  // natural [windowTo − 2, windowTo] range (so a first paint before the floor is known
+  // still shows the default three months); the DISPLAYED window, the pager and the rows
+  // are clamped to the floor, so a month with no payroll data is never offered.
+  const queryFrom = shiftPeriod(windowTo, -2)
   const periodsQuery = usePayrollPeriods({
     site: siteFilter !== 'all' ? siteFilter : undefined,
-    from: matrixFrom,
-    to: matrixTo,
+    from: queryFrom,
+    to: windowTo,
     late: lateOnly,
     page,
     limit,
   })
+
+  const current = currentPeriod()
+  const servedFloorRaw = periodsQuery.data?.earliest_year_month ?? null
+  // A floor in the future can never make a month reachable; clamp to the current month so
+  // the window stays `from ≤ to`. No served floor (an older server, or an entity with no
+  // data yet) means today's window: the current month and the two before it.
+  const servedFloor =
+    servedFloorRaw === null ? null : servedFloorRaw <= current ? servedFloorRaw : current
+  const effectiveFloor = servedFloor ?? shiftPeriod(current, -2)
+  const windowFrom = queryFrom < effectiveFloor ? effectiveFloor : queryFrom
+  const floorWindowTo = shiftPeriod(effectiveFloor, 2)
+  const minWindowTo = floorWindowTo > current ? current : floorWindowTo
+  const atFloor = windowFrom <= effectiveFloor
+  const atCurrent = windowTo >= current
+  // Until the first answer there is no floor to step against; the control waits.
+  const navReady = periodsQuery.data !== undefined
+
+  const goPrev = () => {
+    const candidate = shiftPeriod(windowTo, -3)
+    setWindowTo(candidate < minWindowTo ? minWindowTo : candidate)
+    resetPage()
+  }
+  const goNext = () => {
+    const candidate = shiftPeriod(windowTo, 3)
+    setWindowTo(candidate > current ? current : candidate)
+    resetPage()
+  }
 
   const departmentIndex = departments.byId
   const siteIndex = new Map(sites.map((s) => [s.id, s]))
@@ -127,7 +161,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // `late` is not an accepted wire key on the strict periods schema. Keep the checkbox
   // as a local projection of the served alert field; the normal matrix remains paged.
-  const rows = lateOnly ? joined.filter((row) => row.alert) : joined
+  // R02-008: drop any month before the earliest-data floor even if a caller asked for it
+  // — the server already does, and this keeps the rule visible on the client too.
+  const floorCells = servedFloor ? joined.filter((row) => row.year_month >= servedFloor) : joined
+  const rows = lateOnly ? floorCells.filter((row) => row.alert) : floorCells
 
   const totalCells = lateOnly ? rows.length : periodsQuery.data?.total_row_count ?? 0
   const closedN = periodsQuery.data?.totals?.closed_count ?? 0
@@ -205,6 +242,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="flex flex-col gap-0.5">
           {r.blocking.map((b) => (
             <Link
+              data-testid={TESTIDS.p1.followQueue}
               key={b.kind}
               to={queuesHref(b.kind)}
               className="inline-flex items-center gap-1.5 hover:underline"
@@ -243,8 +281,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<LayoutDashboard className="w-4 h-4" />}
       toolbar={
         <>
+          <Control label="نطاق الأشهر">
+            <IconButton
+              data-testid={TESTIDS.p1.prevMonths}
+              aria-label="الأشهر السابقة"
+              title="الأشهر السابقة"
+              disabled={!navReady || atFloor}
+              icon={<ChevronRight className="w-3.5 h-3.5" />}
+              onClick={goPrev}
+            />
+            <span className="inline-flex items-center gap-1 px-0.5 text-xs font-bold text-slate-700">
+              <Code className="text-slate-700">{windowFrom}</Code>
+              <span className="text-slate-400">→</span>
+              <Code className="text-slate-700">{windowTo}</Code>
+            </span>
+            <IconButton
+              data-testid={TESTIDS.p1.nextMonths}
+              aria-label="الأشهر التالية"
+              title="الأشهر التالية"
+              disabled={atCurrent}
+              icon={<ChevronLeft className="w-3.5 h-3.5" />}
+              onClick={goNext}
+            />
+          </Control>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.p1.siteFilter} value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }}>
               <option value="all">كل المواقع</option>
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -255,6 +316,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Control>
           <Control>
             <Checkbox
+              data-testid={TESTIDS.p1.lateOnly}
               checked={lateOnly}
               onChange={(e) => { setLateOnly(e.target.checked); resetPage() }}
               label={
@@ -322,7 +384,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           footer={(
             <div className="flex items-center justify-between gap-3">
               <RowCount n={totalCells} label="خلية فترة" />
-              <Pager page={page} limit={limit} totalRowCount={totalCells} onPage={setPage} />
+              <Pager data-testid={TESTIDS.p1.pager} page={page} limit={limit} totalRowCount={totalCells} onPage={setPage} />
             </div>
           )}
         >
@@ -335,7 +397,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               />
             </div>
           ) : (
-            <DataTable cols={cols} rows={rows} rowKey={(r) => `${r.department_id}::${r.year_month}`} onRowClick={(r) => setSelected(r)} selectedKey={selected ? `${selected.department_id}::${selected.year_month}` : undefined} totals={periodsQuery.data?.totals} totalRowCount={totalCells} />
+            <DataTable rowTestId={TESTIDS.p1.row} cols={cols} rows={rows} rowKey={(r) => `${r.department_id}::${r.year_month}`} onRowClick={(r) => setSelected(r)} selectedKey={selected ? `${selected.department_id}::${selected.year_month}` : undefined} totals={periodsQuery.data?.totals} totalRowCount={totalCells} />
           )}
         </Card>
       </div>
@@ -347,6 +409,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           return (
           <button
             key={`${r.department_id}::${r.year_month}`}
+            data-testid={TESTIDS.p1.openPeriod}
+            data-row-key={`${r.department_id}:${r.year_month}`}
             onClick={() => setSelected(r)}
             className="w-full text-right bg-white border border-slate-200 rounded p-3 min-h-[44px] shadow-sm"
           >
@@ -371,7 +435,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="flex items-center justify-between mt-2 text-[11px]">
               <span className="flex flex-wrap items-center gap-1.5">
                 {r.blocking.map((b) => (
-                  <Link key={b.kind} to={queuesHref(b.kind)} className="inline-flex items-center gap-1">
+                  <Link key={b.kind} data-testid={TESTIDS.p1.followQueue} to={queuesHref(b.kind)} className="inline-flex items-center gap-1">
                     <Badge tone="red">{QUEUE_KIND_AR[b.kind]}</Badge>
                     <Num value={b.count} kind="int" />
                     <span className="flex min-w-0 flex-col text-right">
@@ -394,6 +458,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </div>
 
       <Drawer
+        data-testid={TESTIDS.p1.drawer}
         open={!!selected}
         onClose={() => setSelected(null)}
         title={selected ? `${selected.departmentName} — ${selected.year_month}` : ''}
@@ -458,7 +523,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   hint="القسم جاهز لاقتراح الإقفال — تابع من P-11."
                 />
               ) : (
-                <DataTable
+                <DataTable rowTestId={TESTIDS.p1.row}
                   cols={[
                     {
                       key: 'kind',
@@ -486,6 +551,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       header: 'متابعة',
                       render: (b) => (
                         <Link
+                          data-testid={TESTIDS.p1.followQueue}
                           to={queuesHref(b.kind)}
                           className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline"
                         >

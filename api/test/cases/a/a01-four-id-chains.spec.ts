@@ -96,7 +96,7 @@ const NO_PENDING_IN_PUNCH = async (): Promise<string | undefined> => undefined
 
 /**
  * A staff context that may read persons and identifiers, assembled by hand. Nothing in
- * this file is about authorisation (`authz/matrix.spec.ts` owns that), and a context
+ * this file is about authorisation (`authz/matrix*.spec.ts` owns that), and a context
  * built from a real session would make these cases fail for a reason A1 is not about.
  */
 async function readerContext(): Promise<ScopeContext> {

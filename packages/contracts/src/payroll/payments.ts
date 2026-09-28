@@ -42,6 +42,14 @@ export type PaymentFileResponse = z.infer<typeof paymentFileResponseSchema>
 export const recallPaymentFileSchema = z.strictObject({ reason_code_id: id })
 export type RecallPaymentFileInput = z.infer<typeof recallPaymentFileSchema>
 
+/**
+ * `POST /payments/files/{id}/void` (E2E-R02-011) — cancel a `generated` (untransmitted)
+ * file. The reason is mandatory: voiding frees the file's instructions for edit, and the
+ * audit trail must say who freed them and why. `transmitted`/`recalled`/`voided` are a 409.
+ */
+export const voidPaymentFileSchema = z.strictObject({ reason_code_id: id })
+export type VoidPaymentFileInput = z.infer<typeof voidPaymentFileSchema>
+
 /** `POST /payments/{id}/hold` — the reason is mandatory (a موقف names who/why). */
 export const holdPaymentInstructionSchema = z.strictObject({ reason_code_id: id })
 export type HoldPaymentInstructionInput = z.infer<typeof holdPaymentInstructionSchema>

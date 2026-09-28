@@ -34,3 +34,4 @@ packages/*/dist/
 .env.*
 !.env.example
 .data/
+.e2e-artifacts/

@@ -1,5 +1,6 @@
 import { cn } from '../lib/utils'
 import { fmtInt } from '../lib/format'
+import type { TestIdProps } from '../testids'
 
 /**
  * PRD §6.0(4): Arabic has no letter case, and letter-spacing breaks Arabic glyph
@@ -53,6 +54,11 @@ type Props<T> = {
   dense?: boolean
   /** DS-54 — larger rows for tablet screens. */
   touch?: boolean
+} & TestIdProps & {
+  /** Repeated-row selector. Pair it with `rowKey`'s stable business key. */
+  rowTestId?: string | ((row: T, index: number) => string)
+  /** Optional selector for every data cell; each cell also exposes both keys. */
+  cellTestId?: string | ((row: T, col: Col<T>, index: number) => string)
 }
 
 const TONE: Record<string, string> = {
@@ -70,11 +76,12 @@ const TONE: Record<string, string> = {
 export function DataTable<T>({
   cols, rows, rowKey, rowTone, onRowClick, selectedKey, footer, countLabel = 'صف',
   totals, totalRowCount, empty = 'لا توجد بيانات', className, stickyHead = true, dense, touch,
+  rowTestId, cellTestId, 'data-testid': testId,
 }: Props<T>) {
   const pad = touch ? 'px-3 py-3' : dense ? 'px-2 py-1.5' : 'px-2.5 py-2'
   return (
     <div className={cn('w-full overflow-auto', className)}>
-      <table className={cn('w-full border-collapse', touch ? 'text-sm' : 'text-xs')}>
+      <table data-testid={testId} className={cn('w-full border-collapse', touch ? 'text-sm' : 'text-xs')}>
         <thead className={cn(stickyHead && 'sticky top-0 z-20')}>
           <tr className="bg-slate-50 border-b border-slate-200">
             {cols.map((c) => (
@@ -106,9 +113,16 @@ export function DataTable<T>({
           {rows.map((row, i) => {
             const tone = rowTone?.(row, i)
             const selected = selectedKey !== undefined && rowKey(row, i) === selectedKey
+            const stableKey = String(rowKey(row, i))
+            const testIdForRow = typeof rowTestId === 'function' ? rowTestId(row, i) : rowTestId
+            const defaultCellTestId = typeof rowTestId === 'string' && rowTestId.endsWith('-row')
+              ? `${rowTestId.slice(0, -4)}-cell`
+              : undefined
             return (
               <tr
                 key={rowKey(row, i)}
+                data-testid={testIdForRow}
+                data-row-key={stableKey}
                 onClick={onRowClick ? () => onRowClick(row, i) : undefined}
                 className={cn(
                   'border-b border-slate-100 transition',
@@ -120,6 +134,9 @@ export function DataTable<T>({
                 {cols.map((c) => (
                   <td
                     key={c.key}
+                    data-testid={typeof cellTestId === 'function' ? cellTestId(row, c, i) : cellTestId ?? defaultCellTestId}
+                    data-row-key={stableKey}
+                    data-col-key={c.key}
                     className={cn(
                       pad, 'align-middle',
                       c.numeric && 'num font-bold',
@@ -177,9 +194,9 @@ export function DataTable<T>({
 }
 
 /** PRD-INV-9 — standalone row-count declaration for aggregates outside a table. */
-export function RowCount({ n, label = 'صف', className }: { n: number; label?: string; className?: string }) {
+export function RowCount({ n, label = 'صف', className, 'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey }: { n: number; label?: string; className?: string } & TestIdProps) {
   return (
-    <span className={cn('text-[10px] text-slate-500', className)}>
+    <span data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className={cn('text-[10px] text-slate-500', className)}>
       محسوب عن <span className="num font-bold text-slate-700">{fmtInt(n)}</span> {label}
     </span>
   )

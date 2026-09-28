@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -56,6 +57,7 @@ function MonthStepper({ period, onChange }: { period: string; onChange: (p: stri
   return (
     <div className="flex items-center gap-2 shrink-0">
       <button
+        data-testid={TESTIDS.s1.previousMonth}
         type="button"
         className="min-h-[44px] min-w-[44px] px-3 rounded border border-slate-300 bg-white text-sm"
         onClick={() => onChange(shiftPeriod(period, -1))}
@@ -65,6 +67,7 @@ function MonthStepper({ period, onChange }: { period: string; onChange: (p: stri
       </button>
       <span className="num text-sm font-bold text-slate-800">{period}</span>
       <button
+        data-testid={TESTIDS.s1.nextMonth}
         type="button"
         className="min-h-[44px] min-w-[44px] px-3 rounded border border-slate-300 bg-white text-sm"
         onClick={() => onChange(shiftPeriod(period, 1))}
@@ -121,6 +124,9 @@ const LINE_TYPE_LABEL: Record<PayslipLineType, string> = {
   settlement_component: 'بند تسوية',
   transfer_in: 'نقل وارد',
   transfer_out: 'نقل صادر',
+  negative_net_carry: 'ترحيل صافٍ سالب',
+  employer_absorbed: 'تتحمله الشركة',
+  carried_negative_net: 'مُرحَّل من شهر سابق',
 }
 
 const LEAVE_STATUS_LABEL: Record<LeaveRequestStatus, string> = {
@@ -190,10 +196,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Card>
 
       <Segmented
+        data-testid={TESTIDS.s1.tabs}
         touch
         value={tab}
         onChange={(v) => setTab(v as TabId)}
-        options={TABS.map((t) => ({ value: t.id, label: t.label, icon: t.icon }))}
+        options={TABS.map((t) => ({
+          value: t.id,
+          label: t.label,
+          icon: t.icon,
+          testId: ({ id: TESTIDS.s1.identityTab, att: TESTIDS.s1.attendanceTab, slip: TESTIDS.s1.slipTab, advance: TESTIDS.s1.advanceTab, leave: TESTIDS.s1.leaveTab })[t.id],
+        }))}
         className="shrink-0 self-start"
       />
 
@@ -312,7 +324,7 @@ function AttendanceTab({ period, onPeriod }: { period: string; onPeriod: (p: str
       ) : rows.length === 0 ? (
         <EmptyState icon={<CalendarDays className="w-5 h-5" />} title="لا يوجد دوام مسجَّل لهذه الفترة" />
       ) : (
-        <DataTable touch cols={cols} rows={rows} rowKey={(r) => r.attendance_record_id} />
+        <DataTable rowTestId={TESTIDS.s1.row} touch cols={cols} rows={rows} rowKey={(r) => r.attendance_record_id} />
       )}
     </Card>
   )
@@ -432,14 +444,14 @@ function AdvanceTab() {
         icon={<Wallet className="w-3.5 h-3.5" />}
         refId="FR-PAY-7"
         actions={
-          <Button variant="primary" touch icon={<Plus className="w-4 h-4" />} onClick={() => setRequesting(true)}>
+          <Button data-testid={TESTIDS.s1.requestAdvance} variant="primary" touch icon={<Plus className="w-4 h-4" />} onClick={() => setRequesting(true)}>
             طلب سلفة جديدة
           </Button>
         }
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={data?.total_row_count ?? 0} label="سلفة" />
-            <Pager page={pageState.page} limit={pageState.limit} totalRowCount={data?.total_row_count ?? 0} onPage={pageState.setPage} />
+            <Pager data-testid={TESTIDS.s1.pager} page={pageState.page} limit={pageState.limit} totalRowCount={data?.total_row_count ?? 0} onPage={pageState.setPage} />
           </div>
         )}
       >
@@ -507,7 +519,8 @@ function AdvanceRequestModal({
   })
 
   return (
-    <Modal
+      <Modal
+      data-testid={TESTIDS.s1.advanceDialog}
       open
       onClose={onClose}
       title="طلب سلفة جديدة"
@@ -516,15 +529,15 @@ function AdvanceRequestModal({
       refId="§2.10"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>إلغاء</Button>
-          <Button variant="primary" touch onClick={onSubmit} disabled={submit.isPending}>
+          <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={onClose}>إلغاء</Button>
+          <Button data-testid={TESTIDS.s1.submitAdvance} variant="primary" touch onClick={onSubmit} disabled={submit.isPending}>
             إرسال طلب السلفة
           </Button>
         </>
       }
     >
       <Field label="المبلغ المطلوب (د.أ)" required error={errors.requested_amount && 'أدخل مبلغاً صحيحاً'}>
-        <Input numeric className={TOUCH_FLD} {...register('requested_amount')} placeholder="مثال: 150" />
+        <Input data-testid={TESTIDS.s1.advanceAmount} numeric className={TOUCH_FLD} {...register('requested_amount')} placeholder="مثال: 150" />
       </Field>
       {submit.isError && <p className="text-[11px] text-red-600">{submit.error.messageAr || submit.error.messageEn}</p>}
     </Modal>
@@ -546,7 +559,7 @@ function LeaveTab({ contractId }: { contractId: string | null }) {
       <Card title="أرصدة الإجازات" refId="A-7" footer={(
         <div className="flex items-center justify-between gap-3">
           <RowCount n={data?.total_row_count ?? 0} label="رصيد" />
-          <Pager page={pageState.page} limit={pageState.limit} totalRowCount={data?.total_row_count ?? 0} onPage={pageState.setPage} />
+          <Pager data-testid={TESTIDS.s1.pager} page={pageState.page} limit={pageState.limit} totalRowCount={data?.total_row_count ?? 0} onPage={pageState.setPage} />
         </div>
       )}>
         {balancesQuery.isError ? (
@@ -628,7 +641,7 @@ function LeaveRequestForm({
     <Card title="طلب إجازة جديد" icon={<CalendarPlus className="w-3.5 h-3.5" />} refId="§5.10">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="نوع الإجازة" required>
-          <Select className={TOUCH_FLD} {...register('leave_type_id')}>
+          <Select data-testid={TESTIDS.s1.leaveType} className={TOUCH_FLD} {...register('leave_type_id')}>
             {balances.map((b) => (
               <option key={b.leave_type_id} value={b.leave_type_id}>
                 {leaveTypeNames.get(b.leave_type_id) ?? '—'} — متاح {b.available} يوم
@@ -641,10 +654,10 @@ function LeaveRequestForm({
           value={balance ? <Num value={balance.available} kind="hours" suffix=" يوم" tone={exceeds ? 'bad' : 'good'} /> : '—'}
         />
         <Field label="من تاريخ" required error={errors.from_date && 'تاريخ غير صالح'}>
-          <Input className={TOUCH_FLD} type="date" numeric {...register('from_date')} />
+          <Input data-testid={TESTIDS.s1.leaveStart} className={TOUCH_FLD} type="date" numeric {...register('from_date')} />
         </Field>
         <Field label="إلى تاريخ" required error={errors.to_date && 'يجب أن يكون بعد تاريخ البداية'}>
-          <Input className={TOUCH_FLD} type="date" numeric {...register('to_date')} />
+          <Input data-testid={TESTIDS.s1.leaveEnd} className={TOUCH_FLD} type="date" numeric {...register('to_date')} />
         </Field>
       </div>
 
@@ -665,6 +678,7 @@ function LeaveRequestForm({
       {submit.isError && <p className="text-[11px] text-red-600 mt-2">{submit.error.messageAr || submit.error.messageEn}</p>}
 
       <Button
+        data-testid={TESTIDS.s1.submitLeave}
         variant="primary" touch icon={<Send className="w-4 h-4" />} className="mt-3"
         disabled={submit.isPending || exceeds || days <= 0}
         onClick={onSubmit}

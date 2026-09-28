@@ -1,7 +1,11 @@
 import { Body, Controller, Get, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
 import {
+  activationPreviewQuerySchema,
+  ruleSetActivationSchema,
   ruleSetListQuerySchema,
+  type ActivationPreview,
   type RuleKind,
+  type RuleSetActivationInput,
   type RuleSetListTotals,
   type ScopeLevel,
   type Targeting,
@@ -230,11 +234,31 @@ export class RuleSetController {
   @Post(':id/activate')
   async activate(
     @Param('id') ruleSetId: string,
-    @Body() body: { reason?: string },
+    @Body(zodBody(ruleSetActivationSchema)) body: RuleSetActivationInput,
     @Req() req: HttpRequest,
   ): Promise<unknown> {
     const ctx = requestScope(req)
-    return await createActivationService().activate(ruleSetId, ctx.principal.userAccountId, body?.reason ?? '')
+    return await createActivationService().activate(
+      ruleSetId,
+      ctx.principal.userAccountId,
+      body.reason ?? '',
+      { effectiveFrom: body.effective_from ?? null },
+    )
+  }
+
+  /**
+   * Owner ruling 27 Sep 2026 (E2E-R02-006): the read behind A-9's activation dialog.
+   * Names the open months a candidate date would recompute and whether the date is
+   * allowed at all, without writing anything.
+   */
+  @RequirePermission('rules.rule_set.read')
+  @Get(':id/activation-preview')
+  async activationPreview(
+    @Param('id') ruleSetId: string,
+    @Query() query: Record<string, string>,
+  ): Promise<ActivationPreview> {
+    const parsed = zodBody(activationPreviewQuerySchema).transform(query, { type: 'query' })
+    return await createActivationService().preview(ruleSetId, parsed.effective_from ?? today())
   }
 
   @RequirePermission('rules.dry_run.run')

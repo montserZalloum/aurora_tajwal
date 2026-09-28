@@ -2,6 +2,7 @@ import {
   Play, Loader2, ShieldAlert, Users, Wallet, Ban, ArrowLeft, CheckCircle2,
   CalendarClock, Clock3, AlertTriangle,
 } from 'lucide-react'
+import { TESTIDS } from '../../testids'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Page, Control, ControlSelect } from '../../ui/Page'
@@ -17,6 +18,7 @@ import { PAYROLL_RUN_STATUS_LABEL_AR, PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASON
 import { PAY_CYCLE_STATUS_LABEL_AR } from '@tajwal/contracts'
 import type {
   ClassificationIncompleteDetails,
+  PayrollRunHalt,
   PayCycleHalf,
   PayCycleRow,
   PayrollVersionKind,
@@ -32,16 +34,18 @@ import {
   usePayrollRuns,
   useStartPayrollRun,
   PAYROLL_VERSION_KIND_AR,
-  payrollMonthsBack,
+  monthsBetween,
 } from '../../api/payroll'
 import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
 import { Name } from '../../ui/Name'
-import { fmtDate } from '../../lib/format'
+import { fmtDate, MONTHS_AR } from '../../lib/format'
+import { currentPeriod, periodParts, shiftPeriod } from '../../lib/business-date'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 import { useMe } from '../../api/auth'
 import { useReasonCodes } from '../../api/identity'
+import { NegativeNetDecisionDialog } from './P04/NegativeNetDecision'
 
 /**
  * P-2 «تشغيل الرواتب» — WIRED (P5-T19). The start is `POST /payroll/runs`
@@ -54,7 +58,7 @@ import { useReasonCodes } from '../../api/identity'
  * `setTimeout` are DELETED, not commented out (CONVENTIONS §6). The halted list is the
  * wire's `run.halts`, one row per `PAYSLIP_HALT_REASONS` member when the server sends
  * them, each with the T-7 link its `queue_item_id` points at; `KIND_LEGEND` covers the
- * nine closed halt reasons (the prototype's four-member `BlockKind` is gone). The
+ * ten closed halt reasons (the prototype's four-member `BlockKind` is gone). The
  * legend is a `Record<PayslipHaltReason, …>`, so a tenth reason in the contract is a
  * compile error, never a raw server value at a clerk.
  *
@@ -63,6 +67,15 @@ import { useReasonCodes } from '../../api/identity'
  * started by `accounting_period_id`, a month with no row yet by `{department_id,
  * year_month}` — the first run creates the row, so P-1's «open with no row» and this
  * start agree.
+ *
+ * THE MONTH (R02-008): the old `payrollMonthsBack(3)` picker could not reach a month
+ * older than the current three, so a late catch-up month's first run — the only thing
+ * that creates its `accounting_period` — could never happen. The `p2-month` control now
+ * reaches from the entity's earliest payroll-data month (served as `earliest_year_month`
+ * on the matrix envelope; NOT the OT gate date, which sits at go-live after the
+ * parallel-run months) to the current month. A `closed`/`proposed` month still shows, but
+ * the start control is refused with an explanation; the server's 409 `PeriodClosed` is
+ * unchanged.
  */
 
 /** The five slip statuses (`PAYSLIP_STATUSES`) in Arabic — never the raw enum. */
@@ -72,10 +85,11 @@ const SLIP_STATUS_LABEL: Record<PayslipStatus, string> = {
   approved: 'معتمدة',
   settled: 'مُسدَّدة',
   held: 'موقفة',
+  suspended: 'معلّقة بقرار موثّق',
 }
 
 /**
- * The nine closed halt reasons (spec §2.1, §1.2) with the rule each enforces and why the
+ * The ten closed halt reasons (spec §2.1, §1.2) with the rule each enforces and why the
  * run halts instead of inventing a value. Keyed by `PayslipHaltReason`, so the contract
  * and this table must move together.
  */
@@ -133,6 +147,16 @@ const HALT_LEGEND: Record<PayslipHaltReason, { label: string; rule: string; mean
     meaning:
       'شخص مشمول بالضمان بلا وعاء مسجَّل أو بلا حدّ أجور فعّال للشهر — لا اشتراك بلا وعاء، ويُحجب حتى يكتمل الإعداد.',
   },
+  override_unmatched: {
+    label: 'تجاوز لم يعد ينطبق',
+    rule: '§2.18 · INV-10',
+    meaning: 'التجاوز المعتمد لا يجد سطر راتب مطابقاً في التشغيل الجديد — تُحجب كشوف الشخص حتى يُراجع القرار.',
+  },
+  negative_net_suspended: {
+    label: 'تعليق موثّق',
+    rule: 'قرار الصافي السالب',
+    meaning: 'أُوقف صرف هذا الشهر بقرار موثّق؛ المبلغ باقٍ للمراجعة حتى تحويله إلى ترحيل أو تحمّله من الشركة.',
+  },
 }
 
 const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber' | 'cyan'> = {
@@ -145,6 +169,8 @@ const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber'
   ss_reservation_pending: 'amber',
   denominator_inversion: 'orange',
   ss_pot_missing: 'red',
+  override_unmatched: 'amber',
+  negative_net_suspended: 'purple',
 }
 
 /** PD-542: make the best-effort classification halt evidence readable in the refusal table. */
@@ -195,8 +221,17 @@ function EnvelopeFooter({ n, label }: { n: number; label: string }) {
   )
 }
 
+/** R02-008: a `yyyy-MM` month rendered the way a payroll clerk reads it — «آب 2026». */
+function monthLabel(period: string): string {
+  const { year, month } = periodParts(period)
+  return `${MONTHS_AR[month - 1]} ${year}`
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [pickerWindow] = useState(() => payrollMonthsBack(3))
+  // R02-008: the month is now navigable from the entity's earliest payroll-data month to
+  // the current month — the old `payrollMonthsBack(3)` window could not reach an older
+  // month, so the first run that creates that month's accounting_period could never happen.
+  const [selectedMonth, setSelectedMonth] = useState(() => currentPeriod())
   const [versionKind, setVersionKind] = useState<PayrollVersionKind>('audit')
   const [runId, setRunId] = useState<string | null>(null)
   const [runCycleId, setRunCycleId] = useState<string | null>(null)
@@ -204,6 +239,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [classificationOverrideOpen, setClassificationOverrideOpen] = useState(false)
   const [classificationOverrideReasonCode, setClassificationOverrideReasonCode] = useState('')
   const [classificationOverrideNote, setClassificationOverrideNote] = useState('')
+  const [negativeNetDecisionHalt, setNegativeNetDecisionHalt] = useState<PayrollRunHalt | null>(null)
   const runsPage = usePage('runs')
   const payslipsPage = usePage('payslips')
 
@@ -217,7 +253,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const classificationOverrideReady =
     (classificationOverrideReasonCode !== '' || classificationOverrideNoteTrimmed.length >= 3)
     && (!selectedOverrideReason?.requires_note || classificationOverrideNoteTrimmed.length >= 3)
-  const periodsQuery = usePayrollPeriods({ from: pickerWindow.from, to: pickerWindow.to, ...OPTION_PAGE })
+  const periodsQuery = usePayrollPeriods({ from: selectedMonth, to: selectedMonth, ...OPTION_PAGE })
   const sitesQuery = useSites(undefined, OPTION_PAGE)
   // P5-FIX-11: the picker's cells span every site — read every site's catalogue.
   const departments = useDepartmentsOfSites((sitesQuery.data?.rows ?? []).map((s) => s.id))
@@ -228,6 +264,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     [...departments.byId.values()].map((d) => [d.id, `${siteName.get(d.site_id) ?? '—'} / ${d.name_ar}`]),
   )
   const cells = periodsQuery.data?.rows ?? []
+  // R02-008: the month control reaches from the entity's earliest payroll-data month to
+  // the current month. That floor rides on the matrix envelope; without it (an older
+  // server, or an entity with no data yet) today's window is current − 2 … current.
+  const currentMonth = currentPeriod()
+  const earliestServed = periodsQuery.data?.earliest_year_month ?? null
+  const floorMonth =
+    earliestServed && earliestServed <= currentMonth ? earliestServed : shiftPeriod(currentMonth, -2)
+  const monthOptions = monthsBetween(floorMonth, currentMonth)
   // PD-421: the free-date cycles sit BESIDE the department × month cells in the same
   // picker; selecting one starts a cycle run instead of a monthly one.
   const cyclesQuery = usePayCycles(OPTION_PAGE)
@@ -238,6 +282,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const selectedCell = selectedCycle
     ? null
     : cells.find((cell) => `${cell.department_id}|${cell.year_month}` === selectedKey) ?? cells[0] ?? null
+  // R02-008: a closed or proposed period still SHOWS, but a new run is refused (the
+  // server's own PeriodClosed). The control says why instead of letting the operator
+  // discover it on a 409 — viewing a closed month stays allowed.
+  const blockedStatus =
+    selectedCell && (selectedCell.status === 'closed' || selectedCell.status === 'proposed')
+      ? selectedCell.status
+      : null
   const runQuery = usePayrollRun(runId)
   const runsQuery = usePayrollRuns({ page: runsPage.page, limit: runsPage.limit })
   // PD-421: a cycle run's two monthly halves are shown beside its progress.
@@ -247,6 +298,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const payslipsQuery = usePayrollRunPayslips(terminal ? runId : null, false, { page: payslipsPage.page, limit: payslipsPage.limit })
 
   const halts = runQuery.data?.halts ?? []
+  const staleDecisionNotices = runQuery.data?.notices ?? []
   const counts = runQuery.data?.counts
   const slips = payslipsQuery.data?.rows ?? []
   const totalRowCount = payslipsQuery.data?.total_row_count ?? 0
@@ -379,6 +431,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div>
           <div className="font-semibold text-slate-700">{h.person_name_ar ?? '—'}</div>
           {h.master_job_number && <Code className="text-[10px] text-slate-500">{h.master_job_number}</Code>}
+          {h.reason === 'negative_net' && h.summed_net && !runCycleId && (
+            <Button
+              data-testid={TESTIDS.p2.negativeNetDecision}
+              className="mt-1"
+              variant="primary"
+              onClick={() => setNegativeNetDecisionHalt(h)}
+            >
+              سجّل القرار
+            </Button>
+          )}
         </div>
       ),
     },
@@ -388,6 +450,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (h) =>
         h.queue_item_id ? (
           <Link
+            data-testid={TESTIDS.p2.queueItem}
             to={`/attendance/queues?item=${h.queue_item_id}`}
             className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline"
           >
@@ -435,8 +498,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<Play className="w-4 h-4" />}
       toolbar={
         <>
+          <Control label="الشهر">
+            <ControlSelect
+              data-testid={TESTIDS.p2.month}
+              aria-label="الشهر"
+              value={selectedMonth}
+              onChange={(e) => {
+                setSelectedMonth(e.target.value)
+                setSelectedKey(null)
+                runsPage.resetPage()
+                payslipsPage.resetPage()
+              }}
+            >
+              {monthOptions.map((month) => (
+                <option key={month} value={month}>{monthLabel(month)}</option>
+              ))}
+            </ControlSelect>
+          </Control>
           <Control label="نوع الإصدار">
             <ControlSelect
+              data-testid={TESTIDS.p2.versionKind}
               value={versionKind}
               onChange={(e) => setVersionKind(e.target.value as PayrollVersionKind)}
             >
@@ -449,6 +530,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Control>
           <Control label="القسم × الشهر">
             <ControlSelect
+              data-testid={TESTIDS.p2.period}
               value={selectedKey ?? (selectedCell ? `${selectedCell.department_id}|${selectedCell.year_month}` : '')}
               onChange={(e) => setSelectedKey(e.target.value)}
               aria-label="القسم × الشهر"
@@ -482,11 +564,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
       actions={
         <>
-          {run && <Badge tone={run.status === 'halted' ? 'red' : run.status === 'completed' ? 'emerald' : 'blue'} dot>{PAYROLL_RUN_STATUS_LABEL_AR[run.status]}</Badge>}
+          {run && <Badge data-testid={TESTIDS.p2.runStatus} tone={run.status === 'halted' ? 'red' : run.status === 'completed' ? 'emerald' : 'blue'} dot>{PAYROLL_RUN_STATUS_LABEL_AR[run.status]}</Badge>}
           <Button
+            data-testid={TESTIDS.p2.startRun}
             variant="primary"
             icon={start.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
-            disabled={start.isPending || (!selectedCell && !selectedCycle)}
+            disabled={start.isPending || (!selectedCell && !selectedCycle) || blockedStatus !== null}
+            title={blockedStatus ? 'لا يمكن بدء تشغيل جديد على شهر مقفل أو مقترح للإقفال' : undefined}
             onClick={startRun}
           >
             {start.isPending ? 'جارٍ الاحتساب…' : 'احتساب الرواتب'}
@@ -494,7 +578,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       }
     >
+      {blockedStatus && (
+        <Callout
+          tone={blockedStatus === 'closed' ? 'emerald' : 'amber'}
+          icon={<Ban className="w-3.5 h-3.5" />}
+          title={blockedStatus === 'closed' ? 'الشهر مُقفل — العرض مسموح والاحتساب مرفوض' : 'الشهر مقترح للإقفال — بانتظار الاعتماد'}
+        >
+          <div data-testid={TESTIDS.p2.periodRefusal}>
+            {blockedStatus === 'closed'
+              ? 'هذا الشهر مقفل، ولا يمكن بدء تشغيل رواتب جديد عليه. يبقى الاطّلاع على الفترة ونتائجها متاحاً. للتصحيح بعد الإقفال استخدم بند فروقات (تسوية)، أو أعد فتح الفترة من شاشة إقفال الفترة إن كان الإقفال نفسه خطأ.'
+              : 'هذا الشهر مقترح للإقفال وبانتظار اعتماد محطة ثانية، فلا يمكن بدء تشغيل جديد عليه حتى يُسحب المقترح أو يُعتمد. يبقى الاطّلاع على الفترة متاحاً.'}
+          </div>
+        </Callout>
+      )}
       <Modal
+        data-testid={TESTIDS.p2.overrideDialog}
         open={classificationOverrideOpen}
         onClose={() => setClassificationOverrideOpen(false)}
         title="احتساب رغم نقص التصنيف"
@@ -502,8 +600,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="PD-542 · §2.16"
         footer={(
           <>
-            <Button variant="secondary" onClick={() => setClassificationOverrideOpen(false)}>إلغاء</Button>
-            <Button variant="danger" disabled={!classificationOverrideReady || start.isPending} onClick={submitClassificationOverride}>
+            <Button data-testid={TESTIDS.p2.cancelOverride} variant="secondary" onClick={() => setClassificationOverrideOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.p2.retry} variant="danger" disabled={!classificationOverrideReady || start.isPending} onClick={submitClassificationOverride}>
               تأكيد الاحتساب رغم النقص
             </Button>
           </>
@@ -514,6 +612,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
         <Field label="رمز السبب" hint="اختر رمزاً من قاموس الرواتب أو اكتب ملاحظة؛ يلزم واحد منهما على الأقل.">
           <Select
+            data-testid={TESTIDS.p2.overrideReason}
             aria-label="رمز سبب تجاوز نقص التصنيف"
             value={classificationOverrideReasonCode}
             onChange={(event) => setClassificationOverrideReasonCode(event.target.value)}
@@ -527,6 +626,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           hint={selectedOverrideReason?.requires_note ? 'هذا الرمز يتطلب ملاحظة توضيحية.' : 'مطلوبة إذا لم تختر رمز سبب.'}
         >
           <Textarea
+            data-testid={TESTIDS.p2.overrideNote}
             aria-label="ملاحظة تجاوز نقص التصنيف"
             value={classificationOverrideNote}
             onChange={(event) => setClassificationOverrideNote(event.target.value)}
@@ -543,14 +643,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {start.isError && !classificationOverrideOpen && (classificationRefusal ? (
         <Callout tone="red" title="تعذّر بدء التشغيل" icon={<Ban className="w-3.5 h-3.5" />}>
-          <div data-testid="classification-incomplete-refusal" className="space-y-2">
+          <div data-testid={TESTIDS.p2.classificationRefusal} className="space-y-2">
             <div className="font-semibold">
               لا يمكن احتساب الرواتب: تصنيف أيام الدوام غير مكتمل (
               <Num value={classificationDetails?.total_gaps ?? classificationGapRows.length} kind="int" bold /> يوم).
             </div>
             {classificationGapRows.length > 0 && (
               <div className="max-h-52 overflow-auto rounded border border-red-200 bg-white">
-                <DataTable
+                <DataTable rowTestId={TESTIDS.p2.row}
                   cols={classificationGapCols}
                   rows={classificationGapRows.slice(0, 200)}
                   rowKey={(gap) => `${gap.contract}-${gap.date}-${gap.gap}`}
@@ -560,12 +660,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             )}
             <div className="flex flex-wrap items-center gap-3">
               {classificationReadinessHref && (
-                <Link to={classificationReadinessHref} className="text-[10px] font-bold text-blue-800 underline">
+                <Link data-testid={TESTIDS.p2.readinessLink} to={classificationReadinessHref} className="text-[10px] font-bold text-blue-800 underline">
                   افتح جاهزية التصنيف
                 </Link>
               )}
               {canOverrideClassification && (
                 <Button
+                  data-testid={TESTIDS.p2.overrideAgain}
                   variant="danger"
                   onClick={() => {
                     setClassificationOverrideReasonCode('')
@@ -585,7 +686,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       ))}
       {runQuery.isError && (
-        <Callout tone="red" title="تعذّرت قراءة حالة التشغيل" icon={<Ban className="w-3.5 h-3.5" />}>
+        <Callout data-testid={TESTIDS.p2.error} tone="red" title="تعذّرت قراءة حالة التشغيل" icon={<Ban className="w-3.5 h-3.5" />}>
           {runQuery.error.messageAr || runQuery.error.messageEn}
         </Callout>
       )}
@@ -624,11 +725,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={runsQuery.data?.total_row_count ?? 0} label="تشغيل" />
-            <Pager page={runsPage.page} limit={runsPage.limit} totalRowCount={runsQuery.data?.total_row_count ?? 0} onPage={runsPage.setPage} />
+            <Pager data-testid={TESTIDS.p2.runsPager} page={runsPage.page} limit={runsPage.limit} totalRowCount={runsQuery.data?.total_row_count ?? 0} onPage={runsPage.setPage} />
           </div>
         )}
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.p2.row}
           cols={runCols}
           rows={runRows}
           rowKey={(r) => r.id}
@@ -649,7 +750,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           bodyClass="p-0"
           footer={<EnvelopeFooter n={cycleHalvesQuery.data.total_row_count} label="نصف" />}
         >
-          <DataTable cols={cycleHalfCols} rows={cycleHalvesQuery.data.rows} rowKey={(h) => h.year_month} />
+          <DataTable rowTestId={TESTIDS.p2.row} cols={cycleHalfCols} rows={cycleHalvesQuery.data.rows} rowKey={(h) => h.year_month} />
         </Card>
       )}
 
@@ -670,10 +771,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
           ) : (
             <>
-              <DataTable cols={slipCols} rows={slips} rowKey={(p) => p.id} rowTone={(p) => (p.status === 'halted' ? 'danger' : undefined)} footer totals={totals} totalRowCount={totalRowCount} />
+              <DataTable rowTestId={TESTIDS.p2.row} cols={slipCols} rows={slips} rowKey={(p) => p.id} rowTone={(p) => (p.status === 'halted' ? 'danger' : undefined)} footer totals={totals} totalRowCount={totalRowCount} />
               <div className="flex items-center justify-between gap-3">
                 <EnvelopeFooter n={totalRowCount} label="كشف" />
-                <Pager page={payslipsPage.page} limit={payslipsPage.limit} totalRowCount={totalRowCount} onPage={payslipsPage.setPage} />
+                <Pager data-testid={TESTIDS.p2.payslipsPager} page={payslipsPage.page} limit={payslipsPage.limit} totalRowCount={totalRowCount} onPage={payslipsPage.setPage} />
               </div>
               {totals && (
                 <div className="flex flex-wrap gap-4 px-3 py-1.5 text-[10px] text-slate-500">
@@ -694,10 +795,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           refId="BR-9e · §4.6 · §2.10"
           bodyClass="p-0"
         >
-          <DataTable cols={haltCols} rows={halts} rowKey={(h) => `${h.person_id}-${h.reason}`} rowTone={() => 'danger'} />
+          <DataTable rowTestId={TESTIDS.p2.row} cols={haltCols} rows={halts} rowKey={(h) => `${h.person_id}-${h.reason}`} rowTone={() => 'danger'} />
           <EnvelopeFooter n={counts?.halted ?? halts.length} label="حالة حجب" />
         </Card>
       )}
+
+      {terminal && staleDecisionNotices.map((notice) => (
+        <Callout
+          key={`${notice.person_id}-${notice.override_id}`}
+          data-testid={TESTIDS.p2.negativeNetDecisionStale}
+          tone="amber"
+          icon={<AlertTriangle className="w-3.5 h-3.5" />}
+          title="القرار السابق لم يعد مطابقاً للصافي الحالي — يلزم قرار جديد"
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>{notice.person_name_ar ?? 'الشخص'}</span>
+            <span>المبلغ المعتمد <Num value={notice.approved_amount} kind="money" bold /></span>
+            <span>الصافي الحالي <Num value={notice.current_net} kind="money" bold /></span>
+          </div>
+        </Callout>
+      ))}
 
       {terminal && halts.length === 0 && (
         <div className="p-3 flex items-center gap-2 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded">
@@ -705,9 +822,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
       )}
 
+      {negativeNetDecisionHalt && selectedCell && (
+        <NegativeNetDecisionDialog
+          open
+          onClose={() => setNegativeNetDecisionHalt(null)}
+          personId={negativeNetDecisionHalt.person_id}
+          periodRef={selectedCell.year_month}
+          summedNet={negativeNetDecisionHalt.summed_net ?? '0.0000'}
+          mode="p2"
+        />
+      )}
+
       {/* The legend is always on screen — it is the vocabulary, not a result. */}
       <Card title="دليل فئات الحجب — لماذا يُحجب لا يُقدَّر" bodyClass="p-0">
-        <DataTable
+        <DataTable rowTestId={TESTIDS.p2.row}
           cols={[
             { key: 'kind', header: 'الفئة', render: (r) => <Badge tone={HALT_TONE[r.reason]}>{HALT_LEGEND[r.reason].label}</Badge> },
             { key: 'rule', header: 'القاعدة', render: (r) => <RefTag>{HALT_LEGEND[r.reason].rule}</RefTag> },

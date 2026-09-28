@@ -1,5 +1,7 @@
 import type {
   AttendanceType,
+  ContractAllowanceReadRow,
+  ContractAllowanceScope,
   ContractStatus,
   EmploymentContractRow,
   PayRateKind,
@@ -622,4 +624,160 @@ export async function setPersonPrimaryContract(
     personId,
     contractId,
   ])
+}
+
+// ------------------------------------------------------------ contract allowance
+//
+// The recurring allowance a contract carries (0513, PD-371; the E-3 write path is 0736,
+// E2E-R02-003). `scope` is the §2.8 formula — the operator's «type» on E-3 — and the
+// amount is a decimal STRING all the way to the driver (INV-5). `allowance_type_id` is an
+// optional A-6 catalogue link and is NULL for rows E-3 writes.
+
+export type ContractAllowanceDbRow = {
+  id: string
+  employment_contract_id: string
+  allowance_type_id: string | null
+  scope: string
+  amount: string
+  valid_from: string
+  valid_to: string | null
+  note: string | null
+  created_by: string | null
+  created_at: Date | string
+}
+
+const ALLOWANCE_COLUMNS = `
+  a.id, a.employment_contract_id, a.allowance_type_id, a.scope, a.amount,
+  a.valid_from::text AS valid_from, a.valid_to::text AS valid_to,
+  a.note, a.created_by, a.created_at
+`
+
+export function mapContractAllowanceRow(row: ContractAllowanceDbRow): ContractAllowanceReadRow {
+  return {
+    id: row.id,
+    employment_contract_id: row.employment_contract_id,
+    allowance_type_id: row.allowance_type_id,
+    scope: row.scope as ContractAllowanceScope,
+    amount: row.amount,
+    valid_from: row.valid_from,
+    valid_to: row.valid_to,
+    note: row.note,
+    created_by: row.created_by,
+    created_at: toIso(row.created_at),
+  }
+}
+
+/** Every allowance window of a contract, ended ones included, so E-3 can show history. */
+export async function listContractAllowances(
+  queryable: Queryable,
+  contractId: string,
+): Promise<ContractAllowanceDbRow[]> {
+  const { rows } = await queryable.query<ContractAllowanceDbRow>(
+    `SELECT ${ALLOWANCE_COLUMNS}
+       FROM contract_allowance a
+      WHERE a.employment_contract_id = $1
+      ORDER BY a.valid_from, a.id`,
+    [contractId],
+  )
+  return rows
+}
+
+export async function readContractAllowance(
+  queryable: Queryable,
+  id: string,
+): Promise<ContractAllowanceDbRow | undefined> {
+  const { rows } = await queryable.query<ContractAllowanceDbRow>(
+    `SELECT ${ALLOWANCE_COLUMNS} FROM contract_allowance a WHERE a.id = $1`,
+    [id],
+  )
+  return rows[0]
+}
+
+export async function readContractAllowanceOrThrow(
+  queryable: Queryable,
+  id: string,
+): Promise<ContractAllowanceDbRow> {
+  const row = await readContractAllowance(queryable, id)
+  if (!row) throw new Error(`contract allowance ${id} does not exist`)
+  return row
+}
+
+export type InsertContractAllowanceInput = {
+  id: string
+  contractId: string
+  /** NULL for E-3 rows with no catalogue link. */
+  allowanceTypeId: string | null
+  scope: string
+  /** A decimal STRING; `::numeric` is the only conversion. */
+  amount: string
+  validFrom: string
+  validTo: string | null
+  note: string | null
+  createdBy: string
+}
+
+export async function insertContractAllowance(
+  tx: Tx,
+  input: InsertContractAllowanceInput,
+): Promise<void> {
+  await tx.query(
+    `INSERT INTO contract_allowance
+       (id, employment_contract_id, allowance_type_id, scope, amount, valid_from, valid_to,
+        note, created_by)
+     VALUES ($1, $2, $3, $4, $5::numeric, $6::date, $7::date, $8, $9)`,
+    [
+      input.id,
+      input.contractId,
+      input.allowanceTypeId,
+      input.scope,
+      input.amount,
+      input.validFrom,
+      input.validTo,
+      input.note,
+      input.createdBy,
+    ],
+  )
+}
+
+/**
+ * Ends a window at `validTo` — the first day it is NOT live, `[from, to)` like every other
+ * dated row (PD-39). A rate change is a new window rather than an edit (AD-2), so this is
+ * used by both `end` and `amend` (which closes and opens in one transaction).
+ */
+export async function closeContractAllowance(
+  tx: Tx,
+  id: string,
+  validTo: string,
+): Promise<void> {
+  await tx.query('UPDATE contract_allowance SET valid_to = $2::date WHERE id = $1', [id, validTo])
+}
+
+/**
+ * An existing window of the SAME contract and scope whose `[valid_from, valid_to)`
+ * intersects `[from, to)`, excluding the row an amendment is about to close. The database
+ * backs this with `contract_allowance_scope_no_overlap` (0736); the read exists so the
+ * refusal can NAME the other window rather than surface a raw 23P01.
+ */
+export async function findOverlappingAllowance(
+  queryable: Queryable,
+  args: { contractId: string; scope: string; from: string; to: string | null; excludeId?: string },
+): Promise<{ id: string; valid_from: string; valid_to: string | null; amount: string } | undefined> {
+  const { rows } = await queryable.query<{
+    id: string
+    valid_from: string
+    valid_to: string | null
+    amount: string
+  }>(
+    `SELECT a.id, a.valid_from::text AS valid_from, a.valid_to::text AS valid_to, a.amount
+       FROM contract_allowance a
+      WHERE a.employment_contract_id = $1
+        AND a.scope = $2
+        AND ($5::text IS NULL OR a.id <> $5)
+        AND daterange(a.valid_from, a.valid_to, '[)')
+            && daterange($3::date, $4::date, '[)')
+      ORDER BY a.valid_from, a.id
+      LIMIT 1`,
+    [args.contractId, args.scope, args.from, args.to, args.excludeId ?? null],
+  )
+  return rows[0]
 }

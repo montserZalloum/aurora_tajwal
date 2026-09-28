@@ -13,6 +13,7 @@ import type {
   SiteRow,
 } from '@tajwal/contracts'
 import T01MonthlyGrid from '../../src/pages/attendance/T01MonthlyGrid'
+import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -355,7 +356,7 @@ describe('P4 · T-1 totals bind to the classification summary, never a client re
     expect(url.searchParams.get('department')).toBeTruthy()
     expect(url.searchParams.get('period')).toBe(PERIOD)
 
-    const bar = await waitFor(() => screen.getByTestId('classification-totals'), { timeout: 500 })
+    const bar = await waitFor(() => screen.getByTestId(TESTIDS.t1.classificationTotals), { timeout: 500 })
     // The five summary totals that differ from the grid's own (null) values.
     for (const value of [
       SUMMARY_TOTAL_ACTUAL,
@@ -399,7 +400,7 @@ describe('P4 · T-1 totals bind to the classification summary, never a client re
     await chooseDepartment(DEPARTMENT_NAME)
     const row = await waitFor(() => contractRowEl(CONTRACT_LABEL), { timeout: 500 })
 
-    const bar = screen.getByTestId('classification-totals')
+    const bar = screen.getByTestId(TESTIDS.t1.classificationTotals)
     // Seven classification cells, all unavailable.
     expect(
       within(bar).getAllByText('—').length,

@@ -17,6 +17,7 @@ export const PAYSLIP_STATUS_AR: Record<PayslipStatus, string> = {
   approved: 'معتمدة',
   settled: 'مُسوّاة',
   held: 'موقوفة للصرف',
+  suspended: 'معلّقة بقرار موثّق',
 }
 
 /** `PAYSLIP_HALT_REASONS` (spec §2.1) — the operator-facing sentence per reason. */
@@ -30,6 +31,8 @@ export const PAYSLIP_HALT_REASON_AR: Record<PayslipHaltReason, string> = {
   ss_reservation_pending: 'حجز اشتراك الضمان معلَّق',
   denominator_inversion: 'انقلاب مقام القسط',
   ss_pot_missing: 'وعاء الضمان مفقود',
+  override_unmatched: 'تجاوز لم يعد ينطبق',
+  negative_net_suspended: 'معلّق بقرار موثّق',
 }
 
 /** `payslip_line.line_type` (spec §1.2) — 22 values, the screen's own labels. */
@@ -56,17 +59,20 @@ export const PAYSLIP_LINE_TYPE_AR: Record<PayslipLineType, string> = {
   settlement_component: 'بند تسوية',
   transfer_in: 'نقل وارد',
   transfer_out: 'نقل صادر',
+  negative_net_carry: 'ترحيل صافٍ سالب',
+  employer_absorbed: 'تتحمله الشركة',
+  carried_negative_net: 'مُرحَّل من شهر سابق',
 }
 
 export const EARNING_TYPES = new Set<PayslipLineType>([
   'basic', 'rest_entitlement', 'holiday_allowance', 'overtime', 'rest_day_work',
   'holiday_work', 'allowance_general', 'allowance_personal', 'allowance_purpose',
-  'bonus', 'leave_pay', 'difference_positive', 'transfer_in',
+  'bonus', 'leave_pay', 'difference_positive', 'transfer_in', 'negative_net_carry', 'employer_absorbed',
 ])
 
 export const DEDUCTION_TYPES = new Set<PayslipLineType>([
   'difference_negative', 'advance_repayment', 'penalty', 'ss_employee',
-  'income_tax', 'eos_accrual', 'transfer_out',
+  'income_tax', 'eos_accrual', 'transfer_out', 'carried_negative_net',
 ])
 
 /**

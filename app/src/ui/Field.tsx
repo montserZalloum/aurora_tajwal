@@ -1,7 +1,9 @@
 import { cn } from '../lib/utils'
+import type { TestIdProps } from '../testids'
 
 export function Field({
   label, required, hint, refId, children, className, error,
+  'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey,
 }: {
   label?: React.ReactNode
   required?: boolean
@@ -10,9 +12,9 @@ export function Field({
   children: React.ReactNode
   className?: string
   error?: string
-}) {
+} & TestIdProps) {
   return (
-    <div className={cn('min-w-0', className)}>
+    <div data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className={cn('min-w-0', className)}>
       {label && (
         <label className="lbl flex items-center justify-between gap-2">
           <span>{label}{required && <span className="text-red-500"> *</span>}</span>
@@ -51,11 +53,15 @@ export function Checkbox({
 
 export function Toggle({
   checked, onChange, label, className,
-}: { checked: boolean; onChange: (v: boolean) => void; label?: React.ReactNode; className?: string }) {
+  'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey,
+}: { checked: boolean; onChange: (v: boolean) => void; label?: React.ReactNode; className?: string } & TestIdProps) {
   return (
     <label className={cn('flex items-center gap-2 cursor-pointer select-none text-xs', className)}>
       <span
         onClick={() => onChange(!checked)}
+        data-testid={testId}
+        data-row-key={rowKey}
+        data-col-key={colKey}
         className={cn('relative w-8 h-4 rounded-full transition shrink-0', checked ? 'bg-blue-600' : 'bg-slate-300')}
       >
         <span className={cn('absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all', checked ? 'right-0.5' : 'right-[18px]')} />
@@ -66,20 +72,20 @@ export function Toggle({
 }
 
 /** A read-only computed value presented as a field (DS-33). */
-export function ReadOnly({ label, value, refId, className }: { label?: React.ReactNode; value: React.ReactNode; refId?: string; className?: string }) {
+export function ReadOnly({ label, value, refId, className, 'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey }: { label?: React.ReactNode; value: React.ReactNode; refId?: string; className?: string } & TestIdProps) {
   return (
     <Field label={label} refId={refId} className={className}>
-      <div className="fld bg-slate-100 text-slate-600 border-slate-200 flex items-center min-h-[28px]">{value}</div>
+      <div data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className="fld bg-slate-100 text-slate-600 border-slate-200 flex items-center min-h-[28px]">{value}</div>
     </Field>
   )
 }
 
 /** Label/value pair for dense definition blocks. */
-export function Stat({ label, value, className }: { label: React.ReactNode; value: React.ReactNode; className?: string }) {
+export function Stat({ label, value, className, 'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey }: { label: React.ReactNode; value: React.ReactNode; className?: string } & TestIdProps) {
   return (
     <div className={cn('min-w-0', className)}>
       <div className="micro truncate">{label}</div>
-      <div className="text-xs font-bold text-slate-800 truncate">{value}</div>
+      <div data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className="text-xs font-bold text-slate-800 truncate">{value}</div>
     </div>
   )
 }

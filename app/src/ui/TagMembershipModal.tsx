@@ -6,6 +6,7 @@ import { Button } from './Button'
 import { Field, Input, Textarea } from './Field'
 import { todayIso } from '../lib/iso-date'
 import { useAddTagMembership, useEndTagMembership } from '../api/tags'
+import { TESTIDS } from '../testids'
 
 /**
  * Granting or ending ONE dated tag membership (spec §2.7) — the modal A-16 and E-2 share,
@@ -28,11 +29,19 @@ export type TagMembershipAction =
 
 export function TagMembershipModal({
   action, title, onClose, children,
+  'data-testid': testId, validFromTestId, reasonTestId, cancelTestId = TESTIDS.dialog.cancel,
+  saveTestId = TESTIDS.dialog.confirm, errorTestId,
 }: {
   action: TagMembershipAction
   title: React.ReactNode
   onClose: () => void
   children?: React.ReactNode
+  'data-testid'?: string
+  validFromTestId?: string
+  reasonTestId?: string
+  cancelTestId?: string
+  saveTestId?: string
+  errorTestId?: string
 }) {
   const addMembership = useAddTagMembership(action.tagId)
   const endMembership = useEndTagMembership(action.tagId)
@@ -72,10 +81,11 @@ export function TagMembershipModal({
       title={title}
       icon={action.mode === 'end' ? <UserMinus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
       refId="spec §2.7"
+      data-testid={testId ?? TESTIDS.dialog.tagMembership}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>إلغاء</Button>
-          <Button variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submit} disabled={disabled}>
+          <Button data-testid={cancelTestId} variant="secondary" onClick={onClose}>إلغاء</Button>
+          <Button data-testid={saveTestId} variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />} onClick={submit} disabled={disabled}>
             حفظ العضوية
           </Button>
         </>
@@ -84,15 +94,15 @@ export function TagMembershipModal({
       {children}
       {action.mode === 'add' && (
         <Field label="من تاريخ" required>
-          <Input aria-label="من تاريخ" type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
+          <Input data-testid={validFromTestId} aria-label="من تاريخ" type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
         </Field>
       )}
       <Field label="السبب" required hint="يُسجَّل مع محضر التدقيق (spec §2.7) — عضوية بلا سبب هو التعديل غير القابل للتتبع الذي تمنعه BR-16">
-        <Textarea aria-label="السبب" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب إسناد أو إنهاء هذه العضوية…" />
+        <Textarea data-testid={reasonTestId} aria-label="السبب" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب إسناد أو إنهاء هذه العضوية…" />
       </Field>
 
       {error && (
-        <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الحفظ">
+        <Callout data-testid={errorTestId} tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الحفظ">
           {error.messageAr || error.messageEn}
         </Callout>
       )}

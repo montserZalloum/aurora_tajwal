@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   Banknote, Landmark, Smartphone, Coins, Lock, Download, Store,
-  CheckCircle2, AlertTriangle, ShieldAlert, Send, Undo2,
+  CheckCircle2, AlertTriangle, ShieldAlert, Send, Undo2, Ban,
 } from 'lucide-react'
 import { Page, EmptyState, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -29,6 +30,7 @@ import {
   useRecallPaymentFile,
   useReleasePayment,
   useTransmitPaymentFile,
+  useVoidPaymentFile,
   validateChannelData,
   type CreatePaymentFileResponse,
   type HeldPaymentRow,
@@ -39,6 +41,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
 import { PAYMENT_INSTRUCTION_STATUS_LABEL_AR, WALLET_PROVIDER_LABEL_AR } from '@tajwal/contracts'
 import { currentPeriod } from '../../lib/business-date'
+import { saveFile } from '../../lib/save-file'
 
 /**
  * P-10 «الصرف وتعليمات الدفع» — wired to the phase-5 `/payments` surface (spec §4,
@@ -122,6 +125,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [holdRow, setHoldRow] = useState<PaymentInstructionRow | null>(null)
   const [holdReason, setHoldReason] = useState('')
   const [recallReason, setRecallReason] = useState('')
+  const [voidOpen, setVoidOpen] = useState(false)
+  const [voidFileId, setVoidFileId] = useState<string | null>(null)
+  const [voidReason, setVoidReason] = useState('')
   const [generated, setGenerated] = useState<CreatePaymentFileResponse | null>(null)
 
   const scopeQuery = usePaymentScopes()
@@ -144,6 +150,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const exportFile = usePaymentFileExport()
   const transmitFile = useTransmitPaymentFile()
   const recallFile = useRecallPaymentFile()
+  const voidFile = useVoidPaymentFile()
 
   const instructions = instructionsQuery.data?.rows ?? []
   const heldRows = heldQuery.data?.rows ?? []
@@ -154,6 +161,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const currentRows = instructions
   const editorTarget = editorRow ?? currentRows[0] ?? null
+  // E2E-R02-011: an instruction inside a file is frozen until that file is voided
+  // (generated) or recalled (transmitted); the row carries the file's status so the editor
+  // can say which path applies.
+  const filedStatus = editorTarget?.payment_file_status ?? null
+  const filedLocked = filedStatus === 'generated' || filedStatus === 'transmitted'
 
   const tabs: TabDef[] = PAYMENT_CHANNELS.map((channel) => ({
     id: channel,
@@ -209,6 +221,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (id) release.mutate(id)
   }
 
+  function openVoid(fileId: string | null | undefined) {
+    if (!fileId) return
+    voidFile.reset()
+    setVoidFileId(fileId)
+    setVoidReason('')
+    setVoidOpen(true)
+  }
+
+  function confirmVoid() {
+    if (!voidFileId) return
+    voidFile.mutate(
+      { id: voidFileId, body: { reason_code_id: voidReason } },
+      {
+        onSuccess: () => {
+          // The file is history now; drop the in-session «ملف مُنشأ» controls so the freed
+          // instructions can be edited and filed again.
+          if (generated?.id === voidFileId) setGenerated(null)
+          setVoidOpen(false)
+          setVoidFileId(null)
+          setVoidReason('')
+          setEditorOpen(false)
+          setEditorRow(null)
+        },
+      },
+    )
+  }
+
   const channelError = putChannelData.error
   const detailFields = (channelError?.details.fields ?? []) as Array<{ path?: unknown; message?: unknown }>
 
@@ -251,6 +290,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       align: 'center',
       render: (r) => (
         <Button
+          data-testid={TESTIDS.p10.release}
           variant="ghost"
           className="!text-red-600 !text-[10px]"
           disabled={release.isPending}
@@ -306,9 +346,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       align: 'center',
       render: (row) => (
         <div className="flex items-center justify-center gap-1">
-          <Button variant="secondary" className="!text-[10px]" onClick={() => openEditor(row)}>بيانات القناة</Button>
+          <Button data-testid={TESTIDS.p10.openEditor} variant="secondary" className="!text-[10px]" onClick={() => openEditor(row)}>بيانات القناة</Button>
           {row.status === 'موقف' ? (
             <Button
+              data-testid={TESTIDS.p10.release}
               variant="ghost"
               className="!text-red-600 !text-[10px]"
               disabled={release.isPending}
@@ -318,6 +359,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Button>
           ) : (
             <Button
+              data-testid={TESTIDS.p10.hold}
               variant="ghost"
               className="!text-[10px]"
               onClick={() => { setHoldRow(row); setHoldOpen(true) }}
@@ -340,14 +382,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="نطاق الملف">
-            <ControlSelect value={scope} onChange={(e) => { setSelectedScope(e.target.value); instructionsPage.resetPage(); heldPage.resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.p10.scope} value={scope} onChange={(e) => { setSelectedScope(e.target.value); instructionsPage.resetPage(); heldPage.resetPage() }}>
               {scopeOptions.map((option) => <option key={option} value={option}>{option}</option>)}
             </ControlSelect>
           </Control>
-          <Button variant="secondary" className="!text-[10px]" onClick={() => openEditor(null)}>
+          <Button data-testid={TESTIDS.p10.openEditor} variant="secondary" className="!text-[10px]" onClick={() => openEditor(null)}>
             بيانات القناة
           </Button>
-          <Button variant="secondary" className="!text-[10px]" onClick={() => { setHoldRow(null); setHoldOpen(true) }}>
+          <Button data-testid={TESTIDS.p10.holdAll} variant="secondary" className="!text-[10px]" onClick={() => { setHoldRow(null); setHoldOpen(true) }}>
             إيقاف الصرف
           </Button>
           <Control label="تعليمات محمّلة"><Num kind="int" value={totalRowCount} /></Control>
@@ -358,6 +400,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {/* DS-43 dialogs, rendered first inside the workspace so their controls are the
           first matching ones in document order while open. */}
       <Modal
+        data-testid={TESTIDS.p10.editorDialog}
         open={editorOpen}
         onClose={() => { setEditorOpen(false); setEditorRow(null); setFormError(null); putChannelData.reset() }}
         title={<span>بيانات قناة الصرف — <Code>{editorTarget ? PAYMENT_CHANNEL_LABEL_AR[editorTarget.channel] : ''}</Code></span>}
@@ -365,11 +408,34 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="§2.16 · PD-365"
         footer={
           <>
-            <Button variant="secondary" onClick={() => { setEditorOpen(false); setEditorRow(null); setFormError(null); putChannelData.reset() }}>إلغاء</Button>
-            <Button variant="primary" disabled={!editorTarget || putChannelData.isPending} onClick={saveChannelData}>حفظ البيانات</Button>
+            <Button data-testid={TESTIDS.p10.cancelChannel} variant="secondary" onClick={() => { setEditorOpen(false); setEditorRow(null); setFormError(null); putChannelData.reset() }}>إلغاء</Button>
+            <Button data-testid={TESTIDS.p10.saveChannel} variant="primary" disabled={!editorTarget || putChannelData.isPending || filedLocked} onClick={saveChannelData}>حفظ البيانات</Button>
           </>
         }
       >
+        {editorTarget && filedLocked && (
+          <Callout
+            tone="amber"
+            icon={<Lock className="w-3.5 h-3.5" />}
+            title={filedStatus === 'generated' ? 'التعليمة ضمن ملف دفع مُولَّد' : 'التعليمة ضمن ملف دفع أُرسل'}
+          >
+            {filedStatus === 'generated'
+              ? 'لا يمكن تعديل بيانات القناة حتى يُلغى ملف الدفع المُولَّد — ألغِ الملف أولًا ثم عدّل وأعد التوليد.'
+              : 'الملف أُرسل بالفعل؛ مسار التعديل هو استدعاء الملف أولًا ثم تعديل التعليمة.'}
+            {filedStatus === 'generated' && (
+              <div className="mt-1.5">
+                <Button
+                  variant="secondary"
+                  className="!text-[10px]"
+                  data-testid={TESTIDS.p10.voidFileEditor}
+                  onClick={() => openVoid(editorTarget.payment_file_id)}
+                >
+                  <Ban className="w-3 h-3" /> إلغاء ملف الدفع
+                </Button>
+              </div>
+            )}
+          </Callout>
+        )}
         {editorTarget && (
           <div className="grid grid-cols-2 gap-2">
             {REQUIRED_CHANNEL_FIELDS[editorTarget.channel].map((field) => (
@@ -379,6 +445,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </span>
                 {field === 'provider' ? (
                   <Select
+                    data-testid={TESTIDS.p10.channelField(field)}
+                    disabled={filedLocked}
                     value={draft[field] ?? channelString(editorTarget, field)}
                     onChange={(e) => setDraft((d) => ({ ...d, [field]: e.target.value }))}
                   >
@@ -386,7 +454,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   </Select>
                 ) : (
                   <input
+                    data-testid={TESTIDS.p10.channelField(field)}
                     className="fld !text-[11px]"
+                    disabled={filedLocked}
                     value={draft[field] ?? channelString(editorTarget, field)}
                     onChange={(e) => setDraft((d) => ({ ...d, [field]: e.target.value }))}
                   />
@@ -422,6 +492,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.p10.holdDialog}
         open={holdOpen}
         onClose={() => { setHoldOpen(false); setHoldRow(null) }}
         title="حجز تعليمة دفع («موقف»)"
@@ -429,8 +500,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="FR-PAY-17(b) · INV-13"
         footer={
           <>
-            <Button variant="secondary" onClick={() => { setHoldOpen(false); setHoldRow(null) }}>إلغاء</Button>
-            <Button variant="danger" disabled={hold.isPending || !holdReason} onClick={confirmHold}>تأكيد الحجز</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => { setHoldOpen(false); setHoldRow(null) }}>إلغاء</Button>
+            <Button data-testid={TESTIDS.p10.confirmHold} variant="danger" disabled={hold.isPending || !holdReason} onClick={confirmHold}>تأكيد الحجز</Button>
           </>
         }
       >
@@ -439,12 +510,38 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
         <label className="flex flex-col gap-1">
           <span className="text-[11px] font-bold text-slate-700">سبب الحجز <span className="text-red-500">*</span></span>
-          <Select value={holdReason} onChange={(e) => setHoldReason(e.target.value)}>
+          <Select data-testid={TESTIDS.p10.holdReason} value={holdReason} onChange={(e) => setHoldReason(e.target.value)}>
             <option value="">— اختر سببًا —</option>
             {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
           </Select>
         </label>
         {hold.error && <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر الحجز">{hold.error.messageAr}</Callout>}
+      </Modal>
+
+      <Modal
+        open={voidOpen}
+        onClose={() => { setVoidOpen(false); setVoidFileId(null); setVoidReason('') }}
+        title="إلغاء ملف الدفع المُولَّد"
+        icon={<Ban className="w-4 h-4" />}
+        refId="E2E-R02-011"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => { setVoidOpen(false); setVoidFileId(null); setVoidReason('') }}>إلغاء</Button>
+            <Button variant="danger" disabled={voidFile.isPending || !voidReason} onClick={confirmVoid}>تأكيد الإلغاء</Button>
+          </>
+        }
+      >
+        <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="ما الذي يفعله إلغاء الملف">
+          يُلغى الملف قبل إرساله: تتحرّر تعليماته لتعديل بيانات القناة وإعادة توليد الملف، ويبقى الملف سجلًا في السجل بلا حذف.
+        </Callout>
+        <label className="flex flex-col gap-1">
+          <span className="text-[11px] font-bold text-slate-700">سبب الإلغاء <span className="text-red-500">*</span></span>
+          <Select value={voidReason} onChange={(e) => setVoidReason(e.target.value)}>
+            <option value="">— اختر سببًا —</option>
+            {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
+          </Select>
+        </label>
+        {voidFile.error && <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إلغاء الملف">{voidFile.error.messageAr}</Callout>}
       </Modal>
 
       <Card className="shrink-0" refId="PRD-INV-13 · FR-PAY-17(b)" title="معادلة الاستبعاد — «موقف» حساب أمانات، يُستبعد من كل ملف دفع">
@@ -493,7 +590,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         className="shrink-0 border-red-200"
         actions={
           heldRows.length === 0 ? (
-            <Button variant="ghost" className="!text-red-600 !text-[10px]" disabled={release.isPending} onClick={releaseFirstHeld}>
+            <Button data-testid={TESTIDS.p10.releaseFirst} variant="ghost" className="!text-red-600 !text-[10px]" disabled={release.isPending} onClick={releaseFirstHeld}>
               <Lock className="w-3 h-3" /> رفع الحجز
             </Button>
           ) : undefined
@@ -501,14 +598,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={heldRowCount} label="تعليمة موقوفة" />
-            <Pager page={heldPage.page} limit={heldPage.limit} totalRowCount={heldRowCount} onPage={heldPage.setPage} />
+            <Pager data-testid={TESTIDS.p10.heldPager} page={heldPage.page} limit={heldPage.limit} totalRowCount={heldRowCount} onPage={heldPage.setPage} />
           </div>
         )}
       >
         {heldRows.length === 0 ? (
           <EmptyState icon={<Lock className="w-5 h-5" />} title="لا تعليمات موقوفة في هذا النطاق" hint="تُقرأ القائمة من GET /payments/held مع أرصدة الأمانات." />
         ) : (
-          <DataTable cols={heldCols} rows={heldRows} rowKey={(r) => r.instruction.id} totalRowCount={heldRowCount} totals={heldQuery.data?.totals} />
+          <DataTable rowTestId={TESTIDS.p10.row} cols={heldCols} rows={heldRows} rowKey={(r) => r.instruction.id} totalRowCount={heldRowCount} totals={heldQuery.data?.totals} />
         )}
         {release.error && (
           <Callout tone="red" className="mt-2" icon={<ShieldAlert className="w-3.5 h-3.5" />} title="مرفوض — فصل الصلاحيات (PRD-INV-14)">
@@ -517,7 +614,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       </Card>
 
-      <Tabs className="shrink-0" tabs={tabs} active={activeChannel} onChange={(id) => { setActive(id as PaymentChannel); instructionsPage.resetPage(); heldPage.resetPage() }} />
+      <Tabs data-testid={TESTIDS.p10.channelTabs} className="shrink-0" tabs={tabs.map((tab) => ({ ...tab, testId: TESTIDS.p10.channelTab }))} active={activeChannel} onChange={(id) => { setActive(id as PaymentChannel); instructionsPage.resetPage(); heldPage.resetPage() }} />
 
       <Card
         className="shrink-0"
@@ -534,6 +631,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             )}
             {!generated && (
               <Button
+                data-testid={TESTIDS.p10.export}
                 variant="primary"
                 icon={<Download className="w-3.5 h-3.5" />}
                 disabled={generateFile.isPending}
@@ -548,22 +646,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {currentRows.length === 0 ? (
           <EmptyState icon={CHANNEL_ICON[activeChannel]} title={`لا تعليمات على قناة «${PAYMENT_CHANNEL_LABEL_AR[activeChannel]}» في هذا النطاق`} />
         ) : (
-          <DataTable cols={instructionCols} rows={currentRows} rowKey={(row) => row.id} totals={instructionsQuery.data?.totals} totalRowCount={totalRowCount} />
+          <DataTable rowTestId={TESTIDS.p10.row} cols={instructionCols} rows={currentRows} rowKey={(row) => row.id} totals={instructionsQuery.data?.totals} totalRowCount={totalRowCount} />
         )}
 
         {generated && (
           <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
-            <Button variant="secondary" icon={<Download className="w-3.5 h-3.5" />} disabled={exportFile.isPending} onClick={() => exportFile.mutate(generated.id)}>
+            <Button
+              variant="secondary"
+              icon={<Download className="w-3.5 h-3.5" />}
+              disabled={exportFile.isPending}
+              data-testid={TESTIDS.p10.exportFile}
+              onClick={() =>
+                exportFile.mutate(generated.id, {
+                  onSuccess: (file) => saveFile(file.blob, file.fileName ?? `payment-file-${generated.id}.csv`),
+                })
+              }
+            >
               تصدير (تنزيل)
             </Button>
-            <Button variant="secondary" icon={<Send className="w-3.5 h-3.5" />} disabled={transmitFile.isPending} onClick={() => transmitFile.mutate(generated.id)}>
+            <Button data-testid={TESTIDS.p10.transmitFile} variant="secondary" icon={<Send className="w-3.5 h-3.5" />} disabled={transmitFile.isPending} onClick={() => transmitFile.mutate(generated.id)}>
               إرسال
             </Button>
-            <Select className="!py-1 !text-[11px]" value={recallReason} onChange={(e) => setRecallReason(e.target.value)}>
+            <Select data-testid={TESTIDS.p10.recallReason} className="!py-1 !text-[11px]" value={recallReason} onChange={(e) => setRecallReason(e.target.value)}>
               <option value="">— سبب الاستدعاء —</option>
               {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
             </Select>
             <Button
+              data-testid={TESTIDS.p10.recall}
               variant="danger"
               className="!text-[11px]"
               disabled={recallFile.isPending || !recallReason}
@@ -571,9 +680,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               استدعاء
             </Button>
-            {exportFile.data && (
-              <span className="text-[10px] text-slate-500 flex items-center gap-1">
-                <span>مستند مرفوع</span>
+            <Button
+              variant="danger"
+              className="!text-[11px]"
+              disabled={voidFile.isPending}
+              data-testid={TESTIDS.p10.voidFile}
+              onClick={() => openVoid(generated.id)}
+            >
+              <Ban className="w-3 h-3" /> إلغاء الملف
+            </Button>
+            {exportFile.isSuccess && (
+              <span className="text-[10px] text-emerald-700 flex items-center gap-1" role="status">
+                <CheckCircle2 className="w-3 h-3" /> تم تنزيل ملف الدفع
+              </span>
+            )}
+            {exportFile.error && (
+              <span className="text-[10px] text-red-600 flex items-center gap-1" role="alert">
+                <AlertTriangle className="w-3 h-3" /> تعذّر تنزيل ملف الدفع — {exportFile.error.messageAr}
               </span>
             )}
           </div>
@@ -587,7 +710,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
         <div className="flex items-center justify-between gap-3 mt-1">
           <RowCount n={totalRowCount} label="تعليمة في النطاق" />
-          <Pager page={instructionsPage.page} limit={instructionsPage.limit} totalRowCount={totalRowCount} onPage={instructionsPage.setPage} />
+          <Pager data-testid={TESTIDS.p10.pager} page={instructionsPage.page} limit={instructionsPage.limit} totalRowCount={totalRowCount} onPage={instructionsPage.setPage} />
         </div>
       </Card>
     </Page>

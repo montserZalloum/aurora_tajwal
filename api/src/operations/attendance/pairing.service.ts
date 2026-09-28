@@ -135,25 +135,26 @@ export class PgPairingService implements PairingService {
         )
       }
 
-      // §2.6's roster, batch-loaded once (the machine is synchronous and pure). Only built
-      // when a discarded punch exists to disambiguate — and only `oldest_plausible` takes it
-      // (PD-168: `naive` is the computation-only one-slot baseline).
+      // §2.6's roster, batch-loaded once (the machine is synchronous and pure). Only
+      // `oldest_plausible` takes it (PD-168: `naive` is the computation-only one-slot
+      // baseline). Loaded for EVERY such batch now, not only one holding a discarded punch:
+      // the machine also reads it for the span ceiling (0745), so an approved 24-hour
+      // coverage day is judged against its own 24-hour window. The rescue branch still runs
+      // only on a discarded punch, so an uncleaned batch pairs exactly as before.
       let roster: RosterWindowLookup | undefined
       if (rule === 'oldest_plausible') {
         const personIds = new Set<string>()
         let fromDate: string | null = null
         let toDate: string | null = null
-        let hasDiscarded = false
         for (const candidates of candidatesByStream.values()) {
           for (const punch of candidates) {
             if (punch.personId) personIds.add(punch.personId)
-            if (punch.cleaningState === 'discarded_noise') hasDiscarded = true
             const date = toBusinessDate(new Date(punch.punchedAt))
             if (fromDate === null || date < fromDate) fromDate = date
             if (toDate === null || date > toDate) toDate = date
           }
         }
-        if (hasDiscarded && fromDate !== null && toDate !== null) {
+        if (personIds.size > 0 && fromDate !== null && toDate !== null) {
           const windows = await rosterShiftWindowsFor([...personIds], fromDate, toDate)
           roster = (personId, entryDate) => windows.get(personId)?.get(entryDate) ?? null
         }

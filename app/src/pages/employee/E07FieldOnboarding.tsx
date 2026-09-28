@@ -1,4 +1,5 @@
 import { useRef, useState, type ComponentType } from 'react'
+import { TESTIDS } from '../../testids'
 import { useSearchParams } from 'react-router-dom'
 import {
   Camera, IdCard, FileText, Award, UserSquare2, CheckCircle2, Send, ClipboardCheck,
@@ -193,6 +194,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const canApproveDraft = permissions.includes('identity.onboarding.approve')
   const canRejectDraft = permissions.includes('identity.onboarding.reject')
   const canCreateDraft = permissions.includes('identity.onboarding.create')
+  const canSubmitDraft = permissions.includes('identity.onboarding.submit')
 
   const showReview = reviewing && !!draftParam
   const showQueue = !showReview && canApproveDraft && !captureRevealed
@@ -216,7 +218,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const siteNameById = (id: string) => siteRows.find((s) => s.id === id)?.name_ar ?? id
   const suggestions = ocr?.fields ?? []
   const weak = suggestions.filter((f) => f.confidence < LOW_CONFIDENCE && !corrected[f.field])
-  const submitted = draft?.status === 'submitted' || draft?.status === 'approved' || draft?.status === 'rejected'
+  // Rejection is correctable in this wizard and remains `rejected` until submit succeeds.
+  const submitted = draft?.status === 'submitted' || draft?.status === 'approved'
   const idDocument = documents.id_passport
 
   // ── review view data ────────────────────────────────────────────────────────
@@ -400,10 +403,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   /**
-   * «متابعة التعبئة» — load an unsent draft back into the wizard from what the server
-   * holds: the draft row, the documents already uploaded against its person, and the OCR
-   * reading it stored. Nothing is re-created or re-uploaded; the next «التالي» writes to
-   * the SAME draft id, and the reading is not asked for twice.
+   * «متابعة التعبئة» / «تصحيح وإعادة الإرسال» — load an unsent or rejected draft back
+   * into the wizard from what the server holds: the draft row, uploaded documents and its
+   * OCR reading. Nothing is re-created; the next «التالي» writes to the same draft id.
    */
   function resumeDraft(row: OnboardingDraft, uploaded: PersonDocument[]) {
     const extras = row as DraftWithExtras
@@ -498,6 +500,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    */
   const backControl = (
     <Button
+      data-testid={TESTIDS.e7.backToQueue}
       variant="secondary"
       touch
       icon={<ChevronRight className="w-4 h-4" />}
@@ -509,10 +512,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const reviewPanel = (
     <Card
+      data-testid={TESTIDS.e7.reviewPanel}
       title="مراجعة التسجيل"
       icon={<ClipboardCheck className="w-3.5 h-3.5" />}
       refId="FR-EMP-8"
-      actions={reviewed ? <Badge tone={DRAFT_STATUS_TONE[reviewed.status]} dot>{DRAFT_STATUS_LABEL[reviewed.status]}</Badge> : undefined}
+      actions={reviewed ? <Badge data-testid={TESTIDS.e7.status} tone={DRAFT_STATUS_TONE[reviewed.status]} dot>{DRAFT_STATUS_LABEL[reviewed.status]}</Badge> : undefined}
     >
       {reviewDraft.isPending && (
         <EmptyState icon={<ClipboardCheck className="w-5 h-5" />} title="جارٍ تحميل المسودة…" />
@@ -545,6 +549,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {canCreateDraft && (
                 <div className="mt-2">
                   <Button
+                    data-testid={TESTIDS.e7.resume}
                     variant="primary"
                     touch
                     icon={<Pencil className="w-4 h-4" />}
@@ -576,6 +581,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {reviewed.rejection_reason
                 ? <>سبب الرفض كما سجّلته الموارد البشرية: {reviewed.rejection_reason}</>
                 : 'رُفض الملف دون سبب مسجّل.'}
+              {canCreateDraft && canSubmitDraft && (
+                <div className="mt-2">
+                  <Button
+                    data-testid={TESTIDS.e7.resubmit}
+                    variant="primary"
+                    touch
+                    icon={<Pencil className="w-4 h-4" />}
+                    onClick={() => resumeDraft(reviewed, reviewDocumentRows)}
+                    disabled={reviewDocuments.isPending}
+                  >
+                    تصحيح وإعادة الإرسال
+                  </Button>
+                </div>
+              )}
             </Callout>
           )}
 
@@ -591,7 +610,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="micro mb-1">قراءة OCR — تُعرض ولا تُقرِّر (INV-8)</div>
               <div className="divide-y divide-slate-100">
                 {reviewOcr.map((f) => (
-                  <div key={f.field} className="flex items-center gap-3 py-1.5">
+                  <div key={f.field} data-testid={TESTIDS.e7.ocrRow} data-row-key={f.field} className="flex items-center gap-3 py-1.5">
                     <span className="w-40 shrink-0 text-sm font-semibold text-slate-700">{OCR_LABELS[f.field]}</span>
                     <span className="flex-1 min-w-0">
                       {OCR_IS_NUMERIC[f.field] ? (
@@ -621,7 +640,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             ) : (
               <div className="flex flex-wrap items-center gap-1.5">
                 {reviewDocumentRows.map((doc) => (
-                  <Badge key={doc.id} tone="emerald" dot>
+                  <Badge key={doc.id} data-testid={TESTIDS.e7.documentRow} data-row-key={doc.kind} tone="emerald" dot>
                     {documentLabel(doc.kind)} · <Code>{fmtDateTime(doc.uploaded_at)}</Code>
                   </Badge>
                 ))}
@@ -633,6 +652,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100">
               {canApproveDraft && (
                 <Button
+                  data-testid={TESTIDS.e7.approve}
                   variant="primary"
                   touch
                   icon={<ShieldCheck className="w-4 h-4" />}
@@ -644,6 +664,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )}
               {canRejectDraft && (
                 <Button
+                  data-testid={TESTIDS.e7.reject}
                   variant="danger"
                   touch
                   icon={<XCircle className="w-4 h-4" />}
@@ -689,6 +710,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {unsentRows.map((row) => (
           <button
             key={row.id}
+            data-testid={TESTIDS.e7.draftRow}
+            data-row-key={row.person_id}
             type="button"
             onClick={() => openDraft(row.id)}
             className="w-full text-right flex items-center gap-3 px-3 py-2.5 min-h-[52px] transition hover:bg-slate-50"
@@ -708,6 +731,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   /** HR's pending-approval queue: submitted drafts only, newest-first as the server sent them. */
   const queuePanel = (
     <Card
+      data-testid={TESTIDS.e7.queue}
       title="بانتظار الاعتماد"
       icon={<ClipboardCheck className="w-3.5 h-3.5" />}
       refId="FR-EMP-8"
@@ -722,6 +746,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {canCreateDraft && (
         <div className="px-3 py-2 border-b border-slate-100">
           <Button
+            data-testid={TESTIDS.e7.create}
             variant="secondary"
             touch
             icon={<Camera className="w-4 h-4" />}
@@ -740,6 +765,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {queueRows.map((row) => (
             <button
               key={row.id}
+              data-testid={TESTIDS.e7.row}
+              data-row-key={row.person_id}
               type="button"
               onClick={() => openDraft(row.id)}
               className="w-full text-right flex items-center gap-3 px-3 py-2.5 min-h-[52px] transition hover:bg-slate-50"
@@ -774,6 +801,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {notice && (
         <Callout
+          data-testid={TESTIDS.e7.error}
           className="shrink-0"
           tone="red"
           icon={<XCircle className="w-3.5 h-3.5" />}
@@ -789,6 +817,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {showCapture && (
         <>
+      {draft?.status === 'rejected' && (
+        <Callout data-testid={TESTIDS.e7.rejection} className="shrink-0" tone="red" icon={<XCircle className="w-3.5 h-3.5" />} title="سبب الرفض">
+          {draft.rejection_reason ?? 'رُفض الملف دون سبب مسجّل.'}
+        </Callout>
+      )}
       {/* step indicator — big, one primary action per step (DS-54) */}
       <div className="shrink-0 flex items-stretch gap-2">
         {STEPS.map((s) => {
@@ -796,6 +829,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           return (
             <button
               key={s.n}
+              data-testid={TESTIDS.e7.step}
+              data-row-key={String(s.n)}
               type="button"
               disabled={state !== 'done' || submitted}
               onClick={() => setStep(s.n)}
@@ -829,6 +864,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="grid grid-cols-3 gap-3">
               <Field label="الاسم الكامل" required hint="كما يُنطق الآن؛ يصحّحه الـ OCR بعد التصوير">
                 <Input
+                  data-testid={TESTIDS.e7.draftName}
                   className="text-sm min-h-[44px]"
                   value={nameAr}
                   onChange={(e) => setNameAr(e.target.value)}
@@ -837,6 +873,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Field>
               <Field label="تاريخ المباشرة" required hint="لا يُستخرج من الاسم لاحقاً — قضية التضامن">
                 <Input
+                  data-testid={TESTIDS.e7.hireDate}
                   type="date"
                   numeric
                   className="text-sm min-h-[44px]"
@@ -845,7 +882,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 />
               </Field>
               <Field label="الموقع" required>
-                <Select className="text-sm min-h-[44px]" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+                <Select data-testid={TESTIDS.e7.site} className="text-sm min-h-[44px]" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
                   <option value="">— اختر —</option>
                   {siteRows.map((s) => (
                     <option key={s.id} value={s.id}>{s.name_ar}</option>
@@ -871,6 +908,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {/* On a tablet «التقاط» is a file input with `capture` and nothing else —
                         there is no other way for a browser to reach the back camera. */}
                     <input
+                      data-testid={TESTIDS.e7.documentUpload(t.id)}
                       type="file"
                       accept="image/*,application/pdf"
                       capture="environment"
@@ -929,11 +967,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               const value = values[f.field] ?? ''
               const tone = isCorrected ? 'blue' : f.confidence < LOW_CONFIDENCE ? 'red' : f.confidence < 90 ? 'amber' : 'emerald'
               return (
-                <div key={f.field} className="flex items-center gap-3 py-2.5">
+                <div key={f.field} data-testid={TESTIDS.e7.ocrRow} data-row-key={f.field} className="flex items-center gap-3 py-2.5">
                   <span className="w-40 shrink-0 text-sm font-semibold text-slate-700">{OCR_LABELS[f.field]}</span>
                   <span className="flex-1 min-w-0">
                     {isEditing ? (
                       <Input
+                        data-testid={TESTIDS.e7.ocrField(f.field)}
                         className="text-sm min-h-[44px]"
                         value={value}
                         onChange={(e) => setValues((p) => ({ ...p, [f.field]: e.target.value }))}
@@ -948,6 +987,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {isCorrected ? 'صُحِّح يدوياً' : <>ثقة <Num value={f.confidence} kind="int" suffix="%" /></>}
                   </Badge>
                   <IconButton
+                    data-testid={TESTIDS.e7.editOcr}
+                    data-row-key={f.field}
                     touch
                     icon={isEditing ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Pencil className="w-4 h-4" />}
                     onClick={() => {
@@ -985,7 +1026,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
           <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-100">
             <Field label="الموقع" required hint="الإسناد الوحيد الذي يحمله سجل المسودة">
-              <Select className="text-sm min-h-[44px]" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+              <Select data-testid={TESTIDS.e7.site} className="text-sm min-h-[44px]" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
                 <option value="">— اختر —</option>
                 {siteRows.map((s) => (
                   <option key={s.id} value={s.id}>{s.name_ar}</option>
@@ -1050,6 +1091,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ) : draft?.status === 'submitted' ? (
                 <div className="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100">
                   <Button
+                    data-testid={TESTIDS.e7.approve}
                     variant="primary"
                     touch
                     icon={<ShieldCheck className="w-4 h-4" />}
@@ -1059,6 +1101,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     اعتماد ومنح الرقم الوظيفي
                   </Button>
                   <Button
+                    data-testid={TESTIDS.e7.reject}
                     variant="danger"
                     touch
                     icon={<XCircle className="w-4 h-4" />}
@@ -1079,6 +1122,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <div className="shrink-0 flex items-center justify-between gap-2 mt-1">
         <Button
+          data-testid={TESTIDS.e7.previousStep}
           variant="secondary"
           touch
           icon={<ChevronRight className="w-4 h-4" />}
@@ -1089,6 +1133,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Button>
         {!submitted && (
           <Button
+            data-testid={draft?.status === 'rejected' ? TESTIDS.e7.resubmit : TESTIDS.e7.submit}
             variant="primary"
             touch
             icon={step === 4 ? <Send className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -1103,6 +1148,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       <Modal
+        data-testid={TESTIDS.e7.rejectDialog}
         open={rejectOpen}
         onClose={() => setRejectOpen(false)}
         title="رفض الملف المؤقت"
@@ -1110,8 +1156,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="§5.8"
         footer={
           <>
-            <Button variant="secondary" touch onClick={() => setRejectOpen(false)}>إلغاء</Button>
-            <Button variant="danger" touch icon={<XCircle className="w-4 h-4" />} onClick={confirmReject} disabled={rejectDraft.isPending}>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" touch onClick={() => setRejectOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.e7.confirmReject} variant="danger" touch icon={<XCircle className="w-4 h-4" />} onClick={confirmReject} disabled={rejectDraft.isPending}>
               تأكيد الرفض
             </Button>
           </>
@@ -1122,6 +1168,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </p>
         <Field label="سبب الرفض" required error={reasonError ?? undefined}>
           <Textarea
+            data-testid={TESTIDS.e7.rejectReason}
             className="text-sm min-h-[88px]"
             value={reason}
             onChange={(e) => setReason(e.target.value)}

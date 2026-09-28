@@ -25,7 +25,7 @@
 | `api/test/gates/p0/auth.spec.ts` | login/logout/me; wrong password rate-limited; an `external` realm session cannot satisfy a staff permission even with a staff role row inserted directly |
 | `api/test/gates/p0/scope-context.spec.ts` | a repository call without `ScopeContext` throws; a scoped query on `rule_set` filters by `legal_entity` |
 | `api/test/gates/p0/field-visibility.spec.ts` | `masked` → `"•••"` with metadata; `hidden` → key absent; the UI has no code path that can un-mask (string search in `app/src` for the masked fields' raw keys in render paths) |
-| `api/test/authz/matrix.spec.ts` | every P0 `(role, permission)` and `(role, entity, field)` row asserted allow/deny — generated from `matrix.ts`, so a row added to the table without a matching seed fails |
+| `api/test/authz/matrix*.spec.ts` | every P0 `(role, permission)` and `(role, entity, field)` row asserted allow/deny — generated from `matrix.ts`, so a row added to the table without a matching seed fails |
 | `api/test/gates/p0/idempotency.spec.ts` | same key + same body → same response, one side effect; same key + different body → 422 |
 | `api/test/gates/p0/pagination-row-count.spec.ts` | every list endpoint returns `total_row_count` computed over the full set regardless of page |
 | `api/test/gates/p0/partitions.spec.ts` | `audit_event` and `resolution_trace` are partitioned monthly, current ± 12 exist; the maintenance job creates the next month and is idempotent |

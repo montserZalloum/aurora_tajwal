@@ -1,4 +1,5 @@
 import { cn } from '../lib/utils'
+import type { TestIdProps } from '../testids'
 
 export type Tone =
   | 'slate' | 'blue' | 'emerald' | 'red' | 'amber' | 'purple' | 'orange' | 'cyan' | 'pink'
@@ -18,15 +19,16 @@ const TONES: Record<Tone, string> = {
 /** DS-41. `mono` for Latin codes; Arabic labels skip uppercase/tracking (PRD §6.0-4). */
 export function Badge({
   children, tone = 'slate', mono, className, dot,
+  'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey,
 }: {
   children: React.ReactNode
   tone?: Tone
   mono?: boolean
   dot?: boolean
   className?: string
-}) {
+} & TestIdProps) {
   return (
-    <span className={cn(
+    <span data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className={cn(
       'inline-flex items-center gap-1 border rounded-full px-2 py-0.5 text-[9px] font-bold whitespace-nowrap',
       TONES[tone], mono && 'num', className,
     )}>
@@ -41,20 +43,20 @@ export function Badge({
 }
 
 /** Square-cornered variant used for rule/requirement IDs (FR-EMP-1, BR-9b …). */
-export function RefTag({ children, className }: { children: React.ReactNode; className?: string }) {
+export function RefTag({ children, className, 'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey }: { children: React.ReactNode; className?: string } & TestIdProps) {
   return (
-    <span className={cn('num text-[9px] font-semibold text-slate-400 bg-slate-50 border border-slate-200 rounded px-1 py-0.5', className)}>
+    <span data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className={cn('num text-[9px] font-semibold text-slate-400 bg-slate-50 border border-slate-200 rounded px-1 py-0.5', className)}>
       {children}
     </span>
   )
 }
 
 /** DS-42 — live status dot. */
-export function StatusDot({ tone = 'emerald', pulse }: { tone?: Tone; pulse?: boolean }) {
+export function StatusDot({ tone = 'emerald', pulse, 'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey }: { tone?: Tone; pulse?: boolean } & TestIdProps) {
   const bg = {
     slate: 'bg-slate-400', blue: 'bg-blue-500', emerald: 'bg-emerald-500', red: 'bg-red-500',
     amber: 'bg-amber-500', purple: 'bg-purple-500', orange: 'bg-orange-500', cyan: 'bg-cyan-500',
     pink: 'bg-pink-500',
   }[tone]
-  return <span className={cn('inline-block w-2 h-2 rounded-full shrink-0', bg, pulse && 'animate-pulse')} />
+  return <span data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className={cn('inline-block w-2 h-2 rounded-full shrink-0', bg, pulse && 'animate-pulse')} />
 }

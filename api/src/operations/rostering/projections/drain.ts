@@ -2,6 +2,7 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import type { Tx } from '../../../platform/db/tx.js'
 import type { RefreshScope } from '../index.js'
 import { refreshProjection } from './refresh.js'
+import { revalidateCoverageExceptions } from '../coverage-exception/revalidate.js'
 
 /**
  * WHO IS DRAINING (0298, PD-117). The queue is a fan-out from phase 3 on:
@@ -241,6 +242,11 @@ export function unregisterRefreshDrainHook(consumer: RefreshConsumer): void {
 }
 
 export async function drainRefreshQueue(tx: Tx, ctx?: WriteContext): Promise<number> {
+  // 0745: before anything reads the roster, a coverage exception whose underlying roster
+  // just moved (a holiday, a special period, a pattern-day edit) leaves it — its status change
+  // re-dirties its months, so the pairs are re-read below and every consumer sees the roster
+  // without it. See `coverage-exception/revalidate.ts`.
+  await revalidateCoverageExceptions(tx, await outstandingRefreshPairs(tx, REFRESH_CONSUMERS.rosteringProjection), ctx)
   const rows = await outstandingRefreshPairs(tx, REFRESH_CONSUMERS.rosteringProjection)
 
   let written = 0

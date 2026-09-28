@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { ListOrdered, Play } from 'lucide-react'
 import {
   BILLING_CLASSIFICATION_SOURCE_LABEL_AR,
@@ -374,7 +375,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {canStartRun && classificationRefusal && (
         <Callout tone="red" title="لا يمكن تشغيل الفوترة">
-          <div data-testid="billing-classification-refusal" className="space-y-2">
+          <div data-testid={TESTIDS.b1.billingClassificationRefusal} className="space-y-2">
             <div className="font-semibold">
               تصنيف أيام الدوام غير مكتمل لهذا الشهر: <Num value={classificationRefusal.missing} kind="int" bold /> يوم بلا تصنيف
               و<Num value={classificationRefusal.stale} kind="int" bold /> يوم تصنيفه قديم. لا تُفوتَر أيام الشهر حتى يكتمل تصنيفها.

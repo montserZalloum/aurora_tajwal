@@ -107,6 +107,13 @@ export const DOMAIN_ERROR_CODES = {
   /** A user editing their own roles, scopes or field visibility. 409 (spec §2.5). */
   SelfGrant: 'SelfGrant',
   /**
+   * Inviting or relinking an `employee_self_service` login to a person who already has a
+   * live ESS account. 409, `details.user_account_id` names the account already there, the
+   * shape `LookupCodeExists` and `SiteCodeExists` use: the payload is well-formed but the
+   * estate it lands on makes it a conflict, not a field the user mistyped.
+   */
+  EssPersonAlreadyLinked: 'EssPersonAlreadyLinked',
+  /**
    * The session is valid and the principal may not do this. 403, never 401.
    *
    * A 401 here would send an honest client into a login loop it can never win: logging
@@ -426,6 +433,21 @@ export const DOMAIN_ERROR_CODES = {
    * silently. Raises `review_queue(negative_net)`.
    */
   NegativeNet: 'NegativeNet',
+  /** A carried negative-net decision is final once a payment run consumes its target input. 409. */
+  NegativeNetDecisionLocked: 'NegativeNetDecisionLocked',
+  /**
+   * `GET /payments/files/{id}/export` — the bytes behind a payment file that cannot be
+   * handed out as a live file: its stored object is absent from the volume, its digest no
+   * longer equals the `payment_file.sha256` recorded when it was generated, or it has been
+   * VOIDED (E2E-R02-011: a voided file is history, not a live download). 409, `details` =
+   * `{ file_id, reason: 'missing' | 'hash_mismatch' | 'voided' }`.
+   *
+   * A payment file is EVIDENCE of what a bank received, so the download verifies the
+   * digest on read and REFUSES rather than rebuilding content that would no longer be the
+   * file that was transmitted: a regenerated file is a different claim about the past, and
+   * a screen that silently produced one would make the recorded hash decoration.
+   */
+  PaymentFileUnavailable: 'PaymentFileUnavailable',
 
   // ---------------------------------------------------------------- phase 6
   //
@@ -600,6 +622,49 @@ export const DOMAIN_ERROR_CODES = {
   ReportExportUnavailable: 'ReportExportUnavailable',
   /** The print bundle is missing or stale at export time. 500. */
   PrintBundleMissing: 'PrintBundleMissing',
+
+  // ---------------------------------------------------------------- coverage exceptions
+  //
+  // The temporary roster coverage exception (0745): a bounded, governed redistribution of
+  // the hours a contract's roster already demands («24 ثم راحة تعويضية»). Requester and
+  // approver refusals reuse `SegregationOfDuties` and `PeriodClosed`; these five are the
+  // exception's own.
+
+  /**
+   * The proposed window's required hours differ from the roster's own over the same days.
+   * 422, `details = { baseline_seconds, proposed_seconds, difference_seconds }`. A coverage
+   * exception redistributes hours; one that adds them is overtime and one that removes them
+   * is absence — neither may be filed under this name.
+   */
+  CoverageExceptionUnbalanced: 'CoverageExceptionUnbalanced',
+  /**
+   * The window cannot carry a coverage exception as requested: a date with no roster, a
+   * public holiday, a special period that gives payroll and billing different hours, a day
+   * list that is not exactly the window, or a distribution identical to the roster. 422,
+   * `details.fields` names each offending date.
+   */
+  CoverageExceptionNotApplicable: 'CoverageExceptionNotApplicable',
+  /**
+   * The window starts further back than the configured past-dated limit. 409,
+   * `details = { from_date, earliest_allowed, max_backdate_days }`.
+   */
+  CoverageExceptionTooOld: 'CoverageExceptionTooOld',
+  /**
+   * A pending or approved exception already covers one of the window's days for this
+   * contract. 409, `details.conflicting_exception_id`.
+   */
+  CoverageExceptionOverlap: 'CoverageExceptionOverlap',
+  /**
+   * The roster under a pending request moved after it was filed (a flip, a holiday, an
+   * assignment edit), so the balance it proved no longer holds. 409 on approve — the remedy
+   * is a new request against today's roster.
+   */
+  CoverageExceptionStale: 'CoverageExceptionStale',
+  /**
+   * A decision that the request's current status does not allow (approve a rejected one,
+   * revoke a pending one, cancel someone else's). 409, `details = { status }`.
+   */
+  CoverageExceptionState: 'CoverageExceptionState',
 } as const
 
 /**
@@ -851,6 +916,19 @@ export class NegativeNet extends DomainError {
         'the person\'s summed net across sibling slips is negative (INV-12); the person ' +
         'halts into review_queue(negative_net) until a reasoned decision is recorded',
       details: { person_id: args.personId, period: args.period, summed_net: args.summedNet },
+    })
+  }
+}
+
+/** A carried negative-net amount has already entered a completed payment version. */
+export class NegativeNetDecisionLocked extends DomainError {
+  constructor(args: { overrideId: string; targetPeriod: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.NegativeNetDecisionLocked,
+      status: 409,
+      messageAr: `لا يمكن إبطال قرار الترحيل بعد احتساب شهر ${args.targetPeriod}`,
+      messageEn: `the carry decision cannot be voided after its target month ${args.targetPeriod} was computed for payment`,
+      details: { override_id: args.overrideId, target_period: args.targetPeriod, reason: 'carry_consumed' },
     })
   }
 }

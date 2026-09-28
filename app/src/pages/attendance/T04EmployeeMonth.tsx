@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { UserCheck, CalendarDays, AlertTriangle, Search, MoonStar, Lock } from 'lucide-react'
 import { Page, Control, EmptyState } from '../../ui/Page'
 import { Segmented } from '../../ui/Tabs'
@@ -140,7 +141,7 @@ function attendanceMarker(fact: AttendanceDayFact): { className: string; title: 
 
 function AttendanceSummaryRow({ summary }: { summary: AttendanceMonthSummary }) {
   return (
-    <div data-testid="attendance-totals" className="mt-2 space-y-1.5">
+    <div data-testid={TESTIDS.t4.attendanceTotals} className="mt-2 space-y-1.5">
       <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
         <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">أيام حضور</div><Num kind="int" value={summary.present_days} bold className="text-base" /></div>
         <div className="border border-red-200 rounded p-2 bg-red-50"><div className="micro">أيام غياب</div><Num kind="int" value={summary.absent_days} bold className="text-base" tone={summary.absent_days ? 'bad' : 'good'} /></div>
@@ -237,6 +238,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="الموظف">
             <PersonPicker
+              data-testid={TESTIDS.t4.personSearch}
+              inputTestId={TESTIDS.t4.personSearchInput}
+              optionTestId={TESTIDS.t4.personSearchOption}
               value={selectedPerson?.id ?? null}
               selected={selectedPerson}
               onChange={(next) => {
@@ -247,10 +251,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             />
           </Control>
           <Control label="الشهر">
-            <MonthPicker value={period} onChange={setPeriod} />
+            <MonthPicker data-testid={TESTIDS.t4.period} value={period} onChange={setPeriod} />
           </Control>
           <Control label="الكثافة">
-            <Segmented touch={isTouch} value={density} onChange={setDensity} options={DENSITY_OPTIONS} />
+            <Segmented data-testid={TESTIDS.t4.density} touch={isTouch} value={density} onChange={setDensity} options={DENSITY_OPTIONS} />
           </Control>
         </>
       }
@@ -266,7 +270,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-8 bg-slate-100 rounded" />)}
         </div>
       ) : monthError ? (
-        <Callout tone="red" title="تعذّر تحميل شهر الموظف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+        <Callout data-testid={TESTIDS.t4.error} tone="red" title="تعذّر تحميل شهر الموظف" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
           {monthError.messageAr || monthError.messageEn || 'تعذّر الاتصال بالخادم'}
           {monthError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {monthError.traceId}</span>}
         </Callout>
@@ -338,13 +342,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
               {/* per-contract strips */}
               {monthData.rows.map((row: PersonMonthContractStrip) => (
-                <div key={row.employment_contract_id} dir="ltr" className="flex w-full min-w-max border-b border-slate-100">
+                <div key={row.employment_contract_id} data-testid={TESTIDS.t4.row} data-row-key={row.employment_contract_id} dir="ltr" className="flex w-full min-w-max border-b border-slate-100">
                   <div className="flex flex-1 min-w-0">
                     {daysArr.map((day) => {
                       const cell = row.cells[day - 1]
                       if (!cell) return <div key={day} style={{ flex: `1 0 ${m.dayW}px` }} />
                       return (
                         <button
+                          data-testid={TESTIDS.t4.cell}
+                          data-row-key={row.employment_contract_id}
+                          data-col-key={dateOf(day)}
                           key={day}
                           type="button"
                           onClick={() => setDrawerDay(day)}
@@ -383,10 +390,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </div>
                     <div className="text-[9px] text-slate-400 truncate">{row.job_title_ar} · {row.site_name_ar}</div>
                     <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
-                      <span>فعلي <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.payable)}</span></span>
-                      <span>جهاز <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.device)}</span></span>
+                      <span title="مدة الحضور من البصمات بعد التقريب — ليست بالضرورة ساعات مدفوعة">حضور <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.payable)}</span></span>
+                      <span title="مجموع أزواج البصمات قبل التقريب">جهاز <span className="num font-bold text-slate-700">{hoursDisplay(row.totals.device)}</span></span>
                     </div>
-                    <div data-testid="strip-attendance" className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
+                    <div data-testid={TESTIDS.t4.stripAttendance} className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
                       <span>غياب <span className="num font-bold text-slate-700">{row.attendance.absent_days}</span></span>
                       <span>تأخير <span className="num font-bold text-slate-700">{minutesDisplay(row.attendance.late_seconds)}</span></span>
                     </div>
@@ -397,11 +404,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       from «zero» (INV-7/INV-9). DS-11: every figure carries `.num`, and the
                       Arabic label stays outside it.
                     */}
-                    <div data-testid="strip-buckets" className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
+                    <div data-testid={TESTIDS.t4.stripBuckets} className="flex flex-wrap gap-x-2 gap-y-0.5 text-[9px] text-slate-500">
                       <ClassificationBucketCaveatBadge coverage={row.classification_coverage} />
-                      <span>أساسي {secondsCell(row.totals.basic)}</span>
-                      <span>إض. مفوَّض {secondsCell(row.totals.ot_authorised)}</span>
-                      <span>إض. غ.مفوَّض {secondsCell(row.totals.ot_unauthorised)}</span>
+                      <span title="الحضور حتى حد الروستر — هي التي يُحتسب عليها الراتب">أساسي مستحق {secondsCell(row.totals.basic)}</span>
+                      <span title="ساعات زائدة عن الروستر فُوِّضت — تُدفع كإضافي">إض. مفوَّض {secondsCell(row.totals.ot_authorised)}</span>
+                      <span title="حضور زائد عن الروستر مسجَّل فقط — لا يُدفع إلا بعد تفويضه">إض. غ.مفوَّض {secondsCell(row.totals.ot_unauthorised)}</span>
                       <span>راحة {secondsCell(row.totals.rest)}</span>
                       <span>عطلة {secondsCell(row.totals.holiday)}</span>
                     </div>
@@ -410,7 +417,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ))}
 
               {/* combined person-level strip */}
-              <div dir="ltr" className="flex w-full min-w-max border-y-2 border-slate-300 bg-slate-50">
+              <div data-testid={TESTIDS.t4.row} data-row-key={personId} dir="ltr" className="flex w-full min-w-max border-y-2 border-slate-300 bg-slate-50">
                 <div className="flex flex-1 min-w-0">
                   {daysArr.map((day) => {
                     const entry: PersonDayTotal | undefined = monthData.person_days[day - 1]
@@ -424,6 +431,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     const hasRecord = entry.hours !== null
                     return (
                       <button
+                        data-testid={TESTIDS.t4.cell}
+                        data-row-key={personId}
+                        data-col-key={dateOf(day)}
                         key={day}
                         type="button"
                         onClick={() => setDrawerDay(day)}
@@ -462,6 +472,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Card>
 
           <ClassificationCoverageCallout
+            testIds={{ rerun: TESTIDS.t4.classificationRerun, coverage: TESTIDS.t4.classificationCoverage, action: TESTIDS.t4.classificationAction }}
             coverage={monthData.classification_coverage}
             period={monthData.period}
             targets={classificationTargets}
@@ -477,13 +488,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="border border-amber-200 rounded p-2 bg-amber-50"><div className="micro">بانتظار قبول خارج الروستر</div><Num kind="int" value={monthData.totals.unaccepted_out_of_roster_days} bold className="text-base" tone={monthData.totals.unaccepted_out_of_roster_days ? 'bad' : 'good'} /></div>
               <div className="border border-slate-200 rounded p-2 bg-slate-50"><div className="micro">أيام مُعدَّلة</div><Num kind="int" value={monthData.totals.adjusted_days} bold className="text-base" /></div>
             </div>
-            <div data-testid="month-totals" className="grid grid-cols-3 sm:grid-cols-8 gap-2 mt-2">
-              <Field label="جهاز">{secondsCell(monthData.totals.device)}</Field>
-              <Field label="فعلي (مدفوع)">{secondsCell(monthData.totals.payable)}</Field>
-              <Field label="مطلوب">{secondsCell(monthData.totals.required)}</Field>
-              <Field label={<span className="inline-flex items-center gap-1">أساسي <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.basic)}</Field>
-              <Field label={<span className="inline-flex items-center gap-1">إض. مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.ot_authorised)}</Field>
-              <Field label={<span className="inline-flex items-center gap-1">إض. غ.مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.ot_unauthorised)}</Field>
+            <div data-testid={TESTIDS.t4.monthTotals} className="grid grid-cols-3 sm:grid-cols-8 gap-2 mt-2">
+              <Field label="البصمات (قبل التقريب)" hint="مجموع أزواج البصمات كما سُجّلت">{secondsCell(monthData.totals.device)}</Field>
+              <Field data-testid={TESTIDS.t4.totalActual} label="الحضور حسب البصمات" hint="بعد التقريب — ليس بالضرورة مدفوعاً">{secondsCell(monthData.totals.payable)}</Field>
+              <Field label="المطلوب حسب الروستر" hint="ساعات الورديات المسنَدة">{secondsCell(monthData.totals.required)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">الساعات الأساسية المستحقة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.basic)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">إضافي مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>} hint="يُدفع كإضافي">{secondsCell(monthData.totals.ot_authorised)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">إضافي غير مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>} hint="حضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه">{secondsCell(monthData.totals.ot_unauthorised)}</Field>
               <Field label={<span className="inline-flex items-center gap-1">راحة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.rest)}</Field>
               <Field label={<span className="inline-flex items-center gap-1">عطلة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.holiday)}</Field>
             </div>
@@ -497,7 +508,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           */}
           {(personDayRows.length > 0 || personDayQuery.error?.status === 403) && (
             <Card
-              title="التصنيف على مستوى الشخص-اليوم"
+              title="تصنيف ساعات العمل لأغراض الامتثال"
               icon={<UserCheck className="w-3.5 h-3.5" />}
               refId="§5.4.4 · FR-EMP-16 · §5.4.5"
               dense
@@ -508,7 +519,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   لا تملك صلاحية عرض تفاصيل التصنيف.
                 </Callout>
               ) : (
-              <div data-testid="person-day-classification" className="space-y-2">
+              <div data-testid={TESTIDS.t4.personDayClassification} className="space-y-2">
+                <p className="text-[11px] text-slate-600">
+                  هذا التصنيف لأغراض التحقق من حدود ساعات العمل (اليوم القانوني) ولا يحدد الساعات المدفوعة أو الإضافي المستحق — تلك في «إجماليات الشهر» أعلاه.
+                </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[10px] text-slate-500">الفحص المطبَّق:</span>
                   {Array.from(new Set(personDayRows.map((row) => row.concurrency_check_kind))).map((kind) => (
@@ -522,7 +536,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2">
                   {personDayRows.map((row) => (
-                    <div key={row.entry_date} className="border border-slate-200 rounded p-1.5 bg-slate-50">
+                    <div key={row.entry_date} data-testid={TESTIDS.t4.row} data-row-key={row.entry_date} className="border border-slate-200 rounded p-1.5 bg-slate-50">
                       <div className="flex items-center justify-between gap-1">
                         <span className="num text-[10px] text-slate-500">{fmtDate(row.entry_date)}</span>
                         <Badge tone={row.concurrency_check_kind === 'day_sum_only' ? 'amber' : 'blue'}>
@@ -530,8 +544,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         </Badge>
                       </div>
                       <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1 text-[10px] text-slate-600">
-                        <span>أساسي نظامي <span className="num font-bold text-slate-700">{hoursDisplay({ seconds: row.statutory_basic_seconds })}</span></span>
-                        <span>إضافي نظامي <span className={cn('num font-bold', row.statutory_overtime_seconds > 0 ? 'text-amber-700' : 'text-slate-400')}>{hoursDisplay({ seconds: row.statutory_overtime_seconds })}</span></span>
+                        <span>ضمن اليوم القانوني <span className="num font-bold text-slate-700">{hoursDisplay({ seconds: row.statutory_basic_seconds })}</span></span>
+                        <span>فوق اليوم القانوني <span className={cn('num font-bold', row.statutory_overtime_seconds > 0 ? 'text-amber-700' : 'text-slate-400')}>{hoursDisplay({ seconds: row.statutory_overtime_seconds })}</span></span>
                       </div>
                     </div>
                   ))}
@@ -543,7 +557,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       ) : null}
 
-      <Drawer
+        <Drawer
+        data-testid={TESTIDS.t4.dayDetail}
         open={drawerDay !== null}
         onClose={() => setDrawerDay(null)}
         title={drawerDay !== null ? `تفاصيل اليوم — ${fmtDate(dateOf(drawerDay))} (${dayOfWeekAr(dateOf(drawerDay))})` : ''}
@@ -560,20 +575,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               const cell = row.cells[drawerDay - 1]
               if (!cell) return null
               return (
-                <div key={row.employment_contract_id} className="border border-slate-200 rounded p-2 space-y-1.5">
+                <div key={row.employment_contract_id} data-testid={TESTIDS.t4.row} data-row-key={row.employment_contract_id} className="border border-slate-200 rounded p-2 space-y-1.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-[11px] font-bold text-slate-800">{row.job_title_ar} · {row.site_name_ar}</span>
                     <Badge tone={ATT_TYPE_TONE[row.attendance_type]}>{row.attendance_type}</Badge>
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1">
                     <Field label="التصنيف"><span className={cn('inline-block px-1.5 py-0.5 rounded text-[10px] font-bold', KIND_TINT[cell.day_kind] || 'bg-slate-100')}>{cell.day_kind}</span></Field>
-                    <Field label="الساعات">{cell.hours === null ? <span className="text-[10px] text-slate-400">بلا سجل (blank)</span> : <Num kind="num" value={cell.hours} bold />}</Field>
+                    <Field label="الحضور حسب البصمات">{cell.hours === null ? <span className="text-[10px] text-slate-400">بلا سجل (blank)</span> : <Num kind="num" value={cell.hours} bold />}</Field>
                     <Field label="المصدر">{cell.source === null ? <span className="text-slate-300">—</span> : <span className={cn('text-[10px] font-semibold text-slate-700 px-1', SOURCE_UNDERLINE[cell.source])}>{cell.source}</span>}</Field>
                     {cell.locked && <Field label="الحالة"><Badge tone="slate">مقفل</Badge></Field>}
                     <Field label="الحضور"><Badge tone={ATTENDANCE_STATUS_TONE[cell.attendance.status]}>{ATTENDANCE_DAY_STATUS_AR[cell.attendance.status]}</Badge></Field>
                   </div>
                   {cell.attendance.lateness && (
-                    <div data-testid="day-lateness" className="text-[10px] text-slate-700 space-y-0.5">
+                    <div data-testid={TESTIDS.t4.dayLateness} className="text-[10px] text-slate-700 space-y-0.5">
                       <div>
                         التأخير المحتسب: <span className="num font-bold">{minutesDisplay(cell.attendance.lateness.counted_seconds)}</span>
                         {' '}— بداية الوردية <span className="num">{cell.attendance.lateness.expected_start}</span>

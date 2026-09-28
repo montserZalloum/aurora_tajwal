@@ -4,6 +4,9 @@ export const IAM_SENSITIVE_ACTIONS = [
   'iam.users.reactivate',
   'iam.users.grant_role',
   'iam.users.set_scope',
+  // `POST /users/{id}/link-person` rebinds an ESS login's person — which IS the scope
+  // S-1 reads — so it demands a reason like the other ways to move what somebody sees.
+  'iam.users.invite',
   'iam.role.set_field_visibility',
   'iam.external.offboard',
   'iam.delegation.create',
@@ -21,6 +24,7 @@ export const IAM_SENSITIVE_ACTION_LABEL_AR = {
   'iam.users.reactivate': 'إعادة تفعيل الحساب',
   'iam.users.grant_role': 'منح دور',
   'iam.users.set_scope': 'منح نطاق بيانات',
+  'iam.users.invite': 'دعوة مستخدم أو ربطه بموظف',
   'iam.role.set_field_visibility': 'تعديل رؤية الحقول',
   'iam.external.offboard': 'إنهاء تمثيل العميل',
   'iam.delegation.create': 'إنشاء تفويض',

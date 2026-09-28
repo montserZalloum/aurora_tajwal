@@ -108,6 +108,8 @@ export type SeedPayrollMonthOptions = {
   org?: OrgFixture
   /** A second contract on an existing person. */
   personId?: string
+  /** Distinguish concurrent contracts held by one person at the same site and department. */
+  jobTitleId?: string
   /**
    * J1/PD-410: reuse an EXISTING contract (and its person) instead of minting a new one, so ONE
    * contract can carry a free-date cycle's two calendar-month grids. When `contractFrom` /
@@ -208,7 +210,7 @@ export async function seedPayrollMonthFixture(
       personId: person.id,
       siteId: options.siteId ?? org.siteId,
       departmentId: options.departmentId ?? org.openDepartmentId,
-      jobTitleId: lookups.jobTitleIds[0],
+      jobTitleId: options.jobTitleId ?? lookups.jobTitleIds[0],
       attendanceType: options.attendanceType,
       payRateKind: options.payRateKind,
       payRate: options.payRate,

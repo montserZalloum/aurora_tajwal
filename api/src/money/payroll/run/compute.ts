@@ -12,6 +12,7 @@ import {
 import { appPool } from '../../../platform/db/pool.js'
 import { withTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
+import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { createTraceStore } from '../../../kernel/rules/index.js'
 import { raiseQueueItems, type QueueItemSla } from '../../../operations/attendance/index.js'
 import { payrollQueueSlaFor } from '../queue-sla.js'
@@ -41,6 +42,11 @@ import type {
 } from '../index.js'
 import { readPayrollInputs, type PayrollInputs } from './inputs.js'
 import { readSlipTotals, slipTotalsOf } from '../slip-totals.js'
+import {
+  applyPayrollDecisionLineOverride,
+  reapplyPayrollLineOverride,
+  supersedeSettlement,
+} from '../overrides/service.js'
 
 /**
  * P5-T05 — `computeRun` (spec §2.1; PD-363/PD-376): iterate the live contracts in batches
@@ -100,6 +106,7 @@ const REAL_HALT_REASONS = new Set([
   'ss_reservation_pending',
   'denominator_inversion',
   'ss_pot_missing',
+  'override_unmatched',
 ])
 
 type RunHalt = {
@@ -108,6 +115,22 @@ type RunHalt = {
   reason: string
   queue_item_id?: string | null
   rule_ids?: string[]
+  summed_net?: string
+  payslip_id?: string
+}
+
+type NegativeNetDecisionNotice = {
+  person_id: string
+  reason: 'negative_net_decision_stale'
+  override_id: string
+  approved_amount: string
+  current_net: string
+}
+
+type StaleDecisionEvidence = {
+  overrideId: string
+  approvedAmount: string
+  currentNet: string
 }
 
 type PersistedSlip = {
@@ -116,7 +139,7 @@ type PersistedSlip = {
   contractId: string
   input: PayrollInputs
   net: string
-  status: 'computed' | 'halted'
+  status: 'computed' | 'halted' | 'suspended'
 }
 
 function moneyOf(value: string): Money {
@@ -691,9 +714,10 @@ async function runPersonLevelPass(
   scope: RunScope,
   slips: PersistedSlip[],
   ctx: WriteContext,
-): Promise<RunHalt[]> {
+): Promise<{ halts: RunHalt[]; inv12Groups: Array<{ slips: PersistedSlip[]; anchor: PayrollInputs }> }> {
   const { runId, legalEntityId } = scope
   const halts: RunHalt[] = []
+  const inv12Groups: Array<{ slips: PersistedSlip[]; anchor: PayrollInputs }> = []
   const byPerson = new Map<string, PersistedSlip[]>()
   // A halted slip keeps its own reason and carries no lines: the person-level pass runs
   // over the COMPUTED slips only, so a tax or SS step never overwrites `no_rule` or
@@ -715,6 +739,7 @@ async function runPersonLevelPass(
     // pass's parameters and INV-12 is then this run's first slip of the person.
     const primary = await choosePrimarySlip(tx, personSlips)
     const anchor = primary ?? personSlips[0]!
+    inv12Groups.push({ slips: personSlips, anchor: anchor.input })
     if (primary) {
       await tx.query(`UPDATE payslip SET is_person_primary = true WHERE id = $1`, [primary.payslipId])
     }
@@ -846,24 +871,8 @@ async function runPersonLevelPass(
       )
     }
 
-    // INV-12: the PERSON's summed net across sibling slips, never one slip.
-    let summed = Money.zero(4)
-    for (const slip of personSlips) {
-      const { rows } = await tx.query<{ net: string }>(`SELECT net::text AS net FROM payslip WHERE id = $1`, [
-        slip.payslipId,
-      ])
-      summed = summed.add(moneyOf(rows[0]?.net ?? '0'))
-    }
-    if (summed.cmp(Money.zero(4)) < 0) {
-      const queueItemId = await raiseNegativeNet(tx, legalEntityId, anchor.input, summed.toString())
-      halts.push({ person_id: personId, reason: 'negative_net', queue_item_id: queueItemId })
-      await tx.query(
-        `UPDATE payslip SET status = 'halted', halt_reason = 'negative_net' WHERE id = ANY($1::text[])`,
-        [personSlips.map((slip) => slip.payslipId)],
-      )
-    }
   }
-  return halts
+  return { halts, inv12Groups }
 }
 
 /**
@@ -1040,6 +1049,8 @@ async function raiseNegativeNet(
   legalEntityId: string,
   input: PayrollInputs,
   summedNet: string,
+  payslipId: string,
+  staleDecision?: StaleDecisionEvidence,
 ): Promise<string | null> {
   const subjectRef = { person_id: input.person.id, period: input.periodRef }
   await raiseQueueItems(
@@ -1050,7 +1061,17 @@ async function raiseNegativeNet(
         subjectRef: subjectRef as never,
         evidence: {
           summed_net: summedNet,
+          payslip_id: payslipId,
           options: ['carry_forward', 'employer_absorbs', 'documented_suspension'],
+          ...(staleDecision
+            ? {
+                stale_decision: {
+                  override_id: staleDecision.overrideId,
+                  approved_amount: staleDecision.approvedAmount,
+                  current_net: staleDecision.currentNet,
+                },
+              }
+            : {}),
         },
         personId: input.person.id,
         period: input.periodRef,
@@ -1188,12 +1209,42 @@ export async function runComputeInline(
       })
     }
 
+    const personLevel = await runPersonLevelPass(
+      tx,
+      { runId, legalEntityId, accountingPeriodId: row.accounting_period_id, payCycleId: row.pay_cycle_id },
+      slips,
+      ctx,
+    )
+    halts.push(...personLevel.halts)
+    const runNotices: NegativeNetDecisionNotice[] = []
+
+    const overrideHalts = await reapplyRunOverrides(tx, legalEntityId, inputs, slips, ctx)
+    halts.push(...overrideHalts)
+    const unmatchedPeople = new Set(
+      overrideHalts.flatMap((halt) =>
+        halt.reason === 'override_unmatched' && halt.person_id ? [halt.person_id] : [],
+      ),
+    )
+    const decisionResult = await applyFinalNegativeNetInputs(
+      tx,
+      legalEntityId,
+      personLevel.inv12Groups,
+      unmatchedPeople,
+      runId,
+      ctx,
+    )
+    halts.push(...decisionResult.halts)
+    runNotices.push(...decisionResult.notices)
+    for (const halt of decisionResult.halts) {
+      if (halt.reason === 'override_unmatched' && halt.person_id) unmatchedPeople.add(halt.person_id)
+    }
     halts.push(
-      ...(await runPersonLevelPass(
+      ...(await evaluateFinalPersonNets(
         tx,
-        { runId, legalEntityId, accountingPeriodId: row.accounting_period_id, payCycleId: row.pay_cycle_id },
-        slips,
-        ctx,
+        legalEntityId,
+        personLevel.inv12Groups,
+        unmatchedPeople,
+        decisionResult.staleByPerson,
       )),
     )
 
@@ -1204,7 +1255,7 @@ export async function runComputeInline(
       `UPDATE payroll_run
           SET status = $2, halt_reasons = $3::jsonb, progress_done = $4, computed_at = now(), finished_at = now()
         WHERE id = $1`,
-      [runId, status, JSON.stringify(halts), inputs.length],
+      [runId, status, JSON.stringify([...halts, ...runNotices]), inputs.length],
     )
     publishEvent({
       kind: 'payroll_run_progress',
@@ -1213,6 +1264,340 @@ export async function runComputeInline(
       total: inputs.length,
       status,
     })
+}
+
+/** Replays month-scoped applied decisions against this run's freshly priced lines. */
+async function reapplyRunOverrides(
+  tx: Tx,
+  legalEntityId: string,
+  inputs: readonly PayrollInputs[],
+  slips: PersistedSlip[],
+  ctx: WriteContext & { legalEntityId?: string },
+): Promise<RunHalt[]> {
+  const overrides = inputs
+    .flatMap((input) => input.appliedOverrides)
+    .toSorted((a, b) => a.appliedAt.localeCompare(b.appliedAt) || a.id.localeCompare(b.id))
+  const unmatchedPeople = new Set<string>()
+
+  for (const override of overrides) {
+    const slip = slips.find(
+      (candidate) =>
+        candidate.personId === override.personId &&
+        candidate.input.periodRef === override.periodRef &&
+        candidate.contractId === override.employmentContractId,
+    )
+    if (!slip) {
+      unmatchedPeople.add(override.personId)
+      continue
+    }
+
+    const { rows } = await tx.query<{ id: string }>(
+      `SELECT id FROM payslip_line
+        WHERE payslip_id = $1 AND line_type = $2
+          AND hour_class IS NOT DISTINCT FROM $3
+          AND leave_type_id IS NOT DISTINCT FROM $4
+        ORDER BY sequence, id`,
+      [slip.payslipId, override.lineType, override.hourClass, override.leaveTypeId],
+    )
+    // A stable key should name one line. Missing or ambiguous matches need a human
+    // decision; choosing one would silently carry a decision onto another payroll row.
+    if (rows.length !== 1) {
+      unmatchedPeople.add(override.personId)
+      continue
+    }
+
+    const updated = await reapplyPayrollLineOverride(tx, {
+      lineId: rows[0]!.id,
+      overrideId: override.id,
+      reasonCodeId: override.reasonCodeId,
+      appliedValue: override.appliedValue,
+      ctx: { ...ctx, legalEntityId },
+    })
+    slip.net = updated.net
+  }
+
+  const halts: RunHalt[] = []
+  for (const personId of unmatchedPeople) {
+    halts.push({ person_id: personId, reason: 'override_unmatched' })
+    const personSlips = slips.filter((slip) => slip.personId === personId)
+    const payslipIds = personSlips.map((slip) => slip.payslipId)
+    if (payslipIds.length > 0) {
+      await tx.query(
+        `UPDATE payslip SET status = 'halted', halt_reason = 'override_unmatched'
+          WHERE id = ANY($1::text[])`,
+        [payslipIds],
+      )
+      for (const slip of personSlips) slip.status = 'halted'
+    }
+  }
+  return halts
+}
+
+async function readCurrentPersonNet(
+  tx: Tx,
+  runId: string,
+  personId: string,
+): Promise<Money> {
+  const { rows } = await tx.query<{ net: string }>(
+    `SELECT COALESCE(SUM(net), 0)::text AS net
+       FROM payslip WHERE payroll_run_id = $1 AND person_id = $2`,
+    [runId, personId],
+  )
+  return moneyOf(rows[0]?.net ?? '0.0000')
+}
+
+async function markNegativeNetDecisionStale(
+  tx: Tx,
+  runId: string,
+  decision: PayrollInputs['negativeNetDecisions'][number],
+  currentNet: Money,
+  ctx: WriteContext,
+): Promise<void> {
+  await tx.query(
+    `UPDATE payroll_negative_net_decision
+        SET status = 'stale', stale_run_id = $2, stale_current_net = $3::numeric, stale_at = now()
+      WHERE override_id = $1 AND status = 'applied'`,
+    [decision.overrideId, runId, currentNet.toString()],
+  )
+
+  const { rows: carryRows } = await tx.query<{
+    id: string
+    to_period: string
+    closed_period_id: string | null
+  }>(
+    `SELECT c.id, trim(c.to_period::text) AS to_period, ap.id AS closed_period_id
+       FROM payroll_carried_negative_net c
+       LEFT JOIN accounting_period ap
+         ON ap.legal_entity_id = c.legal_entity_id
+        AND ap.department_id = c.department_id
+        AND ap.year_month = c.to_period
+        AND ap.status = 'closed'
+      WHERE c.override_id = $1 AND c.status = 'active'`,
+    [decision.overrideId],
+  )
+  const carry = carryRows[0]
+  let carryCancelled = false
+  if (carry && !carry.closed_period_id) {
+    const { rows: targetSlips } = await tx.query<{ id: string }>(
+      `SELECT DISTINCT p.id
+         FROM payslip p
+         JOIN payroll_run r ON r.id = p.payroll_run_id
+         JOIN payslip_line l ON l.payslip_id = p.id
+        WHERE p.person_id = $1 AND p.period_ref = $2
+          AND l.override_id = $3 AND l.line_type = 'carried_negative_net'`,
+      [decision.personId, carry.to_period, decision.overrideId],
+    )
+    const { rowCount } = await tx.query(
+      `UPDATE payroll_carried_negative_net
+          SET status = 'cancelled', cancelled_at = now(), cancelled_by_run_id = $2,
+              cancelled_reason = 'decision_stale'
+        WHERE id = $1 AND status = 'active'`,
+      [carry.id, runId],
+    )
+    carryCancelled = (rowCount ?? 0) > 0
+    if (carryCancelled) {
+      for (const slip of targetSlips) await supersedeSettlement(tx, slip.id)
+    }
+  }
+
+  const { rowCount: suspensionCount } = await tx.query(
+    `UPDATE payroll_negative_net_suspension
+        SET status = 'cancelled', cancelled_at = now(), cancelled_by_run_id = $2,
+            cancelled_reason = 'decision_stale'
+      WHERE source_override_id = $1 AND status = 'open'`,
+    [decision.overrideId, runId],
+  )
+  const suspensionCancelled = (suspensionCount ?? 0) > 0
+
+  // The durable status columns are the run-time tombstones; this event records the actor,
+  // run, approved amount and which downstream obligation was deactivated.
+  await createAuditWriter().write({
+    actorId: ctx.actorId,
+    actorRole: ctx.actorRole,
+    realm: ctx.realm,
+    entityType: 'override',
+    entityId: decision.overrideId,
+    action: 'update',
+    before: { negative_net_decision_status: 'applied', approved_amount: decision.amount },
+    after: {
+      negative_net_decision_status: 'stale',
+      stale_run_id: runId,
+      current_net: currentNet.toString(),
+      carry_cancelled: carryCancelled,
+      suspension_cancelled: suspensionCancelled,
+    },
+    reason: 'القرار السابق لم يعد مطابقاً للصافي الحالي — يلزم قرار جديد',
+    reasonCodeId: decision.reasonCodeId,
+    ip: ctx.ip ?? null,
+    station: ctx.station ?? null,
+    requestId: ctx.requestId,
+  })
+}
+
+/** Applies carried deductions and only applies the latest BR-9e decision at its approved net. */
+async function applyFinalNegativeNetInputs(
+  tx: Tx,
+  legalEntityId: string,
+  groups: Array<{ slips: PersistedSlip[]; anchor: PayrollInputs }>,
+  unmatchedPeople: ReadonlySet<string>,
+  runId: string,
+  ctx: WriteContext,
+): Promise<{
+  halts: RunHalt[]
+  notices: NegativeNetDecisionNotice[]
+  staleByPerson: Map<string, StaleDecisionEvidence>
+}> {
+  const halts: RunHalt[] = []
+  const notices: NegativeNetDecisionNotice[] = []
+  const staleByPerson = new Map<string, StaleDecisionEvidence>()
+  for (const { slips, anchor } of groups) {
+    const personId = anchor.person.id
+    if (unmatchedPeople.has(personId)) continue
+    const primary =
+      slips.find((slip) => slip.input.contract.isPrimary) ??
+      slips.find((slip) => slip.contractId === anchor.person.primaryContractId) ??
+      slips[0]
+    if (!primary) continue
+
+    const carried = slips
+      .flatMap((slip) => slip.input.carriedNegativeNets)
+      .toSorted((a, b) => a.fromPeriod.localeCompare(b.fromPeriod) || a.id.localeCompare(b.id))
+    for (const debt of carried) {
+      const updated = await applyPayrollDecisionLineOverride(tx, {
+        payslipId: primary.payslipId,
+        overrideId: debt.overrideId,
+        reasonCodeId: debt.reasonCodeId,
+        lineType: 'carried_negative_net',
+        amount: Money.of(debt.amount, 4).neg().toString(),
+        ctx: { ...ctx, legalEntityId },
+      })
+      primary.net = updated.net
+      primary.status = 'computed'
+    }
+
+    const latestDecision = slips
+      .flatMap((slip) => slip.input.negativeNetDecisions)
+      .toSorted((a, b) => a.appliedAt.localeCompare(b.appliedAt) || a.overrideId.localeCompare(b.overrideId))
+      .at(-1)
+    if (!latestDecision) continue
+
+    if (latestDecision.status === 'voided') continue
+
+    const currentNet = await readCurrentPersonNet(tx, anchor.runId, personId)
+    const staleEvidence = {
+      overrideId: latestDecision.overrideId,
+      approvedAmount: Money.of(latestDecision.amount, 4).toString(),
+      currentNet: currentNet.toString(),
+    }
+    if (latestDecision.status === 'stale') {
+      staleByPerson.set(personId, staleEvidence)
+      notices.push({
+        person_id: personId,
+        reason: 'negative_net_decision_stale',
+        override_id: latestDecision.overrideId,
+        approved_amount: staleEvidence.approvedAmount,
+        current_net: staleEvidence.currentNet,
+      })
+      continue
+    }
+
+    const expectedNet = Money.of(latestDecision.amount, 4).neg()
+    if (currentNet.cmp(expectedNet) !== 0) {
+      await markNegativeNetDecisionStale(tx, runId, latestDecision, currentNet, ctx)
+      staleByPerson.set(personId, staleEvidence)
+      notices.push({
+        person_id: personId,
+        reason: 'negative_net_decision_stale',
+        override_id: latestDecision.overrideId,
+        approved_amount: staleEvidence.approvedAmount,
+        current_net: staleEvidence.currentNet,
+      })
+      continue
+    }
+
+    if (latestDecision.decision === 'documented_suspension') {
+      await tx.query(
+        `UPDATE payslip SET status = 'suspended', halt_reason = 'negative_net_suspended', net = 0
+          WHERE payroll_run_id = $1 AND person_id = $2`,
+        [anchor.runId, personId],
+      )
+      for (const slip of slips) {
+        slip.net = '0.0000'
+        slip.status = 'suspended'
+      }
+      halts.push({
+        person_id: personId,
+        reason: 'negative_net_suspended',
+        queue_item_id: latestDecision.sourceQueueItemId,
+        summed_net: Money.of(latestDecision.amount, 4).neg().toString(),
+        payslip_id: primary.payslipId,
+      })
+      continue
+    }
+
+    const updated = await applyPayrollDecisionLineOverride(tx, {
+      payslipId: primary.payslipId,
+      overrideId: latestDecision.overrideId,
+      reasonCodeId: latestDecision.reasonCodeId,
+      lineType: latestDecision.decision === 'carry_forward' ? 'negative_net_carry' : 'employer_absorbed',
+      amount: latestDecision.amount,
+      ctx: { ...ctx, legalEntityId },
+    })
+    primary.net = updated.net
+    primary.status = 'computed'
+  }
+  return { halts, notices, staleByPerson }
+}
+
+/** INV-12 runs last so both original lines and every carried override affect the decision. */
+async function evaluateFinalPersonNets(
+  tx: Tx,
+  legalEntityId: string,
+  groups: Array<{ slips: PersistedSlip[]; anchor: PayrollInputs }>,
+  unmatchedPeople: ReadonlySet<string>,
+  staleByPerson: ReadonlyMap<string, StaleDecisionEvidence>,
+): Promise<RunHalt[]> {
+  const halts: RunHalt[] = []
+  for (const { slips, anchor } of groups) {
+    const personId = anchor.person.id
+    // An unmatched applied override already owns this person's halt and must not be
+    // overwritten by the net check.
+    if (unmatchedPeople.has(personId)) continue
+
+    let summed = Money.zero(4)
+    for (const slip of slips) {
+      const { rows } = await tx.query<{ net: string }>(
+        `SELECT net::text AS net FROM payslip WHERE id = $1`,
+        [slip.payslipId],
+      )
+      summed = summed.add(moneyOf(rows[0]?.net ?? '0'))
+    }
+    if (summed.cmp(Money.zero(4)) >= 0) continue
+
+    const primarySlip = slips.find((slip) => slip.input.contract.isPrimary) ?? slips[0]!
+    const queueItemId = await raiseNegativeNet(
+      tx,
+      legalEntityId,
+      anchor,
+      summed.toString(),
+      primarySlip.payslipId,
+      staleByPerson.get(personId),
+    )
+    halts.push({
+      person_id: personId,
+      reason: 'negative_net',
+      queue_item_id: queueItemId,
+      summed_net: summed.toString(),
+      payslip_id: primarySlip.payslipId,
+    })
+    const payslipIds = slips.map((slip) => slip.payslipId)
+    await tx.query(
+      `UPDATE payslip SET status = 'halted', halt_reason = 'negative_net' WHERE id = ANY($1::text[])`,
+      [payslipIds],
+    )
+    for (const slip of slips) slip.status = 'halted'
+  }
+  return halts
 }
 
 /** Exposed for the job handler: the app pool for a failure mark, outside the run's tx. */

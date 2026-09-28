@@ -24,6 +24,7 @@ export const DEDUCTION_LINE_TYPES: ReadonlySet<string> = new Set([
   'eos_accrual',
   'difference_negative',
   'transfer_out',
+  'carried_negative_net',
 ])
 
 export const DISPLAY_LINE_TYPES: ReadonlySet<string> = new Set(['ss_employer_display'])

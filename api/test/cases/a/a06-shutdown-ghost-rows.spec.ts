@@ -86,7 +86,7 @@ async function countOf(sql: string, values: readonly unknown[] = []): Promise<nu
 
 /**
  * A context wide enough to see the whole estate. These cases are not about authorisation —
- * `authz/matrix.spec.ts` owns that — so the scope is the legal entity and the assertions are
+ * `authz/matrix*.spec.ts` owns that — so the scope is the legal entity and the assertions are
  * about counts, not about who may see them.
  */
 async function estateContext(): Promise<ScopeContext> {

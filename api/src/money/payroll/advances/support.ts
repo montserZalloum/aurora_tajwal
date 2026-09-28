@@ -62,13 +62,17 @@ export const ADVANCE_COLUMNS = `
   id, legal_entity_id, person_id, requested_amount::text AS requested_amount,
   approved_amount::text AS approved_amount, voucher_no, pay_cycle_id, channel,
   disbursed_at, status, recovery_status, recovery_opened_at, requested_at,
-  reviewed_by, approved_by, statement_ref, request_window_id, created_at`
+  reviewed_by, approved_by, statement_ref, request_window_id, created_at,
+  issue_date::text AS issue_date, first_due_period, instalment_mode,
+  instalment_count, instalment_amount::text AS instalment_amount`
 
 export const ADVANCE_READ_COLUMNS = `
   a.id, a.legal_entity_id, a.person_id, a.requested_amount::text AS requested_amount,
   a.approved_amount::text AS approved_amount, a.voucher_no, a.pay_cycle_id, a.channel,
   a.disbursed_at, a.status, a.recovery_status, a.recovery_opened_at, a.requested_at,
   a.reviewed_by, a.approved_by, a.statement_ref, a.request_window_id, a.created_at,
+  a.issue_date::text AS issue_date, a.first_due_period, a.instalment_mode,
+  a.instalment_count, a.instalment_amount::text AS instalment_amount,
   p.name_ar AS person_name_ar, p.master_job_number,
   reviewed.display_name AS reviewed_by_display_name,
   approved.display_name AS approved_by_display_name`
@@ -92,6 +96,11 @@ export type AdvanceDbRow = {
   statement_ref: string | null
   request_window_id: string | null
   created_at: Date | string
+  issue_date: string | null
+  first_due_period: string | null
+  instalment_mode: string | null
+  instalment_count: number | null
+  instalment_amount: string | null
   person_name_ar?: string | null
   master_job_number?: string | null
   reviewed_by_display_name?: string | null
@@ -118,6 +127,11 @@ export function mapAdvanceRow(row: AdvanceDbRow): AdvanceRow {
     statement_ref: row.statement_ref,
     request_window_id: row.request_window_id,
     created_at: instantOrNull(row.created_at)!,
+    issue_date: row.issue_date,
+    first_due_period: row.first_due_period,
+    instalment_mode: row.instalment_mode as AdvanceRow['instalment_mode'],
+    instalment_count: row.instalment_count,
+    instalment_amount: row.instalment_amount === null ? null : moneyStr(row.instalment_amount),
     person_name_ar: row.person_name_ar ?? null,
     master_job_number: row.master_job_number ?? null,
     reviewed_by_display_name: row.reviewed_by_display_name ?? null,
@@ -236,6 +250,30 @@ export async function ammanMonthOf(
     [instant],
   )
   return rows[0]?.month ?? ''
+}
+
+/**
+ * Gap E2E-R02-007 — the months among `months` whose `accounting_period` is closed or
+ * proposed for the entity: a schedule may not be planned or moved into one. A month with
+ * no row is open, and `reopened` is open by definition (BR-19 allows edits to reach it).
+ * Entity-wide rather than per-department: an advance is person-scoped and the person's
+ * department at request time is not the ledger's only reader.
+ */
+export async function closedOrProposedMonths(
+  queryable: Pick<Tx, 'query'>,
+  legalEntityId: string | null,
+  months: readonly string[],
+): Promise<string[]> {
+  if (months.length === 0) return []
+  const { rows } = await queryable.query<{ year_month: string }>(
+    `SELECT DISTINCT year_month FROM accounting_period
+      WHERE legal_entity_id = COALESCE($1::text, default_legal_entity_id())
+        AND year_month = ANY($2::text[])
+        AND status IN ('closed', 'proposed')
+      ORDER BY year_month`,
+    [legalEntityId, months],
+  )
+  return rows.map((row) => row.year_month)
 }
 
 /**

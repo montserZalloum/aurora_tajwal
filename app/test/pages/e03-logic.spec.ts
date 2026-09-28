@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ContractOverlapRef } from '@tajwal/contracts'
 import {
-  LUMP_SUM_DEFAULT_RATE_KIND, monthRange, overlapIndicatorFor, overtimeAllowedFor,
-  payRateKindFor, payRateKindIsLocked, toAmendChanges, toCreateBody, type AddForm,
+  LUMP_SUM_DEFAULT_RATE_KIND, emptyAddAllowanceForm, monthRange, overlapIndicatorFor,
+  overtimeAllowedFor, payRateKindFor, payRateKindIsLocked, toAmendChanges, toCreateBody,
+  type AddForm,
 } from '../../src/pages/employee/E03/logic'
 
 /**
@@ -47,6 +48,7 @@ const addForm: AddForm = {
   effective_to: '',
   overtime_eligible: true,
   is_primary: false,
+  allowance: emptyAddAllowanceForm(),
 }
 
 describe('toCreateBody', () => {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { RefreshCw, ArrowLeftRight, Wand2, Info, Plus, AlertTriangle, Trash2, Grid3x3 } from 'lucide-react'
 import { createCycleSchema } from '@tajwal/contracts'
@@ -147,9 +148,10 @@ function SegmentsEditor({
   return (
     <div className="space-y-1.5">
       {segments.map((seg, i) => (
-        <div key={seg.key} className="grid grid-cols-[1fr_100px_auto] gap-2 items-end border border-slate-200 rounded p-1.5">
+        <div key={seg.key} data-testid={TESTIDS.r2.segmentRow} data-row-key={seg.key} className="grid grid-cols-[1fr_100px_auto] gap-2 items-end border border-slate-200 rounded p-1.5">
           <Field label="الشفت">
             <SearchSelect
+              data-testid={TESTIDS.r2.segmentShift}
               value={seg.shiftId}
               onChange={(v) => patch(i, { shiftId: v })}
               options={shiftOptions}
@@ -158,9 +160,10 @@ function SegmentsEditor({
             />
           </Field>
           <Field label="عدد الأيام">
-            <Input type="number" min={1} max={366} numeric value={seg.days} onChange={(e) => patch(i, { days: e.target.value })} />
+            <Input data-testid={TESTIDS.r2.segmentDays} type="number" min={1} max={366} numeric value={seg.days} onChange={(e) => patch(i, { days: e.target.value })} />
           </Field>
           <IconButton
+            data-testid={TESTIDS.r2.removeSegment}
             type="button"
             aria-label={`حذف القطعة ${i + 1}`}
             title="حذف القطعة"
@@ -171,17 +174,17 @@ function SegmentsEditor({
         </div>
       ))}
       <div className="flex items-center justify-between gap-2">
-        <Button type="button" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => onChange([...segments, newSegment()])}>
+        <Button data-testid={TESTIDS.r2.addSegment} type="button" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => onChange([...segments, newSegment()])}>
           إضافة قطعة
         </Button>
         <span
-          data-testid="sequence-coverage"
+          data-testid={TESTIDS.r2.sequenceCoverage}
           className={cn('text-[11px] font-semibold', problem ? 'text-amber-700' : 'text-emerald-700')}
         >
           {lengthKnown ? `تم تغطية ${covered} من ${length} ${daysWord(length)}` : `مجموع القطع ${covered} ${daysWord(covered)}`}
         </span>
       </div>
-      {problem && <div role="alert" className="text-[11px] text-red-600 font-semibold">{problem}</div>}
+      {problem && <div data-testid={TESTIDS.r2.error} role="alert" className="text-[11px] text-red-600 font-semibold">{problem}</div>}
     </div>
   )
 }
@@ -423,7 +426,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<RefreshCw className="w-4 h-4" />}
       actions={
-        <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreate}>دورة جديدة</Button>
+        <Button data-testid={TESTIDS.r2.addCycle} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreate}>دورة جديدة</Button>
       }
     >
       <div className="grid grid-cols-1 xl:grid-cols-[380px_1fr] gap-3 flex-1 min-h-0">
@@ -433,7 +436,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           footer={cyclesQuery.data && (
             <div className="flex items-center justify-between gap-3">
               <RowCount n={cyclesQuery.data.total_row_count} label="دورة" />
-              <Pager page={page} limit={limit} totalRowCount={cyclesQuery.data.total_row_count} onPage={setPage} />
+              <Pager data-testid={TESTIDS.r2.pager} page={page} limit={limit} totalRowCount={cyclesQuery.data.total_row_count} onPage={setPage} />
             </div>
           )}
         >
@@ -446,8 +449,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           ) : (
             <ul className="divide-y divide-slate-100">
               {cycles.map((c) => (
-                <li key={c.id}>
+                <li key={c.id} data-testid={TESTIDS.r2.row} data-row-key={c.code}>
                   <button
+                    data-testid={TESTIDS.r2.edit}
                     onClick={() => setSelectedId(c.id)}
                     className={cn(
                       'w-full text-right p-2.5 flex flex-col gap-1.5 transition',
@@ -489,11 +493,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               actions={
                 <>
                   {canOpenPatterns && (
-                    <Button icon={<Grid3x3 className="w-3.5 h-3.5" />} onClick={() => openPatterns(selected, projectFrom.slice(0, 7))}>
+                    <Button data-testid={TESTIDS.r2.openPatterns} icon={<Grid3x3 className="w-3.5 h-3.5" />} onClick={() => openPatterns(selected, projectFrom.slice(0, 7))}>
                       أنماط هذه الدورة
                     </Button>
                   )}
-                  <Button variant="primary" onClick={saveSequence} disabled={updateCycle.isPending || draftCoverageProblem !== null}>حفظ</Button>
+                  <Button data-testid={TESTIDS.r2.save} variant="primary" onClick={saveSequence} disabled={updateCycle.isPending || draftCoverageProblem !== null}>حفظ</Button>
                 </>
               }
             >
@@ -503,7 +507,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {updateCycle.error.messageAr || updateCycle.error.messageEn}
                   </Callout>
                 )}
-                <div data-testid="cycle-scope" className="text-[11px]">
+                <div data-testid={TESTIDS.r2.cycleScope} className="text-[11px]">
                   <span className="text-slate-400">النطاق: </span>
                   <span className="font-bold text-slate-700">{siteNameOf(selected.scope_site_id)} — {scopeLabelOf(selected)}</span>
                   <span className="text-slate-400 mr-1">
@@ -519,7 +523,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <span className="font-bold text-slate-700">{draft.boundaryDay === '' ? 'لا يوجد' : weekdayArOf(Number(draft.boundaryDay))}</span>
                   </div>
                   <Field label="قاعدة يوم الانتقال" className="col-span-1">
-                    <Select value={draft.transitionRule} onChange={(e) => setDraft((d) => (d ? { ...d, transitionRule: e.target.value as TransitionDayRule } : d))}>
+                    <Select data-testid={TESTIDS.r2.transitionRule} value={draft.transitionRule} onChange={(e) => setDraft((d) => (d ? { ...d, transitionRule: e.target.value as TransitionDayRule } : d))}>
                       {(['double_shift', 'enforced_rest', 'split_at_handover'] as const).map((r) => (
                         <option key={r} value={r}>{RULE_LABELS[r]}</option>
                       ))}
@@ -546,7 +550,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               icon={<Wand2 className="w-3.5 h-3.5" />}
               refId="FR-ROS-3c"
               className="shrink-0"
-              actions={<Button variant="primary" onClick={openGenerate}>توليد</Button>}
+              actions={<Button data-testid={TESTIDS.r2.generate} variant="primary" onClick={openGenerate}>توليد</Button>}
             >
               <p className="text-[11px] text-slate-500">يولّد نمط روستر واحداً أو أكثر من هذه الدورة عبر مدى تواريخ محدَّد، ويعرض المطلوب وساعات الروستر لكل شهر قبل أي التزام (CONVENTIONS §4).</p>
             </Card>
@@ -557,6 +561,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               actions={
                 <Control label="من تاريخ">
                   <input
+                    data-testid={TESTIDS.r2.projectFrom}
                     type="date"
                     value={projectFrom}
                     onChange={(e) => setProjectFrom(e.target.value)}
@@ -593,9 +598,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── create cycle ─────────────────────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.r2.createDialog}
         open={createOpen} onClose={() => setCreateOpen(false)}
         title="دورة جديدة" icon={<Plus className="w-4 h-4" />} refId="FR-ROS-3a"
-        footer={<><Button variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button><Button variant="primary" onClick={submitCreate} disabled={createCycle.isPending || createCoverageProblem !== null}>حفظ</Button></>}
+        footer={<><Button data-testid={TESTIDS.dialog.cancel} variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button><Button data-testid={TESTIDS.r2.save} variant="primary" onClick={submitCreate} disabled={createCycle.isPending || createCoverageProblem !== null}>حفظ</Button></>}
       >
         {createCycle.isError && (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إنشاء الدورة">
@@ -604,19 +610,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="الرمز" required>
-            <Input value={createForm.code} onChange={(e) => setCreateForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} numeric />
+            <Input data-testid={TESTIDS.r2.createCode} value={createForm.code} onChange={(e) => setCreateForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} numeric />
           </Field>
           <Field label="الاسم بالعربية" required>
-            <Input value={createForm.nameAr} onChange={(e) => setCreateForm((f) => ({ ...f, nameAr: e.target.value }))} />
+            <Input data-testid={TESTIDS.r2.name} value={createForm.nameAr} onChange={(e) => setCreateForm((f) => ({ ...f, nameAr: e.target.value }))} />
           </Field>
           <Field label="الموقع" required>
-            <Select value={createForm.siteId} onChange={(e) => { setCreateError(null); setCreateForm((f) => ({ ...f, siteId: e.target.value, scope: '' })) }}>
+            <Select data-testid={TESTIDS.r2.createSite} value={createForm.siteId} onChange={(e) => { setCreateError(null); setCreateForm((f) => ({ ...f, siteId: e.target.value, scope: '' })) }}>
               <option value="">— اختر —</option>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </Select>
           </Field>
           <Field label="النطاق" required hint="قسم محدد، أو كل الأقسام">
             <Select
+              data-testid={TESTIDS.r2.createScope}
               value={createForm.scope}
               disabled={!createForm.siteId}
               onChange={(e) => { setCreateError(null); setCreateForm((f) => ({ ...f, scope: e.target.value })) }}
@@ -627,14 +634,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Select>
           </Field>
           <Field label="طول الدورة" required hint="بالأيام">
-            <Input type="number" min={1} max={366} numeric value={createForm.length} onChange={(e) => setCreateForm((f) => ({ ...f, length: e.target.value }))} />
+            <Input data-testid={TESTIDS.r2.createLength} type="number" min={1} max={366} numeric value={createForm.length} onChange={(e) => setCreateForm((f) => ({ ...f, length: e.target.value }))} />
           </Field>
           <Field
             label={<span className="inline-flex items-center gap-1">تاريخ بداية الدورة<HelpHint label="شرح تاريخ بداية الدورة" title="تاريخ بداية الدورة">{ANCHOR_DATE_HELP}</HelpHint></span>}
             required
             hint="PD-58 — الطور الذي تُقاس منه الدورة"
           >
-            <Input type="date" numeric value={createForm.anchorDate} onChange={(e) => setCreateForm((f) => ({ ...f, anchorDate: e.target.value }))} />
+            <Input data-testid={TESTIDS.r2.anchorDate} type="date" numeric value={createForm.anchorDate} onChange={(e) => setCreateForm((f) => ({ ...f, anchorDate: e.target.value }))} />
           </Field>
         </div>
         <div className="mt-3 space-y-1.5">
@@ -655,22 +662,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── generate: the response IS the preview ───────────────────────── */}
       <Modal
+        data-testid={TESTIDS.r2.generateDialog}
         open={generateOpen} onClose={() => setGenerateOpen(false)}
         title={`توليد من ${selected?.name_ar ?? ''}`} icon={<Wand2 className="w-4 h-4" />} refId="FR-ROS-3c" width="max-w-3xl"
         footer={
           generateDone ? (
             <>
               {canOpenPatterns && selected && summary && summary.patterns.length > 0 && (
-                <Button icon={<Grid3x3 className="w-3.5 h-3.5" />} onClick={() => openPatterns(selected, generateForm.from.slice(0, 7))}>
+                <Button data-testid={TESTIDS.r2.openPatterns} icon={<Grid3x3 className="w-3.5 h-3.5" />} onClick={() => openPatterns(selected, generateForm.from.slice(0, 7))}>
                   عرض الأنماط المولَّدة
                 </Button>
               )}
-              <Button variant="primary" onClick={() => setGenerateOpen(false)}>إغلاق</Button>
+              <Button data-testid={TESTIDS.r2.closeGenerate} variant="primary" onClick={() => setGenerateOpen(false)}>إغلاق</Button>
             </>
           ) : (
             <>
-              <Button variant="ghost" onClick={() => setGenerateOpen(false)}>إلغاء</Button>
-              <Button variant="primary" onClick={submitGenerate} disabled={generateCycle.isPending}>توليد</Button>
+              <Button data-testid={TESTIDS.dialog.cancel} variant="ghost" onClick={() => setGenerateOpen(false)}>إلغاء</Button>
+              <Button data-testid={TESTIDS.r2.generate} variant="primary" onClick={submitGenerate} disabled={generateCycle.isPending}>توليد</Button>
             </>
           )
         }
@@ -713,20 +721,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {generateCycle.error.messageAr || generateCycle.error.messageEn}
               </Callout>
             )}
+            <Callout data-testid={TESTIDS.r2.generateRangeNote} tone="blue" title="هذا المدى للمعاينة فقط">
+              الدورة لا تبدأ من «من تاريخ» — موضعها يُحسب من تاريخ المرجع في الاتجاهين. ومَن يُسنَد إلى نمط مولَّد من هذه الدورة يتبع الدورة نفسها طوال مدة إسناده، قبل هذا المدى وبعده، فلا حاجة لتوليد كل شهر حتى لا يفقد الموظفون روسترهم.
+            </Callout>
             <div className="grid grid-cols-2 gap-3">
               <Field label="من تاريخ" required>
-                <Input type="date" numeric value={generateForm.from} onChange={(e) => setGenerateForm((f) => ({ ...f, from: e.target.value }))} />
+                <Input data-testid={TESTIDS.r2.generateFrom} type="date" numeric value={generateForm.from} onChange={(e) => setGenerateForm((f) => ({ ...f, from: e.target.value }))} />
               </Field>
               <Field label="إلى تاريخ" required>
-                <Input type="date" numeric value={generateForm.to} onChange={(e) => setGenerateForm((f) => ({ ...f, to: e.target.value }))} />
+                <Input data-testid={TESTIDS.r2.generateTo} type="date" numeric value={generateForm.to} onChange={(e) => setGenerateForm((f) => ({ ...f, to: e.target.value }))} />
               </Field>
               <Field label="نوع الفترة" required>
-                <Select value={generateForm.periodKind} onChange={(e) => setGenerateForm((f) => ({ ...f, periodKind: e.target.value as PeriodKind }))}>
+                <Select data-testid={TESTIDS.r2.periodKind} value={generateForm.periodKind} onChange={(e) => setGenerateForm((f) => ({ ...f, periodKind: e.target.value as PeriodKind }))}>
                   {PERIOD_KINDS.map((k) => <option key={k} value={k}>{PERIOD_KIND_LABELS[k]}</option>)}
                 </Select>
               </Field>
               <Field label="رمز النمط" required>
-                <Input value={generateForm.code} onChange={(e) => setGenerateForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} numeric />
+                <Input data-testid={TESTIDS.r2.patternCode} value={generateForm.code} onChange={(e) => setGenerateForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} numeric />
               </Field>
             </div>
           </>

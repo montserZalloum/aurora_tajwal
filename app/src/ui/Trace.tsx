@@ -3,6 +3,7 @@ import { HelpCircle, ChevronLeft } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { Num } from './Num'
 import type { TraceStep } from '@tajwal/contracts'
+import type { TestIdProps } from '../testids'
 
 /**
  * The step shape moved to `@tajwal/contracts` in P0-T01 so the API's
@@ -21,6 +22,7 @@ export type TraceDisplayStep = Omit<TraceStep, 'value'> & { value?: number | str
  */
 export function WhyThisNumber({
   value, kind = 'money', steps, title = 'لماذا هذا الرقم؟', className, placement = 'below', align = 'left', onOpen,
+  'data-testid': testId, detailsTestId, stepTestId, closeTestId,
 }: {
   value: number | string | null
   kind?: 'money' | 'hours' | 'num'
@@ -44,12 +46,16 @@ export function WhyThisNumber({
    * Only honoured with `placement="below"`; `above` already grows leftward.
    */
   align?: 'left' | 'right'
-}) {
+  detailsTestId?: string
+  stepTestId?: string
+  closeTestId?: string
+} & TestIdProps) {
   const [open, setOpen] = useState(false)
   return (
     <span className={cn('relative inline-flex items-center gap-1', className)}>
       {value === null ? <span className="text-slate-400">—</span> : <Num value={value} kind={kind} bold />}
       <button
+        data-testid={testId}
         onClick={() => {
           const nextOpen = !open
           setOpen(nextOpen)
@@ -62,8 +68,9 @@ export function WhyThisNumber({
       </button>
       {open && (
         <>
-          <span className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <span data-testid={closeTestId} className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div
+            data-testid={detailsTestId}
             className={cn(
               'absolute z-50 w-[420px] bg-white border border-slate-400 rounded shadow-2xl text-right animate-zoomIn',
               placement === 'above' ? 'bottom-5 right-0' : align === 'right' ? 'top-5 right-0' : 'top-5 left-0',
@@ -75,7 +82,7 @@ export function WhyThisNumber({
             </div>
             <ol className="divide-y divide-slate-100">
               {steps.map((s, i) => (
-                <li key={i} className="px-2.5 py-1.5 flex items-start gap-2 hover:bg-slate-50">
+                <li key={i} data-testid={stepTestId} data-row-key={s.ruleRef} className="px-2.5 py-1.5 flex items-start gap-2 hover:bg-slate-50">
                   <span className={cn(
                     'text-[9px] font-bold rounded px-1.5 py-0.5 shrink-0 mt-0.5 border',
                     s.layer === 'تجاوز' ? 'bg-red-50 text-red-700 border-red-200'
@@ -108,9 +115,9 @@ export function WhyThisNumber({
 }
 
 /** Compact inline breadcrumb of the scope chain that resolved a rule (§4.2). */
-export function ScopeChain({ chain }: { chain: string[] }) {
+export function ScopeChain({ chain, 'data-testid': testId }: { chain: string[] } & TestIdProps) {
   return (
-    <span className="inline-flex items-center gap-1 flex-wrap">
+    <span data-testid={testId} className="inline-flex items-center gap-1 flex-wrap">
       {chain.map((c, i) => (
         <span key={i} className="inline-flex items-center gap-1">
           {i > 0 && <ChevronLeft className="w-3 h-3 text-slate-300" />}

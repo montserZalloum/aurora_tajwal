@@ -38,31 +38,24 @@ import { createTestApp, type TestApp } from '../../support/app.js'
 /** The two kinds phase 4 opens — the ones the rail must report shipped from now on. */
 const LANDED_CLASSIFICATION_KINDS = CLASSIFICATION_QUEUE_KINDS as readonly QueueKind[]
 
-/** The seventeen kinds whose detectors have landed: phase 3's fifteen plus phase 4's two. */
+/** The kinds whose detectors have landed: phase 3's fifteen, phase 4's two, and every payroll/
+ *  billing kind that raises an item (R02-012). */
 const EXPECTED_SHIPPED: readonly QueueKind[] = [
   ...PHASE_3_QUEUE_KINDS,
   ...LANDED_CLASSIFICATION_KINDS,
-]
-
-/** The kinds no phase has shipped yet — still drawn, still greyed (three from phases 3–4, six from
- *  phase 5, two from phase 7). */
-const EXPECTED_UNSHIPPED: readonly QueueKind[] = [
-  'cross_statement_duplicate',
-  'negative_rest_gap',
-  'advance_recovery',
-  // phase 5's six (spec §3, P5-T02): registered in the contracts and the 0500 CHECK, detectors
-  // owed by the payroll lanes (T05, T07, T10, T11, T12, T17). Unshipped until they land.
   'negative_net',
   'tax_brackets_missing',
-  'roster_exceeds_nominal',
   'cycle_window_breach',
-  'ss_pot_divergence',
   'advance_reconciliation_gap',
-  // phase 7's two (spec §2.2 step 5, §2.7, T04s): registered in the contracts and the 0709
-  // CHECK, detectors owed by the billing lanes (T05, T10). Unshipped until they land.
+  'advance_recovery',
+  'negative_rest_gap',
+  'cross_statement_duplicate',
   'billing_no_rate',
   'billing_correction_choice',
 ]
+
+/** Still drawn, still greyed: a halt flag that never raises an item, and a kind with no detector. */
+const EXPECTED_UNSHIPPED: readonly QueueKind[] = ['roster_exceeds_nominal', 'ss_pot_divergence']
 
 describe('GET /api/review-queue — T-7 category availability (P4-FIX-07)', () => {
   let app: TestApp
@@ -114,13 +107,7 @@ describe('GET /api/review-queue — T-7 category availability (P4-FIX-07)', () =
       'unauthorised_overtime',
       'classification_missing',
     ])
-    expect(EXPECTED_UNSHIPPED.slice(0, 3)).toEqual([
-      'cross_statement_duplicate',
-      'negative_rest_gap',
-      'advance_recovery',
-    ])
-    // Eleven through phase 5 (three phases 3–4, six phase 5); phase 7's two billing kinds
-    // (T04s) make it thirteen.
-    expect(EXPECTED_UNSHIPPED).toHaveLength(11)
+    // R02-012: only the halt flag and the detector-less kind remain unshipped.
+    expect(EXPECTED_UNSHIPPED).toEqual(['roster_exceeds_nominal', 'ss_pot_divergence'])
   })
 })

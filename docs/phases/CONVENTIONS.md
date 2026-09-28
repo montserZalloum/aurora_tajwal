@@ -20,7 +20,7 @@ tajwal/
     test/
       invariants/           inv-05.spec.ts … one file per PRD-INV
       cases/<group>/        a1-four-id-chains.spec.ts … one file per case-bank case
-      authz/                matrix.spec.ts (generated from the role/scope/field matrix)
+      authz/                matrix.<module>.spec.ts shards, matrix-coverage.spec.ts, matrix.ts
       gates/p<N>/           the phase gate specs named in gate.md
       perf/                 budget assertions (PRD §7.1), tagged, run on demand
       corpus/               §8.2 parallel-run harness (phase 5)
@@ -91,7 +91,25 @@ Module boundaries follow PRD §2.3 **exactly**: each module exposes one `index.t
 - **Every route that addresses an entity-scoped row by id has a tenancy probe**: one call as a session in a second legal entity, against the first entity's id, asserting 404 in the error envelope. `asStaff()` cannot see this; use `asStaffOf(legalEntityId)` (P3-T29).
 - **A pin without a source is a PD waiting to happen.** A status code, operator, boundary or count a spec asserts cites the PD, spec line or corpus fixture it comes from in the file header (PD-128, PD-178, PD-183).
 - Performance tests are real measurements against the seeded dataset (`api/test/perf`), tagged `@perf`, excluded from `pnpm gate` and run by the phase gate.
-- `pnpm gate` must be green on every commit. `pnpm gate:phase <n>` runs `api/test/gates/p<n>` plus the manual checklist in that phase's `gate.md`.
+- During iteration, target the affected spec with `pnpm -C api test <spec>` / `pnpm -C api test -- <spec>`, or use `pnpm -C api test:changed` / `pnpm -C api test:related <source>`; use the same commands with `-C app` for frontend work. Run the full suite at gates and merge.
+- A lane database starts from this recipe; substitute the name printed by `db:test-clone` when needed:
+  ```sh
+  pnpm -C api db:test-template
+  pnpm -C api db:test-clone tajwal_test_speed
+  set -a; . ./.env; set +a
+  export TEST_DATABASE_URL="${TEST_DATABASE_URL%/*}/tajwal_test_speed"
+  ```
+  `pnpm -C api db:test-prune` is a dry run; dropping requires `--apply` plus explicit names, `--older-than <days>`, or `--orphans`. When a lane lands: `pnpm -C api db:test-prune --apply <lane db>` (drops its workers too).
+- `pnpm gate` is the merge gate. `pnpm gate:phase <n>` runs `api/test/gates/p<n>` plus the manual checklist in that phase's `gate.md`.
+
+### Stable UI test ids
+
+- The screen token is the lower-cased `ScreenDef.id` with its dash removed (`P-11` → `p11`). `Page` emits `data-testid="screen-<token>"` from `screen.id`; pages do not set the root themselves. Login uses `screen-login` because it renders before a `ScreenDef` exists.
+- A control uses `<token>-<meaningful-kebab-case-element>` (`p11-propose`, `a8-add-holiday`, `p10-export`). IDs use English names and never come from Arabic labels or screen position. Keep them stable as QA API.
+- A repeated row uses `data-testid="<token>-row"` and a stable business `data-row-key` (job number, `YYYY-MM-DD`, `YYYY-MM`, or code; use a database id only when no stable key exists). Actions inside rows reuse their plain control id and are scoped to the row. Grid cells use `<token>-cell` with both `data-row-key` and `data-col-key`.
+- A dialog root uses `dialog-<name>`; its buttons use `dialog-confirm` and `dialog-cancel`, scoped to the dialog. Toast regions use `toast`; screen error regions use `<token>-error`.
+- UI primitives forward `data-testid` to the rendered DOM control/root, and table rows/cells forward their business keys. Screen selectors live in the React-free `app/src/testids.ts` manifest so app tests and Playwright helpers share the same values.
+- A PR that adds a screen or control on a QA path adds its test ids.
 
 ## 6. Frontend wiring rules (for `app/`)
 

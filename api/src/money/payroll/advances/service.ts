@@ -3,6 +3,7 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   Money,
+  buildAdvanceSchedule,
   voucherAdvanceSchema,
   type AdvanceInstallmentInput,
   type AdvanceInstallmentsQuery,
@@ -15,6 +16,7 @@ import {
   type CreateAdvanceInput,
   type CreateAdvanceWindowInput,
   type DisburseAdvanceInput,
+  type RescheduleAdvanceInput,
   type ResolutionTraceStep,
   type ReviewAdvanceInput,
   type VoucherAdvanceInput,
@@ -22,6 +24,7 @@ import {
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { scoped } from '../../../kernel/iam/index.js'
 import { personInScopeClause, personScopeColumns } from '../../../kernel/identity/index.js'
+import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { currentTx, inTransaction, type Tx } from '../../../platform/db/tx.js'
@@ -33,6 +36,7 @@ import {
   advanceAmountOf,
   ammanMonthOf,
   closeRecoveriesOnReentry,
+  closedOrProposedMonths,
   decodeInstalmentId,
   encodeInstalmentId,
   entityIdOf,
@@ -136,13 +140,32 @@ export function createAdvanceService(): AdvanceService {
           })
         }
 
+        // E2E-R02-007: the captured plan. A plan is a first month + mode + exactly that
+        // mode's figure (count OR a fixed amount); the arithmetic must be fundable in
+        // 0.0001 units and no planned month may already be closed/proposed.
+        const firstDuePeriod = input.first_due_period ?? null
+        const rawMode = input.instalment_mode ?? null
+        const rawCount = input.instalment_count ?? null
+        const rawFixed = input.instalment_amount ?? null
+        const planMode = rawMode ?? (rawCount !== null ? 'count' : rawFixed !== null ? 'amount' : null)
+        const plan = normalizePlan({
+          first_due_period: firstDuePeriod,
+          instalment_mode: planMode,
+          instalment_count: rawCount,
+          instalment_amount: rawFixed,
+        })
+        if (plan !== null) {
+          await assertPlanMonthsOpen(tx, entityIdOf(ctx), input.requested_amount, plan)
+        }
+
         const id = ulid()
         const { rows } = await tx.query<AdvanceDbRow>(
           `INSERT INTO advance
              (id, legal_entity_id, person_id, requested_amount, pay_cycle_id, request_window_id,
-              statement_ref, status)
+              statement_ref, status, issue_date, first_due_period, instalment_mode,
+              instalment_count, instalment_amount)
            VALUES ($1, COALESCE($2::text, default_legal_entity_id()), $3, $4::numeric, $5, $6, $7,
-                   'requested')
+                   'requested', $8::date, $9, $10, $11, $12::numeric)
            RETURNING ${ADVANCE_COLUMNS}`,
           [
             id,
@@ -152,6 +175,11 @@ export function createAdvanceService(): AdvanceService {
             input.pay_cycle_id,
             input.request_window_id,
             input.statement_ref,
+            input.issue_date ?? null,
+            plan?.first_due_period ?? null,
+            plan?.instalment_mode ?? null,
+            plan?.instalment_count ?? null,
+            plan?.instalment_amount ?? null,
           ],
         )
         return { advance: mapAdvanceRow(rows[0]!) }
@@ -302,51 +330,264 @@ export function createAdvanceService(): AdvanceService {
           })
         }
 
+        // E2E-R02-007: the request's plan is materialised here, at disbursement — the
+        // point the workflow expects the instalment rows. A month that closed between
+        // request and disbursement cannot receive a deduction.
+        const approved = advanceAmountOf(advance)
+        const plan = planFromAdvance(advance)
+        if (plan !== null) {
+          await assertPlanMonthsOpen(tx, entityIdOf(ctx), approved.toString(), plan)
+        }
+
         const { rows } = await tx.query<AdvanceDbRow>(
           `UPDATE advance
-              SET channel = $3, disbursed_at = COALESCE($4::timestamptz, now()), status = 'disbursed'
+              SET channel = $3,
+                  disbursed_at = COALESCE($4::timestamptz,
+                                          ($5::date + time '00:00') AT TIME ZONE 'Asia/Amman',
+                                          now()),
+                  status = 'disbursed'
             WHERE id = $1 AND legal_entity_id = COALESCE($2::text, default_legal_entity_id())
             RETURNING ${ADVANCE_COLUMNS}`,
-          [id, entityIdOf(ctx), input.channel, input.disbursed_at ?? null],
+          [id, entityIdOf(ctx), input.channel, input.disbursed_at ?? null, advance.issue_date],
         )
 
-        const approved = advanceAmountOf(advance)
-        const plan = (input as DisburseAdvanceInput & { installments?: AdvanceInstallmentInput[] })
-          .installments
-        if (plan !== undefined && plan.length > 0) {
-          const total = Money.sum(
-            plan.map((instalment) => Money.of(instalment.amount, 4)),
-            4,
-          )
-          if (total.cmp(approved) !== 0) {
-            throw new DomainError({
-              code: DOMAIN_ERROR_CODES.ValidationFailed,
-              status: 422,
-              messageAr: 'مجموع الأقساط يجب أن يساوي المبلغ المعتمد',
-              messageEn:
-                `the instalment plan sums to ${total.toString()}, not the approved ` +
-                `${approved.toString()} (=1000/3 is the caller's arithmetic; the body carries amounts)`,
-              details: { approved_amount: approved.toString(), plan_total: total.toString() },
-            })
-          }
-          for (const instalment of plan) {
+        if (plan !== null) {
+          const schedule = buildAdvanceSchedule({ amount: approved.toString(), ...plan })
+          for (const instalment of schedule) {
             await tx.query(
               `INSERT INTO advance_installment
                  (advance_id, legal_entity_id, sequence, due_period, amount)
                VALUES ($1, $2, $3, $4, $5::numeric)`,
-              [id, advance.legal_entity_id, instalment.sequence, instalment.due_period, instalment.amount],
+              [
+                id,
+                advance.legal_entity_id,
+                instalment.sequence,
+                instalment.due_period,
+                instalment.amount,
+              ],
             )
           }
         } else {
-          const month = await ammanMonthOf(tx, input.disbursed_at ?? null)
-          await tx.query(
-            `INSERT INTO advance_installment
-               (advance_id, legal_entity_id, sequence, due_period, amount)
-             VALUES ($1, $2, 1, $3, $4::numeric)`,
-            [id, advance.legal_entity_id, month, approved.toString()],
-          )
+          const plan = (input as DisburseAdvanceInput & { installments?: AdvanceInstallmentInput[] })
+            .installments
+          if (plan !== undefined && plan.length > 0) {
+            const total = Money.sum(
+              plan.map((instalment) => Money.of(instalment.amount, 4)),
+              4,
+            )
+            if (total.cmp(approved) !== 0) {
+              throw new DomainError({
+                code: DOMAIN_ERROR_CODES.ValidationFailed,
+                status: 422,
+                messageAr: 'مجموع الأقساط يجب أن يساوي المبلغ المعتمد',
+                messageEn:
+                  `the instalment plan sums to ${total.toString()}, not the approved ` +
+                  `${approved.toString()} (=1000/3 is the caller's arithmetic; the body carries amounts)`,
+                details: { approved_amount: approved.toString(), plan_total: total.toString() },
+              })
+            }
+            for (const instalment of plan) {
+              await tx.query(
+                `INSERT INTO advance_installment
+                   (advance_id, legal_entity_id, sequence, due_period, amount)
+                 VALUES ($1, $2, $3, $4, $5::numeric)`,
+                [id, advance.legal_entity_id, instalment.sequence, instalment.due_period, instalment.amount],
+              )
+            }
+          } else {
+            const month = await ammanMonthOf(tx, input.disbursed_at ?? advance.issue_date ?? null)
+            await tx.query(
+              `INSERT INTO advance_installment
+                 (advance_id, legal_entity_id, sequence, due_period, amount)
+               VALUES ($1, $2, 1, $3, $4::numeric)`,
+              [id, advance.legal_entity_id, month, approved.toString()],
+            )
+          }
         }
         return { advance: mapAdvanceRow(rows[0]!) }
+      })
+    },
+
+    /**
+     * Gap E2E-R02-007 — reschedule the UNPAID instalments of a disbursed advance.
+     * `first_due_period` is the new first month; `instalment_count` (optional) re-spreads
+     * the OUTSTANDING balance (approved − Σ POSTED, BR-12) over that many instalments,
+     * defaulting to the current unpaid count. A POSTED instalment is never touched, and
+     * an unpaid instalment sitting in a closed/proposed month refuses the whole change
+     * (409) — those months are immutable. The change is audited with its before/after.
+     */
+    async reschedule(
+      id: string,
+      input: RescheduleAdvanceInput,
+      ctx: WriteContext,
+    ): Promise<AdvanceResponse> {
+      return inTransaction(async (tx) => {
+        const advance = await loadAdvance(tx, id, entityIdOf(ctx))
+        if (advance.status !== 'disbursed') {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'لا يمكن إعادة جدولة أقساط سلفة غير مصروفة',
+            messageEn: `advance ${id} is ${advance.status}, not disbursed; nothing to reschedule`,
+            details: { advance_id: id, status: advance.status },
+          })
+        }
+        if (advance.recovery_status === 'written_off') {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'لا يمكن إعادة جدولة سلفة مشطوبة — جدولها نهائي',
+            messageEn: `advance ${id} is written off; its schedule is immutable`,
+            details: { advance_id: id, recovery_status: advance.recovery_status },
+          })
+        }
+
+        const { rows: posted } = await tx.query<{ total: string }>(
+          `SELECT COALESCE(sum(amount), 0)::numeric(18,4)::text AS total
+             FROM advance_installment
+            WHERE advance_id = $1 AND posted_payslip_line_id IS NOT NULL`,
+          [id],
+        )
+        const outstanding = advanceAmountOf(advance).sub(Money.of(posted[0]?.total ?? '0.0000', 4))
+        if (outstanding.cmp(Money.zero(4)) <= 0) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'لا يوجد رصيد متبقٍ لإعادة جدولته — كل الأقساط مسدَّدة',
+            messageEn: `advance ${id} has no outstanding balance to reschedule`,
+            details: { advance_id: id },
+          })
+        }
+
+        const { rows: unpaid } = await tx.query<{
+          sequence: number
+          due_period: string
+          amount: string
+        }>(
+          `SELECT sequence, due_period, amount::text AS amount
+             FROM advance_installment
+            WHERE advance_id = $1 AND posted_payslip_line_id IS NULL AND cancelled_at IS NULL
+            ORDER BY sequence`,
+          [id],
+        )
+        const frozen = await closedOrProposedMonths(
+          tx,
+          entityIdOf(ctx),
+          unpaid.map((row) => row.due_period),
+        )
+        if (frozen.length > 0) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'لا يمكن إعادة جدولة أقساط واقعة في فترة مقفلة أو مقترحة للإقفال',
+            messageEn:
+              `the unpaid instalments fall in closed/proposed months (${frozen.join(', ')}); ` +
+              'a closed or proposed month is immutable',
+            details: { advance_id: id, months: frozen },
+          })
+        }
+
+        // E2E-R02-007 review: a fixed-amount plan re-spreads the outstanding balance at
+        // its SAME fixed amount (100 at 30 ⇒ 30,30,30,10); a count plan re-spreads over
+        // `instalment_count` (default: the current number of unpaid instalments). A
+        // legacy advance with no stored plan is treated as a count plan.
+        const storedPlan = planFromAdvance(advance)
+        const replan: AdvanceSchedulePlan =
+          storedPlan !== null && storedPlan.instalment_mode === 'amount'
+            ? {
+                first_due_period: input.first_due_period,
+                instalment_mode: 'amount',
+                instalment_count: null,
+                instalment_amount: storedPlan.instalment_amount,
+              }
+            : {
+                first_due_period: input.first_due_period,
+                instalment_mode: 'count',
+                instalment_count: input.instalment_count ?? unpaid.length,
+                instalment_amount: null,
+              }
+        await assertPlanMonthsOpen(tx, entityIdOf(ctx), outstanding.toString(), replan)
+        const plan = buildAdvanceSchedule({ amount: outstanding.toString(), ...replan })
+
+        const { rows: maxRows } = await tx.query<{ max_sequence: number | null }>(
+          `SELECT max(sequence) AS max_sequence FROM advance_installment WHERE advance_id = $1`,
+          [id],
+        )
+        let nextSequence = (maxRows[0]?.max_sequence ?? 0) + 1
+
+        for (let index = 0; index < plan.length; index += 1) {
+          const row = plan[index]!
+          const existing = unpaid[index]
+          if (existing) {
+            await tx.query(
+              `UPDATE advance_installment SET due_period = $3, amount = $4::numeric
+                WHERE advance_id = $1 AND sequence = $2`,
+              [id, existing.sequence, row.due_period, row.amount],
+            )
+          } else {
+            await tx.query(
+              `INSERT INTO advance_installment
+                 (advance_id, legal_entity_id, sequence, due_period, amount)
+               VALUES ($1, $2, $3, $4, $5::numeric)`,
+              [id, advance.legal_entity_id, nextSequence, row.due_period, row.amount],
+            )
+            nextSequence += 1
+          }
+        }
+        for (let index = plan.length; index < unpaid.length; index += 1) {
+          await tx.query(
+            `UPDATE advance_installment SET cancelled_at = now()
+              WHERE advance_id = $1 AND sequence = $2`,
+            [id, unpaid[index]!.sequence],
+          )
+        }
+
+        // The advance row's own plan follows its schedule, so the next read (and a
+        // later reschedule's default) sees the current month, mode and figure.
+        await tx.query(
+          `UPDATE advance
+              SET first_due_period = $2, instalment_mode = $3,
+                  instalment_count = $4, instalment_amount = $5::numeric
+            WHERE id = $1`,
+          [
+            id,
+            replan.first_due_period,
+            replan.instalment_mode,
+            replan.instalment_count,
+            replan.instalment_amount,
+          ],
+        )
+
+        await createAuditWriter().write({
+          actorId: ctx.actorId,
+          actorRole: ctx.actorRole,
+          realm: ctx.realm,
+          entityType: 'advance',
+          entityId: id,
+          action: 'update',
+          before: {
+            schedule: unpaid.map((row) => ({
+              sequence: row.sequence,
+              due_period: row.due_period,
+              amount: row.amount,
+            })),
+          },
+          after: {
+            schedule: plan,
+            first_due_period: replan.first_due_period,
+            instalment_mode: replan.instalment_mode,
+            instalment_count: replan.instalment_count,
+            instalment_amount: replan.instalment_amount,
+          },
+          reason: input.note ?? null,
+          reasonCodeId: input.reason_code_id ?? null,
+          ip: ctx.ip ?? null,
+          station: null,
+          requestId: ctx.requestId,
+        })
+
+        const refreshed = await loadAdvance(tx, id, entityIdOf(ctx))
+        return { advance: mapAdvanceRow(refreshed) }
       })
     },
 
@@ -372,7 +613,7 @@ export function createAdvanceService(): AdvanceService {
           text: `SELECT ai.advance_id, ai.legal_entity_id, ai.sequence, ai.due_period,
                         ai.amount::text AS amount, ai.posted_payslip_line_id, ai.migration_posted
                    FROM advance_installment ai
-                  WHERE ai.advance_id = $1`,
+                  WHERE ai.advance_id = $1 AND ai.cancelled_at IS NULL`,
           values: [advanceId],
         },
         ctx,
@@ -481,6 +722,7 @@ export function createAdvanceService(): AdvanceService {
               AND a.status = 'disbursed'
               AND ai.posted_payslip_line_id IS NULL
               AND NOT ai.migration_posted
+              AND ai.cancelled_at IS NULL
               AND ai.due_period <= $2
             ORDER BY ai.due_period, ai.advance_id, ai.sequence`,
           [input.personId, input.yearMonth, legalEntityId],
@@ -624,7 +866,8 @@ export function createAdvanceService(): AdvanceService {
                 AND NOT EXISTS (
                   SELECT 1 FROM advance_installment ai
                    WHERE ai.advance_id = a.id AND ai.legal_entity_id = a.legal_entity_id
-                     AND ai.posted_payslip_line_id IS NULL AND NOT ai.migration_posted)`,
+                     AND ai.posted_payslip_line_id IS NULL AND NOT ai.migration_posted
+                     AND ai.cancelled_at IS NULL)`,
             [advanceId, legalEntityId],
           )
         }
@@ -671,4 +914,127 @@ function isUniqueViolation(error: unknown, constraint: string): boolean {
     (error as { code?: string }).code === '23505' &&
     (error as { constraint?: string }).constraint === constraint
   )
+}
+
+/**
+ * Gap E2E-R02-007 — validate an instalment plan before it is stored: the arithmetic must
+ * be fundable (`buildAdvanceSchedule` throws on a non-fundable split) and none of the
+ * months it lands in may be closed or proposed. A 422, never a 500, so the P-6 modal can
+ * surface the field.
+ */
+async function assertPlanMonthsOpen(
+  tx: Pick<Tx, 'query'>,
+  legalEntityId: string | null,
+  amount: string,
+  plan: AdvanceSchedulePlan,
+): Promise<void> {
+  let months: string[]
+  try {
+    months = buildAdvanceSchedule({ amount, ...plan }).map((row) => row.due_period)
+  } catch (error) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'جدول الأقساط غير صالح — تحقق من المبلغ وطريقة الجدولة وأول شهر استقطاع',
+      messageEn: `invalid instalment plan: ${(error as Error).message}`,
+      details: { fields: [{ path: 'first_due_period', code: 'custom' }] },
+    })
+  }
+  const closed = await closedOrProposedMonths(tx, legalEntityId, months)
+  if (closed.length > 0) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: `شهر استقطاع مقفل أو مقترح للإقفال: ${closed.join('، ')} — اختر شهراً مفتوحاً`,
+      messageEn: `the plan falls in closed/proposed months: ${closed.join(', ')}`,
+      details: {
+        fields: [{ path: 'first_due_period', code: 'custom', message_ar: closed[0] }],
+        months: closed,
+      },
+    })
+  }
+}
+
+/** A stored schedule plan: first month + mode + exactly that mode's figure. */
+type AdvanceSchedulePlan = {
+  first_due_period: string
+  instalment_mode: 'count' | 'amount'
+  instalment_count: number | null
+  instalment_amount: string | null
+}
+
+/**
+ * Normalise what `POST /advances` received into a plan, or null when it carries none.
+ * A plan is all-or-nothing AND consistent (first month + mode + that mode's figure); a
+ * half-plan or a count-and-amount together is a 422, never a silently-repaired row.
+ */
+function normalizePlan(input: {
+  first_due_period: string | null
+  instalment_mode: string | null
+  instalment_count: number | null
+  instalment_amount: string | null
+}): AdvanceSchedulePlan | null {
+  const { first_due_period, instalment_mode, instalment_count, instalment_amount } = input
+  const anyField =
+    first_due_period !== null ||
+    instalment_mode !== null ||
+    instalment_count !== null ||
+    instalment_amount !== null
+  if (!anyField) return null
+  const consistent =
+    (instalment_mode === 'count' &&
+      first_due_period !== null &&
+      instalment_count !== null &&
+      instalment_amount === null) ||
+    (instalment_mode === 'amount' &&
+      first_due_period !== null &&
+      instalment_amount !== null &&
+      instalment_count === null)
+  if (!consistent) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr:
+        'جدول الأقساط غير مكتمل — حدّد أول شهر استقطاع وطريقة الجدولة (عدد الأقساط أو مبلغ القسط)',
+      messageEn:
+        'an instalment plan needs first_due_period and exactly one of instalment_count / instalment_amount',
+      details: { fields: [{ path: 'first_due_period', code: 'custom' }] },
+    })
+  }
+  return {
+    first_due_period,
+    instalment_mode,
+    instalment_count: instalment_mode === 'count' ? instalment_count : null,
+    instalment_amount: instalment_mode === 'amount' ? instalment_amount : null,
+  }
+}
+
+/**
+ * The plan an `advance` row stores, or null for a legacy/default advance (one instalment
+ * on the disbursement month). Only called once the row is known to be disbursable.
+ */
+function planFromAdvance(
+  advance: Pick<
+    AdvanceDbRow,
+    'first_due_period' | 'instalment_mode' | 'instalment_count' | 'instalment_amount'
+  >,
+): AdvanceSchedulePlan | null {
+  if (advance.first_due_period === null || advance.instalment_mode === null) return null
+  if (advance.instalment_mode === 'amount' && advance.instalment_amount !== null) {
+    return {
+      first_due_period: advance.first_due_period,
+      instalment_mode: 'amount',
+      instalment_count: null,
+      instalment_amount: advance.instalment_amount,
+    }
+  }
+  if (advance.instalment_mode === 'count' && advance.instalment_count !== null) {
+    return {
+      first_due_period: advance.first_due_period,
+      instalment_mode: 'count',
+      instalment_count: advance.instalment_count,
+      instalment_amount: null,
+    }
+  }
+  return null
 }

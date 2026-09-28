@@ -275,7 +275,7 @@ function nonNull<T>(value: T | null, what: string): T {
  * A hand-built staff context.
  *
  * Deliberately not `app.asStaff()` and not `seedUser()`: this file is about what a merge
- * DOES, and `api/test/authz/matrix.spec.ts` owns who may perform one. PD-25 says a
+ * DOES, and `api/test/authz/matrix*.spec.ts` owns who may perform one. PD-25 says a
  * hand-built context projects every field as visible, which is what a merge assertion
  * wants — a masked national id arriving in the middle of a mover count tells nobody
  * anything.

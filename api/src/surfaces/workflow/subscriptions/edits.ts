@@ -3,7 +3,12 @@ import {
   attendanceRecordWriteHooks,
   type AttendanceRecordWriteEvent,
 } from '../../../operations/attendance/index.js'
-import { flipHooks, type FlipReopenEvent } from '../../../operations/rostering/index.js'
+import {
+  flipHooks,
+  rosterDaysChangedHooks,
+  type FlipReopenEvent,
+  type RosterDaysChangedEvent,
+} from '../../../operations/rostering/index.js'
 import type { Tx } from '../../../platform/db/tx.js'
 import { createApprovalService, createClientApprovalService } from '../index.js'
 
@@ -116,7 +121,27 @@ async function onFlip(event: FlipReopenEvent): Promise<void> {
   }
 }
 
+/**
+ * 0745 — a coverage exception approved or revoked (or an assignment edit) changed the
+ * effective roster of EXACTLY these dates. Unlike the flip's open-ended «from», only records
+ * on those entry dates are touched; `reopenTouchedRecord`'s own `approved` gate still leaves
+ * every record not yet approved exactly where it is.
+ */
+async function onRosterDaysChanged(event: RosterDaysChangedEvent): Promise<void> {
+  if (event.dates.length === 0) return
+  const { rows } = await event.tx.query<{ id: string }>(
+    `SELECT id FROM attendance_record
+      WHERE employment_contract_id = $1 AND entry_date = ANY($2::date[])
+      ORDER BY entry_date, id`,
+    [event.contractId, [...event.dates]],
+  )
+  for (const row of rows) {
+    await reopenTouchedRecord(event.tx, row.id, null, event.actorId, event.reason)
+  }
+}
+
 export function registerEditReopenSubscriptions(): void {
   attendanceRecordWriteHooks.register('workflow_reopen_on_edit', onAttendanceRecordWrite)
   flipHooks.register('workflow_reopen_on_flip', onFlip)
+  rosterDaysChangedHooks.register('workflow_reopen_on_roster_days', onRosterDaysChanged)
 }

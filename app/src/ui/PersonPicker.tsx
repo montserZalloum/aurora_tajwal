@@ -4,6 +4,7 @@ import { usePersons } from '../api/identity'
 import { OPTION_PAGE } from '../api/query-plumbing'
 import { cn } from '../lib/utils'
 import { Code } from './Num'
+import { childTestId, type TestIdProps } from '../testids'
 
 /**
  * `PersonPicker` — the one person-search control (PD-423).
@@ -39,6 +40,13 @@ export function PersonPicker({
   onChange,
   placeholder = 'اسم أو رقم وظيفي…',
   className,
+  optionTestId,
+  inputTestId,
+  clearTestId,
+  errorTestId,
+  'data-testid': testId,
+  'data-row-key': rowKey,
+  'data-col-key': colKey,
 }: {
   /** The selected id, or null. */
   value: string | null
@@ -48,7 +56,18 @@ export function PersonPicker({
   onChange: (person: PersonRef | null) => void
   placeholder?: string
   className?: string
-}) {
+  optionTestId?: string
+  inputTestId?: string
+  clearTestId?: string
+  errorTestId?: string
+} & TestIdProps) {
+  // Keep the primitive's original selectors for callers that have not adopted the
+  // screen-scoped API yet; callers that pass a root id get stable scoped children.
+  const resolvedTestId = testId ?? 'person-picker'
+  const resolvedInputTestId = inputTestId ?? childTestId(resolvedTestId, 'input')
+  const resolvedClearTestId = clearTestId ?? childTestId(resolvedTestId, 'clear')
+  const resolvedOptionTestId = optionTestId ?? childTestId(resolvedTestId, 'option')
+  const resolvedErrorTestId = errorTestId ?? childTestId(resolvedTestId, 'error')
   const [query, setQuery] = useState('')
   const [debounced, setDebounced] = useState('')
   const [showList, setShowList] = useState(false)
@@ -100,13 +119,14 @@ export function PersonPicker({
   const listVisible = showList && q.length !== 1 && matches.length > 0
 
   return (
-    <div data-testid="person-picker" className={cn('relative min-w-0', className)}>
+    <div data-testid={resolvedTestId} data-row-key={rowKey} data-col-key={colKey} className={cn('relative min-w-0', className)}>
       {chip && (
         <div className="flex items-center gap-1.5 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5 mb-1 text-[11px] text-slate-700">
           <span className="truncate">
             {chip.name_ar} — <Code>{chip.master_job_number ?? '—'}</Code>
           </span>
           <button
+            data-testid={resolvedClearTestId}
             type="button"
             aria-label="إزالة الشخص المحدد"
             title="إزالة"
@@ -121,6 +141,7 @@ export function PersonPicker({
       <div className="flex items-center gap-1 border-b border-slate-300 focus-within:border-blue-500">
         <Search className="w-3 h-3 text-slate-400 shrink-0" />
         <input
+          data-testid={resolvedInputTestId}
           value={query}
           placeholder={placeholder}
           onFocus={() => setShowList(true)}
@@ -145,7 +166,8 @@ export function PersonPicker({
               key={person.id}
               role="option"
               aria-selected={index === activeIndex}
-              data-testid="person-picker-option"
+              data-testid={resolvedOptionTestId}
+              data-row-key={person.master_job_number ?? person.id}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(person)}
               onMouseEnter={() => setActiveIndex(index)}
@@ -165,7 +187,7 @@ export function PersonPicker({
       )}
 
       {personsQuery.isError && (
-        <span className="block text-[10px] text-red-600 mt-0.5">
+        <span data-testid={resolvedErrorTestId} className="block text-[10px] text-red-600 mt-0.5">
           {personsQuery.error.messageAr || personsQuery.error.messageEn}
         </span>
       )}

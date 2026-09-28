@@ -169,6 +169,14 @@ const KEYS = {
   grades: (titleId: string | undefined) => ['org', 'job-titles', titleId, 'grades'] as const,
 }
 
+/**
+ * The prefix every sites query shares (`KEYS.sitesAll()`). Exported so a write in
+ * another module that moves `site.profile_id` — applying a profile
+ * (`POST /site-profiles/{id}/apply`) — can invalidate the sites list without
+ * re-spelling a key that has one owner.
+ */
+export const SITES_QUERY_KEY = KEYS.sitesAll()
+
 // ── clients (A-1) ────────────────────────────────────────────────────────────
 
 /**

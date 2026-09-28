@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { TESTIDS } from '../../testids'
 import {
   ReceiptText, Printer, ShieldCheck, Wallet, AlertTriangle, Building2, Users, Pencil, History, Lock,
 } from 'lucide-react'
@@ -30,6 +32,7 @@ import { payrollTraceToDisplaySteps } from '../../api/traces'
 import { OPTION_PAGE } from '../../api/query-plumbing'
 import type { ScreenDef } from '../../nav/screens'
 import { OverrideModal, OverrideStrip } from './P04/Overrides'
+import { NegativeNetDecisionPanel } from './P04/NegativeNetDecision'
 import {
   groupSlipLines,
   PAYSLIP_HALT_REASON_AR,
@@ -85,7 +88,7 @@ function LineRow({
       ? leaveTypeNames.get(line.leave_type_id)
       : undefined
   return (
-    <div className="border-b border-slate-100 last:border-0">
+    <div data-testid={TESTIDS.p4.row} data-row-key={line.id} className="border-b border-slate-100 last:border-0">
       <div className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-slate-50">
         <div className="min-w-0">
           <div className="text-xs font-semibold text-slate-700 truncate flex items-center gap-1.5">
@@ -110,6 +113,7 @@ function LineRow({
         <div className="flex items-center gap-2 shrink-0">
           <WhyThisNumber value={wireAmount(line.amount)} kind="money" steps={steps} />
           <Button
+            data-testid={TESTIDS.p4.override}
             variant="ghost"
             icon={<Pencil className="w-3 h-3" />}
             onClick={() => onOverride(line)}
@@ -238,9 +242,10 @@ function SlipCards({
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const [searchParams, setSearchParams] = useSearchParams()
   /** G-12: the last month chosen here, else the business month — never a fixed seed month. */
   const [period, setPeriod] = useRememberedPeriod('tajwal.p4.period')
-  const [personId, setPersonId] = useState<string | null>(null)
+  const [personId, setPersonId] = useState<string | null>(() => searchParams.get('person_id'))
   const [picked, setPicked] = useState<PersonRef | null>(null)
   const [tab, setTab] = useState<string | null>(null)
   /** E2E-010: null ⇒ the current run version; otherwise an earlier one from `versions`. */
@@ -248,17 +253,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [overrideLine, setOverrideLine] = useState<PayslipLineWire | null>(null)
   const [printOpen, setPrintOpen] = useState(false)
 
+  useEffect(() => {
+    const personFromLink = searchParams.get('person_id')
+    const periodFromLink = searchParams.get('period')
+    if (personFromLink) setPersonId(personFromLink)
+    if (periodFromLink && /^\d{4}-(0[1-9]|1[0-2])$/.test(periodFromLink)) setPeriod(periodFromLink)
+  }, [searchParams, setPeriod])
+
   const personsQuery = usePersons(OPTION_PAGE)
   const persons = personsQuery.data?.rows ?? []
   const selectedPersonId = personId ?? persons[0]?.id ?? null
   const person = persons.find((p) => p.id === selectedPersonId) ?? null
-  // PD-423: a person reached by server search is not in the first page, so the chip and
-  // the header read the picked row rather than the fifty-row catalogue.
-  const selectedRef: PersonRef | null =
-    picked ?? (person ? { id: person.id, name_ar: person.name_ar, master_job_number: person.master_job_number } : null)
-
   const assembledQuery = useAssembledPayslip(selectedPersonId, period, runId)
   const assembled = assembledQuery.data
+  // PD-423: a person reached by server search, or the T-7 deep link, may not be in the
+  // first catalogue page. The assembled response supplies the selected clerk-facing name.
+  const servedPerson = assembled?.slips[0]
+  const selectedRef: PersonRef | null = picked
+    ?? (person ? { id: person.id, name_ar: person.name_ar, master_job_number: person.master_job_number } : null)
+    ?? (servedPerson ? { id: servedPerson.person_id, name_ar: servedPerson.person_name_ar ?? '', master_job_number: servedPerson.master_job_number ?? '' } : null)
   const versions = assembled?.versions ?? []
   const shownVersion = versions.find((v) => v.run_id === assembled?.run_id) ?? null
   const viewingHistory = shownVersion !== null && !shownVersion.is_current
@@ -268,6 +281,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setTab(null)
   }
   const slips = assembled?.slips ?? []
+  const staleDecision = slips.find((candidate) => candidate.negative_net_decision_stale)?.negative_net_decision_stale
+  const staleDecisionNotice = staleDecision && assembled
+    ? { ...staleDecision, current_net: assembled.summed_net }
+    : null
   const primarySlipId = assembled?.primary_payslip_id ?? slips[0]?.id ?? null
   const activeId = tab ?? primarySlipId
   const assembledView = activeId === 'assembled'
@@ -333,7 +350,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   if (!selectedPersonId) {
     return (
       <Page screen={screen} icon={<ReceiptText className="w-4 h-4" />}>
-        <EmptyState icon={<Users className="w-5 h-5" />} title="لا يوجد أشخاص" hint="لم يُعدّ الخادم أي شخص بعد." />
+        <EmptyState data-testid={TESTIDS.p4.noPersons} icon={<Users className="w-5 h-5" />} title="لا يوجد أشخاص" hint="لم يُعدّ الخادم أي شخص بعد." />
       </Page>
     )
   }
@@ -346,18 +363,39 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="الشخص">
             <PersonPicker
+              data-testid={TESTIDS.p4.personSearch}
+              inputTestId={TESTIDS.p4.personSearchInput}
+              optionTestId={TESTIDS.p4.personSearchOption}
               value={selectedPersonId}
               selected={selectedRef}
-              onChange={(next) => { setPicked(next); setPersonId(next?.id ?? null); setTab(null); setRunId(null) }}
+              onChange={(next) => {
+                setPicked(next)
+                setPersonId(next?.id ?? null)
+                setTab(null)
+                setRunId(null)
+                const params = new URLSearchParams(searchParams)
+                if (next) params.set('person_id', next.id)
+                else params.delete('person_id')
+                params.set('period', period)
+                setSearchParams(params, { replace: true })
+              }}
               className="w-72"
             />
           </Control>
           <Control label="الفترة">
-            <MonthPicker value={period} onChange={(p) => { setPeriod(p); setTab(null); setRunId(null) }} />
+            <MonthPicker data-testid={TESTIDS.p4.period} value={period} onChange={(p) => {
+              setPeriod(p)
+              setTab(null)
+              setRunId(null)
+              const params = new URLSearchParams(searchParams)
+              params.set('period', p)
+              setSearchParams(params, { replace: true })
+            }} />
           </Control>
           {versions.length > 1 && (
             <Control label="الإصدار">
               <ControlSelect
+                data-testid={TESTIDS.p4.version}
                 aria-label="إصدار تشغيل الرواتب"
                 value={assembled?.run_id ?? ''}
                 onChange={(event) => chooseVersion(event.target.value)}
@@ -371,7 +409,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       }
       actions={
-        <Button variant="secondary" icon={<Printer className="w-3.5 h-3.5" />} onClick={() => setPrintOpen(true)} disabled={!slip}>
+        <Button data-testid={TESTIDS.p4.print} variant="secondary" icon={<Printer className="w-3.5 h-3.5" />} onClick={() => setPrintOpen(true)} disabled={!slip}>
           معاينة الطباعة
         </Button>
       }
@@ -386,7 +424,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         >
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <span>هذه القسيمة من تشغيل سابق لهذا الشهر، للاطلاع فقط ولا تُعدَّل بنودها. المعتمد هو الإصدار الحالي.</span>
-            <Button variant="secondary" onClick={() => chooseVersion(currentVersion?.run_id ?? '')}>عرض الإصدار الحالي</Button>
+            <Button data-testid={TESTIDS.p4.currentVersion} variant="secondary" onClick={() => chooseVersion(currentVersion?.run_id ?? '')}>عرض الإصدار الحالي</Button>
           </div>
         </Callout>
       )}
@@ -404,7 +442,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Code className="text-[11px] bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5">
                     {selectedRef?.master_job_number}
                   </Code>
-                  <Badge tone={slip.status === 'halted' ? 'red' : 'slate'}>{PAYSLIP_STATUS_AR[slip.status]}</Badge>
+                  <Badge data-testid={TESTIDS.p4.status} tone={slip.status === 'halted' ? 'red' : 'slate'}>{PAYSLIP_STATUS_AR[slip.status]}</Badge>
                   {isSlipLocked(slip) && <Badge tone="slate">مقفل</Badge>}
                   {slip.is_person_primary && <Badge tone="blue">رئيسي</Badge>}
                 </div>
@@ -430,6 +468,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
+      {assembled && selectedPersonId && (
+        <NegativeNetDecisionPanel
+          personId={selectedPersonId}
+          periodRef={period}
+          summedNet={assembled.summed_net}
+          suspendedSlip={slips.some((candidate) => candidate.status === 'suspended')}
+          staleDecision={staleDecisionNotice}
+          locked={viewingHistory || (slips.some(isSlipLocked) && !slips.some((candidate) => candidate.status === 'suspended'))}
+        />
+      )}
+
       {slip && slip.status !== 'settled' && slip.locked === true && (
         <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="القسيمة مقفلة — لا تعديل">
           الشهر مقفل وتشغيل الرواتب مجمَّد؛ أي تصحيح على هذه القسيمة يتم عبر فروقات في فترة لاحقة.
@@ -442,13 +491,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
-      {tabs.length > 0 && <Tabs tabs={tabs} active={activeId ?? ''} onChange={setTab} />}
+      {tabs.length > 0 && <Tabs data-testid={TESTIDS.p4.tabs} tabs={tabs.map((tab) => ({ ...tab, testId: TESTIDS.p4.tab }))} active={activeId ?? ''} onChange={setTab} />}
 
       {assembledView ? (
         <Card title="حساب التجميع الشخصي" icon={<Users className="w-3.5 h-3.5" />} refId="§3.2.6" dense bodyClass="p-0">
           <div className="grid grid-cols-2 md:grid-cols-3 divide-x divide-x-reverse divide-slate-100 text-center">
             {slips.map((s) => (
-              <div key={s.id} className="p-2.5">
+              <div key={s.id} data-testid={TESTIDS.p4.row} data-row-key={s.id} className="p-2.5">
                 <div className="micro">{s.is_person_primary ? 'العقد الرئيسي' : 'عقد شقيق'}</div>
                 <span className="block text-[9px] text-slate-400">{contractDisplay(s)}</span>
                 <Num value={s.gross} kind="money" className="block text-sm font-bold mt-1" />
@@ -492,7 +541,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {overrideLine && <OverrideModal line={overrideLine} onClose={() => setOverrideLine(null)} />}
 
-      <Modal open={printOpen} onClose={() => setPrintOpen(false)} title="معاينة طباعة قسيمة الراتب" icon={<Printer className="w-4 h-4" />} width="max-w-xl" refId="نسخة معاينة">
+      <Modal data-testid={TESTIDS.p4.printDialog} open={printOpen} onClose={() => setPrintOpen(false)} title="معاينة طباعة قسيمة الراتب" icon={<Printer className="w-4 h-4" />} width="max-w-xl" refId="نسخة معاينة">
         <div className="border-2 border-slate-300 rounded bg-white p-4 shadow-inner">
           <div className="text-center border-b-2 border-slate-800 pb-2 mb-3">
             <div className="text-sm font-bold text-slate-800">شركة تجوال لإدارة الموارد البشرية</div>

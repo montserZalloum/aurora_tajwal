@@ -213,6 +213,12 @@ export type PayrollInputSnapshotRow = z.infer<typeof payrollInputSnapshotRowSche
 // ------------------------------------------------------------------ payslips and lines
 
 /** `payslip` (0504), column for column. NO `net_payable` — that lives on the settlement. */
+export const negativeNetDecisionStaleNoticeSchema = z.strictObject({
+  override_id: id,
+  approved_amount: moneyString,
+  current_net: moneyString,
+})
+
 export const payslipRowSchema = z.strictObject({
   id,
   legal_entity_id: id,
@@ -227,6 +233,7 @@ export const payslipRowSchema = z.strictObject({
   status: payslipStatus,
   halt_reason: payslipHaltReason.nullable(),
   period_ref: periodString,
+  negative_net_decision_stale: negativeNetDecisionStaleNoticeSchema.nullable().optional(),
   person_name_ar: nameAr.nullable().optional(),
   master_job_number: z.string().nullable().optional(),
   job_title_ar: nameAr.nullable().optional(),
@@ -320,11 +327,14 @@ export const contractAllowanceRowSchema = z.strictObject({
   id,
   legal_entity_id: id,
   employment_contract_id: id,
-  allowance_type_id: id,
+  /** Optional A-6 catalogue link; NULL for an E-3 recurring allowance (0736). */
+  allowance_type_id: id.nullable(),
   scope: contractAllowanceScope,
   amount: nonNegativeDecimalString(4),
   valid_from: dateString,
   valid_to: dateString.nullable(),
+  /** E-3's free-text note (0736). The write's reason is the audit event's. */
+  note: z.string().nullable().default(null),
   reason_code_id: id.nullable(),
   created_by: id.nullable(),
   created_at: instantString,
@@ -453,6 +463,12 @@ export const advanceRowSchema = z.strictObject({
   statement_ref: z.string().nullable(),
   request_window_id: id.nullable(),
   created_at: instantString,
+  // E2E-R02-007: the schedule plan the request captured (all null for a pre-plan advance).
+  issue_date: dateString.nullable(),
+  first_due_period: periodString.nullable(),
+  instalment_mode: z.enum(['count', 'amount']).nullable(),
+  instalment_count: int.nullable(),
+  instalment_amount: moneyString.nullable(),
   person_name_ar: nameAr.nullable().optional(),
   master_job_number: z.string().nullable().optional(),
   reviewed_by_display_name: z.string().nullable().optional(),
@@ -646,6 +662,12 @@ export const paymentInstructionRowSchema = z.strictObject({
   released_at: instantString.nullable(),
   suspense_balance_id: id.nullable(),
   payment_file_id: id.nullable(),
+  /**
+   * The status of the file this instruction is filed in, when it is in one (E2E-R02-011).
+   * A `generated`/`transmitted` file locks the instruction's channel data until the file is
+   * voided (generated) or recalled (transmitted); the editor reads this to say which.
+   */
+  payment_file_status: paymentFileStatus.nullable().optional(),
   person_name_ar: nameAr.nullable().optional(),
   master_job_number: z.string().nullable().optional(),
   settlement_period_ref: periodString.nullable().optional(),
@@ -672,9 +694,13 @@ export const paymentFileRowSchema = z.strictObject({
   recall_reason_code_id: id.nullable(),
   transmitted_at: instantString.nullable(),
   sha256: z.string().min(1),
+  voided_at: instantString.nullable(),
+  voided_by: id.nullable(),
+  void_reason_code_id: id.nullable(),
   original_filename: z.string().nullable().optional(),
   generated_by_display_name: z.string().nullable().optional(),
   recalled_by_display_name: z.string().nullable().optional(),
+  voided_by_display_name: z.string().nullable().optional(),
 })
 export type PaymentFileRow = z.infer<typeof paymentFileRowSchema>
 
