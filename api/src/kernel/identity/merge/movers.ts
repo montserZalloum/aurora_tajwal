@@ -253,6 +253,17 @@ const PHASE_1_MOVERS: readonly Mover[] = [
 const PHASE_2_MOVERS: readonly Mover[] = [
   tableMover({ entity: 'roster_assignments', table: 'pattern_assignment', personColumn: 'person_id' }),
   tableMover({ entity: 'personal_patterns', table: 'roster_pattern', personColumn: 'person_id' }),
+  // W3-14 / FR-EMP-5: the temporary coverage exception (0745) names the covering man
+  // (`person_id`) and the absent colleague whose shift was covered (`absent_person_id`);
+  // both are claims about a person and both follow him on merge. `roster_coverage_exception_day`
+  // keys on the exception and the contract, never a person, so it needs no mover. The header's
+  // 0745 trigger refuses a plain repoint; 0851 widens it to a merge only.
+  tableMover({
+    entity: 'coverage_exceptions',
+    table: 'roster_coverage_exception',
+    personColumn: 'person_id',
+    alsoColumn: 'absent_person_id',
+  }),
 ]
 
 /**
