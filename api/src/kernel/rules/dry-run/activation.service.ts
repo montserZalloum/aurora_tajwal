@@ -1,10 +1,16 @@
-import { DOMAIN_ERROR_CODES, DomainError, RULE_SET_STATUS_LABEL_AR } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError, RULE_SET_STATUS_LABEL_AR, reasonText } from '@tajwal/contracts'
 import { createAuditWriter } from '../../audit/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
-import { today } from '../../../platform/time.js'
+import { today, type BusinessDate } from '../../../platform/time.js'
 import { ruleSetActivationHooks } from '../activation-hooks.js'
 import { computeStaleAgainst } from '../index.js'
-import type { ActivationService, CompletenessRow, RuleSetRow, RuleSetStatus } from '../index.js'
+import type {
+  ActivationPreviewRow,
+  ActivationService,
+  CompletenessRow,
+  RuleSetRow,
+  RuleSetStatus,
+} from '../index.js'
 
 /**
  * Activation (spec §2.5, PRD §4.4 guardrails 2–3, PRD §7.3): the moment a rule set
@@ -97,9 +103,173 @@ function mapRuleSet(row: RuleSetDbRow): RuleSetRow {
   }
 }
 
+/**
+ * Why a requested `effective_from` is refused (owner ruling 27 Sep 2026, E2E-R02-006).
+ * Distinguishes the five refusals so the spec, the Arabic message and the preview all
+ * name the same condition; the domain code itself stays `ValidationFailed` (the house
+ * pattern for a refusal with no dedicated code — `onboarding.errors.ts`'s `wrongState`).
+ */
+type EffectiveFromCondition =
+  | 'future_date'
+  | 'before_earliest_open'
+  | 'inside_proposed'
+  | 'inside_closed'
+  | 'before_predecessor'
+
+type EffectiveFromEvaluation =
+  | { ok: true; effectiveFrom: string }
+  | {
+      ok: false
+      condition: EffectiveFromCondition
+      messageAr: string
+      messageEn: string
+      details: Record<string, unknown>
+    }
+
+const REASON_MIN_LENGTH = reasonText.minLength ?? 3
+
+function refuse(
+  condition: EffectiveFromCondition,
+  messageAr: string,
+  messageEn: string,
+  details: Record<string, unknown>,
+): EffectiveFromEvaluation {
+  return { ok: false, condition, messageAr, messageEn, details }
+}
+
+/**
+ * Evaluates a requested `effective_from` against the set's scope (owner ruling
+ * 27 Sep 2026, E2E-R02-006). `null` means "no date given": today, the historical
+ * behaviour, and nothing below runs.
+ *
+ * The scope of a rule set is its legal entity — the header carries no finer scope, and
+ * accounting periods are per department of that entity (`0502`; `kind-preview.ts` reads
+ * them the same way), so the bound is the entity's earliest OPEN accounting period.
+ * A date inside a `proposed`/`closed` period is refused; a date before the predecessor
+ * set's own `effective_from` is refused so history is never deleted (its window would
+ * invert). A month with no `accounting_period` row is `open` by the schema's own
+ * convention (`matrix.query.ts`: a read never creates the row), so it needs no bound.
+ */
+async function evaluateEffectiveFrom(
+  tx: Tx,
+  set: { id: string; legalEntityId: string },
+  requested: string,
+  todayDate: BusinessDate,
+): Promise<EffectiveFromEvaluation> {
+  if (requested > todayDate) {
+    return refuse(
+      'future_date',
+      'لا يمكن أن يبدأ سريان مجموعة القواعد بتاريخ مستقبلي — اختر تاريخاً اليوم أو في الماضي',
+      'a rule set may not take effect on a future date',
+      { ruleSetId: set.id, effectiveFrom: requested, today: todayDate },
+    )
+  }
+  // `today` is the default the product already had; naming it explicitly must behave
+  // exactly like naming no date (the historical path makes no accounting-period check).
+  if (requested === todayDate) return { ok: true, effectiveFrom: requested }
+
+  const { rows: predecessorRows } = await tx.query<{ id: string; effective_from: string | null }>(
+    `SELECT id, effective_from::text AS effective_from FROM rule_set
+      WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active' AND id <> $2`,
+    [set.legalEntityId, set.id],
+  )
+  const predecessor = predecessorRows[0]
+  if (predecessor?.effective_from && requested < predecessor.effective_from) {
+    return refuse(
+      'before_predecessor',
+      `لا يمكن أن يبدأ سريان القواعد قبل بداية الإصدار النشط الحالي (${predecessor.effective_from}) — لا تُحذف السجلات`,
+      'the effective date precedes the active set it would supersede; its window cannot invert',
+      {
+        ruleSetId: set.id,
+        effectiveFrom: requested,
+        predecessorId: predecessor.id,
+        predecessorEffectiveFrom: predecessor.effective_from,
+      },
+    )
+  }
+
+  const { rows: periodRows } = await tx.query<{ year_month: string; status: string }>(
+    `SELECT trim(year_month) AS year_month, status FROM accounting_period
+      WHERE legal_entity_id = $1`,
+    [set.legalEntityId],
+  )
+  const openMonths = periodRows
+    .filter((row) => row.status === 'open' || row.status === 'reopened')
+    .map((row) => row.year_month)
+    .sort()
+  const earliestOpenMonth = openMonths[0] ?? null
+  if (earliestOpenMonth && requested < `${earliestOpenMonth}-01`) {
+    return refuse(
+      'before_earliest_open',
+      `لا يمكن أن يبدأ السريان قبل أقدم شهر محاسبي مفتوح (${earliestOpenMonth}) — الأشهر الأسبق مقفلة أو مقترحة`,
+      'the effective date precedes the earliest open accounting period in the set’s scope',
+      { ruleSetId: set.id, effectiveFrom: requested, earliestOpenMonth },
+    )
+  }
+
+  const month = requested.slice(0, 7)
+  const monthRows = periodRows.filter((row) => row.year_month === month)
+  if (monthRows.some((row) => row.status === 'proposed')) {
+    return refuse(
+      'inside_proposed',
+      `لا يمكن أن يبدأ السريان داخل شهر محاسبي مقترح للإقفال (${month}) — اسحب الاقتراح أولاً`,
+      'the effective date falls inside an accounting period proposed for close',
+      { ruleSetId: set.id, effectiveFrom: requested, yearMonth: month },
+    )
+  }
+  if (monthRows.some((row) => row.status === 'closed')) {
+    return refuse(
+      'inside_closed',
+      `لا يمكن أن يبدأ السريان داخل شهر محاسبي مقفلة (${month}) — بعد الإقفال المسار هو الفروقات`,
+      'the effective date falls inside a closed accounting period',
+      { ruleSetId: set.id, effectiveFrom: requested, yearMonth: month },
+    )
+  }
+
+  return { ok: true, effectiveFrom: requested }
+}
+
+/**
+ * The open months from `effectiveFrom` through the current month that carry attendance
+ * records in the entity — exactly the window the activation hook reprocesses
+ * (`classification.module.ts`'s `activationPeriods`, from this same date). A month is
+ * "open" when it is not proposed for close and not closed.
+ */
+async function recomputeMonthsInScope(
+  tx: Tx,
+  legalEntityId: string,
+  effectiveFrom: string,
+  todayMonth: string,
+): Promise<string[]> {
+  const { rows } = await tx.query<{ year_month: string }>(
+    `SELECT DISTINCT to_char(entry_date, 'YYYY-MM') AS year_month
+       FROM attendance_record
+      WHERE legal_entity_id = $1
+        AND entry_date >= $2::date
+        AND to_char(entry_date, 'YYYY-MM') <= $3
+      ORDER BY 1`,
+    [legalEntityId, effectiveFrom, todayMonth],
+  )
+  const months = rows.map((row) => row.year_month)
+  if (months.length === 0) return []
+  const { rows: blocked } = await tx.query<{ year_month: string }>(
+    `SELECT DISTINCT trim(year_month) AS year_month FROM accounting_period
+      WHERE legal_entity_id = $1 AND year_month = ANY($2::text[])
+        AND status IN ('proposed', 'closed')`,
+    [legalEntityId, months],
+  )
+  const blockedMonths = new Set(blocked.map((row) => row.year_month))
+  return months.filter((month) => !blockedMonths.has(month))
+}
+
 export function createPgActivationService(): ActivationService {
   return {
-    async activate(ruleSetId: string, by: string, reason: string): Promise<RuleSetRow> {
+    async activate(
+      ruleSetId: string,
+      by: string,
+      reason: string,
+      options?: { effectiveFrom?: string | null },
+    ): Promise<RuleSetRow> {
       return inTransaction(async (tx) => {
         // FOR UPDATE: two concurrent activations of the same draft serialise here,
         // and the second one reads the status the first committed.
@@ -293,7 +463,51 @@ export function createPgActivationService(): ActivationService {
 
         // The successor's start is read ONCE, before either UPDATE writes, so the
         // supersede and the activate cannot disagree about the boundary date.
-        const effectiveFrom = today()
+        //
+        // Owner ruling 27 Sep 2026 (E2E-R02-006): the caller may name a PAST date to
+        // backdate the activation into an open month. Absent = today, unchanged. The
+        // bounds and the mandatory reason live in `evaluateEffectiveFrom`; every check
+        // runs before the first write, so a refusal leaves both sets untouched.
+        const todayDate = today()
+        const requested = options?.effectiveFrom ?? null
+        let effectiveFrom = todayDate
+        if (requested !== null) {
+          const evaluation = await evaluateEffectiveFrom(tx, set, requested, todayDate)
+          if (!evaluation.ok) {
+            throw new DomainError({
+              code: DOMAIN_ERROR_CODES.ValidationFailed,
+              status: 422,
+              messageAr: evaluation.messageAr,
+              messageEn: evaluation.messageEn,
+              details: {
+                ...evaluation.details,
+                condition: evaluation.condition,
+                fields: [
+                  {
+                    path: 'effective_from',
+                    code: evaluation.condition,
+                    message_ar: evaluation.messageAr,
+                    message_en: evaluation.messageEn,
+                  },
+                ],
+              },
+            })
+          }
+          effectiveFrom = evaluation.effectiveFrom
+          // A backdate is the sensitive case the reason exists for: refuse it BEFORE
+          // any write rather than relying on the audit writer that runs at the end.
+          if (effectiveFrom < todayDate && (reason ?? '').trim().length < REASON_MIN_LENGTH) {
+            throw new DomainError({
+              code: DOMAIN_ERROR_CODES.ReasonRequired,
+              status: 422,
+              messageAr: 'السبب مطلوب عند تفعيل القواعد بتاريخ سابق (يُسجَّل مع محضر التدقيق)',
+              messageEn:
+                'backdating a rule-set activation requires a reason of at least ' +
+                `${REASON_MIN_LENGTH} characters (spec §2.7)`,
+              details: { ruleSetId, effectiveFrom, by },
+            })
+          }
+        }
 
         // The supersede runs FIRST: rule_set_one_active_system admits one active
         // system set per legal entity, so the new one cannot go live before the
@@ -391,6 +605,44 @@ export function createPgActivationService(): ActivationService {
         const activated = activatedRows[0]
         if (!activated) throw new Error(`rule set ${ruleSetId} vanished during activation`)
         return { ...mapRuleSet(activated), reprocessing }
+      })
+    },
+
+    async preview(ruleSetId: string, effectiveFrom: string): Promise<ActivationPreviewRow> {
+      return inTransaction(async (tx) => {
+        const { rows } = await tx.query<{ id: string; legal_entity_id: string }>(
+          'SELECT id, legal_entity_id FROM rule_set WHERE id = $1',
+          [ruleSetId],
+        )
+        const row = rows[0]
+        if (!row) throw new Error(`rule set ${ruleSetId} does not exist`)
+        const set = { id: row.id, legalEntityId: row.legal_entity_id }
+
+        const todayDate = today()
+        const evaluation = await evaluateEffectiveFrom(tx, set, effectiveFrom, todayDate)
+        // The earliest open period is a fact of the scope, not of the refusal, so the
+        // dialog can name it even on a date it would allow.
+        const { rows: openRows } = await tx.query<{ year_month: string }>(
+          `SELECT trim(year_month) AS year_month FROM accounting_period
+            WHERE legal_entity_id = $1 AND status IN ('open', 'reopened')
+            ORDER BY year_month`,
+          [set.legalEntityId],
+        )
+        const isPast = effectiveFrom < todayDate
+        return {
+          effectiveFrom,
+          isPast,
+          reasonRequired: isPast,
+          allowed: evaluation.ok,
+          refusalCondition: evaluation.ok ? null : evaluation.condition,
+          earliestOpenMonth: openRows[0]?.year_month ?? null,
+          recomputeMonths: await recomputeMonthsInScope(
+            tx,
+            set.legalEntityId,
+            effectiveFrom,
+            todayDate.slice(0, 7),
+          ),
+        }
       })
     },
   }

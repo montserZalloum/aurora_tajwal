@@ -69,7 +69,7 @@ export const TESTIDS = {
   a9: {
     newRuleSet: 'a9-new-rule-set', row: 'a9-row', dryRunPeriod: 'a9-dry-run-period', dryRun: 'a9-dry-run',
     compare: 'a9-compare', activate: 'a9-activate', retire: 'a9-retire', versionTabs: 'a9-version-tabs',
-    activationReason: 'a9-activation-reason', confirmActivation: 'a9-confirm-activation',
+    activationReason: 'a9-activation-reason', effectiveFrom: 'a9-effective-from', recomputePreview: 'a9-recompute-preview', confirmActivation: 'a9-confirm-activation',
     retirementReason: 'a9-retirement-reason', confirmRetirement: 'a9-confirm-retirement',
     newRuleSetDialog: 'dialog-new-rule-set', activationDialog: 'dialog-activate-rule-set', retirementDialog: 'dialog-retire-rule-set',
     fork: 'a9-fork', rebase: 'a9-rebase', pager: 'a9-pager', dryRunRow: 'a9-row', versionList: 'a9-version-list',

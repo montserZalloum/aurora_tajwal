@@ -175,7 +175,9 @@ export {
 export type { MoneyParameterBound } from './rules/parameter-bounds.js'
 
 export {
+  activationPreviewQuerySchema,
   dryRunReportQuerySchema,
+  ruleSetActivationSchema,
   ruleSetListQuerySchema,
   ruleTemplateListQuerySchema,
   siteProfileListQuerySchema,
@@ -183,7 +185,10 @@ export {
   tagMemberListQuerySchema,
 } from './rules/queries.js'
 export type {
+  ActivationPreview,
+  ActivationPreviewQuery,
   DryRunReportQuery,
+  RuleSetActivationInput,
   RuleSetListQuery,
   RuleTemplateListQuery,
   SiteProfileListQuery,

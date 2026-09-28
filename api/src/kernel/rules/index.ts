@@ -523,8 +523,36 @@ export interface ActivationService {
    * version hash, and an activator who is not the author when another staff account
    * exists (segregation of duties, PRD §7.3). Supersedes the previous active set in
    * the same transaction.
+   *
+   * `options.effectiveFrom` (owner ruling 27 Sep 2026, E2E-R02-006) backdates the
+   * activation: absent = today, the historical behaviour. A past date is bounded by
+   * the set's scope's earliest open accounting period, refused inside a proposed or
+   * closed period, refused earlier than the predecessor's own start, and demands a
+   * reason. The reprocessing window starts at that date — the existing
+   * `ruleSetActivationHooks` receives it unchanged as `event.effectiveFrom`.
    */
-  activate(ruleSetId: string, by: string, reason: string): Promise<RuleSetRow>
+  activate(
+    ruleSetId: string,
+    by: string,
+    reason: string,
+    options?: { effectiveFrom?: string | null },
+  ): Promise<RuleSetRow>
+  /**
+   * The read A-9's activation dialog makes for a candidate `effectiveFrom`: whether a
+   * past date is allowed and which open months it would recompute. Never writes.
+   */
+  preview(ruleSetId: string, effectiveFrom: string): Promise<ActivationPreviewRow>
+}
+
+/** See `ActivationService.preview` and `ActivationPreview` in `@tajwal/contracts`. */
+export type ActivationPreviewRow = {
+  effectiveFrom: string
+  isPast: boolean
+  reasonRequired: boolean
+  allowed: boolean
+  refusalCondition: string | null
+  earliestOpenMonth: string | null
+  recomputeMonths: string[]
 }
 
 // ------------------------------------------------------------------ factories
