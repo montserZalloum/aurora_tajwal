@@ -170,8 +170,11 @@ const PUNCH_PAIR_KEYS: readonly (keyof PunchPairRow)[] = [
   'import_batch_id',
   'review_item_id',
   'reason_code_id',
+  'reason_code',
+  'reason_name_ar',
   'note',
   'created_by',
+  'created_by_name_ar',
   'created_at',
 ]
 

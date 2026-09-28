@@ -14,6 +14,7 @@ import type {
   PunchState,
   ResolutionReason,
   ResolutionStatus,
+  SourceFlag,
 } from './enums.js'
 
 /**
@@ -834,76 +835,31 @@ export type PunchPairRow = {
   /** `review_queue_item.id`, unconstrained in 0300 — no FK exists in either direction. */
   review_item_id: string | null
   reason_code_id: string | null
+  reason_code: string | null
+  reason_name_ar: string | null
   note: string | null
   created_by: string | null
+  created_by_name_ar: string | null
   created_at: string
 }
 
 /**
- * `POST /punches/pair` — the supervisor's repair, §2.5's answer to C6.
- *
- * C6 is علي ابو شوشة's in-with-no-out, credited 12 h on day 1 of a month and 0 h on day 30
- * of the same month. The rule this endpoint enforces is that the same state ALWAYS
- * produces the same outcome: an unpaired in is always an `unpaired_punch` queue item
- * carrying the roster's expected out-time as the SUGGESTED repair, and the repair itself
- * is always a deliberate human act with a reason code behind it. Neither 12 nor 0 is ever
- * inferred.
- *
- * §4 writes the body as `{in_event_id, out_event_id, reason_code_id, note}`, which covers
- * only the case where both punches exist. The commoner case in the corpus (148 unpaired of
- * 1,560) has no out punch at all, so `out_at` closes the pair with a typed time instead —
- * exactly one of the two, and the refinement below is what makes "exactly" mean something.
- *
- * NOTE for the implementer: an event id alone does not locate a row (PD-106 — the key is
- * `(id, punched_at)`), so resolving these two ids probes every monthly partition. If the
- * screen already holds the punches it is pairing, it holds their `punched_at` too, and
- * carrying it in the body would make this one index hit. Reported rather than added,
- * because §4 pins this body.
- *
- * THE METHOD THIS ENDPOINT WRITES IS `manual_pair`, AND IT ALREADY EXISTS (PD-135). This
- * block used to carry a BLOCKING note saying `PAIRING_METHODS` had no value for "a human
- * paired two existing events" and that the fix was a new value `manual_repair`. That was
- * never true: `enums.ts:129-138` lists eight values including `manual_pair`, and
- * `git log -S manual_pair` puts it in the same commit that wrote the note. It was born
- * stale rather than made stale, which is the only kind of stale a reader cannot date.
- *
- * What 0300 refuses is narrower than the note claimed. `punch_pair_manual_has_no_events`
- * (0300:354-355) binds `pairing_method = 'manual'` and nothing else — a `'manual'` pair
- * must have `in_event_id IS NULL AND out_event_id IS NULL`, because PD-108 gave `manual` to
- * PD-12's from-to entry, which has no punches behind it. A repair that names two real
- * events writes `manual_pair`, which 0300:325-329's CHECK list admits and no constraint
- * conditions on its event ids. Do not work around anything by writing `suggested`: that
- * word means «المقترح» accepted (§2.10) and would put an automated fill and a supervisor's
- * deliberate act under one name, which is the C6 confusion again.
- *
- * KNOWN GAP, carried forward rather than closed here: A REPAIR WITH EXACTLY ONE REAL EVENT
- * HAS NO VALID METHOD UNDER EITHER DEFINITION. The schema below accepts `in_event_id` with
- * a typed `out_at` and a NULL `out_event_id` — and that non-NULL `in_event_id` makes
- * `'manual'` illegal by the CHECK, while both definitions of `manual_pair`
- * (`enums.ts:121-123` and 0300's own comment above the column) read «a supervisor joins two
- * REAL events», which this is not. It is also the shape the corpus needs most — the
- * commoner unpaired case named above is precisely an in with no out to point at.
+ * `POST /punches/pair` — T-6's three deliberate repairs: join two device events, type a
+ * missing OUT beside a device IN, or type a missing IN beside a device OUT. The typed OUT
+ * body retains `out_at` for existing callers. A one-sided repair is stored as
+ * `manual_completion`; a two-device repair is stored as `manual_pair`.
  */
-export const manualPairSchema = z
-  .strictObject({
-    in_event_id: id,
-    out_event_id: id.nullable().default(null),
-    /** The typed check-out, when there is no punch to point at. ISO-8601 with an offset. */
-    out_at: instantString.nullable().default(null),
-    /** Not optional. §5.8's «mandatory» is a reason CODE, so that the report can group it. */
-    reason_code_id: id,
-    note: reasonText.nullable().default(null),
-  })
-  .superRefine((repair, ctx) => {
-    if ((repair.out_event_id === null) === (repair.out_at === null)) {
-      ctx.addIssue({
-        code: 'custom',
-        message:
-          'give exactly one of out_event_id (an existing punch) or out_at (a typed check-out)',
-        path: ['out_event_id'],
-      })
-    }
-  })
+const manualRepairFields = {
+  reason_code_id: id,
+  note: reasonText.nullable().default(null),
+}
+
+/** T-6 joins two device events, or completes exactly one missing side with an ISO instant. */
+export const manualPairSchema = z.union([
+  z.strictObject({ in_event_id: id, out_event_id: id, ...manualRepairFields }),
+  z.strictObject({ in_event_id: id, out_at: instantString, ...manualRepairFields }),
+  z.strictObject({ out_event_id: id, in_at: instantString, ...manualRepairFields }),
+])
 export type ManualPairInput = z.infer<typeof manualPairSchema>
 
 /**
@@ -913,8 +869,13 @@ export type ManualPairInput = z.infer<typeof manualPairSchema>
  */
 export type ManualPairResult = {
   pair: PunchPairRow
-  /** `rule: 'manual_pair'`, `action: 'paired'`. */
-  cleaning_action: CleaningActionRow
-  /** The `unpaired_punch` / `orphan_out` item this closed, when the repair came from the queue. */
-  resolved_review_item_id: string | null
+  cleaning_action: CleaningActionRow & { actor_id: string }
+  attribution: { outcome: 'attributed' | 'ambiguous'; record_id: string | null }
+  record: {
+    id: string
+    source_flag: SourceFlag
+    device_seconds: number
+    payable_seconds: number
+  } | null
+  resolved_review_item_ids: string[]
 }

@@ -385,6 +385,8 @@ export const DOMAIN_ERROR_CODES = {
    * never an edit (spec §1.8, §2.18).
    */
   PeriodClosed: 'PeriodClosed',
+  /** T-6 cannot replace an existing manual, suggested, or posted attendance source. */
+  ManualRecordExists: 'ManualRecordExists',
   /**
    * `propose-close` / `approve-close` while blocking review-queue items are open. 409,
    * `details` = `BlockingItems` (the items, each by kind WITH OWNER and its queue item id

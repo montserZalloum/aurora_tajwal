@@ -34,7 +34,9 @@ export type RecordUpsertResult = {
  * `device_seconds` = the Σ of THAT KEY's `punch_pair.duration_seconds` — never the single
  * pair just attributed (PD-204's surviving half; `t08-falsifiers.spec.ts` FAL-6 pins the
  * sum recomputed fresh, not accumulated, on a THIRD re-attribution of an already-attributed
- * pair). `source_flag = 'آلي'`; `site_id`/`department_id` come from the contract and are
+ * pair). `source_flag` becomes `مصلح` when any contributing pair is a manual T-6 repair;
+ * otherwise an insert starts as `آلي`. Existing `يدوي`/`مقترح`/`مرحّل` sources are preserved.
+ * `site_id`/`department_id` come from the contract and are
  * re-written on every call so a later call's contract answer is never left stale.
  * `payable_seconds` is inserted as the literal `0` (PD-13/PD-110's guard: an INSERT outside
  * the payable layer may only ever write zero there) and is NEVER touched by the `DO UPDATE`
@@ -65,16 +67,31 @@ export async function upsertAttributedRecord(
   )
   const deviceSeconds = Number(sumRows[0]?.total ?? '0')
 
+  const { rows: repairRows } = await tx.query<{ has_manual_repair: boolean }>(
+    `SELECT COALESCE(bool_or(pairing_method IN ('manual_pair', 'manual_completion')), false) AS has_manual_repair
+       FROM punch_pair
+      WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date`,
+    [input.personId, input.employmentContractId, input.entryDate],
+  )
+  const sourceFlag = repairRows[0]?.has_manual_repair ? 'مصلح' : 'آلي'
+
   const id = ulid()
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO attendance_record
        (id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
         entry_date, device_seconds, payable_seconds, source_flag, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, 0, 'آلي', $9)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, 0, $10, $9)
      ON CONFLICT (person_id, employment_contract_id, entry_date) DO UPDATE
        SET device_seconds = EXCLUDED.device_seconds,
            site_id         = EXCLUDED.site_id,
-           department_id   = EXCLUDED.department_id
+           department_id   = EXCLUDED.department_id,
+           source_flag     = CASE
+             WHEN attendance_record.source_flag IN ('يدوي', 'مقترح', 'مرحّل')
+               THEN attendance_record.source_flag
+             WHEN attendance_record.source_flag = 'مصلح' OR EXCLUDED.source_flag = 'مصلح'
+               THEN 'مصلح'
+             ELSE attendance_record.source_flag
+           END
      RETURNING id`,
     [
       id,
@@ -86,6 +103,7 @@ export async function upsertAttributedRecord(
       input.entryDate,
       deviceSeconds,
       input.actorId ?? null,
+      sourceFlag,
     ],
   )
   const recordId = rows[0]?.id

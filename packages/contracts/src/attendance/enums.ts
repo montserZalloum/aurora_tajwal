@@ -104,6 +104,7 @@ export const CLEANING_RULES = [
   'punch_state_breach',
   'filo_night_repair',
   'manual_pair',
+  'manual_completion',
 ] as const
 export type CleaningRule = (typeof CLEANING_RULES)[number]
 
@@ -140,6 +141,7 @@ export const PAIRING_METHODS = [
   'filo_night_repair',
   'manual',
   'manual_pair',
+  'manual_completion',
   'suggested',
   'offline',
 ] as const
@@ -152,9 +154,10 @@ export type PairConfidence = (typeof PAIR_CONFIDENCES)[number]
 
 /**
  * FR-ATT-11, and these are STORED VALUES, not display strings. The grid's
- * underline encodes them: solid آلي · dashed يدوي · dotted مقترح · double مرحّل.
+ * underline encodes them: solid آلي · dashed يدوي · dotted مقترح · double مرحّل;
+ * repaired device evidence (مصلح) has its own violet dashed underline.
  */
-export const SOURCE_FLAGS = ['آلي', 'يدوي', 'مقترح', 'مرحّل'] as const
+export const SOURCE_FLAGS = ['آلي', 'يدوي', 'مقترح', 'مرحّل', 'مصلح'] as const
 export type SourceFlag = (typeof SOURCE_FLAGS)[number]
 
 /**

@@ -88,6 +88,7 @@ const SOURCE_TONE: Record<SourceFlag | 'مقترح' | 'غير مسجل', 'emeral
   'آلي': 'emerald',
   'يدوي': 'blue',
   'مرحّل': 'purple',
+  'مصلح': 'purple',
   'مقترح': 'slate',
   'غير مسجل': 'amber',
 }

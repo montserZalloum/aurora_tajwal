@@ -571,6 +571,21 @@ describe('T-9 prints both signature blocks from DailySheetPrintView.signatures, 
 // ── 3. print completeness — every fetched row, no interaction (a printed page has no "show more") ──
 
 describe('T-9 prints every fetched row at once, with nothing clicked between mount and the page', () => {
+  it('prints the source legend with the repaired-punch source and every existing source', async () => {
+    serveSignedSheet()
+    mount()
+    await waitForPrintRequest()
+    await waitFor(() => {
+      if (screen.queryAllByText(SUPERVISOR_NAME_AR).length === 0) throw new Error('the print view has not rendered yet')
+    })
+    const body = (document.body.textContent ?? '').replace(/\s+/g, ' ')
+    expect(body).toContain('آلي = تسجيل الجهاز')
+    expect(body).toContain('مصلح = مُصلَح من بصمة')
+    expect(body).toContain('يدوي = إدخال المشرف')
+    expect(body).toContain('مقترح = تعبئة من المقترح')
+    expect(body).toContain('مرحّل = من كشف سابق')
+  })
+
   it('prints the headcount from totals.headcount_present, never the contract row count', async () => {
     serveSignedSheet()
     mount()

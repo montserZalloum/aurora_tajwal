@@ -3,21 +3,33 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   HUMAN_RESOLUTION_STATUSES,
+  PeriodClosed,
   type ListPunchesQuery,
   type ManualPairInput,
   type ManualPairResult,
   type PunchEventRow,
   type PunchListResponse,
   type PunchPairRow,
+  type SourceFlag,
   type UnresolvedPunchesQuery,
   type UnresolvedPunchListResponse,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
+import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { scopedByLegalEntity } from './import-support.js'
+import { assertContractInWriteScope } from '../write-scope.js'
+import { resolveCleaningParameters } from '../cleaning/parameters.js'
+import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
+import { queueItemSlaFor, legalEntityCodeById } from '../records/records-support.js'
+import { instantWithinWindow, shiftWindowFor } from '../records/shift-window.js'
+import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
+import { createAlertsService, createAttributionService, createPayableService } from '../records.factories.js'
+import { createQueueService } from '../queues.factories.js'
+import { scheduleRosterMismatchDetectionAfterImport } from '../grid/roster-mismatch-trigger.js'
 
 /**
  * `ingestion/punches.service.ts` — the two `punches.controller.ts` routes P3-T05 owes this
@@ -172,8 +184,11 @@ export async function listPunches(query: ListPunchesQuery, ctx: ScopeContext): P
                     pp.out_event_punched_at, pp.in_at, pp.out_at, pp.entry_date::text AS entry_date,
                     pp.duration_seconds, pp.crosses_midnight, pp.pairing_method, pp.confidence, pp.person_id,
                     pp.employment_contract_id, pp.import_batch_id, pp.review_item_id, pp.reason_code_id,
-                    pp.note, pp.created_by, pp.created_at
+                    rc.code AS reason_code, rc.name_ar AS reason_name_ar,
+                    pp.note, pp.created_by, ua.display_name AS created_by_name_ar, pp.created_at
                FROM punch_pair pp
+               LEFT JOIN reason_code rc ON rc.id = pp.reason_code_id
+               LEFT JOIN user_account ua ON ua.id = pp.created_by
               WHERE pp.person_id = $1 AND pp.entry_date = $2::date`,
       values: [query.person, query.date],
     }
@@ -232,6 +247,10 @@ type PunchLookup = {
   legal_entity_id: string
   import_batch_id: string
   person_id: string | null
+  punch_state: 'check_in' | 'check_out'
+  resolution_status: string
+  cleaning_state: string
+  work_code: string | null
 }
 
 /** PD-106: the primary key is `(id, punched_at)`, and `manualPairSchema`'s body carries only
@@ -244,7 +263,12 @@ type PunchLookup = {
  *  A punch outside the caller's scope is a 404, same as one that does not exist at all. */
 async function findPunchById(tx: Tx, id: string, ctx: ScopeContext): Promise<PunchLookup> {
   const scoped = scopedByLegalEntity(
-    { text: 'SELECT id, punched_at::text AS punched_at, legal_entity_id, import_batch_id, person_id FROM punch_event WHERE id = $1', values: [id] },
+    {
+      text: `SELECT id, punched_at::text AS punched_at, legal_entity_id, import_batch_id,
+                    person_id, punch_state, resolution_status, cleaning_state, work_code
+               FROM punch_event WHERE id = $1`,
+      values: [id],
+    },
     ctx,
   )
   const { rows } = await tx.query<PunchLookup>(scoped.text, scoped.values)
@@ -274,8 +298,11 @@ function alreadyPairedError(fields: readonly ('in_event_id' | 'out_event_id')[])
   })
 }
 
-async function assertNotPaired(tx: Tx, input: { in_event_id: string; out_event_id: string | null }): Promise<void> {
-  const chosen = [input.in_event_id, ...(input.out_event_id ? [input.out_event_id] : [])]
+async function assertNotPaired(
+  tx: Tx,
+  input: { in_event_id: string | null; out_event_id: string | null },
+): Promise<void> {
+  const chosen = [input.in_event_id, input.out_event_id].filter((id): id is string => id !== null)
   const { rows } = await tx.query<{ in_event_id: string | null; out_event_id: string | null }>(
     `SELECT in_event_id, out_event_id FROM punch_pair
       WHERE in_event_id = ANY($1::text[]) OR out_event_id = ANY($1::text[])`,
@@ -287,104 +314,408 @@ async function assertNotPaired(tx: Tx, input: { in_event_id: string; out_event_i
     if (row.out_event_id !== null) claimed.add(row.out_event_id)
   }
   const fields: ('in_event_id' | 'out_event_id')[] = []
-  if (claimed.has(input.in_event_id)) fields.push('in_event_id')
+  if (input.in_event_id && claimed.has(input.in_event_id)) fields.push('in_event_id')
   if (input.out_event_id && claimed.has(input.out_event_id)) fields.push('out_event_id')
   if (fields.length > 0) throw alreadyPairedError(fields)
 }
 
 const PAIR_EVENT_UNIQUE = new Set(['punch_pair_one_per_in_event', 'punch_pair_one_per_out_event'])
 
+function repairValidationError(path: string, code: string, messageAr: string, messageEn: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr,
+    messageEn,
+    details: { fields: [{ path, code, message_ar: messageAr, message_en: messageEn }] },
+  })
+}
+
+type RepairContract = { id: string; site_id: string; department_id: string | null; legal_entity_id: string }
+
+/** Mirrors the attribution chain's read-only steps so scope and a closed month are checked
+ * before T-6 creates a pair, cleaning action, record, or audit event. */
+async function repairContractCandidate(
+  tx: Tx,
+  personId: string,
+  legalEntityId: string,
+  entryDate: string,
+  inAt: string,
+  workCode: string | null,
+): Promise<RepairContract | null> {
+  if (workCode !== null) {
+    const { rows } = await tx.query<RepairContract>(
+      `SELECT id, site_id, department_id, legal_entity_id
+         FROM employment_contract
+        WHERE person_id = $1 AND device_work_code = $2 AND legal_entity_id = $3 AND status = 'active'
+        ORDER BY id`,
+      [personId, workCode, legalEntityId],
+    )
+    if (rows.length === 1) return rows[0]!
+  }
+
+  const { rows: active } = await tx.query<RepairContract>(
+    `SELECT id, site_id, department_id, legal_entity_id
+       FROM employment_contract
+      WHERE person_id = $1 AND legal_entity_id = $2 AND status = 'active'
+        AND effective_from <= $3::date AND (effective_to IS NULL OR $3::date < effective_to)
+      ORDER BY id`,
+    [personId, legalEntityId, entryDate],
+  )
+  const withWindow: RepairContract[] = []
+  for (const contract of active) {
+    const window = await shiftWindowFor(tx, contract.id, entryDate)
+    if (window && await instantWithinWindow(tx, window, inAt)) withWindow.push(contract)
+  }
+  if (withWindow.length === 1) return withWindow[0]!
+  return active.length === 1 ? active[0]! : null
+}
+
+/** T-6 admission shim until Lane A's shared manual-write-rules module replaces it. */
+async function assertManualRepairAdmission(
+  tx: Tx,
+  scope: ScopeContext,
+  contractId: string | null,
+  reasonCodeId: string,
+  note: string | null,
+): Promise<void> {
+  const { rows } = await tx.query<{ domain: string; retired_at: Date | null; requires_note: boolean }>(
+    'SELECT domain, retired_at, requires_note FROM reason_code WHERE id = $1',
+    [reasonCodeId],
+  )
+  const reason = rows[0]
+  if (!reason || reason.domain !== 'attendance_correction' || reason.retired_at !== null) {
+    throw repairValidationError(
+      'reason_code_id', 'reason_not_live',
+      'اختر سبب تعديل دوام فعّالاً', 'choose a live attendance correction reason',
+    )
+  }
+  if (reason.requires_note && !note?.trim()) {
+    throw repairValidationError(
+      'note', 'note_required', 'أضف ملاحظة لهذا السبب', 'a note is required for this reason',
+    )
+  }
+  if (contractId !== null) await assertContractInWriteScope(tx, scope, contractId)
+}
+
+function manualRecordExists(): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ManualRecordExists,
+    status: 409,
+    messageAr: 'يوجد سجل دوام يدوي أو معتمد لهذا اليوم — لا يمكن إصلاحه من شاشة البصمات',
+    messageEn: 'a manual, suggested, or posted attendance record already exists for this day',
+  })
+}
+
+async function assertContractMonthOpen(tx: Tx, contract: RepairContract, entryDate: string): Promise<void> {
+  if (contract.department_id === null) return
+  const yearMonth = entryDate.slice(0, 7)
+  const { rows } = await tx.query<{ id: string; status: string }>(
+    `SELECT id, status FROM accounting_period
+      WHERE department_id = $1 AND year_month = $2 AND status = 'closed'`,
+    [contract.department_id, yearMonth],
+  )
+  if (rows[0]) throw new PeriodClosed({ periodId: rows[0].id, yearMonth, status: 'closed' })
+}
+
+/** The ambiguous attribution queue lists this entry-date contract set as possible owners.
+ * `repairContractCandidate` already applied the same roster-window predicate used by
+ * attribution; when it cannot pick one owner, preflight every effective, non-suspended
+ * contract before allowing the pair to be recorded. */
+async function possibleRepairContracts(
+  tx: Tx,
+  personId: string,
+  legalEntityId: string,
+  entryDate: string,
+): Promise<RepairContract[]> {
+  const { rows } = await tx.query<RepairContract>(
+    `SELECT id, site_id, department_id, legal_entity_id
+       FROM employment_contract
+      WHERE person_id = $1 AND legal_entity_id = $2 AND status <> 'suspended'
+        AND effective_from <= $3::date
+        AND (effective_to IS NULL OR $3::date < effective_to)
+      ORDER BY id`,
+    [personId, legalEntityId, entryDate],
+  )
+  return rows
+}
+
 /**
- * `POST /punches/pair` (PD-135, `punch.ts:806-869`). The supervisor's DELIBERATE repair —
- * never inferred, never `'suggested'` (which means «المقترح» accepted, a different act) —
- * writing `pairing_method = 'manual_pair'` (the value PD-135 confirms already existed) and a
- * `cleaning_action` row itemising it, exactly as every other station-B action must
- * (`no-silent-cleaning`'s own invariant). `out_event_id` (the "both punches exist" case
- * §4 also declares) is honoured when given; the corpus's commoner case — 148 of 1,560
- * unpaired — has no out punch at all, so `out_at` closes the pair with a typed time instead.
+ * `POST /punches/pair` — the three T-6 repairs. Every durable write and downstream action
+ * shares one ambient transaction; service factories use `inTransaction()`, which joins it.
  */
 export async function manualPair(
   input: ManualPairInput,
   writeCtx: WriteContext,
   scopeCtx: ScopeContext,
 ): Promise<ManualPairResult> {
-  return inTransaction(async (tx) => {
-    const inPunch = await findPunchById(tx, input.in_event_id, scopeCtx)
-    let outEvent: PunchLookup | null = null
-    if (input.out_event_id) outEvent = await findPunchById(tx, input.out_event_id, scopeCtx)
+  const result = await inTransaction(async (tx) => {
+    const inEventId = 'in_event_id' in input ? input.in_event_id : null
+    const outEventId = 'out_event_id' in input ? input.out_event_id : null
+    const inPunch = inEventId ? await findPunchById(tx, inEventId, scopeCtx) : null
+    const outPunch = outEventId ? await findPunchById(tx, outEventId, scopeCtx) : null
+    // Report an already-claimed event before state, owner, or span checks. This also covers
+    // state-machine pairs for unknown badges, whose events are valid evidence but have no
+    // person to anchor a repair to.
+    await assertNotPaired(tx, { in_event_id: inEventId, out_event_id: outEventId })
+    const typedSide: 'in' | 'out' | null = inPunch === null ? 'in' : outPunch === null ? 'out' : null
+    const typedAt = typedSide === 'in' && 'in_at' in input
+      ? input.in_at
+      : typedSide === 'out' && 'out_at' in input
+        ? input.out_at
+        : null
+    if (typedSide !== null && typedAt === null) throw new Error('manualPair: a typed side must carry its instant')
 
-    const outAt = outEvent ? outEvent.punched_at : input.out_at
-    if (!outAt) throw new Error('punches.service: manualPair requires exactly one of out_event_id or out_at')
+    const actualIn = inPunch
+    const actualOut = outPunch
+    const anchor = actualIn ?? actualOut
+    if (!anchor?.person_id) {
+      throw repairValidationError('in_event_id', 'unresolved_punch', 'تعذّر ربط البصمة بموظف', 'the device punch is not resolved to a person')
+    }
+    if ((actualIn && actualIn.punch_state !== 'check_in') || (actualOut && actualOut.punch_state !== 'check_out')) {
+      throw repairValidationError('in_event_id', 'wrong_punch_state', 'اختر بصمة دخول وبصمة خروج بالاتجاه الصحيح', 'each device punch must have the expected direction')
+    }
+    for (const punch of [actualIn, actualOut]) {
+      if (punch && (punch.person_id !== anchor.person_id || punch.legal_entity_id !== anchor.legal_entity_id)) {
+        throw repairValidationError('out_event_id', 'punch_mismatch', 'يجب أن تخص البصمتان الموظف والشركة نفسيهما', 'device punches must belong to the same person and legal entity')
+      }
+      if (punch && (punch.cleaning_state !== 'kept' || punch.resolution_status !== 'resolved')) {
+        throw repairValidationError(punch === actualIn ? 'in_event_id' : 'out_event_id', 'punch_not_available', 'لا يمكن إصلاح بصمة غير معتمدة أو غير محسومة', 'only kept, resolved device punches can be repaired')
+      }
+    }
+    const inAt = actualIn?.punched_at ?? typedAt
+    const outAt = actualOut?.punched_at ?? typedAt
+    if (!inAt || !outAt || new Date(outAt).getTime() <= new Date(inAt).getTime()) {
+      throw repairValidationError(typedSide === 'in' ? 'in_at' : 'out_at', 'invalid_span', 'وقت الخروج يجب أن يأتي بعد وقت الدخول', 'the OUT instant must be later than the IN instant')
+    }
 
-    await assertNotPaired(tx, { in_event_id: inPunch.id, out_event_id: outEvent?.id ?? null })
+    const { rows: dayRows } = await tx.query<{ entry_date: string }>(
+      `SELECT ($1::timestamptz AT TIME ZONE 'Asia/Amman')::date::text AS entry_date`, [inAt],
+    )
+    const entryDate = dayRows[0]?.entry_date
+    if (!entryDate) throw new Error('manualPair: could not derive the Amman entry date')
+    const batchId = anchor.import_batch_id
+    await assertManualRepairAdmission(tx, scopeCtx, null, input.reason_code_id, input.note)
+    const params = await resolveCleaningParameters(batchId)
+    const durationSeconds = (new Date(outAt).getTime() - new Date(inAt).getTime()) / 1000
+    if (typedSide !== null && durationSeconds > params.maxSpanHours * 3600) {
+      throw repairValidationError('out_at', 'max_span_exceeded', 'مدة الدوام تتجاوز الحد المسموح', 'the typed completion exceeds the maximum shift span')
+    }
+    const method = typedSide === null ? 'manual_pair' : 'manual_completion'
+    const candidate = await repairContractCandidate(
+      tx, anchor.person_id, anchor.legal_entity_id, entryDate, inAt, actualIn?.work_code ?? null,
+    )
+    if (candidate) {
+      await assertManualRepairAdmission(tx, scopeCtx, candidate.id, input.reason_code_id, input.note)
+      await assertContractMonthOpen(tx, candidate, entryDate)
+    } else {
+      const possibleContracts = await possibleRepairContracts(tx, anchor.person_id, anchor.legal_entity_id, entryDate)
+      if (possibleContracts.length === 0) {
+        throw repairValidationError(
+          'person_id', 'no_effective_contract',
+          'لا يوجد عقد فعّال لهذا الموظف في يوم الدوام', 'no effective contract exists for this person on the attendance day',
+        )
+      }
+
+      // Scope is deliberately checked before closed-period state so an out-of-scope
+      // caller receives the same not-found refusal as a named, inaccessible contract.
+      let lastOutOfScope: Error | null = null
+      for (const contract of possibleContracts) {
+        try {
+          await assertContractInWriteScope(tx, scopeCtx, contract.id)
+          lastOutOfScope = null
+          break
+        } catch (error) {
+          if (!(error instanceof Error) || error.message !== `employment contract ${contract.id} does not exist`) {
+            throw error
+          }
+          lastOutOfScope = error
+        }
+      }
+      if (lastOutOfScope) throw lastOutOfScope
+
+      for (const contract of possibleContracts) await assertContractMonthOpen(tx, contract, entryDate)
+    }
+    const { rows: beforeRows } = candidate
+      ? await tx.query<{ device_seconds: number; payable_seconds: number; source_flag: string }>(
+        `SELECT device_seconds, payable_seconds, source_flag FROM attendance_record
+          WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date`,
+        [anchor.person_id, candidate.id, entryDate],
+      )
+      : { rows: [] as { device_seconds: number; payable_seconds: number; source_flag: string }[] }
+    const beforeRecord = beforeRows[0] ?? null
+    if (beforeRecord && ['يدوي', 'مقترح', 'مرحّل'].includes(beforeRecord.source_flag)) throw manualRecordExists()
 
     const pairId = ulid()
-    const { rows: pairRows } = await tx.query(
+    const { rows: insertedPairRows } = await tx.query<{ id: string }>(
       `INSERT INTO punch_pair
          (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
           out_event_punched_at, in_at, out_at, entry_date, duration_seconds, pairing_method,
-          person_id, import_batch_id, reason_code_id, note, created_by)
-       VALUES ($1, $2, $3, $4::timestamptz, $5, $6::timestamptz, $4::timestamptz,
-               $7::timestamptz, ($4::timestamptz AT TIME ZONE 'Asia/Amman')::date,
-               EXTRACT(EPOCH FROM ($7::timestamptz - $4::timestamptz))::int, 'manual_pair',
-               $8, $9, $10, $11, $12)
-       RETURNING id, legal_entity_id, in_event_id, in_event_punched_at::text AS in_event_punched_at,
-                 out_event_id, out_event_punched_at::text AS out_event_punched_at,
-                 in_at::text AS in_at, out_at::text AS out_at, entry_date::text AS entry_date,
-                 duration_seconds, crosses_midnight, pairing_method, confidence, person_id,
-                 employment_contract_id, import_batch_id, review_item_id, reason_code_id,
-                 note, created_by, created_at::text AS created_at`,
-      [
-        pairId,
-        inPunch.legal_entity_id,
-        inPunch.id,
-        inPunch.punched_at,
-        outEvent?.id ?? null,
-        outEvent?.punched_at ?? null,
-        outAt,
-        inPunch.person_id,
-        inPunch.import_batch_id,
-        input.reason_code_id,
-        input.note,
-        writeCtx.actorId,
-      ],
+          confidence, person_id, import_batch_id, reason_code_id, note, created_by)
+       VALUES ($1, $2, $3, $4::timestamptz, $5, $6::timestamptz, $7::timestamptz,
+               $8::timestamptz, $9::date,
+               EXTRACT(EPOCH FROM ($8::timestamptz - $7::timestamptz))::int, $10,
+               'manual', $11, $12, $13, $14, $15)
+       RETURNING id`,
+      [pairId, anchor.legal_entity_id, inPunch?.id ?? null, inPunch?.punched_at ?? null,
+        outPunch?.id ?? null, outPunch?.punched_at ?? null, inAt, outAt, entryDate, method,
+        anchor.person_id, batchId, input.reason_code_id, input.note, writeCtx.actorId],
     ).catch((error: unknown) => {
-      // The pre-check above cannot see a pair a concurrent transaction commits after it ran;
-      // the unique index still refuses it, and that refusal is the same 422.
       const pg = error as { code?: string; constraint?: string }
       if (pg.code === '23505' && pg.constraint && PAIR_EVENT_UNIQUE.has(pg.constraint)) {
         throw alreadyPairedError(pg.constraint === 'punch_pair_one_per_in_event' ? ['in_event_id'] : ['out_event_id'])
       }
       throw error
     })
+    const insertedPair = insertedPairRows[0]
+    if (!insertedPair) throw new Error('punches.service: punch_pair insert returned no row')
+    const { rows: pairRows } = await tx.query<ManualPairResult['pair']>(
+      `SELECT pp.id, pp.legal_entity_id, pp.in_event_id, pp.in_event_punched_at::text AS in_event_punched_at,
+              pp.out_event_id, pp.out_event_punched_at::text AS out_event_punched_at,
+              pp.in_at::text AS in_at, pp.out_at::text AS out_at, pp.entry_date::text AS entry_date,
+              pp.duration_seconds, pp.crosses_midnight, pp.pairing_method, pp.confidence, pp.person_id,
+              pp.employment_contract_id, pp.import_batch_id, pp.review_item_id, pp.reason_code_id,
+              rc.code AS reason_code, rc.name_ar AS reason_name_ar, pp.note, pp.created_by,
+              ua.display_name AS created_by_name_ar, pp.created_at::text AS created_at
+         FROM punch_pair pp
+         LEFT JOIN reason_code rc ON rc.id = pp.reason_code_id
+         LEFT JOIN user_account ua ON ua.id = pp.created_by
+        WHERE pp.id = $1`,
+      [pairId],
+    )
     const pair = pairRows[0]
-    if (!pair) throw new Error('punches.service: punch_pair insert returned no row')
+    if (!pair) throw new Error(`punches.service: inserted punch_pair ${pairId} could not be reloaded`)
 
-    const punchEventIds = [inPunch.id, ...(outEvent ? [outEvent.id] : [])]
+    const punchEventIds = [inPunch?.id, outPunch?.id].filter((id): id is string => id !== undefined)
     const { rows: actionRows } = await tx.query(
-      `INSERT INTO cleaning_action (id, import_batch_id, rule, action, punch_event_ids)
-       VALUES ($1, $2, 'manual_pair', 'paired', $3::text[])
+      `INSERT INTO cleaning_action (id, legal_entity_id, import_batch_id, rule, action, punch_event_ids, actor_id)
+       VALUES ($1, $2, $3, $4, 'paired', $5::text[], $6)
        RETURNING id, import_batch_id, run_no, rule, action, parameter_value, rule_id,
-                 punch_event_ids, detail, at::text AS at`,
-      [ulid(), inPunch.import_batch_id, punchEventIds],
+                 punch_event_ids, detail, actor_id, at::text AS at`,
+      [ulid(), anchor.legal_entity_id, batchId, method, punchEventIds, writeCtx.actorId],
     )
     const cleaningAction = actionRows[0]
     if (!cleaningAction) throw new Error('punches.service: cleaning_action insert returned no row')
 
-    // The `unpaired_punch` (or `orphan_out`) ticket this repair closes, if one is open — a
-    // lookup only: `QueueService.resolve()` (P3-T09) is what actually moves it to `resolved`.
+    const attribution = await createAttributionService().attribute(pairId)
+    if (attribution.outcome === 'period_closed') {
+      await assertContractMonthOpen(tx, {
+        id: attribution.employment_contract_id,
+        site_id: candidate?.site_id ?? '',
+        department_id: attribution.department_id,
+        legal_entity_id: anchor.legal_entity_id,
+      }, attribution.entry_date)
+      throw new Error('manualPair: attribution returned period_closed after preflight')
+    }
+    if (attribution.outcome === 'attributed') {
+      await assertManualRepairAdmission(tx, scopeCtx, attribution.employment_contract_id, input.reason_code_id, input.note)
+      const { rows } = await tx.query<{ source_flag: string }>(
+        'SELECT source_flag FROM attendance_record WHERE id = $1', [attribution.record_id],
+      )
+      if (rows[0] && ['يدوي', 'مقترح', 'مرحّل'].includes(rows[0].source_flag)) throw manualRecordExists()
+
+      await createPayableService().payable(attribution.record_id)
+      await attendanceRecordWriteHooks.run({
+        tx, legalEntityId: anchor.legal_entity_id, attendanceRecordIds: [attribution.record_id], ctx: writeCtx,
+      })
+    }
+
+    await createAlertsService().personDay(anchor.person_id, entryDate, anchor.legal_entity_id)
+    const geography = await createAlertsService().geographic(anchor.person_id, entryDate, anchor.legal_entity_id)
+    if (geography.verdict === 'implausible') {
+      const sla = await queueItemSlaFor(tx, await legalEntityCodeById(tx, anchor.legal_entity_id), 'geographic_implausibility')
+      const evidence = {
+        person_id: geography.person_id,
+        entry_date: geography.entry_date,
+        earlier: geography.earlier,
+        later: geography.later,
+        observed_separation: geography.observed_separation,
+        required_minimum: geography.required_minimum,
+        shortfall: geography.shortfall,
+        matrix: geography.matrix,
+      }
+      const laterRows = await tx.query<{ department_id: string | null }>(
+        'SELECT department_id FROM attendance_record WHERE id = $1 AND legal_entity_id = $2',
+        [geography.later.attendance_record_id, anchor.legal_entity_id],
+      )
+      await raiseQueueItems(tx, [{
+        kind: 'geographic_implausibility',
+        subjectRef: { punch_event_id: anchor.id }, evidence, personId: anchor.person_id,
+        siteId: geography.later.site_id, departmentId: laterRows.rows[0]?.department_id ?? null,
+        importBatchId: batchId, period: entryDate.slice(0, 7), legalEntityId: anchor.legal_entity_id,
+      }], () => sla)
+    }
+    if (durationSeconds > params.maxSpanHours * 3600 && attribution.outcome === 'attributed' && candidate) {
+      const sla = await queueItemSlaFor(tx, await legalEntityCodeById(tx, anchor.legal_entity_id), 'over_20h_span')
+      await raiseQueueItems(tx, [{
+        kind: 'over_20h_span', subjectRef: { punch_pair_id: pairId },
+        evidence: { duration_seconds: Math.round(durationSeconds), max_span_hours: params.maxSpanHours },
+        personId: anchor.person_id, siteId: candidate.site_id, departmentId: candidate.department_id,
+        importBatchId: batchId, period: entryDate.slice(0, 7), legalEntityId: anchor.legal_entity_id,
+      }], () => sla)
+    }
+
+    const eventIds = punchEventIds
     const { rows: queueRows } = await tx.query<{ id: string }>(
       `SELECT id FROM review_queue_item
-        WHERE kind IN ('unpaired_punch', 'orphan_out')
-          AND status <> 'resolved'
-          AND subject_key = md5(jsonb_build_object('punch_event_id', $1::text)::text)`,
-      [inPunch.id],
+        WHERE legal_entity_id = $1 AND kind IN ('unpaired_punch', 'orphan_out')
+          AND status <> 'resolved' AND subject_ref->>'punch_event_id' = ANY($2::text[])
+        ORDER BY detected_at, id`,
+      [anchor.legal_entity_id, eventIds],
     )
+    const resolvedReviewItemIds: string[] = []
+    for (const item of queueRows) {
+      await createQueueService().resolve(item.id, {
+        resolution_kind: 'paired', resolution_ref: { punch_pair_id: pairId },
+        reason_code_id: input.reason_code_id, note: input.note ?? undefined,
+      }, writeCtx)
+      resolvedReviewItemIds.push(item.id)
+    }
+
+    const recordId = attribution.outcome === 'attributed' ? attribution.record_id : null
+    const { rows: recordRows } = recordId
+      ? await tx.query<{ id: string; source_flag: SourceFlag; device_seconds: number; payable_seconds: number }>(
+        `SELECT id, source_flag, device_seconds, payable_seconds FROM attendance_record WHERE id = $1`, [recordId],
+      )
+      : { rows: [] as { id: string; source_flag: 'آلي' | 'يدوي' | 'مقترح' | 'مرحّل' | 'مصلح'; device_seconds: number; payable_seconds: number }[] }
+    const record = recordRows[0] ?? null
+    const attributionResult = { outcome: attribution.outcome, record_id: recordId } as const
+    await createAuditWriter().write({
+      actorId: writeCtx.actorId, actorRole: writeCtx.actorRole, realm: writeCtx.realm,
+      entityType: 'punch_pair', entityId: pairId, action: 'create',
+      before: beforeRecord ? {
+        device_seconds: beforeRecord.device_seconds,
+        payable_seconds: beforeRecord.payable_seconds,
+        source_flag: beforeRecord.source_flag,
+      } : null,
+      after: {
+        pairing_method: method, person_id: anchor.person_id,
+        employment_contract_id: attribution.outcome === 'attributed' ? attribution.employment_contract_id : null,
+        attendance_record_id: recordId, in_event_id: inPunch?.id ?? null, out_event_id: outPunch?.id ?? null,
+        typed_side: typedSide, typed_at: typedAt, in_at: inAt, out_at: outAt,
+        duration_seconds: Math.round(durationSeconds), attribution_outcome: attribution.outcome,
+        resolved_review_item_ids: resolvedReviewItemIds,
+      },
+      reason: writeCtx.reason ?? input.note ?? 'manual punch repair', reasonCodeId: input.reason_code_id,
+      ip: writeCtx.ip ?? null, station: writeCtx.station ?? null, requestId: writeCtx.requestId,
+    })
 
     return {
       pair,
-      cleaning_action: cleaningAction,
-      resolved_review_item_id: queueRows[0]?.id ?? null,
+      cleaning_action: cleaningAction as ManualPairResult['cleaning_action'],
+      attribution: attributionResult,
+      record,
+      resolved_review_item_ids: resolvedReviewItemIds,
+      recordIdForMismatch: recordId,
+      legalEntityId: anchor.legal_entity_id,
     }
   })
+  if (result.recordIdForMismatch) scheduleRosterMismatchDetectionAfterImport([result.recordIdForMismatch], result.legalEntityId)
+  return {
+    pair: result.pair,
+    cleaning_action: result.cleaning_action,
+    attribution: result.attribution,
+    record: result.record,
+    resolved_review_item_ids: result.resolved_review_item_ids,
+  }
 }
