@@ -18,6 +18,9 @@ import type {
   PunchEventRow,
   QuarantinedPunch,
   SiteRow,
+  TimesheetImportHeader,
+  TimesheetImportPreview,
+  TimesheetImportResult,
 } from '@tajwal/contracts'
 import T05ImportConsole from '../../src/pages/attendance/T05ImportConsole'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
@@ -1163,6 +1166,96 @@ describe('the cleaning report (PD-128, gate.md:156)', () => {
 
     await waitFor(() => expect(screen.getByText('TEJ999')).toBeTruthy())
     expect(screen.queryByRole('link', { name: 'ربط البطاقة بموظف' })).toBeNull()
+  })
+})
+
+describe('T-5 manual timesheet import (MA-5)', () => {
+  it('uploads, maps, previews, confirms and renders stored row outcomes', async () => {
+    const id = '01TIMESHEET000000000000001'
+    serve('GET', /^\/api\/auth\/me(?:\?|$)/, () => ({
+      body: t05Me(['attendance.attendance_record.manage', 'attendance.adjustment.create', 'audit.reason_code.read']),
+    }))
+    serve('GET', /^\/api\/reason-codes(?:\?|$)/, () => ({
+      body: {
+        rows: [{ id: 'RSNMA5DEFAULT000000000001', code: 'MA5_DEFAULT', name_ar: 'تصحيح الدوام', requires_note: false }],
+        total_row_count: 1,
+      },
+    }))
+    serve('POST', /^\/api\/attendance\/timesheet-imports$/, () => ({
+      body: {
+        id,
+        file_name: 'كشف.csv',
+        status: 'preview',
+        headers: ['الرقم الوظيفي', 'التاريخ', 'دخول', 'خروج'],
+        suggested_mapping: { 'الرقم الوظيفي': 'employee_number', التاريخ: 'date', دخول: 'in', خروج: 'out' },
+        row_count: 2,
+        expires_at: '2026-09-29T12:00:00.000Z',
+      } satisfies TimesheetImportHeader,
+    }))
+    serve('PUT', new RegExp(`^/api/attendance/timesheet-imports/${id}/preview$`), () => ({
+      body: {
+        id,
+        status: 'preview',
+        counts: { rows: 2, create: 1, update: 1, unchanged: 0, reject: 0 },
+        rows: [
+          {
+            row_no: 2, employee_number: '90001', employee_name: 'أحمد علي', entry_date: '2026-08-20',
+            proposed: { in_at: '08:00', out_at: '16:00', seconds: 28_800 }, existing: null,
+            verdict: 'create', error_codes: [], error_message_ar: null,
+          },
+          {
+            row_no: 3, employee_number: '90002', employee_name: 'سالم حسن', entry_date: '2026-08-21',
+            proposed: { in_at: null, out_at: null, seconds: 25_200 },
+            existing: { id: '01ATTENDANCE0000000000001', source: 'يدوي', in_at: null, out_at: null, seconds: 18_000 },
+            verdict: 'update', error_codes: [], error_message_ar: null,
+          },
+        ],
+      } satisfies TimesheetImportPreview,
+    }))
+    serve('POST', new RegExp(`^/api/attendance/timesheet-imports/${id}/confirm$`), () => ({
+      body: {
+        id,
+        status: 'confirmed',
+        counts: { created: 1, updated: 1, unchanged: 0, rejected: 0, failed: 0 },
+        rows: [
+          { row_no: 2, outcome: 'created', code: null, attendance_record_id: '01ATTENDANCE0000000000002', entry_date: '2026-08-20' },
+          { row_no: 3, outcome: 'updated', code: null, attendance_record_id: '01ATTENDANCE0000000000001', entry_date: '2026-08-21' },
+        ],
+      } satisfies TimesheetImportResult,
+    }))
+
+    mount()
+    fireEvent.click(await screen.findByTestId('t5-timesheet-mode'))
+    await screen.findByRole('option', { name: /تصحيح الدوام/ })
+    const file = new File(['employee number,date,in,out\n90001,2026-08-20,08:00,16:00'], 'كشف.csv', { type: 'text/csv' })
+    const fileInput = screen.getByTestId('t5-timesheet-file')
+    Object.defineProperty(fileInput, 'files', {
+      configurable: true,
+      value: { 0: file, length: 1, item: (index: number) => (index === 0 ? file : null) },
+    })
+    fireEvent.change(fileInput)
+    fireEvent.change(screen.getByTestId('t5-timesheet-reason'), { target: { value: 'RSNMA5DEFAULT000000000001' } })
+    expect((screen.getByTestId('t5-timesheet-reason') as HTMLSelectElement).value).toBe('RSNMA5DEFAULT000000000001')
+    fireEvent.click(screen.getByTestId('t5-timesheet-upload'))
+
+    await waitFor(() => expect(callsTo('POST', /^\/api\/attendance\/timesheet-imports$/)).toHaveLength(1))
+    await screen.findByText('ربط الأعمدة')
+    expect((screen.getByTestId('t5-timesheet-map-employee_number') as HTMLSelectElement).value).toBe('الرقم الوظيفي')
+    fireEvent.click(screen.getByTestId('t5-timesheet-preview'))
+    expect(await screen.findByText('أحمد علي')).toBeTruthy()
+    expect(screen.getByTestId('t5-timesheet-filter')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('t5-timesheet-confirm-open'))
+    expect(screen.getByTestId('dialog-timesheet-confirm')).toBeTruthy()
+    expect(screen.getByText(/المرفوضة لن تُكتب/)).toBeTruthy()
+    fireEvent.click(screen.getByTestId('t5-timesheet-confirm'))
+    expect(await screen.findByText('اكتمل الاستيراد')).toBeTruthy()
+    expect(screen.getByTestId('t5-timesheet-results').textContent).toContain('تم الإنشاء')
+    expect(screen.getByTestId('t5-timesheet-results').textContent).toContain('تم التحديث')
+    expect(screen.getAllByRole('link', { name: 'فتح شهر الدوام' }).map((link) => link.getAttribute('href')))
+      .toEqual(['/attendance/monthly-grid?month=2026-08', '/attendance/monthly-grid?month=2026-08'])
+    expect(callsTo('POST', /^\/api\/attendance\/timesheet-imports$/)).toHaveLength(1)
+    expect(callsTo('PUT', new RegExp(`/api/attendance/timesheet-imports/${id}/preview`))).toHaveLength(1)
+    expect(callsTo('POST', new RegExp(`/api/attendance/timesheet-imports/${id}/confirm`))).toHaveLength(1)
   })
 })
 

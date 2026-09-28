@@ -170,6 +170,33 @@ function parseWorkbook(bytes: Uint8Array | Buffer, version: Pick<ImportTemplateV
   return { rows, physical_rows: rows.length, sheet_name: sheetName }
 }
 
+/** Raw cells from the same CSV/XLSX readers used by attendance import templates. */
+export type TimesheetTabularFile = {
+  headers: string[]
+  rows: Array<{ row_no: number; cells: Array<{ display: string; raw: unknown }> }>
+  sheet_name: string | null
+}
+
+export function readTimesheetTabularFile(
+  bytes: Uint8Array | Buffer,
+  fileName: string,
+): TimesheetTabularFile | ImportTemplatePreviewError {
+  const extension = fileExtension(fileName)
+  if (extension !== 'csv' && extension !== 'xlsx') {
+    return structuralError('file_type_mismatch', 'ارفع ملف CSV أو Excel بصيغة XLSX', 'timesheet files must be .csv or .xlsx', fileName)
+  }
+  const parsed = extension === 'csv'
+    ? parseDelimited(bytes, ',')
+    : parseWorkbook(bytes, { sheet_name: null, sheet_index: 0 })
+  if ('code' in parsed) return parsed
+  const header = parsed.rows[0]
+  return {
+    headers: (header?.cells ?? []).map((cell, index) => text(cell.display) || `العمود ${index + 1}`),
+    rows: parsed.rows.slice(1).filter((row) => !isBlankRow(row)),
+    sheet_name: parsed.sheet_name,
+  }
+}
+
 function isBlankRow(row: TabularRow): boolean {
   return row.cells.every((cell) => text(cell.display) === '')
 }

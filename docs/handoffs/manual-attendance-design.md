@@ -179,7 +179,7 @@ calculation path.
   else rejected `adjust_permission`) · `unchanged` (same value) · `reject` with codes:
   `unknown_employee`, `ambiguous_employee`, `no_effective_contract`, `multiple_contracts` (v1 does not
   choose between two effective in-scope contracts), `out_of_scope`, `period_closed`, `invalid_date`,
-  `invalid_time`, `invalid_hours`, `overlap`, `person_day_over_24h`, `duplicate_row` (same person + date
+  `invalid_time`, `invalid_hours`, `overlap`, `person_day_over_24h`, `adjust_permission` (an update row whose caller lacks `attendance.adjustment.create`), `duplicate_row` (same person + date
   twice in the file — ALL copies rejected), `reason_invalid`, `device_attendance_exists`.
 - **Device evidence is never overwritten**: an existing `'آلي'`/`'مصلح'`/`'مرحّل'` record → `reject
   device_attendance_exists` (the row tells the operator to correct it in T-8 with its own reason).

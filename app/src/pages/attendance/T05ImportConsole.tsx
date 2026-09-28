@@ -38,6 +38,7 @@ import { fmtDateTime } from '../../lib/format'
 import { useFlash } from '../../lib/use-flash'
 import { usePage } from '../../api/query-plumbing'
 import { Name } from '../../ui/Name'
+import T05TimesheetImport from './T05TimesheetImport'
 
 /**
  * T-5 — وحدة استيراد البصمة (spec.md §2.2, §2.3, §5; screens.md:103). WIRED (P3-T16):
@@ -165,6 +166,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // The batch list starts collapsed so the cleaning report gets the room.
   const [batchesOpen, setBatchesOpen] = useState(false)
   const [tab, setTab] = useState('quarantine')
+  const [mode, setMode] = useState<'device' | 'timesheet'>('device')
   const { message: toast, flash: showToast } = useFlash(2800)
 
   const [uploadOpen, setUploadOpen] = useState(false)
@@ -420,15 +422,47 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const listError: ApiError | null = importsQuery.isError ? importsQuery.error : null
   const reportError: ApiError | null = selectedId && reportQuery.isError ? reportQuery.error : null
   const progressLabel = report ? STATUS_PROGRESS_LABEL[report.status] : null
+  const canManageTimesheet = me.data?.permissions.includes('attendance.attendance_record.manage') === true
+  const modeSwitcher = <div className="flex items-center gap-1" data-testid="t5-import-modes" role="tablist" aria-label="نوع الاستيراد">
+    <button
+      type="button"
+      role="tab"
+      aria-selected={mode === 'device'}
+      data-testid="t5-device-import-mode"
+      onClick={() => setMode('device')}
+      className={`rounded px-3 py-1.5 text-xs font-semibold ${mode === 'device' ? 'bg-blue-100 text-blue-800' : 'text-slate-600 hover:bg-slate-100'}`}
+    >استيراد البصمة</button>
+    {canManageTimesheet && <button
+      type="button"
+      role="tab"
+      aria-selected={mode === 'timesheet'}
+      data-testid="t5-timesheet-mode"
+      onClick={() => setMode('timesheet')}
+      className={`rounded px-3 py-1.5 text-xs font-semibold ${mode === 'timesheet' ? 'bg-blue-100 text-blue-800' : 'text-slate-600 hover:bg-slate-100'}`}
+    >كشف دوام يدوي</button>}
+  </div>
+
+  if (mode === 'timesheet') {
+    return (
+      <Page
+        screen={screen}
+        icon={<Import className="w-4 h-4" />}
+        toolbar={modeSwitcher}
+      >
+        <T05TimesheetImport />
+      </Page>
+    )
+  }
 
   return (
     <Page
       screen={screen}
       icon={<Import className="w-4 h-4" />}
+      toolbar={modeSwitcher}
       actions={<div className="flex items-center gap-2">
         {canReadTemplates && <Button variant="secondary" onClick={() => navigate('/attendance/import-templates')}>إدارة قوالب الاستيراد</Button>}
         {canInspectPunches && <Button variant="secondary" onClick={() => navigate('/attendance/punch-inspector')}>فاحص البصمات</Button>}
-        <Button variant="primary" icon={<UploadCloud className="w-3.5 h-3.5" />} onClick={openUploadModal}>رفع ملف</Button>
+        <Button data-testid="t5-import-upload" variant="primary" icon={<UploadCloud className="w-3.5 h-3.5" />} onClick={openUploadModal}>رفع ملف</Button>
       </div>}
     >
       {toast && <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>{toast}</Callout>}

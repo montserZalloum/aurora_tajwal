@@ -5,6 +5,7 @@ import { ImportsController } from './ingestion/imports.controller.js'
 import { ImportPreviewsController } from './ingestion/import-previews.controller.js'
 import { ImportTemplatesController } from './ingestion/import-templates.controller.js'
 import { PunchesController } from './ingestion/punches.controller.js'
+import { TimesheetImportsController } from './timesheet/timesheet-import.controller.js'
 
 /**
  * P3-T05 — POST /imports · GET /imports · GET /imports/{id} · GET /imports/{id}/cleaning-report
@@ -35,7 +36,7 @@ import { PunchesController } from './ingestion/punches.controller.js'
  * the arrow is operations → kernel (CONVENTIONS §1), keyed by consumer name so the second
  * `AppModule` construction a spec file performs replaces it rather than doubling it.
  */
-@Module({ controllers: [ImportsController, ImportTemplatesController, ImportPreviewsController, PunchesController] })
+@Module({ controllers: [ImportsController, ImportTemplatesController, ImportPreviewsController, PunchesController, TimesheetImportsController] })
 export class AttendanceImportModule {
   constructor() {
     badgeMappedHooks.register('attendance_badge_reprocess', (event) => reprocessBadge(event.identifier, event.actor))

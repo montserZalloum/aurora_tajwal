@@ -149,6 +149,8 @@ export type OfflineCaptureContext =
       legalEntityId: string
       /** Origin shown to reviewers; the persistence channel remains online. */
       provenance?: 'grid' | 'paste' | 'timesheet_import'
+      /** Optional upload row carried into the same attendance audit event. */
+      importAudit?: { importId: string; rowNo: number }
       /** The caller's own request-time `now()` — bound to BOTH `captured_at` and `synced_at`
        *  (PD-206), since an online write has no tablet capture instant distinct from the
        *  server's own. */
@@ -452,6 +454,9 @@ export async function applyOfflineManualEntry(
         reference_slice_id: referenceSliceId,
         stale_reference: staleReference,
         channel: offline.channel === 'offline' ? 'offline' : (offline.provenance ?? 'grid'),
+        ...(offline.channel === 'online' && offline.importAudit
+          ? { import_id: offline.importAudit.importId, row_no: offline.importAudit.rowNo }
+          : {}),
       },
       reason: auditReason,
       reasonCodeId: input.reason_code_id ?? null,
@@ -675,6 +680,9 @@ export async function applyOfflineAdjustment(
         punch_pair_id: punchPairId,
         version: before.version + 1,
         channel: offline.channel === 'offline' ? 'offline' : (offline.provenance ?? 'grid'),
+        ...(offline.channel === 'online' && offline.importAudit
+          ? { import_id: offline.importAudit.importId, row_no: offline.importAudit.rowNo }
+          : {}),
       },
       reason: auditReason,
       reasonCodeId: input.reason_code_id,
