@@ -1,5 +1,6 @@
 import { Money, truncate } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
+import { toPayslipLine } from '../../../src/money/payroll/templates/line-builder.js'
 import {
   createPayrollEvaluator,
   type EvaluatedLine,
@@ -96,6 +97,11 @@ function lineOf(lines: readonly EvaluatedLine[], lineType: string): EvaluatedLin
   return lines.find((entry) => entry.lineType === lineType)
 }
 
+/** The stored 4-dp amount, through the product's own line builder (trunc(exactAmount, 4), INV-6). */
+function amountOf(line: EvaluatedLine | undefined): string | undefined {
+  return line === undefined ? undefined : toPayslipLine(line).amount
+}
+
 describe('PRD §5.5.3 · the 248 cap at full attendance around one PH day', () => {
   it('an UNWORKED PH day: basic = 600.0000 (240 work + 8 allowance of the 248 h)', async () => {
     const { lines } = await createPayrollEvaluator().evaluate(workedExample(false), CTX)
@@ -104,7 +110,7 @@ describe('PRD §5.5.3 · the 248 cap at full attendance around one PH day', () =
     const allowance = lineOf(lines, 'holiday_allowance')
     expect(allowance?.quantitySeconds, 'the PH day’s own 8 h').toBe(hours(8))
     expect(basic?.quantitySeconds, 'the 30 non-PH work days').toBe(hours(240))
-    expect(basic?.amount, '600 × (240 + 0 + 8) ÷ 248 = 600.0000').toBe('600.0000')
+    expect(amountOf(basic), '600 × (240 + 0 + 8) ÷ 248 = 600.0000').toBe('600.0000')
     expect(lineOf(lines, 'holiday_work'), 'no worked holiday hours').toBeUndefined()
   })
 
@@ -119,14 +125,14 @@ describe('PRD §5.5.3 · the 248 cap at full attendance around one PH day', () =
     // and the worked hours are an ADDITIONAL premium line — paid twice by design.
     expect(allowance?.quantitySeconds, 'the worked PH day still carries its own 8 h').toBe(hours(8))
     expect(basic?.quantitySeconds).toBe(hours(240))
-    expect(basic?.amount, '600 × (240 + 0 + 8) ÷ 248 = 600.0000').toBe('600.0000')
-    expect(basic?.amount, 'the pre-ruling reading was 600 × 240/248 = 580.6452').not.toBe('580.6452')
+    expect(amountOf(basic), '600 × (240 + 0 + 8) ÷ 248 = 600.0000').toBe('600.0000')
+    expect(amountOf(basic), 'the pre-ruling reading was 600 × 240/248 = 580.6452').not.toBe('580.6452')
 
     expect(holidayWork?.quantitySeconds, 'the 8 h worked inside the PH').toBe(hours(8))
-    expect(holidayWork?.amount, '8 × 600/248 × 1.5, trunc 4').toBe(
+    expect(amountOf(holidayWork), '8 × 600/248 × 1.5, trunc 4').toBe(
       truncate(HOURLY.mul('8').mul('1.5'), 4).toString(),
     )
-    expect(holidayWork?.amount).toBe('29.0322')
+    expect(amountOf(holidayWork)).toBe('29.0322')
   })
 
   it('the credited basic-line hours are exactly the nominal 248 h in both cases (BR-7)', async () => {
