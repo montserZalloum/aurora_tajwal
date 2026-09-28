@@ -283,7 +283,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="نطاق الأشهر">
             <IconButton
-              data-testid="p1-prev-months"
+              data-testid={TESTIDS.p1.prevMonths}
               aria-label="الأشهر السابقة"
               title="الأشهر السابقة"
               disabled={!navReady || atFloor}
@@ -296,7 +296,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Code className="text-slate-700">{windowTo}</Code>
             </span>
             <IconButton
-              data-testid="p1-next-months"
+              data-testid={TESTIDS.p1.nextMonths}
               aria-label="الأشهر التالية"
               title="الأشهر التالية"
               disabled={atCurrent}

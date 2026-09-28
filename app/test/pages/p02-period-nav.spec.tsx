@@ -1,3 +1,4 @@
+import { TESTIDS } from '../../src/testids'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -145,7 +146,7 @@ function callsTo(method: string, pattern: RegExp) {
 }
 
 function monthSelect(): HTMLSelectElement {
-  return screen.getByTestId('p2-month') as HTMLSelectElement
+  return screen.getByTestId(TESTIDS.p2.month) as HTMLSelectElement
 }
 
 function monthOptions(): string[] {
@@ -224,8 +225,8 @@ describe('R02-008 · a closed month shows but a new run is refused with an expla
     await waitFor(() => expect(monthOptions()).toContain('2026-08'))
     fireEvent.change(monthSelect(), { target: { value: '2026-08' } })
 
-    await waitFor(() => expect(screen.getByTestId('p2-period-refusal')).toBeTruthy())
-    const explanation = screen.getByTestId('p2-period-refusal').textContent ?? ''
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p2.periodRefusal)).toBeTruthy())
+    const explanation = screen.getByTestId(TESTIDS.p2.periodRefusal).textContent ?? ''
     expect(explanation, 'the refusal explanation must name the closed state in Arabic').toContain('مقفل')
     expect(
       (screen.getByRole('button', { name: 'احتساب الرواتب' }) as HTMLButtonElement).disabled,

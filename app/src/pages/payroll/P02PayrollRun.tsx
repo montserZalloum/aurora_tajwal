@@ -473,7 +473,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="الشهر">
             <ControlSelect
-              data-testid="p2-month"
+              data-testid={TESTIDS.p2.month}
               aria-label="الشهر"
               value={selectedMonth}
               onChange={(e) => {
@@ -557,7 +557,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           icon={<Ban className="w-3.5 h-3.5" />}
           title={blockedStatus === 'closed' ? 'الشهر مُقفل — العرض مسموح والاحتساب مرفوض' : 'الشهر مقترح للإقفال — بانتظار الاعتماد'}
         >
-          <div data-testid="p2-period-refusal">
+          <div data-testid={TESTIDS.p2.periodRefusal}>
             {blockedStatus === 'closed'
               ? 'هذا الشهر مقفل، ولا يمكن بدء تشغيل رواتب جديد عليه. يبقى الاطّلاع على الفترة ونتائجها متاحاً. للتصحيح بعد الإقفال استخدم بند فروقات (تسوية)، أو أعد فتح الفترة من شاشة إقفال الفترة إن كان الإقفال نفسه خطأ.'
               : 'هذا الشهر مقترح للإقفال وبانتظار اعتماد محطة ثانية، فلا يمكن بدء تشغيل جديد عليه حتى يُسحب المقترح أو يُعتمد. يبقى الاطّلاع على الفترة متاحاً.'}

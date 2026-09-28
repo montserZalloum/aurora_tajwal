@@ -259,9 +259,10 @@ export const TESTIDS = {
   p1: {
     period: 'p1-period', site: 'p1-site', department: 'p1-department', row: 'p1-row', openPeriod: 'p1-open-period',
     siteFilter: 'p1-site-filter', lateOnly: 'p1-late-only', pager: 'p1-pager', drawer: 'dialog-p1-period', followQueue: 'p1-follow-queue', error: 'p1-error',
+    prevMonths: 'p1-prev-months', nextMonths: 'p1-next-months',
   },
   p2: {
-    period: 'p2-period', versionKind: 'p2-version-kind', startRun: 'p2-start-run', runStatus: 'p2-run-status',
+    period: 'p2-period', month: 'p2-month', periodRefusal: 'p2-period-refusal', versionKind: 'p2-version-kind', startRun: 'p2-start-run', runStatus: 'p2-run-status',
     row: 'p2-row', employeeRow: 'p2-row', error: 'p2-error', blocked: 'p2-blocked',
     results: 'p2-results', retry: 'p2-retry', classificationRefusal: 'p2-classification-incomplete-refusal',
     overrideDialog: 'dialog-p2-classification-override', overrideReason: 'p2-override-reason', overrideNote: 'p2-override-note',

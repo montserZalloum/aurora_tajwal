@@ -1,3 +1,4 @@
+import { TESTIDS } from '../../src/testids'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -168,7 +169,7 @@ async function awaitFirstWindow() {
 async function awaitNavReady() {
   await waitFor(() =>
     expect(
-      (screen.getByTestId('p1-prev-months') as HTMLButtonElement).disabled,
+      (screen.getByTestId(TESTIDS.p1.prevMonths) as HTMLButtonElement).disabled,
       'the previous-months control never became ready',
     ).toBe(false),
   )
@@ -186,7 +187,7 @@ describe('R02-008 · P-1 steps its 3-month window within [earliest-data, current
     expect(first.to, 'the default window ends on the current month').toBe('2026-09')
 
     await awaitNavReady()
-    fireEvent.click(screen.getByTestId('p1-prev-months'))
+    fireEvent.click(screen.getByTestId(TESTIDS.p1.prevMonths))
 
     await waitFor(() => {
       const windows = periodsCalls().map(windowOf)
@@ -201,7 +202,7 @@ describe('R02-008 · P-1 steps its 3-month window within [earliest-data, current
       expect(window.from >= '2026-06', `P-1 requested ${window.from}, before the floor`).toBe(true)
     }
     expect(
-      (screen.getByTestId('p1-prev-months') as HTMLButtonElement).disabled,
+      (screen.getByTestId(TESTIDS.p1.prevMonths) as HTMLButtonElement).disabled,
       'at the floor the previous-months control must be disabled, not silently ignored',
     ).toBe(true)
   })
@@ -214,15 +215,15 @@ describe('R02-008 · P-1 steps its 3-month window within [earliest-data, current
     await awaitFirstWindow()
     await awaitNavReady()
 
-    fireEvent.click(screen.getByTestId('p1-prev-months'))
+    fireEvent.click(screen.getByTestId(TESTIDS.p1.prevMonths))
     await waitFor(() => expect(periodsCalls().map(windowOf).some((w) => w.to === '2026-08')).toBe(true))
 
-    fireEvent.click(screen.getByTestId('p1-next-months'))
+    fireEvent.click(screen.getByTestId(TESTIDS.p1.nextMonths))
     await waitFor(() =>
       expect(periodsCalls().map(windowOf).some((w) => w.from === '2026-07' && w.to === '2026-09')).toBe(true),
     )
     expect(
-      (screen.getByTestId('p1-next-months') as HTMLButtonElement).disabled,
+      (screen.getByTestId(TESTIDS.p1.nextMonths) as HTMLButtonElement).disabled,
       'at the current month the next-months control must be disabled',
     ).toBe(true)
   })
@@ -243,6 +244,6 @@ describe('R02-008 · P-1 steps its 3-month window within [earliest-data, current
     // … a pre-floor month is not offered/rendered …
     expect(screen.queryByText('2026-07'), 'a pre-floor month (2026-07) is rendered').toBeNull()
     // … and the control cannot step below the floor.
-    expect((screen.getByTestId('p1-prev-months') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByTestId(TESTIDS.p1.prevMonths) as HTMLButtonElement).disabled).toBe(true)
   })
 })
