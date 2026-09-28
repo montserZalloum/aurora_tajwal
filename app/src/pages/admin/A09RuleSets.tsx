@@ -1062,10 +1062,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 )}
               </div>
             ) : (
-              <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="لا يمكن التفعيل من هذا التاريخ">
-                {activationPreview.data.refusalCondition === 'before_earliest_open' && activationPreview.data.earliestOpenMonth
-                  ? `لا يمكن أن يبدأ السريان قبل أقدم شهر محاسبي مفتوح (${monthLabelAr(activationPreview.data.earliestOpenMonth)})`
-                  : 'اختر تاريخاً داخل شهر محاسبي مفتوح، لا في شهر مقفل أو مقترح للإقفال'}
+              <Callout tone="amber" icon={<AlertTriangle className="w-4 h-4" />} title="لا يمكن التفعيل من هذا التاريخ" data-testid={TESTIDS.a9.activationRefusal}>
+                {activationPreview.data.refusalCondition === 'inside_closed' && activationPreview.data.blockingMonth
+                  ? `يمرّ السريان بشهر محاسبي مقفل (${monthLabelAr(activationPreview.data.blockingMonth)}) — اختر تاريخاً قبل هذا الشهر أو افتحه أولاً`
+                  : activationPreview.data.refusalCondition === 'inside_proposed' && activationPreview.data.blockingMonth
+                    ? `يمرّ السريان بشهر محاسبي مقترح للإقفال (${monthLabelAr(activationPreview.data.blockingMonth)}) — اسحب الاقتراح أولاً`
+                    : 'اختر تاريخاً لا يمرّ بأي شهر مقفل أو مقترح للإقفال حتى اليوم'}
               </Callout>
             )
           ) : (
