@@ -1230,6 +1230,28 @@ describe('the breakdown is the trace of المطلوب, day by day', () => {
     ).toMatch(hoursShown(H12))
   })
 
+  it('names an approved coverage-exception day «استثناء تغطية», never «يوم انتقال»', async () => {
+    // 0745: `coverage_exception` outranks the flip's override in the walk. A 24-hour cover
+    // on the 15th and its compensating rest on the 16th are a redistribution of the
+    // roster's own hours, and must not read as a flip's transition day.
+    const saved = [AHMAD_JUNE[14]!, AHMAD_JUNE[15]!]
+    AHMAD_JUNE[14] = { ...saved[0], source: 'coverage_exception', pattern_code: null, day_kind: 'work', required_seconds: 2 * H12, roster_seconds: 2 * H12, boundary_split: false }
+    AHMAD_JUNE[15] = { ...saved[1], source: 'coverage_exception', pattern_code: null, day_kind: 'rest', required_seconds: 0, roster_seconds: 0, boundary_split: false }
+    try {
+      serveSeededState()
+      await openEmployeeMonth(JUNE, AHMAD)
+      const cover = requireDayRow('2026-06-15', 'the cover day is in the breakdown')
+      expect(normalise(cover.textContent)).toMatch(/استثناء تغطية/)
+      expect(normalise(cover.textContent)).not.toMatch(/يوم انتقال/)
+      expect(normalise(cover.textContent)).toMatch(hoursShown(2 * H12))
+      expect(dayText('2026-06-16')).toMatch(/استثناء تغطية/)
+      expect(dayText('2026-06-14'), 'the flip’s own day is still a transition day').toMatch(/يوم انتقال/)
+    } finally {
+      AHMAD_JUNE[14] = saved[0]
+      AHMAD_JUNE[15] = saved[1]
+    }
+  })
+
   it('says a day nobody rostered was not rostered — which is not the same as zero hours', async () => {
     serveSeededState()
     await openEmployeeMonth(JUNE, AHMAD)

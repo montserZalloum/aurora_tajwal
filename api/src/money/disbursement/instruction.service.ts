@@ -238,6 +238,10 @@ export function createPaymentInstructionService(): PaymentInstructionService {
         aggregates: {
           amount_total: "to_char(COALESCE(sum(amount), 0)::numeric(18,4), 'FM99999999999990.0000')",
           by_channel: "COALESCE((SELECT jsonb_object_agg(channel, jsonb_build_object('count', channel_count, 'amount_total', channel_amount)) FROM (SELECT channel, count(*)::int AS channel_count, to_char(COALESCE(sum(amount), 0)::numeric(18,4), 'FM99999999999990.0000') AS channel_amount FROM filtered GROUP BY channel) channel_totals), '{}'::jsonb)",
+          // E2E-R02-015: what `generate()` would actually file for this scope+channel —
+          // over the WHOLE filtered set, never the page — so P-10 can disable "تصدير ملف
+          // الدفع" before an empty-file request ever reaches the server.
+          eligible_count: "count(*) FILTER (WHERE status = 'normal' AND payment_file_id IS NULL)::int",
         },
         mapRow: (raw) => mapInstructionRow(raw),
         mapTotals: (raw) => ({
@@ -245,6 +249,7 @@ export function createPaymentInstructionService(): PaymentInstructionService {
           by_channel: raw.by_channel && typeof raw.by_channel === 'object'
             ? raw.by_channel as PaymentListTotals['by_channel']
             : {},
+          eligible_count: Number(raw.eligible_count ?? 0),
         }),
         page: pageOf(query),
       })

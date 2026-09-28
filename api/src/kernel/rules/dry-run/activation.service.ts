@@ -104,17 +104,13 @@ function mapRuleSet(row: RuleSetDbRow): RuleSetRow {
 }
 
 /**
- * Why a requested `effective_from` is refused (owner ruling 27 Sep 2026, E2E-R02-006).
- * Distinguishes the five refusals so the spec, the Arabic message and the preview all
- * name the same condition; the domain code itself stays `ValidationFailed` (the house
- * pattern for a refusal with no dedicated code — `onboarding.errors.ts`'s `wrongState`).
+ * Why a requested `effective_from` is refused (owner ruling 27 Sep 2026, E2E-R02-006;
+ * revised 28 Sep 2026 by PD-582). Distinguishes the refusals so the spec, the Arabic
+ * message and the preview all name the same condition; the domain code itself stays
+ * `ValidationFailed` (the house pattern for a refusal with no dedicated code —
+ * `onboarding.errors.ts`'s `wrongState`).
  */
-type EffectiveFromCondition =
-  | 'future_date'
-  | 'before_earliest_open'
-  | 'inside_proposed'
-  | 'inside_closed'
-  | 'before_predecessor'
+type EffectiveFromCondition = 'future_date' | 'inside_proposed' | 'inside_closed'
 
 type EffectiveFromEvaluation =
   | { ok: true; effectiveFrom: string }
@@ -139,16 +135,24 @@ function refuse(
 
 /**
  * Evaluates a requested `effective_from` against the set's scope (owner ruling
- * 27 Sep 2026, E2E-R02-006). `null` means "no date given": today, the historical
- * behaviour, and nothing below runs.
+ * 27 Sep 2026, E2E-R02-006; revised 28 Sep 2026 by PD-582). `null` means "no date
+ * given": today, the historical behaviour, and nothing below runs.
  *
  * The scope of a rule set is its legal entity — the header carries no finer scope, and
  * accounting periods are per department of that entity (`0502`; `kind-preview.ts` reads
- * them the same way), so the bound is the entity's earliest OPEN accounting period.
- * A date inside a `proposed`/`closed` period is refused; a date before the predecessor
- * set's own `effective_from` is refused so history is never deleted (its window would
- * invert). A month with no `accounting_period` row is `open` by the schema's own
- * convention (`matrix.query.ts`: a read never creates the row), so it needs no bound.
+ * them the same way), so the scan below is entity-wide across the entity's departments.
+ *
+ * PD-582's rule is the whole affected window, not the boundary month: EVERY month from
+ * the backdated date THROUGH TODAY must be open (`open`/`reopened`, or no
+ * `accounting_period` row at all — open by the schema's own convention, `matrix.query.ts`:
+ * a read never creates the row). If ANY month in that window carries a `proposed` or
+ * `closed` row, the activation is refused, naming the FIRST blocking month. Closed history
+ * stays immutable. There is deliberately NO "earliest open period" bound: PD-572 refused
+ * any date before the entity's earliest tracked `open`/`reopened` row, which contradicted
+ * the no-row-is-open convention (a month before the entity started tracking periods is
+ * open, not closed) — PD-582 drops it, so a backdate into such a month is allowed when the
+ * whole-window scan finds no proposed/closed month. The predecessor bound is likewise gone
+ * (the predecessor is now cut or emptied instead — see `activate()`).
  */
 async function evaluateEffectiveFrom(
   tx: Tx,
@@ -168,61 +172,48 @@ async function evaluateEffectiveFrom(
   // exactly like naming no date (the historical path makes no accounting-period check).
   if (requested === todayDate) return { ok: true, effectiveFrom: requested }
 
-  const { rows: predecessorRows } = await tx.query<{ id: string; effective_from: string | null }>(
-    `SELECT id, effective_from::text AS effective_from FROM rule_set
-      WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active' AND id <> $2`,
-    [set.legalEntityId, set.id],
-  )
-  const predecessor = predecessorRows[0]
-  if (predecessor?.effective_from && requested < predecessor.effective_from) {
-    return refuse(
-      'before_predecessor',
-      `لا يمكن أن يبدأ سريان القواعد قبل بداية الإصدار النشط الحالي (${predecessor.effective_from}) — لا تُحذف السجلات`,
-      'the effective date precedes the active set it would supersede; its window cannot invert',
-      {
-        ruleSetId: set.id,
-        effectiveFrom: requested,
-        predecessorId: predecessor.id,
-        predecessorEffectiveFrom: predecessor.effective_from,
-      },
-    )
-  }
-
   const { rows: periodRows } = await tx.query<{ year_month: string; status: string }>(
     `SELECT trim(year_month) AS year_month, status FROM accounting_period
       WHERE legal_entity_id = $1`,
     [set.legalEntityId],
   )
-  const openMonths = periodRows
-    .filter((row) => row.status === 'open' || row.status === 'reopened')
-    .map((row) => row.year_month)
-    .sort()
-  const earliestOpenMonth = openMonths[0] ?? null
-  if (earliestOpenMonth && requested < `${earliestOpenMonth}-01`) {
-    return refuse(
-      'before_earliest_open',
-      `لا يمكن أن يبدأ السريان قبل أقدم شهر محاسبي مفتوح (${earliestOpenMonth}) — الأشهر الأسبق مقفلة أو مقترحة`,
-      'the effective date precedes the earliest open accounting period in the set’s scope',
-      { ruleSetId: set.id, effectiveFrom: requested, earliestOpenMonth },
-    )
-  }
 
-  const month = requested.slice(0, 7)
-  const monthRows = periodRows.filter((row) => row.year_month === month)
-  if (monthRows.some((row) => row.status === 'proposed')) {
-    return refuse(
-      'inside_proposed',
-      `لا يمكن أن يبدأ السريان داخل شهر محاسبي مقترح للإقفال (${month}) — اسحب الاقتراح أولاً`,
-      'the effective date falls inside an accounting period proposed for close',
-      { ruleSetId: set.id, effectiveFrom: requested, yearMonth: month },
+  // PD-582 — the WHOLE window from the backdate through today. A month with no row never
+  // appears here: only proposed/closed rows block. Ordered by month, and proposed before
+  // closed within a month, so the FIRST blocking month (and its condition) is deterministic.
+  const fromMonth = requested.slice(0, 7)
+  const todayMonth = todayDate.slice(0, 7)
+  const conditionRank = (status: string): number => (status === 'proposed' ? 0 : 1)
+  const blocked = periodRows
+    .filter(
+      (row) =>
+        (row.status === 'proposed' || row.status === 'closed') &&
+        row.year_month >= fromMonth &&
+        row.year_month <= todayMonth,
     )
-  }
-  if (monthRows.some((row) => row.status === 'closed')) {
+    .sort((a, b) =>
+      a.year_month === b.year_month
+        ? conditionRank(a.status) - conditionRank(b.status)
+        : a.year_month < b.year_month
+          ? -1
+          : 1,
+    )
+  const blocking = blocked[0]
+  if (blocking) {
+    const blockingMonth = blocking.year_month
+    if (blocking.status === 'proposed') {
+      return refuse(
+        'inside_proposed',
+        `لا يمكن أن يمر السريان بشهر محاسبي مقترح للإقفال (${blockingMonth}) — اسحب الاقتراح أولاً`,
+        'the affected window contains an accounting period proposed for close',
+        { ruleSetId: set.id, effectiveFrom: requested, yearMonth: blockingMonth, blockingMonth },
+      )
+    }
     return refuse(
       'inside_closed',
-      `لا يمكن أن يبدأ السريان داخل شهر محاسبي مقفلة (${month}) — بعد الإقفال المسار هو الفروقات`,
-      'the effective date falls inside a closed accounting period',
-      { ruleSetId: set.id, effectiveFrom: requested, yearMonth: month },
+      `لا يمكن أن يمر السريان بشهر محاسبي مقفلة (${blockingMonth}) — بعد الإقفال المسار هو الفروقات`,
+      'the affected window contains a closed accounting period',
+      { ruleSetId: set.id, effectiveFrom: requested, yearMonth: blockingMonth, blockingMonth },
     )
   }
 
@@ -520,13 +511,51 @@ export function createPgActivationService(): ActivationService {
         // and claims every date from its start through the successor, while every as-of
         // resolver now treats `superseded` as governing; `rule_set_system_windows_disjoint`
         // (0406) makes the overlap structurally impossible from here on.
+        //
+        // PD-582: a BACKDATE may replace a predecessor that was activated later than the
+        // backdate, so EVERY system set whose window intersects `[effectiveFrom, ∞)` is
+        // cut here — not only the currently-active one. A set whose whole window lay after
+        // the backdate is EMPTIED (`effective_from = effective_to = its own start`, an
+        // empty `[x, x)` range that governs no date) rather than deleted; a set that spans
+        // the backdate ends exactly at it. Both keep their rows, are marked `superseded`
+        // naming this successor, and are reported on the activation audit event.
+        let supersededRanges: Array<{
+          id: string
+          effective_from: string | null
+          effective_to: string | null
+        }> = []
         if (set.kind === 'system') {
-          await tx.query(
-            `UPDATE rule_set
-                SET status = 'superseded', superseded_by = $2, effective_to = $3::date
-              WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active' AND id <> $2`,
+          const { rows: intersecting } = await tx.query<{
+            id: string
+            effective_from: string | null
+            effective_to: string | null
+          }>(
+            `SELECT id, effective_from::text AS effective_from, effective_to::text AS effective_to
+               FROM rule_set
+              WHERE legal_entity_id = $1 AND kind = 'system' AND id <> $2
+                AND status IN ('active', 'superseded')
+                AND effective_from IS NOT NULL
+                AND (effective_to IS NULL OR effective_to > $3::date)
+              ORDER BY effective_from`,
             [set.legalEntityId, ruleSetId, effectiveFrom],
           )
+          supersededRanges = intersecting
+          if (intersecting.length > 0) {
+            await tx.query(
+              `UPDATE rule_set
+                  SET status = 'superseded',
+                      superseded_by = $2,
+                      effective_to = CASE
+                        WHEN effective_from >= $3::date THEN effective_from
+                        ELSE $3::date
+                      END
+                WHERE legal_entity_id = $1 AND kind = 'system' AND id <> $2
+                  AND status IN ('active', 'superseded')
+                  AND effective_from IS NOT NULL
+                  AND (effective_to IS NULL OR effective_to > $3::date)`,
+              [set.legalEntityId, ruleSetId, effectiveFrom],
+            )
+          }
         }
 
         await tx.query(
@@ -576,6 +605,24 @@ export function createPgActivationService(): ActivationService {
           { recordsRepaid: 0, recordsReclassified: 0, openPeriodsAffected: 0, closedPeriodsSkipped: 0 },
         )
 
+        // PD-582 — by construction. A backdate is accepted only when every month from the
+        // backdate through today is open, so the hook can never reach a closed period: a
+        // non-zero count means the evaluator's window and the hook's window have drifted
+        // apart, and the honest answer is to fail the whole activation rather than report a
+        // partial, silent reprocessing. The no-date path (today, historical) is unchanged
+        // and may legitimately skip a closed month, so this only guards real backdates.
+        if (
+          requested !== null &&
+          effectiveFrom < todayDate &&
+          reprocessing.closedPeriodsSkipped > 0
+        ) {
+          throw new Error(
+            'PD-582 invariant: a backdated activation reached a closed period ' +
+              `(closedPeriodsSkipped=${reprocessing.closedPeriodsSkipped}) — the affected window ` +
+              'must be entirely open',
+          )
+        }
+
         await createAuditWriter().write({
           actorId: by,
           actorRole: null,
@@ -588,6 +635,9 @@ export function createPgActivationService(): ActivationService {
             status: 'active',
             effective_from: effectiveFrom,
             activated_by: by,
+            // PD-582: the predecessors this activation cut or emptied, with their ORIGINAL
+            // ranges (before the cut), so the audit records history it did not delete.
+            superseded_ranges: supersededRanges,
             classification_run_ids: runIds,
             reprocessing,
           },
@@ -620,14 +670,6 @@ export function createPgActivationService(): ActivationService {
 
         const todayDate = today()
         const evaluation = await evaluateEffectiveFrom(tx, set, effectiveFrom, todayDate)
-        // The earliest open period is a fact of the scope, not of the refusal, so the
-        // dialog can name it even on a date it would allow.
-        const { rows: openRows } = await tx.query<{ year_month: string }>(
-          `SELECT trim(year_month) AS year_month FROM accounting_period
-            WHERE legal_entity_id = $1 AND status IN ('open', 'reopened')
-            ORDER BY year_month`,
-          [set.legalEntityId],
-        )
         const isPast = effectiveFrom < todayDate
         return {
           effectiveFrom,
@@ -635,7 +677,11 @@ export function createPgActivationService(): ActivationService {
           reasonRequired: isPast,
           allowed: evaluation.ok,
           refusalCondition: evaluation.ok ? null : evaluation.condition,
-          earliestOpenMonth: openRows[0]?.year_month ?? null,
+          // PD-582: the first month in the affected window that blocks the date, when the
+          // refusal names one (a closed/proposed month) — A-9 points the clerk at it.
+          blockingMonth: evaluation.ok
+            ? null
+            : ((evaluation.details['blockingMonth'] as string | undefined) ?? null),
           recomputeMonths: await recomputeMonthsInScope(
             tx,
             set.legalEntityId,

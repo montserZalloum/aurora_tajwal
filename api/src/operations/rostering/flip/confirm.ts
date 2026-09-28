@@ -11,6 +11,7 @@ import { Repository, type WriteContext } from '../../../platform/db/repository.j
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { flipHooks, type ApprovalReopenSource, type PayImpactEvaluator } from '../index.js'
 import { drainRefreshQueue } from '../projections/drain.js'
+import { assignablePatternId, ensureCycleCoverage } from '../generator/cycle-cache.js'
 import { UlidRowIds, type RowIdSource } from '../row-ids.js'
 import { computeFlipPreview } from './preview.js'
 import { setFlipConfirmFlag } from './transition.js'
@@ -137,6 +138,8 @@ class ConfirmAssignmentRepository extends Repository<Record<string, unknown>> {
     ctx: WriteContext
   }): Promise<void> {
     await this.writeAudited({ ...args.ctx, action: 'create' }, async (tx) => {
+      // 0735: the incoming segment follows its cycle, not the snapshot the flip named.
+      const rosterPatternId = await assignablePatternId(tx, args.patternId)
       const { rows } = await tx.query(
         `INSERT INTO pattern_assignment
            (id, person_id, employment_contract_id, department_id, roster_pattern_id,
@@ -150,7 +153,7 @@ class ConfirmAssignmentRepository extends Repository<Record<string, unknown>> {
           args.personId,
           args.contractId,
           args.departmentId,
-          args.patternId,
+          rosterPatternId,
           args.effectiveFrom,
           args.ctx.reason ?? null,
           args.flipEventId,
@@ -387,6 +390,9 @@ export async function confirmFlip(
       )
       await setFlipConfirmFlag(tx, false)
     }
+
+    // 0735: the opened segments' cycle patterns are cached over their whole windows first.
+    await ensureCycleCoverage(tx, { contractIds: report.affected_contract_ids })
 
     // spec §2.4: the interactive path awaits its own refresh. The closed and opened
     // `pattern_assignment` segments (and the transition-day override) above are exactly the

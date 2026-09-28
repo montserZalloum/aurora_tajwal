@@ -138,6 +138,10 @@ const paymentChannelTotalsSchema = z.strictObject({ count, amount_total: moneySt
 export const paymentListTotalsSchema = z.strictObject({
   amount_total: moneyString,
   by_channel: z.record(id, paymentChannelTotalsSchema),
+  /** E2E-R02-015: normal AND unfiled, over the WHOLE filtered scope+channel — never the
+   *  page — so P-10 can disable "تصدير ملف الدفع" when this is 0 rather than generate an
+   *  empty file. */
+  eligible_count: count,
 })
 export type PaymentListTotals = z.infer<typeof paymentListTotalsSchema>
 

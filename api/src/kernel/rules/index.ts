@@ -524,12 +524,14 @@ export interface ActivationService {
    * exists (segregation of duties, PRD §7.3). Supersedes the previous active set in
    * the same transaction.
    *
-   * `options.effectiveFrom` (owner ruling 27 Sep 2026, E2E-R02-006) backdates the
-   * activation: absent = today, the historical behaviour. A past date is bounded by
-   * the set's scope's earliest open accounting period, refused inside a proposed or
-   * closed period, refused earlier than the predecessor's own start, and demands a
-   * reason. The reprocessing window starts at that date — the existing
-   * `ruleSetActivationHooks` receives it unchanged as `event.effectiveFrom`.
+   * `options.effectiveFrom` (owner ruling 27 Sep 2026, E2E-R02-006; PD-582, 28 Sep 2026)
+   * backdates the activation: absent = today, the historical behaviour. A past date is
+   * accepted only when every month from it through today is open (no `proposed`/`closed`
+   * period; no row means open by convention), demands a reason, and replaces every
+   * predecessor whose window intersects `[effectiveFrom, ∞)` — cutting it at the date, or
+   * emptying it (`effective_from = effective_to`) when its whole window lay after the date.
+   * The reprocessing window starts at that date — the existing `ruleSetActivationHooks`
+   * receives it unchanged as `event.effectiveFrom`.
    */
   activate(
     ruleSetId: string,
@@ -551,7 +553,8 @@ export type ActivationPreviewRow = {
   reasonRequired: boolean
   allowed: boolean
   refusalCondition: string | null
-  earliestOpenMonth: string | null
+  /** PD-582: the first affected month that is proposed/closed, when that is the refusal. */
+  blockingMonth: string | null
   recomputeMonths: string[]
 }
 

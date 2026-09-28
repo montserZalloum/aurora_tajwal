@@ -327,11 +327,14 @@ export const contractAllowanceRowSchema = z.strictObject({
   id,
   legal_entity_id: id,
   employment_contract_id: id,
-  allowance_type_id: id,
+  /** Optional A-6 catalogue link; NULL for an E-3 recurring allowance (0736). */
+  allowance_type_id: id.nullable(),
   scope: contractAllowanceScope,
   amount: nonNegativeDecimalString(4),
   valid_from: dateString,
   valid_to: dateString.nullable(),
+  /** E-3's free-text note (0736). The write's reason is the audit event's. */
+  note: z.string().nullable().default(null),
   reason_code_id: id.nullable(),
   created_by: id.nullable(),
   created_at: instantString,
@@ -460,6 +463,12 @@ export const advanceRowSchema = z.strictObject({
   statement_ref: z.string().nullable(),
   request_window_id: id.nullable(),
   created_at: instantString,
+  // E2E-R02-007: the schedule plan the request captured (all null for a pre-plan advance).
+  issue_date: dateString.nullable(),
+  first_due_period: periodString.nullable(),
+  instalment_mode: z.enum(['count', 'amount']).nullable(),
+  instalment_count: int.nullable(),
+  instalment_amount: moneyString.nullable(),
   person_name_ar: nameAr.nullable().optional(),
   master_job_number: z.string().nullable().optional(),
   reviewed_by_display_name: z.string().nullable().optional(),
@@ -662,6 +671,15 @@ export const paymentInstructionRowSchema = z.strictObject({
   master_job_number: z.string().nullable().optional(),
   settlement_period_ref: periodString.nullable().optional(),
   settlement_status: settlementStatus.nullable().optional(),
+  /**
+   * The settlement's CURRENT `net_payable` (E2E-R02-014) — never re-derived here, the exact
+   * string `settle()`/the refresh wrote. Compared against `amount` for a FILED instruction:
+   * unequal means the file that carries this row is stale (its settlement re-assembled from
+   * a newer completed run since the file was generated) and must not transmit until it is
+   * voided and regenerated (PD-575's void flow). Equal for an unfiled instruction always,
+   * because the refresh keeps them in lock-step.
+   */
+  settlement_net_payable: netPayableString.nullable().optional(),
   held_by_display_name: z.string().nullable().optional(),
   released_by_display_name: z.string().nullable().optional(),
 })

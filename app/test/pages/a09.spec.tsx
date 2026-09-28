@@ -1636,7 +1636,7 @@ describe('E2E-R02-006 — the activation dialog backdates inside an open month',
     reasonRequired: true,
     allowed: true,
     refusalCondition: null,
-    earliestOpenMonth: '2026-05',
+    blockingMonth: null,
     recomputeMonths: ['2026-05', '2026-06'],
   }
 
@@ -1715,5 +1715,36 @@ describe('E2E-R02-006 — the activation dialog backdates inside an open month',
       target: { value: 'تصحيح قواعد شهر سابق' },
     })
     expect(confirm().disabled, 'with a reason, a backdated activation is confirmable').toBe(false)
+  })
+
+  it('names the first blocking month when the affected window crosses a closed month (PD-582)', async () => {
+    serveReadyV2()
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}/activation-preview`), {
+      body: {
+        ...PREVIEW,
+        allowed: false,
+        refusalCondition: 'inside_closed',
+        blockingMonth: '2026-04',
+        recomputeMonths: [],
+      },
+    })
+
+    const dateField = await openDialogPastDate()
+    fireEvent.change(dateField, { target: { value: '2026-04-10' } })
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(TESTIDS.a9.activationRefusal).textContent,
+        'the refusal must name the blocking month so the clerk knows which one to open',
+      ).toContain('نيسان ٢٠٢٦'),
+    )
+
+    fireEvent.change(screen.getByTestId(TESTIDS.a9.activationReason), {
+      target: { value: 'محاولة تفعيل بأثر رجعي' },
+    })
+    expect(
+      (screen.getByRole('button', { name: /تأكيد التفعيل/ }) as HTMLButtonElement).disabled,
+      'a refused date must not be confirmable even with a reason',
+    ).toBe(true)
   })
 })

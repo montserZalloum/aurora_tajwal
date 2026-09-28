@@ -243,7 +243,7 @@ describe('K1 · Maint May 2026 — the statement is a sale-rate statement', () =
       limit: 200,
     })
     expect(lines.total_row_count, 'the run produced billing lines').toBeGreaterThan(0)
-  })
+  }, 120_000) // seeds the whole Maint May department and runs payroll + billing over it (~30 s alone since PD-577/578 added per-person override and negative-net reads)
 })
 
 /**

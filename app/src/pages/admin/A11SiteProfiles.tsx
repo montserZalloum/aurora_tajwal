@@ -8,7 +8,7 @@ import { useForm } from 'react-hook-form'
 import type { FieldValues, UseFormRegister } from 'react-hook-form'
 import {
   Layers, CopyPlus, ShieldCheck, CheckCircle2, Info, AlertTriangle,
-  SlidersHorizontal, Lock,
+  SlidersHorizontal, MapPin, ArrowLeft,
 } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -18,14 +18,15 @@ import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag, StatusDot } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Modal } from '../../ui/Modal'
-import { Field, Input, Textarea, Stat } from '../../ui/Field'
+import { Field, Input, Select, Textarea, Stat } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
 import { fmtDate } from '../../lib/format'
 import { api, type ApiError } from '../../api/client'
 import { useAmbientClient, usePage } from '../../api/query-plumbing'
 import { useRuleSet, useRuleSets, useRuleTemplates } from '../../api/rules'
 import type { RuleRow, TemplateRow } from '../../api/rules'
-import { SITE_PROFILES_KEY, useSiteProfiles, type SiteProfileRow } from '../../api/site-profiles'
+import { useSites } from '../../api/org'
+import { SITE_PROFILES_KEY, useApplySiteProfile, useSiteProfiles, type SiteProfileRow } from '../../api/site-profiles'
 import { ParamsForm } from './rule-editor/ParamsForm'
 import { defaultsFromSchema } from './rule-editor/paramSchema'
 import { KIND_LABEL_AR } from './rule-editor/vocab'
@@ -138,6 +139,42 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const ruleSetQuery = useRuleSet(paramsFor?.rule_set_id)
   const templatesQuery = useRuleTemplates()
 
+  // ── apply a profile to an existing site (A-11 → pick site → confirm) ──────────
+  //
+  // Sites are read here rather than passed in: the confirmation must name the site and
+  // its CURRENT profile before anything is written («which site, current → new»), and
+  // that is a fact about the server, not about whichever row A-2 last selected.
+  const applyProfile = useApplySiteProfile()
+  const sitesQuery = useSites({ page: 1, limit: 500 })
+  const sites = useMemo(() => sitesQuery.data?.rows ?? [], [sitesQuery.data])
+  const [applyFor, setApplyFor] = useState<SiteProfileRow | null>(null)
+  const [applySiteId, setApplySiteId] = useState('')
+  const [applyReason, setApplyReason] = useState('')
+  const [justApplied, setJustApplied] = useState<{ site: string; profile: string } | null>(null)
+  // The rule COUNT the impact preview promises: the same rule set the viewer reads.
+  const applyRuleSetQuery = useRuleSet(applyFor?.rule_set_id)
+  const applySite = sites.find((site) => site.id === applySiteId)
+
+  function openApply(p: SiteProfileRow) {
+    setApplyFor(p)
+    setApplySiteId('')
+    setApplyReason('')
+    applyProfile.reset()
+  }
+
+  function confirmApply() {
+    if (!applyFor || !applySiteId || !applyReason.trim()) return
+    applyProfile.mutate(
+      { profileId: applyFor.id, siteId: applySiteId, reason: applyReason.trim() },
+      {
+        onSuccess: () => {
+          setJustApplied({ site: applySite?.name_ar ?? '', profile: applyFor.name_ar })
+          setApplyFor(null)
+        },
+      },
+    )
+  }
+
   function openClone(p: SiteProfileRow) {
     setCloneFor(p)
     setDraftName(`${p.name_ar} — نسخة معدَّلة`)
@@ -161,16 +198,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     <Page
       screen={screen}
       icon={<Layers className="w-4 h-4" />}
-      actions={
-        <div className="flex items-center gap-2">
-          <Button data-testid={TESTIDS.a11.applyToSite} variant="secondary" icon={<Lock className="w-3.5 h-3.5" />} disabled aria-describedby="a11-apply-hint">
-            تطبيق على موقع
-          </Button>
-          <span id="a11-apply-hint" className="text-[10px] text-slate-500 max-w-[220px] leading-snug">
-            يتطلب جدول المواقع (site) — يتوفر في المرحلة 1
-          </span>
-        </div>
-      }
     >
       {profilesQuery.isError && (
         <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم يتم تحميل قائمة البروفايلات">
@@ -187,6 +214,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {justCloned && (
         <Callout tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} title="تم إنشاء المسودة">
           استُنسخت المسودة {justCloned.name_ar} بكل قواعد البروفايل المصدر. أكمل تخصيصها من محرّر القواعد (A-10).
+        </Callout>
+      )}
+
+      {justApplied && (
+        <Callout tone="emerald" icon={<CheckCircle2 className="w-4 h-4" />} title="تم إسناد البروفايل إلى الموقع">
+          أُسند «{justApplied.profile}» إلى موقع «{justApplied.site}». نُسخت قواعده إلى مسودة مجموعة القواعد؛ تبدأ
+          احتسابها بعد تفعيلها من محرّر القواعد (A-9)، وخلال الفترات المفتوحة فقط.
         </Callout>
       )}
 
@@ -222,6 +256,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               actions={
                 <div className="flex items-center gap-1.5">
                   <Button data-testid={TESTIDS.a11.parameters} variant="secondary" icon={<SlidersHorizontal className="w-3.5 h-3.5" />} onClick={() => setParamsFor(p)}>المعاملات</Button>
+                  <Button data-testid={TESTIDS.a11.applyToSite} variant="secondary" icon={<MapPin className="w-3.5 h-3.5" />} onClick={() => openApply(p)}>تطبيق على موقع</Button>
                   <Button data-testid={TESTIDS.a11.clone} variant="secondary" icon={<CopyPlus className="w-3.5 h-3.5" />} onClick={() => openClone(p)}>استنساخ</Button>
                 </div>
               }
@@ -283,6 +318,96 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Field>
         <Field label="ملاحظة (اختياري)" hint="تُحفظ مع المسودة عند إنشائها">
           <Textarea data-testid={TESTIDS.a11.cloneReason} value={draftNote} onChange={(e) => setDraftNote(e.target.value)} placeholder="سبب الاستنساخ أو الفرق المقصود عن البروفايل الأصل…" />
+        </Field>
+      </Modal>
+
+      <Modal
+        data-testid={TESTIDS.a11.applyDialog}
+        open={!!applyFor}
+        onClose={() => setApplyFor(null)}
+        title={`تطبيق — ${applyFor?.name_ar ?? ''}`}
+        icon={<MapPin className="w-4 h-4" />}
+        refId="§2.7 · §4.4 G4"
+        width="max-w-lg"
+        footer={
+          <>
+            <Button data-testid={TESTIDS.a11.cancelApply} variant="secondary" onClick={() => setApplyFor(null)}>إلغاء</Button>
+            <Button
+              data-testid={TESTIDS.a11.confirmApply}
+              variant="primary"
+              icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+              onClick={confirmApply}
+              disabled={!applySiteId || !applyReason.trim() || applyProfile.isPending}
+            >
+              {applyProfile.isPending ? 'جارٍ التطبيق…' : 'تأكيد التطبيق'}
+            </Button>
+          </>
+        }
+      >
+        <Callout tone="slate" title="يُسند البروفايل إلى موقع قائم">
+          تُنسخ قواعد البروفايل إلى مسودة جديدة من مجموعة القواعد النشطة، مُعاد توجيهها إلى الموقع المختار. لا يسري
+          أثرها على الاحتساب حتى تُفعَّل من محرّر القواعد (A-9)؛ والتفعيل يقتصر على الفترات المفتوحة.
+        </Callout>
+
+        {applyProfile.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر التطبيق">
+            {applyProfile.error.messageAr || applyProfile.error.messageEn}
+          </Callout>
+        )}
+
+        {sitesQuery.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل المواقع">
+            {sitesQuery.error.messageAr || sitesQuery.error.messageEn}
+          </Callout>
+        )}
+
+        <Field label="الموقع" required hint="المواقع التي لم يُسند إليها بروفايل تظهر أيضاً">
+          <Select
+            data-testid={TESTIDS.a11.applySite}
+            aria-label="الموقع"
+            value={applySiteId}
+            onChange={(e) => setApplySiteId(e.target.value)}
+          >
+            <option value="">{sitesQuery.isPending ? 'جارٍ تحميل المواقع…' : '— اختر موقعاً —'}</option>
+            {sites.map((site) => (
+              <option key={site.id} value={site.id}>{site.name_ar} ({site.code})</option>
+            ))}
+          </Select>
+        </Field>
+
+        {applySite && (
+          <div className="rounded border border-slate-200 p-3 space-y-2 text-[11px]">
+            <p className="font-bold text-slate-700 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-slate-400" />أثر التطبيق على «{applySite.name_ar}»
+            </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-slate-500">البروفايل الحالي:</span>
+              <Badge tone="slate">
+                {applySite.profile_id ? (profileNameById.get(applySite.profile_id) ?? 'بروفايل مُسند') : 'بدون بروفايل'}
+              </Badge>
+              <ArrowLeft className="w-3.5 h-3.5 text-slate-400" />
+              <Badge tone="blue">{applyFor?.name_ar}</Badge>
+            </div>
+            <p className="text-slate-600">
+              قواعد البروفايل:{' '}
+              {applyRuleSetQuery.data
+                ? <><Num value={applyRuleSetQuery.data.rules.length} kind="int" bold /> قاعدة تُعاد توجيهها إلى هذا الموقع</>
+                : 'جارٍ التحميل…'}
+            </p>
+            <p className="text-slate-500 leading-relaxed">
+              يسري التغيير عند تفعيل المسودة من محرّر القواعد (A-9) ويخضع لقيد الفترات المفتوحة (PD-572).
+            </p>
+          </div>
+        )}
+
+        <Field label="سبب التطبيق" required hint="إجراء حساس ومُدقَّق (§2.7)">
+          <Textarea
+            data-testid={TESTIDS.a11.applyReason}
+            aria-label="سبب التطبيق"
+            value={applyReason}
+            onChange={(e) => setApplyReason(e.target.value)}
+            placeholder="سبب اختيار هذا البروفايل لهذا الموقع…"
+          />
         </Field>
       </Modal>
 

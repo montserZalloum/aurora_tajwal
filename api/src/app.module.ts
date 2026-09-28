@@ -14,6 +14,7 @@ import { RosteringCalendarModule } from './operations/rostering/rostering-calend
 import { RosteringDeclarationModule } from './operations/rostering/rostering-declaration.module.js'
 import { RosteringProjectionModule } from './operations/rostering/rostering-projection.module.js'
 import { RosteringFlipModule } from './operations/rostering/rostering-flip.module.js'
+import { RosteringCoverageExceptionModule } from './operations/rostering/rostering-coverage-exception.module.js'
 import { AttendanceImportModule } from './operations/attendance/attendance-import.module.js'
 import { AttendanceQueueModule } from './operations/attendance/attendance-queue.module.js'
 import { AttendanceAuthorisationModule } from './operations/attendance/attendance-authorisation.module.js'
@@ -103,6 +104,7 @@ import { EventsController } from './platform/sse.js'
   //   RosteringDeclarationModule P2-T08 client declaration · mapping · variance
   //   RosteringProjectionModule  P2-T09 required-hours · roster-hours · transition-days
   //   RosteringFlipModule        P2-T10 flip preview · confirm · events
+  //   RosteringCoverageExceptionModule  0745 temporary coverage exceptions (R-12)
   //
   //   Phase 3 registers SIX modules here EMPTY, before wave 1 starts, for the same reason.
   //   An empty module registers no controller and therefore no route, so every phase-3 path
@@ -160,6 +162,7 @@ import { EventsController } from './platform/sse.js'
     RosteringDeclarationModule,
     RosteringProjectionModule,
     RosteringFlipModule,
+    RosteringCoverageExceptionModule,
     AttendanceImportModule,
     AttendanceQueueModule,
     AttendanceAuthorisationModule,

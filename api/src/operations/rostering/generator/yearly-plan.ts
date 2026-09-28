@@ -49,7 +49,7 @@ export type GeneratePatternsRequest = {
   ids?: RowIdSource
 }
 
-type CycleRow = {
+export type CycleRow = {
   id: string
   legal_entity_id: string
   scope_site_id: string
@@ -61,7 +61,7 @@ type CycleRow = {
   shift_sequence: CycleSegmentInput[]
 }
 
-async function loadCycle(tx: Tx, cycleId: string): Promise<CycleRow> {
+export async function loadCycle(tx: Tx, cycleId: string): Promise<CycleRow> {
   const { rows } = await tx.query<CycleRow>(
     `SELECT id, legal_entity_id, scope_site_id, scope_department_id, code, name_ar,
             cycle_length_days, anchor_date::text AS anchor_date, shift_sequence
@@ -74,7 +74,7 @@ async function loadCycle(tx: Tx, cycleId: string): Promise<CycleRow> {
   return cycle
 }
 
-async function loadShifts(tx: Tx, sequence: readonly CycleSegmentInput[]): Promise<Map<string, ShiftWindow>> {
+export async function loadShifts(tx: Tx, sequence: readonly CycleSegmentInput[]): Promise<Map<string, ShiftWindow>> {
   const ids = [...new Set(sequence.map((segment) => segment.shift_type_id).filter((id): id is string => id !== null))]
   if (ids.length === 0) return new Map()
   const { rows } = await tx.query<
@@ -110,7 +110,7 @@ async function loadShifts(tx: Tx, sequence: readonly CycleSegmentInput[]): Promi
  * `archived_at IS NULL` is the whole of "archived holidays must not convert anything"
  * (`INV-10`, `holiday.service.ts#archive`): an archived row simply is not in the set.
  */
-async function loadHolidayDates(tx: Tx, legalEntityId: string, from: string, to: string): Promise<Set<string>> {
+export async function loadHolidayDates(tx: Tx, legalEntityId: string, from: string, to: string): Promise<Set<string>> {
   const { rows } = await tx.query<{ date: string }>(
     `SELECT to_char(h.date, 'YYYY-MM-DD') AS date
        FROM holiday h

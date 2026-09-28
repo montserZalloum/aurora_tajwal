@@ -345,6 +345,9 @@ export async function refreshRosteringProjection(tx: Tx, scope: RefreshScope): P
  */
 export { absenceReductionKey, parseAbsenceReductionKey } from './projections/absence-source.js'
 
+/** 0735 — the cycle cache every cycle-backed assignment reads through `pattern_day`. */
+export { cacheHorizon, ensureCycleCoverage, refreshCycleCache } from './generator/cycle-cache.js'
+
 export {
   isOutOfRoster,
   rosterDay,
@@ -392,6 +395,14 @@ export type { HolidayRecognitionEvent } from './holiday-hooks.js'
  */
 export { flipHooks } from './flip/reopen-hooks.js'
 export type { FlipReopenEvent } from './flip/reopen-hooks.js'
+
+/**
+ * 0745 — the bounded twin of `flipHooks`: fired with the EXACT dates whose effective roster
+ * changed (a coverage exception approved or revoked, an assignment edit), so a subscriber
+ * reopens only those days. See `coverage-exception/hooks.ts`.
+ */
+export { rosterDaysChangedHooks } from './coverage-exception/hooks.js'
+export type { RosterDaysChangedEvent } from './coverage-exception/hooks.js'
 
 export type GenerateRequest = {
   cycleId: string
@@ -451,6 +462,8 @@ export { createHolidayService, createSpecialPeriodService } from './calendar.fac
 export { createDeclarationService } from './declaration.factories.js'
 export { createProjectionService } from './projections/projection.factories.js'
 export { createFlipService } from './flip.factories.js'
+export { createCoverageExceptionService } from './coverage-exception/service.js'
+export type { CoverageExceptionService } from './coverage-exception/service.js'
 
 /** The id seam (PD-100). Declared in its own file so the write paths can import it. */
 export { UlidRowIds, type RowIdSource } from './row-ids.js'

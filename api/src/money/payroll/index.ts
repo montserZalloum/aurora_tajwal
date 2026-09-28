@@ -71,6 +71,7 @@ import type {
   ReopenPeriodInput,
   WithdrawClosePeriodInput,
   ReviewAdvanceInput,
+  RescheduleAdvanceInput,
   SettlementComponentsListQuery,
   SettlementComponentsListResponse,
   SsAssessmentsQuery,
@@ -779,6 +780,8 @@ export interface AdvanceService {
   approve(id: string, input: ApproveAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
   voucher(id: string, input: VoucherAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
   disburse(id: string, input: DisburseAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
+  /** Gap E2E-R02-007: move the unpaid instalments to future open months (reason, audited). */
+  reschedule(id: string, input: RescheduleAdvanceInput, ctx: WriteContext): Promise<AdvanceResponse>
   installments(
     ctx: ScopeContext,
     advanceId: string,
@@ -901,6 +904,12 @@ export {
   type CloseHookEvent,
   type CloseHookPhase,
 } from './close/close-hooks.js'
+
+/**
+ * E2E-R02-014 — the SAME barrel discipline, for a run reaching a finished status
+ * (`run/run-hooks.ts`'s own header).
+ */
+export { runFinishedHooks, type RunFinishedEvent } from './run/run-hooks.js'
 
 /** T15 — the accounting period close/reopen (BR-19, §2.17). */
 export interface AccountingPeriodService {

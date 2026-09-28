@@ -1,8 +1,12 @@
 import {
+  CONTRACT_ALLOWANCE_SCOPE_LABEL_AR,
+  CONTRACT_ALLOWANCE_SCOPE_TYPES,
   CONTRACT_OVERLAP_LABEL_AR,
   overtimeEligibilityAllowed,
   requiredPayRateKind,
   type AttendanceType,
+  type ContractAllowanceReadRow,
+  type ContractAllowanceScopeType,
   type ContractOverlapCode,
   type ContractOverlapRef,
   type PayRateKind,
@@ -76,7 +80,123 @@ export type AddForm = {
   effective_to: string
   overtime_eligible: boolean
   is_primary: boolean
+  /** The optional recurring allowance captured with the contract (E2E-R02-003). */
+  allowance: AddAllowanceForm
 }
+
+// ------------------------------------------------------- recurring allowances (E-3)
+
+/**
+ * The optional allowance a NEW contract carries. It is created as a SEPARATE
+ * `contract_allowance` row after the contract exists (the amount must never be folded into
+ * the basic rate — PD-371, E2E-R02-003), over the contract's own window.
+ */
+export type AddAllowanceForm = {
+  enabled: boolean
+  scope: ContractAllowanceScopeType
+  amount: string
+  note: string
+  /** Required once the block is enabled: the write is audited (§7/BR-16). */
+  reason: string
+}
+
+export const emptyAddAllowanceForm = (): AddAllowanceForm => ({
+  enabled: false,
+  scope: 'general',
+  amount: '',
+  note: '',
+  reason: '',
+})
+
+/** The `POST /contracts/{id}/allowances` body from the add dialog's optional block. */
+export function toAddAllowanceBody(
+  allowance: AddAllowanceForm,
+  validFrom: string,
+  validTo: string | null,
+) {
+  return {
+    scope: allowance.scope,
+    amount: allowance.amount.trim(),
+    valid_from: validFrom,
+    valid_to: validTo,
+    note: allowance.note.trim() || null,
+    reason: allowance.reason.trim(),
+  }
+}
+
+/** The full add form in the per-contract allowance manager. */
+export type AllowanceForm = {
+  scope: ContractAllowanceScopeType
+  amount: string
+  valid_from: string
+  valid_to: string
+  note: string
+  reason: string
+}
+
+export const emptyAllowanceForm = (): AllowanceForm => ({
+  scope: 'general',
+  amount: '',
+  valid_from: '',
+  valid_to: '',
+  note: '',
+  reason: '',
+})
+
+export function toAllowanceCreateBody(form: AllowanceForm) {
+  return {
+    scope: form.scope,
+    amount: form.amount.trim(),
+    valid_from: form.valid_from,
+    valid_to: form.valid_to || null,
+    note: form.note.trim() || null,
+    reason: form.reason.trim(),
+  }
+}
+
+/** The amend form reuses E-3's memo-date + effective-date + reason pattern (DD-9/A8). */
+export type AllowanceAmendForm = {
+  allowance: ContractAllowanceReadRow
+  memo_date: string
+  /** The FIRST day at the new amount (memo + 1). */
+  effective_from: string
+  amount: string
+  reason: string
+}
+
+/** Only the amount travels; an untouched amount leaves the successor's value unchanged. */
+export function toAllowanceAmendChanges(form: { amount: string }): { amount?: string } {
+  const changes: { amount?: string } = {}
+  if (form.amount.trim()) changes.amount = form.amount.trim()
+  return changes
+}
+
+export type AllowanceEndForm = {
+  allowance: ContractAllowanceReadRow
+  effective_to: string
+  reason: string
+}
+
+/** The §2.8 scope in the operator's own words; an unknown scope falls back to its code. */
+export function allowanceScopeLabelAr(scope: string): string {
+  return (CONTRACT_ALLOWANCE_SCOPE_LABEL_AR as Record<string, string | undefined>)[scope] ?? scope
+}
+
+/** Live on `asOf` under the half-open `[valid_from, valid_to)` (PD-39). */
+export function allowanceIsLive(allowance: ContractAllowanceReadRow, asOf: string): boolean {
+  return allowance.valid_from <= asOf && (allowance.valid_to === null || asOf < allowance.valid_to)
+}
+
+/** The windows live on a date, in `valid_from` order — what the contract row shows. */
+export function liveAllowances(
+  rows: readonly ContractAllowanceReadRow[],
+  asOf: string,
+): ContractAllowanceReadRow[] {
+  return rows.filter((row) => allowanceIsLive(row, asOf))
+}
+
+export { CONTRACT_ALLOWANCE_SCOPE_LABEL_AR, CONTRACT_ALLOWANCE_SCOPE_TYPES }
+export type { ContractAllowanceScopeType }
 
 /**
  * The `POST /persons/{id}/contracts` body: empty strings become `null` on the two

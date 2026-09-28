@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 import { CycleController } from './cycle.controller.js'
+import { startCycleCoverageSweep } from './generator/cycle-cache-sweep.js'
 import { PatternSliceController } from './pattern-slice.controller.js'
 import { ShiftTypeController } from './shift-type.controller.js'
 
@@ -13,4 +14,9 @@ import { ShiftTypeController } from './shift-type.controller.js'
  * `controllers` array and the files it imports.
  */
 @Module({ controllers: [ShiftTypeController, CycleController, PatternSliceController] })
-export class RosteringGeneratorModule {}
+export class RosteringGeneratorModule {
+  /** 0735: the cycle cache's boot + daily sweep, once per process. */
+  constructor() {
+    startCycleCoverageSweep()
+  }
+}

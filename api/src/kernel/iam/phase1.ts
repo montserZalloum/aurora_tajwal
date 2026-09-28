@@ -9,6 +9,7 @@ import type {
   ExternalUserListTotals,
   FieldVisibilityRow,
   InviteUserInput,
+  LinkUserPersonInput,
   OffboardUserInput,
   ReactivateUserInput,
   ReverifyUserInput,
@@ -161,6 +162,22 @@ export interface UserAdminService {
    * and delegates the external branch to `ExternalUserService.invite`.
    */
   invite(input: InviteUserInput, by: string): Promise<InvitationIssued>
+
+  /**
+   * `POST /users/{id}/link-person` — bind (or rebind) an EXISTING
+   * `employee_self_service` account to the person S-1 scopes it to. Sensitive: the
+   * link IS the scope, so `reason` is required (§5.8, PD-44) and the audit event
+   * carries the before/after `person_id` in the same transaction. Refuses a non-ESS
+   * account (422), a person that does not resolve within the caller's legal entity
+   * (422 ValidationFailed, PD-192 — the same answer for an unknown id and a foreign
+   * one), a person who already has a live ESS login (409 `EssPersonAlreadyLinked`),
+   * and an unknown ACCOUNT id (404).
+   */
+  linkPerson(
+    userAccountId: string,
+    input: LinkUserPersonInput,
+    actor: Principal,
+  ): Promise<UserRow>
 
   /**
    * `POST /users/{id}/resend-invitation`, only while `status = 'invited'` (422

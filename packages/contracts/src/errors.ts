@@ -107,6 +107,13 @@ export const DOMAIN_ERROR_CODES = {
   /** A user editing their own roles, scopes or field visibility. 409 (spec §2.5). */
   SelfGrant: 'SelfGrant',
   /**
+   * Inviting or relinking an `employee_self_service` login to a person who already has a
+   * live ESS account. 409, `details.user_account_id` names the account already there, the
+   * shape `LookupCodeExists` and `SiteCodeExists` use: the payload is well-formed but the
+   * estate it lands on makes it a conflict, not a field the user mistyped.
+   */
+  EssPersonAlreadyLinked: 'EssPersonAlreadyLinked',
+  /**
    * The session is valid and the principal may not do this. 403, never 401.
    *
    * A 401 here would send an honest client into a login loop it can never win: logging
@@ -591,6 +598,49 @@ export const DOMAIN_ERROR_CODES = {
    * longer a draft. 409 — once invoiced the change is a correction (§2.5, §2.7).
    */
   UseCorrection: 'UseCorrection',
+
+  // ---------------------------------------------------------------- coverage exceptions
+  //
+  // The temporary roster coverage exception (0745): a bounded, governed redistribution of
+  // the hours a contract's roster already demands («24 ثم راحة تعويضية»). Requester and
+  // approver refusals reuse `SegregationOfDuties` and `PeriodClosed`; these five are the
+  // exception's own.
+
+  /**
+   * The proposed window's required hours differ from the roster's own over the same days.
+   * 422, `details = { baseline_seconds, proposed_seconds, difference_seconds }`. A coverage
+   * exception redistributes hours; one that adds them is overtime and one that removes them
+   * is absence — neither may be filed under this name.
+   */
+  CoverageExceptionUnbalanced: 'CoverageExceptionUnbalanced',
+  /**
+   * The window cannot carry a coverage exception as requested: a date with no roster, a
+   * public holiday, a special period that gives payroll and billing different hours, a day
+   * list that is not exactly the window, or a distribution identical to the roster. 422,
+   * `details.fields` names each offending date.
+   */
+  CoverageExceptionNotApplicable: 'CoverageExceptionNotApplicable',
+  /**
+   * The window starts further back than the configured past-dated limit. 409,
+   * `details = { from_date, earliest_allowed, max_backdate_days }`.
+   */
+  CoverageExceptionTooOld: 'CoverageExceptionTooOld',
+  /**
+   * A pending or approved exception already covers one of the window's days for this
+   * contract. 409, `details.conflicting_exception_id`.
+   */
+  CoverageExceptionOverlap: 'CoverageExceptionOverlap',
+  /**
+   * The roster under a pending request moved after it was filed (a flip, a holiday, an
+   * assignment edit), so the balance it proved no longer holds. 409 on approve — the remedy
+   * is a new request against today's roster.
+   */
+  CoverageExceptionStale: 'CoverageExceptionStale',
+  /**
+   * A decision that the request's current status does not allow (approve a rejected one,
+   * revoke a pending one, cancel someone else's). 409, `details = { status }`.
+   */
+  CoverageExceptionState: 'CoverageExceptionState',
 } as const
 
 /**

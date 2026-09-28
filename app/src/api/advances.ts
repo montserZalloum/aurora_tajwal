@@ -18,9 +18,19 @@ import type {
   CreateAdvanceWindowInput,
   DisburseAdvanceInput,
   OpenAdvanceRecoveryInput,
+  RescheduleAdvanceInput,
   ReviewAdvanceInput,
   VoucherAdvanceInput,
 } from '@tajwal/contracts'
+
+// E2E-R02-007: the schedule the P-6 modal previews is the SAME pure function the API
+// materialises at disbursement (exact 4-dp split, last instalment absorbs the remainder).
+export {
+  buildAdvanceSchedule,
+  countForFixedInstalment,
+  shiftPeriodMonths,
+} from '@tajwal/contracts'
+export type { AdvanceScheduleRow } from '@tajwal/contracts'
 import type { AdvanceListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
 import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
@@ -74,6 +84,7 @@ export type {
   CreateAdvanceWindowInput,
   DisburseAdvanceInput,
   OpenAdvanceRecoveryInput,
+  RescheduleAdvanceInput,
   ReviewAdvanceInput,
   VoucherAdvanceInput,
 } from '@tajwal/contracts'
@@ -286,6 +297,28 @@ export function useDisburseAdvance(): UseMutationResult<
     {
       mutationFn: ({ id, body }: { id: string; body: DisburseAdvanceInput }) =>
         api.post<AdvanceResponse>(`/advances/${id}/disburse`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.all() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * Gap E2E-R02-007 — `POST /advances/{id}/reschedule`, moving the unpaid instalments to
+ * future open months (reason mandatory, audited).
+ */
+export function useRescheduleAdvance(): UseMutationResult<
+  AdvanceResponse,
+  ApiError,
+  { id: string; body: RescheduleAdvanceInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: RescheduleAdvanceInput }) =>
+        api.post<AdvanceResponse>(`/advances/${id}/reschedule`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },

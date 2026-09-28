@@ -29,10 +29,13 @@ import { ownerPool } from '../../setup.js'
  * under way, could never make the new rules govern it while activation always took
  * effect from today. The ruling lets the caller name a past `effective_from`:
  *
- *   · accepted inside the earliest open/reopened accounting period of the set's scope,
- *     superseding the predecessor AT that date with contiguous windows;
- *   · refused before the earliest open period, inside a proposed period, inside a
- *     closed period, earlier than the predecessor's own start, or on a future date;
+ *   · accepted when every month from the backdate through today is open or has no
+ *     `accounting_period` row, superseding the predecessor AT that date with contiguous
+ *     windows — including a month BEFORE the entity's earliest tracked open period;
+ *   · refused inside a proposed period, inside a closed period, or on a future date;
+ *   · PD-582 (28 Sep 2026): a predecessor whose own start is LATER than the backdate is
+ *     no longer a refusal — it is emptied (effective_from = effective_to) and the new
+ *     set governs the whole window; the PD-572 `before_earliest_open` bound is gone;
  *   · a reason is mandatory when the date is in the past;
  *   · the reprocessing window the activation publishes starts at the backdated date;
  *   · no date at all keeps the historical behaviour — today.
@@ -252,22 +255,20 @@ describe('E2E-R02-006 · a rule set’s activation may be backdated inside an op
     expect(activated.effectiveFrom).toBe(today())
   })
 
-  it('refuses a date earlier than the earliest open period', async () => {
+  it('accepts a date before the earliest tracked open period when the whole window is open', async () => {
     await seedAccounts()
     const org = await seedOrgFixture()
     await seedOpenPeriod(org.openDepartmentId, OPEN_MONTH, 'open', 3)
 
+    // EARLIER_MONTH has NO accounting_period row: open by convention (PD-582 drops the
+    // PD-572 `before_earliest_open` bound), and nothing in the window is proposed/closed.
     const draft = await seedReadyDraft(5)
-    const error = await refused(() =>
-      createActivationService().activate(draft.id, ACTIVATOR, REASON, {
-        effectiveFrom: `${EARLIER_MONTH}-15`,
-      }),
-    )
+    const activated = await createActivationService().activate(draft.id, ACTIVATOR, REASON, {
+      effectiveFrom: `${EARLIER_MONTH}-15`,
+    })
 
-    expect(error.code).toBe(DOMAIN_ERROR_CODES.ValidationFailed)
-    expect(error.status).toBe(422)
-    expect((error.details as { condition?: string }).condition).toBe('before_earliest_open')
-    expect((await stateOf(draft.id)).status, 'a refused draft stays a draft').toBe('draft')
+    expect(activated.status).toBe('active')
+    expect(activated.effectiveFrom).toBe(`${EARLIER_MONTH}-15`)
   })
 
   it('refuses a date inside a proposed period', async () => {
@@ -303,7 +304,7 @@ describe('E2E-R02-006 · a rule set’s activation may be backdated inside an op
     expect((error.details as { condition?: string }).condition).toBe('inside_closed')
   })
 
-  it('refuses a date earlier than the previous set’s own effective_from', async () => {
+  it('replaces a predecessor activated later than the backdate by emptying its range', async () => {
     await seedAccounts()
     const org = await seedOrgFixture()
     await seedOpenPeriod(org.openDepartmentId, OPEN_MONTH, 'open', 7)
@@ -314,22 +315,26 @@ describe('E2E-R02-006 · a rule set’s activation may be backdated inside an op
       version: 1,
       createdBy: AUTHOR,
     })
-    // Starts mid-open-month: a backdate before it would invert its window.
+    // Starts mid-open-month, AFTER the backdate: PD-582 empties it rather than refusing.
     await activateSeededRuleSet(predecessor.id, {
       by: ACTIVATOR,
       effectiveFrom: `${OPEN_MONTH}-15`,
     })
 
     const draft = await seedReadyDraft(8)
-    const error = await refused(() =>
-      createActivationService().activate(draft.id, ACTIVATOR, REASON, {
-        effectiveFrom: `${OPEN_MONTH}-01`,
-      }),
-    )
+    const activated = await createActivationService().activate(draft.id, ACTIVATOR, REASON, {
+      effectiveFrom: `${OPEN_MONTH}-01`,
+    })
 
-    expect(error.code).toBe(DOMAIN_ERROR_CODES.ValidationFailed)
-    expect((error.details as { condition?: string }).condition).toBe('before_predecessor')
-    expect((await stateOf(predecessor.id)).status, 'history is never rewritten').toBe('active')
+    expect(activated.effectiveFrom).toBe(`${OPEN_MONTH}-01`)
+    const previous = await stateOf(predecessor.id)
+    expect(previous.status, 'the predecessor is kept, not deleted').toBe('superseded')
+    expect(previous.superseded_by).toBe(draft.id)
+    expect(previous.effective_from, 'its own start is preserved').toBe(`${OPEN_MONTH}-15`)
+    expect(
+      previous.effective_to,
+      'emptied: effective_from = effective_to, so the whole window resolves the new set',
+    ).toBe(`${OPEN_MONTH}-15`)
   })
 
   it('refuses a future date', async () => {
@@ -377,7 +382,7 @@ describe('E2E-R02-006 · a rule set’s activation may be backdated inside an op
     expect(allowed.allowed).toBe(true)
     expect(allowed.isPast).toBe(true)
     expect(allowed.reasonRequired).toBe(true)
-    expect(allowed.earliestOpenMonth).toBe(OPEN_MONTH)
+    expect(allowed.blockingMonth).toBeNull()
 
     // Attendance on either side of the backdate: only the months FROM it are recomputed.
     const person = await seedPersonFixture({ n: 1 })
@@ -407,8 +412,10 @@ describe('E2E-R02-006 · a rule set’s activation may be backdated inside an op
       'the preview must name the open months at or after the backdate that carry records',
     ).toEqual([OPEN_MONTH])
 
-    const refusedDate = await service.preview(draft.id, `${EARLIER_MONTH}-15`)
-    expect(refusedDate.allowed).toBe(false)
-    expect(refusedDate.refusalCondition).toBe('before_earliest_open')
+    // PD-582: a month before the earliest tracked open period has no row — open by
+    // convention — so the preview allows it (no earliest-open bound any more).
+    const beforeTracked = await service.preview(draft.id, `${EARLIER_MONTH}-15`)
+    expect(beforeTracked.allowed).toBe(true)
+    expect(beforeTracked.refusalCondition).toBeNull()
   })
 })

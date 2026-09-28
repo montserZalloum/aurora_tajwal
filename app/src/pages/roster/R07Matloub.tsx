@@ -64,6 +64,13 @@ function projectionTotal(totals: Record<string, unknown> | undefined, key: strin
 function dayFacts(entry: BreakdownEntry, transition: TransitionDayRow | undefined): string {
   const patternText = (name: string | null | undefined, code: string | null | undefined) =>
     name ? `${name}${code ? ` · ${code}` : ''}` : code ? `— · ${code}` : '—'
+  if (entry.source === 'coverage_exception') {
+    return [
+      'استثناء تغطية مؤقت — إعادة توزيع لساعات الروستر لا عمل إضافي',
+      `المطلوب ${fmtHours(entry.required_seconds / 3600)}`,
+      `roster_hours ${fmtHours(entry.roster_seconds / 3600)}`,
+    ].join(' · ')
+  }
   if (entry.source === 'override') {
     if (!transition) return 'يوم انتقال — جارٍ التحميل…'
     const outgoing = transition.outgoing_seconds
@@ -86,6 +93,7 @@ function dayFacts(entry: BreakdownEntry, transition: TransitionDayRow | undefine
 function dayKindBadge(entry: BreakdownEntry) {
   if (entry.source === 'none') return <Badge tone="red">بلا إسناد</Badge>
   if (entry.source === 'override') return <Badge tone="blue">يوم انتقال</Badge>
+  if (entry.source === 'coverage_exception') return <Badge tone="orange">استثناء تغطية</Badge>
   const kind = entry.day_kind ?? 'work'
   return <Badge tone={DAY_KIND_TONE[kind]}>{DAY_KIND_AR[kind]}</Badge>
 }
@@ -101,11 +109,12 @@ const dayCols: Col<DayView>[] = [
 /** The same day, as a card — the «بطاقات» view of «تفصيل الأيام». Where the table
  *  row composes one line, the card gives each fact its own labelled line, so every
  *  figure still sits after a word (and a trailing space) and never glued to another. */
-const DAY_CARD_TONE: Record<DayKind | 'override' | 'none', string> = {
+const DAY_CARD_TONE: Record<DayKind | 'override' | 'coverage_exception' | 'none', string> = {
   work: 'border-amber-200 bg-amber-50/40',
   rest: 'border-slate-200 bg-slate-50',
   public_holiday: 'border-purple-200 bg-purple-50/50',
   override: 'border-blue-200 bg-blue-50/50',
+  coverage_exception: 'border-orange-300 bg-orange-50/60',
   none: 'border-red-200 bg-red-50/50',
 }
 
@@ -133,6 +142,17 @@ function CardLine({ label, children, strong }: { label: string; children: ReactN
 function DayCardBody({ day }: { day: DayView }) {
   const { entry, transition } = day
   if (entry.source === 'none') return <div className="text-[10px] text-red-700">لم يُسنَد هذا اليوم إلى أي نمط</div>
+  if (entry.source === 'coverage_exception') {
+    return (
+      <>
+        <div className="text-[10px] text-orange-800">استثناء تغطية مؤقت — إعادة توزيع لساعات الروستر، لا عمل إضافي</div>
+        <div className="border-t border-orange-100 pt-1 flex flex-col gap-0.5">
+          <CardLine label="المطلوب" strong>{fmtHours(entry.required_seconds / 3600)}</CardLine>
+          <CardLine label="roster_hours">{fmtHours(entry.roster_seconds / 3600)}</CardLine>
+        </div>
+      </>
+    )
+  }
   if (entry.source === 'override') {
     if (!transition) return <div className="text-[10px] text-slate-400">جارٍ التحميل…</div>
     const outgoing = transition.outgoing_seconds
@@ -174,6 +194,7 @@ function DayCardBody({ day }: { day: DayView }) {
 function DayCard({ day }: { day: DayView }) {
   const tone = day.entry.source === 'none' ? 'none'
     : day.entry.source === 'override' ? 'override'
+    : day.entry.source === 'coverage_exception' ? 'coverage_exception'
     : day.entry.day_kind ?? 'work'
   return (
     <div data-testid={TESTIDS.r7.dayCard} className={cn('rounded border p-2 flex flex-col gap-1.5 min-w-0', DAY_CARD_TONE[tone])}>

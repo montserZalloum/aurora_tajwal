@@ -44,16 +44,22 @@ export const rosterHoursQuerySchema = z.object({
 export type RosterHoursQuery = z.infer<typeof rosterHoursQuerySchema>
 
 /**
+ * Where the walk found a day, in precedence order (0745 `rostering_day_overrides`):
+ * `coverage_exception` = an APPROVED temporary coverage exception day, `override` = the
+ * flip's `transition_day_override`, `segment` = the covering assignment's pattern day,
+ * `none` = nothing covered the date — a real answer, not a zero.
+ */
+export const ROSTER_DAY_SOURCES = ['coverage_exception', 'override', 'segment', 'none'] as const
+export type RosterDaySource = (typeof ROSTER_DAY_SOURCES)[number]
+
+/**
  * One entry per employed date — the trace R-7 renders through `<WhyThisNumber>`.
  *
- * `source` is the load-bearing field. `override` means the day came from
- * `transition_day_override`, which the walk reads FIRST; `segment` means it came from the
- * covering assignment's pattern day; `none` means no segment covered the date at all,
- * which is a real answer and not a zero.
+ * `source` is the load-bearing field — see `ROSTER_DAY_SOURCES` above.
  */
 export type BreakdownEntry = {
   date: string
-  source: 'override' | 'segment' | 'none'
+  source: RosterDaySource
   pattern_code: string | null
   pattern_name_ar?: string | null
   day_kind: DayKind | null

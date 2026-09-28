@@ -166,6 +166,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // can say which path applies.
   const filedStatus = editorTarget?.payment_file_status ?? null
   const filedLocked = filedStatus === 'generated' || filedStatus === 'transmitted'
+  // E2E-R02-015: `eligible_count` is the server's own count of normal, unfiled
+  // instructions over the WHOLE scope+channel (never just this page) — «تصدير ملف الدفع»
+  // must not offer an empty file. `undefined` (not loaded yet) is deliberately not
+  // coalesced to 0 — the control disables on a CONFIRMED zero, never on a load in flight.
+  const eligibleCount = instructionsQuery.data?.totals?.eligible_count
+  // E2E-R02-014: a generated file's row goes stale when its settlement re-assembled from a
+  // newer completed payroll run after the file was built — `amount` (frozen, PD-575) no
+  // longer equals `settlement_net_payable` (live). The server is the rail (`transmit()`
+  // refuses); this is the same check surfaced for the clerk.
+  const staleFiledRows = currentRows.filter(
+    (row) =>
+      row.payment_file_status === 'generated'
+      && row.settlement_net_payable != null
+      && row.amount !== row.settlement_net_payable,
+  )
+  const fileIsStale = staleFiledRows.length > 0
 
   const tabs: TabDef[] = PAYMENT_CHANNELS.map((channel) => ({
     id: channel,
@@ -630,15 +646,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </>
             )}
             {!generated && (
-              <Button
-                data-testid={TESTIDS.p10.export}
-                variant="primary"
-                icon={<Download className="w-3.5 h-3.5" />}
-                disabled={generateFile.isPending}
-                onClick={() => generateFile.mutate({ scope, channel: activeChannel }, { onSuccess: (reply) => setGenerated(reply) })}
-              >
-                تصدير ملف الدفع
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  data-testid={TESTIDS.p10.export}
+                  variant="primary"
+                  icon={<Download className="w-3.5 h-3.5" />}
+                  disabled={generateFile.isPending || eligibleCount === 0}
+                  onClick={() => generateFile.mutate({ scope, channel: activeChannel }, { onSuccess: (reply) => setGenerated(reply) })}
+                >
+                  تصدير ملف الدفع
+                </Button>
+                {eligibleCount === 0 && (
+                  <span data-testid={TESTIDS.p10.noEligible} className="text-[10px] text-slate-500">
+                    لا تعليمات مؤهلة للتصدير في هذا النطاق والقناة (عادية وغير مُدرجة في ملف)
+                  </span>
+                )}
+              </div>
             )}
           </div>
         }
@@ -649,6 +672,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <DataTable rowTestId={TESTIDS.p10.row} cols={instructionCols} rows={currentRows} rowKey={(row) => row.id} totals={instructionsQuery.data?.totals} totalRowCount={totalRowCount} />
         )}
 
+        {generated && fileIsStale && (
+          <Callout
+            data-testid={TESTIDS.p10.staleFile}
+            tone="red"
+            className="mt-2"
+            icon={<AlertTriangle className="w-3.5 h-3.5" />}
+            title="ملف الدفع لا يطابق آخر احتساب"
+          >
+            أعاد احتساب الرواتب تجميع تسوية ضمن هذا الملف بعد توليده — ألغِ الملف وأعد التوليد لتصدير الصافي الحالي.
+          </Callout>
+        )}
         {generated && (
           <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
             <Button
@@ -664,7 +698,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               تصدير (تنزيل)
             </Button>
-            <Button data-testid={TESTIDS.p10.transmitFile} variant="secondary" icon={<Send className="w-3.5 h-3.5" />} disabled={transmitFile.isPending} onClick={() => transmitFile.mutate(generated.id)}>
+            <Button data-testid={TESTIDS.p10.transmitFile} variant="secondary" icon={<Send className="w-3.5 h-3.5" />} disabled={transmitFile.isPending || fileIsStale} onClick={() => transmitFile.mutate(generated.id)}>
               إرسال
             </Button>
             <Select data-testid={TESTIDS.p10.recallReason} className="!py-1 !text-[11px]" value={recallReason} onChange={(e) => setRecallReason(e.target.value)}>

@@ -1321,6 +1321,21 @@ flip(scope, from_date, new_pattern, actor, reason):
 
 **And the flip may now carry a compensation allowance (`FR-PAY-14`)** — an optional allowance type triggered by the flip event, **off by default**. Heard once and unconfirmed, so it is modelled rather than asked: a later "yes" costs a configuration flag instead of a redesign. v1.0 omitted it.
 
+**The temporary coverage exception is NOT a flip (PD-579, R-12).** The client's operational case — a 12-hour worker covers an absent colleague's shift as well as his own (≈ 24 h), rests on a shift he was rostered to work, and returns to his rotation — is a *redistribution* of the hours the roster already demands, not overtime and not a pattern change. It is modelled as a bounded, governed day override:
+
+```
+coverage_exception(contract, window ≤ 31 days, absent colleague, covered shift, reason):
+    baseline := rostering_day(contract, window)          # the walk, both faces
+    require Σ proposed.required = Σ baseline.required     # 12+12 → 24+0 ✓ ; 24+12 ✗
+    require no PH day, no face-divergent special period, no closed/proposed month
+    requested → approved by a DIFFERENT user (four eyes) → refresh + reclassify + reopen touched days
+    precedence: approved exception day > transition_day_override > segment pattern_day > none
+    after the window: the walk reads the untouched segment — back on the rotation automatically
+    the roster under the window changes later (holiday, special period, pattern day) → invalidated, reverted, reclassified
+```
+
+Nothing about the assignment, the pattern, the cycle or the crew offset changes; punches are never touched. A flip or an assignment edit over a live exception window is refused, and so is an assignment edit that would change the roster of a closed month.
+
 #### 5.2.3 المطلوب — computed, never stored (`FR-ROS-3b`, `BR-4`)
 
 **Two quantities, two names, never interchanged (`PRD-INV-22`).** v1.0 used *roster hours* for both of the following and the conflation paid 3.2 % of a salary per public holiday (§5.5.3):

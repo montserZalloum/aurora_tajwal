@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { TESTIDS } from '../../testids'
 import {
   UserCog, Users, ShieldCheck, Eye, Plus, Ban, CheckCircle2, AlertTriangle, Lock, KeyRound, Send,
-  RotateCcw,
+  RotateCcw, UserCheck,
 } from 'lucide-react'
 import { Page, Control } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
@@ -15,17 +15,19 @@ import { Field, Input, Select, Textarea } from '../../ui/Field'
 import { Tabs, type TabDef } from '../../ui/Tabs'
 import { Modal } from '../../ui/Modal'
 import { InvitationLinkModal } from '../../ui/InvitationLinkModal'
+import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import type { SearchSelectOption } from '../../ui/SearchSelect'
 import { fmtDateTime } from '../../lib/format'
 import { todayIso } from '../../lib/iso-date'
 import { reasonGiven } from '../../lib/reason-text'
 import {
-  useDeactivateUser, useFieldVisibility, useInviteUser, useReactivateUser, useResendInvitation,
-  useRoles, useSetFieldVisibility, useSetUserRoles, useSetUserScopes, useUsers,
+  useDeactivateUser, useFieldVisibility, useInviteUser, useLinkEssPerson, useReactivateUser,
+  useResendInvitation, useRoles, useSetFieldVisibility, useSetUserRoles, useSetUserScopes, useUsers,
   type InvitationIssued,
 } from '../../api/users'
 import { useAllDepartments, useClients, useSites, useWorkPackages } from '../../api/org'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
+import { ESS_ROLE_CODE } from '@tajwal/contracts'
 import type {
   FieldVisibility, FieldVisibilityRow, RoleRow, UserRow, UserStatus,
 } from '@tajwal/contracts'
@@ -101,6 +103,12 @@ const TABS: TabDef[] = [
 ]
 
 const fieldKey = (row: { entity: string; field: string }) => `${row.entity}.${row.field}`
+
+/** True when the account holds a LIVE `employee_self_service` grant — only these can be
+ *  (re)linked to a person, and only these show the relink control. */
+function isEssAccount(user: UserRow): boolean {
+  return user.roles.some((grant) => grant.code === ESS_ROLE_CODE && grant.withdrawn_at === null)
+}
 
 type Tab = 'users' | 'matrix' | 'fields'
 
@@ -184,6 +192,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [inviteLogin, setInviteLogin] = useState('')
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRoleId, setInviteRoleId] = useState('')
+  // ESS is `realm = 'staff'`, so the old realm filter offered it beside every ordinary
+  // staff role — and then asked for no person, though S-1 scopes ONLY by
+  // `user_account.person_id`. The picker below offers it deliberately and reveals the
+  // person the login belongs to (spec §2.10).
+  const [invitePerson, setInvitePerson] = useState<PersonRef | null>(null)
+  const essRole = roles.find((r) => r.code === ESS_ROLE_CODE) ?? null
+  const inviteStaffRoles = roles.filter((r) => r.realm === 'staff' && r.code !== ESS_ROLE_CODE)
+  const inviteIsEss = inviteRoleId !== '' && essRole !== null && inviteRoleId === essRole.id
+
+  // ── relinking an existing ESS account (the link IS the S-1 scope) ─────────
+  const [linkTargetId, setLinkTargetId] = useState<string | null>(null)
+  const linkTarget = users.find((u) => u.id === linkTargetId) ?? null
+  const [linkPerson, setLinkPerson] = useState<PersonRef | null>(null)
+  const [linkReason, setLinkReason] = useState('')
 
   // ── the field-visibility matrix ───────────────────────────────────────────
   const [fieldsRoleId, setFieldsRoleId] = useState('')
@@ -202,6 +224,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reactivate = useReactivateUser()
   const invite = useInviteUser()
   const resend = useResendInvitation()
+  const relink = useLinkEssPerson()
   const [invitationIssued, setInvitationIssued] = useState<InvitationIssued | null>(null)
   const setFieldVisibility = useSetFieldVisibility()
 
@@ -253,12 +276,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setInviteLogin('')
     setInviteEmail('')
     setInviteRoleId('')
+    setInvitePerson(null)
     invite.reset()
     setInviteOpen(true)
   }
 
   function submitInvite() {
     if (!inviteName.trim() || !inviteLogin.trim() || !inviteEmail.trim()) return
+    // ESS is refused without a person by the server (422); the form refuses it first so
+    // the admin is not walked through a request the API will reject.
+    if (inviteIsEss && !invitePerson) return
     invite.mutate(
       {
         // The realm law's quiet half (`inviteUserSchema`'s superRefine): a staff account
@@ -270,6 +297,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         login: inviteLogin.trim(),
         display_name: inviteName.trim(),
         contact_email: inviteEmail.trim(),
+        // `person_id` is sent ONLY for ESS: an ordinary staff invite carries none, and
+        // the API refuses one on any other role.
+        person_id: inviteIsEss ? invitePerson?.id ?? null : null,
         roles: inviteRoleId ? [inviteRoleId] : [],
         scopes: [],
       },
@@ -279,6 +309,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           setInvitationIssued(issued)
         },
       },
+    )
+  }
+
+  function openLinkPerson(user: UserRow) {
+    setLinkTargetId(user.id)
+    // Seed the picker with the CURRENT link so a rebind starts from what is there.
+    setLinkPerson(
+      user.person_id
+        ? {
+            id: user.person_id,
+            name_ar: user.person_name_ar ?? '',
+            master_job_number: user.person_master_job_number ?? null,
+          }
+        : null,
+    )
+    setLinkReason('')
+    relink.reset()
+  }
+
+  function submitLinkPerson() {
+    if (!linkTarget || !linkPerson || !reasonGiven(linkReason)) return
+    relink.mutate(
+      { userId: linkTarget.id, person_id: linkPerson.id, reason: linkReason.trim() },
+      { onSuccess: () => setLinkTargetId(null) },
     )
   }
 
@@ -315,6 +369,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="font-bold text-slate-800 truncate">{u.display_name}</div>
           <Code className="text-[10px] text-slate-400">{u.login}</Code>
         </div>
+      ),
+    },
+    {
+      // The person this login belongs to — the whole meaning of an ESS account. Shown
+      // by name and job number (DS-11: codes are mono), never as the `person_id` ULID.
+      key: 'person', header: 'الموظف المرتبط',
+      render: (u) => u.person_id ? (
+        <div className="min-w-0">
+          <div className="text-slate-700 truncate">{u.person_name_ar ?? '—'}</div>
+          {u.person_master_job_number && (
+            <Code className="text-[10px] text-slate-400">{u.person_master_job_number}</Code>
+          )}
+        </div>
+      ) : (
+        <span className="text-[10px] text-slate-400">—</span>
       ),
     },
     {
@@ -382,6 +451,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               onClick={() => resend.mutate(u.id, { onSuccess: (issued) => setInvitationIssued(issued) })}
             >
               توليد رابط دعوة جديد
+            </Button>
+          )}
+          {isEssAccount(u) && (
+            <Button
+              data-testid={TESTIDS.a13.linkPerson} className="text-[10px] px-2 py-1" icon={<UserCheck className="w-3 h-3" />}
+              onClick={() => openLinkPerson(u)}
+            >
+              ربط بموظف
             </Button>
           )}
           {u.status !== 'deactivated' && (
@@ -496,9 +573,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {reactivate.error.messageAr || reactivate.error.messageEn}
         </Callout>
       )}
-      {invite.isError && (
+      {invite.isError && !inviteOpen && (
         <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم تُقبل الدعوة">
           {invite.error.messageAr || invite.error.messageEn}
+        </Callout>
+      )}
+      {relink.isError && !linkTarget && (
+        <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم يُقبل ربط الحساب بالموظف">
+          {relink.error.messageAr || relink.error.messageEn}
         </Callout>
       )}
       {setFieldVisibility.isError && (
@@ -750,7 +832,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Button
               data-testid={TESTIDS.a13.submitInvite}
               variant="primary" icon={<Plus className="w-3.5 h-3.5" />}
-              disabled={!inviteName.trim() || !inviteLogin.trim() || !inviteEmail.trim() || invite.isPending}
+              disabled={
+                !inviteName.trim() || !inviteLogin.trim() || !inviteEmail.trim()
+                || (inviteIsEss && !invitePerson) || invite.isPending
+              }
               onClick={submitInvite}
             >
               إرسال الدعوة
@@ -758,6 +843,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </>
         }
       >
+        {/* GAP-001 (gap retest 28 Sep): the refusal lives INSIDE the open dialog — a page-level
+            callout sat behind the modal and hid the login the admin needs («حساب قائم باسم …»). */}
+        {invite.isError && (
+          <Callout data-testid={TESTIDS.a13.inviteError} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم تُقبل الدعوة">
+            {invite.error.messageAr || invite.error.messageEn}
+          </Callout>
+        )}
         <Field label="الاسم الكامل" required>
           <Input data-testid={TESTIDS.a13.inviteName} aria-label="الاسم الكامل" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="اسم المستخدم الكامل" />
         </Field>
@@ -772,13 +864,80 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Field label="الدور الممنوح">
           <Select data-testid={TESTIDS.a13.inviteRole} aria-label="الدور الممنوح" value={inviteRoleId} onChange={(e) => setInviteRoleId(e.target.value)}>
             <option value="">— بلا دور —</option>
-            {roles.filter((r) => r.realm === 'staff').map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
+            {inviteStaffRoles.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
+            {/* ESS is offered DELIBERATELY, not as a side effect of `realm === 'staff'`:
+                choosing it is what reveals the person the login belongs to. */}
+            {essRole && <option value={essRole.id}>{essRole.name_ar}</option>}
           </Select>
         </Field>
+        {inviteIsEss && (
+          <Field
+            label="الموظف المرتبط" required
+            hint="حساب الخدمة الذاتية يقرأ بيانات موظف واحد فقط، فلا بد من اختياره"
+          >
+            <PersonPicker
+              data-testid={TESTIDS.a13.invitePerson}
+              value={invitePerson?.id ?? null}
+              selected={invitePerson}
+              onChange={(person) => {
+                setInvitePerson(person)
+                // The full name defaults from the person — the admin can still correct it.
+                if (person) setInviteName(person.name_ar)
+              }}
+            />
+          </Field>
+        )}
         <p className="text-[10px] text-slate-400">
           <RefTag>§2.5</RefTag> هذه الشاشة تدعو حسابات داخلية فقط، ولذلك لا تحمل الدعوة عميلاً: حساب داخلي مقيَّد بعميل
           يبدو تضييقاً بريئاً وهو في الحقيقة حساب Tajwal تعامله ارتباطات النطاق لاحقاً كحساب عميل. دعوة ممثل العميل من A-18.
+          {' '}وحساب «الخدمة الذاتية للموظف» يُربط بموظف واحد، وهو نطاق ما يراه في بوابة الموظف.
         </p>
+      </Modal>
+
+      {/* ── relinking an ESS account (the link IS the S-1 scope) ────────────── */}
+      <Modal
+        data-testid={TESTIDS.a13.linkPersonDialog}
+        open={!!linkTarget} onClose={() => setLinkTargetId(null)}
+        title={`ربط الحساب بموظف — ${linkTarget?.display_name ?? ''}`}
+        icon={<UserCheck className="w-4 h-4" />} width="max-w-lg" refId="§2.10 · PD-44"
+        footer={
+          <>
+            <Button data-testid={TESTIDS.a13.cancelLinkPerson} variant="ghost" onClick={() => setLinkTargetId(null)}>تراجع</Button>
+            <Button
+              data-testid={TESTIDS.a13.confirmLinkPerson}
+              variant="primary"
+              disabled={!linkPerson || !reasonGiven(linkReason) || relink.isPending}
+              onClick={submitLinkPerson}
+            >
+              تأكيد الربط
+            </Button>
+          </>
+        }
+      >
+        {relink.isError && (
+          <Callout data-testid={TESTIDS.a13.linkPersonError} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم يُقبل ربط الحساب بالموظف">
+            {relink.error.messageAr || relink.error.messageEn}
+          </Callout>
+        )}
+        <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+          الربط يحدّد أي موظف يرى حامل هذا الحساب بياناته في بوابة الخدمة الذاتية. الموظف يجب أن يكون في الكيان
+          القانوني نفسه، ولا يجوز أن يكون له حساب خدمة ذاتية فعّال آخر.
+        </Callout>
+        <Field label="الموظف المرتبط" required hint="ابحث بالاسم أو الرقم الوظيفي">
+          <PersonPicker
+            data-testid={TESTIDS.a13.linkPersonPicker}
+            value={linkPerson?.id ?? null}
+            selected={linkPerson}
+            onChange={setLinkPerson}
+          />
+        </Field>
+        <Field label="سبب الربط" required refId="§5.8 · PD-44">
+          <Textarea
+            data-testid={TESTIDS.a13.linkPersonReason}
+            aria-label="سبب الربط" value={linkReason} onChange={(e) => setLinkReason(e.target.value)}
+            placeholder="مثال: تصحيح ربط الحساب بالموظف الصحيح بعد خطأ في الإدخال"
+          />
+        </Field>
       </Modal>
 
       <InvitationLinkModal issued={invitationIssued} onClose={() => setInvitationIssued(null)} />

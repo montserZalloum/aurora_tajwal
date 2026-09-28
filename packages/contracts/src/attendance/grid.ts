@@ -3,6 +3,7 @@ import { dateString, id, periodString, reasonText } from '../common.js'
 import type { AttendanceType, SecondsObject } from '../common.js'
 import type { ClassificationCoverage } from '../classification/coverage.js'
 import { pageQuerySchema } from '../pagination.js'
+import type { RosterDaySource } from '../rostering/projection.js'
 import type {
   AttendanceDayKind,
   PasteRowStatus,
@@ -670,7 +671,7 @@ export type SuggestedFillRow = {
    * date. Same three words as `rostering/projection.ts`'s `BreakdownEntry.source`,
    * because it is the same walk answering.
    */
-  source: 'override' | 'segment' | 'none'
+  source: RosterDaySource
   /** A cell already holding a record — the fill skips it, and the toast says how many it skipped. */
   record_id: string | null
 }

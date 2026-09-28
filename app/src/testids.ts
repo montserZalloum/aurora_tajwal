@@ -52,6 +52,8 @@ export const TESTIDS = {
     newSiteDialog: 'dialog-new-site', newDepartmentDialog: 'dialog-new-department', closeDepartmentDialog: 'dialog-close-department',
     inspectorDialog: 'dialog-site-inspector', pricingOutsideContract: 'a2-pricing-outside-contract',
     pricingList: 'a2-pricing-list', closeInspector: 'a2-close-inspector', closeDepartment: 'a2-close-department', pager: 'a2-pager',
+    changeProfile: 'a2-change-profile', profileDialog: 'dialog-site-profile', profileSelect: 'a2-profile-select',
+    profileReason: 'a2-profile-reason', confirmProfile: 'a2-confirm-profile', cancelProfile: 'a2-cancel-profile',
   },
   a8: {
     year: 'a8-year', calendar: 'a8-calendar', addCalendar: 'a8-add-calendar', addHoliday: 'a8-add-holiday',
@@ -69,7 +71,7 @@ export const TESTIDS = {
   a9: {
     newRuleSet: 'a9-new-rule-set', row: 'a9-row', dryRunPeriod: 'a9-dry-run-period', dryRun: 'a9-dry-run',
     compare: 'a9-compare', activate: 'a9-activate', retire: 'a9-retire', versionTabs: 'a9-version-tabs',
-    activationReason: 'a9-activation-reason', effectiveFrom: 'a9-effective-from', recomputePreview: 'a9-recompute-preview', confirmActivation: 'a9-confirm-activation',
+    activationReason: 'a9-activation-reason', effectiveFrom: 'a9-effective-from', recomputePreview: 'a9-recompute-preview', activationRefusal: 'a9-activation-refusal', confirmActivation: 'a9-confirm-activation',
     retirementReason: 'a9-retirement-reason', confirmRetirement: 'a9-confirm-retirement',
     newRuleSetDialog: 'dialog-new-rule-set', activationDialog: 'dialog-activate-rule-set', retirementDialog: 'dialog-retire-rule-set',
     fork: 'a9-fork', rebase: 'a9-rebase', pager: 'a9-pager', dryRunRow: 'a9-row', versionList: 'a9-version-list',
@@ -93,6 +95,8 @@ export const TESTIDS = {
     cloneName: 'a11-clone-name', cloneReason: 'a11-clone-reason', confirmClone: 'a11-confirm-clone',
     cancelClone: 'a11-cancel-clone', closeParameters: 'a11-close-parameters', cloneDialog: 'dialog-clone-profile',
     parametersDialog: 'dialog-profile-parameters', applyToSite: 'a11-apply-to-site', pager: 'a11-pager', error: 'a11-error',
+    applyDialog: 'dialog-apply-profile', applySite: 'a11-apply-site', applyReason: 'a11-apply-reason',
+    confirmApply: 'a11-confirm-apply', cancelApply: 'a11-cancel-apply',
   },
   a12: {
     categoryFilter: 'a12-category-filter', onlyBlocking: 'a12-only-blocking', row: 'a12-row',
@@ -104,11 +108,15 @@ export const TESTIDS = {
     editGrants: 'a13-edit-grants', deactivate: 'a13-deactivate', reactivate: 'a13-reactivate',
     inviteName: 'a13-invite-name', inviteLogin: 'a13-invite-login', inviteEmail: 'a13-invite-email',
     inviteRole: 'a13-invite-role', submitInvite: 'a13-submit-invite', cancelInvite: 'a13-cancel-invite',
+    invitePerson: 'a13-invite-person',
+    linkPerson: 'a13-link-person', linkPersonPicker: 'a13-link-person-picker',
+    linkPersonReason: 'a13-link-person-reason', confirmLinkPerson: 'a13-confirm-link-person',
+    cancelLinkPerson: 'a13-cancel-link-person', linkPersonDialog: 'dialog-link-person',
     deactivateReason: 'a13-deactivate-reason', confirmDeactivate: 'a13-confirm-deactivate',
     reactivateReason: 'a13-reactivate-reason', confirmReactivate: 'a13-confirm-reactivate',
     statusFilter: 'a13-status-filter', fieldRole: 'a13-field-role', fieldVisibility: 'a13-field-visibility',
     fieldsReason: 'a13-fields-reason', saveFields: 'a13-save-fields', resendInvite: 'a13-resend-invite', error: 'a13-error',
-    deactivateDialog: 'dialog-deactivate-user', reactivateDialog: 'dialog-reactivate-user', inviteDialog: 'dialog-invite-user',
+    deactivateDialog: 'dialog-deactivate-user', reactivateDialog: 'dialog-reactivate-user', inviteDialog: 'dialog-invite-user', inviteError: 'a13-invite-error', linkPersonError: 'a13-link-person-error',
     pager: 'a13-pager', cancelDeactivate: 'a13-cancel-deactivate', cancelReactivate: 'a13-cancel-reactivate', cancelInviteButton: 'a13-cancel-invite',
   },
   a17: {
@@ -169,6 +177,20 @@ export const TESTIDS = {
     submitAdd: 'e3-submit-add', submitAmend: 'e3-submit-amend', confirmClose: 'e3-confirm-close',
     addDialog: 'dialog-add-contract', amendDialog: 'dialog-amend-contract', closeDialog: 'dialog-close-contract',
     error: 'e3-error',
+    // E2E-R02-003 — recurring contract allowances.
+    allowances: 'e3-allowances', allowancesDialog: 'dialog-e3-allowances', allowanceRow: 'e3-allowance-row',
+    addAllowance: 'e3-add-allowance', allowanceScope: 'e3-allowance-scope', allowanceAmount: 'e3-allowance-amount',
+    allowanceFrom: 'e3-allowance-from', allowanceTo: 'e3-allowance-to', allowanceNote: 'e3-allowance-note',
+    allowanceReason: 'e3-allowance-reason', submitAllowance: 'e3-submit-allowance',
+    allowanceAmend: 'e3-allowance-amend', allowanceAmendDialog: 'dialog-e3-allowance-amend',
+    allowanceAmendMemoDate: 'e3-allowance-amend-memo-date', allowanceAmendEffectiveFrom: 'e3-allowance-amend-effective-from',
+    allowanceAmendAmount: 'e3-allowance-amend-amount', allowanceAmendReason: 'e3-allowance-amend-reason',
+    submitAllowanceAmend: 'e3-submit-allowance-amend', allowanceEnd: 'e3-allowance-end',
+    allowanceEndDialog: 'dialog-e3-allowance-end', allowanceEndDate: 'e3-allowance-end-date',
+    allowanceEndReason: 'e3-allowance-end-reason', confirmAllowanceEnd: 'e3-confirm-allowance-end',
+    addAllowanceToggle: 'e3-add-allowance-toggle', addAllowanceScope: 'e3-add-allowance-scope',
+    addAllowanceAmount: 'e3-add-allowance-amount', addAllowanceNote: 'e3-add-allowance-note',
+    addAllowanceReason: 'e3-add-allowance-reason',
   },
   e7: {
     row: 'e7-row', search: 'e7-search', draftName: 'e7-draft-name', jobTitle: 'e7-job-title',
@@ -188,7 +210,7 @@ export const TESTIDS = {
     pager: 'r1-pager', error: 'r1-error',
   },
   r2: {
-    addCycle: 'r2-add-cycle', row: 'r2-row', name: 'r2-name', site: 'r2-site', cycleSearch: 'r2-cycle-search',
+    addCycle: 'r2-add-cycle', generateRangeNote: 'r2-generate-range-note', row: 'r2-row', name: 'r2-name', site: 'r2-site', cycleSearch: 'r2-cycle-search',
     cycleScope: 'r2-cycle-scope', sequenceCoverage: 'r2-sequence-coverage', save: 'r2-save', edit: 'r2-edit',
     addDialog: 'dialog-new-cycle', copyDialog: 'dialog-copy-cycle',
     segmentRow: 'r2-row', segmentShift: 'r2-segment-shift', segmentDays: 'r2-segment-days',
@@ -327,6 +349,14 @@ export const TESTIDS = {
     nextDue: 'p6-next-due', stageNote: 'p6-stage-note', saveStage: 'p6-save-stage', writeOffReason: 'p6-write-off-reason',
     writeOffApprover: 'p6-write-off-approver', submitWriteOff: 'p6-submit-write-off', windowScope: 'p6-window-scope',
     windowOpens: 'p6-window-opens', windowCloses: 'p6-window-closes', submitWindow: 'p6-submit-window',
+    issueDate: 'p6-issue-date', firstDuePeriod: 'p6-first-due-period', scheduleMode: 'p6-schedule-mode',
+    scheduleModeCount: 'p6-schedule-mode-option-count', scheduleModeFixed: 'p6-schedule-mode-option-fixed',
+    instalmentCount: 'p6-instalment-count', fixedInstalment: 'p6-fixed-instalment',
+    schedulePreview: 'p6-schedule-preview', scheduleRow: 'p6-schedule-row', scheduleTotal: 'p6-schedule-total',
+    reschedule: 'p6-reschedule', rescheduleDialog: 'dialog-p6-reschedule',
+    rescheduleFirstPeriod: 'p6-reschedule-first-period', rescheduleCount: 'p6-reschedule-count',
+    rescheduleReason: 'p6-reschedule-reason', rescheduleNote: 'p6-reschedule-note',
+    submitReschedule: 'p6-submit-reschedule',
   },
   p8: {
     period: 'p8-period', row: 'p8-row', acknowledge: 'p8-acknowledge', override: 'p8-override',
@@ -347,6 +377,7 @@ export const TESTIDS = {
     channelField: (field: string) => `p10-channel-${field}`, saveChannel: 'p10-save-channel', cancelChannel: 'p10-cancel-channel', error: 'p10-error',
     exportFile: 'p10-download', transmitFile: 'p10-transmit-file', recall: 'p10-recall',
     voidFile: 'p10-void-file', voidFileEditor: 'p10-void-file-editor',
+    noEligible: 'p10-no-eligible', staleFile: 'p10-stale-file',
   },
   p11: {
     period: 'p11-period', site: 'p11-site', department: 'p11-department', row: 'p11-row', status: 'p11-status',
@@ -379,7 +410,10 @@ export const REQUIRED_TESTIDS = {
   a8: [TESTIDS.a8.year, TESTIDS.a8.addCalendar, TESTIDS.a8.addHoliday],
   a9: [TESTIDS.a9.versionList],
   a10: [TESTIDS.a10.ruleKind, TESTIDS.a10.save],
-  a11: [TESTIDS.a11.applyToSite],
+  // A-11's per-profile «استنساخ» / «تطبيق على موقع» / «المعاملات» controls live on a
+  // profile CARD, so none of them can render in the data-less smoke mount this map
+  // guards — they are asserted by `test/pages/a11.spec.tsx` with the server's list.
+  a11: [],
   a12: [TESTIDS.a12.categoryFilter, TESTIDS.a12.onlyBlocking],
   a13: [TESTIDS.a13.tabs, TESTIDS.a13.userSearch, TESTIDS.a13.invite],
   a17: [TESTIDS.a17.siteFilter],

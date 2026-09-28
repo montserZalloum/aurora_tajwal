@@ -43,6 +43,7 @@ export const SETTLEMENT_READ_COLUMNS = `
 export const INSTRUCTION_READ_COLUMNS = `
   pi.*, p.name_ar AS person_name_ar, p.master_job_number,
   s.period_ref AS settlement_period_ref, s.status AS settlement_status,
+  s.net_payable AS settlement_net_payable,
   pf.status AS payment_file_status,
   held.display_name AS held_by_display_name, released.display_name AS released_by_display_name`
 
@@ -173,6 +174,7 @@ export function mapInstructionRow(row: Record<string, unknown>): PaymentInstruct
     master_job_number: nullableString(row['master_job_number']),
     settlement_period_ref: nullableString(row['settlement_period_ref']),
     settlement_status: row['settlement_status'] as PaymentInstructionRow['settlement_status'],
+    settlement_net_payable: nullableString(row['settlement_net_payable']),
     held_by_display_name: nullableString(row['held_by_display_name']),
     released_by_display_name: nullableString(row['released_by_display_name']),
   }
