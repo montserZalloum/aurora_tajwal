@@ -111,6 +111,20 @@ export function createPaymentFileService(): PaymentFileService {
       const scope = scopeFor(writeCtx)
       return run(async (tx) => {
         const instructions = await normalInstructions(tx, input.channel, input.scope, scope)
+        // E2E-R02-015: a scope/channel with nothing eligible (already filed, held,
+        // incomplete, or simply empty) must not mint a zero-instruction file — the UI
+        // disables the control for the same reason, but the server is the rail.
+        if (instructions.length === 0) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'لا تعليمات مؤهلة للتصدير في هذا النطاق والقناة',
+            messageEn:
+              `no eligible payment instructions for channel ${input.channel}, scope ${input.scope}; ` +
+              'a payment file is never generated empty',
+            details: { channel: input.channel, scope: input.scope },
+          })
+        }
         const amounts = instructions.map((row) => Money.of(String(row['amount']), 2))
         const total = Money.sum(amounts, 2).toString()
         const id = ulid()
@@ -267,6 +281,29 @@ export function createPaymentFileService(): PaymentFileService {
             details: { status: file['status'] },
           })
         }
+        // E2E-R02-014: a filed instruction is frozen (PD-575) so a newer completed run's
+        // refresh never edits its `amount` — it goes stale instead, and `amount <>
+        // settlement.net_payable` is exactly that: the file's bytes/hash no longer
+        // describe what the settlement now says. Transmitting it would send money the
+        // system itself no longer agrees with; void and regenerate is the only way out.
+        const { rows: staleRows } = await tx.query<{ n: string }>(
+          `SELECT count(*)::text AS n
+             FROM payment_instruction pi
+             JOIN settlement s ON s.id = pi.settlement_id
+            WHERE pi.payment_file_id = $1 AND pi.amount <> s.net_payable`,
+          [fileId],
+        )
+        if (Number(staleRows[0]?.n ?? '0') > 0) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'ملف الدفع لا يطابق آخر احتساب — ألغِ الملف وأعد التوليد',
+            messageEn:
+              `payment file ${fileId} no longer matches its instructions' settlements ` +
+              '(a newer completed payroll run re-assembled them); void it and regenerate',
+            details: { file_id: fileId },
+          })
+        }
         await tx.query(
          `UPDATE payment_file SET status = 'transmitted', transmitted_at = now()
             WHERE id = $1 RETURNING *`,
@@ -393,7 +430,12 @@ async function normalInstructions(
       text: `SELECT pi.* FROM payment_instruction pi
               JOIN settlement s ON s.id = pi.settlement_id
               WHERE pi.status = 'normal' AND pi.channel = $1 AND pi.payment_file_id IS NULL
-                AND s.period_ref = $2`,
+                AND s.period_ref = $2
+                -- E2E-R02-014 defence in depth: the settlement-refresh hook keeps an
+                -- unfiled instruction's amount in lock-step with its settlement, so this
+                -- should never exclude anything in practice — but generation itself must
+                -- never file a mismatched amount even if that refresh has not run.
+                AND pi.amount = s.net_payable`,
       values: [channel, periodRef],
     },
     scope,

@@ -905,6 +905,12 @@ export {
   type CloseHookPhase,
 } from './close/close-hooks.js'
 
+/**
+ * E2E-R02-014 — the SAME barrel discipline, for a run reaching a finished status
+ * (`run/run-hooks.ts`'s own header).
+ */
+export { runFinishedHooks, type RunFinishedEvent } from './run/run-hooks.js'
+
 /** T15 — the accounting period close/reopen (BR-19, §2.17). */
 export interface AccountingPeriodService {
   matrix(ctx: ScopeContext, query: PayrollPeriodsQuery): Promise<PayrollPeriodsResponse>

@@ -358,6 +358,7 @@ export const TESTIDS = {
     channelField: (field: string) => `p10-channel-${field}`, saveChannel: 'p10-save-channel', cancelChannel: 'p10-cancel-channel', error: 'p10-error',
     exportFile: 'p10-download', transmitFile: 'p10-transmit-file', recall: 'p10-recall',
     voidFile: 'p10-void-file', voidFileEditor: 'p10-void-file-editor',
+    noEligible: 'p10-no-eligible', staleFile: 'p10-stale-file',
   },
   p11: {
     period: 'p11-period', site: 'p11-site', department: 'p11-department', row: 'p11-row', status: 'p11-status',

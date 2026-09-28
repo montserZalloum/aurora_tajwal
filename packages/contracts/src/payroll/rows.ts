@@ -671,6 +671,15 @@ export const paymentInstructionRowSchema = z.strictObject({
   master_job_number: z.string().nullable().optional(),
   settlement_period_ref: periodString.nullable().optional(),
   settlement_status: settlementStatus.nullable().optional(),
+  /**
+   * The settlement's CURRENT `net_payable` (E2E-R02-014) — never re-derived here, the exact
+   * string `settle()`/the refresh wrote. Compared against `amount` for a FILED instruction:
+   * unequal means the file that carries this row is stale (its settlement re-assembled from
+   * a newer completed run since the file was generated) and must not transmit until it is
+   * voided and regenerated (PD-575's void flow). Equal for an unfiled instruction always,
+   * because the refresh keeps them in lock-step.
+   */
+  settlement_net_payable: netPayableString.nullable().optional(),
   held_by_display_name: z.string().nullable().optional(),
   released_by_display_name: z.string().nullable().optional(),
 })
