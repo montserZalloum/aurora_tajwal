@@ -33,12 +33,13 @@ import {
   usePayrollRuns,
   useStartPayrollRun,
   PAYROLL_VERSION_KIND_AR,
-  payrollMonthsBack,
+  monthsBetween,
 } from '../../api/payroll'
 import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
 import { Name } from '../../ui/Name'
-import { fmtDate } from '../../lib/format'
+import { fmtDate, MONTHS_AR } from '../../lib/format'
+import { currentPeriod, periodParts, shiftPeriod } from '../../lib/business-date'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 import { useMe } from '../../api/auth'
@@ -64,6 +65,15 @@ import { useReasonCodes } from '../../api/identity'
  * started by `accounting_period_id`, a month with no row yet by `{department_id,
  * year_month}` — the first run creates the row, so P-1's «open with no row» and this
  * start agree.
+ *
+ * THE MONTH (R02-008): the old `payrollMonthsBack(3)` picker could not reach a month
+ * older than the current three, so a late catch-up month's first run — the only thing
+ * that creates its `accounting_period` — could never happen. The `p2-month` control now
+ * reaches from the entity's earliest payroll-data month (served as `earliest_year_month`
+ * on the matrix envelope; NOT the OT gate date, which sits at go-live after the
+ * parallel-run months) to the current month. A `closed`/`proposed` month still shows, but
+ * the start control is refused with an explanation; the server's 409 `PeriodClosed` is
+ * unchanged.
  */
 
 /** The five slip statuses (`PAYSLIP_STATUSES`) in Arabic — never the raw enum. */
@@ -196,8 +206,17 @@ function EnvelopeFooter({ n, label }: { n: number; label: string }) {
   )
 }
 
+/** R02-008: a `yyyy-MM` month rendered the way a payroll clerk reads it — «آب 2026». */
+function monthLabel(period: string): string {
+  const { year, month } = periodParts(period)
+  return `${MONTHS_AR[month - 1]} ${year}`
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [pickerWindow] = useState(() => payrollMonthsBack(3))
+  // R02-008: the month is now navigable from the entity's earliest payroll-data month to
+  // the current month — the old `payrollMonthsBack(3)` window could not reach an older
+  // month, so the first run that creates that month's accounting_period could never happen.
+  const [selectedMonth, setSelectedMonth] = useState(() => currentPeriod())
   const [versionKind, setVersionKind] = useState<PayrollVersionKind>('audit')
   const [runId, setRunId] = useState<string | null>(null)
   const [runCycleId, setRunCycleId] = useState<string | null>(null)
@@ -218,7 +237,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const classificationOverrideReady =
     (classificationOverrideReasonCode !== '' || classificationOverrideNoteTrimmed.length >= 3)
     && (!selectedOverrideReason?.requires_note || classificationOverrideNoteTrimmed.length >= 3)
-  const periodsQuery = usePayrollPeriods({ from: pickerWindow.from, to: pickerWindow.to, ...OPTION_PAGE })
+  const periodsQuery = usePayrollPeriods({ from: selectedMonth, to: selectedMonth, ...OPTION_PAGE })
   const sitesQuery = useSites(undefined, OPTION_PAGE)
   // P5-FIX-11: the picker's cells span every site — read every site's catalogue.
   const departments = useDepartmentsOfSites((sitesQuery.data?.rows ?? []).map((s) => s.id))
@@ -229,6 +248,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     [...departments.byId.values()].map((d) => [d.id, `${siteName.get(d.site_id) ?? '—'} / ${d.name_ar}`]),
   )
   const cells = periodsQuery.data?.rows ?? []
+  // R02-008: the month control reaches from the entity's earliest payroll-data month to
+  // the current month. That floor rides on the matrix envelope; without it (an older
+  // server, or an entity with no data yet) today's window is current − 2 … current.
+  const currentMonth = currentPeriod()
+  const earliestServed = periodsQuery.data?.earliest_year_month ?? null
+  const floorMonth =
+    earliestServed && earliestServed <= currentMonth ? earliestServed : shiftPeriod(currentMonth, -2)
+  const monthOptions = monthsBetween(floorMonth, currentMonth)
   // PD-421: the free-date cycles sit BESIDE the department × month cells in the same
   // picker; selecting one starts a cycle run instead of a monthly one.
   const cyclesQuery = usePayCycles(OPTION_PAGE)
@@ -239,6 +266,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const selectedCell = selectedCycle
     ? null
     : cells.find((cell) => `${cell.department_id}|${cell.year_month}` === selectedKey) ?? cells[0] ?? null
+  // R02-008: a closed or proposed period still SHOWS, but a new run is refused (the
+  // server's own PeriodClosed). The control says why instead of letting the operator
+  // discover it on a 409 — viewing a closed month stays allowed.
+  const blockedStatus =
+    selectedCell && (selectedCell.status === 'closed' || selectedCell.status === 'proposed')
+      ? selectedCell.status
+      : null
   const runQuery = usePayrollRun(runId)
   const runsQuery = usePayrollRuns({ page: runsPage.page, limit: runsPage.limit })
   // PD-421: a cycle run's two monthly halves are shown beside its progress.
@@ -437,6 +471,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<Play className="w-4 h-4" />}
       toolbar={
         <>
+          <Control label="الشهر">
+            <ControlSelect
+              data-testid="p2-month"
+              aria-label="الشهر"
+              value={selectedMonth}
+              onChange={(e) => {
+                setSelectedMonth(e.target.value)
+                setSelectedKey(null)
+                runsPage.resetPage()
+                payslipsPage.resetPage()
+              }}
+            >
+              {monthOptions.map((month) => (
+                <option key={month} value={month}>{monthLabel(month)}</option>
+              ))}
+            </ControlSelect>
+          </Control>
           <Control label="نوع الإصدار">
             <ControlSelect
               data-testid={TESTIDS.p2.versionKind}
@@ -491,7 +542,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             data-testid={TESTIDS.p2.startRun}
             variant="primary"
             icon={start.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
-            disabled={start.isPending || (!selectedCell && !selectedCycle)}
+            disabled={start.isPending || (!selectedCell && !selectedCycle) || blockedStatus !== null}
+            title={blockedStatus ? 'لا يمكن بدء تشغيل جديد على شهر مقفل أو مقترح للإقفال' : undefined}
             onClick={startRun}
           >
             {start.isPending ? 'جارٍ الاحتساب…' : 'احتساب الرواتب'}
@@ -499,6 +551,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       }
     >
+      {blockedStatus && (
+        <Callout
+          tone={blockedStatus === 'closed' ? 'emerald' : 'amber'}
+          icon={<Ban className="w-3.5 h-3.5" />}
+          title={blockedStatus === 'closed' ? 'الشهر مُقفل — العرض مسموح والاحتساب مرفوض' : 'الشهر مقترح للإقفال — بانتظار الاعتماد'}
+        >
+          <div data-testid="p2-period-refusal">
+            {blockedStatus === 'closed'
+              ? 'هذا الشهر مقفل، ولا يمكن بدء تشغيل رواتب جديد عليه. يبقى الاطّلاع على الفترة ونتائجها متاحاً. للتصحيح بعد الإقفال استخدم بند فروقات (تسوية)، أو أعد فتح الفترة من شاشة إقفال الفترة إن كان الإقفال نفسه خطأ.'
+              : 'هذا الشهر مقترح للإقفال وبانتظار اعتماد محطة ثانية، فلا يمكن بدء تشغيل جديد عليه حتى يُسحب المقترح أو يُعتمد. يبقى الاطّلاع على الفترة متاحاً.'}
+          </div>
+        </Callout>
+      )}
       <Modal
         data-testid={TESTIDS.p2.overrideDialog}
         open={classificationOverrideOpen}

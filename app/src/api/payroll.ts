@@ -79,7 +79,15 @@ export type PayrollPeriodsQuery = Omit<ContractPayrollPeriodsQuery, 'page' | 'li
   limit?: number
   late?: boolean
 }
-export type PayrollPeriodsResponse = ListResponse<PayrollPeriodRow, PayrollPeriodListTotals>
+export type PayrollPeriodsResponse = ListResponse<PayrollPeriodRow, PayrollPeriodListTotals> & {
+  /**
+   * R02-008: the entity's earliest month holding payroll-relevant data — the floor
+   * P-1/P-2 navigation may reach (see `resolveEarliestYearMonth` on the server; not the
+   * OT gate date). The server falls back to the current month − 2 when no such month
+   * exists; an absent field is treated the same way by the screens.
+   */
+  earliest_year_month?: string | null
+}
 export type PayrollRunsQuery = Omit<ContractPayrollRunsQuery, 'page' | 'limit'> & { page?: number; limit?: number }
 export type PayrollRunsResponse = ListResponse<PayrollRunRow>
 export type PayrollRunPayslipsResponse = ListResponse<PayslipRow, PayslipListTotals>
@@ -144,6 +152,22 @@ export const PAYROLL_QUERY_ROOT = KEYS.all()
 export function payrollMonthsBack(count: number): { from: string; to: string } {
   const to = currentPeriod()
   return { from: shiftPeriod(to, -(count - 1)), to }
+}
+
+/**
+ * R02-008: every `yyyy-MM` from `from` to `to` inclusive — the option list a bounded
+ * month picker renders (P-1's window stops, P-2's month control). Returned in ascending
+ * order; a reversed range yields `[]` rather than throwing.
+ */
+export function monthsBetween(from: string, to: string): string[] {
+  if (from > to) return []
+  const months: string[] = []
+  let cursor = from
+  while (cursor <= to) {
+    months.push(cursor)
+    cursor = shiftPeriod(cursor, 1)
+  }
+  return months
 }
 
 export function usePayrollPeriods(
