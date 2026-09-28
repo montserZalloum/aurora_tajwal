@@ -289,6 +289,31 @@ describe('A-13 · inviting an employee_self_service account requires a person', 
     expect(post?.body?.['realm']).toBe('staff')
   })
 
+  it('GAP-001: a refused ESS invite shows its reason INSIDE the open dialog (the login already linked)', async () => {
+    serveDirectory()
+    const refusal = 'لهذا الموظف حساب خدمة ذاتية قائم بالفعل باسم الدخول E-201'
+    serve('POST', /^\/api\/users\/invite$/, {
+      status: 409,
+      body: { code: 'EssPersonAlreadyLinked', message_ar: refusal, message_en: 'this person already has a live ESS account (E-201)' },
+    })
+
+    mount()
+    await waitFor(() => userRow('ريم الشوابكة'))
+    fireEvent.click(screen.getByTestId(TESTIDS.a13.invite))
+    typeInto(/بريد|إيميل/, 'mahmoud@tajwal.example')
+    typeInto(/الدخول|اسم الدخول|الحساب/, 'E-402')
+    chooseOption(ROLE_ESS, /الخدمة الذاتية/)
+    await waitFor(() => screen.getByTestId(TESTIDS.a13.invitePerson))
+    await pickPerson(TESTIDS.a13.invitePerson, 'محمود القاضي')
+    fireEvent.click(screen.getByTestId(TESTIDS.a13.submitInvite))
+
+    const dialog = screen.getByTestId(TESTIDS.a13.inviteDialog)
+    const error = await waitFor(() => within(dialog).getByTestId(TESTIDS.a13.inviteError))
+    expect(error.textContent, 'the refusal naming the existing login must be readable in the dialog').toContain('E-201')
+    // One place only while the dialog is open — no second copy hidden behind the modal.
+    expect(screen.queryAllByText(refusal)).toHaveLength(1)
+  })
+
   it('blocks submit while ESS is chosen but no person is picked', async () => {
     serveDirectory()
     mount()

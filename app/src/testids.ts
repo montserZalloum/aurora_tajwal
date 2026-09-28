@@ -116,7 +116,7 @@ export const TESTIDS = {
     reactivateReason: 'a13-reactivate-reason', confirmReactivate: 'a13-confirm-reactivate',
     statusFilter: 'a13-status-filter', fieldRole: 'a13-field-role', fieldVisibility: 'a13-field-visibility',
     fieldsReason: 'a13-fields-reason', saveFields: 'a13-save-fields', resendInvite: 'a13-resend-invite', error: 'a13-error',
-    deactivateDialog: 'dialog-deactivate-user', reactivateDialog: 'dialog-reactivate-user', inviteDialog: 'dialog-invite-user',
+    deactivateDialog: 'dialog-deactivate-user', reactivateDialog: 'dialog-reactivate-user', inviteDialog: 'dialog-invite-user', inviteError: 'a13-invite-error', linkPersonError: 'a13-link-person-error',
     pager: 'a13-pager', cancelDeactivate: 'a13-cancel-deactivate', cancelReactivate: 'a13-cancel-reactivate', cancelInviteButton: 'a13-cancel-invite',
   },
   a17: {

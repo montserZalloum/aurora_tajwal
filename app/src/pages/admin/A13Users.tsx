@@ -573,12 +573,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {reactivate.error.messageAr || reactivate.error.messageEn}
         </Callout>
       )}
-      {invite.isError && (
+      {invite.isError && !inviteOpen && (
         <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم تُقبل الدعوة">
           {invite.error.messageAr || invite.error.messageEn}
         </Callout>
       )}
-      {relink.isError && (
+      {relink.isError && !linkTarget && (
         <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم يُقبل ربط الحساب بالموظف">
           {relink.error.messageAr || relink.error.messageEn}
         </Callout>
@@ -843,6 +843,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </>
         }
       >
+        {/* GAP-001 (gap retest 28 Sep): the refusal lives INSIDE the open dialog — a page-level
+            callout sat behind the modal and hid the login the admin needs («حساب قائم باسم …»). */}
+        {invite.isError && (
+          <Callout data-testid={TESTIDS.a13.inviteError} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم تُقبل الدعوة">
+            {invite.error.messageAr || invite.error.messageEn}
+          </Callout>
+        )}
         <Field label="الاسم الكامل" required>
           <Input data-testid={TESTIDS.a13.inviteName} aria-label="الاسم الكامل" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="اسم المستخدم الكامل" />
         </Field>
@@ -907,6 +914,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </>
         }
       >
+        {relink.isError && (
+          <Callout data-testid={TESTIDS.a13.linkPersonError} tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لم يُقبل ربط الحساب بالموظف">
+            {relink.error.messageAr || relink.error.messageEn}
+          </Callout>
+        )}
         <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
           الربط يحدّد أي موظف يرى حامل هذا الحساب بياناته في بوابة الخدمة الذاتية. الموظف يجب أن يكون في الكيان
           القانوني نفسه، ولا يجوز أن يكون له حساب خدمة ذاتية فعّال آخر.
