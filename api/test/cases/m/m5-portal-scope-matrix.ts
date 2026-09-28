@@ -18,7 +18,8 @@ const isPortalScopeRow = (row: PermissionRow): boolean =>
   row.permission.startsWith('workflow.')
 
 export const PORTAL_SCOPE_ROWS = PERMISSION_MATRIX.filter(isPortalScopeRow)
-const EXPECTED_PORTAL_SCOPE_ROW_COUNT = 696
+// 700 since E2E-R02-003: the two identity.allowance.* codes × the two external roles (all deny).
+const EXPECTED_PORTAL_SCOPE_ROW_COUNT = 700
 
 export function portalScopeRowsForShard(shard: MatrixShardName): PermissionRow[] {
   return permissionRowsForShard(shard).filter(isPortalScopeRow)
