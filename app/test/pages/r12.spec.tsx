@@ -193,6 +193,8 @@ function exceptionRow(over: Partial<CoverageExceptionRow> = {}): CoverageExcepti
     revoked_by_name: null,
     revoked_at: null,
     revoke_reason: null,
+    invalidated_at: null,
+    invalidation_reason: null,
     days: [
       { date: COVER_DATE, baseline_source: 'segment', baseline_day_kind: 'work', baseline_seconds: hours(12), baseline_pattern_code: 'A1', day_kind: 'work', seconds: hours(24), window: { window_start: '06:00', window_end: '06:00', crosses_midnight: true } },
       { date: REST_DATE, baseline_source: 'segment', baseline_day_kind: 'work', baseline_seconds: hours(12), baseline_pattern_code: 'A1', day_kind: 'rest', seconds: 0, window: null },
