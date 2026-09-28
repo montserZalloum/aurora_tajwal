@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { dateString, id } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 import type { AttendanceType, SecondsObject } from '../common.js'
-import { adjustRecordSchema, manualEntrySchema } from './record.js'
+import { adjustRecordSchema, manualEntrySchema, manualEntrySyncSchema } from './record.js'
 import type { GridTotals, SuggestedFillRow } from './grid.js'
 import { dailySheetStatus, instantString } from './enums.js'
 import type {
@@ -298,6 +298,7 @@ export type SliceReasonCode = {
   code: string
   name_ar: string
   applies_to: readonly string[]
+  requires_note: boolean
 }
 
 /**
@@ -496,7 +497,7 @@ export const syncCommandSchema = z.discriminatedUnion('kind', [
      * in a REQUEST is `{ seconds }` (CONVENTIONS §3, INV-5). The device wraps the integer
      * it cached; it does not convert it, and there is nothing here to round.
      */
-    payload: manualEntrySchema,
+    payload: manualEntrySyncSchema,
   }),
   z.strictObject({
     idempotency_key: idempotencyKey,

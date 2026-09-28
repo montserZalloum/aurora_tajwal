@@ -278,6 +278,7 @@ export function cellTooltip(name: string, cell: GridCell, locked: boolean): stri
   const parts = [`${name} — يوم ${cell.day} (${dayOfWeekAr(cell.date)})`, cell.kind]
   parts.push(cell.hours === null ? 'بلا سجل (blank)' : `${cell.hours} ساعة`)
   if (cell.source !== null) parts.push(`المصدر: ${cell.source}`)
+  if (cell.corrected) parts.push('مُعدَّل — سُجّل تصحيح على هذا الدوام')
   if (cell.adjusted) parts.push('تعديل/تجاوز يدوي مطبَّق')
   if (cell.crosses_midnight) {
     // BR-5a: the split is phase 4's (`GridCell.midnight_split`) — never halved locally.

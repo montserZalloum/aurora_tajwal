@@ -154,6 +154,8 @@ export type GridCell = {
    * itself on every commit; it may not — the server computes it.
    */
   adjusted: boolean
+  /** True when the record has a correction, repair, or discretion adjustment. */
+  corrected: boolean
   /**
    * FACT 4, the underline: solid آلي · dashed يدوي · dotted مقترح · double مرحّل (FR-ATT-11).
    *
@@ -470,8 +472,12 @@ export const pasteSchema = z.strictObject({
    * user confirms against identities and not against an ordering promise.
    */
   exceptions_only: z.boolean().default(false),
+  /** Optional during preview so the diff can report `ReasonRequired` per changing cell. */
+  reason_code_id: id.nullable().default(null),
+  note: reasonText.nullable().default(null),
 })
-export type PasteInput = z.infer<typeof pasteSchema>
+/** Request input permits the preview's reason/note fields to be omitted before selection. */
+export type PasteInput = z.input<typeof pasteSchema>
 
 /**
  * One cell of the block, matched to one (contract, day), with a verdict.
@@ -496,6 +502,8 @@ export type PasteDiffRow = {
   /** What applying would set. `null` when nothing parsed (`invalid`) or nothing would change. */
   after: string | null
   status: PasteRowStatus
+  /** Every shared manual-write refusal that applies to this cell. */
+  refusal_codes: readonly string[]
   /** Why — «تتجاوز 24 ساعة/يوم», «اليوم ضمن نطاق شهر مقفل», and so on. Always set for a non-`same` row. */
   note: string | null
   /**
@@ -528,6 +536,8 @@ export type PasteDiffPreview = {
   department_id: string
   period: string
   anchor: PasteAnchor
+  reason_code_id: string | null
+  note: string | null
   rows: readonly PasteDiffRow[]
   /** INV-9. Cells in the block, not rows on this page — the dialog's footer counts «خلية».
    *  = matched cells + `out_of_range_cell_count` (PD-265). */

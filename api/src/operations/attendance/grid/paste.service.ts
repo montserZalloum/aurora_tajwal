@@ -16,10 +16,9 @@ import {
   type PasteRowStatus,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
-import { appPool } from '../../../platform/db/pool.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
-import { composeFromTo, createGridService, orderedGridContracts, type PasteService } from '../index.js'
+import { checkManualWrite, composeFromTo, createGridService, orderedGridContracts, type PasteService } from '../index.js'
 import { hoursOf, hoursOrNull, isLockedStatus, periodBounds, scopedByLegalEntity, type DailySheetStatus } from './grid-support.js'
 import type { ManualEntryWriteContext } from './manual-entry.service.js'
 
@@ -78,6 +77,7 @@ type StoredRow = {
   date: string
   raw: string
   status: PasteRowStatus
+  refusalCodes: string[]
   before: string | null
   beforeSeconds: number | null
   after: string | null
@@ -96,6 +96,8 @@ type StoredDiff = {
   departmentId: string
   period: string
   anchor: PasteAnchor
+  reasonCodeId: string | null
+  note: string | null
   rows: StoredRow[]
   totals: PasteDiffCounts
   outOfRangeCellCount: number
@@ -314,13 +316,15 @@ async function readRecordsAndSheets(
 
 async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeContext): Promise<PasteDiffPreview> {
   const ctx = rawCtx as PasteWriteContext
+  const reasonCodeId = input.reason_code_id ?? null
+  const note = input.note ?? null
   pruneExpiredDiffs()
 
   const { daysInMonth } = periodBounds(input.period)
   // PD-264: the RENDERED row order, not a bare re-query of `employment_contract` — two
   // people sharing one `name_ar` interleave under `buildGroups`'s per-person grouping in a
   // way a plain `ORDER BY person_name_ar, employment_contract_id` does not.
-  const orderedContracts = await orderedGridContracts(scope, input.department, input.period, input.exceptions_only)
+  const orderedContracts = await orderedGridContracts(scope, input.department, input.period, input.exceptions_only ?? false)
 
   const anchorIndex = orderedContracts.findIndex(
     (row) => row.employment_contract_id === input.anchor.employment_contract_id,
@@ -354,47 +358,71 @@ async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeCont
 
   const contractIdsInBlock = [...new Set(cells.map((cell) => cell.contract.employment_contract_id))]
   const datesInBlock = [...new Set(cells.map((cell) => cell.date))]
-  const { recordByKey, sheetByDate } = await readRecordsAndSheets(
-    appPool(),
-    scope,
-    input.department,
-    contractIdsInBlock,
-    datesInBlock,
-  )
-
-  const storedRows: StoredRow[] = cells.map((cell) => {
-    const record = recordByKey.get(`${cell.contract.employment_contract_id}|${cell.date}`) ?? null
-    const beforeSeconds = record?.payable_seconds ?? null
-    const deviceSeconds = record?.device_seconds ?? null
-    const locked = isLockedStatus(sheetByDate.get(cell.date))
-    const classified = classifyCell(
-      cell.raw,
-      cell.date,
-      beforeSeconds,
-      deviceSeconds,
-      record?.manual_in_at ?? null,
-      record?.manual_out_at ?? null,
-      locked,
+  const storedRows = await inTransaction(async (tx) => {
+    const { recordByKey, sheetByDate } = await readRecordsAndSheets(
+      tx,
+      scope,
+      input.department,
+      contractIdsInBlock,
+      datesInBlock,
     )
-    return {
-      employmentContractId: cell.contract.employment_contract_id,
-      personNameAr: cell.contract.person_name_ar,
-      jobNo: cell.contract.job_no,
-      day: cell.day,
-      date: cell.date,
-      raw: cell.raw,
-      status: classified.status,
-      before: hoursOrNull(beforeSeconds),
-      beforeSeconds,
-      after: classified.after,
-      afterSeconds: classified.afterSeconds,
-      note: classified.note,
-      recordId: record?.id ?? null,
-      version: record?.version ?? null,
-      locked,
-      parsedInAt: classified.parsedInAt,
-      parsedOutAt: classified.parsedOutAt,
-    }
+    return await Promise.all(cells.map(async (cell): Promise<StoredRow> => {
+      const record = recordByKey.get(`${cell.contract.employment_contract_id}|${cell.date}`) ?? null
+      const beforeSeconds = record?.payable_seconds ?? null
+      const deviceSeconds = record?.device_seconds ?? null
+      const locked = isLockedStatus(sheetByDate.get(cell.date))
+      const classified = classifyCell(
+        cell.raw,
+        cell.date,
+        beforeSeconds,
+        deviceSeconds,
+        record?.manual_in_at ?? null,
+        record?.manual_out_at ?? null,
+        locked,
+      )
+      let status = classified.status
+      let note = classified.note
+      let refusalCodes: string[] = []
+      if (status === 'change') {
+        const verdicts = await checkManualWrite(tx, scope, {
+          contract_id: cell.contract.employment_contract_id,
+          entry_date: cell.date,
+          mode: record ? 'adjust' : 'create',
+          ...(record ? { record_id: record.id } : {}),
+          interval: classified.parsedInAt !== null && classified.parsedOutAt !== null
+            ? { in_at: classified.parsedInAt, out_at: classified.parsedOutAt }
+            : undefined,
+          seconds: classified.parsedInAt === null ? classified.afterSeconds ?? undefined : undefined,
+          reason_code_id: reasonCodeId,
+          note,
+        })
+        refusalCodes = verdicts.map((verdict) => verdict.code)
+        if (verdicts.length > 0) {
+          status = refusalCodes.includes(DOMAIN_ERROR_CODES.PeriodClosed) ? 'locked_conflict' : 'invalid'
+          note = verdicts[0]?.message_ar ?? note
+        }
+      }
+      return {
+        employmentContractId: cell.contract.employment_contract_id,
+        personNameAr: cell.contract.person_name_ar,
+        jobNo: cell.contract.job_no,
+        day: cell.day,
+        date: cell.date,
+        raw: cell.raw,
+        status,
+        refusalCodes,
+        before: hoursOrNull(beforeSeconds),
+        beforeSeconds,
+        after: classified.after,
+        afterSeconds: classified.afterSeconds,
+        note,
+        recordId: record?.id ?? null,
+        version: record?.version ?? null,
+        locked,
+        parsedInAt: classified.parsedInAt,
+        parsedOutAt: classified.parsedOutAt,
+      }
+    }))
   })
 
   const totals: PasteDiffCounts = { same: 0, change: 0, locked_conflict: 0, invalid: 0 }
@@ -408,6 +436,8 @@ async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeCont
     departmentId: input.department,
     period: input.period,
     anchor: input.anchor,
+    reasonCodeId,
+    note,
     rows: storedRows,
     totals,
     outOfRangeCellCount: outOfRange,
@@ -424,6 +454,7 @@ async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeCont
     before: row.before,
     after: row.after,
     status: row.status,
+    refusal_codes: row.refusalCodes,
     note: row.note,
     record_id: row.recordId,
     parsed_in_at: row.parsedInAt,
@@ -435,6 +466,8 @@ async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeCont
     department_id: input.department,
     period: input.period,
     anchor: input.anchor,
+    reason_code_id: reasonCodeId,
+    note,
     rows: wireRows,
     total_row_count: storedRows.length + outOfRange,
     totals,
@@ -488,11 +521,38 @@ async function apply(
   const ctx = rawCtx as PasteWriteContext
   const diff = loadDiff(diffId, ctx.legalEntityId)
 
+  if (diff.reasonCodeId !== input.reason_code_id || diff.note !== input.note) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.PreviewStale,
+      status: 409,
+      messageAr: 'تغيّر سبب التعديل منذ المعاينة — أعد معاينة اللصق',
+      messageEn: `paste diff ${diffId}: reason or note differs from its preview`,
+      details: { diff_id: diffId },
+    })
+  }
+
   // ONE transaction for the whole apply (AD-7): the D4 re-verification below and every write
   // afterward join it, so a later row's refusal (a version conflict, a 409 on a race) rolls
   // back every row this same apply already wrote, rather than leaving a half-applied paste on
   // the table.
   const result = await inTransaction(async (tx) => {
+    // Scope must be decided before the scoped read can turn a foreign row into apparent
+    // drift (`PreviewStale`). Reuse the shared checker, whose first verdict is the same 404
+    // as a missing contract; other cell verdicts remain per-cell and are reclassified below.
+    for (const row of diff.rows) {
+      const verdicts = await checkManualWrite(tx, scope, {
+        contract_id: row.employmentContractId,
+        entry_date: row.date,
+        mode: row.recordId ? 'adjust' : 'create',
+        ...(row.recordId ? { record_id: row.recordId } : {}),
+        reason_code_id: diff.reasonCodeId,
+        note: diff.note,
+      })
+      if (verdicts[0]?.code === 'OutOfScope') {
+        throw new Error(`employment contract ${row.employmentContractId} does not exist`)
+      }
+    }
+
     const contractIds = [...new Set(diff.rows.map((row) => row.employmentContractId))]
     const dates = [...new Set(diff.rows.map((row) => row.date))]
     // PD-273: re-read INSIDE the transaction, against `tx` — never `appPool()` — so this sees
@@ -502,7 +562,7 @@ async function apply(
     type Reclassified = { row: StoredRow; record: RecordRow | null; afterSeconds: number | null }
     const drifted: { employment_contract_id: string; date: string }[] = []
     let freshChangeCount = 0
-    const reclassified: Reclassified[] = diff.rows.map((row) => {
+    const reclassified: Reclassified[] = await Promise.all(diff.rows.map(async (row) => {
       const record = recordByKey.get(`${row.employmentContractId}|${row.date}`) ?? null
       const beforeSeconds = record?.payable_seconds ?? null
       const deviceSeconds = record?.device_seconds ?? null
@@ -516,19 +576,41 @@ async function apply(
         record?.manual_out_at ?? null,
         locked,
       )
-      if (classified.status === 'change') freshChangeCount += 1
+      let status = classified.status
+      let refusalCodes: string[] = []
+      if (status === 'change') {
+        const verdicts = await checkManualWrite(tx, scope, {
+          contract_id: row.employmentContractId,
+          entry_date: row.date,
+          mode: record ? 'adjust' : 'create',
+          ...(record ? { record_id: record.id } : {}),
+          interval: classified.parsedInAt !== null && classified.parsedOutAt !== null
+            ? { in_at: classified.parsedInAt, out_at: classified.parsedOutAt }
+            : undefined,
+          seconds: classified.parsedInAt === null ? classified.afterSeconds ?? undefined : undefined,
+          reason_code_id: input.reason_code_id,
+          note: input.note,
+        })
+        refusalCodes = verdicts.map((verdict) => verdict.code)
+        if (verdicts.length > 0) status = refusalCodes.includes(DOMAIN_ERROR_CODES.PeriodClosed) ? 'locked_conflict' : 'invalid'
+      }
+      if (status === 'change') freshChangeCount += 1
 
       const recordIdNow = record?.id ?? null
       const appearedOrVanished = recordIdNow !== row.recordId
       const versionMoved = record !== null && row.version !== null && record.version !== row.version
       const payableMoved = row.beforeSeconds !== beforeSeconds
       const lockedMoved = row.locked !== locked
-      const statusMoved = classified.status !== row.status
+      const statusMoved = status !== row.status || refusalCodes.join('|') !== row.refusalCodes.join('|')
       if (appearedOrVanished || versionMoved || payableMoved || lockedMoved || statusMoved) {
         drifted.push({ employment_contract_id: row.employmentContractId, date: row.date })
       }
-      return { row, record, afterSeconds: classified.afterSeconds }
-    })
+      return {
+        row: { ...row, status, refusalCodes, note: refusalCodes.length ? 'تعذّر تطبيق هذه الخلية حسب قواعد الدوام' : classified.note },
+        record,
+        afterSeconds: classified.afterSeconds,
+      }
+    }))
 
     if (drifted.length > 0 || freshChangeCount !== input.expected_change_count) {
       throw new DomainError({

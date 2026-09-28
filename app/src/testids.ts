@@ -226,6 +226,8 @@ export const TESTIDS = {
     editPopover: 't1-edit-popover', editHours: 't1-edit-hours', editClockIn: 't1-edit-clock-in', editClockOut: 't1-edit-clock-out',
     editMode: 't1-edit-mode', editKind: 't1-edit-kind', editReason: 't1-edit-reason', editNote: 't1-edit-note',
     cancelEdit: 't1-cancel-edit', saveEdit: 't1-save-edit',
+    editSource: 't1-edit-source', pasteReason: 't1-paste-reason', pasteNote: 't1-paste-note',
+    pastePreviewRules: 't1-paste-preview-rules', pasteApply: 't1-paste-apply',
   },
   t2: {
     period: 't2-period', site: 't2-site', department: 't2-department', personSearch: 't2-person-search',
@@ -233,6 +235,7 @@ export const TESTIDS = {
     previousDay: 't2-previous-day', date: 't2-date', nextDay: 't2-next-day', signOff: 't2-sign-off', status: 't2-status',
     hours: 't2-hours', acceptOutOfRoster: 't2-accept-out-of-roster', edit: 't2-edit',
     editDialog: 'dialog-edit-attendance', editHours: 't2-edit-hours', editReason: 't2-edit-reason', editNote: 't2-edit-note',
+    manualReason: 't2-manual-reason', manualNote: 't2-manual-note',
     signOffDialog: 'dialog-sign-off-attendance', confirmSignOff: 't2-confirm-sign-off',
   },
   t4: {
@@ -242,6 +245,16 @@ export const TESTIDS = {
     attendanceTotals: 't4-attendance-totals', stripAttendance: 't4-strip-attendance', stripBuckets: 't4-strip-buckets', error: 't4-error',
     classificationRerun: 't4-classification-rerun', classificationCoverage: 't4-classification-coverage-callouts', classificationAction: 't4-classification-action',
     monthTotals: 't4-month-totals', personDayClassification: 't4-person-day-classification', dayLateness: 't4-day-lateness', dayDetail: 't4-day-detail',
+    correctedBadge: 't4-corrected-badge',
+  },
+  t3: {
+    reason: 't3-edit-reason', note: 't3-edit-note', error: 't3-edit-error',
+  },
+  t8: {
+    reason: 't8-reason', note: 't8-note', error: 't8-error',
+  },
+  t10: {
+    manualReason: 't10-manual-reason', manualNote: 't10-manual-note', signError: 't10-sign-error',
   },
   t7: {
     row: 't7-row', accept: 't7-accept', reject: 't7-reject', hold: 't7-hold', reason: 't7-reason',
@@ -253,6 +266,7 @@ export const TESTIDS = {
     overdueOnly: 't7-overdue-only', pager: 't7-pager', backToList: 't7-back-to-list', candidateChoice: 't7-candidate-choice',
     identifierMappingLink: 't7-identifier-mapping-link', importBatchLink: 't7-import-batch-link', error: 't7-error',
     negativeNetPayslipLink: 't7-negative-net-payslip-link',
+    geographicRecordSubject: 't7-geographic-record-subject',
     assignee: 't7-assignee', resolve: 't7-resolve', defer: 't7-defer', escalate: 't7-escalate',
     resolutionRef: 't7-resolution-ref', confirmResolution: 't7-confirm-resolution', cancelResolution: 't7-cancel-resolution',
     deferDialog: 'dialog-defer-queue-item', deferUntil: 't7-defer-until', deferReason: 't7-defer-reason', deferNote: 't7-defer-note', confirmDefer: 't7-confirm-defer',

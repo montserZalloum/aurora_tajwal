@@ -21,6 +21,7 @@ import {
 import T01MonthlyGrid from '../../src/pages/attendance/T01MonthlyGrid'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import type { ReasonCodeRow } from '../../src/api/identity'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * T-1 «شبكة الدوام الشهرية» wired to the real API (spec §2.12, PRD §6.4.1). Owner of the
@@ -246,6 +247,7 @@ const BASE_CELL: Omit<GridCell, 'day' | 'date'> = {
   hours: null,
   kind: 'عمل',
   adjusted: false,
+  corrected: false,
   source: null,
   crosses_midnight: false,
   locked: false,
@@ -400,6 +402,7 @@ function buildPasteDiff(): PasteDiffPreview {
       before: '8.0',
       after: '9.0',
       status: 'change',
+      refusal_codes: [],
       note: 'قيمة مختلفة عن السجل الحالي في النظام — من استجابة الخادم',
       record_id: 'RECORD-DAY-25',
       parsed_in_at: null,
@@ -415,6 +418,7 @@ function buildPasteDiff(): PasteDiffPreview {
       before: '8.0',
       after: '8.0',
       status: 'same',
+      refusal_codes: [],
       note: null,
       record_id: 'RECORD-DAY-26',
       parsed_in_at: null,
@@ -430,6 +434,7 @@ function buildPasteDiff(): PasteDiffPreview {
       before: '8.0',
       after: null,
       status: 'locked_conflict',
+      refusal_codes: [],
       note: 'السجل ضمن كشف موقّع (0305) — يتطلب فتح الفترة قبل التطبيق',
       record_id: 'RECORD-DAY-27',
       parsed_in_at: null,
@@ -438,6 +443,8 @@ function buildPasteDiff(): PasteDiffPreview {
   ]
   return {
     diff_id: DIFF_ID,
+    reason_code_id: null,
+    note: null,
     department_id: DEPARTMENT_ID,
     period: PERIOD,
     anchor: { employment_contract_id: CONTRACT_ID, day: 25 },
@@ -469,6 +476,22 @@ function buildApplyResult(): PasteApplyResult {
     totals: { same: 1, change: 1, locked_conflict: 1, invalid: 0 },
     trace_id: '01TRACE0000000000T01STUB02',
   }
+}
+
+function echoPasteDiff(init: RequestInit, base = buildPasteDiff()): PasteDiffPreview {
+  const request = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+  return {
+    ...base,
+    reason_code_id: typeof request.reason_code_id === 'string' ? request.reason_code_id : null,
+    note: typeof request.note === 'string' ? request.note : null,
+  }
+}
+
+async function choosePasteReasonAndRefresh(note?: string): Promise<void> {
+  fireEvent.change(await screen.findByTestId(TESTIDS.t1.pasteReason), { target: { value: REASON_CODE_ID } })
+  if (note !== undefined) fireEvent.change(screen.getByTestId(TESTIDS.t1.pasteNote), { target: { value: note } })
+  fireEvent.click(screen.getByTestId(TESTIDS.t1.pastePreviewRules))
+  await waitFor(() => expect(screen.queryByTestId(TESTIDS.t1.pastePreviewRules)).toBeNull(), { timeout: 500 })
 }
 
 // ── the fetch stub (PD-164) — built in-file, as a08.spec.tsx:72 / r01.spec.tsx:112 /
@@ -865,7 +888,9 @@ describe('a committed edit writes through the server, never client state alone (
 
     fireEvent.keyDown(dayCellEl(row, 12), { key: 'F2' })
     const hoursInput = await waitFor(() => screen.getByRole('spinbutton'), { timeout: 500 })
+    expect(screen.getByTestId(TESTIDS.t1.editSource).textContent).toContain('آلي')
     fireEvent.change(hoursInput, { target: { value: '9' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.t1.editReason), { target: { value: REASON_CODE_ID } })
     fireEvent.keyDown(hoursInput, { key: 'Enter' })
 
     await waitFor(
@@ -925,6 +950,41 @@ describe('a committed edit writes through the server, never client state alone (
       },
       { timeout: 500 },
     )
+  })
+
+  it('requires a reason for a blank-cell create and maps ContractNotEffective to Arabic', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    let createBody: Record<string, unknown> | null = null
+    serve('POST', /^\/api\/attendance\/manual$/, (_match, init) => {
+      createBody = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+      return {
+        status: 422,
+        body: {
+          code: 'ContractNotEffective',
+          message_ar: 'تفصيل الخادم',
+          message_en: 'contract window failed',
+          details: {},
+          trace_id: '01TRACE0000000000T01STUB03',
+        },
+      }
+    })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    fireEvent.keyDown(dayCellEl(row, 5), { key: 'F2' })
+    const hoursInput = await waitFor(() => screen.getByTestId(TESTIDS.t1.editHours), { timeout: 500 })
+    expect(screen.getByTestId(TESTIDS.t1.editSource).textContent).toBe('—')
+    fireEvent.change(hoursInput, { target: { value: '8' } })
+    fireEvent.keyDown(hoursInput, { key: 'Enter' })
+    expect(await screen.findByText('اختر سبب إدخال الدوام')).toBeTruthy()
+    expect(createBody, 'no manual create is sent without a reason').toBeNull()
+
+    fireEvent.change(screen.getByTestId(TESTIDS.t1.editReason), { target: { value: REASON_CODE_ID } })
+    fireEvent.keyDown(hoursInput, { key: 'Enter' })
+    await waitFor(() => expect(createBody).not.toBeNull(), { timeout: 500 })
+    expect(createBody!.reason_code_id).toBe(REASON_CODE_ID)
+    expect(await screen.findByText('العقد غير ساري في هذا التاريخ أو معلّق')).toBeTruthy()
   })
 })
 
@@ -1109,7 +1169,7 @@ describe('paste from Excel: matched by position, applies nothing until confirmed
 
   it('confirm applies only the change rows through POST /api/attendance/paste/{diff_id}/apply, with an Idempotency-Key and the previewed count', async () => {
     serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
-    serve('POST', /^\/api\/attendance\/paste$/, { body: buildPasteDiff() })
+    serve('POST', /^\/api\/attendance\/paste$/, (_match, init) => ({ body: echoPasteDiff(init) }))
     let applyBody: Record<string, unknown> | null = null
     let applyInit: RequestInit | null = null
     serve('POST', new RegExp(`^/api/attendance/paste/${DIFF_ID}/apply$`), (_match, init) => {
@@ -1125,6 +1185,10 @@ describe('paste from Excel: matched by position, applies nothing until confirmed
       () => expect(screen.getAllByText(PASTE_ROW_STATUS_LABELS.change).length).toBeGreaterThan(0),
       { timeout: 500 },
     )
+
+    const applyButton = screen.getByTestId(TESTIDS.t1.pasteApply) as HTMLButtonElement
+    expect(applyButton.disabled, 'a paste without a selected reason cannot be applied').toBe(true)
+    await choosePasteReasonAndRefresh()
 
     fireEvent.click(screen.getByRole('button', { name: /^تطبيق/ }))
 
@@ -1164,7 +1228,7 @@ function buildDiscretionPasteDiff(): PasteDiffPreview {
 describe('the paste dialog carries the BR-16 note (P3-T38; paste.service.ts:552-577, grid.ts:575)', () => {
   it('has a note field; the typed note is sent trimmed as `note`, and an untouched field sends null', async () => {
     serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
-    serve('POST', /^\/api\/attendance\/paste$/, { body: buildPasteDiff() })
+    serve('POST', /^\/api\/attendance\/paste$/, (_match, init) => ({ body: echoPasteDiff(init) }))
     const applyBodies: Array<Record<string, unknown>> = []
     serve('POST', new RegExp(`^/api/attendance/paste/${DIFF_ID}/apply$`), (_match, init) => {
       applyBodies.push(JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>)
@@ -1176,8 +1240,7 @@ describe('the paste dialog carries the BR-16 note (P3-T38; paste.service.ts:552-
     fireEvent.paste(dayCellEl(row, 25), { clipboardData: { getData: () => '9\t8\t7' } })
     await waitFor(() => expect(screen.getAllByText(PASTE_ROW_STATUS_LABELS.change).length).toBeGreaterThan(0), { timeout: 500 })
 
-    const note = screen.getByRole('textbox', { name: /تعليل|ملاحظة/ })
-    fireEvent.change(note, { target: { value: '  اعتماد مدير المشروع للساعات الإضافية  ' } })
+    await choosePasteReasonAndRefresh('  اعتماد مدير المشروع للساعات الإضافية  ')
     fireEvent.click(screen.getByRole('button', { name: /^تطبيق/ }))
     await waitFor(() => expect(applyBodies).toHaveLength(1), { timeout: 500 })
     expect(applyBodies[0]!.note, 'the note travels trimmed, never padded').toBe('اعتماد مدير المشروع للساعات الإضافية')
@@ -1186,7 +1249,7 @@ describe('the paste dialog carries the BR-16 note (P3-T38; paste.service.ts:552-
 
   it('a 422 from apply (BR-16: a discretion with no note) keeps the dialog OPEN with the server\'s Arabic message, and the button is NOT dead — the operator types the note and applies again', async () => {
     serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
-    serve('POST', /^\/api\/attendance\/paste$/, { body: buildDiscretionPasteDiff() })
+    serve('POST', /^\/api\/attendance\/paste$/, (_match, init) => ({ body: echoPasteDiff(init, buildDiscretionPasteDiff()) }))
     const applyBodies: Array<Record<string, unknown>> = []
     serve('POST', new RegExp(`^/api/attendance/paste/${DIFF_ID}/apply$`), (_match, init) => {
       const body = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
@@ -1210,6 +1273,7 @@ describe('the paste dialog carries the BR-16 note (P3-T38; paste.service.ts:552-
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
     fireEvent.paste(dayCellEl(row, 25), { clipboardData: { getData: () => '9\t8\t7' } })
     await waitFor(() => expect(screen.getAllByText(DISCRETION_ROW_NOTE).length).toBeGreaterThan(0), { timeout: 500 })
+    await choosePasteReasonAndRefresh()
 
     // First attempt with the field empty: the server refuses; the dialog stays.
     fireEvent.click(screen.getByRole('button', { name: /^تطبيق/ }))
@@ -1221,7 +1285,9 @@ describe('the paste dialog carries the BR-16 note (P3-T38; paste.service.ts:552-
     expect(button.disabled, 'a 422 is not the 409/404 «world moved» case — the diff is still live').toBe(false)
 
     // Second attempt with the note: applied.
-    fireEvent.change(screen.getByRole('textbox', { name: /تعليل|ملاحظة/ }), { target: { value: 'اعتماد مدير المشروع' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.t1.pasteNote), { target: { value: 'اعتماد مدير المشروع' } })
+    fireEvent.click(screen.getByTestId(TESTIDS.t1.pastePreviewRules))
+    await waitFor(() => expect(screen.queryByTestId(TESTIDS.t1.pastePreviewRules)).toBeNull(), { timeout: 500 })
     fireEvent.click(button)
     await waitFor(() => expect(applyBodies).toHaveLength(2), { timeout: 500 })
     expect(applyBodies[1]!.note).toBe('اعتماد مدير المشروع')

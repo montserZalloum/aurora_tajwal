@@ -155,6 +155,7 @@ function blankCell(day: number): GridCell {
     hours: null,
     kind: 'عمل',
     adjusted: false,
+    corrected: false,
     source: null,
     crosses_midnight: false,
     locked: false,

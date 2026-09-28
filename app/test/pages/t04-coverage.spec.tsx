@@ -92,6 +92,7 @@ function monthResponse(value: ClassificationCoverage, monthTotals: PersonMonthTo
     day_kind: 'عمل' as const,
     source: null,
     adjusted: false,
+    corrected: false,
     crosses_midnight: false,
     out_of_roster: false,
     out_of_roster_accepted: false,

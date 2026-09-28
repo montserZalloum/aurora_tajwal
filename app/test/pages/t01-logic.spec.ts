@@ -35,6 +35,7 @@ const BASE_CELL: Omit<GridCell, 'day' | 'date'> = {
   hours: null,
   kind: 'عمل',
   adjusted: false,
+  corrected: false,
   source: null,
   crosses_midnight: false,
   locked: false,

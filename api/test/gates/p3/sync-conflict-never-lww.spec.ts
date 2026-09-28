@@ -494,7 +494,7 @@ describe(
             // deliberately (CONVENTIONS §5's "test input, not a golden number") so "not
             // applied" is a comparison, never a coincidence.
             const reasonCodeId = await seedReasonCode({
-              domain: 'attendance',
+              domain: 'attendance_correction',
               code: 'SYNC_CONFLICT_CORRECTION',
             })
             const command: SyncCommandInput = {

@@ -37,6 +37,7 @@ import { useRememberedDay } from '../../lib/remembered-choice'
 import { useSiteDepartmentScope } from './site-department-scope'
 import { useFlash } from '../../lib/use-flash'
 import { usePatternNames } from '../../api/name-resolvers'
+import { manualWriteErrorMessage } from './manual-write-messages'
 
 /**
  * T-2 — كشف الدوام اليومي للقسم (`docs/screens.md:100`): one department, one day, on a
@@ -120,6 +121,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   /** Per-contract input text: the suggest prefill lands here, and so do edits. A
    *  successful write clears the entry — the refetched cell's own `hours` takes over. */
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [manualReason, setManualReason] = useState('')
+  const [manualNote, setManualNote] = useState('')
   /** The current focus visit — `touched` flips on the first onChange, and is what
    *  lets a blur tell "tapped in and out" apart from "edited" (see `commitCell`). */
   const focusVisit = useRef<{ contractId: string; touched: boolean } | null>(null)
@@ -285,7 +288,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         break
     }
     const accepted = decision.accepted
-    manualEntry.mutate(decision.body, {
+    const reason = accepted ? null : manualReason
+    const note = accepted ? null : (manualNote.trim() || null)
+    if (!accepted && !reason) { flash('اختر سبب إدخال الدوام'); return }
+    if (!accepted && reasonRows.find((row) => row.id === reason)?.requires_note && !note) {
+      flash('أضف ملاحظة لهذا السبب قبل الحفظ')
+      return
+    }
+    manualEntry.mutate({ ...decision.body, reason_code_id: reason, note }, {
       onSuccess: () => {
         setDrafts((prev) => {
           const next = { ...prev }
@@ -294,7 +304,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         })
         flash(accepted ? 'تم قبول المقترح وتثبيت السجل.' : 'تم تثبيت الإدخال اليدوي وربطه بسجل التدقيق (BR-16).')
       },
-      onError: (err) => flash(err.messageAr || err.messageEn || 'تعذّرت كتابة السجل'),
+      onError: (err) => flash(manualWriteErrorMessage(err, 'تعذّرت كتابة السجل')),
     })
   }
 
@@ -331,9 +341,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const parsed = parseHoursDraft(text)
     if (!parsed.ok) { setEditError(parsed.error); return }
     const seconds = parsed.seconds
-    const reason = editReason || reasonRows[0]?.id || ''
+    const reason = editReason
     const note = editNote.trim() === '' ? null : editNote.trim()
-    const onError = (err: ApiError) => setEditError(err.messageAr || err.messageEn || 'تعذّر حفظ التعديل')
+    const onError = (err: ApiError) => setEditError(manualWriteErrorMessage(err, 'تعذّر حفظ التعديل'))
     const onSuccess = () => {
       setEditing(null)
       setDrafts((prev) => {
@@ -348,6 +358,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       if (ed.version === null) { setEditError('نسخة السجل غير معروفة — أعد تحميل الشبكة'); return }
       // §5.8's reason discipline binds the ADJUSTMENT: no reason, no write.
       if (!reason) { setEditError('اختر رمز السبب'); return }
+      if (reasonRows.find((row) => row.id === reason)?.requires_note && !note) {
+        setEditError('أضف ملاحظة لهذا السبب قبل الحفظ')
+        return
+      }
       adjust.mutate(
         {
           id: ed.recordId,
@@ -387,7 +401,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       { id: cell.record_id, body: { reason_code_id: null, note: null } },
       {
         onSuccess: () => flash('تم قبول دوام خارج الروستر — أصبح قابلاً للاحتساب.'),
-        onError: (err) => flash(err.messageAr || err.messageEn || 'تعذّر قبول الاستثناء'),
+        onError: (err) => flash(manualWriteErrorMessage(err, 'تعذّر قبول الاستثناء')),
       },
     )
   }
@@ -547,6 +561,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Callout tone="amber" title="دليل رموز السبب" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
           {reasonCodesError}
         </Callout>
+      )}
+      {!reasonCodesError && (
+        <div className="shrink-0 flex flex-wrap items-end gap-3 rounded border border-slate-200 bg-white p-2.5">
+          <Field label="سبب الإدخالات اليدوية" required>
+            <Select data-testid={TESTIDS.t2.manualReason} value={manualReason} onChange={(e) => setManualReason(e.target.value)}>
+              <option value="">اختر السبب</option>
+              {reasonRows.map((row) => <option key={row.id} value={row.id}>{row.name_ar}</option>)}
+            </Select>
+          </Field>
+          {reasonRows.find((row) => row.id === manualReason)?.requires_note && (
+            <Field label="ملاحظة مطلوبة لهذا السبب" required>
+              <Input data-testid={TESTIDS.t2.manualNote} value={manualNote} onChange={(e) => setManualNote(e.target.value)} />
+            </Field>
+          )}
+        </div>
       )}
       {/* The daily-sheet routes landed under P3-T27 (PD-322…PD-326). A failed call is
           a callout here, never a crash. */}
@@ -754,7 +783,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <Input data-testid={TESTIDS.t2.editHours} numeric type="number" step="0.25" value={editHours} onChange={(e) => setEditHours(e.target.value)} className="text-center" />
               </Field>
               <Field label="رمز سبب التعديل" required>
-                <Select data-testid={TESTIDS.t2.editReason} value={editReason || reasonRows[0]?.id || ''} onChange={(e) => setEditReason(e.target.value)}>
+                <Select data-testid={TESTIDS.t2.editReason} value={editReason} onChange={(e) => setEditReason(e.target.value)}>
+                  <option value="">اختر السبب</option>
                   {reasonRows.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
                 </Select>
               </Field>

@@ -2,6 +2,7 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  NoRuleResolves,
   PeriodClosed,
   gracePolicyParameters,
   Hours,
@@ -19,6 +20,7 @@ import {
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { recordSubject } from '../../../kernel/identity/index.js'
+import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
@@ -27,9 +29,17 @@ import {
   applyOfflineManualEntry,
   attendanceRecordWriteHooks,
   createPayableService,
+  createAlertsService,
+  raiseQueueItems,
+  resolveQueueSlaForEntity,
+  scheduleRosterMismatchDetectionAfterImport,
   type GridService,
   type OfflineCaptureContext,
+  type QueueItemSla,
+  type QueueItemWrite,
 } from '../index.js'
+import { suggestedSeconds } from '../../rostering/index.js'
+import { assertManualWrite, type ManualWriteInterval } from './manual-write-rules.js'
 
 /**
  * P3-T11b owns this file: the grid's WRITE surface (`POST /attendance/manual`,
@@ -48,7 +58,12 @@ import {
  * trick, made an explicit `as` here because this field is required rather than optional) —
  * `manual-entry.controller.ts` is the one real caller and always supplies it.
  */
-export type ManualEntryWriteContext = WriteContext & { legalEntityId: string }
+export type ManualEntryProvenance = 'grid' | 'paste' | 'timesheet_import'
+export type ManualEntryWriteContext = WriteContext & {
+  legalEntityId: string
+  scope: ScopeContext
+  provenance?: ManualEntryProvenance
+}
 
 type ExistingRecordForKey = { id: string; personId: string; version: number; payableSeconds: number }
 
@@ -114,6 +129,7 @@ type FullRecordDbRow = {
   device_seconds: number
   payable_seconds: number
   source_flag: SourceFlag
+  corrected: boolean
   billable: boolean
   cost_charged_to_department_id: string | null
   out_of_roster: boolean
@@ -142,6 +158,9 @@ const FULL_RECORD_SELECT = `
   SELECT id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
          work_package_id, entry_date::text AS entry_date, device_seconds, payable_seconds,
          source_flag, billable, cost_charged_to_department_id, out_of_roster,
+         EXISTS (SELECT 1 FROM attendance_adjustment aa
+                  WHERE aa.attendance_record_id = attendance_record.id
+                    AND aa.kind IN ('correction', 'repair', 'discretion')) AS corrected,
          out_of_roster_accepted_by, out_of_roster_accepted_at, suggested_seconds,
          punch_pair_id, manual_in_at, manual_out_at, times_unknown,
          captured_at, synced_at, captured_offline, reference_slice_id, stale_reference,
@@ -164,6 +183,7 @@ function mapFullRecordRow(row: FullRecordDbRow): AttendanceRecordRow {
     device_seconds: { seconds: row.device_seconds },
     payable_seconds: { seconds: row.payable_seconds },
     source_flag: row.source_flag,
+    corrected: row.corrected,
     billable: row.billable,
     cost_charged_to_department_id: row.cost_charged_to_department_id,
     out_of_roster: row.out_of_roster,
@@ -312,6 +332,125 @@ async function assertAdjustmentNoteIfRequired(
   })
 }
 
+async function manualQueueSla(
+  tx: Tx,
+  legalEntityId: string,
+  kind: 'over_20h_span' | 'geographic_implausibility',
+): Promise<QueueItemSla> {
+  const { rows: entityRows } = await tx.query<{ code: string }>(
+    'SELECT code FROM legal_entity WHERE id = $1',
+    [legalEntityId],
+  )
+  const entityCode = entityRows[0]?.code
+  if (!entityCode) throw new Error(`manual attendance alerts: legal entity ${legalEntityId} does not exist`)
+  const resolved = await resolveQueueSlaForEntity(entityCode, kind)
+  const roleId = resolved
+    ? (await tx.query<{ id: string }>('SELECT id FROM role WHERE code = $1', [resolved.sla.escalates_to_role])).rows[0]?.id ?? null
+    : null
+  return {
+    dueAfterHours: resolved?.sla.due_after_hours ?? null,
+    escalatesToRoleId: roleId,
+    blocksClose: resolved?.sla.blocks_close ?? false,
+    queueSlaRuleId: resolved?.ruleId ?? null,
+  }
+}
+
+/** Same post-payable person-day checks the import pipeline runs, plus the pair span check. */
+async function runManualAlerts(
+  tx: Tx,
+  recordId: string,
+  legalEntityId: string,
+  checkPairSpan: boolean,
+): Promise<void> {
+  const { rows } = await tx.query<{
+    person_id: string
+    entry_date: string
+    site_id: string
+    department_id: string | null
+    employment_contract_id: string
+    punch_pair_id: string | null
+    duration_seconds: number | null
+  }>(
+    `SELECT ar.person_id, ar.entry_date::text AS entry_date, ar.site_id, ar.department_id,
+            ar.employment_contract_id, ar.punch_pair_id, pp.duration_seconds
+       FROM attendance_record ar
+       LEFT JOIN punch_pair pp ON pp.id = ar.punch_pair_id
+      WHERE ar.id = $1 AND ar.legal_entity_id = $2`,
+    [recordId, legalEntityId],
+  )
+  const record = rows[0]
+  if (!record) throw new Error(`manual attendance alerts: attendance_record ${recordId} does not exist`)
+
+  const alerts = createAlertsService()
+  await alerts.personDay(record.person_id, record.entry_date, legalEntityId)
+  const geographic = await alerts.geographic(record.person_id, record.entry_date, legalEntityId)
+  if (geographic.verdict === 'implausible') {
+    const { rows: eventRows } = await tx.query<{ id: string | null }>(
+      `SELECT pp.in_event_id AS id
+         FROM attendance_record ar
+         LEFT JOIN punch_pair pp ON pp.id = ar.punch_pair_id
+        WHERE ar.id = ANY($1) AND ar.legal_entity_id = $2 AND pp.in_event_id IS NOT NULL
+        ORDER BY CASE WHEN ar.id = $3 THEN 0 ELSE 1 END
+        LIMIT 1`,
+      [[geographic.later.attendance_record_id, geographic.earlier.attendance_record_id], legalEntityId, geographic.later.attendance_record_id],
+    )
+    const punchEventId = eventRows[0]?.id ?? null
+    const sla = await manualQueueSla(tx, legalEntityId, 'geographic_implausibility')
+    const items: [QueueItemWrite<'geographic_implausibility'>] = [{
+      kind: 'geographic_implausibility',
+      subjectRef: punchEventId
+        ? { punch_event_id: punchEventId }
+        : { attendance_record_id: geographic.later.attendance_record_id },
+      evidence: {
+        person_id: geographic.person_id,
+        entry_date: geographic.entry_date,
+        earlier: geographic.earlier,
+        later: geographic.later,
+        observed_separation: geographic.observed_separation,
+        required_minimum: geographic.required_minimum,
+        shortfall: geographic.shortfall,
+        matrix: geographic.matrix,
+      },
+      personId: geographic.person_id,
+      siteId: geographic.later.site_id,
+      departmentId: record.department_id,
+      legalEntityId,
+      period: record.entry_date.slice(0, 7),
+    }]
+    await raiseQueueItems(tx, items, () => sla)
+  }
+
+  if (checkPairSpan && record.punch_pair_id && record.duration_seconds !== null) {
+    const subject = await recordSubject(tx, recordId)
+    if (!subject) throw new Error(`manual attendance alerts: attendance_record ${recordId} has no targeting subject`)
+    const defaults = gracePolicyParameters.parse({})
+    let maxSpanHours = defaults.max_span_hours
+    try {
+      const resolution = await createResolver().resolve('grace_policy', subject, record.entry_date)
+      if (resolution.parameters.enabled !== false) {
+        maxSpanHours = gracePolicyParameters.parse(resolution.parameters).max_span_hours
+      }
+    } catch (error) {
+      if (!(error instanceof NoRuleResolves)) throw error
+    }
+    const maxSpanSeconds = Hours.fromDecimalHours(maxSpanHours.toString()).seconds
+    if (record.duration_seconds > maxSpanSeconds) {
+      const sla = await manualQueueSla(tx, legalEntityId, 'over_20h_span')
+      const items: [QueueItemWrite<'over_20h_span'>] = [{
+        kind: 'over_20h_span',
+        subjectRef: { punch_pair_id: record.punch_pair_id },
+        evidence: { duration_seconds: record.duration_seconds },
+        personId: record.person_id,
+        siteId: record.site_id,
+        departmentId: record.department_id,
+        legalEntityId,
+        period: record.entry_date.slice(0, 7),
+      }]
+      await raiseQueueItems(tx, items, () => sla)
+    }
+  }
+}
+
 function mapAdjustmentRow(
   id: string,
   recordId: string,
@@ -378,23 +517,50 @@ function attendanceRecordExistsError(
  */
 async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promise<AttendanceWriteResult> {
   const ctx = rawCtx as ManualEntryWriteContext
-  return inTransaction(async (tx) => {
+  const result = await inTransaction(async (tx) => {
+    let effectiveInput = input
+    let staleReference = false
+    if (input.accepted_suggestion) {
+      const currentSuggestion = await suggestedSeconds(input.contract_id, input.entry_date, tx)
+      const unchangedFreshSuggestion =
+        currentSuggestion !== null &&
+        input.seconds?.seconds === currentSuggestion &&
+        input.suggested_seconds?.seconds === currentSuggestion
+      staleReference = !unchangedFreshSuggestion
+      if (staleReference) effectiveInput = { ...input, accepted_suggestion: false }
+    }
+    const interval: ManualWriteInterval | undefined =
+      effectiveInput.in_at !== undefined && effectiveInput.out_at !== undefined
+        ? { in_at: effectiveInput.in_at, out_at: effectiveInput.out_at }
+        : undefined
+    await assertManualWrite(tx, ctx.scope, {
+      contract_id: effectiveInput.contract_id,
+      entry_date: effectiveInput.entry_date,
+      mode: 'create',
+      interval,
+      seconds: effectiveInput.seconds?.seconds,
+      reason_code_id: effectiveInput.reason_code_id,
+      note: effectiveInput.note,
+      accepted_suggestion: effectiveInput.accepted_suggestion,
+      stale_reference: staleReference,
+    })
     const existing = await selectExistingRecordForContractDay(
       tx,
-      input.contract_id,
-      input.entry_date,
+      effectiveInput.contract_id,
+      effectiveInput.entry_date,
       ctx.legalEntityId,
     )
     if (existing) {
-      throw attendanceRecordExistsError(input.entry_date, existing, input.contract_id)
+      throw attendanceRecordExistsError(effectiveInput.entry_date, existing, effectiveInput.contract_id)
     }
     // RE-012/PD-565: refused up front, before the SAVEPOINT dance and the INSERT below.
-    await assertPeriodOpenForContractDay(tx, input.contract_id, input.entry_date)
+    await assertPeriodOpenForContractDay(tx, effectiveInput.contract_id, effectiveInput.entry_date)
 
     const offline: OfflineCaptureContext = {
       channel: 'online',
       legalEntityId: ctx.legalEntityId,
       capturedAt: new Date().toISOString(),
+      provenance: ctx.provenance ?? 'grid',
     }
     // A SAVEPOINT, not a bare try/catch: `inTransaction` joins the ambient transaction with
     // no boundary of its own, so a 23505 from the INSERT below would otherwise poison the
@@ -404,17 +570,17 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
     await tx.query('SAVEPOINT manual_entry_race')
     let applied: Awaited<ReturnType<typeof applyOfflineManualEntry>>
     try {
-      applied = await applyOfflineManualEntry(input, offline, ctx)
+      applied = await applyOfflineManualEntry(effectiveInput, offline, ctx)
     } catch (error) {
       if (error && typeof error === 'object' && 'code' in error && error.code === '23505') {
         await tx.query('ROLLBACK TO SAVEPOINT manual_entry_race')
         const winner = await selectExistingRecordForContractDay(
           tx,
-          input.contract_id,
-          input.entry_date,
+          effectiveInput.contract_id,
+          effectiveInput.entry_date,
           ctx.legalEntityId,
         )
-        if (winner) throw attendanceRecordExistsError(input.entry_date, winner, input.contract_id)
+        if (winner) throw attendanceRecordExistsError(effectiveInput.entry_date, winner, effectiveInput.contract_id)
       }
       throw error
     }
@@ -433,6 +599,9 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
 
     return { record, adjustment: null, payable: trace, trace_id: trace.trace_id }
   })
+  await inTransaction((tx) => runManualAlerts(tx, result.record.id, ctx.legalEntityId, input.in_at !== undefined && input.out_at !== undefined))
+  scheduleRosterMismatchDetectionAfterImport([result.record.id], ctx.legalEntityId)
+  return result
 }
 
 /**
@@ -459,9 +628,23 @@ async function adjust(
   rawCtx: WriteContext,
 ): Promise<AttendanceWriteResult> {
   const ctx = rawCtx as ManualEntryWriteContext
-  return inTransaction(async (tx) => {
+  const result = await inTransaction(async (tx) => {
     const before = await loadRecordForAdjust(tx, recordId, ctx.legalEntityId)
     if (!before) throw new Error(`attendance_record ${recordId} does not exist`)
+    const interval: ManualWriteInterval | undefined =
+      input.in_at !== undefined && input.out_at !== undefined
+        ? { in_at: input.in_at, out_at: input.out_at }
+        : undefined
+    await assertManualWrite(tx, ctx.scope, {
+      contract_id: before.employmentContractId,
+      entry_date: before.entryDate,
+      mode: 'adjust',
+      record_id: recordId,
+      interval,
+      seconds: input.to_seconds?.seconds,
+      reason_code_id: input.reason_code_id,
+      note: input.note,
+    })
     // RE-012/PD-565: refused up front — a closed month's record is never adjusted, whatever
     // `expected_version` says.
     await assertPeriodOpenForContractDay(tx, before.employmentContractId, before.entryDate)
@@ -563,6 +746,7 @@ async function adjust(
         channel: 'online',
         legalEntityId: ctx.legalEntityId,
         capturedAt: new Date().toISOString(),
+        provenance: ctx.provenance ?? 'grid',
       }
       await applyOfflineAdjustment(recordId, input, offline, ctx)
       // `applyOfflineAdjustment` moves device_seconds directly and writes no
@@ -574,6 +758,10 @@ async function adjust(
     const trace = await createPayableService().payable(recordId)
 
     if (pendingAudit) {
+      const { rows: reasonRows } = await tx.query<{ name_ar: string }>(
+        'SELECT name_ar FROM reason_code WHERE id = $1 AND legal_entity_id = $2',
+        [input.reason_code_id, ctx.legalEntityId],
+      )
       await createAuditWriter().write({
         actorId: ctx.actorId,
         actorRole: ctx.actorRole,
@@ -586,8 +774,9 @@ async function adjust(
           payable_seconds: trace.payable_seconds.seconds,
           adjustment_id: pendingAudit.adjustmentId,
           kind: pendingAudit.kind,
+          channel: ctx.provenance ?? 'grid',
         },
-        reason: ctx.reason ?? input.note ?? null,
+        reason: input.note?.trim() || reasonRows[0]?.name_ar || ctx.reason || null,
         reasonCodeId: input.reason_code_id,
         ip: ctx.ip ?? null,
         station: ctx.station ?? null,
@@ -613,6 +802,9 @@ async function adjust(
 
     return { record, adjustment, payable: trace, trace_id: trace.trace_id }
   })
+  await inTransaction((tx) => runManualAlerts(tx, result.record.id, ctx.legalEntityId, input.in_at !== undefined && input.out_at !== undefined))
+  scheduleRosterMismatchDetectionAfterImport([result.record.id], ctx.legalEntityId)
+  return result
 }
 
 /**
@@ -635,7 +827,7 @@ async function acceptOutOfRoster(
   rawCtx: WriteContext,
 ): Promise<AttendanceWriteResult> {
   const ctx = rawCtx as ManualEntryWriteContext
-  return inTransaction(async (tx) => {
+  const result = await inTransaction(async (tx) => {
     const { rows } = await tx.query<{
       out_of_roster: boolean
       out_of_roster_accepted_by: string | null
@@ -650,6 +842,13 @@ async function acceptOutOfRoster(
     )
     const before = rows[0]
     if (!before) throw new Error(`attendance_record ${recordId} does not exist`)
+    await assertManualWrite(tx, ctx.scope, {
+      contract_id: before.employment_contract_id,
+      entry_date: before.entry_date,
+      mode: 'adjust',
+      record_id: recordId,
+      acceptance_only: true,
+    })
     // RE-012/PD-565: refused up front — a closed month's out-of-roster day is never accepted.
     await assertPeriodOpenForContractDay(tx, before.employment_contract_id, before.entry_date)
 
@@ -721,6 +920,9 @@ async function acceptOutOfRoster(
 
     return { record, adjustment: null, payable: trace, trace_id: trace.trace_id }
   })
+  await inTransaction((tx) => runManualAlerts(tx, result.record.id, ctx.legalEntityId, false))
+  scheduleRosterMismatchDetectionAfterImport([result.record.id], ctx.legalEntityId)
+  return result
 }
 
 export function createManualEntryService(): Pick<

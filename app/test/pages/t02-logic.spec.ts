@@ -23,6 +23,7 @@ function gridCell(overrides: Partial<GridCell> = {}): GridCell {
     hours: null,
     kind: 'عمل',
     adjusted: false,
+    corrected: false,
     source: null,
     crosses_midnight: false,
     locked: false,

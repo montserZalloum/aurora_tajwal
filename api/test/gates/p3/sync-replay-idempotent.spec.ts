@@ -6,8 +6,9 @@ import type {
   SyncResult,
 } from '@tajwal/contracts'
 import type { Agent } from 'supertest'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
+import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture } from '../../fixtures/p1/index.js'
 import { JULY, dateOf, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { ensureSyncDeviceClientFixture, seedReferenceSliceFixture } from '../../fixtures/p3/index.js'
@@ -219,6 +220,12 @@ async function readOutboxReceipt(idempotencyKey: string): Promise<AttendanceReco
 }
 
 describe('sync-replay-idempotent.spec.ts — gate.md:69; CONVENTIONS §4:73,76; PD-159/R-24', () => {
+  let reasonCodeId: string
+
+  beforeEach(async () => {
+    reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'SYNCREPLAY' })
+  })
+
   describe(
     'POST /api/sync/outbox — replaying ONE command applies it once ' +
       "(RED until P3-T13 registers SyncModule's controller)",
@@ -271,7 +278,7 @@ describe('sync-replay-idempotent.spec.ts — gate.md:69; CONVENTIONS §4:73,76; 
               out_at: '06:00',
               accepted_suggestion: false,
               suggested_seconds: null,
-              reason_code_id: null,
+              reason_code_id: reasonCodeId,
               note: null,
             },
           }
@@ -468,7 +475,7 @@ describe('sync-replay-idempotent.spec.ts — gate.md:69; CONVENTIONS §4:73,76; 
                 out_at: '16:00',
                 accepted_suggestion: false,
                 suggested_seconds: null,
-                reason_code_id: null,
+                reason_code_id: reasonCodeId,
                 note: null,
               },
             }),
@@ -582,7 +589,7 @@ describe('sync-replay-idempotent.spec.ts — gate.md:69; CONVENTIONS §4:73,76; 
               out_at: '16:00',
               accepted_suggestion: false,
               suggested_seconds: null,
-              reason_code_id: null,
+              reason_code_id: reasonCodeId,
               note: null,
             },
           }
@@ -598,7 +605,7 @@ describe('sync-replay-idempotent.spec.ts — gate.md:69; CONVENTIONS §4:73,76; 
               out_at: '16:00',
               accepted_suggestion: false,
               suggested_seconds: null,
-              reason_code_id: null,
+              reason_code_id: reasonCodeId,
               note: null,
             },
           }
@@ -614,7 +621,7 @@ describe('sync-replay-idempotent.spec.ts — gate.md:69; CONVENTIONS §4:73,76; 
               out_at: '16:00',
               accepted_suggestion: false,
               suggested_seconds: null,
-              reason_code_id: null,
+              reason_code_id: reasonCodeId,
               note: null,
             },
           }

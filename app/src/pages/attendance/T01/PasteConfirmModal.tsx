@@ -8,10 +8,12 @@ import { DataTable, type Col } from '../../../ui/DataTable'
 import { Badge, type Tone } from '../../../ui/Badge'
 import { Code } from '../../../ui/Num'
 import { PASTE_ROW_STATUS_LABELS, type PasteRowStatus } from '@tajwal/contracts'
-import type { useApplyPaste, PasteDiffPreview, PasteDiffRow } from '../../../api/attendance'
+import type { useApplyPaste, usePasteDiff, PasteDiffPreview, PasteDiffRow, PasteInput } from '../../../api/attendance'
 import type { ReasonCodeRow } from '../../../api/identity'
 import { cn } from '../../../lib/utils'
 import { fmtDate, fmtDateTime } from '../../../lib/format'
+import { TESTIDS } from '../../../testids'
+import { manualWriteErrorMessage } from '../manual-write-messages'
 
 /**
  * T-1's paste-confirm dialog (§2.12 / §6.4.1), extracted from `../T01MonthlyGrid.tsx`
@@ -46,35 +48,59 @@ const DIFF_TONE: Record<PasteRowStatus, Tone> = { same: 'slate', change: 'blue',
 
 export function PasteConfirmModal({
   preview,
+  pasteInput,
+  previewPaste,
   reasonRows,
   reasonCodesError,
   applyPaste,
+  onPreviewUpdated,
   onApplied,
   onClose,
 }: {
   preview: PasteDiffPreview
+  pasteInput: PasteInput | null
+  previewPaste: ReturnType<typeof usePasteDiff>
   reasonRows: ReasonCodeRow[]
   reasonCodesError: string | null
   /** Page-owned (see the header) — an apply that lands after a cancel still toasts. */
   applyPaste: ReturnType<typeof useApplyPaste>
+  onPreviewUpdated: (preview: PasteDiffPreview, input: PasteInput) => void
   /** Apply succeeded: the page closes the dialog and shows the toast. */
   onApplied: (toast: string) => void
   onClose: () => void
 }) {
-  const [pasteReason, setPasteReason] = useState('')
+  const [pasteReason, setPasteReason] = useState(preview.reason_code_id ?? '')
   const [pasteError, setPasteError] = useState<string | null>(null)
   /** A 409/404 on apply means the diff is DEAD (stale or expired) — the apply button stays disabled. */
   const [pasteDead, setPasteDead] = useState(false)
   /** §2.8 / BR-16: the discretionary-change note — trimmed and sent as `null` when empty
    *  (grid.ts:575). A 422 refusal is NOT a dead diff (P3-T38): the operator types the note
    *  here and applies the same diff again. */
-  const [pasteNote, setPasteNote] = useState('')
+  const [pasteNote, setPasteNote] = useState(preview.note ?? '')
+
+  function previewWithReason() {
+    if (previewPaste.isPending || pasteDead || !pasteInput) return
+    if (!pasteReason) { setPasteError('اختر سبب إدخال الدوام'); return }
+    const note = pasteNote.trim() === '' ? null : pasteNote.trim()
+    const nextInput: PasteInput = { ...pasteInput, reason_code_id: pasteReason, note }
+    previewPaste.mutate(nextInput, {
+      onSuccess: (nextPreview) => {
+        setPasteError(null)
+        onPreviewUpdated(nextPreview, nextInput)
+      },
+      onError: (err) => setPasteError(manualWriteErrorMessage(err, 'تعذّرت إعادة معاينة اللصق')),
+    })
+  }
 
   function confirmPaste() {
     if (applyPaste.isPending || pasteDead) return
-    const reasonId = pasteReason || reasonRows[0]?.id || ''
-    if (!reasonId) { setPasteError('اختر رمز السبب قبل التطبيق — إلزامي (§2.8)'); return }
+    const reasonId = pasteReason
+    if (!reasonId) { setPasteError('اختر سبب إدخال الدوام'); return }
     const note = pasteNote.trim() === '' ? null : pasteNote.trim()
+    if (preview.reason_code_id !== reasonId || preview.note !== note) {
+      setPasteError('حدّث المعاينة بعد تغيير السبب أو التعليل')
+      return
+    }
     applyPaste.mutate(
       {
         diffId: preview.diff_id,
@@ -91,7 +117,7 @@ export function PasteConfirmModal({
         // 409 PreviewStale / 404: the message stays INSIDE the modal, and the dead diff
         // cannot be re-clicked — the world moved; cancel and paste again.
         onError: (err) => {
-          setPasteError(err.messageAr || err.messageEn || 'تعذّر تطبيق اللصق')
+          setPasteError(manualWriteErrorMessage(err, 'تعذّر تطبيق اللصق'))
           if (err.status === 409 || err.status === 404) setPasteDead(true)
         },
       },
@@ -114,7 +140,7 @@ export function PasteConfirmModal({
       render: (r) => (r.after === null ? <span className="text-slate-300">—</span> : <span className={cn('num font-bold', r.status === 'change' && 'text-blue-700')}>{r.after}</span>),
     },
     { key: 'status', header: 'الحالة', align: 'center', render: (r) => <Badge tone={DIFF_TONE[r.status]}>{PASTE_ROW_STATUS_LABELS[r.status]}</Badge> },
-    { key: 'note', header: 'ملاحظة', render: (r) => <span className="text-[10px] text-slate-500">{r.note}</span> },
+    { key: 'note', header: 'ملاحظة', render: (r) => <span className="text-[10px] text-slate-500">{r.refusal_codes.length > 0 ? `${r.refusal_codes.join('، ')} — ` : ''}{r.note}</span> },
   ]
 
   /** The diff is multi-contract — the dialog says how many, never one borrowed name. */
@@ -126,6 +152,9 @@ export function PasteConfirmModal({
   /** §2.8: a hint only — the server is the authority and refuses (422) with no note on a
    *  discretionary row; the button is never blocked client-side on this (P3-T38). */
   const pasteNoteRequired = preview.rows.some((r) => r.note === PASTE_DISCRETION_NOTE)
+  const selectedReason = reasonRows.find((row) => row.id === pasteReason)
+  const selectedNoteRequired = selectedReason?.requires_note === true
+  const previewMatchesDraft = preview.reason_code_id === pasteReason && preview.note === (pasteNote.trim() || null)
 
   return (
     <Modal
@@ -139,8 +168,9 @@ export function PasteConfirmModal({
         <>
           <Button variant="secondary" onClick={onClose}>إلغاء</Button>
           <Button
+            data-testid={TESTIDS.t1.pasteApply}
             variant="primary" icon={<CheckCircle2 className="w-3.5 h-3.5" />}
-            disabled={preview.totals.change === 0 || applyPaste.isPending || pasteDead || reasonCodesError !== null}
+            disabled={preview.totals.change === 0 || applyPaste.isPending || previewPaste.isPending || pasteDead || reasonCodesError !== null || !previewMatchesDraft || !pasteReason}
             onClick={confirmPaste}
           >
             تطبيق {preview.totals.change} خلية متغيّرة
@@ -160,21 +190,23 @@ export function PasteConfirmModal({
       {reasonCodesError !== null ? (
         <p className="text-[10px] text-red-600">{reasonCodesError}</p>
       ) : (
-        <Field label="رمز السبب — إلزامي عند التطبيق (§2.8)">
-          <Select value={pasteReason || reasonRows[0]?.id || ''} onChange={(e) => setPasteReason(e.target.value)}>
+        <Field label="سبب إدخال الدوام" required>
+          <Select data-testid={TESTIDS.t1.pasteReason} value={pasteReason} onChange={(e) => setPasteReason(e.target.value)}>
+            <option value="">اختر السبب</option>
             {reasonRows.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar} — {rc.code}</option>)}
           </Select>
         </Field>
       )}
       <Field
         label="تعليل التغيير (BR-16) — إلزامي عندما تتجاوز الساعات ما سجّله الجهاز"
-        required={pasteNoteRequired}
-        hint={pasteNoteRequired ? 'صف واحد أو أكثر يتجاوز ما سجّله الجهاز — الخادم يرفض التطبيق بلا تعليل (§2.8)' : undefined}
+        required={pasteNoteRequired || selectedNoteRequired}
+        hint={pasteNoteRequired ? 'صف واحد أو أكثر يتجاوز ما سجّله الجهاز — أضف تعليلاً' : selectedNoteRequired ? 'هذا السبب يتطلب تعليلاً' : undefined}
       >
         <Textarea
           rows={2}
           maxLength={PASTE_NOTE_MAX_LENGTH}
           aria-label="تعليل التغيير (BR-16)"
+          data-testid={TESTIDS.t1.pasteNote}
           disabled={applyPaste.isPending || pasteDead}
           value={pasteNote}
           onChange={(e) => setPasteNote(e.target.value)}
@@ -182,6 +214,16 @@ export function PasteConfirmModal({
         />
       </Field>
       {pasteError && <Callout tone="red">{pasteError}</Callout>}
+      {!previewMatchesDraft && (
+        <Button
+          data-testid={TESTIDS.t1.pastePreviewRules}
+          variant="secondary"
+          disabled={!pasteReason || reasonCodesError !== null || previewPaste.isPending || pasteDead}
+          onClick={previewWithReason}
+        >
+          {previewPaste.isPending ? 'جارٍ التحقق…' : 'تحديث المعاينة حسب السبب'}
+        </Button>
+      )}
       <DataTable<PasteDiffRow>
         cols={diffCols}
         rows={[...preview.rows]}

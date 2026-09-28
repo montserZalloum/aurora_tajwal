@@ -144,6 +144,9 @@ export const REASON_CODES: ReasonCode[] = [
   { code: 'RC-08', label: 'خصم إداري — قرار لجنة',        applies: 'استقطاع',      requiresDoc: true },
   { code: 'RC-09', label: 'إعادة فتح كشف مقفل',           applies: 'إقفال',        requiresDoc: true },
   { code: 'RC-10', label: 'تصحيح فاتورة صادرة',           applies: 'فوترة',        requiresDoc: true },
+  { code: 'RC-11', label: 'لم تُسجَّل بصمة',                applies: 'تعديل دوام',   requiresDoc: false },
+  { code: 'RC-12', label: 'عمل خارج الموقع / مهمة خارجية', applies: 'تعديل دوام',   requiresDoc: false },
+  { code: 'RC-13', label: 'تصحيح إداري',                   applies: 'تعديل دوام',   requiresDoc: true },
 ]
 
 export type AllowanceType = { code: string; label: string; kind: 'بدل' | 'استقطاع'; taxable: boolean; default: number }

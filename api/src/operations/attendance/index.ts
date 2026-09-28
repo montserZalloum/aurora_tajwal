@@ -669,6 +669,19 @@ export { resolveQueueSlaForEntity } from './cleaning/parameters.js'
  */
 export { drainAttendanceOutOfRoster } from './grid/out-of-roster-drain.js'
 
+/** Shared read-only admissibility rules for manual grid and sibling attendance paths. */
+export {
+  assertManualWrite,
+  checkManualWrite,
+  manualWriteRefusalText,
+} from './grid/manual-write-rules.js'
+export type {
+  ManualWriteInput,
+  ManualWriteInterval,
+  ManualWriteRefusal,
+  ManualWriteVerdict,
+} from './grid/manual-write-rules.js'
+
 /* ─────────────────────────────────────────────────────────────── the factories */
 //
 // One factories file per wave-1 lane, re-exported here once by the orchestrator before the

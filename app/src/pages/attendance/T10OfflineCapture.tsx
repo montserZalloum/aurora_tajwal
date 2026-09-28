@@ -12,7 +12,7 @@ import { DataTable, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, StatusDot } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Field, Input, Textarea } from '../../ui/Field'
+import { Field, Input, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { cn } from '../../lib/utils'
 import { fmtDate, fmtDateTime, dayOfWeekAr } from '../../lib/format'
@@ -35,6 +35,7 @@ import {
   type CaptureRowInput,
 } from '../../pwa'
 import type { ScreenDef } from '../../nav/screens'
+import { TESTIDS } from '../../testids'
 
 /**
  * T-10 «الالتقاط دون اتصال» — the supervisor's working surface where «ما فيها بث»
@@ -164,6 +165,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
     return [...seen.entries()].map(([id, nameAr]) => ({ id, nameAr }))
   }, [slice])
+  const manualReasonRows = useMemo(
+    () => (slice?.reason_codes ?? []).filter((reason) => reason.applies_to.includes('attendance_correction')),
+    [slice],
+  )
   const [pickedDept, setPickedDept] = useState<string | null>(null)
   const departmentId =
     pickedDept !== null && departments.some((d) => d.id === pickedDept)
@@ -302,6 +307,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [signNote, setSignNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [signError, setSignError] = useState<string | null>(null)
+  const [manualReasonCodeId, setManualReasonCodeId] = useState('')
+  const [manualReasonNote, setManualReasonNote] = useState('')
+  const selectedManualReason = manualReasonRows.find((reason) => reason.id === manualReasonCodeId) ?? null
   const [justQueued, setJustQueued] = useState(false)
   useEffect(() => {
     if (!justQueued) return
@@ -312,6 +320,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   async function confirmSignOff() {
     // Re-entry guard: a double tap must not enqueue the sheet twice (found in review).
     if (!slice || !departmentId || !verdict || submitting) return
+    if (editedCount > 0 && selectedManualReason === null) {
+      setSignError('اختر سبب إدخال الدوام')
+      return
+    }
+    if (editedCount > 0 && selectedManualReason?.requires_note && manualReasonNote.trim() === '') {
+      setSignError('أضف ملاحظة لهذا السبب قبل الحفظ')
+      return
+    }
     setSubmitting(true)
     setSignError(null)
     try {
@@ -329,6 +345,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         stale: verdict.stale,
         signed_by: null,
         note: signNote.trim() || null,
+        reasonCodeId: selectedManualReason?.id ?? null,
+        reasonNote: manualReasonNote,
+        reasonRequiresNote: selectedManualReason?.requires_note ?? false,
         newKey: ulid,
       })
       // The outbox is written FIRST and nothing is posted from here (spec.md:415).
@@ -587,7 +606,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 : <>راجع الاستثناءات فقط ثم وقّع الكشف — لا حاجة لإعادة تعبئة الحضور الكامل.</>}
         </div>
         {/* PD-291: disabled until a slice is known — never a queued intent without one. */}
-        <Button variant="primary" touch icon={<CheckCheck className="w-4 h-4" />} disabled={!signOffReady} onClick={() => { setSignNote(''); setConfirmOpen(true) }}>
+        <Button variant="primary" touch icon={<CheckCheck className="w-4 h-4" />} disabled={!signOffReady} onClick={() => { setSignNote(''); setManualReasonCodeId(''); setManualReasonNote(''); setSignError(null); setConfirmOpen(true) }}>
           توقيع واعتماد كشف اليوم
         </Button>
       </div>
@@ -645,11 +664,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">إجمالي الساعات</div><div className="num font-bold text-slate-800">{totalHoursText}</div></div>
           <div className="bg-slate-50 border border-slate-200 rounded p-2 col-span-2"><div className="micro">استثناءات عن المقترح</div><div className="num font-bold text-amber-700"><Num value={editedCount} kind="int" /></div></div>
         </div>
+        {editedCount > 0 && (
+          <Field label="سبب الإدخالات اليدوية" required>
+            <Select data-testid={TESTIDS.t10.manualReason} value={manualReasonCodeId} disabled={submitting} onChange={(e) => setManualReasonCodeId(e.target.value)}>
+              <option value="">اختر السبب</option>
+              {manualReasonRows.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar}</option>)}
+            </Select>
+          </Field>
+        )}
+        {editedCount > 0 && selectedManualReason?.requires_note && (
+          <Field label="ملاحظة مطلوبة لهذا السبب" required>
+            <Textarea data-testid={TESTIDS.t10.manualNote} value={manualReasonNote} disabled={submitting} onChange={(e) => setManualReasonNote(e.target.value)} rows={2} />
+          </Field>
+        )}
         <Field label="ملاحظة على التوقيع (اختياري)">
           <Textarea value={signNote} onChange={(e) => setSignNote(e.target.value)} rows={2} />
         </Field>
         {signError && (
-          <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم يُحفظ الكشف">
+          <Callout data-testid={TESTIDS.t10.signError} tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم يُحفظ الكشف">
             {signError} — لم يُضَف شيء إلى الصادر؛ أعد المحاولة.
           </Callout>
         )}

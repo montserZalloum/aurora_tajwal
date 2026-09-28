@@ -231,6 +231,7 @@ type RecordDbRow = {
   device_seconds: number
   payable_seconds: number
   source_flag: SourceFlag
+  corrected: boolean
   out_of_roster: boolean
   out_of_roster_accepted_at: Date | null
   suggested_seconds: number | null
@@ -252,6 +253,9 @@ async function fetchRecords(
       text: `
         SELECT ar.id, ar.employment_contract_id, ar.entry_date::text AS entry_date,
                ar.device_seconds, ar.payable_seconds, ar.source_flag, ar.out_of_roster,
+               EXISTS (SELECT 1 FROM attendance_adjustment aa
+                        WHERE aa.attendance_record_id = ar.id
+                          AND aa.kind IN ('correction', 'repair', 'discretion')) AS corrected,
                ar.out_of_roster_accepted_at, ar.suggested_seconds, ar.times_unknown,
                ar.manual_out_at, pp.out_at AS pair_out_at
           FROM attendance_record ar
@@ -650,6 +654,7 @@ function buildStrip(
       hours: record ? hoursOrNull(record.payable_seconds) : null,
       day_kind: dayKind,
       source: record ? record.source_flag : null,
+      corrected: record?.corrected ?? false,
       adjusted: isAdjusted,
       crosses_midnight: crossesMidnight,
       out_of_roster: outOfRoster,

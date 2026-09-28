@@ -37,6 +37,7 @@ import {
   type GridPersonGroup,
   type GridTotals,
   type PasteDiffPreview,
+  type PasteInput,
   type SuggestResponse,
 } from '../../api/attendance'
 import {
@@ -50,6 +51,7 @@ import { usePatternNames } from '../../api/name-resolvers'
 import { classificationTraceToDisplaySteps } from '../../api/traces'
 import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE, ALERT_TONE } from './cell-styles'
 import { useReasonCatalogue } from './useReasonCatalogue'
+import { manualWriteErrorMessage } from './manual-write-messages'
 import {
   cellKey,
   cellTooltip,
@@ -269,7 +271,7 @@ function DayCellView({
         'relative shrink-0 flex items-center justify-center border-b border-l border-slate-100 outline-none select-none',
         m.cellH,
         KIND_TINT[cell.kind],
-        cell.source === null ? NO_SOURCE_UNDERLINE : SOURCE_UNDERLINE[cell.source],
+        cell.source === null ? NO_SOURCE_UNDERLINE : (SOURCE_UNDERLINE[cell.source] ?? 'border-b border-slate-400'),
         locked ? 'opacity-45 cursor-not-allowed bg-slate-100' : 'cursor-pointer hover:ring-1 hover:ring-inset hover:ring-blue-300',
         focused && 'ring-2 ring-inset ring-blue-600 z-10',
         selected && 'ring-2 ring-inset ring-indigo-600 z-10',
@@ -379,6 +381,8 @@ type EditorState = {
   version: number | null
   /** The cell's own hours string at open — the dirty check compares against it, no parsing. */
   hours: string | null
+  source: string | null
+  corrected: boolean
   /** The previous adjustment's note, shown in the header — never prefilled into the new draft. */
   existingNote: string | null
   /** §8 totals-only sites have no clock times — the from-to mode is impossible there (PD-12). */
@@ -415,6 +419,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [draftError, setDraftError] = useState<string | null>(null)
 
   const [pastePreview, setPastePreview] = useState<PasteDiffPreview | null>(null)
+  const [pasteInput, setPasteInput] = useState<PasteInput | null>(null)
 
   const cellRefs = useRef(new Map<string, HTMLDivElement>())
   const popoverRef = useRef<HTMLDivElement | null>(null)
@@ -617,6 +622,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       recordId: cell.record_id,
       version: cell.version,
       hours: cell.hours,
+      source: cell.source,
+      corrected: cell.corrected,
       existingNote: cell.note,
       timesUnknown: cell.times_unknown,
       top: rect.bottom + 6,
@@ -625,7 +632,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   /** The reason the commit carries: the picker's selection, pre-selected to the first row. */
-  const effectiveReason = draftReason || reasonRows[0]?.id || ''
+  const effectiveReason = draftReason
   const writePending = manualEntry.isPending || adjust.isPending
   useEffect(() => { writePendingRef.current = writePending }, [writePending])
   useEffect(() => { editorRef.current = editor }, [editor])
@@ -640,7 +647,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       else focusCell(cellKey(ed.contractId, ed.day))
     }
     // A 422 (DiscretionCeilingExceeded) or 409 keeps the editor OPEN with the server's Arabic message.
-    const onError = (err: ApiError) => setDraftError(err.messageAr || err.messageEn || 'تعذّر حفظ التعديل')
+    const onError = (err: ApiError) => setDraftError(manualWriteErrorMessage(err, 'تعذّر حفظ التعديل'))
 
     // The whole write decision — validation order, refusals, payload shape — is pure
     // (`planEditorWrite` in ./T01/logic.ts); this switch only executes it.
@@ -668,9 +675,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         setDraftError(plan.message)
         return
       case 'adjust':
+        if (!effectiveReason) { setDraftError('اختر سبب إدخال الدوام'); return }
+        if (reasonRows.find((row) => row.id === effectiveReason)?.requires_note && !note) {
+          setDraftError('أضف ملاحظة لهذا السبب قبل الحفظ')
+          return
+        }
         adjust.mutate({ id: plan.id, body: plan.body }, { onSuccess: finish, onError })
         return
       case 'manual':
+        if (!effectiveReason) { setDraftError('اختر سبب إدخال الدوام'); return }
+        if (reasonRows.find((row) => row.id === effectiveReason)?.requires_note && !note) {
+          setDraftError('أضف ملاحظة لهذا السبب قبل الحفظ')
+          return
+        }
         manualEntry.mutate(plan.body, { onSuccess: finish, onError })
         return
     }
@@ -724,7 +741,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     try {
       suggestion = await suggest.mutateAsync({ department: departmentId, date: cell.date })
     } catch (err) {
-      showToast((err instanceof ApiError && (err.messageAr || err.messageEn)) || 'تعذّر حساب القيمة المقترحة')
+      showToast(err instanceof ApiError ? manualWriteErrorMessage(err, 'تعذّر حساب القيمة المقترحة') : 'تعذّر حساب القيمة المقترحة')
       return
     }
     const byContract = new Map(suggestion.rows.map((r) => [r.employment_contract_id, r]))
@@ -751,7 +768,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       } catch (err) {
         refused += 1
         if (firstRefusal === null) {
-          firstRefusal = err instanceof ApiError ? err.messageAr || err.messageEn : 'تعذّرت كتابة السجل'
+          firstRefusal = err instanceof ApiError ? manualWriteErrorMessage(err, 'تعذّرت كتابة السجل') : 'تعذّرت كتابة السجل'
         }
       }
     }
@@ -796,17 +813,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     e.preventDefault()
     if (!text || departmentId === '') return
     const block = parsePasteBlock(text)
-    pasteDiff.mutate(
-      {
+    const request: PasteInput = {
         department: departmentId,
         period,
         anchor: { employment_contract_id: row.employment_contract_id, day },
         block,
         exceptions_only: exceptionsOnly,
-      },
+        reason_code_id: null,
+        note: null,
+      }
+    setPasteInput(request)
+    pasteDiff.mutate(
+      request,
       {
         onSuccess: (preview) => setPastePreview(preview),
-        onError: (err) => showToast(err.messageAr || err.messageEn || 'تعذّرت معاينة اللصق'),
+        onError: (err) => showToast(manualWriteErrorMessage(err, 'تعذّرت معاينة اللصق')),
       },
     )
   }
@@ -893,6 +914,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="flex items-center gap-1.5"><UnderlineDemo cls="border-b border-dashed border-blue-500" /> يدوي</div>
             <div className="flex items-center gap-1.5"><UnderlineDemo cls="border-b border-dotted border-slate-400" /> مقترح</div>
             <div className="flex items-center gap-1.5"><UnderlineDemo cls="border-b-[3px] border-double border-emerald-500" /> مرحّل</div>
+            <div className="flex items-center gap-1.5">مُعدَّل — سُجّل تصحيح بعد إدخال الدوام</div>
             <div className="flex items-center gap-1.5"><Lock className="w-3 h-3 text-slate-400" /> عمود مقفل — «مقفل» على الرأس (DS-59)</div>
             <div className="flex items-center gap-1.5"><MoonStar className="w-3 h-3 text-indigo-500" /> وردية ليلية تعبر منتصف الليل — مرة واحدة على يوم الدخول (BR-5)</div>
           </div>
@@ -1167,6 +1189,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               الملاحظة السابقة: {editor.existingNote}
             </div>
           )}
+          <div className="px-2.5 py-1 border-b border-slate-200 bg-slate-50 text-[10px] text-slate-600">
+            <span className="font-semibold">المصدر:</span>{' '}
+            <span data-testid={TESTIDS.t1.editSource}>{editor.source ?? '—'}{editor.corrected ? ' · مُعدَّل' : ''}</span>
+          </div>
           <div className="p-2.5 space-y-2">
             {/* The hours field stays the DEFAULT mode and the first focusable field. */}
             {editorMode === 'hours' ? (
@@ -1206,13 +1232,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {reasonCodesError !== null ? (
               <p className="text-[10px] text-red-600">{reasonCodesError}</p>
             ) : (
-              <Field label={editor.recordId === null ? 'رمز السبب (اختياري لسجل جديد)' : 'رمز السبب'}>
+              <Field label="رمز السبب" required>
                 <Select data-testid={TESTIDS.t1.editReason} disabled={writePending} value={effectiveReason} onChange={(e) => setDraftReason(e.target.value)}>
+                  <option value="">اختر السبب</option>
                   {reasonRows.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar} — {rc.code}</option>)}
                 </Select>
               </Field>
             )}
-            <Field label="ملاحظة">
+            <Field label="ملاحظة" hint={reasonRows.find((row) => row.id === effectiveReason)?.requires_note ? 'مطلوبة لهذا السبب' : undefined}>
               <Textarea data-testid={TESTIDS.t1.editNote} rows={2} disabled={writePending} value={draftNote} onChange={(e) => setDraftNote(e.target.value)} placeholder="سبب التعديل بالتفصيل — BR-16" />
             </Field>
           </div>
@@ -1264,17 +1291,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       {pastePreview && (
-        // Mounting the dialog only while a preview exists, keyed by `diff_id`, reproduces
-        // the FIELD reset `handlePaste.onSuccess` and the old `closePaste` performed:
-        // every diff gets fresh reason/error/dead/note state, and closing is just unmount.
+        // The dialog stays mounted while a reason-specific preview replaces the initial diff,
+        // keeping the operator's selected reason and note in place.
         // The apply mutation itself stays page-owned (above), so an apply that lands
         // after a cancel still toasts.
         <PasteConfirmModal
-          key={pastePreview.diff_id}
           preview={pastePreview}
+          pasteInput={pasteInput}
+          previewPaste={pasteDiff}
           reasonRows={reasonRows}
           reasonCodesError={reasonCodesError}
           applyPaste={applyPaste}
+          onPreviewUpdated={(preview, input) => { setPastePreview(preview); setPasteInput(input) }}
           onApplied={(msg) => { setPastePreview(null); showToast(msg) }}
           onClose={() => setPastePreview(null)}
         />
