@@ -21,6 +21,7 @@ import type {
   RecallPaymentFileInput,
   SettleSettlementResponse,
   SettlementResponse,
+  VoidPaymentFileInput,
 } from '@tajwal/contracts'
 import type { PaymentListTotals } from '@tajwal/contracts'
 import { api, type ApiError, type DownloadedFile } from './client'
@@ -66,6 +67,7 @@ export type {
   SettleSettlementResponse,
   SettlementResponse,
   SettlementRow,
+  VoidPaymentFileInput,
 } from '@tajwal/contracts'
 
 export type PaymentsResponse = ContractPaymentsResponse & { totals: PaymentListTotals }
@@ -333,6 +335,29 @@ export function useRecallPaymentFile(): UseMutationResult<
     {
       mutationFn: ({ id, body }: { id: string; body: RecallPaymentFileInput }) =>
         api.post<PaymentFileResponse>(`/payments/files/${id}/recall`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.all() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /payments/files/{id}/void` (`voidPaymentFileSchema` `{reason_code_id}`) — cancels a
+ * generated file and frees its instructions for edit and regeneration (E2E-R02-011). The
+ * server refuses a transmitted file (recall is that path) with a typed 409 the screen shows.
+ */
+export function useVoidPaymentFile(): UseMutationResult<
+  PaymentFileResponse,
+  ApiError,
+  { id: string; body: VoidPaymentFileInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: VoidPaymentFileInput }) =>
+        api.post<PaymentFileResponse>(`/payments/files/${id}/void`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },

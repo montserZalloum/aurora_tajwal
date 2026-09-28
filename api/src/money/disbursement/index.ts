@@ -14,6 +14,7 @@ import type {
   SettleSettlementResponse,
   SettlementRow,
   SettlementResponse,
+  VoidPaymentFileInput,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
@@ -111,6 +112,11 @@ export interface PaymentFileService {
   transmit(fileId: string, ctx: WriteContext): Promise<PaymentFileResponse>
   /** Recall after transmission: mark, move to موقف with suspense, resurface as فروقات. */
   recall(fileId: string, input: RecallPaymentFileInput, ctx: WriteContext): Promise<PaymentFileResponse>
+  /**
+   * E2E-R02-011: cancel a `generated` (untransmitted) file, free its instructions for edit
+   * and regeneration. 409 for any other status (a transmitted file is recalled, not voided).
+   */
+  void(fileId: string, input: VoidPaymentFileInput, ctx: WriteContext): Promise<PaymentFileResponse>
 }
 
 /** T13 — `GET /payments/held?scope=` (P-10's held list with suspense balances). */

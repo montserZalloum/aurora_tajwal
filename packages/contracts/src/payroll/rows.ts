@@ -645,6 +645,12 @@ export const paymentInstructionRowSchema = z.strictObject({
   released_at: instantString.nullable(),
   suspense_balance_id: id.nullable(),
   payment_file_id: id.nullable(),
+  /**
+   * The status of the file this instruction is filed in, when it is in one (E2E-R02-011).
+   * A `generated`/`transmitted` file locks the instruction's channel data until the file is
+   * voided (generated) or recalled (transmitted); the editor reads this to say which.
+   */
+  payment_file_status: paymentFileStatus.nullable().optional(),
   person_name_ar: nameAr.nullable().optional(),
   master_job_number: z.string().nullable().optional(),
   settlement_period_ref: periodString.nullable().optional(),
@@ -671,9 +677,13 @@ export const paymentFileRowSchema = z.strictObject({
   recall_reason_code_id: id.nullable(),
   transmitted_at: instantString.nullable(),
   sha256: z.string().min(1),
+  voided_at: instantString.nullable(),
+  voided_by: id.nullable(),
+  void_reason_code_id: id.nullable(),
   original_filename: z.string().nullable().optional(),
   generated_by_display_name: z.string().nullable().optional(),
   recalled_by_display_name: z.string().nullable().optional(),
+  voided_by_display_name: z.string().nullable().optional(),
 })
 export type PaymentFileRow = z.infer<typeof paymentFileRowSchema>
 

@@ -125,6 +125,9 @@ function file(over: Partial<PaymentFileRow> = {}): PaymentFileRow {
     recall_reason_code_id: null,
     transmitted_at: null,
     sha256: 'a'.repeat(64),
+    voided_at: null,
+    voided_by: null,
+    void_reason_code_id: null,
     ...over,
   }
 }
@@ -567,5 +570,79 @@ describe('P-10 «تصدير (تنزيل)» hands the operator the generated file
     await waitFor(() => expect(screen.getByText(/تعذّر تنزيل ملف الدفع/)).toBeTruthy())
     expect(document.body.textContent, 'the refusal message_ar was swallowed').toContain('الكائن المخزَّن مفقود')
     expect(document.body.textContent, '«مستند مرفوع» still stands in for a real download').not.toContain('مستند مرفوع')
+  })
+})
+
+describe('P-10 a filed instruction is locked until its file is voided (E2E-R02-011)', () => {
+  it('disables the channel-data editor and offers void when the instruction is in a generated file', async () => {
+    serveBase()
+    serve('GET', /^\/api\/payments(\?.*)?$/, {
+      body: {
+        rows: [instruction({ payment_file_id: FILE_ID, payment_file_status: 'generated' })],
+        total_row_count: 1,
+        totals: {},
+      },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/بيانات القناة/)) throw new Error('P-10 exposes no channel-data editor')
+    const phone = within(panel()).queryAllByRole('textbox')[0] as HTMLInputElement | undefined
+    expect(phone, 'the wallet editor exposes no phone field').toBeTruthy()
+    expect(phone?.disabled, 'a filed instruction\u2019s channel-data editor is still editable').toBe(true)
+    expect(document.body.textContent, 'the lock reason is not on screen').toContain('ضمن ملف دفع مُولَّد')
+    const voidButton = within(panel())
+      .getAllByRole('button')
+      .find((button) => /إلغاء ملف الدفع/.test(button.textContent ?? ''))
+    expect(voidButton, 'a locked instruction offers no way to void its file').toBeTruthy()
+  })
+
+  it('voids a generated file with a reason from the file actions row', async () => {
+    serveBase()
+    serve('POST', /^\/api\/payments\/files$/, { body: { id: FILE_ID, instruction_count: 1, total: FILE_TOTAL } })
+    serve('POST', /^\/api\/payments\/files\/[^/]+\/void$/, {
+      body: { file: file({ status: 'voided', voided_at: '2026-08-26T14:00:00+03:00', void_reason_code_id: 'RC-HOLD' }) },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/تصدير ملف الدفع|توليد ملف|ملف الدفع/)) throw new Error('P-10 exposes no payment-file control')
+    await waitFor(() => expect(callsTo('POST', /^\/api\/payments\/files$/).length).toBe(1))
+
+    const voidButton = document.querySelector('[data-testid="p10-void-file"]')
+    if (!voidButton) throw new Error('the void control carries no data-testid="p10-void-file"')
+    fireEvent.click(voidButton)
+
+    const confirm = screen.getByRole('button', { name: /تأكيد الإلغاء/ }) as HTMLButtonElement
+    expect(confirm.disabled, 'void is confirmable without a reason').toBe(true)
+    fireEvent.change(screen.getByDisplayValue('— اختر سببًا —'), { target: { value: 'RC-HOLD' } })
+    expect(confirm.disabled).toBe(false)
+    fireEvent.click(confirm)
+
+    await waitFor(() => expect(callsTo('POST', /\/void$/).length).toBe(1))
+    expect(bodyOf(callsTo('POST', /\/void$/)[0]).reason_code_id).toBe('RC-HOLD')
+  })
+
+  it('shows the recall path — not a void — for an instruction in a transmitted file', async () => {
+    serveBase()
+    serve('GET', /^\/api\/payments(\?.*)?$/, {
+      body: {
+        rows: [instruction({ payment_file_id: FILE_ID, payment_file_status: 'transmitted' })],
+        total_row_count: 1,
+        totals: {},
+      },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/بيانات القناة/)) throw new Error('P-10 exposes no channel-data editor')
+    const phone = within(panel()).queryAllByRole('textbox')[0] as HTMLInputElement | undefined
+    expect(phone?.disabled, 'a transmitted-file instruction is editable').toBe(true)
+    expect(document.body.textContent, 'the transmitted file is not named').toContain('ضمن ملف دفع أُرسل')
+    expect(document.body.textContent, 'the recall path is not offered').toContain('استدعاء الملف')
+    const voidButton = within(panel())
+      .getAllByRole('button')
+      .find((button) => /إلغاء ملف الدفع/.test(button.textContent ?? ''))
+    expect(voidButton, 'a transmitted file must be recalled, not voided, so no void control belongs here').toBeUndefined()
   })
 })

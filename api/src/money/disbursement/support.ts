@@ -31,14 +31,25 @@ export const SETTLEMENT_READ_COLUMNS = `
   s.*, p.name_ar AS person_name_ar, p.master_job_number,
   settled.display_name AS settled_by_display_name`
 
+/**
+ * The `payment_instruction` read columns and its joins.
+ *
+ * `pf.status` rides a LEFT JOIN rather than a scalar subquery ON PURPOSE: `scoped()` picks
+ * its connector with a bare `/\bwhere\b/i` over the whole query text, so a subquery spelling
+ * `WHERE` inside the SELECT list made it append the legal-entity predicate with `AND` and no
+ * `WHERE` — into the last LEFT JOIN's ON clause, which un-scoped the list. Every query using
+ * these columns must carry `LEFT JOIN payment_file pf ON pf.id = pi.payment_file_id`.
+ */
 export const INSTRUCTION_READ_COLUMNS = `
   pi.*, p.name_ar AS person_name_ar, p.master_job_number,
   s.period_ref AS settlement_period_ref, s.status AS settlement_status,
+  pf.status AS payment_file_status,
   held.display_name AS held_by_display_name, released.display_name AS released_by_display_name`
 
 export const FILE_READ_COLUMNS = `
   pf.*, so.original_name AS original_filename,
-  generated.display_name AS generated_by_display_name, recalled.display_name AS recalled_by_display_name`
+  generated.display_name AS generated_by_display_name, recalled.display_name AS recalled_by_display_name,
+  voided.display_name AS voided_by_display_name`
 
 export const SUSPENSE_READ_COLUMNS = `
   sb.*, p.name_ar AS person_name_ar, p.master_job_number,
@@ -155,6 +166,9 @@ export function mapInstructionRow(row: Record<string, unknown>): PaymentInstruct
     released_at: instant(row['released_at']),
     suspense_balance_id: nullableString(row['suspense_balance_id']),
     payment_file_id: nullableString(row['payment_file_id']),
+    payment_file_status: row['payment_file_status'] === null || row['payment_file_status'] === undefined
+      ? null
+      : (row['payment_file_status'] as PaymentInstructionRow['payment_file_status']),
     person_name_ar: nullableString(row['person_name_ar']),
     master_job_number: nullableString(row['master_job_number']),
     settlement_period_ref: nullableString(row['settlement_period_ref']),
@@ -181,9 +195,13 @@ export function mapFileRow(row: Record<string, unknown>): PaymentFileRow {
     recall_reason_code_id: nullableString(row['recall_reason_code_id']),
     transmitted_at: instant(row['transmitted_at']),
     sha256: String(row['sha256']),
+    voided_at: instant(row['voided_at']),
+    voided_by: nullableString(row['voided_by']),
+    void_reason_code_id: nullableString(row['void_reason_code_id']),
     original_filename: nullableString(row['original_filename']),
     generated_by_display_name: nullableString(row['generated_by_display_name']),
     recalled_by_display_name: nullableString(row['recalled_by_display_name']),
+    voided_by_display_name: nullableString(row['voided_by_display_name']),
   }
 }
 

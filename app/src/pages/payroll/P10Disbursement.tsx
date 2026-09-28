@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   Banknote, Landmark, Smartphone, Coins, Lock, Download, Store,
-  CheckCircle2, AlertTriangle, ShieldAlert, Send, Undo2,
+  CheckCircle2, AlertTriangle, ShieldAlert, Send, Undo2, Ban,
 } from 'lucide-react'
 import { Page, EmptyState, Control, ControlSelect } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -29,6 +29,7 @@ import {
   useRecallPaymentFile,
   useReleasePayment,
   useTransmitPaymentFile,
+  useVoidPaymentFile,
   validateChannelData,
   type CreatePaymentFileResponse,
   type HeldPaymentRow,
@@ -123,6 +124,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [holdRow, setHoldRow] = useState<PaymentInstructionRow | null>(null)
   const [holdReason, setHoldReason] = useState('')
   const [recallReason, setRecallReason] = useState('')
+  const [voidOpen, setVoidOpen] = useState(false)
+  const [voidFileId, setVoidFileId] = useState<string | null>(null)
+  const [voidReason, setVoidReason] = useState('')
   const [generated, setGenerated] = useState<CreatePaymentFileResponse | null>(null)
 
   const scopeQuery = usePaymentScopes()
@@ -145,6 +149,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const exportFile = usePaymentFileExport()
   const transmitFile = useTransmitPaymentFile()
   const recallFile = useRecallPaymentFile()
+  const voidFile = useVoidPaymentFile()
 
   const instructions = instructionsQuery.data?.rows ?? []
   const heldRows = heldQuery.data?.rows ?? []
@@ -155,6 +160,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const currentRows = instructions
   const editorTarget = editorRow ?? currentRows[0] ?? null
+  // E2E-R02-011: an instruction inside a file is frozen until that file is voided
+  // (generated) or recalled (transmitted); the row carries the file's status so the editor
+  // can say which path applies.
+  const filedStatus = editorTarget?.payment_file_status ?? null
+  const filedLocked = filedStatus === 'generated' || filedStatus === 'transmitted'
 
   const tabs: TabDef[] = PAYMENT_CHANNELS.map((channel) => ({
     id: channel,
@@ -208,6 +218,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       id = reply.data?.rows[0]?.instruction.id
     }
     if (id) release.mutate(id)
+  }
+
+  function openVoid(fileId: string | null | undefined) {
+    if (!fileId) return
+    voidFile.reset()
+    setVoidFileId(fileId)
+    setVoidReason('')
+    setVoidOpen(true)
+  }
+
+  function confirmVoid() {
+    if (!voidFileId) return
+    voidFile.mutate(
+      { id: voidFileId, body: { reason_code_id: voidReason } },
+      {
+        onSuccess: () => {
+          // The file is history now; drop the in-session «ملف مُنشأ» controls so the freed
+          // instructions can be edited and filed again.
+          if (generated?.id === voidFileId) setGenerated(null)
+          setVoidOpen(false)
+          setVoidFileId(null)
+          setVoidReason('')
+          setEditorOpen(false)
+          setEditorRow(null)
+        },
+      },
+    )
   }
 
   const channelError = putChannelData.error
@@ -367,10 +404,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button variant="secondary" onClick={() => { setEditorOpen(false); setEditorRow(null); setFormError(null); putChannelData.reset() }}>إلغاء</Button>
-            <Button variant="primary" disabled={!editorTarget || putChannelData.isPending} onClick={saveChannelData}>حفظ البيانات</Button>
+            <Button variant="primary" disabled={!editorTarget || putChannelData.isPending || filedLocked} onClick={saveChannelData}>حفظ البيانات</Button>
           </>
         }
       >
+        {editorTarget && filedLocked && (
+          <Callout
+            tone="amber"
+            icon={<Lock className="w-3.5 h-3.5" />}
+            title={filedStatus === 'generated' ? 'التعليمة ضمن ملف دفع مُولَّد' : 'التعليمة ضمن ملف دفع أُرسل'}
+          >
+            {filedStatus === 'generated'
+              ? 'لا يمكن تعديل بيانات القناة حتى يُلغى ملف الدفع المُولَّد — ألغِ الملف أولًا ثم عدّل وأعد التوليد.'
+              : 'الملف أُرسل بالفعل؛ مسار التعديل هو استدعاء الملف أولًا ثم تعديل التعليمة.'}
+            {filedStatus === 'generated' && (
+              <div className="mt-1.5">
+                <Button
+                  variant="secondary"
+                  className="!text-[10px]"
+                  data-testid="p10-void-file-editor"
+                  onClick={() => openVoid(editorTarget.payment_file_id)}
+                >
+                  <Ban className="w-3 h-3" /> إلغاء ملف الدفع
+                </Button>
+              </div>
+            )}
+          </Callout>
+        )}
         {editorTarget && (
           <div className="grid grid-cols-2 gap-2">
             {REQUIRED_CHANNEL_FIELDS[editorTarget.channel].map((field) => (
@@ -380,6 +440,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </span>
                 {field === 'provider' ? (
                   <Select
+                    disabled={filedLocked}
                     value={draft[field] ?? channelString(editorTarget, field)}
                     onChange={(e) => setDraft((d) => ({ ...d, [field]: e.target.value }))}
                   >
@@ -388,6 +449,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 ) : (
                   <input
                     className="fld !text-[11px]"
+                    disabled={filedLocked}
                     value={draft[field] ?? channelString(editorTarget, field)}
                     onChange={(e) => setDraft((d) => ({ ...d, [field]: e.target.value }))}
                   />
@@ -446,6 +508,32 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Select>
         </label>
         {hold.error && <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر الحجز">{hold.error.messageAr}</Callout>}
+      </Modal>
+
+      <Modal
+        open={voidOpen}
+        onClose={() => { setVoidOpen(false); setVoidFileId(null); setVoidReason('') }}
+        title="إلغاء ملف الدفع المُولَّد"
+        icon={<Ban className="w-4 h-4" />}
+        refId="E2E-R02-011"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => { setVoidOpen(false); setVoidFileId(null); setVoidReason('') }}>إلغاء</Button>
+            <Button variant="danger" disabled={voidFile.isPending || !voidReason} onClick={confirmVoid}>تأكيد الإلغاء</Button>
+          </>
+        }
+      >
+        <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="ما الذي يفعله إلغاء الملف">
+          يُلغى الملف قبل إرساله: تتحرّر تعليماته لتعديل بيانات القناة وإعادة توليد الملف، ويبقى الملف سجلًا في السجل بلا حذف.
+        </Callout>
+        <label className="flex flex-col gap-1">
+          <span className="text-[11px] font-bold text-slate-700">سبب الإلغاء <span className="text-red-500">*</span></span>
+          <Select value={voidReason} onChange={(e) => setVoidReason(e.target.value)}>
+            <option value="">— اختر سببًا —</option>
+            {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
+          </Select>
+        </label>
+        {voidFile.error && <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إلغاء الملف">{voidFile.error.messageAr}</Callout>}
       </Modal>
 
       <Card className="shrink-0" refId="PRD-INV-13 · FR-PAY-17(b)" title="معادلة الاستبعاد — «موقف» حساب أمانات، يُستبعد من كل ملف دفع">
@@ -581,6 +669,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               onClick={() => recallFile.mutate({ id: generated.id, body: { reason_code_id: recallReason } })}
             >
               استدعاء
+            </Button>
+            <Button
+              variant="danger"
+              className="!text-[11px]"
+              disabled={voidFile.isPending}
+              data-testid="p10-void-file"
+              onClick={() => openVoid(generated.id)}
+            >
+              <Ban className="w-3 h-3" /> إلغاء الملف
             </Button>
             {exportFile.isSuccess && (
               <span className="text-[10px] text-emerald-700 flex items-center gap-1" role="status">

@@ -9,6 +9,7 @@ import {
   type PaymentChannel,
   type PaymentFileResponse,
   type RecallPaymentFileInput,
+  type VoidPaymentFileInput,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { scoped } from '../../kernel/iam/index.js'
@@ -49,6 +50,11 @@ import {
  * that visible suspense balance — the فروقات line itself is a human's P-7 action against the
  * balance, NEVER an automatic line (PD-379). An automatic settlement component would be a money
  * decision nobody made.
+ *
+ * VOID (E2E-R02-011) is recall's pre-transmission counterpart: a `generated` file is marked
+ * `voided` with who/why/when and its instructions are FREED (`payment_file_id = NULL`) so a
+ * corrected instruction can be filed again. The row and its bytes stay as history (INV-10);
+ * only a generated file voids — a transmitted one is recalled and a terminal one refuses.
  */
 
 function csvField(value: unknown): string {
@@ -201,6 +207,18 @@ export function createPaymentFileService(): PaymentFileService {
       const storageKey = String(row['storage_key'])
       const recorded = String(row['sha256'])
 
+      // A voided file is history, not a live file: its bytes remain in the store (evidence
+      // that it once existed) but P-10 must not hand them out as if the file still stood.
+      if (row['status'] === 'voided') {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.PaymentFileUnavailable,
+          status: 409,
+          messageAr: 'ملف الدفع ملغى — لا يمكن تنزيله كملف ساري',
+          messageEn: `payment file ${fileId} is voided; a voided file is not a live download`,
+          details: { file_id: fileId, reason: 'voided' },
+        })
+      }
+
       let stored: { bytes: Uint8Array; contentType: string }
       try {
         stored = await createLocalVolumeObjectStore().get(storageKey)
@@ -309,6 +327,58 @@ export function createPaymentFileService(): PaymentFileService {
         return { file: recalled }
       })
     },
+
+    /**
+     * E2E-R02-011 — cancel a `generated` (not yet transmitted) file.
+     *
+     * The owner ruling: an instruction inside a generated file must not be edited until its
+     * file is voided, because the stored bytes and hash would stop describing the live row.
+     * Voiding is the escape hatch: it marks the file `voided` with who/why/when, and FREES
+     * its instructions (`payment_file_id = NULL`) so a corrected instruction can be filed
+     * again. The file row and its bytes remain as history — never deleted (INV-10).
+     *
+     * ONLY a `generated` file voids. A `transmitted` file is recalled (runbook 4) — the
+     * money is already out and the recall path is what surfaces it — and a `recalled` or
+     * `voided` file is already terminal. Each refusal names the path that applies.
+     */
+    async void(fileId, input: VoidPaymentFileInput, ctx): Promise<PaymentFileResponse> {
+      const writeCtx = ctx as DisbursementWriteContext
+      const scope = scopeFor(writeCtx)
+      return run(async (tx) => {
+        const file = await lockFile(tx, fileId, scope)
+        if (file['status'] !== 'generated') {
+          const status = String(file['status'])
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.BlockingItems,
+            status: 409,
+            messageAr:
+              status === 'transmitted'
+                ? 'لا يمكن إلغاء ملف أُرسل — المسار هو الاستدعاء وليس الإلغاء'
+                : `لا يمكن إلغاء ملف بحالة «${status}»`,
+            messageEn:
+              `payment file ${fileId} is ${status}; only a generated file voids ` +
+              '(a transmitted file is recalled, E2E-R02-011)',
+            details: { status },
+          })
+        }
+        await ensureActor(tx, ctx.actorId, ctx.realm)
+        await tx.query(
+          `UPDATE payment_file
+              SET status = 'voided', voided_at = now(), voided_by = $2, void_reason_code_id = $3
+            WHERE id = $1`,
+          [fileId, ctx.actorId, input.reason_code_id],
+        )
+        // Free the instructions so an edited one can be filed again. `payment_file_id IS
+        // NULL` is exactly what `normalInstructions` reads, and clearing it cannot trip
+        // `payment_instruction_filed_is_normal` (it holds for a NULL file id).
+        await tx.query('UPDATE payment_instruction SET payment_file_id = NULL WHERE payment_file_id = $1', [
+          fileId,
+        ])
+        const voided = mapFileRow(await lockFile(tx, fileId, scope))
+        await auditFile(writeCtx, 'update', voided)
+        return { file: voided }
+      })
+    },
   }
 }
 
@@ -346,6 +416,7 @@ async function fileInstructions(
                    JOIN person p ON p.id = pi.person_id
                    LEFT JOIN user_account held ON held.id = pi.held_by
                    LEFT JOIN user_account released ON released.id = pi.released_by
+                   LEFT JOIN payment_file pf ON pf.id = pi.payment_file_id
                   WHERE pi.payment_file_id = $1`,
       values: [fileId],
     },
@@ -368,6 +439,7 @@ async function lockFile(
                LEFT JOIN stored_object so ON so.key = pf.storage_key
                LEFT JOIN user_account generated ON generated.id = pf.generated_by
                LEFT JOIN user_account recalled ON recalled.id = pf.recalled_by
+               LEFT JOIN user_account voided ON voided.id = pf.voided_by
               WHERE pf.id = $1`,
       values: [fileId],
     },
@@ -395,7 +467,7 @@ async function auditFile(
     before: null,
     after: after as unknown as Record<string, unknown>,
     reason: ctx.reason ?? null,
-    reasonCodeId: after.recall_reason_code_id,
+    reasonCodeId: after.void_reason_code_id ?? after.recall_reason_code_id,
     ip: ctx.ip ?? null,
     station: ctx.station ?? null,
     requestId: ctx.requestId,

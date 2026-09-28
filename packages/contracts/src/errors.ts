@@ -427,10 +427,11 @@ export const DOMAIN_ERROR_CODES = {
    */
   NegativeNet: 'NegativeNet',
   /**
-   * `GET /payments/files/{id}/export` — the bytes behind a payment file whose stored
-   * object is absent from the volume, or whose digest no longer equals the
-   * `payment_file.sha256` recorded when it was generated. 409, `details` =
-   * `{ file_id, reason: 'missing' | 'hash_mismatch' }`.
+   * `GET /payments/files/{id}/export` — the bytes behind a payment file that cannot be
+   * handed out as a live file: its stored object is absent from the volume, its digest no
+   * longer equals the `payment_file.sha256` recorded when it was generated, or it has been
+   * VOIDED (E2E-R02-011: a voided file is history, not a live download). 409, `details` =
+   * `{ file_id, reason: 'missing' | 'hash_mismatch' | 'voided' }`.
    *
    * A payment file is EVIDENCE of what a bank received, so the download verifies the
    * digest on read and REFUSES rather than rebuilding content that would no longer be the

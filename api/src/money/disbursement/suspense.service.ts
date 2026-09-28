@@ -54,6 +54,7 @@ export function createSuspenseBalanceService(): SuspenseBalanceService {
                    JOIN person p ON p.id = pi.person_id
                    LEFT JOIN user_account held ON held.id = pi.held_by
                    LEFT JOIN user_account released ON released.id = pi.released_by
+                   LEFT JOIN payment_file pf ON pf.id = pi.payment_file_id
                   LEFT JOIN suspense_balance sb ON sb.id = pi.suspense_balance_id
                   LEFT JOIN person sb_person ON sb_person.id = sb.person_id
                   LEFT JOIN user_account sb_cleared ON sb_cleared.id = sb.cleared_by

@@ -19,6 +19,7 @@ import {
   paymentsQuerySchema,
   putPaymentChannelDataSchema,
   recallPaymentFileSchema,
+  voidPaymentFileSchema,
   type CreatePaymentFileInput,
   type CreatePaymentFileResponse,
   type CreateSettlementInput,
@@ -34,6 +35,7 @@ import {
   type RecallPaymentFileInput,
   type SettleSettlementResponse,
   type SettlementResponse,
+  type VoidPaymentFileInput,
 } from '@tajwal/contracts'
 import type { HttpRequest, HttpResponse } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -140,6 +142,23 @@ export class DisbursementController {
     @Req() request: HttpRequest,
   ): Promise<PaymentFileResponse> {
     return notFound(() => createPaymentFileService().recall(fileId, body, writeContextFor(request)))
+  }
+
+  /**
+   * `POST /payments/files/{fileId}/void` (E2E-R02-011) — cancel a `generated` file before it
+   * is transmitted, freeing its instructions so a corrected one can be filed again. The
+   * reason is mandatory (`voidPaymentFileSchema`) and the act is audited. A transmitted file
+   * is recalled, not voided; the service answers the typed 409. Same permission as
+   * `generate` — voiding is the undo of a generation, not a wider authority.
+   */
+  @RequirePermission('disbursement.file.generate')
+  @Post('payments/files/:fileId/void')
+  async void(
+    @Param('fileId') fileId: string,
+    @Body(zodBody(voidPaymentFileSchema)) body: VoidPaymentFileInput,
+    @Req() request: HttpRequest,
+  ): Promise<PaymentFileResponse> {
+    return notFound(() => createPaymentFileService().void(fileId, body, writeContextFor(request)))
   }
 
   @RequirePermission('disbursement.instruction.hold')

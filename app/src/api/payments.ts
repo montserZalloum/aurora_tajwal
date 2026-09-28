@@ -33,6 +33,7 @@ export {
   useRecallPaymentFile,
   useReleasePayment,
   useTransmitPaymentFile,
+  useVoidPaymentFile,
 } from './disbursement'
 
 export type {
@@ -50,6 +51,7 @@ export type {
   PaymentsResponse,
   PutPaymentChannelDataInput,
   RecallPaymentFileInput,
+  VoidPaymentFileInput,
 } from './disbursement'
 
 export {
