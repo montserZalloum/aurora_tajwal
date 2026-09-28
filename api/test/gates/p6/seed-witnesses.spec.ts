@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedThrough } from '../../../db/seed/index.js'
 import { departmentChain } from '../../../db/seed/p6/chains.js'
 import { CEMENTRA_ADMIN_LOGIN, ESS_DEMO_LOGIN, LAPSED_REP_LOGIN } from '../../../db/seed/p6/keys.js'
 import { clientId, personId, userAccountId } from '../../../db/seed/p1/keys.js'
 import { departmentIdFor } from '../../../db/seed/p1/org.js'
-import { ownerPool } from '../../setup.js'
+import { ownerPool, seedOnceForFile, truncateAll } from '../../setup.js'
 
 /**
  * P6-T16a — reads back what `seedThrough('p6')` produces against gate.md §3's ten
@@ -23,247 +23,258 @@ async function runSeed(): Promise<void> {
 }
 
 describe('P6 · seed witnesses (gate.md §3)', () => {
-  beforeEach(async () => {
-    await runSeed()
-  }, 300_000)
+  describe('read-only seed witnesses', () => {
+    seedOnceForFile(runSeed, 300_000)
 
-  it('item 1/4/8 · the external cast: U-171 (JPMC), the Cementra admin, the lapsed rep', async () => {
-    const u171 = userAccountId('U-171')
-    const { rows: linkRows } = await ownerPool().query<{
-      client_id: string
-      reverify_due_at: string
-      sponsor_user_id: string | null
-    }>(
-      `SELECT client_id, reverify_due_at::text, sponsor_user_id FROM external_user_link WHERE user_account_id = $1`,
-      [u171],
-    )
-    const link = linkRows[0]
-    expect(link, 'U-171 has no external_user_link row').toBeTruthy()
-    expect(link?.client_id).toBe(clientId('CL-02'))
-    expect(link?.sponsor_user_id).toBeTruthy()
-    expect(new Date(link?.reverify_due_at ?? 0).getTime(), 'U-171 must be 60 days OUT, not lapsed').toBeGreaterThan(
-      Date.now(),
-    )
+    it('item 1/4/8 · the external cast: U-171 (JPMC), the Cementra admin, the lapsed rep', async () => {
+      const u171 = userAccountId('U-171')
+      const { rows: linkRows } = await ownerPool().query<{
+        client_id: string
+        reverify_due_at: string
+        sponsor_user_id: string | null
+      }>(
+        `SELECT client_id, reverify_due_at::text, sponsor_user_id FROM external_user_link WHERE user_account_id = $1`,
+        [u171],
+      )
+      const link = linkRows[0]
+      expect(link, 'U-171 has no external_user_link row').toBeTruthy()
+      expect(link?.client_id).toBe(clientId('CL-02'))
+      expect(link?.sponsor_user_id).toBeTruthy()
+      expect(new Date(link?.reverify_due_at ?? 0).getTime(), 'U-171 must be 60 days OUT, not lapsed').toBeGreaterThan(
+        Date.now(),
+      )
 
-    const { rows: scopeRows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM data_scope WHERE user_account_id = $1 AND scope_kind = 'department'`,
-      [u171],
-    )
-    expect(Number(scopeRows[0]?.n ?? 0), 'the three JPMC mining/maintenance departments').toBeGreaterThanOrEqual(3)
+      const { rows: scopeRows } = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM data_scope WHERE user_account_id = $1 AND scope_kind = 'department'`,
+        [u171],
+      )
+      expect(Number(scopeRows[0]?.n ?? 0), 'the three JPMC mining/maintenance departments').toBeGreaterThanOrEqual(3)
 
-    const { rows: adminRows } = await ownerPool().query<{ status: string; client_id: string }>(
-      `SELECT ua.status, l.client_id
-         FROM user_account ua JOIN external_user_link l ON l.user_account_id = ua.id
-        WHERE ua.login = $1`,
-      [CEMENTRA_ADMIN_LOGIN],
-    )
-    expect(adminRows[0]?.status, 'the Cementra external_client_admin must be active').toBe('active')
-    expect(adminRows[0]?.client_id).toBe(clientId('CL-01'))
+      const { rows: adminRows } = await ownerPool().query<{ status: string; client_id: string }>(
+        `SELECT ua.status, l.client_id
+           FROM user_account ua JOIN external_user_link l ON l.user_account_id = ua.id
+          WHERE ua.login = $1`,
+        [CEMENTRA_ADMIN_LOGIN],
+      )
+      expect(adminRows[0]?.status, 'the Cementra external_client_admin must be active').toBe('active')
+      expect(adminRows[0]?.client_id).toBe(clientId('CL-01'))
 
-    const { rows: lapsedRows } = await ownerPool().query<{
-      status: string
-      reverify_due_at: string
-    }>(
-      `SELECT ua.status, l.reverify_due_at::text
-         FROM user_account ua JOIN external_user_link l ON l.user_account_id = ua.id
-        WHERE ua.login = $1`,
-      [LAPSED_REP_LOGIN],
-    )
-    expect(lapsedRows[0]?.status, 'the lapsed rep must be suspended by the real job').toBe('suspended')
-    expect(new Date(lapsedRows[0]?.reverify_due_at ?? 0).getTime()).toBeLessThan(Date.now())
+      const { rows: lapsedRows } = await ownerPool().query<{
+        status: string
+        reverify_due_at: string
+      }>(
+        `SELECT ua.status, l.reverify_due_at::text
+           FROM user_account ua JOIN external_user_link l ON l.user_account_id = ua.id
+          WHERE ua.login = $1`,
+        [LAPSED_REP_LOGIN],
+      )
+      expect(lapsedRows[0]?.status, 'the lapsed rep must be suspended by the real job').toBe('suspended')
+      expect(new Date(lapsedRows[0]?.reverify_due_at ?? 0).getTime()).toBeLessThan(Date.now())
 
-    const { rows: auditRows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM audit_event ae
-         JOIN user_account ua ON ua.id = ae.entity_id
-        WHERE ua.login = $1 AND ae.action = 'suspend'`,
-      [LAPSED_REP_LOGIN],
-    )
-    expect(Number(auditRows[0]?.n ?? 0), 'the lapse job must write its own audit event').toBeGreaterThan(0)
+      const { rows: auditRows } = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM audit_event ae
+           JOIN user_account ua ON ua.id = ae.entity_id
+          WHERE ua.login = $1 AND ae.action = 'suspend'`,
+        [LAPSED_REP_LOGIN],
+      )
+      expect(Number(auditRows[0]?.n ?? 0), 'the lapse job must write its own audit event').toBeGreaterThan(0)
+    })
+
+    it('item 2/3 · JPMC / التعدين — شفت A: pending client items and ≥ 3 flagged rows', async () => {
+      const departmentId = departmentIdFor('JPMC', 'التعدين — شفت A')
+      const { stationIdByKind } = await departmentChain(departmentId)
+      const clientStationId = stationIdByKind.client_rep
+      expect(clientStationId, 'JPMC chain must carry a client_rep station').toBeTruthy()
+
+      const { rows: pendingRows } = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM client_approval WHERE station_id = $1 AND state = 'pending'`,
+        [clientStationId],
+      )
+      expect(Number(pendingRows[0]?.n ?? 0), 'C-1 must show pending client items').toBeGreaterThan(0)
+
+      const { rows: flagRows } = await ownerPool().query<{ n: string }>(
+        `SELECT count(DISTINCT attendance_record_id)::text AS n
+           FROM approval_subject_flag
+          WHERE department_id = $1`,
+        [departmentId],
+      )
+      expect(Number(flagRows[0]?.n ?? 0), 'gate item 2\'s «M مؤشَّرة» — at least three flagged records').toBeGreaterThanOrEqual(
+        3,
+      )
+
+      const { rows: kinds } = await ownerPool().query<{ flag: string }>(
+        `SELECT DISTINCT flag FROM approval_subject_flag WHERE department_id = $1`,
+        [departmentId],
+      )
+      const flagSet = new Set(kinds.map((k) => k.flag))
+      expect(flagSet.has('out_of_roster'), 'one flagged record must be out_of_roster').toBe(true)
+      expect(flagSet.has('open_queue_item'), 'one flagged record must have an open review_queue_item').toBe(true)
+      expect(flagSet.has('prior_rejection'), 'one flagged record must carry a prior rejection').toBe(true)
+
+      const { rows: rejectRows } = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM approval_action aa
+           JOIN attendance_record ar ON ar.id = aa.subject_ref
+          WHERE aa.subject_kind = 'attendance_record' AND aa.decision = 'reject' AND ar.department_id = $1`,
+        [departmentId],
+      )
+      expect(Number(rejectRows[0]?.n ?? 0), 'item 3\'s reject must be a real approval_action').toBeGreaterThan(0)
+    })
+
+    it('item 3 · the workflow rejection vocabulary: ≥ 3 active reason_code rows with domain = workflow, one requiring a note', async () => {
+      const { rows } = await ownerPool().query<{ code: string; requires_note: boolean; retired_at: string | null }>(
+        `SELECT code, requires_note, retired_at FROM reason_code WHERE domain = 'workflow'`,
+      )
+      const active = rows.filter((row) => row.retired_at === null)
+      expect(
+        active.length,
+        'C-1/C-2\'s reject modal (useReasonCodes(\'workflow\')) has nothing to offer without these',
+      ).toBeGreaterThanOrEqual(3)
+      expect(active.some((row) => row.requires_note), 'at least one workflow code must require a note').toBe(true)
+    })
+
+    it('item 5 · a delegation from the JPMC supervisor to a colleague for next week', async () => {
+      const departmentId = departmentIdFor('JPMC', 'التعدين — شفت A')
+      const { rows } = await ownerPool().query<{
+        from_user_id: string
+        to_user_id: string
+        station_id: string | null
+        from_date: string
+        to_date: string
+      }>(
+        `SELECT from_user_id, to_user_id, station_id, from_date::text, to_date::text
+           FROM delegation
+          WHERE scope_ref = $1 AND revoked_at IS NULL
+          ORDER BY from_date DESC LIMIT 1`,
+        [departmentId],
+      )
+      const row = rows[0]
+      expect(row, 'no live delegation scoped to JPMC-D01').toBeTruthy()
+      expect(row?.from_user_id).toBe(userAccountId('U-112'))
+      expect(row?.to_user_id).toBe(userAccountId('U-121'))
+      expect(row?.station_id, 'station = that chain\'s supervisor station').toBeTruthy()
+      expect(
+        (row?.from_date ?? '') >= '2026-09-16',
+        'the delegation must cover a date after ANCHOR_NOW',
+      ).toBe(true)
+    })
+
+    it('item 6 · a Golden department (client approval off) left at the supervisor station', async () => {
+      const departmentId = departmentIdFor('GLD', 'المستودعات')
+      const { stationIdByKind } = await departmentChain(departmentId)
+      expect(stationIdByKind.client_rep, 'a Golden chain must have NO client_rep station').toBeUndefined()
+      const supervisorStationId = stationIdByKind.supervisor
+      const { rows } = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM attendance_record
+          WHERE department_id = $1 AND status = 'in_chain' AND current_station_id = $2`,
+        [departmentId, supervisorStationId],
+      )
+      expect(Number(rows[0]?.n ?? 0), 'Golden records must sit in_chain at the supervisor').toBeGreaterThan(0)
+    })
+
+    it('item 7 · the default close policy: target day 3, payroll_accountant proposes, hr approves', async () => {
+      const { rows } = await ownerPool().query<{
+        department_id: string | null
+        target_day_of_month: number | null
+        proposer_role_code: string
+        approver_role_code: string
+      }>(
+        `SELECT cp.department_id, cp.target_day_of_month, pr.code AS proposer_role_code, ar.code AS approver_role_code
+           FROM close_policy cp
+           JOIN role pr ON pr.id = cp.proposer_role_id
+           JOIN role ar ON ar.id = cp.approver_role_id
+          WHERE cp.department_id IS NULL
+          LIMIT 1`,
+      )
+      const row = rows[0]
+      expect(row, 'no entity-level close_policy row').toBeTruthy()
+      expect(row?.target_day_of_month).toBe(3)
+      expect(row?.proposer_role_code).toBe('payroll_accountant')
+      expect(row?.approver_role_code).toBe('hr')
+    })
+
+    it('item 9 · the S-1 employee-portal account, bound to a person with records and a slip', async () => {
+      const { rows } = await ownerPool().query<{ person_id: string | null; status: string }>(
+        `SELECT person_id, status FROM user_account WHERE login = $1`,
+        [ESS_DEMO_LOGIN],
+      )
+      const row = rows[0]
+      expect(row, 'the ESS demo account was not seeded').toBeTruthy()
+      expect(row?.status).toBe('active')
+      expect(row?.person_id).toBe(personId('80228'))
+
+      const { rows: recordRows } = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM attendance_record WHERE person_id = $1`,
+        [personId('80228')],
+      )
+      expect(Number(recordRows[0]?.n ?? 0), 'the bound person must carry attendance records').toBeGreaterThan(0)
+
+      const { rows: payslipRows } = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM payslip WHERE person_id = $1`,
+        [personId('80228')],
+      )
+      expect(Number(payslipRows[0]?.n ?? 0), 'the bound person must carry a phase-5 payslip').toBeGreaterThan(0)
+    })
+
+    it('item 10 · N-1 notification fixtures for U-152, U-133 and U-104, mixed read/unread', async () => {
+      const walkUsers = [userAccountId('U-152'), userAccountId('U-133'), userAccountId('U-104')]
+      const { rows } = await ownerPool().query<{ n: string; read_n: string; kinds: string }>(
+        `SELECT count(*)::text AS n,
+                count(*) FILTER (WHERE read_at IS NOT NULL)::text AS read_n,
+                count(DISTINCT kind)::text AS kinds
+           FROM notification
+          WHERE recipient_user_id = ANY($1)`,
+        [walkUsers],
+      )
+      const row = rows[0]
+      expect(Number(row?.n ?? 0), 'at least a dozen notification rows').toBeGreaterThanOrEqual(10)
+      expect(Number(row?.read_n ?? 0), 'some must be read').toBeGreaterThan(0)
+      expect(Number(row?.read_n ?? 0), 'some must be unread').toBeLessThan(Number(row?.n ?? 0))
+      expect(Number(row?.kinds ?? 0), 'more than one notification kind').toBeGreaterThan(1)
+    })
+
   })
 
-  it('item 2/3 · JPMC / التعدين — شفت A: pending client items and ≥ 3 flagged rows', async () => {
-    const departmentId = departmentIdFor('JPMC', 'التعدين — شفت A')
-    const { stationIdByKind } = await departmentChain(departmentId)
-    const clientStationId = stationIdByKind.client_rep
-    expect(clientStationId, 'JPMC chain must carry a client_rep station').toBeTruthy()
+  describe('the seed remains rerunnable', () => {
+    beforeEach(async () => {
+      await runSeed()
+    }, 300_000)
 
-    const { rows: pendingRows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM client_approval WHERE station_id = $1 AND state = 'pending'`,
-      [clientStationId],
-    )
-    expect(Number(pendingRows[0]?.n ?? 0), 'C-1 must show pending client items').toBeGreaterThan(0)
+    it('the walk is re-runnable — a record already in_chain is never re-submitted or re-acted on', async () => {
+      const departmentId = departmentIdFor('JPMC', 'التعدين — شفت A')
+      const before = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM approval_action aa
+           JOIN attendance_record ar ON ar.id = aa.subject_ref
+          WHERE aa.subject_kind = 'attendance_record' AND ar.department_id = $1`,
+        [departmentId],
+      )
+      const beforeGolden = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM attendance_record
+          WHERE department_id = $1 AND status = 'in_chain'`,
+        [departmentIdFor('GLD', 'المستودعات')],
+      )
 
-    const { rows: flagRows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(DISTINCT attendance_record_id)::text AS n
-         FROM approval_subject_flag
-        WHERE department_id = $1`,
-      [departmentId],
-    )
-    expect(Number(flagRows[0]?.n ?? 0), 'gate item 2\'s «M مؤشَّرة» — at least three flagged records').toBeGreaterThanOrEqual(
-      3,
-    )
+      await runSeed()
 
-    const { rows: kinds } = await ownerPool().query<{ flag: string }>(
-      `SELECT DISTINCT flag FROM approval_subject_flag WHERE department_id = $1`,
-      [departmentId],
-    )
-    const flagSet = new Set(kinds.map((k) => k.flag))
-    expect(flagSet.has('out_of_roster'), 'one flagged record must be out_of_roster').toBe(true)
-    expect(flagSet.has('open_queue_item'), 'one flagged record must have an open review_queue_item').toBe(true)
-    expect(flagSet.has('prior_rejection'), 'one flagged record must carry a prior rejection').toBe(true)
+      const after = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM approval_action aa
+           JOIN attendance_record ar ON ar.id = aa.subject_ref
+          WHERE aa.subject_kind = 'attendance_record' AND ar.department_id = $1`,
+        [departmentId],
+      )
+      const afterGolden = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM attendance_record
+          WHERE department_id = $1 AND status = 'in_chain'`,
+        [departmentIdFor('GLD', 'المستودعات')],
+      )
 
-    const { rows: rejectRows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM approval_action aa
-         JOIN attendance_record ar ON ar.id = aa.subject_ref
-        WHERE aa.subject_kind = 'attendance_record' AND aa.decision = 'reject' AND ar.department_id = $1`,
-      [departmentId],
-    )
-    expect(Number(rejectRows[0]?.n ?? 0), 'item 3\'s reject must be a real approval_action').toBeGreaterThan(0)
+      expect(after.rows[0]?.n, 'a second pnpm db:seed must not re-approve/re-reject the same records').toBe(
+        before.rows[0]?.n,
+      )
+      expect(afterGolden.rows[0]?.n).toBe(beforeGolden.rows[0]?.n)
+    }, 300_000)
+
+    afterAll(async () => {
+      await truncateAll()
+    })
   })
-
-  it('item 3 · the workflow rejection vocabulary: ≥ 3 active reason_code rows with domain = workflow, one requiring a note', async () => {
-    const { rows } = await ownerPool().query<{ code: string; requires_note: boolean; retired_at: string | null }>(
-      `SELECT code, requires_note, retired_at FROM reason_code WHERE domain = 'workflow'`,
-    )
-    const active = rows.filter((row) => row.retired_at === null)
-    expect(
-      active.length,
-      'C-1/C-2\'s reject modal (useReasonCodes(\'workflow\')) has nothing to offer without these',
-    ).toBeGreaterThanOrEqual(3)
-    expect(active.some((row) => row.requires_note), 'at least one workflow code must require a note').toBe(true)
-  })
-
-  it('item 5 · a delegation from the JPMC supervisor to a colleague for next week', async () => {
-    const departmentId = departmentIdFor('JPMC', 'التعدين — شفت A')
-    const { rows } = await ownerPool().query<{
-      from_user_id: string
-      to_user_id: string
-      station_id: string | null
-      from_date: string
-      to_date: string
-    }>(
-      `SELECT from_user_id, to_user_id, station_id, from_date::text, to_date::text
-         FROM delegation
-        WHERE scope_ref = $1 AND revoked_at IS NULL
-        ORDER BY from_date DESC LIMIT 1`,
-      [departmentId],
-    )
-    const row = rows[0]
-    expect(row, 'no live delegation scoped to JPMC-D01').toBeTruthy()
-    expect(row?.from_user_id).toBe(userAccountId('U-112'))
-    expect(row?.to_user_id).toBe(userAccountId('U-121'))
-    expect(row?.station_id, 'station = that chain\'s supervisor station').toBeTruthy()
-    expect(
-      (row?.from_date ?? '') >= '2026-09-16',
-      'the delegation must cover a date after ANCHOR_NOW',
-    ).toBe(true)
-  })
-
-  it('item 6 · a Golden department (client approval off) left at the supervisor station', async () => {
-    const departmentId = departmentIdFor('GLD', 'المستودعات')
-    const { stationIdByKind } = await departmentChain(departmentId)
-    expect(stationIdByKind.client_rep, 'a Golden chain must have NO client_rep station').toBeUndefined()
-    const supervisorStationId = stationIdByKind.supervisor
-    const { rows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM attendance_record
-        WHERE department_id = $1 AND status = 'in_chain' AND current_station_id = $2`,
-      [departmentId, supervisorStationId],
-    )
-    expect(Number(rows[0]?.n ?? 0), 'Golden records must sit in_chain at the supervisor').toBeGreaterThan(0)
-  })
-
-  it('item 7 · the default close policy: target day 3, payroll_accountant proposes, hr approves', async () => {
-    const { rows } = await ownerPool().query<{
-      department_id: string | null
-      target_day_of_month: number | null
-      proposer_role_code: string
-      approver_role_code: string
-    }>(
-      `SELECT cp.department_id, cp.target_day_of_month, pr.code AS proposer_role_code, ar.code AS approver_role_code
-         FROM close_policy cp
-         JOIN role pr ON pr.id = cp.proposer_role_id
-         JOIN role ar ON ar.id = cp.approver_role_id
-        WHERE cp.department_id IS NULL
-        LIMIT 1`,
-    )
-    const row = rows[0]
-    expect(row, 'no entity-level close_policy row').toBeTruthy()
-    expect(row?.target_day_of_month).toBe(3)
-    expect(row?.proposer_role_code).toBe('payroll_accountant')
-    expect(row?.approver_role_code).toBe('hr')
-  })
-
-  it('item 9 · the S-1 employee-portal account, bound to a person with records and a slip', async () => {
-    const { rows } = await ownerPool().query<{ person_id: string | null; status: string }>(
-      `SELECT person_id, status FROM user_account WHERE login = $1`,
-      [ESS_DEMO_LOGIN],
-    )
-    const row = rows[0]
-    expect(row, 'the ESS demo account was not seeded').toBeTruthy()
-    expect(row?.status).toBe('active')
-    expect(row?.person_id).toBe(personId('80228'))
-
-    const { rows: recordRows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM attendance_record WHERE person_id = $1`,
-      [personId('80228')],
-    )
-    expect(Number(recordRows[0]?.n ?? 0), 'the bound person must carry attendance records').toBeGreaterThan(0)
-
-    const { rows: payslipRows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM payslip WHERE person_id = $1`,
-      [personId('80228')],
-    )
-    expect(Number(payslipRows[0]?.n ?? 0), 'the bound person must carry a phase-5 payslip').toBeGreaterThan(0)
-  })
-
-  it('item 10 · N-1 notification fixtures for U-152, U-133 and U-104, mixed read/unread', async () => {
-    const walkUsers = [userAccountId('U-152'), userAccountId('U-133'), userAccountId('U-104')]
-    const { rows } = await ownerPool().query<{ n: string; read_n: string; kinds: string }>(
-      `SELECT count(*)::text AS n,
-              count(*) FILTER (WHERE read_at IS NOT NULL)::text AS read_n,
-              count(DISTINCT kind)::text AS kinds
-         FROM notification
-        WHERE recipient_user_id = ANY($1)`,
-      [walkUsers],
-    )
-    const row = rows[0]
-    expect(Number(row?.n ?? 0), 'at least a dozen notification rows').toBeGreaterThanOrEqual(10)
-    expect(Number(row?.read_n ?? 0), 'some must be read').toBeGreaterThan(0)
-    expect(Number(row?.read_n ?? 0), 'some must be unread').toBeLessThan(Number(row?.n ?? 0))
-    expect(Number(row?.kinds ?? 0), 'more than one notification kind').toBeGreaterThan(1)
-  })
-
-  it('the walk is re-runnable — a record already in_chain is never re-submitted or re-acted on', async () => {
-    const departmentId = departmentIdFor('JPMC', 'التعدين — شفت A')
-    const before = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM approval_action aa
-         JOIN attendance_record ar ON ar.id = aa.subject_ref
-        WHERE aa.subject_kind = 'attendance_record' AND ar.department_id = $1`,
-      [departmentId],
-    )
-    const beforeGolden = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM attendance_record
-        WHERE department_id = $1 AND status = 'in_chain'`,
-      [departmentIdFor('GLD', 'المستودعات')],
-    )
-
-    await runSeed()
-
-    const after = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM approval_action aa
-         JOIN attendance_record ar ON ar.id = aa.subject_ref
-        WHERE aa.subject_kind = 'attendance_record' AND ar.department_id = $1`,
-      [departmentId],
-    )
-    const afterGolden = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM attendance_record
-        WHERE department_id = $1 AND status = 'in_chain'`,
-      [departmentIdFor('GLD', 'المستودعات')],
-    )
-
-    expect(after.rows[0]?.n, 'a second pnpm db:seed must not re-approve/re-reject the same records').toBe(
-      before.rows[0]?.n,
-    )
-    expect(afterGolden.rows[0]?.n).toBe(beforeGolden.rows[0]?.n)
-  }, 300_000)
 })

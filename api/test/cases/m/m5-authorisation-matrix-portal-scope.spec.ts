@@ -1,11 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { clientSheetResponseSchema } from '@tajwal/contracts'
-import { createAuthService, type Principal } from '../../../src/kernel/iam/index.js'
-import {
-  PERMISSION_MATRIX,
-  ROLE_REALM,
-  allowedPermissions,
-} from '../../authz/matrix.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture, type OrgFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
@@ -41,33 +35,6 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *     service's own same-client logic runs.
  *   - §6: `POST /approvals/{station}/act` 404s for the same reason as §2/§3.
  */
-
-const PORTAL_SCOPE_ROWS = PERMISSION_MATRIX.filter(
-  (row) =>
-    ROLE_REALM[row.role] === 'external' ||
-    row.permission.startsWith('portals.') ||
-    row.permission.startsWith('workflow.'),
-)
-
-describe(`M5 §1 (authored) — the matrix generated at portal scope (${PORTAL_SCOPE_ROWS.length} rows)`, () => {
-  // eslint-disable-next-line no-console
-  console.log(`M5 §1: ${PORTAL_SCOPE_ROWS.length} generated rows (role.realm = external OR permission.module ∈ {portals, workflow})`)
-
-  it.each(PORTAL_SCOPE_ROWS)('$role × $permission → $expect', ({ role, permission, expect: outcome }) => {
-    // `can()` is a pure, synchronous check over a hand-built Principal (kernel/iam/
-    // index.ts:518-526) — no DB round trip needed, unlike the matrix shard tests'
-    // generated suite, which also exercises project() and therefore needs a real
-    // ScopeContext. This suite is the PERMISSION half only, at portal scope.
-    const principal: Principal = {
-      userAccountId: `M5-${role}`,
-      realm: ROLE_REALM[role],
-      roles: [role],
-      permissions: allowedPermissions(role),
-      legalEntityId: 'LE-M5',
-    }
-    expect(createAuthService().can(principal, permission)).toBe(outcome === 'allow')
-  })
-})
 
 async function seedDeptRecord(org: OrgFixture, n: number, entryDate: string): Promise<{ recordId: string }> {
   const person = await seedPersonFixture({ n: 95_000 + n, nameAr: `عامل م٥-${n}` })
