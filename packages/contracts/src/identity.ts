@@ -60,6 +60,7 @@ import {
 import type { FieldError } from './errors.js'
 import type { BadgeReprocessOutcome } from './onboarding.js'
 import { pageQuerySchema } from './pagination.js'
+import type { ContractAllowanceScope } from './payroll/rows.js'
 
 // ------------------------------------------------------------------ closed sets
 
@@ -532,6 +533,118 @@ export const setPrimaryContractSchema = z.strictObject({
 })
 export type SetPrimaryContractInput = z.infer<typeof setPrimaryContractSchema>
 
+// ------------------------------------------------------- contract allowances (E-3)
+//
+// The recurring allowance a contract carries (E2E-R02-003). The AMOUNT lives on
+// `contract_allowance` (0513, PD-371), priced by the §2.8 formula its `scope` selects;
+// these schemas are the E-3 write path that 0513 left out, so the customer's recurring
+// allowance (Run 02: general 50/50/50/0, personal 50) can be entered instead of folded
+// into the basic rate.
+//
+// The operator's «type» IS the `scope`, and it is the model's own §2.8 vocabulary:
+//
+//   general  — prorated by worked days ÷ pattern days (DD-14);
+//   personal — never prorated (PRD §5.5.5);
+//   purpose  — per definition (the phase treats it as a flat amount, as personal).
+//
+// `bonus` is deliberately NOT offered here. 0513 requires a reason CODE on a bonus row
+// (`contract_allowance_bonus_is_reasoned`) and a bonus is a one-off researched grant,
+// not a recurring contract allowance; E-3's reasoned amendment is the wrong shape for it.
+// The read type below still admits it, because a fixture or an import may have written one.
+
+export const CONTRACT_ALLOWANCE_SCOPE_TYPES = ['general', 'personal', 'purpose'] as const
+export type ContractAllowanceScopeType = (typeof CONTRACT_ALLOWANCE_SCOPE_TYPES)[number]
+
+/**
+ * The product's own words for the §2.8 formula, so the E-3 select reads as payroll reads
+ * it. `purpose` is «بحسب الغرض» — the allowance is defined by what it is paid for.
+ */
+export const CONTRACT_ALLOWANCE_SCOPE_LABEL_AR = {
+  general: 'بدل عام',
+  personal: 'بدل شخصي',
+  purpose: 'بدل بحسب الغرض',
+} as const satisfies Record<ContractAllowanceScopeType, string>
+
+/**
+ * A positive decimal STRING (INV-5) with up to 4 places — the column's own scale
+ * (`NUMERIC(18,4)`). Zero is refused: an allowance row of nothing is not a grant, and the
+ * closed form has no way to say «this is an end» other than `valid_to`.
+ */
+const allowanceAmount = z
+  .string()
+  .regex(/^\d+(\.\d{1,4})?$/, 'a positive decimal string with up to 4 places, e.g. "50.0000"')
+  .refine((value) => !/^0+(\.0*)?$/.test(value), 'the amount must be greater than 0')
+
+/** AD-2/PD-39's half-open range, on the allowance's own dates. */
+const allowanceRangeIssue = (
+  allowance: { valid_from: string; valid_to: string | null },
+  ctx: z.RefinementCtx,
+): void => {
+  if (allowance.valid_to !== null && !(allowance.valid_from < allowance.valid_to)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'the range is half-open [from, to): valid_to must be after valid_from',
+      path: ['valid_to'],
+    })
+  }
+}
+
+/**
+ * `POST /contracts/{id}/allowances`. `reason` is REQUIRED — like `amendContractSchema`,
+ * and for the same §7 reason: the write changes what a man is paid and is audited.
+ */
+export const createContractAllowanceSchema = z
+  .object({
+    scope: z.enum(CONTRACT_ALLOWANCE_SCOPE_TYPES),
+    amount: allowanceAmount,
+    valid_from: dateString,
+    valid_to: dateString.nullable().default(null),
+    note: z.string().trim().max(1000).nullable().default(null),
+    reason: reasonText,
+  })
+  .superRefine(allowanceRangeIssue)
+export type CreateContractAllowanceInput = z.infer<typeof createContractAllowanceSchema>
+
+/**
+ * `POST /contracts/{id}/allowances/{allowanceId}/amend` — close plus successor on ONE
+ * transaction, the same effective-dated shape as a contract amendment (A8, DD-9): the
+ * closed row's `valid_to` and the successor's `valid_from` are the SAME value, so the two
+ * share zero days and a rate change is a new window, never an in-place edit (AD-2).
+ */
+export const amendContractAllowanceSchema = z
+  .object({
+    effective_from: dateString,
+    changes: z
+      .strictObject({
+        scope: z.enum(CONTRACT_ALLOWANCE_SCOPE_TYPES),
+        amount: allowanceAmount,
+        note: z.string().trim().max(1000).nullable(),
+      })
+      .partial(),
+    reason: reasonText,
+  })
+  .superRefine((amendment, ctx) => {
+    if (Object.values(amendment.changes).every((value) => value === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'an amendment must change something; name at least one field',
+        path: ['changes'],
+      })
+    }
+  })
+export type AmendContractAllowanceInput = z.infer<typeof amendContractAllowanceSchema>
+
+/**
+ * `POST /contracts/{id}/allowances/{allowanceId}/end`. `effective_to` is the first day the
+ * allowance is NOT live — the same half-open `[from, to)` as every other dated row, so an
+ * allowance that ends with March is `2026-04-01` and 31 March is still paid.
+ */
+export const endContractAllowanceSchema = z.object({
+  effective_to: dateString,
+  reason: reasonText,
+})
+export type EndContractAllowanceInput = z.infer<typeof endContractAllowanceSchema>
+
 // ------------------------------------------------------------------- resolution
 
 /**
@@ -847,6 +960,27 @@ export type EmploymentContractRow = {
    */
   overlaps?: readonly ContractOverlapRef[]
   _masked?: MaskedMap<MaskableContractField>
+}
+
+/**
+ * One recurring allowance a contract carries (0513/0736, E2E-R02-003), as E-3 reads and
+ * shows it. `scope` is the §2.8 formula and 0513 also allows `bonus`; E-3 writes only the
+ * three of `CONTRACT_ALLOWANCE_SCOPE_TYPES`. `amount` is a decimal STRING to the pixel
+ * (INV-5). `note` is the free text the operator entered, shown beside the row; the write's
+ * reason lives on the audit event, not here.
+ */
+export type ContractAllowanceReadRow = {
+  id: string
+  employment_contract_id: string
+  /** NULL for an E-3 row with no A-6 catalogue link (0736). */
+  allowance_type_id: string | null
+  scope: ContractAllowanceScope
+  amount: string
+  valid_from: string
+  valid_to: string | null
+  note: string | null
+  created_by: string | null
+  created_at: string
 }
 
 /**

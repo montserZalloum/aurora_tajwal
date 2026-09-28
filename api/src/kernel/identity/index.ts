@@ -1,13 +1,17 @@
 import { CONTRACT_OVERLAP_CODES } from '@tajwal/contracts'
 import type {
+  AmendContractAllowanceInput,
   AmendContractInput,
   AttendanceType,
   CloseContractInput,
+  ContractAllowanceReadRow,
   ContractOverlapCode,
+  CreateContractAllowanceInput,
   CreateContractInput,
   CreateIdentifierInput,
   CreatePersonInput,
   EmploymentContractRow,
+  EndContractAllowanceInput,
   MergeCandidateRow,
   MergeCandidateStatus,
   MergeExecuteInput,
@@ -260,6 +264,17 @@ export type ContractAmendResult = {
   warnings: readonly ContractWarning[]
 }
 
+/**
+ * An allowance amendment is the SAME close-plus-successor shape as a contract amendment
+ * (A8, DD-9): the closed window's `valid_to` and the successor's `valid_from` are one
+ * value, so the two share zero days and a changed amount is a new window, never an edit
+ * (AD-2). Returning both lets E-3 render the allowance timeline without a second read.
+ */
+export type ContractAllowanceAmendResult = {
+  closed: ContractAllowanceReadRow
+  successor: ContractAllowanceReadRow
+}
+
 export type ContractListQuery = {
   person_id?: string
   site_id?: string
@@ -350,6 +365,44 @@ export interface ContractService {
     input: SetPrimaryContractInput,
     ctx: ScopeContext,
   ): Promise<EmploymentContractRow>
+
+  /**
+   * E2E-R02-003 — the recurring allowances a contract carries (0513/0736). Every window,
+   * ended ones included, so E-3 can show the allowance timeline as it shows the contract
+   * timeline. This is a read of pay data, scoped and audited like the contract read.
+   */
+  listAllowances(contractId: string, ctx: ScopeContext): Promise<ContractAllowanceReadRow[]>
+  /**
+   * Adds one recurring allowance: the operator's `scope` (the §2.8 formula — general /
+   * personal / purpose), amount, effective window and note. `reason` is REQUIRED and
+   * audited (§7). An overlapping window of the SAME scope on the same contract is a 409
+   * (0736's `contract_allowance_scope_no_overlap`); a change effective inside a closed
+   * month is refused `PeriodClosed`, exactly like a contract amendment (E2E-013/PD-565).
+   */
+  createAllowance(
+    contractId: string,
+    input: CreateContractAllowanceInput,
+    ctx: ScopeContext,
+  ): Promise<ContractAllowanceReadRow>
+  /**
+   * Close plus successor on ONE transaction, the contract amendment's own shape (A8,
+   * DD-9): a changed amount is a new window, never an edit (AD-2).
+   */
+  amendAllowance(
+    contractId: string,
+    allowanceId: string,
+    input: AmendContractAllowanceInput,
+    ctx: ScopeContext,
+  ): Promise<ContractAllowanceAmendResult>
+  /**
+   * Ends a window at `effective_to` — the first day it is NOT live, `[from, to)` (PD-39).
+   */
+  endAllowance(
+    contractId: string,
+    allowanceId: string,
+    input: EndContractAllowanceInput,
+    ctx: ScopeContext,
+  ): Promise<ContractAllowanceReadRow>
 }
 
 // ------------------------------------------------------------------ P1-T07

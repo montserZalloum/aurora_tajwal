@@ -327,11 +327,14 @@ export const contractAllowanceRowSchema = z.strictObject({
   id,
   legal_entity_id: id,
   employment_contract_id: id,
-  allowance_type_id: id,
+  /** Optional A-6 catalogue link; NULL for an E-3 recurring allowance (0736). */
+  allowance_type_id: id.nullable(),
   scope: contractAllowanceScope,
   amount: nonNegativeDecimalString(4),
   valid_from: dateString,
   valid_to: dateString.nullable(),
+  /** E-3's free-text note (0736). The write's reason is the audit event's. */
+  note: z.string().nullable().default(null),
   reason_code_id: id.nullable(),
   created_by: id.nullable(),
   created_at: instantString,

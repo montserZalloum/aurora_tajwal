@@ -9,6 +9,8 @@ import {
 } from '@tanstack/react-query'
 import type {
   AttendanceType,
+  ContractAllowanceReadRow,
+  ContractAllowanceScopeType,
   CreateContractInput,
   CreateIdentifierInput,
   DocumentKind,
@@ -66,6 +68,8 @@ export type { ListResponse }
 
 export type {
   AttendanceType,
+  ContractAllowanceReadRow,
+  ContractAllowanceScopeType,
   CreateIdentifierInput,
   DisbursementProfile,
   EmploymentContractRow,
@@ -272,6 +276,8 @@ const KEYS = {
   identifiers: (id: string | undefined) => ['persons', id, 'identifiers'] as const,
   contracts: (id: string | undefined, asOf: string | undefined, page: PageParams) =>
     ['persons', id, 'contracts', asOf ?? 'today', page.page, page.limit] as const,
+  contractAllowances: (contractId: string | undefined) =>
+    ['contracts', contractId, 'allowances'] as const,
   disbursement: (id: string | undefined) => ['persons', id, 'disbursement'] as const,
   documents: (id: string | undefined, page: PageParams) =>
     ['persons', id, 'documents', page.page, page.limit] as const,
@@ -744,6 +750,129 @@ export function useSetPrimaryContract(
         }),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: ['persons', personId, 'contracts'] })
+      },
+    },
+    client,
+  )
+}
+
+// ── contract allowances (E-3, E2E-R02-003) ──────────────────────────────────
+//
+// A contract's recurring allowance: the operator's type is the §2.8 `scope`
+// (general / personal / purpose), plus an amount, an effective window and a note.
+// `reason` is mandatory on every write (§7/BR-16) and is audited; the write answers
+// `PeriodClosed` for a term effective inside a closed month and `DatedRowStarted` for an
+// overlapping window of the same scope.
+
+export type ContractAllowanceListResponse = {
+  rows: ContractAllowanceReadRow[]
+  total_row_count: number
+}
+
+export type ContractAllowanceCreateVars = {
+  contractId: string
+  scope: ContractAllowanceScopeType
+  amount: string
+  valid_from: string
+  valid_to?: string | null
+  note?: string | null
+  reason: string
+}
+
+export type ContractAllowanceAmendVars = {
+  contractId: string
+  allowanceId: string
+  effective_from: string
+  changes: { scope?: ContractAllowanceScopeType; amount?: string; note?: string | null }
+  reason: string
+}
+
+export type ContractAllowanceEndVars = {
+  contractId: string
+  allowanceId: string
+  effective_to: string
+  reason: string
+}
+
+/** `GET /contracts/{id}/allowances` — every window, ended ones included. */
+export function useContractAllowances(
+  contractId: string | undefined,
+  enabled: boolean,
+): UseQueryResult<ContractAllowanceListResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery<ContractAllowanceListResponse, ApiError>(
+    {
+      queryKey: KEYS.contractAllowances(contractId),
+      queryFn: () =>
+        api.get<ContractAllowanceListResponse>(`/contracts/${contractId}/allowances`),
+      enabled: hasProvider && enabled && !!contractId,
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /contracts/{id}/allowances` — add a recurring allowance. The customer's general
+ * allowance must NOT be folded into the basic rate, which is why this is a separate
+ * effective-dated row (PD-371) rather than a pay-rate edit.
+ */
+export function useCreateContractAllowance(): UseMutationResult<
+  ContractAllowanceReadRow,
+  ApiError,
+  ContractAllowanceCreateVars
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ contractId, ...body }: ContractAllowanceCreateVars) =>
+        api.post<ContractAllowanceReadRow>(`/contracts/${contractId}/allowances`, body),
+      onSuccess: (_row, vars) => {
+        void client.invalidateQueries({ queryKey: KEYS.contractAllowances(vars.contractId) })
+      },
+    },
+    client,
+  )
+}
+
+/** `POST /contracts/{id}/allowances/{allowanceId}/amend` — close plus successor (DD-9). */
+export function useAmendContractAllowance(): UseMutationResult<
+  { closed: ContractAllowanceReadRow; successor: ContractAllowanceReadRow },
+  ApiError,
+  ContractAllowanceAmendVars
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ contractId, allowanceId, ...body }: ContractAllowanceAmendVars) =>
+        api.post<{ closed: ContractAllowanceReadRow; successor: ContractAllowanceReadRow }>(
+          `/contracts/${contractId}/allowances/${allowanceId}/amend`,
+          body,
+        ),
+      onSuccess: (_rows, vars) => {
+        void client.invalidateQueries({ queryKey: KEYS.contractAllowances(vars.contractId) })
+      },
+    },
+    client,
+  )
+}
+
+/** `POST /contracts/{id}/allowances/{allowanceId}/end` — `effective_to` is the first day
+ *  the allowance is NOT live (PD-39). */
+export function useEndContractAllowance(): UseMutationResult<
+  ContractAllowanceReadRow,
+  ApiError,
+  ContractAllowanceEndVars
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ contractId, allowanceId, ...body }: ContractAllowanceEndVars) =>
+        api.post<ContractAllowanceReadRow>(
+          `/contracts/${contractId}/allowances/${allowanceId}/end`,
+          body,
+        ),
+      onSuccess: (_row, vars) => {
+        void client.invalidateQueries({ queryKey: KEYS.contractAllowances(vars.contractId) })
       },
     },
     client,
