@@ -5,25 +5,28 @@ import { rosterDaysChangedHooks } from './coverage-exception/hooks.js'
 
 /**
  * Direct assignment editing (`PUT /assignments`, `POST /assignments/{id}/close`) held to the
- * same governance as the other two ways a roster changes (0745 review):
+ * same governance as the other ways a roster changes (0745 review; reconciled with 0735's
+ * cycle-backed assignments):
  *
- *   1. NOT INTO A LOCKED MONTH. A segment edit that changes what the roster demanded on a
- *      day of a `closed` or close-`proposed` accounting month is refused (`PeriodClosed`) —
- *      the payroll lock, not a silent rewrite of a paid month.
+ *   1. A LOCKED MONTH'S ROSTER DOES NOT MOVE. The effective roster (`rostering_day`) of every
+ *      date of a `closed` or close-`proposed` accounting month the edit's range touches is
+ *      read before the write and again after it (and after 0735's cache fill, which never
+ *      fills a closed month); any difference refuses the write (`PeriodClosed`). A backdated
+ *      assignment whose range merely starts in a closed month that it does not change — the
+ *      cycle cache leaves that month empty — is allowed, exactly as 0735 intends.
  *   2. NOT UNDER A COVERAGE EXCEPTION. A pending or approved coverage exception proved its
  *      balance against the roster of its window; an assignment edit inside that window would
  *      move the ground under it. Refused (`CoverageExceptionOverlap`) — revoke or wait.
- *   3. NOT AS A TEMPORARY SWAP. A BOUNDED segment strictly inside a standing one used to
- *      shrink the standing segment and leave everything after the bounded one unassigned —
- *      the ungoverned way to move a worker onto another pattern for a few days. Refused
- *      (`AssignmentWouldLeaveGap`): a temporary change is a coverage exception (R-12), a
- *      permanent one is a flip (R-6) or an open-ended assignment.
- *   4. TOUCHED APPROVED DAYS REOPEN. Like a flip and a coverage exception, an edit that
+ *   3. TOUCHED APPROVED DAYS REOPEN. Like a flip and a coverage exception, an edit that
  *      changes the roster of an already-approved attendance day sends it back through
  *      approval (`rosterDaysChangedHooks`, the exact dates).
  *
- * Everything else about assignment management — opening, splitting open-ended, closing —
- * is unchanged.
+ * What stays legitimate assignment management: opening, closing, splitting — including the
+ * bounded authored segment followed by resuming the cycle that 0735 uses for a one-off day.
+ * Such an edit is permissioned (`rostering.assignment.write`), audited, reclassified and
+ * reopens approved days; it is not four-eyes and not balance-checked. A temporary
+ * redistribution that must be approved and must keep the hours balanced is a coverage
+ * exception (R-12).
  */
 
 export type ChangedRange = {
@@ -48,39 +51,13 @@ async function coveringSegment(tx: Tx, contractId: string, date: string): Promis
   return rows[0]
 }
 
-export class AssignmentWouldLeaveGap extends DomainError {
-  constructor(details: { standing_segment_id: string; standing_valid_to: string | null; requested_valid_to: string }) {
-    super({
-      code: DOMAIN_ERROR_CODES.AssignmentWouldLeaveGap,
-      status: 409,
-      messageAr:
-        'إسناد محدود المدة داخل مقطع قائم يترك بقية المقطع بلا روستر — للتغيير المؤقت استخدم استثناء التغطية، وللتغيير الدائم استخدم قلب الروستر أو إسناداً مفتوحاً',
-      messageEn:
-        'a bounded assignment inside a standing segment would leave the rest of that segment unassigned — ' +
-        'use a coverage exception for a temporary change, a flip or an open-ended assignment for a permanent one',
-      details,
-    })
-  }
-}
-
-/** What a `PUT` changes, and refusal 3 above. */
+/** What a `PUT` changes: from its start to the later of its own end and the end of the
+ *  segment it splits (a bounded split leaves that segment's tail unassigned). */
 export async function putChangedRange(
   tx: Tx,
   input: { employment_contract_id: string; valid_from: string; valid_to: string | null },
 ): Promise<ChangedRange> {
   const covering = await coveringSegment(tx, input.employment_contract_id, input.valid_from)
-  if (
-    covering &&
-    covering.valid_from < input.valid_from &&
-    input.valid_to !== null &&
-    (covering.valid_to === null || input.valid_to < covering.valid_to)
-  ) {
-    throw new AssignmentWouldLeaveGap({
-      standing_segment_id: covering.id,
-      standing_valid_to: covering.valid_to,
-      requested_valid_to: input.valid_to,
-    })
-  }
   return {
     contractId: input.employment_contract_id,
     from: input.valid_from,
@@ -102,9 +79,13 @@ export async function closeChangedRange(tx: Tx, segmentId: string, newValidTo: s
   return { contractId: row.employment_contract_id, from: row.valid_to, to: newValidTo }
 }
 
-/** Refusals 1 and 2. */
-export async function assertAssignmentChangeAllowed(tx: Tx, range: ChangedRange): Promise<void> {
-  const { rows: locked } = await tx.query<{ id: string; year_month: string; status: string }>(
+type LockedMonth = { id: string; year_month: string; status: string }
+
+/** The effective roster of every locked-month date the range touches, before a write. */
+export type LockedSnapshot = { months: LockedMonth[]; dates: string[]; picture: Map<string, string> }
+
+async function lockedMonthsIn(tx: Tx, range: ChangedRange): Promise<LockedMonth[]> {
+  const { rows } = await tx.query<LockedMonth>(
     `SELECT ap.id, trim(ap.year_month) AS year_month, ap.status
        FROM employment_contract ec
        JOIN accounting_period ap ON ap.department_id = ec.department_id
@@ -112,13 +93,59 @@ export async function assertAssignmentChangeAllowed(tx: Tx, range: ChangedRange)
         AND ap.status IN ('closed', 'proposed')
         AND to_date(trim(ap.year_month), 'YYYY-MM') + INTERVAL '1 month' > $2::date
         AND ($3::date IS NULL OR to_date(trim(ap.year_month), 'YYYY-MM') < $3::date)
-      ORDER BY ap.year_month
-      LIMIT 1`,
+      ORDER BY ap.year_month`,
     [range.contractId, range.from, range.to],
   )
-  const month = locked[0]
-  if (month) throw new PeriodClosed({ periodId: month.id, yearMonth: month.year_month, status: month.status })
+  return rows
+}
 
+async function rosterPicture(tx: Tx, contractId: string, dates: readonly string[]): Promise<Map<string, string>> {
+  if (dates.length === 0) return new Map()
+  const sorted = [...dates].toSorted()
+  const { rows } = await tx.query<{ date: string; picture: string }>(
+    `SELECT to_char(d.date, 'YYYY-MM-DD') AS date,
+            -- «no roster» is one fact whatever produced it: no segment, or a segment whose
+            -- pattern has no day there (0735's cache never fills a closed month).
+            CASE WHEN d.day_kind IS NULL THEN 'none'
+                 ELSE concat_ws('|', d.source, d.day_kind, d.pattern_code, d.required_seconds, d.roster_seconds)
+            END AS picture
+       FROM rostering_day(ARRAY[$1]::text[], $2::date, $3::date, 'payroll') d
+      WHERE to_char(d.date, 'YYYY-MM-DD') = ANY($4::text[])`,
+    [contractId, sorted[0], sorted[sorted.length - 1], sorted],
+  )
+  const picture = new Map(rows.map((row) => [row.date, row.picture]))
+  // A date the walk has no row for is itself a fact («no roster»), recorded as such.
+  return new Map(sorted.map((date) => [date, picture.get(date) ?? 'none']))
+}
+
+/** Rule 1, first half: read the locked dates' roster before the write. */
+export async function snapshotLockedRoster(tx: Tx, range: ChangedRange): Promise<LockedSnapshot> {
+  const months = await lockedMonthsIn(tx, range)
+  const dates: string[] = []
+  for (const month of months) {
+    const first = `${month.year_month}-01`
+    const next = new Date(Date.parse(`${first}T00:00:00Z`))
+    next.setUTCMonth(next.getUTCMonth() + 1)
+    for (let d = new Date(Date.parse(`${first}T00:00:00Z`)); d < next; d.setUTCDate(d.getUTCDate() + 1)) {
+      const date = d.toISOString().slice(0, 10)
+      if (date >= range.from && (range.to === null || date < range.to)) dates.push(date)
+    }
+  }
+  return { months, dates, picture: await rosterPicture(tx, range.contractId, dates) }
+}
+
+/** Rule 1, second half: after the write (and the cycle-cache fill), nothing locked moved. */
+export async function assertLockedRosterUnchanged(tx: Tx, range: ChangedRange, before: LockedSnapshot): Promise<void> {
+  if (before.dates.length === 0) return
+  const after = await rosterPicture(tx, range.contractId, before.dates)
+  const moved = before.dates.find((date) => after.get(date) !== before.picture.get(date))
+  if (!moved) return
+  const month = before.months.find((m) => moved.startsWith(m.year_month)) ?? before.months[0]!
+  throw new PeriodClosed({ periodId: month.id, yearMonth: month.year_month, status: month.status })
+}
+
+/** Rule 2. */
+export async function assertAssignmentChangeAllowed(tx: Tx, range: ChangedRange): Promise<void> {
   const { rows: exceptions } = await tx.query<{ id: string; from_date: string; to_date: string }>(
     `SELECT id, from_date::text AS from_date, to_date::text AS to_date
        FROM roster_coverage_exception

@@ -1334,7 +1334,7 @@ coverage_exception(contract, window ≤ 31 days, absent colleague, covered shift
     the roster under the window changes later (holiday, special period, pattern day) → invalidated, reverted, reclassified
 ```
 
-Nothing about the assignment, the pattern, the cycle or the crew offset changes; punches are never touched. A flip or an assignment edit over a live exception window is refused, and so is an assignment edit into a closed month.
+Nothing about the assignment, the pattern, the cycle or the crew offset changes; punches are never touched. A flip or an assignment edit over a live exception window is refused, and so is an assignment edit that would change the roster of a closed month.
 
 #### 5.2.3 المطلوب — computed, never stored (`FR-ROS-3b`, `BR-4`)
 

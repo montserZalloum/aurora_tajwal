@@ -16,9 +16,11 @@ import type { AssignmentService, ListResult } from './index.js'
 import { assignmentOverlapError, withAssignmentWrite, type ConflictingSegment } from './assignment-support.js'
 import {
   assertAssignmentChangeAllowed,
+  assertLockedRosterUnchanged,
   closeChangedRange,
   putChangedRange,
   reopenTouchedDays,
+  snapshotLockedRoster,
 } from './assignment-governance.js'
 import { drainRefreshQueue } from './projections/drain.js'
 import { assignablePatternId, ensureCycleCoverage } from './generator/cycle-cache.js'
@@ -342,14 +344,16 @@ export class PgAssignmentService implements AssignmentService {
 
   async put(input: PutAssignmentInput, ctx: WriteContext): Promise<PutAssignmentResult> {
     return inTransaction(async (tx) => {
-      // 0745 governance (`assignment-governance.ts`): no temporary swap by bounded split,
-      // not into a locked month, not under a coverage exception.
+      // 0745 governance (`assignment-governance.ts`): not under a coverage exception, and a
+      // locked month's effective roster may not move.
       const changed = await putChangedRange(tx, input)
       await assertAssignmentChangeAllowed(tx, changed)
+      const locked = await snapshotLockedRoster(tx, changed)
       const result = await this.repo.put(input, ctx)
       // 0735: every date of the new segment resolves — the cycle cache is filled over its
       // whole window (open end → the rolling horizon) before the projections are drained.
       await ensureCycleCoverage(tx, { contractIds: [input.employment_contract_id] })
+      await assertLockedRosterUnchanged(tx, changed, locked)
       // spec §2.4: a shrink-and-open (split) or a plain open both dirty
       // `pattern_assignment`, which 0201's trigger enqueues for the touched contract's
       // months — drain on the SAME tx the write just used, before the request returns.
@@ -365,7 +369,9 @@ export class PgAssignmentService implements AssignmentService {
     return inTransaction(async (tx) => {
       const changed = await closeChangedRange(tx, id, input.valid_to)
       if (changed) await assertAssignmentChangeAllowed(tx, changed)
+      const locked = changed ? await snapshotLockedRoster(tx, changed) : null
       const result = await this.repo.close(id, input, ctx)
+      if (changed && locked) await assertLockedRosterUnchanged(tx, changed, locked)
       // Closing shortens a segment, which the `_old` trigger variant enqueues for the
       // months the segment USED to cover — the same reason the create path enqueues for
       // the months it now covers. `ctx` reaches the classification consumer (P4-FIX-12c).

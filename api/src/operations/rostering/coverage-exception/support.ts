@@ -11,6 +11,7 @@ import {
 } from '@tajwal/contracts'
 import type { Tx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
+import { ensureCycleCoverage } from '../generator/cycle-cache.js'
 
 /**
  * The coverage exception's arithmetic (0745) — everything the preview, the request and the
@@ -147,6 +148,16 @@ export async function readBaseline(
           }
         : null,
   }))
+}
+
+/**
+ * 0735 fills a cycle-backed roster's `pattern_day` cache on demand; the classification runner
+ * fills its own window before it reads, and so does every coverage-exception baseline read on
+ * a write path (propose, preview, request, approve) — otherwise an uncached date would read
+ * «no roster» here while the runner, a moment later, reads the cycle's real day.
+ */
+export async function ensureWindowCached(tx: Tx, contractId: string, from: string, to: string): Promise<void> {
+  await ensureCycleCoverage(tx, { contractIds: [contractId], from, to })
 }
 
 /** What the approval compares against: the per-day baseline, hashed. */
@@ -416,11 +427,12 @@ export async function overlappingException(
  * read from the same baseline walk, within the exception's longest window.
  */
 export async function nextScheduledWorkDay(
-  q: Queryable,
+  q: Tx,
   contract: ContractIdentity,
   coverDate: string,
 ): Promise<string | null> {
   const horizon = addDays(coverDate, COVERAGE_EXCEPTION_MAX_WINDOW_DAYS - 1)
+  await ensureWindowCached(q, contract.employment_contract_id, addDays(coverDate, 1), horizon)
   const baseline = await readBaseline(q, contract, addDays(coverDate, 1), horizon)
   return baseline.find((d) => d.day_kind === 'work' && d.payroll_required_seconds > 0)?.date ?? null
 }

@@ -24,6 +24,7 @@ import {
   computePreview,
   contractIdentity,
   earliestAllowedDate,
+  ensureWindowCached,
   lockedMonths,
   maxBackdateDays,
   nextScheduledWorkDay,
@@ -242,7 +243,7 @@ async function absentContext(
 }
 
 async function previewDraft(
-  q: Queryable,
+  q: Tx,
   draft: CoverageExceptionDraft,
   legalEntityId: string,
   options: { excludeId?: string; compensatingRestDate?: string | null } = {},
@@ -254,6 +255,7 @@ async function previewDraft(
   const to = dates[dates.length - 1]!
   // A request wider than the schema allows is refused as an issue, not by reading a year.
   const readTo = to > addDays(from, 62) ? addDays(from, 62) : to
+  await ensureWindowCached(q, contract.employment_contract_id, from, readTo)
   const baseline = await readBaseline(q, contract, from, readTo)
   const locked = await lockedMonths(q, contract.department_id, from, to)
   const overlapId = await overlappingException(q, contract.employment_contract_id, from, to, options.excludeId)
@@ -380,12 +382,14 @@ export function createCoverageExceptionService(): CoverageExceptionService {
 
   return {
     async propose(input, scope) {
-      const q = appPool()
+      return inTransaction(async (q) => {
       const contract = await contractIdentity(q, input.employment_contract_id, legalEntityOf(scope))
       const restDate = input.compensating_rest_date ?? (await nextScheduledWorkDay(q, contract, input.cover_date))
       const to = restDate && restDate > input.cover_date ? restDate : input.cover_date
       const from = restDate && restDate < input.cover_date ? restDate : input.cover_date
-      const baseline = await readBaseline(q, contract, from, to > addDays(from, 62) ? addDays(from, 62) : to)
+      const readTo = to > addDays(from, 62) ? addDays(from, 62) : to
+      await ensureWindowCached(q, contract.employment_contract_id, from, readTo)
+      const baseline = await readBaseline(q, contract, from, readTo)
       const byDate = new Map(baseline.map((d) => [d.date, d]))
       const cover = byDate.get(input.cover_date)
       const rest = restDate ? byDate.get(restDate) : undefined
@@ -417,11 +421,11 @@ export function createCoverageExceptionService(): CoverageExceptionService {
         { compensatingRestDate: restDate },
       )
       return preview
+      })
     },
 
     async preview(input, scope) {
-      const { preview } = await previewDraft(appPool(), input, legalEntityOf(scope))
-      return preview
+      return inTransaction(async (tx) => (await previewDraft(tx, input, legalEntityOf(scope))).preview)
     },
 
     async create(input, scope, ctx) {

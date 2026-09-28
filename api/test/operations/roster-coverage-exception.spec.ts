@@ -716,20 +716,6 @@ describe('request → approve, by two different people, with a trail', () => {
 // ------------------------------------------------ governance of the other roster writers
 
 describe('the other roster writers cannot move the ground under an exception', () => {
-  it('refuses a bounded mid-segment assignment (the ungoverned temporary swap)', async () => {
-    const world = await seedWorld()
-    const response = await world.requester.agent.put('/api/assignments').send({
-      employment_contract_id: world.contractA,
-      department_id: world.departmentId,
-      roster_pattern_id: world.otherPatternId,
-      valid_from: '2026-06-10',
-      valid_to: '2026-06-12',
-      reason: 'تبديل مؤقت',
-    })
-    expect(response.status, response.text).toBe(409)
-    expect(response.body.code).toBe(DOMAIN_ERROR_CODES.AssignmentWouldLeaveGap)
-  })
-
   it('refuses an assignment edit and a flip over an approved exception window', async () => {
     const world = await seedWorld()
     // A future exception: 10 June (W) covered, 11 June (W) the rest.
@@ -904,5 +890,70 @@ describe('a public holiday declared after the exception invalidates it — never
     expect(created.status, created.text).toBe(422)
     expect(created.body.code).toBe(DOMAIN_ERROR_CODES.CoverageExceptionNotApplicable)
     expect(created.body.message_ar).toMatch(/عطلة رسمية/)
+  })
+})
+
+// ------------------------------------------------ a cycle-backed roster (0735)
+
+describe('on a cycle-backed assignment (0735 cache)', () => {
+  it('fills the cycle cache for the window before proving the balance — an uncached date is not «no roster»', async () => {
+    const world = await seedWorld()
+    const cycle = await world.approver.agent.post('/api/cycles').send({
+      scope_site_id: world.siteId,
+      scope_department_id: null,
+      code: 'COVX-CYC',
+      name_ar: 'دورة يومان عمل يومان راحة',
+      name_en: null,
+      cycle_length_days: 4,
+      boundary_day: null,
+      anchor_date: '2026-05-01',
+      shift_sequence: [
+        { shift_type_id: world.morningShiftId, days: 2 },
+        { shift_type_id: null, days: 2 },
+      ],
+      transition_day_rule: 'split_at_handover',
+    })
+    expect(cycle.status, cycle.text).toBe(201)
+    const generated = await world.approver.agent.post(`/api/cycles/${cycle.body.id}/generate`).send({
+      from: '2026-05-01', to: '2026-05-31', period_kind: 'monthly_slice', crew_offsets: [0], pattern_codes: ['COVX-C'],
+    })
+    expect(generated.status, generated.text).toBeLessThan(300)
+    const contract = world.contractB // the colleague's contract, moved onto the cycle from 1 July
+    const put = await world.approver.agent.put('/api/assignments').send({
+      employment_contract_id: contract,
+      department_id: world.departmentId,
+      roster_pattern_id: generated.body.patterns[0].roster_pattern_id,
+      valid_from: '2026-07-01',
+      valid_to: null,
+      reason: 'إلى الدورة',
+    })
+    expect(put.status, put.text).toBeLessThan(300)
+    const { rows } = await ownerPool().query<{ roster_pattern_id: string }>(
+      `SELECT roster_pattern_id FROM pattern_assignment WHERE employment_contract_id = $1 AND valid_from = '2026-07-01'`,
+      [contract],
+    )
+    // Simulate a window the cache has not reached (the owner may delete a cache row; the app may not).
+    await ownerPool().query(
+      `DELETE FROM pattern_day WHERE roster_pattern_id = $1 AND date BETWEEN '2026-08-01' AND '2026-08-31'`,
+      [rows[0]!.roster_pattern_id],
+    )
+
+    // 1 Aug is day 92 of the cycle from 1 May → work; 2 Aug work; 3 Aug rest.
+    const propose = await world.requester.agent.post('/api/coverage-exceptions/propose').send({
+      employment_contract_id: contract,
+      cover_date: '2026-08-01',
+    })
+    expect(propose.status, propose.text).toBe(201)
+    const preview = propose.body as CoverageExceptionPreview
+    expect(preview.issues, JSON.stringify(preview.issues)).toEqual([])
+    expect(preview.compensating_rest_date).toBe('2026-08-02')
+    // 1 Aug opens a block: the generator's boundary half-day (6 h). The cover day carries its
+    // own 6 h plus the rest day's 12 h — balanced either way.
+    const [cover, rest] = preview.days
+    expect(cover?.baseline.day_kind).toBe('work')
+    expect(rest?.baseline).toMatchObject({ day_kind: 'work', seconds: 12 * HOUR })
+    expect(cover?.proposed.seconds).toBe((cover?.baseline.seconds ?? 0) + 12 * HOUR)
+    expect(rest?.proposed).toMatchObject({ day_kind: 'rest', seconds: 0 })
+    expect(preview.balanced).toBe(true)
   })
 })

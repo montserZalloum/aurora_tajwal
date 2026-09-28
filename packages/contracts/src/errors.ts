@@ -633,14 +633,6 @@ export const DOMAIN_ERROR_CODES = {
    * revoke a pending one, cancel someone else's). 409, `details = { status }`.
    */
   CoverageExceptionState: 'CoverageExceptionState',
-  /**
-   * `PUT /assignments` with a BOUNDED segment strictly inside a standing one. 409. The split
-   * would shorten the standing segment and leave every day after the bounded one without a
-   * roster — the ungoverned way to put a worker on another pattern «for a few days». A
-   * temporary change is a coverage exception; a permanent one is a flip or an open-ended
-   * assignment.
-   */
-  AssignmentWouldLeaveGap: 'AssignmentWouldLeaveGap',
 } as const
 
 /**
