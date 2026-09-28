@@ -13,6 +13,7 @@ import type {
   OpeningBalancePasteRequest,
   OpeningBalancePlanCreate,
   OpeningBalancePlanRow,
+  OpeningBalanceReconciliationResponse,
   SupplyControlTotalsRequest,
   VoidOpeningBalanceBatchRequest,
   VerifyOpeningBalancePlanRequest,
@@ -72,6 +73,8 @@ export function createOpeningBalanceVerificationService(): OpeningBalanceVerific
 export interface MigrationControlTotalService {
   list(batchId: string, ctx: ScopeContext): Promise<MigrationControlTotalRow[]>
   supply(batchId: string, input: SupplyControlTotalsRequest, ctx: WriteContext): Promise<MigrationControlTotalRow[]>
+  /** `GET …/reconciliation` (W3-13): control rows + required keys + the server's own counts. */
+  reconciliation(batchId: string, ctx: ScopeContext): Promise<OpeningBalanceReconciliationResponse>
 }
 export function createMigrationControlTotalService(): MigrationControlTotalService {
   return createControlTotalService()

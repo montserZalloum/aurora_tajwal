@@ -20,8 +20,11 @@ import {
   type OpeningBalanceBatchesResponse,
   type OpeningBalancePlanCreate,
   type OpeningBalancePlanRow,
+  type OpeningBalanceReconciliationResponse,
+  type OpeningBalanceRequiredControlKey,
   type PostOpeningBalanceBatchResponse,
   type SupplyControlTotalsRequest,
+  OPENING_PLAN_KINDS,
   type VerifyOpeningBalancePlanRequest,
   type VoidOpeningBalanceBatchRequest,
   type VoidOpeningBalancePlanRequest,
@@ -48,8 +51,10 @@ import type {
 } from './index.js'
 import {
   BATCH_COLUMNS,
+  BATCH_COLUMNS_WITH_NAMES,
   CONTROL_COLUMNS,
   PLAN_COLUMNS,
+  planNameColumns,
   entityForWrite,
   forbiddenError,
   hasEntityWideScope,
@@ -76,6 +81,8 @@ type BatchDbRow = {
   customer_control_sheet_key: string | null
   control_source: 'customer' | 'internal'
   notes: string | null
+  opened_by_display_name?: string | null
+  closed_by_display_name?: string | null
 }
 
 type PlanDbRow = Omit<OpeningBalancePlanRow, 'entered_at' | 'verified_at' | 'posted_at' | 'voided_at'> & {
@@ -113,6 +120,20 @@ const STANDARD_CONTROL_KEYS = [
   'in_flight_transfer_count',
   'open_review_item_count',
 ] as const
+
+/** The server's own Arabic label per standard key (W3-13) — the screen never invents one. */
+const CONTROL_KEY_LABELS: Record<string, string> = {
+  advances_total: 'إجمالي السلف الافتتاحية',
+  advances_outstanding_total: 'رصيد السلف المتبقي',
+  advances_withheld_total: 'الأقساط المرحّلة قبل القطع',
+  withheld_unvouchered_total: 'سلم لم توزع',
+  suspense_held_total: 'الأمانات الموقوفة',
+  ss_registered_wage_total: 'أجر الضمان المسجّل',
+  hire_date_verified_count: 'تواريخ التعيين المثبتة',
+  persons_in_batch_count: 'الأشخاص في الدفعة',
+  in_flight_transfer_count: 'التحويلات قيد الحركة',
+  open_review_item_count: 'بنود المراجعة المفتوحة',
+}
 
 function mapBatch(row: BatchDbRow): OpeningBalanceBatchRow {
   return { ...row, opened_at: instant(row.opened_at)!, closed_at: instant(row.closed_at) }
@@ -183,7 +204,7 @@ async function loadBatch(
   if (migrationScope(context).principal.legalEntityId !== entityId) {
     throw forbiddenError('the batch belongs to another legal entity')
   }
-  const text = `SELECT ${BATCH_COLUMNS} FROM opening_balance_batch b WHERE b.id = $1 AND b.legal_entity_id = $2`
+  const text = `SELECT ${BATCH_COLUMNS_WITH_NAMES} FROM opening_balance_batch b WHERE b.id = $1 AND b.legal_entity_id = $2`
   const values = [id, entityId]
   const { rows } = await queryable.query<BatchDbRow>(`${text}${lock ? ' FOR UPDATE' : ''}`, values)
   const row = rows[0]
@@ -200,7 +221,7 @@ async function loadPlan(
 ): Promise<PlanDbRow> {
   const scope = migrationScope(context)
   const query = scoped(
-    { text: `SELECT ${PLAN_COLUMNS} FROM opening_balance_plan p WHERE p.id = $1 AND p.legal_entity_id = $2`, values: [id, entityId] },
+    { text: `SELECT ${PLAN_COLUMNS}, ${planNameColumns('p')} FROM opening_balance_plan p WHERE p.id = $1 AND p.legal_entity_id = $2`, values: [id, entityId] },
     scope,
     {},
   )
@@ -796,7 +817,7 @@ async function listPlanRows(
   const personText = `SELECT p.id FROM person p WHERE p.legal_entity_id = $2${personScope ? ` AND ${personScope}` : ''}`
   const visiblePeople = scoped({ text: personText, values: personValues }, scope, personScopeColumns(scope))
   const query = scoped({
-    text: `SELECT ${PLAN_COLUMNS.replaceAll('p.', 'plan.')} FROM opening_balance_plan plan
+    text: `SELECT ${PLAN_COLUMNS.replaceAll('p.', 'plan.')}, ${planNameColumns('plan')} FROM opening_balance_plan plan
       WHERE plan.batch_id = $1 AND plan.legal_entity_id = $2
         AND plan.person_id IN (${visiblePeople.text})`,
     values: visiblePeople.values,
@@ -862,7 +883,7 @@ export function createBatchService(): OpeningBalanceBatchService {
   return {
     async list(ctx: ScopeContext): Promise<OpeningBalanceBatchesResponse> {
       const entityId = ctx.principal.legalEntityId
-      const query = `SELECT ${BATCH_COLUMNS} FROM opening_balance_batch b WHERE b.legal_entity_id = $1 ORDER BY b.opened_at DESC, b.id DESC`
+      const query = `SELECT ${BATCH_COLUMNS_WITH_NAMES} FROM opening_balance_batch b WHERE b.legal_entity_id = $1 ORDER BY b.opened_at DESC, b.id DESC`
       const { rows } = await appPool().query<BatchDbRow>(query, [entityId])
       return { rows: rows.map(mapBatch), total_row_count: rows.length }
     },
@@ -1190,13 +1211,18 @@ async function validControlKeys(
   ])
 }
 
-async function planControlKeys(
+/**
+ * The keys the batch MUST reconcile on, each with the SERVER's unit and Arabic label (W3-13).
+ * The standard keys are fixed; a `leave_liability_days:<code>` key exists only for a leave type
+ * the batch's own non-void leave_balance plans use, which is why the client cannot derive them.
+ */
+async function requiredControlKeys(
   tx: Pick<Tx, 'query'>,
   batchId: string,
   entityId: string,
   context: MigrationContext,
   asOf: string,
-): Promise<Set<string>> {
+): Promise<OpeningBalanceRequiredControlKey[]> {
   const plans = scopedEntityQuery(
     `SELECT p.leave_type_id FROM opening_balance_plan p
       WHERE p.batch_id = $1 AND p.legal_entity_id = $2 AND p.status <> 'void' AND p.kind = 'leave_balance'`,
@@ -1204,12 +1230,29 @@ async function planControlKeys(
   )
   const { rows } = await tx.query<{ leave_type_id: string }>(plans.text, plans.values)
   const typesQuery = scopedEntityQuery(
-    `SELECT lt.code FROM leave_type lt WHERE lt.legal_entity_id = $1
+    `SELECT lt.code, lt.name_ar FROM leave_type lt WHERE lt.legal_entity_id = $1
        AND lt.id = ANY($2::text[])`,
     [entityId, rows.map((row) => row.leave_type_id)], context, entityId, 'lt.legal_entity_id', asOf,
   )
-  const { rows: types } = await tx.query<{ code: string }>(typesQuery.text, typesQuery.values)
-  return new Set([...STANDARD_CONTROL_KEYS, ...types.map((row) => `leave_liability_days:${row.code}`)])
+  const { rows: types } = await tx.query<{ code: string; name_ar: string }>(typesQuery.text, typesQuery.values)
+  const standard: OpeningBalanceRequiredControlKey[] = STANDARD_CONTROL_KEYS.map((key) => ({
+    key, label_ar: CONTROL_KEY_LABELS[key] ?? key, unit: unitForControlKey(key) ?? 'money',
+  }))
+  const leave: OpeningBalanceRequiredControlKey[] = types.map((type) => ({
+    key: `leave_liability_days:${type.code}`, label_ar: `أيام الإجازة — ${type.name_ar}`, unit: 'days',
+  }))
+  return [...standard, ...leave]
+}
+
+async function planControlKeys(
+  tx: Pick<Tx, 'query'>,
+  batchId: string,
+  entityId: string,
+  context: MigrationContext,
+  asOf: string,
+): Promise<Set<string>> {
+  const required = await requiredControlKeys(tx, batchId, entityId, context, asOf)
+  return new Set(required.map((row) => row.key))
 }
 
 async function computePlanTotals(
@@ -1293,6 +1336,39 @@ export function createControlTotalService(): MigrationControlTotalService {
     async list(batchId: string, ctx: ScopeContext): Promise<MigrationControlTotalRow[]> {
       requireEntityWideScope(ctx, ctx.principal.legalEntityId)
       return listControls(appPool(), batchId, ctx.principal.legalEntityId, ctx)
+    },
+
+    /** W3-13 — the reconciliation read's facts, all computed server-side and entity-scoped. */
+    async reconciliation(batchId: string, ctx: ScopeContext): Promise<OpeningBalanceReconciliationResponse> {
+      const entityId = ctx.principal.legalEntityId
+      requireEntityWideScope(ctx, entityId)
+      return inTransaction(async (tx) => {
+        const batch = await loadBatch(tx, batchId, entityId, ctx)
+        const controls = await listControls(tx, batchId, entityId, ctx)
+        const required = await requiredControlKeys(tx, batchId, entityId, ctx, batch.as_of_date)
+        const plansQuery = scopedEntityQuery(
+          `SELECT p.kind, p.status FROM opening_balance_plan p
+            WHERE p.batch_id = $1 AND p.legal_entity_id = $2 AND p.status <> 'void'`,
+          [batchId, entityId], ctx, entityId, 'p.legal_entity_id', batch.as_of_date,
+        )
+        const { rows: planRows } = await tx.query<{ kind: OpeningBalancePlanRow['kind']; status: OpeningBalancePlanRow['status'] }>(
+          plansQuery.text, plansQuery.values,
+        )
+        const kindCounts = Object.fromEntries(OPENING_PLAN_KINDS.map((kind) => [kind, 0])) as OpeningBalanceReconciliationResponse['kind_counts']
+        let pendingVerification = 0
+        for (const plan of planRows) {
+          kindCounts[plan.kind] += 1
+          if (plan.status === 'entered') pendingVerification += 1
+        }
+        return {
+          control_totals: controls,
+          required_keys: required,
+          kind_counts: kindCounts,
+          plan_count: planRows.length,
+          mismatch_count: controls.filter((row) => row.status === 'mismatch').length,
+          pending_verification_count: pendingVerification,
+        }
+      })
     },
 
     async supply(batchId: string, inputs: SupplyControlTotalsRequest, ctx: MigrationWriteContext): Promise<MigrationControlTotalRow[]> {

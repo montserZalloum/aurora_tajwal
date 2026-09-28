@@ -109,6 +109,7 @@ type OverrideListDbRow = {
   proposed_by_display_name: string | null
   approved_by_display_name: string | null
   reason_code_code: string | null
+  migration_id: string | null
   proposed_at: string | Date
 }
 
@@ -158,6 +159,7 @@ function mapOverrideListRow(row: OverrideListDbRow): PayrollOverrideRow {
     applied_value: appliedValueString(row.applied_value),
     money_effect: row.money_effect,
     reason_code_code: row.reason_code_code,
+    migration_id: row.migration_id,
   }
 }
 
@@ -1115,6 +1117,9 @@ export function createPayrollOverrideService(): PayrollOverrideService {
         values.push(query.status)
         conditions.push(`o.status = $${values.length}`)
       }
+      // W3-9 — the A-24 panel asks only for the migrated rows server-side; an ordinary
+      // override has a NULL migration_id and never reaches the panel.
+      if (query.migrated === true) conditions.push('o.migration_id IS NOT NULL')
       const scopedQuery = scoped(
         {
           text: `SELECT o.id, o.subject_ref, o.applied_value, o.money_effect::text AS money_effect,
@@ -1122,6 +1127,7 @@ export function createPayrollOverrideService(): PayrollOverrideService {
                         proposer.display_name AS proposed_by_display_name,
                         approver.display_name AS approved_by_display_name,
                         reason.code AS reason_code_code,
+                        o.migration_id,
                         COALESCE(decision.applied_at, o.proposed_at) AS proposed_at
                    FROM "override" o
                    LEFT JOIN payroll_negative_net_decision decision ON decision.override_id = o.id

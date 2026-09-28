@@ -17,6 +17,17 @@ export const BATCH_COLUMNS = `
   b.opened_by, b.opened_at, b.closed_by, b.closed_at, b.customer_control_sheet_key,
   b.control_source, b.notes`
 
+/** The batch read with the opener/closer NAMED — a ULID is never printed on screen (W3-11). */
+export const BATCH_COLUMNS_WITH_NAMES = `${BATCH_COLUMNS},
+  (SELECT ua.display_name FROM user_account ua WHERE ua.id = b.opened_by) AS opened_by_display_name,
+  (SELECT ua.display_name FROM user_account ua WHERE ua.id = b.closed_by) AS closed_by_display_name`
+
+/** The plan read with the enterer/verifier named, for the query's own table alias (W3-11). */
+export function planNameColumns(alias: string): string {
+  return `(SELECT ua.display_name FROM user_account ua WHERE ua.id = ${alias}.entered_by) AS entered_by_display_name,
+  (SELECT ua.display_name FROM user_account ua WHERE ua.id = ${alias}.verified_by) AS verified_by_display_name`
+}
+
 export const PLAN_COLUMNS = `
   p.id, p.batch_id, p.legal_entity_id, p.person_id, p.employment_contract_id, p.kind, p.status,
   p.amount::text AS amount, p.days::text AS days, p.leave_type_id,

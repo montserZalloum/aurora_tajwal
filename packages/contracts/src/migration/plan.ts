@@ -140,6 +140,9 @@ export const openingBalancePlanRowSchema = z.strictObject({
   entered_at: instantString,
   verified_by: id.nullable(),
   verified_at: instantString.nullable(),
+  /** The users' display names, resolved by the read (never a raw ULID on screen). */
+  entered_by_display_name: z.string().nullable().optional(),
+  verified_by_display_name: z.string().nullable().optional(),
   posted_at: instantString.nullable(),
   posted_ref: z.record(z.string(), z.unknown()).nullable(),
   void_reason_code_id: id.nullable(),
