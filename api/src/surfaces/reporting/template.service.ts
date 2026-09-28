@@ -5,6 +5,7 @@ import {
   reportTemplateRowSchema,
   type CreateReportTemplateRequest,
   type ReportTemplateRow,
+  type ReportTemplatesResponse,
   type RetireReportTemplateRequest,
   type SemanticFieldRow,
 } from '@tajwal/contracts'
@@ -143,7 +144,7 @@ function templateKey(): string {
 
 export function createReportTemplateService() {
   return {
-    async list(ctx: ScopeContext): Promise<ReportTemplateRow[]> {
+    async list(ctx: ScopeContext): Promise<ReportTemplatesResponse> {
       const query = scoped({
         text: `SELECT ${TEMPLATE_COLUMNS} FROM report_template t WHERE t.legal_entity_id = $1`,
         values: [ctx.principal.legalEntityId],
@@ -151,7 +152,8 @@ export function createReportTemplateService() {
       const { rows } = await appPool().query<TemplateDbRow>(
         `SELECT * FROM (${query.text}) templates ORDER BY templates.key, templates.version`, query.values,
       )
-      return rows.map(fromDb)
+      const templates = rows.map(fromDb)
+      return { rows: templates, total_row_count: templates.length }
     },
 
     async get(id: string, ctx: ScopeContext): Promise<ReportTemplateRow> {

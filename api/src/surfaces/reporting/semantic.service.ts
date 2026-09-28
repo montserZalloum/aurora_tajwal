@@ -6,6 +6,7 @@ import {
 import type { Pool, PoolClient } from 'pg'
 import { createAuthService, MissingScopeContext, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
+import { visibilityOf } from './field-visibility.js'
 import { ROOT_READ_PERMISSION } from './root-permissions.js'
 
 type SemanticDbRow = Omit<SemanticFieldRow, 'deprecated_at'> & {
@@ -23,11 +24,6 @@ function toSemanticField(row: SemanticDbRow): SemanticFieldRow {
       ? row.deprecated_at.toISOString()
       : new Date(row.deprecated_at).toISOString()
   return semanticFieldRowSchema.parse({ ...row, deprecated_at: deprecatedAt })
-}
-
-function fieldVisibility(field: SemanticFieldRow, ctx: ScopeContext): 'visible' | 'masked' | 'hidden' {
-  if (!field.visibility_entity || !field.visibility_field) return 'visible'
-  return ctx.fieldVisibility?.[field.visibility_entity]?.[field.visibility_field] ?? 'visible'
 }
 
 export async function semanticFieldsForRoot(
@@ -63,7 +59,11 @@ export function createSemanticRegistry() {
         .filter(([, permission]) => auth.can(ctx.principal, permission))
         .map(([readableRoot]) => readableRoot))
       const visible = rows.map(toSemanticField)
-        .filter((field) => readableRoots.has(field.root) && fieldVisibility(field, ctx) !== 'hidden')
+        .filter((field) => readableRoots.has(field.root))
+        .flatMap((field) => {
+          const visibility = visibilityOf(field, ctx)
+          return visibility === 'hidden' ? [] : [{ ...field, visibility }]
+        })
       return { rows: visible, total_row_count: visible.length }
     },
 

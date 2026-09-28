@@ -5,6 +5,7 @@ import {
   reportScheduleRowSchema,
   type ReportScheduleRequest,
   type ReportScheduleRow,
+  type ReportSchedulesResponse,
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { createAuditWriter } from '../../kernel/audit/index.js'
@@ -474,7 +475,7 @@ export function createReportScheduleService() {
   }
 
   return {
-    async list(ctx: ScopeContext): Promise<ReportScheduleRow[]> {
+    async list(ctx: ScopeContext): Promise<ReportSchedulesResponse> {
       const query = scoped({
         text: `SELECT s.id, s.template_id, s.legal_entity_id, s.cadence, s.anchor_time::text AS anchor_time,
                       s.anchor_day, s.params, s.recipients, s.active, s.next_run_at, s.last_run_id,
@@ -486,7 +487,8 @@ export function createReportScheduleService() {
       const { rows } = await appPool().query<ScheduleDbRow>(
         `${query.text} ORDER BY s.created_at DESC, s.id DESC`, query.values,
       )
-      return rows.map(rowFromDb)
+      const schedules = rows.map(rowFromDb)
+      return { rows: schedules, total_row_count: schedules.length }
     },
 
     get(id: string, ctx: ScopeContext): Promise<ReportScheduleRow> {

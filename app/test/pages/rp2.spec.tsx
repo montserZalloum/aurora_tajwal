@@ -2,27 +2,32 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '@testing-library/jest-dom/vitest'
-import { reportRowsPageResponseSchema, reportRunEnqueueResponseSchema, reportRunRowSchema, reportScheduleRowSchema, reportTemplateRowSchema } from '@tajwal/contracts'
+import {
+  reportRowsPageResponseSchema, reportRunEnqueueResponseSchema, reportRunHistoryResponseSchema,
+  reportRunRowSchema, reportScheduleRowSchema, reportTemplatesResponseSchema, reportTemplateRowSchema,
+} from '@tajwal/contracts'
 import RP2ReportRunner from '../../src/pages/portal/RP2ReportRunner'
+import { TESTIDS, optionTestId } from '../../src/testids'
 import { SCREENS } from '../../src/nav/screens'
 
 /**
  * Gate `docs/phases/phase-8-reporting-migration/gate.md:28`; spec §5 RP-2, §2.3 (186–190);
- * R-2/A-2/A-15 row 25, round-1 review item 49, and R-15/PD-164.
- * Catalog badges are server `review_state`; run progress is polled (no EventSource),
- * rows carry repeated totals, exports link to API paths, and schedules explain there is
- * no email transport. Owed by P8-T14. Page-local totals are forbidden by the grep gate.
+ * R-2/A-2/A-15 row 25, round-1 review item 49, W3-1/W3-2/W3-3, and R-15/PD-164.
+ * Catalog badges are server `review_state`; run progress is polled (no EventSource);
+ * rows carry repeated totals that stay identical across pages; exports link to API paths;
+ * a failed export is shown without un-succeeding the run; schedules explain there is no
+ * email transport. Owed by P8-T14. Page-local totals are forbidden by the grep gate.
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SOURCE = resolve(HERE, '../../src/pages/portal/RP2ReportRunner.tsx')
 const ID = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
 const template = reportTemplateRowSchema.parse({
-  id: ID, legal_entity_id: '01ARZ3NDEKTSV4RRFFQ69G5FAW', key: 'profitability', name_ar: 'تحليل الربحية',
+  id: ID, legal_entity_id: ID, key: 'profitability', name_ar: 'تحليل الربحية',
   kind: 'fixed', root: 'fixed:profitability', definition: { columns: ['margin'], filters: null, group_by: [], totals: ['margin'], sort: [], params: [] },
   layout: null, version: 1, status: 'published', owner_id: '01ARZ3NDEKTSV4RRFFQ69G5FAX',
   created_at: '2026-09-25T08:00:00.000Z', published_at: '2026-09-25T08:00:00.000Z', superseded_by: null, review_state: 'unreviewed',
@@ -31,6 +36,7 @@ const awaitingTemplate = reportTemplateRowSchema.parse({
   ...template, id: '01ARZ3NDEKTSV4RRFFQ69G5FBB', key: 'payslip_statement',
   name_ar: 'كشف الرواتب', root: 'fixed:payslip_statement', review_state: 'awaiting_customer_layout',
 })
+const templatesResponse = reportTemplatesResponseSchema.parse({ rows: [template, awaitingTemplate], total_row_count: 2 })
 const run = reportRunRowSchema.parse({
   id: '01ARZ3NDEKTSV4RRFFQ69G5FAY', template_id: ID, template_version: 1, legal_entity_id: template.legal_entity_id,
   requested_by: template.owner_id, trigger: 'manual', schedule_id: null, period_ref: '2026-08', params: {},
@@ -40,16 +46,20 @@ const run = reportRunRowSchema.parse({
     scopes: [{ kind: 'legal_entity', ref: template.legal_entity_id }], fieldVisibility: {}, asOf: '2026-09-25',
   }, queued_at: '2026-09-25T08:00:00.000Z',
   started_at: '2026-09-25T08:00:01.000Z', finished_at: null, status: 'running', row_count: null,
-  totals: null, error: null, export_keys: null, trace_id: null,
-})
-const rows = reportRowsPageResponseSchema.parse({
-  rows: [{ person_name_ar: 'عمر السكري — 82308', margin: '857.2600' }], page: 1, size: 1,
-  total_row_count: 2, totals: { margin: { value: '1714.5200', row_count: 2 } },
+  requested_exports: [], kpis: {}, export_errors: {}, totals: null, error: null, export_keys: null, trace_id: null,
 })
 const succeededRun = reportRunRowSchema.parse({
-  ...run, status: 'succeeded', finished_at: '2026-09-25T08:00:02.000Z', row_count: 2,
-  totals: { margin: { value: '1714.5200', row_count: 2 } },
-  export_keys: { xlsx: 'report-runs/01ARZ3NDEKTSV4RRFFQ69G5FAY.xlsx', pdf: 'report-runs/01ARZ3NDEKTSV4RRFFQ69G5FAY.pdf' },
+  ...run, status: 'succeeded', finished_at: '2026-09-25T08:00:02.000Z', row_count: 51,
+  totals: { margin: { value: '1714.5200', row_count: 51 } },
+  export_keys: { xlsx: 'report-runs/row.xlsx', pdf: 'report-runs/row.pdf' },
+})
+const history = reportRunHistoryResponseSchema.parse({ rows: [], page: 1, size: 20, total_row_count: 0 })
+const rowTotals = { margin: { value: '1714.5200', row_count: 51 } }
+const rowsPage1 = reportRowsPageResponseSchema.parse({
+  rows: [{ person_name_ar: 'عمر السكري — 82308', margin: '857.2600' }], page: 1, size: 1, total_row_count: 51, totals: rowTotals,
+})
+const rowsPage2 = reportRowsPageResponseSchema.parse({
+  rows: [{ person_name_ar: 'موظف آخر', margin: '1000.0000' }], page: 2, size: 1, total_row_count: 51, totals: rowTotals,
 })
 const schedule = reportScheduleRowSchema.parse({
   id: '01ARZ3NDEKTSV4RRFFQ69G5FBA', template_id: ID, legal_entity_id: template.legal_entity_id,
@@ -57,6 +67,7 @@ const schedule = reportScheduleRowSchema.parse({
   active: true, next_run_at: '2026-09-30T06:00:00.000Z', last_run_id: null, created_by: template.owner_id,
   created_at: '2026-09-25T08:00:00.000Z', paused_by: null,
 })
+const scheduleResponse = { rows: [schedule], total_row_count: 1 }
 
 function reply(body: unknown): Response { return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }) }
 function screenDef() { const value = SCREENS.find((entry) => entry.id === 'RP-2'); if (!value) throw new Error('RP-2 missing'); return value }
@@ -64,16 +75,21 @@ function renderPage() { const client = new QueryClient({ defaultOptions: { queri
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('RP-2 report runner', () => {
-  it('loads review-state catalog, polls a run, pages rows with totals, and links to API exports without EventSource', async () => {
+  it('loads review-state catalog, polls a run, pages rows with stable totals, and links to API exports', async () => {
     let runPolls = 0
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      const method = init?.method ?? 'GET'
-      if (url.includes('/report-templates')) return reply({ rows: [template, awaitingTemplate], total_row_count: 2 })
-      if (url.includes('/report-schedules')) return reply({ rows: [schedule], total_row_count: 1 })
-      if (method === 'POST' && url.includes('/report-runs')) return reply(reportRunEnqueueResponseSchema.parse({ run_id: run.id }))
-      if (url.includes('/report-runs/') && url.includes('/rows')) return reply(rows)
-      if (url.includes('/report-runs/')) { runPolls += 1; return reply(runPolls === 1 ? run : succeededRun) }
+      const method = (init?.method ?? 'GET').toUpperCase()
+      if (url.includes('/report-templates')) return reply(templatesResponse)
+      if (url.includes('/report-schedules')) return reply(scheduleResponse)
+      if (url.includes('/semantic-fields')) return reply({ rows: [], total_row_count: 0 })
+      if (method === 'POST' && url.endsWith('/report-runs')) return reply(reportRunEnqueueResponseSchema.parse({ run_id: run.id }))
+      if (url.includes(`/report-runs/${run.id}/rows`)) {
+        const page = new URL(url, 'http://app.test').searchParams.get('page')
+        return reply(page === '2' ? rowsPage2 : rowsPage1)
+      }
+      if (url.includes(`/report-runs/${run.id}`)) { runPolls += 1; return reply(runPolls === 1 ? run : succeededRun) }
+      if (url.includes('/report-runs')) return reply(history)
       return reply({ rows: [], total_row_count: 0 })
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -81,34 +97,75 @@ describe('RP-2 report runner', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/report-templates'))).toBe(true)
     expect(screen.queryByText('unreviewed')).not.toBeInTheDocument()
-    const unreviewedBadge = await screen.findByText('غير مراجَع')
-    expect(unreviewedBadge).toHaveClass('bg-amber-100')
-    const awaitingBadge = screen.getByText('بانتظار تخطيط العميل')
-    expect(awaitingBadge).toHaveClass('bg-slate-100')
-    fireEvent.click(screen.getByRole('button', { name: /تحليل الربحية/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'تشغيل' }))
+    expect(await screen.findByTestId(TESTIDS.rp2.review(ID))).toHaveTextContent('غير مراجَع')
+    expect(screen.getByTestId(TESTIDS.rp2.review(ID))).toHaveClass('bg-amber-100')
+    expect(screen.getByTestId(TESTIDS.rp2.review(awaitingTemplate.id))).toHaveTextContent('بانتظار تخطيط العميل')
+    expect(screen.getByTestId(TESTIDS.rp2.review(awaitingTemplate.id))).toHaveClass('bg-slate-100')
+    fireEvent.click(await screen.findByTestId(TESTIDS.rp2.catalog(ID)))
+    fireEvent.click(screen.getByTestId(TESTIDS.rp2.run))
     await waitFor(() => expect(runPolls).toBeGreaterThan(1), { timeout: 10_000 })
-    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/report-runs/') && !String(input).includes('/rows'))).toBe(true)
-    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/report-runs/') && String(input).includes('/rows?page=1'))).toBe(true)
-    expect(await screen.findByText('857.2600')).toBeInTheDocument()
-    expect(screen.getByText('1714.5200')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Excel|xlsx/i })).toHaveAttribute('href', expect.stringMatching(/\/api\/report-runs\/.*\/export\/xlsx/))
-    expect(screen.getByRole('link', { name: /PDF/i })).toHaveAttribute('href', expect.stringMatching(/\/api\/report-runs\/.*\/export\/pdf/))
+    const rows = await screen.findByTestId(TESTIDS.rp2.rows)
+    expect(await within(rows).findByText('857.2600')).toBeInTheDocument()
+    expect(within(rows).getByText('1,714.5200')).toBeInTheDocument()
+    expect(screen.getByTestId(TESTIDS.rp2.exportXlsx)).toHaveAttribute('href', expect.stringMatching(/\/api\/report-runs\/.*\/export\/xlsx/))
+    expect(screen.getByTestId(TESTIDS.rp2.exportPdf)).toHaveAttribute('href', expect.stringMatching(/\/api\/report-runs\/.*\/export\/pdf/))
     expect(readFileSync(SOURCE, 'utf8')).not.toMatch(/EventSource/)
+
+    // Paging: page 2 keeps the server's totals and row count byte-for-byte.
+    fireEvent.click(screen.getByTestId(TESTIDS.rp2.next))
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).includes(`/report-runs/${run.id}/rows?page=2`))).toBe(true))
+    await within(rows).findByText('1,000.0000')
+    expect(within(rows).getByText('1,714.5200')).toBeInTheDocument()
+    expect(screen.getByTestId(TESTIDS.rp2.rowCount)).toHaveTextContent(/51/)
+    expect(screen.getByTestId(TESTIDS.rp2.next)).toBeDisabled()
+
     const pollsAtSuccess = runPolls
     // Wait longer than one expected poll interval so a still-active poller cannot pass early.
     await new Promise((resolve) => setTimeout(resolve, 3_000))
     expect(runPolls).toBe(pollsAtSuccess)
   })
 
-  it('loads schedules and keeps the in-system no-email callout visible', async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => reply({ rows: [schedule], total_row_count: 1 }))
+  it('shows an export_errors entry while the run still reads as succeeded', async () => {
+    const failedExportRun = reportRunRowSchema.parse({
+      ...succeededRun, export_keys: { xlsx: 'report-runs/row.xlsx' }, export_errors: { pdf: 'PrintBundleMissing' },
+    })
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = (init?.method ?? 'GET').toUpperCase()
+      if (url.includes('/report-templates')) return reply(templatesResponse)
+      if (url.includes('/report-schedules')) return reply(scheduleResponse)
+      if (url.includes('/semantic-fields')) return reply({ rows: [], total_row_count: 0 })
+      if (method === 'POST' && url.endsWith('/report-runs')) return reply(reportRunEnqueueResponseSchema.parse({ run_id: run.id }))
+      if (url.includes(`/report-runs/${run.id}/rows`)) return reply(rowsPage1)
+      if (url.includes(`/report-runs/${run.id}`)) return reply(failedExportRun)
+      if (url.includes('/report-runs')) return reply(history)
+      return reply({ rows: [], total_row_count: 0 })
+    })
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    fireEvent.click(screen.getByRole('button', { name: /الجدولة/ }))
+    fireEvent.click(await screen.findByTestId(TESTIDS.rp2.catalog(ID)))
+    fireEvent.click(screen.getByTestId(TESTIDS.rp2.run))
+    expect(await screen.findByTestId(TESTIDS.rp2.exportErrorPdf)).toBeInTheDocument()
+    expect(screen.getByTestId(TESTIDS.rp2.exportXlsx)).toBeInTheDocument()
+    expect(within(screen.getByTestId(TESTIDS.rp2.exportErrorPdf)).getByText(/تعذّر تصدير PDF/)).toBeInTheDocument()
+    // The run is still succeeded — a failed export never un-succeeds it (W2-10).
+    expect(screen.getByText('نجح')).toBeInTheDocument()
+  })
+
+  it('loads schedules and keeps the in-system no-email callout visible', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/report-templates')) return reply(templatesResponse)
+      if (url.includes('/report-schedules')) return reply(scheduleResponse)
+      return reply({ rows: [], total_row_count: 0 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    fireEvent.click(screen.getByTestId(optionTestId(TESTIDS.rp2.tabs, 'schedules')))
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/report-schedules'))).toBe(true))
-    expect(screen.getByText(/لا.*بريد|no email/i)).toBeInTheDocument()
+    expect(screen.getByTestId(TESTIDS.rp2.noEmail)).toHaveTextContent(/البريد/)
   })
 
   it('keeps the no-client-reduce gate in the page source', () => {

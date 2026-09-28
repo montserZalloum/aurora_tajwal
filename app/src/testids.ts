@@ -381,6 +381,27 @@ export const TESTIDS = {
   b1: { billingClassificationRefusal: 'b1-billing-classification-refusal' },
   r7: { dayCard: 'r7-day-card', dayDetail: 'r7-day-detail' },
   r9: { previewKeptCodes: 'r9-preview-kept-codes', dialogKeptCodes: 'r9-dialog-kept-codes' },
+  rp1: {
+    root: 'rp1-root', tabs: 'rp1-build-tabs', preview: 'rp1-preview', error: 'rp1-error',
+    filteredCallout: 'rp1-filtered-totals-callout',
+    addGroup: 'rp1-add-group', addCondition: 'rp1-add-condition', groupBySelect: 'rp1-group-add',
+    field: (key: string) => `rp1-field-${key}`, total: (key: string) => `rp1-total-${key}`,
+    filterField: (group: number, condition: number) => `rp1-filter-field-${group}-${condition}`,
+    filterOp: (group: number, condition: number) => `rp1-filter-op-${group}-${condition}`,
+    filterValue: (group: number, condition: number) => `rp1-filter-value-${group}-${condition}`,
+    templateName: 'rp1-template-name', save: 'rp1-save', reset: 'rp1-reset', confirmSave: 'rp1-confirm-save',
+    publish: 'rp1-publish', fork: 'rp1-fork', status: 'rp1-template-status', actionError: 'rp1-action-error',
+  },
+  rp2: {
+    tabs: 'rp2-tabs', catalog: (templateId: string) => `rp2-catalog-${templateId}`,
+    review: (templateId: string) => `rp2-review-${templateId}`,
+    period: 'rp2-period', run: 'rp2-run', progress: 'rp2-progress', rows: 'rp2-rows',
+    previous: 'rp2-previous', next: 'rp2-next', rowCount: 'rp2-row-count',
+    exportXlsx: 'rp2-export-xlsx', exportPdf: 'rp2-export-pdf',
+    exportErrorXlsx: 'rp2-export-error-xlsx', exportErrorPdf: 'rp2-export-error-pdf',
+    history: 'rp2-history', schedules: 'rp2-schedules', newSchedule: 'rp2-new-schedule', noEmail: 'rp2-no-email',
+    error: 'rp2-error',
+  },
 } as const
 
 /** Core ids that must render without opening a modal or waiting on user input. */

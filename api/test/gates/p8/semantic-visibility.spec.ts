@@ -20,10 +20,19 @@ describe('P8 semantic visibility', () => {
       )
       expect(fields.rows.map((field) => field.key)).toContain('name')
       expect(fields.rows.map((field) => field.key)).not.toContain('national_id')
+      // W3-4: a masked field is still returned, marked, so RP-1 can refuse it in
+      // filters/group/sort/totals while keeping it selectable as a column.
+      const masked = await createSemanticRegistry().list(
+        reportingContext(world.actorId, world.org.legalEntityId, undefined, 'masked'),
+        'person',
+      )
+      expect(masked.rows.find((field) => field.key === 'national_id')?.visibility).toBe('masked')
+      expect(masked.rows.find((field) => field.key === 'name')?.visibility).toBe('visible')
       const visible = await createSemanticRegistry().list(
         reportingContext(world.actorId, world.org.legalEntityId, undefined, 'visible'), 'person',
       )
       expect(visible.rows.map((field) => field.key)).toContain('national_id')
+      expect(visible.rows.find((field) => field.key === 'national_id')?.visibility).toBe('visible')
     } finally {
       await world.cleanup()
     }

@@ -117,6 +117,13 @@ export const reportScheduleRowSchema = z.strictObject({
 })
 export type ReportScheduleRow = z.infer<typeof reportScheduleRowSchema>
 
+/** `GET /report-schedules` — the CONVENTIONS §4 list envelope (W3-1). */
+export const reportSchedulesResponseSchema = z.strictObject({
+  rows: z.array(reportScheduleRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type ReportSchedulesResponse = z.infer<typeof reportSchedulesResponseSchema>
+
 export const reportScheduleRequestSchema = z.strictObject({
   template_id: id,
   cadence: z.enum(REPORT_CADENCES),

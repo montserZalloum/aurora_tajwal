@@ -26,6 +26,13 @@ export const reportTemplateRowSchema = z.strictObject({
 })
 export type ReportTemplateRow = z.infer<typeof reportTemplateRowSchema>
 
+/** `GET /report-templates` — the CONVENTIONS §4 list envelope (W3-1). */
+export const reportTemplatesResponseSchema = z.strictObject({
+  rows: z.array(reportTemplateRowSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type ReportTemplatesResponse = z.infer<typeof reportTemplatesResponseSchema>
+
 export const createReportTemplateRequestSchema = z.strictObject({
   name_ar: z.string().min(1).max(200),
   root: z.string().min(1),

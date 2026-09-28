@@ -8,8 +8,11 @@ import {
 } from '@tajwal/contracts'
 import { MissingScopeContext, type ScopeContext } from '../../kernel/iam/index.js'
 import { STATIC_ENUM_DOMAINS } from './enum-domains.js'
+import { visibilityOf } from './field-visibility.js'
 import { semanticFieldsForRoot } from './semantic.service.js'
 import { SERVED_REPORT_ROOTS } from './root-permissions.js'
+
+export { visibilityOf } from './field-visibility.js'
 
 export type DefinitionPhase = 'save' | 'publish' | 'preview' | 'run'
 
@@ -31,11 +34,6 @@ function invalidRoot(root: string): never {
 
 export function requireFieldVisibility(ctx: ScopeContext): void {
   if (ctx.fieldVisibility === undefined) throw new MissingScopeContext('reporting field visibility')
-}
-
-export function visibilityOf(field: SemanticFieldRow, ctx: ScopeContext): 'visible' | 'masked' | 'hidden' {
-  if (!field.visibility_entity || !field.visibility_field) return 'visible'
-  return ctx.fieldVisibility?.[field.visibility_entity]?.[field.visibility_field] ?? 'visible'
 }
 
 function filterLeaves(tree: FilterTree | null): Array<{ field: string }> {
