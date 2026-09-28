@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fixedReportResultSchema } from '@tajwal/contracts'
+import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import { createFixedReportRegistry } from '../../../src/surfaces/reporting/index.js'
 import { reportingContext, seedReportingWorld } from '../../fixtures/p8/reporting-world.js'
 import { createTestApp } from '../../support/app.js'
@@ -44,6 +45,12 @@ describe('P8 exceptions ledger fixed report (RP-3 data)', () => {
       const codeById = new Map(reasonCodes.map((row) => [row.id, row.code]))
       const unexplained = result.rows.find((row) => codeById.get(String(row.reason_code_id)) === 'MIG-UNEXPLAINED')
       expect(unexplained?.note).toBe('متابعة مطلوبة')
+      // W3-6: the runner resolves the subject and actor names; the id is never the payload.
+      expect(unexplained).toMatchObject({
+        person_name_ar: 'موظف التقارير 2',
+        actor_name: 'P8 Reporting Fixture',
+      })
+      expect(result.rows.map((row) => row.person_name_ar)).toEqual(expect.arrayContaining(['عمر السكري — 82308']))
       expect(result.kpis).toMatchObject({
         total_row_count: '3', reasoned_count: '2', unreasoned_count: '1', reasoned_percent: '66.67',
       })
@@ -53,6 +60,24 @@ describe('P8 exceptions ledger fixed report (RP-3 data)', () => {
         'exceptions_ledger', { period: '2026-08' }, reportingContext(world.actorId, world.org.legalEntityId),
       ))
       expect(masked.rows.every((row) => row.delta !== '-142.7400' && row.delta !== '142.7400' && row.delta !== '-100.0000')).toBe(true)
+      // W3-6/A-17: the name is UNBOUND like every other Arabic name, so the masked-wage
+      // context still shows it.
+      expect(masked.rows.map((row) => row.person_name_ar))
+        .toEqual(expect.arrayContaining(['عمر السكري — 82308', 'موظف التقارير 2']))
+      expect(masked.rows.some((row) => row._masked?.person_name_ar === true)).toBe(false)
+
+      // W3-6: an OUT-OF-SCOPE person's name masks, while the row itself stays visible
+      // (a site grant with an as-of before the contract is in force).
+      const siteScoped: ScopeContext = {
+        ...reportingContext(world.actorId, world.org.legalEntityId, [{ kind: 'site', ref: world.org.siteId }]),
+        asOf: '2025-12-01',
+      }
+      const outOfScope = fixedReportResultSchema.parse(
+        await createFixedReportRegistry().run('exceptions_ledger', { period: '2026-08' }, siteScoped),
+      )
+      expect(outOfScope.rows.length).toBeGreaterThan(0)
+      expect(outOfScope.rows.every((row) => row.person_name_ar === '•••')).toBe(true)
+      expect(outOfScope.rows.every((row) => row._masked?.person_name_ar === true)).toBe(true)
 
       const app = await createTestApp()
       try {

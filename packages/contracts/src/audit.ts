@@ -74,7 +74,7 @@ export const AUDIT_ACTION_LABEL_AR = {
   logout: 'تسجيل الخروج',
   login_failed: 'فشل تسجيل الدخول',
   activate: 'تفعيل',
-  fork: 'نسخ',
+  fork: 'تفريع',
   approve: 'اعتماد',
   reject: 'رفض',
   apply: 'تطبيق',
@@ -142,12 +142,19 @@ export const auditExplorerEventSchema = z.strictObject({
   after: z.record(z.string(), z.unknown()).nullable(),
   reason: z.string().nullable(),
   reason_code_id: id.nullable(),
+  /** W3-8: the reason code's Arabic label, resolved by the server, so RP-4 names the act. */
+  reason_name_ar: z.string().nullable().optional(),
 })
 export type AuditExplorerEvent = z.infer<typeof auditExplorerEventSchema>
 
+/**
+ * The §4 list envelope: the explorer timeline carries the same (empty) `totals`
+ * block every list response does, so a strict read of the wire is the contract.
+ */
 export const auditExplorerTimelineResponseSchema = z.strictObject({
   rows: z.array(auditExplorerEventSchema),
   total_row_count: z.int().nonnegative(),
+  totals: z.record(z.string(), z.unknown()).default({}),
 })
 export type AuditExplorerTimelineResponse = z.infer<typeof auditExplorerTimelineResponseSchema>
 
