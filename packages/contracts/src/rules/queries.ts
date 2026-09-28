@@ -6,10 +6,12 @@ import { pageQuerySchema } from '../pagination.js'
  *
  * `effective_from` is the day the activated rules take effect. Absent = today, the
  * only behaviour the product had before this ruling. A PAST date backdates the set:
- * the API accepts it only when it lands in an open accounting period of the set's
- * scope, no earlier than the earliest open period there and no earlier than the
- * predecessor's own start; a `reason` is then mandatory (the activation is already a
- * sensitive, audited action — a backdate is the case the reason exists for).
+ * the API accepts it only when EVERY month from it through today is open (a month
+ * with no `accounting_period` row is open by convention; any `proposed`/`closed`
+ * month in the window refuses it, naming that month). It may replace a predecessor
+ * whose own start is later than the backdate — such a predecessor is emptied rather
+ * than deleted (PD-579, 28 Sep 2026). A `reason` is then mandatory (the activation is
+ * already a sensitive, audited action — a backdate is the case the reason exists for).
  *
  * `reason` carries no minimum here: the default path's reason law is the audit
  * writer's (`is_sensitive` ⇒ non-empty), and tightening it in the contract would turn a
@@ -45,8 +47,11 @@ export type ActivationPreview = {
   allowed: boolean
   /** The machine condition a refusal would carry, null when `allowed`. */
   refusalCondition: string | null
-  /** `yyyy-MM` of the earliest open/reopened accounting period in scope, null when none exists. */
-  earliestOpenMonth: string | null
+  /**
+   * PD-579: the first month in the affected window that is `proposed`/`closed` and so
+   * blocks the date (`yyyy-MM`), null when allowed or refused for another reason.
+   */
+  blockingMonth: string | null
   /** Open `yyyy-MM` months with attendance records from `effectiveFrom` through today. */
   recomputeMonths: string[]
 }
