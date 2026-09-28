@@ -572,6 +572,7 @@ export { createMergeService, moverRegistry } from './merge.factories.js'
 // about a contract or a record on a date builds its subject here, from the same derivation
 // the completeness check's cohort source uses.
 export { contractSubject, contractSubjects, recordSubject, recordSubjects } from './rule-subject.js'
+export { contractScopeClause } from './person.repository.js'
 export type { ContractSubjectKey, SubjectPlacement } from './rule-subject.js'
 
 // The E-7 onboarding-submitted hook point, re-exported from the module's own
