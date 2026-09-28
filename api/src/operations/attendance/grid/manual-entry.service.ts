@@ -63,6 +63,7 @@ export type ManualEntryWriteContext = WriteContext & {
   legalEntityId: string
   scope: ScopeContext
   provenance?: ManualEntryProvenance
+  importAudit?: { importId: string; rowNo: number }
 }
 
 type ExistingRecordForKey = { id: string; personId: string; version: number; payableSeconds: number }
@@ -561,6 +562,7 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
       legalEntityId: ctx.legalEntityId,
       capturedAt: new Date().toISOString(),
       provenance: ctx.provenance ?? 'grid',
+      importAudit: ctx.importAudit,
     }
     // A SAVEPOINT, not a bare try/catch: `inTransaction` joins the ambient transaction with
     // no boundary of its own, so a 23505 from the INSERT below would otherwise poison the
@@ -747,6 +749,7 @@ async function adjust(
         legalEntityId: ctx.legalEntityId,
         capturedAt: new Date().toISOString(),
         provenance: ctx.provenance ?? 'grid',
+        importAudit: ctx.importAudit,
       }
       await applyOfflineAdjustment(recordId, input, offline, ctx)
       // `applyOfflineAdjustment` moves device_seconds directly and writes no
@@ -775,6 +778,7 @@ async function adjust(
           adjustment_id: pendingAudit.adjustmentId,
           kind: pendingAudit.kind,
           channel: ctx.provenance ?? 'grid',
+          ...(ctx.importAudit ? { import_id: ctx.importAudit.importId, row_no: ctx.importAudit.rowNo } : {}),
         },
         reason: input.note?.trim() || reasonRows[0]?.name_ar || ctx.reason || null,
         reasonCodeId: input.reason_code_id,
