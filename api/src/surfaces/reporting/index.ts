@@ -29,6 +29,8 @@ import { createFixedReportRegistryImpl } from './fixed/registry.js'
 import { createReportRunService as reportRunService } from './run.service.js'
 import { createReportScheduleService as reportScheduleService, onAccountingPeriodClosed as reportScheduleClosed } from './schedule.service.js'
 import { createPdfExporter as pdfExporter, createPrintDataService as printDataService } from './export/pdf.js'
+import type { PdfExportOptions } from './export/pdf.js'
+export type { PdfExportOptions } from './export/pdf.js'
 import type { ReportScheduleAuditRequest } from './schedule.service.js'
 import { createExcelJsXlsxExporter } from './export/xlsx.js'
 import {
@@ -158,8 +160,8 @@ export function createXlsxExporter(): XlsxExporter {
 export interface PdfExporter {
   export(run: ReportRunRow, ctx: ScopeContext): Promise<Uint8Array>
 }
-export function createPdfExporter(): PdfExporter {
-  return pdfExporter(createPrintDataService())
+export function createPdfExporter(options: PdfExportOptions = {}): PdfExporter {
+  return pdfExporter(createPrintDataService(), options)
 }
 
 export interface PrintDataService {

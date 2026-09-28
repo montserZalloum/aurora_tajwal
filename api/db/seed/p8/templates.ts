@@ -40,6 +40,12 @@ const BUILDER_DEFINITIONS = {
     columns: ['id','kind','severity','subject_ref','subject_key','person_id','person_name_ar','job_no','site_id','department_id','detected_at'],
     filters: null, group_by: [], totals: [], sort: [], params: [],
   }),
+  // T17: the report reads the reconciliation control rows; the raw metric `key` is internal
+  // jargon, so the printed columns name the Arabic label and the values only (screen law).
+  opening_balance_reconciliation: reportDefinitionSchema.parse({
+    columns: ['label_ar','unit','control_value','system_value','live_value','difference','status','explanation_note','source_document_key','supplied_by'],
+    filters: null, group_by: [], totals: [], sort: [], params: [],
+  }),
   payslip_statement: reportDefinitionSchema.parse({
     columns: ['commercial_contract_id','payslip_id','person_id','master_job_number','person_name_ar','period_ref','payroll_run_id','version_kind','line_type','line_label_ar','line_amount','gross','deductions','net','trace_id'],
     filters: null, group_by: [], totals: ['line_amount'],
@@ -50,11 +56,13 @@ const BUILDER_DEFINITIONS = {
     filters: null, group_by: [], totals: [], sort: [], params: [],
   }),
 } as const
+// T17: the statement rows carry no commercial-contract id or name, so the column rendered «—»
+// for every line. A blank identifier is noise; the layout asks only for the fields the rows carry.
 const SAMPLE_PAYSLIP_LAYOUT = {
   page: 'A4',
   orientation: 'portrait',
   title_ar: 'كشف راتب تجريبي',
-  columns: ['commercial_contract_id','master_job_number','person_name_ar','period_ref','line_label_ar','line_amount'],
+  columns: ['master_job_number','person_name_ar','period_ref','line_label_ar','line_amount'],
   totals: ['gross','deductions','net'],
 }
 const AUTHORED = [

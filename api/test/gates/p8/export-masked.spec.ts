@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import ExcelJS from 'exceljs'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
@@ -90,6 +94,29 @@ describe('P8 report exports keep visibility and current scope', () => {
         reportingContext(fixtureId('P8MASKED', 1), world.org.legalEntityId, undefined, 'masked'),
       )).rejects.toMatchObject({ code: 'ExportVisibilityNarrower', status: 403 })
     } finally {
+      await world.cleanup()
+    }
+  })
+
+  it('prints the run id in a default PDF export and blanks it only for the baseline (A-25 is test-only)', async () => {
+    const world = await seedReportingWorld()
+    let kept: string | undefined
+    try {
+      const { runs, runId, ctx } = await createPersonRun(world)
+      const run = await runs.get(runId, ctx)
+      const directory = mkdtempSync(join(tmpdir(), 'p8-export-volatile-'))
+      kept = directory
+      const textOf = async (bytes: Uint8Array, name: string): Promise<string> => {
+        const path = join(directory, name)
+        writeFileSync(path, bytes)
+        return execFileSync('pdftotext', ['-layout', '-enc', 'UTF-8', path, '-'], { encoding: 'utf8' })
+      }
+      const production = await textOf(await createPdfExporter().export(run, ctx), 'production.pdf')
+      const baseline = await textOf(await createPdfExporter({ blankVolatile: true }).export(run, ctx), 'baseline.pdf')
+      expect(production, 'a production PDF carries the run id').toContain(run.id)
+      expect(baseline, 'only the rasterised baseline blanks the volatile band').not.toContain(run.id)
+    } finally {
+      if (kept) rmSync(kept, { recursive: true, force: true })
       await world.cleanup()
     }
   })
