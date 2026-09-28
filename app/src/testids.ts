@@ -243,6 +243,11 @@ export const TESTIDS = {
     classificationRerun: 't4-classification-rerun', classificationCoverage: 't4-classification-coverage-callouts', classificationAction: 't4-classification-action',
     monthTotals: 't4-month-totals', personDayClassification: 't4-person-day-classification', dayLateness: 't4-day-lateness', dayDetail: 't4-day-detail',
   },
+  t6: {
+    screen: 'screen-t6', pairExisting: 't6-pair-existing', completeOut: 't6-complete-out', completeIn: 't6-complete-in',
+    typedTime: 't6-typed-time', reason: 't6-reason', note: 't6-note', submit: 't6-submit', pairRow: 't6-pair-row',
+    ambiguousQueueLink: 't6-ambiguous-queue-link',
+  },
   t7: {
     row: 't7-row', accept: 't7-accept', reject: 't7-reject', hold: 't7-hold', reason: 't7-reason',
     unauthorisedOvertime: 't7-unauthorised-overtime', a17Link: 't7-a17-link',

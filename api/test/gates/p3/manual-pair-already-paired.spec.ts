@@ -2,7 +2,7 @@ import type { ErrorEnvelope, ManualPairInput, ManualPairResult } from '@tajwal/c
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
-import { seedPersonFixture } from '../../fixtures/p1/index.js'
+import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedImportBatchFixture, seedPunchEventsFixture, seedPunchPairFixture } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -31,6 +31,15 @@ type Seeded = { ids: Map<string, string>; reasonCodeId: string }
 
 async function seed(pairPersonId: 'person' | 'none'): Promise<Seeded> {
   const person = await seedPersonFixture({ n: 9602, nameAr: 'اقتران مكرر' })
+  if (pairPersonId === 'person') {
+    const org = await seedOrgFixture({ n: 9602 })
+    await seedContractFixture({
+      n: 9602,
+      personId: person.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+    })
+  }
   const batch = await seedImportBatchFixture({ sourceKind: 'biotime_export' })
   const owner =
     pairPersonId === 'person'
@@ -69,7 +78,7 @@ async function seed(pairPersonId: 'person' | 'none'): Promise<Seeded> {
     personId: owner.personId,
     importBatchId: batch.id,
   })
-  const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'MPAP_REPAIR' })
+  const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MPAP_REPAIR' })
   return { ids, reasonCodeId }
 }
 
@@ -77,7 +86,6 @@ function body(seeded: Seeded, inAt: string, outAt: string): ManualPairInput {
   return {
     in_event_id: seeded.ids.get(inAt)!,
     out_event_id: seeded.ids.get(outAt)!,
-    out_at: null,
     reason_code_id: seeded.reasonCodeId,
     note: null,
   }

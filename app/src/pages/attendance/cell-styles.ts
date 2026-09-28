@@ -17,12 +17,13 @@ export const KIND_TINT: Record<AttendanceDayKind, string> = {
   'خارج الروستر': 'bg-violet-50',
 }
 
-/** Source flag → underline (PRD §6.4.1 precedence layer 4): solid آلي · dashed يدوي · dotted مقترح · double مرحّل. */
+/** Source flag → underline (PRD §6.4.1): مصلح has a distinct violet dashed style. */
 export const SOURCE_UNDERLINE: Record<SourceFlag, string> = {
   'آلي': 'border-b border-slate-300',
   'يدوي': 'border-b border-dashed border-blue-500',
   'مقترح': 'border-b border-dotted border-slate-400',
   'مرحّل': 'border-b-[3px] border-double border-emerald-500',
+  'مصلح': 'border-b border-dashed border-violet-600',
 }
 /** `source` is null exactly when `record_id` is (INV-7) — a blank cell gets the plain row border. */
 export const NO_SOURCE_UNDERLINE = 'border-b border-slate-100'

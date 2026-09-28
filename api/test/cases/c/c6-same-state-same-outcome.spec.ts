@@ -554,7 +554,7 @@ describe('C6 — an in-with-no-out is always an unpaired_punch item, never credi
       if (!target) throw new Error('fixture bug: witness A\'s target row is missing from the corpus')
       await seedCorpusPunchesFixture([target], { siteId: org.siteId, personBy: () => witness.personId })
       const inEventId = await punchEventIdOf(WITNESS_A_BADGE, ammanInstant(WITNESS_A_DATE, WITNESS_A_TIME))
-      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'C6_REPAIR' })
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'C6_REPAIR' })
       // The open `unpaired_punch` ticket `PairingService` would have raised for this very
       // punch — seeded here under PD-166's second finding, because the LAST assertion of this
       // test (`resolved_review_item_id` is not null, «the unpaired_punch item this repair
@@ -562,7 +562,7 @@ describe('C6 — an in-with-no-out is always an unpaired_punch item, never credi
       // returns null and the test fails on its own last line the day the route ships. The
       // shape is byte-identical to the next `it()`'s at :637 — `SUBJECT_REF_KEYS.unpaired_punch`
       // is exactly `{punch_event_id}`, and an extra key is a different `subject_key`.
-      await seedReviewQueueItemFixture({
+      const unpairedQueueItem = await seedReviewQueueItemFixture({
         kind: 'unpaired_punch',
         subjectRef: { punch_event_id: inEventId },
       })
@@ -575,7 +575,6 @@ describe('C6 — an in-with-no-out is always an unpaired_punch item, never credi
       // real above, offered here as the supervisor's typed repair rather than invented.
       const body: ManualPairInput = {
         in_event_id: inEventId,
-        out_event_id: null,
         out_at: ammanInstant(WITNESS_A_DATE, '18:00'),
         reason_code_id: reasonCodeId,
         note: null,
@@ -614,11 +613,11 @@ describe('C6 — an in-with-no-out is always an unpaired_punch item, never credi
 
       // Never reached today.
       const result = response.body as ManualPairResult
-      expect(result.pair.pairing_method, 'the endpoint writes manual_pair — PD-135, punch.ts:826').toBe('manual_pair')
+      expect(result.pair.pairing_method, 'a typed OUT beside one device IN is manual_completion').toBe('manual_completion')
       expect(result.pair.reason_code_id, 'mandatory — §5.8, punch.ts:812').toBe(reasonCodeId)
-      expect(result.cleaning_action.rule).toBe('manual_pair')
+      expect(result.cleaning_action.rule).toBe('manual_completion')
       expect(result.cleaning_action.action).toBe('paired')
-      expect(result.resolved_review_item_id, 'the unpaired_punch item this repair closed').not.toBeNull()
+      expect(result.resolved_review_item_ids, 'the unpaired_punch item this repair closed').toContain(unpairedQueueItem.id)
     })
   })
 
@@ -659,7 +658,7 @@ describe('C6 — an in-with-no-out is always an unpaired_punch item, never credi
         entryDate: WITNESS_A_DATE,
         personId: witness.personId,
         employmentContractId: witness.contractId,
-        pairingMethod: 'manual_pair',
+        pairingMethod: 'manual_completion',
       })
 
       expect(RESOLUTION_KINDS_BY_QUEUE_KIND.unpaired_punch, 'the two admissible resolutions for this kind (enums.ts:303)').toEqual(['paired', 'discarded'])

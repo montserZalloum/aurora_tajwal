@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -478,8 +478,11 @@ const NAJEH_PAIR: PunchPairRow = {
   import_batch_id: 'BATCH-TEST-1',
   review_item_id: null,
   reason_code_id: null,
+  reason_code: null,
+  reason_name_ar: null,
   note: null,
   created_by: null,
+  created_by_name_ar: null,
   created_at: NAJEH_OUT_AT,
 }
 
@@ -756,8 +759,11 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
       import_batch_id: null,
       review_item_id: null,
       reason_code_id: 'RC-01',
+      reason_code: 'RC-01',
+      reason_name_ar: 'سبب اختبار T-6',
       note: null,
       created_by: 'TEST-SUPERVISOR',
+      created_by_name_ar: 'مشرف الاختبار',
       created_at: '2026-08-18T20:16:00+03:00',
     },
     cleaning_action: {
@@ -769,9 +775,12 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
       rule_id: null,
       punch_event_ids: [UNPAIRED_IN_ID, UNPAIRED_OUT_ID],
       detail: {},
+      actor_id: 'TEST-SUPERVISOR',
       at: '2026-08-18T20:16:00+03:00',
     },
-    resolved_review_item_id: null,
+    attribution: { outcome: 'attributed', record_id: 'REC-MANUAL-1' },
+    record: { id: 'REC-MANUAL-1', source_flag: 'مصلح', device_seconds: 43_980, payable_seconds: 43_980 },
+    resolved_review_item_ids: [],
   }
 
   it('posts {in_event_id, out_event_id, reason_code_id} to POST /api/punches/pair with an Idempotency-Key', async () => {
@@ -782,10 +791,8 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
 
     fireEvent.change(await selectNear('بصمة الدخول'), { target: { value: UNPAIRED_IN_ID } })
     fireEvent.change(await selectNear('بصمة الخروج'), { target: { value: UNPAIRED_OUT_ID } })
-    // «سبب التعديل» already carries a non-empty default (REASON_OPTS[0]?.code,
-    // T06PunchInspector.tsx:95, resolving to 'RC-01' — seed-data/core.ts:124, the
-    // first reason coded `applies: 'تعديل دوام'`) — nothing to change here.
-    fireEvent.click(screen.getByRole('button', { name: 'تنفيذ الاقتران اليدوي' }))
+    fireEvent.change(screen.getByTestId('t6-reason'), { target: { value: 'RC-01' } })
+    fireEvent.click(screen.getByTestId('t6-submit'))
 
     const [post] = await waitFor(() => {
       const posts = callsTo('POST', PAIR_PATH)
@@ -817,7 +824,8 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
 
     fireEvent.change(await selectNear('بصمة الدخول'), { target: { value: UNPAIRED_IN_ID } })
     fireEvent.change(await selectNear('بصمة الخروج'), { target: { value: UNPAIRED_OUT_ID } })
-    fireEvent.click(screen.getByRole('button', { name: 'تنفيذ الاقتران اليدوي' }))
+    fireEvent.change(screen.getByTestId('t6-reason'), { target: { value: 'RC-01' } })
+    fireEvent.click(screen.getByTestId('t6-submit'))
 
     const [post] = await waitFor(() => {
       const posts = callsTo('POST', PAIR_PATH)
@@ -839,6 +847,110 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
       callsTo('POST', /\/api\/attendance\/manual$/),
       'the manual pairing form posted to /attendance/manual — that is PD-12\'s typed entry (manual), not PD-135\'s manual_pair',
     ).toHaveLength(0)
+  })
+
+  it('offers three explicit actions and a typed OUT rolls to the next day when needed', async () => {
+    serve('GET', PUNCHES_PATH, () => ({ body: unpairedResponse() }))
+    serve('POST', PAIR_PATH, () => ({ body: MANUAL_PAIR_RESULT }))
+    mount()
+    await waitForPunchesRequest(UNPAIRED_DATE)
+
+    expect(screen.getByTestId('screen-t6')).toBeTruthy()
+    expect(screen.getByTestId('t6-pair-existing').textContent).toContain('اقتران بصمتين موجودتين')
+    expect(screen.getByTestId('t6-complete-out').textContent).toContain('إكمال الخروج المفقود')
+    expect(screen.getByTestId('t6-complete-in').textContent).toContain('إكمال الدخول المفقود')
+
+    fireEvent.click(screen.getByTestId('t6-complete-out'))
+    fireEvent.change(await selectNear('بصمة الدخول'), { target: { value: UNPAIRED_IN_ID } })
+    fireEvent.change(screen.getByTestId('t6-typed-time'), { target: { value: '06:00' } })
+    fireEvent.change(screen.getByTestId('t6-reason'), { target: { value: 'RC-01' } })
+    fireEvent.click(screen.getByTestId('t6-submit'))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', PAIR_PATH)
+      if (posts.length === 0) throw new Error('no POST /api/punches/pair was sent for typed OUT')
+      return posts
+    })
+    const body = JSON.parse(String(post!.init.body ?? '{}')) as Record<string, unknown>
+    expect(body.in_event_id).toBe(UNPAIRED_IN_ID)
+    expect(body.out_at).toBe('2026-08-19T03:00:00.000Z')
+    expect(body.out_event_id).toBeUndefined()
+    expect(screen.getByTestId('t6-typed-time').getAttribute('type')).toBe('time')
+    await waitFor(() => expect(document.body.textContent).toContain('تم إنشاء سجل الدوام لهذا اليوم أو تحديثه'))
+  })
+
+  it('types a missing IN on the day before a next-day OUT and links ambiguous attribution to T-7', async () => {
+    const nextDayOut = punch(
+      'EVT-NEXT-DAY-OUT', '2026-08-19T06:00:00+03:00', 'check_out', 'kept', UNPAIRED_DATE, UNPAIRED_PERSON_ID,
+    )
+    const onlyOutResponse: PunchListResponse = {
+      rows: [nextDayOut], total_row_count: 1,
+      totals: { kept: 1, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 1, device_time: { seconds: 0 } },
+      pairs: [],
+    }
+    serve('GET', PUNCHES_PATH, () => ({ body: onlyOutResponse }))
+    serve('POST', PAIR_PATH, () => ({
+      body: { ...MANUAL_PAIR_RESULT, attribution: { outcome: 'ambiguous', record_id: null }, record: null },
+    }))
+    mount()
+    await waitForPunchesRequest(UNPAIRED_DATE)
+
+    fireEvent.click(screen.getByTestId('t6-complete-in'))
+    fireEvent.change(await selectNear('بصمة الخروج'), { target: { value: nextDayOut.id } })
+    fireEvent.change(screen.getByTestId('t6-typed-time'), { target: { value: '22:00' } })
+    fireEvent.change(screen.getByTestId('t6-reason'), { target: { value: 'RC-01' } })
+    fireEvent.click(screen.getByTestId('t6-submit'))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', PAIR_PATH)
+      if (posts.length === 0) throw new Error('no POST /api/punches/pair was sent for typed IN')
+      return posts
+    })
+    const body = JSON.parse(String(post!.init.body ?? '{}')) as Record<string, unknown>
+    expect(body.out_event_id).toBe(nextDayOut.id)
+    expect(body.in_at).toBe('2026-08-18T19:00:00.000Z')
+    expect(body.in_event_id).toBeUndefined()
+    await waitFor(() => expect(screen.getByTestId('t6-ambiguous-queue-link')).toBeTruthy())
+    expect(document.body.textContent).toContain('إسناد الدوام غير واضح')
+  })
+
+  it('requires a reason before sending the repair', async () => {
+    serve('GET', PUNCHES_PATH, () => ({ body: unpairedResponse() }))
+    mount()
+    await waitForPunchesRequest(UNPAIRED_DATE)
+    expect(screen.getByTestId('t6-note')).toBeTruthy()
+    fireEvent.change(await selectNear('بصمة الدخول'), { target: { value: UNPAIRED_IN_ID } })
+    fireEvent.change(await selectNear('بصمة الخروج'), { target: { value: UNPAIRED_OUT_ID } })
+    fireEvent.click(screen.getByTestId('t6-submit'))
+    expect(callsTo('POST', PAIR_PATH)).toHaveLength(0)
+    expect(document.body.textContent).toContain('اختر رمز السبب')
+  })
+
+  it('renders device versus typed sides, repair method, actor, reason, and the pair row key', async () => {
+    const repair: PunchPairRow = {
+      ...MANUAL_PAIR_RESULT.pair,
+      id: 'PAIR-TYPED-OUT-TEST',
+      out_event_id: null,
+      out_event_punched_at: null,
+      pairing_method: 'manual_completion',
+      reason_name_ar: 'تصحيح دوام معتمد',
+      created_by_name_ar: 'مشرف الاختبار',
+      note: 'ملاحظة موثقة للاختبار',
+    }
+    serve('GET', PUNCHES_PATH, () => ({ body: { ...unpairedResponse(), pairs: [repair] } }))
+    mount()
+    await waitForPunchesRequest(UNPAIRED_DATE)
+
+    const row = await screen.findByTestId('t6-pair-row')
+    expect(row.getAttribute('data-row-key')).toBe(repair.id)
+    expect(row.textContent).toContain('من الجهاز')
+    expect(row.textContent).toContain('مُدخل يدويًا')
+    expect(row.textContent).toContain('إكمال بصمة مفقودة')
+    expect(row.textContent).toContain('مُصلَح من بصمة')
+    expect(row.textContent).toContain('مشرف الاختبار')
+    expect(row.textContent).toContain('تصحيح دوام معتمد')
+    fireEvent.click(within(row).getByRole('button', { name: /لماذا هذا الاقتران/ }))
+    expect(row.textContent).toContain('ملاحظة موثقة للاختبار')
   })
 
   // A day holding BOTH a pair the server already made and two punches it left unpaired: only

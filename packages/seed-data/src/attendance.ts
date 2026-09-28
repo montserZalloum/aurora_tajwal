@@ -5,7 +5,7 @@ import { HOLIDAYS_2026, SEED_PERIOD } from './core.js'
 
 export type DayKind = 'عمل' | 'راحة' | 'جمعة' | 'عطلة رسمية' | 'غياب' | 'إجازة معتمدة' | 'خارج الروستر'
 /** FR-ATT-11 — how the record entered the system. */
-export type SourceFlag = 'آلي' | 'يدوي' | 'مقترح' | 'مرحّل'
+export type SourceFlag = 'آلي' | 'يدوي' | 'مقترح' | 'مرحّل' | 'مصلح'
 
 export type DayCell = {
   date: string
@@ -138,12 +138,13 @@ export const KIND_TINT: Record<DayKind, string> = {
   'خارج الروستر': 'bg-violet-50',
 }
 
-/** Source flag → underline style (PRD §6.4.1 precedence layer 3). */
+/** Source flag → underline style (PRD §6.4.1 precedence layer 3); مصلح is «مُصلَح من بصمة». */
 export const SOURCE_UNDERLINE: Record<SourceFlag, string> = {
   'آلي': 'border-b border-slate-300',
   'يدوي': 'border-b border-dashed border-blue-500',
   'مقترح': 'border-b border-dotted border-slate-400',
   'مرحّل': 'border-b-[3px] border-double border-emerald-500',
+  'مصلح': 'border-b border-dashed border-violet-600',
 }
 
 export type Punch = {

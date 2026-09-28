@@ -110,6 +110,7 @@ const CLEANING_RULE_LABEL: Record<CleaningRuleGroup['rule'], string> = {
   punch_state_breach: 'خرق تسلسل الحالة',
   filo_night_repair: 'إصلاح ليلي (FILO)',
   manual_pair: 'اقتران يدوي',
+  manual_completion: 'إكمال بصمة مفقودة',
 }
 const CLEANING_ACTION_LABEL: Record<CleaningRuleGroup['action'], string> = {
   collapsed: 'طُويت',
