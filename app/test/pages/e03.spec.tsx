@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EmploymentContractRow } from '@tajwal/contracts'
 import E03ContractLinking from '../../src/pages/employee/E03ContractLinking'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 import { fmtDate } from '../../src/lib/format'
 
 /**
@@ -438,6 +439,9 @@ afterEach(() => {
 
 const CONTRACTS_PATH = /^\/api\/persons\/[^/]+\/contracts(\?|$)/
 
+/** `GET /api/contracts/{id}/allowances?` — the per-row allowance read (E2E-R02-003). */
+const ALLOWANCES_PATH = /^\/api\/contracts\/([^/]+)\/allowances(\?|$)/
+
 /**
  * The seeded starting state: زيد's two live contracts and the closed reason
  * vocabulary, answered for WHATEVER person id the screen asks about.
@@ -472,6 +476,9 @@ function serveSeededState() {
       applies_to: ['contract'], created_at: '2026-01-01T00:00:00.000Z', retired_at: null,
     }]),
   })
+  // E2E-R02-003: every contract row reads its own live allowances. Default: none, so the
+  // suite's contract cases render «—» and only the allowance cases register their own.
+  serve('GET', ALLOWANCES_PATH, { body: { rows: [], total_row_count: 0 } })
 }
 
 function mount(search = '') {
@@ -1522,5 +1529,202 @@ describe('the primary contract and closing one', () => {
       calls.filter((call) => call.method === 'DELETE'),
       'E-3 issued a DELETE; a closed contract is a dated row, not a missing one',
     ).toHaveLength(0)
+  })
+})
+
+// ── recurring allowances (E2E-R02-003) ──────────────────────────────────────
+//
+// The customer's recurring allowance (Run 02: a general 50/50/50/0 and a personal 50)
+// must be captured on E-3 WITHOUT being folded into the basic rate. It is a separate
+// effective-dated `contract_allowance` row (0513/PD-371), created after the contract
+// exists, and amended with the same close-plus-successor + reason pattern as the contract.
+
+type ApiAllowanceRow = {
+  id: string
+  employment_contract_id: string
+  allowance_type_id: string | null
+  scope: 'general' | 'personal' | 'purpose' | 'bonus'
+  amount: string
+  valid_from: string
+  valid_to: string | null
+  note: string | null
+  created_by: string | null
+  created_at: string
+}
+
+function allowanceRow(over: Partial<ApiAllowanceRow> & { id: string }): ApiAllowanceRow {
+  return {
+    employment_contract_id: C_MONTHLY,
+    allowance_type_id: null,
+    scope: 'general',
+    amount: '50.0000',
+    valid_from: '2026-01-01',
+    valid_to: null,
+    note: null,
+    created_by: null,
+    created_at: '2026-01-01T00:00:00.000Z',
+    ...over,
+  }
+}
+
+function openAllowances(contractId: string) {
+  fireEvent.click(within(row(contractId)).getByTestId(TESTIDS.e3.allowances))
+}
+
+function setField(testid: string, value: string) {
+  fireEvent.change(screen.getByTestId(testid), { target: { value } })
+}
+
+describe('E2E-R02-003 · E-3 captures, amends and ends a contract’s recurring allowance', () => {
+  it('shows a contract’s live allowances on its row, beside the rate', async () => {
+    serveSeededState()
+    serve('GET', ALLOWANCES_PATH, {
+      body: { rows: [allowanceRow({ id: 'CALW-1' })], total_row_count: 1 },
+    })
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    await waitFor(() =>
+      expect(within(row(C_MONTHLY)).getByText(/بدل عام/)).toBeTruthy(),
+    )
+    // The amount stays the string the server sent (INV-5) and is NOT folded into the rate.
+    expect(within(row(C_MONTHLY)).getByText('50.0000')).toBeTruthy()
+  })
+
+  it('creates the allowance beside a NEW contract from the add dialog', async () => {
+    serveSeededState()
+    serve('POST', new RegExp(`^/api/persons/${ZAID}/contracts$`), {
+      status: 201,
+      body: { contract: third, warnings: [] },
+    })
+    serve('POST', new RegExp(`^/api/contracts/${C_THIRD}/allowances$`), {
+      status: 201,
+      body: allowanceRow({ id: 'CALW-NEW', employment_contract_id: C_THIRD, amount: '60.0000' }),
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAdd()
+    await fillThirdContract({ department: PACKING })
+    fireEvent.click(screen.getByTestId(TESTIDS.e3.addAllowanceToggle))
+    setField(TESTIDS.e3.addAllowanceAmount, '60.0000')
+    setField(TESTIDS.e3.addAllowanceReason, 'بدل عام على العقد الجديد')
+    clickButton(/تثبيت العقد/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/api\/contracts\/[^/]+\/allowances$/)
+      if (posts.length === 0) throw new Error('the add dialog sent no allowance')
+      return posts
+    })
+    expect(post?.url).toBe(`/api/contracts/${C_THIRD}/allowances`)
+    expect(headerOf(post?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+    const body = bodyOf(post)
+    expect(body.scope).toBe('general')
+    expect(body.amount).toBe('60.0000')
+    // The allowance lives inside the contract's own window.
+    expect(body.valid_from).toBe(third.effective_from)
+    expect(body.reason).toBe('بدل عام على العقد الجديد')
+  })
+
+  it('adds an allowance from the contract’s allowance manager', async () => {
+    serveSeededState()
+    serve('POST', new RegExp(`^/api/contracts/${C_MONTHLY}/allowances$`), {
+      status: 201,
+      body: allowanceRow({ id: 'CALW-2', scope: 'personal' }),
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAllowances(C_MONTHLY)
+    clickButton(/إضافة بدل/)
+    // The scope is the model's own §2.8 vocabulary; the operator picks the type.
+    const scope = screen.getByTestId(TESTIDS.e3.allowanceScope) as HTMLSelectElement
+    expect([...scope.options].map((option) => option.value)).toEqual(['general', 'personal', 'purpose'])
+    setField(TESTIDS.e3.allowanceScope, 'personal')
+    setField(TESTIDS.e3.allowanceAmount, '50.0000')
+    setField(TESTIDS.e3.allowanceFrom, '2026-01-01')
+    setField(TESTIDS.e3.allowanceReason, 'بدل شخصي متكرر')
+    clickButton(/حفظ البدل/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', new RegExp(`^/api/contracts/${C_MONTHLY}/allowances$`))
+      if (posts.length === 0) throw new Error('the allowance manager sent nothing')
+      return posts
+    })
+    const body = bodyOf(post)
+    expect(body.scope).toBe('personal')
+    expect(body.amount).toBe('50.0000')
+    expect(body.valid_from).toBe('2026-01-01')
+    expect(body.reason).toBe('بدل شخصي متكرر')
+  })
+
+  it('amends an allowance with an effective date: close plus successor (DD-9)', async () => {
+    serveSeededState()
+    serve('GET', ALLOWANCES_PATH, {
+      body: { rows: [allowanceRow({ id: 'CALW-1' })], total_row_count: 1 },
+    })
+    serve('POST', new RegExp(`^/api/contracts/${C_MONTHLY}/allowances/CALW-1/amend$`), {
+      status: 201,
+      body: {
+        closed: allowanceRow({ id: 'CALW-1', valid_to: '2026-05-30' }),
+        successor: allowanceRow({ id: 'CALW-1B', amount: '75.0000', valid_from: '2026-05-30' }),
+      },
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAllowances(C_MONTHLY)
+
+    const dialog = screen.getByTestId(TESTIDS.e3.allowancesDialog)
+    await waitFor(() => within(dialog).getByTestId(TESTIDS.e3.allowanceAmend))
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.e3.allowanceAmend))
+
+    setField(TESTIDS.e3.allowanceAmendMemoDate, '2026-05-29')
+    setField(TESTIDS.e3.allowanceAmendAmount, '75.0000')
+    setField(TESTIDS.e3.allowanceAmendReason, 'رفع البدل العام')
+    clickButton(/اعتماد/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/allowances\/CALW-1\/amend$/)
+      if (posts.length === 0) throw new Error('the allowance amendment sent nothing')
+      return posts
+    })
+    const body = bodyOf(post)
+    // DD-9: the memo day is paid at the OLD amount, so the new one starts the day after.
+    expect(body.effective_from).toBe('2026-05-30')
+    expect(body.changes).toEqual({ amount: '75.0000' })
+    expect(body.reason).toBe('رفع البدل العام')
+  })
+
+  it('ends an allowance at the first day it is NOT live (PD-39)', async () => {
+    serveSeededState()
+    serve('GET', ALLOWANCES_PATH, {
+      body: { rows: [allowanceRow({ id: 'CALW-1' })], total_row_count: 1 },
+    })
+    serve('POST', new RegExp(`^/api/contracts/${C_MONTHLY}/allowances/CALW-1/end$`), {
+      status: 201,
+      body: allowanceRow({ id: 'CALW-1', valid_to: '2026-04-01' }),
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAllowances(C_MONTHLY)
+
+    const dialog = screen.getByTestId(TESTIDS.e3.allowancesDialog)
+    await waitFor(() => within(dialog).getByTestId(TESTIDS.e3.allowanceEnd))
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.e3.allowanceEnd))
+
+    setField(TESTIDS.e3.allowanceEndDate, '2026-04-01')
+    setField(TESTIDS.e3.allowanceEndReason, 'إيقاف البدل')
+    clickButton(/تأكيد الإنهاء/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/allowances\/CALW-1\/end$/)
+      if (posts.length === 0) throw new Error('the allowance end sent nothing')
+      return posts
+    })
+    expect(bodyOf(post).effective_to).toBe('2026-04-01')
   })
 })

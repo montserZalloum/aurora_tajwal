@@ -206,6 +206,11 @@ export const PERMISSIONS = [
   'identity.contract.amend',
   'identity.contract.close',
   'identity.contract.set_primary',
+  // E2E-R02-003: a contract's recurring allowance (0513/0736). Same act on the same E-3
+  // screen as the contract write codes above, and the same roles: HR and the project
+  // manager agree what a man is paid. Reading one is a read of pay data.
+  'identity.allowance.read',
+  'identity.allowance.manage',
   'identity.merge.read',
   'identity.merge.preview',
   'identity.merge.execute',
@@ -503,6 +508,9 @@ export const SENSITIVE_PERMISSIONS = [
   'iam.users.set_scope',
   'iam.role.set_field_visibility',
   'iam.external.offboard',
+  // E2E-R02-003: adding, amending or ending a contract's recurring allowance changes
+  // what a man is paid the next run, and the change is a new effective-dated window.
+  'identity.allowance.manage',
   // Phase 2. Confirming a flip closes one roster segment and opens another for everybody
   // in scope, writes a transition day that both projections then read FIRST, and re-opens
   // every approved day it touched. FR-ROS-6 makes it forward-only precisely because it
@@ -1170,6 +1178,23 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   },
   'identity.contract.set_primary': {
     super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // E2E-R02-003. The allowance routes read and write what a man is paid, exactly as the
+  // contract codes above do: the readers are the contract readers, and the write is HR's
+  // and the project manager's.
+  'identity.allowance.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: A,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // SENSITIVE. Adding, amending or ending a recurring allowance changes what a man is
+  // paid; §7/BR-16 make the reason mandatory and the write audited.
+  'identity.allowance.manage': {
+    super_admin: D, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: A, payroll_accountant: D, external_client_rep: D,
     internal_auditor: D, data_entry: D,
     external_client_admin: D, employee_self_service: D,

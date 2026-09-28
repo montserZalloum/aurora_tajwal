@@ -119,6 +119,10 @@ describe('the authorisation matrix is well formed', () => {
     // Each releases or reverses money on a document the client is billed from (spec §7
     // security, §2.6, §2.7, §2.11), and each is in the same file's GRID as
     // super_admin + project_manager only.
+    //
+    // E2E-R02-003 adds one: `identity.allowance.manage` writes a contract's recurring
+    // allowance (0513/0736), which changes what a man is paid the next run and is a new
+    // effective-dated window rather than an edit — the same shape as `identity.contract.amend`.
     expect(SENSITIVE_PERMISSIONS.toSorted()).toEqual([
       'audit.override.approve',
       'billing.correction.choose',
@@ -134,6 +138,7 @@ describe('the authorisation matrix is well formed', () => {
       'iam.role.set_field_visibility',
       'iam.users.grant_role',
       'iam.users.set_scope',
+      'identity.allowance.manage',
       'identity.contract.amend',
       'identity.merge.execute',
       'org.department.close',

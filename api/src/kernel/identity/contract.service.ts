@@ -1,13 +1,18 @@
 import {
+  CONTRACT_ALLOWANCE_SCOPE_LABEL_AR,
   DOMAIN_ERROR_CODES,
   DomainError,
   PeriodClosed,
   contractShapeIssues,
+  type AmendContractAllowanceInput,
   type AmendContractInput,
   type CloseContractInput,
+  type ContractAllowanceReadRow,
   type ContractOverlapRef,
+  type CreateContractAllowanceInput,
   type CreateContractInput,
   type EmploymentContractRow,
+  type EndContractAllowanceInput,
   type FieldError,
   type SetPrimaryContractInput,
 } from '@tajwal/contracts'
@@ -18,6 +23,7 @@ import { today } from '../../platform/time.js'
 import { createAuditWriter } from '../audit/index.js'
 import { project, type ScopeContext } from '../iam/index.js'
 import type {
+  ContractAllowanceAmendResult,
   ContractAmendResult,
   ContractListQuery,
   ContractService,
@@ -27,16 +33,22 @@ import type {
 } from './index.js'
 import {
   clearOtherPrimaries,
+  closeContractAllowance,
   closeContractRow,
+  findOverlappingAllowance,
   findOverlappingContracts,
   findOverlapsForContracts,
   findSamePostOverlap,
   insertContract,
+  insertContractAllowance,
+  listContractAllowances,
   listContracts,
   listContractsForPerson,
   listContractsForPersonPage,
+  mapContractAllowanceRow,
   mapContractRow,
   markPrimary,
+  readContractAllowanceOrThrow,
   readContractRowOrThrow,
   readPersonStatus,
   readScopedContractRowOrThrow,
@@ -200,6 +212,101 @@ function samePostOverlap(overlappingId: string | undefined): DomainError {
   })
 }
 
+// ------------------------------------------------------- contract allowances (E-3)
+
+/** The §2.8 scope in the operator's own words; an unknown scope falls back to its code. */
+function allowanceScopeLabelAr(scope: string): string {
+  return (CONTRACT_ALLOWANCE_SCOPE_LABEL_AR as Record<string, string | undefined>)[scope] ?? scope
+}
+
+/**
+ * E2E-R02-003 / 0736: two windows of the SAME scope on one contract overlap. The database
+ * refuses it (`contract_allowance_scope_no_overlap`); this is the refusal E-3 can read, and
+ * it names the other window because «أي بدل؟» is the reviewer's question.
+ */
+function allowanceOverlap(
+  scope: string,
+  other: { valid_from: string; valid_to: string | null },
+): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.DatedRowStarted,
+    status: 409,
+    messageAr:
+      `يوجد بدل «${allowanceScopeLabelAr(scope)}» على هذا العقد يغطي جزءاً من هذه الفترة — ` +
+      'عدّل فترته أو أنهِه أولاً',
+    messageEn: `a ${scope} allowance already covers part of this period on this contract`,
+    details: {
+      overlapping_allowance_from: other.valid_from,
+      overlapping_allowance_to: other.valid_to,
+    },
+  })
+}
+
+/**
+ * The allowance must sit inside its contract: not before it starts, not after it ends.
+ * The field paths are the ones the asking verb's form binds (`valid_from`/`valid_to` on a
+ * create, `effective_from` on an amendment), so the refusal lands on the box that is wrong.
+ */
+function assertAllowanceWithinContract(
+  contract: ContractDbRow,
+  from: string,
+  to: string | null,
+  fromField: string,
+  toField: string,
+): void {
+  const issues: FieldError[] = []
+  if (from < contract.effective_from) {
+    issues.push(
+      field(
+        fromField,
+        'before_contract_start',
+        'تاريخ سريان البدل يسبق بداية العقد',
+        `the allowance may not start before the contract's own effective_from ` +
+          `(${contract.effective_from})`,
+      ),
+    )
+  }
+  if (to !== null && contract.effective_to !== null && to > contract.effective_to) {
+    issues.push(
+      field(
+        toField,
+        'after_contract_end',
+        'نهاية البدل تتجاوز نهاية العقد',
+        `the allowance may not end after the contract ends (${contract.effective_to})`,
+      ),
+    )
+  }
+  if (issues.length > 0) {
+    throw validationFailed(issues, issues.map((issue) => issue.message_en).join('; '))
+  }
+}
+
+/** A change of what a man is paid, refused for want of a reason, is `ReasonRequired` (§7). */
+function allowanceReasonRequired(): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ReasonRequired,
+    status: 422,
+    messageAr: 'سبب تعديل البدل مطلوب',
+    messageEn: 'an allowance change is a sensitive operation and requires a reason',
+    details: { permission: 'identity.allowance.manage' },
+  })
+}
+
+/** An allowance id that does not belong to the contract in the path is no row at all. */
+function allowanceNotOnContract(allowanceId: string): DomainError {
+  return validationFailed(
+    [
+      field(
+        'allowance_id',
+        'not_on_contract',
+        'البدل لا يتبع هذا العقد',
+        `allowance ${allowanceId} does not belong to this contract`,
+      ),
+    ],
+    'the allowance does not belong to the contract in the path',
+  )
+}
+
 /**
  * E-3's amber `Callout`, computed over the rows the write actually produced. `code`
  * distinguishes A2's shape (two posts at ONE site) from A3's and A4's (two sites) because
@@ -333,6 +440,64 @@ async function auditContractWrite(
     after: args.after,
     reason: args.reason,
     reasonCodeId: args.reasonCodeId ?? null,
+    ip: null,
+    station: null,
+    requestId: null,
+  })
+}
+
+/**
+ * An allowance write is audited against the CONTRACT it belongs to (§2.2, and E2E-R02-003's
+ * "audit + reason"): an auditor reading a contract's history sees its allowances change in
+ * the same trail. The row itself is the before/after payload; the reason is the write's own
+ * (`identity.allowance.manage` is sensitive, BR-16).
+ */
+async function auditAllowanceWrite(
+  ctx: ScopeContext,
+  args: {
+    contractId: string
+    action: 'create' | 'update'
+    before: ContractAllowanceReadRow | null
+    after: ContractAllowanceReadRow | null
+    reason: string
+  },
+): Promise<void> {
+  await createAuditWriter().write({
+    actorId: ctx.principal.userAccountId,
+    actorRole: ctx.principal.roles[0] ?? null,
+    realm: ctx.principal.realm,
+    entityType: 'employment_contract',
+    entityId: args.contractId,
+    action: args.action,
+    before: args.before,
+    after: args.after,
+    reason: args.reason,
+    reasonCodeId: null,
+    ip: null,
+    station: null,
+    requestId: null,
+  })
+}
+
+/** `GET /contracts/{id}/allowances` is a read of pay data, audited like the contract read. */
+async function auditAllowanceRead(
+  ctx: ScopeContext,
+  contractId: string,
+  personId: string,
+  allowanceIds: readonly string[],
+): Promise<void> {
+  if (!(await shouldAuditRead(ctx, personId))) return
+  await createAuditWriter().write({
+    actorId: ctx.principal.userAccountId,
+    actorRole: ctx.principal.roles[0] ?? null,
+    realm: ctx.principal.realm,
+    entityType: 'employment_contract',
+    entityId: contractId,
+    action: 'read',
+    before: null,
+    after: { allowance_ids: [...allowanceIds] },
+    reason: null,
+    reasonCodeId: null,
     ip: null,
     station: null,
     requestId: null,
@@ -742,6 +907,288 @@ export class PgContractService implements ContractService {
         reason: input.note,
       })
       return projected(after, ctx)
+    })
+  }
+
+  /**
+   * E2E-R02-003. Every allowance window of the contract, ended ones included, so E-3 can
+   * show the allowance timeline. The contract is read through `scoped()` first, so a
+   * contract outside the caller's legal entity is no contract at all.
+   */
+  async listAllowances(
+    contractId: string,
+    ctx: ScopeContext,
+  ): Promise<ContractAllowanceReadRow[]> {
+    const contract = await readScopedContractRowOrThrow(appPool(), contractId, ctx.asOf, ctx)
+    const rows = await listContractAllowances(appPool(), contractId)
+    await auditAllowanceRead(ctx, contractId, contract.person_id, rows.map((row) => row.id))
+    return rows.map(mapContractAllowanceRow)
+  }
+
+  async createAllowance(
+    contractId: string,
+    input: CreateContractAllowanceInput,
+    ctx: ScopeContext,
+  ): Promise<ContractAllowanceReadRow> {
+    if (!input.reason || input.reason.trim() === '') throw allowanceReasonRequired()
+    return inTransaction(async (tx) => {
+      const contract = await readContractRowOrThrow(tx, contractId, ctx.asOf)
+      assertAllowanceWithinContract(contract, input.valid_from, input.valid_to, 'valid_from', 'valid_to')
+      // The same closed-month floor every E-3 write carries (E2E-013/PD-565): a term that
+      // changes days a closed month already paid would make the contract stop matching the
+      // frozen payslip. After close the path is فروقات, never an edit.
+      await assertNoClosedPeriodOver(tx, [contract.department_id], input.valid_from, input.valid_to)
+
+      const overlap = await findOverlappingAllowance(tx, {
+        contractId,
+        scope: input.scope,
+        from: input.valid_from,
+        to: input.valid_to,
+      })
+      if (overlap) throw allowanceOverlap(input.scope, overlap)
+
+      const id = ulid()
+      try {
+        await insertContractAllowance(tx, {
+          id,
+          contractId,
+          allowanceTypeId: null,
+          scope: input.scope,
+          amount: input.amount,
+          validFrom: input.valid_from,
+          validTo: input.valid_to,
+          note: input.note,
+          createdBy: ctx.principal.userAccountId,
+        })
+      } catch (error) {
+        // `contract_allowance_scope_no_overlap` (0736) is the backstop behind the read
+        // above — the same 409, read back on a fresh connection because the transaction
+        // that hit the constraint is already aborted.
+        if (!isExclusionViolation(error)) throw error
+        const other = await findOverlappingAllowance(appPool(), {
+          contractId,
+          scope: input.scope,
+          from: input.valid_from,
+          to: input.valid_to,
+        })
+        throw allowanceOverlap(
+          input.scope,
+          other ?? { valid_from: input.valid_from, valid_to: input.valid_to },
+        )
+      }
+      const row = mapContractAllowanceRow(await readContractAllowanceOrThrow(tx, id))
+      await auditAllowanceWrite(ctx, {
+        contractId,
+        action: 'create',
+        before: null,
+        after: row,
+        reason: input.reason,
+      })
+      return row
+    })
+  }
+
+  /**
+   * Close plus successor on ONE transaction, the contract amendment's own shape (A8,
+   * DD-9). The predecessor's `valid_to` and the successor's `valid_from` are one value,
+   * so a changed amount is a new window and never an in-place edit (AD-2).
+   */
+  async amendAllowance(
+    contractId: string,
+    allowanceId: string,
+    input: AmendContractAllowanceInput,
+    ctx: ScopeContext,
+  ): Promise<ContractAllowanceAmendResult> {
+    if (!input.effective_from) {
+      throw validationFailed(
+        [
+          field(
+            'effective_from',
+            'required',
+            'تاريخ سريان التعديل مطلوب',
+            'an allowance amendment must carry the first day at the new value',
+          ),
+        ],
+        'allowance amendment requires effective_from: the first day at the new value',
+      )
+    }
+    if (!input.reason || input.reason.trim() === '') throw allowanceReasonRequired()
+
+    return inTransaction(async (tx) => {
+      const contract = await readContractRowOrThrow(tx, contractId, input.effective_from)
+      const predecessor = await readContractAllowanceOrThrow(tx, allowanceId)
+      if (predecessor.employment_contract_id !== contractId) throw allowanceNotOnContract(allowanceId)
+
+      if (input.effective_from <= predecessor.valid_from) {
+        throw validationFailed(
+          [
+            field(
+              'effective_from',
+              'before_allowance_start',
+              'تاريخ السريان يسبق بداية البدل',
+              `effective_from must be after the allowance's own valid_from ` +
+                `(${predecessor.valid_from})`,
+            ),
+          ],
+          'an allowance amendment may not start before the window it amends',
+        )
+      }
+      if (predecessor.valid_to !== null && predecessor.valid_to <= input.effective_from) {
+        throw validationFailed(
+          [
+            field(
+              'effective_from',
+              'after_allowance_end',
+              'البدل منتهٍ قبل تاريخ السريان المطلوب',
+              `the allowance already ends on ${predecessor.valid_to}`,
+            ),
+          ],
+          'an allowance amendment may not start after the window it amends has ended',
+        )
+      }
+
+      const scope = input.changes.scope ?? predecessor.scope
+      const amount = input.changes.amount ?? predecessor.amount
+      const note =
+        input.changes.note === undefined ? predecessor.note : input.changes.note
+
+      assertAllowanceWithinContract(
+        contract,
+        input.effective_from,
+        predecessor.valid_to,
+        'effective_from',
+        'effective_from',
+      )
+      await assertNoClosedPeriodOver(
+        tx,
+        [contract.department_id],
+        input.effective_from,
+        predecessor.valid_to,
+      )
+
+      // Checked BEFORE the close, so a refused amendment leaves the predecessor whole
+      // rather than relying on the rollback to reopen it.
+      const overlap = await findOverlappingAllowance(tx, {
+        contractId,
+        scope,
+        from: input.effective_from,
+        to: predecessor.valid_to,
+        excludeId: allowanceId,
+      })
+      if (overlap) throw allowanceOverlap(scope, overlap)
+
+      await closeContractAllowance(tx, allowanceId, input.effective_from)
+      const successorId = ulid()
+      try {
+        await insertContractAllowance(tx, {
+          id: successorId,
+          contractId,
+          allowanceTypeId: predecessor.allowance_type_id,
+          scope,
+          amount,
+          validFrom: input.effective_from,
+          validTo: predecessor.valid_to,
+          note,
+          createdBy: ctx.principal.userAccountId,
+        })
+      } catch (error) {
+        if (!isExclusionViolation(error)) throw error
+        const other = await findOverlappingAllowance(appPool(), {
+          contractId,
+          scope,
+          from: input.effective_from,
+          to: predecessor.valid_to,
+          excludeId: allowanceId,
+        })
+        throw allowanceOverlap(
+          scope,
+          other ?? { valid_from: input.effective_from, valid_to: predecessor.valid_to },
+        )
+      }
+
+      const closed = mapContractAllowanceRow(await readContractAllowanceOrThrow(tx, allowanceId))
+      const successor = mapContractAllowanceRow(await readContractAllowanceOrThrow(tx, successorId))
+      await auditAllowanceWrite(ctx, {
+        contractId,
+        action: 'update',
+        before: predecessor ? mapContractAllowanceRow(predecessor) : null,
+        after: successor,
+        reason: input.reason,
+      })
+      return { closed, successor }
+    })
+  }
+
+  /**
+   * Ends a window at `effective_to` — the first day it is NOT live, `[from, to)` (PD-39).
+   * A close may only SHORTEN: pushing `valid_to` out is a new window, not an end.
+   */
+  async endAllowance(
+    contractId: string,
+    allowanceId: string,
+    input: EndContractAllowanceInput,
+    ctx: ScopeContext,
+  ): Promise<ContractAllowanceReadRow> {
+    if (!input.reason || input.reason.trim() === '') throw allowanceReasonRequired()
+    return inTransaction(async (tx) => {
+      const contract = await readContractRowOrThrow(tx, contractId, input.effective_to)
+      const before = await readContractAllowanceOrThrow(tx, allowanceId)
+      if (before.employment_contract_id !== contractId) throw allowanceNotOnContract(allowanceId)
+
+      if (input.effective_to <= before.valid_from) {
+        throw validationFailed(
+          [
+            field(
+              'effective_to',
+              'before_allowance_start',
+              'تاريخ الإنهاء يسبق بداية البدل',
+              `effective_to must be after the allowance's valid_from (${before.valid_from})`,
+            ),
+          ],
+          'an allowance may not end before it started',
+        )
+      }
+      if (before.valid_to !== null && input.effective_to > before.valid_to) {
+        throw validationFailed(
+          [
+            field(
+              'effective_to',
+              'extends_ended_allowance',
+              'البدل منتهٍ بالفعل في تاريخ أبكر — التمديد ليس إنهاءً',
+              `the allowance already ends on ${before.valid_to}; an end may only bring ` +
+                'that date forward',
+            ),
+          ],
+          'an end may only shorten an allowance, never extend it',
+        )
+      }
+
+      assertAllowanceWithinContract(
+        contract,
+        before.valid_from,
+        input.effective_to,
+        'effective_to',
+        'effective_to',
+      )
+      // E2E-013's twin: an end stops covering `[effective_to, old valid_to)`, and a closed
+      // month inside that span was paid on this allowance.
+      await assertNoClosedPeriodOver(
+        tx,
+        [contract.department_id],
+        input.effective_to,
+        before.valid_to,
+      )
+      await closeContractAllowance(tx, allowanceId, input.effective_to)
+
+      const after = mapContractAllowanceRow(await readContractAllowanceOrThrow(tx, allowanceId))
+      await auditAllowanceWrite(ctx, {
+        contractId,
+        action: 'update',
+        before: mapContractAllowanceRow(before),
+        after,
+        reason: input.reason,
+      })
+      return after
     })
   }
 }
