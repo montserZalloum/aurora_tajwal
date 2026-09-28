@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { TESTIDS } from '../../testids'
 import {
   MapPinned, Plus, Search, Building2, Users, MapPin, History, CheckCircle2, XCircle,
-  DoorClosed, AlertTriangle, Lock,
+  DoorClosed, AlertTriangle, Lock, Layers, ArrowLeft,
 } from 'lucide-react'
 import { closeDepartmentSchema, createDepartmentSchema, createSiteSchema, updateDepartmentSchema } from '@tajwal/contracts'
 import type { PriceListRow, PriceListStatus } from '@tajwal/contracts'
@@ -25,7 +25,7 @@ import {
   usePriceListsOfContracts, useSites, useUpdateDepartment,
 } from '../../api/org'
 import type { DepartmentRow, SiteRow } from '../../api/org'
-import { useSiteProfiles } from '../../api/site-profiles'
+import { useSiteProfiles, useApplySiteProfile } from '../../api/site-profiles'
 import { usePage } from '../../api/query-plumbing'
 import type { ScreenDef } from '../../nav/screens'
 
@@ -157,6 +157,46 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // back to «بدون بروفايل» rather than blocking the rest of the form (§4 of the brief).
   const siteProfilesQuery = useSiteProfiles({ page: 1, limit: 500 })
   const siteProfiles = siteProfilesQuery.data?.rows ?? []
+  const profileNameById = useMemo(
+    () => new Map(siteProfiles.map((profile) => [profile.id, profile.name_ar] as const)),
+    [siteProfiles],
+  )
+  const profileName = (profileId: string | null) =>
+    profileId ? (profileNameById.get(profileId) ?? null) : null
+
+  // ── assign a profile to an EXISTING site (E2E-R02-001) ───────────────────────
+  //
+  // The create form has always been able to pick a profile; a site that already
+  // exists could not be given one (Run 02's ATR stayed `profile_id` null). The same
+  // `POST /site-profiles/{id}/apply` A-11 uses is the path: it copies the profile's
+  // rules onto a draft and points `site.profile_id` at it, with a reason.
+  const canApplyProfile = meQuery.data?.permissions.includes('rules.site_profile.apply') ?? false
+  const applyProfile = useApplySiteProfile()
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [pProfileId, setPProfileId] = useState('')
+  const [pReason, setPReason] = useState('')
+  const pProfile = siteProfiles.find((profile) => profile.id === pProfileId)
+
+  function openChangeProfile() {
+    if (!selectedSite) return
+    setPProfileId(selectedSite.profile_id ?? '')
+    setPReason('')
+    applyProfile.reset()
+    setProfileOpen(true)
+  }
+
+  function submitChangeProfile() {
+    if (!selectedSite || !pProfileId || !pReason.trim()) return
+    applyProfile.mutate(
+      { profileId: pProfileId, siteId: selectedSite.id, reason: pReason.trim() },
+      {
+        onSuccess: () => {
+          setProfileOpen(false)
+          flash(`أُسند البروفايل إلى موقع «${selectedSite.name_ar}»`)
+        },
+      },
+    )
+  }
 
   // ── new site ────────────────────────────────────────────────────────────────
   const [siteOpen, setSiteOpen] = useState(false)
@@ -464,9 +504,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             }
             icon={<Building2 className="w-3.5 h-3.5" />}
             refId="§3.2.1"
-            actions={selectedSite && <Code className="text-[11px]">{selectedSite.code}</Code>}
+            actions={selectedSite && (
+              <div className="flex items-center gap-2">
+                <Code className="text-[11px]">{selectedSite.code}</Code>
+                {canApplyProfile && (
+                  <Button
+                    data-testid={TESTIDS.a2.changeProfile}
+                    variant="secondary"
+                    icon={<Layers className="w-3.5 h-3.5" />}
+                    onClick={openChangeProfile}
+                  >
+                    تغيير البروفايل
+                  </Button>
+                )}
+              </div>
+            )}
           >
-            <div className="grid grid-cols-5 gap-3">
+            <div className="grid grid-cols-6 gap-3">
               <Stat label="العميل" value={selectedSite ? <span title={selectedSite.client_id}>{clientName(selectedSite.client_id)}</span> : '—'} />
               <Stat
                 label="الموقع الجغرافي"
@@ -484,6 +538,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   : <span className="text-slate-400">— غير مسجّلة</span>}
               />
               <Stat label="المنطقة الزمنية" value={<Code>{selectedSite?.timezone ?? '—'}</Code>} />
+              <Stat
+                label="بروفايل الموقع"
+                value={
+                  profileName(selectedSite?.profile_id ?? null)
+                    ? <span>{profileName(selectedSite?.profile_id ?? null)}</span>
+                    : <span className="text-slate-400">بدون بروفايل</span>
+                }
+              />
               <Stat label="خارج العقد الأساسي" value={<Num value={outsideCount} kind="int" tone={outsideCount > 0 ? 'bad' : 'plain'} />} />
             </div>
           </Card>
@@ -681,6 +743,74 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <p className="text-[11px] text-slate-500">
           المنطقة الزمنية ليست حقلاً هنا: كل المواقع على ساعة العمل الواحدة للنظام، ويملؤها الخادم تلقائياً.
         </p>
+      </Modal>
+
+      {/* ── assigning a profile to an existing site (E2E-R02-001) ───────────── */}
+      <Modal
+        data-testid={TESTIDS.a2.profileDialog}
+        open={profileOpen} onClose={() => setProfileOpen(false)}
+        title={`بروفايل الموقع — ${selectedSite?.name_ar ?? ''}`} icon={<Layers className="w-4 h-4" />}
+        refId="§2.7 · §4.4 G4"
+        footer={
+          <>
+            <Button data-testid={TESTIDS.a2.cancelProfile} variant="ghost" onClick={() => setProfileOpen(false)}>إلغاء</Button>
+            <Button
+              data-testid={TESTIDS.a2.confirmProfile}
+              variant="primary"
+              icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+              onClick={submitChangeProfile}
+              disabled={!pProfileId || !pReason.trim() || applyProfile.isPending}
+            >
+              {applyProfile.isPending ? 'جارٍ الإسناد…' : 'إسناد البروفايل'}
+            </Button>
+          </>
+        }
+      >
+        {applyProfile.isError && (
+          <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إسناد البروفايل">
+            {applyProfile.error.messageAr || applyProfile.error.messageEn}
+          </Callout>
+        )}
+        <Field label="البروفايل" required hint="بروفايلات جاهزة تُنسخ قواعدها إلى مسودة الموقع">
+          <Select
+            data-testid={TESTIDS.a2.profileSelect}
+            aria-label="البروفايل"
+            value={pProfileId}
+            onChange={(e) => setPProfileId(e.target.value)}
+          >
+            <option value="">— اختر بروفايلاً —</option>
+            {siteProfiles.map((p) => (
+              <option key={p.id} value={p.id}>{p.name_ar} — {p.code}</option>
+            ))}
+          </Select>
+        </Field>
+
+        {pProfile && (
+          <div className="rounded border border-slate-200 p-3 space-y-2 text-[11px]">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-slate-500">البروفايل الحالي:</span>
+              <Badge tone="slate">
+                {profileName(selectedSite?.profile_id ?? null) ?? 'بدون بروفايل'}
+              </Badge>
+              <ArrowLeft className="w-3.5 h-3.5 text-slate-400" />
+              <Badge tone="blue">{pProfile.name_ar}</Badge>
+            </div>
+            <p className="text-slate-500 leading-relaxed">
+              تُنسخ قواعد البروفايل إلى مسودة جديدة من مجموعة القواعد النشطة، مُعاد توجيهها إلى هذا الموقع. لا تسري
+              على الاحتساب حتى تُفعَّل من محرّر القواعد (A-9)، وخلال الفترات المفتوحة فقط (PD-572).
+            </p>
+          </div>
+        )}
+
+        <Field label="سبب الإسناد" required hint="إجراء حساس ومُدقَّق (§2.7)">
+          <Textarea
+            data-testid={TESTIDS.a2.profileReason}
+            aria-label="سبب الإسناد"
+            value={pReason}
+            onChange={(e) => setPReason(e.target.value)}
+            placeholder="سبب اختيار هذا البروفايل لهذا الموقع…"
+          />
+        </Field>
       </Modal>
 
       {/* ── opening a department ───────────────────────────────────────────── */}

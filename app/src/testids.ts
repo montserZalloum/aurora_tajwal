@@ -52,6 +52,8 @@ export const TESTIDS = {
     newSiteDialog: 'dialog-new-site', newDepartmentDialog: 'dialog-new-department', closeDepartmentDialog: 'dialog-close-department',
     inspectorDialog: 'dialog-site-inspector', pricingOutsideContract: 'a2-pricing-outside-contract',
     pricingList: 'a2-pricing-list', closeInspector: 'a2-close-inspector', closeDepartment: 'a2-close-department', pager: 'a2-pager',
+    changeProfile: 'a2-change-profile', profileDialog: 'dialog-site-profile', profileSelect: 'a2-profile-select',
+    profileReason: 'a2-profile-reason', confirmProfile: 'a2-confirm-profile', cancelProfile: 'a2-cancel-profile',
   },
   a8: {
     year: 'a8-year', calendar: 'a8-calendar', addCalendar: 'a8-add-calendar', addHoliday: 'a8-add-holiday',
@@ -93,6 +95,8 @@ export const TESTIDS = {
     cloneName: 'a11-clone-name', cloneReason: 'a11-clone-reason', confirmClone: 'a11-confirm-clone',
     cancelClone: 'a11-cancel-clone', closeParameters: 'a11-close-parameters', cloneDialog: 'dialog-clone-profile',
     parametersDialog: 'dialog-profile-parameters', applyToSite: 'a11-apply-to-site', pager: 'a11-pager', error: 'a11-error',
+    applyDialog: 'dialog-apply-profile', applySite: 'a11-apply-site', applyReason: 'a11-apply-reason',
+    confirmApply: 'a11-confirm-apply', cancelApply: 'a11-cancel-apply',
   },
   a12: {
     categoryFilter: 'a12-category-filter', onlyBlocking: 'a12-only-blocking', row: 'a12-row',
@@ -360,7 +364,10 @@ export const REQUIRED_TESTIDS = {
   a8: [TESTIDS.a8.year, TESTIDS.a8.addCalendar, TESTIDS.a8.addHoliday],
   a9: [TESTIDS.a9.versionList],
   a10: [TESTIDS.a10.ruleKind, TESTIDS.a10.save],
-  a11: [TESTIDS.a11.applyToSite],
+  // A-11's per-profile «استنساخ» / «تطبيق على موقع» / «المعاملات» controls live on a
+  // profile CARD, so none of them can render in the data-less smoke mount this map
+  // guards — they are asserted by `test/pages/a11.spec.tsx` with the server's list.
+  a11: [],
   a12: [TESTIDS.a12.categoryFilter, TESTIDS.a12.onlyBlocking],
   a13: [TESTIDS.a13.tabs, TESTIDS.a13.userSearch, TESTIDS.a13.invite],
   a17: [TESTIDS.a17.siteFilter],

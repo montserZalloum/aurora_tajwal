@@ -209,7 +209,7 @@ export async function siteProfileApply(
   // set, or activating them would take the floor away from everybody else.
   const activeSystem = await ruleSets.activeFor(profile.legalEntityId, today())
 
-  return inTransaction(async () => {
+  return inTransaction(async (tx) => {
     const draft = await ruleSets.fork(activeSystem.id, by)
 
     for (const copy of copies) {
@@ -231,6 +231,21 @@ export async function siteProfileApply(
       }, by)
     }
 
+    // Point the site's own `profile_id` at the profile it was configured from
+    // (E2E-R02-001). Until now `site.profile_id` was only ever written at site CREATE,
+    // so a site that already existed could never be given one (Run 02's ATR stayed
+    // null). The catalogue row is found by the rule set the caller resolved; a
+    // missing row leaves `profile_id` untouched rather than nulling it.
+    const { rows: assigned } = await tx.query<{ profile_id: string | null }>(
+      `UPDATE site
+          SET profile_id = sp.id
+         FROM site_profile sp
+        WHERE sp.rule_set_id = $1 AND site.id = $2
+        RETURNING site.profile_id`,
+      [profileRuleSetId, siteId],
+    )
+    const siteProfileId = assigned[0]?.profile_id ?? null
+
     // The entity is the DRAFT: that is the row that came into existence, and naming it
     // `site_profile` while carrying a `rule_set` id would be a small lie any later join
     // gets wrong. Which profile and which site it came from are facts ABOUT that draft,
@@ -246,6 +261,7 @@ export async function siteProfileApply(
       before: null,
       after: {
         profile_rule_set_id: profileRuleSetId,
+        profile_id: siteProfileId,
         site_id: siteId,
         forked_from_id: activeSystem.id,
         version: draft.version,

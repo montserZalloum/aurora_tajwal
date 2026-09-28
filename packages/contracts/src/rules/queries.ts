@@ -69,6 +69,22 @@ export const siteProfileListQuerySchema = z.strictObject({
 })
 export type SiteProfileListQuery = z.infer<typeof siteProfileListQuerySchema>
 
+/**
+ * `POST /site-profiles/{id}/clone` (spec §4, guardrail 4). The browser names the draft
+ * and (optionally) notes why it differs from the source; every other field — the code,
+ * the rule-set id, the provenance — is the server's, because a browser-minted id is one
+ * that does not exist after a refresh.
+ *
+ * `name_ar` is required: a catalogue of unnamed drafts is exactly the "forty empty
+ * fields" guardrail 4 exists to replace. `description` is the optional note the A-11
+ * clone form carries, so it is nullable and may be omitted.
+ */
+export const siteProfileCloneSchema = z.object({
+  name_ar: z.string().min(1).max(200),
+  description: z.string().max(2000).nullable().optional(),
+})
+export type SiteProfileCloneInput = z.infer<typeof siteProfileCloneSchema>
+
 export const tagListQuerySchema = z.strictObject({
   ...pageQuerySchema.shape,
 })
