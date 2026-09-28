@@ -33,7 +33,7 @@ import { ownerPool } from '../../setup.js'
  *     `accounting_period` row, superseding the predecessor AT that date with contiguous
  *     windows — including a month BEFORE the entity's earliest tracked open period;
  *   · refused inside a proposed period, inside a closed period, or on a future date;
- *   · PD-579 (28 Sep 2026): a predecessor whose own start is LATER than the backdate is
+ *   · PD-580 (28 Sep 2026): a predecessor whose own start is LATER than the backdate is
  *     no longer a refusal — it is emptied (effective_from = effective_to) and the new
  *     set governs the whole window; the PD-572 `before_earliest_open` bound is gone;
  *   · a reason is mandatory when the date is in the past;
@@ -260,7 +260,7 @@ describe('E2E-R02-006 · a rule set’s activation may be backdated inside an op
     const org = await seedOrgFixture()
     await seedOpenPeriod(org.openDepartmentId, OPEN_MONTH, 'open', 3)
 
-    // EARLIER_MONTH has NO accounting_period row: open by convention (PD-579 drops the
+    // EARLIER_MONTH has NO accounting_period row: open by convention (PD-580 drops the
     // PD-572 `before_earliest_open` bound), and nothing in the window is proposed/closed.
     const draft = await seedReadyDraft(5)
     const activated = await createActivationService().activate(draft.id, ACTIVATOR, REASON, {
@@ -315,7 +315,7 @@ describe('E2E-R02-006 · a rule set’s activation may be backdated inside an op
       version: 1,
       createdBy: AUTHOR,
     })
-    // Starts mid-open-month, AFTER the backdate: PD-579 empties it rather than refusing.
+    // Starts mid-open-month, AFTER the backdate: PD-580 empties it rather than refusing.
     await activateSeededRuleSet(predecessor.id, {
       by: ACTIVATOR,
       effectiveFrom: `${OPEN_MONTH}-15`,
@@ -412,7 +412,7 @@ describe('E2E-R02-006 · a rule set’s activation may be backdated inside an op
       'the preview must name the open months at or after the backdate that carry records',
     ).toEqual([OPEN_MONTH])
 
-    // PD-579: a month before the earliest tracked open period has no row — open by
+    // PD-580: a month before the earliest tracked open period has no row — open by
     // convention — so the preview allows it (no earliest-open bound any more).
     const beforeTracked = await service.preview(draft.id, `${EARLIER_MONTH}-15`)
     expect(beforeTracked.allowed).toBe(true)

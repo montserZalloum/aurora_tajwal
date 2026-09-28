@@ -105,7 +105,7 @@ function mapRuleSet(row: RuleSetDbRow): RuleSetRow {
 
 /**
  * Why a requested `effective_from` is refused (owner ruling 27 Sep 2026, E2E-R02-006;
- * revised 28 Sep 2026 by PD-579). Distinguishes the refusals so the spec, the Arabic
+ * revised 28 Sep 2026 by PD-580). Distinguishes the refusals so the spec, the Arabic
  * message and the preview all name the same condition; the domain code itself stays
  * `ValidationFailed` (the house pattern for a refusal with no dedicated code —
  * `onboarding.errors.ts`'s `wrongState`).
@@ -135,14 +135,14 @@ function refuse(
 
 /**
  * Evaluates a requested `effective_from` against the set's scope (owner ruling
- * 27 Sep 2026, E2E-R02-006; revised 28 Sep 2026 by PD-579). `null` means "no date
+ * 27 Sep 2026, E2E-R02-006; revised 28 Sep 2026 by PD-580). `null` means "no date
  * given": today, the historical behaviour, and nothing below runs.
  *
  * The scope of a rule set is its legal entity — the header carries no finer scope, and
  * accounting periods are per department of that entity (`0502`; `kind-preview.ts` reads
  * them the same way), so the scan below is entity-wide across the entity's departments.
  *
- * PD-579's rule is the whole affected window, not the boundary month: EVERY month from
+ * PD-580's rule is the whole affected window, not the boundary month: EVERY month from
  * the backdated date THROUGH TODAY must be open (`open`/`reopened`, or no
  * `accounting_period` row at all — open by the schema's own convention, `matrix.query.ts`:
  * a read never creates the row). If ANY month in that window carries a `proposed` or
@@ -150,7 +150,7 @@ function refuse(
  * stays immutable. There is deliberately NO "earliest open period" bound: PD-572 refused
  * any date before the entity's earliest tracked `open`/`reopened` row, which contradicted
  * the no-row-is-open convention (a month before the entity started tracking periods is
- * open, not closed) — PD-579 drops it, so a backdate into such a month is allowed when the
+ * open, not closed) — PD-580 drops it, so a backdate into such a month is allowed when the
  * whole-window scan finds no proposed/closed month. The predecessor bound is likewise gone
  * (the predecessor is now cut or emptied instead — see `activate()`).
  */
@@ -178,7 +178,7 @@ async function evaluateEffectiveFrom(
     [set.legalEntityId],
   )
 
-  // PD-579 — the WHOLE window from the backdate through today. A month with no row never
+  // PD-580 — the WHOLE window from the backdate through today. A month with no row never
   // appears here: only proposed/closed rows block. Ordered by month, and proposed before
   // closed within a month, so the FIRST blocking month (and its condition) is deterministic.
   const fromMonth = requested.slice(0, 7)
@@ -512,7 +512,7 @@ export function createPgActivationService(): ActivationService {
         // resolver now treats `superseded` as governing; `rule_set_system_windows_disjoint`
         // (0406) makes the overlap structurally impossible from here on.
         //
-        // PD-579: a BACKDATE may replace a predecessor that was activated later than the
+        // PD-580: a BACKDATE may replace a predecessor that was activated later than the
         // backdate, so EVERY system set whose window intersects `[effectiveFrom, ∞)` is
         // cut here — not only the currently-active one. A set whose whole window lay after
         // the backdate is EMPTIED (`effective_from = effective_to = its own start`, an
@@ -605,7 +605,7 @@ export function createPgActivationService(): ActivationService {
           { recordsRepaid: 0, recordsReclassified: 0, openPeriodsAffected: 0, closedPeriodsSkipped: 0 },
         )
 
-        // PD-579 — by construction. A backdate is accepted only when every month from the
+        // PD-580 — by construction. A backdate is accepted only when every month from the
         // backdate through today is open, so the hook can never reach a closed period: a
         // non-zero count means the evaluator's window and the hook's window have drifted
         // apart, and the honest answer is to fail the whole activation rather than report a
@@ -617,7 +617,7 @@ export function createPgActivationService(): ActivationService {
           reprocessing.closedPeriodsSkipped > 0
         ) {
           throw new Error(
-            'PD-579 invariant: a backdated activation reached a closed period ' +
+            'PD-580 invariant: a backdated activation reached a closed period ' +
               `(closedPeriodsSkipped=${reprocessing.closedPeriodsSkipped}) — the affected window ` +
               'must be entirely open',
           )
@@ -635,7 +635,7 @@ export function createPgActivationService(): ActivationService {
             status: 'active',
             effective_from: effectiveFrom,
             activated_by: by,
-            // PD-579: the predecessors this activation cut or emptied, with their ORIGINAL
+            // PD-580: the predecessors this activation cut or emptied, with their ORIGINAL
             // ranges (before the cut), so the audit records history it did not delete.
             superseded_ranges: supersededRanges,
             classification_run_ids: runIds,
@@ -677,7 +677,7 @@ export function createPgActivationService(): ActivationService {
           reasonRequired: isPast,
           allowed: evaluation.ok,
           refusalCondition: evaluation.ok ? null : evaluation.condition,
-          // PD-579: the first month in the affected window that blocks the date, when the
+          // PD-580: the first month in the affected window that blocks the date, when the
           // refusal names one (a closed/proposed month) — A-9 points the clerk at it.
           blockingMonth: evaluation.ok
             ? null

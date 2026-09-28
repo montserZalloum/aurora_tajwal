@@ -10,7 +10,7 @@ import { pageQuerySchema } from '../pagination.js'
  * with no `accounting_period` row is open by convention; any `proposed`/`closed`
  * month in the window refuses it, naming that month). It may replace a predecessor
  * whose own start is later than the backdate — such a predecessor is emptied rather
- * than deleted (PD-579, 28 Sep 2026). A `reason` is then mandatory (the activation is
+ * than deleted (PD-580, 28 Sep 2026). A `reason` is then mandatory (the activation is
  * already a sensitive, audited action — a backdate is the case the reason exists for).
  *
  * `reason` carries no minimum here: the default path's reason law is the audit
@@ -48,7 +48,7 @@ export type ActivationPreview = {
   /** The machine condition a refusal would carry, null when `allowed`. */
   refusalCondition: string | null
   /**
-   * PD-579: the first month in the affected window that is `proposed`/`closed` and so
+   * PD-580: the first month in the affected window that is `proposed`/`closed` and so
    * blocks the date (`yyyy-MM`), null when allowed or refused for another reason.
    */
   blockingMonth: string | null

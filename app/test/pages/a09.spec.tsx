@@ -1717,7 +1717,7 @@ describe('E2E-R02-006 — the activation dialog backdates inside an open month',
     expect(confirm().disabled, 'with a reason, a backdated activation is confirmable').toBe(false)
   })
 
-  it('names the first blocking month when the affected window crosses a closed month (PD-579)', async () => {
+  it('names the first blocking month when the affected window crosses a closed month (PD-580)', async () => {
     serveReadyV2()
     serve('GET', new RegExp(`^/api/rule-sets/${V2}/activation-preview`), {
       body: {
