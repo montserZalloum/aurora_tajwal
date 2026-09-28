@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { closeDepartmentSchema, createDepartmentSchema, createSiteSchema, updateDepartmentSchema } from '@tajwal/contracts'
 import A02Sites from '../../src/pages/admin/A02Sites'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * A-2 «المواقع والأقسام» against the real API (spec §5, `useSites()` /
@@ -233,6 +234,17 @@ const ME_SITE_MANAGER = {
     'org.site.read',
     'org.department.read', 'org.department.create', 'org.department.update',
   ],
+}
+
+/** `matrix.ts`: payroll_accountant holds `rules.site_profile.apply` (and `.read`) — the
+ *  role that may assign a profile to an existing site (E2E-R02-001). It does NOT hold
+ *  `org.site.create`, which is exactly why the profile control is gated on the apply
+ *  code rather than borrowed from the site-write code. */
+const ME_PAYROLL_ACCOUNTANT = {
+  ...ME_PROJECT_MANAGER,
+  user: { id: '01USER0000000000000PA01', login: 'pa@tajwal.jo', display_name: 'محاسب الرواتب' },
+  roles: ['payroll_accountant'],
+  permissions: ['org.site.read', 'rules.site_profile.read', 'rules.site_profile.apply'],
 }
 
 /** `GET /api/clients` rows — `ClientController.list`'s envelope, `ClientRow` shape. */
@@ -1835,5 +1847,84 @@ describe('creating a site', () => {
       bodyOf(create?.init ?? {})['site_id'],
       'the department was posted against some other site, not the one just created',
     ).toBe(NEW_SITE)
+  })
+})
+
+/**
+ * E2E-R02-001: a site that already exists could not be given a profile — the create
+ * form had a picker, the edit path had none, so Run 02 left ATR's `profile_id` null.
+ * The control now lives on the selected site's own card and uses the SAME
+ * `POST /site-profiles/{id}/apply` A-11 uses: it copies the profile's rules onto a
+ * draft and points `site.profile_id` at the profile, with a reason.
+ */
+describe('assigning a profile to an existing site', () => {
+  function serveProfileApply() {
+    serveSeededState()
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_PAYROLL_ACCOUNTANT })
+    serve('POST', /^\/api\/site-profiles\/[^/]+\/apply$/, (_match, init) => ({
+      body: {
+        rule_set_id: '01RULESET00000000APPLY',
+        site_id: bodyOf(init)['site_id'],
+        retargeted_rule_count: 26,
+      },
+    }))
+  }
+
+  it('offers «تغيير البروفايل» on the selected site only to a holder of rules.site_profile.apply', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/auth\/me$/, { body: ME_PROJECT_MANAGER })
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    await settle()
+
+    expect(
+      screen.queryAllByRole('button', { name: /تغيير البروفايل/ }).length,
+      'a project_manager does not hold rules.site_profile.apply and must not see the control',
+    ).toBe(0)
+  })
+
+  it('posts the apply with the selected site and a reason, then re-reads the sites', async () => {
+    serveProfileApply()
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    await selectSite('سمنترا', CEM)
+    fireEvent.click(screen.getByTestId(TESTIDS.a2.changeProfile))
+    const dialog = openDialog()
+
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.a2.profileSelect), { target: { value: 'SP-GOLD' } })
+    // The preview names the current and the incoming profile before anything is sent.
+    expect(within(dialog).getAllByText('المثلث الذهبي').length).toBeGreaterThan(0)
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.a2.profileReason), {
+      target: { value: 'تطبيق نموذج المثلث الذهبي على موقع سمنترا' },
+    })
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.a2.confirmProfile))
+
+    const [apply] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/site-profiles\/[^/]+\/apply$/)
+      if (posts.length === 0) throw new Error('«إسناد البروفايل» sent nothing')
+      return posts
+    })
+    expect(apply?.url).toContain('/api/site-profiles/SP-GOLD/apply')
+    expect(bodyOf(apply?.init ?? {})).toMatchObject({
+      site_id: CEM,
+      reason: 'تطبيق نموذج المثلث الذهبي على موقع سمنترا',
+    })
+    expect(headerOf(apply?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
+
+    // Server truth: the sites list moved, so it is re-read.
+    await waitFor(() =>
+      expect(callsTo('GET', /^\/api\/sites(\?|$)/).length).toBeGreaterThan(1),
+    )
+  })
+
+  it('will not confirm without a chosen profile and a reason', async () => {
+    serveProfileApply()
+    mount()
+    await waitFor(() => rowWith('سمنترا'))
+    await selectSite('سمنترا', CEM)
+    fireEvent.click(screen.getByTestId(TESTIDS.a2.changeProfile))
+    const dialog = openDialog()
+
+    expect((within(dialog).getByTestId(TESTIDS.a2.confirmProfile) as HTMLButtonElement).disabled).toBe(true)
   })
 })

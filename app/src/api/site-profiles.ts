@@ -1,6 +1,7 @@
-import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
 import type { SiteProfileListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
+import { SITES_QUERY_KEY } from './org'
 import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
 
@@ -40,4 +41,38 @@ export function useSiteProfiles(
     ListResponse<SiteProfileRow, SiteProfileListTotals>,
     ApiError
   > & { truncated: boolean }
+}
+
+/** `POST /site-profiles/{id}/apply` — what the server did, so the screen can name it. */
+export type ApplySiteProfileResult = {
+  rule_set_id: string
+  site_id: string
+  retargeted_rule_count: number
+}
+
+/**
+ * `POST /site-profiles/{id}/apply` — configure an EXISTING site from a ready-made
+ * profile (spec §2.7, guardrail 4). The server copies the profile's rules into a
+ * successor DRAFT of the active system rule set, retargeted onto the site (PD-32),
+ * points `site.profile_id` at the profile, and stops: activation stays on A-9's own
+ * path with PD-572's open-period bound. Both the profiles list (a clone) and the sites
+ * list (`profile_id` moved) are re-read from the server, never spliced locally.
+ */
+export function useApplySiteProfile(): UseMutationResult<
+  ApplySiteProfileResult,
+  ApiError,
+  { profileId: string; siteId: string; reason: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ profileId, siteId, reason }: { profileId: string; siteId: string; reason: string }) =>
+        api.post<ApplySiteProfileResult>(`/site-profiles/${profileId}/apply`, { site_id: siteId, reason }),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: SITE_PROFILES_KEY })
+        void client.invalidateQueries({ queryKey: SITES_QUERY_KEY })
+      },
+    },
+    client,
+  )
 }

@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import A11 from '../../src/pages/admin/A11SiteProfiles'
 import { SCREENS } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * A-11 — site profiles, wired to the API (spec §5).
@@ -539,37 +540,84 @@ describe('the parameter editor is A-10s generated form', () => {
   })
 })
 
-describe('apply to site is phase 1, and says so', () => {
-  it('renders the action disabled with a hint naming phase 1', async () => {
-    stubHappyPath()
-    renderScreen()
-    await screen.findByText('الفوسفات — شفتات')
+describe('applying a profile to an existing site', () => {
+  const SITE_ROWS = [
+    { id: 'STE-ATR', code: 'ATR', name_ar: 'العطارات', client_id: 'CL-07', profile_id: null },
+    { id: 'STE-JPMC', code: 'JPMC', name_ar: 'الفوسفات — الشيدية', client_id: 'CL-02', profile_id: 'SP-MAINT' },
+  ]
 
-    // Not hidden. A button that vanishes teaches nothing — the admin concludes the
-    // product cannot do it. A disabled button that explains itself teaches that the
-    // feature exists and when it arrives, which is the whole point of shipping a
-    // guardrail before the thing it guards (`site` does not exist until phase 1).
-    const apply = await screen.findByRole('button', { name: /تطبيق/ })
-    expect((apply as HTMLButtonElement).disabled, 'apply-to-site must be disabled in phase 0').toBe(true)
-    expect(screen.getByText(/المرحلة\s*1|المرحلة الأولى/)).toBeTruthy()
+  /** The apply path needs the server's site list and the apply write, on top of the happy path. */
+  function stubApplyPath() {
+    stubHappyPath((req) => {
+      if (req.method === 'GET' && req.path === '/api/sites') return { body: list(SITE_ROWS) }
+      if (req.method === 'POST' && /\/apply$/.test(req.path)) {
+        return {
+          body: { rule_set_id: 'RS-APPLIED', site_id: req.body?.['site_id'], retargeted_rule_count: 1 },
+        }
+      }
+      return undefined
+    })
+  }
+
+  async function openApplyFor(nameAr: string) {
+    renderScreen()
+    const profile = await screen.findByText(nameAr)
+    fireEvent.click(actionNear(profile, /تطبيق/))
+    return await screen.findByTestId(TESTIDS.a11.applySite)
+  }
+
+  it('opens a dialog naming the profile and offering the server site list', async () => {
+    // Not hidden behind «المرحلة 1» any more: a site that already exists can be given a
+    // profile, and the control lives on the profile card it will apply.
+    stubApplyPath()
+    await openApplyFor('الفوسفات — شفتات')
+
+    expect(screen.getByText(/تطبيق — الفوسفات/)).toBeTruthy()
+    expect(screen.getByText('العطارات (ATR)')).toBeTruthy()
+    expect(requestsMatching('POST', /\/apply$/)).toHaveLength(0)
   })
 
-  it('does not answer a click with an error', async () => {
-    stubHappyPath()
-    renderScreen()
-    await screen.findByText('الفوسفات — شفتات')
+  it('shows the impact preview: current profile → new profile, and the rule count', async () => {
+    stubApplyPath()
+    await openApplyFor('الفوسفات — شفتات')
+    fireEvent.change(screen.getByTestId(TESTIDS.a11.applySite), { target: { value: 'STE-JPMC' } })
 
-    const apply = await screen.findByRole('button', { name: /تطبيق/ })
-    const before = requests.length
-    fireEvent.click(apply)
+    // The site already carries MAINT; the preview names it and the profile about to replace it.
+    const dialog = within(screen.getByTestId(TESTIDS.a11.applyDialog))
+    expect(await dialog.findByText('الصيانة — يوميات')).toBeTruthy()
+    expect(dialog.getByText('الفوسفات — شفتات')).toBeTruthy()
+    // The rule count comes from the profile's rule set, not from a guessed number.
+    expect(await dialog.findByText(/قاعدة تُعاد توجيهها/)).toBeTruthy()
+  })
 
-    // DS-59's principle, applied to a feature that has not landed rather than to a
-    // locked period: a refusal belongs on the surface, stated before the attempt,
-    // never thrown as a toast after it.
+  it('posts the apply with the chosen site and a reason, then re-reads the list', async () => {
+    stubApplyPath()
+    const before = requestsMatching('GET', /^\/api\/site-profiles$/).length
+    await openApplyFor('الفوسفات — شفتات')
+
+    fireEvent.change(screen.getByTestId(TESTIDS.a11.applySite), { target: { value: 'STE-ATR' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.a11.applyReason), { target: { value: 'تهيئة موقع العطارات' } })
+    fireEvent.click(screen.getByTestId(TESTIDS.a11.confirmApply))
+
+    await waitFor(() => expect(requestsMatching('POST', /\/apply$/)).toHaveLength(1))
+    const posted = requestsMatching('POST', /\/apply$/)[0]!
+    expect(posted.path).toBe('/api/site-profiles/SP-PHOSPHATE/apply')
+    expect(posted.body).toMatchObject({ site_id: 'STE-ATR', reason: 'تهيئة موقع العطارات' })
+    expect(posted.headers.get('Idempotency-Key')).toBeTruthy()
+
+    // Server truth after a write: the sites list changed, so it is re-read, never spliced.
     await waitFor(() =>
-      expect(requests.length, 'a disabled phase-1 action must not talk to the server').toBe(before),
+      expect(
+        requestsMatching('GET', /^\/api\/site-profiles$/).length,
+        'the profiles list was not re-read after the apply',
+      ).toBeGreaterThan(before),
     )
-    expect(screen.queryByText(/خطأ|فشل|غير مسموح/)).toBeNull()
+  })
+
+  it('will not confirm without a site and a reason', async () => {
+    stubApplyPath()
+    await openApplyFor('الفوسفات — شفتات')
+    expect((screen.getByTestId(TESTIDS.a11.confirmApply) as HTMLButtonElement).disabled).toBe(true)
   })
 })
 
