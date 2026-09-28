@@ -325,20 +325,49 @@ export async function checkManualWrite(
     return refusals
   }
 
+  const reasonRefusalFound = await checkManualReason(tx, legalEntityId, input.reason_code_id, input.note ?? null)
+  if (reasonRefusalFound) refusals.push(reasonRefusalFound)
+
+  return refusals
+}
+
+/**
+ * MA-2's reason rule on its own: a live `attendance_correction` code of the caller's legal
+ * entity, with a non-blank note when the code demands one. `checkManualWrite` ends with it,
+ * and the T-6 repair (`ingestion/punches.service.ts`), which has no contract-day to hand the
+ * full check before attribution, calls it directly — one rule, two callers.
+ */
+export async function checkManualReason(
+  tx: Tx,
+  legalEntityId: string,
+  reasonCodeId: string,
+  note: string | null,
+): Promise<ManualWriteRefusal | null> {
   const { rows: reasonRows } = await tx.query<ReasonRow>(
     `SELECT name_ar, requires_note
        FROM reason_code
       WHERE id = $1 AND legal_entity_id = $2 AND domain = 'attendance_correction' AND retired_at IS NULL`,
-    [input.reason_code_id, legalEntityId],
+    [reasonCodeId, legalEntityId],
   )
   const reason = reasonRows[0]
   if (!reason) {
-    refusals.push(validationRefusal('reason_code_id', 'رمز السبب غير متاح لتصحيح الدوام', 'reason code is not a live attendance correction reason'))
-  } else if (reason.requires_note && !input.note?.trim()) {
-    refusals.push(reasonRefusal('note', 'هذا السبب يتطلب كتابة توضيح', 'this reason code requires a non-blank note'))
+    return validationRefusal('reason_code_id', 'رمز السبب غير متاح لتصحيح الدوام', 'reason code is not a live attendance correction reason')
   }
+  if (reason.requires_note && !note?.trim()) {
+    return reasonRefusal('note', 'هذا السبب يتطلب كتابة توضيح', 'this reason code requires a non-blank note')
+  }
+  return null
+}
 
-  return refusals
+/** A refusal from this module as the `DomainError` a write throws. */
+export function manualWriteRefusalError(refusal: ManualWriteRefusal): DomainError {
+  return new DomainError({
+    code: refusal.code as keyof typeof DOMAIN_ERROR_CODES,
+    status: refusal.status,
+    messageAr: refusal.message_ar,
+    messageEn: refusal.message_en,
+    details: refusal.details,
+  })
 }
 
 /** Apply the first refusal from the shared ordered verdict list. */
@@ -348,13 +377,7 @@ export async function assertManualWrite(tx: Tx, scope: ScopeContext, input: Manu
   if (refusal.code === 'OutOfScope') {
     throw new Error(`employment contract ${input.contract_id} does not exist`)
   }
-  throw new DomainError({
-    code: refusal.code as keyof typeof DOMAIN_ERROR_CODES,
-    status: refusal.status,
-    messageAr: refusal.message_ar,
-    messageEn: refusal.message_en,
-    details: refusal.details,
-  })
+  throw manualWriteRefusalError(refusal)
 }
 
 /** Shape a refusal for the sync outbox's durable per-command rejection receipt. */

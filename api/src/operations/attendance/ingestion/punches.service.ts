@@ -30,6 +30,7 @@ import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { createAlertsService, createAttributionService, createPayableService } from '../records.factories.js'
 import { createQueueService } from '../queues.factories.js'
 import { scheduleRosterMismatchDetectionAfterImport } from '../grid/roster-mismatch-trigger.js'
+import { checkManualReason, manualWriteRefusalError } from '../grid/manual-write-rules.js'
 
 /**
  * `ingestion/punches.service.ts` — the two `punches.controller.ts` routes P3-T05 owes this
@@ -371,7 +372,8 @@ async function repairContractCandidate(
   return active.length === 1 ? active[0]! : null
 }
 
-/** T-6 admission shim until Lane A's shared manual-write-rules module replaces it. */
+/** T-6's admission: MA-2's shared reason rule (`grid/manual-write-rules.ts`) and, once a
+ *  contract is known, the shared write scope (`write-scope.ts`). */
 async function assertManualRepairAdmission(
   tx: Tx,
   scope: ScopeContext,
@@ -379,22 +381,8 @@ async function assertManualRepairAdmission(
   reasonCodeId: string,
   note: string | null,
 ): Promise<void> {
-  const { rows } = await tx.query<{ domain: string; retired_at: Date | null; requires_note: boolean }>(
-    'SELECT domain, retired_at, requires_note FROM reason_code WHERE id = $1',
-    [reasonCodeId],
-  )
-  const reason = rows[0]
-  if (!reason || reason.domain !== 'attendance_correction' || reason.retired_at !== null) {
-    throw repairValidationError(
-      'reason_code_id', 'reason_not_live',
-      'اختر سبب تعديل دوام فعّالاً', 'choose a live attendance correction reason',
-    )
-  }
-  if (reason.requires_note && !note?.trim()) {
-    throw repairValidationError(
-      'note', 'note_required', 'أضف ملاحظة لهذا السبب', 'a note is required for this reason',
-    )
-  }
+  const refusal = await checkManualReason(tx, scope.principal.legalEntityId, reasonCodeId, note)
+  if (refusal) throw manualWriteRefusalError(refusal)
   if (contractId !== null) await assertContractInWriteScope(tx, scope, contractId)
 }
 
