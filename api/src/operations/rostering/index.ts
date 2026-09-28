@@ -345,6 +345,9 @@ export async function refreshRosteringProjection(tx: Tx, scope: RefreshScope): P
  */
 export { absenceReductionKey, parseAbsenceReductionKey } from './projections/absence-source.js'
 
+/** 0735 — the cycle cache every cycle-backed assignment reads through `pattern_day`. */
+export { cacheHorizon, ensureCycleCoverage, refreshCycleCache } from './generator/cycle-cache.js'
+
 export {
   isOutOfRoster,
   rosterDay,

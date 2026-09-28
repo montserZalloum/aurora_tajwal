@@ -45,7 +45,7 @@ import {
   type QueueItemWrite,
 } from '../attendance/index.js'
 import { legalEntityCodeById, queueItemSlaFor } from '../attendance/records/records-support.js'
-import { type RosterDay, rosterDay, rosterDays } from '../rostering/index.js'
+import { type RosterDay, ensureCycleCoverage, rosterDay, rosterDays } from '../rostering/index.js'
 import { buildContinuityGuard } from './continuity-guard.js'
 import { buildDayInput } from './day-input.js'
 import { classificationInputHash } from './input-hash.js'
@@ -2142,6 +2142,10 @@ async function loadRunInputs(
     roster.set(key, null)
     rosterSource.set(key, null)
   }
+
+  // 0735: a cycle-backed assignment's days are cached on demand — the run's own window is
+  // filled from the cycle before it is read, so no uncached date reads as «no roster».
+  await ensureCycleCoverage(tx, { contractIds: contracts, from, to: addDays(to, 1) })
 
   // One day past the window: a crossing on the last entry date reads the day it lands on
   // (E2E-004), and `rosterWindow` answers that read for every record.

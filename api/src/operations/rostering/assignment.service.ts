@@ -15,6 +15,7 @@ import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import type { AssignmentService, ListResult } from './index.js'
 import { assignmentOverlapError, withAssignmentWrite, type ConflictingSegment } from './assignment-support.js'
 import { drainRefreshQueue } from './projections/drain.js'
+import { assignablePatternId, ensureCycleCoverage } from './generator/cycle-cache.js'
 
 /**
  * `pattern_assignment` — dated assignment segments (FR-ROS-3c, PRD-INV-3, spec §1.3/§2.2,
@@ -147,6 +148,9 @@ class AssignmentRepository extends Repository<AssignmentRow> {
   ): Promise<AssignmentRow> {
     return this.writeAudited({ ...ctx, action: 'create' }, async (tx) => {
       const id = ulid()
+      // 0735: an assignment to a generated pattern is stored against its cycle's continuous
+      // pattern, so the chosen snapshot's own `[from, to]` never bounds the roster.
+      const rosterPatternId = await assignablePatternId(tx, input.roster_pattern_id)
       const { rows } = await tx.query<AssignmentRow>(
         `WITH ins AS (
            INSERT INTO pattern_assignment
@@ -166,7 +170,7 @@ class AssignmentRepository extends Repository<AssignmentRow> {
           personId,
           input.employment_contract_id,
           input.department_id,
-          input.roster_pattern_id,
+          rosterPatternId,
           input.valid_from,
           input.valid_to,
           input.reason,
@@ -333,6 +337,9 @@ export class PgAssignmentService implements AssignmentService {
   async put(input: PutAssignmentInput, ctx: WriteContext): Promise<PutAssignmentResult> {
     return inTransaction(async (tx) => {
       const result = await this.repo.put(input, ctx)
+      // 0735: every date of the new segment resolves — the cycle cache is filled over its
+      // whole window (open end → the rolling horizon) before the projections are drained.
+      await ensureCycleCoverage(tx, { contractIds: [input.employment_contract_id] })
       // spec §2.4: a shrink-and-open (split) or a plain open both dirty
       // `pattern_assignment`, which 0201's trigger enqueues for the touched contract's
       // months — drain on the SAME tx the write just used, before the request returns.

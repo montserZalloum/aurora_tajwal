@@ -130,7 +130,7 @@ export type ActivationPreview = {
   reasonRequired: boolean
   allowed: boolean
   refusalCondition: string | null
-  /** PD-580: the first affected month that is proposed/closed and blocks the date. */
+  /** PD-582: the first affected month that is proposed/closed and blocks the date. */
   blockingMonth: string | null
   recomputeMonths: string[]
 }

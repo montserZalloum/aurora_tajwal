@@ -6,7 +6,9 @@ import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction } from '../../platform/db/tx.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
+import { refreshCycleCache } from './generator/cycle-cache.js'
 import { generatePatternsFromCycle } from './generator/yearly-plan.js'
+import { drainRefreshQueue } from './projections/drain.js'
 import { onlyRow, scopedByLegalEntity } from './generator-support.js'
 import type { CycleService, ListResult } from './index.js'
 import { assertDepartmentOfSite, scopeRefusal } from './scope-support.js'
@@ -184,7 +186,14 @@ export class PgCycleService implements CycleService {
     const before = await readCycleRow(id)
     await assertDepartmentOfSite(input.scope_site_id, input.scope_department_id)
     await assertScopeUnchangedOnceGenerated(before, input)
-    return inTransaction(() => this.repo.update(id, input, ctx, before))
+    return inTransaction(async (tx) => {
+      const row = await this.repo.update(id, input, ctx, before)
+      // 0735: the cycle is the source of truth for its cycle patterns — their open (not
+      // closed) cached days are re-derived from the edited definition, and the projections
+      // of every contract that moved are drained on this same transaction.
+      if ((await refreshCycleCache(tx, id)) > 0) await drainRefreshQueue(tx, ctx)
+      return row
+    })
   }
 
   async generate(id: string, input: GenerateInput, ctx: WriteContext): Promise<GenerateSummary> {

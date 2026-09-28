@@ -524,7 +524,7 @@ export interface ActivationService {
    * exists (segregation of duties, PRD §7.3). Supersedes the previous active set in
    * the same transaction.
    *
-   * `options.effectiveFrom` (owner ruling 27 Sep 2026, E2E-R02-006; PD-580, 28 Sep 2026)
+   * `options.effectiveFrom` (owner ruling 27 Sep 2026, E2E-R02-006; PD-582, 28 Sep 2026)
    * backdates the activation: absent = today, the historical behaviour. A past date is
    * accepted only when every month from it through today is open (no `proposed`/`closed`
    * period; no row means open by convention), demands a reason, and replaces every
@@ -553,7 +553,7 @@ export type ActivationPreviewRow = {
   reasonRequired: boolean
   allowed: boolean
   refusalCondition: string | null
-  /** PD-580: the first affected month that is proposed/closed, when that is the refusal. */
+  /** PD-582: the first affected month that is proposed/closed, when that is the refusal. */
   blockingMonth: string | null
   recomputeMonths: string[]
 }

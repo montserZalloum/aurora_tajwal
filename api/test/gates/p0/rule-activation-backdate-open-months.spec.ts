@@ -28,7 +28,7 @@ import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
- * PD-580 (owner decision 28 Sep 2026) — the revision of PD-572's backdating bound.
+ * PD-582 (owner decision 28 Sep 2026) — the revision of PD-572's backdating bound.
  *
  * PD-572 refused a backdated `effective_from` that fell before the predecessor's own
  * start (`before_predecessor`), so a set activated today could never be superseded back
@@ -204,7 +204,7 @@ async function refused(attempt: () => Promise<unknown>): Promise<DomainError> {
   throw new Error('the activation was allowed; it must have been refused')
 }
 
-describe('PD-580 · a backdated activation replaces a predecessor activated later (empty range)', () => {
+describe('PD-582 · a backdated activation replaces a predecessor activated later (empty range)', () => {
   it('accepts, empties the predecessor and resolves the whole window to the new set', async () => {
     await seedAccounts()
     const org = await seedOrgFixture()
@@ -283,7 +283,7 @@ describe('PD-580 · a backdated activation replaces a predecessor activated late
     const org = await seedOrgFixture()
     // The ONLY tracked period is OPEN_MONTH, and it is open. EARLIER_MONTH has no
     // accounting_period row at all — open by convention, and before the earliest tracked
-    // open row — so PD-580 allows the backdate (the PD-572 earliest-open bound is gone).
+    // open row — so PD-582 allows the backdate (the PD-572 earliest-open bound is gone).
     await seedPeriod(org.openDepartmentId, OPEN_MONTH, 'open', 12)
 
     const predecessor = await seedActivePredecessor({
@@ -308,7 +308,7 @@ describe('PD-580 · a backdated activation replaces a predecessor activated late
   })
 })
 
-describe('PD-580 · the affected window must be entirely open', () => {
+describe('PD-582 · the affected window must be entirely open', () => {
   it('refuses when a LATER affected month is closed, naming the blocking month', async () => {
     await seedAccounts()
     const org = await seedOrgFixture()
@@ -376,7 +376,7 @@ describe('PD-580 · the affected window must be entirely open', () => {
   })
 })
 
-describe('PD-580 · closed history is immutable', () => {
+describe('PD-582 · closed history is immutable', () => {
   it('resolves a closed-month date exactly as it did before a backdate that follows it', async () => {
     await seedAccounts()
     const org = await seedOrgFixture()
@@ -412,7 +412,7 @@ describe('PD-580 · closed history is immutable', () => {
   })
 })
 
-describe('PD-580 · the activation hook reprocesses from the backdate', () => {
+describe('PD-582 · the activation hook reprocesses from the backdate', () => {
   let app: TestApp
 
   beforeAll(async () => {
