@@ -30,6 +30,7 @@ export const PAYSLIP_HALT_REASON_AR: Record<PayslipHaltReason, string> = {
   ss_reservation_pending: 'حجز اشتراك الضمان معلَّق',
   denominator_inversion: 'انقلاب مقام القسط',
   ss_pot_missing: 'وعاء الضمان مفقود',
+  override_unmatched: 'تجاوز لم يعد ينطبق',
 }
 
 /** `payslip_line.line_type` (spec §1.2) — 22 values, the screen's own labels. */

@@ -56,7 +56,7 @@ import { useReasonCodes } from '../../api/identity'
  * `setTimeout` are DELETED, not commented out (CONVENTIONS §6). The halted list is the
  * wire's `run.halts`, one row per `PAYSLIP_HALT_REASONS` member when the server sends
  * them, each with the T-7 link its `queue_item_id` points at; `KIND_LEGEND` covers the
- * nine closed halt reasons (the prototype's four-member `BlockKind` is gone). The
+ * ten closed halt reasons (the prototype's four-member `BlockKind` is gone). The
  * legend is a `Record<PayslipHaltReason, …>`, so a tenth reason in the contract is a
  * compile error, never a raw server value at a clerk.
  *
@@ -86,7 +86,7 @@ const SLIP_STATUS_LABEL: Record<PayslipStatus, string> = {
 }
 
 /**
- * The nine closed halt reasons (spec §2.1, §1.2) with the rule each enforces and why the
+ * The ten closed halt reasons (spec §2.1, §1.2) with the rule each enforces and why the
  * run halts instead of inventing a value. Keyed by `PayslipHaltReason`, so the contract
  * and this table must move together.
  */
@@ -144,6 +144,11 @@ const HALT_LEGEND: Record<PayslipHaltReason, { label: string; rule: string; mean
     meaning:
       'شخص مشمول بالضمان بلا وعاء مسجَّل أو بلا حدّ أجور فعّال للشهر — لا اشتراك بلا وعاء، ويُحجب حتى يكتمل الإعداد.',
   },
+  override_unmatched: {
+    label: 'تجاوز لم يعد ينطبق',
+    rule: '§2.18 · INV-10',
+    meaning: 'التجاوز المعتمد لا يجد سطر راتب مطابقاً في التشغيل الجديد — تُحجب كشوف الشخص حتى يُراجع القرار.',
+  },
 }
 
 const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber' | 'cyan'> = {
@@ -156,6 +161,7 @@ const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber'
   ss_reservation_pending: 'amber',
   denominator_inversion: 'orange',
   ss_pot_missing: 'red',
+  override_unmatched: 'amber',
 }
 
 /** PD-542: make the best-effort classification halt evidence readable in the refusal table. */

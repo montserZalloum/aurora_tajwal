@@ -95,6 +95,21 @@ export type PayrollAdvanceInstalment = {
   amount: string
 }
 
+/** An applied decision carried forward from an earlier run of this same month/cycle. */
+export type PayrollAppliedOverride = {
+  id: string
+  personId: string
+  periodRef: string
+  employmentContractId: string
+  lineType: string
+  hourClass: string | null
+  leaveTypeId: string | null
+  appliedValue: string
+  reasonCodeId: string
+  sourcePayslipLineId: string
+  appliedAt: string
+}
+
 export type PayrollInputs = {
   runId: string
   legalEntityId: string
@@ -140,6 +155,7 @@ export type PayrollInputs = {
   rosterSeconds: number
   leaveRequests: PayrollLeaveRequest[]
   advanceInstalments: PayrollAdvanceInstalment[]
+  appliedOverrides: PayrollAppliedOverride[]
   ssWageBound: {
     ceiling: string
     floor: string | null
@@ -1086,6 +1102,7 @@ async function readContractInputs(
     rosterSeconds,
     leaveRequests,
     advanceInstalments: await readAdvanceInstalments(contract.person_id, window.periodRef),
+    appliedOverrides: [],
     ssWageBound: await readSsWageBound(window.legalEntityId, window.periodEnd),
     payrollSetting: await readPayrollSetting(window.legalEntityId),
     authorisationGateOff,
@@ -1173,7 +1190,77 @@ export async function readPayrollInputs(
       inputs.push(await readContractInputs(run, window, contract, cycle))
     }
   }
+  const appliedOverrides = await readAppliedOverrides(
+    run,
+    windows.map((window) => window.periodRef),
+  )
+  for (const override of appliedOverrides) {
+    const exactInput = inputs.find(
+      (input) =>
+        input.person.id === override.personId &&
+        input.periodRef === override.periodRef &&
+        input.contract.id === override.employmentContractId,
+    )
+    // Keep a disappeared contract attached to this person's month when another contract
+    // remains in scope, so computeRun can turn the missing stable-key target into a halt.
+    const input =
+      exactInput ??
+      inputs.find((candidate) => candidate.person.id === override.personId && candidate.periodRef === override.periodRef)
+    if (input) input.appliedOverrides.push(override)
+  }
   return inputs
+}
+
+async function readAppliedOverrides(run: RunRow, periodRefs: readonly string[]): Promise<PayrollAppliedOverride[]> {
+  if (periodRefs.length === 0) return []
+  const { rows } = await queryable().query<{
+    id: string
+    person_id: string
+    period_ref: string
+    employment_contract_id: string
+    line_type: string
+    hour_class: string | null
+    leave_type_id: string | null
+    applied_value: string
+    reason_code_id: string
+    source_payslip_line_id: string
+    applied_at: string
+  }>(
+    `SELECT o.id, source.person_id, source.period_ref, source.employment_contract_id,
+            source.line_type, source.hour_class, source.leave_type_id,
+            o.applied_value #>> '{}' AS applied_value, o.reason_code_id,
+            source.payslip_line_id AS source_payslip_line_id, o.applied_at::text AS applied_at
+       FROM "override" o
+       JOIN LATERAL (
+         SELECT p.person_id, trim(p.period_ref::text) AS period_ref, p.employment_contract_id,
+                l.line_type, l.hour_class, l.leave_type_id, l.id AS payslip_line_id
+           FROM payslip_line l
+           JOIN payslip p ON p.id = l.payslip_id
+           JOIN payroll_run source_run ON source_run.id = p.payroll_run_id
+          WHERE (l.id = o.subject_ref->>'payslip_line' OR l.override_id = o.id)
+            AND source_run.accounting_period_id IS NOT DISTINCT FROM $1
+            AND source_run.pay_cycle_id IS NOT DISTINCT FROM $2
+            AND trim(p.period_ref::text) = ANY($3::text[])
+          ORDER BY source_run.sequence, l.sequence, l.id
+          LIMIT 1
+       ) source ON true
+      WHERE o.legal_entity_id = $4 AND o.status = 'applied'
+      ORDER BY source.person_id, source.period_ref, source.employment_contract_id, o.id`,
+    [run.accounting_period_id, run.pay_cycle_id, [...new Set(periodRefs)], run.legal_entity_id],
+  )
+  return rows.map((row) => ({
+    id: row.id,
+    personId: row.person_id,
+    periodRef: row.period_ref,
+    employmentContractId: row.employment_contract_id,
+    lineType: row.line_type,
+    hourClass: row.hour_class,
+    leaveTypeId: row.leave_type_id,
+    appliedValue: row.applied_value,
+    reasonCodeId: row.reason_code_id,
+    sourcePayslipLineId: row.source_payslip_line_id,
+    appliedAt: row.applied_at,
+  }))
 }
 
 /**
@@ -1205,6 +1292,21 @@ export function serializePayrollInputs(inputs: readonly PayrollInputs[]): string
       required_seconds: input.requiredSeconds,
       roster_seconds: input.rosterSeconds,
       leave_requests: [...input.leaveRequests].toSorted((a, b) => a.id.localeCompare(b.id)),
+      applied_overrides: [...input.appliedOverrides]
+        .toSorted((a, b) => a.id.localeCompare(b.id))
+        .map((override) => ({
+          id: override.id,
+          person_id: override.personId,
+          period_ref: override.periodRef,
+          employment_contract_id: override.employmentContractId,
+          line_type: override.lineType,
+          hour_class: override.hourClass,
+          leave_type_id: override.leaveTypeId,
+          applied_value: override.appliedValue,
+          reason_code_id: override.reasonCodeId,
+          source_payslip_line_id: override.sourcePayslipLineId,
+          applied_at: override.appliedAt,
+        })),
       advance_instalments: [...input.advanceInstalments].toSorted((a, b) =>
         `${a.advanceId}:${a.sequence}`.localeCompare(`${b.advanceId}:${b.sequence}`),
       ),

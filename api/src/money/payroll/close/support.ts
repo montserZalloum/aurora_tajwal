@@ -153,6 +153,7 @@ const HALT_QUEUE_KIND: Record<string, QueueKind> = {
   negative_net: 'negative_net',
   tax_brackets_empty: 'tax_brackets_missing',
   roster_exceeds_nominal: 'roster_exceeds_nominal',
+  override_unmatched: 'negative_net',
 }
 
 /**

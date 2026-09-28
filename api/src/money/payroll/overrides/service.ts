@@ -40,8 +40,8 @@ import { createSsAssessmentService } from '../ss/assessment.service.js'
  * `{ss_assessment}` to T10's assessment service. The phase-0 state machine (propose,
  * approve, apply, void) is never re-implemented here; it is called.
  *
- * The apply flag (PD-356) is set in exactly ONE place in `api/src`: `apply()`,
- * transaction-locally, before the `payslip_line` write. The schema trigger `P5001` refuses
+ * The apply flag (PD-356) is set by one transaction-local helper immediately before the
+ * shared line writer, for both an initial apply and a run replay. The schema trigger `P5001` refuses
  * `is_override = true` anywhere else. Under a frozen run the schema's `P5004` surfaces as
  * the same 409 `PeriodClosed` a closed period does (a frozen payment run IS the closed
  * period, PD-374).
@@ -483,7 +483,7 @@ async function computeEffect(
 
 async function writeLineOverride(
   tx: Tx,
-  override: OverrideRow,
+  override: Pick<OverrideRow, 'id' | 'reason_code_id'>,
   line: LineRow,
   appliedValue: string,
   actorId: string,
@@ -507,6 +507,45 @@ async function writeLineOverride(
       actorId,
     ],
   )
+}
+
+/** P5001's transaction-local gate for the one line-override writer. */
+async function enableLineOverrideWrite(tx: Tx): Promise<void> {
+  await tx.query(`SELECT set_config('tajwal.override_apply', 'on', true)`)
+}
+
+/**
+ * Carries an already-applied decision onto a fresh run line. This deliberately uses the
+ * same writer and totals/settlement path as `apply`; it never transitions override status,
+ * so the status trigger cannot create a second exception-ledger entry.
+ */
+export async function reapplyPayrollLineOverride(
+  tx: Tx,
+  input: {
+    lineId: string
+    overrideId: string
+    reasonCodeId: string
+    appliedValue: string
+    ctx: ActorCtx
+  },
+): Promise<{ payslipId: string; net: string }> {
+  // P5001 guards the sole `is_override` writer; allow this same writer for a run replay.
+  await enableLineOverrideWrite(tx)
+  const line = await loadLine(tx, input.lineId, input.ctx)
+  await writeLineOverride(
+    tx,
+    { id: input.overrideId, reason_code_id: input.reasonCodeId },
+    line,
+    input.appliedValue,
+    input.ctx.actorId,
+  )
+  const totals = await recomputeSlipTotals(tx, line.payslip_id)
+  await tx.query(
+    `UPDATE payslip SET gross = $2::numeric, deductions = $3::numeric, net = $4::numeric WHERE id = $1`,
+    [line.payslip_id, totals.gross, totals.deductions, totals.net],
+  )
+  await supersedeSettlement(tx, line.payslip_id)
+  return { payslipId: line.payslip_id, net: totals.net }
 }
 
 async function insertLineOverride(
@@ -771,8 +810,8 @@ export function createPayrollOverrideService(): PayrollOverrideService {
       }
       try {
         return await withTransaction(async (tx) => {
-          // PD-356 — the ONLY apply-GUC write in `api/src`, transaction-local.
-          await tx.query(`SELECT set_config('tajwal.override_apply', 'on', true)`)
+          // PD-356 — the shared writer's one transaction-local gate allows its line update.
+          await enableLineOverrideWrite(tx)
           await tx.query(`SELECT set_config('tajwal.ledger_actor_id', $1, true)`, [ctx.actorId])
           const subject = override.subject_ref
           const lineRef = subject['payslip_line']

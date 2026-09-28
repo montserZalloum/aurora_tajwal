@@ -9,6 +9,8 @@ import {
   seedPayrollMonthFixture,
 } from '../../fixtures/p5/index.js'
 import { createPayrollOverrideService, createPayrollRunService } from '../../../src/money/payroll/index.js'
+import { createSettlementService } from '../../../src/money/disbursement/index.js'
+import { createLocalVolumeObjectStore } from '../../../src/platform/object-store/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { ownerPool } from '../../setup.js'
 import {
@@ -108,6 +110,18 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
       attendanceType: 'شهري',
       payRateKind: 'monthly',
       payRate: '600.0000',
+      ssEnrolled: false,
+      hoursPerDay: 8,
+      restWeekdays: [5],
+    })
+    const sibling = await seedPayrollMonthFixture({
+      org: month.org,
+      personId: month.person.id,
+      jobTitleId: month.lookups.jobTitleIds[1],
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
       hoursPerDay: 8,
       restWeekdays: [5],
     })
@@ -123,11 +137,17 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
       reason: ACTIVATION_REASON,
     }
     // Run A prices the month; the ONE override lands on its basic line (208 h ⇒ 210 h).
-    const runA = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'audit' }, ctx)
+    const runA = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx)
+    const settlements = createSettlementService()
+    const oldSettlement = await settlements.assemble(
+      { period: P5_PERIOD_MAY, person_id: month.person.id },
+      ctx,
+    )
+    await settlements.settle(oldSettlement.settlement.id, ctx)
     const { rows: lines } = await ownerPool().query<{ id: string }>(
       `SELECT l.id FROM payslip_line l JOIN payslip p ON p.id = l.payslip_id
-        WHERE p.payroll_run_id = $1 AND p.person_id = $2 AND l.line_type = 'basic'`,
-      [runA.run_id, month.person.id],
+        WHERE p.payroll_run_id = $1 AND p.employment_contract_id = $2 AND l.line_type = 'basic'`,
+      [runA.run_id, sibling.contract.id],
     )
     const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'DIFFOVR' })
     const overrides = createPayrollOverrideService()
@@ -139,17 +159,116 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
     await overrides.approve(proposed.id, { ...ctx, actorId: 'p5-diff-approver' })
     await overrides.apply(proposed.id, ctx)
 
-    // Run B re-prices from the inputs (audit v2): its basic line carries no override.
-    const runB = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'audit' }, ctx)
+    const { rows: afterApply } = await ownerPool().query<{ net: string }>(
+      `SELECT net::text AS net FROM payslip WHERE payroll_run_id = $1 AND employment_contract_id = $2`,
+      [runA.run_id, sibling.contract.id],
+    )
+    const postApplyNet = afterApply[0]?.net
+    expect(postApplyNet, 'apply re-derives the slip total before the next version').toBeTruthy()
+    const { rows: priorSettlement } = await ownerPool().query<{ status: string }>(
+      `SELECT status FROM settlement WHERE id = $1`,
+      [oldSettlement.settlement.id],
+    )
+    expect(priorSettlement[0]?.status, 'apply supersedes the prior settled aggregate (PD-419)').toBe('superseded')
+
+    // Run B re-prices from the snapshot and re-applies the applied line override.
+    const runB = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx)
+    const { rows: rerunLines } = await ownerPool().query<{
+      amount: string
+      is_override: boolean
+      override_id: string | null
+      net: string
+    }>(
+      `SELECT l.amount::text AS amount, l.is_override, l.override_id, p.net::text AS net
+         FROM payslip_line l JOIN payslip p ON p.id = l.payslip_id
+        WHERE p.payroll_run_id = $1 AND p.employment_contract_id = $2 AND l.line_type = 'basic'`,
+      [runB.run_id, sibling.contract.id],
+    )
+    expect(rerunLines, 'one new basic line is priced for the contract').toHaveLength(1)
+    expect(rerunLines[0]).toMatchObject({
+      amount: '604.8387',
+      is_override: true,
+      override_id: proposed.id,
+      net: postApplyNet,
+    })
+    const { rows: siblingLines } = await ownerPool().query<{ is_override: boolean; override_id: string | null }>(
+      `SELECT is_override, override_id FROM payslip_line l
+         JOIN payslip p ON p.id = l.payslip_id
+        WHERE p.payroll_run_id = $1 AND p.employment_contract_id = $2 AND l.line_type = 'basic'`,
+      [runB.run_id, month.contract.id],
+    )
+    expect(siblingLines, 'the sibling contract has its own basic line').toHaveLength(1)
+    expect(siblingLines[0], 'the stable key includes the employment contract').toEqual({
+      is_override: false,
+      override_id: null,
+    })
+
+    const { rows: snapshots } = await ownerPool().query<{
+      payroll_run_id: string
+      content_hash: string
+      storage_key: string
+      row_counts: Record<string, number>
+    }>(
+      `SELECT payroll_run_id, content_hash, storage_key, row_counts
+         FROM payroll_input_snapshot WHERE payroll_run_id = ANY($1::text[])`,
+      [[runA.run_id, runB.run_id]],
+    )
+    const snapshotA = snapshots.find((snapshot) => snapshot.payroll_run_id === runA.run_id)
+    const snapshotB = snapshots.find((snapshot) => snapshot.payroll_run_id === runB.run_id)
+    expect(snapshotA?.row_counts['override'], 'the first run read no applied overrides').toBe(0)
+    expect(snapshotB?.row_counts['override'], 'the new input row count names the applied override').toBe(1)
+    expect(snapshotB?.content_hash, 'an applied override changes the snapshot hash').not.toBe(snapshotA?.content_hash)
+    const object = await createLocalVolumeObjectStore().get(snapshotB!.storage_key)
+    const storedInputs = JSON.parse(new TextDecoder().decode(object.bytes)) as Array<{
+      contract: { id: string }
+      applied_overrides: Array<{ id: string; applied_value: string }>
+    }>
+    expect(
+      storedInputs.find((input) => input.contract.id === sibling.contract.id)?.applied_overrides,
+      'the object-store snapshot names the applied override the run read',
+    ).toEqual([expect.objectContaining({ id: proposed.id, applied_value: '210.0000' })])
+
+    let latestRunId = runB.run_id
+    for (let rerun = 0; rerun < 2; rerun += 1) {
+      const next = await createPayrollRunService().start(
+        { accounting_period_id: period.id, version_kind: 'payment' },
+        ctx,
+      )
+      latestRunId = next.run_id
+      const { rows: reapplied } = await ownerPool().query<{ is_override: boolean; override_id: string | null }>(
+        `SELECT l.is_override, l.override_id FROM payslip_line l
+           JOIN payslip p ON p.id = l.payslip_id
+          WHERE p.payroll_run_id = $1 AND p.employment_contract_id = $2 AND l.line_type = 'basic'`,
+        [latestRunId, sibling.contract.id],
+      )
+      expect(reapplied[0], `rerun ${rerun + 2} keeps the applied override on the same contract`).toEqual({
+        is_override: true,
+        override_id: proposed.id,
+      })
+    }
+    const { rows: ledgerEntries } = await ownerPool().query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM exception_ledger_entry WHERE override_id = $1 AND kind = 'applied'`,
+      [proposed.id],
+    )
+    expect(ledgerEntries[0]?.count, 'one decision writes one applied ledger row after three reruns').toBe('1')
+
+    const refreshedSettlement = await settlements.assemble(
+      { period: P5_PERIOD_MAY, person_id: month.person.id },
+      ctx,
+    )
+    expect(refreshedSettlement.settlement.id).not.toBe(oldSettlement.settlement.id)
+    const { rows: latestNet } = await ownerPool().query<{ net: string }>(
+      `SELECT COALESCE(sum(net), 0)::text AS net FROM payslip
+        WHERE payroll_run_id = $1 AND person_id = $2`,
+      [latestRunId, month.person.id],
+    )
+    expect(refreshedSettlement.settlement.net, 'settlement reads the latest re-applied lines').toBe(latestNet[0]?.net)
+
     const { agent } = await app.asStaff()
-    const response = await agent.get(`/api/payroll/runs/${runA.run_id}/diff/${runB.run_id}`)
+    const response = await agent.get(`/api/payroll/runs/${runA.run_id}/diff/${latestRunId}`)
     expect(response.status, response.text).toBe(200)
     const diff = payrollRunDiffResponseSchema.parse(response.body)
     const overrideRows = diff.rows.filter((row) => row.reason === 'override')
-    expect(overrideRows.length, 'the basic line differs because of the override').toBeGreaterThan(0)
-    expect(overrideRows[0]?.reason_ref.override_id, 'the reason names the override').toBe(proposed.id)
-    expect(overrideRows[0]?.person_name_ar).toBe(month.person.nameAr)
-    expect(overrideRows[0]?.master_job_number).toBe(month.person.masterJobNumber)
-    expect(overrideRows[0]?.job_title_ar).toBeTruthy()
+    expect(overrideRows, 'the applied override is present in both versions, so it is not a dropped-input diff').toEqual([])
   })
 })

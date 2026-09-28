@@ -50,7 +50,7 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   · `PayrollRunResponse {run, halts, counts, rule_snapshot_id, rule_set_version,
  *     input_snapshot_id}` — `run.ts:56-64`; `PayrollRunHalt {person_id, reason,
  *     queue_item_id}` — `run.ts:39-44`.
- *   · `PAYSLIP_HALT_REASONS` — the nine closed values (`enums.ts:77-88`): `negative_net`,
+ *   · `PAYSLIP_HALT_REASONS` — the ten closed values (`enums.ts:95-105`): `negative_net`,
  *     `continuity`, `no_rule`, `ambiguous_rule`, `tax_brackets_empty`,
  *     `roster_exceeds_nominal`, `ss_reservation_pending`, `denominator_inversion`,
  *     `ss_pot_missing`. spec §2.1 / §5 P-2: the `KIND_LEGEND` maps to these.
@@ -61,7 +61,7 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *
  * The approved page (PD-6) today reads `PAYSLIPS` / `CYCLE_MATRIX` / `EMPLOYEES` and
  * fakes the run with a 900 ms `setTimeout`; its local `BlockKind` legend has four members,
- * not the contract's nine. No request leaves the browser.
+ * not the contract's ten. No request leaves the browser.
  */
 
 function screenDef(id: string): ScreenDef {
@@ -481,7 +481,7 @@ describe('P-2 lists the halts BY REASON with their queue items', () => {
     }
   })
 
-  it('the KIND_LEGEND represents every PAYSLIP_HALT_REASONS member — nine, not the prototype\'s four', async () => {
+  it('the KIND_LEGEND represents every PAYSLIP_HALT_REASONS member — ten, not the prototype\'s four', async () => {
     serveP2()
     mount()
     await startRun()

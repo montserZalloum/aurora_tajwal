@@ -935,6 +935,7 @@ function parseHalts(haltReasons: unknown): Array<{
     'ss_reservation_pending',
     'denominator_inversion',
     'ss_pot_missing',
+    'override_unmatched',
   ])
   if (!Array.isArray(haltReasons)) return []
   const halts: Array<{
