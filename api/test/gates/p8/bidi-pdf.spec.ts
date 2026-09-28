@@ -60,6 +60,34 @@ function fontsFromPdf(pdfPath: string): string[] {
     .map((line) => (line.trim().split(/\s+/)[0] ?? '').replace(/^[A-Z]{6}\+/, ''))
 }
 
+type WordBox = { xMin: number; yMin: number; xMax: number; yMax: number; text: string }
+
+const AXIS_LABEL = 'اليوم'
+
+function decodeXml(text: string): string {
+  return text
+    .replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"').replaceAll('&apos;', "'")
+}
+
+/** W2-23: poppler's `-bbox` word boxes are the gate's logical-text tool, not pdf.js's visual items. */
+function parseWordBoxes(xml: string): WordBox[] {
+  const words: WordBox[] = []
+  const pattern = /<word xMin="([-\d.]+)" yMin="([-\d.]+)" xMax="([-\d.]+)" yMax="([-\d.]+)">([\s\S]*?)<\/word>/g
+  for (const match of xml.matchAll(pattern)) {
+    words.push({
+      xMin: Number(match[1]), yMin: Number(match[2]), xMax: Number(match[3]), yMax: Number(match[4]),
+      text: decodeXml(match[5] ?? '').normalize('NFKC').replaceAll(/[\u200e\u200f\u2066-\u2069\u202a-\u202e]/g, '').trim(),
+    })
+  }
+  return words
+}
+
+function isAxisLabel(text: string): boolean {
+  // Arabic words come out in visual order; a single word reversed equals its logical form.
+  return text === AXIS_LABEL || [...text].reverse().join('') === AXIS_LABEL
+}
+
 describe('P8 bidi PDF', () => {
   it('requires the statement and reconciliation screenshot baselines owned by P8-T17', () => {
     const baselinePaths = ['statement.png', 'reconciliation.png'].map((name) => join(BASELINES, name))
@@ -107,24 +135,26 @@ describe('P8 bidi PDF', () => {
       expect(statementText).toContain('82308')
       expect(statementText.indexOf('عمر السكري')).toBeLessThan(statementText.indexOf('82308'))
 
-      const calendarPdf = await getDocument({ data: new Uint8Array(calendarBytes) }).promise
-      const calendarPage = await calendarPdf.getPage(1)
-      const calendarItems = (await calendarPage.getTextContent()).items
-        .filter((item) => 'str' in item) as unknown as TextItem[]
-      const dayAxis = calendarItems.find((item) => /اليوم|الأيام/.test(item.str.trim()))
-      expect(dayAxis).toBeDefined()
-      const axisY = dayAxis!.transform[5] ?? 0
-      const positions = calendarItems
-        .filter((item) => ['1', '2'].includes(item.str.trim()))
-        .filter((item) => Math.round(item.transform[5] ?? 0) === Math.round(axisY))
-        .map((item) => ({ text: item.str.trim(), x: item.transform[4] ?? 0, y: item.transform[5] ?? 0 }))
-      const day1 = positions.find((item) => item.text === '1')
-      const day2 = positions.find((item) => item.text === '2')
-      expect(day1).toBeDefined()
-      expect(day2).toBeDefined()
-      expect(day1!.y).toBeCloseTo(axisY, 0)
-      expect(day2!.y).toBeCloseTo(axisY, 0)
-      expect(day1!.x).toBeLessThan(day2!.x)
+      // W2-23: pdf.js returns Arabic glyph runs in VISUAL order, so the day axis is read from
+      // poppler's word boxes — the gate's own toolchain. Digits come out per word; the «اليوم»
+      // label is matched in either direction, and only the digits' left-to-right order is asserted.
+      const calendarDir = mkdtempSync(join(tmpdir(), 'p8-bidi-calendar-'))
+      const calendarPath = join(calendarDir, 'calendar.pdf')
+      writeFileSync(calendarPath, calendarBytes)
+      const bboxXml = execFileSync('pdftotext', ['-bbox', calendarPath, '-'], { encoding: 'utf8' })
+      rmSync(calendarDir, { recursive: true, force: true })
+      const words = parseWordBoxes(bboxXml)
+      const axis = words.find((word) => isAxisLabel(word.text))
+      expect(axis, 'the calendar strip carries an «اليوم» day axis').toBeDefined()
+      const axisCenter = (axis!.yMin + axis!.yMax) / 2
+      const axisHeight = axis!.yMax - axis!.yMin
+      const onAxis = words.filter((word) =>
+        Math.abs((word.yMin + word.yMax) / 2 - axisCenter) <= Math.max(axisHeight, word.yMax - word.yMin))
+      const day1 = onAxis.find((word) => word.text === '1')
+      const day2 = onAxis.find((word) => word.text === '2')
+      expect(day1, 'day 1 is on the day-axis line').toBeDefined()
+      expect(day2, 'day 2 is on the day-axis line').toBeDefined()
+      expect(day1!.xMin, 'PRD §6.0(3): day 1 leftmost, ascending rightwards').toBeLessThan(day2!.xMin)
 
       const pdfFiles = [
         { name: 'statement.pdf', bytes: statementBytes },

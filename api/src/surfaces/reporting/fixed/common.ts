@@ -10,7 +10,7 @@ import {
 } from '@tajwal/contracts'
 import { MASKED_VALUE, MissingScopeContext, scoped, type ScopeContext, type ScopeKind } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
-import { createReportQueryBuilder } from '../query-builder.service.js'
+import { createReportQueryBuilder, reportHoursFromSeconds } from '../query-builder.service.js'
 import { ensureRootPermission } from '../root-permissions.js'
 import { semanticFieldsForRoot } from '../semantic.service.js'
 import { businessDateStart, nextBusinessDate } from '../../../platform/time.js'
@@ -100,6 +100,11 @@ export async function projectFixedRows(root: string, rows: readonly Row[], ctx: 
       if (rule === 'masked') {
         projected[key] = MASKED_VALUE
         masked[key] = true
+      } else if (field.data_type === 'hours' && raw !== null && raw !== undefined) {
+        // A service-backed `hours` field hands over integer seconds; the wire and the stored cells
+        // carry exact decimal hours, converted ONCE here (W1-16 as amended). Totals sum the raw
+        // seconds in `generatedTotals` and convert once, so no per-day cell is rounded.
+        projected[key] = reportHoursFromSeconds(key, raw as string | number)
       } else {
         projected[key] = raw instanceof Date ? raw.toISOString() : raw
       }

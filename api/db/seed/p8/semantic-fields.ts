@@ -293,7 +293,10 @@ const fields: FieldSpec[] = [
   identity('fixed:cleaning_report','punch_id','معرّف البصمة','punch_id'),
   identity('fixed:cleaning_report','candidate_person_ids','معرّفات الأشخاص المرشحين','candidate_person_ids'),
 
-  // Fixed roster variance — mirrors contracts/src/rostering/declaration.ts VarianceRow.
+  // Fixed roster variance — department × month, mirroring contracts/src/rostering/declaration.ts
+  // VarianceRow (W3-5: the month grain and every field are restored). The int `*_seconds` measures
+  // are the month report's; the `hours` forms of the same three are what the calendar strip's totals
+  // block prints, and `dNN_rostered_hours` are payroll's roster seconds split by day (T10b).
   identity('fixed:roster_variance','department_id','معرّف القسم','department_id'),
   identity('fixed:roster_variance','department_name_ar','القسم','department_name_ar'),
   identity('fixed:roster_variance','site_id','معرّف الموقع','site_id'),
@@ -306,6 +309,16 @@ const fields: FieldSpec[] = [
     ['seconds_gap','فرق الثواني'],
   ] as const).map(([key,label]) => f('fixed:roster_variance',key,label,'int',{ source: key, measure: true, summable: true })),
   identity('fixed:roster_variance','unmapped_codes','رموز غير مربوطة','unmapped_codes'),
+  ...([
+    ['declared_hours','الساعات المعلنة'],
+    ['rostered_hours','ساعات الروستر'],
+    ['variance_hours','فرق الساعات'],
+  ] as const).map(([key,label]) => hours('fixed:roster_variance',key,label)),
+  ...Array.from({ length: 31 }, (_, index) => hours(
+    'fixed:roster_variance',
+    `d${String(index + 1).padStart(2, '0')}_rostered_hours`,
+    `ساعات الروستر — يوم ${index + 1}`,
+  )),
 
   // Fixed profitability — snapshot values and explanatory decomposition returned by the existing service.
   ...(['id','scope_ref','period','scope_kind','cost_basis','trace_id'] as const).map((key) => identity('fixed:profitability',key,key.replaceAll('_',' '),key,key === 'scope_kind' || key === 'cost_basis' ? 'enum' : 'text')),
