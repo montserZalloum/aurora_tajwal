@@ -197,11 +197,6 @@ function quote(identifier: string): string {
   return `"${identifier.replaceAll('"', '""')}"`
 }
 
-function visibility(field: SemanticFieldRow, ctx: ScopeContext): 'visible' | 'masked' | 'hidden' {
-  if (!field.visibility_entity || !field.visibility_field) return 'visible'
-  return ctx.fieldVisibility?.[field.visibility_entity]?.[field.visibility_field] ?? 'visible'
-}
-
 export function reportHoursFromSeconds(key: string, raw: string | number | null): string | null {
   if (raw === null) return null
   const seconds = typeof raw === 'number' ? raw : Number(raw)
@@ -220,7 +215,7 @@ function projectRow(row: DbRow, prepared: Prepared, ctx: ScopeContext): Record<s
   const masked: Record<string, true> = {}
   for (const key of new Set([...prepared.validated.columns, ...prepared.definition.group_by])) {
     const field = prepared.validated.byKey.get(key)!
-    const rule = visibility(field, ctx)
+    const rule = visibilityOf(field, ctx)
     if (rule === 'hidden') continue
     if (rule === 'masked') {
       projected[key] = MASKED_VALUE
@@ -320,7 +315,7 @@ function totalsFromRow(
   const totals: Record<string, { value: string; row_count: number }> = {}
   prepared.definition.totals.forEach((key, index) => {
     const field = prepared.validated.byKey.get(key)!
-    const value = visibility(field, ctx) === 'masked'
+    const value = visibilityOf(field, ctx) === 'masked'
       ? MASKED_VALUE
       : totalValue(field, row[`total_${index}`] ?? null, prepared.root)
     totals[key] = { value, row_count: row.row_count }
@@ -413,7 +408,7 @@ function projectStoredRunRow(
     if (key === '_masked') continue
     const field = fieldMap.get(key)
     if (!field) continue
-    const rule = visibility(field, ctx)
+    const rule = visibilityOf(field, ctx)
     if (rule === 'hidden') continue
     if (rule === 'masked' || storedMasked[key] === true || value === MASKED_VALUE) {
       projected[key] = MASKED_VALUE
@@ -536,7 +531,7 @@ export async function openReportRunRowsExportReader(
     for (const [key, total] of Object.entries(storedTotals)) {
       const field = fieldMap.get(key)
       if (!field) continue
-      const rule = visibility(field, ctx)
+      const rule = visibilityOf(field, ctx)
       if (rule === 'hidden') continue
       totals[key] = rule === 'masked' ? { ...total, value: MASKED_VALUE } : total
     }
@@ -753,8 +748,8 @@ export function createReportQueryBuilder() {
         const totals: ReportRowsPageResponse['totals'] = {}
         for (const [key, total] of Object.entries(stored.totals ?? run.totals ?? {})) {
           const field = fieldMap.get(key)
-          if (!field || visibility(field, ctx) === 'hidden') continue
-          totals[key] = visibility(field, ctx) === 'masked' ? { value: MASKED_VALUE, row_count: total.row_count } : total
+          if (!field || visibilityOf(field, ctx) === 'hidden') continue
+          totals[key] = visibilityOf(field, ctx) === 'masked' ? { value: MASKED_VALUE, row_count: total.row_count } : total
         }
         return {
           rows,

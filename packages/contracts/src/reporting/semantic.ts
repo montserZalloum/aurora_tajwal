@@ -24,8 +24,18 @@ export const semanticFieldRowSchema = z.strictObject({
 })
 export type SemanticFieldRow = z.infer<typeof semanticFieldRowSchema>
 
+/** `/semantic-fields` adds the CALLER's effective visibility. A hidden field is
+ *  absent from the response entirely; a masked one is present and marked so the
+ *  designer can refuse it in filters/group/sort/totals (R-10/W3-4). */
+export const semanticFieldVisibilitySchema = z.enum(['visible', 'masked'])
+
+export const semanticFieldResponseRowSchema = semanticFieldRowSchema.extend({
+  visibility: semanticFieldVisibilitySchema,
+})
+export type SemanticFieldResponseRow = z.infer<typeof semanticFieldResponseRowSchema>
+
 export const semanticFieldsResponseSchema = z.strictObject({
-  rows: z.array(semanticFieldRowSchema),
+  rows: z.array(semanticFieldResponseRowSchema),
   total_row_count: z.int().nonnegative(),
 })
 export type SemanticFieldsResponse = z.infer<typeof semanticFieldsResponseSchema>

@@ -13,7 +13,9 @@ import type {
   ReportRunRow,
   ReportScheduleRequest,
   ReportScheduleRow,
+  ReportSchedulesResponse,
   ReportTemplateRow,
+  ReportTemplatesResponse,
   RetireReportTemplateRequest,
   SemanticFieldRow,
   SemanticFieldsResponse,
@@ -88,7 +90,7 @@ export function createReportQueryBuilder(): ReportQueryBuilder {
 }
 
 export interface ReportTemplateService {
-  list(ctx: ScopeContext): Promise<ReportTemplateRow[]>
+  list(ctx: ScopeContext): Promise<ReportTemplatesResponse>
   get(id: string, ctx: ScopeContext): Promise<ReportTemplateRow>
   create(input: CreateReportTemplateRequest, ctx: ScopeContext): Promise<ReportTemplateRow>
   update(id: string, input: CreateReportTemplateRequest, ctx: ScopeContext): Promise<ReportTemplateRow>
@@ -127,7 +129,7 @@ export function whenReportDrainIdle(): Promise<void> {
 }
 
 export interface ReportScheduleService {
-  list(ctx: ScopeContext): Promise<ReportScheduleRow[]>
+  list(ctx: ScopeContext): Promise<ReportSchedulesResponse>
   get(id: string, ctx: ScopeContext): Promise<ReportScheduleRow>
   create(input: ReportScheduleRequest, ctx: ScopeContext, request?: ReportScheduleAuditRequest): Promise<ReportScheduleRow>
   update(id: string, input: ReportScheduleRequest, ctx: ScopeContext, request?: ReportScheduleAuditRequest): Promise<ReportScheduleRow>

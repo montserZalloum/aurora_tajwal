@@ -32,7 +32,7 @@ describe('P8 report template lifecycle', () => {
       expect(second).toMatchObject({ version: first.version + 1, status: 'draft' })
       await service.publish(second.id, ctx)
       expect(await service.get(first.id, ctx)).toMatchObject({ superseded_by: second.id })
-      const published = (await service.list(ctx)).filter((row) => row.key === first.key && row.status === 'published')
+      const published = (await service.list(ctx)).rows.filter((row) => row.key === first.key && row.status === 'published')
       expect(published).toHaveLength(1)
       await expect(service.publish(first.id, ctx)).rejects.toMatchObject({
         status: 409, code: DOMAIN_ERROR_CODES.ValidationFailed,

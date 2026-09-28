@@ -4,6 +4,7 @@ import {
   reportPreviewRequestSchema,
   retireReportTemplateRequestSchema,
   type ReportTemplateRow,
+  type ReportTemplatesResponse,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
@@ -21,8 +22,8 @@ export class ReportTemplatesController {
   async list(
     @Query() query: Record<string, string | string[] | undefined>,
     @Req() request: HttpRequest,
-  ): Promise<ReportTemplateRow[]> {
-    const rows = await this.services.templates.list(requestScope(request))
+  ): Promise<ReportTemplatesResponse> {
+    const { rows } = await this.services.templates.list(requestScope(request))
     const one = (key: string): string | undefined => {
       const value = query[key]
       return Array.isArray(value) ? value[0] : value
@@ -30,10 +31,11 @@ export class ReportTemplatesController {
     const kind = one('kind')
     const status = one('status')
     const reviewState = one('review_state')
-    return rows.filter((row) =>
+    const filtered = rows.filter((row) =>
       (kind === undefined || row.kind === kind)
       && (status === undefined || row.status === status)
       && (reviewState === undefined || row.review_state === reviewState))
+    return { rows: filtered, total_row_count: filtered.length }
   }
 
   @RequirePermission('reporting.report_definition.manage', 'reporting.report.run')
