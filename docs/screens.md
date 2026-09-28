@@ -89,7 +89,7 @@ Three cross-cutting constraints apply to all of them:
 | R-9 | Client roster declaration | Desktop | Imported client plan (D/N/OFF, "12*2") and its mapping to internal patterns |
 | R-10 | Roster variance | Desktop | Client-declared coverage vs employed reality, priced (`BR-24`) |
 | R-11 | Transition days | Desktop | The `transition_day_override` rows a flip generated: date, outgoing/incoming pattern, hours, rule applied — read-only, generated; the audit trail for the 6-hour boundary day |
-| R-12 | Temporary coverage exception («استثناء تغطية مؤقت») | Desktop | Covering employee, cover date, absent colleague + covered shift/position, compensating rest (default: next scheduled work day); **before/after table of the window's days with totals and the difference — request blocked unless balanced (difference = 0)**; request → approve by a different user → reject / cancel / revoke; list with the full before/after trail (PD-581) |
+| R-12 | Temporary coverage exception («استثناء تغطية مؤقت») | Desktop | Covering employee, cover date, absent colleague + covered shift/position, compensating rest (default: next scheduled work day); **before/after table of the window's days with totals and the difference — request blocked unless balanced (difference = 0)**; request → approve by a different user → reject / cancel / revoke; list with the full before/after trail (PD-579) |
 
 ## T — Attendance (13) — all P3
 

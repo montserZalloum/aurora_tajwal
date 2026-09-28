@@ -1321,7 +1321,7 @@ flip(scope, from_date, new_pattern, actor, reason):
 
 **And the flip may now carry a compensation allowance (`FR-PAY-14`)** — an optional allowance type triggered by the flip event, **off by default**. Heard once and unconfirmed, so it is modelled rather than asked: a later "yes" costs a configuration flag instead of a redesign. v1.0 omitted it.
 
-**The temporary coverage exception is NOT a flip (PD-581, R-12).** The client's operational case — a 12-hour worker covers an absent colleague's shift as well as his own (≈ 24 h), rests on a shift he was rostered to work, and returns to his rotation — is a *redistribution* of the hours the roster already demands, not overtime and not a pattern change. It is modelled as a bounded, governed day override:
+**The temporary coverage exception is NOT a flip (PD-579, R-12).** The client's operational case — a 12-hour worker covers an absent colleague's shift as well as his own (≈ 24 h), rests on a shift he was rostered to work, and returns to his rotation — is a *redistribution* of the hours the roster already demands, not overtime and not a pattern change. It is modelled as a bounded, governed day override:
 
 ```
 coverage_exception(contract, window ≤ 31 days, absent colleague, covered shift, reason):
