@@ -21,37 +21,44 @@ import type {
  *      and attended before the PH block
  *      and attended ≥ 1 day after it                (requires_continuity)
  *      and attended_days_in_window ≥ denial_cutoff  (BR-22; default 0)
- *   then allowance = Σ over the PH days that were NOT worked of the day's own hours
+ *   then allowance = Σ over EVERY recognised PH day (WORKED OR NOT) of the day's own hours
  *   else 0                                            (discontinuity forfeits ALL)
  *
  * THE PH DAYS. `publicHolidayDates` is the employed days whose `rosterDayKind` is
  * `public_holiday` — the pattern's OWN public-holiday days. A rest day inside the PH
- * span stays `rest` (PD-66) and is EXCLUDED: it is not an unworked PH day and in no
+ * span stays `rest` (PD-66) and is EXCLUDED: it is not a PH pattern day and enters no
  * sum, so it cannot double-dip with the BR-6a gap (the Friday inside the Eid span is
  * already inside the gap the rest allowance consumed — FR-FRI-8; E7's four pattern PH
  * days = 32 h).
  *
- * A WORKED PH DAY CONTRIBUTES 0. A PH day carries `holiday := A` in phase 4, so
- * `basicSeconds = 0` there and only `actualSeconds > 0` marks it worked; when it is
- * worked the hours are priced on the `holiday_work` line at ×ph_multiplier (spec §2.4,
- * E2's «14 PH hours at ×1.5»), never as allowance. So the contribution is skipped for
- * a day with `basicSeconds > 0 || actualSeconds > 0`. The `source` then decides the
- * per-day figure: `roster_hours_of_day` → the day's own `patternSeconds`;
- * `fixed_hours_per_day` → the fixed parameter; `none` → 0.
+ * A WORKED PH DAY IS PAID TWICE BY DESIGN (PRD §5.5.3; owner ruling 27 Sep 2026). The
+ * allowance is an entitlement of the DAY, not of idleness: it is paid on EVERY recognised
+ * PH day, INCLUDING one the person worked, subject only to the BR-8/BR-22 attendance
+ * conditions above. So a PH day carries `holiday := A` in phase 4 (its `basicSeconds` is 0)
+ * and its worked hours are ALSO priced on the `holiday_work` line at ×ph_multiplier (spec
+ * §2.4; E2's «48 h Eid lump + 14 Eid hours ×1.5», requirements.md:523) — once as allowance
+ * ×1 inside basic, once as the worked hours at the premium. The `source` decides the per-day
+ * figure: `roster_hours_of_day` → the day's own `patternSeconds`; `fixed_hours_per_day` →
+ * the fixed parameter; `none` → 0.
  *
- * ATTENDED-DAYS-IN-WINDOW — THE READING (and the E11 tension, reported in the task's
- * structured output). Spec §2.6 and PRD §5.5.3 both say `attended_days_in_window ≥
- * denial_cutoff`, and BR-22/E11 describe «1–2 attended days in the MONTH ⇒ denied»
- * (Cementra 3). This reads the window as the PERIOD: a worked day with
- * `basicSeconds > 0 || actualSeconds > 0`, or an approved leave whose type counts,
- * that is NOT one of the PH dates. `attendedBefore`/`attendedAfter` are the same
- * worked test strictly before the first / after the last PH date. PD-190 NOTE:
- * `e11-cementra-denial-cutoff-3.spec.ts` case 1 hands four worked non-PH days
- * (20,21,22,31) and expects denial at cutoff 3, which this reading pays; case 3 hands
- * a worked PH day (25) and expects `5 × 8 = 40` where the worked-PH rule gives
- * `4 × 8 = 32`. The two cases are inconsistent with each other and with E2, and the
- * run cannot be made to satisfy them all; the contradiction is reported, not
- * papered over.
+ * AND THE PH HOURS ARE COUNTED ONCE, NOT TWICE. The BR-6a gap stays on the PH-INCLUSIVE
+ * roster (`rest_proration`, PRD-INV-22): `gap = MAX(0, N·C − R)` with `R` including the PH
+ * days. The customer's «نسبة جمع» is `248 − المطلوب`, and المطلوب already excludes PH days —
+ * so it is `gap + Σh`. Adding this `Σh` allowance to a gap computed from المطلوب would
+ * count the PH hours twice (cap → 248 + Σh); reading the gap from `R` and then adding `Σh`
+ * lands on `MAX(R, N·C)` — exactly the nominal at full attendance on every pattern length
+ * (PRD §5.5.3's algebra). Never change the gap to «248 − المطلوب» beside this allowance.
+ *
+ * ATTENDED-DAYS-IN-WINDOW — THE READING (PD-190, resolved 27 Sep 2026). Spec §2.6 and
+ * PRD §5.5.3 both say `attended_days_in_window ≥ denial_cutoff`, and BR-22/E11 describe
+ * «1–2 attended days in the MONTH ⇒ denied» (Cementra 3). This reads the window as the
+ * PERIOD: a worked day with `basicSeconds > 0 || actualSeconds > 0`, or an approved leave
+ * whose type counts, that is NOT one of the PH dates. `attendedBefore`/`attendedAfter` are
+ * the same worked test strictly before the first / after the last PH date. The PD-190
+ * tension with `e11-cementra-denial-cutoff-3.spec.ts` case 3 (a worked PH day (25) expected
+ * `5 × 8 = 40`) is now MOOT: the owner ruling pays that worked day's own hours, so the case
+ * and the calculator agree — the worked PH day is not an attended day for the cutoff (it is
+ * the allowance's subject) but it is paid in the sum.
  *
  * CONTINUITY (BR-8, FR-FRI-7). `requires_continuity` (default true) forfeits the WHOLE
  * allowance when there is no attendance before the block or none after it (E3 Hussam
@@ -74,26 +81,21 @@ function isRequiredWorkDay(day: ContractDayInput): boolean {
   return day.employed && day.rosterDayKind === 'work' && (day.patternSeconds ?? 0) > 0
 }
 
-/** A PH day that was worked — its hours are `holiday_work`, never allowance. */
-function isWorkedHoliday(day: ContractDayInput): boolean {
-  return day.basicSeconds > 0 || day.actualSeconds > 0
-}
-
 /**
  * PD-562 follow-up (26 Sep 2026) — ONE PH day's own allowance contribution under a GIVEN
- * (already-parsed) parameter set: `0` for a worked PH day (its hours are `holiday_work`,
- * priced elsewhere, never allowance — see the file doc comment), the day's own pattern
- * hours for `source: 'roster_hours_of_day'`, the fixed figure for
- * `source: 'fixed_hours_per_day'`, `0` for `'none'`. Exported so a multi-window run can
- * price each rule-set window's OWN PH days at THAT window's own resolved parameters
- * without duplicating this money arithmetic — `compute()`'s own per-day loop below calls
- * this SAME function for the single-window case, so the two paths cannot drift.
+ * (already-parsed) parameter set: the day's own pattern hours for
+ * `source: 'roster_hours_of_day'`, the fixed figure for `source: 'fixed_hours_per_day'`,
+ * `0` for `'none'`. A WORKED PH day contributes its hours too (never 0) — the allowance is
+ * an entitlement of the day, and the worked hours are priced SEPARATELY on `holiday_work`
+ * (file doc comment, owner ruling 27 Sep 2026). Exported so a multi-window run can price
+ * each rule-set window's OWN PH days at THAT window's own resolved parameters without
+ * duplicating this money arithmetic — `compute()`'s own per-day loop below calls this SAME
+ * function for the single-window case, so the two paths cannot drift.
  */
 export function holidayDayContribution(
   day: ContractDayInput,
   parameters: HolidayAllowanceParameters,
 ): number {
-  if (isWorkedHoliday(day)) return 0
   if (parameters.source === 'roster_hours_of_day') return day.patternSeconds ?? 0
   if (parameters.source === 'fixed_hours_per_day') {
     return Hours.fromDecimalHours(String(parameters.fixed_hours_per_day)).seconds
