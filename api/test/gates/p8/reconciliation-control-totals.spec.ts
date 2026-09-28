@@ -93,6 +93,33 @@ describe('gate p8 · reconciliation-control-totals (A-15 / R-9)', () => {
     expect(firstReconcile.every((row) => row.status === 'match' && row.difference === '0.0000')).toBe(true)
     expect(Object.fromEntries(firstReconcile.map((row) => [row.key, row.system_value]))).toEqual(EXPECTED_R9_VALUES)
 
+    // W3-13 — the reconciliation READ carries the counts the UI states and the required
+    // keys (with the server's unit + Arabic label), so E-9 sums nothing and invents no key.
+    const afterSupplyRead = await createMigrationControlTotalService().reconciliation(
+      batch.batchId,
+      await migrationReadContext(actors.entererId),
+    )
+    expect(afterSupplyRead.plan_count).toBe(60)
+    expect(afterSupplyRead.kind_counts).toEqual({
+      advance_plan: 12,
+      withheld_unvouchered: 6,
+      suspense: 6,
+      leave_balance: 6,
+      ss_registered_wage: 2,
+      hire_date: 24,
+      in_flight_transfer: 2,
+      open_review_item: 2,
+    })
+    expect(afterSupplyRead.mismatch_count).toBe(0)
+    expect(afterSupplyRead.pending_verification_count).toBe(0)
+    expect(afterSupplyRead.required_keys).toHaveLength(EXPECTED_R9_KEYS.length)
+    for (const key of EXPECTED_R9_KEYS) {
+      expect(afterSupplyRead.required_keys.some((entry) => entry.key === key)).toBe(true)
+    }
+    const annualLeaveKey = afterSupplyRead.required_keys.find((entry) => entry.key === 'leave_liability_days:ANNUAL')
+    expect(annualLeaveKey).toMatchObject({ unit: 'days' })
+    expect(annualLeaveKey?.label_ar).toContain('أيام الإجازة')
+
     const targetInput = world.planInputs.find((row) => row.kind === 'advance_plan' && row.person_id === world.batchPlanSubjects[0]?.person.id)
     const targetRow = batch.plans.find((row) => row.kind === 'advance_plan' && row.person_id === world.batchPlanSubjects[0]?.person.id)
     if (!targetInput || targetInput.kind !== 'advance_plan' || !targetRow) {
@@ -112,6 +139,17 @@ describe('gate p8 · reconciliation-control-totals (A-15 / R-9)', () => {
       migrationWriteContext(actors.entererId, 'Correct synthetic plan with an intentional control mismatch'),
     )
     expect(edited.status).toBe('entered')
+    // After an edit the plan returns to `entered` (A-6): the read reports it as pending
+    // verification, and its counts still equal the server's own (never a browser sum).
+    const afterEditRead = await createMigrationControlTotalService().reconciliation(
+      batch.batchId,
+      await migrationReadContext(actors.entererId),
+    )
+    expect(afterEditRead.plan_count).toBe(60)
+    expect(afterEditRead.pending_verification_count).toBe(1)
+    expect(afterEditRead.mismatch_count).toBe(0)
+    expect(afterEditRead.kind_counts.advance_plan).toBe(12)
+    expect(afterEditRead.required_keys.some((entry) => entry.key === 'leave_liability_days:ANNUAL')).toBe(true)
     await createOpeningBalanceVerificationService().verify(
       edited.id,
       { note: 'Second actor verified the deliberately mistyped installment schedule.' },

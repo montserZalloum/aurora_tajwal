@@ -20,6 +20,7 @@ import {
   type OpeningBalancePlanCreate,
   type OpeningBalancePlanRow,
   type OpeningBalancePasteRequest,
+  type OpeningBalanceReconciliationResponse,
   type ApplyOpeningBalancePasteRequest,
   type PostOpeningBalanceBatchResponse,
   type SupplyControlTotalsRequest,
@@ -211,8 +212,8 @@ export class OpeningBalanceController {
 
   @RequirePermission('payroll.opening_balance.manage')
   @Get('opening-balances/batches/:id/reconciliation')
-  reconciliation(@Param('id') id: string, @Req() request: HttpRequest): Promise<MigrationControlTotalRow[]> {
-    return notFound(() => createMigrationControlTotalService().list(id, requestScope(request)))
+  reconciliation(@Param('id') id: string, @Req() request: HttpRequest): Promise<OpeningBalanceReconciliationResponse> {
+    return notFound(() => createMigrationControlTotalService().reconciliation(id, requestScope(request)))
   }
 
   @RequirePermission('payroll.opening_balance.manage')

@@ -15,6 +15,9 @@ export const openingBalanceBatchRowSchema = z.strictObject({
   opened_at: instantString,
   closed_by: id.nullable(),
   closed_at: instantString.nullable(),
+  /** The users' display names, resolved by the read (never a raw ULID on screen). */
+  opened_by_display_name: z.string().nullable().optional(),
+  closed_by_display_name: z.string().nullable().optional(),
   customer_control_sheet_key: z.string().nullable(),
   control_source: z.enum(['customer','internal']),
   notes: z.string().nullable(),

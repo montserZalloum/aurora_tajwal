@@ -108,10 +108,47 @@ it('migrates the standing register by two hands, preserves ledger entries, and b
   )
   expect(appliedLedgerCount.rows[0]?.count).toBe('40')
 
+  // item 4 — an ordinary (non-migrated) override in the same entity exists too; the
+  // server-side `migrated` filter must exclude it from the service list and the HTTP route.
+  const ordinaryOverrideId = 'SYNTHETIC-ORDINARY-OVERRIDE'
+  const ordinaryReasonCodeId = world.reasonCodeIds['MIG-EXEMPT']
+  const ordinaryPersonId = world.subjects[0]?.person.id
+  if (!ordinaryReasonCodeId || !ordinaryPersonId) throw new Error('synthetic ordinary-override fixture is incomplete')
+  const ordinaryLegalEntity = await ownerPool().query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM "override" WHERE id = $1', [first],
+  )
+  const ordinaryLegalEntityId = ordinaryLegalEntity.rows[0]?.legal_entity_id
+  if (!ordinaryLegalEntityId) throw new Error('synthetic migrated override has no legal entity')
+  await ownerPool().query(
+    `INSERT INTO "override" (id, legal_entity_id, subject_ref, computed_value, applied_value, reason_code_id, status, proposed_by)
+     VALUES ($1, $2, $3::jsonb, to_jsonb($4::text), to_jsonb($5::text), $6, 'proposed', $7)`,
+    [ordinaryOverrideId, ordinaryLegalEntityId, JSON.stringify({ person_id: ordinaryPersonId }), '1.0000', '2.0000', ordinaryReasonCodeId, actors.entererId],
+  )
+
+  // W3-9 — the A-24 panel reads only migrated overrides server-side, and each row carries
+  // the migration id the second hand's approve names.
+  const payrollOverrides = await import('../../../src/money/payroll/index.js')
+  const migratedList = await payrollOverrides.createPayrollOverrideService().list(
+    migrationWriteContext(actors.approverId).scopeContext,
+    { migrated: true, page: 1, limit: 100 },
+  )
+  expect(migratedList.total_row_count).toBe(40)
+  expect(migratedList.rows.every((row) => row.migration_id === migrationId)).toBe(true)
+  expect(migratedList.rows.some((row) => row.id === ordinaryOverrideId)).toBe(false)
+
   const app = await createTestApp()
   try {
     const proposer = await app.asStaff({ login: 'p8-override-void-review' })
     const replacementApprover = await app.asStaff({ login: 'p8-override-replacement-approver' })
+    // W3-9/item 2 — `migrated=true` is a query STRING, not a boolean literal; the schema
+    // coerces it and the route returns only the migrated rows (a 422 here was the bug).
+    const migratedHttp = await proposer.agent.get('/api/overrides?migrated=true&page=1&limit=100')
+    expect(migratedHttp.status).toBe(200)
+    expect(migratedHttp.body.rows.length).toBeGreaterThan(0)
+    expect(migratedHttp.body.rows.every((row: { migration_id?: string | null }) => row.migration_id === migrationId)).toBe(true)
+    // item 4 — the ordinary override is absent from `migrated=true` (and so is its count).
+    expect(migratedHttp.body.rows.some((row: { id?: string }) => row.id === ordinaryOverrideId)).toBe(false)
+    expect(migratedHttp.body.total_row_count).toBe(40)
     const chase = await proposer.agent.get('/api/reports/exceptions-ledger?unexplained=true')
     expect(chase.status).toBe(200)
     expect(chase.body.rows).toHaveLength(6)

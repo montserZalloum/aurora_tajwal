@@ -22,6 +22,9 @@ it('diff stores errors and ignored sheet totals, creates no plans, and apply ski
   expect(diff.rows.filter((row) => row.errors.length > 0)).toHaveLength(1)
   expect(diff.rows.filter((row) => row.warnings.length > 0)).toHaveLength(1)
   expect(diff.rows.flatMap((row) => row.errors).join(' ')).toContain('G3')
+  // W3-10 — every finding also carries a stable code (aligned with the prose arrays).
+  expect(diff.rows.flatMap((row) => row.error_codes ?? []).map((finding) => finding.code)).toContain('PASTE_PARSE_ERROR')
+  expect(diff.rows.flatMap((row) => row.warning_codes ?? []).map((finding) => finding.code)).toContain('PASTE_NAME_MISMATCH')
   expect(diff.computed_totals.amount).toEqual({ value: '1200.0000', unit: 'JOD' })
   expect(diff.sheet_totals_ignored).toEqual([
     expect.objectContaining({

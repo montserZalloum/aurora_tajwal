@@ -26,4 +26,10 @@ it('rejects verification by the enterer with 409 SameActor', async () => {
   expect(verified.status).toBe('verified')
   expect(verified.verified_by).toBe(actors.verifierId)
   expect(verified.entered_by).not.toBe(verified.verified_by)
+  // W3-11 — the read names the actors, so no screen ever prints a raw ULID.
+  const rereadBatch = await createOpeningBalanceBatchService().get(batch.id, migrationWriteContext(actors.entererId).scopeContext)
+  expect(rereadBatch.batch.opened_by_display_name).toBe('p8-migration-enterer')
+  const rereadPlan = await createOpeningBalancePlanService().get(plan.id, migrationWriteContext(actors.verifierId).scopeContext)
+  expect(rereadPlan.entered_by_display_name).toBe('p8-migration-enterer')
+  expect(rereadPlan.verified_by_display_name).toBe('p8-migration-verifier')
 })

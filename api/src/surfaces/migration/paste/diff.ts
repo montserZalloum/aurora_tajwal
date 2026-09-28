@@ -669,6 +669,43 @@ function applyRowFailure(error: unknown, rowNumber: number): DomainError {
   })
 }
 
+/**
+ * The stable code behind a finding message (W3-10). Classifying the already-built message
+ * keeps every existing reader (and the Group L specs that assert the prose) working, while
+ * the app maps the code to Arabic and never depends on the server's English wording.
+ */
+function findingCodeFor(message: string, level: 'warning' | 'error'): { code: string; params?: Record<string, unknown> } {
+  const cell = /^([A-Z]{1,3}\d+):/.exec(message)?.[1]
+  const params = cell ? { cell } : undefined
+  const text = message.toLowerCase()
+  let code = level === 'warning' ? 'PASTE_WARNING' : 'PASTE_ERROR'
+  if (text.includes('job number is required') || text.includes('names never identify')) code = 'PASTE_JOB_NUMBER_REQUIRED'
+  else if (text.includes('active person')) code = 'PASTE_JOB_NUMBER_UNRESOLVED'
+  else if (text.includes('absorbed') || text.includes('merged')) code = 'PASTE_PERSON_ABSORBED'
+  else if (text.includes('does not match job number')) code = 'PASTE_NAME_MISMATCH'
+  else if (text.includes('required plan field')) code = 'PASTE_FIELD_REQUIRED'
+  else if (text.includes('total count or the scheduled count')) code = 'PASTE_INSTALLMENTS_TOTAL_REQUIRED'
+  else if (text.includes('sum') && (text.includes('total') || text.includes('amount'))) code = 'PASTE_INSTALLMENTS_SUM'
+  else if (text.includes('more than once')) code = 'PASTE_DUPLICATE'
+  else if (text.includes('source_ref is required')) code = 'PASTE_SOURCE_REF_REQUIRED'
+  else if (text.includes('predates batch cutover')) code = 'PASTE_STALE_CONTROL_BLOCK'
+  else if (text.includes('must equal batch cutover')) code = 'PASTE_ASOF_MISMATCH'
+  else if (text.includes('is after batch cutover')) code = 'PASTE_DATE_AFTER_CUTOVER'
+  else if (text.includes('unicode format-control')) code = 'PASTE_UNICODE_CONTROL'
+  else if (text.includes('personal rate')) code = 'PASTE_PERSONAL_RATE'
+  else if (text.includes('control anchors')) code = 'PASTE_CONTROL_ANCHOR'
+  else if (text.includes('amount unit must match')) code = 'PASTE_AMOUNT_UNIT_MISMATCH'
+  else if (
+    text.includes('malformed') || text.includes('could not be parsed') || text.includes('parse') ||
+    text.includes('not guessed') || text.includes('must use yyyy-mm-dd') || text.includes('nonbreaking') ||
+    text.includes('expected a') || text.includes('is outside the supported range') || text.includes('is not finite') ||
+    text.includes('must resolve to an integer')
+  ) {
+    code = level === 'warning' ? 'PASTE_PARSE_WARNING' : 'PASTE_PARSE_ERROR'
+  }
+  return { code, ...(params ? { params } : {}) }
+}
+
 function rowResponse(row: StoredPasteRow) {
   return {
     row_number: row.row_number,
@@ -676,6 +713,8 @@ function rowResponse(row: StoredPasteRow) {
     values: row.values,
     warnings: row.warnings,
     errors: row.errors,
+    warning_codes: row.warnings.map((message) => findingCodeFor(message, 'warning')),
+    error_codes: row.errors.map((message) => findingCodeFor(message, 'error')),
   }
 }
 
@@ -866,6 +905,7 @@ export function createPasteDiffService(planService: OpeningBalancePlanService) {
               row_number: row.row_number,
               job_number: typeof jobNumber === 'string' ? jobNumber : null,
               errors: [...row.errors],
+              error_codes: row.errors.map((message) => findingCodeFor(message, 'error')),
             }
           })
         let appliedPlanCount = 0
