@@ -2,6 +2,7 @@ packages:
   - 'api'
   - 'app'
   - 'packages/*'
+  - 'tools/e2e'
 
 # Dependency install scripts we have decided about explicitly (pnpm 11 gates these).
 # argon2 compiles a native addon for password hashing (PD-3); @swc/core and esbuild

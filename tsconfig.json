@@ -3,6 +3,7 @@
   "references": [
     { "path": "./packages/contracts" },
     { "path": "./packages/seed-data" },
-    { "path": "./tools" }
+    { "path": "./tools" },
+    { "path": "./tools/e2e" }
   ]
 }
