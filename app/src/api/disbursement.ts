@@ -21,9 +21,10 @@ import type {
   RecallPaymentFileInput,
   SettleSettlementResponse,
   SettlementResponse,
+  VoidPaymentFileInput,
 } from '@tajwal/contracts'
 import type { PaymentListTotals } from '@tajwal/contracts'
-import { api, type ApiError } from './client'
+import { api, type ApiError, type DownloadedFile } from './client'
 import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { PageParams } from './query-plumbing'
 
@@ -66,10 +67,9 @@ export type {
   SettleSettlementResponse,
   SettlementResponse,
   SettlementRow,
+  VoidPaymentFileInput,
 } from '@tajwal/contracts'
 
-/** `GET /payments/files/{id}/export` — the storage key and the file's hash. */
-export type PaymentFileExportResponse = { storageKey: string; sha256: string }
 export type PaymentsResponse = ContractPaymentsResponse & { totals: PaymentListTotals }
 export type HeldPaymentsResponse = ContractHeldPaymentsResponse & { totals: Record<string, unknown> }
 export type PaymentsListParams = Omit<PaymentsQuery, 'page' | 'limit'> & { page?: number; limit?: number }
@@ -293,16 +293,20 @@ export function useGeneratePaymentFile(): UseMutationResult<
   )
 }
 
-/** `GET /payments/files/{id}/export` → `{storageKey, sha256}`. */
-export function usePaymentFileExport(): UseMutationResult<
-  PaymentFileExportResponse,
-  ApiError,
-  string
-> {
+/**
+ * `GET /payments/files/{id}/export` → the file's BYTES as a `DownloadedFile`.
+ *
+ * A MUTATION although it reads, and deliberately: taking the payment file is an act
+ * somebody performs on the generated row, and it must not be cached or retried on focus.
+ * The bytes come through `api.getFile` rather than a link so a refusal (a 403, or the
+ * server's 409 when the stored object is missing or its hash no longer matches) arrives as
+ * the typed `ApiError` the screen already knows how to render, instead of the raw error
+ * envelope opening in a new browser tab.
+ */
+export function usePaymentFileExport(): UseMutationResult<DownloadedFile, ApiError, string> {
   const { client } = useAmbientClient()
   return useMutation({
-    mutationFn: (id: string) =>
-      api.get<PaymentFileExportResponse>(`/payments/files/${id}/export`),
+    mutationFn: (id: string) => api.getFile(`/payments/files/${id}/export`),
   }, client)
 }
 
@@ -331,6 +335,29 @@ export function useRecallPaymentFile(): UseMutationResult<
     {
       mutationFn: ({ id, body }: { id: string; body: RecallPaymentFileInput }) =>
         api.post<PaymentFileResponse>(`/payments/files/${id}/recall`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.all() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /payments/files/{id}/void` (`voidPaymentFileSchema` `{reason_code_id}`) — cancels a
+ * generated file and frees its instructions for edit and regeneration (E2E-R02-011). The
+ * server refuses a transmitted file (recall is that path) with a typed 409 the screen shows.
+ */
+export function useVoidPaymentFile(): UseMutationResult<
+  PaymentFileResponse,
+  ApiError,
+  { id: string; body: VoidPaymentFileInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: VoidPaymentFileInput }) =>
+        api.post<PaymentFileResponse>(`/payments/files/${id}/void`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },

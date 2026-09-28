@@ -313,7 +313,8 @@ export const TESTIDS = {
     editorDialog: 'dialog-p10-channel-editor', holdDialog: 'dialog-p10-hold', channelTab: 'p10-channel-tab',
     openEditor: 'p10-open-channel-editor', holdAll: 'p10-hold-all', releaseFirst: 'p10-release-first', pager: 'p10-pager', heldPager: 'p10-held-pager',
     channelField: (field: string) => `p10-channel-${field}`, saveChannel: 'p10-save-channel', cancelChannel: 'p10-cancel-channel', error: 'p10-error',
-    exportFile: 'p10-export-file', transmitFile: 'p10-transmit-file', recall: 'p10-recall',
+    exportFile: 'p10-download', transmitFile: 'p10-transmit-file', recall: 'p10-recall',
+    voidFile: 'p10-void-file', voidFileEditor: 'p10-void-file-editor',
   },
   p11: {
     period: 'p11-period', site: 'p11-site', department: 'p11-department', row: 'p11-row', status: 'p11-status',

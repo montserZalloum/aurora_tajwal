@@ -98,7 +98,10 @@ describe('I1 · shutdown channel split — channel and status are separate field
     expect(rows[0]?.statuses, 'four distinct status values, independent of the channel column').toBe('4')
 
     // RED HERE: `PaymentFileService is not implemented yet — P5-T13 owes it`.
-    const file = await createPaymentFileService().generate({ scope: 'I1-SHUTDOWN', channel: 'exchange_house' }, CTX)
+    // The scope is the settlements' OWN month, not an arbitrary label: `generate()` is
+    // scoped to `settlement.period_ref` (the same predicate the P-10 list uses), so a file
+    // cannot reach across months.
+    const file = await createPaymentFileService().generate({ scope: P5_PERIOD_MAY, channel: 'exchange_house' }, CTX)
     expect(file.instruction_count, 'the علاونة file holds only the exchange-house instructions').toBe(1)
   })
 })

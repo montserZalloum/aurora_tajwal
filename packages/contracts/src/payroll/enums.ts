@@ -354,13 +354,14 @@ export const PAYMENT_INSTRUCTION_STATUS_LABEL_AR = {
   transferred_على_راتبه: 'محوّلة على راتبه',
 } as const satisfies Record<PaymentInstructionStatus, string>
 
-/** Spec §1.7 PLAN — `payment_file.status`. */
-export const PAYMENT_FILE_STATUSES = ['generated', 'transmitted', 'recalled'] as const
+/** Spec §1.7 PLAN — `payment_file.status`. `voided` = generated but cancelled before transmission. */
+export const PAYMENT_FILE_STATUSES = ['generated', 'transmitted', 'recalled', 'voided'] as const
 export type PaymentFileStatus = (typeof PAYMENT_FILE_STATUSES)[number]
 export const PAYMENT_FILE_STATUS_LABEL_AR = {
   generated: 'مُنشأ',
   transmitted: 'مُرسل',
   recalled: 'مُسترجع',
+  voided: 'مُلغى',
 } as const satisfies Record<PaymentFileStatus, string>
 
 /** Spec §1.7 PLAN — `suspense_balance.source`. */
