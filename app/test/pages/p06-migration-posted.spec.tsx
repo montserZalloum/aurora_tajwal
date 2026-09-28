@@ -42,6 +42,12 @@ const advanceRows = advanceListResponseSchema.parse({
     statement_ref: null,
     request_window_id: null,
     created_at: '2026-07-01T00:00:00.000Z',
+    // A pre-plan advance: main's E2E-R02-007 schedule fields are all null.
+    issue_date: null,
+    first_due_period: null,
+    instalment_mode: null,
+    instalment_count: null,
+    instalment_amount: null,
     person_name_ar: 'مستفيد اصطناعي لاختبار قسط مرحّل قبل التشغيل',
     master_job_number: 'SYN-BR12-001',
   }],
