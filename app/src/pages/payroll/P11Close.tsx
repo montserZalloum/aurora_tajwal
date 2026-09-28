@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useDepartmentsOfSites, useSites } from '../../api/org'
 import { payrollMonthsBack } from '../../api/payroll'
@@ -336,9 +337,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       header: 'الحل',
       align: 'center',
       render: (item) => item.halt_reason ? (
-        <Link to="/payroll/run" className="text-[10px] font-bold text-blue-700 underline">عالج السبب ثم أعد التشغيل في P-2</Link>
+        <Link data-testid={TESTIDS.p11.blockerRunLink} to="/payroll/run" className="text-[10px] font-bold text-blue-700 underline">عالج السبب ثم أعد التشغيل في P-2</Link>
       ) : (
         <a
+          data-testid={TESTIDS.p11.blockerLink}
           href={item.kind === 'classification_missing'
             ? blockerHref(item.kind)
             : `${blockerHref(item.kind)}&queue_item_id=${encodeURIComponent(item.queue_item_id)}`}
@@ -383,6 +385,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <Control label="القسم × الشهر">
           <ControlSelect
+            data-testid={TESTIDS.p11.period}
             value={selectedRow ? periodKey(selectedRow) : ''}
             onChange={(e) => { setSelected(e.target.value); periodsPage.resetPage(); auditPage.resetPage() }}
           >
@@ -394,9 +397,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </ControlSelect>
         </Control>
       }
-      actions={<Badge tone={STATE_TONE[status]} dot>{STATE_LABEL_AR[status]}</Badge>}
+      actions={<Badge data-testid={TESTIDS.p11.status} tone={STATE_TONE[status]} dot>{STATE_LABEL_AR[status]}</Badge>}
     >
       <Modal
+        data-testid={TESTIDS.p11.reopenDialog}
         open={reopenOpen}
         onClose={() => setReopenOpen(false)}
         title="إعادة فتح قسم مقفل"
@@ -404,8 +408,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="RC-09 · §2.17"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setReopenOpen(false)}>إلغاء</Button>
-            <Button variant="danger" disabled={!reopenReasonCode || reopen.isPending} onClick={submitReopen}>تأكيد إعادة الفتح</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setReopenOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.p11.confirmReopen} variant="danger" disabled={!reopenReasonCode || reopen.isPending} onClick={submitReopen}>تأكيد إعادة الفتح</Button>
           </>
         }
       >
@@ -413,12 +417,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           تُبطَل نسخة الصرف المعتمدة لهذا القسم، ويعود إلى حالة «معاد فتحه»، وتُستبدَل تسويات الشهر، ويُشترط اقتراح واعتماد إقفال جديدَين قبل أي صرف.
         </Callout>
         <Field label="سبب إعادة الفتح" required hint="رمز سبب من القاموس المغلق (FR-WFL-5) — إلزامي.">
-          <Select value={reopenReasonCode} onChange={(e) => setReopenReasonCode(e.target.value)}>
+          <Select data-testid={TESTIDS.p11.reopenReason} value={reopenReasonCode} onChange={(e) => setReopenReasonCode(e.target.value)}>
             {reopenReasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
           </Select>
         </Field>
         <Field label="ملاحظة (اختياري)">
-          <Textarea value={reopenNote} onChange={(e) => setReopenNote(e.target.value)} placeholder="مثال: تصحيح بأثر رجعي بموجب مذكرة عميل متأخرة" />
+          <Textarea data-testid={TESTIDS.p11.reopenNote} value={reopenNote} onChange={(e) => setReopenNote(e.target.value)} placeholder="مثال: تصحيح بأثر رجعي بموجب مذكرة عميل متأخرة" />
         </Field>
         {reopen.error && (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّرت إعادة الفتح">{reopen.error.messageAr}</Callout>
@@ -426,6 +430,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.p11.withdrawDialog}
         open={withdrawOpen}
         onClose={() => setWithdrawOpen(false)}
         title="سحب اقتراح الإقفال"
@@ -433,8 +438,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="E2E-009"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setWithdrawOpen(false)}>إلغاء</Button>
-            <Button variant="danger" disabled={withdrawNoteTrimmed.length < 3 || withdraw.isPending} onClick={submitWithdraw}>تأكيد السحب</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setWithdrawOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.p11.confirmWithdraw} variant="danger" disabled={withdrawNoteTrimmed.length < 3 || withdraw.isPending} onClick={submitWithdraw}>تأكيد السحب</Button>
           </>
         }
       >
@@ -442,7 +447,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           يعود القسم إلى حالة «{STATE_LABEL_AR.open}» (أو «{STATE_LABEL_AR.reopened}» إن كان قد أعيد فتحه)، فيمكن تشغيل الرواتب في P-2 من جديد ثم اقتراح الإقفال مرة أخرى.
         </Callout>
         <Field label="سبب السحب" required hint="إلزامي — يُحفظ في سجل التدقيق.">
-          <Textarea value={withdrawNote} onChange={(e) => setWithdrawNote(e.target.value)} placeholder="مثال: إعادة تشغيل الرواتب بعد تسجيل أجر الضمان المسجَّل" />
+          <Textarea data-testid={TESTIDS.p11.withdrawReason} value={withdrawNote} onChange={(e) => setWithdrawNote(e.target.value)} placeholder="مثال: إعادة تشغيل الرواتب بعد تسجيل أجر الضمان المسجَّل" />
         </Field>
         {withdraw.error && (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر سحب الاقتراح">{withdraw.error.messageAr}</Callout>
@@ -450,6 +455,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.p11.overrideDialog}
         open={!!overrideTarget}
         onClose={() => setOverrideTarget(null)}
         title={overrideTarget ? `تجاوز بند حاجب — ${blockerLabel(overrideTarget)}` : 'تجاوز بند حاجب'}
@@ -457,8 +463,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="PD-460 · §2.6"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setOverrideTarget(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setOverrideTarget(null)}>إلغاء</Button>
             <Button
+              data-testid={TESTIDS.p11.confirmOverride}
               variant="danger"
               disabled={overrideBlocker.isPending || !overrideReady}
               title={!overrideReady ? 'اختر سبباً أو اكتب ملاحظة لا تقل عن ثلاثة أحرف بعد المسح' : undefined}
@@ -473,13 +480,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           يُسجَّل التجاوز على الفترة ويُستبعَد هذا البند من قائمة الحجب — يشترط سبباً أو ملاحظة (BR-16، PD-460).
         </Callout>
         <Field label="سبب التجاوز" hint="من قاموس أسباب الرواتب — يشترط سبباً أو ملاحظة.">
-          <Select aria-label="سبب التجاوز" value={overrideReasonCode} onChange={(e) => setOverrideReasonCode(e.target.value)}>
+          <Select data-testid={TESTIDS.p11.overrideReason} aria-label="سبب التجاوز" value={overrideReasonCode} onChange={(e) => setOverrideReasonCode(e.target.value)}>
             <option value="">— بلا سبب —</option>
             {overrideReasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
           </Select>
         </Field>
         <Field label="ملاحظة" hint="إلزامية إن لم يُختر سبب — ثلاثة أحرف على الأقل بعد المسح.">
-          <Textarea aria-label="ملاحظة التجاوز" value={overrideNote} onChange={(e) => setOverrideNote(e.target.value)} placeholder="وضّح سبب التجاوز" />
+          <Textarea data-testid={TESTIDS.p11.overrideNote} aria-label="ملاحظة التجاوز" value={overrideNote} onChange={(e) => setOverrideNote(e.target.value)} placeholder="وضّح سبب التجاوز" />
         </Field>
         {overrideBlocker.error && (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر التجاوز">{overrideBlocker.error.messageAr}</Callout>
@@ -501,11 +508,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={periodsQuery.data?.total_row_count ?? 0} label="فترة" />
-            <Pager page={periodsPage.page} limit={periodsPage.limit} totalRowCount={periodsQuery.data?.total_row_count ?? 0} onPage={periodsPage.setPage} />
+            <Pager data-testid={TESTIDS.p11.periodsPager} page={periodsPage.page} limit={periodsPage.limit} totalRowCount={periodsQuery.data?.total_row_count ?? 0} onPage={periodsPage.setPage} />
           </div>
         )}
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.p11.row}
           cols={periodCols}
           rows={periods}
           rowKey={(row) => periodKey(row)}
@@ -560,7 +567,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )}
               <RefTag>A-19</RefTag>
             </div>
-            <div className="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 pb-1.5" data-testid="payment-run-readiness">
+            <div className="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 pb-1.5" data-testid={TESTIDS.p11.paymentRunReadiness}>
               <span className="flex items-center gap-1.5">
                 {paymentRunReady ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-500" />}
                 {paymentRunReady
@@ -584,7 +591,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </span>
               <RefTag>§7.3 · INV-14</RefTag>
             </div>
-            <div className="mt-1.5 border-t border-slate-200 pt-2 space-y-2" data-testid="classification-readiness-panel">
+            <div className="mt-1.5 border-t border-slate-200 pt-2 space-y-2" data-testid={TESTIDS.p11.classificationReadiness}>
               <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-800">
                 <span>جاهزية التصنيف</span>
                 <Code>{periodRef ?? '—'}</Code>
@@ -602,6 +609,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ) : classificationCoverage ? (
                 <div className="space-y-2">
                   <ClassificationCoverageCallout
+                    testIds={{ rerun: TESTIDS.p11.classificationRerun, coverage: TESTIDS.p11.classificationCoverage, action: TESTIDS.p11.classificationAction }}
                     coverage={classificationCoverage}
                     period={periodRef ?? ''}
                     targets={departmentId ? [{ scope: 'department', ref: departmentId }] : []}
@@ -669,11 +677,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             }
           >
             {blocked ? (
-              <DataTable cols={blockingCols} rows={blockingItems} rowKey={(item) => item.queue_item_id} countLabel="بند حاجب" />
+              <DataTable rowTestId={TESTIDS.p11.row} cols={blockingCols} rows={blockingItems} rowKey={(item) => item.queue_item_id} countLabel="بند حاجب" />
             ) : matrixBlocking.length > 0 ? (
               <div className="divide-y divide-slate-100">
                 {matrixBlocking.map((item) => (
-                  <div key={`${item.kind}-${item.owner_role}`} className="p-2.5 flex items-center justify-between gap-2 text-[11px]">
+                  <div key={`${item.kind}-${item.owner_role}`} data-testid={TESTIDS.p11.row} data-row-key={`${item.kind}:${item.owner_role}`} className="p-2.5 flex items-center justify-between gap-2 text-[11px]">
                     <span className="flex items-center gap-2">
                       <span className="font-bold text-slate-800">{QUEUE_KIND_AR[item.kind]}</span>
                       <span className="text-slate-500">— المالك: {item.owner_role_name_ar ?? '—'}</span>
@@ -681,7 +689,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </span>
                     <span className="flex items-center gap-2">
                       <Num value={item.count} kind="int" tone={item.count ? 'bad' : 'good'} bold />
-                      <a href={blockerHref(item.kind)} className="text-[10px] font-bold text-blue-700 underline">{blockerLinkLabel(item.kind)}</a>
+                      <a data-testid={TESTIDS.p11.blockerLink} href={blockerHref(item.kind)} className="text-[10px] font-bold text-blue-700 underline">{blockerLinkLabel(item.kind)}</a>
                     </span>
                   </div>
                 ))}
@@ -690,7 +698,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="p-4 flex items-center gap-2 text-[11px] text-emerald-700"><CheckCircle2 className="w-4 h-4" /> لا عناصر حاجبة معلَنة لهذا القسم.</div>
             )}
             {propose.error && !blocked && (
-              <Callout tone="red" className="m-2" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر اقتراح الإقفال">{propose.error.messageAr}</Callout>
+              <Callout data-testid={TESTIDS.p11.error} tone="red" className="m-2" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر اقتراح الإقفال">{propose.error.messageAr}</Callout>
             )}
           </Card>
 
@@ -717,17 +725,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </span>
                     <span className="flex items-center gap-2">
                       {item.halt_reason && (
-                        <Link to="/payroll/run" className="text-[10px] font-bold text-blue-700 underline" title="التجاوز يُخرج البند من القائمة لكنه لا يُكمل نسخة الدفع المتوقفة">
+                        <Link data-testid={TESTIDS.p11.payrollRunLink} to="/payroll/run" className="text-[10px] font-bold text-blue-700 underline" title="التجاوز يُخرج البند من القائمة لكنه لا يُكمل نسخة الدفع المتوقفة">
                           عالج السبب ثم أعد التشغيل في P-2
                         </Link>
                       )}
                       {item.kind === 'classification_missing' && (
-                        <Link to={classificationReadinessHref} className="text-[10px] font-bold text-blue-700 underline">
+                        <Link data-testid={TESTIDS.p11.classificationLink} to={classificationReadinessHref} className="text-[10px] font-bold text-blue-700 underline">
                           افتح جاهزية التصنيف
                         </Link>
                       )}
                       {!canOverride && <Badge tone="slate" dot><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
                       <Button
+                        data-testid={TESTIDS.p11.override}
+                        data-row-key={item.queue_item_id}
                         variant="secondary"
                         icon={<LockOpen className="w-3 h-3" />}
                         disabled={!canOverride}
@@ -743,12 +753,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Card>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            <Button variant="primary" icon={<Send className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || propose.isPending || proposeDisabledByRole} onClick={submitPropose}>اقتراح الإقفال</Button>
-            <Button variant="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || approve.isPending || approveDisabledByRole} onClick={submitApprove}>اعتماد الإقفال</Button>
+            <Button data-testid={TESTIDS.p11.propose} variant="primary" icon={<Send className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || propose.isPending || proposeDisabledByRole} onClick={submitPropose}>اقتراح الإقفال</Button>
+            <Button data-testid={TESTIDS.p11.approve} variant="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || approve.isPending || approveDisabledByRole} onClick={submitApprove}>اعتماد الإقفال</Button>
             {status === 'proposed' && (
-              <Button variant="secondary" icon={<Undo2 className="w-3.5 h-3.5" />} disabled={!periodId || !canWithdraw} onClick={() => setWithdrawOpen(true)}>سحب الاقتراح</Button>
+              <Button data-testid={TESTIDS.p11.withdraw} variant="secondary" icon={<Undo2 className="w-3.5 h-3.5" />} disabled={!periodId || !canWithdraw} onClick={() => setWithdrawOpen(true)}>سحب الاقتراح</Button>
             )}
-            <Button variant="danger" icon={<LockOpen className="w-3.5 h-3.5" />} disabled={!periodId} onClick={() => setReopenOpen(true)}>إعادة الفتح</Button>
+            <Button data-testid={TESTIDS.p11.reopen} variant="danger" icon={<LockOpen className="w-3.5 h-3.5" />} disabled={!periodId} onClick={() => setReopenOpen(true)}>إعادة الفتح</Button>
           </div>
 
           {sameActor && (
@@ -777,7 +787,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Card className="shrink-0" title="سجل الحالة (من سجل التدقيق)" icon={<History className="w-3.5 h-3.5" />} refId="GET /audit" bodyClass="p-3" footer={(
             <div className="flex items-center justify-between gap-3">
               <RowCount n={auditQuery.data?.total_row_count ?? 0} label="حدث تدقيق" />
-              <Pager page={auditPage.page} limit={auditPage.limit} totalRowCount={auditQuery.data?.total_row_count ?? 0} onPage={auditPage.setPage} />
+              <Pager data-testid={TESTIDS.p11.auditPager} page={auditPage.page} limit={auditPage.limit} totalRowCount={auditQuery.data?.total_row_count ?? 0} onPage={auditPage.setPage} />
             </div>
           )}>
             {auditRows.length === 0 ? (

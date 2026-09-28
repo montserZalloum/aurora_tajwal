@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Grid3x3, GitMerge, AlertTriangle, Filter, UserRound, RefreshCw, X } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
@@ -99,13 +100,14 @@ function PatternDetailsModal({
 
   return (
     <Modal
+      data-testid={TESTIDS.r3.detailsDialog}
       open={!!pattern}
       onClose={onClose}
       title={pattern ? `${pattern.name_ar} — ${pattern.code}` : ''}
       icon={<Grid3x3 className="w-4 h-4" />}
       refId="BR-14"
       width="max-w-3xl"
-      footer={<Button variant="primary" onClick={onClose}>إغلاق</Button>}
+      footer={<Button data-testid={TESTIDS.dialog.confirm} variant="primary" onClick={onClose}>إغلاق</Button>}
     >
       {pattern && (
         <div className="space-y-3">
@@ -127,6 +129,7 @@ function PatternDetailsModal({
                   {cycleQuery.data?.code && <Code>{cycleQuery.data.code}</Code>}
                   {canOpenCycles && pattern.generated_from_cycle_id && (
                     <button
+                      data-testid={TESTIDS.r3.openCycle}
                       type="button"
                       className="text-[10px] text-blue-700 hover:underline font-bold"
                       onClick={() => navigate(`/roster/cycles?cycle=${encodeURIComponent(pattern.generated_from_cycle_id!)}`)}
@@ -305,10 +308,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الفترة">
-            <MonthPicker value={period} emptyLabel="اختر شهراً…" onChange={(p) => { resetPage(); setPeriod(p) }} />
+            <MonthPicker data-testid={TESTIDS.r3.period} value={period} emptyLabel="اختر شهراً…" onChange={(p) => { resetPage(); setPeriod(p) }} />
           </Control>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => { resetPage(); setSiteFilter(e.target.value) }}>
+            <ControlSelect data-testid={TESTIDS.r3.siteFilter} value={siteFilter} onChange={(e) => { resetPage(); setSiteFilter(e.target.value) }}>
               <option value="">كل المواقع</option>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
@@ -319,6 +322,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <RefreshCw className="w-3 h-3 text-blue-600" />
                 {cycleQuery.data?.name_ar ?? '…'}
                 <button
+                  data-testid={TESTIDS.r3.clearCycle}
                   type="button"
                   aria-label="إزالة فلتر الدورة"
                   title="إزالة فلتر الدورة"
@@ -347,7 +351,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={patternsQuery.data && (
           <div className="flex items-center justify-between gap-3">
             <RowCount n={patternsQuery.data.total_row_count} label="نمط" />
-            {!cycleFilter && <Pager page={page} limit={limit} totalRowCount={patternsQuery.data.total_row_count} onPage={setPage} />}
+            {!cycleFilter && <Pager data-testid={TESTIDS.r3.pager} page={page} limit={limit} totalRowCount={patternsQuery.data.total_row_count} onPage={setPage} />}
           </div>
         )}
       >
@@ -356,7 +360,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {patternsQuery.error.messageAr || patternsQuery.error.messageEn}
           </Callout>
         ) : (
-          <DataTable
+          <DataTable rowTestId={TESTIDS.r3.row}
             cols={cols}
             rows={patterns}
             rowKey={(p) => p.id}
@@ -389,7 +393,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               const patternName = patternNameOf(d.roster_pattern_id, d.pattern_name_ar)
               const duplicateName = patternNameOf(d.duplicate_of_pattern_id, d.duplicate_of_pattern_name_ar)
               return (
-              <div key={d.roster_pattern_id} className="border border-amber-200 bg-amber-50/40 rounded p-2.5 flex items-center justify-between gap-3 flex-wrap">
+              <div key={d.roster_pattern_id} data-testid={TESTIDS.r3.duplicateRow} data-row-key={d.code} className="border border-amber-200 bg-amber-50/40 rounded p-2.5 flex items-center justify-between gap-3 flex-wrap">
                 <div className="text-[11px] text-slate-700">
                   {/* A leading space: this block's own `.textContent` otherwise runs
                       straight into whatever precedes it with no gap — the card's own
@@ -401,7 +405,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <span className="font-bold text-slate-800">{duplicateName}</span> <Code className="text-blue-700">{d.duplicate_of_code}</Code>
                   <span className="text-slate-400 mx-1">— يمسّ <Num value={d.assignment_count} kind="int" bold className="mx-0.5" /> إسناداً لو أُدمِج أحد النمطين يوماً</span>
                 </div>
-                <Button variant="secondary" icon={<GitMerge className="w-3.5 h-3.5" />} onClick={() => openMark(d)}>
+                <Button data-testid={TESTIDS.r3.markDuplicate} variant="secondary" icon={<GitMerge className="w-3.5 h-3.5" />} onClick={() => openMark(d)}>
                   تعليم كتكرار — {patternName} <Code>{d.code}</Code>
                 </Button>
               </div>
@@ -414,6 +418,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <PatternDetailsModal pattern={detailsOf} period={period} siteName={siteNameOf} onClose={() => setDetailsOf(null)} />
 
       <Modal
+        data-testid={TESTIDS.r3.markDialog}
         open={!!markTarget}
         onClose={() => setMarkTarget(null)}
         title="تعليم نمط كتكرار"
@@ -421,8 +426,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="FR-ROS-9"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setMarkTarget(null)}>إلغاء</Button>
-            <Button variant="primary" onClick={confirmMark} disabled={markDuplicate.isPending}>تعليم</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="ghost" onClick={() => setMarkTarget(null)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.r3.confirmMark} variant="primary" onClick={confirmMark} disabled={markDuplicate.isPending}>تعليم</Button>
           </>
         }
       >
@@ -436,7 +441,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           لا يُنقل أي إسناد ولا يُدمَج نمط في آخر. الدمج قرار عن من يعمل ماذا؛ التكرار ملاحظة يتركها إنسان للإنسان التالي (FR-ROS-9).
         </p>
         <Field label="سبب (اختياري)" hint="يُحفظ مع الملاحظة إن أُدخل">
-          <Textarea value={markReason} onChange={(e) => setMarkReason(e.target.value)} placeholder="مثال: تأكدنا من تطابق التسلسل خلية بخلية بعد مراجعة السجلات" />
+          <Textarea data-testid={TESTIDS.r3.markReason} value={markReason} onChange={(e) => setMarkReason(e.target.value)} placeholder="مثال: تأكدنا من تطابق التسلسل خلية بخلية بعد مراجعة السجلات" />
         </Field>
       </Modal>
     </Page>

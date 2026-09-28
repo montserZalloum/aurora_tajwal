@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   GitBranch, GitFork, History, PlayCircle, CheckCircle2, AlertTriangle, ShieldCheck,
   Plus, Pencil, Minus, ChevronLeft, Banknote, TestTube, Trash2, GitPullRequestArrow,
@@ -76,6 +77,27 @@ function siteTone(id: string | undefined): Tone {
 /** A decimal-string sign check (never `Number()` — INV-5) used only to pick a row tint. */
 function isNegativeAmount(v: string): boolean {
   return v.trimStart().startsWith('-')
+}
+
+/** Dry-run lines have no stored row id, so identify them by their rule subject. */
+function dryRunRowKey(row: DryRunRow): string {
+  const subject = row.subject
+  return JSON.stringify([
+    subject.legal_entity ?? null,
+    subject.date ?? null,
+    subject.person_id ?? null,
+    subject.client ?? null,
+    subject.commercial_contract ?? null,
+    subject.site ?? null,
+    subject.department ?? null,
+    subject.contract_type ?? null,
+    subject.attendance_type ?? null,
+    subject.job_title ?? null,
+    subject.grade ?? null,
+    subject.nationality ?? null,
+    subject.fingerprint_exempt ?? null,
+    [...(subject.tags ?? [])].sort(),
+  ])
 }
 
 type RuleSetDisplay = {
@@ -540,6 +562,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       actions={
         canFork && (
           <Button
+            data-testid={TESTIDS.a9.fork}
             variant="secondary"
             icon={<GitFork className="w-3.5 h-3.5" />}
             disabled={!effectiveId || fork.isPending}
@@ -614,6 +637,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Callout>
 
       <Card
+        data-testid={TESTIDS.a9.versionList}
         className="shrink-0"
         title={<span className="flex items-center gap-1.5"><History className="w-3.5 h-3.5" />قائمة الإصدارات</span>}
         actions={<Badge tone="slate" mono>{ruleSetsQuery.data?.total_row_count ?? 0}</Badge>}
@@ -621,6 +645,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="flex items-center justify-between gap-2">
             <RowCount n={ruleSetsQuery.data?.total_row_count ?? 0} label="إصدار" />
             <Pager
+              data-testid={TESTIDS.a9.pager}
               page={page}
               limit={limit}
               totalRowCount={ruleSetsQuery.data?.total_row_count ?? 0}
@@ -630,7 +655,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }
         dense
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.a9.row}
           cols={versionCols}
           rows={rows}
           rowKey={(r) => r.id}
@@ -655,8 +680,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="flex items-center gap-2">
                 {canRunDryRun && (
                   <span className="flex items-center gap-1.5">
-                    <MonthPicker value={dryRunPeriod} onChange={setDryRunPeriod} disabled={dryRun.isPending} />
+                    <MonthPicker data-testid={TESTIDS.a9.dryRunPeriod} value={dryRunPeriod} onChange={setDryRunPeriod} disabled={dryRun.isPending} />
                     <Button
+                      data-testid={TESTIDS.a9.dryRun}
                       variant="secondary"
                       icon={<TestTube className="w-3.5 h-3.5" />}
                       onClick={runDryRun}
@@ -668,6 +694,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 )}
                 {isStale && canRebase && (
                   <Button
+                    data-testid={TESTIDS.a9.rebase}
                     variant="secondary"
                     icon={<GitPullRequestArrow className="w-3.5 h-3.5" />}
                     onClick={() => detail && rebase.mutate(detail.id, { onSuccess: (result) => setSelectedId(result.ruleSetId) })}
@@ -679,6 +706,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {canActivateRuleSet && (
                   <>
                     <Button
+                      data-testid={TESTIDS.a9.activate}
                       variant="primary"
                       icon={<PlayCircle className="w-3.5 h-3.5" />}
                       onClick={openActivate}
@@ -694,6 +722,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 )}
                 {canRetire && (
                   <Button
+                    data-testid={TESTIDS.a9.retire}
                     variant="ghost"
                     icon={<Trash2 className="w-3.5 h-3.5" />}
                     onClick={() => setRetireConfirmOpen(true)}
@@ -747,6 +776,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
 
               <Tabs
+                data-testid={TESTIDS.a9.versionTabs}
                 tabs={[
                   { id: 'diff', label: <span>الفرق عن السابق (<span className="num">{diffEntries.length}</span>)</span> },
                   { id: 'dryrun', label: 'التشغيل الجاف' },
@@ -911,10 +941,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       </Callout>
                     )}
 
-                    <DataTable
+                    <DataTable rowTestId={TESTIDS.a9.row}
                       cols={dryRunCols}
                       rows={dryRunQuery.data.rows}
-                      rowKey={(r, i) => `${r.subject.person_id ?? 'row'}-${i}`}
+                      rowKey={dryRunRowKey}
                       rowTone={(r) => isNegativeAmount(r.delta) ? 'danger' : 'ok'}
                       empty="لا صفوف في هذا التقرير"
                     />
@@ -927,6 +957,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       <Modal
+        data-testid={TESTIDS.a9.activationDialog}
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         title={detail ? <span>تأكيد تفعيل <Code>v{detail.version}</Code></span> : 'تأكيد التفعيل'}
@@ -934,8 +965,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="spec §2.7"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setConfirmOpen(false)}>تراجع</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setConfirmOpen(false)}>تراجع</Button>
             <Button
+              data-testid={TESTIDS.a9.confirmActivation}
               variant="primary"
               icon={<CheckCircle2 className="w-3.5 h-3.5" />}
               onClick={confirmActivate}
@@ -965,7 +997,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
 
         <Field label="سبب التفعيل" required hint="يُسجَّل مع محضر التدقيق (spec §2.7) — سبب فارغ يرفضه الخادم بخطأ 422">
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثال: اعتماد تصحيح مضاعف يوم الراحة بعد مراجعة البروفايل" />
+          <Textarea data-testid={TESTIDS.a9.activationReason} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثال: اعتماد تصحيح مضاعف يوم الراحة بعد مراجعة البروفايل" />
         </Field>
 
         {dryRunQuery.data && (
@@ -983,6 +1015,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.a9.retirementDialog}
         open={retireConfirmOpen}
         onClose={() => setRetireConfirmOpen(false)}
         title={detail ? <span>حذف المسودة <Code>v{detail.version}</Code></span> : 'حذف المسودة'}
@@ -990,8 +1023,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="RE-005"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setRetireConfirmOpen(false)}>تراجع</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setRetireConfirmOpen(false)}>تراجع</Button>
             <Button
+              data-testid={TESTIDS.a9.confirmRetirement}
               variant="primary"
               icon={<Trash2 className="w-3.5 h-3.5" />}
               onClick={() => detail && retire.mutate(detail.id, {

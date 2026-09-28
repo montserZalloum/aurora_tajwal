@@ -16,6 +16,7 @@ import type {
   SiteRow,
 } from '@tajwal/contracts'
 import T01MonthlyGrid from '../../src/pages/attendance/T01MonthlyGrid'
+import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -505,7 +506,7 @@ function dayRequests() {
 }
 
 function dayDetail(): HTMLElement {
-  const found = screen.queryByTestId('day-detail')
+  const found = screen.queryByTestId(TESTIDS.t1.dayDetail)
   if (!found) {
     throw new Error(
       'selecting a recorded cell rendered no [data-testid="day-detail"] — the day detail is still the ' +
@@ -521,7 +522,7 @@ function dayDetail(): HTMLElement {
  * does not, the caller still has to expand that marker after the trace arrives.
  */
 function whyControl(container: HTMLElement): { el: HTMLElement; isMarker: boolean } {
-  const byTestId = container.querySelector<HTMLElement>('[data-testid="day-detail-why"]')
+  const byTestId = container.querySelector<HTMLElement>(`[data-testid="${TESTIDS.t1.dayDetailWhy}"]`)
   if (byTestId) return { el: byTestId, isMarker: false }
   const marker = Array.from(container.querySelectorAll<HTMLElement>('button[title="لماذا هذا الرقم؟"]'))[0]
   if (marker) return { el: marker, isMarker: true }

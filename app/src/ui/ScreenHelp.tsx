@@ -4,6 +4,7 @@ import { cn } from '../lib/utils'
 import { Modal } from './Modal'
 import { Badge, type Tone } from './Badge'
 import { Button } from './Button'
+import { TESTIDS, type TestIdProps } from '../testids'
 
 /**
  * «شرح الشاشة» — a screen-level help modal driven by a plain content object, so each
@@ -39,13 +40,14 @@ export type ScreenHelpContent = {
   warnings?: React.ReactNode[]
 }
 
-export function ScreenHelp({ content }: { content: ScreenHelpContent }) {
+export function ScreenHelp({ content, 'data-testid': testId, dialogTestId }: { content: ScreenHelpContent; 'data-testid'?: string; dialogTestId?: string }) {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   return (
     <>
       <button
         type="button"
+        data-testid={testId}
         onClick={() => setOpen(true)}
         className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-500 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 transition"
       >
@@ -58,6 +60,7 @@ export function ScreenHelp({ content }: { content: ScreenHelpContent }) {
         title={`شرح الشاشة — ${content.title}`}
         icon={<BookOpen className="w-4 h-4" />}
         width="max-w-2xl"
+        data-testid={dialogTestId ?? TESTIDS.dialog.screenHelp}
         footer={<Button variant="secondary" onClick={close}>إغلاق</Button>}
       >
         <section aria-label="ما وظيفة هذه الشاشة؟" className="rounded border border-blue-200 bg-blue-50 p-3">
@@ -128,9 +131,9 @@ function TermCard({ term }: { term: ScreenHelpTerm }) {
 }
 
 /** A one-line worked example: `12 ساعة × 0.75 = 9 ساعات`, each operand a chip. */
-export function HelpFormula({ parts, result, note }: { parts: React.ReactNode[]; result: React.ReactNode; note?: React.ReactNode }) {
+export function HelpFormula({ parts, result, note, 'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey }: { parts: React.ReactNode[]; result: React.ReactNode; note?: React.ReactNode } & TestIdProps) {
   return (
-    <div className="space-y-1">
+    <div data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className="space-y-1">
       <div className="inline-flex items-center gap-1.5 flex-wrap rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-800">
         {parts.map((p, i) => (
           <span key={i} className="inline-flex items-center gap-1.5">
@@ -147,9 +150,9 @@ export function HelpFormula({ parts, result, note }: { parts: React.ReactNode[];
 }
 
 /** A small two-column comparison table. */
-export function HelpTable({ head, rows }: { head: [string, string]; rows: [React.ReactNode, React.ReactNode][] }) {
+export function HelpTable({ head, rows, 'data-testid': testId }: { head: [string, string]; rows: [React.ReactNode, React.ReactNode][] } & TestIdProps) {
   return (
-    <table className="w-full max-w-sm border border-slate-200 rounded text-[11px]">
+    <table data-testid={testId} className="w-full max-w-sm border border-slate-200 rounded text-[11px]">
       <thead className="bg-slate-50 text-slate-600">
         <tr>{head.map((h) => <th key={h} className="px-2 py-1 text-right font-bold border-b border-slate-200">{h}</th>)}</tr>
       </thead>

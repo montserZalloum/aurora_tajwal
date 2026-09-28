@@ -5,6 +5,7 @@ import { Button } from './Button'
 import { Code } from './Num'
 import { fmtDateTime } from '../lib/format'
 import { buildInvitationLink } from '../lib/invitation-link'
+import { TESTIDS } from '../testids'
 import type { InvitationIssued } from '../api/users'
 
 /**
@@ -17,9 +18,17 @@ import type { InvitationIssued } from '../api/users'
 export function InvitationLinkModal({
   issued,
   onClose,
+  'data-testid': testId,
+  linkTestId,
+  copyTestId,
+  doneTestId = TESTIDS.dialog.confirm,
 }: {
   issued: InvitationIssued | null
   onClose: () => void
+  'data-testid'?: string
+  linkTestId?: string
+  copyTestId?: string
+  doneTestId?: string
 }) {
   const [copied, setCopied] = useState(false)
   if (!issued) return null
@@ -44,7 +53,8 @@ export function InvitationLinkModal({
       onClose={onClose}
       title={`رابط الدعوة — ${issued.user.display_name}`}
       icon={<Send className="w-4 h-4" />}
-      footer={<Button variant="primary" onClick={onClose}>تم</Button>}
+      data-testid={testId ?? TESTIDS.dialog.invitationLink}
+      footer={<Button data-testid={doneTestId} variant="primary" onClick={onClose}>تم</Button>}
     >
       <div className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
         هذا الرابط يظهر مرة واحدة فقط ولا يمكن استرجاعه بعد إغلاق هذه النافذة. انسخه الآن
@@ -54,6 +64,7 @@ export function InvitationLinkModal({
       </div>
       <div className="flex items-center gap-2">
         <input
+          data-testid={linkTestId}
           readOnly
           aria-label="رابط الدعوة"
           value={link}
@@ -61,6 +72,7 @@ export function InvitationLinkModal({
           className="flex-1 text-[11px] num border border-slate-300 rounded px-2 py-1.5 bg-slate-50 text-slate-700"
         />
         <Button
+          data-testid={copyTestId}
           variant={copied ? 'success' : 'secondary'}
           icon={copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
           onClick={copyLink}

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import P02PayrollRun from '../../src/pages/payroll/P02PayrollRun'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /** PD-542 · plan §E: P-2 renders the classification 409 and gates its reasoned override. */
 
@@ -145,7 +146,7 @@ describe('P-2 classification refusal and override (PD-542 · plan §E)', () => {
     mount()
     await startMonthlyRun()
 
-    await waitFor(() => expect(screen.getByTestId('classification-incomplete-refusal')).toBeTruthy())
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p2.classificationRefusal)).toBeTruthy())
     expect(document.body.textContent).toContain('لا يمكن احتساب الرواتب: تصنيف أيام الدوام غير مكتمل (')
     expect(document.body.textContent).toContain('سلمى الحسن')
     expect(document.body.textContent).toContain('JOB-104')
@@ -159,7 +160,7 @@ describe('P-2 classification refusal and override (PD-542 · plan §E)', () => {
     serveBase({ permissions: ['payroll.run.execute'] })
     mount()
     await startMonthlyRun()
-    await waitFor(() => expect(screen.getByTestId('classification-incomplete-refusal')).toBeTruthy())
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p2.classificationRefusal)).toBeTruthy())
     expect(screen.queryByRole('button', { name: 'احتساب رغم النقص' })).toBeNull()
 
     cleanup()

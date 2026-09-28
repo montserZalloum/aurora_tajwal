@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { Link } from 'react-router-dom'
 import {
   FileCheck2, Plus, Save, AlertTriangle, Paperclip, User, Users, Building2,
@@ -473,7 +474,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'action', header: '', width: '90px', render: (a) => (
         a.status === 'authorised'
-          ? <Button variant="danger" onClick={() => openRevoke(a.id)}>إلغاء التفويض</Button>
+          ? <Button data-testid={TESTIDS.a17.revoke} variant="danger" onClick={() => openRevoke(a.id)}>إلغاء التفويض</Button>
           : null
       ),
     },
@@ -496,26 +497,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<FileCheck2 className="w-4 h-4" />}
       actions={
         <>
-          {toast && <span className="text-emerald-600 text-xs font-bold flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />{toast}</span>}
-          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreate}>تفويض جديد</Button>
+          {toast && <span data-testid={TESTIDS.toast} className="text-emerald-600 text-xs font-bold flex items-center gap-1"><CheckCircle2 className="w-4 h-4" />{toast}</span>}
+          <Button data-testid={TESTIDS.a17.createAuthorization} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreate}>تفويض جديد</Button>
         </>
       }
       toolbar={
         <>
           <Control label="الموقع">
-            <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); authorisationsPage.resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.a17.siteFilter} value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); authorisationsPage.resetPage() }}>
               <option value="الكل">الكل</option>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
           <Control label="النطاق">
-            <ControlSelect value={scopeFilter} onChange={(e) => { setScopeFilter(e.target.value as 'الكل' | OtScopeKind); authorisationsPage.resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.a17.scopeFilter} value={scopeFilter} onChange={(e) => { setScopeFilter(e.target.value as 'الكل' | OtScopeKind); authorisationsPage.resetPage() }}>
               <option value="الكل">الكل</option>
               {(Object.keys(SCOPE_AR) as OtScopeKind[]).map((s) => <option key={s} value={s}>{SCOPE_AR[s]}</option>)}
             </ControlSelect>
           </Control>
           <Control label="الحالة">
-            <ControlSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'الكل' | OtAuthorizationStatus); authorisationsPage.resetPage() }}>
+            <ControlSelect data-testid={TESTIDS.a17.statusFilter} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as 'الكل' | OtAuthorizationStatus); authorisationsPage.resetPage() }}>
               <option value="الكل">الكل</option>
               {(Object.keys(STATUS_AR) as OtAuthorizationStatus[]).map((s) => <option key={s} value={s}>{STATUS_AR[s]}</option>)}
             </ControlSelect>
@@ -539,11 +540,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <div className="flex items-center justify-between gap-2">
             <RowCount n={authsQuery.data?.total_row_count ?? 0} label="تفويض" />
-            <Pager page={authorisationsPage.page} limit={authorisationsPage.limit} totalRowCount={authsQuery.data?.total_row_count ?? 0} onPage={authorisationsPage.setPage} />
+            <Pager data-testid={TESTIDS.a17.pager} page={authorisationsPage.page} limit={authorisationsPage.limit} totalRowCount={authsQuery.data?.total_row_count ?? 0} onPage={authorisationsPage.setPage} />
           </div>
         }
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.a17.authorizationRow}
           cols={authCols}
           rows={rows}
           rowKey={(a) => a.id}
@@ -576,11 +577,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <div className="flex items-center justify-between gap-2">
             <RowCount n={unauthorisedQuery.data?.total_row_count ?? 0} label="سجل" />
-            <Pager page={unauthorisedPage.page} limit={unauthorisedPage.limit} totalRowCount={unauthorisedQuery.data?.total_row_count ?? 0} onPage={unauthorisedPage.setPage} />
+            <Pager data-testid={TESTIDS.a17.pager} page={unauthorisedPage.page} limit={unauthorisedPage.limit} totalRowCount={unauthorisedQuery.data?.total_row_count ?? 0} onPage={unauthorisedPage.setPage} />
           </div>
         }
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.a17.unauthorisedRow}
           cols={outCols}
           rows={outstanding}
           rowKey={(r) => r.queue_item_id}
@@ -593,6 +594,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Card>
 
       <Modal
+        data-testid={TESTIDS.a17.createDialog}
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title="تفويض عمل إضافي جديد"
@@ -601,13 +603,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         width="max-w-3xl"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>إلغاء</Button>
-            <Button variant="primary" icon={<Save className="w-3.5 h-3.5" />} disabled={!file || createAuthorization.isPending} onClick={submit}>حفظ التفويض</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setModalOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.a17.submit} variant="primary" icon={<Save className="w-3.5 h-3.5" />} disabled={!file || createAuthorization.isPending} onClick={submit}>حفظ التفويض</Button>
           </>
         }
       >
         <Field label="النطاق" required>
           <Segmented
+            data-testid={TESTIDS.a17.targetMode}
             options={(Object.keys(SCOPE_AR) as OtScopeKind[]).map((s) => ({ value: s, label: SCOPE_AR[s] }))}
             value={draft.scope}
             onChange={(scope) => setDraft((d) => ({ ...d, scope: scope as OtScopeKind }))}
@@ -617,6 +620,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="grid grid-cols-2 gap-3">
           <Field label="الموقع" required>
             <Select
+              data-testid={TESTIDS.a17.targetSite}
               value={effectiveSiteId}
               onChange={(e) => {
                 const siteId = e.target.value
@@ -633,7 +637,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {/* `department_id` is required on EVERY scope kind (third meeting §1.2:
               recognition is configured per department), not only on «قسم». */}
           <Field label="القسم — يُقيَّد به الاعتراف" required>
-            <Select value={effectiveDeptId} onChange={(e) => setDraft((d) => ({ ...d, targetDeptId: e.target.value }))}>
+            <Select data-testid={TESTIDS.a17.targetDepartment} value={effectiveDeptId} onChange={(e) => setDraft((d) => ({ ...d, targetDeptId: e.target.value }))}>
               {siteDepartments.map((dep) => <option key={dep.id} value={dep.id}>{dep.name_ar}</option>)}
             </Select>
           </Field>
@@ -641,6 +645,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {(draft.scope === 'person_day' || draft.scope === 'person_period') && (
             <Field label="الموظف المفوَّض عليه" required>
               <Select
+                data-testid={TESTIDS.a17.targetPerson}
                 value={effectivePersonId}
                 onChange={(e) => setDraft((d) => ({ ...d, targetPersonId: e.target.value, targetContractId: '' }))}
               >
@@ -652,7 +657,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           )}
           {draft.scope === 'contract_period' && (
             <Field label="العقد" required hint="عقود الشخص المحدَّد أدناه، السارية بتاريخ «من»">
-              <Select value={effectiveContractId} onChange={(e) => setDraft((d) => ({ ...d, targetContractId: e.target.value }))}>
+              <Select data-testid={TESTIDS.a17.targetContract} value={effectiveContractId} onChange={(e) => setDraft((d) => ({ ...d, targetContractId: e.target.value }))}>
                 {contracts.map((c) => (
                   <option key={c.id} value={c.id}>
                     {(c.person_name_ar ?? c.person_id)} — {c.job_title_ar ?? c.job_title_id} · {c.site_name_ar ?? c.site_id}
@@ -663,7 +668,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           )}
           {draft.scope === 'work_package' && (
             <Field label="حزمة العمل" required>
-              <Select value={effectivePkgId} onChange={(e) => setDraft((d) => ({ ...d, targetPkgId: e.target.value }))}>
+              <Select data-testid={TESTIDS.a17.targetPackage} value={effectivePkgId} onChange={(e) => setDraft((d) => ({ ...d, targetPkgId: e.target.value }))}>
                 {workPackages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </Select>
             </Field>
@@ -671,6 +676,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {draft.scope !== 'person_day' && draft.scope !== 'person_period' && (
             <Field label="المفوَّض عليه (الموظف)" required hint="الشخص الذي تُحسب له الساعات">
               <Select
+                data-testid={TESTIDS.a17.targetPerson}
                 value={effectivePersonId}
                 onChange={(e) => setDraft((d) => ({ ...d, targetPersonId: e.target.value, targetContractId: '' }))}
               >
@@ -682,18 +688,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           )}
 
           <Field label={draft.scope === 'person_day' ? 'التاريخ' : 'من تاريخ'} required>
-            <Input type="date" numeric value={draft.from} onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))} />
+            <Input data-testid={TESTIDS.a17.validFrom} type="date" numeric value={draft.from} onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))} />
           </Field>
           {draft.scope !== 'person_day' && (
             <Field label="إلى تاريخ" required>
-              <Input type="date" numeric value={draft.to} onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))} />
+              <Input data-testid={TESTIDS.a17.validTo} type="date" numeric value={draft.to} onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))} />
             </Field>
           )}
           <Field label="سقف الساعات" hint="اتركه فارغًا لتفويض مفتوح السقف — الصفر حظر وليس سقفًا">
-            <Input type="number" numeric min={0} value={draft.ceilingHours} onChange={(e) => setDraft((d) => ({ ...d, ceilingHours: e.target.value }))} />
+            <Input data-testid={TESTIDS.a17.hourCeiling} type="number" numeric min={0} value={draft.ceilingHours} onChange={(e) => setDraft((d) => ({ ...d, ceilingHours: e.target.value }))} />
           </Field>
           <Field label="رمز السبب" required>
             <Select
+              data-testid={TESTIDS.a17.reason}
               value={effectiveReasonCodeId}
               onChange={(e) => setDraft((d) => ({ ...d, reasonCodeId: e.target.value }))}
               disabled={reasonCodesQuery.isSuccess && reasonCodes.length === 0}
@@ -711,6 +718,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             hint="من طاقم العمل طلب هذه الساعات — يجب أن يختلف عن المفوِّض (أنت)؛ لا يظهر حسابك في القائمة لهذا السبب"
           >
             <Select
+              data-testid={TESTIDS.a17.targetRequester}
               value={effectiveRequesterId}
               onChange={(e) => setDraft((d) => ({ ...d, targetRequesterId: e.target.value }))}
             >
@@ -727,7 +735,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="لا يمكن حفظ تفويض جديد الآن">
             لا توجد رموز أسباب لاعتماد العمل الإضافي بعد — أضِفها من شاشة رموز الأسباب، ولا يمكن حفظ تفويض جديد قبل ذلك.{' '}
             {canManageReasonCodes ? (
-              <Link to="/admin/reason-codes" className="inline-flex items-center gap-1 font-bold text-blue-700 hover:underline">
+              <Link data-testid={TESTIDS.a17.reasonCodesLink} to="/admin/reason-codes" className="inline-flex items-center gap-1 font-bold text-blue-700 hover:underline">
                 <ExternalLink className="w-3 h-3" />فتح شاشة رموز الأسباب (A-21)
               </Link>
             ) : (
@@ -737,7 +745,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
 
         <Field label="ملاحظة" hint="تُحفظ مع القيد ولا يمكن تحريرها لاحقًا">
-          <Textarea value={draft.note} onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))} placeholder="سبب الحاجة للعمل الإضافي…" />
+          <Textarea data-testid={TESTIDS.a17.note} value={draft.note} onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))} placeholder="سبب الحاجة للعمل الإضافي…" />
         </Field>
 
         <div className="border border-dashed border-slate-300 rounded p-2.5 bg-slate-50">
@@ -745,6 +753,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               multipart create — without it the form refuses before it sends. */}
           <Field label="المستند المساند (إلزامي — لا يُحفظ التفويض بدونه، PRD-INV-21)" required>
             <input
+              data-testid={TESTIDS.a17.attachment}
               type="file"
               accept="application/pdf,image/*"
               className="fld text-[11px]"
@@ -760,6 +769,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.a17.revokeDialog}
         open={revokeId !== null}
         onClose={() => setRevokeId(null)}
         title={revokeTarget ? `إلغاء التفويض — ${authorizationSummary(revokeTarget)}` : 'إلغاء التفويض'}
@@ -767,8 +777,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="INV-10"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setRevokeId(null)}>تراجع</Button>
-            <Button variant="danger" disabled={!revokeReasonCodeId || revokeAuthorization.isPending} onClick={confirmRevoke}>تأكيد الإلغاء</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setRevokeId(null)}>تراجع</Button>
+            <Button data-testid={TESTIDS.a17.confirmRevoke} variant="danger" disabled={!revokeReasonCodeId || revokeAuthorization.isPending} onClick={confirmRevoke}>تأكيد الإلغاء</Button>
           </>
         }
       >
@@ -776,13 +786,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           الإلغاء تغيير حالة لا حذف (INV-10): يبقى التفويض في السجل بمستنده وفترته وفاعلَيه، ويُحفَظ رمز السبب معه.
         </p>
         <Field label="رمز سبب الإلغاء" required>
-          <Select value={revokeReasonCodeId} onChange={(e) => setRevokeReasonCodeId(e.target.value)}>
+          <Select data-testid={TESTIDS.a17.revokeReason} value={revokeReasonCodeId} onChange={(e) => setRevokeReasonCodeId(e.target.value)}>
             <option value="">— اختر —</option>
             {reasonCodes.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
           </Select>
         </Field>
         <Field label="ملاحظة" hint="اختيارية — تُحفَظ في سجل التدقيق مع الإلغاء">
-          <Textarea value={revokeNote} onChange={(e) => setRevokeNote(e.target.value)} placeholder="سبب إلغاء التفويض…" />
+          <Textarea data-testid={TESTIDS.a17.revokeNote} value={revokeNote} onChange={(e) => setRevokeNote(e.target.value)} placeholder="سبب إلغاء التفويض…" />
         </Field>
       </Modal>
     </Page>

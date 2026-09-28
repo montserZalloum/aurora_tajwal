@@ -13,6 +13,7 @@ import type {
   SiteRow,
 } from '@tajwal/contracts'
 import T01MonthlyGrid from '../../src/pages/attendance/T01MonthlyGrid'
+import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -404,7 +405,7 @@ describe('P4-FIX-09 · the classification footer names classified day rows, neve
     mount()
     await chooseDepartment(DEPARTMENT_NAME)
 
-    const bar = await waitFor(() => screen.getByTestId('classification-totals'), { timeout: 500 })
+    const bar = await waitFor(() => screen.getByTestId(TESTIDS.t1.classificationTotals), { timeout: 500 })
 
     // The classification footer's count is the summary's day-row count, NOT the grid's
     // contract count.
@@ -430,7 +431,7 @@ describe('P4-FIX-09 · the classification footer names classified day rows, neve
     mount({ withSummary: false })
     await chooseDepartment(DEPARTMENT_NAME)
 
-    const bar = await waitFor(() => screen.getByTestId('classification-totals'), { timeout: 500 })
+    const bar = await waitFor(() => screen.getByTestId(TESTIDS.t1.classificationTotals), { timeout: 500 })
     // The bar says it failed before the count is judged — the summary request 501s and the
     // hook settles into its error state, never a silent zero.
     await waitFor(() => within(bar).getByText(/تعذّر تحميل إجماليات التصنيف/), { timeout: 500 })
@@ -453,9 +454,9 @@ describe('P4-FIX-09 · the classification footer names classified day rows, neve
     mount({ coverage: coverageState('partial') })
     await chooseDepartment(DEPARTMENT_NAME)
 
-    const coverage = await waitFor(() => screen.getByTestId('classification-coverage-callouts'), { timeout: 500 })
+    const coverage = await waitFor(() => screen.getByTestId(TESTIDS.t1.classificationCoverage), { timeout: 500 })
     expect(within(coverage).getByText('التصنيف ناقص: صُنِّف 2 من 3 يوم.')).toBeTruthy()
-    expect(within(screen.getByTestId('classification-totals')).getByText('ناقص')).toBeTruthy()
+    expect(within(screen.getByTestId(TESTIDS.t1.classificationTotals)).getByText('ناقص')).toBeTruthy()
   })
 
   it('queues a manual classification with the selected department and month when permitted', async () => {
@@ -479,7 +480,7 @@ describe('P4-FIX-09 · the classification footer names classified day rows, neve
     mount({ coverage: coverageState('partial'), summaryStatus: 403 })
     await chooseDepartment(DEPARTMENT_NAME)
 
-    const callouts = await waitFor(() => screen.getByTestId('classification-coverage-callouts'), { timeout: 500 })
+    const callouts = await waitFor(() => screen.getByTestId(TESTIDS.t1.classificationCoverage), { timeout: 500 })
     expect(within(callouts).getByText('التصنيف ناقص: صُنِّف 2 من 3 يوم.')).toBeTruthy()
     expect(within(callouts).getByText('لا تملك صلاحية عرض تفاصيل التصنيف.')).toBeTruthy()
   })

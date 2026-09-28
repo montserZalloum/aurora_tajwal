@@ -2,6 +2,7 @@ import {
   Play, Loader2, ShieldAlert, Users, Wallet, Ban, ArrowLeft, CheckCircle2,
   CalendarClock, Clock3, AlertTriangle,
 } from 'lucide-react'
+import { TESTIDS } from '../../testids'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Page, Control, ControlSelect } from '../../ui/Page'
@@ -388,6 +389,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (h) =>
         h.queue_item_id ? (
           <Link
+            data-testid={TESTIDS.p2.queueItem}
             to={`/attendance/queues?item=${h.queue_item_id}`}
             className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline"
           >
@@ -437,6 +439,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <>
           <Control label="نوع الإصدار">
             <ControlSelect
+              data-testid={TESTIDS.p2.versionKind}
               value={versionKind}
               onChange={(e) => setVersionKind(e.target.value as PayrollVersionKind)}
             >
@@ -449,6 +452,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Control>
           <Control label="القسم × الشهر">
             <ControlSelect
+              data-testid={TESTIDS.p2.period}
               value={selectedKey ?? (selectedCell ? `${selectedCell.department_id}|${selectedCell.year_month}` : '')}
               onChange={(e) => setSelectedKey(e.target.value)}
               aria-label="القسم × الشهر"
@@ -482,8 +486,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
       actions={
         <>
-          {run && <Badge tone={run.status === 'halted' ? 'red' : run.status === 'completed' ? 'emerald' : 'blue'} dot>{PAYROLL_RUN_STATUS_LABEL_AR[run.status]}</Badge>}
+          {run && <Badge data-testid={TESTIDS.p2.runStatus} tone={run.status === 'halted' ? 'red' : run.status === 'completed' ? 'emerald' : 'blue'} dot>{PAYROLL_RUN_STATUS_LABEL_AR[run.status]}</Badge>}
           <Button
+            data-testid={TESTIDS.p2.startRun}
             variant="primary"
             icon={start.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
             disabled={start.isPending || (!selectedCell && !selectedCycle)}
@@ -495,6 +500,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
     >
       <Modal
+        data-testid={TESTIDS.p2.overrideDialog}
         open={classificationOverrideOpen}
         onClose={() => setClassificationOverrideOpen(false)}
         title="احتساب رغم نقص التصنيف"
@@ -502,8 +508,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         refId="PD-542 · §2.16"
         footer={(
           <>
-            <Button variant="secondary" onClick={() => setClassificationOverrideOpen(false)}>إلغاء</Button>
-            <Button variant="danger" disabled={!classificationOverrideReady || start.isPending} onClick={submitClassificationOverride}>
+            <Button data-testid={TESTIDS.p2.cancelOverride} variant="secondary" onClick={() => setClassificationOverrideOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.p2.retry} variant="danger" disabled={!classificationOverrideReady || start.isPending} onClick={submitClassificationOverride}>
               تأكيد الاحتساب رغم النقص
             </Button>
           </>
@@ -514,6 +520,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
         <Field label="رمز السبب" hint="اختر رمزاً من قاموس الرواتب أو اكتب ملاحظة؛ يلزم واحد منهما على الأقل.">
           <Select
+            data-testid={TESTIDS.p2.overrideReason}
             aria-label="رمز سبب تجاوز نقص التصنيف"
             value={classificationOverrideReasonCode}
             onChange={(event) => setClassificationOverrideReasonCode(event.target.value)}
@@ -527,6 +534,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           hint={selectedOverrideReason?.requires_note ? 'هذا الرمز يتطلب ملاحظة توضيحية.' : 'مطلوبة إذا لم تختر رمز سبب.'}
         >
           <Textarea
+            data-testid={TESTIDS.p2.overrideNote}
             aria-label="ملاحظة تجاوز نقص التصنيف"
             value={classificationOverrideNote}
             onChange={(event) => setClassificationOverrideNote(event.target.value)}
@@ -543,14 +551,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {start.isError && !classificationOverrideOpen && (classificationRefusal ? (
         <Callout tone="red" title="تعذّر بدء التشغيل" icon={<Ban className="w-3.5 h-3.5" />}>
-          <div data-testid="classification-incomplete-refusal" className="space-y-2">
+          <div data-testid={TESTIDS.p2.classificationRefusal} className="space-y-2">
             <div className="font-semibold">
               لا يمكن احتساب الرواتب: تصنيف أيام الدوام غير مكتمل (
               <Num value={classificationDetails?.total_gaps ?? classificationGapRows.length} kind="int" bold /> يوم).
             </div>
             {classificationGapRows.length > 0 && (
               <div className="max-h-52 overflow-auto rounded border border-red-200 bg-white">
-                <DataTable
+                <DataTable rowTestId={TESTIDS.p2.row}
                   cols={classificationGapCols}
                   rows={classificationGapRows.slice(0, 200)}
                   rowKey={(gap) => `${gap.contract}-${gap.date}-${gap.gap}`}
@@ -560,12 +568,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             )}
             <div className="flex flex-wrap items-center gap-3">
               {classificationReadinessHref && (
-                <Link to={classificationReadinessHref} className="text-[10px] font-bold text-blue-800 underline">
+                <Link data-testid={TESTIDS.p2.readinessLink} to={classificationReadinessHref} className="text-[10px] font-bold text-blue-800 underline">
                   افتح جاهزية التصنيف
                 </Link>
               )}
               {canOverrideClassification && (
                 <Button
+                  data-testid={TESTIDS.p2.overrideAgain}
                   variant="danger"
                   onClick={() => {
                     setClassificationOverrideReasonCode('')
@@ -585,7 +594,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       ))}
       {runQuery.isError && (
-        <Callout tone="red" title="تعذّرت قراءة حالة التشغيل" icon={<Ban className="w-3.5 h-3.5" />}>
+        <Callout data-testid={TESTIDS.p2.error} tone="red" title="تعذّرت قراءة حالة التشغيل" icon={<Ban className="w-3.5 h-3.5" />}>
           {runQuery.error.messageAr || runQuery.error.messageEn}
         </Callout>
       )}
@@ -624,11 +633,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={(
           <div className="flex items-center justify-between gap-3">
             <RowCount n={runsQuery.data?.total_row_count ?? 0} label="تشغيل" />
-            <Pager page={runsPage.page} limit={runsPage.limit} totalRowCount={runsQuery.data?.total_row_count ?? 0} onPage={runsPage.setPage} />
+            <Pager data-testid={TESTIDS.p2.runsPager} page={runsPage.page} limit={runsPage.limit} totalRowCount={runsQuery.data?.total_row_count ?? 0} onPage={runsPage.setPage} />
           </div>
         )}
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.p2.row}
           cols={runCols}
           rows={runRows}
           rowKey={(r) => r.id}
@@ -649,7 +658,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           bodyClass="p-0"
           footer={<EnvelopeFooter n={cycleHalvesQuery.data.total_row_count} label="نصف" />}
         >
-          <DataTable cols={cycleHalfCols} rows={cycleHalvesQuery.data.rows} rowKey={(h) => h.year_month} />
+          <DataTable rowTestId={TESTIDS.p2.row} cols={cycleHalfCols} rows={cycleHalvesQuery.data.rows} rowKey={(h) => h.year_month} />
         </Card>
       )}
 
@@ -670,10 +679,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
           ) : (
             <>
-              <DataTable cols={slipCols} rows={slips} rowKey={(p) => p.id} rowTone={(p) => (p.status === 'halted' ? 'danger' : undefined)} footer totals={totals} totalRowCount={totalRowCount} />
+              <DataTable rowTestId={TESTIDS.p2.row} cols={slipCols} rows={slips} rowKey={(p) => p.id} rowTone={(p) => (p.status === 'halted' ? 'danger' : undefined)} footer totals={totals} totalRowCount={totalRowCount} />
               <div className="flex items-center justify-between gap-3">
                 <EnvelopeFooter n={totalRowCount} label="كشف" />
-                <Pager page={payslipsPage.page} limit={payslipsPage.limit} totalRowCount={totalRowCount} onPage={payslipsPage.setPage} />
+                <Pager data-testid={TESTIDS.p2.payslipsPager} page={payslipsPage.page} limit={payslipsPage.limit} totalRowCount={totalRowCount} onPage={payslipsPage.setPage} />
               </div>
               {totals && (
                 <div className="flex flex-wrap gap-4 px-3 py-1.5 text-[10px] text-slate-500">
@@ -694,7 +703,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           refId="BR-9e · §4.6 · §2.10"
           bodyClass="p-0"
         >
-          <DataTable cols={haltCols} rows={halts} rowKey={(h) => `${h.person_id}-${h.reason}`} rowTone={() => 'danger'} />
+          <DataTable rowTestId={TESTIDS.p2.row} cols={haltCols} rows={halts} rowKey={(h) => `${h.person_id}-${h.reason}`} rowTone={() => 'danger'} />
           <EnvelopeFooter n={counts?.halted ?? halts.length} label="حالة حجب" />
         </Card>
       )}
@@ -707,7 +716,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* The legend is always on screen — it is the vocabulary, not a result. */}
       <Card title="دليل فئات الحجب — لماذا يُحجب لا يُقدَّر" bodyClass="p-0">
-        <DataTable
+        <DataTable rowTestId={TESTIDS.p2.row}
           cols={[
             { key: 'kind', header: 'الفئة', render: (r) => <Badge tone={HALT_TONE[r.reason]}>{HALT_LEGEND[r.reason].label}</Badge> },
             { key: 'rule', header: 'القاعدة', render: (r) => <RefTag>{HALT_LEGEND[r.reason].rule}</RefTag> },

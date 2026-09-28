@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   CalendarCheck, ChevronRight, ChevronLeft, CheckCheck, Edit3, Lock, CheckCircle2,
   AlertTriangle, Check, FileSignature, Sliders, Wifi, MoonStar,
@@ -465,6 +466,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ) : (
         <span className="flex items-center gap-2">
           <Button
+            data-testid={TESTIDS.t2.signOff}
             variant="primary" touch icon={<CheckCheck className="w-4 h-4" />}
             onClick={() => { setSignError(null); setSignOffOpen(true) }}
             disabled={!sheetReady || signSheet.isPending}
@@ -480,26 +482,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={(
         <>
           <div className="flex items-center bg-slate-50 border border-slate-300 rounded overflow-hidden">
-            <button onClick={() => changeDay(-1)} title="اليوم السابق" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-600 hover:bg-slate-200">
+            <button data-testid={TESTIDS.t2.previousDay} onClick={() => changeDay(-1)} title="اليوم السابق" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-600 hover:bg-slate-200">
               <ChevronRight className="w-4 h-4" />
             </button>
             <input
+              data-testid={TESTIDS.t2.date}
               type="date" value={date} onChange={(e) => { if (e.target.value) setDate(e.target.value) }}
               className="num text-sm font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 px-1 cursor-pointer text-center"
             />
-            <button onClick={() => changeDay(1)} title="اليوم التالي" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-600 hover:bg-slate-200">
+            <button data-testid={TESTIDS.t2.nextDay} onClick={() => changeDay(1)} title="اليوم التالي" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-600 hover:bg-slate-200">
               <ChevronLeft className="w-4 h-4" />
             </button>
           </div>
 
           <Control label="الموقع">
-            <ControlSelect value={effectiveSiteId} onChange={(e) => { setSiteId(e.target.value); setDepartmentId('') }}>
+            <ControlSelect data-testid={TESTIDS.t2.site} value={effectiveSiteId} onChange={(e) => { setSiteId(e.target.value); setDepartmentId('') }}>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
 
           <Control label="القسم">
-            <ControlSelect value={effectiveDepartmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+            <ControlSelect data-testid={TESTIDS.t2.department} value={effectiveDepartmentId} onChange={(e) => setDepartmentId(e.target.value)}>
               {departments.map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
             </ControlSelect>
           </Control>
@@ -528,7 +531,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="h-6 w-px bg-slate-200" />
           <Stat
             label="حالة كشف اليوم"
-            value={sheet ? <Badge tone={sheet.status === 'open' ? 'blue' : 'slate'} dot={sheetLocked}>{sheetLocked ? 'مقفل' : 'مفتوح'}</Badge> : <span className="text-slate-400 text-[11px]">لا كشف بعد</span>}
+            value={sheet ? <Badge data-testid={TESTIDS.t2.status} tone={sheet.status === 'open' ? 'blue' : 'slate'} dot={sheetLocked}>{sheetLocked ? 'مقفل' : 'مفتوح'}</Badge> : <span className="text-slate-400 text-[11px]">لا كشف بعد</span>}
           />
         </div>
       </Card>
@@ -619,6 +622,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   return (
                     <tr
                       key={contractId}
+                      data-testid={TESTIDS.t2.row}
+                      data-row-key={`${group.job_no ?? group.person_id}:${contractId}`}
                       className={cn(
                         'border-b border-slate-100 transition',
                         outOfRoster ? OUT_OF_ROSTER_ROW : KIND_TINT[cell.kind],
@@ -656,6 +661,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       </td>
                       <td className="px-3 py-3 align-middle text-center bg-blue-50/30">
                         <input
+                          data-testid={TESTIDS.t2.hours}
+                          data-row-key={`${group.job_no ?? group.person_id}:${contractId}`}
+                          data-col-key="actual-hours"
                           type="number" step="0.25" min={0}
                           ref={(el) => { if (el) inputRefs.current.set(contractId, el); else inputRefs.current.delete(contractId) }}
                           value={inputText(contractId)}
@@ -689,6 +697,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                               <Badge tone="emerald" dot>مقبول</Badge>
                             ) : (
                               <Button
+                                data-testid={TESTIDS.t2.acceptOutOfRoster}
                                 variant="secondary" touch className="!px-2.5 text-[11px]"
                                 disabled={cellLocked || cell.record_id === null || acceptOutOfRoster.isPending}
                                 title={cell.record_id === null ? 'لا سجل بعد' : 'قبول دوام خارج الروستر — قرار إيجابي (FR-ATT-6)'}
@@ -699,9 +708,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                             )
                           )}
                           {cellLocked ? (
-                            <IconButton icon={<Lock className="w-3.5 h-3.5" />} disabled touch title="مغلق عن التعديل المباشر" />
+                            <IconButton data-testid={TESTIDS.t2.edit} icon={<Lock className="w-3.5 h-3.5" />} disabled touch title="مغلق عن التعديل المباشر" />
                           ) : (
-                            <IconButton icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openEditor(entry)} touch title="تعديل / إضافة ملاحظة" />
+                            <IconButton data-testid={TESTIDS.t2.edit} icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openEditor(entry)} touch title="تعديل / إضافة ملاحظة" />
                           )}
                         </div>
                       </td>
@@ -715,6 +724,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Card>
 
       <Modal
+        data-testid={TESTIDS.t2.editDialog}
         open={!!editing}
         onClose={() => { if (!writePending) setEditing(null) }}
         icon={<Sliders className="w-4 h-4 text-blue-400" />}
@@ -723,8 +733,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         width="max-w-lg"
         footer={(
           <>
-            <Button variant="secondary" touch onClick={() => setEditing(null)} disabled={writePending}>إلغاء</Button>
-            <Button variant="primary" touch icon={<Check className="w-4 h-4" />} onClick={saveEditor} disabled={writePending}>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" touch onClick={() => setEditing(null)} disabled={writePending}>إلغاء</Button>
+            <Button data-testid={TESTIDS.t2.save} variant="primary" touch icon={<Check className="w-4 h-4" />} onClick={saveEditor} disabled={writePending}>
               {writePending ? 'جارٍ الحفظ…' : 'تثبيت التعديل'}
             </Button>
           </>
@@ -741,16 +751,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="الساعات المعتمدة الجديدة" required>
-                <Input numeric type="number" step="0.25" value={editHours} onChange={(e) => setEditHours(e.target.value)} className="text-center" />
+                <Input data-testid={TESTIDS.t2.editHours} numeric type="number" step="0.25" value={editHours} onChange={(e) => setEditHours(e.target.value)} className="text-center" />
               </Field>
               <Field label="رمز سبب التعديل" required>
-                <Select value={editReason || reasonRows[0]?.id || ''} onChange={(e) => setEditReason(e.target.value)}>
+                <Select data-testid={TESTIDS.t2.editReason} value={editReason || reasonRows[0]?.id || ''} onChange={(e) => setEditReason(e.target.value)}>
                   {reasonRows.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
                 </Select>
               </Field>
             </div>
             <Field label="ملاحظة المشرف التفصيلية (سجل التدقيق)">
-              <Textarea rows={2} value={editNote} onChange={(e) => setEditNote(e.target.value)} placeholder="اكتب سبب التعديل بالتفصيل..." />
+              <Textarea data-testid={TESTIDS.t2.editNote} rows={2} value={editNote} onChange={(e) => setEditNote(e.target.value)} placeholder="اكتب سبب التعديل بالتفصيل..." />
             </Field>
             {editError && (
               <Callout tone="red" title="تعذّر الحفظ" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
@@ -762,6 +772,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.t2.signOffDialog}
         open={signOffOpen}
         onClose={() => { if (!signSheet.isPending) setSignOffOpen(false) }}
         icon={<FileSignature className="w-4 h-4 text-emerald-400" />}
@@ -770,8 +781,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         width="max-w-md"
         footer={(
           <>
-            <Button variant="secondary" touch onClick={() => setSignOffOpen(false)} disabled={signSheet.isPending}>تراجع</Button>
-            <Button variant="success" touch icon={<CheckCircle2 className="w-4 h-4" />} onClick={confirmSignOff} disabled={signSheet.isPending || !sheetReady}>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" touch onClick={() => setSignOffOpen(false)} disabled={signSheet.isPending}>تراجع</Button>
+            <Button data-testid={TESTIDS.t2.confirmSignOff} variant="success" touch icon={<CheckCircle2 className="w-4 h-4" />} onClick={confirmSignOff} disabled={signSheet.isPending || !sheetReady}>
               {signSheet.isPending ? 'جارٍ الإرسال…' : 'تأكيد وتوقيع الكشف'}
             </Button>
           </>
@@ -797,7 +808,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {toast && (
         <div className="fixed bottom-4 inset-x-0 flex justify-center z-50 pointer-events-none">
-          <div className="bg-slate-900 text-white text-xs px-3 py-2 rounded shadow-lg">{toast}</div>
+          <div data-testid={TESTIDS.toast} className="bg-slate-900 text-white text-xs px-3 py-2 rounded shadow-lg">{toast}</div>
         </div>
       )}
     </Page>

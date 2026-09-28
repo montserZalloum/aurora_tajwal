@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   UserCog, Users, ShieldCheck, Eye, Plus, Ban, CheckCircle2, AlertTriangle, Lock, KeyRound, Send,
   RotateCcw,
@@ -371,12 +372,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <span className="text-[10px] text-slate-400">لا يعدّل المستخدم صلاحياته بنفسه</span>
       ) : (
         <span className="flex items-center justify-center gap-1 flex-wrap">
-          <Button className="text-[10px] px-2 py-1" icon={<KeyRound className="w-3 h-3" />} onClick={() => openGrants(u)}>
+          <Button data-testid={TESTIDS.a13.editGrants} className="text-[10px] px-2 py-1" icon={<KeyRound className="w-3 h-3" />} onClick={() => openGrants(u)}>
             الأدوار
           </Button>
           {u.status === 'invited' && (
             <Button
-              className="text-[10px] px-2 py-1" icon={<Send className="w-3 h-3" />}
+              data-testid={TESTIDS.a13.resendInvite} className="text-[10px] px-2 py-1" icon={<Send className="w-3 h-3" />}
               disabled={resend.isPending}
               onClick={() => resend.mutate(u.id, { onSuccess: (issued) => setInvitationIssued(issued) })}
             >
@@ -384,12 +385,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Button>
           )}
           {u.status !== 'deactivated' && (
-            <Button variant="danger" className="text-[10px] px-2 py-1" icon={<Ban className="w-3 h-3" />} onClick={() => openDeactivate(u)}>
+            <Button data-testid={TESTIDS.a13.deactivate} variant="danger" className="text-[10px] px-2 py-1" icon={<Ban className="w-3 h-3" />} onClick={() => openDeactivate(u)}>
               تعطيل
             </Button>
           )}
           {u.status === 'deactivated' && (
-            <Button className="text-[10px] px-2 py-1" icon={<RotateCcw className="w-3 h-3" />} onClick={() => openReactivate(u)}>
+            <Button data-testid={TESTIDS.a13.reactivate} className="text-[10px] px-2 py-1" icon={<RotateCcw className="w-3 h-3" />} onClick={() => openReactivate(u)}>
               إعادة تفعيل
             </Button>
           )}
@@ -415,6 +416,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'visibility', header: 'الظهور', align: 'center',
       render: (row) => (
         <Select
+          data-testid={TESTIDS.a13.fieldVisibility}
           aria-label={`ظهور ${row.entity}.${row.field}`}
           className="w-32 text-[11px] mx-auto"
           value={shownVisibility(row)}
@@ -444,12 +446,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<UserCog className="w-4 h-4" />}
       actions={tab === 'users'
-        ? <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openInvite}>دعوة مستخدم</Button>
+        ? <Button data-testid={TESTIDS.a13.invite} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openInvite}>دعوة مستخدم</Button>
         : undefined}
       toolbar={
         <>
           <Control label="بحث">
             <Input
+              data-testid={TESTIDS.a13.userSearch}
               value={query}
               onChange={(e) => { setQuery(e.target.value); resetPage() }}
               placeholder="اسم المستخدم أو اسم الدخول…"
@@ -458,6 +461,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Control>
           <Control label="الحالة">
             <Select
+              data-testid={TESTIDS.a13.statusFilter}
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value as UserStatus | ''); resetPage() }}
             >
@@ -531,7 +535,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </div>
 
       <Card bodyClass="p-0" className="shrink-0">
-        <Tabs tabs={TABS} active={tab} onChange={(id) => setTab(id as Tab)} />
+        <Tabs
+          data-testid={TESTIDS.a13.tabs}
+          tabs={TABS.map((item) => ({
+            ...item,
+            testId: item.id === 'users' ? TESTIDS.a13.usersTab : item.id === 'matrix' ? TESTIDS.a13.rolesTab : TESTIDS.a13.grantsTab,
+          }))}
+          active={tab} onChange={(id) => setTab(id as Tab)}
+        />
       </Card>
 
       <div className="flex-1 min-h-0 space-y-3">
@@ -543,11 +554,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             footer={
               <div className="flex items-center justify-between gap-2">
                 <RowCount n={totalUsers} label="حساباً" />
-                <Pager page={page} limit={limit} totalRowCount={totalUsers} onPage={setPage} />
+                <Pager data-testid={TESTIDS.a13.pager} page={page} limit={limit} totalRowCount={totalUsers} onPage={setPage} />
               </div>
             }
           >
-            <DataTable
+            <DataTable rowTestId={TESTIDS.a13.row}
               cols={userCols} rows={users} rowKey={(u) => u.id}
               rowTone={(u) => u.is_self ? 'muted' : u.status === 'deactivated' ? 'muted' : undefined}
               totals={usersQuery.data?.totals}
@@ -568,7 +579,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               title="كتالوج الأدوار" icon={<ShieldCheck className="w-3.5 h-3.5" />} refId="§4.9" bodyClass="p-0"
               footer={<RowCount n={rolesQuery.data?.total_row_count ?? 0} label="دوراً" />}
             >
-              <DataTable
+              <DataTable rowTestId={TESTIDS.a13.row}
                 cols={roleCols} rows={roles} rowKey={(r) => r.id}
                 totals={rolesQuery.data?.totals}
                 totalRowCount={rolesQuery.data?.total_row_count}
@@ -584,6 +595,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               title="ظهور الحقول الحسّاسة حسب الدور" icon={<Eye className="w-3.5 h-3.5" />} refId="§4.9 · §7.3" bodyClass="p-0"
               actions={
                 <Select
+                  data-testid={TESTIDS.a13.fieldRole}
                   aria-label="الدور" className="w-52 text-[11px]"
                   value={effectiveFieldsRoleId}
                   onChange={(e) => { setFieldsRoleId(e.target.value); setEdits({}) }}
@@ -594,7 +606,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               }
               footer={<RowCount n={fieldVisQuery.data?.total_row_count ?? 0} label="عموداً حسّاساً" />}
             >
-              <DataTable
+              <DataTable rowTestId={TESTIDS.a13.row}
                 cols={fieldCols} rows={serverMatrix} rowKey={(row) => fieldKey(row)}
                 empty={fieldVisQuery.isPending ? 'جارٍ تحميل المصفوفة…' : 'لا توجد أعمدة محكومة لهذا الدور'}
               />
@@ -606,6 +618,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Callout>
               <Field label="سبب تغيير الظهور" required>
                 <Textarea
+                  data-testid={TESTIDS.a13.fieldsReason}
                   aria-label="سبب تغيير الظهور" value={fieldsReason}
                   onChange={(e) => setFieldsReason(e.target.value)}
                   placeholder="مثال: قرار حماية البيانات — مشرفو المواقع لا يحتاجون الرقم الوطني"
@@ -616,6 +629,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   يُرسَل المصفوفة كاملة (<Num value={serverMatrix.length} kind="int" /> عموداً) لا الخلية المتغيّرة وحدها.
                 </span>
                 <Button
+                  data-testid={TESTIDS.a13.saveFields}
                   variant="primary"
                   disabled={!reasonGiven(fieldsReason) || serverMatrix.length === 0 || setFieldVisibility.isPending}
                   onClick={submitFieldVisibility}
@@ -673,13 +687,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── deactivation (INV-10, §5.8) ────────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.a13.deactivateDialog}
         open={!!deactivateTarget} onClose={() => setDeactivateTargetId(null)}
         title={`تعطيل حساب — ${deactivateTarget?.display_name ?? ''}`}
         icon={<Ban className="w-4 h-4" />} width="max-w-lg"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setDeactivateTargetId(null)}>تراجع</Button>
-            <Button variant="danger" disabled={!reasonGiven(deactivateReason) || deactivate.isPending} onClick={submitDeactivate}>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="ghost" onClick={() => setDeactivateTargetId(null)}>تراجع</Button>
+            <Button data-testid={TESTIDS.a13.confirmDeactivate} variant="danger" disabled={!reasonGiven(deactivateReason) || deactivate.isPending} onClick={submitDeactivate}>
               تأكيد التعطيل
             </Button>
           </>
@@ -690,6 +705,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
         <Field label="سبب التعطيل" required refId="§5.8 · PD-44">
           <Textarea
+            data-testid={TESTIDS.a13.deactivateReason}
             aria-label="سبب التعطيل" value={deactivateReason} onChange={(e) => setDeactivateReason(e.target.value)}
             placeholder="مثال: انتهاء الانتداب إلى موقع سمنترا"
           />
@@ -698,13 +714,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── reactivation (the way back from INV-10's archive) ──────────────── */}
       <Modal
+        data-testid={TESTIDS.a13.reactivateDialog}
         open={!!reactivateTarget} onClose={() => setReactivateTargetId(null)}
         title={`إعادة تفعيل حساب — ${reactivateTarget?.display_name ?? ''}`}
         icon={<RotateCcw className="w-4 h-4" />} width="max-w-lg"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setReactivateTargetId(null)}>تراجع</Button>
-            <Button variant="primary" disabled={!reasonGiven(reactivateReason) || reactivate.isPending} onClick={submitReactivate}>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="ghost" onClick={() => setReactivateTargetId(null)}>تراجع</Button>
+            <Button data-testid={TESTIDS.a13.confirmReactivate} variant="primary" disabled={!reasonGiven(reactivateReason) || reactivate.isPending} onClick={submitReactivate}>
               تأكيد إعادة التفعيل
             </Button>
           </>
@@ -715,6 +732,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
         <Field label="سبب إعادة التفعيل" required refId="§5.8 · PD-44">
           <Textarea
+            data-testid={TESTIDS.a13.reactivateReason}
             aria-label="سبب إعادة التفعيل" value={reactivateReason} onChange={(e) => setReactivateReason(e.target.value)}
             placeholder="مثال: عودة من الإجازة الطويلة إلى موقع سمنترا"
           />
@@ -723,12 +741,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── invitation (spec §2.5, the realm law) ──────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.a13.inviteDialog}
         open={inviteOpen} onClose={() => setInviteOpen(false)}
         title="دعوة مستخدم جديد" icon={<Plus className="w-4 h-4" />} width="max-w-lg" refId="§2.5"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setInviteOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="ghost" onClick={() => setInviteOpen(false)}>إلغاء</Button>
             <Button
+              data-testid={TESTIDS.a13.submitInvite}
               variant="primary" icon={<Plus className="w-3.5 h-3.5" />}
               disabled={!inviteName.trim() || !inviteLogin.trim() || !inviteEmail.trim() || invite.isPending}
               onClick={submitInvite}
@@ -739,18 +759,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }
       >
         <Field label="الاسم الكامل" required>
-          <Input aria-label="الاسم الكامل" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="اسم المستخدم الكامل" />
+          <Input data-testid={TESTIDS.a13.inviteName} aria-label="الاسم الكامل" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="اسم المستخدم الكامل" />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="اسم الدخول" required hint="فريد داخل المجال — (realm, login)">
-            <Input aria-label="اسم الدخول" value={inviteLogin} onChange={(e) => setInviteLogin(e.target.value)} placeholder="U-181" />
+            <Input data-testid={TESTIDS.a13.inviteLogin} aria-label="اسم الدخول" value={inviteLogin} onChange={(e) => setInviteLogin(e.target.value)} placeholder="U-181" />
           </Field>
           <Field label="البريد الإلكتروني" required hint="إليه يُرسَل رابط الدعوة لمرة واحدة">
-            <Input aria-label="البريد الإلكتروني" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="name@tajwal.example" />
+            <Input data-testid={TESTIDS.a13.inviteEmail} aria-label="البريد الإلكتروني" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="name@tajwal.example" />
           </Field>
         </div>
         <Field label="الدور الممنوح">
-          <Select aria-label="الدور الممنوح" value={inviteRoleId} onChange={(e) => setInviteRoleId(e.target.value)}>
+          <Select data-testid={TESTIDS.a13.inviteRole} aria-label="الدور الممنوح" value={inviteRoleId} onChange={(e) => setInviteRoleId(e.target.value)}>
             <option value="">— بلا دور —</option>
             {roles.filter((r) => r.realm === 'staff').map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
           </Select>

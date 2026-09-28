@@ -11,6 +11,7 @@ import type {
 } from '@tajwal/contracts'
 import { employeesBySite } from '@tajwal/seed-data'
 import R07Matloub from '../../src/pages/roster/R07Matloub'
+import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -1481,7 +1482,7 @@ describe('clicking a contract row opens that row’s day breakdown', () => {
       // the defect this case pins.
       fireEvent.click(employeeRow(NADIA))
 
-      const detail = await screen.findByTestId('r07-day-detail')
+      const detail = await screen.findByTestId(TESTIDS.r7.dayDetail)
       await waitFor(() =>
         expect(normalise(detail.textContent), 'the breakdown did not switch to the clicked row').toContain(
           `تفصيل الأيام — ${NADIA.name}`,
@@ -1507,12 +1508,12 @@ describe('clicking a contract row opens that row’s day breakdown', () => {
     await openEmployeeMonth(JUNE, AHMAD)
     await waitFor(() => expect(callsTo('GET', TRANSITION_DAYS).length).toBeGreaterThan(0))
 
-    const detail = await screen.findByTestId('r07-day-detail')
+    const detail = await screen.findByTestId(TESTIDS.r7.dayDetail)
     const rowCount = detail.querySelectorAll('tbody tr').length
     expect(rowCount).toBeGreaterThan(0)
 
     fireEvent.click(screen.getByRole('button', { name: /بطاقات/ }))
-    const cards = await screen.findAllByTestId('r07-day-card')
+    const cards = await screen.findAllByTestId(TESTIDS.r7.dayCard)
     expect(cards, 'the card view is not one card per day of the month').toHaveLength(rowCount)
     expect(detail.querySelector('tbody'), 'the table is still shown beside the cards').toBeNull()
 
@@ -1526,6 +1527,6 @@ describe('clicking a contract row opens that row’s day breakdown', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /جدول/ }))
     expect(detail.querySelectorAll('tbody tr')).toHaveLength(rowCount)
-    expect(screen.queryAllByTestId('r07-day-card')).toHaveLength(0)
+    expect(screen.queryAllByTestId(TESTIDS.r7.dayCard)).toHaveLength(0)
   })
 })

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   AlarmClock, Timer, ShieldAlert, Lock, CheckCircle2, Pencil, Save,
   ListChecks, TrendingUp, AlertTriangle, History, ExternalLink,
@@ -146,6 +147,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (s) => editMode
         ? (
           <Input
+            data-testid={TESTIDS.a19.stationHours}
             type="number"
             numeric
             min={1}
@@ -185,10 +187,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<AlarmClock className="w-4 h-4" />}
     >
-      {flash && <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>{flash}</Callout>}
+      {flash && <Callout data-testid={TESTIDS.toast} tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>{flash}</Callout>}
 
       {queueSlasQuery.isError && (
-        <Callout tone="red" title="تعذّر تحميل مدد الطوابير" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+        <Callout data-testid={TESTIDS.a19.error} tone="red" title="تعذّر تحميل مدد الطوابير" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
           {queueSlasQuery.error.messageAr || queueSlasQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
         </Callout>
       )}
@@ -198,7 +200,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
       )}
 
-      <div className="grid grid-cols-4 gap-3 shrink-0">
+      <div data-testid={TESTIDS.a19.overview} className="grid grid-cols-4 gap-3 shrink-0">
         <KpiCard label="أنواع الطوابير" value={<Num value={queueKinds.length} kind="int" />} icon={<ListChecks className="w-4 h-4" />} tone="blue" />
         <KpiCard label="أنواع تحجب الإقفال" value={<Num value={blockingKinds.length} kind="int" />} icon={<Lock className="w-4 h-4" />} tone="amber" context={<span>من أصل <Num value={queueKinds.length} kind="int" /></span>} />
         <KpiCard label="متأخر عبر كل الطوابير" value={overdueTotals ? <Num value={overdueTotals.overdue} kind="int" tone={overdueTotals.overdue ? 'bad' : 'auto'} /> : '…'} icon={<TrendingUp className="w-4 h-4" />} tone="red" context="GET /review-queue?overdue=true" />
@@ -219,13 +221,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Card
         title="مدد الطوابير والتصعيد" icon={<Timer className="w-3.5 h-3.5" />} refId="§5.6" bodyClass="p-0" className="min-h-0"
         actions={
-          <Link to="/admin/rule-sets" className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline">
+          <Link data-testid={TESTIDS.a19.ruleSetsLink} to="/admin/rule-sets" className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline">
             <ExternalLink className="w-3 h-3" />إدارة عبر مجموعات القواعد (A-9/A-10)
           </Link>
         }
         footer={<span className="text-[10px] text-slate-500">كل صف مقفل (DS-59) — تعديل مهلة نوع الطابور يمرّ عبر مجموعة قواعد جديدة، لا عبر هذه الشاشة.</span>}
       >
-        <DataTable
+        <DataTable rowTestId={TESTIDS.a19.row}
           cols={kindCols}
           rows={queueKinds}
           rowKey={(k) => k.kind}
@@ -240,6 +242,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           title="مدد اعتماد المحطات" icon={<ListChecks className="w-3.5 h-3.5" />} refId="§5.6 / §1.6" bodyClass="p-0" className="min-h-0 col-span-2"
           actions={
             <Button
+              data-testid={TESTIDS.a19.save}
               variant={editMode ? 'success' : 'secondary'}
               icon={editMode ? <Save className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
               onClick={toggleEdit}
@@ -249,7 +252,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           }
           footer={<span className="text-[10px] text-slate-500">تعديل مباشر وحيّ على المحطة — PUT /approval-chains/{'{id}'}/stations/{'{sid}'}.</span>}
         >
-          <DataTable
+          <DataTable rowTestId={TESTIDS.a19.stationRow}
             cols={stationCols}
             rows={slaStations}
             rowKey={(s) => s.station_id}
@@ -262,7 +265,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Card title="أقدم العناصر المتأخرة عبر كل الطوابير" icon={<History className="w-3.5 h-3.5" />} refId="T-7" bodyClass="p-0" className="min-h-0 col-span-3"
           footer={<span className="text-[10px] text-slate-500">مرتّبة حسب استحقاق كل بند — {overdueQuery.data ? <Num value={overdueQuery.data.total_row_count} kind="int" /> : '…'} عنصر متأخر</span>}
         >
-          <DataTable
+          <DataTable rowTestId={TESTIDS.a19.row}
             cols={oldestCols}
             rows={overdueRows as ReviewQueueItemRow[]}
             rowKey={(it) => it.id}

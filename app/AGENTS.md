@@ -36,6 +36,7 @@ are *not optional*:
   base — pass `touch` to `Button` / `IconButton` / `DataTable` / `Segmented`.
 - **DS-59** a locked/closed record shows disabled fields + a «مقفل» badge, never
   an error message on attempted edit.
+- **DS-* test ids:** Follow [`../docs/phases/CONVENTIONS.md` §5](../docs/phases/CONVENTIONS.md#stable-ui-test-ids); a PR that adds a screen or control on a QA path adds its test ids.
 
 ## Where things live
 

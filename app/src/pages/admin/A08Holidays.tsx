@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { ulid } from 'ulid'
 import { CalendarDays, AlertTriangle, CalendarRange, Plus, Archive, ArchiveRestore, CalendarPlus, Layers } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
@@ -203,14 +204,16 @@ function HolidayImpactDialog({
   const loading = open && row !== null && impact.isPending
   return (
     <Modal
+      data-testid={TESTIDS.a8.impactDialog}
       open={open}
       onClose={onClose}
       title={IMPACT_TITLE[kind]}
       icon={<AlertTriangle className="w-4 h-4" />}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>إلغاء</Button>
+          <Button data-testid={TESTIDS.dialog.cancel} variant="ghost" onClick={onClose}>إلغاء</Button>
           <Button
+            data-testid={TESTIDS.dialog.confirm}
             variant="danger"
             disabled={locked || loading || impact.isError || !row || pending}
             onClick={() => { if (row) onConfirm(row) }}
@@ -583,6 +586,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'select',
       header: (
         <input
+          data-testid={TESTIDS.a8.selectAll}
           type="checkbox"
           aria-label="تحديد كل الكتل الظاهرة"
           checked={allVisibleSelected}
@@ -594,6 +598,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       align: 'center',
       render: (h) => (
         <input
+          data-testid={TESTIDS.a8.selection}
           type="checkbox"
           aria-label={`تحديد ${h.name_ar}`}
           checked={selected.has(blockKeyOf(h))}
@@ -645,21 +650,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'act', header: '', width: '190px', align: 'center',
       render: (h) =>
         h.archived_at ? (
-          <Button variant="ghost" icon={<ArchiveRestore className="w-3 h-3" />} onClick={() => openImpact(h, 'unarchive')}>
+          <Button data-testid={TESTIDS.a8.unarchive} variant="ghost" icon={<ArchiveRestore className="w-3 h-3" />} onClick={() => openImpact(h, 'unarchive')}>
             إلغاء الأرشفة
           </Button>
         ) : (
           <div className="flex items-center justify-center gap-1">
             {h.confirmed_at ? (
-              <Button variant="ghost" onClick={() => openImpact(h, 'unconfirm')}>
+              <Button data-testid={TESTIDS.a8.unconfirm} variant="ghost" onClick={() => openImpact(h, 'unconfirm')}>
                 إلغاء التأكيد
               </Button>
             ) : (
-              <Button variant="ghost" onClick={() => confirmBlock(h)}>
+              <Button data-testid={TESTIDS.a8.confirmBlock} variant="ghost" onClick={() => confirmBlock(h)}>
                 تأكيد العطلة
               </Button>
             )}
-            <Button variant="ghost" icon={<Archive className="w-3 h-3" />} onClick={() => openImpact(h, 'archive')}>
+            <Button data-testid={TESTIDS.a8.archive} variant="ghost" icon={<Archive className="w-3 h-3" />} onClick={() => openImpact(h, 'archive')}>
               أرشفة
             </Button>
           </div>
@@ -710,6 +715,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   one is flipped. A cell with no row is unticked and says so; ticking it
                   writes the first row (DD-8's direction, billed as a holiday). */}
               <input
+                data-testid={TESTIDS.a8.recognition}
                 type="checkbox"
                 checked={recognised}
                 onChange={() => toggleRecognition(h, version.id, entry)}
@@ -726,6 +732,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   moment the box is ticked again. */}
               {entry && recognised && (
                 <select
+                  data-testid={TESTIDS.a8.treatment}
                   value={entry.billing_treatment}
                   aria-label={`المعاملة الفوترية — ${client?.name_ar ?? '—'}`}
                   onChange={(e) => changeTreatment(h, version.id, entry, e.target.value as BillingTreatment)}
@@ -754,10 +761,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       scroll
       actions={
         <>
-          <Button variant="secondary" icon={<CalendarPlus className="w-3.5 h-3.5" />} onClick={openNewCalendar}>
+          <Button data-testid={TESTIDS.a8.addCalendar} variant="secondary" icon={<CalendarPlus className="w-3.5 h-3.5" />} onClick={openNewCalendar}>
             تقويم سنة جديدة
           </Button>
-          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewHoliday} disabled={!calendar}>
+          <Button data-testid={TESTIDS.a8.addHoliday} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewHoliday} disabled={!calendar}>
             عطلة جديدة
           </Button>
         </>
@@ -765,12 +772,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="السنة">
-            <ControlSelect value={year} onChange={(e) => changeYear(Number(e.target.value))}>
+            <ControlSelect data-testid={TESTIDS.a8.year} value={year} onChange={(e) => changeYear(Number(e.target.value))}>
               {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
             </ControlSelect>
           </Control>
           <Control label="حالة الأرشفة">
             <ControlSelect
+              data-testid={TESTIDS.a8.archiveFilter}
               value={archiveFilter}
               onChange={(e) => {
                 const value = e.target.value as 'active' | 'archived' | 'all'
@@ -864,7 +872,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                             key={d}
                             tabIndex={0}
                             aria-label={`${h.name_ar} — ${fmtDate(date)}`}
-                            data-testid={`ph-day-${date}`}
+                            data-testid={TESTIDS.a8.publicHolidayDay(date)}
+                            data-row-key={date}
                             className="group relative h-6 flex items-center justify-center rounded text-[9px] num bg-amber-300 text-amber-900 font-bold ring-1 ring-amber-500 cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
                           >
                             {d}
@@ -905,13 +914,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             actions={
               <>
                 <Button
+                  data-testid={TESTIDS.a8.selectedConfirm}
                   variant="primary"
                   onClick={confirmSelected}
                   disabled={selected.size === 0 || confirmHolidays.isPending}
                 >
                   تأكيد المحدد ({selected.size})
                 </Button>
-                <Button variant="secondary" onClick={clearSelection} disabled={selected.size === 0}>
+                <Button data-testid={TESTIDS.a8.clearSelection} variant="secondary" onClick={clearSelection} disabled={selected.size === 0}>
                   إلغاء التحديد
                 </Button>
               </>
@@ -920,6 +930,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="flex items-center justify-between gap-2">
               <RowCount n={filteredTotalRowCount} label="عطلة" />
                 <Pager
+                  data-testid={TESTIDS.a8.pager}
                   page={page}
                   limit={limit}
                   totalRowCount={filteredTotalRowCount}
@@ -928,7 +939,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
             }
           >
-            <DataTable
+            <DataTable rowTestId={TESTIDS.a8.row} cellTestId={TESTIDS.a8.cell}
               cols={listCols}
               rows={rows}
               rowKey={(h) => h.id}
@@ -979,7 +990,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 the year × every contract), and `DataTable`'s `overflow-auto` viewport is what
                 its sticky head sticks TO — on a scrolling Page the viewport must own a height
                 of its own, or it grows to the whole table and the head never moves. */}
-            <DataTable cols={matrixCols} rows={liveRows} rowKey={(h) => h.id} className="max-h-[70vh]" />
+            <DataTable rowTestId={TESTIDS.a8.row} cellTestId={TESTIDS.a8.cell} cols={matrixCols} rows={liveRows} rowKey={(h) => h.id} className="max-h-[70vh]" />
           </Card>
 
           {setRecognition.isError && (
@@ -1018,14 +1029,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── new calendar ─────────────────────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.a8.newCalendarDialog}
         open={newCalendarOpen}
         onClose={() => setNewCalendarOpen(false)}
         title="تقويم سنة جديدة"
         icon={<CalendarPlus className="w-4 h-4" />}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setNewCalendarOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitNewCalendar} disabled={createCalendar.isPending}>حفظ</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="ghost" onClick={() => setNewCalendarOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.dialog.confirm} variant="primary" onClick={submitNewCalendar} disabled={createCalendar.isPending}>حفظ</Button>
           </>
         }
       >
@@ -1035,20 +1047,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Callout>
         )}
         <Field label="السنة" required>
-          <Input type="number" numeric value={newCalendarYear} onChange={(e) => setNewCalendarYear(e.target.value)} />
+          <Input data-testid={TESTIDS.a8.calendarYear} type="number" numeric value={newCalendarYear} onChange={(e) => setNewCalendarYear(e.target.value)} />
         </Field>
       </Modal>
 
       {/* ── new holiday (block-of-N as N rows) ──────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.a8.newHolidayDialog}
         open={newHolidayOpen}
         onClose={() => setNewHolidayOpen(false)}
         title="عطلة جديدة"
         icon={<Plus className="w-4 h-4" />}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setNewHolidayOpen(false)}>إلغاء</Button>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="ghost" onClick={() => setNewHolidayOpen(false)}>إلغاء</Button>
             <Button
+              data-testid={TESTIDS.dialog.confirm}
               variant="primary"
               onClick={submitNewHoliday}
               disabled={createHoliday.isPending || newHolidayLocked || (newHolidayDates.length > 0 && newHolidayImpact.isPending)}
@@ -1079,13 +1093,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="التاريخ" required>
-            <Input type="date" numeric value={holidayForm.date} onChange={(e) => setHolidayForm((f) => ({ ...f, date: e.target.value }))} />
+            <Input data-testid={TESTIDS.a8.holidayDate} type="date" numeric value={holidayForm.date} onChange={(e) => setHolidayForm((f) => ({ ...f, date: e.target.value }))} />
           </Field>
           <Field label="عدد الأيام" required hint="أكثر من يوم واحد ينشئ بلوكاً — سطر لكل يوم">
-            <Input type="number" numeric min={1} value={holidayForm.days} onChange={(e) => setHolidayForm((f) => ({ ...f, days: e.target.value }))} />
+            <Input data-testid={TESTIDS.a8.holidayDays} type="number" numeric min={1} value={holidayForm.days} onChange={(e) => setHolidayForm((f) => ({ ...f, days: e.target.value }))} />
           </Field>
           <Field label="الاسم" required className="col-span-2">
-            <Input value={holidayForm.name} onChange={(e) => setHolidayForm((f) => ({ ...f, name: e.target.value }))} />
+            <Input data-testid={TESTIDS.a8.holidayName} value={holidayForm.name} onChange={(e) => setHolidayForm((f) => ({ ...f, name: e.target.value }))} />
           </Field>
         </div>
         <div className="text-[10px] text-slate-500">

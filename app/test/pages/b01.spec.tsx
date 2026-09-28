@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BillingLineRow } from '@tajwal/contracts'
 import { HOLD_REASON_LABEL_AR } from '@tajwal/contracts'
 import B01BillingLines from '../../src/pages/billing/B01BillingLines'
+import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -314,7 +315,7 @@ describe('B-1 explains a billing run refused for incomplete day classification (
     await waitFor(() => expect((start as HTMLButtonElement).disabled).toBe(false))
     fireEvent.click(start)
 
-    const refusal = await screen.findByTestId('billing-classification-refusal')
+    const refusal = await screen.findByTestId(TESTIDS.b1.billingClassificationRefusal)
     const text = refusal.textContent ?? ''
     expect(text).toMatch(/1\s*يوم بلا تصنيف/)
     expect(text).toMatch(/1\s*يوم تصنيفه قديم/)

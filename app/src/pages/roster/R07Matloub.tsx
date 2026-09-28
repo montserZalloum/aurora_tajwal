@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { TESTIDS } from '../../testids'
 import { Sigma, ShieldAlert, ListTree, Info, CalendarRange, AlertTriangle, X, Rows3, LayoutGrid } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { MonthPicker } from '../../ui/MonthPicker'
@@ -175,7 +176,7 @@ function DayCard({ day }: { day: DayView }) {
     : day.entry.source === 'override' ? 'override'
     : day.entry.day_kind ?? 'work'
   return (
-    <div data-testid="r07-day-card" className={cn('rounded border p-2 flex flex-col gap-1.5 min-w-0', DAY_CARD_TONE[tone])}>
+    <div data-testid={TESTIDS.r7.dayCard} className={cn('rounded border p-2 flex flex-col gap-1.5 min-w-0', DAY_CARD_TONE[tone])}>
       <div className="flex items-center justify-between gap-1">
         <div className="flex items-baseline gap-1.5">
           <span className="num text-base font-bold text-slate-800">{Number(day.date.slice(8, 10))}</span>{' '}
@@ -454,7 +455,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Card>
 
       {selected && (
-        <div ref={detailRef} className="scroll-mt-3" data-testid="r07-day-detail">
+        <div ref={detailRef} className="scroll-mt-3" data-testid={TESTIDS.r7.dayDetail}>
           <Card
             title={`تفصيل الأيام — ${selected.name}`}
             icon={<ListTree className="w-4 h-4" />}
