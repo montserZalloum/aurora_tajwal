@@ -303,6 +303,12 @@ export const DOMAIN_ERROR_CODES = {
    * the details carry the existing record's id and `version`.
    */
   AttendanceRecordExists: 'AttendanceRecordExists',
+  /** A manual entry date is outside the contract's half-open effective window, or the contract is suspended. 422. */
+  ContractNotEffective: 'ContractNotEffective',
+  /** A from-to manual write intersects known attendance under another contract. 409. */
+  AttendanceOverlap: 'AttendanceOverlap',
+  /** A manual write would put one person's same-day total above 24 hours. 422. */
+  PersonDayOver24h: 'PersonDayOver24h',
   /**
    * The §2.8 fold produced a negative base: Σ adjustments subtracts more than the record's
    * rounded `device_seconds` holds. 409, with `details` naming the record, the base and the

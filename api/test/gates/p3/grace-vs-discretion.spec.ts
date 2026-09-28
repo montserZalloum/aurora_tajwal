@@ -479,7 +479,7 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
         entryDate: ENTRY_DATE,
         deviceSeconds: NOMINAL_SHIFT_SECONDS,
       })
-      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'DISCRETION' })
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'DISCRETION' })
       const NOTE = 'مدير المشروع اعتمد نصف ساعة إضافية بعد اجتماع طارئ مع العميل'
       const requestedTo = NOMINAL_SHIFT_SECONDS + DISCRETION_SECONDS
 
@@ -550,7 +550,7 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
         ).toBeGreaterThan(ceilingSeconds)
         const requestedTo = NOMINAL_SHIFT_SECONDS + GATE_ROW_REQUESTED_DISCRETION_SECONDS
 
-        const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'DISCRETION_GATE_ROW' })
+        const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'DISCRETION_GATE_ROW' })
         const NOTE = 'طلب تجاوز سقف السماح بساعة ونصف بعد نوبة إضافية بموافقة المدير المباشر'
 
         const agent: Agent = (await app.asStaff()).agent
@@ -628,7 +628,7 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
           entryDate: ENTRY_DATE,
           deviceSeconds: NOMINAL_SHIFT_SECONDS,
         })
-        const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'DISCRETION_CEILING' })
+        const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'DISCRETION_CEILING' })
         const NOTE = 'طلب تجاوز سقف السماح بعد عمل إضافي بموافقة مدير الموقع'
 
         const agent: Agent = (await app.asStaff()).agent
@@ -682,7 +682,7 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
           // "an attendance correction, say" is the OverrideService interface's own example
           // for a null money effect (kernel/audit/index.ts:112-114).
           moneyEffect: null,
-          reasonCodeId: await seedReasonCode({ domain: 'attendance', // 'DISCRETION_CEILING_OVERRIDE' collided with 'DISCRETION_CEILING' under fixtureId()'s 26-char
+          reasonCodeId: await seedReasonCode({ domain: 'attendance_correction', // 'DISCRETION_CEILING_OVERRIDE' collided with 'DISCRETION_CEILING' under fixtureId()'s 26-char
         // truncation (both → RSNATTENDANCED0SCRET00NCE0, 23505 before the route was ever called) —
         // found by the P3-T11b lane, renamed by the orchestrator 7 Sep 2026.
         code: 'CEILING_OVERRIDE' }),

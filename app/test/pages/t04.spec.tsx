@@ -197,6 +197,7 @@ const BASE_CELL: Omit<PersonMonthDayCell, 'day' | 'date'> = {
   day_kind: 'عمل',
   source: null,
   adjusted: false,
+  corrected: false,
   crosses_midnight: false,
   out_of_roster: false,
   out_of_roster_accepted: false,

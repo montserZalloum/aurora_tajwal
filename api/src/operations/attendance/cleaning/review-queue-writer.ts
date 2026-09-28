@@ -75,7 +75,7 @@ export async function raiseQueueItems(
   if (items.length === 0) return 0
 
   const payload = items.map((item) => {
-    const keys = subjectRefKeysFor(item.kind)
+    const keys = subjectRefKeysFor(item.kind, item.subjectRef)
     const subjectRef: Record<string, unknown> = {}
     for (const key of keys) {
       subjectRef[key as string] = (item.subjectRef as Record<string, unknown>)[key as string]

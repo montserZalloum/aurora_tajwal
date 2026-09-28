@@ -420,7 +420,7 @@ const REJECTED_RECEIPT: SyncOutboxReceiptRow = {
   daily_sheet_id: null,
   captured_at: '2026-08-30T10:59:00Z',
   reference_slice_id: 'SLICE-TEST-1',
-  rejection_reason: 'رفض اختبار الخادم',
+  rejection_reason: 'ReasonRequired: اختر رمز سبب إدخال الدوام',
 }
 
 function serveResolve() {
@@ -774,7 +774,7 @@ describe('a never-enrolled tablet (P3-T37; PD-445; PD-327)', () => {
 })
 
 describe('T-11 server-side status filters and list windows (§8)', () => {
-  it('filters rejected receipts locally because the strict status schema has no result key', async () => {
+  it('shows the persisted reason-required refusal on the rejected manual-entry receipt (MA-2)', async () => {
     const base = buildStatus({ ageDays: 1, stalenessWindowDays: 30, lastSyncedAt: LAST_SYNCED_AT })
     serveStatus({
       ...base,
@@ -785,7 +785,7 @@ describe('T-11 server-side status filters and list windows (§8)', () => {
     serveConflicts([])
     mount()
 
-    await waitFor(() => expect(screen.getByText('رفض اختبار الخادم')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('ReasonRequired: اختر رمز سبب إدخال الدوام')).toBeTruthy())
     const statusCall = callsTo('GET', STATUS_PATTERN).find((call) => {
       const query = new URL(call.url, 'http://localhost').searchParams
       return query.get('page') === '1' && query.get('limit') === '500'

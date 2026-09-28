@@ -137,7 +137,7 @@ export type SubjectRefByQueueKind = {
   /** §2.9: the ARRIVING punch of the impossible hop. The pair is in `evidence`; the subject
    *  is the punch that could not have happened, because that is the one a supervisor either
    *  discards or explains. */
-  geographic_implausibility: { punch_event_id: string }
+  geographic_implausibility: { punch_event_id: string } | { attendance_record_id: string }
   /** §2.15. The subject is the OFFLINE COMMAND, keyed by the idempotency key the tablet
    *  generated — the same key `sync_outbox_receipt` is keyed by. A tablet replaying its
    *  outbox ten times over a bad connection must raise ONE conflict, and this is the only
@@ -199,6 +199,7 @@ export type SubjectRefByQueueKind = {
 /** Any subject, for the one place that holds all twenty-nine at once — the row type, which
  *  carries `kind` in its own field and cannot narrow the union from inside the JSON. */
 export type SubjectRef = SubjectRefByQueueKind[QueueKind]
+type KeysOfUnion<T> = T extends unknown ? keyof T : never
 
 /**
  * The same table at RUNTIME, so a detector can assert its key set before writing.
@@ -211,9 +212,10 @@ export type SubjectRef = SubjectRefByQueueKind[QueueKind]
  * The `satisfies` is the point, and it is keyed PER KIND against `SubjectRefByQueueKind`
  * rather than against `readonly string[]`: a phase-4 author adding a kind to `QUEUE_KINDS`
  * gets a compile error here until the subject is decided, AND a key that is not in that
- * kind's declared shape is a compile error too. A plain `Record<QueueKind, readonly
- * string[]>` would let this table and the type above drift, and the detector validates
- * against THIS one — a drifted key set is a detector that silently multiplies.
+ * kind's declared shape is a compile error too. Geographic alerts have two mutually
+ * exclusive closed shapes; `subjectRefKeysFor` selects the actual shape from the value.
+ * A plain `Record<QueueKind, readonly string[]>` would let this table and the type above
+ * drift, and the detector validates against THIS one — a drifted key set silently multiplies.
  */
 export const SUBJECT_REF_KEYS = {
   unpaired_punch: ['punch_event_id'],
@@ -253,13 +255,17 @@ export const SUBJECT_REF_KEYS = {
   billing_correction_choice: ['billing_correction_id', 'commercial_contract_id', 'period_of_work'],
   // PD-542 — columns also mirror these subject keys so close matching stays exact.
   classification_missing: ['department_id', 'period'],
-} as const satisfies { [K in QueueKind]: readonly (keyof SubjectRefByQueueKind[K])[] }
+} as const satisfies { [K in QueueKind]: readonly KeysOfUnion<SubjectRefByQueueKind[K]>[] }
 
-/** The exact, complete key set `subject_ref` must carry for a kind — no more, no fewer.
- *  The `satisfies` above proves the «no more» half; the «no fewer» half is still read off
- *  the shape beside it, so a key is added in both places in one edit. */
-export function subjectRefKeysFor<K extends QueueKind>(kind: K): (typeof SUBJECT_REF_KEYS)[K] {
-  return SUBJECT_REF_KEYS[kind]
+/** The default complete key set, or the selected closed variant when a kind has alternatives. */
+export function subjectRefKeysFor<K extends QueueKind>(
+  kind: K,
+  subjectRef?: object,
+): readonly KeysOfUnion<SubjectRefByQueueKind[K]>[] {
+  if (kind === 'geographic_implausibility' && subjectRef && 'attendance_record_id' in subjectRef) {
+    return ['attendance_record_id'] as unknown as readonly KeysOfUnion<SubjectRefByQueueKind[K]>[]
+  }
+  return SUBJECT_REF_KEYS[kind] as unknown as readonly KeysOfUnion<SubjectRefByQueueKind[K]>[]
 }
 
 /** Narrows a `?kind=` URL segment or a stored string. `QUEUE_KINDS` is the only list. */

@@ -361,7 +361,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                             'relative shrink-0 flex items-center justify-center border-b border-l border-slate-100 outline-none cursor-pointer',
                             m.cellH, 'hover:ring-1 hover:ring-inset hover:ring-blue-300',
                             KIND_TINT[cell.day_kind],
-                            cell.source === null ? NO_SOURCE_UNDERLINE : SOURCE_UNDERLINE[cell.source],
+            cell.source === null ? NO_SOURCE_UNDERLINE : (SOURCE_UNDERLINE[cell.source] ?? 'border-b border-slate-400'),
                             cell.locked && 'opacity-60 bg-slate-100',
                           )}
                         >
@@ -583,7 +583,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <div className="flex flex-wrap gap-x-4 gap-y-1">
                     <Field label="التصنيف"><span className={cn('inline-block px-1.5 py-0.5 rounded text-[10px] font-bold', KIND_TINT[cell.day_kind] || 'bg-slate-100')}>{cell.day_kind}</span></Field>
                     <Field label="الحضور حسب البصمات">{cell.hours === null ? <span className="text-[10px] text-slate-400">بلا سجل (blank)</span> : <Num kind="num" value={cell.hours} bold />}</Field>
-                    <Field label="المصدر">{cell.source === null ? <span className="text-slate-300">—</span> : <span className={cn('text-[10px] font-semibold text-slate-700 px-1', SOURCE_UNDERLINE[cell.source])}>{cell.source}</span>}</Field>
+                    <Field label="المصدر">
+                      <span className="inline-flex items-center gap-1">
+                        {cell.source === null ? <span className="text-slate-300">—</span> : <span className={cn('text-[10px] font-semibold text-slate-700 px-1', SOURCE_UNDERLINE[cell.source] ?? 'border-b border-slate-400')}>{cell.source}</span>}
+                        {cell.corrected && <Badge data-testid={TESTIDS.t4.correctedBadge} tone="amber">مُعدَّل</Badge>}
+                      </span>
+                    </Field>
                     {cell.locked && <Field label="الحالة"><Badge tone="slate">مقفل</Badge></Field>}
                     <Field label="الحضور"><Badge tone={ATTENDANCE_STATUS_TONE[cell.attendance.status]}>{ATTENDANCE_DAY_STATUS_AR[cell.attendance.status]}</Badge></Field>
                   </div>

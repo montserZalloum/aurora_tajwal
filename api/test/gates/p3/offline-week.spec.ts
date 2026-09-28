@@ -280,6 +280,7 @@ function manualEntryCommand(options: {
   outAt: string
   acceptedSuggestion: boolean
   suggestedSeconds: number | null
+  reasonCodeId?: string
 }): SyncCommandInput {
   return {
     idempotency_key: options.key,
@@ -294,7 +295,7 @@ function manualEntryCommand(options: {
       accepted_suggestion: options.acceptedSuggestion,
       suggested_seconds:
         options.suggestedSeconds === null ? null : { seconds: options.suggestedSeconds },
-      reason_code_id: null,
+      reason_code_id: options.reasonCodeId ?? null,
       note: null,
     },
   }
@@ -355,7 +356,7 @@ describe('offline-week.spec.ts — gate.md:69; PRD.md:2500 §7.2; PD-148/PD-156/
             { syncStalenessWindowDays: DEFAULT_STALENESS_WINDOW_DAYS },
             async () => {
               const contract = await seedCoveredContract()
-              const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'CORRECTION' })
+              const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'CORRECTION' })
 
               // Two distinct tablets — `p3/sync.ts:259-260`'s own doc comment names this
               // file as needing exactly that. `awayTablet` is the field device that
@@ -507,6 +508,7 @@ describe('offline-week.spec.ts — gate.md:69; PRD.md:2500 §7.2; PD-148/PD-156/
                 outAt,
                 acceptedSuggestion: false,
                 suggestedSeconds: null,
+                reasonCodeId,
               })
               const commandDay2 = manualEntryCommand({
                 key: KEY_DAY2,
@@ -518,6 +520,7 @@ describe('offline-week.spec.ts — gate.md:69; PRD.md:2500 §7.2; PD-148/PD-156/
                 outAt,
                 acceptedSuggestion: false,
                 suggestedSeconds: null,
+                reasonCodeId,
               })
               // Day 3 alone uses a DIFFERENT span (07:30-16:45, 9h15m) rather than the
               // shared 08:00-16:00 every other ordinary day below sends. `seedRosterCoverFixture`
@@ -542,6 +545,7 @@ describe('offline-week.spec.ts — gate.md:69; PRD.md:2500 §7.2; PD-148/PD-156/
                 outAt: day3OutAt,
                 acceptedSuggestion: false,
                 suggestedSeconds: null,
+                reasonCodeId,
               })
               // Day 4 — the day after the restart, and the ordinary side of the day-5
               // contrast: `accepted_suggestion: true` against the STILL-FRESH slice.
@@ -567,6 +571,7 @@ describe('offline-week.spec.ts — gate.md:69; PRD.md:2500 §7.2; PD-148/PD-156/
                 outAt,
                 acceptedSuggestion: true,
                 suggestedSeconds: eightHourSeconds,
+                reasonCodeId,
               })
               // Day 6 — the away tablet's OWN guess at the correction, captured while it
               // still believed `version: 1` (it never learned of the central edit).
@@ -592,6 +597,7 @@ describe('offline-week.spec.ts — gate.md:69; PRD.md:2500 §7.2; PD-148/PD-156/
                 outAt,
                 acceptedSuggestion: false,
                 suggestedSeconds: null,
+                reasonCodeId,
               })
 
               const weekKeys = [

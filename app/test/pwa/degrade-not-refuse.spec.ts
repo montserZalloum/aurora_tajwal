@@ -220,6 +220,9 @@ function build(rows: CaptureRowInput[], stale: boolean, extra: Partial<Parameter
     stale,
     signed_by: null,
     note: null,
+    reasonCodeId: 'RC-TYPED-MANUAL',
+    reasonNote: 'تأكيد إدخال يدوي',
+    reasonRequiresNote: false,
     newKey: () => ulid(),
     ...extra,
   })
@@ -258,7 +261,14 @@ describe('buildCaptureCommands(): the outbox payload PD-140 shaped, and the stal
       seconds: Hours.fromDecimalHours('6.5').toJSON(),
       accepted_suggestion: false,
       suggested_seconds: { seconds: SUGGESTED_SECONDS },
+      reason_code_id: 'RC-TYPED-MANUAL',
+      note: 'تأكيد إدخال يدوي',
     })
+  })
+
+  it('refuses a typed manual row without a reason while still allowing an untouched fresh suggestion without one', () => {
+    expect(() => build([edited], false, { reasonCodeId: null })).toThrow('اختر سبب إدخال الدوام')
+    expect(() => build([untouched], false, { reasonCodeId: null })).not.toThrow()
   })
 
   it('a STALE slice with the same text as the suggestion: accepted_suggestion is FALSE and suggested_seconds is still carried (sync.ts:317-329)', () => {

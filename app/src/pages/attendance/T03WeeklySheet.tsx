@@ -28,6 +28,8 @@ import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
 import { useFlash } from '../../lib/use-flash'
 import { useSiteDepartmentScope } from './site-department-scope'
+import { TESTIDS } from '../../testids'
+import { manualWriteErrorMessage } from './manual-write-messages'
 
 /**
  * T-3 — كشف الدوام الأسبوعي للقسم (`docs/screens.md:101`: «نفس اليومي، بمدى
@@ -248,19 +250,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const parsed = parseHoursDraft(text)
     if (!parsed.ok) { setEditError(parsed.error); return }
     const seconds = parsed.seconds
-    /** The reason the commit carries: the picker's selection, pre-selected to the first row. */
-    const reason = editReason || reasonRows[0]?.id || ''
+    const reason = editReason
     const note = editNote.trim() === '' ? null : editNote.trim()
-    const onError = (err: ApiError) => setEditError(err.messageAr || err.messageEn || 'تعذّر حفظ التعديل')
+    const onError = (err: ApiError) => setEditError(manualWriteErrorMessage(err, 'تعذّر حفظ التعديل'))
     const onSuccess = () => {
       setEditing(null)
       flash('تم تثبيت التعديل وربطه بسجل التدقيق (BR-16).')
+    }
+    if (!reason) { setEditError('اختر سبب إدخال الدوام'); return }
+    if (reasonRows.find((row) => row.id === reason)?.requires_note && !note) {
+      setEditError('أضف ملاحظة لهذا السبب قبل الحفظ')
+      return
     }
     if (ed.recordId !== null) {
       // PD-288: `expected_version` is never defaulted — a null version refuses the commit.
       if (ed.version === null) { setEditError('نسخة السجل غير معروفة — أعد تحميل الشبكة'); return }
       // §5.8's reason discipline binds the ADJUSTMENT: no reason, no write.
-      if (!reason) { setEditError('اختر رمز السبب'); return }
       adjust.mutate(
         {
           id: ed.recordId,
@@ -276,9 +281,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         { onSuccess, onError },
       )
     } else {
-      // Creating a record that did not exist is not the same act:
-      // `manualEntrySchema.reason_code_id` is nullable (record.ts:322-326), so an
-      // unloaded reason catalogue does not block the entry — as T-1's editor.
+      // A typed create is a manual assertion; the picker guard above requires a reason,
+      // and the server rechecks that it is a live attendance-correction code.
       manualEntry.mutate(
         {
           contract_id: ed.contractId,
@@ -286,7 +290,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           seconds,
           accepted_suggestion: false,
           suggested_seconds: null,
-          reason_code_id: reason || null,
+          reason_code_id: reason,
           note,
         },
         { onSuccess, onError },
@@ -345,7 +349,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           className={cn(
             'relative w-full min-h-[44px] rounded flex items-center justify-center transition',
             KIND_TINT[cell.kind],
-            cell.source === null ? NO_SOURCE_UNDERLINE : SOURCE_UNDERLINE[cell.source],
+            cell.source === null ? NO_SOURCE_UNDERLINE : (SOURCE_UNDERLINE[cell.source] ?? 'border-b border-slate-400'),
             locked ? 'opacity-60 cursor-not-allowed' : 'hover:ring-1 hover:ring-inset hover:ring-blue-300 cursor-pointer',
           )}
         >
@@ -525,17 +529,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Field label="الساعات المعتمدة الجديدة" required>
                 <Input numeric type="number" step="0.25" value={editHours} onChange={(e) => setEditHours(e.target.value)} className="text-center" />
               </Field>
-              <Field label="رمز سبب التعديل" required>
-                <Select value={editReason || reasonRows[0]?.id || ''} onChange={(e) => setEditReason(e.target.value)}>
+              <Field label="رمز السبب" required>
+                <Select data-testid={TESTIDS.t3.reason} value={editReason} onChange={(e) => setEditReason(e.target.value)}>
+                  <option value="">اختر السبب</option>
                   {reasonRows.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
                 </Select>
               </Field>
             </div>
-            <Field label="ملاحظة المشرف التفصيلية (سجل التدقيق)">
-              <Textarea rows={2} value={editNote} onChange={(e) => setEditNote(e.target.value)} placeholder="اكتب سبب التعديل بالتفصيل..." />
+            <Field label="ملاحظة المشرف التفصيلية (سجل التدقيق)" hint={reasonRows.find((row) => row.id === editReason)?.requires_note ? 'مطلوبة لهذا السبب' : undefined}>
+              <Textarea data-testid={TESTIDS.t3.note} rows={2} value={editNote} onChange={(e) => setEditNote(e.target.value)} placeholder="اكتب سبب التعديل بالتفصيل..." />
             </Field>
             {editError && (
-              <Callout tone="red" title="تعذّر الحفظ" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+              <Callout data-testid={TESTIDS.t3.error} tone="red" title="تعذّر الحفظ" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
                 {editError}
               </Callout>
             )}

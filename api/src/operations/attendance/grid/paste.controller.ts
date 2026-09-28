@@ -123,5 +123,7 @@ function writeContext(request: HttpRequest, scope: ScopeContext): ManualEntryWri
     requestId: request.requestId,
     ip: request.ip,
     legalEntityId: scope.principal.legalEntityId,
+    scope,
+    provenance: 'paste',
   }
 }

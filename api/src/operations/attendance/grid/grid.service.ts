@@ -96,6 +96,7 @@ type RecordDbRow = {
   device_seconds: number
   payable_seconds: number
   source_flag: SourceFlag
+  corrected: boolean
   out_of_roster: boolean
   out_of_roster_accepted_at: Date | null
   version: number
@@ -358,6 +359,9 @@ async function fetchRecords(
       text: `
         SELECT ar.id, ar.employment_contract_id, ar.person_id, ar.entry_date::text AS entry_date,
                ar.device_seconds, ar.payable_seconds, ar.source_flag, ar.out_of_roster,
+               EXISTS (SELECT 1 FROM attendance_adjustment aa
+                        WHERE aa.attendance_record_id = ar.id
+                          AND aa.kind IN ('correction', 'repair', 'discretion')) AS corrected,
                ar.out_of_roster_accepted_at, ar.version, ar.suggested_seconds, ar.times_unknown,
                ar.manual_out_at, pp.out_at AS pair_out_at,
                dc.midnight_split_applied AS dc_midnight_split_applied,
@@ -550,6 +554,7 @@ function buildRow(
       hours: record ? hoursOf(record.payable_seconds) : null,
       kind,
       adjusted,
+      corrected: record?.corrected ?? false,
       source: record ? record.source_flag : null,
       crosses_midnight: crossesMidnight,
       locked: isLockedStatus(sheetsByDate.get(date)),

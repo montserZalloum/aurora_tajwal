@@ -275,7 +275,7 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
         F1_CORRECTION_TARGET_SECONDS,
       )
 
-      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FALC3F1' })
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FALC3F1' })
       const { agent } = await app.asStaff()
       const response = await agent.put(`/api/attendance/${record.id}`).send({
         kind: 'correction',
@@ -312,7 +312,7 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
         deviceSeconds: EXACT_SHIFT_SECONDS,
       })
       expect(record.outOfRoster).toBe(false)
-      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FALC3F1B' })
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FALC3F1B' })
       const { agent } = await app.asStaff()
 
       const first = await agent.put(`/api/attendance/${record.id}`).send({
@@ -357,6 +357,7 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
   describe('F2 — a second POST /attendance/manual on the same (contract, day) is 409 AttendanceRecordExists (PD-208, PD-263)', () => {
     it('both body shapes over an existing from-to row: 409 with AttendanceRecordExistsDetails, and still exactly one row', async () => {
       const { contractId, personId } = await seedCoveredContract()
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FALC3DUP' })
       const { agent } = await app.asStaff()
 
       const created = await agent.post('/api/attendance/manual').send({
@@ -364,6 +365,7 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
         entry_date: ENTRY_DATE,
         in_at: '07:00',
         out_at: '15:00',
+        reason_code_id: reasonCodeId,
       })
       assertSanity(created, [201])
       const createdBody = created.body as WriteResultBody
@@ -373,8 +375,8 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
       const persistedPayable = await readPayableSeconds(recordId ?? '')
 
       const bodies = [
-        { contract_id: contractId, entry_date: ENTRY_DATE, in_at: '08:00', out_at: '16:00' },
-        { contract_id: contractId, entry_date: ENTRY_DATE, seconds: { seconds: EXACT_SHIFT_SECONDS } },
+        { contract_id: contractId, entry_date: ENTRY_DATE, in_at: '08:00', out_at: '16:00', reason_code_id: reasonCodeId },
+        { contract_id: contractId, entry_date: ENTRY_DATE, seconds: { seconds: EXACT_SHIFT_SECONDS }, reason_code_id: reasonCodeId },
       ]
       for (const body of bodies) {
         const response = await agent.post('/api/attendance/manual').send(body)
@@ -401,12 +403,13 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
 
     it('PD-263\'s race arm: two concurrent POSTs answer exactly one 201 and one 409 AttendanceRecordExists — never a 500', async () => {
       const { contractId } = await seedCoveredContract()
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FALC3RACE' })
       // Two agents, not one — a single supertest agent under Promise.all is a09's ECONNRESET flake.
       // Seeded SEQUENTIALLY: two concurrent asStaff() calls race each other on seedUser's
       // permission INSERT (permission_pkey) — a fixture collision, not the race under test.
       const { agent: agentA } = await app.asStaff()
       const { agent: agentB } = await app.asStaff()
-      const body = { contract_id: contractId, entry_date: SECOND_DATE, in_at: '07:00', out_at: '15:00' }
+      const body = { contract_id: contractId, entry_date: SECOND_DATE, in_at: '07:00', out_at: '15:00', reason_code_id: reasonCodeId }
 
       const [a, b] = await Promise.all([
         agentA.post('/api/attendance/manual').send(body),
@@ -432,13 +435,14 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
   describe('F3 — a from-to PUT over a times_unknown record, and the pair UPDATE-in-place (PD-256 D5/D5b)', () => {
     it('a totals-only record corrected with in_at/out_at answers 200: times_unknown false, a real pair, the composed device_seconds; a second OUT-only correction keeps ONE pair, summed once', async () => {
       const { contractId, personId } = await seedCoveredContract()
-      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FALC3F3' })
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FALC3F3' })
       const { agent } = await app.asStaff()
 
       const created = await agent.post('/api/attendance/manual').send({
         contract_id: contractId,
         entry_date: ENTRY_DATE,
         seconds: { seconds: EXACT_SHIFT_SECONDS },
+        reason_code_id: reasonCodeId,
       })
       assertSanity(created, [201])
       const createdBody = created.body as WriteResultBody
@@ -592,14 +596,13 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
       assertSanity(response, [422])
       const envelope = response.body as ErrorEnvelope
       assertEnvelopeShape(envelope)
-      expect(envelope.code).toBe('ValidationFailed')
-      expect(envelope.message_ar).toBe('يلزم بيان مع هذا السبب')
+      expect(envelope.code).toBe('ReasonRequired')
+      expect(envelope.message_ar).toBe('هذا السبب يتطلب كتابة توضيح')
       expect(envelope.details).toEqual({
-        fields: [{
-          path: 'note',
-          code: 'required',
-          message_en: 'this reason code requires a note',
-          message_ar: 'هذا السبب يتطلب بياناً',
+        field_errors: [{
+          path: ['note'],
+          message_ar: 'هذا السبب يتطلب كتابة توضيح',
+          message_en: 'this reason code requires a non-blank note',
         }],
       })
       const { rows } = await ownerPool().query<{ count: string }>(

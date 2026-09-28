@@ -126,6 +126,7 @@ const CREATE_ROUNDED_SECONDS = 29_700
 const CREATE_AFTER_HOURS = '8.3'
 
 const NOTE = 'لصق من كشف المشرف الورقي — مطابقة يدوية'
+let pasteReasonCodeId = ''
 
 // ───────────────────────────────────────────────────────────────────── world building
 
@@ -197,17 +198,19 @@ async function seedOneContractWorld(options: {
     })
     expect(recordB.outOfRoster, 'day B must be IN roster (PD-137)').toBe(false)
   }
-  const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FALC3BM' })
+  const reasonCodeId = pasteReasonCodeId
   return { contract, departmentId, recordA, recordB, reasonCodeId }
 }
 
-function pasteOf(world: OneContractWorld, block: string[][], anchorDay = D_A): PasteInput {
+function pasteOf(world: OneContractWorld, block: string[][], anchorDay = D_A, note: string | null = null): PasteInput {
   return {
     department: world.departmentId,
     period: PERIOD,
     anchor: { employment_contract_id: world.contract.id, day: anchorDay },
     block,
     exceptions_only: false,
+    reason_code_id: world.reasonCodeId,
+    note,
   }
 }
 
@@ -255,7 +258,11 @@ async function countRecordsOn(contractId: string, date: string): Promise<number>
 // ───────────────────────────────────────────────────────────────────────── HTTP
 
 async function previewOk(agent: Agent, body: PasteInput): Promise<PasteDiffPreview> {
-  const response = await agent.post('/api/attendance/paste').send(body)
+  const response = await agent.post('/api/attendance/paste').send({
+    ...body,
+    reason_code_id: body.reason_code_id ?? pasteReasonCodeId,
+    note: body.note ?? null,
+  })
   expect(response.status, response.text).toBe(200)
   return response.body as PasteDiffPreview
 }
@@ -287,6 +294,7 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
 
   beforeEach(async () => {
     await activateGraceAndRounding()
+    pasteReasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FALC3BM' })
     agent = (await app.asStaff()).agent
   })
 
@@ -401,7 +409,7 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
   describe('FAL-C3b-02 (PD-267) — expected_change_count is checked against the WORLD, re-read at apply', () => {
     it('(a) a PUT /attendance/{id} between preview and apply moves payable_seconds without moving version (PD-260) — apply is 409 PreviewStale and writes nothing', async () => {
       const world = await seedOneContractWorld({ deviceSeconds: EIGHT_H, withDayB: true })
-      const diff = await previewOk(agent, pasteOf(world, [[NINE_PASTED, NINE_PASTED]]))
+      const diff = await previewOk(agent, pasteOf(world, [[NINE_PASTED, NINE_PASTED]], D_A, NOTE))
       expect(diff.totals.change, 'two change rows, honestly previewed').toBe(2)
 
       const put: AdjustRecordInput = {
@@ -430,7 +438,7 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
 
     it('(b) a daily_sheet signed over one of the two days between preview and apply (PD-143/PD-244) — apply is 409 PreviewStale and writes nothing into the signed day', async () => {
       const world = await seedOneContractWorld({ deviceSeconds: EIGHT_H, withDayB: true })
-      const diff = await previewOk(agent, pasteOf(world, [[NINE_PASTED, NINE_PASTED]]))
+      const diff = await previewOk(agent, pasteOf(world, [[NINE_PASTED, NINE_PASTED]], D_A, NOTE))
       expect(diff.totals.change).toBe(2)
 
       await seedDailySheetFixture({
@@ -454,7 +462,7 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
   describe('FAL-C3b-03 (PD-268) — a diff is SPENT on a successful apply', () => {
     it('the second apply of the same diff_id is 404 (the foreign-diff status, PD-223) AND the adjustment count stays 1', async () => {
       const world = await seedOneContractWorld({ deviceSeconds: EIGHT_H, withDayB: false })
-      const diff = await previewOk(agent, pasteOf(world, [[NINE_PASTED]]))
+      const diff = await previewOk(agent, pasteOf(world, [[NINE_PASTED]], D_A, NOTE))
       expect(diff.totals.change).toBe(1)
       const body = applyBodyFor(diff, world.reasonCodeId, NOTE)
 
@@ -478,7 +486,7 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
      *  subset account in the same entity — the diff store is keyed by entity, not by actor. */
     async function mintMixedDiff(): Promise<{ world: OneContractWorld; diff: PasteDiffPreview }> {
       const world = await seedOneContractWorld({ deviceSeconds: EIGHT_H, withDayB: false })
-      const diff = await previewOk(agent, pasteOf(world, [[NINE_PASTED, NINE_PASTED]]))
+      const diff = await previewOk(agent, pasteOf(world, [[NINE_PASTED, NINE_PASTED]], D_A, NOTE))
       expect(diff.totals.change).toBe(2)
       const byDay = new Map(diff.rows.map((row) => [row.day, row]))
       expect(byDay.get(D_A)?.record_id, 'day A is the adjust-path cell').toBe(world.recordA.id)
@@ -526,7 +534,7 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
   describe('FAL-C3b-05 (PD-270, PD-275) — a pasted cell above device_seconds is a DISCRETION under the resolved ceiling', () => {
     it('(a) above the ceiling, with a note → 422 DiscretionCeilingExceeded naming ceiling_rule_id and the 1.0000 h default; no adjustment, payable untouched', async () => {
       const world = await seedOneContractWorld({ deviceSeconds: FOUR_H, withDayB: false })
-      const diff = await previewOk(agent, pasteOf(world, [[ABOVE_CEILING_PASTED]]))
+      const diff = await previewOk(agent, pasteOf(world, [[ABOVE_CEILING_PASTED]], D_A, NOTE))
       expect(diff.totals.change).toBe(1)
 
       const response = await agent
@@ -544,7 +552,7 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
 
     it('(b) within the ceiling, with a note → the adjustment lands as kind = discretion carrying the note', async () => {
       const world = await seedOneContractWorld({ deviceSeconds: FOUR_H, withDayB: false })
-      const diff = await previewOk(agent, pasteOf(world, [[WITHIN_CEILING_PASTED]]))
+      const diff = await previewOk(agent, pasteOf(world, [[WITHIN_CEILING_PASTED]], D_A, NOTE))
       expect(diff.totals.change).toBe(1)
 
       const response = await agent

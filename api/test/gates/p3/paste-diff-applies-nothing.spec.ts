@@ -235,6 +235,7 @@ const INVALID_PASTED_TEXT = 'قيد المراجعة'
 const LOCKED_PASTED_TEXT = '10'
 
 const PASTE_REASON_NOTE = 'لصق من إكسل — مطابقة مع كشف المشرف الورقي'
+let pasteReasonCodeId = ''
 
 type Scenario = {
   contractId: string
@@ -301,6 +302,8 @@ function pasteBody(scenario: Scenario): PasteInput {
     // cell `c` days to the right of the anchor, i.e. days D_SAME..D_SAME+3 (grid.ts:441-455).
     block: [[SAME_PASTED_TEXT, CHANGE_PASTED_TEXT, INVALID_PASTED_TEXT, LOCKED_PASTED_TEXT]],
     exceptions_only: false,
+    reason_code_id: pasteReasonCodeId,
+    note: PASTE_REASON_NOTE,
   }
 }
 
@@ -358,6 +361,7 @@ describe('paste diff/apply · a preview that writes nothing is the whole control
   let scenario: Scenario
 
   beforeEach(async () => {
+    pasteReasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'PASTE' })
     // PD-270 (7 Sep 2026): the `change` row raises 28,800 → 32,400 s, ABOVE the device's own
     // seconds, so the apply writes it as a `discretion` and `GridService.adjust` resolves the
     // BR-16 ceiling from `grace_policy` first — a world with no rule layer answers
@@ -552,7 +556,7 @@ describe('paste diff/apply · a preview that writes nothing is the whole control
       expect(previewResponse.status, previewResponse.text).toBe(200)
       const diff = previewResponse.body as PasteDiffPreview
 
-      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'PASTE' })
+      const reasonCodeId = pasteReasonCodeId
       const applyBody: ApplyPasteInput = {
         reason_code_id: reasonCodeId,
         note: PASTE_REASON_NOTE,

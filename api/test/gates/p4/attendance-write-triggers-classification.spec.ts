@@ -244,7 +244,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
 
   it('PUT /attendance/{id} (an adjustment) commits a completed record-scoped attendance_change run with the write', async () => {
     const world = await seedWorld()
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12AADJ' })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12AADJ' })
     const record = await seedAttendanceRecordFixture({
       employmentContractId: world.contractId,
       departmentId: world.departmentId,
@@ -288,6 +288,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
 
   it('POST /attendance/manual commits a completed record-scoped attendance_change run with the created record', async () => {
     const world = await seedWorld()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12AMANUAL' })
     const { agent, userAccountId } = await app.asStaff()
 
     const response = await (agent as Agent)
@@ -296,6 +297,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
         contract_id: world.contractId,
         entry_date: MANUAL_DATE,
         seconds: { seconds: 8 * HOUR },
+        reason_code_id: reasonCodeId,
       })
     expect(
       response.status,
@@ -344,13 +346,15 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       deviceSeconds: 10 * HOUR,
       payableSeconds: 10 * HOUR,
     })
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12APASTE' })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12APASTE' })
     const { agent, userAccountId } = await app.asStaff()
 
     const preview = await (agent as Agent).post('/api/attendance/paste').send({
       department: world.departmentId,
       period: PERIOD,
       anchor: { employment_contract_id: world.contractId, day: Number(PASTE_DATE.slice(-2)) },
+      reason_code_id: reasonCodeId,
+      note: 'لصق — P4-FIX-12a',
       // 8 h over a 10 h device day is a CORRECTION (not a discretion), so no grace ceiling is
       // resolved and the write's own rule set is the only thing in play.
       block: [['8']],
@@ -373,7 +377,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
 
   it('an offline-sync manual-entry / adjustment replay commits completed attendance_change runs', async () => {
     const world = await seedWorld()
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12AOFF' })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12AOFF' })
     // `attendance_record.reference_slice_id` has a foreign key, so the replay names a REAL
     // slice (the fixture also ensures the tablet it was issued to).
     const slice = await seedReferenceSliceFixture({
@@ -404,7 +408,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
           seconds: { seconds: 8 * HOUR },
           accepted_suggestion: false,
           suggested_seconds: null,
-          reason_code_id: null,
+          reason_code_id: reasonCodeId,
           note: null,
         },
         offline,
@@ -446,7 +450,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
 
   it('a second identical adjustment opens a run reporting unchanged_count = 1 and writes no new resolution_trace', async () => {
     const world = await seedWorld()
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12AIDEM' })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12AIDEM' })
     const record = await seedAttendanceRecordFixture({
       employmentContractId: world.contractId,
       departmentId: world.departmentId,
@@ -493,7 +497,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
 
   it('a halting subject never refuses the write: the run reports halted_count = 1 with both rule ids', async () => {
     const world = await seedHaltWorld()
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12AHALT' })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12AHALT' })
     const record = await seedAttendanceRecordFixture({
       employmentContractId: world.contractId,
       departmentId: world.departmentId,
@@ -544,7 +548,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
 
   it('a date with no effective active system rule set writes the record and opens NO run (positive control first)', async () => {
     const world = await seedWorld()
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12ANOSET' })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12ANOSET' })
     const { agent, userAccountId } = await app.asStaff()
 
     // POSITIVE CONTROL — the same world and rule layer DO classify a date inside the active
@@ -602,7 +606,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
 
   it('a locked contract-day still answers the HTTP write and reports locked_skipped = 1 with no day_classification', async () => {
     const world = await seedWorld()
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX12ALOCK' })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12ALOCK' })
     const record = await seedAttendanceRecordFixture({
       employmentContractId: world.contractId,
       departmentId: world.departmentId,

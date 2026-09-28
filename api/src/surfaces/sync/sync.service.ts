@@ -28,6 +28,8 @@ import { createAuthService, type AuthService, type ScopeContext } from '../../ke
 import {
   applyOfflineAdjustment,
   applyOfflineManualEntry,
+  checkManualWrite,
+  manualWriteRefusalText,
   raiseQueueItems,
   resolveQueueSlaForEntity,
   type OfflineCaptureContext,
@@ -533,41 +535,9 @@ async function processManualEntry(
   command: Extract<SyncCommandInput, { kind: 'manual_entry' }>,
   device: DeviceInfo,
   ctx: WriteContext,
+  scope: ScopeContext,
 ): Promise<SyncOutboxResult> {
   return inTransaction(async (tx) => {
-    // ITEM 1a — PREVENTED, NOT CAUGHT. A plain INSERT here for a person-day that already
-    // has a record would hit attendance_record's own UNIQUE (person_id,
-    // employment_contract_id, entry_date) and raise 23505 from INSIDE
-    // applyOfflineManualEntry's own transaction — a 500 with no receipt, ever (the tablet
-    // has nothing to clear its outbox with, so it resends forever). Checked and raised
-    // BEFORE the write, inside this SAME transaction, exactly as `adjustment`'s version
-    // mismatch already is below.
-    const existing = await selectExistingRecordForContractDay(
-      tx,
-      command.payload.contract_id,
-      command.payload.entry_date,
-      device.legalEntityId,
-    )
-    if (existing) {
-      const item = await raiseManualEntryConflict(tx, device, existing, command)
-      // sync_outbox_receipt_conflict_applied_nothing (0305:198-199): applied_at and
-      // attendance_record_id BOTH stay null. Nothing about the record moves.
-      const receipt = await insertReceipt(tx, {
-        idempotencyKey: command.idempotency_key,
-        deviceClientId: device.id,
-        commandKind: 'manual_entry',
-        applied: false,
-        result: 'conflict_queued',
-        attendanceRecordId: null,
-        dailySheetId: null,
-        conflictQueueItemId: item.id,
-        capturedAt: command.captured_at,
-        referenceSliceId: command.reference_slice_id,
-        rejectionReason: null,
-      })
-      return replyFromReceipt(receipt)
-    }
-
     const sliceGeneratedAt = await selectSliceGeneratedAt(
       tx,
       command.reference_slice_id,
@@ -575,6 +545,48 @@ async function processManualEntry(
       device.legalEntityId,
     )
     const staleReference = isStale(command.captured_at, sliceGeneratedAt, device.stalenessWindowDays)
+
+    const interval = command.payload.in_at !== undefined && command.payload.out_at !== undefined
+      ? { in_at: command.payload.in_at, out_at: command.payload.out_at }
+      : undefined
+    const verdicts = await checkManualWrite(tx, scope, {
+      contract_id: command.payload.contract_id,
+      entry_date: command.payload.entry_date,
+      mode: 'create',
+      interval,
+      seconds: command.payload.seconds?.seconds,
+      reason_code_id: command.payload.reason_code_id,
+      note: command.payload.note,
+      accepted_suggestion: command.payload.accepted_suggestion,
+      stale_reference: staleReference,
+    })
+    const firstRefusal = verdicts[0]
+    if (firstRefusal?.code === DOMAIN_ERROR_CODES.AttendanceRecordExists) {
+      const existing = await selectExistingRecordForContractDay(
+        tx,
+        command.payload.contract_id,
+        command.payload.entry_date,
+        device.legalEntityId,
+      )
+      if (existing) {
+        const item = await raiseManualEntryConflict(tx, device, existing, command)
+        const receipt = await insertReceipt(tx, {
+          idempotencyKey: command.idempotency_key,
+          deviceClientId: device.id,
+          commandKind: 'manual_entry',
+          applied: false,
+          result: 'conflict_queued',
+          attendanceRecordId: null,
+          dailySheetId: null,
+          conflictQueueItemId: item.id,
+          capturedAt: command.captured_at,
+          referenceSliceId: command.reference_slice_id,
+          rejectionReason: null,
+        })
+        return replyFromReceipt(receipt)
+      }
+    }
+    if (firstRefusal) throw new SyncCommandRejected(manualWriteRefusalText(firstRefusal))
 
     const offline: OfflineCaptureContext = {
       channel: 'offline',
@@ -654,6 +666,7 @@ async function processAdjustment(
   command: Extract<SyncCommandInput, { kind: 'adjustment' }>,
   device: DeviceInfo,
   ctx: WriteContext,
+  scope: ScopeContext,
 ): Promise<SyncOutboxResult> {
   return inTransaction(async (tx) => {
     const record = await selectRecordForConflictCheck(
@@ -664,6 +677,29 @@ async function processAdjustment(
     if (!record) {
       throw new NotFoundException(`attendance_record ${command.attendance_record_id} does not exist`)
     }
+
+    const { rows: writeRows } = await tx.query<{ employment_contract_id: string; entry_date: string }>(
+      `SELECT employment_contract_id, entry_date::text AS entry_date
+         FROM attendance_record WHERE id = $1 AND legal_entity_id = $2`,
+      [command.attendance_record_id, device.legalEntityId],
+    )
+    const writeRecord = writeRows[0]
+    if (!writeRecord) throw new NotFoundException(`attendance_record ${command.attendance_record_id} does not exist`)
+    const interval = command.payload.in_at !== undefined && command.payload.out_at !== undefined
+      ? { in_at: command.payload.in_at, out_at: command.payload.out_at }
+      : undefined
+    const verdicts = await checkManualWrite(tx, scope, {
+      contract_id: writeRecord.employment_contract_id,
+      entry_date: writeRecord.entry_date,
+      mode: 'adjust',
+      record_id: command.attendance_record_id,
+      interval,
+      seconds: command.payload.to_seconds?.seconds,
+      reason_code_id: command.payload.reason_code_id,
+      note: command.payload.note,
+    })
+    const firstRefusal = verdicts[0]
+    if (firstRefusal) throw new SyncCommandRejected(manualWriteRefusalText(firstRefusal))
 
     if (record.version !== command.payload.expected_version) {
       const item = await findOrRaiseSyncConflict(tx, device, record, command)
@@ -937,12 +973,13 @@ function dispatchCommand(
   command: SyncCommandInput,
   device: DeviceInfo,
   ctx: WriteContext,
+  scope: ScopeContext,
 ): Promise<SyncOutboxResult> {
   switch (command.kind) {
     case 'manual_entry':
-      return processManualEntry(command, device, ctx)
+      return processManualEntry(command, device, ctx, scope)
     case 'adjustment':
-      return processAdjustment(command, device, ctx)
+      return processAdjustment(command, device, ctx, scope)
     case 'sheet_sign':
       return processSheetSign(command, device, ctx)
     default: {
@@ -1228,7 +1265,7 @@ async function loadSliceRecords(
 async function loadSliceReasonCodes(ctx: ScopeContext): Promise<SliceReasonCode[]> {
   const scopedReasons = scopedByLegalEntity(
     {
-      text: 'SELECT id, code, name_ar, domain FROM reason_code WHERE retired_at IS NULL',
+      text: 'SELECT id, code, name_ar, domain, requires_note FROM reason_code WHERE retired_at IS NULL',
       values: [],
     },
     ctx,
@@ -1236,11 +1273,11 @@ async function loadSliceReasonCodes(ctx: ScopeContext): Promise<SliceReasonCode[
   )
   // ORDER BY appended AFTER the scoping — the same `scoped()` end-of-text rule as the
   // contracts query above.
-  const { rows } = await appPool().query<{ id: string; code: string; name_ar: string; domain: string }>(
+  const { rows } = await appPool().query<{ id: string; code: string; name_ar: string; domain: string; requires_note: boolean }>(
     `${scopedReasons.text} ORDER BY domain, code`,
     scopedReasons.values,
   )
-  return rows.map((row) => ({ id: row.id, code: row.code, name_ar: row.name_ar, applies_to: [row.domain] }))
+  return rows.map((row) => ({ id: row.id, code: row.code, name_ar: row.name_ar, applies_to: [row.domain], requires_note: row.requires_note }))
 }
 
 /* ---------------------------------------------------------------------- the status read */
@@ -1608,7 +1645,7 @@ export class PgSyncService implements SyncService {
       } else {
         // Item 1c: wrap ONLY the dispatch — the duplicate lookup above stays outside it.
         try {
-          row = await dispatchCommand(command, device, ctx)
+          row = await dispatchCommand(command, device, ctx, scope)
         } catch (error) {
           if (error instanceof SyncCommandRejected) {
             row = await writeRejectedReceipt(command, device, error.rejectionReason)

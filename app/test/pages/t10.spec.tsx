@@ -11,6 +11,8 @@ import type {
 } from '@tajwal/contracts'
 import T10OfflineCapture from '../../src/pages/attendance/T10OfflineCapture'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { listOutbox } from '../../src/pwa/outbox'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * T-10 «الالتقاط دون اتصال» — the supervisor's working surface where «ما فيها بث»
@@ -250,6 +252,7 @@ const STALE_SCENARIO: SliceScenario = {
   stale: true,
 }
 const SERVER_TIME = '2026-08-26T06:00:00+03:00'
+const MANUAL_REASON_ID = 'RC-T10-MANUAL'
 
 function buildSlice(scenario: SliceScenario): SyncReferenceSliceResponse {
   const employees = [EMP_A_EMPLOYEE, EMP_B_EMPLOYEE]
@@ -275,13 +278,19 @@ function buildSlice(scenario: SliceScenario): SyncReferenceSliceResponse {
     employees,
     contracts,
     roster_days: rosterDays,
-    reason_codes: [],
+    reason_codes: [{
+      id: MANUAL_REASON_ID,
+      code: 'T10-MANUAL',
+      name_ar: 'تصحيح إداري',
+      applies_to: ['attendance_correction'],
+      requires_note: false,
+    }],
     leave_days: [],
     counts: {
       employees: employees.length,
       contracts: contracts.length,
       roster_days: rosterDays.length,
-      reason_codes: 0,
+      reason_codes: 1,
       leave_days: 0,
     },
   }
@@ -402,6 +411,12 @@ function outboxDepth(): number {
   const valueEl = label.parentElement?.querySelector('.num')
   if (!valueEl) throw new Error('the outbox-depth KPI card renders no numeric value to read')
   return Number((valueEl.textContent ?? '').replace(/,/g, ''))
+}
+
+async function chooseManualReason(): Promise<void> {
+  fireEvent.click(screen.getByRole('button', { name: 'توقيع واعتماد كشف اليوم' }))
+  const reason = await screen.findByTestId(TESTIDS.t10.manualReason)
+  fireEvent.change(reason, { target: { value: MANUAL_REASON_ID } })
 }
 
 // ── 1. the cohort and its suggestion come from the cached slice, never the local heuristic ──
@@ -581,7 +596,7 @@ describe('capture always works, even when the network is genuinely refusing (PRD
     })
 
     const before = outboxDepth()
-    fireEvent.click(screen.getByRole('button', { name: 'توقيع واعتماد كشف اليوم' }))
+    await chooseManualReason()
     fireEvent.click(screen.getByRole('button', { name: 'توقيع وإضافة للصادر' }))
     await waitFor(() => {
       expect(
@@ -590,6 +605,33 @@ describe('capture always works, even when the network is genuinely refusing (PRD
           '§2.15\'s outbox is meant to hold it regardless',
       ).toBeGreaterThan(before)
     })
+  })
+
+  it('requires one sheet reason for typed rows and stores it on every queued manual_entry', async () => {
+    serveSlice(FRESH_SCENARIO)
+    mount()
+    await waitForSliceRequest()
+    const row = await waitFor(() => rowFor(EMP_A_NAME))
+    const input = within(row).getAllByRole('spinbutton')[0] as HTMLInputElement | undefined
+    if (!input) throw new Error(`"${EMP_A_NAME}"'s row renders no editable hours field`)
+    fireEvent.change(input, { target: { value: '6.5' } })
+
+    const before = outboxDepth()
+    fireEvent.click(screen.getByRole('button', { name: 'توقيع واعتماد كشف اليوم' }))
+    const submit = screen.getByRole('button', { name: 'توقيع وإضافة للصادر' })
+    fireEvent.click(submit)
+    expect(await screen.findByText(/اختر سبب إدخال الدوام/)).toBeTruthy()
+    expect(outboxDepth(), 'a missing reason must not enter the outbox').toBe(before)
+
+    fireEvent.change(await screen.findByTestId(TESTIDS.t10.manualReason), { target: { value: MANUAL_REASON_ID } })
+    fireEvent.click(submit)
+    await waitFor(() => expect(outboxDepth()).toBeGreaterThan(before))
+    const entries = await listOutbox()
+    const manual = entries.find((entry) => entry.command.kind === 'manual_entry')
+    expect(manual?.command.kind).toBe('manual_entry')
+    if (manual?.command.kind === 'manual_entry') {
+      expect(manual.command.payload.reason_code_id).toBe(MANUAL_REASON_ID)
+    }
   })
 
   it('renders no «محاكاة الاتصال» switch standing in for the real connection state', () => {

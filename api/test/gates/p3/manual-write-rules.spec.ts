@@ -1,0 +1,662 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readPayrollInputs } from '../../../src/money/payroll/run/inputs.js'
+import { seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
+import { seedContractFixture, seedLookupsFixture, seedOrgFixture, seedPersonFixture, seedSiteGeoFixture } from '../../fixtures/p1/index.js'
+import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
+import { seedAccountingPeriodFixture, seedPayrollRuleLayer, seedPayrollRunFixture } from '../../fixtures/p5/index.js'
+import { ownerPool } from '../../setup.js'
+import { createTestApp, seedSecondLegalEntity, type TestApp } from '../../support/app.js'
+
+const PERIOD = '2026-08'
+const ENTRY_DATE = '2026-08-20'
+const HOUR = 3_600
+const MANAGE = 'attendance.attendance_record.manage'
+const ADJUST = 'attendance.adjustment.create'
+
+type WriteBody = {
+  record?: { id: string; source_flag: string; corrected?: boolean }
+  code?: string
+  details?: { fields?: Array<{ path: string }> }
+}
+
+async function seedTwoContractsSamePerson(): Promise<{
+  personId: string
+  siteId: string
+  departmentId: string
+  contractAId: string
+  contractBId: string
+}> {
+  const org = await seedOrgFixture()
+  const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+  const person = await seedPersonFixture()
+  const contractA = await seedContractFixture({
+    n: 1,
+    personId: person.id,
+    siteId: org.siteId,
+    departmentId: org.openDepartmentId,
+    jobTitleId: lookups.jobTitleIds[0],
+  })
+  const contractB = await seedContractFixture({
+    n: 2,
+    personId: person.id,
+    siteId: org.siteId,
+    departmentId: org.openDepartmentId,
+    jobTitleId: lookups.jobTitleIds[1],
+  })
+  await seedRosterCoverFixture({ contractIds: [contractA.id, contractB.id], period: PERIOD, hours: 8 })
+  return {
+    personId: person.id,
+    siteId: org.siteId,
+    departmentId: org.openDepartmentId,
+    contractAId: contractA.id,
+    contractBId: contractB.id,
+  }
+}
+
+async function countRecords(contractId: string, entryDate: string): Promise<number> {
+  const { rows } = await ownerPool().query<{ count: number }>(
+    'SELECT count(*)::int AS count FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date',
+    [contractId, entryDate],
+  )
+  return rows[0]?.count ?? 0
+}
+
+describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
+  let app: TestApp
+
+  beforeAll(async () => {
+    app = await createTestApp()
+  })
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  it('creates a no-punch 08:00–17:00 day with source, reason audit, classification and payroll input', async () => {
+    await seedPayrollRuleLayer()
+    const contract = await seedContractFixture()
+    if (contract.departmentId === null) throw new Error('manual rule fixture: contract needs a department')
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_FULL_DAY' })
+    const { agent, userAccountId } = await app.asStaff()
+
+    const created = await agent.post('/api/attendance/manual').send({
+      contract_id: contract.id,
+      entry_date: ENTRY_DATE,
+      in_at: '08:00',
+      out_at: '17:00',
+      reason_code_id: reasonCodeId,
+    })
+    expect(created.status, created.text).toBe(201)
+    const recordId = (created.body as WriteBody).record?.id
+    expect(recordId).toBeTruthy()
+    if (!recordId) throw new Error('manual write response omitted record.id')
+    expect((created.body as WriteBody).record?.source_flag).toBe('يدوي')
+
+    const { rows: records } = await ownerPool().query<{
+      source_flag: string
+      device_seconds: number
+      times_unknown: boolean
+      manual_in_at: Date | null
+      manual_out_at: Date | null
+    }>(
+      `SELECT source_flag, device_seconds, times_unknown, manual_in_at, manual_out_at
+         FROM attendance_record WHERE id = $1`,
+      [recordId],
+    )
+    expect(records[0]).toMatchObject({ source_flag: 'يدوي', device_seconds: 9 * HOUR, times_unknown: false })
+    expect(records[0]?.manual_in_at).not.toBeNull()
+    expect(records[0]?.manual_out_at).not.toBeNull()
+    const { rows: punchEvents } = await ownerPool().query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM punch_event',
+    )
+    expect(punchEvents[0]?.count, 'the fixture created no device punches').toBe(0)
+
+    const { rows: createAudits } = await ownerPool().query<{
+      actor_id: string
+      reason: string | null
+      reason_code_id: string | null
+      before: unknown
+      after: Record<string, unknown>
+    }>(
+      `SELECT actor_id, reason, reason_code_id, before, after
+         FROM audit_event
+        WHERE entity_type = 'attendance_record' AND entity_id = $1 AND action = 'create'
+        ORDER BY at DESC LIMIT 1`,
+      [recordId],
+    )
+    expect(createAudits[0]).toMatchObject({
+      actor_id: userAccountId,
+      reason: 'MAA_FULL_DAY',
+      reason_code_id: reasonCodeId,
+      before: null,
+    })
+    expect(createAudits[0]?.after).toMatchObject({ channel: 'grid', source_flag: 'يدوي' })
+
+    const { rows: classifications } = await ownerPool().query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM day_classification WHERE attendance_record_id = $1',
+      [recordId],
+    )
+    expect(classifications[0]?.count).toBe(1)
+
+    const adjusted = await agent.put(`/api/attendance/${recordId}`).send({
+      kind: 'correction',
+      to_seconds: { seconds: 8 * HOUR },
+      reason_code_id: reasonCodeId,
+      note: null,
+      override_id: null,
+      expected_version: 1,
+    })
+    expect(adjusted.status, adjusted.text).toBe(200)
+    expect((adjusted.body as WriteBody).record?.corrected).toBe(true)
+    const { rows: adjustAudits } = await ownerPool().query<{
+      actor_id: string
+      reason: string | null
+      reason_code_id: string | null
+      before: Record<string, unknown>
+      after: Record<string, unknown>
+    }>(
+      `SELECT actor_id, reason, reason_code_id, before, after
+         FROM audit_event
+        WHERE entity_type = 'attendance_record' AND entity_id = $1 AND action = 'update'
+          AND reason_code_id = $2
+        ORDER BY at DESC LIMIT 1`,
+      [recordId, reasonCodeId],
+    )
+    expect(adjustAudits[0]).toMatchObject({
+      actor_id: userAccountId,
+      reason: 'MAA_FULL_DAY',
+      reason_code_id: reasonCodeId,
+    })
+    expect(adjustAudits[0]?.before).toBeTruthy()
+    expect(adjustAudits[0]?.after).toMatchObject({ channel: 'grid', kind: 'correction' })
+
+    // Payroll visibility is asserted through the production reader, not a hand-written query:
+    // api/src/money/payroll/run/inputs.ts:1201 `readPayrollInputs`.
+    const period = await seedAccountingPeriodFixture({ departmentId: contract.departmentId, yearMonth: PERIOD })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'audit' })
+    const payrollInputs = await readPayrollInputs(run.id)
+    const contractInput = payrollInputs.find((input) => input.contract.id === contract.id)
+    expect(contractInput?.classifiedDays.find((day) => day.date === ENTRY_DATE)?.hasRecord).toBe(true)
+  })
+
+  it('stores a totals-only create as times_unknown', async () => {
+    await seedPayrollRuleLayer()
+    const contract = await seedContractFixture()
+    if (contract.departmentId === null) throw new Error('manual rule fixture: contract needs a department')
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_TOTALS_ONLY' })
+    const { agent } = await app.asStaff()
+    const response = await agent.post('/api/attendance/manual').send({
+      contract_id: contract.id,
+      entry_date: ENTRY_DATE,
+      seconds: { seconds: 8 * HOUR },
+      reason_code_id: reasonCodeId,
+    })
+    expect(response.status, response.text).toBe(201)
+    const recordId = (response.body as WriteBody).record?.id
+    const { rows } = await ownerPool().query<{ times_unknown: boolean; manual_in_at: Date | null; punch_pair_id: string | null }>(
+      'SELECT times_unknown, manual_in_at, punch_pair_id FROM attendance_record WHERE id = $1',
+      [recordId],
+    )
+    expect(rows[0]).toMatchObject({ times_unknown: true, manual_in_at: null, punch_pair_id: null })
+  })
+
+  it('refuses dates outside the contract window and suspended contracts before writing', async () => {
+    const { agent } = await app.asStaff()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_EFFECTIVE' })
+    const cases = [
+      { contract: await seedContractFixture({ effectiveFrom: '2026-08-21' }), date: '2026-08-20' },
+      { contract: await seedContractFixture({ n: 2, effectiveTo: '2026-08-20' }), date: '2026-08-20' },
+      { contract: await seedContractFixture({ n: 3, status: 'suspended' }), date: ENTRY_DATE },
+    ]
+    for (const { contract, date } of cases) {
+      const response = await agent.post('/api/attendance/manual').send({
+        contract_id: contract.id,
+        entry_date: date,
+        seconds: { seconds: 8 * HOUR },
+        reason_code_id: reasonCodeId,
+      })
+      expect(response.status, response.text).toBe(422)
+      expect((response.body as WriteBody).code).toBe('ContractNotEffective')
+      expect(await countRecords(contract.id, date)).toBe(0)
+    }
+  })
+
+  it('refuses a closed month before insert and reports a duplicate contract-day as 409', async () => {
+    const contract = await seedContractFixture()
+    if (contract.departmentId === null) throw new Error('manual rule fixture: contract needs a department')
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_PERIOD' })
+    await seedAccountingPeriodFixture({ departmentId: contract.departmentId, yearMonth: PERIOD, status: 'closed' })
+    const { agent } = await app.asStaff()
+    const before = await countRecords(contract.id, ENTRY_DATE)
+    const closed = await agent.post('/api/attendance/manual').send({
+      contract_id: contract.id,
+      entry_date: ENTRY_DATE,
+      seconds: { seconds: 8 * HOUR },
+      reason_code_id: reasonCodeId,
+    })
+    expect(closed.status, closed.text).toBe(409)
+    expect((closed.body as WriteBody).code).toBe('PeriodClosed')
+    expect(await countRecords(contract.id, ENTRY_DATE)).toBe(before)
+
+    // This test owns a closed month, so use a separate department/month for the duplicate control.
+    const duplicateContract = await seedContractFixture({ n: 2 })
+    if (duplicateContract.departmentId === null) throw new Error('manual rule fixture: duplicate contract needs a department')
+    await seedRosterCoverFixture({ contractIds: [duplicateContract.id], period: '2026-09', hours: 8 })
+    await seedAttendanceRecordFixture({
+      employmentContractId: duplicateContract.id,
+      departmentId: duplicateContract.departmentId,
+      entryDate: '2026-09-10',
+      deviceSeconds: 8 * HOUR,
+      payableSeconds: 8 * HOUR,
+    })
+    const duplicate = await agent.post('/api/attendance/manual').send({
+      contract_id: duplicateContract.id,
+      entry_date: '2026-09-10',
+      seconds: { seconds: 8 * HOUR },
+      reason_code_id: reasonCodeId,
+    })
+    expect(duplicate.status, duplicate.text).toBe(409)
+    expect((duplicate.body as WriteBody).code).toBe('AttendanceRecordExists')
+    expect(await countRecords(duplicateContract.id, '2026-09-10')).toBe(1)
+  })
+
+  it('refuses overlapping intervals and person-day totals over 24 hours across contracts', async () => {
+    const world = await seedTwoContractsSamePerson()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_CROSS_CONTRACT' })
+    await seedAttendanceRecordFixture({
+      employmentContractId: world.contractAId,
+      departmentId: world.departmentId,
+      entryDate: ENTRY_DATE,
+      deviceSeconds: 9 * HOUR,
+      payableSeconds: 9 * HOUR,
+      sourceFlag: 'يدوي',
+      manualInAt: `${ENTRY_DATE}T08:00:00+03:00`,
+      manualOutAt: `${ENTRY_DATE}T17:00:00+03:00`,
+    })
+    const { agent } = await app.asStaff()
+    const overlap = await agent.post('/api/attendance/manual').send({
+      contract_id: world.contractBId,
+      entry_date: ENTRY_DATE,
+      in_at: '16:00',
+      out_at: '20:00',
+      reason_code_id: reasonCodeId,
+    })
+    expect(overlap.status, overlap.text).toBe(409)
+    expect((overlap.body as WriteBody).code).toBe('AttendanceOverlap')
+    expect(await countRecords(world.contractBId, ENTRY_DATE)).toBe(0)
+
+    // A totals-only record has no interval to overlap, but its payable hours still count
+    // toward the person's shared day total across both contracts.
+    const totalsDate = '2026-08-25'
+    await seedAttendanceRecordFixture({
+      employmentContractId: world.contractAId,
+      departmentId: world.departmentId,
+      entryDate: totalsDate,
+      deviceSeconds: 13 * HOUR,
+      payableSeconds: 13 * HOUR,
+      timesUnknown: true,
+    })
+    const overDay = await agent.post('/api/attendance/manual').send({
+      contract_id: world.contractBId,
+      entry_date: totalsDate,
+      seconds: { seconds: 12 * HOUR },
+      reason_code_id: reasonCodeId,
+    })
+    expect(overDay.status, overDay.text).toBe(422)
+    expect((overDay.body as WriteBody).code).toBe('PersonDayOver24h')
+    expect(await countRecords(world.contractBId, totalsDate)).toBe(0)
+  })
+
+  it('compares a manual interval with the same contract night shift from the previous entry date', async () => {
+    const world = await seedTwoContractsSamePerson()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_ADJACENT_DAY_OVERLAP' })
+    await seedAttendanceRecordFixture({
+      employmentContractId: world.contractAId,
+      departmentId: world.departmentId,
+      entryDate: '2026-08-24',
+      deviceSeconds: 8 * HOUR,
+      payableSeconds: 8 * HOUR,
+      sourceFlag: 'يدوي',
+      manualInAt: '2026-08-24T22:00:00+03:00',
+      manualOutAt: '2026-08-25T06:00:00+03:00',
+    })
+    const { agent } = await app.asStaff()
+    const response = await agent.post('/api/attendance/manual').send({
+      contract_id: world.contractAId,
+      entry_date: '2026-08-25',
+      in_at: '05:00',
+      out_at: '13:00',
+      reason_code_id: reasonCodeId,
+    })
+    expect(response.status, response.text).toBe(409)
+    expect((response.body as WriteBody).code).toBe('AttendanceOverlap')
+    expect(await countRecords(world.contractAId, '2026-08-25')).toBe(0)
+  })
+
+  it('requires a live correction reason and a note when the catalogue requires one; a fresh suggestion needs no reason', async () => {
+    await seedPayrollRuleLayer()
+    const contract = await seedContractFixture()
+    if (contract.departmentId === null) throw new Error('manual rule fixture: contract needs a department')
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+    const missingReason = await app.asStaff()
+    const missing = await missingReason.agent.post('/api/attendance/manual').send({
+      contract_id: contract.id,
+      entry_date: ENTRY_DATE,
+      seconds: { seconds: 8 * HOUR },
+    })
+    expect(missing.status, missing.text).toBe(422)
+    expect((missing.body as WriteBody).details?.fields).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: 'reason_code_id' })]),
+    )
+
+    const wrongDomainId = await seedReasonCode({ domain: 'attendance', code: 'MAA_WRONG_DOMAIN' })
+    const wrongDomain = await missingReason.agent.post('/api/attendance/manual').send({
+      contract_id: contract.id,
+      entry_date: '2026-08-21',
+      seconds: { seconds: 8 * HOUR },
+      reason_code_id: wrongDomainId,
+    })
+    expect(wrongDomain.status, wrongDomain.text).toBe(422)
+
+    const retiredId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_RETIRED' })
+    await ownerPool().query('UPDATE reason_code SET retired_at = now() WHERE id = $1', [retiredId])
+    const retired = await missingReason.agent.post('/api/attendance/manual').send({
+      contract_id: contract.id,
+      entry_date: '2026-08-22',
+      seconds: { seconds: 8 * HOUR },
+      reason_code_id: retiredId,
+    })
+    expect(retired.status, retired.text).toBe(422)
+
+    const noteRequiredId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_NOTE_REQUIRED', requiresNote: true })
+    const noNote = await missingReason.agent.post('/api/attendance/manual').send({
+      contract_id: contract.id,
+      entry_date: '2026-08-23',
+      seconds: { seconds: 8 * HOUR },
+      reason_code_id: noteRequiredId,
+    })
+    expect(noNote.status, noNote.text).toBe(422)
+    expect((noNote.body as WriteBody).code).toBe('ReasonRequired')
+
+    const freshDate = '2026-08-24'
+    const accepted = await missingReason.agent.post('/api/attendance/manual').send({
+      contract_id: contract.id,
+      entry_date: freshDate,
+      seconds: { seconds: 8 * HOUR },
+      suggested_seconds: { seconds: 8 * HOUR },
+      accepted_suggestion: true,
+    })
+    expect(accepted.status, accepted.text).toBe(201)
+    expect((accepted.body as WriteBody).record?.source_flag).toBe('مقترح')
+
+    const stale = await missingReason.agent.post('/api/attendance/manual').send({
+      contract_id: contract.id,
+      entry_date: '2026-08-26',
+      seconds: { seconds: 7 * HOUR },
+      suggested_seconds: { seconds: 8 * HOUR },
+      accepted_suggestion: true,
+    })
+    expect(stale.status, stale.text).toBe(422)
+    expect((stale.body as WriteBody).code).toBe('ReasonRequired')
+    expect(await countRecords(contract.id, '2026-08-26')).toBe(0)
+  })
+
+  it('paste diff reports per-cell effective-date and closed-period refusals; apply writes only the valid cell with the block reason', async () => {
+    await seedPayrollRuleLayer()
+    const contract = await seedContractFixture()
+    if (contract.departmentId === null) throw new Error('manual rule fixture: contract needs a department')
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+    await ownerPool().query('UPDATE employment_contract SET effective_to = $2::date WHERE id = $1', [contract.id, '2026-08-21'])
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_PASTE_BLOCK' })
+    const { agent } = await app.asStaff()
+    const preview = await agent.post('/api/attendance/paste').send({
+      department: contract.departmentId,
+      period: PERIOD,
+      anchor: { employment_contract_id: contract.id, day: 20 },
+      block: [['8', '8']],
+      exceptions_only: false,
+      reason_code_id: reasonCodeId,
+      note: null,
+    })
+    expect(preview.status, preview.text).toBe(200)
+    const diff = preview.body as {
+      diff_id: string
+      rows: Array<{ date: string; status: string; refusal_codes: string[] }>
+      totals: { change: number }
+    }
+    expect(diff.rows.map((row) => [row.date, row.status])).toEqual([
+      ['2026-08-20', 'change'],
+      ['2026-08-21', 'invalid'],
+    ])
+    expect(diff.rows[1]?.refusal_codes).toContain('ContractNotEffective')
+    const applied = await agent.post(`/api/attendance/paste/${diff.diff_id}/apply`).send({
+      reason_code_id: reasonCodeId,
+      note: null,
+      expected_change_count: diff.totals.change,
+    })
+    expect(applied.status, applied.text).toBe(200)
+    expect(applied.body.rows).toHaveLength(1)
+    expect(await countRecords(contract.id, '2026-08-20')).toBe(1)
+    expect(await countRecords(contract.id, '2026-08-21')).toBe(0)
+    const createdId = (applied.body.rows[0] as { record_id: string }).record_id
+    const { rows: auditRows } = await ownerPool().query<{ reason_code_id: string | null; reason: string | null; after: Record<string, unknown> }>(
+      `SELECT reason_code_id, reason, after FROM audit_event
+        WHERE entity_type = 'attendance_record' AND entity_id = $1 AND action = 'create'`,
+      [createdId],
+    )
+    expect(auditRows[0]).toMatchObject({ reason_code_id: reasonCodeId, reason: 'MAA_PASTE_BLOCK' })
+    expect(auditRows[0]?.after.channel).toBe('paste')
+
+    const closedContract = await seedContractFixture({ n: 2 })
+    if (closedContract.departmentId === null) throw new Error('manual rule fixture: closed contract needs a department')
+    await seedRosterCoverFixture({ contractIds: [closedContract.id], period: '2026-09', hours: 8 })
+    await seedAccountingPeriodFixture({ departmentId: closedContract.departmentId, yearMonth: '2026-09', status: 'closed' })
+    const closedPreview = await agent.post('/api/attendance/paste').send({
+      department: closedContract.departmentId,
+      period: '2026-09',
+      anchor: { employment_contract_id: closedContract.id, day: 10 },
+      block: [['8']],
+      exceptions_only: false,
+      reason_code_id: reasonCodeId,
+      note: null,
+    })
+    expect(closedPreview.status, closedPreview.text).toBe(200)
+    const closedDiff = closedPreview.body as { diff_id: string; rows: Array<{ status: string; refusal_codes: string[] }> }
+    expect(closedDiff.rows[0]?.status).toBe('locked_conflict')
+    expect(closedDiff.rows[0]?.refusal_codes).toContain('PeriodClosed')
+    const closedApply = await agent.post(`/api/attendance/paste/${closedDiff.diff_id}/apply`).send({
+      reason_code_id: reasonCodeId,
+      note: null,
+      expected_change_count: 0,
+    })
+    expect(closedApply.status, closedApply.text).toBe(200)
+    expect(closedApply.body.rows).toHaveLength(0)
+    expect(await countRecords(closedContract.id, '2026-09-10')).toBe(0)
+  })
+
+  it('a site-scoped user and a second-entity user receive 404 for manual, adjust and paste apply without writes', async () => {
+    await seedPayrollRuleLayer()
+    const target = await seedContractFixture()
+    if (target.departmentId === null) throw new Error('manual rule fixture: target needs a department')
+    await seedRosterCoverFixture({ contractIds: [target.id], period: PERIOD, hours: 8 })
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: target.id,
+      departmentId: target.departmentId,
+      entryDate: ENTRY_DATE,
+      deviceSeconds: 8 * HOUR,
+      payableSeconds: 8 * HOUR,
+    })
+    const outsideOrg = await seedOrgFixture({ n: 2 })
+    const outsideContract = await seedContractFixture({ n: 2, orgN: 2 })
+    expect(outsideContract.siteId).toBe(outsideOrg.siteId)
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_SCOPE' })
+    const wide = await app.asStaff()
+    const diffResponse = await wide.agent.post('/api/attendance/paste').send({
+      department: target.departmentId,
+      period: PERIOD,
+      anchor: { employment_contract_id: target.id, day: 20 },
+      block: [['9']],
+      exceptions_only: false,
+      reason_code_id: reasonCodeId,
+      note: 'تعديل الساعات بعد المراجعة',
+    })
+    expect(diffResponse.status, diffResponse.text).toBe(200)
+    const diffId = (diffResponse.body as { diff_id: string }).diff_id
+
+    const scopedUser = await seedUser({
+      login: 'manual-write-site-scoped',
+      roles: [{ code: 'manual_write_site_scope_supervisor', permissions: [MANAGE, ADJUST] }],
+      scopes: [{ kind: 'site', ref: outsideOrg.siteId }],
+    })
+    const scoped = await app.as(scopedUser.id)
+    const create = await scoped.post('/api/attendance/manual').send({
+      contract_id: target.id,
+      entry_date: '2026-08-21',
+      seconds: { seconds: 8 * HOUR },
+      reason_code_id: reasonCodeId,
+    })
+    expect(create.status, create.text).toBe(404)
+    expect(await countRecords(target.id, '2026-08-21')).toBe(0)
+
+    const adjust = await scoped.put(`/api/attendance/${record.id}`).send({
+      kind: 'correction',
+      to_seconds: { seconds: 8 * HOUR },
+      reason_code_id: reasonCodeId,
+      note: null,
+      override_id: null,
+      expected_version: 1,
+    })
+    expect(adjust.status, adjust.text).toBe(404)
+    const apply = await scoped.post(`/api/attendance/paste/${diffId}/apply`).send({
+      reason_code_id: reasonCodeId,
+      note: 'تعديل الساعات بعد المراجعة',
+      expected_change_count: 1,
+    })
+    expect(apply.status, apply.text).toBe(404)
+    const { rows: adjustments } = await ownerPool().query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM attendance_adjustment WHERE attendance_record_id = $1',
+      [record.id],
+    )
+    expect(adjustments[0]?.count).toBe(0)
+
+    const second = await seedSecondLegalEntity()
+    try {
+      const foreign = await app.asStaffOf(second.id)
+      const foreignCreate = await foreign.agent.post('/api/attendance/manual').send({
+        contract_id: target.id,
+        entry_date: '2026-08-22',
+        seconds: { seconds: 8 * HOUR },
+        reason_code_id: reasonCodeId,
+      })
+      expect(foreignCreate.status, foreignCreate.text).toBe(404)
+      expect(await countRecords(target.id, '2026-08-22')).toBe(0)
+    } finally {
+      await second.cleanup()
+    }
+  })
+
+  it('runs the manual person-day alert and the from-to over-20-hour span check', async () => {
+    await seedPayrollRuleLayer()
+    const contract = await seedContractFixture()
+    if (contract.departmentId === null) throw new Error('manual rule fixture: contract needs a department')
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_ALERTS' })
+    const { agent } = await app.asStaff()
+    const response = await agent.post('/api/attendance/manual').send({
+      contract_id: contract.id,
+      entry_date: '2026-08-27',
+      in_at: '00:00',
+      out_at: '17:00',
+      reason_code_id: reasonCodeId,
+    })
+    expect(response.status, response.text).toBe(201)
+    const { rows } = await ownerPool().query<{ kind: string }>(
+      `SELECT kind FROM review_queue_item
+        WHERE person_id = $1 AND period = '2026-08'
+          AND kind IN ('over_16h_person_day', 'over_20h_span') ORDER BY kind`,
+      [contract.personId],
+    )
+    expect(rows.map((row) => row.kind)).toContain('over_16h_person_day')
+    expect(rows.map((row) => row.kind)).not.toContain('over_20h_span')
+
+    const long = await agent.post('/api/attendance/manual').send({
+      contract_id: contract.id,
+      entry_date: '2026-08-28',
+      in_at: '00:00',
+      out_at: '21:00',
+      reason_code_id: reasonCodeId,
+    })
+    expect(long.status, long.text).toBe(201)
+    const longRecordId = (long.body as WriteBody).record?.id
+    const { rows: longAlerts } = await ownerPool().query<{ kind: string }>(
+      `SELECT kind FROM review_queue_item WHERE subject_ref->>'punch_pair_id' =
+        (SELECT punch_pair_id FROM attendance_record WHERE id = $1) AND kind = 'over_20h_span'`,
+      [longRecordId],
+    )
+    expect(longAlerts.map((row) => row.kind)).toContain('over_20h_span')
+  })
+
+  it('raises a geographic item for two fully manual records using the later attendance-record subject', async () => {
+    const orgA = await seedOrgFixture({ n: 1 })
+    const orgB = await seedOrgFixture({ n: 2 })
+    const siteA = await seedSiteGeoFixture({ code: orgA.siteCode, clientId: orgA.clientId, lat: 31.95, lng: 35.93 })
+    const siteB = await seedSiteGeoFixture({ code: orgB.siteCode, clientId: orgB.clientId, lat: 29.53, lng: 35.0 })
+    const [siteAId, siteBId] = [siteA.id, siteB.id].toSorted()
+    await ownerPool().query(
+      `INSERT INTO travel_time_matrix (site_a_id, site_b_id, minimum_minutes, source)
+       VALUES ($1, $2, 120, 'computed')`,
+      [siteAId, siteBId],
+    )
+
+    const person = await seedPersonFixture()
+    const contractA = await seedContractFixture({ personId: person.id, siteId: siteA.id, departmentId: orgA.openDepartmentId })
+    const contractB = await seedContractFixture({ n: 2, personId: person.id, siteId: siteB.id, departmentId: orgB.openDepartmentId })
+    await seedRosterCoverFixture({ contractIds: [contractA.id], period: PERIOD, hours: 8, siteId: siteA.id })
+    await seedRosterCoverFixture({ contractIds: [contractB.id], period: PERIOD, hours: 8, siteId: siteB.id })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_GEO_SUBJECT' })
+    const { agent } = await app.asStaff()
+
+    const earlier = await agent.post('/api/attendance/manual').send({
+      contract_id: contractA.id,
+      entry_date: ENTRY_DATE,
+      in_at: '07:00',
+      out_at: '08:30',
+      reason_code_id: reasonCodeId,
+    })
+    expect(earlier.status, earlier.text).toBe(201)
+    const later = await agent.post('/api/attendance/manual').send({
+      contract_id: contractB.id,
+      entry_date: ENTRY_DATE,
+      in_at: '08:45',
+      out_at: '15:00',
+      reason_code_id: reasonCodeId,
+    })
+    expect(later.status, later.text).toBe(201)
+    const laterRecordId = (later.body as WriteBody).record?.id
+    if (!laterRecordId) throw new Error('manual geographic write response omitted record.id')
+
+    const { rows } = await ownerPool().query<{
+      subject_ref: Record<string, unknown>
+      evidence: Record<string, unknown>
+      site_id: string | null
+    }>(
+      `SELECT subject_ref, evidence, site_id FROM review_queue_item
+        WHERE kind = 'geographic_implausibility' AND person_id = $1 AND period = $2 AND status <> 'resolved'`,
+      [person.id, PERIOD],
+    )
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.subject_ref).toEqual({ attendance_record_id: laterRecordId })
+    expect(rows[0]?.site_id).toBe(siteB.id)
+    expect(rows[0]?.evidence).toMatchObject({
+      person_id: person.id,
+      entry_date: ENTRY_DATE,
+      later: { attendance_record_id: laterRecordId, source_flag: 'يدوي' },
+      required_minimum: { seconds: 120 * 60 },
+      observed_separation: { seconds: 105 * 60 },
+    })
+  })
+})

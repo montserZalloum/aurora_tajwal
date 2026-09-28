@@ -123,6 +123,8 @@ export type AttendanceRecordRow = {
   payable_seconds: SecondsObject
   /** FR-ATT-11, a STORED Arabic value; T-1's underline styles key on it. */
   source_flag: SourceFlag
+  /** Derived from correction/repair/discretion rows in attendance_adjustment. */
+  corrected: boolean
 
   /** FR-BIL-4. A record can be real and still not billed to the client. */
   billable: boolean
@@ -289,7 +291,7 @@ export type AttendanceAdjustmentRow = {
  *  named once so `paste.service.ts` cites it instead of copying it (PD-272's sibling). */
 export const MANUAL_ENTRY_MAX_SECONDS = 86_400
 
-export const manualEntrySchema = z
+const manualEntryShapeSchema = z
   .strictObject({
     contract_id: id,
     entry_date: dateString,
@@ -320,11 +322,7 @@ export const manualEntrySchema = z
      * `stale_reference_disagreement` needs two numbers, not one.
      */
     suggested_seconds: secondsObject.nullable().default(null),
-    /**
-     * Optional here and mandatory on `PUT`: creating a record that did not exist is not the
-     * same act as changing a number somebody already signed. §5.8's reason discipline binds
-     * the second.
-     */
+    /** Optional only for a fresh accepted suggestion; the service validates freshness and catalogue state. */
     reason_code_id: id.nullable().default(null),
     note: reasonText.nullable().default(null),
   })
@@ -378,6 +376,20 @@ export const manualEntrySchema = z
       })
     }
   })
+
+/** Sync parses this shape so a missing reason can be refused per command, not as a whole batch. */
+export const manualEntrySyncSchema = manualEntryShapeSchema
+
+/** A manual entry requires a reason unless the supervisor accepts the suggestion unchanged. */
+export const manualEntrySchema = manualEntryShapeSchema.superRefine((entry, ctx) => {
+  if (entry.accepted_suggestion !== true && entry.reason_code_id === null) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'reason_code_id is required for a manual attendance entry',
+      path: ['reason_code_id'],
+    })
+  }
+})
 export type ManualEntryInput = z.infer<typeof manualEntrySchema>
 
 /** The `409` body when `POST /attendance/manual` lands on an existing (person, contract, day). */
@@ -821,6 +833,8 @@ export type PersonMonthDayCell = {
   hours: string | null
   day_kind: AttendanceDayKind
   source: SourceFlag | null
+  /** Derived in SQL from correction/repair/discretion adjustments. */
+  corrected: boolean
   /** True when any adjustment of kind ≠ grace exists (§2.8) — the corner mark. */
   adjusted: boolean
   /**

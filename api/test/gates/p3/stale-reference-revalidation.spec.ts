@@ -6,7 +6,8 @@ import type {
   SyncOutboxReplayResponse,
 } from '@tajwal/contracts'
 import type { Agent } from 'supertest'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture } from '../../fixtures/p1/index.js'
 import { JULY, dateOf, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import {
@@ -252,6 +253,11 @@ async function readStaleReferenceDisagreementItems(
 
 describe('stale-reference-revalidation · gate.md:69; PRD §7.2; spec.md §2.15; PD-148/PD-156/PD-159', () => {
   let app: TestApp
+  let reasonCodeId: string
+
+  beforeEach(async () => {
+    reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'STALEMANUAL' })
+  })
 
   beforeAll(async () => {
     app = await createTestApp()
@@ -300,7 +306,7 @@ describe('stale-reference-revalidation · gate.md:69; PRD §7.2; spec.md §2.15;
                   out_at: '16:00',
                   accepted_suggestion: false,
                   suggested_seconds: null,
-                  reason_code_id: null,
+                  reason_code_id: reasonCodeId,
                   note: null,
                 },
               }
@@ -411,7 +417,7 @@ describe('stale-reference-revalidation · gate.md:69; PRD §7.2; spec.md §2.15;
                   seconds: { seconds: cachedSeconds },
                   accepted_suggestion: true,
                   suggested_seconds: { seconds: cachedSeconds },
-                  reason_code_id: null,
+                  reason_code_id: reasonCodeId,
                   note: null,
                 },
               }
@@ -534,7 +540,7 @@ describe('stale-reference-revalidation · gate.md:69; PRD §7.2; spec.md §2.15;
                   seconds: { seconds: agreeingSeconds },
                   accepted_suggestion: true,
                   suggested_seconds: { seconds: agreeingSeconds },
-                  reason_code_id: null,
+                  reason_code_id: reasonCodeId,
                   note: null,
                 },
               }

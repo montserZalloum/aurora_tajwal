@@ -12,7 +12,7 @@ import {
 import type { Agent } from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
-import { seedUser } from '../../fixtures/p0/index.js'
+import { seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedOrgFixture } from '../../fixtures/p1/index.js'
 import { JULY, dateOf, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import {
@@ -250,6 +250,7 @@ type World = {
   siteId: string
   deviceId: string
   sliceId: string
+  reasonCodeId: string
 }
 
 /** A covered contract in one department (`seedRosterCoverFixture` rosters every day of JULY as
@@ -267,6 +268,7 @@ async function seedWorld(): Promise<World> {
     coversFrom: dateOf(JULY, 1),
     coversTo: dateOf(JULY, 31),
   })
+  const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'T27MANUAL' })
   return {
     contractId: contract.id,
     personId: contract.personId,
@@ -274,6 +276,7 @@ async function seedWorld(): Promise<World> {
     siteId: contract.siteId,
     deviceId: device.id,
     sliceId: slice.id,
+    reasonCodeId,
   }
 }
 
@@ -307,7 +310,7 @@ function manualEntryCommand(world: World, key: string, entryDate: string): SyncC
       out_at: '16:00',
       accepted_suggestion: false,
       suggested_seconds: null,
-      reason_code_id: null,
+      reason_code_id: world.reasonCodeId,
       note: null,
     },
   }

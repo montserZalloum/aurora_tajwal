@@ -552,6 +552,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ) : detail ? (
                 <>
                   <Card title={QUEUE_KIND_AR[detail.kind]} icon={<ListChecks className="w-3.5 h-3.5" />} refId={detail.subject ?? detail.person_name_ar ?? undefined}>
+                    {detail.kind === 'geographic_implausibility' && 'attendance_record_id' in detail.subject_ref && (
+                      <p data-testid={TESTIDS.t7.geographicRecordSubject} className="text-[10px] text-slate-500 mb-2">
+                        سجل الحضور المرتبط: <Code>{detail.subject_ref.attendance_record_id}</Code>
+                      </p>
+                    )}
                     {/* The SLA line reads the RAIL entry's rule answer for this kind
                         (PD-146 — never a client-side table); no rule → «لا توجد قاعدة». */}
                     {detailRail && detailRail.due_after_hours !== null ? (
