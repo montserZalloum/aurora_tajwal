@@ -104,6 +104,11 @@ function advance(over: Partial<AdvanceRow> = {}): AdvanceRow {
     statement_ref: null,
     request_window_id: WINDOW_ID,
     created_at: '2026-08-20T07:00:00+03:00',
+    issue_date: null,
+    first_due_period: null,
+    instalment_mode: null,
+    instalment_count: null,
+    instalment_amount: null,
     ...over,
   }
 }
@@ -264,6 +269,20 @@ function serveList(rows: AdvanceRow[] = [advance()]) {
   })
 }
 
+/** The `GET /auth/me` the reschedule gate reads (E2E-R02-007 review). */
+function serveMe(permissions: string[]) {
+  serve('GET', /^\/api\/auth\/me(\?.*)?$/, {
+    body: {
+      user: { id: 'U-1', login: 'accountant', display_name: 'محاسب' },
+      realm: 'staff',
+      roles: ['payroll_accountant'],
+      permissions,
+      scopes: [{ kind: 'legal_entity', ref: 'TAJWAL' }],
+      field_visibility: {},
+    },
+  })
+}
+
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
   return render(
@@ -342,7 +361,7 @@ describe('the advance lifecycle is five POSTs with the contract bodies (spec §6
     if (!clickIf(/طلب سلفة جديدة|سلفة جديدة/)) {
       throw new Error('P-6 offers no «طلب سلفة جديدة» control')
     }
-    const input = within(modal()).getByRole('spinbutton')
+    const input = within(modal()).getByTestId(TESTIDS.p6.newAmount)
     fireEvent.change(input, { target: { value: REQUESTED_AMOUNT } })
     if (!clickIf(/إرسال الطلب|حفظ|طلب/)) {
       throw new Error('the request form offers no submit control')
@@ -360,7 +379,7 @@ describe('the advance lifecycle is five POSTs with the contract bodies (spec §6
     expect(body.person_id, 'the request names no person').toBe(PERSON_ID)
     expect(body.requested_amount, 'the requested amount is not the 4-dp money string').toBe(REQUESTED_AMOUNT)
     expect(
-      Object.keys(body).every((key) => ['person_id', 'requested_amount', 'pay_cycle_id', 'request_window_id', 'statement_ref'].includes(key)),
+      Object.keys(body).every((key) => ['person_id', 'requested_amount', 'pay_cycle_id', 'request_window_id', 'statement_ref', 'issue_date', 'first_due_period', 'instalment_mode', 'instalment_count', 'instalment_amount'].includes(key)),
       `the request body carries a key 'createAdvanceSchema' does not declare: ${Object.keys(body).join(', ')}`,
     ).toBe(true)
   })
@@ -597,5 +616,129 @@ describe('the recovery drawer opens and steps through the contract stages (spec 
     })
     expect(Array.from(reasonSelect.options).map((o) => o.value)).toEqual(['', 'RC-01'])
     expect(callsTo('GET', /^\/api\/reason-codes/), 'P-6 no longer reads /reason-codes').toHaveLength(0)
+  })
+})
+
+// ── E2E-R02-007: the schedule plan at request time and the reschedule path ──
+
+describe('P-6 captures the instalment schedule before submit (E2E-R02-007)', () => {
+  it('shows the generated schedule from the amount / first month / count and sends the plan', async () => {
+    serveList()
+    serve('POST', /^\/api\/advances$/, { body: { advance: advance({ status: 'requested' }) } })
+    mount()
+    await settle()
+
+    if (!clickIf(/طلب سلفة جديدة|سلفة جديدة/)) {
+      throw new Error('P-6 offers no «طلب سلفة جديدة» control')
+    }
+
+    fireEvent.change(within(modal()).getByTestId(TESTIDS.p6.newAmount), {
+      target: { value: '100.0000' },
+    })
+    fireEvent.change(within(modal()).getByTestId(TESTIDS.p6.instalmentCount), {
+      target: { value: '3' },
+    })
+
+    // The preview is the exact 4-dp split the API will materialise: 33.3333 ×2 + 33.3334.
+    await waitFor(() => {
+      expect(
+        screen.getAllByText('33.3333').length,
+        'the proposed schedule (33.3333 ×2) is not on screen before submit',
+      ).toBeGreaterThanOrEqual(2)
+      expect(screen.getAllByText('33.3334').length, 'the last instalment must absorb the remainder').toBeGreaterThanOrEqual(1)
+    })
+    expect(screen.getAllByText('100.0000').length, 'the schedule total is not the requested amount').toBeGreaterThan(0)
+    expect(screen.queryByTestId(TESTIDS.p6.schedulePreview), 'the schedule preview table has no test id').not.toBeNull()
+
+    if (!clickIf(/إرسال الطلب|حفظ|طلب/)) throw new Error('the request form offers no submit control')
+    await waitFor(() => {
+      if (callsTo('POST', /^\/api\/advances$/).length === 0) {
+        throw new Error('the request with a schedule never reached POST /advances')
+      }
+    })
+    const body = bodyOf(callsTo('POST', /^\/api\/advances$/)[0])
+    expect(body.instalment_mode, 'the request carries no scheduling mode').toBe('count')
+    expect(body.instalment_count, 'the request carries no instalment count').toBe(3)
+    expect(body.instalment_amount, 'a count plan sends no fixed amount').toBeNull()
+    expect(String(body.first_due_period), 'the request carries no first deduction month').toMatch(/^\d{4}-\d{2}$/)
+  })
+
+  it('honours a FIXED per-instalment amount: 100 at 30/month shows and sends 30,30,30,10', async () => {
+    serveList()
+    serve('POST', /^\/api\/advances$/, { body: { advance: advance({ status: 'requested' }) } })
+    mount()
+    await settle()
+
+    if (!clickIf(/طلب سلفة جديدة|سلفة جديدة/)) throw new Error('P-6 offers no «طلب سلفة جديدة» control')
+    fireEvent.change(within(modal()).getByTestId(TESTIDS.p6.newAmount), { target: { value: '100.0000' } })
+    fireEvent.click(within(modal()).getByTestId(TESTIDS.p6.scheduleModeFixed))
+    fireEvent.change(within(modal()).getByTestId(TESTIDS.p6.fixedInstalment), { target: { value: '30.0000' } })
+
+    // The preview pays the fixed amount, NOT an equal 25 each: 30,30,30,10.
+    await waitFor(() => {
+      expect(screen.getAllByText('30.0000').length, 'the fixed 30 instalments are not shown').toBeGreaterThanOrEqual(3)
+      expect(screen.getAllByText('10.0000').length, 'the last (remainder) instalment is not shown').toBeGreaterThanOrEqual(1)
+    })
+    expect(screen.queryAllByText('25.0000').length, 'the fixed amount was equal-split instead').toBe(0)
+
+    if (!clickIf(/إرسال الطلب|حفظ|طلب/)) throw new Error('the request form offers no submit control')
+    await waitFor(() => {
+      if (callsTo('POST', /^\/api\/advances$/).length === 0) throw new Error('the fixed-plan request never reached POST /advances')
+    })
+    const body = bodyOf(callsTo('POST', /^\/api\/advances$/)[0])
+    expect(body.instalment_mode, 'a fixed plan sends mode=amount').toBe('amount')
+    expect(body.instalment_amount, 'a fixed plan sends the fixed amount').toBe('30.0000')
+    expect(body.instalment_count, 'a fixed plan sends no count').toBeNull()
+  })
+
+  it('reschedules an existing schedule with POST /advances/{id}/reschedule and a reason', async () => {
+    serveList([advance({ status: 'disbursed', approved_amount: APPROVED_AMOUNT, voucher_no: VOUCHER_NO })])
+    serveMe(['payroll.advance.approve'])
+    serve('GET', /^\/api\/advances\/[^/]+\/installments(?:\?.*)?$/, {
+      body: { advance_id: ADVANCE_ID, rows: INSTALLMENTS, total_row_count: INSTALLMENTS.length },
+    })
+    serve('POST', /^\/api\/advances\/[^/]+\/reschedule$/, {
+      body: { advance: advance({ status: 'disbursed', approved_amount: APPROVED_AMOUNT, voucher_no: VOUCHER_NO }) },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/الأقساط|أقساط/)) throw new Error('P-6 offers no instalments action')
+    await waitFor(() => expect(callsTo('GET', /\/installments(?:\?|$)/).length).toBeGreaterThan(0))
+
+    const rescheduleButton = await waitFor(() => screen.getByTestId(TESTIDS.p6.reschedule))
+    fireEvent.click(rescheduleButton)
+
+    const reason = await waitFor(() => screen.getByTestId(TESTIDS.p6.rescheduleReason) as HTMLSelectElement)
+    fireEvent.change(reason, { target: { value: 'RC-01' } })
+    fireEvent.click(screen.getByTestId(TESTIDS.p6.submitReschedule))
+
+    await waitFor(() => {
+      if (callsTo('POST', /\/reschedule$/).length === 0) {
+        throw new Error('the reschedule never reached POST /advances/{id}/reschedule')
+      }
+    })
+    const [call] = callsTo('POST', /\/reschedule$/)
+    expect(call.url).toBe(`/api/advances/${ADVANCE_ID}/reschedule`)
+    const body = bodyOf(call)
+    expect(String(body.first_due_period), 'the reschedule names no new first month').toMatch(/^\d{4}-\d{2}$/)
+    expect(body.reason_code_id, 'the reschedule carries no reason code').toBe('RC-01')
+  })
+
+  it('hides the reschedule action from a user without payroll.advance.approve (E2E-R02-007 review)', async () => {
+    serveList([advance({ status: 'disbursed', approved_amount: APPROVED_AMOUNT, voucher_no: VOUCHER_NO })])
+    serveMe([])
+    serve('GET', /^\/api\/advances\/[^/]+\/installments(?:\?.*)?$/, {
+      body: { advance_id: ADVANCE_ID, rows: INSTALLMENTS, total_row_count: INSTALLMENTS.length },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/الأقساط|أقساط/)) throw new Error('P-6 offers no instalments action')
+    await waitFor(() => expect(callsTo('GET', /\/installments(?:\?|$)/).length).toBeGreaterThan(0))
+    expect(
+      screen.queryByTestId(TESTIDS.p6.reschedule),
+      'a user without payroll.advance.approve is shown a reschedule button that would 403',
+    ).toBeNull()
   })
 })

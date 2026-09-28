@@ -19,6 +19,7 @@ import {
   advanceRecoveryStageSchema,
   advanceWriteOffSchema,
   openAdvanceRecoverySchema,
+  rescheduleAdvanceSchema,
   reviewAdvanceSchema,
   voucherAdvanceSchema,
   type AdvanceInstallmentsResponse,
@@ -33,6 +34,7 @@ import {
   type CreateAdvanceWindowInput,
   type DisburseAdvanceInput,
   type OpenAdvanceRecoveryInput,
+  type RescheduleAdvanceInput,
   type ReviewAdvanceInput,
   type VoucherAdvanceInput,
   type AdvanceRecoveryStageInput,
@@ -124,6 +126,23 @@ export class PayrollAdvanceController {
     @Req() request: HttpRequest,
   ): Promise<AdvanceResponse> {
     return notFound(() => createAdvanceService().disburse(id, body, writeContextFor(request)))
+  }
+
+  /**
+   * Gap E2E-R02-007 — reschedule the unpaid instalments on future open months. This
+   * changes deductions on an approved/disbursed advance, so it is guarded by
+   * `payroll.advance.approve` (the authority that owns the advance's terms), never the
+   * requester's own `payroll.advance.request`. A foreign-entity or missing id is the same
+   * does-not-exist a missing id is.
+   */
+  @RequirePermission('payroll.advance.approve')
+  @Post('advances/:id/reschedule')
+  async reschedule(
+    @Param('id') id: string,
+    @Body(zodBody(rescheduleAdvanceSchema)) body: RescheduleAdvanceInput,
+    @Req() request: HttpRequest,
+  ): Promise<AdvanceResponse> {
+    return notFound(() => createAdvanceService().reschedule(id, body, writeContextFor(request)))
   }
 
   @RequirePermission('payroll.advance.read')

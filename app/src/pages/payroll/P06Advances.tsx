@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { TESTIDS } from '../../testids'
 import {
-  HandCoins, Plus, AlertTriangle, ScrollText, RotateCcw, FileText, CalendarClock,
+  HandCoins, Plus, AlertTriangle, ScrollText, RotateCcw, FileText, CalendarClock, CalendarDays, Repeat,
 } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -15,6 +15,7 @@ import { PersonPicker } from '../../ui/PersonPicker'
 import { SearchSelect } from '../../ui/SearchSelect'
 import { Modal, Drawer } from '../../ui/Modal'
 import { Segmented } from '../../ui/Tabs'
+import { MonthPicker } from '../../ui/MonthPicker'
 import { usePersons } from '../../api/identity'
 import { useLookup } from '../../api/lookups'
 import { useUsers } from '../../api/users'
@@ -29,9 +30,11 @@ import {
   useOpenAdvanceRecovery,
   useOpenAdvanceWindow,
   useRequestAdvance,
+  useRescheduleAdvance,
   useReviewAdvance,
   useVoucherAdvance,
   useWriteOffAdvance,
+  buildAdvanceSchedule,
 } from '../../api/advances'
 import type {
   AdvanceInstallmentRow,
@@ -39,11 +42,14 @@ import type {
   AdvanceRecoveryRow,
   AdvanceRecoveryStage,
   AdvanceRow,
+  AdvanceScheduleRow,
   AdvanceStatus,
   CreateAdvanceWindowInput,
 } from '../../api/advances'
 import { ADVANCE_RECOVERY_STAGES } from '@tajwal/contracts'
-import { businessDateTimeLocalToInstant } from '../../lib/business-date'
+import { useMe } from '../../api/auth'
+import { businessDateTimeLocalToInstant, currentPeriod } from '../../lib/business-date'
+import { todayIso } from '../../lib/iso-date'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
@@ -98,6 +104,34 @@ function toInstant(local: string): string {
   return businessDateTimeLocalToInstant(local)
 }
 
+/**
+ * E2E-R02-007 — the scheduling choice a form describes: a NUMBER of instalments, or a
+ * FIXED per-instalment amount (the last instalment carries the remainder). Null when the
+ * inputs cannot yield a legal plan — the preview and the submit both refuse then.
+ */
+type ScheduleChoice =
+  | { instalment_mode: 'count'; instalment_count: number }
+  | { instalment_mode: 'amount'; instalment_amount: string }
+
+function scheduleChoiceOf(
+  mode: 'count' | 'fixed',
+  countInput: string,
+  fixedInput: string,
+): ScheduleChoice | null {
+  try {
+    if (mode === 'count') {
+      const parsed = Number(countInput.trim())
+      return Number.isInteger(parsed) && parsed >= 1
+        ? { instalment_mode: 'count', instalment_count: parsed }
+        : null
+    }
+    if (!fixedInput.trim()) return null
+    return { instalment_mode: 'amount', instalment_amount: toMoney4(fixedInput) }
+  } catch {
+    return null
+  }
+}
+
 /** PD-178: the messages a 422's `details.fields[]` carries, whichever key names them. */
 function fieldMessages(details: Record<string, unknown> | undefined): { path: string; message: string }[] {
   const raw = details?.['fields']
@@ -135,12 +169,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const total = statusFilter === 'all' ? advancesQuery.data?.total_row_count ?? 0 : rows.length
   const personName = new Map(persons.map((p) => [p.id, p.name_ar]))
   const users = usersQuery.data?.rows ?? []
+  // E2E-R02-007: rescheduling changes deductions on an approved/disbursed advance, so
+  // the action is gated on the advance-approval grant — the API is the boundary; this
+  // stops the screen drawing a button that would 403.
+  const meQuery = useMe()
+  const canReschedule = meQuery.data?.permissions.includes('payroll.advance.approve') === true
 
   const request = useRequestAdvance()
   const review = useReviewAdvance()
   const approve = useApproveAdvance()
   const voucher = useVoucherAdvance()
   const disburse = useDisburseAdvance()
+  const reschedule = useRescheduleAdvance()
   const openRecovery = useOpenAdvanceRecovery()
   const recoveryStage = useAdvanceRecoveryStage()
   const writeOff = useWriteOffAdvance()
@@ -152,6 +192,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [newOpen, setNewOpen] = useState(false)
   const [newPerson, setNewPerson] = useState('')
   const [newAmount, setNewAmount] = useState('')
+  // E2E-R02-007: the schedule plan the request captures — issue date, first deduction
+  // month, and a count OR a fixed per-instalment amount that derives one.
+  const [newIssueDate, setNewIssueDate] = useState('')
+  const [newFirstDue, setNewFirstDue] = useState('')
+  const [scheduleMode, setScheduleMode] = useState<'count' | 'fixed'>('count')
+  const [newCount, setNewCount] = useState('1')
+  const [newFixed, setNewFixed] = useState('')
 
   const [reviewTarget, setReviewTarget] = useState<AdvanceRow | null>(null)
   const [reviewAmount, setReviewAmount] = useState('')
@@ -161,6 +208,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const [installmentsId, setInstallmentsId] = useState<string | null>(null)
   const installmentsQuery = useAdvanceInstallments(installmentsId)
+  const scheduleAdvance = serverRows.find((row) => row.id === installmentsId) ?? null
+
+  // E2E-R02-007: rescheduling lives inside the «الأقساط» modal.
+  const [rescheduleOpen, setRescheduleOpen] = useState(false)
+  const [rescheduleFirstDue, setRescheduleFirstDue] = useState('')
+  const [rescheduleCount, setRescheduleCount] = useState('')
+  const [rescheduleReason, setRescheduleReason] = useState('')
+  const [rescheduleNote, setRescheduleNote] = useState('')
 
   const [recoveryTarget, setRecoveryTarget] = useState<{ advanceId: string; recovery: AdvanceRecoveryRow } | null>(null)
   const [stage, setStage] = useState<AdvanceRecoveryStage>('detected')
@@ -191,8 +246,39 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setReviewAmount(row.requested_amount)
   }
 
+  /** E2E-R02-007: open the request modal with a fresh plan (today, this month, 1 part). */
+  function openNew() {
+    request.reset()
+    setNewIssueDate(todayIso())
+    setNewFirstDue(currentPeriod())
+    setScheduleMode('count')
+    setNewCount('1')
+    setNewFixed('')
+    setNewOpen(true)
+  }
+
+  // The schedule shown BEFORE submit — the SAME pure build the API materialises at
+  // disbursement (count mode splits equally; amount mode pays the fixed amount, last
+  // takes the remainder). The choice is derived from the same inputs, all in the deps.
+  const previewSchedule = useMemo<AdvanceScheduleRow[]>(() => {
+    const choice = scheduleChoiceOf(scheduleMode, newCount, newFixed)
+    if (!newAmount.trim() || !newFirstDue || choice === null) return []
+    try {
+      return buildAdvanceSchedule({
+        amount: toMoney4(newAmount),
+        first_due_period: newFirstDue,
+        instalment_count: choice.instalment_mode === 'count' ? choice.instalment_count : null,
+        instalment_amount: choice.instalment_mode === 'amount' ? choice.instalment_amount : null,
+      })
+    } catch {
+      return []
+    }
+  }, [newAmount, newFirstDue, scheduleMode, newCount, newFixed])
+
   function submitNew() {
-    if (!effectiveNewPerson || !newAmount.trim()) return
+    if (!effectiveNewPerson || !newAmount.trim() || !newFirstDue) return
+    const choice = scheduleChoiceOf(scheduleMode, newCount, newFixed)
+    if (choice === null) return
     request.mutate(
       {
         person_id: effectiveNewPerson,
@@ -200,6 +286,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         pay_cycle_id: null,
         request_window_id: null,
         statement_ref: null,
+        issue_date: newIssueDate || null,
+        first_due_period: newFirstDue,
+        instalment_mode: choice.instalment_mode,
+        instalment_count: choice.instalment_mode === 'count' ? choice.instalment_count : null,
+        instalment_amount: choice.instalment_mode === 'amount' ? choice.instalment_amount : null,
       },
       {
         onSuccess: () => {
@@ -210,6 +301,44 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       },
     )
   }
+
+  /** E2E-R02-007: open the reschedule form on the advance whose schedule is shown. */
+  function openReschedule(row: AdvanceRow) {
+    reschedule.reset()
+    setInstallmentsId(row.id)
+    setRescheduleFirstDue(row.first_due_period ?? currentPeriod())
+    setRescheduleCount(row.instalment_count ? String(row.instalment_count) : '')
+    setRescheduleReason('')
+    setRescheduleNote('')
+    setRescheduleOpen(true)
+  }
+
+  function submitReschedule() {
+    if (!installmentsId || !rescheduleFirstDue) return
+    // A fixed-amount plan keeps its fixed amount; the count is only meaningful for a
+    // count plan (the service ignores it otherwise).
+    const countMode = scheduleAdvance?.instalment_mode !== 'amount'
+    const parsed = Number(rescheduleCount.trim())
+    const count = countMode && Number.isInteger(parsed) && parsed >= 1 ? parsed : null
+    reschedule.mutate(
+      {
+        id: installmentsId,
+        body: {
+          first_due_period: rescheduleFirstDue,
+          instalment_count: count,
+          reason_code_id: rescheduleReason || null,
+          note: rescheduleNote.trim() || null,
+        },
+      },
+      {
+        onSuccess: () => {
+          setRescheduleOpen(false)
+          flash('تمت إعادة جدولة الأقساط')
+        },
+      },
+    )
+  }
+
 
   function submitReview() {
     if (!reviewTarget) return
@@ -365,6 +494,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
   ]
 
+  // E2E-R02-007: the proposed schedule, rendered before submit. The total cell renders the
+  // exact string the request will carry — the split sums to it by construction.
+  const scheduleCols: Col<AdvanceScheduleRow>[] = [
+    { key: 'seq', header: 'القسط', numeric: true, render: (r) => <Num value={r.sequence} kind="int" /> },
+    { key: 'period', header: 'شهر الاستقطاع', render: (r) => <Code>{r.due_period}</Code> },
+    {
+      key: 'amount',
+      header: 'المبلغ',
+      numeric: true,
+      total: () => <Num data-testid={TESTIDS.p6.scheduleTotal} value={toMoney4(newAmount)} kind="money" tone="total" />,
+      render: (r) => <Num value={r.amount} kind="money" />,
+    },
+  ]
+
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
 
   return (
@@ -401,7 +544,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       }
       actions={!dialogOpen && (
-        <Button data-testid={TESTIDS.p6.request} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={windowState === 'closed'} onClick={() => setNewOpen(true)}>
+        <Button data-testid={TESTIDS.p6.request} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={windowState === 'closed'} onClick={openNew}>
           طلب سلفة جديدة
         </Button>
       )}
@@ -484,6 +627,51 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Field label="المبلغ المطلوب" hint="يُرسل كنص عشري من أربع خانات — لا حسبة في الصفحة (INV-5)">
           <Input data-testid={TESTIDS.p6.newAmount} numeric type="number" min={0} step={0.0001} value={newAmount} onChange={(e) => setNewAmount(e.target.value)} />
         </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="تاريخ الإصدار" hint="اليوم الذي تُصرف فيه السلفة">
+            <Input data-testid={TESTIDS.p6.issueDate} type="date" value={newIssueDate} onChange={(e) => setNewIssueDate(e.target.value)} />
+          </Field>
+          <Field label="أول شهر استقطاع" hint="لا يمكن الجدولة في شهر مقفل أو مقترح للإقفال">
+            <MonthPicker data-testid={TESTIDS.p6.firstDuePeriod} value={newFirstDue} onChange={setNewFirstDue} />
+          </Field>
+        </div>
+        <Field label="طريقة الجدولة">
+          <Segmented
+            data-testid={TESTIDS.p6.scheduleMode}
+            value={scheduleMode}
+            onChange={setScheduleMode}
+            options={[
+              { value: 'count', label: 'عدد الأقساط', testId: TESTIDS.p6.scheduleModeCount },
+              { value: 'fixed', label: 'قيمة القسط', testId: TESTIDS.p6.scheduleModeFixed },
+            ]}
+          />
+        </Field>
+        {scheduleMode === 'count' ? (
+          <Field label="عدد الأقساط" hint="قسط واحد = استقطاع كامل في الشهر الأول">
+            <Input data-testid={TESTIDS.p6.instalmentCount} numeric type="number" min={1} step={1} value={newCount} onChange={(e) => setNewCount(e.target.value)} />
+          </Field>
+        ) : (
+          <Field label="قيمة القسط" hint="يُحسب عدد الأقساط تلقائياً — آخر قسط يحمل الباقي">
+            <Input data-testid={TESTIDS.p6.fixedInstalment} numeric type="number" min={0} step={0.0001} value={newFixed} onChange={(e) => setNewFixed(e.target.value)} />
+          </Field>
+        )}
+        {previewSchedule.length > 0 ? (
+          <Card title="جدول الأقساط المقترح" icon={<CalendarDays className="w-3.5 h-3.5" />} refId="BR-12" dense bodyClass="p-0">
+            <DataTable
+              data-testid={TESTIDS.p6.schedulePreview}
+              rowTestId={TESTIDS.p6.scheduleRow}
+              cols={scheduleCols}
+              rows={previewSchedule}
+              rowKey={(r) => String(r.sequence)}
+              footer
+              countLabel="قسط"
+            />
+          </Card>
+        ) : (
+          <p className="text-[11px] text-slate-500">
+            أدخل المبلغ وأول شهر استقطاع لتظهر الأقساط المقترحة هنا.
+          </p>
+        )}
         {request.isError && <MutationError error={request.error} />}
       </Modal>
 
@@ -542,11 +730,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         data-testid={TESTIDS.p6.installmentsDialog}
         open={!!installmentsId}
-        onClose={() => setInstallmentsId(null)}
+        onClose={() => { setInstallmentsId(null); setRescheduleOpen(false) }}
         title="أقساط السلفة"
         icon={<FileText className="w-4 h-4" />}
         refId="BR-12"
-        footer={<Button data-testid={TESTIDS.dialog.confirm} onClick={() => setInstallmentsId(null)}>إغلاق</Button>}
+        footer={
+          <div className="flex items-center justify-between gap-2 w-full">
+            {canReschedule && scheduleAdvance?.status === 'disbursed' && !rescheduleOpen ? (
+              <Button
+                data-testid={TESTIDS.p6.reschedule}
+                variant="secondary"
+                icon={<Repeat className="w-3.5 h-3.5" />}
+                onClick={() => openReschedule(scheduleAdvance)}
+              >
+                إعادة جدولة
+              </Button>
+            ) : <span />}
+            <Button data-testid={TESTIDS.dialog.confirm} onClick={() => { setInstallmentsId(null); setRescheduleOpen(false) }}>إغلاق</Button>
+          </div>
+        }
       >
         {installmentsQuery.isLoading && <EmptyState title="جارٍ جلب الأقساط…" />}
         {installmentsQuery.isError && <MutationError error={installmentsQuery.error} />}
@@ -559,6 +761,48 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             countLabel="قسط"
             empty="لا أقساط مجدولة لهذه السلفة"
           />
+        )}
+
+        {rescheduleOpen && (
+          <Card title="إعادة جدولة الأقساط غير المسدَّدة" icon={<Repeat className="w-3.5 h-3.5" />} refId="BR-12" dense bodyClass="p-2.5 space-y-2">
+            <p className="text-[11px] text-slate-500">
+              تُعاد جدولة الأقساط غير المُرحّلة فقط، على أشهر مفتوحة. الأقساط المُرحّلة أو الواقعة في شهر مقفل أو مقترح للإقفال لا تتغير.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="أول شهر استقطاع جديد" required>
+                <MonthPicker data-testid={TESTIDS.p6.rescheduleFirstPeriod} value={rescheduleFirstDue} onChange={setRescheduleFirstDue} />
+              </Field>
+              {scheduleAdvance?.instalment_mode === 'amount' ? (
+                <Field label="قيمة القسط" hint="تبقى ثابتة عند إعادة الجدولة — آخر قسط يحمل الباقي">
+                  <ReadOnly value={<Num value={scheduleAdvance.instalment_amount ?? '0.0000'} kind="money" />} />
+                </Field>
+              ) : (
+                <Field label="عدد الأقساط" hint="اتركه فارغاً للإبقاء على عدد الأقساط غير المسدَّدة">
+                  <Input data-testid={TESTIDS.p6.rescheduleCount} numeric type="number" min={1} step={1} value={rescheduleCount} onChange={(e) => setRescheduleCount(e.target.value)} />
+                </Field>
+              )}
+            </div>
+            <Field label="سبب إعادة الجدولة" required>
+              <Select data-testid={TESTIDS.p6.rescheduleReason} value={rescheduleReason} onChange={(e) => setRescheduleReason(e.target.value)}>
+                <option value="">— اختر سبباً —</option>
+                {reasonCodes.map((rc) => (
+                  <option key={rc.id} value={rc.id}>{rc.name_ar}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="ملاحظة">
+              <Textarea data-testid={TESTIDS.p6.rescheduleNote} value={rescheduleNote} onChange={(e) => setRescheduleNote(e.target.value)} placeholder="تفاصيل إعادة الجدولة…" />
+            </Field>
+            <Button
+              data-testid={TESTIDS.p6.submitReschedule}
+              variant="primary"
+              onClick={submitReschedule}
+              disabled={reschedule.isPending || !rescheduleFirstDue || (!rescheduleReason && !rescheduleNote.trim())}
+            >
+              حفظ الجدول الجديد
+            </Button>
+            {reschedule.isError && <MutationError error={reschedule.error} />}
+          </Card>
         )}
       </Modal>
 

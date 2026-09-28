@@ -463,6 +463,12 @@ export const advanceRowSchema = z.strictObject({
   statement_ref: z.string().nullable(),
   request_window_id: id.nullable(),
   created_at: instantString,
+  // E2E-R02-007: the schedule plan the request captured (all null for a pre-plan advance).
+  issue_date: dateString.nullable(),
+  first_due_period: periodString.nullable(),
+  instalment_mode: z.enum(['count', 'amount']).nullable(),
+  instalment_count: int.nullable(),
+  instalment_amount: moneyString.nullable(),
   person_name_ar: nameAr.nullable().optional(),
   master_job_number: z.string().nullable().optional(),
   reviewed_by_display_name: z.string().nullable().optional(),
