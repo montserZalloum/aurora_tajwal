@@ -38,7 +38,7 @@ import { fmtDateTime } from '../../lib/format'
 import { useFlash } from '../../lib/use-flash'
 import { usePage } from '../../api/query-plumbing'
 import { Name } from '../../ui/Name'
-import T05TimesheetImport from './T05TimesheetImport'
+import T05TimesheetImport from './T05/TimesheetImport'
 
 /**
  * T-5 — وحدة استيراد البصمة (spec.md §2.2, §2.3, §5; screens.md:103). WIRED (P3-T16):
