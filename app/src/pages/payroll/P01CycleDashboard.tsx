@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LayoutDashboard, AlertTriangle, Building2, Filter, Users2, CalendarClock } from 'lucide-react'
+import { LayoutDashboard, AlertTriangle, Building2, Filter, Users2, CalendarClock, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -8,6 +8,7 @@ import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Drawer } from '../../ui/Modal'
+import { IconButton } from '../../ui/Button'
 import { Checkbox } from '../../ui/Field'
 import { useSites, useDepartmentsOfSites } from '../../api/org'
 import { usePayrollPeriods, type PayrollPeriodRow } from '../../api/payroll'
@@ -81,8 +82,7 @@ function queuesHref(kind: QueueKind): string {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [matrixTo] = useState(() => currentPeriod())
-  const matrixFrom = shiftPeriod(matrixTo, -2)
+  const [windowTo, setWindowTo] = useState(() => currentPeriod())
   const [siteFilter, setSiteFilter] = useState('all')
   const [lateOnly, setLateOnly] = useState(false)
   const [selected, setSelected] = useState<MatrixRow | null>(null)
@@ -93,14 +93,47 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // P5-FIX-11: «all sites» needs every site's catalogue — the matrix rows span them.
   const catalogueSiteIds = siteFilter !== 'all' ? [siteFilter] : sites.map((s) => s.id)
   const departments = useDepartmentsOfSites(catalogueSiteIds)
+
+  // R02-008: the served earliest-data month floors the window. The request keeps the
+  // natural [windowTo − 2, windowTo] range (so a first paint before the floor is known
+  // still shows the default three months); the DISPLAYED window, the pager and the rows
+  // are clamped to the floor, so a month with no payroll data is never offered.
+  const queryFrom = shiftPeriod(windowTo, -2)
   const periodsQuery = usePayrollPeriods({
     site: siteFilter !== 'all' ? siteFilter : undefined,
-    from: matrixFrom,
-    to: matrixTo,
+    from: queryFrom,
+    to: windowTo,
     late: lateOnly,
     page,
     limit,
   })
+
+  const current = currentPeriod()
+  const servedFloorRaw = periodsQuery.data?.earliest_year_month ?? null
+  // A floor in the future can never make a month reachable; clamp to the current month so
+  // the window stays `from ≤ to`. No served floor (an older server, or an entity with no
+  // data yet) means today's window: the current month and the two before it.
+  const servedFloor =
+    servedFloorRaw === null ? null : servedFloorRaw <= current ? servedFloorRaw : current
+  const effectiveFloor = servedFloor ?? shiftPeriod(current, -2)
+  const windowFrom = queryFrom < effectiveFloor ? effectiveFloor : queryFrom
+  const floorWindowTo = shiftPeriod(effectiveFloor, 2)
+  const minWindowTo = floorWindowTo > current ? current : floorWindowTo
+  const atFloor = windowFrom <= effectiveFloor
+  const atCurrent = windowTo >= current
+  // Until the first answer there is no floor to step against; the control waits.
+  const navReady = periodsQuery.data !== undefined
+
+  const goPrev = () => {
+    const candidate = shiftPeriod(windowTo, -3)
+    setWindowTo(candidate < minWindowTo ? minWindowTo : candidate)
+    resetPage()
+  }
+  const goNext = () => {
+    const candidate = shiftPeriod(windowTo, 3)
+    setWindowTo(candidate > current ? current : candidate)
+    resetPage()
+  }
 
   const departmentIndex = departments.byId
   const siteIndex = new Map(sites.map((s) => [s.id, s]))
@@ -127,7 +160,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // `late` is not an accepted wire key on the strict periods schema. Keep the checkbox
   // as a local projection of the served alert field; the normal matrix remains paged.
-  const rows = lateOnly ? joined.filter((row) => row.alert) : joined
+  // R02-008: drop any month before the earliest-data floor even if a caller asked for it
+  // — the server already does, and this keeps the rule visible on the client too.
+  const floorCells = servedFloor ? joined.filter((row) => row.year_month >= servedFloor) : joined
+  const rows = lateOnly ? floorCells.filter((row) => row.alert) : floorCells
 
   const totalCells = lateOnly ? rows.length : periodsQuery.data?.total_row_count ?? 0
   const closedN = periodsQuery.data?.totals?.closed_count ?? 0
@@ -243,6 +279,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<LayoutDashboard className="w-4 h-4" />}
       toolbar={
         <>
+          <Control label="نطاق الأشهر">
+            <IconButton
+              data-testid="p1-prev-months"
+              aria-label="الأشهر السابقة"
+              title="الأشهر السابقة"
+              disabled={!navReady || atFloor}
+              icon={<ChevronRight className="w-3.5 h-3.5" />}
+              onClick={goPrev}
+            />
+            <span className="inline-flex items-center gap-1 px-0.5 text-xs font-bold text-slate-700">
+              <Code className="text-slate-700">{windowFrom}</Code>
+              <span className="text-slate-400">→</span>
+              <Code className="text-slate-700">{windowTo}</Code>
+            </span>
+            <IconButton
+              data-testid="p1-next-months"
+              aria-label="الأشهر التالية"
+              title="الأشهر التالية"
+              disabled={atCurrent}
+              icon={<ChevronLeft className="w-3.5 h-3.5" />}
+              onClick={goNext}
+            />
+          </Control>
           <Control label="الموقع">
             <ControlSelect value={siteFilter} onChange={(e) => { setSiteFilter(e.target.value); resetPage() }}>
               <option value="all">كل المواقع</option>

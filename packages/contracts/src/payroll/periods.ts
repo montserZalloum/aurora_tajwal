@@ -60,6 +60,15 @@ export const payrollPeriodsResponseSchema = z.strictObject({
   rows: z.array(payrollPeriodRowSchema),
   total_row_count: z.int().nonnegative(),
   totals: payrollPeriodListTotalsSchema,
+  /**
+   * R02-008: the earliest month P-1/P-2 may navigate to — the earlier of the entity's
+   * first `accounting_period` and the month of its first `attendance_record.entry_date`,
+   * i.e. the earliest month that holds payroll-relevant data (a parallel-run /
+   * late-catch-up month with attendance but no period row included). NOT the OT gate
+   * date, which PD-13 puts at go-live, after the parallel-run months. Falls back to the
+   * current month − 2 when neither source has a row.
+   */
+  earliest_year_month: periodString.nullable().optional(),
 })
 export type PayrollPeriodsResponse = z.infer<typeof payrollPeriodsResponseSchema>
 
