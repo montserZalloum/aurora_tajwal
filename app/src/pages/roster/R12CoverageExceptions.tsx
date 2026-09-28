@@ -61,6 +61,7 @@ const STATUS_TONE: Record<CoverageExceptionStatus, Tone> = {
   rejected: 'red',
   cancelled: 'slate',
   revoked: 'purple',
+  invalidated: 'amber',
 }
 
 const KIND_AR: Record<CoverageDayKind, string> = { work: 'عمل', rest: 'راحة' }
@@ -856,6 +857,11 @@ function CoverageDetail({ row, actions, note }: { row: CoverageExceptionRow; act
           <Stat label="الموقع/المهمة" value={row.covered_position ?? '—'} />
         </div>
         <div className="text-xs text-slate-700"><span className="text-slate-500">السبب: </span><span data-testid="r12-detail-reason">{row.reason}</span></div>
+        {row.status === 'invalidated' && row.invalidation_reason && (
+          <Callout tone="amber" data-testid="r12-invalidation-reason">
+            {row.invalidation_reason}
+          </Callout>
+        )}
 
         <DataTable data-testid="r12-detail-days" cols={dayCols} rows={[...row.days]} rowKey={(d) => d.date} rowTestId="r12-detail-day-row" dense />
 

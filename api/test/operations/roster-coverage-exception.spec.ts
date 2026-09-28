@@ -23,6 +23,7 @@ import {
 import {
   seedAssignmentFixture,
   seedFlipEventFixture,
+  seedHolidayFixture,
   seedPatternFixture,
   seedShiftTypesFixture,
   seedTransitionDayOverrideFixture,
@@ -826,5 +827,82 @@ describe('approving reopens exactly the touched approved days', () => {
       [world.records.map((record) => record.id)],
     )
     expect(actions[0]?.n, 'each reopen is on the record\'s own timeline').toBe(2)
+  })
+})
+
+// ------------------------------------------- the roster moves under an exception
+
+async function declareHoliday(agent: Agent, date: string): Promise<void> {
+  const calendar = await seedHolidayFixture({ dates: [] })
+  const response = await agent.post('/api/holidays').send({
+    calendar_id: calendar.calendarId,
+    date,
+    name_ar: 'عطلة رسمية طارئة',
+    block_id: null,
+    length_days: 1,
+    day_index: 1,
+  })
+  expect(response.status, response.text).toBe(201)
+}
+
+describe('a public holiday declared after the exception invalidates it — never silently', () => {
+  it('invalidates an APPROVED exception: the roster reverts, the holiday shows, classification reruns', async () => {
+    const world = await seedWorld()
+    const records = await seedMayAttendance(world)
+    await classifyMay(world)
+    const row = await requestAndApprove(world, coverDraft(world))
+    expect(await dayRow(records.get(COVER)!)).toMatchObject({ basic_seconds: 24 * HOUR, overtime_seconds: 0 })
+
+    await declareHoliday(world.approver.agent, REST)
+
+    const read = await world.requester.agent.get(`/api/coverage-exceptions/${row.id}`)
+    const body = read.body as CoverageExceptionRow
+    expect(body.status).toBe('invalidated')
+    expect(body.invalidated_at).toBeTruthy()
+    expect(body.invalidation_reason, 'names the changed date, in Arabic').toMatch(new RegExp(`${REST}.*عطلة رسمية`))
+
+    const after = await roster(world.contractA, COVER, REST)
+    expect(after.get(COVER)).toMatchObject({ source: 'segment', required_seconds: 12 * HOUR })
+    expect(after.get(REST)).toMatchObject({ source: 'segment', day_kind: 'public_holiday' })
+    expect(
+      await dayRow(records.get(COVER)!),
+      'the cover day is judged against the real roster again in the same transaction',
+    ).toMatchObject({ basic_seconds: 12 * HOUR, overtime_seconds: 12 * HOUR })
+
+    const { rows } = await ownerPool().query<{ reason: string }>(
+      `SELECT reason FROM audit_event WHERE entity_type = 'roster_coverage_exception' AND entity_id = $1
+        ORDER BY at DESC LIMIT 1`,
+      [row.id],
+    )
+    expect(rows[0]?.reason).toMatch(/أُبطل الاستثناء/)
+  })
+
+  it('invalidates a PENDING request, which can then no longer be approved', async () => {
+    const world = await seedWorld()
+    const created = await request(world, coverDraft(world))
+    const id = (created.body as CoverageExceptionRow).id
+    await declareHoliday(world.approver.agent, COVER)
+    const approveAttempt = await approve(world, id)
+    expect(approveAttempt.status, approveAttempt.text).toBe(409)
+    expect(approveAttempt.body.code).toBe(DOMAIN_ERROR_CODES.CoverageExceptionState)
+    const read = await world.requester.agent.get(`/api/coverage-exceptions/${id}`)
+    expect((read.body as CoverageExceptionRow).status).toBe('invalidated')
+  })
+
+  it('leaves an exception alone when the change is outside its window', async () => {
+    const world = await seedWorld()
+    const row = await requestAndApprove(world, coverDraft(world))
+    await declareHoliday(world.approver.agent, '2026-05-21')
+    const read = await world.requester.agent.get(`/api/coverage-exceptions/${row.id}`)
+    expect((read.body as CoverageExceptionRow).status).toBe('approved')
+  })
+
+  it('refuses a window that already contains a public holiday, with the business reason', async () => {
+    const world = await seedWorld()
+    await declareHoliday(world.approver.agent, REST)
+    const created = await request(world, coverDraft(world))
+    expect(created.status, created.text).toBe(422)
+    expect(created.body.code).toBe(DOMAIN_ERROR_CODES.CoverageExceptionNotApplicable)
+    expect(created.body.message_ar).toMatch(/عطلة رسمية/)
   })
 })

@@ -192,8 +192,10 @@ const AR = {
   unbalanced: (diff: number) =>
     `مجموع الساعات المطلوبة بعد التعديل يختلف عن الروستر الأصلي بمقدار ${formatHours(diff)} — الاستثناء يعيد توزيع الساعات ولا يضيف أو ينقص منها`,
   no_roster: 'لا يوجد روستر لهذا اليوم',
-  public_holiday: 'عطلة رسمية — لا يُعاد توزيع ساعات يوم عطلة',
-  face_mismatch: 'فترة خاصة تعطي الرواتب والفوترة ساعات مختلفة لهذا اليوم — غير مدعوم في استثناء التغطية',
+  public_holiday:
+    'هذا اليوم عطلة رسمية — لا يمكن حالياً أن تشمل نافذة استثناء التغطية يوم عطلة رسمية (لها أجرها وبدلها الخاصان)؛ اختر أيام التغطية والراحة التعويضية خارج العطلة',
+  face_mismatch:
+    'هذا اليوم ضمن فترة خاصة (مثل رمضان) تختلف فيها الساعات المطلوبة للرواتب عن ساعات الفوترة — لا يمكن حالياً أن تشمل نافذة استثناء التغطية فترة كهذه؛ اختر أياماً خارجها',
   not_contiguous: 'يجب أن تكون أيام الاستثناء متتالية دون فجوات',
   duplicate_date: 'التاريخ مكرر',
   window_too_long: `مدة الاستثناء لا تتجاوز ${COVERAGE_EXCEPTION_MAX_WINDOW_DAYS} يوماً`,
@@ -267,13 +269,23 @@ export function computePreview(args: {
     if (!base || base.source === 'none' || base.day_kind === null) {
       issue('no_roster', day.date, AR.no_roster, `${day.date} has no roster for this contract`)
     } else if (base.day_kind === 'public_holiday') {
-      issue('public_holiday', day.date, AR.public_holiday, `${day.date} is a public holiday`)
+      issue(
+        'public_holiday',
+        day.date,
+        AR.public_holiday,
+        `${day.date} is a public holiday — a coverage exception window cannot include one yet; choose dates outside it`,
+      )
     } else if (
       base.payroll_required_seconds !== base.payroll_roster_seconds ||
       base.billing_required_seconds !== base.payroll_required_seconds ||
       base.billing_roster_seconds !== base.payroll_required_seconds
     ) {
-      issue('face_mismatch', day.date, AR.face_mismatch, `${day.date}: payroll and billing hours differ (special period)`)
+      issue(
+        'face_mismatch',
+        day.date,
+        AR.face_mismatch,
+        `${day.date} is in a special period whose payroll and billing hours differ — a coverage exception window cannot include it yet`,
+      )
     }
 
     const baseSeconds = base?.payroll_required_seconds ?? 0

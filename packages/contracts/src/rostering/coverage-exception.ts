@@ -34,6 +34,9 @@ export const COVERAGE_EXCEPTION_STATUSES = [
   'rejected',
   'cancelled',
   'revoked',
+  /** The system's own transition: the roster under the window changed after the request
+   *  was proved balanced (a holiday, a special period, a pattern-day edit). */
+  'invalidated',
 ] as const
 export type CoverageExceptionStatus = (typeof COVERAGE_EXCEPTION_STATUSES)[number]
 export const COVERAGE_EXCEPTION_STATUS_LABEL_AR = {
@@ -42,6 +45,7 @@ export const COVERAGE_EXCEPTION_STATUS_LABEL_AR = {
   rejected: 'مرفوض',
   cancelled: 'ملغى',
   revoked: 'مسحوب',
+  invalidated: 'أُبطل لتغيّر الروستر',
 } as const satisfies Record<CoverageExceptionStatus, string>
 
 export const COVERAGE_DAY_KINDS = ['work', 'rest'] as const
@@ -249,5 +253,8 @@ export type CoverageExceptionRow = {
   revoked_by_name: string | null
   revoked_at: string | null
   revoke_reason: string | null
+  invalidated_at: string | null
+  /** Arabic: which dates of the underlying roster changed, and that a new request is needed. */
+  invalidation_reason: string | null
   days: readonly CoverageExceptionDayRow[]
 }

@@ -56,7 +56,7 @@ CREATE TABLE roster_coverage_exception (
   from_date                     DATE NOT NULL,
   to_date                       DATE NOT NULL,
   status                        TEXT NOT NULL DEFAULT 'pending'
-                                  CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled', 'revoked')),
+                                  CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled', 'revoked', 'invalidated')),
   reason                        TEXT NOT NULL,
   absent_employment_contract_id TEXT REFERENCES employment_contract(id),
   absent_person_id              TEXT REFERENCES person(id),
@@ -73,6 +73,8 @@ CREATE TABLE roster_coverage_exception (
   revoked_by                    TEXT,
   revoked_at                    TIMESTAMPTZ,
   revoke_reason                 TEXT,
+  invalidated_at                TIMESTAMPTZ,
+  invalidation_reason           TEXT,
   CONSTRAINT roster_coverage_exception_reason_present CHECK (btrim(reason) <> ''),
   CONSTRAINT roster_coverage_exception_window
     CHECK (from_date <= to_date AND to_date - from_date <= 30),
@@ -86,6 +88,12 @@ CREATE TABLE roster_coverage_exception (
     OR (status IN ('approved', 'rejected') AND decided_by IS NOT NULL AND decided_at IS NOT NULL)
     OR (status = 'cancelled'             AND decided_by IS NULL     AND decided_at IS NOT NULL)
     OR (status = 'revoked'               AND decided_by IS NOT NULL AND decided_at IS NOT NULL)
+    -- invalidated from pending (never decided) or from approved (decided): either shape.
+    OR (status = 'invalidated')
+  ),
+  CONSTRAINT roster_coverage_exception_invalidation_shape CHECK (
+    (status = 'invalidated') = (invalidated_at IS NOT NULL AND invalidation_reason IS NOT NULL
+                                AND btrim(invalidation_reason) <> '')
   ),
   CONSTRAINT roster_coverage_exception_revoke_shape CHECK (
     (status = 'revoked') = (revoked_by IS NOT NULL AND revoked_at IS NOT NULL
@@ -122,6 +130,11 @@ COMMENT ON COLUMN roster_coverage_exception.baseline_hash IS
   'md5 of the per-day baseline. Approve recomputes it and refuses (409 PreviewStale) when the '
   'underlying roster moved after the request — a balance proved against a roster that no '
   'longer exists proves nothing.';
+COMMENT ON COLUMN roster_coverage_exception.invalidation_reason IS
+  'Set by the system when the roster UNDER a pending or approved exception changed after it '
+  'was proved balanced (a public holiday declared in the window, a special period, a pattern '
+  'day edited): the exception leaves the roster, the days are reclassified and reopened, and '
+  'a new request against today''s roster is the remedy. Never silently kept.';
 COMMENT ON COLUMN roster_coverage_exception.absent_employment_contract_id IS
   'Traceability only: whose shift was covered. The absent colleague''s own attendance and '
   'roster are never touched by this row.';
@@ -168,8 +181,10 @@ COMMENT ON TABLE roster_coverage_exception_day IS
 
 -- ------------------------------------------------------------------ the schema's guards
 
--- The header's lifecycle: inserted pending; pending → approved | rejected | cancelled;
--- approved → revoked; everything else final. The identifying columns never change — a
+-- The header's lifecycle: inserted pending; pending → approved | rejected | cancelled |
+-- invalidated; approved → revoked | invalidated; everything else final. `invalidated` is the
+-- system's own transition (the roster under the window moved — a holiday, a special period,
+-- a pattern-day edit; see `coverage-exception/revalidate.ts`), never a user's. The identifying columns never change — a
 -- different window or a different distribution is a new request.
 CREATE FUNCTION roster_coverage_exception_lifecycle() RETURNS trigger
   LANGUAGE plpgsql SET search_path = public AS $$
@@ -194,8 +209,8 @@ BEGIN
   END IF;
 
   IF NEW.status IS DISTINCT FROM OLD.status AND NOT (
-       (OLD.status = 'pending'  AND NEW.status IN ('approved', 'rejected', 'cancelled'))
-    OR (OLD.status = 'approved' AND NEW.status = 'revoked')
+       (OLD.status = 'pending'  AND NEW.status IN ('approved', 'rejected', 'cancelled', 'invalidated'))
+    OR (OLD.status = 'approved' AND NEW.status IN ('revoked', 'invalidated'))
   ) THEN
     RAISE EXCEPTION 'coverage exception % cannot move from % to %', OLD.id, OLD.status, NEW.status
       USING ERRCODE = 'restrict_violation';
@@ -333,6 +348,9 @@ SELECT DISTINCT ON (u.employment_contract_id, u.date)
       JOIN public.roster_coverage_exception e ON e.id = d.coverage_exception_id
      WHERE e.status = 'approved'
        AND d.employment_contract_id = ANY (p_contract_ids)
+       -- The revalidation's own read: the roster UNDER one exception, without it. A
+       -- transaction-local setting, empty everywhere else.
+       AND e.id IS DISTINCT FROM NULLIF(current_setting('tajwal.coverage_exception_exclude', true), '')
        -- A day the exception leaves as the roster had it is recorded (for the balance and
        -- the audit) but is not an override: it keeps reading the underlying roster.
        AND (d.day_kind <> d.baseline_day_kind OR d.seconds <> d.baseline_seconds)

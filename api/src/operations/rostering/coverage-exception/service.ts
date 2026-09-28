@@ -58,7 +58,7 @@ const ROW_COLUMNS = `
   e.decided_by, dec.display_name AS decided_by_name, e.decided_at::text AS decided_at,
   e.decision_note,
   e.revoked_by, rev.display_name AS revoked_by_name, e.revoked_at::text AS revoked_at,
-  e.revoke_reason
+  e.revoke_reason, e.invalidated_at::text AS invalidated_at, e.invalidation_reason
 `
 const ROW_FROM = `
   FROM roster_coverage_exception e
