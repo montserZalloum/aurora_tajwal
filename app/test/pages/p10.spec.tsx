@@ -151,10 +151,11 @@ const SAME_ACTOR = {
 
 // ── the fetch stub ──────────────────────────────────────────────────────────
 
-type Reply = { status?: number; body: unknown }
+type Reply = { status?: number; body?: unknown; bytes?: string; headers?: Record<string, string> }
 type Route = { method: string; path: RegExp; reply: Reply }
 let routes: Route[] = []
 let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+let savedNames: string[] = []
 let fetchMock: ReturnType<typeof vi.fn>
 
 function serve(method: string, path: RegExp, reply: Reply) {
@@ -170,6 +171,16 @@ beforeEach(() => {
     calls.push({ method, url, init })
     for (const route of routes) {
       if (route.method !== method || !route.path.test(url)) continue
+      // A FILE route (the payment-file download) answers bytes and a Content-Disposition;
+      // a row route answers the JSON envelope. `bytes` is what tells the two apart.
+      if (route.reply.bytes !== undefined) {
+        return Promise.resolve(
+          new Response(route.reply.bytes, {
+            status: route.reply.status ?? 200,
+            headers: { 'content-type': 'text/csv', ...route.reply.headers },
+          }),
+        )
+      }
       return Promise.resolve(
         new Response(JSON.stringify(route.reply.body), {
           status: route.reply.status ?? 200,
@@ -189,12 +200,25 @@ beforeEach(() => {
     )
   })
   vi.stubGlobal('fetch', fetchMock)
+
+  // jsdom implements neither half of the object-URL API, so the lines `saveFile` needs to
+  // hand a blob to the browser are supplied here. What is asserted is the `download`
+  // attribute — the name the operator's file is saved under, the one part of a download a
+  // test can see.
+  savedNames = []
+  URL.createObjectURL = () => 'blob:p10-spec'
+  URL.revokeObjectURL = () => undefined
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    savedNames.push(this.download)
+  })
 })
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  Reflect.deleteProperty(URL, 'createObjectURL')
+  Reflect.deleteProperty(URL, 'revokeObjectURL')
 })
 
 function callsTo(method: string, pattern: RegExp) {
@@ -493,5 +517,55 @@ describe('P-10 the payment file generate → export → transmit → recall (spe
     })
     const recallBody = bodyOf(callsTo('POST', /\/recall$/)[0])
     expect(typeof recallBody.reason_code_id, 'the recall body carries no reason_code_id').toBe('string')
+  })
+})
+
+describe('P-10 «تصدير (تنزيل)» hands the operator the generated file', () => {
+  it('requests the file bytes and triggers a download under the served name', async () => {
+    serveBase()
+    serve('POST', /^\/api\/payments\/files$/, { body: { id: FILE_ID, instruction_count: 3, total: FILE_TOTAL } })
+    serve('GET', /^\/api\/payments\/files\/[^/]+\/export$/, {
+      bytes: `bank_id,iban,account_name,amount\n"B","JO94","WORKER","${FILE_TOTAL}"\n`,
+      headers: { 'content-disposition': `attachment; filename="payment-file-${FILE_ID}.csv"` },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/تصدير ملف الدفع|توليد ملف|ملف الدفع/)) throw new Error('P-10 exposes no payment-file control')
+    await waitFor(() => expect(callsTo('POST', /^\/api\/payments\/files$/).length).toBe(1))
+
+    const download = document.querySelector('[data-testid="p10-download"]')
+    if (!download) throw new Error('the download control carries no data-testid="p10-download"')
+    fireEvent.click(download)
+
+    await waitFor(() => expect(callsTo('GET', /\/export$/).length).toBe(1))
+    await waitFor(() =>
+      expect(savedNames, 'no download reached the browser').toContain(`payment-file-${FILE_ID}.csv`),
+    )
+    await waitFor(() => expect(screen.getByText(/تم تنزيل ملف الدفع/)).toBeTruthy())
+  })
+
+  it('shows an Arabic failure state — not «مستند مرفوع» — when the download is refused', async () => {
+    serveBase()
+    serve('POST', /^\/api\/payments\/files$/, { body: { id: FILE_ID, instruction_count: 3, total: FILE_TOTAL } })
+    serve('GET', /^\/api\/payments\/files\/[^/]+\/export$/, {
+      status: 409,
+      body: {
+        code: 'PaymentFileUnavailable',
+        message_ar: 'ملف الدفع غير متاح — الكائن المخزَّن مفقود ولا يمكن تنزيله',
+        message_en: 'the stored object is missing',
+        details: { file_id: FILE_ID, reason: 'missing' },
+      },
+    })
+    mount()
+    await settle()
+
+    if (!clickIf(/تصدير ملف الدفع|توليد ملف|ملف الدفع/)) throw new Error('P-10 exposes no payment-file control')
+    await waitFor(() => expect(callsTo('POST', /^\/api\/payments\/files$/).length).toBe(1))
+    fireEvent.click(document.querySelector('[data-testid="p10-download"]')!)
+
+    await waitFor(() => expect(screen.getByText(/تعذّر تنزيل ملف الدفع/)).toBeTruthy())
+    expect(document.body.textContent, 'the refusal message_ar was swallowed').toContain('الكائن المخزَّن مفقود')
+    expect(document.body.textContent, '«مستند مرفوع» still stands in for a real download').not.toContain('مستند مرفوع')
   })
 })

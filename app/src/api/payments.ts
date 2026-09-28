@@ -42,7 +42,6 @@ export type {
   HeldPaymentsQuery,
   HeldPaymentsResponse,
   HoldPaymentInstructionInput,
-  PaymentFileExportResponse,
   PaymentFileResponse,
   PaymentFileRow,
   PaymentInstructionRow,

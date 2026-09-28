@@ -426,6 +426,18 @@ export const DOMAIN_ERROR_CODES = {
    * silently. Raises `review_queue(negative_net)`.
    */
   NegativeNet: 'NegativeNet',
+  /**
+   * `GET /payments/files/{id}/export` — the bytes behind a payment file whose stored
+   * object is absent from the volume, or whose digest no longer equals the
+   * `payment_file.sha256` recorded when it was generated. 409, `details` =
+   * `{ file_id, reason: 'missing' | 'hash_mismatch' }`.
+   *
+   * A payment file is EVIDENCE of what a bank received, so the download verifies the
+   * digest on read and REFUSES rather than rebuilding content that would no longer be the
+   * file that was transmitted: a regenerated file is a different claim about the past, and
+   * a screen that silently produced one would make the recorded hash decoration.
+   */
+  PaymentFileUnavailable: 'PaymentFileUnavailable',
 
   // ---------------------------------------------------------------- phase 6
   //

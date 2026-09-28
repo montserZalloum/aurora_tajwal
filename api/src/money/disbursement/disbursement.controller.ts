@@ -8,6 +8,8 @@ import {
   Put,
   Query,
   Req,
+  Res,
+  StreamableFile,
 } from '@nestjs/common'
 import {
   createPaymentFileSchema,
@@ -33,7 +35,7 @@ import {
   type SettleSettlementResponse,
   type SettlementResponse,
 } from '@tajwal/contracts'
-import type { HttpRequest } from '../../platform/http/http-request.js'
+import type { HttpRequest, HttpResponse } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
@@ -92,13 +94,33 @@ export class DisbursementController {
     return createPaymentFileService().generate(body, writeContextFor(request))
   }
 
+  /**
+   * `GET /payments/files/{fileId}/export` — the STORED BYTES of a generated file, served as
+   * a download under the name the store recorded and `text/csv`.
+   *
+   * P-10's «تصدير (تنزيل)» needs the file itself: the route used to answer the storage key
+   * and the hash as JSON, which the screen could only render as «مستند مرفوع» — the operator
+   * could never inspect or hand off the CSV. The permission is unchanged
+   * (`disbursement.file.generate`, the gate the export always carried); the digest is
+   * verified on read inside the service, so a missing or altered object is a typed 409
+   * rather than bytes that no longer match the hash the row attests to.
+   */
   @RequirePermission('disbursement.file.generate')
   @Get('payments/files/:fileId/export')
   async export(
     @Param('fileId') fileId: string,
     @Req() request: HttpRequest,
-  ): Promise<{ storageKey: string; sha256: string; originalFilename: string | null }> {
-    return notFound(() => createPaymentFileService().export(fileId, requestScope(request)))
+    @Res({ passthrough: true }) response: HttpResponse,
+  ): Promise<StreamableFile> {
+    const file = await notFound(() =>
+      createPaymentFileService().download(fileId, requestScope(request)),
+    )
+    response.setHeader('X-Content-Type-Options', 'nosniff')
+    return new StreamableFile(file.bytes, {
+      type: file.contentType,
+      disposition: contentDisposition(file.fileName),
+      length: file.bytes.byteLength,
+    })
   }
 
   @RequirePermission('disbursement.file.transmit')
@@ -208,4 +230,15 @@ function writeContextFor(request: HttpRequest): WriteContext & { legalEntityId: 
     ip: request.ip,
     legalEntityId: scope.principal.legalEntityId,
   }
+}
+
+/**
+ * `Content-Disposition`, spelled twice on purpose (RFC 6266 §4.1) — the same helper the
+ * document and import-template downloads use. Most users will see the generated
+ * `payment-file-<id>.csv` (ASCII), but the stored original name is honoured verbatim and
+ * `filename*=` keeps any non-ASCII spelling a deployment configures from arriving mangled.
+ */
+function contentDisposition(fileName: string): string {
+  const ascii = fileName.replaceAll(/[^\u0020-\u007e]/g, '').replaceAll(/["\\]/g, '').trim()
+  return `attachment; filename="${ascii || 'payment-file.csv'}"; filename*=UTF-8''${encodeURIComponent(fileName)}`
 }

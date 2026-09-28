@@ -39,6 +39,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
 import { PAYMENT_INSTRUCTION_STATUS_LABEL_AR, WALLET_PROVIDER_LABEL_AR } from '@tajwal/contracts'
 import { currentPeriod } from '../../lib/business-date'
+import { saveFile } from '../../lib/save-file'
 
 /**
  * P-10 «الصرف وتعليمات الدفع» — wired to the phase-5 `/payments` surface (spec §4,
@@ -553,7 +554,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
         {generated && (
           <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
-            <Button variant="secondary" icon={<Download className="w-3.5 h-3.5" />} disabled={exportFile.isPending} onClick={() => exportFile.mutate(generated.id)}>
+            <Button
+              variant="secondary"
+              icon={<Download className="w-3.5 h-3.5" />}
+              disabled={exportFile.isPending}
+              data-testid="p10-download"
+              onClick={() =>
+                exportFile.mutate(generated.id, {
+                  onSuccess: (file) => saveFile(file.blob, file.fileName ?? `payment-file-${generated.id}.csv`),
+                })
+              }
+            >
               تصدير (تنزيل)
             </Button>
             <Button variant="secondary" icon={<Send className="w-3.5 h-3.5" />} disabled={transmitFile.isPending} onClick={() => transmitFile.mutate(generated.id)}>
@@ -571,9 +582,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             >
               استدعاء
             </Button>
-            {exportFile.data && (
-              <span className="text-[10px] text-slate-500 flex items-center gap-1">
-                <span>مستند مرفوع</span>
+            {exportFile.isSuccess && (
+              <span className="text-[10px] text-emerald-700 flex items-center gap-1" role="status">
+                <CheckCircle2 className="w-3 h-3" /> تم تنزيل ملف الدفع
+              </span>
+            )}
+            {exportFile.error && (
+              <span className="text-[10px] text-red-600 flex items-center gap-1" role="alert">
+                <AlertTriangle className="w-3 h-3" /> تعذّر تنزيل ملف الدفع — {exportFile.error.messageAr}
               </span>
             )}
           </div>

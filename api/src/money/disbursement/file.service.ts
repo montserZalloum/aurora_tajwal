@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
@@ -13,7 +14,7 @@ import { createAuditWriter } from '../../kernel/audit/index.js'
 import { scoped } from '../../kernel/iam/index.js'
 import { createLocalVolumeObjectStore } from '../../platform/object-store/index.js'
 import { type Tx } from '../../platform/db/tx.js'
-import type { PaymentFileService } from './index.js'
+import type { PaymentFileDownload, PaymentFileService } from './index.js'
 import {
   ensureActor,
   FILE_READ_COLUMNS,
@@ -31,10 +32,11 @@ import {
  * THE FILE QUERY READS `status = 'normal'` ONLY. That is INV-13's whole mechanism: a held or
  * incomplete instruction is invisible to `generate()` BY CONSTRUCTION, not by a filter applied
  * afterwards, and 0510's `payment_instruction_filed_is_normal` is the second rail that makes
- * filing one impossible even if the query ever widened. `scope` is RECORDED on the file
- * (`scope_ref`) and never narrows the instruction set — there is no scope column on
- * `payment_instruction`, and a file is generated over the caller's legal entity (the scoped()
- * predicate).
+ * filing one impossible even if the query ever widened. The file's `scope` NARROWS on the
+ * settlement's `period_ref` (the same predicate the P-10 list uses): a file generated for
+ * 2026-05 holds May's instructions and nothing from another month, which is why `scope_ref`
+ * records the month the file was built for. Generation is also confined to the caller's legal
+ * entity (the scoped() predicate).
  *
  * The cost of a transmitted file is a `sha256` of the exact bytes written to the object store
  * (§7 security): a file whose contents can change while its digest stays is not evidence of
@@ -102,7 +104,7 @@ export function createPaymentFileService(): PaymentFileService {
       const writeCtx = ctx as DisbursementWriteContext
       const scope = scopeFor(writeCtx)
       return run(async (tx) => {
-        const instructions = await normalInstructions(tx, input.channel, scope)
+        const instructions = await normalInstructions(tx, input.channel, input.scope, scope)
         const amounts = instructions.map((row) => Money.of(String(row['amount']), 2))
         const total = Money.sum(amounts, 2).toString()
         const id = ulid()
@@ -177,6 +179,60 @@ export function createPaymentFileService(): PaymentFileService {
         originalFilename: row['original_filename'] === null || row['original_filename'] === undefined
           ? null
           : String(row['original_filename']),
+      }
+    },
+
+    /**
+     * The bytes, with the recorded digest verified BEFORE they leave the server.
+     *
+     * This is the one route that hands an operator the evidence file a bank received, so
+     * the file row's `sha256` — written at generation from the exact bytes put on the
+     * volume — is the test the bytes must pass. An object missing from the volume, or
+     * bytes whose digest has drifted from that row, is a 409 `PaymentFileUnavailable` and
+     * NOT a quiet re-generation: rebuilding the CSV would produce a file that no longer
+     * matches the hash the row and the audit trail attest to.
+     *
+     * The scope read is `lockFile`'s, so a foreign-entity file is the same does-not-exist a
+     * missing id is (never a 403). The stored content type comes from the object ledger,
+     * the file name from the row the store recorded at upload.
+     */
+    async download(fileId, ctx): Promise<PaymentFileDownload> {
+      const row = await run(async (tx) => lockFile(tx, fileId, ctx))
+      const storageKey = String(row['storage_key'])
+      const recorded = String(row['sha256'])
+
+      let stored: { bytes: Uint8Array; contentType: string }
+      try {
+        stored = await createLocalVolumeObjectStore().get(storageKey)
+      } catch {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.PaymentFileUnavailable,
+          status: 409,
+          messageAr: 'ملف الدفع غير متاح — الكائن المخزَّن مفقود ولا يمكن تنزيله',
+          messageEn: `payment file ${fileId} is unavailable: stored object ${storageKey} is missing`,
+          details: { file_id: fileId, reason: 'missing' },
+        })
+      }
+
+      const actual = createHash('sha256').update(stored.bytes).digest('hex')
+      if (actual !== recorded) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.PaymentFileUnavailable,
+          status: 409,
+          messageAr: 'ملف الدفع غير متاح — بصمة الملف المخزَّن لا تطابق البصمة المسجَّلة',
+          messageEn: `payment file ${fileId} is unavailable: stored bytes hash ${actual} does not match recorded ${recorded}`,
+          details: { file_id: fileId, reason: 'hash_mismatch' },
+        })
+      }
+
+      const originalFilename = row['original_filename']
+      return {
+        bytes: stored.bytes,
+        contentType: stored.contentType,
+        fileName:
+          originalFilename === null || originalFilename === undefined
+            ? `payment-file-${fileId}.csv`
+            : String(originalFilename),
       }
     },
 
@@ -259,13 +315,16 @@ export function createPaymentFileService(): PaymentFileService {
 async function normalInstructions(
   tx: Tx,
   channel: PaymentChannel,
+  periodRef: string,
   scope: ReturnType<typeof scopeFor>,
 ): Promise<Record<string, unknown>[]> {
   const query = scoped(
     {
       text: `SELECT pi.* FROM payment_instruction pi
-              WHERE pi.status = 'normal' AND pi.channel = $1 AND pi.payment_file_id IS NULL`,
-      values: [channel],
+              JOIN settlement s ON s.id = pi.settlement_id
+              WHERE pi.status = 'normal' AND pi.channel = $1 AND pi.payment_file_id IS NULL
+                AND s.period_ref = $2`,
+      values: [channel, periodRef],
     },
     scope,
     { legal_entity: 'pi.legal_entity_id' },

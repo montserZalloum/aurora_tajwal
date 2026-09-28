@@ -85,15 +85,29 @@ export interface PaymentInstructionService {
   ): Promise<PaymentInstruction>
 }
 
+/** The stored bytes of a payment file, with what the browser should call them. */
+export type PaymentFileDownload = {
+  bytes: Uint8Array
+  contentType: string
+  fileName: string
+}
+
 /** T13 — `POST /payments/files`, `…/export`, `…/transmit`, `…/recall`. */
 export interface PaymentFileService {
-  /** Reads `payment_instruction WHERE status = 'normal'` ONLY (INV-13). */
+  /** Reads `payment_instruction WHERE status = 'normal'` ONLY (INV-13), for its scope month. */
   generate(input: CreatePaymentFileInput, ctx: WriteContext): Promise<CreatePaymentFileResponse>
+  /** The row's storage key and recorded digest, without touching the volume. */
   export(fileId: string, ctx: ScopeContext): Promise<{
     storageKey: string
     sha256: string
     originalFilename: string | null
   }>
+  /**
+   * The stored bytes with the digest verified on read: a missing object or a digest that
+   * disagrees with `payment_file.sha256` is a typed `PaymentFileUnavailable` (409), never a
+   * silent regeneration — the bytes that were transmitted are the only bytes that download.
+   */
+  download(fileId: string, ctx: ScopeContext): Promise<PaymentFileDownload>
   transmit(fileId: string, ctx: WriteContext): Promise<PaymentFileResponse>
   /** Recall after transmission: mark, move to موقف with suspense, resurface as فروقات. */
   recall(fileId: string, input: RecallPaymentFileInput, ctx: WriteContext): Promise<PaymentFileResponse>

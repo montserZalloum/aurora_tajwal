@@ -61,13 +61,13 @@ async function seedTwoSettledPersons(): Promise<{ normalId: string; heldId: stri
     net: '600.0000',
     settled: true,
   })
-  // A DIFFERENT period on purpose: `seedPaymentInstructionFixture` derives its id from
-  // `settlement_id.slice(-10) + channel`, and that slice is the period tail — two
-  // same-channel instructions in one period would collide on the id and the second
-  // INSERT's ON CONFLICT DO NOTHING would silently drop it (a fixture defect, reported).
+  // The SAME period as the normal one on purpose: `generate()` is scoped to
+  // `settlement.period_ref`, so putting the held row in another month would exclude it by
+  // the calendar and hide the STATUS predicate this invariant is about. The fixture mints
+  // its ids from a process-wide sequence, so two cash instructions in one month get two ids.
   const heldSettlement = await seedSettlementFixture({
     personId: heldPerson.id,
-    periodRef: '2026-04',
+    periodRef: P5_PERIOD_MAY,
     payslipIds: ['P5-INV13-HELD'],
     gross: '568.3300',
     deductions: '0.0000',
@@ -100,7 +100,7 @@ describe('INV-13 · a held instruction is invisible to the payment file and cann
     // RED HERE: `createPaymentFileService()` throws
     // `PaymentFileService is not implemented yet — P5-T13 owes it`.
     const files = createPaymentFileService()
-    const file = await files.generate({ scope: 'INV13-SCOPE', channel: 'cash' }, CTX)
+    const file = await files.generate({ scope: P5_PERIOD_MAY, channel: 'cash' }, CTX)
     expect(file.instruction_count, 'a موقف is excluded by the query, not by a filter downstream').toBe(1)
   })
 
