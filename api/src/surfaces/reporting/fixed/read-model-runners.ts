@@ -1,5 +1,6 @@
 import { DOMAIN_ERROR_CODES, DomainError, type ReportDefinition } from '@tajwal/contracts'
-import { type ScopeContext } from '../../../kernel/iam/index.js'
+import { MASKED_VALUE, scoped, type ScopeContext } from '../../../kernel/iam/index.js'
+import { personInScopeClause, personScopeColumns } from '../../../kernel/identity/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import {
   dateRangeFilter,
@@ -52,6 +53,49 @@ async function reasonCodeIdFor(ctx: ScopeContext, value: string): Promise<string
   }, ctx)
   const { rows } = await appPool().query<{ id: string }>(query.text, query.values)
   return rows[0]?.id
+}
+
+function stringIds(rows: readonly ReportRow[], key: string): string[] {
+  return [...new Set(rows.map((row) => row[key]).filter((value): value is string => typeof value === 'string' && value !== ''))]
+}
+
+const SYSTEM_ACTOR_AR = 'النظام'
+const UNKNOWN_ACTOR_AR = 'مستخدم غير معروف'
+
+function maskedRecord(value: unknown): Record<string, true> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, true>
+    : {}
+}
+
+/** W3-6: a person name the caller's data scope cannot see resolves to the mask, never the id. */
+async function exceptionPersonNames(rows: readonly ReportRow[], ctx: ScopeContext): Promise<Map<string, string>> {
+  const ids = stringIds(rows, 'person_id')
+  if (ids.length === 0) return new Map()
+  const query = scoped(
+    { text: 'SELECT p.id, p.name_ar FROM person p WHERE p.id = ANY($1::text[])', values: [ids] },
+    ctx,
+    personScopeColumns(ctx),
+  )
+  const scope = personInScopeClause(ctx, query.values)
+  const text = scope ? `${query.text} AND ${scope}` : query.text
+  const { rows: people } = await appPool().query<{ id: string; name_ar: string }>(text, query.values)
+  return new Map(people.map((person) => [person.id, person.name_ar]))
+}
+
+/** W3-6: the acting user's display name; a system/absent actor reads «النظام». */
+async function exceptionActorNames(rows: readonly ReportRow[], ctx: ScopeContext): Promise<Map<string, string>> {
+  const ids = stringIds(rows, 'actor_id').filter((id) => id !== 'system')
+  if (ids.length === 0) return new Map()
+  // A user account is a legal-entity record; the name resolves within the caller's
+  // entity whatever narrower grant they hold (W1-6's user_account rule).
+  const query = fixedScoped(
+    { text: 'SELECT u.id, u.display_name FROM user_account u WHERE u.id = ANY($1::text[])', values: [ids] },
+    entityBoundContext(ctx),
+    { legal_entity: 'u.legal_entity_id' },
+  )
+  const { rows: actors } = await appPool().query<{ id: string; display_name: string }>(query.text, query.values)
+  return new Map(actors.map((actor) => [actor.id, actor.display_name]))
 }
 
 async function fullSetReasonedCount(
@@ -116,13 +160,29 @@ export async function runExceptionsLedger(params: Record<string, unknown>, ctx: 
   const unreasonedCount = result.total_row_count - reasonedCount
   const reasonedPercent = decimalPercent(reasonedCount, result.total_row_count)
   const reasonCodes = await exceptionReasonCodes(result.rows, ctx)
-  const rows = result.rows.map((row) => ({
-    ...row,
-    reason_code: reasonCodes.get(String(row['reason_code_id'] ?? '')) ?? null,
-  }))
+  const personNames = await exceptionPersonNames(result.rows, ctx)
+  const actorNames = await exceptionActorNames(result.rows, ctx)
+  const named = result.rows.map((row) => {
+    const personId = row['person_id']
+    const actorId = row['actor_id']
+    const masked = { ...maskedRecord(row['_masked']) }
+    // W3-6: an out-of-scope person's name masks here, with its `_masked` marker kept.
+    if (typeof personId === 'string' && personId !== '' && !personNames.has(personId)) masked.person_name_ar = true
+    return {
+      ...row,
+      reason_code: reasonCodes.get(String(row['reason_code_id'] ?? '')) ?? null,
+      person_name_ar: typeof personId === 'string' && personId !== ''
+        ? personNames.get(personId) ?? MASKED_VALUE
+        : null,
+      actor_name: typeof actorId === 'string' && actorId !== '' && actorId !== 'system'
+        ? actorNames.get(actorId) ?? UNKNOWN_ACTOR_AR
+        : SYSTEM_ACTOR_AR,
+      ...(Object.keys(masked).length > 0 ? { _masked: masked } : {}),
+    }
+  })
   return {
     ...result,
-    rows,
+    rows: named,
     kpis: {
       ...result.kpis,
       reasoned_count: String(reasonedCount),

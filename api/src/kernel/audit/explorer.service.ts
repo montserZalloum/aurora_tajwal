@@ -60,6 +60,7 @@ type TimelineDbRow = {
   after: Record<string, unknown> | null
   reason: string | null
   reason_code_id: string | null
+  reason_name_ar: string | null
   total_row_count: number | string
 }
 
@@ -469,6 +470,7 @@ function mapTimelineRow(row: TimelineDbRow, ctx: ScopeContext): AuditExplorerEve
     after: projectAuditDocument(entityType, row.after, ctx),
     reason: row.reason,
     reason_code_id: row.reason_code_id,
+    reason_name_ar: row.reason_name_ar,
   }
 }
 
@@ -559,18 +561,20 @@ export function createAuditExplorerService(): AuditExplorerService {
            SELECT a.id, a.at, a.actor_id, actor.display_name AS actor_display_name,
                   a.actor_role, a.realm, host(a.ip) AS ip, a.station, a.request_id,
                   a.entity_type, a.entity_id, a.action, a.before, a.after,
-                  a.reason, a.reason_code_id
+                  a.reason, a.reason_code_id, reason_code.name_ar AS reason_name_ar
              FROM audit_event a
              LEFT JOIN user_account actor
                ON actor.id = a.actor_id AND actor.legal_entity_id = a.legal_entity_id
-            WHERE ${where}
-            ORDER BY a.at ${direction}, a.id ${direction}
-            LIMIT $${limitParam} OFFSET $${offsetParam}
-         )
-         SELECT page.id, page.at, page.actor_id, page.actor_display_name,
-                page.actor_role, page.realm, page.ip, page.station, page.request_id,
-                page.entity_type, page.entity_id, page.action, page.before, page.after,
-                page.reason, page.reason_code_id, aggregate.total_row_count
+             LEFT JOIN reason_code
+               ON reason_code.id = a.reason_code_id AND reason_code.legal_entity_id = a.legal_entity_id
+             WHERE ${where}
+             ORDER BY a.at ${direction}, a.id ${direction}
+             LIMIT $${limitParam} OFFSET $${offsetParam}
+          )
+          SELECT page.id, page.at, page.actor_id, page.actor_display_name,
+                 page.actor_role, page.realm, page.ip, page.station, page.request_id,
+                 page.entity_type, page.entity_id, page.action, page.before, page.after,
+                 page.reason, page.reason_code_id, page.reason_name_ar, aggregate.total_row_count
            FROM aggregate
            LEFT JOIN page ON true
           ORDER BY page.at ${direction} NULLS FIRST, page.id ${direction} NULLS FIRST`,
@@ -580,7 +584,7 @@ export function createAuditExplorerService(): AuditExplorerService {
       const rows = result.rows
         .filter((row) => row.id !== null)
         .map((row) => mapTimelineRow(row, input.ctx))
-      return { rows, total_row_count: totalRowCount }
+      return { rows, total_row_count: totalRowCount, totals: {} }
     },
 
     async diff(eventId, ctx) {

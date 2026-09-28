@@ -225,6 +225,10 @@ const fields: FieldSpec[] = [
   identity('fixed:exceptions_ledger','reason_code_id','معرّف السبب','reason_code_id'),
   identity('fixed:exceptions_ledger','reason_code','رمز السبب','reason_code'),
   identity('fixed:exceptions_ledger','note','التفسير','note'),
+  // W3-6: the runner resolves these; an out-of-scope person's name comes back masked
+  // from the runner itself, so the field stays UNBOUND like every other Arabic name (A-17).
+  identity('fixed:exceptions_ledger','person_name_ar','اسم الموظف','person_name_ar'),
+  identity('fixed:exceptions_ledger','actor_name','الفاعل','actor_name'),
 
   // profitability — every money value is required to reconcile the existing profitability projection.
   identity('profitability','site','الموقع','site_name_ar','enum'),
@@ -487,8 +491,9 @@ const ROOTS = [...new Set(fields.map((row) => row.root))].toSorted()
 export const P8_READ_MODEL_COLUMNS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   [...SERVED_REPORT_ROOTS].map((root) => [root, [...new Set([
     ...SCOPE_COLUMNS,
-    // RP-3 resolves reason_code through the reason_code table after the view query.
-    ...fields.filter((row) => row.root === root && !(root === 'fixed:exceptions_ledger' && row.key === 'reason_code'))
+    // RP-3 resolves reason_code and the subject/actor names through their own tables after the view query.
+    ...fields.filter((row) => row.root === root
+      && !(root === 'fixed:exceptions_ledger' && ['reason_code', 'person_name_ar', 'actor_name'].includes(row.key)))
       .map((row) => row.source ?? row.key),
   ])]]),
 )

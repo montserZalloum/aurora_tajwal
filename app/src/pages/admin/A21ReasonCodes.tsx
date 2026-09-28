@@ -15,6 +15,7 @@ import { useFlash } from '../../lib/use-flash'
 import { useMe } from '../../api/auth'
 import { useCreateReasonCode, useReasonCodes, type ReasonCodeRow } from '../../api/identity'
 import { usePage } from '../../api/query-plumbing'
+import { reasonDomainLabel } from '../../lib/reason-domains'
 
 /**
  * A-21 «رموز الأسباب» — R2-008 (rules-engine QA run 02, PD-570). `reason_code`
@@ -54,22 +55,22 @@ import { usePage } from '../../api/query-plumbing'
  *  `useReasonCodes('<domain>')` call site lands, this list is the one place to add
  *  its Arabic label and citation. */
 const KNOWN_DOMAINS: ReadonlyArray<{ value: string; label: string; source: string }> = [
-  { value: 'attendance_correction', label: 'تعديل الدوام', source: 'seed-data REASON_CODES RC-01…06 · T-1/T-2/T-3/T-6/T-7/T-8' },
-  { value: 'settlement', label: 'التسوية', source: 'seed-data REASON_CODES RC-07' },
-  { value: 'deduction', label: 'الاستقطاع', source: 'seed-data REASON_CODES RC-08' },
-  { value: 'closure', label: 'الإقفال (إعادة فتح كشف)', source: 'seed-data REASON_CODES RC-09 · p1 RC-C1…C5' },
-  { value: 'billing', label: 'الفوترة', source: 'seed-data REASON_CODES RC-10 · B-2/B-6' },
-  { value: 'identity_merge', label: 'دمج الهويات', source: 'p1/reason-codes.ts RC-M1…M3 · E-5/E-3' },
-  { value: 'payroll', label: 'الرواتب', source: 'p5/reason-codes.ts RC-P01…P12 · P-2/P-4/P-10/P-11' },
-  { value: 'workflow', label: 'سير العمل (رفض اعتماد العميل)', source: 'p6/reason-codes.ts RC-W1…W4 · C-1/C-2' },
-  { value: 'close', label: 'إقفال/فتح الشهر (تجاوز)', source: 'p6/reason-codes.ts RC-CL1…CL3 · P-11' },
-  { value: 'overtime_authorization', label: 'اعتماد العمل الإضافي', source: 'A-17 — لا رموز مزروعة بعد (R2-008)' },
+  { value: 'attendance_correction', label: reasonDomainLabel('attendance_correction'), source: 'seed-data REASON_CODES RC-01…06 · T-1/T-2/T-3/T-6/T-7/T-8' },
+  { value: 'settlement', label: reasonDomainLabel('settlement'), source: 'seed-data REASON_CODES RC-07' },
+  { value: 'deduction', label: reasonDomainLabel('deduction'), source: 'seed-data REASON_CODES RC-08' },
+  { value: 'closure', label: reasonDomainLabel('closure'), source: 'seed-data REASON_CODES RC-09 · p1 RC-C1…C5' },
+  { value: 'billing', label: reasonDomainLabel('billing'), source: 'seed-data REASON_CODES RC-10 · B-2/B-6' },
+  { value: 'identity_merge', label: reasonDomainLabel('identity_merge'), source: 'p1/reason-codes.ts RC-M1…M3 · E-5/E-3' },
+  { value: 'payroll', label: reasonDomainLabel('payroll'), source: 'p5/reason-codes.ts RC-P01…P12 · P-2/P-4/P-10/P-11' },
+  { value: 'workflow', label: reasonDomainLabel('workflow'), source: 'p6/reason-codes.ts RC-W1…W4 · C-1/C-2' },
+  { value: 'close', label: reasonDomainLabel('close'), source: 'p6/reason-codes.ts RC-CL1…CL3 · P-11' },
+  { value: 'overtime_authorization', label: reasonDomainLabel('overtime_authorization'), source: 'A-17 — لا رموز مزروعة بعد (R2-008)' },
 ]
 
 /** PD-571: the reason domains A-6 edits. Labelled here, never offered. */
 const LOOKUP_MANAGED_DOMAINS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: 'ss', label: 'أسباب الضمان الاجتماعي (تُدار من A-6)' },
-  { value: 'advance', label: 'أسباب السلف (تُدار من A-6)' },
+  { value: 'ss', label: reasonDomainLabel('ss') },
+  { value: 'advance', label: reasonDomainLabel('advance') },
 ]
 const CUSTOM_DOMAIN = '__custom__'
 
@@ -107,8 +108,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const rows = listQuery.data?.rows ?? []
   const create = useCreateReasonCode()
 
-  const domainLabel = (value: string) =>
-    [...KNOWN_DOMAINS, ...LOOKUP_MANAGED_DOMAINS].find((d) => d.value === value)?.label ?? value
+  const domainLabel = (value: string) => reasonDomainLabel(value)
   const customDomain = form.customDomain.trim()
   const customIsLookupManaged =
     form.domain === CUSTOM_DOMAIN && LOOKUP_MANAGED_DOMAINS.some((d) => d.value === customDomain)
