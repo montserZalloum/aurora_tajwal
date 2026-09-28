@@ -197,6 +197,11 @@ const ADVANCE_ROW: AdvanceRow = {
   statement_ref: null,
   request_window_id: null,
   created_at: '2026-07-01T09:00:00Z',
+  issue_date: null,
+  first_due_period: null,
+  instalment_mode: null,
+  instalment_count: null,
+  instalment_amount: null,
 }
 const ADVANCES_RESPONSE: MyAdvancesResponse = { rows: [ADVANCE_ROW], total_row_count: 1, totals: {} }
 
