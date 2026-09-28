@@ -700,6 +700,7 @@ export type {
 } from './onboarding.js'
 
 export {
+  ESS_ROLE_CODE,
   FIELD_VISIBILITIES,
   SCOPE_KINDS,
   USER_STATUSES,
@@ -715,6 +716,7 @@ export {
   fieldVisibilityRowSchema,
   fieldVisibilityQuerySchema,
   inviteUserSchema,
+  linkUserPersonSchema,
   offboardUserSchema,
   reactivateUserSchema,
   reverifyUserSchema,
@@ -744,6 +746,7 @@ export type {
   FieldVisibilityRow,
   FieldVisibilityQuery,
   InviteUserInput,
+  LinkUserPersonInput,
   OffboardUserInput,
   ReactivateUserInput,
   ReverifyUserInput,

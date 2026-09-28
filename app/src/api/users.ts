@@ -295,6 +295,12 @@ export function useInviteUser(): UseMutationResult<
     login: string
     display_name: string
     contact_email: string
+    /**
+     * `user_account.person_id`, required by the API when the invite carries
+     * `employee_self_service`. Sent through unchanged: the server, not the hook,
+     * decides whether the chosen role demands it.
+     */
+    person_id?: string | null
     roles: string[]
     scopes: Array<{ scope_kind: string; scope_ref: string }>
   }
@@ -303,6 +309,31 @@ export function useInviteUser(): UseMutationResult<
   return useMutation(
     {
       mutationFn: (body) => api.post<InvitationIssued>('/users/invite', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.users })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /users/{id}/link-person` — bind or rebind an EXISTING ESS account to a person.
+ * The link IS the scope S-1 reads, so the API demands a `reason` (422 `ReasonRequired`
+ * without one) and records it with the before/after `person_id` in the audit event.
+ * The directory is re-read rather than patched: the server is what knows the person's
+ * name and job number for the row.
+ */
+export function useLinkEssPerson(): UseMutationResult<
+  UserRow,
+  ApiError,
+  { userId: string; person_id: string; reason: string }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ userId, person_id, reason }: { userId: string; person_id: string; reason: string }) =>
+        api.post<UserRow>(`/users/${userId}/link-person`, { person_id, reason }),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.users })
       },
