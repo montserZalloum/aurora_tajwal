@@ -337,6 +337,39 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
       })
     })
 
+    it('excludes an active deferral from the overdue filter and counts while retaining its original due date (BD-B24, PD-155)', async () => {
+      const deferred = await seedReviewQueueItemFixture({
+        kind: 'unpaired_punch',
+        subjectRef: { punch_event_id: 'PUNCH-T26-DEFERRED-WINDOW' },
+        detectedAt: OLD,
+        agedSince: OLD,
+        dueAt: PAST_DUE,
+        status: 'deferred',
+        deferredUntil: new Date(Date.now() + 86_400_000).toISOString(),
+      })
+      const open = await seedReviewQueueItemFixture({
+        kind: 'unpaired_punch',
+        subjectRef: { punch_event_id: 'PUNCH-T26-OPEN-OVERDUE' },
+        detectedAt: OLD,
+        agedSince: OLD,
+        dueAt: PAST_DUE,
+      })
+      const { agent } = await app.asStaff()
+      const filtered = await agent.get('/api/review-queue?overdue=true')
+      assertSanity(filtered, [200])
+      expect((filtered.body as ReviewQueueListResponse).rows.map((row) => row.id)).toEqual([open.id])
+
+      const all = await agent.get('/api/review-queue')
+      assertSanity(all, [200])
+      const body = all.body as ReviewQueueListResponse
+      const deferredRow = body.rows.find((row) => row.id === deferred.id)
+      expect(deferredRow?.due_at).toBe(new Date(PAST_DUE).toISOString())
+      // PD-155 preserves the historical breach badge even while the actionable KPI waits.
+      expect(deferredRow?.overdue).toBe(true)
+      expect(body.totals).toMatchObject({ overdue: 1, deferred: 1 })
+      expect(body.kinds.find((entry) => entry.kind === 'unpaired_punch')?.overdue_count).toBe(1)
+    })
+
     it('`?age=24` (the string; HOURS, queue.ts:474-480) keeps only items aged at least that long; `?site=` keeps only that site', async () => {
       const org = await seedOrgFixture()
       const aged = await seedReviewQueueItemFixture({

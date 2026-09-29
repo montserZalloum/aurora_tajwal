@@ -23,6 +23,8 @@ import type {
   TimesheetImportResult,
 } from '@tajwal/contracts'
 import T05ImportConsole from '../../src/pages/attendance/T05ImportConsole'
+import { TESTIDS } from '../../src/testids'
+import { fmtDateTime } from '../../src/lib/format'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -1056,6 +1058,86 @@ describe('the cleaning report (PD-128, gate.md:156)', () => {
   beforeEach(() => {
     serve('GET', /^\/api\/imports(\?|$)/, () => ({ body: listOf([julyBatch(), filoBatch()]) }))
     serveReports({ [JULY_BATCH_ID]: JULY_REPORT, [FILO_BATCH_ID]: FILO_REPORT })
+  })
+
+  it('downloads an Excel-readable Arabic cleaning-action spreadsheet for the completed batch (BD-B11)', async () => {
+    const report: CleaningReportResponse = {
+      ...JULY_REPORT,
+      rows: [{
+        rule: 'same_state_duplicate',
+        action: 'collapsed',
+        parameter_values: ['3 minutes'],
+        action_count: 2,
+        punch_count: 2,
+        actions: [{
+          id: 'T05-CLEAN-ACTION-1', import_batch_id: JULY_BATCH_ID,
+          rule: 'same_state_duplicate', action: 'collapsed', parameter_value: '3 minutes',
+          rule_id: null, punch_event_ids: ['T05-PUNCH-1'], detail: { source_row_no: 17 },
+          at: '2026-08-01T06:10:00.000Z',
+        }, {
+          id: 'T05-CLEAN-ACTION-2', import_batch_id: JULY_BATCH_ID,
+          rule: 'same_state_duplicate', action: 'collapsed', parameter_value: '3 minutes',
+          rule_id: null, punch_event_ids: ['T05-PUNCH-2'], detail: { source_row_no: 18 },
+          at: '2026-08-01T06:11:00.000Z',
+        }],
+      }],
+      total_row_count: 1,
+      action_total_row_count: 2,
+    }
+    serveReports({ [JULY_BATCH_ID]: report, [FILO_BATCH_ID]: FILO_REPORT })
+    let downloaded: Blob | null = null
+    const createObjectURL = vi.fn((blob: Blob) => { downloaded = blob; return 'blob:t05-cleaning-report' })
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = createObjectURL
+      static revokeObjectURL = vi.fn()
+    })
+    let downloadedName = ''
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloadedName = this.download
+    })
+
+    mount()
+    await selectBatch(JULY_BATCH_ID)
+    const download = await waitFor(() => {
+      const button = screen.getByTestId(TESTIDS.t5.downloadReport) as HTMLButtonElement
+      expect(button.disabled).toBe(false)
+      return button
+    })
+    fireEvent.click(download)
+
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(click).toHaveBeenCalledOnce()
+    expect(downloaded).not.toBeNull()
+    expect(createObjectURL.mock.calls[0]?.[0].type).toBe('text/csv;charset=utf-8')
+    expect(downloadedName).toBe('تقرير-التنظيف-Transaction_July_2026.csv')
+    const contents = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsText(downloaded!)
+    })
+    const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as ArrayBuffer)
+      reader.onerror = () => reject(reader.error)
+      reader.readAsArrayBuffer(downloaded!)
+    })
+    expect(Array.from(new Uint8Array(bytes).slice(0, 3))).toEqual([0xef, 0xbb, 0xbf])
+    // The export quotes every CSV field. Parse the saved bytes, including escaped quotes,
+    // so this checks spreadsheet cells instead of matching a string in a JSON dump.
+    const rows = contents.replace(/^\uFEFF/, '').trim().split('\r\n').map((line) =>
+      Array.from(line.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g), (match) => match[1]!.replaceAll('""', '"')),
+    )
+    expect(rows).toContainEqual(['الملف المصدر', 'Transaction_July_2026.xlsx'])
+    expect(rows).toContainEqual(['وقت الاستيراد', fmtDateTime('2026-08-01T06:10:00+03:00')])
+    expect(rows).toContainEqual(['تكرارات مطوية', String(JULY_CLEANING_SUMMARY.duplicates_collapsed)])
+    expect(rows).toContainEqual(['القاعدة', 'الإجراء', 'قيمة المعلمة', 'عدد البصمات', 'وقت الإجراء', 'رقم الصف المصدر'])
+    expect(rows.filter((row) => row[0] === 'تكرار بنفس الحالة')).toEqual([
+      ['تكرار بنفس الحالة', 'طُويت', '3 minutes', '1', fmtDateTime('2026-08-01T06:10:00.000Z'), '17'],
+      ['تكرار بنفس الحالة', 'طُويت', '3 minutes', '1', fmtDateTime('2026-08-01T06:11:00.000Z'), '18'],
+    ])
+    expect(contents).not.toContain('same_state_duplicate')
+    expect(contents).not.toContain('T05-CLEAN-ACTION-1')
   })
 
   it('states 45 folded duplicates on the existing "التكرارات المطوية" RowCount — never the stale 49', async () => {

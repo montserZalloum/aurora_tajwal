@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   PAYMENT_CHANNEL_LABEL_AR,
   PAYMENT_CHANNELS,
+  holdPaymentInstructionSchema,
   validateChannelData,
   type PaymentFileRow,
   type PaymentInstructionRow,
@@ -396,6 +397,31 @@ describe('P-10 per-channel validation is the contracts\' own (spec §6.5 P-10; g
 })
 
 describe('P-10 the held list, hold and release (gate §3.8)', () => {
+  it('shows the zero-net hold refusal in Arabic (BD-B12, PD-591)', async () => {
+    serveBase()
+    serve('GET', /^\/api\/payments(\?.*)?$/, {
+      body: { rows: [instruction({ amount: '0.00' })], total_row_count: 1, totals: { eligible_count: 0 } },
+    })
+    serve('POST', /^\/api\/payments\/[^/]+\/hold$/, {
+      status: 409,
+      body: {
+        code: 'ZeroAmountInstruction',
+        message_ar: 'لا يمكن حجز تعليمة دفع بصافي صفري؛ لا يوجد مبلغ يُرحَّل إلى الأمانات',
+        message_en: 'zero net cannot be held',
+        details: {},
+        trace_id: 'T-P10-ZERO-HOLD',
+      },
+    })
+    mount()
+    await settle()
+    if (!clickIf(/حجز|إيقاف|موقف/)) throw new Error('P-10 exposes no hold control')
+    fireEvent.change(screen.getByDisplayValue('— اختر سببًا —'), { target: { value: 'RC-HOLD' } })
+    fireEvent.click(screen.getByRole('button', { name: /تأكيد الحجز/ }))
+    await waitFor(() => expect(callsTo('POST', /\/hold$/)).toHaveLength(1))
+    expect(holdPaymentInstructionSchema.safeParse(bodyOf(callsTo('POST', /\/hold$/)[0])).success).toBe(true)
+    expect(await screen.findByText(/لا يمكن حجز تعليمة دفع بصافي صفري/)).toBeTruthy()
+  })
+
   it('reads GET /payments/held and shows the suspense balance with its row count', async () => {
     serveBase()
     serve('GET', /^\/api\/payments\/held(\?.*)?$/, {

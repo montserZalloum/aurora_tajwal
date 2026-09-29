@@ -75,7 +75,8 @@ export class PgQueueService implements QueueService {
       conditions.push(`q.kind = $${values.length}`)
     }
     if (query.overdue) {
-      conditions.push(`q.status <> 'resolved' AND q.due_at IS NOT NULL AND q.due_at < now()`)
+      // PD-155: retain due_at and its SLA age; an active deferral is not yet actionable.
+      conditions.push(`q.status <> 'resolved' AND (q.status <> 'deferred' OR q.deferred_until <= now()) AND q.due_at IS NOT NULL AND q.due_at < now()`)
     }
     if (query.blocks_close !== undefined) {
       values.push(query.blocks_close)
@@ -112,7 +113,7 @@ export class PgQueueService implements QueueService {
         orderBy: ['detected_at DESC', 'id'],
         aggregates: {
           open: "count(*) FILTER (WHERE status <> 'resolved')",
-          overdue: "count(*) FILTER (WHERE status <> 'resolved' AND due_at IS NOT NULL AND due_at < now())",
+          overdue: "count(*) FILTER (WHERE status <> 'resolved' AND (status <> 'deferred' OR deferred_until <= now()) AND due_at IS NOT NULL AND due_at < now())",
           deferred: "count(*) FILTER (WHERE status = 'deferred')",
           escalated: "count(*) FILTER (WHERE status = 'escalated')",
           blocks_close: "count(*) FILTER (WHERE blocks_close AND status <> 'resolved')",
@@ -422,7 +423,8 @@ async function kindsRail(ctx: ScopeContext): Promise<ReviewQueueKindRailEntry[]>
     text: `SELECT q.kind,
              count(*) FILTER (WHERE q.status <> 'resolved')::text AS open,
              count(*) FILTER (
-               WHERE q.status <> 'resolved' AND q.due_at IS NOT NULL AND q.due_at < now()
+               WHERE q.status <> 'resolved' AND (q.status <> 'deferred' OR q.deferred_until <= now())
+                 AND q.due_at IS NOT NULL AND q.due_at < now()
              )::text AS overdue
            FROM (${scopedRailBase.text}) q
            GROUP BY q.kind`,
