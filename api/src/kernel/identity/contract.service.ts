@@ -35,6 +35,7 @@ import {
   clearOtherPrimaries,
   closeContractAllowance,
   closeContractRow,
+  moveAllowancesAndLeaveToSuccessor,
   moveDaysToSuccessor,
   findOverlappingAllowance,
   findOverlappingContracts,
@@ -800,6 +801,23 @@ export class PgContractService implements ContractService {
         successorDepartmentId: fields.departmentId,
         from: input.effective_from,
       })
+
+      // E2E-R02-021: the recurring allowances and the dated leave follow the days. The
+      // audit trail names every copied window, so «where did the +30 go» has an answer.
+      const carried = await moveAllowancesAndLeaveToSuccessor(tx, {
+        predecessorId: contractId,
+        successorId,
+        from: input.effective_from,
+      })
+      for (const allowanceId of carried.copiedAllowanceIds) {
+        await auditAllowanceWrite(ctx, {
+          contractId: successorId,
+          action: 'create',
+          before: null,
+          after: mapContractAllowanceRow(await readContractAllowanceOrThrow(tx, allowanceId)),
+          reason: input.reason,
+        })
+      }
 
       if (fields.isPrimary) await setPersonPrimaryContract(tx, fields.personId, successorId)
 

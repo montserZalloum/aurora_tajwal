@@ -115,7 +115,6 @@ export async function reconcileClassificationCoverage(
          FROM employment_contract ec
         WHERE ec.legal_entity_id = $1
           AND ec.department_id = $2
-          AND ec.status = 'active'
           AND ec.effective_from <= $3::date
           AND (ec.effective_to IS NULL OR ec.effective_to > $4::date)
         ORDER BY ec.id`,
@@ -317,8 +316,7 @@ export async function sweepClassificationCoverageGaps(): Promise<number> {
        FROM attendance_record ar
        JOIN employment_contract ec ON ec.id = ar.employment_contract_id
        LEFT JOIN day_classification dc ON dc.attendance_record_id = ar.id
-      WHERE ec.status = 'active'
-        AND ec.department_id IS NOT NULL
+      WHERE ec.department_id IS NOT NULL
         AND ec.effective_from <= ar.entry_date
         AND (ec.effective_to IS NULL OR ar.entry_date < ec.effective_to)
         AND (dc.id IS NULL OR dc.actual_seconds IS DISTINCT FROM ar.payable_seconds OR EXISTS (

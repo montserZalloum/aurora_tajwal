@@ -661,6 +661,67 @@ export async function moveDaysToSuccessor(
   )
 }
 
+/**
+ * E2E-R02-021 — an amendment's successor takes over the contract's RECURRING ALLOWANCES and
+ * its dated leave requests, as `moveDaysToSuccessor` does for the days.
+ *
+ * `contract_allowance` and `leave_request` are keyed by `employment_contract_id`; `amend()`
+ * used to leave both on the ended predecessor, so the run after an amendment dropped the
+ * person's +30 allowance and priced leave against a contract that no longer covered its days.
+ *
+ *   · an allowance window that has not started by `from` moves whole;
+ *   · a window that straddles `from` is SPLIT at it, exactly as the roster is: the predecessor
+ *     keeps `[valid_from, from)` (its own days) and the successor gets a copy
+ *     `[from, valid_to)` — same scope, amount, catalogue link, reason, note, author. The
+ *     calculator prices the two parts as ONE figure shared by the days each covers
+ *     (`allowances/calculator.ts` `segmentsOf`), so the boundary month pays it once;
+ *   · a leave request that starts on/after `from` moves whole. One that straddles `from`
+ *     stays where it is (its `days`/`tier_applied` are per request, not per day).
+ *
+ * `billing_classification` is deliberately NOT touched (the app role has no UPDATE on it):
+ * billing's writer compares `employment_contract_id` against the re-keyed `day_classification`
+ * and supersedes + re-inserts a row whose contract changed.
+ */
+export async function moveAllowancesAndLeaveToSuccessor(
+  tx: Tx,
+  input: { predecessorId: string; successorId: string; from: string },
+): Promise<{ copiedAllowanceIds: string[]; movedAllowances: number; movedLeaveRequests: number }> {
+  const { predecessorId, successorId, from } = input
+  const moved = await tx.query(
+    `UPDATE contract_allowance SET employment_contract_id = $2
+      WHERE employment_contract_id = $1 AND valid_from >= $3::date`,
+    [predecessorId, successorId, from],
+  )
+  const copied = await tx.query<{ id: string }>(
+    `INSERT INTO contract_allowance
+       (id, legal_entity_id, employment_contract_id, allowance_type_id, scope, amount,
+        valid_from, valid_to, reason_code_id, note, created_by)
+     SELECT 'CA' || substr(md5(a.id || $2), 1, 24), a.legal_entity_id, $2, a.allowance_type_id,
+            a.scope, a.amount, $3::date, a.valid_to, a.reason_code_id, a.note, a.created_by
+       FROM contract_allowance a
+      WHERE a.employment_contract_id = $1 AND a.valid_from < $3::date
+        AND (a.valid_to IS NULL OR a.valid_to > $3::date)
+    RETURNING id`,
+    [predecessorId, successorId, from],
+  )
+  await tx.query(
+    `UPDATE contract_allowance SET valid_to = $2::date
+      WHERE employment_contract_id = $1 AND valid_from < $2::date
+        AND (valid_to IS NULL OR valid_to > $2::date)`,
+    [predecessorId, from],
+  )
+  const leave = await tx.query(
+    `UPDATE leave_request SET employment_contract_id = $2
+      WHERE employment_contract_id = $1 AND from_date >= $3::date`,
+    [predecessorId, successorId, from],
+  )
+  return {
+    copiedAllowanceIds: copied.rows.map((row) => row.id),
+    movedAllowances: moved.rowCount ?? 0,
+    movedLeaveRequests: leave.rowCount ?? 0,
+  }
+}
+
 /** Clears every OTHER live primary of the person, so the 0106 partial index has one row. */
 export async function clearOtherPrimaries(
   tx: Tx,
