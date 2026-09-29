@@ -269,6 +269,7 @@ export const TESTIDS = {
     monthTotals: 't4-month-totals', personDayClassification: 't4-person-day-classification', dayLateness: 't4-day-lateness', dayDetail: 't4-day-detail',
     correctedBadge: 't4-corrected-badge',
   },
+  t5: { downloadReport: 't5-download-report' },
   t3: {
     reason: 't3-edit-reason', note: 't3-edit-note', error: 't3-edit-error',
   },

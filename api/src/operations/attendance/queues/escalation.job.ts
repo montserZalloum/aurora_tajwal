@@ -21,9 +21,9 @@ import type { Tx } from '../../../platform/db/tx.js'
  * is the shape that makes a suite pass in the morning and fail after lunch. There is no
  * HTTP route for a cron, so this is the surface `queue-sla-escalation.spec.ts` calls.
  *
- * `deferred` items are EXCLUDED and a deferral does not move `due_at` (PD-155): the
- * deferral is the human saying «not yet, and here is the reason», and escalating it anyway
- * would escalate the fact that somebody answered.
+ * `deferred` items are EXCLUDED inside their window and a deferral does not move `due_at`
+ * (PD-155). On the first pass at or after `deferred_until`, reopen them before the ordinary
+ * overdue update so the original SLA clock remains authoritative (BD-A14/B31).
  *
  * A NULL `due_at` is excluded by three-valued logic whatever predicate is written — index or
  * no index — so an item whose kind resolved no `queue_sla` rule is invisible to this job
@@ -50,6 +50,14 @@ export type EscalatedQueueItem = {
 }
 
 export async function escalateOverdueQueueItemsReturning(tx: Tx, asOf: string): Promise<EscalatedQueueItem[]> {
+  // A due deferral is actionable again even if its original due_at is still in the future.
+  // Keep the deferral timestamp and reason as the last human decision; only status moves.
+  await tx.query(
+    `UPDATE review_queue_item
+        SET status = 'open'
+      WHERE status = 'deferred' AND deferred_until <= $1::timestamptz`,
+    [asOf],
+  )
   const { rows } = await tx.query<EscalatedQueueItem>(
     `UPDATE review_queue_item
         SET status = 'escalated', escalated_at = $1::timestamptz

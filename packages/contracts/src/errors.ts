@@ -456,6 +456,8 @@ export const DOMAIN_ERROR_CODES = {
    * a screen that silently produced one would make the recorded hash decoration.
    */
   PaymentFileUnavailable: 'PaymentFileUnavailable',
+  /** PD-591: a zero-net instruction pays nobody and cannot open a positive suspense balance. */
+  ZeroAmountInstruction: 'ZeroAmountInstruction',
 
   // ---------------------------------------------------------------- phase 6
   //
