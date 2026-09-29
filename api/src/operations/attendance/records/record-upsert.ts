@@ -62,7 +62,7 @@ export async function upsertAttributedRecord(
     `SELECT COALESCE(SUM(duration_seconds), 0)::text AS total
        FROM punch_pair
       WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
-        AND duration_seconds IS NOT NULL`,
+        AND duration_seconds IS NOT NULL AND superseded_by_pair_id IS NULL`,
     [input.personId, input.employmentContractId, input.entryDate],
   )
   const deviceSeconds = Number(sumRows[0]?.total ?? '0')
@@ -70,7 +70,8 @@ export async function upsertAttributedRecord(
   const { rows: repairRows } = await tx.query<{ has_manual_repair: boolean }>(
     `SELECT COALESCE(bool_or(pairing_method IN ('manual_pair', 'manual_completion')), false) AS has_manual_repair
        FROM punch_pair
-      WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date`,
+      WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
+        AND superseded_by_pair_id IS NULL`,
     [input.personId, input.employmentContractId, input.entryDate],
   )
   const sourceFlag = repairRows[0]?.has_manual_repair ? 'مصلح' : 'آلي'

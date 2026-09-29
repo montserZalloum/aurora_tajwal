@@ -102,7 +102,7 @@ async function loadRecord(tx: Tx, recordId: string): Promise<RecordRow> {
          SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
            FROM punch_pair p
           WHERE p.person_id = ar.person_id AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date
+            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
        ) pp ON TRUE
       WHERE ar.id = $1`,
     [recordId],

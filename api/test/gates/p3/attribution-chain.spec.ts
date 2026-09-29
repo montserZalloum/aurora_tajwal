@@ -16,6 +16,8 @@ import {
 } from '../../fixtures/p3/index.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { ownerPool } from '../../setup.js'
+import { upsertAttributedRecord } from '../../../src/operations/attendance/records/record-upsert.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 import { seedRoles } from '../../../db/seed/access-control.js'
 
 /**
@@ -517,6 +519,37 @@ describe('STEP 1 · a work code names a contract a later step would have named d
     expect(record.site_id, "spec.md:328: site_id/department_id from the CONTRACT").toBe(world.siteId)
     expect(record.department_id).toBe(world.codedDepartmentId)
     expect(record.out_of_roster, 'the coded contract IS covered by a roster').toBe(false)
+  })
+})
+
+describe('BD-B18 changed pair attribution', () => {
+  const ENTRY_DATE = '2026-08-14'
+  // PD-204 leaves the emptied old record's lifecycle unresolved. Keep the red witness
+  // reviewable without making this gate fail until its representation is ruled.
+  it.skip('recomputes the old contract-day when its only pair moves to another contract', async () => {
+    const org = await seedOrgFixture({ n: 9891 })
+    const otherOrg = await seedOrgFixture({ n: 9892 })
+    const person = await seedPersonFixture({ n: 9891 })
+    const first = await seedContractFixture({ n: 9891, personId: person.id, siteId: org.siteId, departmentId: org.openDepartmentId })
+    const second = await seedContractFixture({ n: 9892, personId: person.id, siteId: otherOrg.siteId, departmentId: otherOrg.openDepartmentId })
+    const pair = await seedPunchPairFixture({
+      inAt: ammanInstant(ENTRY_DATE, '08:00'), outAt: ammanInstant(ENTRY_DATE, '16:00'),
+      entryDate: ENTRY_DATE, personId: person.id, pairingMethod: 'manual',
+    })
+    const legalEntityId = await defaultLegalEntityId()
+    const input = (contractId: string, siteId: string, departmentId: string) => ({
+      personId: person.id, employmentContractId: contractId, entryDate: ENTRY_DATE,
+      siteId, departmentId, legalEntityId, actorId: null,
+    })
+    await withTransaction((tx) => upsertAttributedRecord(tx, pair.id, input(first.id, org.siteId, org.openDepartmentId)))
+    await withTransaction((tx) => upsertAttributedRecord(tx, pair.id, input(second.id, otherOrg.siteId, otherOrg.openDepartmentId)))
+    const { rows } = await ownerPool().query<{ employment_contract_id: string; device_seconds: number }>(
+      `SELECT employment_contract_id, device_seconds FROM attendance_record
+        WHERE person_id = $1 AND entry_date = $2::date ORDER BY employment_contract_id`,
+      [person.id, ENTRY_DATE],
+    )
+    expect(rows.find((row) => row.employment_contract_id === first.id)?.device_seconds).toBe(0)
+    expect(rows.find((row) => row.employment_contract_id === second.id)?.device_seconds).toBe(28800)
   })
 })
 

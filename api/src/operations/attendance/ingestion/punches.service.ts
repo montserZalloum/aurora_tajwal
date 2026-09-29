@@ -155,6 +155,7 @@ type PunchPairDbRow = Omit<
   PunchPairRow,
   'in_event_punched_at' | 'out_event_punched_at' | 'in_at' | 'out_at' | 'created_at'
 > & {
+  superseded_by_pair_id: string | null
   in_event_punched_at: Date | null
   out_event_punched_at: Date | null
   in_at: Date
@@ -183,7 +184,7 @@ export async function listPunches(query: ListPunchesQuery, ctx: ScopeContext): P
     let pairsQuery: SqlQuery = {
       text: `SELECT pp.id, pp.legal_entity_id, pp.in_event_id, pp.in_event_punched_at, pp.out_event_id,
                     pp.out_event_punched_at, pp.in_at, pp.out_at, pp.entry_date::text AS entry_date,
-                    pp.duration_seconds, pp.crosses_midnight, pp.pairing_method, pp.confidence, pp.person_id,
+                    pp.duration_seconds, pp.superseded_by_pair_id, pp.crosses_midnight, pp.pairing_method, pp.confidence, pp.person_id,
                     pp.employment_contract_id, pp.import_batch_id, pp.review_item_id, pp.reason_code_id,
                     rc.code AS reason_code, rc.name_ar AS reason_name_ar,
                     pp.note, pp.created_by, ua.display_name AS created_by_name_ar, pp.created_at
@@ -198,8 +199,9 @@ export async function listPunches(query: ListPunchesQuery, ctx: ScopeContext): P
 
     const pairs: PunchPairRow[] = []
     for (const pair of pairRows) {
+      const { superseded_by_pair_id: _supersededByPairId, ...evidence } = pair
       pairs.push({
-        ...pair,
+        ...evidence,
         in_event_punched_at: iso(pair.in_event_punched_at),
         out_event_punched_at: iso(pair.out_event_punched_at),
         in_at: pair.in_at.toISOString(),
@@ -225,7 +227,9 @@ export async function listPunches(query: ListPunchesQuery, ctx: ScopeContext): P
     // `duration_seconds` NULL exactly when the pair is open, so a closed-pair sum is a null-safe
     // sum — there is no separate `out_at` guard to test.
     let deviceSeconds = 0
-    for (const pair of pairs) deviceSeconds += pair.duration_seconds ?? 0
+    for (const pair of pairRows) {
+      if (pair.superseded_by_pair_id === null) deviceSeconds += pair.duration_seconds ?? 0
+    }
 
     const rows: PunchEventRow[] = []
     for (const punch of day) {
