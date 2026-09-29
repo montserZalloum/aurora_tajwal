@@ -210,7 +210,7 @@ export function PlanForm({
         footer={
           <>
             <Button variant="ghost" onClick={onClose}>إلغاء</Button>
-            <Button variant="primary" disabled={busy} onClick={submit}>{plan ? 'حفظ التعديل' : 'إدخال الخطة'}</Button>
+            <Button data-testid="e9-plan-submit" variant="primary" disabled={busy} onClick={submit}>{plan ? 'حفظ التعديل' : 'إدخال الخطة'}</Button>
           </>
         }
       >
@@ -221,7 +221,7 @@ export function PlanForm({
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="النوع">
-            <Select aria-label="النوع" value={kind} disabled={!!plan} onChange={(event) => setKind(event.target.value as OpeningBalancePlanRow['kind'])}>
+            <Select data-testid="e9-plan-kind" aria-label="النوع" value={kind} disabled={!!plan} onChange={(event) => setKind(event.target.value as OpeningBalancePlanRow['kind'])}>
               {KIND_ORDER.map((entry) => <option key={entry} value={entry}>{KIND_AR[entry]}</option>)}
             </Select>
           </Field>
@@ -240,10 +240,10 @@ export function PlanForm({
           <Field label="العقد (اختياري)">
             <SearchSelect data-testid="e9-plan-contract" value={contractId} onChange={setContractId} options={contractOptions} aria-label="العقد" emptyLabel="اختر العقد" disabled={personId === ''} />
           </Field>
-          <Field label="المرجع (ملف/ورقة/خلية)" required><Input aria-label="المرجع" value={sourceRef} onChange={(event) => setSourceRef(event.target.value)} dir="ltr" /></Field>
+          <Field label="المرجع (ملف/ورقة/خلية)" required><Input data-testid="e9-plan-source-ref" aria-label="المرجع" value={sourceRef} onChange={(event) => setSourceRef(event.target.value)} dir="ltr" /></Field>
 
           {(kind === 'advance_plan' || kind === 'withheld_unvouchered' || kind === 'suspense' || kind === 'ss_registered_wage' || kind === 'in_flight_transfer') && (
-            <Field label="المبلغ (دينار)"><Input aria-label="المبلغ" numeric dir="ltr" value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
+            <Field label="المبلغ (دينار)"><Input data-testid="e9-plan-amount" aria-label="المبلغ" numeric dir="ltr" value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
           )}
           {kind === 'leave_balance' && <Field label="الأيام"><Input numeric dir="ltr" value={days} onChange={(event) => setDays(event.target.value)} /></Field>}
           {kind === 'leave_balance' && (
@@ -254,24 +254,24 @@ export function PlanForm({
           {kind === 'leave_balance' && <Field label="مرساة السنة التعاقدية"><Input type="date" value={anchor} onChange={(event) => setAnchor(event.target.value)} /></Field>}
           {kind === 'leave_balance' && <Field label="ينتهي في (اختياري)"><Input type="date" value={expiresOn} onChange={(event) => setExpiresOn(event.target.value)} /></Field>}
 
-          {kind === 'advance_plan' && <Field label="رقم السند"><Input dir="ltr" value={voucherNo} onChange={(event) => setVoucherNo(event.target.value)} /></Field>}
-          {kind === 'advance_plan' && <Field label="تاريخ السند"><Input type="date" value={voucherDate} onChange={(event) => setVoucherDate(event.target.value)} /></Field>}
+          {kind === 'advance_plan' && <Field label="رقم السند"><Input data-testid="e9-plan-voucher-no" dir="ltr" value={voucherNo} onChange={(event) => setVoucherNo(event.target.value)} /></Field>}
+          {kind === 'advance_plan' && <Field label="تاريخ السند"><Input data-testid="e9-plan-voucher-date" type="date" value={voucherDate} onChange={(event) => setVoucherDate(event.target.value)} /></Field>}
           {kind === 'advance_plan' && (
             <Field label="قناة الصرف">
-              <Select value={channel} onChange={(event) => setChannel(event.target.value as never)}>
+              <Select data-testid="e9-plan-channel" value={channel} onChange={(event) => setChannel(event.target.value as never)}>
                 {CHANNELS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </Select>
             </Field>
           )}
-          {kind === 'advance_plan' && <Field label="عدد الأقساط"><Input numeric value={installmentsTotal} onChange={(event) => setInstallmentsTotal(event.target.value)} /></Field>}
-          {kind === 'advance_plan' && <Field label="الأقساط المرحّلة قبل القطع"><Input numeric value={installmentsPosted} onChange={(event) => setInstallmentsPosted(event.target.value)} /></Field>}
+          {kind === 'advance_plan' && <Field label="عدد الأقساط"><Input data-testid="e9-plan-installments-total" numeric value={installmentsTotal} onChange={(event) => setInstallmentsTotal(event.target.value)} /></Field>}
+          {kind === 'advance_plan' && <Field label="الأقساط المرحّلة قبل القطع"><Input data-testid="e9-plan-installments-posted" numeric value={installmentsPosted} onChange={(event) => setInstallmentsPosted(event.target.value)} /></Field>}
 
           {kind === 'suspense' && (
             <Field label="رمز سبب الإيقاف" required>
               <SearchSelect data-testid="e9-plan-hold-reason" value={holdReasonId} onChange={setHoldReasonId} options={holdReasonOptions} aria-label="رمز سبب الإيقاف" emptyLabel="اختر السبب" />
             </Field>
           )}
-          {kind === 'suspense' && <Field label="موقوف منذ"><Input type="date" value={heldSince} onChange={(event) => setHeldSince(event.target.value)} /></Field>}
+          {kind === 'suspense' && <Field label="موقوف منذ"><Input data-testid="e9-plan-held-since" type="date" value={heldSince} onChange={(event) => setHeldSince(event.target.value)} /></Field>}
 
           {kind === 'ss_registered_wage' && (
             <Field label="مشترك بالضمان">
@@ -284,7 +284,7 @@ export function PlanForm({
           {kind === 'ss_registered_wage' && <Field label="رقم الضمان"><Input dir="ltr" value={ssNumber} onChange={(event) => setSsNumber(event.target.value)} /></Field>}
           {kind === 'ss_registered_wage' && <Field label="مشترك منذ"><Input type="date" value={ssFrom} onChange={(event) => setSsFrom(event.target.value)} /></Field>}
 
-          {kind === 'hire_date' && <Field label="تاريخ التعيين"><Input type="date" value={hireDate} onChange={(event) => setHireDate(event.target.value)} /></Field>}
+          {kind === 'hire_date' && <Field label="تاريخ التعيين"><Input data-testid="e9-plan-hire-date" type="date" value={hireDate} onChange={(event) => setHireDate(event.target.value)} /></Field>}
 
           {kind === 'in_flight_transfer' && (
             <Field label="نوع التحويل">
@@ -335,7 +335,7 @@ export function PlanForm({
             </Field>
           ))}
 
-          <Field label="ملاحظة (اختياري)" className="col-span-2"><Textarea value={note} onChange={(event) => setNote(event.target.value)} /></Field>
+          <Field label="ملاحظة (اختياري)" className="col-span-2"><Textarea data-testid="e9-plan-note" value={note} onChange={(event) => setNote(event.target.value)} /></Field>
         </div>
 
         {(localError || error) && <Callout tone="red" title="تعذّر حفظ الخطة">{localError ?? error}</Callout>}

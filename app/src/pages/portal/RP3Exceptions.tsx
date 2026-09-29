@@ -126,11 +126,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<FileWarning className="w-4 h-4" />}
       toolbar={
         <>
-          <Control label="السبب"><ControlSelect aria-label="السبب" value={reason} onChange={(e) => setReason(e.target.value)}><option value={ALL}>كل الأسباب</option><option value={UNEXPLAINED}>بدون تفسير فقط</option>{codes.map((code) => <option key={code.id} value={code.id}>{code.name_ar}</option>)}</ControlSelect></Control>
-          <Control label="النطاق"><ControlSelect aria-label="النطاق" value={domain} onChange={(e) => setDomain(e.target.value)}><option value={ALL}>كل النطاقات</option>{domains.map((value) => <option key={value} value={value}>{reasonDomainFilterLabel(value)}</option>)}</ControlSelect></Control>
-          <Control label="الفاعل"><ControlSelect aria-label="الفاعل" value={actor} onChange={(e) => setActor(e.target.value)}><option value={ALL}>الكل</option>{[...actorOptions.current].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</ControlSelect></Control>
-          <Control label="الموقع"><ControlSelect aria-label="الموقع" value={site} onChange={(e) => setSite(e.target.value)}><option value={ALL}>كل المواقع</option>{(sites.data?.rows ?? []).map((entry) => <option key={entry.id} value={entry.id}>{entry.name_ar}</option>)}</ControlSelect></Control>
-          <Control label="الفترة"><input aria-label="الفترة" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="text-xs bg-transparent border-0 p-0 num" /></Control>
+          <Control label="السبب"><ControlSelect data-testid="rp3-filter-reason" aria-label="السبب" value={reason} onChange={(e) => setReason(e.target.value)}><option value={ALL}>كل الأسباب</option><option value={UNEXPLAINED}>بدون تفسير فقط</option>{codes.map((code) => <option key={code.id} value={code.id}>{code.name_ar}</option>)}</ControlSelect></Control>
+          <Control label="النطاق"><ControlSelect data-testid="rp3-filter-domain" aria-label="النطاق" value={domain} onChange={(e) => setDomain(e.target.value)}><option value={ALL}>كل النطاقات</option>{domains.map((value) => <option key={value} value={value}>{reasonDomainFilterLabel(value)}</option>)}</ControlSelect></Control>
+          <Control label="الفاعل"><ControlSelect data-testid="rp3-filter-actor" aria-label="الفاعل" value={actor} onChange={(e) => setActor(e.target.value)}><option value={ALL}>الكل</option>{[...actorOptions.current].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</ControlSelect></Control>
+          <Control label="الموقع"><ControlSelect data-testid="rp3-filter-site" aria-label="الموقع" value={site} onChange={(e) => setSite(e.target.value)}><option value={ALL}>كل المواقع</option>{(sites.data?.rows ?? []).map((entry) => <option key={entry.id} value={entry.id}>{entry.name_ar}</option>)}</ControlSelect></Control>
+          <Control label="الفترة"><input data-testid="rp3-filter-period" aria-label="الفترة" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="text-xs bg-transparent border-0 p-0 num" /></Control>
         </>
       }
     >
@@ -171,13 +171,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 ? <Callout tone="red" title="تعذّر تحميل قائمة الملاحقة">{messageOf(chaseQuery.error)}</Callout>
                 : chaseRows.length === 0
                   ? <EmptyState icon={<CheckCircle2 className="w-5 h-5" />} title="لا يوجد صف بلا تفسير ضمن هذا النطاق" hint="امسح الفلاتر لرؤية كامل السجل" />
-                  : <DataTable cols={chaseCols} rows={chaseRows} rowKey={(row) => String(row.id ?? '')} footer countLabel="صف بلا تفسير" />}
+                  : <DataTable cols={chaseCols} rows={chaseRows} rowKey={(row) => String(row.id ?? '')} rowTestId="rp3-chase-row" footer countLabel="صف بلا تفسير" />}
             </div>
           </Card>
 
           <Card title="السجل الكامل — للقراءة فقط" icon={<ListChecks className="w-3.5 h-3.5" />} className="flex-1 min-h-[280px] flex flex-col" bodyClass="p-0 flex-1 min-h-0 overflow-hidden" footer={<RowCount n={ledger.data?.total_row_count ?? 0} label="صف مطابق للفلاتر" />}>
             <div className="h-full overflow-y-auto">
-              <DataTable cols={ledgerCols} rows={rows} rowKey={(row) => String(row.id ?? '')} footer countLabel="صف" empty="لا توجد استثناءات ضمن هذا النطاق" />
+              <DataTable cols={ledgerCols} rows={rows} rowKey={(row) => String(row.id ?? '')} rowTestId="rp3-ledger-row" footer countLabel="صف" empty="لا توجد استثناءات ضمن هذا النطاق" />
             </div>
           </Card>
         </>

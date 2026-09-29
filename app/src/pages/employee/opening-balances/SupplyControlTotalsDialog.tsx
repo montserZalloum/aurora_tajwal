@@ -90,6 +90,7 @@ export function SupplyControlTotalsDialog({
           <>
             <Button variant="ghost" onClick={onClose}>إلغاء</Button>
             <Button
+              data-testid="e9-supply-save"
               variant="primary"
               disabled={busy || invalid || rows.length === 0}
               onClick={() => onSubmit(rows.map((row) => ({
@@ -127,12 +128,12 @@ export function SupplyControlTotalsDialog({
                 <tr><td colSpan={6} className="p-3 text-center text-slate-400">لم تُحدَّد بنود مطابقة لهذه الدفعة بعد.</td></tr>
               )}
               {rows.map((row, index) => (
-                <tr key={row.key} className="border-t border-slate-100">
+                <tr key={row.key} data-testid="e9-supply-row" data-row-key={row.key} className="border-t border-slate-100">
                   <td className="p-2 font-semibold text-slate-800">{row.label_ar}</td>
                   <td className="p-2 text-slate-500">{CONTROL_UNIT_AR[row.unit]}</td>
-                  <td className="p-2"><Input aria-label={`${row.label_ar} — رقم العميل`} numeric dir="ltr" value={row.control_value} onChange={(event) => set(index, { control_value: event.target.value })} /></td>
-                  <td className="p-2"><Input aria-label={`${row.label_ar} — المُورّد`} value={row.supplied_by} onChange={(event) => set(index, { supplied_by: event.target.value })} /></td>
-                  <td className="p-2"><Input aria-label={`${row.label_ar} — المستند المصدر`} dir="ltr" value={row.source_document_key} onChange={(event) => set(index, { source_document_key: event.target.value })} /></td>
+                  <td className="p-2"><Input data-testid="e9-supply-value" aria-label={`${row.label_ar} — رقم العميل`} numeric dir="ltr" value={row.control_value} onChange={(event) => set(index, { control_value: event.target.value })} /></td>
+                  <td className="p-2"><Input data-testid="e9-supply-provider" aria-label={`${row.label_ar} — المُورّد`} value={row.supplied_by} onChange={(event) => set(index, { supplied_by: event.target.value })} /></td>
+                  <td className="p-2"><Input data-testid="e9-supply-source" aria-label={`${row.label_ar} — المستند المصدر`} dir="ltr" value={row.source_document_key} onChange={(event) => set(index, { source_document_key: event.target.value })} /></td>
                   <td className="p-2 text-[10px] text-slate-500">{row.existingStatus ? CONTROL_STATUS_AR[row.existingStatus] : 'لم تُسجَّل'}</td>
                 </tr>
               ))}

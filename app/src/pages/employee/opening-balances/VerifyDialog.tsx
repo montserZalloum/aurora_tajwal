@@ -36,7 +36,7 @@ export function VerifyDialog({
         footer={
           <>
             <Button variant="ghost" onClick={onClose}>إلغاء</Button>
-            <Button variant="primary" disabled={busy || note.trim().length < 3} onClick={() => onConfirm(note.trim())}>
+            <Button data-testid="e9-verify-confirm" variant="primary" disabled={busy || note.trim().length < 3} onClick={() => onConfirm(note.trim())}>
               تحقق
             </Button>
           </>
@@ -52,6 +52,7 @@ export function VerifyDialog({
           <label htmlFor="e9-verify-note" className="lbl">ملاحظة التحقق (٣ أحرف على الأقل)</label>
           <textarea
             id="e9-verify-note"
+            data-testid="e9-verify-note"
             className="fld resize-y min-h-[60px]"
             value={note}
             onChange={(event) => setNote(event.target.value)}

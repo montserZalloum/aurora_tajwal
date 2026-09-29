@@ -207,15 +207,30 @@ async function approveContractWalk(target: TargetContract, legalEntityId: string
   if (pending.length > 0) await createApprovalService().submit(pending.map((record) => record.id), WRITE_CTX)
 
   const { stationIdByKind } = await departmentChain(target.department_id)
-  for (const record of records) {
-    await actIfAtStation(record.id, stationIdByKind.supervisor, STAFF_SUPERVISOR, 'staff', legalEntityId)
-    await approveClientTrack(record.id, stationIdByKind.client_rep, legalEntityId)
-    await actIfAtStation(record.id, stationIdByKind.hr, HR_ACTOR, 'staff', legalEntityId)
-    await actIfAtStation(record.id, stationIdByKind.payroll_intake, PAYROLL_ACTOR, 'staff', legalEntityId)
-    const finalState = await stateOf(record.id)
-    if (finalState.status !== 'approved') {
-      throw new Error(`p7 walk: record ${record.id} ended in ${finalState.status} at ${finalState.current_station_id}`)
+  try {
+    for (const record of records) {
+      await actIfAtStation(record.id, stationIdByKind.supervisor, STAFF_SUPERVISOR, 'staff', legalEntityId)
+      await approveClientTrack(record.id, stationIdByKind.client_rep, legalEntityId)
+      await actIfAtStation(record.id, stationIdByKind.hr, HR_ACTOR, 'staff', legalEntityId)
+      await actIfAtStation(record.id, stationIdByKind.payroll_intake, PAYROLL_ACTOR, 'staff', legalEntityId)
+      const finalState = await stateOf(record.id)
+      if (finalState.status !== 'approved') {
+        throw new Error(`p7 walk: record ${record.id} ended in ${finalState.status} at ${finalState.current_station_id}`)
+      }
     }
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'StationRoleMismatch'
+    ) {
+      // P8-T18 found owner-maintained grants can stop covering a historical billing target.
+      // Do not widen live access just to finish this fixture walk; leave it at its real station.
+      console.warn(`p7 walk: skipped approvals for contract ${target.id}; the assigned seed actor is out of scope`)
+      return
+    }
+    throw error
   }
   await classifyContract(target)
 }

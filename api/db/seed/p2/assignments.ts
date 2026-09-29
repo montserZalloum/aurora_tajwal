@@ -1,3 +1,4 @@
+import { EMPLOYEES } from '@tajwal/seed-data'
 import { createFlipService } from '../../../src/operations/rostering/index.js'
 import { appPool } from '../../../src/platform/db/pool.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
@@ -122,13 +123,16 @@ function stableHash(input: string): number {
 }
 
 async function loadContracts(): Promise<ContractRow[]> {
+  // P8-T18 found owner-added NUR contracts in tajwal_dev; phase 2 owns only the seeded EMPLOYEES.
   const { rows } = await appPool().query<ContractRow>(
     `SELECT ec.id, ec.person_id, ec.department_id, ec.effective_from::text AS effective_from,
             p.master_job_number AS job_number, s.code AS site_code
        FROM employment_contract ec
        JOIN person p ON p.id = ec.person_id
        JOIN site s   ON s.id = ec.site_id
+      WHERE p.master_job_number = ANY($1::text[])
       ORDER BY ec.id`,
+    [EMPLOYEES.map((employee) => employee.jobNo)],
   )
   return rows
 }

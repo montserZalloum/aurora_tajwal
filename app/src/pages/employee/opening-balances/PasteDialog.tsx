@@ -148,14 +148,14 @@ export function PasteDialog({
           step === 'mapping' ? (
             <>
               <Button variant="ghost" onClick={close}>إلغاء</Button>
-              <Button variant="primary" onClick={() => void preview()} disabled={busy || locked}>
+              <Button data-testid="e9-paste-preview" variant="primary" onClick={() => void preview()} disabled={busy || locked}>
                 معاينة الفروقات
               </Button>
             </>
           ) : (
             <>
               <Button variant="ghost" onClick={() => setStep('mapping')}>رجوع للربط</Button>
-              <Button variant="primary" onClick={() => void apply()} disabled={busy || locked}>
+              <Button data-testid="e9-paste-apply" variant="primary" onClick={() => void apply()} disabled={busy || locked}>
                 تطبيق
               </Button>
             </>
@@ -168,7 +168,7 @@ export function PasteDialog({
               تُقرأ الصفوف كما لصقتها، ويُطابق الموظف بالرقم الوظيفي لا بالاسم. إجماليات الورقة تُرفض وتُعرض في الفروقات.
             </Callout>
             <Field label="نوع الأرصدة في هذه الورقة">
-              <Select value={kind} onChange={(event) => setKind(event.target.value as OpeningBalancePlanRow['kind'])}>
+              <Select data-testid="e9-paste-kind" value={kind} onChange={(event) => setKind(event.target.value as OpeningBalancePlanRow['kind'])}>
                 {KIND_ORDER.map((entry) => <option key={entry} value={entry}>{KIND_AR[entry]}</option>)}
               </Select>
             </Field>
@@ -189,6 +189,7 @@ export function PasteDialog({
                       <td className="p-2">
                         {editing === column ? (
                           <Select
+                            data-testid={`e9-paste-field-${column}`}
                             autoFocus
                             value={mapping[column]?.field ?? ''}
                             onChange={(event) => setColumn(column, event.target.value)}
@@ -204,7 +205,7 @@ export function PasteDialog({
                       </td>
                       <td className="p-2">
                         {editing === column ? (
-                          <Select value={mapping[column]?.unit ?? ''} onChange={(event) => setUnit(column, event.target.value)}>
+                          <Select data-testid={`e9-paste-unit-${column}`} value={mapping[column]?.unit ?? ''} onChange={(event) => setUnit(column, event.target.value)}>
                             {(fieldSpec(mapping[column]?.field ?? '')?.units ?? []).map((unit) => (
                               <option key={unit} value={unit}>{unitLabel(unit)}</option>
                             ))}
@@ -215,19 +216,20 @@ export function PasteDialog({
                       </td>
                       <td className="p-2 text-center">
                         {editing === column
-                          ? <Button variant="ghost" onClick={() => setEditing(null)}>تم</Button>
-                          : <Button variant="ghost" onClick={() => setEditing(column)}>تغيير</Button>}
+                          ? <Button data-testid={`e9-paste-done-${column}`} variant="ghost" onClick={() => setEditing(null)}>تم</Button>
+                          : <Button data-testid={`e9-paste-edit-${column}`} variant="ghost" onClick={() => setEditing(column)}>تغيير</Button>}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <Button variant="secondary" onClick={() => setEditing(COLUMNS.find((column) => !mapping[column]) ?? null)}>
+            <Button data-testid="e9-paste-add-column" variant="secondary" onClick={() => setEditing(COLUMNS.find((column) => !mapping[column]) ?? null)}>
               إضافة عمود
             </Button>
             <Field label="الصفوف الملصوقة" hint="كل سطر صف؛ الأعمدة مفصولة بعلامة تبويب كما تنسخ من Excel.">
               <Textarea
+                data-testid="e9-paste-text"
                 aria-label="الصفوف الملصوقة"
                 value={text}
                 onChange={(event) => setText(event.target.value)}
@@ -264,6 +266,8 @@ export function PasteDialog({
                     return (
                       <tr
                         key={row.row_number}
+                        data-testid="e9-paste-diff-row"
+                        data-row-key={row.row_number}
                         className={[
                           'border-t border-slate-100 align-top',
                           hasError ? 'bg-red-50 text-red-900' : '',

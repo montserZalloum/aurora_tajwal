@@ -47,6 +47,7 @@ export function ExplainDrawer({
           <>
             <Button variant="ghost" onClick={onClose}>إلغاء</Button>
             <Button
+              data-testid="e9-explain-save"
               variant="primary"
               disabled={busy || note.trim().length < 3 || reasonCodeId === ''}
               onClick={() => onSubmit(control.key, { reason_code_id: reasonCodeId, note: note.trim() })}
@@ -80,6 +81,7 @@ export function ExplainDrawer({
             <label htmlFor="e9-explain-reason" className="lbl">رمز السبب</label>
             <Select
               id="e9-explain-reason"
+              data-testid="e9-explain-reason"
               value={reasonCodeId}
               onChange={(event) => setReasonCodeId(event.target.value)}
             >
@@ -91,6 +93,7 @@ export function ExplainDrawer({
             <label htmlFor="e9-explain-note" className="lbl">ملاحظة</label>
             <textarea
               id="e9-explain-note"
+              data-testid="e9-explain-note"
               className="fld resize-y min-h-[60px]"
               value={note}
               onChange={(event) => setNote(event.target.value)}

@@ -38,7 +38,7 @@ export function PostConfirmDialog({
         footer={
           <>
             <Button variant="ghost" onClick={onClose}>إلغاء</Button>
-            <Button variant="danger" disabled={busy || locked || reason.trim().length < 3} onClick={() => onConfirm(reason.trim())}>
+            <Button data-testid="e9-post-confirm-button" variant="danger" disabled={busy || locked || reason.trim().length < 3} onClick={() => onConfirm(reason.trim())}>
               تأكيد الترحيل
             </Button>
           </>
@@ -63,6 +63,7 @@ export function PostConfirmDialog({
           <label htmlFor="e9-post-reason" className="lbl">سبب الترحيل{reasonRequired ? ' (إلزامي)' : ''}</label>
           <textarea
             id="e9-post-reason"
+            data-testid="e9-post-reason"
             className="fld resize-y min-h-[56px]"
             value={reason}
             onChange={(event) => setReason(event.target.value)}

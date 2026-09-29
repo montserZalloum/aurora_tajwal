@@ -1,4 +1,4 @@
-import { SEED_PERIOD, DEVICES } from '@tajwal/seed-data'
+import { SEED_PERIOD, DEVICES, SITES } from '@tajwal/seed-data'
 import { appPool } from '../../../src/platform/db/pool.js'
 import type { RoleCode } from '../../../test/authz/matrix.js'
 import { ROLE_ID } from '../access-control.js'
@@ -339,20 +339,14 @@ type SiteGeoRow = { id: string; geo_lat: string | null; geo_lng: string | null }
 
 /**
  * `travel_time_matrix` — every unordered pair of the seed sites (C(n,2) rows),
- * `source = 'computed'`. Coordinates come from a `SELECT ... FROM site`, not from
- * `packages/seed-data`'s `SITES`, exactly as the brief insists: P3-T04 is what wrote
- * `site.geo_lat`/`geo_lng` (`p1/org.ts`), and reading them back from the row that
- * loader produced is the only way this matrix and that table cannot silently
- * disagree about a coordinate `p1/org.ts` changes later. `LEAST`/`GREATEST` in the
+ * `source = 'computed'`. Site identity comes from `SITES`; coordinates come from a
+ * `SELECT ... FROM site`, so this matrix and `p1/org.ts` cannot silently disagree
+ * about a coordinate if the fixture changes. The P8-T18 walk found an owner-added
+ * NUR site without coordinates on tajwal_dev, so non-seed sites stay outside this
+ * reference matrix while every seeded site remains a hard precondition. `LEAST`/`GREATEST` in the
  * SQL — not a JS `.sort()` on the two ids — is what actually satisfies
  * `site_a_id < site_b_id`: it is Postgres's own comparison that the CHECK evaluates,
  * so it is Postgres's own comparison that orders the pair, batched or not.
- *
- * The guard below checks for AT LEAST ONE site with coordinates, not for exactly
- * eight: a guard that aborts the seed the day a ninth site is added is a guard
- * against the wrong thing. The real precondition — every site actually HAS a
- * coordinate — stays a hard guard, because a silently skipped site is a matrix with a
- * hole `geographic-implausibility.spec.ts` cannot tell from "not evaluated yet".
  *
  * `DO UPDATE`, CONDITIONALLY: A-20 lets an operator flip a cell to `source = 'edited'`
  * with their own `minimum_minutes`. A re-seed recomputing every pair would silently
@@ -362,7 +356,13 @@ type SiteGeoRow = { id: string; geo_lat: string | null; geo_lng: string | null }
  * `DO NOTHING` for that one row and `DO UPDATE` for every other.
  */
 export async function loadTravelMatrix(): Promise<void> {
-  const { rows } = await appPool().query<SiteGeoRow>(`SELECT id, geo_lat, geo_lng FROM site ORDER BY id`)
+  const seededSiteIds = SITES.map((site) => siteId(site.id))
+  const { rows } = await appPool().query<SiteGeoRow>(
+    `SELECT id, geo_lat, geo_lng FROM site
+      WHERE id = ANY($1::text[]) AND legal_entity_id = default_legal_entity_id()
+      ORDER BY id`,
+    [seededSiteIds],
+  )
   if (rows.length === 0) {
     throw new Error('travel matrix: no sites found — did p1/org.ts run first?')
   }

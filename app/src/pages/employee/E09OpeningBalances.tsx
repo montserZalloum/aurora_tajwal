@@ -242,6 +242,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {can('payroll.opening_balance.manage') && (
             <Button
               variant="ghost"
+              data-testid="e9-plan-edit"
               disabled={locked || plan.status === 'void' || plan.status === 'posted'}
               onClick={() => { setFormPlan(plan); setFormOpen(true) }}
             >
@@ -251,6 +252,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {can('payroll.opening_balance.verify') && plan.status === 'entered' && (
             <Button
               variant="secondary"
+              data-testid="e9-plan-verify"
               disabled={locked || plan.entered_by === meId}
               title={plan.entered_by === meId ? 'لا يمكن لمن أَدخل الخطة أن يتحقق منها' : 'تحقق أربع عيون'}
               onClick={() => { setVerifyTarget(plan) }}
@@ -307,6 +309,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {batch && can('reporting.report.run') && (
             <Button
               variant="secondary"
+              data-testid="e9-export-report"
               icon={<Download className="w-3.5 h-3.5" />}
               disabled={enqueueExport.isPending || exportRun.data?.status === 'queued' || exportRun.data?.status === 'running'}
               onClick={() => enqueueExport.mutateAsync({ batchId: batchId ?? '' }).then((result) => setExportRunId(result.run_id)).catch(() => undefined)}
@@ -317,12 +320,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {exportRunId && exportRun.data?.status === 'succeeded' && (
             <>
               <a
+                data-testid="e9-export-pdf"
                 href={`/api/report-runs/${exportRunId}/export/pdf`}
                 className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
               >
                 <Download className="w-3.5 h-3.5" /> تنزيل PDF
               </a>
               <a
+                data-testid="e9-export-xlsx"
                 href={`/api/report-runs/${exportRunId}/export/xlsx`}
                 className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
               >
@@ -337,6 +342,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {workbench.data && workbench.data.batches.rows.length > 0 && (
             <Field label="الدفعة">
               <Select
+                data-testid="e9-batch-select"
                 aria-label="الدفعة"
                 value={batchId ?? ''}
                 onChange={(event) => {
@@ -355,22 +361,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           )}
           {can('payroll.opening_balance.manage') && (
             <>
-              <Button variant="secondary" icon={<ClipboardPaste className="w-3.5 h-3.5" />} disabled={!batchId || locked} onClick={() => setPasteOpen(true)}>
+              <Button data-testid="e9-open-paste" variant="secondary" icon={<ClipboardPaste className="w-3.5 h-3.5" />} disabled={!batchId || locked} onClick={() => setPasteOpen(true)}>
                 لصق من Excel
               </Button>
-              <Button variant="secondary" icon={<Wallet className="w-3.5 h-3.5" />} disabled={!batchId || locked} onClick={() => { setFormPlan(null); setFormOpen(true) }}>
+              <Button data-testid="e9-open-plan" variant="secondary" icon={<Wallet className="w-3.5 h-3.5" />} disabled={!batchId || locked} onClick={() => { setFormPlan(null); setFormOpen(true) }}>
                 <Plus className="w-3.5 h-3.5" /> إدخال خطة
               </Button>
-              <Button variant="secondary" icon={<Scale className="w-3.5 h-3.5" />} disabled={!batchId || locked} onClick={() => { setSupplyOpen(true) }}>
+              <Button data-testid="e9-open-controls" variant="secondary" icon={<Scale className="w-3.5 h-3.5" />} disabled={!batchId || locked} onClick={() => { setSupplyOpen(true) }}>
                 أرقام الضبط
               </Button>
-              <Button variant="secondary" icon={<ListChecks className="w-3.5 h-3.5" />} disabled={!batchId || locked || reconcile.isPending} onClick={() => reconcile.mutate()}>
+              <Button data-testid="e9-reconcile" variant="secondary" icon={<ListChecks className="w-3.5 h-3.5" />} disabled={!batchId || locked || reconcile.isPending} onClick={() => reconcile.mutate()}>
                 مطابقة
               </Button>
             </>
           )}
           {batch && canPost && (
-            <Button variant="danger" icon={<Lock className="w-3.5 h-3.5" />} disabled={!batchId || locked || (reconciliation.isSuccess && planCount === 0)} onClick={() => { setPostOpen(true) }}>
+            <Button data-testid="e9-post-batch" variant="danger" icon={<Lock className="w-3.5 h-3.5" />} disabled={!batchId || locked || (reconciliation.isSuccess && planCount === 0)} onClick={() => { setPostOpen(true) }}>
               ترحيل الدفعة
             </Button>
           )}
@@ -379,6 +385,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               is hidden and the query never fires (item 5). */}
           {canReadOverrides && (can('audit.override.migrate') || can('audit.override.approve') || can('payroll.override.apply')) && (
             <Button
+              data-testid="e9-migrated-overrides"
               variant="ghost"
               icon={<History className="w-3.5 h-3.5" />}
               onClick={() => {
@@ -419,18 +426,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Card className="shrink-0" title="فتح دفعة ترحيل" icon={<Scale className="w-3.5 h-3.5" />}>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
             <Field label="تاريخ الأساس">
-              <Input type="date" value={openAsOf} onChange={(event) => setOpenAsOf(event.target.value)} />
+              <Input data-testid="e9-open-as-of" type="date" value={openAsOf} onChange={(event) => setOpenAsOf(event.target.value)} />
             </Field>
             <Field label="اسم الدفعة">
-              <Input value={openLabel} onChange={(event) => setOpenLabel(event.target.value)} />
+              <Input data-testid="e9-open-label" value={openLabel} onChange={(event) => setOpenLabel(event.target.value)} />
             </Field>
             <Field label="مصدر الضبط">
-              <Select value={openSource} onChange={(event) => setOpenSource(event.target.value as 'customer' | 'internal')}>
+              <Select data-testid="e9-open-source" value={openSource} onChange={(event) => setOpenSource(event.target.value as 'customer' | 'internal')}>
                 <option value="customer">ضبط العميل</option>
                 <option value="internal">ضبط داخلي</option>
               </Select>
             </Field>
             <Button
+              data-testid="e9-create-batch"
               variant="primary"
               disabled={openBatch.isPending}
               onClick={() => openBatch.mutate(

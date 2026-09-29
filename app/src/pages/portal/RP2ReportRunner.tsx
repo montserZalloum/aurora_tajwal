@@ -422,16 +422,16 @@ function NewScheduleModal({ onClose, templates, onCreated }: {
       title="جدولة تشغيل متكرر"
       icon={<CalendarClock className="w-4 h-4" />}
       data-testid="dialog-new-schedule"
-      footer={<><Button variant="secondary" onClick={onClose}>إلغاء</Button><Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submit} disabled={!effectiveTemplate || recipients.length === 0 || create.isPending}>إنشاء الجدولة</Button></>}
+      footer={<><Button variant="secondary" onClick={onClose}>إلغاء</Button><Button data-testid="rp2-schedule-create" variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submit} disabled={!effectiveTemplate || recipients.length === 0 || create.isPending}>إنشاء الجدولة</Button></>}
     >
       <Field label="التقرير" required>
-        <Select value={effectiveTemplate} onChange={(event) => setTemplateId(event.target.value)}>
+        <Select data-testid="rp2-schedule-template" value={effectiveTemplate} onChange={(event) => setTemplateId(event.target.value)}>
           {templates.map((template) => <option key={template.id} value={template.id}>{template.name_ar}</option>)}
         </Select>
       </Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="التكرار" required>
-          <Select value={cadence} onChange={(event) => setCadence(event.target.value as ReportScheduleRequest['cadence'])}>
+          <Select data-testid="rp2-schedule-cadence" value={cadence} onChange={(event) => setCadence(event.target.value as ReportScheduleRequest['cadence'])}>
             <option value="daily">يومي</option>
             <option value="weekly">أسبوعي</option>
             <option value="monthly_on_close">شهري — عند الإغلاق</option>
@@ -439,12 +439,12 @@ function NewScheduleModal({ onClose, templates, onCreated }: {
           </Select>
         </Field>
         <Field label="التوقيت" hint="بصيغة 24 ساعة، مثال 07:00">
-          <Input type="time" value={anchorTime} onChange={(event) => setAnchorTime(event.target.value)} numeric />
+          <Input data-testid="rp2-schedule-time" type="time" value={anchorTime} onChange={(event) => setAnchorTime(event.target.value)} numeric />
         </Field>
       </div>
       {cadence === 'monthly_on_day' && (
         <Field label="يوم الشهر" hint="من 1 إلى 28">
-          <Input type="number" min={1} max={28} value={anchorDay} onChange={(event) => setAnchorDay(Number(event.target.value))} numeric />
+          <Input data-testid="rp2-schedule-day" type="number" min={1} max={28} value={anchorDay} onChange={(event) => setAnchorDay(Number(event.target.value))} numeric />
         </Field>
       )}
       <Field label="المستلمون (إشعار داخل النظام)" required>
@@ -452,6 +452,7 @@ function NewScheduleModal({ onClose, templates, onCreated }: {
           {users.map((user) => (
             <Checkbox
               key={user.id}
+              data-testid={`rp2-schedule-recipient-${user.id}`}
               checked={recipients.includes(user.id)}
               onChange={() => setRecipients((previous) => (previous.includes(user.id) ? previous.filter((value) => value !== user.id) : [...previous, user.id]))}
               label={<span className="text-[11px]">{user.display_name}</span>}

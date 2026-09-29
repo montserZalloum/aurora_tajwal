@@ -176,6 +176,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     time: <span className="num">{fmtDateTime(event.at)}</span>,
     title: (
       <button
+        data-testid="rp4-event-row"
+        data-row-key={event.id}
         onClick={() => setSelectedEventId(event.id)}
         className={cn('text-xs font-bold bg-transparent border-0 p-0 cursor-pointer transition hover:text-blue-600 hover:underline underline-offset-2',
           selectedEvent?.id === event.id ? 'text-blue-700 underline' : 'text-slate-800')}
@@ -200,7 +202,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="flex flex-wrap gap-1">
               {AUDIT_EXPLORER_KINDS.map((kind) => (
                 <button
-                  key={kind} onClick={() => changeType(kind)}
+                  key={kind} data-testid={`rp4-kind-${kind.replaceAll('_', '-')}`} onClick={() => changeType(kind)}
                   className={cn('flex items-center gap-1 rounded border px-1.5 py-1 text-[10px] font-bold transition',
                     entityType === kind ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50')}
                 >
@@ -212,7 +214,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="بحث">
             <span className="flex items-center gap-1.5">
               <Search className="w-3.5 h-3.5 text-slate-400" />
-              <input aria-label="بحث" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="بحث بالاسم أو الرقم…" className="text-xs w-40 outline-none bg-transparent" />
+            <input data-testid="rp4-search" aria-label="بحث" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="بحث بالاسم أو الرقم…" className="text-xs w-40 outline-none bg-transparent" />
             </span>
           </Control>
           {usersQuery.error?.status !== 403 && (
@@ -221,7 +223,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="نوع الإجراء"><ControlSelect aria-label="نوع الإجراء" value={actionFilter} onChange={(e) => { setActionFilter(e.target.value); auditPage.resetPage() }}><option value={ALL}>كل الإجراءات</option>{AUDIT_ACTIONS.map((action) => <option key={action} value={action}>{actionLabel(action)}</option>)}</ControlSelect></Control>
           <Control label="من"><input aria-label="من" type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); auditPage.resetPage() }} className="text-xs bg-transparent border-0 focus:ring-0 p-0 num" /></Control>
           <Control label="إلى"><input aria-label="إلى" type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); auditPage.resetPage() }} className="text-xs bg-transparent border-0 focus:ring-0 p-0 num" /></Control>
-          <Control><Checkbox label="إظهار أحداث القراءة" checked={includeReads} onChange={(e) => { setIncludeReads(e.target.checked); auditPage.resetPage() }} /></Control>
+          <Control><Checkbox data-testid="rp4-include-reads" label="إظهار أحداث القراءة" checked={includeReads} onChange={(e) => { setIncludeReads(e.target.checked); auditPage.resetPage() }} /></Control>
         </>
       }
     >
@@ -240,7 +242,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ) : instances.length === 0 ? (
                 <div className="text-[11px] text-slate-400 text-center py-8">لا سجلات مطابقة</div>
               ) : instances.map((entry) => (
-                <button key={entry.id} onClick={() => selectInstance(entry.id)} className={cn('w-full text-right px-2.5 py-2 hover:bg-slate-50 transition', selectedInstance?.id === entry.id && 'bg-blue-50')}>
+                <button key={entry.id} data-testid="rp4-instance-row" data-row-key={entry.id} onClick={() => selectInstance(entry.id)} className={cn('w-full text-right px-2.5 py-2 hover:bg-slate-50 transition', selectedInstance?.id === entry.id && 'bg-blue-50')}>
                   <div className="text-[11px] font-bold text-slate-800 truncate">{entry.label_ar}</div>
                 </button>
               ))}
@@ -300,6 +302,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )}
               <div className="text-[10px] font-bold text-slate-500 flex items-center gap-1.5 mt-1"><GitCompare className="w-3 h-3" />فرق الحقول — كما حسبه الخادم</div>
               <DataTable
+                data-testid="rp4-diff"
                 cols={[
                   { key: 'field', header: 'الحقل', render: (row: FieldDiff) => (row.label ?? <span className="num text-slate-500">{row.field}</span>) },
                   { key: 'before', header: 'قبل', render: (row: FieldDiff) => <span className="text-slate-400 line-through decoration-slate-300">{row.before}</span> },

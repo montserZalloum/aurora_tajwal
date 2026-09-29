@@ -172,6 +172,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 return (
                   <button
                     key={n.id}
+                    data-testid="n1-notification-row"
+                    data-row-key={n.id}
                     onClick={() => openItem(n)}
                     className={`w-full text-right flex items-start gap-2.5 px-3 py-2.5 border-b border-slate-100 transition hover:bg-slate-50 ${!n.read_at ? 'bg-blue-50/40' : ''}`}
                   >
@@ -245,7 +247,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <span className="font-semibold text-slate-700">{notificationEntityLabel(selected.entity_type)}</span>
               </div>
             )}
-            <p className="text-xs text-slate-700 leading-relaxed">{withNums(selected.body_ar)}</p>
+            <p data-testid="n1-notification-detail-body" className="text-xs text-slate-700 leading-relaxed">{withNums(selected.body_ar)}</p>
           </>
         )}
       </Drawer>
