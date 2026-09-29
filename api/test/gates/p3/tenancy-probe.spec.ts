@@ -13,6 +13,7 @@ import {
   ensureDeviceFixture,
   ensureSyncDeviceClientFixture,
   seedAttendanceRecordFixture,
+  seedAttendanceRuleLayer,
   seedImportBatchFixture,
   seedOvertimeAuthorizationFixture,
   seedPunchEventsFixture,
@@ -180,21 +181,39 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
   })
 
   it('POST /api/punches/pair — an in_event_id in the first entity is 404 to a caller in the second (findPunchById, punches.service.ts:141-150)', async () => {
-    const batch = await seedImportBatchFixture()
-    const { events } = await seedPunchEventsFixture(batch.id, [
-      {
-        deviceSerial: 'T29-PROBE-DEVICE-1',
-        rawBadge: 'T29-PROBE-BADGE-1',
-        punchedAt: '2026-08-10T05:00:00Z',
-        punchState: 'check_in',
-      },
-    ])
+    // MA-4: a repair needs a punch resolved to a person with a contract effective on the day
+    // and a live `attendance_correction` reason — the probe's control must pass those checks
+    // so the second entity's 404 is the tenancy refusal, not a validation one.
+    await seedAttendanceRuleLayer()
+    await ownerPool().query(
+      `UPDATE rule_set SET effective_from = DATE '2026-01-01' WHERE kind = 'system' AND status = 'active'`,
+    )
+    const org = await seedOrgFixture({ n: 2901 })
+    const person = await seedPersonFixture({ n: 2901, nameAr: 'مجس الإصلاح' })
+    await seedContractFixture({ n: 2901, personId: person.id, siteId: org.siteId, departmentId: org.openDepartmentId })
+    const batch = await seedImportBatchFixture({ siteId: org.siteId })
+    const { events } = await seedPunchEventsFixture(
+      batch.id,
+      [
+        {
+          deviceSerial: 'T29-PROBE-DEVICE-1',
+          rawBadge: 'T29-PROBE-BADGE-1',
+          punchedAt: '2026-08-10T05:00:00Z',
+          punchState: 'check_in',
+          entryDateProvisional: '2026-08-10',
+          cleaningState: 'kept' as const,
+          personId: person.id,
+          resolutionStatus: 'resolved' as const,
+          resolutionReason: 'matched_identifier' as const,
+        },
+      ],
+      { deviceSiteId: org.siteId },
+    )
     const inEventId = events[0]?.id
     if (!inEventId) throw new Error('fixture bug: seedPunchEventsFixture returned no event')
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'T29PROBE1' })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'T29PROBE1' })
     const body = {
       in_event_id: inEventId,
-      out_event_id: null,
       out_at: '2026-08-10T13:00:00Z',
       reason_code_id: reasonCodeId,
       note: null,
@@ -361,6 +380,7 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
     // actually reaches that code, so it needs a real contract_id, not a placeholder). Copies
     // sync-replay-idempotent.spec.ts's own single-command success shape. Pinned 201 per PD-178.
     const contract = await seedContractFixture()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'T29SYNC' })
     const controlCommand = {
       idempotency_key: 'p3-t29-tenancy-probe-sync-control-1',
       kind: 'manual_entry',
@@ -373,7 +393,7 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
         out_at: '16:00',
         accepted_suggestion: false,
         suggested_seconds: null,
-        reason_code_id: null,
+        reason_code_id: reasonCodeId,
         note: null,
       },
     }
@@ -670,7 +690,7 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
         entryDate: '2026-08-19',
         deviceSeconds: 8 * 3_600,
       })
-      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'T29PROBE9' })
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'T29PROBE9' })
       // adjustRecordSchema (record.ts:418-508): kind excludes only 'grace' — 'correction'
       // needs no BR-16 note.
       const body = {
@@ -736,6 +756,7 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
       const PERIOD = '2026-08'
       const D_ANCHOR = 22
       const ENTRY_DATE = '2026-08-22'
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'T29PROBEPASTE' })
 
       const contract = await seedContractFixture()
       if (contract.departmentId === null) {
@@ -757,6 +778,8 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
         // A numeric cell over the seeded 8 h record's own day — a `change` row.
         block: [['9']],
         exceptions_only: false,
+        reason_code_id: reasonCodeId,
+        note: null,
       }
 
       // CONTROL (preview): entity-1, must not 404 — and, once the route exists, previewing
@@ -770,7 +793,6 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
       expect(previewResponse.status, `preview: got ${previewResponse.status}`).toBe(200)
       const diff = previewResponse.body as PasteDiffPreview
 
-      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'T29PROBEPASTE' })
       const applyBody: ApplyPasteInput = {
         reason_code_id: reasonCodeId,
         note: null,

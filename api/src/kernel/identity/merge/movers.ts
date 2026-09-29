@@ -298,6 +298,13 @@ const PHASE_2_MOVERS: readonly Mover[] = [
  */
 const PHASE_3_MOVERS: readonly Mover[] = [
   tableMover({ entity: 'attendance_records', table: 'attendance_record', personColumn: 'person_id' }),
+  // Keyed by (import_id, row_no) — no `id` column, the same shape as `mobilization_row`.
+  tableMover({
+    entity: 'timesheet_import_rows',
+    table: 'timesheet_import_row',
+    personColumn: 'person_id',
+    idExpression: "import_id || ':' || row_no",
+  }),
   tableMover({ entity: 'punch_events', table: 'punch_event', personColumn: 'person_id' }),
   tableMover({ entity: 'punch_pairs', table: 'punch_pair', personColumn: 'person_id' }),
   tableMover({ entity: 'review_queue_items', table: 'review_queue_item', personColumn: 'person_id' }),

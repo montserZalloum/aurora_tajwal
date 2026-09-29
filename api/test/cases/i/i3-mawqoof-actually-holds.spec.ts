@@ -83,9 +83,13 @@ describe('I3 · موقف actually holds the funds — 568.33 held, in suspense, 
     expect(suspense[0]?.source).toBe('hold')
 
     // RED HERE: `PaymentFileService is not implemented yet — P5-T13 owes it`.
-    const file = await createPaymentFileService().generate({ scope: P5_PERIOD_MAY, channel: 'bank' }, CTX)
-    expect(file.instruction_count, 'nothing stops a موقف today; the file query must (spec.md:590)').toBe(0)
-    expect(file.total).toBe('0.00')
+    // E2E-R02-015: موقف is excluded from the file's OWN query (spec.md:590, unchanged) —
+    // but with the held row the ONLY instruction in scope, nothing is left to file, so
+    // generation itself now refuses rather than minting an empty file (the same 409 a
+    // scope with no instructions at all gets).
+    await expect(
+      createPaymentFileService().generate({ scope: P5_PERIOD_MAY, channel: 'bank' }, CTX),
+    ).rejects.toMatchObject({ status: 409 })
   })
 
   it('carries the recall code into the payment-file audit row', async () => {

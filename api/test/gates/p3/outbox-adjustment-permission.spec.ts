@@ -183,7 +183,7 @@ async function seedWorld(): Promise<World> {
     coversFrom: dateOf(JULY, 1),
     coversTo: dateOf(JULY, 31),
   })
-  const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIX07_OUTBOX' })
+  const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX07_OUTBOX' })
   return {
     contractId: contract.id,
     departmentId,
@@ -218,7 +218,7 @@ function adjustmentCommand(world: World, key: string, expectedVersion: number): 
   }
 }
 
-function manualEntryCommand(world: World, key: string, entryDate: string): SyncCommandInput {
+function manualEntryCommand(world: World, key: string, entryDate: string, withReason = true): SyncCommandInput {
   return {
     idempotency_key: key,
     kind: 'manual_entry',
@@ -231,7 +231,7 @@ function manualEntryCommand(world: World, key: string, entryDate: string): SyncC
       out_at: '16:00',
       accepted_suggestion: false,
       suggested_seconds: null,
-      reason_code_id: null,
+      reason_code_id: withReason ? world.reasonCodeId : null,
       note: null,
     },
   }
@@ -356,6 +356,33 @@ describe('outbox-adjustment-permission.spec.ts — P3-FIX-07 / PD-211: the outbo
       const receipt = await readReceipt(key)
       expect(receipt?.result).toBe('applied')
       expect(receipt?.applied_at).not.toBeNull()
+    })
+  })
+
+  it('case 2b — a manual_entry without a reason is receipted as rejected, remains visible to T-11, and writes no record (MA-2)', async () => {
+    await withAttendanceSettings(SETTINGS, async () => {
+      const world = await seedWorld()
+      const key = 'p3-maa-offline-manual-no-reason'
+      const agent = (await app.asStaff()).agent
+      const response = await agent.post('/api/sync/outbox').send({
+        device_client_id: world.deviceId,
+        commands: [manualEntryCommand(world, key, '2026-07-18', false)],
+      } satisfies SyncOutboxInput)
+
+      expect(response.status, response.text).toBe(201)
+      const row = rowFor(response, key)
+      expect(row?.result).toBe('rejected')
+      expect(row?.rejection_reason).toContain('ReasonRequired')
+      expect(await countRecordsOn(world.contractId, '2026-07-18')).toBe(0)
+
+      const receipt = await readReceipt(key)
+      expect(receipt?.result).toBe('rejected')
+      expect(receipt?.rejection_reason).toContain('ReasonRequired')
+      const status = await agent.get(`/api/sync/status?device_client_id=${world.deviceId}`)
+      expect(status.status, status.text).toBe(200)
+      const statusRow = (status.body as { rows: Array<{ idempotency_key: string; rejection_reason: string | null }> }).rows
+        .find((candidate) => candidate.idempotency_key === key)
+      expect(statusRow?.rejection_reason).toContain('ReasonRequired')
     })
   })
 

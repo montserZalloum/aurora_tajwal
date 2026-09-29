@@ -114,7 +114,7 @@ export function useUnresolvedPunches(
   return { ...result, truncated: truncatedOf(result.data) }
 }
 
-// ── the manual repair (PD-135 — writes manual_pair, never manual) ───────────
+// ── the manual repair (T-6 — pair existing evidence or complete one missing side) ─
 
 /** `POST /punches/pair` — `manualPairSchema`. */
 export function useManualPair(): UseMutationResult<ManualPairResult, ApiError, ManualPairInput> {
@@ -124,6 +124,8 @@ export function useManualPair(): UseMutationResult<ManualPairResult, ApiError, M
       mutationFn: (body: ManualPairInput) => api.post<ManualPairResult>('/punches/pair', body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
+        void client.invalidateQueries({ queryKey: ['attendance'] })
+        void client.invalidateQueries({ queryKey: ['review-queue'] })
       },
     },
     client,

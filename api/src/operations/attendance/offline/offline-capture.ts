@@ -147,6 +147,10 @@ export type OfflineCaptureContext =
   | {
       channel: 'online'
       legalEntityId: string
+      /** Origin shown to reviewers; the persistence channel remains online. */
+      provenance?: 'grid' | 'paste' | 'timesheet_import'
+      /** Optional upload row carried into the same attendance audit event. */
+      importAudit?: { importId: string; rowNo: number }
       /** The caller's own request-time `now()` — bound to BOTH `captured_at` and `synced_at`
        *  (PD-206), since an online write has no tablet capture instant distinct from the
        *  server's own. */
@@ -372,6 +376,14 @@ export async function applyOfflineManualEntry(
     // `synced_at = now()` (`syncedAtOverride` null there, so `COALESCE` falls through).
     const syncedAtOverride = offline.channel === 'online' ? offline.capturedAt : null
 
+    const { rows: reasonRows } = input.reason_code_id
+      ? await tx.query<{ name_ar: string }>(
+          'SELECT name_ar FROM reason_code WHERE id = $1 AND legal_entity_id = $2',
+          [input.reason_code_id, offline.legalEntityId],
+        )
+      : { rows: [] as { name_ar: string }[] }
+    const auditReason = input.note?.trim() || reasonRows[0]?.name_ar || ctx.reason || null
+
     const recordId = ulid()
     await tx.query(
       `INSERT INTO attendance_record
@@ -441,9 +453,13 @@ export async function applyOfflineManualEntry(
         captured_offline: capturedOffline,
         reference_slice_id: referenceSliceId,
         stale_reference: staleReference,
+        channel: offline.channel === 'offline' ? 'offline' : (offline.provenance ?? 'grid'),
+        ...(offline.channel === 'online' && offline.importAudit
+          ? { import_id: offline.importAudit.importId, row_no: offline.importAudit.rowNo }
+          : {}),
       },
-      reason: ctx.reason ?? null,
-      reasonCodeId: null,
+      reason: auditReason,
+      reasonCodeId: input.reason_code_id ?? null,
       ip: ctx.ip ?? null,
       station: ctx.station ?? null,
       requestId: ctx.requestId,
@@ -567,6 +583,11 @@ export async function applyOfflineAdjustment(
     await assertPeriodOpenForContractDay(tx, before.employment_contract_id, before.entry_date)
 
     const composed = composeFromTo(before.entry_date, input.in_at, input.out_at)
+    const { rows: reasonRows } = await tx.query<{ name_ar: string }>(
+      'SELECT name_ar FROM reason_code WHERE id = $1 AND legal_entity_id = $2',
+      [input.reason_code_id, offline.legalEntityId],
+    )
+    const auditReason = input.note?.trim() || reasonRows[0]?.name_ar || ctx.reason || null
 
     // D5: the standing pair is REUSED, in place, only when it is itself a MANUAL one
     // (`in_event_id IS NULL`) — a device pair is real punch evidence and is never mutated or
@@ -658,8 +679,12 @@ export async function applyOfflineAdjustment(
         device_seconds: composed.deviceSeconds,
         punch_pair_id: punchPairId,
         version: before.version + 1,
+        channel: offline.channel === 'offline' ? 'offline' : (offline.provenance ?? 'grid'),
+        ...(offline.channel === 'online' && offline.importAudit
+          ? { import_id: offline.importAudit.importId, row_no: offline.importAudit.rowNo }
+          : {}),
       },
-      reason: ctx.reason ?? input.note ?? null,
+      reason: auditReason,
       reasonCodeId: input.reason_code_id,
       ip: ctx.ip ?? null,
       station: ctx.station ?? null,

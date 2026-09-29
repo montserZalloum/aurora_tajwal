@@ -29,6 +29,8 @@ import { useRememberedPeriod } from '../../lib/remembered-choice'
 import { MonthPicker } from '../../ui/MonthPicker'
 import { useReasonCatalogue } from './useReasonCatalogue'
 import { useSiteDepartmentScope } from './site-department-scope'
+import { TESTIDS } from '../../testids'
+import { manualWriteErrorMessage } from './manual-write-messages'
 
 /**
  * T-8 — إدخال التعديلات والتجاوزات (`docs/screens.md:106`: «From → to, reason code,
@@ -202,7 +204,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         // whatever the refusal, its Arabic message renders under the form.
         onError: (err) => {
           setConfirmed(false)
-          setSaveError(err.messageAr || err.messageEn || 'تعذّر حفظ التعديل')
+          setSaveError(manualWriteErrorMessage(err, 'تعذّر حفظ التعديل'))
         },
       },
     )
@@ -322,7 +324,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             )}
 
             <Field label="رمز السبب" required refId="REASON_CODES">
-              <Select className="min-h-[44px] text-sm" value={reasonCode} disabled={!contractId} onChange={(e) => setReasonCode(e.target.value)}>
+              <Select data-testid={TESTIDS.t8.reason} className="min-h-[44px] text-sm" value={reasonCode} disabled={!contractId} onChange={(e) => setReasonCode(e.target.value)}>
                 <option value="">— اختر السبب —</option>
                 {reasonRows.map((r) => <option key={r.id} value={r.id}>{r.name_ar}{r.requires_note ? ' (يتطلب ملاحظة)' : ''}</option>)}
               </Select>
@@ -339,7 +341,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               hint={noteMandatory ? 'إلزامية لهذا النوع/السبب (BR-16)' : 'اختياري — تفاصيل إضافية للمدقق'}
               error={noteMandatory && noteTrimmed === '' ? 'هذا التعديل يتطلب ملاحظة موثّقة قبل الحفظ.' : undefined}
             >
-              <Textarea className="min-h-[64px] text-sm" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثال: تأكيد شفهي من مهندس القسم بعد اطلاع على السجل الورقي" />
+              <Textarea data-testid={TESTIDS.t8.note} className="min-h-[64px] text-sm" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثال: تأكيد شفهي من مهندس القسم بعد اطلاع على السجل الورقي" />
             </Field>
 
             <div className="flex items-center gap-2 pt-1">
@@ -354,7 +356,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Button variant="ghost" touch onClick={resetForm}>مسح</Button>
             </div>
             {saveError && (
-              <Callout tone="red" title="تعذّر حفظ التعديل" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+              <Callout data-testid={TESTIDS.t8.error} tone="red" title="تعذّر حفظ التعديل" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
                 {saveError}
               </Callout>
             )}

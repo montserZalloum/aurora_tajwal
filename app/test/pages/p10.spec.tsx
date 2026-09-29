@@ -239,7 +239,9 @@ function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown
 function serveBase() {
   serve('GET', /^\/api\/payments\/scopes(\?.*)?$/, { body: { scopes: ['2026-08'] } })
   serve('GET', /^\/api\/payments(\?.*)?$/, {
-    body: { rows: [instruction()], total_row_count: 1, totals: {} },
+    // The default `instruction()` is normal and unfiled — eligible for `generate()`
+    // (E2E-R02-015: the "تصدير ملف الدفع" control is disabled at `eligible_count === 0`).
+    body: { rows: [instruction()], total_row_count: 1, totals: { eligible_count: 1 } },
   })
   serve('GET', /^\/api\/payments\/held(\?.*)?$/, { body: { rows: [], total_row_count: 0 } })
   serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
@@ -644,5 +646,75 @@ describe('P-10 a filed instruction is locked until its file is voided (E2E-R02-0
       .getAllByRole('button')
       .find((button) => /إلغاء ملف الدفع/.test(button.textContent ?? ''))
     expect(voidButton, 'a transmitted file must be recalled, not voided, so no void control belongs here').toBeUndefined()
+  })
+})
+
+describe('P-10 never offers an empty payment file (E2E-R02-015)', () => {
+  it('disables «تصدير ملف الدفع» and explains why when nothing is eligible for the scope/channel', async () => {
+    serveBase()
+    serve('GET', /^\/api\/payments(\?.*)?$/, {
+      body: {
+        rows: [instruction({ payment_file_id: FILE_ID, payment_file_status: 'generated' })],
+        total_row_count: 1,
+        totals: { eligible_count: 0 },
+      },
+    })
+    mount()
+    await settle()
+
+    function findButton(): HTMLButtonElement | undefined {
+      return Array.from(document.querySelectorAll('button')).find((b) =>
+        /تصدير ملف الدفع/.test(b.textContent ?? ''),
+      ) as HTMLButtonElement | undefined
+    }
+    expect(findButton(), 'P-10 exposes no payment-file control').toBeTruthy()
+    // `settle()` only confirms the fetch fired, not that React Query has processed the
+    // resolved `eligible_count` into a render — wait for the CONFIRMED disabled state
+    // rather than racing it (the same reason `eligibleCount` is never coalesced to 0).
+    await waitFor(() => expect(findButton()?.disabled, 'nothing eligible ⇒ the control must not be clickable').toBe(true))
+    expect(document.body.textContent, 'the disabled control names why').toContain('لا تعليمات مؤهلة')
+
+    fireEvent.click(findButton()!)
+    expect(callsTo('POST', /^\/api\/payments\/files$/), 'a disabled control fires no request').toHaveLength(0)
+  })
+})
+
+describe('P-10 surfaces a payment file that no longer matches its latest calculation (E2E-R02-014)', () => {
+  it('shows the stale-file callout and disables «إرسال» when a filed row’s amount no longer equals its settlement’s', async () => {
+    const staleId = '01PAYINSTR000000000000009'
+    serveBase()
+    serve('GET', /^\/api\/payments(\?.*)?$/, {
+      body: {
+        rows: [
+          // A row from an EARLIER generated file, superseded by a newer completed run's
+          // refresh (E2E-R02-014): its frozen `amount` no longer equals its settlement's.
+          instruction({
+            id: staleId,
+            payment_file_id: '01PAYFILE0000000000000002',
+            payment_file_status: 'generated',
+            amount: '500.00',
+            settlement_net_payable: '540.00',
+          }),
+          // A second, unfiled instruction — eligible, so the generate control is enabled
+          // and the clerk can drive `generated` (session) state through the real button.
+          instruction({ settlement_net_payable: FILE_TOTAL }),
+        ],
+        total_row_count: 2,
+        totals: { eligible_count: 1 },
+      },
+    })
+    serve('POST', /^\/api\/payments\/files$/, { body: { id: FILE_ID, instruction_count: 1, total: FILE_TOTAL } })
+    mount()
+    await settle()
+
+    if (!clickIf(/تصدير ملف الدفع|توليد ملف|ملف الدفع/)) throw new Error('P-10 exposes no payment-file control')
+    await waitFor(() => expect(callsTo('POST', /^\/api\/payments\/files$/).length).toBe(1))
+
+    expect(document.body.textContent, 'the stale-file explanation is not shown').toContain(
+      'ملف الدفع لا يطابق آخر احتساب',
+    )
+    const transmitButton = document.querySelector('[data-testid="p10-transmit-file"]') as HTMLButtonElement | null
+    expect(transmitButton, 'the transmit control is missing').toBeTruthy()
+    expect(transmitButton?.disabled, 'a stale file must not be sendable from the UI either').toBe(true)
   })
 })

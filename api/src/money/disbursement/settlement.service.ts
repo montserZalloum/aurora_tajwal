@@ -13,6 +13,7 @@ import { createAuditWriter } from '../../kernel/audit/index.js'
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { type Tx } from '../../platform/db/tx.js'
 import { appPool } from '../../platform/db/pool.js'
+import type { WriteContext } from '../../platform/db/repository.js'
 import type { SettlementService } from './index.js'
 import { createPaymentInstructionService } from './instruction.service.js'
 import {
@@ -115,7 +116,12 @@ export function createSettlementService(): SettlementService {
         const existing = await findExisting(tx, input.pay_cycle_id ?? null, input.person_id, periodRef, scope)
         const live = existing.find((row) => row['status'] !== 'superseded')
         if (live) {
-          return { settlement: mapSettlementRow(live) }
+          // E2E-R02-014: `slips` above already read the CURRENT target run (payment-kind
+          // preferred, latest sequence — the same `periodSlips`/`cycleSlips` `target_runs`
+          // logic). A newer completed run replaces `live`'s slips with a different set;
+          // refresh it in place rather than returning the stale row unexamined.
+          const refreshed = await refreshIfStale(tx, live, slips, writeCtx)
+          return { settlement: mapSettlementRow(refreshed) }
         }
         // The most recent superseded row (ULID order) is the immediate predecessor.
         const predecessor = existing.find((row) => row['status'] === 'superseded')
@@ -198,8 +204,7 @@ export function createSettlementService(): SettlementService {
             summedNet: current.net,
           })
         }
-        // INV-6's second and LAST truncation site — the only `truncate()` call in this module.
-        const payable = truncate(net, 2)
+        const payable = netPayableOf(net)
 
         // PD-356: transaction-local. Only settle() sets it (P5002 otherwise).
         await ensureActor(tx, ctx.actorId, ctx.realm)
@@ -377,6 +382,176 @@ async function cycleSlips(
   )
   const { rows } = await tx.query(query.text, query.values)
   return rows as Record<string, unknown>[]
+}
+
+function sameSlipSet(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false
+  const sortedA = [...a].toSorted()
+  const sortedB = [...b].toSorted()
+  return sortedA.every((id, index) => id === sortedB[index])
+}
+
+/**
+ * INV-6's second and LAST truncation site — the only `truncate()` call in this module.
+ * `settle()` and the E2E-R02-014 refresh both bring a settlement's net to its 2-dp payable
+ * here, so a refreshed settlement is truncated exactly as a freshly settled one.
+ */
+function netPayableOf(net: Money): Money {
+  return truncate(net, 2)
+}
+
+/**
+ * E2E-R02-014 (PD-406/PD-577/PD-578) — refreshes a LIVE settlement in place when the
+ * CURRENT target run's slips (already read by `periodSlips`/`cycleSlips`) differ from the
+ * ones it was built from, instead of returning it stale-and-unexamined.
+ *
+ * REFRESH IN PLACE, not supersede-and-reassemble: 0510's `payment_instruction_settlement_
+ * unique` ties ONE instruction to ONE settlement for its whole life, so a fresh settlement
+ * row would need a second instruction row — and the task's own requirement ("every UNFILED
+ * instruction follows its settlement's new amount") means the SAME instruction, not a
+ * twin. Refreshing keeps the settlement id AND the instruction id stable; `net_payable` is
+ * written under the SAME `tajwal.settle_write` guard `settle()` uses (PD-356 guards WHO
+ * writes it, not literally which function), and the guarded UPDATE re-derives it through
+ * `truncate()` exactly as `settle()` does (INV-6's one other truncation site — never a
+ * third cut).
+ *
+ * An UNFILED instruction's `amount` follows. A FILED one is left untouched (PD-575: a
+ * filed instruction is frozen until its file is voided/recalled) — it now reads `amount <>
+ * settlement.net_payable`, which `generate()` and `transmit()` treat as "stale" (E2E-R02-014
+ * required behaviour: block transmitting a stale file, never silently edit a filed row).
+ *
+ * The run's OWN slips that this settlement no longer includes (an earlier, now-replaced
+ * run's payslips) are left `settled`: PD-374/INV-10 style, they are the historical record
+ * of what that run version paid, and `periodSlips`/`cycleSlips` never re-select an
+ * outranked run's slips regardless of their status, so nothing depends on freeing them —
+ * unlike the override/فروقات/transfer supersede sites (PD-419), which mutate a line on the
+ * SAME slip and must free it to be re-selected.
+ *
+ * A fresh net that is negative is left alone (the settlement stays at its prior figure):
+ * a negative net is a halt decision (INV-12/BR-9d), never a silent write here — a person in
+ * that state is normally excluded from `periodSlips`/`cycleSlips` already (the halted
+ * slip-status filter, PD-406), so this is a defensive floor, not the expected path.
+ */
+async function refreshIfStale(
+  tx: Tx,
+  live: Record<string, unknown>,
+  freshSlips: ReadonlyArray<Record<string, unknown>>,
+  ctx: DisbursementWriteContext,
+): Promise<Record<string, unknown>> {
+  const freshIds = freshSlips.map((slip) => String(slip['id']))
+  const liveIds = ((live['payslip_ids'] as string[]) ?? []).map(String)
+  if (freshIds.length === 0 || sameSlipSet(freshIds, liveIds)) return live
+
+  const settlementId = String(live['id'])
+  const scope = scopeFor(ctx)
+  const gross = slipMoney(freshSlips, 'gross')
+  const deductions = slipMoney(freshSlips, 'deductions')
+  const net = slipMoney(freshSlips, 'net')
+
+  if (live['status'] === 'assembled') {
+    await tx.query(
+      `UPDATE settlement
+          SET payslip_ids = $2::text[], gross = $3::numeric, deductions = $4::numeric, net = $5::numeric
+        WHERE id = $1`,
+      [settlementId, freshIds, gross, deductions, net],
+    )
+  } else {
+    const netMoney = Money.of(net, 4)
+    if (netMoney.isNegative()) return live
+    // Money already SENT is final: when this settlement's instruction sits in a transmitted
+    // (or recalled) file, the settlement keeps the figure that was paid — rewriting it would
+    // make the record claim an amount the bank never received. A later difference is a
+    // payroll correction (فروقات, spec §2.13), never a silent rewrite (orchestrator review of
+    // E2E-R02-014).
+    const { rows: sent } = await tx.query<{ n: string }>(
+      `SELECT count(*)::text AS n
+         FROM payment_instruction pi
+         JOIN payment_file pf ON pf.id = pi.payment_file_id
+        WHERE pi.settlement_id = $1 AND pf.status IN ('transmitted', 'recalled')`,
+      [settlementId],
+    )
+    if (Number(sent[0]?.n ?? '0') > 0) return live
+    const payable = netPayableOf(netMoney)
+    await ensureActor(tx, ctx.actorId, ctx.realm)
+    await tx.query(`SELECT set_config('tajwal.settle_write', 'on', true)`)
+    await tx.query(
+      `UPDATE settlement
+          SET payslip_ids = $2::text[], gross = $3::numeric, deductions = $4::numeric, net = $5::numeric,
+              net_payable = $6::numeric
+        WHERE id = $1`,
+      [settlementId, freshIds, gross, deductions, net, payable.toString()],
+    )
+    await tx.query(
+      `UPDATE payslip SET status = 'settled' WHERE id = ANY($1::text[]) AND status IN ${SLIP_STATUSES}`,
+      [freshIds],
+    )
+    // E2E-R02-014: the settlement's OWN unfiled instruction follows (0510's one-per-
+    // settlement UNIQUE — there is never a second row to update instead).
+    await tx.query(
+      `UPDATE payment_instruction SET amount = $2::numeric
+        WHERE settlement_id = $1 AND payment_file_id IS NULL`,
+      [settlementId, payable.toString()],
+    )
+  }
+
+  const refreshed = await loadSettlementScoped(tx, settlementId, scope)
+  if (!refreshed) throw new Error(`settlement ${settlementId} does not exist`)
+  await auditSettlement(ctx, 'update', mapSettlementRow(refreshed), live)
+  return refreshed
+}
+
+/**
+ * E2E-R02-014 — called from `surfaces/workflow`'s subscriber on `runFinishedHooks`
+ * (`money/payroll/run/run-hooks.ts`) when a run reaches `completed`/`halted`: every LIVE
+ * settlement of the run's own month/cycle is refreshed from the CURRENT target run's slips
+ * (never a closed month's — PD-374/PD-406, a frozen run's payment is final).
+ */
+export async function refreshSettlementsForRun(
+  tx: Tx,
+  runScope: { legalEntityId: string; accountingPeriodId: string | null; payCycleId: string | null },
+  ctx: WriteContext,
+): Promise<void> {
+  const writeCtx: DisbursementWriteContext = { ...ctx, legalEntityId: runScope.legalEntityId }
+  const scope = scopeFor(writeCtx)
+
+  let periodRef: string | null = null
+  if (!runScope.payCycleId) {
+    if (!runScope.accountingPeriodId) return
+    const { rows } = await tx.query<{ year_month: string; status: string }>(
+      `SELECT year_month, status FROM accounting_period WHERE id = $1`,
+      [runScope.accountingPeriodId],
+    )
+    const period = rows[0]
+    // PD-374/PD-406: a closed month's payment run is final — nothing refreshes it.
+    if (!period || period.status === 'closed') return
+    periodRef = period.year_month.trim()
+  }
+
+  const { rows: settlements } = await tx.query<{
+    id: string
+    person_id: string
+    pay_cycle_id: string | null
+    period_ref: string
+    status: string
+    payslip_ids: string[]
+  }>(
+    runScope.payCycleId
+      ? `SELECT id, person_id, pay_cycle_id, period_ref, status, payslip_ids
+           FROM settlement
+          WHERE legal_entity_id = $1 AND pay_cycle_id = $2 AND status IN ('assembled', 'settled')`
+      : `SELECT id, person_id, pay_cycle_id, period_ref, status, payslip_ids
+           FROM settlement
+          WHERE legal_entity_id = $1 AND pay_cycle_id IS NULL AND period_ref = $2
+            AND status IN ('assembled', 'settled')`,
+    [runScope.legalEntityId, runScope.payCycleId ?? periodRef],
+  )
+
+  for (const settlement of settlements) {
+    const freshSlips = settlement.pay_cycle_id
+      ? await cycleSlips(tx, settlement.pay_cycle_id, settlement.person_id, scope)
+      : await periodSlips(tx, settlement.period_ref, settlement.person_id, scope)
+    await refreshIfStale(tx, settlement as unknown as Record<string, unknown>, freshSlips, writeCtx)
+  }
 }
 
 async function auditSettlement(

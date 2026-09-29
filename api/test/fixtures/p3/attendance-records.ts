@@ -1037,7 +1037,7 @@ function addHours(iso: string, hours: number): string {
 export async function seedReviewQueueItemFixture<K extends QueueKind>(
   options: SeedReviewQueueItemOptions<K>,
 ): Promise<ReviewQueueItemFixture> {
-  const keys = subjectRefKeysFor(options.kind) as readonly string[]
+  const keys = subjectRefKeysFor(options.kind, options.subjectRef) as readonly string[]
   const given = options.subjectRef as Record<string, unknown>
   const givenKeys = Object.keys(given)
   const missing = keys.filter((key) => !(key in given))

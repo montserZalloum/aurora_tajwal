@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Fingerprint, Clock3, ArrowLeftRight, HelpCircle, Wrench, History as HistoryIcon, CheckCircle2, AlertTriangle, MoonStar } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Page, Control, Timeline } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -20,6 +21,7 @@ import { useReasonCatalogue } from './useReasonCatalogue'
 import { useFlash } from '../../lib/use-flash'
 import { usePage } from '../../api/query-plumbing'
 import { useRememberedDay } from '../../lib/remembered-choice'
+import { TESTIDS } from '../../testids'
 
 /**
  * T-6 — فاحص البصمات (`docs/screens.md:104`). WIRED (P3-T16): `GET /api/punches` (a
@@ -41,9 +43,29 @@ import { useRememberedDay } from '../../lib/remembered-choice'
  */
 
 const AMMAN_HM = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Amman', hour: '2-digit', minute: '2-digit', hour12: false })
+const AMMAN_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Amman', year: 'numeric', month: '2-digit', day: '2-digit' })
 /** Formatting, never arithmetic (CONVENTIONS §3 — Asia/Amman, regardless of the runner's own TZ). */
 function hm(iso: string): string {
   return AMMAN_HM.format(new Date(iso))
+}
+function ammanDate(iso: string): string {
+  const parts = Object.fromEntries(AMMAN_DATE.formatToParts(new Date(iso)).map((part) => [part.type, part.value]))
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
+function addDateDays(day: string, amount: number): string {
+  const date = new Date(`${day}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + amount)
+  return date.toISOString().slice(0, 10)
+}
+function ammanInstant(day: string, time: string): string {
+  const probe = new Date(`${day}T${time}:00Z`)
+  const zone = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Amman', timeZoneName: 'shortOffset' })
+    .formatToParts(probe).find((part) => part.type === 'timeZoneName')?.value ?? 'GMT+0'
+  const match = zone.match(/^GMT([+-])(\d{1,2})(?::(\d{2}))?$/)
+  const offsetMinutes = match
+    ? (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3] ?? 0))
+    : 0
+  return new Date(Date.parse(`${day}T${time}:00Z`) - offsetMinutes * 60_000).toISOString()
 }
 function minutesOfDay(iso: string): number {
   const [h, m] = hm(iso).split(':').map(Number)
@@ -77,7 +99,8 @@ const PAIRING_METHOD_LABEL: Record<PairingMethod, string> = {
   filo_row: 'FILO — صف واحد',
   filo_night_repair: 'FILO — إصلاح ليلي',
   manual: 'يدوي — إدخال وقت',
-  manual_pair: 'يدوي — اقتران بصمتين',
+  manual_pair: 'اقتران بصمتين',
+  manual_completion: 'إكمال بصمة مفقودة',
   suggested: 'مقترح مقبول',
   offline: 'مزامنة غير متصلة',
 }
@@ -96,11 +119,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [date, setDate] = useRememberedDay('tajwal.t6.date') // G-12: last day chosen, else today
   const [openTrace, setOpenTrace] = useState<string | null>(null)
 
+  const [repairMode, setRepairMode] = useState<'existing' | 'complete-out' | 'complete-in'>('existing')
   const [manualIn, setManualIn] = useState('')
   const [manualOut, setManualOut] = useState('')
+  const [typedTime, setTypedTime] = useState('')
   const [manualReason, setManualReason] = useState('')
   const [manualNote, setManualNote] = useState('')
   const [manualError, setManualError] = useState<string | null>(null)
+  const [ambiguousSuccess, setAmbiguousSuccess] = useState(false)
 
   const { message: toast, flash } = useFlash()
   const { page, limit, setPage, resetPage } = usePage()
@@ -136,8 +162,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
     return ids
   }, [pairs])
-  const inCandidates = useMemo(() => rows.filter((p) => p.punch_state === 'check_in' && !pairedIds.has(p.id)), [rows, pairedIds])
-  const outCandidates = useMemo(() => rows.filter((p) => p.punch_state === 'check_out' && !pairedIds.has(p.id)), [rows, pairedIds])
+  const inCandidates = useMemo(() => rows.filter((p) => p.cleaning_state === 'kept' && p.punch_state === 'check_in' && !pairedIds.has(p.id)), [rows, pairedIds])
+  const outCandidates = useMemo(() => rows.filter((p) => p.cleaning_state === 'kept' && p.punch_state === 'check_out' && !pairedIds.has(p.id)), [rows, pairedIds])
 
   // §2.5's «no audit endpoint has a contract» — pairs.pairing_method !== 'state_machine'
   // are the repair history this screen CAN show (spec.md:467, no second endpoint needed).
@@ -145,25 +171,43 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function submitManualPair() {
     if (manualPair.isPending) return
-    if (!manualIn || !manualOut) { setManualError('اختر بصمة دخول وبصمة خروج أولاً'); return }
-    const reason = manualReason || reasonRows[0]?.id || ''
+    if (repairMode === 'existing' && (!manualIn || !manualOut)) { setManualError('اختر بصمة دخول وبصمة خروج أولاً'); return }
+    if (repairMode === 'complete-out' && (!manualIn || !typedTime)) { setManualError('اختر بصمة الدخول وأدخل وقت الخروج'); return }
+    if (repairMode === 'complete-in' && (!manualOut || !typedTime)) { setManualError('اختر بصمة الخروج وأدخل وقت الدخول'); return }
+    const reason = manualReason
     if (!reason) { setManualError('اختر رمز السبب'); return }
+    const selectedReason = reasonRows.find((row) => row.id === reason)
+    if (selectedReason?.requires_note && !manualNote.trim()) { setManualError('أضف ملاحظة لهذا السبب'); return }
     setManualError(null)
+    let repairInput
+    if (repairMode === 'existing') {
+      repairInput = { in_event_id: manualIn, out_event_id: manualOut, reason_code_id: reason, note: manualNote.trim() || null }
+    } else if (repairMode === 'complete-out') {
+      const punch = inCandidates.find((row) => row.id === manualIn)
+      if (!punch) { setManualError('اختر بصمة دخول متاحة'); return }
+      const day = ammanDate(punch.punched_at)
+      const outDay = typedTime <= hm(punch.punched_at) ? addDateDays(day, 1) : day
+      repairInput = { in_event_id: manualIn, out_at: ammanInstant(outDay, typedTime), reason_code_id: reason, note: manualNote.trim() || null }
+    } else {
+      const punch = outCandidates.find((row) => row.id === manualOut)
+      if (!punch) { setManualError('اختر بصمة خروج متاحة'); return }
+      const day = ammanDate(punch.punched_at)
+      const inDay = typedTime >= hm(punch.punched_at) ? addDateDays(day, -1) : day
+      repairInput = { out_event_id: manualOut, in_at: ammanInstant(inDay, typedTime), reason_code_id: reason, note: manualNote.trim() || null }
+    }
     manualPair.mutate(
+      repairInput,
       {
-        // PD-135: two REAL events → manual_pair (never /attendance/manual's typed entry).
-        in_event_id: manualIn,
-        out_event_id: manualOut,
-        out_at: null,
-        reason_code_id: reason,
-        note: manualNote.trim() === '' ? null : manualNote.trim(),
-      },
-      {
-        onSuccess: () => {
+        onSuccess: (result) => {
           setManualIn('')
           setManualOut('')
+          setTypedTime('')
           setManualNote('')
-          flash('تم تسجيل الاقتران اليدوي وربطه بسجل التدقيق')
+          const ambiguous = result.attribution.outcome === 'ambiguous'
+          setAmbiguousSuccess(ambiguous)
+          flash(ambiguous
+            ? 'تم حفظ الإصلاح، لكن إسناد الدوام غير واضح — راجع قائمة التحقق'
+            : 'تم إنشاء سجل الدوام لهذا اليوم أو تحديثه')
         },
         onError: (err) => setManualError(err.messageAr || err.messageEn || 'تعذّر تنفيذ الاقتران اليدوي'),
       },
@@ -201,7 +245,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="التاريخ">
             <Input type="date" value={date} onChange={(e) => { if (e.target.value) { resetPage(); setDate(e.target.value) } }} className="!border-0 !p-0 focus:!ring-0 bg-transparent num font-bold" />
           </Control>
-          {toast && <Badge tone="emerald" dot className="mr-auto animate-fadeIn"><CheckCircle2 className="w-3 h-3" />{toast}</Badge>}
+          {toast && <div className="mr-auto flex items-center gap-2 animate-fadeIn">
+            <Badge tone="emerald" dot><CheckCircle2 className="w-3 h-3" />{toast}</Badge>
+            {ambiguousSuccess && <Link data-testid={TESTIDS.t6.ambiguousQueueLink} className="text-[10px] font-semibold text-blue-700 underline" to="/attendance/queues">فتح قائمة التحقق</Link>}
+          </div>}
         </>
       }
     >
@@ -324,7 +371,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <p className="text-[11px] text-slate-400 text-center py-4">لا اقترانات لهذا اليوم</p>
               )}
               {pairs.map((pair) => (
-                <div key={pair.id} className="border rounded p-2 border-slate-200 bg-slate-50/40">
+                <div key={pair.id} data-testid={TESTIDS.t6.pairRow} data-row-key={pair.id} className="border rounded p-2 border-slate-200 bg-slate-50/40">
                   <div className="flex items-center gap-3 flex-wrap">
                     <span className="text-[11px] font-semibold text-slate-700">
                       دخول <Code className="font-bold">{pair.in_at ? hm(pair.in_at) : '—'}</Code>
@@ -344,10 +391,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <HelpCircle className="w-3.5 h-3.5" /> لماذا هذا الاقتران؟
                     </button>
                   </div>
+                  <div className="mt-2 flex items-center gap-2 flex-wrap text-[10px] text-slate-600">
+                    <span>الدخول: {pair.in_event_id ? 'من الجهاز' : 'مُدخل يدويًا'}</span>
+                    <span>الخروج: {pair.out_event_id ? 'من الجهاز' : 'مُدخل يدويًا'}</span>
+                    {pair.pairing_method === 'manual_pair' || pair.pairing_method === 'manual_completion'
+                      ? <Badge tone="purple">مُصلَح من بصمة</Badge> : null}
+                    <span>المنفذ: {pair.created_by_name_ar ?? pair.created_by ?? '—'}</span>
+                    <span>السبب: {pair.reason_name_ar ?? pair.reason_code ?? '—'}</span>
+                  </div>
                   {openTrace === pair.id && (
                     <div className="mt-2 bg-white border border-slate-200 rounded p-2 flex items-start gap-2 text-[11px]">
                       <span className="text-[9px] font-bold rounded px-1.5 py-0.5 shrink-0 mt-0.5 border bg-slate-50 text-slate-600 border-slate-200">{PAIRING_METHOD_LABEL[pair.pairing_method]}</span>
-                      <span className="text-slate-700 leading-relaxed">{PAIR_CONFIDENCE_LABEL[pair.confidence]} — {pair.note ?? 'لا ملاحظة مرفقة'}</span>
+                      <span className="text-slate-700 leading-relaxed">{PAIR_CONFIDENCE_LABEL[pair.confidence]} — {pair.reason_name_ar ?? pair.reason_code ?? 'لا سبب مسجل'} — {pair.note ?? 'لا ملاحظة مرفقة'}</span>
                     </div>
                   )}
                 </div>
@@ -356,36 +411,45 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Card>
       </>)}
 
-          <Card className="shrink-0" title="اقتران يدوي" icon={<Wrench className="w-4 h-4" />} refId="FR-ATT-3 · PD-135">
+          <Card className="shrink-0" title="إصلاح الاقتران" icon={<Wrench className="w-4 h-4" />} refId="FR-ATT-3 · PD-135">
+            <div className="flex flex-wrap gap-2 mb-3">
+              <Button data-testid={TESTIDS.t6.pairExisting} variant={repairMode === 'existing' ? 'primary' : 'secondary'} onClick={() => { setRepairMode('existing'); setManualError(null) }}>اقتران بصمتين موجودتين</Button>
+              <Button data-testid={TESTIDS.t6.completeOut} variant={repairMode === 'complete-out' ? 'primary' : 'secondary'} onClick={() => { setRepairMode('complete-out'); setManualError(null) }}>إكمال الخروج المفقود</Button>
+              <Button data-testid={TESTIDS.t6.completeIn} variant={repairMode === 'complete-in' ? 'primary' : 'secondary'} onClick={() => { setRepairMode('complete-in'); setManualError(null) }}>إكمال الدخول المفقود</Button>
+            </div>
             <div className="flex flex-wrap items-end gap-2">
-              <Field label="بصمة الدخول" className="w-48">
+              {repairMode !== 'complete-in' && <Field label="بصمة الدخول" className="w-48">
                 <Select value={manualIn} onChange={(e) => setManualIn(e.target.value)}>
                   <option value="">اختر…</option>
                   {inCandidates.map((p) => <option key={p.id} value={p.id}>{hm(p.punched_at)} — {CLEANING_STATE_LABEL[p.cleaning_state]}</option>)}
                 </Select>
-              </Field>
-              <Field label="بصمة الخروج" className="w-48">
+              </Field>}
+              {repairMode !== 'complete-out' && <Field label="بصمة الخروج" className="w-48">
                 <Select value={manualOut} onChange={(e) => setManualOut(e.target.value)}>
                   <option value="">اختر…</option>
                   {outCandidates.map((p) => <option key={p.id} value={p.id}>{hm(p.punched_at)} — {CLEANING_STATE_LABEL[p.cleaning_state]}</option>)}
                 </Select>
-              </Field>
+              </Field>}
+              {repairMode !== 'existing' && <Field label={repairMode === 'complete-out' ? 'وقت الخروج' : 'وقت الدخول'} className="w-36">
+                <Input data-testid={TESTIDS.t6.typedTime} type="time" value={typedTime} onChange={(e) => setTypedTime(e.target.value)} />
+              </Field>}
               <Field label="سبب التعديل" className="w-56">
-                <Select value={manualReason || reasonRows[0]?.id || ''} onChange={(e) => setManualReason(e.target.value)}>
+                <Select data-testid={TESTIDS.t6.reason} value={manualReason} onChange={(e) => setManualReason(e.target.value)}>
+                  <option value="">اختر السبب…</option>
                   {reasonRows.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
                 </Select>
                 {reasonCodesError && <p className="text-[10px] text-red-600 mt-1">{reasonCodesError}</p>}
               </Field>
               <Field label="ملاحظة" className="w-56">
-                <Input value={manualNote} onChange={(e) => setManualNote(e.target.value)} placeholder="اختياري" />
+                <Input data-testid={TESTIDS.t6.note} value={manualNote} onChange={(e) => setManualNote(e.target.value)} placeholder={reasonRows.find((r) => r.id === manualReason)?.requires_note ? 'مطلوبة لهذا السبب' : 'اختياري'} />
               </Field>
-              <Button variant="primary" onClick={submitManualPair} disabled={manualPair.isPending || reasonCodesError !== null}>{manualPair.isPending ? 'جارٍ التنفيذ…' : 'تنفيذ الاقتران اليدوي'}</Button>
+              <Button data-testid={TESTIDS.t6.submit} variant="primary" onClick={submitManualPair} disabled={manualPair.isPending || reasonCodesError !== null}>{manualPair.isPending ? 'جارٍ التنفيذ…' : 'حفظ الإصلاح'}</Button>
             </div>
             {manualError && (
               <Callout tone="red" title="تعذّر تنفيذ الاقتران" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="mt-2">{manualError}</Callout>
             )}
             <Callout tone="slate" className="mt-2">
-              الاقتران اليدوي يُسجَّل مع سبب إلزامي، ويظهر فوراً في قرارات الاقتران أعلاه — لا تصحيح صامت (FR-ATT-3، PD-135).
+              يُسجَّل الإصلاح مع السبب ويظهر فوراً في قرارات الاقتران أعلاه. إذا تعذّر تحديد العقد، ستجده في <Link className="font-semibold text-blue-700 underline" to="/attendance/queues">قائمة التحقق</Link>.
             </Callout>
           </Card>
 
@@ -397,8 +461,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 items={repairHistory.map((p) => ({
                   time: p.out_at ? hm(p.out_at) : hm(p.in_at),
                   title: PAIRING_METHOD_LABEL[p.pairing_method],
-                  actor: p.created_by ?? undefined,
-                  body: p.note ?? undefined,
+                  actor: p.created_by_name_ar ?? p.created_by ?? undefined,
+                  body: [p.reason_name_ar ?? p.reason_code, p.note].filter(Boolean).join(' — ') || undefined,
                   tone: 'amber' as const,
                 }))}
               />

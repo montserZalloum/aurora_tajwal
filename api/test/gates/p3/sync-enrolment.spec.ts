@@ -7,6 +7,7 @@ import {
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedOrgFixture, type ContractFixture, type OrgFixture } from '../../fixtures/p1/index.js'
 import { JULY, dateOf, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { ensureSyncDeviceClientFixture } from '../../fixtures/p3/index.js'
@@ -159,6 +160,7 @@ describe('GET /api/sync/reference-data enrols the tablet on first contact — P3
     expect((status.body as SyncStatusResponse).latest_reference_slice?.reference_slice_id).toBe(slice.reference_slice_id)
 
     // The production path that was dead: a capture against THIS slice, replayed by THIS device.
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'T36MANUAL' })
     const replay = await agent.post('/api/sync/outbox').send({
       device_client_id: deviceClientId,
       commands: [
@@ -174,7 +176,7 @@ describe('GET /api/sync/reference-data enrols the tablet on first contact — P3
             out_at: '15:00',
             accepted_suggestion: false,
             suggested_seconds: null,
-            reason_code_id: null,
+            reason_code_id: reasonCodeId,
             note: null,
           },
         },

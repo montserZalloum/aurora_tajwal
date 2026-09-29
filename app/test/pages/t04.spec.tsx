@@ -197,6 +197,7 @@ const BASE_CELL: Omit<PersonMonthDayCell, 'day' | 'date'> = {
   day_kind: 'عمل',
   source: null,
   adjusted: false,
+  corrected: false,
   crosses_midnight: false,
   out_of_roster: false,
   out_of_roster_accepted: false,
@@ -848,5 +849,25 @@ describe('G-21 — T-4 displays the server’s attendance facts and computes non
     expect(lateness.textContent).toContain('07:00')
     expect(lateness.textContent).toContain('07:23')
     expect(lateness.textContent).toContain('سماحية 20 د — يُحتسب ما بعد السماحية فقط')
+  })
+})
+
+describe('repaired device evidence keeps its own source underline', () => {
+  it('renders مصلح with a distinct style while the existing source styles remain available', async () => {
+    const repairedCells = CELLS.map((cell) =>
+      cell.day === 6 ? { ...cell, source: 'مصلح' as const } : cell,
+    )
+    serve('GET', /^\/api\/attendance\/person-month/, {
+      body: buildResponse({ rows: [buildRow({ cells: repairedCells })] }),
+    })
+    const row = await openMonth()
+    const repaired = dayButtonEl(row, 6)
+
+    expect(repaired.className).toContain(SOURCE_UNDERLINE['مصلح'])
+    expect(SOURCE_UNDERLINE['مصلح']).not.toBe(SOURCE_UNDERLINE['آلي'])
+    expect(SOURCE_UNDERLINE['آلي']).toBe('border-b border-slate-300')
+    expect(SOURCE_UNDERLINE['يدوي']).toBe('border-b border-dashed border-blue-500')
+    expect(SOURCE_UNDERLINE['مقترح']).toBe('border-b border-dotted border-slate-400')
+    expect(SOURCE_UNDERLINE['مرحّل']).toBe('border-b-[3px] border-double border-emerald-500')
   })
 })

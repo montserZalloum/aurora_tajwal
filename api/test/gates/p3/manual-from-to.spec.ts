@@ -3,7 +3,7 @@ import type { Agent } from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createAlertsService } from '../../../src/operations/attendance/index.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
-import { fixtureId } from '../../fixtures/p0/index.js'
+import { fixtureId, seedReasonCode } from '../../fixtures/p0/index.js'
 import { defaultLegalEntityId, seedContractFixture } from '../../fixtures/p1/index.js'
 import { JULY, dateOf, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
@@ -282,6 +282,7 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
         entry_date: ENTRY_DATE,
         in_at: '18:00',
         out_at: '06:00',
+        reason_code_id: fixtureId('MFTC', 2),
       })
       expect(fromTo.success, fromTo.success ? '' : JSON.stringify(fromTo.error.issues)).toBe(true)
 
@@ -289,6 +290,7 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
         contract_id: fixtureId('MFTC', 1),
         entry_date: TOTALS_ENTRY_DATE,
         seconds: { seconds: 28_800 },
+        reason_code_id: fixtureId('MFTC', 2),
       })
       expect(totals.success, totals.success ? '' : JSON.stringify(totals.error.issues)).toBe(true)
     })
@@ -344,6 +346,7 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
     it('18:00 → 06:00 creates ONE manual pair on the IN-DAY with exact seconds and source_flag = يدوي — RED until P3-T11 registers the controller', async () => {
       await seedAttendanceRuleLayer()
       const { contractId } = await seedCoveredContract(JULY, 12)
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MANUALFROMTO' })
 
       const inAt = ammanInstant(ENTRY_DATE, '18:00')
       const outAt = ammanInstant(OUT_DATE, '06:00')
@@ -355,6 +358,7 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
         entry_date: ENTRY_DATE,
         in_at: '18:00',
         out_at: '06:00',
+        reason_code_id: reasonCodeId,
       })
       assertSanity(response, [404, 201])
       expect(
@@ -441,12 +445,14 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
     it('a seconds-only body on a blank day stores times_unknown with no clock times and no punch_pair', async () => {
       await seedAttendanceRuleLayer()
       const { contractId } = await seedCoveredContract(JULY, 8)
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MANUALTOTALS' })
 
       const agent: Agent = (await app.asStaff()).agent
       const response = await agent.post('/api/attendance/manual').send({
         contract_id: contractId,
         entry_date: TOTALS_ENTRY_DATE,
         seconds: { seconds: 28_800 },
+        reason_code_id: reasonCodeId,
       })
       assertSanity(response, [404, 201])
       expect(

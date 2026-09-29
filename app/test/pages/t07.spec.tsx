@@ -626,6 +626,32 @@ describe('T-7 opens the linked negative-net item read-only on the person payslip
   })
 })
 
+describe('T-7 renders a geographic alert keyed by a manual attendance record', () => {
+  it('shows the attendance-record subject and its geographic evidence in the detail payload', async () => {
+    const itemId = 'RQ-GEO-MANUAL-1'
+    const recordId = 'ATR-MANUAL-GEO-1'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'geographic_implausibility',
+      overdue: false,
+      due_at: '2099-01-01T00:00:00Z',
+      subject_ref: { attendance_record_id: recordId } as ReviewQueueItemRow['subject_ref'],
+      evidence: {
+        person_id: 'PERSON-GEO-1',
+        entry_date: '2026-08-20',
+        later: { attendance_record_id: recordId, site_id: 'SITE-B', source_flag: 'يدوي' },
+        shortfall: { seconds: 900 },
+      },
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    const subject = await screen.findByTestId(TESTIDS.t7.geographicRecordSubject)
+    expect(subject.textContent).toContain(recordId)
+    await waitFor(() => expect(document.body.textContent).toContain('يدوي'))
+    expect(document.body.textContent).toContain(recordId)
+  })
+})
+
 describe('T07ReviewQueues.tsx\'s own KPI count is corrected from seventeen to the contract\'s twenty (PD-146)', () => {
   it('no longer renders «عبر 17 نوع طابور مراجعة», and renders the corrected count in its place', async () => {
     mount()

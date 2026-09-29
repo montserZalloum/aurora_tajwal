@@ -2,6 +2,7 @@ import type { SyncCommandInput, SyncOutboxInput } from '@tajwal/contracts'
 import type { Agent } from 'supertest'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
+import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { ensureSyncDeviceClientFixture, seedReferenceSliceFixture } from '../../fixtures/p3/index.js'
 import { P5_PERIOD_MAY, seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
@@ -13,12 +14,9 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * REAL `POST /api/sync/outbox` wire shape (`SyncCommandInput`/`SyncOutboxInput`), not a
  * direct call into `offline-capture.ts`. `re-012-write-guards.spec.ts` (p3) owns the ONLINE
  * routes (`POST /attendance/manual`, `PUT /attendance/{id}`,
- * `POST /attendance/{id}/accept-out-of-roster`) and the database backstop; this file is the
- * one place that proves the OFFLINE arm's own `assertPeriodOpenForDepartmentDay` guard
- * (`offline/offline-capture.ts`) actually reaches the wire, since `sync.service.ts`'s
- * `dispatchCommand` catches only `SyncCommandRejected` into a per-command `rejected` receipt
- * — `PeriodClosed` is a `DomainError`, not that class, so it propagates to the envelope
- * filter as the WHOLE request's own 409, exactly as every online write here refuses whole.
+ * `POST /attendance/{id}/accept-out-of-roster`) and the database backstop; this file proves
+ * the OFFLINE arm's shared manual-write checks reach the wire as a durable per-command
+ * rejection, while the batch itself remains readable by T-11.
  */
 
 const CLOSED_MONTH = P5_PERIOD_MAY
@@ -58,6 +56,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
 
   it('a manual_entry command dated inside a closed month is refused, not silently applied', async () => {
     const { org, contract } = await seedWorld(947, 'closed')
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'RE012CLOSED' })
     const device = await ensureSyncDeviceClientFixture({ siteId: org.siteId, departmentId: contract.departmentId! })
     const slice = await seedReferenceSliceFixture({
       siteId: org.siteId,
@@ -71,13 +70,15 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       kind: 'manual_entry',
       captured_at: ammanInstant(CLOSED_DATE, '19:00'),
       reference_slice_id: slice.id,
-      payload: { contract_id: contract.id, entry_date: CLOSED_DATE, seconds: { seconds: 8 * 3600 }, accepted_suggestion: false, suggested_seconds: null, reason_code_id: null, note: null },
+      payload: { contract_id: contract.id, entry_date: CLOSED_DATE, seconds: { seconds: 8 * 3600 }, accepted_suggestion: false, suggested_seconds: null, reason_code_id: reasonCodeId, note: null },
     }
     const body: SyncOutboxInput = { device_client_id: device.id, commands: [command] }
 
     const res = await agent.post('/api/sync/outbox').send(body)
-    expect(res.status, res.text).toBe(409)
-    expect(res.body.code).toBe('PeriodClosed')
+    expect(res.status, res.text).toBe(201)
+    expect(res.body.rows?.[0]?.result).toBe('rejected')
+    expect(res.body.rows?.[0]?.rejection_reason).toContain('PeriodClosed')
+    expect(res.body.totals?.rejected).toBe(1)
 
     const written = await ownerPool().query(
       `SELECT id FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date`,
@@ -88,6 +89,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
 
   it('control: the SAME command dated inside an open month applies', async () => {
     const { org, contract } = await seedWorld(948, 'open')
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'RE012OPEN' })
     const device = await ensureSyncDeviceClientFixture({ siteId: org.siteId, departmentId: contract.departmentId! })
     const slice = await seedReferenceSliceFixture({
       siteId: org.siteId,
@@ -101,7 +103,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       kind: 'manual_entry',
       captured_at: ammanInstant(OPEN_DATE, '19:00'),
       reference_slice_id: slice.id,
-      payload: { contract_id: contract.id, entry_date: OPEN_DATE, seconds: { seconds: 8 * 3600 }, accepted_suggestion: false, suggested_seconds: null, reason_code_id: null, note: null },
+      payload: { contract_id: contract.id, entry_date: OPEN_DATE, seconds: { seconds: 8 * 3600 }, accepted_suggestion: false, suggested_seconds: null, reason_code_id: reasonCodeId, note: null },
     }
     const body: SyncOutboxInput = { device_client_id: device.id, commands: [command] }
 

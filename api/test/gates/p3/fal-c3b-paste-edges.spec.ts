@@ -164,6 +164,7 @@ describe('fal-c3b-paste-edges.spec.ts — P3-FAL-C3b-07 (PD-265) and -08 (PD-271
     )
     const anchorContractId = order[0]
     if (anchorContractId === undefined) throw new Error('the grid rendered no rows')
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FALC3B07' })
 
     const block = Array.from({ length: BLOCK_ROWS_07 }, () => Array.from({ length: BLOCK_COLS_07 }, () => '9'))
     const body: PasteInput = {
@@ -172,6 +173,8 @@ describe('fal-c3b-paste-edges.spec.ts — P3-FAL-C3b-07 (PD-265) and -08 (PD-271
       anchor: { employment_contract_id: anchorContractId, day: ANCHOR_DAY_07 },
       block,
       exceptions_only: false,
+      reason_code_id: reasonCodeId,
+      note: null,
     }
     const response = await agent.post('/api/attendance/paste').send(body)
     expect(response.status, response.text).toBe(200)
@@ -210,12 +213,16 @@ describe('fal-c3b-paste-edges.spec.ts — P3-FAL-C3b-07 (PD-265) and -08 (PD-271
       expect(await recordOn(contract.id, date), `${date} must start with no record`).toBeNull()
     }
 
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FALC3B08' })
+
     const body: PasteInput = {
       department: departmentId,
       period: PERIOD,
       anchor: { employment_contract_id: contract.id, day: ANCHOR_DAY_08 },
       block: [[PASTED_BLANK, PASTED_ZERO, PASTED_TWENTY_FOUR, PASTED_TWENTY_FIVE]],
       exceptions_only: false,
+      reason_code_id: reasonCodeId,
+      note: null,
     }
     const previewResponse = await agent.post('/api/attendance/paste').send(body)
     expect(previewResponse.status, previewResponse.text).toBe(200)
@@ -248,7 +255,6 @@ describe('fal-c3b-paste-edges.spec.ts — P3-FAL-C3b-07 (PD-265) and -08 (PD-271
     expect(diff.totals).toEqual({ same: 1, change: 2, locked_conflict: 0, invalid: 1 })
 
     // APPLY — only the two change rows write; '' creates nothing; '0' creates a recorded zero.
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FALC3B08' })
     const applyBody: ApplyPasteInput = {
       reason_code_id: reasonCodeId,
       note: null,

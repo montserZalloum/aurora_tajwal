@@ -41,6 +41,7 @@ import type {
   PersonLevelPassInput,
 } from '../index.js'
 import { readPayrollInputs, type PayrollInputs } from './inputs.js'
+import { runFinishedHooks } from './run-hooks.js'
 import { readSlipTotals, slipTotalsOf } from '../slip-totals.js'
 import {
   applyPayrollDecisionLineOverride,
@@ -1140,6 +1141,52 @@ export async function computeRun(
   prefetched?: PayrollInputs[],
 ): Promise<void> {
   await withTransaction((tx) => runComputeInline(tx, runId, ctx, prefetched))
+  await notifyRunFinished(runId, ctx)
+}
+
+/**
+ * E2E-R02-014 — fires `runFinishedHooks` (`run-hooks.ts`) so a newer completed/halted run
+ * (PD-406: a halted run is a finished run) can refresh the month's settlements. Runs AFTER
+ * `computeRun`'s own transaction commits, in its OWN transaction, and never rethrows:
+ * `run/service.ts`'s `catch (error) { markRunFailed(runId); throw error }` around
+ * `computeRun` would relabel an already-committed `completed`/`halted` run as `failed` if
+ * this propagated — a defect in a registered consumer must degrade to "the month stays the
+ * clerk's job to refresh" (caught by `generate()`'s own defence-in-depth check), never to a
+ * wrong run status. Skipped entirely for a `runComputeInline` throw (nothing finished), for
+ * `preview.ts`'s dry run (`runComputeInline` is called directly, `computeRun` is not), and
+ * for a stale-replay call that leaves the run's status unchanged from a prior finish.
+ */
+export async function notifyRunFinished(
+  runId: string,
+  ctx: WriteContext & { legalEntityId?: string },
+): Promise<void> {
+  try {
+    await withTransaction(async (tx) => {
+      const { rows } = await tx.query<{
+        status: string
+        legal_entity_id: string
+        accounting_period_id: string | null
+        pay_cycle_id: string | null
+      }>(
+        `SELECT status, legal_entity_id, accounting_period_id, pay_cycle_id
+           FROM payroll_run WHERE id = $1`,
+        [runId],
+      )
+      const row = rows[0]
+      if (!row || (row.status !== 'completed' && row.status !== 'halted')) return
+      await runFinishedHooks.run({
+        tx,
+        runId,
+        legalEntityId: row.legal_entity_id,
+        accountingPeriodId: row.accounting_period_id,
+        payCycleId: row.pay_cycle_id,
+        status: row.status,
+        actor: ctx,
+      })
+    })
+  } catch (error) {
+    console.error(`payroll_run_finished: a registered hook failed for run ${runId}`, error)
+  }
 }
 
 /**

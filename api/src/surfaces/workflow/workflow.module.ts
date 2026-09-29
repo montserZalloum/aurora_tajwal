@@ -5,6 +5,7 @@ import { EscalationController } from './escalation.controller.js'
 import { NotificationsController } from './notifications/notifications.controller.js'
 import { registerNotificationSubscriptions } from './notifications/subscriptions.js'
 import { registerCloseSubscriptions } from './subscriptions/close.js'
+import { registerDisbursementRefreshSubscriptions } from './subscriptions/disbursement-refresh.js'
 import { registerEditReopenSubscriptions } from './subscriptions/edits.js'
 import {
   registerBillingRunClientApprovalSubscriptions,
@@ -68,6 +69,12 @@ import { registerSignSubscriptions } from './subscriptions/sign.js'
  * also registers the invoice issue's client-approval blocker on `money/billing`'s
  * `invoiceClientApprovalHooks` (`subscriptions/invoice-client-approval.ts`). Same name-keyed
  * replace-on-reconstruct reasoning.
+ *
+ * E2E-R02-014 (CONVENTIONS §1 — the arrow is `WFL → PAY`/`WFL → DIS`): `onModuleInit`
+ * ADDITIVELY also registers the settlement-refresh subscriber on `money/payroll`'s
+ * `runFinishedHooks` (`subscriptions/disbursement-refresh.ts`) — a newer completed/halted
+ * payment run refreshes the month's settlements and their unfiled instructions. Same
+ * name-keyed replace-on-reconstruct reasoning.
  */
 @Module({
   controllers: [ApprovalController, NotificationsController, EscalationController, ClosePolicyController],
@@ -80,5 +87,6 @@ export class WorkflowModule implements OnModuleInit {
     registerInvoiceClientApprovalSubscriptions()
     registerBillingRunClientApprovalSubscriptions()
     registerSignSubscriptions()
+    registerDisbursementRefreshSubscriptions()
   }
 }

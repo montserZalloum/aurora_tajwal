@@ -87,7 +87,7 @@ export async function openQueueItemId(
   subjectRef: Record<string, string>,
   legalEntityId: string,
 ): Promise<string | null> {
-  const keys = subjectRefKeysFor(kind)
+  const keys = subjectRefKeysFor(kind, subjectRef)
   const pairs = keys.map((key, index) => `'${key}', $${index + 3}::text`).join(', ')
   const { rows } = await tx.query<{ id: string }>(
     `SELECT id FROM review_queue_item

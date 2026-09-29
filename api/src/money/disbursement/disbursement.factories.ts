@@ -13,7 +13,7 @@
  * `POST /payments/{id}/release`, `PUT /payments/{id}/channel-data`,
  * `GET /payments/held?scope=`.
  */
-export { createSettlementService } from './settlement.service.js'
+export { createSettlementService, refreshSettlementsForRun } from './settlement.service.js'
 export { createPaymentInstructionService } from './instruction.service.js'
 export { createPaymentFileService } from './file.service.js'
 export { createSuspenseBalanceService } from './suspense.service.js'

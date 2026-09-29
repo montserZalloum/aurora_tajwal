@@ -320,6 +320,7 @@ function gridFromSeed(dept: string, year: number, month: number): GridResponse {
       hours: d.hours === null ? null : d.hours.toFixed(1),
       kind: d.kind,
       adjusted: d.adjusted,
+      corrected: false,
       source: d.hours === null ? null : d.source,
       crosses_midnight: d.crossesMidnight,
       locked: d.locked,

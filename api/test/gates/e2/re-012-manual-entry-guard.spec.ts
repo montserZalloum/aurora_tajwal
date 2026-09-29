@@ -35,7 +35,8 @@ async function seedWorld(n: number, monthStatus: 'closed' | 'open') {
     yearMonth: monthStatus === 'closed' ? CLOSED_MONTH : OPEN_MONTH,
     status: monthStatus,
   })
-  return { org, person, contract }
+  const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: `RE012_${n}` })
+  return { org, person, contract, reasonCodeId }
 }
 
 describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster refuse a closed month', () => {
@@ -52,11 +53,12 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
   })
 
   it('POST /attendance/manual refuses an entry dated inside a closed month', async () => {
-    const { contract } = await seedWorld(951, 'closed')
+    const { contract, reasonCodeId } = await seedWorld(951, 'closed')
     const res = await agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: CLOSED_DATE,
       seconds: { seconds: 8 * 3600 },
+      reason_code_id: reasonCodeId,
     })
     expect(res.status, res.text).toBe(409)
     expect(res.body.code).toBe('PeriodClosed')
@@ -64,17 +66,18 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
   })
 
   it('POST /attendance/manual accepts an entry dated inside an open month (control)', async () => {
-    const { contract } = await seedWorld(952, 'open')
+    const { contract, reasonCodeId } = await seedWorld(952, 'open')
     const res = await agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: OPEN_DATE,
       seconds: { seconds: 8 * 3600 },
+      reason_code_id: reasonCodeId,
     })
     expect(res.status, res.text).toBeLessThan(300)
   })
 
   it('PUT /attendance/{id} refuses an adjustment of a record whose day is in a closed month', async () => {
-    const { contract } = await seedWorld(953, 'closed')
+    const { contract, reasonCodeId } = await seedWorld(953, 'closed')
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
       departmentId: contract.departmentId!,
@@ -82,8 +85,6 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
       deviceSeconds: 28800,
       payableSeconds: 0,
     })
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'RE012_ADJUST' })
-
     const res = await agent.put(`/api/attendance/${record.id}`).send({
       kind: 'correction',
       to_seconds: { seconds: 7 * 3600 },
@@ -95,7 +96,7 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
   })
 
   it('PUT /attendance/{id} accepts an adjustment on an open month (control)', async () => {
-    const { contract } = await seedWorld(954, 'open')
+    const { contract, reasonCodeId } = await seedWorld(954, 'open')
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
       departmentId: contract.departmentId!,
@@ -103,8 +104,6 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
       deviceSeconds: 28800,
       payableSeconds: 0,
     })
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'RE012_ADJUST_OK' })
-
     const res = await agent.put(`/api/attendance/${record.id}`).send({
       kind: 'correction',
       to_seconds: { seconds: 7 * 3600 },

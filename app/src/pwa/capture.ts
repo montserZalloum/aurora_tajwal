@@ -45,6 +45,9 @@ export type BuildCaptureInput = {
   stale: boolean
   signed_by: string | null
   note: string | null
+  reasonCodeId?: string | null
+  reasonNote?: string | null
+  reasonRequiresNote?: boolean
   /** A ULID factory (`ulid()`); injected so a test can pin the keys. */
   newKey: () => string
 }
@@ -70,6 +73,12 @@ export function buildCaptureCommands(input: BuildCaptureInput): SyncCommandInput
     // regardless — the record is يدوي (sync.ts:317-319).
     const accepted =
       !input.stale && suggested !== null && hours.seconds === suggested.seconds
+    const reasonCodeId = accepted ? null : input.reasonCodeId ?? null
+    const reasonNote = accepted ? null : input.reasonNote?.trim() || null
+    if (!accepted && reasonCodeId === null) throw new Error('اختر سبب إدخال الدوام')
+    if (!accepted && input.reasonRequiresNote && reasonNote === null) {
+      throw new Error('أضف ملاحظة لهذا السبب قبل الحفظ')
+    }
     commands.push({
       idempotency_key: input.newKey(),
       kind: 'manual_entry',
@@ -84,8 +93,8 @@ export function buildCaptureCommands(input: BuildCaptureInput): SyncCommandInput
         // What the slice SHOWED, fresh or stale — the server re-walks against it
         // (sync.ts:324-329, record.ts:301-306).
         suggested_seconds: suggested,
-        reason_code_id: null,
-        note: null,
+        reason_code_id: reasonCodeId,
+        note: reasonNote,
       },
     })
   }
