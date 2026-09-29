@@ -5,7 +5,7 @@ import {
   Camera, IdCard, FileText, Award, UserSquare2, CheckCircle2, Send, ClipboardCheck,
   WifiOff, Pencil, ChevronLeft, ChevronRight, ShieldCheck, XCircle, AlertTriangle,
 } from 'lucide-react'
-import type { DocumentKind, OcrSuggestionField } from '@tajwal/contracts'
+import type { DocumentKind, OcrSuggestionField, OnboardingCandidate } from '@tajwal/contracts'
 import { cn } from '../../lib/utils'
 import { fmtDateTime } from '../../lib/format'
 import { Page, EmptyState } from '../../ui/Page'
@@ -20,7 +20,7 @@ import { useOnline } from '../../pwa/online'
 import { useMe } from '../../api/auth'
 import { useDocuments } from '../../api/identity'
 import {
-  useApproveOnboarding, useCreateOnboarding, useOcrSuggest, useOnboardingDraft,
+  findOnboardingCandidates, useApproveOnboarding, useCreateOnboarding, useOcrSuggest, useOnboardingDraft,
   useOnboardingDrafts, useRejectOnboarding, useSites, useSubmitOnboarding,
   useUpdateOnboarding, useUploadOnboardingDocument,
   type OcrSuggestions, type OnboardingApproval, type OnboardingDraft, type PersonDocument,
@@ -55,6 +55,8 @@ import type { ScreenDef } from '../../nav/screens'
  */
 
 type TileId = Extract<DocumentKind, 'id_passport' | 'photo' | 'birth_cert' | 'certificate'>
+
+class CandidateDecisionRequired extends Error {}
 
 const DOC_TILES: {
   id: TileId
@@ -146,6 +148,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [draft, setDraft] = useState<OnboardingDraft | null>(null)
   const draftIdRef = useRef<string | null>(null)
   const creating = useRef<Promise<string> | null>(null)
+  const [candidates, setCandidates] = useState<OnboardingCandidate[] | null>(null)
+  const confirmedNewPersonName = useRef<string | null>(null)
+  const pendingDraftAction = useRef<{ kind: TileId; file: File } | { next: true } | null>(null)
 
   const [documents, setDocuments] = useState<Partial<Record<TileId, PersonDocument>>>({})
   const documentsRef = useRef<Partial<Record<TileId, PersonDocument>>>({})
@@ -257,8 +262,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       setNotice(`أدخل «${missing}» قبل التصوير أو المتابعة`)
       return Promise.reject(new Error(`missing ${missing}`))
     }
-    const pending = createDraft
-      .mutateAsync({
+    const pending = (async () => {
+      // INV-8: a name is evidence for a human, never an identity key. Query again for
+      // each new spelling before the first write; a failed read must block creation.
+      if (confirmedNewPersonName.current !== nameAr.trim()) {
+        const found = await findOnboardingCandidates(nameAr.trim())
+        if (found.length > 0) {
+          setCandidates(found)
+          throw new CandidateDecisionRequired()
+        }
+      }
+      const created = await createDraft.mutateAsync({
         site_id: siteId,
         name_ar: nameAr,
         name_en: null,
@@ -269,20 +283,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         hire_date: hireDate,
         phone: null,
       })
-      .then((created) => {
-        draftIdRef.current = created.id
-        setDraft(created)
-        // The draft exists from here on, so a reload has to be able to find it: write the
-        // deep link now (not at submit), `replace` so no history entry is added, and leave
-        // `reviewing` alone so the wizard stays where the engineer is standing (E2E-001).
-        setSearchParams({ draft: created.id }, { replace: true })
-        return created.id
-      })
-      .catch((error: unknown) => {
-        creating.current = null
-        setNotice(refusalOf(error))
-        throw error
-      })
+      draftIdRef.current = created.id
+      setDraft(created)
+      // The draft exists from here on, so a reload has to be able to find it.
+      setSearchParams({ draft: created.id }, { replace: true })
+      return created.id
+    })().catch((error: unknown) => {
+      creating.current = null
+      if (!(error instanceof CandidateDecisionRequired)) setNotice(refusalOf(error))
+      throw error
+    })
     creating.current = pending
     return pending
   }
@@ -294,6 +304,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    */
   async function capture(kind: TileId, file: File) {
     setNotice(null)
+    pendingDraftAction.current = { kind, file }
     let draftId: string
     try {
       draftId = await ensureDraft()
@@ -304,6 +315,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
     try {
       const document = await uploadDocument.mutateAsync({ draftId, kind, file })
+      pendingDraftAction.current = null
       documentsRef.current = { ...documentsRef.current, [kind]: document }
       setDocuments(documentsRef.current)
     } catch (error) {
@@ -362,8 +374,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         if (idDocument) readTheDocument(existing, idDocument.id)
         return
       }
+      pendingDraftAction.current = { next: true }
       void ensureDraft()
         .then((draftId) => {
+          pendingDraftAction.current = null
           setStep(2)
           const document = documentsRef.current.id_passport
           if (document) readTheDocument(draftId, document.id)
@@ -867,7 +881,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   data-testid={TESTIDS.e7.draftName}
                   className="text-sm min-h-[44px]"
                   value={nameAr}
-                  onChange={(e) => setNameAr(e.target.value)}
+                  onChange={(e) => {
+                    setNameAr(e.target.value)
+                    setCandidates(null)
+                    confirmedNewPersonName.current = null
+                  }}
                   placeholder="اسم العامل"
                 />
               </Field>
@@ -891,6 +909,40 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Field>
             </div>
           </Card>
+
+          {candidates && candidates.length > 0 && (
+            <Callout
+              data-testid={TESTIDS.e7.candidates}
+              tone="amber"
+              icon={<AlertTriangle className="w-4 h-4" />}
+              title="أشخاص بالاسم نفسه — راجع قبل إنشاء ملف جديد"
+            >
+              <p>تشابه الاسم لا يثبت أن الشخص واحد. راجع الملفات القائمة قبل المتابعة.</p>
+              <div className="mt-2 space-y-1">
+                {candidates.map((candidate) => (
+                  <div key={candidate.id} data-testid={TESTIDS.e7.candidateRow} data-row-key={candidate.master_job_number ?? candidate.id}>
+                    {candidate.name_ar} · {candidate.master_job_number
+                      ? <Code>{candidate.master_job_number}</Code>
+                      : 'لا رقم وظيفي بعد'}
+                  </div>
+                ))}
+              </div>
+              <Button
+                data-testid={TESTIDS.e7.continueNewPerson}
+                variant="secondary"
+                touch
+                onClick={() => {
+                  confirmedNewPersonName.current = nameAr.trim()
+                  setCandidates(null)
+                  const action = pendingDraftAction.current
+                  if (action && 'kind' in action) void capture(action.kind, action.file)
+                  else goNext()
+                }}
+              >
+                متابعة كشخص جديد
+              </Button>
+            </Callout>
+          )}
 
           <Card title="التقاط صور الوثائق" icon={<Camera className="w-3.5 h-3.5" />} refId="FR-EMP-8">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

@@ -1051,3 +1051,32 @@ describe('E-5 · two files that cannot be made into one are REFUSED, not half-me
     expect(result.merged.status).toBe('archived')
   })
 })
+
+describe('BD-B23 · two active primary contracts need a reviewable merge conflict', () => {
+  it('returns MergeConflict for the primary unique index and rolls back the merge', async () => {
+    const world = await seedMergeWorld()
+    const ctx = await mergeContext()
+    // Different posts avoid the exclusion constraint. The second primary is legal while
+    // the contracts belong to different people; repointing creates the 23505 collision.
+    await ownerPool().query(
+      'UPDATE employment_contract SET is_primary = true WHERE id = $1',
+      [world.mergedContractId],
+    )
+
+    const preview = await createMergeService().preview(
+      { a: world.survivorId, b: world.mergedId, survivor: world.survivorId },
+      ctx,
+    )
+    expect(preview.conflicts).toContainEqual({
+      entity: 'contracts',
+      reason: 'عقدان أساسيان نشطان',
+      sample: [world.survivorContractId, world.mergedContractId],
+    })
+
+    const failure = await expectRefusal(() => performMerge(world, ctx))
+    expect(failure.code).toBe(DOMAIN_ERROR_CODES.MergeConflict)
+    expect(failure.status).toBe(409)
+    expect(failure.details['constraint']).toBe('employment_contract_one_primary')
+    await expectMergedManUntouched(world)
+  })
+})

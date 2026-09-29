@@ -284,9 +284,12 @@ export async function findLiveNationalIdHolder(
 /**
  * The next master job number, `MAX + 1` over the numeric ones — 90000 is where the
  * fixtures start, so the estate's own witnesses (82xxx) never collide with a freshly
- * created person. Called inside the SAME transaction as the insert it feeds.
+ * created person. Called inside the SAME transaction as the insert it feeds. The
+ * transaction advisory lock serializes both HR creation and onboarding approval over
+ * the global unique number, so neither can observe the other's old MAX.
  */
 export async function nextMasterJobNumber(tx: Tx): Promise<string> {
+  await tx.query('SELECT pg_advisory_xact_lock(1000000009)')
   const { rows } = await tx.query<{ next: string }>(
     `SELECT (COALESCE(MAX(master_job_number::bigint), 89999) + 1)::text AS next
        FROM person

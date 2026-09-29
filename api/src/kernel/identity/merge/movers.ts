@@ -177,6 +177,23 @@ async function identifierConflicts(
   return conflicts
 }
 
+/** Two active primaries are valid on separate people and violate the partial unique
+ * index after the contract mover repoints one person to the other (BD-B23). */
+async function contractPrimaryConflicts(
+  mergedPersonId: string,
+  survivorPersonId: string,
+): Promise<MoverPreview['conflicts']> {
+  const { rows } = await appPool().query<{ id: string; person_id: string }>(
+    `SELECT id, person_id FROM employment_contract
+      WHERE person_id = ANY($1::text[]) AND is_primary AND status = 'active'
+      ORDER BY CASE WHEN person_id = $2 THEN 0 ELSE 1 END, id`,
+    [[mergedPersonId, survivorPersonId], survivorPersonId],
+  )
+  if (!rows.some((row) => row.person_id === mergedPersonId) ||
+      !rows.some((row) => row.person_id === survivorPersonId)) return []
+  return [{ reason: 'عقدان أساسيان نشطان', sample: rows.map((row) => row.id) }]
+}
+
 /**
  * Phase 1's movers, in one array so the covered set is readable in one screen.
  *
@@ -195,7 +212,7 @@ const PHASE_1_MOVERS: readonly Mover[] = [
     personColumn: 'person_id',
     conflicts: identifierConflicts,
   }),
-  tableMover({ entity: 'contracts', table: 'employment_contract', personColumn: 'person_id' }),
+  tableMover({ entity: 'contracts', table: 'employment_contract', personColumn: 'person_id', conflicts: contractPrimaryConflicts }),
   // Keyed on `subject_ref` under a `subject_kind`, not on a `person_id` column. A CONTRACT
   // membership is deliberately NOT moved: its subject is the contract, the contract itself
   // moves, and a man with two concurrent contracts is tagged differently on each (third

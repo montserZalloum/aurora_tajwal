@@ -285,6 +285,18 @@ describe('P1 gate · the identity services return both contracts', () => {
     ctx = await hrContext()
   })
 
+  it('BD-B19 · allocates distinct master numbers for concurrent person creates', async () => {
+    const persons = createPersonService()
+    const [first, second] = await Promise.all([
+      persons.create(createPersonSchema.parse({ name_ar: 'شخص متزامن أول', hire_date: AS_OF }), ctx),
+      persons.create(createPersonSchema.parse({ name_ar: 'شخص متزامن ثان', hire_date: AS_OF }), ctx),
+    ])
+    expect(first.master_job_number).toMatch(/^\d+$/)
+    expect(second.master_job_number).toMatch(/^\d+$/)
+    expect(first.master_job_number).not.toBe(second.master_job_number)
+    expect(BigInt(second.master_job_number!)).toBeGreaterThan(BigInt(first.master_job_number!))
+  })
+
   it('creates a person with two live contracts at two sites and reads both back', async () => {
     const persons = createPersonService()
     const contracts = createContractService()
