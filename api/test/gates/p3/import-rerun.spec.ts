@@ -416,6 +416,32 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
     expect(await actionCountForBatch(batchId, 3), 'the third cleaning pass is itemised as run_no = 3 — exactly once').toBe(1)
   })
 
+  it('CASE 2 pairing action — rerun itemises a roster-assisted pair under its own run number and report', async () => {
+    const world = await seedWorld()
+    const { agent } = await app.asStaff()
+    const file = buildCsvUploadFixture([
+      { biotime_id: BADGE, date: ENTRY_DATE, time: '07:02', punch_state: 'Check In', serial: DEVICE_SERIAL },
+      { biotime_id: BADGE, date: ENTRY_DATE, time: '15:04', punch_state: 'Check In', serial: DEVICE_SERIAL },
+      { biotime_id: BADGE, date: ENTRY_DATE, time: '15:04:30', punch_state: 'Check Out', serial: DEVICE_SERIAL },
+      { biotime_id: BADGE, date: '2026-08-06', time: '06:59', punch_state: 'Check In', serial: DEVICE_SERIAL },
+      { biotime_id: BADGE, date: '2026-08-06', time: '06:59:30', punch_state: 'Check Out', serial: DEVICE_SERIAL },
+    ])
+    const { response, body } = await postImport(agent, world.device.id, file)
+    expect(response.status, response.text).toBe(201)
+    const batchId = body.batch?.id
+    if (!batchId) throw new Error('upload named no batch')
+    expect(await count("SELECT count(*)::text AS n FROM cleaning_action WHERE import_batch_id = $1 AND rule = 'roster_aware_pair'", [batchId])).toBe(0)
+    await claimBadge(world)
+
+    const rerun = await agent.post(`/api/imports/${batchId}/rerun`).send({ reason: REASON })
+    expect(rerun.status, rerun.text).toBe(200)
+    expect(await count("SELECT count(*)::text AS n FROM cleaning_action WHERE import_batch_id = $1 AND rule = 'roster_aware_pair' AND run_no = 2", [batchId]), `run 1 has ${await count("SELECT count(*)::text AS n FROM cleaning_action WHERE import_batch_id = $1 AND rule = 'roster_aware_pair' AND run_no = 1", [batchId])} roster actions`).toBe(1)
+    const report = await agent.get(`/api/imports/${batchId}/cleaning-report`)
+    expect(report.status, report.text).toBe(200)
+    const rosterAction = (report.body as { rows: { rule: string; action_count: number }[] }).rows.find((row) => row.rule === 'roster_aware_pair')
+    expect(rosterAction?.action_count).toBe(1)
+  })
+
   it('CASE 2b — PD-318 step 1: a STALE cleaning verdict is reset before the re-clean — an OUT punch left `discarded_noise` by an earlier pass comes back `kept`, pairs and pays (the orchestrator\'s kill pass found step 1 unobservable through CASE 1 alone: the duplicate re-itemises whether or not the reset ran)', async () => {
     const { world, agent, batchId } = await uploadResolved(app)
     const punches = await punchesOf(batchId)

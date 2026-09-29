@@ -2683,7 +2683,7 @@ export function createImportService(deps: { objects?: ObjectStore } = {}): Impor
       // Step 3: resolution over the kept stream, PD-284's order.
       await resolveBatch(id, batch.legal_entity_id, batch.site_id, writeCtx)
       // Step 4: idempotent by PD-168 — a second call reconciles onto the same rows.
-      await createPairingService().pair(id, PIPELINE_PAIRING_RULE)
+      await createPairingService().pair(id, PIPELINE_PAIRING_RULE, undefined, nextRunNo)
       // Step 5: attribution and payable, `upload()`'s own loop.
       const paidRecordIds = await attributeAndPay(id, batch.legal_entity_id)
       await enqueueClassificationAfterImport(paidRecordIds, {
@@ -2817,7 +2817,15 @@ export async function reprocessBadge(
 
     try {
       await resolveBatch(batchId, claimed.legal_entity_id, claimed.site_id, actor, scope)
-      await createPairingService().pair(batchId, PIPELINE_PAIRING_RULE, scope)
+      // Badge reprocessing skips cleaning, so append its pairing evidence to the
+      // current run; the latest-run report must retain that run's cleaning actions.
+      const { rows: runNoRows } = await pool.query<{ run_no: string }>(
+        `SELECT coalesce(max(run_no), 1)::text AS run_no
+           FROM cleaning_action WHERE import_batch_id = $1`,
+        [batchId],
+      )
+      const runNo = Number(runNoRows[0]?.run_no ?? '1')
+      await createPairingService().pair(batchId, PIPELINE_PAIRING_RULE, scope, runNo)
       const paidRecordIds = await attributeAndPay(batchId, claimed.legal_entity_id, scope)
       await enqueueClassificationAfterImport(paidRecordIds, {
         sourceKind: 'badge_reprocess',

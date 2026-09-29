@@ -111,13 +111,14 @@ type DeviceInfo = {
    *  `sync.ts`'s `DEFAULT_STALENESS_WINDOW_DAYS`, which is a client-side fallback constant
    *  only, not this server's configuration. */
   stalenessWindowDays: number
+  retiredAt: Date | null
 }
 
 async function loadDevice(deviceClientId: string, scope: ScopeContext): Promise<DeviceInfo> {
   const query = scopedByLegalEntity(
     {
       text: `SELECT sdc.id, sdc.legal_entity_id, le.code AS legal_entity_code,
-                    le.sync_staleness_window_days
+                    le.sync_staleness_window_days, sdc.retired_at
                FROM sync_device_client sdc
                JOIN legal_entity le ON le.id = sdc.legal_entity_id
               WHERE sdc.id = $1`,
@@ -130,6 +131,7 @@ async function loadDevice(deviceClientId: string, scope: ScopeContext): Promise<
     legal_entity_id: string
     legal_entity_code: string
     sync_staleness_window_days: number
+    retired_at: Date | null
   }>(query.text, query.values)
   const row = rows[0]
   if (!row) throw new NotFoundException(`sync_device_client ${deviceClientId} does not exist`)
@@ -138,6 +140,7 @@ async function loadDevice(deviceClientId: string, scope: ScopeContext): Promise<
     legalEntityId: row.legal_entity_id,
     legalEntityCode: row.legal_entity_code,
     stalenessWindowDays: row.sync_staleness_window_days,
+    retiredAt: row.retired_at,
   }
 }
 
@@ -1643,14 +1646,19 @@ export class PgSyncService implements SyncService {
           row = replyFromReceipt(existing, 'duplicate')
         }
       } else {
-        // Item 1c: wrap ONLY the dispatch — the duplicate lookup above stays outside it.
-        try {
-          row = await dispatchCommand(command, device, ctx, scope)
-        } catch (error) {
-          if (error instanceof SyncCommandRejected) {
-            row = await writeRejectedReceipt(command, device, error.rejectionReason)
-          } else {
-            throw error
+        if (device.retiredAt !== null) {
+          // Keep prior receipts readable, but retirement closes the door to fresh commands.
+          row = await writeRejectedReceipt(command, device, DOMAIN_ERROR_CODES.DeviceRetired)
+        } else {
+          // Item 1c: wrap ONLY the dispatch — the duplicate lookup above stays outside it.
+          try {
+            row = await dispatchCommand(command, device, ctx, scope)
+          } catch (error) {
+            if (error instanceof SyncCommandRejected) {
+              row = await writeRejectedReceipt(command, device, error.rejectionReason)
+            } else {
+              throw error
+            }
           }
         }
       }

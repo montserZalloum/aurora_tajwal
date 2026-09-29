@@ -111,7 +111,7 @@ function outDateOf(shift: FormedShift): string {
  * never leave money-bearing pairs committed with no row explaining the residue beside them.
  */
 export class PgPairingService implements PairingService {
-  async pair(batchId: string, rule: PairingRule, scope?: BatchStreamScope): Promise<PairingSummary> {
+  async pair(batchId: string, rule: PairingRule, scope?: BatchStreamScope, runNo = 1): Promise<PairingSummary> {
     return inTransaction(async () => {
       const [identity, params, alreadyPaired] = await Promise.all([
         batchIdentity(batchId),
@@ -286,7 +286,7 @@ export class PgPairingService implements PairingService {
         actions.push({
           batchId,
           legalEntityId: identity.legalEntityId,
-          runNo: 1,
+          runNo,
           rule: 'roster_aware_pair',
           action: 'paired',
           parameterValue: null,
@@ -299,7 +299,7 @@ export class PgPairingService implements PairingService {
         actions.push({
           batchId,
           legalEntityId: identity.legalEntityId,
-          runNo: 1,
+          runNo,
           rule: 'orphan',
           action: 'queued',
           parameterValue: `${params.pairingWindowHours} hours`,
@@ -314,7 +314,7 @@ export class PgPairingService implements PairingService {
         actions.push({
           batchId,
           legalEntityId: identity.legalEntityId,
-          runNo: 1,
+          runNo,
           rule: 'over_20h_span',
           action: 'flagged',
           parameterValue: `${params.maxSpanHours} hours`,
@@ -332,7 +332,7 @@ export class PgPairingService implements PairingService {
         actions.push({
           batchId,
           legalEntityId: identity.legalEntityId,
-          runNo: 1,
+          runNo,
           rule: 'noise_pair',
           action: 'discarded',
           parameterValue: '0 seconds',
