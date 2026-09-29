@@ -42,7 +42,8 @@ import { commercialContractSql, tagCodesLateralSql } from './subject-vector.js'
  *   half-open `[from, to)`: عتويل's May pair carries `status = 'ended'` because it was
  *   closed at 2026-07-01 and it is the pair that pays him in May, while a contract
  *   closed AT the period start intersects nothing. A man hired on the 20th is paid for
- *   eleven days and every rule deciding that pay is checked for him now.
+ *   eleven days and every rule deciding that pay is checked for him now. Each day uses the
+ *   runtime's one-day commercial-contract selection, then equal vectors collapse.
  *
  *   **`tag_set` comes from `tag_membership`, dated** (PD-33, PD-10): contract tags ∪
  *   person tags. There is deliberately no `employment_contract.tags[]` column — a second
@@ -56,7 +57,7 @@ import { commercialContractSql, tagCodesLateralSql } from './subject-vector.js'
  *   `targeting-property.spec.ts` holds the two halves of the compiler to.
  */
 
-/** `period` is "YYYY-MM"; the cohort's date is the period's first calendar day (spec §6). */
+/** `period` is "YYYY-MM"; enumeration starts at its first calendar day. */
 function periodStart(period: string): string {
   const match = /^(\d{4})-(\d{2})$/.exec(period)
   if (!match) {
@@ -68,13 +69,14 @@ function periodStart(period: string): string {
 }
 
 /**
- * Order-independent key over the WHOLE vector — the equivalence class (spec §2.6).
+ * Order-independent key over the targeting attributes — the equivalence class (spec §2.6).
  * The same key SeedCohortSource uses, for the reason the interface exists: two sources
  * that reduced differently would make a phase-0 report and a phase-1 report two
- * different documents wearing one name.
+ * different documents wearing one name. The date is a representative day of a vector,
+ * not a reason to emit the same vector once per day of the month.
  */
 function cohortKey(subject: TargetingSubject): string {
-  return JSON.stringify({ ...subject, tags: [...subject.tags].toSorted() })
+  return JSON.stringify({ ...subject, date: undefined, tags: [...subject.tags].toSorted() })
 }
 
 type CohortDbRow = {
@@ -91,10 +93,11 @@ type CohortDbRow = {
   fingerprint_exempt: boolean
   person_id: string
   tags: string[] | null
+  observed_date: string
 }
 
 /**
- * One row per (contract × period), already DISTINCT on the full vector.
+ * One row per (contract × live day), already DISTINCT on the day's full vector.
  *
  * `legal_entity` is the entity's CODE and not its id: `db/seed/system-rule-set.ts`
  * targets `{legal_entity eq 'TAJWAL'}` at system scope, so a vector projecting the ULID
@@ -105,8 +108,8 @@ type CohortDbRow = {
  *
  * The commercial contract is the work package's when the contract bills against one
  * (FR-BIL-9: the shutdown ran nine packages against client PO numbers), and otherwise
- * the client's contract live in the period — picked with LIMIT 1 rather than joined, so
- * a client holding two live contract versions cannot silently double the cohort set.
+ * the client's contract selected on that day — the same LIMIT 1 as runtime. This checks
+ * successive versions while leaving a simultaneous unselected overlap out of the cohort.
  *
  * Every join is on an ID. INV-8: there is no name in this query and there is no name
  * join in it — سامي العموش is two men behind one `name_ar` string.
@@ -114,11 +117,14 @@ type CohortDbRow = {
 const COHORTS_SQL = `
   WITH window_of AS (
     SELECT $1::date AS starts_on, ($1::date + INTERVAL '1 month')::date AS ends_on
+  ), days AS (
+    SELECT generate_series(w.starts_on, w.ends_on - 1, INTERVAL '1 day')::date AS on_date
+      FROM window_of w
   )
   SELECT DISTINCT
          le.code                                            AS legal_entity,
          s.client_id                                        AS client,
-         ${commercialContractSql('wp', 's', 'w.starts_on', 'w.ends_on')}
+         ${commercialContractSql('wp', 's', 'd.on_date', '(d.on_date + 1)')}
                                                             AS commercial_contract,
          c.site_id                                          AS site,
          c.department_id                                    AS department,
@@ -129,18 +135,20 @@ const COHORTS_SQL = `
          p.nationality_id                                   AS nationality,
          p.fingerprint_exempt                               AS fingerprint_exempt,
          p.id                                               AS person_id,
-         tg.codes                                           AS tags
+         tg.codes                                           AS tags,
+         d.on_date::text                                    AS observed_date
     FROM employment_contract c
-    CROSS JOIN window_of w
+    CROSS JOIN days d
     JOIN person p ON p.id = c.person_id
     JOIN site s ON s.id = c.site_id
     JOIN legal_entity le ON le.id = c.legal_entity_id
     LEFT JOIN work_package wp ON wp.id = c.work_package_id
-    ${tagCodesLateralSql('tg', 'c.id', 'p.id', 'w.starts_on', 'w.ends_on')}
+    ${tagCodesLateralSql('tg', 'c.id', 'p.id', 'd.on_date', '(d.on_date + 1)')}
    WHERE p.status NOT IN ('draft', 'archived')
-     AND c.effective_from < w.ends_on
-     AND (c.effective_to IS NULL OR c.effective_to > w.starts_on)
-   ORDER BY person_id, site, department, job_title, grade, attendance_type
+     AND c.effective_from <= d.on_date
+     AND (c.effective_to IS NULL OR c.effective_to > d.on_date)
+   ORDER BY person_id, site, department, job_title, grade, attendance_type,
+            observed_date, commercial_contract
 `
 
 /** A NULL column is an ABSENT attribute (PD-22), so the key is omitted rather than nulled. */
@@ -178,7 +186,7 @@ export function createPgContractCohortSource(queryable: Queryable = appPool()): 
       // projection drops are one cohort, and the check must see one.
       const seen = new Map<string, TargetingSubject>()
       for (const row of rows) {
-        const subject = subjectOf(row, date)
+        const subject = subjectOf(row, row.observed_date)
         const key = cohortKey(subject)
         if (!seen.has(key)) seen.set(key, subject)
       }

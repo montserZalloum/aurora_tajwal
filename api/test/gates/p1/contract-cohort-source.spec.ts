@@ -553,6 +553,83 @@ describe('phase-1 gate · ContractCohortSource · the period window', () => {
     expect(june.every((cohort) => cohort.date.startsWith('2026-06'))).toBe(true)
   })
 
+  it('reports a missing rule for the earlier commercial-contract version live in May', async () => {
+    // BD-A26 / BD-B25, narrowed by REFUTE-B: the versions succeed one another, so
+    // runtime selects the first before 05-15 and the second on/after it. A month-wide
+    // LIMIT 1 selects only the second and falsely certifies this person's rounding rule.
+    const splitOn = RATE_CHANGED_ON
+    const laterId = fixtureId('CMC', 26)
+    const person = await seedPersonFixture({
+      n: 26,
+      nameAr: 'صاحب نسختي العقد التجاري',
+      nationalityId: world.lookups.nationalityIds[0],
+    })
+    await seedContractFixture({
+      n: 26,
+      personId: person.id,
+      siteId: world.org.siteId,
+      departmentId: world.org.openDepartmentId,
+      jobTitleId: world.lookups.jobTitleIds[0],
+      gradeId: world.lookups.gradeIds[0],
+      contractTypeId: world.lookups.contractTypeIds[0],
+      effectiveFrom: PERIOD_START,
+      effectiveTo: PERIOD_END,
+      // No work package: the runtime's dated client-contract fallback chooses the version.
+    })
+    const { rows: earlier } = await ownerPool().query<{ code: string }>(
+      'UPDATE commercial_contract SET valid_to = $2::date WHERE id = $1 RETURNING code',
+      [world.org.commercialContractId, splitOn],
+    )
+    await ownerPool().query(
+      `INSERT INTO commercial_contract
+         (id, legal_entity_id, client_id, code, valid_from, price_list_id,
+          supersedes_commercial_contract_id, status, created_by)
+       SELECT $1, legal_entity_id, client_id, $3, $4::date, price_list_id,
+              id, 'active', created_by
+         FROM commercial_contract WHERE id = $2`,
+      [laterId, world.org.commercialContractId, earlier[0]!.code, splitOn],
+    )
+
+    const templates = await seedTemplates()
+    const setId = fixtureId('SETCCVERSION', 1)
+    await seedDraftRuleSet({
+      id: setId,
+      name: 'rounding exists only for the later commercial contract',
+      rules: [
+        ...baselineRules(templates, 'TAJWAL', ['rounding']),
+        {
+          id: fixtureId('RULECCLATER', 1),
+          kind: 'rounding',
+          targeting: target('commercial_contract', 'eq', laterId),
+          scopeLevel: SCOPE_LEVELS.commercial_contract,
+          templateId: templates.get('rounding')!.id,
+          parameters: {},
+        },
+      ],
+    })
+
+    const report = await createCompletenessChecker({
+      cohorts: createContractCohortSource(),
+    }).check(setId, PERIOD, world.checkedBy)
+    const gaps = report.rows.filter(
+      (row) => row.code === 'gap' && row.kind === 'rounding' && row.cohort.person_id === person.id,
+    )
+    expect(gaps.map((row) => row.cohort.commercial_contract)).toEqual([
+      world.org.commercialContractId,
+    ])
+    expect(gaps[0]?.cohort.date).toBe(PERIOD_START)
+    expect(
+      cohortsOf(await enumerate(), person.id).map((cohort) => ({
+        commercialContract: cohort.commercial_contract,
+        date: cohort.date,
+      })),
+      'each version has one vector, dated to a day on which runtime selects it',
+    ).toEqual([
+      { commercialContract: world.org.commercialContractId, date: PERIOD_START },
+      { commercialContract: laterId, date: splitOn },
+    ])
+  })
+
   it('leaves an archived person out of the population', async () => {
     // §2.6: `person.status ∉ (draft, archived)`. An archived man is a file kept for the
     // record (INV-10 — nothing is deleted), not a payroll line: enumerating him produces
