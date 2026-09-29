@@ -19,7 +19,9 @@ const isPortalScopeRow = (row: PermissionRow): boolean =>
 
 export const PORTAL_SCOPE_ROWS = PERMISSION_MATRIX.filter(isPortalScopeRow)
 // 700 since E2E-R02-003: the two identity.allowance.* codes × the two external roles (all deny).
-const EXPECTED_PORTAL_SCOPE_ROW_COUNT = 700
+// 728 since phase 8: its fourteen reporting.* / payroll.opening_balance.* / audit.override.migrate
+// codes × the two external roles (all deny); the reporting.* rows run in the `reporting` shard.
+const EXPECTED_PORTAL_SCOPE_ROW_COUNT = 728
 
 export function portalScopeRowsForShard(shard: MatrixShardName): PermissionRow[] {
   return permissionRowsForShard(shard).filter(isPortalScopeRow)

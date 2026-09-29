@@ -83,6 +83,12 @@ export const payrollOverrideRowSchema = z.strictObject({
   money_effect: moneyString.nullable(),
   /** Present on the payroll reader so a P-4 BR-9e row can name its decision. */
   reason_code_code: z.string().nullable().optional(),
+  /**
+   * The standing-register migration this override came from (R-16, W3-9); NULL/absent on
+   * an ordinary override. It is the handle the A-24 panel's second-hand approve names
+   * (`POST /overrides/migrate/{migration_id}/approve`) — never the override's own id.
+   */
+  migration_id: id.nullable().optional(),
 })
 export type PayrollOverrideRow = z.infer<typeof payrollOverrideRowSchema>
 
@@ -94,6 +100,17 @@ export type PayrollOverrideRow = z.infer<typeof payrollOverrideRowSchema>
 export const overrideListQuerySchema = z.strictObject({
   subject: z.string().min(1).optional(),
   status: overrideStatusSchema.optional(),
+  /**
+   * `migrated=true` restricts the list to overrides a standing-register migration created
+   * (`migration_id IS NOT NULL`, W3-9) — the A-24 panel's server-side filter, so the panel
+   * never pages through every ordinary override to find the migrated ones itself. A URL
+   * carries only strings and `zodBody` does no coercion, so the boolean coerces HERE
+   * (`workflow/action.ts`'s query pattern); `z.literal(true)` 422s on the string "true".
+   */
+  migrated: z.preprocess(
+    (value) => (value === 'true' || value === '1' ? true : value === 'false' || value === '0' ? false : value),
+    z.boolean().optional(),
+  ),
   ...pageQuerySchema.shape,
 })
 export type OverrideListQuery = z.infer<typeof overrideListQuerySchema>

@@ -197,9 +197,10 @@ export async function seedSystemRuleSet(): Promise<void> {
   registerPayrollDryRunEvaluator()
   await insertDraftIfAbsent()
   const status = await ruleSetStatus(SYSTEM_RULE_SET_ID)
-  if (status === 'active') {
-    // INV-15 leaves nothing to build, but the window still has to cover the seeded months.
-    await normalizeEffectiveWindow()
+  if (status !== 'draft') {
+    // INV-15 freezes every set after draft; this walk found v1 superseded on tajwal_dev,
+    // so only an active set may receive the window normalization.
+    if (status === 'active') await normalizeEffectiveWindow()
     return
   }
 

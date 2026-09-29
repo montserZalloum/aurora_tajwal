@@ -225,8 +225,10 @@ async function liveWindows(
 }
 
 function calendarDays(window: Pick<AllowanceWindow, 'windowFrom' | 'windowTo'>): number {
-  const ms = Date.parse(`${window.windowTo}T00:00:00Z`) - Date.parse(`${window.windowFrom}T00:00:00Z`)
-  return Math.round(ms / 86_400_000) + 1
+  // These database DATE strings are exact UTC midnights, so direct division is an integer day count.
+  const from = Date.parse(`${window.windowFrom}T00:00:00Z`)
+  const to = Date.parse(`${window.windowTo}T00:00:00Z`)
+  return (to - from) / 86_400_000 + 1
 }
 
 /**

@@ -21,7 +21,7 @@ import {
   onlyRow,
 } from './declaration-support.js'
 import type { DeclarationService, ListResult } from './index.js'
-import { readVariance } from './variance.js'
+import { readVariance, readVarianceMonth, type VarianceMonthRow, type VarianceReadQuery } from './variance.js'
 
 /**
  * `client_roster_declaration` (BR-24, FR-ROS-8; spec §1.4, §2.7; migration 0200) — the
@@ -407,5 +407,13 @@ export class PgDeclarationService implements DeclarationService {
 
   async variance(ctx: ScopeContext, query: VarianceQuery): Promise<ListResult<VarianceRow>> {
     return readVariance(ctx, query)
+  }
+
+  async varianceMonth(
+    ctx: ScopeContext,
+    query: VarianceReadQuery,
+    departmentIds?: readonly string[],
+  ): Promise<VarianceMonthRow[]> {
+    return readVarianceMonth(ctx, query, departmentIds)
   }
 }

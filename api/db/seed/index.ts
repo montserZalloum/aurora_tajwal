@@ -16,6 +16,7 @@ import { seedPhase3 } from './p3/index.js'
 import { seedPhase5 } from './p5/index.js'
 import { seedPhase6 } from './p6/index.js'
 import { seedPhase7 } from './p7/index.js'
+import { seedPhase8 } from './p8/index.js'
 
 loadEnv()
 
@@ -68,8 +69,8 @@ loadEnv()
  * ids, because a completeness report's `fix_link` carries a rule id and a developer's
  * bookmark should survive a re-seed.
  */
-/** The six phases the seed loads, in the order it loads them. */
-export const SEED_PHASES = ['p0', 'p1', 'p2', 'p3', 'p5', 'p6', 'p7'] as const
+/** The eight seeded phases, in the order they load. */
+export const SEED_PHASES = ['p0', 'p1', 'p2', 'p3', 'p5', 'p6', 'p7', 'p8'] as const
 export type SeedPhase = (typeof SEED_PHASES)[number]
 
 /**
@@ -199,6 +200,12 @@ export async function seedThrough(phase: SeedPhase, options: { walk?: boolean } 
 
   // 17. the phase-7 billing source rows and the billing walk's approved attendance.
   await seedPhase7({ walk: options.walk ?? true })
+
+  if (phase === 'p7') return
+
+  // 18. Phase 8's security catalog and reporting/migration reference data follow the
+  // complete phase-7 source estate so fixed templates can name every landed domain.
+  await seedPhase8()
 }
 
 /**
@@ -213,7 +220,7 @@ export async function seedThrough(phase: SeedPhase, options: { walk?: boolean } 
  * without it. `TAJWAL_SEED_SKIP_WALK=1` does the same for `pnpm db:seed`.
  */
 export async function seedAll(options: { walk?: boolean } = {}): Promise<void> {
-  await seedThrough('p7', options)
+  await seedThrough('p8', options)
 }
 
 const entry = process.argv[1]

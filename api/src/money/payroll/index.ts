@@ -793,7 +793,11 @@ export interface AdvanceService {
 
 /** T11 — Σ vouchers per cycle vs Σ withheld on slips (§2.12, H3). */
 export interface AdvanceReconciliationService {
-  reconcile(ctx: ScopeContext, cycle: string): Promise<AdvanceReconciliationResponse>
+  reconcile(
+    ctx: ScopeContext,
+    cycle: string,
+    options?: { raiseQueueItems?: boolean; personIds?: readonly string[] },
+  ): Promise<AdvanceReconciliationResponse>
 }
 
 /** T11 — the H2 recovery state machine and its second-approver write-off. */
@@ -868,6 +872,12 @@ export interface InternalTransferService {
     ctx: ScopeContext,
   ): Promise<InternalTransferPreviewResponse>
   create(input: CreateInternalTransferInput, ctx: WriteContext): Promise<InternalTransferResponse>
+  /** Phase 8 creates a scoped draft from typed refs before either payroll slip exists (R-7, A-13). */
+  createOpeningBalanceDraft(
+    input: CreateInternalTransferInput,
+    personId: string,
+    ctx: WriteContext & { legalEntityId: string; reasonCodeId?: string | null },
+  ): Promise<InternalTransferResponse>
   apply(id: string, ctx: WriteContext): Promise<InternalTransferResponse>
   /** `void_reason` is NOT NULL on a voided transfer (0511) — the input carries it (lane L4). */
   void(id: string, input: VoidInternalTransferInput, ctx: WriteContext): Promise<InternalTransferResponse>
@@ -1011,6 +1021,7 @@ export {
   type CurrentPayrollPrice,
 } from './payslip-line.reads.js'
 export { readPaidSecondsByPerson } from './paid-hours.reads.js'
+export { payrollQueueSlaFor } from './queue-sla.js'
 export {
   readProfitabilityPayrollCosts,
   readProfitabilityPayrollRates,

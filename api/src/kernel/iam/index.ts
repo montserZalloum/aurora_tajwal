@@ -393,8 +393,9 @@ type AuthAuditEvent = {
 }
 
 const AUTH_AUDIT_SQL =
-  'INSERT INTO audit_event (id, actor_id, realm, entity_type, entity_id, action, ip) ' +
-  "VALUES ($1, $2, $3, 'user_account', $4, $5, $6)"
+  'INSERT INTO audit_event (id, actor_id, legal_entity_id, realm, entity_type, entity_id, action, ip) ' +
+  "SELECT $1, $2, COALESCE((SELECT u.legal_entity_id FROM user_account u WHERE u.id = $2), " +
+  "default_legal_entity_id()), $3, 'user_account', $4, $5, $6"
 
 function authAuditParams(event: AuthAuditEvent): unknown[] {
   return [ulid(), event.actorId, event.realm, event.entityId, event.action, event.ip ?? null]
@@ -563,6 +564,37 @@ export async function buildScopeContext(sessionId: string, asOf: string): Promis
   return contextFromSession(await loadLiveSession(sessionId), asOf)
 }
 
+/** Builds the same dated grant and field-visibility context without requiring a session row (Phase 8, R-17). */
+export async function buildScopeContextForUser(userAccountId: string, asOf: string): Promise<ScopeContext> {
+  const { rows } = await appPool().query<{
+    id: string
+    realm: Realm
+    legal_entity_id: string
+    login: string
+    display_name: string
+    status: string
+  }>(
+    `SELECT id, realm, legal_entity_id, login, display_name, status
+       FROM user_account
+      WHERE id = $1`,
+    [userAccountId],
+  )
+  const account = rows[0]
+  if (!account) throw new SessionInvalid()
+  if (account.status !== 'active') {
+    if (account.status === 'suspended') throw new AccountSuspended()
+    throw new SessionInvalid()
+  }
+  return contextFromSession({
+    id: '',
+    userAccountId: account.id,
+    realm: account.realm,
+    legalEntityId: account.legal_entity_id,
+    login: account.login,
+    displayName: account.display_name,
+  }, asOf)
+}
+
 /**
  * One active `delegation` row TO a principal, as of a date (phase-6 spec §2.8;
  * PD-450 — phase 1 already ships `delegation` CRUD, P6-T06 owes the guard
@@ -605,3 +637,4 @@ export { effectiveIdentities } from './delegation-resolution.js'
  * money.
  */
 export { commercialOwnersOf } from './external.service.js'
+export { requireReason } from './external.service.js'

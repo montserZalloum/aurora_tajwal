@@ -44,7 +44,11 @@ const REAL_RULE_SET = {
   activated_by: '01USER0000000000000PM01',
 }
 
-const ruleSetsListBody = { rows: [REAL_RULE_SET], total_row_count: 1, totals: {} }
+// A-22: every kind, rule_set included, is found through the entity instance search.
+const ruleSetEntitiesBody = {
+  rows: [{ type: 'rule_set', id: REAL_RULE_SET.id, label_ar: REAL_RULE_SET.name }],
+  total_row_count: 1,
+}
 
 function auditRow(overrides: Partial<{ id: string; at: string; action: string; actor_id: string | null }>) {
   return {
@@ -54,6 +58,7 @@ function auditRow(overrides: Partial<{ id: string; at: string; action: string; a
     actor_role: 'hr',
     realm: 'staff',
     entity_type: 'rule_set',
+    entity_type_label_ar: 'قاعدة',
     entity_id: REAL_RULE_SET.id,
     action: overrides.action ?? 'create',
     before: null,
@@ -97,7 +102,8 @@ beforeEach(() => {
     )
   })
   vi.stubGlobal('fetch', fetchMock)
-  serve('GET', /^\/api\/rule-sets(\?|$)/, { body: ruleSetsListBody })
+  serve('GET', /^\/api\/audit\/entities(\?|$)/, { body: ruleSetEntitiesBody })
+  serve('GET', /^\/api\/audit\/actors$/, { body: { rows: [], total_row_count: 0 } })
   serve('GET', /^\/api\/audit(\?|$)/, { body: { rows: [], total_row_count: 0, totals: {} } })
 })
 
@@ -123,9 +129,9 @@ async function switchToRuleEntity() {
   fireEvent.click(screen.getByRole('button', { name: /قاعدة/ }))
   await waitFor(() =>
     expect(
-      callsTo('GET', /^\/api\/rule-sets(\?|$)/).length,
-      'switching to «قاعدة» never asked GET /api/rule-sets — the picker is not reading the live list',
-    ).toBeGreaterThan(0),
+      callsTo('GET', /^\/api\/audit\/entities\?/).some((call) => call.url.includes('type=rule_set')),
+      'switching to «قاعدة» never asked GET /api/audit/entities?type=rule_set — the picker is not using the A-22 instance search',
+    ).toBe(true),
   )
 }
 
@@ -169,7 +175,7 @@ describe('R2-002 · ACTION_LABELS names every real verb, not a generic «تعد�
     await waitFor(() => screen.getByText(REAL_RULE_SET.name))
     fireEvent.click(screen.getByText(REAL_RULE_SET.name))
 
-    expect(await waitFor(() => screen.getByRole('button', { name: labelAr }))).toBeTruthy()
+    expect(await waitFor(() => screen.getByRole('button', { name: new RegExp(labelAr) }))).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'تعديل' })).toBeNull()
   })
 })

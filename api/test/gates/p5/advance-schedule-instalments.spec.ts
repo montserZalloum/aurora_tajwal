@@ -344,13 +344,16 @@ describe('gap E2E-R02-007 · the P-6 proof: a May instalment reaches May, not Ap
       resolvedRuleIds: {},
     }
 
+    // PD-394 / W1: `repaymentLines` is an entity-scoped read — the payroll run's own legal
+    // entity travels with the context (see `run/compute.ts`'s `{ ...ctx, legalEntityId }`).
+    const runCtx = { ...CTX, legalEntityId: person.org.legalEntityId }
     const april = await createAdvanceService().repaymentLines(
       { ...passInput, yearMonth: '2026-04' },
-      CTX,
+      runCtx,
     )
     expect(april, 'nothing is due before the first deduction month').toHaveLength(0)
 
-    const may = await createAdvanceService().repaymentLines(passInput, CTX)
+    const may = await createAdvanceService().repaymentLines(passInput, runCtx)
     expect(may).toHaveLength(1)
     expect(may[0]!.lineType).toBe('advance_repayment')
     expect(may[0]!.exactAmount, 'the May pickup is the whole 100.0000').toBe('100.0000')

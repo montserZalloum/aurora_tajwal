@@ -1,309 +1,733 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
-  Scale, Wallet, Vault, ShieldAlert, CalendarClock, ShieldCheck, FileWarning,
-  CheckCircle2, TriangleAlert, Download, ArrowLeftRight, Search,
+  Scale, Wallet, Vault, CalendarClock, ShieldCheck, ArrowLeftRight, ListChecks,
+  ClipboardPaste, Lock, Download, Plus, Pencil, CircleCheckBig, Ban, History,
 } from 'lucide-react'
-import { Page, Control } from '../../ui/Page'
+import type {
+  ApplyOpeningBalancePasteResponse,
+  MigrationControlTotalRow,
+  OpeningBalancePasteDiffResponse,
+  OpeningBalancePasteRequest,
+  OpeningBalancePlanCreate,
+  OpeningBalancePlanRow,
+  OpeningBalanceRequiredControlKey,
+} from '@tajwal/contracts'
+import { Page } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
-import { DataTable, type Col, RowCount } from '../../ui/DataTable'
-import { Badge, RefTag } from '../../ui/Badge'
+import { DataTable, RowCount, type Col } from '../../ui/DataTable'
+import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Num, Code } from '../../ui/Num'
+import { Code, Num } from '../../ui/Num'
+import { Field, Input, Select } from '../../ui/Field'
 import { fmtDate } from '../../lib/format'
-import { EMPLOYEES, ADVANCES, SETTLEMENTS, DUPLICATE_CANDIDATES, siteById, type Employee, type Advance, seeded } from '@tajwal/seed-data'
+import { todayIso } from '../../lib/iso-date'
+import { useMe } from '../../api/auth'
+import { usePerson, useReasonCodes, type ReasonCodeRow } from '../../api/identity'
+import {
+  OVERRIDE_PAGE_SIZE,
+  useApplyOpeningPaste,
+  useApproveOverrideMigration,
+  useCreateOpeningPlan,
+  useEnqueueReconciliationExport,
+  useExplainControlTotal,
+  useMigrateOverrideRow,
+  useMigratedOverrides,
+  useOpenOpeningBatch,
+  useOpeningBalanceWorkbench,
+  useOpeningReconciliation,
+  usePasteOpeningDiff,
+  usePostOpeningBatch,
+  useReconcileOpeningBatch,
+  useReportRun,
+  useSupplyControlTotals,
+  useUpdateOpeningPlan,
+  useVerifyOpeningPlan,
+  useVoidMigratedOverride,
+  useVoidOpeningPlan,
+  type OverrideListResponse,
+  type PostOpeningBalanceBatchResponse,
+} from '../../api/migration'
 import type { ScreenDef } from '../../nav/screens'
+import { PasteDialog } from './opening-balances/PasteDialog'
+import { ExplainDrawer } from './opening-balances/ExplainDrawer'
+import { PostConfirmDialog } from './opening-balances/PostConfirmDialog'
+import { MigratedOverridesPanel } from './opening-balances/MigratedOverridesPanel'
+import { PlanForm } from './opening-balances/PlanForm'
+import { VerifyDialog } from './opening-balances/VerifyDialog'
+import { PlanVoidDialog } from './opening-balances/PlanVoidDialog'
+import { SupplyControlTotalsDialog } from './opening-balances/SupplyControlTotalsDialog'
+import {
+  BATCH_STATUS_AR, CONTROL_STATUS_AR, CONTROL_UNIT_AR, KIND_AR, KIND_ORDER,
+  PASTE_FIELDS, PASTE_UNIT_AR, PLAN_STATUS_AR, isBatchLocked, migrationErrorAr, pasteFindingAr, planMeasure,
+} from './opening-balances/vocab'
 
-/* ── page-local fake data (§5.11 — migration & opening balances) ─────────── */
+/**
+ * E-9 «الأرصدة الافتتاحية» — the migration workbench (phase-8 spec §2.5, §2.6, §2.8, §4, §5).
+ *
+ * The screen shows the SERVER's facts only: the batch as-of date, the plans per kind,
+ * the control totals with their zero-tolerance status, the stored paste diff and the
+ * migrated-override panel. It never recomputes a total, a difference or a money figure
+ * (gate §2's source grep); every value is the string the server sent, rendered
+ * through `<Num>`.
+ *
+ * The refusal the operator hits most often — adding a balance for a person whose
+ * department has closed — is answered in Arabic naming the فروقات path (R-8), never
+ * with the raw envelope.
+ */
 
-/** A representative cross-site sample used across the leave / insurance cards. */
-const OB_SAMPLE: Employee[] = EMPLOYEES.filter((_, i) => i % 15 === 2).slice(0, 16)
-
-/** Deterministic per-employee split of the aggregate leave balance into type + anchor. */
-function leaveSplit(e: Employee) {
-  const rnd = seeded(Number(e.jobNo) + 4021)
-  const annual = +(e.leaveBalance * (0.55 + rnd() * 0.3)).toFixed(1)
-  const sick = +(Math.max(0, 14 - rnd() * 14)).toFixed(1)
-  const anchor = e.hireDate.slice(5) // MM-DD, repeats every contract year
-  return { annual, sick, anchor }
+/** A pre-load placeholder only — every rendered count is the server's `kind_counts` (W3-13). */
+const ZERO_KIND_COUNTS: Record<OpeningBalancePlanRow['kind'], number> = {
+  advance_plan: 0, withheld_unvouchered: 0, suspense: 0, leave_balance: 0,
+  ss_registered_wage: 0, hire_date: 0, in_flight_transfer: 0, open_review_item: 0,
 }
 
-/** Advances withheld against no voucher yet — «سلم لم توزع». */
-type UnvoucheredRow = Advance & { gap: number }
-const unvoucheredOf = (list: Advance[]): UnvoucheredRow[] =>
-  list
-    .map((a) => ({ ...a, gap: +(a.withheld - a.vouchered).toFixed(3) }))
-    .filter((a) => a.gap > 0.5 || a.voucherNo === null)
+// Stable empty refs so a not-yet-loaded read does not hand a fresh array to a child effect
+// on every render (the supply dialog re-initialises when the reconciliation read arrives).
+const NO_CONTROLS: MigrationControlTotalRow[] = []
+const NO_REQUIRED_KEYS: OpeningBalanceRequiredControlKey[] = []
 
-const SUSPENSE_EMPLOYEES = EMPLOYEES.filter((e) => e.held && e.suspenseBalance > 0)
-
-/** Anything mid-flight at the cutover instant — silently completes as nothing if not carried forward. */
-const OPEN_TRANSFERS = SETTLEMENTS.filter((s) => s.category === 'نقل داخلي' && s.status !== 'مرحّلة')
-const OPEN_REVIEWS = DUPLICATE_CANDIDATES.filter((d) => d.status === 'بانتظار المراجعة')
-
-type ReconRow = {
-  key: string
-  label: string
-  unit: 'money' | 'days'
-  system: number
-  control: number
-  note: string
+/** A person as the server names them; a raw ULID is never printed (copy law). */
+function PersonName({ personId, className }: { personId: string | null; className?: string }) {
+  const person = usePerson(personId ?? undefined)
+  if (!personId) return <span className="text-slate-300">—</span>
+  return <span className={className ?? 'text-slate-700'}>{person.data?.name_ar ?? '…'}</span>
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [asOfDate, setAsOfDate] = useState('2026-08-01')
-  const [selectedRecon, setSelectedRecon] = useState<string | null>(null)
-  const [exportFlash, setExportFlash] = useState<string | null>(null)
-  const [advanceFilter, setAdvanceFilter] = useState<'all' | 'open'>('all')
+  const [search, setSearch] = useSearchParams()
+  const [panelOpen, setPanelOpen] = useState(search.get('panel') === 'migrated-overrides')
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [lastDiff, setLastDiff] = useState<OpeningBalancePasteDiffResponse | null>(null)
+  const [lastApply, setLastApply] = useState<ApplyOpeningBalancePasteResponse | null>(null)
+  // Which batch was posted in THIS session — resets when another batch is selected (A-6).
+  const [postedBatchId, setPostedBatchId] = useState<string | null>(null)
+  const [explainKey, setExplainKey] = useState<string | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
+  const [formPlan, setFormPlan] = useState<OpeningBalancePlanRow | null>(null)
+  const [postOpen, setPostOpen] = useState(false)
+  const [supplyOpen, setSupplyOpen] = useState(false)
+  const [verifyTarget, setVerifyTarget] = useState<OpeningBalancePlanRow | null>(null)
+  const [voidTarget, setVoidTarget] = useState<OpeningBalancePlanRow | null>(null)
+  const [openLabel, setOpenLabel] = useState('دفعة ترحيل الأرصدة الافتتاحية')
+  // The as-of defaults to the FIRST day of the current month (never a hard-coded date).
+  const [openAsOf, setOpenAsOf] = useState(`${todayIso().slice(0, 7)}-01`)
+  const [openSource, setOpenSource] = useState<'customer' | 'internal'>('customer')
+  const [postResult, setPostResult] = useState<PostOpeningBalanceBatchResponse | null>(null)
+  const [exportRunId, setExportRunId] = useState<string | null>(null)
+  const [overridesPage, setOverridesPage] = useState(1)
 
-  // §5.11 — an opening balance is only «opening» up to the as-of date: plans opened
-  // after it belong to the live system, not to the migration snapshot.
-  const asOfAdvances = ADVANCES.filter((a) => a.requestedAt <= asOfDate)
-  const unvouchered = unvoucheredOf(asOfAdvances)
-  const excludedPlans = ADVANCES.length - asOfAdvances.length
+  const me = useMe()
+  const workbench = useOpeningBalanceWorkbench(search.get('batch'))
+  const detail = workbench.data?.detail ?? null
+  const meId = me.data?.user.id ?? null
+  const perms = me.data?.permissions ?? []
+  const can = (permission: string) => perms.includes(permission)
+  // The panel reads `GET /overrides?migrated=true`, whose route requires
+  // `payroll.override.read` (payroll-override.controller.ts:48); without it the toggle is
+  // hidden and the query never fires (item 5).
+  const canReadOverrides = can('payroll.override.read')
+  const overridesQuery = useMigratedOverrides(overridesPage, OVERRIDE_PAGE_SIZE, panelOpen && canReadOverrides)
+  const reasonCodesQuery = useReasonCodes('migration')
+  const reasonCodes: ReasonCodeRow[] = reasonCodesQuery.data?.rows ?? []
 
-  const totalWithheld = +asOfAdvances.reduce((s, a) => s + a.withheld, 0).toFixed(3)
-  const totalUnvouchered = +unvouchered.reduce((s, a) => s + a.gap, 0).toFixed(3)
-  const totalSuspense = +SUSPENSE_EMPLOYEES.reduce((s, e) => s + e.suspenseBalance, 0).toFixed(3)
-  const totalAnnualLeaveSample = +OB_SAMPLE.reduce((s, e) => s + leaveSplit(e).annual, 0).toFixed(1)
-  const totalInsuranceSample = +OB_SAMPLE.reduce((s, e) => s + e.insuranceWage, 0).toFixed(3)
+  const batch = detail?.batch
+  const batchId = batch?.id
+  const plans = detail?.plans ?? []
+  const controls = detail?.control_totals ?? NO_CONTROLS
+  // A conservative screen rule, stricter than the server: the post route accepts EITHER
+  // permission (`opening-balance.controller.ts:207`), and the service only refuses at the
+  // end when an INTERNAL-source batch's caller lacks `.internal_close`
+  // (opening-balance.service.ts:1916-1920). This screen still shows the control only to a
+  // holder of the permission that matches the batch's own control source: a customer-source
+  // batch needs `.post`; an internal one `.internal_close`.
+  const canPost = batch
+    ? can(batch.control_source === 'customer' ? 'payroll.opening_balance.post' : 'payroll.opening_balance.internal_close')
+    : false
+  const locked = isBatchLocked(batch, postedBatchId === batchId)
 
-  const RECON_ROWS: ReconRow[] = [
-    { key: 'advances', label: 'خطط السلف — محتجز تراكمي', unit: 'money', system: totalWithheld, control: +(totalWithheld - 42.750).toFixed(3), note: 'الفارق ناتج عن خطة سلفة أُدخلت بعد إغلاق الجولة الأولى من الترحيل اليدوي ولم تُدرج بعد في ضبط العميل.' },
-    { key: 'unvouchered', label: 'المحتجز غير المسند («سلم لم توزع»)', unit: 'money', system: totalUnvouchered, control: totalUnvouchered, note: 'لا فروقات — الرقمان مطابقان لكشف أمين الصندوق.' },
-    { key: 'suspense', label: 'أمانات الموظفين الموقوفين', unit: 'money', system: totalSuspense, control: totalSuspense, note: 'لا فروقات — كل موظف «موقف» تم التحقق منه فردياً قبل الترحيل.' },
-    { key: 'leave', label: 'رصيد الإجازة السنوية (عينة الأساس)', unit: 'days', system: totalAnnualLeaveSample, control: +(totalAnnualLeaveSample + 3.5).toFixed(1), note: 'العميل يحسب الرصيد من تاريخ التعيين مباشرة؛ فريق الترحيل استخدم بداية السنة التعاقدية الحالية — فارق منهجي وليس خطأ إدخال.' },
-    { key: 'insurance', label: 'أجر التأمين المسجَّل شهرياً (عينة الأساس)', unit: 'money', system: totalInsuranceSample, control: +(totalInsuranceSample - 15.000).toFixed(3), note: 'موظف واحد ضمن العينة أُدخل بأجر تأمين قديم قبل آخر تعديل — يتطلب تصويب فردي.' },
-  ]
-  const tolerance = { money: 0.5, days: 0.5 }
-  const reconWithStatus = RECON_ROWS.map((r) => {
-    const diff = +(r.system - r.control).toFixed(3)
-    const pass = Math.abs(diff) <= tolerance[r.unit]
-    return { ...r, diff, pass }
-  })
-  const failCount = reconWithStatus.filter((r) => !r.pass).length
+  const controlsByKey = new Map(controls.map((row) => [row.key, row]))
+  // Void plans are excluded from the table and the batch's plan count (A-6), but every count
+  // the screen STATES is the server's own (W3-13) — nothing here is summed in the browser.
+  const activePlans = plans.filter((plan) => plan.status !== 'void')
 
-  const advancePlanRows = advanceFilter === 'open' ? asOfAdvances.filter((a) => a.paidInstallments < a.installments) : asOfAdvances
+  const reconciliation = useOpeningReconciliation(batchId)
+  const kindCounts = reconciliation.data?.kind_counts
+  const planCount = reconciliation.data?.plan_count ?? 0
+  const mismatchCount = reconciliation.data?.mismatch_count ?? 0
+  const pendingVerificationCount = reconciliation.data?.pending_verification_count ?? 0
+  const requiredKeys = reconciliation.data?.required_keys ?? NO_REQUIRED_KEYS
+  // A paste field/unit is a server token; the operator reads its Arabic label (copy law).
+  const pasteFieldAr = (field: string) => PASTE_FIELDS.find((entry) => entry.field === field)?.labelAr ?? field
+  const pasteUnitAr = (unit: string) => PASTE_UNIT_AR[unit] ?? unit
 
-  const planCols: Col<Advance>[] = [
-    { key: 'name', header: 'الموظف', sticky: true, render: (a) => <div><div className="font-bold text-slate-800">{a.name}</div><div className="text-[10px] text-slate-400">{siteById(a.siteId).name} · <Code>{a.jobNo}</Code></div></div> },
-    { key: 'approved', header: 'المبلغ المعتمد', numeric: true, sub: 'د.أ', total: (rs) => <Num value={rs.reduce((s, a) => s + a.approved, 0)} kind="money" tone="total" />, render: (a) => <Num value={a.approved} kind="money" /> },
-    { key: 'inst', header: 'الأقساط الكلية', numeric: true, align: 'center', render: (a) => <Num value={a.installments} kind="int" /> },
-    { key: 'posted', header: 'أقساط مرحّلة', numeric: true, align: 'center', render: (a) => <Num value={a.paidInstallments} kind="int" tone="good" /> },
-    { key: 'unposted', header: 'أقساط غير مرحّلة', numeric: true, align: 'center', render: (a) => <Num value={a.installments - a.paidInstallments} kind="int" tone={a.installments - a.paidInstallments > 0 ? 'bad' : 'muted'} /> },
-    { key: 'withheld', header: 'المحتجز حتى الآن', numeric: true, sub: 'د.أ', total: (rs) => <Num value={rs.reduce((s, a) => s + a.withheld, 0)} kind="money" tone="total" />, render: (a) => <Num value={a.withheld} kind="money" /> },
-    { key: 'vouchered', header: 'المسند بسند صرف', numeric: true, sub: 'د.أ', render: (a) => <Num value={a.vouchered} kind="money" /> },
-    { key: 'voucher', header: 'رقم السند', render: (a) => a.voucherNo ? <Code>{a.voucherNo}</Code> : <Badge tone="red">بلا سند</Badge> },
-    { key: 'status', header: 'الحالة', align: 'center', render: (a) => <Badge tone={a.status === 'مكتملة' ? 'emerald' : a.status === 'مرفوضة' ? 'red' : 'amber'} dot>{a.status}</Badge> },
-  ]
+  const openBatch = useOpenOpeningBatch()
+  const createPlan = useCreateOpeningPlan(batchId ?? '')
+  const updatePlan = useUpdateOpeningPlan(batchId ?? '')
+  const verifyPlan = useVerifyOpeningPlan(batchId ?? '')
+  const voidPlan = useVoidOpeningPlan(batchId ?? '')
+  const pasteDiff = usePasteOpeningDiff(batchId ?? '')
+  const applyPaste = useApplyOpeningPaste(batchId ?? '')
+  const reconcile = useReconcileOpeningBatch(batchId ?? '')
+  const explain = useExplainControlTotal(batchId ?? '')
+  const post = usePostOpeningBatch(batchId ?? '')
+  const supply = useSupplyControlTotals(batchId ?? '')
+  const voidOverride = useVoidMigratedOverride()
+  const migrateRow = useMigrateOverrideRow()
+  const approveMigration = useApproveOverrideMigration()
+  const enqueueExport = useEnqueueReconciliationExport()
+  const exportRun = useReportRun(exportRunId)
 
-  const unvoucheredCols: Col<UnvoucheredRow>[] = [
-    { key: 'name', header: 'الموظف', sticky: true, render: (a) => <div><div className="font-bold text-slate-800">{a.name}</div><div className="text-[10px] text-slate-400">{siteById(a.siteId).name}</div></div> },
-    { key: 'withheld', header: 'المحتجز', numeric: true, sub: 'د.أ', render: (a) => <Num value={a.withheld} kind="money" /> },
-    { key: 'vouchered', header: 'المسند', numeric: true, sub: 'د.أ', render: (a) => <Num value={a.vouchered} kind="money" /> },
-    { key: 'gap', header: 'الفجوة غير المسندة', numeric: true, sub: 'د.أ', total: (rs) => <Num value={rs.reduce((s, a) => s + a.gap, 0)} kind="money" tone="bad" />, render: (a) => <Num value={a.gap} kind="money" tone="bad" bold /> },
-    { key: 'voucher', header: 'رقم السند', render: (a) => a.voucherNo ? <Code>{a.voucherNo}</Code> : <Badge tone="red">بلا سند</Badge> },
-    { key: 'note', header: 'ملاحظة', render: (a) => <span className="text-[11px] text-slate-500">{a.note ?? 'سلم لم يوزَّع بعد'}</span> },
-  ]
+  const confirmVerify = (note: string) => {
+    if (!verifyTarget) return
+    verifyPlan.mutate({ planId: verifyTarget.id, note }, { onSuccess: () => setVerifyTarget(null) })
+  }
 
-  const suspenseCols: Col<Employee>[] = [
-    { key: 'name', header: 'الموظف', sticky: true, render: (e) => <div><div className="font-bold text-slate-800">{e.name}</div><div className="text-[10px] text-slate-400"><Code>{e.jobNo}</Code> · {siteById(e.siteId).name}</div></div> },
-    { key: 'balance', header: 'رصيد الأمانة', numeric: true, sub: 'د.أ', total: (rs) => <Num value={rs.reduce((s, e) => s + e.suspenseBalance, 0)} kind="money" tone="bad" />, render: (e) => <Num value={e.suspenseBalance} kind="money" tone="bad" bold /> },
-    { key: 'channel', header: 'قناة الصرف المسجَّلة', render: (e) => e.channel },
-    { key: 'note', header: 'ملاحظة', render: () => <span className="text-[11px] text-slate-500">يُحتجز الصافي في حساب أمانات — لا يُصرف حتى إلغاء الإيقاف</span> },
-  ]
+  const confirmVoidPlan = (body: { reason_code_id: string; note: string }) => {
+    if (!voidTarget) return
+    voidPlan.mutate({ planId: voidTarget.id, body }, { onSuccess: () => setVoidTarget(null) })
+  }
 
-  const leaveCols: Col<Employee>[] = [
-    { key: 'name', header: 'الموظف', sticky: true, render: (e) => <div><div className="font-bold text-slate-800">{e.name}</div><div className="text-[10px] text-slate-400">{siteById(e.siteId).name}</div></div> },
-    { key: 'hire', header: 'تاريخ التعيين', numeric: true, render: (e) => <Code>{fmtDate(e.hireDate)}</Code> },
-    { key: 'anchor', header: 'مرساة السنة التعاقدية', numeric: true, render: (e) => <Code className="text-blue-700">{leaveSplit(e).anchor.split('-').reverse().join('/')}</Code> },
-    { key: 'annual', header: 'رصيد سنوية', numeric: true, sub: 'يوم', total: (rs) => <Num value={rs.reduce((s, e) => s + leaveSplit(e).annual, 0)} kind="num" dp={1} tone="total" />, render: (e) => <Num value={leaveSplit(e).annual} kind="num" dp={1} /> },
-    { key: 'sick', header: 'رصيد مرضية', numeric: true, sub: 'يوم', render: (e) => <Num value={leaveSplit(e).sick} kind="num" dp={1} /> },
-  ]
+  const onPlanSubmit = (body: OpeningBalancePlanCreate) => {
+    if (formPlan) updatePlan.mutate({ planId: formPlan.id, body }, { onSuccess: () => { setFormOpen(false); setFormPlan(null) } })
+    else createPlan.mutate(body, { onSuccess: () => { setFormOpen(false); setFormPlan(null) } })
+  }
 
-  const insuranceCols: Col<Employee>[] = [
-    { key: 'name', header: 'الموظف', sticky: true, render: (e) => <div><div className="font-bold text-slate-800">{e.name}</div><div className="text-[10px] text-slate-400">{siteById(e.siteId).name}</div></div> },
-    { key: 'hire', header: 'تاريخ التعيين', numeric: true, render: (e) => <Code>{fmtDate(e.hireDate)}</Code> },
-    { key: 'enrolled', header: 'مشترك بالضمان', align: 'center', render: (e) => <Badge tone={e.ssEnrolled ? 'emerald' : 'slate'} dot>{e.ssEnrolled ? 'مشترك' : 'غير مشترك'}</Badge> },
-    { key: 'insWage', header: 'أجر التأمين المسجَّل', numeric: true, sub: 'د.أ', render: (e) => e.insuranceWage ? <Num value={e.insuranceWage} kind="money" /> : <span className="text-slate-300">—</span> },
-    { key: 'actual', header: 'الأجر الشهري الفعلي', numeric: true, sub: 'د.أ', render: (e) => <Num value={e.monthlyWage} kind="money" /> },
+  const onPreview = async (request: OpeningBalancePasteRequest) => {
+    const result = await pasteDiff.mutateAsync(request)
+    setLastDiff(result)
+    setLastApply(null)
+    return result
+  }
+
+  const onApply = async (diffId: string) => {
+    const result = await applyPaste.mutateAsync({ diffId })
+    return result
+  }
+
+  const planCols: Col<OpeningBalancePlanRow>[] = [
     {
-      key: 'variance', header: 'الفارق', numeric: true, sub: 'د.أ',
-      render: (e) => {
-        const diff = +(e.insuranceWage - e.monthlyWage).toFixed(3)
-        return e.ssEnrolled ? <Num value={diff} kind="money" tone={Math.abs(diff) > e.monthlyWage * 0.15 ? 'bad' : 'plain'} /> : <span className="text-slate-300">—</span>
+      key: 'kind', header: 'النوع', sticky: true,
+      render: (plan) => <span className="font-bold text-slate-800">{KIND_AR[plan.kind]}</span>,
+    },
+    {
+      key: 'person', header: 'الموظف',
+      render: (plan) => <PersonName personId={plan.person_id} />,
+    },
+    {
+      key: 'measure', header: 'القيمة', numeric: true, align: 'end',
+      render: (plan) => {
+        const measure = planMeasure(plan)
+        if (measure.value == null) return <span className="text-slate-300">—</span>
+        return <span className="flex items-center gap-1 justify-end"><Num value={measure.value} /><span className="text-[10px] text-slate-400">{measure.unit}</span></span>
       },
     },
+    {
+      key: 'status', header: 'الحالة', align: 'center',
+      render: (plan) => <Badge tone={plan.status === 'verified' ? 'emerald' : plan.status === 'posted' ? 'blue' : plan.status === 'void' ? 'slate' : 'amber'} dot>{PLAN_STATUS_AR[plan.status]}</Badge>,
+    },
+    {
+      key: 'entry', header: 'أُدخلت بواسطة',
+      render: (plan) => (
+        <span className="text-[11px] text-slate-500">
+          {plan.entered_by_display_name ?? '—'}
+          {plan.verified_by && <span className="block text-[10px] text-emerald-700">تحقق: {plan.verified_by_display_name ?? '—'}</span>}
+        </span>
+      ),
+    },
+    {
+      key: 'actions', header: 'إجراءات', align: 'center',
+      render: (plan) => (
+        <span className="flex items-center gap-1 justify-center">
+          {can('payroll.opening_balance.manage') && (
+            <Button
+              variant="ghost"
+              data-testid="e9-plan-edit"
+              disabled={locked || plan.status === 'void' || plan.status === 'posted'}
+              onClick={() => { setFormPlan(plan); setFormOpen(true) }}
+            >
+              <Pencil className="w-3.5 h-3.5" /> تعديل
+            </Button>
+          )}
+          {can('payroll.opening_balance.verify') && plan.status === 'entered' && (
+            <Button
+              variant="secondary"
+              data-testid="e9-plan-verify"
+              disabled={locked || plan.entered_by === meId}
+              title={plan.entered_by === meId ? 'لا يمكن لمن أَدخل الخطة أن يتحقق منها' : 'تحقق أربع عيون'}
+              onClick={() => { setVerifyTarget(plan) }}
+            >
+              <CircleCheckBig className="w-3.5 h-3.5" /> تحقق
+            </Button>
+          )}
+          {can('payroll.opening_balance.manage') && plan.status !== 'void' && plan.status !== 'posted' && (
+            <Button
+              variant="danger"
+              disabled={locked}
+              onClick={() => { setVoidTarget(plan) }}
+            >
+              <Ban className="w-3.5 h-3.5" /> إلغاء
+            </Button>
+          )}
+        </span>
+      ),
+    },
   ]
+
+  const controlCols: Col<(typeof controls)[number]>[] = [
+    {
+      key: 'label', header: 'البند', sticky: true,
+      render: (row) => <span className="font-bold text-slate-800">{row.label_ar}</span>,
+    },
+    {
+      key: 'system', header: 'إجمالي النظام', numeric: true, align: 'end',
+      render: (row) => row.system_value ? <span className="flex items-center gap-1 justify-end"><Num value={row.system_value} /><span className="text-[10px] text-slate-400">{CONTROL_UNIT_AR[row.unit]}</span></span> : <span className="text-slate-300">—</span>,
+    },
+    {
+      key: 'control', header: 'إجمالي ضبط العميل', numeric: true, align: 'end',
+      render: (row) => <span className="flex items-center gap-1 justify-end"><Num value={row.control_value} /><span className="text-[10px] text-slate-400">{CONTROL_UNIT_AR[row.unit]}</span></span>,
+    },
+    {
+      key: 'difference', header: 'الفرق', numeric: true, align: 'end',
+      render: (row) => row.difference == null ? <span className="text-slate-300">—</span> : <Num value={row.difference} bold tone={row.status === 'match' ? 'good' : row.status === 'mismatch' ? 'bad' : 'plain'} />,
+    },
+    {
+      key: 'status', header: 'الحالة', align: 'center',
+      render: (row) => <Badge tone={row.status === 'match' ? 'emerald' : row.status === 'mismatch' ? 'red' : row.status === 'explained' ? 'amber' : 'slate'} dot>{CONTROL_STATUS_AR[row.status]}</Badge>,
+    },
+  ]
+
+  const overrideRows = (overridesQuery.data as OverrideListResponse | undefined)?.rows ?? []
 
   return (
     <Page
       screen={screen}
       icon={<Scale className="w-4 h-4" />}
       actions={
-        <Button
-          variant="secondary" icon={<Download className="w-3.5 h-3.5" />}
-          onClick={() => { setExportFlash('تم إعداد تقرير المطابقة — جاهز للتنزيل.'); window.setTimeout(() => setExportFlash(null), 3000) }}
-        >
-          تصدير تقرير المطابقة
-        </Button>
+        <>
+          {batch && locked && <Badge tone="slate" dot>مقفل — الدفعة مُرحَّلة</Badge>}
+          {batch && can('reporting.report.run') && (
+            <Button
+              variant="secondary"
+              data-testid="e9-export-report"
+              icon={<Download className="w-3.5 h-3.5" />}
+              disabled={enqueueExport.isPending || exportRun.data?.status === 'queued' || exportRun.data?.status === 'running'}
+              onClick={() => enqueueExport.mutateAsync({ batchId: batchId ?? '' }).then((result) => setExportRunId(result.run_id)).catch(() => undefined)}
+            >
+              تصدير التقرير
+            </Button>
+          )}
+          {exportRunId && exportRun.data?.status === 'succeeded' && (
+            <>
+              <a
+                data-testid="e9-export-pdf"
+                href={`/api/report-runs/${exportRunId}/export/pdf`}
+                className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                <Download className="w-3.5 h-3.5" /> تنزيل PDF
+              </a>
+              <a
+                data-testid="e9-export-xlsx"
+                href={`/api/report-runs/${exportRunId}/export/xlsx`}
+                className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                <Download className="w-3.5 h-3.5" /> تنزيل Excel
+              </a>
+            </>
+          )}
+        </>
       }
       toolbar={
         <>
-          <Control label="تاريخ الأساس (as-of)">
-            <input type="date" value={asOfDate} onChange={(e) => setAsOfDate(e.target.value)} className="num text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none" />
-          </Control>
-          <span className="text-[10px] text-slate-400">
-            جميع الأرصدة أدناه كما أُدخلت يدوياً حتى <Code>{fmtDate(asOfDate)}</Code> — لا استيراد آلي (FR-MIG-1)
-          </span>
-          {excludedPlans > 0 && (
-            <Badge tone="amber">
-              <Num value={excludedPlans} kind="int" /> خطة سلفة بعد تاريخ الأساس — خارج اللقطة
-            </Badge>
+          {workbench.data && workbench.data.batches.rows.length > 0 && (
+            <Field label="الدفعة">
+              <Select
+                data-testid="e9-batch-select"
+                aria-label="الدفعة"
+                value={batchId ?? ''}
+                onChange={(event) => {
+                  const params = new URLSearchParams(search)
+                  params.set('batch', event.target.value)
+                  setSearch(params)
+                  setPostedBatchId(null)
+                  setExportRunId(null)
+                }}
+              >
+                {workbench.data.batches.rows.map((entry) => (
+                  <option key={entry.id} value={entry.id}>{`${entry.label_ar} — ${fmtDate(entry.as_of_date)}`}</option>
+                ))}
+              </Select>
+            </Field>
           )}
-          {exportFlash && <Callout tone="emerald" className="py-1 px-2 mr-auto"><span className="text-[11px] font-semibold">{exportFlash}</span></Callout>}
+          {can('payroll.opening_balance.manage') && (
+            <>
+              <Button data-testid="e9-open-paste" variant="secondary" icon={<ClipboardPaste className="w-3.5 h-3.5" />} disabled={!batchId || locked} onClick={() => setPasteOpen(true)}>
+                لصق من Excel
+              </Button>
+              <Button data-testid="e9-open-plan" variant="secondary" icon={<Wallet className="w-3.5 h-3.5" />} disabled={!batchId || locked} onClick={() => { setFormPlan(null); setFormOpen(true) }}>
+                <Plus className="w-3.5 h-3.5" /> إدخال خطة
+              </Button>
+              <Button data-testid="e9-open-controls" variant="secondary" icon={<Scale className="w-3.5 h-3.5" />} disabled={!batchId || locked} onClick={() => { setSupplyOpen(true) }}>
+                أرقام الضبط
+              </Button>
+              <Button data-testid="e9-reconcile" variant="secondary" icon={<ListChecks className="w-3.5 h-3.5" />} disabled={!batchId || locked || reconcile.isPending} onClick={() => reconcile.mutate()}>
+                مطابقة
+              </Button>
+            </>
+          )}
+          {batch && canPost && (
+            <Button data-testid="e9-post-batch" variant="danger" icon={<Lock className="w-3.5 h-3.5" />} disabled={!batchId || locked || (reconciliation.isSuccess && planCount === 0)} onClick={() => { setPostOpen(true) }}>
+              ترحيل الدفعة
+            </Button>
+          )}
+          {/* The panel lists `GET /overrides?migrated=true` (`payroll.override.read`), and
+              its actions need their own permissions; without the read permission the toggle
+              is hidden and the query never fires (item 5). */}
+          {canReadOverrides && (can('audit.override.migrate') || can('audit.override.approve') || can('payroll.override.apply')) && (
+            <Button
+              data-testid="e9-migrated-overrides"
+              variant="ghost"
+              icon={<History className="w-3.5 h-3.5" />}
+              onClick={() => {
+                const next = !panelOpen
+                setPanelOpen(next)
+                const params = new URLSearchParams(search)
+                if (next) params.set('panel', 'migrated-overrides')
+                else params.delete('panel')
+                setSearch(params, { replace: true })
+              }}
+            >
+              تجاوزات مرحّلة
+            </Button>
+          )}
+          {batch && (
+            <span className="mr-auto flex items-center gap-2 text-[11px] text-slate-500">
+              <Badge tone={batch.status === 'posted' ? 'slate' : batch.status === 'reconciled' ? 'emerald' : 'amber'} dot>{BATCH_STATUS_AR[batch.status]}</Badge>
+              <span>تاريخ الأساس <Code className="font-bold text-slate-800">{fmtDate(batch.as_of_date)}</Code></span>
+              <span>{batch.control_source === 'customer' ? 'ضبط العميل' : 'ضبط داخلي'}</span>
+            </span>
+          )}
         </>
       }
     >
-      <Callout className="shrink-0" tone="slate" icon={<FileWarning className="w-3.5 h-3.5" />} title="ترحيل يدوي — لا استيراد آلي للتاريخ (§5.11)">
-        «سيتم ترحيل البيانات القديمة يدوياً — ما لم يتم تطبيقه لا يعنيني؛ المهم أن يكون النظام مرناً» — قرار العميل بتاريخ 16 آب. لذلك فإن استيراد التاريخ المحاسبي السابق آلياً <strong>خارج النطاق قصداً</strong> (FR-MIG-1 / FR-MIG-2)، والتقارير الممتدة عبر لحظة الترحيل (الربحية، سنة مقابل سنة، الأقدمية) تعمل ابتداءً من تاريخ الانطلاق فقط. الحد الأدنى الإلزامي للترحيل هو تاريخ التعيين لكل موظف — بدونه تعيد نهاية الخدمة (E-10) صفراً بصمت.
-      </Callout>
+      {workbench.isError && <Callout className="shrink-0" tone="red" title="تعذّر تحميل دفعات الترحيل">{migrationErrorAr(workbench.error, controlsByKey, requiredKeys)}</Callout>}
+      {reconciliation.isError && <Callout className="shrink-0" tone="red" title="تعذّر تحميل أرقام المطابقة">{migrationErrorAr(reconciliation.error, controlsByKey, requiredKeys)}</Callout>}
+      {reconcile.isError && <Callout className="shrink-0" tone="red" title="تعذّرت المطابقة">{migrationErrorAr(reconcile.error, controlsByKey, requiredKeys)}</Callout>}
+      {enqueueExport.isError && (
+        <Callout className="shrink-0" tone="red" title="تعذّر إعداد ملف التصدير">{migrationErrorAr(enqueueExport.error, controlsByKey, requiredKeys)}</Callout>
+      )}
+      {exportRun.data && Object.keys(exportRun.data.export_errors).length > 0 && (
+        <Callout className="shrink-0" tone="red" title="تعذّر إعداد ملف التصدير">
+          تعذّرت تهيئة {Object.keys(exportRun.data.export_errors).map((format) => (format === 'pdf' ? 'ملف PDF' : 'ملف Excel')).join(' و ')} — أعد المحاولة.
+        </Callout>
+      )}
 
-      <div className="shrink-0 grid grid-cols-5 gap-3">
-        <KpiCard label="محتجز خطط السلف" value={<Num value={totalWithheld} kind="money" bold />} icon={<Wallet className="w-4 h-4" />} tone="blue" context={<>عبر <Num value={asOfAdvances.length} kind="int" /> خطة حتى تاريخ الأساس</>} />
-        <KpiCard label="محتجز غير مسند" value={<Num value={totalUnvouchered} kind="money" bold />} icon={<ShieldAlert className="w-4 h-4" />} tone="amber" context="«سلم لم توزع»" />
-        <KpiCard label="أمانات الموقوفين" value={<Num value={totalSuspense} kind="money" bold />} icon={<Vault className="w-4 h-4" />} tone="red" context={<><Num value={SUSPENSE_EMPLOYEES.length} kind="int" /> موظف محتجَز الصافي</>} />
-        <KpiCard label="رصيد إجازة (عينة الأساس)" value={<Num value={totalAnnualLeaveSample} kind="num" dp={1} bold />} icon={<CalendarClock className="w-4 h-4" />} tone="purple" context={<>عبر <Num value={OB_SAMPLE.length} kind="int" /> موظفاً</>} />
-        <KpiCard label="بنود مطابقة فاشلة" value={<Num value={failCount} kind="int" tone={failCount > 0 ? 'bad' : 'good'} bold />} icon={<TriangleAlert className="w-4 h-4" />} tone={failCount > 0 ? 'red' : 'emerald'} context={<>من <Num value={RECON_ROWS.length} kind="int" /> بنود</>} />
-      </div>
-
-      <Card className="shrink-0"
-        title="خطط السلف الافتتاحية — على مستوى الخطة لا الرقم الواحد" icon={<Wallet className="w-3.5 h-3.5" />} refId="FR-MIG-1"
-        actions={
-          <div className="flex items-center gap-1 bg-slate-100 border border-slate-300 rounded p-0.5">
-            <button onClick={() => setAdvanceFilter('all')} className={`px-2 py-1 rounded text-[11px] font-bold ${advanceFilter === 'all' ? 'bg-white shadow-sm text-blue-700' : 'text-slate-500'}`}>الكل</button>
-            <button onClick={() => setAdvanceFilter('open')} className={`px-2 py-1 rounded text-[11px] font-bold ${advanceFilter === 'open' ? 'bg-white shadow-sm text-blue-700' : 'text-slate-500'}`}>غير مكتملة فقط</button>
-          </div>
-        }
-        bodyClass="p-0"
-        footer={<span className="text-[10px] text-slate-500">قاعدة النظام: الرصيد المتبقي يستثني الأقساط المستقبلية غير المرحّلة — التباس «<Num value={2650} kind="money" dp={0} /> د.أ متبقية» في التضامن نشأ من قراءتها كأقساط مستقبلية (BR-12).</span>}
-      >
-        <DataTable cols={planCols} rows={advancePlanRows} rowKey={(a) => a.id} footer countLabel="خطة سلفة" />
-      </Card>
-
-      <Card className="shrink-0"
-        title="المحتجز غير المسنَد — «سلم لم توزع»" icon={<ShieldAlert className="w-3.5 h-3.5" />} refId="FR-MIG-1" bodyClass="p-0"
-        footer={<span className="text-[10px] text-slate-500">نمط مطابق للحالة الموثقة في حشد الشت داون (نحو <Num value={6470} kind="money" dp={0} /> د.أ تاريخياً) — مبلغ محتجَز بلا سند صرف ليس سلفة ولا معدوماً؛ يُفتح كرصيد أمانات بسببه الخاص.</span>}
-      >
-        {unvouchered.length === 0
-          ? <div className="p-3"><RowCount n={0} label="فجوة غير مسندة" /></div>
-          : <DataTable cols={unvoucheredCols} rows={unvouchered} rowKey={(a) => a.id} footer countLabel="فجوة غير مسندة" />}
-      </Card>
-
-      <Card className="shrink-0" title="أمانات الموظفين الموقوفين عن الصرف" icon={<Vault className="w-3.5 h-3.5" />} refId="FR-PAY-17(b)" bodyClass="p-0">
-        <DataTable cols={suspenseCols} rows={SUSPENSE_EMPLOYEES} rowKey={(e) => e.jobNo} footer countLabel="موظف موقوف" />
-      </Card>
-
-      <Card className="shrink-0"
-        title="أرصدة الإجازات حسب النوع — بمرساة السنة التعاقدية" icon={<CalendarClock className="w-3.5 h-3.5" />} refId="§5.5.4" bodyClass="p-0"
-        footer={<span className="text-[10px] text-slate-500">المرساة = يوم/شهر التعيين ذاته يتكرر كل سنة تعاقدية؛ بدونها لا يمكن للرصيد أن يشيخ أو ينتهي أو يُدرَّج بشكل صحيح.</span>}
-      >
-        <DataTable cols={leaveCols} rows={OB_SAMPLE} rowKey={(e) => e.jobNo} footer countLabel="موظف" />
-      </Card>
-
-      <Card className="shrink-0" title="أجر التأمين المسجَّل وتاريخ التعيين" icon={<ShieldCheck className="w-3.5 h-3.5" />} refId="FR-MIG-2" bodyClass="p-0">
-        <DataTable cols={insuranceCols} rows={OB_SAMPLE} rowKey={(e) => e.jobNo} footer countLabel="موظف" />
-        <p className="text-[10px] text-slate-500 px-3 py-2 border-t border-slate-100">تاريخ الاشتراك الفعلي (إن اختلف عن تاريخ التعيين) يُدخل إضافياً إن تقرر أن الخدمة قبل الاشتراك تؤثر على مكافأة نهاية الخدمة — قرار معلَّق على تأكيد قانوني (DD-6، انظر E-10).</p>
-      </Card>
-
-      <Card className="shrink-0"
-        title="بنود قيد الحركة عند لحظة الترحيل (in-flight)" icon={<ArrowLeftRight className="w-3.5 h-3.5" />} refId="§5.11"
-        footer={<span className="text-[10px] text-slate-500">أي بند لم يُغلق قبل لحظة الترحيل يجب ترحيله بصراحة كحالة قائمة — وإلا اكتمل صمتاً كأنه لم يكن (§5.11، البند السادس من الحد الأدنى للترحيل).</span>}
-      >
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <ArrowLeftRight className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-[11px] font-bold text-slate-700">عمليات نقل داخلي مفتوحة («على راتبه»)</span>
-            </div>
-            {OPEN_TRANSFERS.length === 0
-              ? <p className="text-[11px] text-slate-400">لا توجد عمليات نقل مفتوحة عند تاريخ الأساس.</p>
-              : (
-                <ul className="space-y-1">
-                  {OPEN_TRANSFERS.map((s) => (
-                    <li key={s.id} className="flex items-center justify-between text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1.5">
-                      <span className="font-semibold text-slate-700">{s.name} <span className="text-slate-400 font-normal">— {s.reason}</span></span>
-                      <span className="flex items-center gap-2">
-                        <Num value={s.amount} kind="money" />
-                        <Badge tone="amber" dot>{s.status}</Badge>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+      {workbench.data && !batchId && (
+        <Card className="shrink-0" title="فتح دفعة ترحيل" icon={<Scale className="w-3.5 h-3.5" />}>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <Field label="تاريخ الأساس">
+              <Input data-testid="e9-open-as-of" type="date" value={openAsOf} onChange={(event) => setOpenAsOf(event.target.value)} />
+            </Field>
+            <Field label="اسم الدفعة">
+              <Input data-testid="e9-open-label" value={openLabel} onChange={(event) => setOpenLabel(event.target.value)} />
+            </Field>
+            <Field label="مصدر الضبط">
+              <Select data-testid="e9-open-source" value={openSource} onChange={(event) => setOpenSource(event.target.value as 'customer' | 'internal')}>
+                <option value="customer">ضبط العميل</option>
+                <option value="internal">ضبط داخلي</option>
+              </Select>
+            </Field>
+            <Button
+              data-testid="e9-create-batch"
+              variant="primary"
+              disabled={openBatch.isPending}
+              onClick={() => openBatch.mutate(
+                { as_of_date: openAsOf, label_ar: openLabel, control_source: openSource },
+                { onSuccess: (row) => setSearch({ batch: row.id }) },
               )}
-            <RowCount n={OPEN_TRANSFERS.length} label="عملية نقل مفتوحة" className="block mt-1.5" />
+            >
+              فتح الدفعة
+            </Button>
           </div>
-          <div>
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <Search className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-[11px] font-bold text-slate-700">طلبات مراجعة دمج مفتوحة</span>
-            </div>
-            {OPEN_REVIEWS.length === 0
-              ? <p className="text-[11px] text-slate-400">لا توجد طلبات دمج معلَّقة.</p>
-              : (
-                <ul className="space-y-1">
-                  {OPEN_REVIEWS.map((d) => (
-                    <li key={d.id} className="flex items-center justify-between text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1.5">
-                      <span className="font-semibold text-slate-700">{d.a.name} <span className="text-slate-400 font-normal">↔ {d.b.name}</span></span>
-                      <span className="flex items-center gap-2">
-                        <Code className="text-slate-400">{(d.score * 100).toFixed(0)}%</Code>
-                        <Badge tone="amber" dot>{d.status}</Badge>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            <RowCount n={OPEN_REVIEWS.length} label="طلب دمج معلَّق" className="block mt-1.5" />
-          </div>
-        </div>
-      </Card>
+          {openBatch.isError && <Callout className="mt-2" tone="red" title="تعذّر فتح الدفعة">{migrationErrorAr(openBatch.error)}</Callout>}
+        </Card>
+      )}
 
-      <Card className="shrink-0"
-        title="المطابقة — إجمالي النظام مقابل ضبط العميل" icon={<Scale className="w-3.5 h-3.5" />} refId="FR-MIG-1" bodyClass="p-0"
-        footer={<span className="text-[10px] text-slate-500">انقر على أي بند لعرض تفسير الفارق. تسامح المطابقة: ±<Num value={tolerance.money} kind="money" /> د.أ للمبالغ، ±<Num value={tolerance.days} kind="num" dp={1} /> يوم للأرصدة اليومية.</span>}
-      >
-        <DataTable
-          cols={[
-            { key: 'label', header: 'البند', sticky: true, render: (r: typeof reconWithStatus[number]) => <span className="font-bold text-slate-800">{r.label}</span> },
-            { key: 'system', header: 'إجمالي النظام', numeric: true, render: (r) => r.unit === 'money' ? <Num value={r.system} kind="money" /> : <Num value={r.system} kind="num" dp={1} suffix=" يوم" /> },
-            { key: 'control', header: 'إجمالي ضبط العميل', numeric: true, render: (r) => r.unit === 'money' ? <Num value={r.control} kind="money" /> : <Num value={r.control} kind="num" dp={1} suffix=" يوم" /> },
-            { key: 'diff', header: 'الفرق', numeric: true, render: (r) => r.unit === 'money' ? <Num value={r.diff} kind="money" tone={r.pass ? 'good' : 'bad'} bold /> : <Num value={r.diff} kind="num" dp={1} tone={r.pass ? 'good' : 'bad'} bold suffix=" يوم" /> },
-            { key: 'status', header: 'الحالة', align: 'center', render: (r) => <Badge tone={r.pass ? 'emerald' : 'red'} dot>{r.pass ? 'مطابق' : 'تحقّق مطلوب'}</Badge> },
-          ] as Col<typeof reconWithStatus[number]>[]}
-          rows={reconWithStatus}
-          rowKey={(r) => r.key}
-          onRowClick={(r) => setSelectedRecon((k) => (k === r.key ? null : r.key))}
-          selectedKey={selectedRecon ?? undefined}
-          footer countLabel="بند مطابقة"
+      {batch && (
+        <>
+          <div className="shrink-0 flex flex-wrap items-center gap-3">
+            <span className="text-sm font-bold text-slate-800">{batch.label_ar}</span>
+            <span className="text-[11px] text-slate-500">
+              لأي موظف بلا خطة <span className="font-bold">تاريخ تعيين</span> لا يمكن لنهاية الخدمة أن تُحسب — الحد الأدنى الإلزامي للترحيل.
+            </span>
+          </div>
+
+          <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
+            <KpiCard label="خطط الدفعة" value={<Num value={planCount} kind="int" bold />} icon={<Wallet className="w-4 h-4" />} tone="blue" context="خطط غير ملغاة" />
+            <KpiCard label="بنود بانتظار التحقق" value={<Num value={pendingVerificationCount} kind="int" tone={pendingVerificationCount > 0 ? 'bad' : 'good'} bold />} icon={<ShieldCheck className="w-4 h-4" />} tone="amber" context="التحقق بيد مستخدم آخر" />
+            <KpiCard label="فروقات مطابقة" value={<Num value={mismatchCount} kind="int" tone={mismatchCount > 0 ? 'bad' : 'good'} bold />} icon={<Scale className="w-4 h-4" />} tone={mismatchCount > 0 ? 'red' : 'emerald'} context="تسامح صفر" />
+            <KpiCard label="مصدر الضبط" value={<span className="text-sm">{batch.control_source === 'customer' ? 'ضبط العميل' : 'ضبط داخلي'}</span>} icon={<Vault className="w-4 h-4" />} tone="purple" context={batch.customer_control_sheet_key ? 'مستند ضبط العميل مربوط' : 'لا يوجد مستند ضبط مربوط'} />
+          </div>
+
+          <Card
+            className="shrink-0"
+            title="الخطط الافتتاحية — حسب النوع"
+            icon={<Wallet className="w-3.5 h-3.5" />}
+            bodyClass="p-0"
+            footer={
+              <span className="flex items-center justify-between gap-2">
+                <RowCount n={activePlans.length} label="خطة" />
+                <span className="text-[10px] text-slate-500">تحقّق من كل خطة قبل المطابقة أو الشرح — إعادة التحقق تُصفّر تفسيرات الفروقات.</span>
+              </span>
+            }
+          >
+            <DataTable
+              cols={planCols}
+              rows={activePlans}
+              rowKey={(plan) => plan.id}
+              rowTestId="e9-plan-row"
+              empty={workbench.isPending ? 'جارٍ تحميل الخطط…' : 'لا توجد خطط في هذه الدفعة بعد.'}
+            />
+          </Card>
+
+          <Card
+            className="shrink-0"
+            title="المطابقة — إجمالي النظام مقابل ضبط العميل"
+            icon={<Scale className="w-3.5 h-3.5" />}
+            bodyClass="p-0"
+            footer={
+              <span className="flex items-center justify-between gap-2">
+                <RowCount n={controls.length} label="بند مطابقة" />
+                <span className="text-[10px] text-slate-500">انقر أي بند لشرح الفارق. التسامح صفر — الفارق يُفسَّر ولا يُتجاوَز.</span>
+              </span>
+            }
+          >
+            <DataTable
+              cols={controlCols}
+              rows={controls}
+              rowKey={(row) => row.key}
+              rowTestId="e9-control-row"
+              onRowClick={locked || !can('payroll.opening_balance.explain') ? undefined : (row) => { if (row.status === 'mismatch') setExplainKey(row.key) }}
+              empty={workbench.isPending ? 'جارٍ تحميل بنود المطابقة…' : 'لم تُسجَّل أرقام ضبط لهذه الدفعة بعد.'}
+            />
+          </Card>
+
+          {(lastDiff || lastApply) && (
+            <Card
+              className="shrink-0"
+              title="آخر لصق — الفروقات المطبَّقة"
+              icon={<ClipboardPaste className="w-3.5 h-3.5" />}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="border border-slate-200 rounded p-2.5">
+                  <div className="micro">إجمالي النظام عن الصفوف</div>
+                  <div className="mt-1 flex flex-col gap-0.5">
+                    {lastDiff && Object.entries(lastDiff.computed_totals).map(([field, entry]) => (
+                      <span key={field} className="flex items-center gap-1.5">
+                        <span className="text-[10px] text-slate-500">{pasteFieldAr(field)}</span>
+                        <Code className="font-bold">{entry.value}</Code>
+                        <span className="text-[10px] text-slate-400">{pasteUnitAr(entry.unit)}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="border border-amber-300 bg-amber-50 rounded p-2.5">
+                  <div className="micro">إجماليات الورقة — مهملة</div>
+                  <div className="mt-1 flex flex-col gap-0.5">
+                    {lastDiff && lastDiff.sheet_totals_ignored.map((total) => (
+                      <span key={total.row_number} className="flex items-center gap-1.5">
+                        <span className="text-[10px] text-slate-500">{total.raw_text}</span>
+                        {Object.entries(total.totals).map(([field, entry]) => (
+                          <span key={field} className="flex items-center gap-1">
+                            <Code className="font-bold">{entry.value}</Code>
+                            <span className="text-[10px] text-slate-400">{pasteUnitAr(entry.unit)}</span>
+                          </span>
+                        ))}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="border border-slate-200 rounded p-2.5">
+                  <div className="micro">نتيجة التطبيق</div>
+                  <div className="mt-1 flex flex-col gap-1">
+                    {lastApply && <span>أُنشئت <Num value={lastApply.applied_plan_count} kind="int" bold /> خطة.</span>}
+                    {lastApply && lastApply.skipped.length > 0 && (
+                      <ul className="space-y-0.5">
+                        {lastApply.skipped.map((row) => (
+                          <li key={row.row_number} className="text-[10px] text-red-700">
+                            صف <Code>{row.row_number}</Code> ({row.job_number ?? '—'}): {row.errors.map((message, index) => pasteFindingAr(row.error_codes?.[index], message)).join('؛ ')}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {lastApply && lastApply.skipped.length === 0 && <span className="text-[10px] text-slate-500">لم يُستبعد أي صف.</span>}
+                  </div>
+                </div>
+              </div>
+            </Card>
+          )}
+
+          <Card className="shrink-0" title="بنود قيد الحركة عند لحظة الترحيل" icon={<ArrowLeftRight className="w-3.5 h-3.5" />}>
+            <p className="text-[11px] text-slate-600">
+              أي بند لم يُغلق قبل تاريخ الأساس يُرحَّل صراحةً (تحويل داخلي، سلفة بأقساط، أمانة موقوفة، رصيد إجازة، أجر ضمان، تاريخ تعيين) —
+              وإلا اكتمل صمتاً كأنه لم يكن. الأنواع الثمانية أعلاه هي القائمة الكاملة.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {KIND_ORDER.map((kind) => (
+                <span key={kind} className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] text-slate-600">
+                  {KIND_AR[kind]} <span className="num font-bold text-slate-800">{kindCounts?.[kind] ?? 0}</span>
+                </span>
+              ))}
+            </div>
+          </Card>
+
+          {postResult && (
+            <Callout className="shrink-0" tone="emerald" title="تم ترحيل الدفعة">
+              أُنشئت <Num value={postResult.posted_plan_count} kind="int" bold /> خطة حقيقية في معاملة واحدة. لا تعديل بعد الترحيل — التصحيح مساره الفروقات.
+            </Callout>
+          )}
+
+          <Card className="shrink-0" title="مرمزات الدفعة" icon={<CalendarClock className="w-3.5 h-3.5" />}>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+              <div><div className="micro">تاريخ الأساس</div><Code className="font-bold">{fmtDate(batch.as_of_date)}</Code></div>
+              <div><div className="micro">فُتحت بواسطة</div><span className="text-slate-700">{batch.opened_by_display_name ?? '—'}</span></div>
+              <div><div className="micro">أُغلقت بواسطة</div>{batch.closed_by ? <span className="text-slate-700">{batch.closed_by_display_name ?? '—'}</span> : <span className="text-slate-300">—</span>}</div>
+              <div><div className="micro">ملاحظات</div><span className="text-slate-600">{batch.notes ?? '—'}</span></div>
+            </div>
+          </Card>
+        </>
+      )}
+
+      {panelOpen && (
+        <MigratedOverridesPanel
+          open={panelOpen}
+          rows={overrideRows}
+          loading={overridesQuery.isPending}
+          totalRowCount={overridesQuery.data?.total_row_count ?? 0}
+          page={overridesPage}
+          meId={meId}
+          reasonCodes={reasonCodes}
+          canVoid={can('payroll.override.apply')}
+          canApprove={can('audit.override.approve')}
+          canMigrate={can('audit.override.migrate')}
+          busy={voidOverride.isPending || approveMigration.isPending || migrateRow.isPending}
+          error={
+            overridesQuery.isError ? migrationErrorAr(overridesQuery.error)
+            : voidOverride.isError ? migrationErrorAr(voidOverride.error)
+            : migrateRow.isError ? migrationErrorAr(migrateRow.error)
+            : approveMigration.isError ? migrationErrorAr(approveMigration.error)
+            : null
+          }
+          onClose={() => setPanelOpen(false)}
+          onPage={setOverridesPage}
+          onApprove={(approveMigrationId, reason) => approveMigration.mutate({ migrationId: approveMigrationId, reason })}
+          onVoid={(id, body) => voidOverride.mutate({ id, body })}
+          onMigrateRow={(input) => migrateRow.mutate({
+            reason: input.reason,
+            rows: [{
+              // identity is resolved from the job number, never from a raw person id (R-16).
+              job_number: input.jobNumber,
+              reason_code: input.kind,
+              reason_code_id: reasonCodes.find((code) => code.code === input.kind)?.id,
+              computed_value: input.computedValue,
+              applied_value: input.appliedValue,
+              // The register row's own reference as the operator entered it — never an id
+              // invented by the screen (item 7; R-16 requires a non-empty source_ref).
+              source_ref: input.sourceRef,
+              note: input.note,
+              ...(input.ruleKind ? { rule_kind: input.ruleKind as 'rest_day_multiplier' | 'ph_multiplier' | 'ot_rule' | 'holiday_allowance', parameters: input.parameters ?? {} } : {}),
+              ...(input.followUp ? { follow_up: 'identity.contract.amend' as const } : {}),
+            }],
+          }, { onSuccess: () => { /* W3-9: approve reads the migration id from the row, not from a session variable */ } })}
         />
-        {selectedRecon && (
-          <div className="px-3 py-2.5 border-t border-slate-200 bg-blue-50/40">
-            {(() => {
-              const r = reconWithStatus.find((x) => x.key === selectedRecon)!
-              return (
-                <p className="text-[11px] text-slate-700 flex items-start gap-1.5">
-                  {r.pass ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" /> : <TriangleAlert className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />}
-                  <span><strong>{r.label}:</strong> {r.note}</span>
-                </p>
-              )
-            })()}
-          </div>
-        )}
-      </Card>
+      )}
 
-      <div className="shrink-0 flex items-center gap-2 text-[10px] text-slate-400">
-        <RefTag>FR-MIG-1</RefTag><RefTag>FR-MIG-2</RefTag><RefTag>§5.11</RefTag>
-        <span>مطابقة هذه الشاشة هي الضمانة الوحيدة ضد خطأ الإدخال اليدوي عبر <Num value={650} kind="int" />+ موظفاً — لا يوجد فحص آخر.</span>
-      </div>
+      {batch && (
+        <div className="shrink-0 flex items-center gap-2 text-[10px] text-slate-400">
+          <span>مطابقة هذه الشاشة هي الضمانة الوحيدة ضد خطأ الإدخال اليدوي — لا يوجد فحص آخر.</span>
+        </div>
+      )}
+
+      <PasteDialog
+        open={pasteOpen}
+        batchId={batchId ?? ''}
+        locked={locked}
+        onClose={() => setPasteOpen(false)}
+        onPreview={onPreview}
+        onApply={onApply}
+        onDone={(diff, result) => { setLastDiff(diff); setLastApply(result) }}
+      />
+
+      {explainKey !== null && (
+        <ExplainDrawer
+          key={explainKey}
+          open
+          control={controlsByKey.get(explainKey) ?? null}
+          reasonCodes={reasonCodes}
+          busy={explain.isPending}
+          error={explain.isError ? migrationErrorAr(explain.error, controlsByKey) : null}
+          onClose={() => setExplainKey(null)}
+          onSubmit={(key, body) => explain.mutate({ key, body }, { onSuccess: () => setExplainKey(null) })}
+        />
+      )}
+
+      <VerifyDialog
+        open={verifyTarget !== null}
+        plan={verifyTarget}
+        busy={verifyPlan.isPending}
+        error={verifyPlan.isError ? migrationErrorAr(verifyPlan.error, controlsByKey) : null}
+        onClose={() => setVerifyTarget(null)}
+        onConfirm={confirmVerify}
+      />
+
+      <PlanVoidDialog
+        open={voidTarget !== null}
+        plan={voidTarget}
+        reasonCodes={reasonCodes}
+        busy={voidPlan.isPending}
+        error={voidPlan.isError ? migrationErrorAr(voidPlan.error, controlsByKey) : null}
+        onClose={() => setVoidTarget(null)}
+        onConfirm={confirmVoidPlan}
+      />
+
+      {supplyOpen && <SupplyControlTotalsDialog
+        open
+        requiredKeys={requiredKeys}
+        controls={controls}
+        busy={supply.isPending}
+        error={supply.isError ? migrationErrorAr(supply.error, controlsByKey) : null}
+        onClose={() => setSupplyOpen(false)}
+        onSubmit={(rows) => supply.mutate(rows, { onSuccess: () => setSupplyOpen(false) })}
+      />}
+
+      {formOpen && <PlanForm
+        key={formPlan?.id ?? 'new-plan'}
+        open={formOpen}
+        plan={formPlan}
+        defaultsKind="advance_plan"
+        busy={createPlan.isPending || updatePlan.isPending}
+        error={
+          createPlan.isError ? migrationErrorAr(createPlan.error, controlsByKey)
+          : updatePlan.isError ? migrationErrorAr(updatePlan.error, controlsByKey)
+          : null
+        }
+        onClose={() => { setFormOpen(false); setFormPlan(null) }}
+        onSubmit={onPlanSubmit}
+      />}
+
+      <PostConfirmDialog
+        open={postOpen}
+        counts={kindCounts ?? ZERO_KIND_COUNTS}
+        mismatchCount={mismatchCount}
+        reasonRequired
+        locked={locked}
+        busy={post.isPending}
+        error={post.isError ? migrationErrorAr(post.error, controlsByKey, requiredKeys) : null}
+        onClose={() => setPostOpen(false)}
+        onConfirm={(reason) => post.mutate({ reason }, {
+          onSuccess: (result) => { setPostResult(result); setPostedBatchId(batchId ?? null); setPostOpen(false) },
+        })}
+      />
     </Page>
   )
 }

@@ -337,6 +337,16 @@ export class PgMergeService implements MergeService {
         on: ctx.asOf,
       })
 
+      // W3-14: the redirect is written BEFORE the movers run. A target table's trigger may
+      // need to tell a merge repoint from a silent rewrite (roster_coverage_exception's
+      // 0851 trigger allows `person_id`/`absent_person_id` to change only onto the survivor
+      // named by `person.merged_into_person_id`). The redirect and every move share this one
+      // transaction, so no observer ever sees the archive without the rows that followed it.
+      await archiveIntoSurvivor(tx, {
+        mergedPersonId: pair.merged,
+        survivorPersonId: pair.survivor,
+      })
+
       const moved: Record<string, number> = {}
       for (const mover of registry().all()) {
         try {
@@ -346,11 +356,6 @@ export class PgMergeService implements MergeService {
           throw mergeConflict(error, pair)
         }
       }
-
-      await archiveIntoSurvivor(tx, {
-        mergedPersonId: pair.merged,
-        survivorPersonId: pair.survivor,
-      })
 
       const mergeId = ulid()
       await insertPersonMerge(tx, {

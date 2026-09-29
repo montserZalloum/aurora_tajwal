@@ -4,7 +4,7 @@ import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
-import { Badge, RefTag } from '../../ui/Badge'
+import { Badge } from '../../ui/Badge'
 import { fmtDate } from '../../lib/format'
 import {
   ADVANCE_STATUS_AR, useFinancialAccount,
@@ -44,8 +44,8 @@ const LOADING = 'جارٍ التحميل…'
 const FAILED = 'تعذّر تحميل هذا القسم'
 
 /** A decimal the server sent, or an em dash — never a zero this screen made up. */
-function Amount({ value, tone, bold }: { value: string | undefined; tone?: 'auto' | 'bad' | 'good' | 'total'; bold?: boolean }) {
-  if (value === undefined) return <span className="text-slate-300">—</span>
+function Amount({ value, tone, bold }: { value: string | null | undefined; tone?: 'auto' | 'bad' | 'good' | 'total'; bold?: boolean }) {
+  if (value == null) return <span className="text-slate-300">—</span>
   return <Num value={value} tone={tone} bold={bold} />
 }
 
@@ -170,17 +170,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-2">
         <KpiCard
           label="الرصيد الجاري للسلفة"
-          value={<Amount value={data?.ledger.totals.closing_balance} tone="auto" bold />}
+          value={<Amount value={data?.advances.totals.outstanding_balance} tone="auto" bold />}
           icon={<Landmark className="w-4 h-4" />}
           tone="blue"
-          context="رصيد إقفال الكشف كما احتسبه الخادم"
+          context="الرصيد المتبقي بعد الأقساط المرحّلة كما احتسبه الخادم"
         />
         <KpiCard
           label="رصيد الأمانات (موقف)"
           value={<Amount value={data?.suspense.balance} tone={data?.suspense.held ? 'bad' : undefined} bold />}
           icon={<PiggyBank className="w-4 h-4" />}
           tone={data?.suspense.held ? 'red' : 'slate'}
-          context="FR-PAY-17(b)"
         />
         <KpiCard
           label="إجمالي أيام الإجازات المتبقية"
@@ -212,7 +211,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         className="shrink-0"
         title="خطة السلفة الحالية وجدول الأقساط"
         icon={<Landmark className="w-3.5 h-3.5" />}
-        refId="FR-PAY-10 / BR-12"
       >
         {data?.current_advance ? (
           <div className="space-y-3">
@@ -230,7 +228,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div>
                 <div className="micro">الفارق غير المُوثَّق</div>
                 <div className="font-bold"><Amount value={data.current_advance.undocumented_gap} tone="bad" /></div>
-                <div className="text-[10px] text-slate-500">طرحه الخادم — لا المتصفح (INV-5)</div>
+                <div className="text-[10px] text-slate-500">طرحه الخادم — لا المتصفح</div>
               </div>
             </div>
 
@@ -246,7 +244,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <div className="flex items-center justify-between gap-2">
               <RowCount n={data.current_advance.installments.total_row_count} label="قسط" />
               <span className="text-[10px] text-slate-500">
-                الرصيد = الأصل ناقص الأقساط <strong>المرحَّلة</strong> فقط — لا المجدولة (BR-12)
+                الرصيد = الأصل ناقص الأقساط <strong>المرحَّلة</strong> فقط — لا المجدولة
               </span>
             </div>
           </div>
@@ -284,7 +282,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         className="shrink-0"
         title="أرصدة الإجازات — بالمرساة التعاقدية"
         icon={<CalendarDays className="w-3.5 h-3.5" />}
-        refId="FR-PAY-15"
         bodyClass="p-0"
         footer={
           <span className="flex items-center justify-between gap-2">
@@ -304,7 +301,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Card
         title="كشف الحركة المالية (سجل السلف والاستقطاعات)"
         icon={<Receipt className="w-3.5 h-3.5" />}
-        refId="FR-PAY-10 / PRD-INV-9"
         bodyClass="p-0"
         className="flex-1 min-h-0"
         footer={
@@ -337,10 +333,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           tone="red"
           icon={<AlertTriangle className="w-4 h-4" />}
           title="حساب موقوف صرفه — الصافي محتجز في الأمانات"
-          right={<RefTag>FR-PAY-17(b)</RefTag>}
         >
           <span className="flex flex-wrap items-center gap-2">
-            {data.suspense.reason && <span>{data.suspense.reason}</span>}
+            {data.suspense.reason_name_ar && <span>{data.suspense.reason_name_ar}</span>}
             {data.suspense.opened_at && <span>منذ <Code>{fmtDate(data.suspense.opened_at)}</Code></span>}
           </span>
         </Callout>

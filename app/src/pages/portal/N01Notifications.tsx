@@ -57,6 +57,7 @@ const KIND_META: Record<NotificationKind, { icon: React.ReactNode; tone: Tone; l
   invitation: { icon: <Mail className="w-4 h-4" />, tone: 'blue', label: 'دعوة' },
   contract_expired: { icon: <FileWarning className="w-4 h-4" />, tone: 'red', label: 'انتهاء عقد تجاري' },
   classification_missing: { icon: <FileWarning className="w-4 h-4" />, tone: 'amber', label: 'تصنيف الشهر غير مكتمل' },
+  report_ready: { icon: <FileWarning className="w-4 h-4" />, tone: 'blue', label: 'اكتمل تشغيل التقرير' },
 }
 
 /**
@@ -144,14 +145,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
     >
       <Callout className="shrink-0" tone="blue" icon={<MailX className="w-3.5 h-3.5" />} title="القناة الوحيدة داخل النظام">
-        الإشعارات هنا هي القناة الوحيدة لتبليغ المستخدمين — لا يعتمد النظام على البريد الإلكتروني بأي شكل (§4.11). ما لم يظهر هنا لم يصل، وما وصل هنا وصل مرة واحدة فقط.
+        الإشعارات هنا هي القناة الوحيدة لتبليغ المستخدمين — لا يعتمد النظام على البريد الإلكتروني بأي شكل. ما لم يظهر هنا لم يصل، وما وصل هنا وصل مرة واحدة فقط.
       </Callout>
 
       {listQuery.isError ? (
         <Callout tone="red">{listQuery.error.messageAr || listQuery.error.messageEn}</Callout>
       ) : (
         <Card
-          title="مركز الإشعارات" icon={<Bell className="w-3.5 h-3.5" />} refId="§4.11"
+          title="مركز الإشعارات" icon={<Bell className="w-3.5 h-3.5" />}
           bodyClass="p-0" className="min-h-0 flex-1"
           footer={(
             <div className="flex items-center justify-between gap-3">
@@ -171,6 +172,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 return (
                   <button
                     key={n.id}
+                    data-testid="n1-notification-row"
+                    data-row-key={n.id}
                     onClick={() => openItem(n)}
                     className={`w-full text-right flex items-start gap-2.5 px-3 py-2.5 border-b border-slate-100 transition hover:bg-slate-50 ${!n.read_at ? 'bg-blue-50/40' : ''}`}
                   >
@@ -244,7 +247,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <span className="font-semibold text-slate-700">{notificationEntityLabel(selected.entity_type)}</span>
               </div>
             )}
-            <p className="text-xs text-slate-700 leading-relaxed">{withNums(selected.body_ar)}</p>
+            <p data-testid="n1-notification-detail-body" className="text-xs text-slate-700 leading-relaxed">{withNums(selected.body_ar)}</p>
           </>
         )}
       </Drawer>

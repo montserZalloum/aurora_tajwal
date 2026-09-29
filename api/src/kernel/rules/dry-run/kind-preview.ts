@@ -767,15 +767,15 @@ async function simulate(
     // still counts as "affected", not folded silently into "unaffected".
     affectedContracts = Math.max(
       affectedContracts,
-      new Set([
-        ...[...beforeClassification.entries()].filter(([id, row]) => {
+      new Set(
+        [...beforeClassification.entries()].filter(([id, row]) => {
           const other = afterClassification.get(id)
           return !other || other.basic_seconds !== row.basic_seconds || other.overtime_seconds !== row.overtime_seconds ||
             other.rest_day_seconds !== row.rest_day_seconds || other.holiday_seconds !== row.holiday_seconds ||
             other.authorised_overtime_seconds !== row.authorised_overtime_seconds ||
             other.unauthorised_overtime_seconds !== row.unauthorised_overtime_seconds
         }).map(([, row]) => row.employment_contract_id),
-      ]).size,
+      ).size,
     )
   }
   const unaffectedContracts = Math.max(0, evaluatedContracts - affectedContracts)

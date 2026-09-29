@@ -125,6 +125,7 @@ describe('the authorisation matrix is well formed', () => {
     // effective-dated window rather than an edit — the same shape as `identity.contract.amend`.
     expect(SENSITIVE_PERMISSIONS.toSorted()).toEqual([
       'audit.override.approve',
+      'audit.override.migrate',
       'billing.correction.choose',
       'billing.credit_note.approve',
       'billing.credit_note.manage',
@@ -144,6 +145,10 @@ describe('the authorisation matrix is well formed', () => {
       'org.department.close',
       'payroll.advance.write_off',
       'payroll.eos.terminate',
+      'payroll.opening_balance.explain',
+      'payroll.opening_balance.internal_close',
+      'payroll.opening_balance.post',
+      'payroll.opening_balance.verify',
       'payroll.override.apply',
       'payroll.override.approve',
       'payroll.override.propose',

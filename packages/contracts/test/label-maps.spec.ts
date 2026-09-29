@@ -128,4 +128,8 @@ describe('Arabic contract label maps', () => {
       expect(value).toMatch(/[\u0600-\u06ff]/u)
     }
   })
+
+  it('names the fork act «تفريع», the word the rules screens use (W3-7)', () => {
+    expect(contracts.AUDIT_ACTION_LABEL_AR.fork).toBe('تفريع')
+  })
 })

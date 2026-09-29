@@ -3,7 +3,7 @@ import { appPool } from '../../../src/platform/db/pool.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { inTransaction } from '../../../src/platform/db/tx.js'
 import { departmentCode } from '../p1/org.js'
-import { siteId } from '../p1/keys.js'
+import { SEED_ACTOR as P1_SEED_ACTOR, siteId } from '../p1/keys.js'
 import { FLIP_SEGMENT_START, SEED_ACTOR, assignmentId, authoredPatternId, seedRowIds } from './keys.js'
 
 /**
@@ -122,13 +122,17 @@ function stableHash(input: string): number {
 }
 
 async function loadContracts(): Promise<ContractRow[]> {
+  // P1 stamps both its EMPLOYEES and corpus witnesses with the reserved seed actor.
+  // This persisted provenance keeps operator-added contracts out without losing witnesses.
   const { rows } = await appPool().query<ContractRow>(
     `SELECT ec.id, ec.person_id, ec.department_id, ec.effective_from::text AS effective_from,
             p.master_job_number AS job_number, s.code AS site_code
        FROM employment_contract ec
        JOIN person p ON p.id = ec.person_id
        JOIN site s   ON s.id = ec.site_id
+      WHERE ec.created_by = $1
       ORDER BY ec.id`,
+    [P1_SEED_ACTOR],
   )
   return rows
 }
@@ -357,9 +361,10 @@ export async function loadAssignments(): Promise<void> {
   const assigned = contracts.map((contract) => assignPattern(contract, jpmcPatterns))
 
   // P5-T30a: phase 5's walk seeds SEASONAL shutdown contracts AFTER this loader runs, and
-  // `loadContracts()` reads every contract in the table. On a second `pnpm db:seed` this
-  // loader would therefore try to assign phase 2's own authored pattern to a walk contract
-  // that already carries the walk's grid pattern — the ids differ, the exclusion constraint
+  // `loadContracts()` reads every contract attributed to the reserved seed actor, including
+  // phase 5's contracts on a second `pnpm db:seed`. This loader must not assign phase 2's
+  // authored pattern to a walk contract that already carries the walk's grid pattern — the
+  // ids differ, the exclusion constraint
   // `pattern_assignment_no_overlap` does not, and the seed abort with 23P01. Skipping a
   // contract that already has ANY live segment is the idempotency this loader always
   // relied on (deterministic ids colliding harmlessly); a contract added by a later phase

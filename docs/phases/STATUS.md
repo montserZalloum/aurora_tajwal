@@ -12,7 +12,7 @@
 | 5 | Payroll | **done** | 2026-09-17 | 2026-09-18 · 03e5905 | 03e5905 | `gate.md` **GREEN** (18 Sep 2026, `docs/handoffs/2026-09-18-p5-gate-green.md`): api **376/377 files · 4,438 / 1** on a fresh clone (a09 ECONNRESET only), app 80 / 1,034, contracts 162, corpus **(d) = 0 on all twelve units with (b) VERIFIED to the figure** (PD-427), 12/12 manual. The morning's AMBER (95 owner questions) closed from the DOCS — PD-427…PD-443; the verification exposed four things the tag-only (b) had hidden (363 shutdown days, JPMC row 1 never produced, phosphate's ordering, 335 overrides landing nowhere) → P5-FIX-20…25 with red-first witnesses. Model policy: OpenCode DeepSeek until its WEEKLY cap (09:55), then Sonnet 5 via `claude-delegate`; the orchestrator (Opus 5) ruled, reviewed every diff, fixed FIX-25/PD-439/PD-440/PD-443 directly, ran the gates and committed. Carry: P-4's leave-type display, the cycle first-half reopen question, opening leave balances as a fixture subject |
 | 6 | Workflow & portals | **done** | 2026-09-18 | 2026-09-19 · e8a09b2 | e8a09b2 | `gate.md` **GREEN** (19 Sep 2026, `docs/handoffs/2026-09-19-p6-gate.md`): api **413 files / 413 passed — 5,955 passed / 0 failed / 1 expected fail / 1 skipped / 2 todo** (11:45–12:54, 69 min) on a fresh clone, `gate:phase 6` 20 / 113, app 90 / 1,111, contracts 162, perf batch 1,503 ms (14,111 / 25), sheet 34 ms (456 rows), escalation 603 ms (9,424), **10 / 10 §3 items walked in a browser** — and the walk found six defects the green suite had not (FIX-02…06: the client batch, records never entering a chain, the reject vocabulary and its read, the 403'd SSE route; PD-474…PD-481). Sixteen tasks (T01a/b, T02a, the red wave, T03–T15, T11b, T16a) plus P5-FIX-27 and P6-FIX-01…06 in 27 hours, Sonnet 5 writing every line under an Opus 5 orchestrator. Carry: Q-P6-1 (`payroll_eligible` not yet filtering the run), the 8-hour external session and per-IP rate limiting (pen-test scope), the dual-station client batch (PD-468), `reason_code` and `ChainService.list` unscoped by entity, a lapsed rep still notified |
 | 7 | Billing | **done** (gate GREEN 24 Sep 2026; area not yet client-reviewed — `client-review.md` handed to the owner) | 2026-09-22 | 2026-09-24 · `dc9dbf3` | see the task log | wave 3 closed + T18: closing run from an EMPTY DB on the final merged tree `f2f01ea` (main merged in) — typecheck/lint/lint:money clean, contracts 312, app 121 files / 1,624, api **490 files / 7,034 passed / 0 failed** / 1 expected fail / 2 skipped / 2 todo (857 s); gate §4 at its stated size: profitability 2.1 s (456 × 36 months), billing run 42–52 s (456 × 31), invoice preview 87 ms (14,136 lines); the HTTP + browser walk 125/127 + 24/26 (the four left are a seed/role/gate-wording matter, below). PD-528…PD-541. One owner question still open: PD-501 (signed-sheet basis) |
-| 8 | Reporting & migration | not started | | | | waits for customer report templates |
+| 8 | Reporting & migration | **done** (gate GREEN 29 Sep 2026 on synthetic fixtures; `payslip_statement` / `monthly_statement` stay `awaiting_customer_layout`) | 2026-09-25 | 2026-09-29 · `b61c23a1` | `b61c23a1` | T18: main (e4e84ab0) merged in; closing run from an EMPTY DB on `ea7a5cb0` — tsc -b / typecheck / lint / lint:money clean, contracts 322, app 139 files / 2,028, api **639 files / 7,834 passed / 2 failed** / 1 expected fail / 3 skipped / 2 todo (2,157 s) → both reds fixed in `b61c23a1` and re-run green (a seed filter of ours dropped the p4 witnesses' roster; main's PD-594 put a `Math.round` in api/src/money — INV-6), `gate:phase 8` 43 / 102; §4 perf: report 25,000 rows 527 ms, xlsx 755 ms, statement PDF 456 slips 1.7 s, RP-3 150 ms, audit timeline 38 ms (2,001 cold-partition events), reconcile 650 persons 27 ms, profitability 456 × 12 months 2.1 s (quiet machine); §3 walked in the running app in three rounds — r1 on tajwal_dev found 16 findings (7 product defects incl. the E-9 installment re-key blocker), r2/r3 after four fix rounds: items 1–9 PASS (7–9 on an isolated seeded DB, `tajwal_qa_p8gate` — tajwal_dev's one posted batch per entity was spent by r1). PD-595…PD-614. Customer report templates, control totals and client data still awaited (gate §6); one owner question: the app shell's screen codes (T18-W-10) |
 
 Status values: `not started` · `in progress (last green: P<n>-T<nn>)` · `partial (gate red: <what>)` · `done`.
 
@@ -20,6 +20,11 @@ Status values: `not started` · `in progress (last green: P<n>-T<nn>)` · `parti
 
 Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer: kimi-k3 | sonnet-5 | opus-5 (orchestrator did it directly)> · <commit> · <one-line note>`
 
+2026-09-29 21:30 · P8-T18 (phase 8 DONE — gate GREEN) · Codex gpt-6-luna (effort max) via codex-delegate, `--sandbox danger-full-access`: one walk lane (r1 + a report delta after its 3 h watchdog, r2, r3), one fix lane (five rounds: F1–F5, D1–D3, G1–G6, H1, J1–J2), one docs lane (the PD draft) ; orchestrator: main merged in twice (`c2af29b5` — the auto-merge exported `contractScopeClause` twice; `8d977402`), the M5 portal-scope pin 700 → 728 + a reporting shard file (`6afd70e0`), gate.md §3 in the ruled wording (A-15/R-2/R-12/R-14/R-16, `4bc671de`), every walk finding ruled against P8-RULINGS before briefing (r1: W-01/02/03/05/06/08 were the walk's own errors; r2: W-202/W-207 rejected), an Opus review of every fix round (three client-side label hacks sent back to the server/data: 0852, E-6's reason name, RP-4 labels; the audit-actors DISTINCT over audit_event rewritten to probe per account), PD-614 for the walk's rulings · `20a51eff` `d8305a5b` `bac05076` `ea7a5cb0` `b61c23a1` +merges · the green suite missed: E-9 could not re-key installments (A-15's gate step), the schedule recipient picker was empty for the payroll accountant, PDF export failed in every running server (print-bundle path relative to dist), RP-3's chase list kept a voided override, RP-4 could not list by actor, RP-2 history rows could not be opened · evidence `tajwal-p8-work/runs/t18-walk/{REPORT.md,r2,r3}`
+2026-09-28 23:45 · P8-T10b · P8-T13 · P8-T14 · P8-T15 · P8-T16 · P8-T17 (wave 3 CLOSED, on branch `issues/p8` — NOT on main) · OpenCode deepseek-v4.1-flash/high via opencode-delegate (owner policy for this wave; Codex gpt-6-luna max as the rate-limit fallback — never needed): five task lanes + one integration lane, fourteen fix rounds (T16 4, T17 3, T10b 2, T13/T14 2, T15 2 + one session lost to a provider 400 at ~550k context and continued fresh) ; orchestrator: main (325e1c3a) merged in first (`d2952028`: errors.ts both blocks, advances keep entity scope + migration_posted + main's cancelled_at), rulings W3-1…W3-14 (`tajwal-p8-work/briefs/w3-*.md` — they become PDs at landing), an Opus review over every lane diff and an Opus verification over every fix round (T16: the first pass was green only because its fetch stub accepted any body — paste/verify/control totals/explain/post all failed against the real API; T10b: roster_variance's grain replaced and a per-day requirement invented → W3-5; T15: names masked for 4 of 7 RP-3 roles; T13: publish of a stale definition, a preview audited per keystroke; T17: baselines carrying today's clock, masked money, an empty reconciliation, then volatile blanking in PRODUCTION PDFs), the baselines approved by viewing them, and orchestrator-direct fixes: wave-0 spec races/contradictions (e09, p06 fixture), the RP-4 migrate gate, the reporting authz shard main's sharding lacked (`cbca9166`) · `5ffe41f6` `f6af54f6` `2a1b8f44` `9eb11916` `e0e8dd59` `aa8ce6de` +merges · closing check (owner: targeted sets): app 138 files / 2,002 passed; api p8 gates + L + authz + p0/p1/p2/p3/p5/p6/p7/e2 + cases b/h/k + money 6,002 passed + 4 red — all main-merge seams (reporting shard; main's 0745 without a Mover; main's advance-schedule spec without the run entity), fixed → 41/41 on a fresh clone; tsc -b / api + app typecheck / lint / lint:money / build:print clean; perf (gate §4, sizes asserted): report 25,000 rows 505 ms, xlsx 762 ms, 456-slip PDF 1.7 s, RP-3 140 ms, audit timeline 35 ms (2,001 cold-partition events), reconcile 5,200 plans 48 ms, profitability 45 ms; baselines statement.png `abb2c1b7…`, reconciliation.png `ebb142d0…`
+2026-09-27 23:30 · P8-T08 · P8-T09 · P8-T10 · P8-T11 · P8-T12 (wave 2 CLOSED, on branch `issues/p8` — NOT on main) · Codex gpt-6-luna (effort max) via codex-delegate, `--sandbox danger-full-access` (five task lanes, fourteen fix rounds: T08 4, T11 4, T09 2, T10 2, T12 1) ; orchestrator: main (b8df63c7) merged in first (`b59b12fd`), rulings W2-1…W2-23 (`tajwal-p8-work/briefs/w2-*.md` — they become PDs at landing), an Opus review over every lane diff and an Opus verification over every fix round (T08: stored money cells as JS numbers, a drain that died on 1 Oct — partitions on the app role, unprojected cross-user headers; T11: cross-site leaks in five runners, audit payloads unmasked, a 200-row cap, a fail-closed scope that refused every scoped caller; T09: hours as text, a quadratic pager; T10: an unsealed page, a process-local token map → stateless W2-22), and orchestrator-direct fixes with witnesses: the preview's bind count (a6ffbc6b), R-12 over job-number person roots (3326a564), a masked column ordering rows (visible-only tiebreak), the EOS cap trimming other runners' scope sets, the migrate routes moved out of kernel/audit (the p6 arrow gate, 40f3806b), W2-23 (bidi text via poppler — pdf.js returns Arabic in visual order), a dozen wave-0 spec defects · `499d4b6c` `2125551d` `24e03d77` `b8096048` `c16dfe5d` `4c729630` `40f3806b` `681d3b83` +merges · closing check (owner: targeted sets, not the whole suite): p8 gates + L cases 132 passed + 2 red (bidi-pdf: T17 baselines; the calendar strip → new P8-T10b), regression set (authz, p0, p1, p3 imports, p5, p6, p7, e2, H, K) 4,874 passed + 0 red after the arrow fix; tsc -b / api + app typecheck / lint / lint:money clean
+2026-09-27 19:00 · P8-T03 · P8-T04 · P8-T05 (+T05b) · P8-T06 · P8-T07 (wave 1 CLOSED, on branch `issues/p8` — NOT on main) · Codex gpt-6-luna (effort max) via codex-delegate, `--sandbox danger-full-access` (four task lanes, eleven fix deltas: T03/T04 4, T05 2, T06 1, T07 2, one migration fold) ; orchestrator: main (6652eae4) merged in first (`032e7fbb`, p8's 0715 dropped for main's 0716); rulings W1-1…W1-41 (`tajwal-p8-work/briefs/w1-*.md` — they become PDs at landing); an Opus review over every lane diff and an Opus verification over every fix round (T03/T04: 4 blockers — views summing every payroll version, void billing lines, every profitability/coverage snapshot — then a scope leak through dated work-package joins; T07: audit_event.legal_entity_id was NEVER written, every event carried the default entity (W1-4, fixed at the writer); T05: an SS post erased ss_number, writes ignored data scope, E-6 still showed 0.0000; T06: sheet totals summed, clean diffs failing at apply); seven wave-0 test defects fixed (semantic-visibility masked total, EOS national_id collision, posting-kinds double entry + string amounts, e6's entity-wide 3200 → the person's 1000, e09 without the R-6 channel, the explain-reason actor, audit-explorer's NotFound code) · `a2b23a4e` `6d913b8c` `e622fc66` `d20638bc` `e79f384e` (+ `e55ed14e` main's kind-preview lint error) · closing run on an EMPTY DB at `d20638bc`: tsc -b / typecheck / lint / lint:money clean, contracts 13 / 319, app 1,899 + 16 (e09, rp1–rp4 → T13–T16), api 7,509 passed + 37 failed → 35 p8 cases each owed by T08/T10/T11/T12/T17 + m3's 5 s fixture (load; passes alone) + PD-420's scoped-LIMIT gate (a T05 regression, fixed in `e79f384e`)
+2026-09-25 17:40 · P8-T01 · P8-T02 (wave 0 CLOSED, on branch `issues/p8` — NOT on main) · Codex gpt-6-luna (effort max) via codex-delegate `--sandbox danger-full-access` (two recon lanes, a base lane + 1 review delta, test lanes α/β + 1 review delta each) ; orchestrator: the rulings `tajwal-p8-work/P8-RULINGS.md` R-1…R-19 + A-1…A-25 (v1 refuted by three Opus refuters — R-2/7/9/12/14/16 — then a critic with 6 blockers), an Opus review of every lane diff (base 16 findings, α 27, β 52 — all fixed), the app typechecks the lanes misreported (`tsc -p` under app/ checks nothing) · `864e3bc` `7118090` `730980a` `b7d5841` `c0f16e5` `cec1a81` `11e6db3` · main was red at `2576a9a` (T-4 coverage spec after the person picker; a lint error; 0409 sorted below 0709 so an EMPTY-DB migrate dropped `classification_missing` — 30 api reds, fixed by 0715). Owner context: no client data yet — every migration fixture is synthetic. Closing run from an EMPTY DB on `11e6db3`: tsc/typecheck/lint/lint:money clean, contracts 319, api 546 files — 7,262 passed + 82 failed (80 = the new p8 gates + L01–L10, each red for its owing task; 2 = `gates/p1/movers-registered` naming `opening_balance_plan` — owed by T05, a merge Mover), app 1,684 + 18 (17 = the new e09/p06-migration-posted/rp1…rp4 page specs; 1 = r04 load flake, green alone).
 2026-09-24 21:30 · P7-T13 · P7-T14 · P7-T15 · P7-T16 (a+b) · P7-T17 · P7-T18 (phase 7 DONE) · Codex gpt-6-luna (effort max) via codex-delegate, `--sandbox danger-full-access` (a recon lane, a base lane, seven task lanes, eleven review deltas, a fixture lane, a closing fix-up, a walk lane, two walk-fix lanes, a polish lane, two perf lanes) ; orchestrator: R-31…R-44 (PD-528…PD-541) — the v1 draft refuted by an Opus pass (6 of 7 wrong/incomplete), two Opus reviews over the screen diffs (T14 10 defects, T16a 9 — B-2 could issue an unpreviewed scope, B-5 named a rule that never ran), the spec fixes the rulings needed (b02/b03/b04/b05/b06/b07), the seed's rule-set design (R-41: the seed authors its final state; the checkout profile stays a draft — p0 pins v1 as system-scope) · `c17b75a` `91c9c73` `97ca53c` `bfb670f` `efd7753` `f3b7bc5` `60fa4fc` `3b036c7` `fc68870` `f9a1656` `10b6b5c` `c10f6b1` `0a57b5f` `dc9dbf3` · the closing run found what every lane report missed: the app typecheck (`tsc -p tsconfig.json` under app/ checks nothing — references-only); the walk found the invoice list 422 and the quotation list 500 in the running app, `exact_amount` unmasked for site roles, unbilled cost record-level, corrections 404 after a contract successor (R-42) — all fixed with falsifiers; gate §4's billing run was never measured at size and missed (80 s) until batched
 2026-09-23 23:00 · P7-T09 · P7-T10 · P7-T11 · P7-T12 (wave 2 CLOSED) · Codex gpt-5.6-luna (effort max) via codex-delegate, `--sandbox danger-full-access` (four lanes, eleven review deltas, one R-8 exploration and one HTTP-walk lane) ; orchestrator: the owner's R-8 choice (the billing-face split, R-28), R-27 (corrections — an adversarial Opus pass found 5 blockers in the draft), R-29/R-30, an Opus review over every money diff and every fix round (T09 ~60 findings, T10 ~35, T11 ~35 — most money-wrong in all-green code: payroll versions counted 2–3×, the current payroll run picked per entity instead of per contract, a client scope's revenue always 0, a next-period correction lost on supersede, a held title-override line never billable), a dozen wave-0 fixture defects fixed (the catalogue prices gradeIds[2] while contracts carry gradeIds[0]; draft lists; a subject-less payroll run; K1's arrange and cents comparison; computes before reads), INV-6's two new truncation sites declared · `415d827` `8ace995` `4a26174` `432c483` `8d332db` +merges · **Wave 2 is closed:** the billing run, corrections + credit notes (0714), profitability/variance/coverage, the reconciliation classifier. Closing run from an EMPTY database: lint / lint:money / typecheck clean, contracts 301, api 6,889 passed + 7 failed (T17 only), app 1,516 + 19 (T13–T16 screens), zero regressions; HTTP walk `runs/walk-w2.mjs` GREEN 133/133 — it found the one defect no spec had (the run never re-classified a record with invoiced lines, so a re-opened invoiced day never produced a correction). Next: wave 3.
 2026-09-23 12:55 · P7-T05 · P7-T06 · P7-T07 (a+b) · P7-T08 (wave 1 CLOSED) · Codex gpt-5.6-luna (effort max) via codex-delegate, `--sandbox danger-full-access` (five lanes, ten review deltas) ; orchestrator: the owner's supersede ruling (two hands, R-23/PD-498, 0711) and its adversarial review (0712 — the credit lines could not be negative), R-24…R-26 (PD-499…PD-501), every money diff read line by line plus three Opus passes on the invoice service (13 + 5 defects), eight wave-0 spec/fixture defects fixed (string pins on exact decimals, draft price lists in the worlds, the JS-number corpus sum, the unmatched sheet row, K4 case 4 seeding the OUTCOME, K4 case 5 comparing money with hours, the INV-9 pin, reopenDay's payable write), the closing run's dependency-law regression (money → surfaces) fixed through a billing hook, and a 21-step HTTP walk of the new routes that found three defects no spec had · `3386a69` `00f3900` `1455639` `5019c26` `8617534` `0db6405` `22771ad` `4ab6160` +merges · **Wave 1 is closed:** pricing, the two sources + the billing classification writer (AMCO July reproduces 2,071 / 1,759 / 8,655.5 h exactly), invoices with the two-hand supersede, templates, non-labor, quotations. Closing run from an empty DB: lint / lint:money / typecheck clean, contracts 301, api 467 files — 6,788 passed + 54 failed (T09 9 · T10 8 · T11 11 · T12 5 · T17 7 · T09–T12 routes 12 · T10's correction-next-period arrange 2), app 1,516 + 19 (T13–T16 screens), zero regressions. Next: wave 2 (T09 run — 0713, R-8 first; T10; T11; T12).
@@ -213,6 +218,30 @@ Append one line per landed task: `YYYY-MM-DD HH:MM · P<n>-T<nn> · <implementer
 
 2026-09-04 19:45 · P3-T03a · opus-5 orchestrator (the rulings, the permission matrix, every fix) + eight implementer lanes and eight Opus reviewers across three workflows · 71e4da3 · **T03 was blocked on rulings its own plan documents contradicted each other on, so T03 is split: T03a is the shared surface, T03b writes the 62 specs.** The 44-finding contradiction ledger was re-verified against the tree by nine lanes and adversarially critiqued by nine more — 18 agents, ~1,070 tool calls, zero writes. **Not one finding was overturned: 13 upheld, 31 amended in detail — but NINE of the ledger's own recommended resolutions did not survive verification.** Landed: PD-128…PD-164 (37 rulings), nineteen new `gate.md` §2a rows and a new §3a, `spec.md` §2.6's pseudocode rewritten, `tasks.md` gaining a T03a/T03b split and six re-assignments, the contracts corrections, the corpus regenerated through `extract.py`, nineteen fixture helpers across `p0/p1/p2/p3/corpus`, the module surface (barrel + 9 factories + 6 empty modules), and the thirteen attendance permission codes with their 130 matrix rows. Gate green **twice consecutively**: contracts 41, api **101 files / 2,723 tests**, app 37/726
 2026-09-06 06:30 · P3-T03b · sonnet-5 (62 writing lanes) + opus-5 (62 adversarial critics, 47 rework lanes) · `cde5536`…`d30650a`, twelve commits · **the 62 failing specs — 32,656 lines, 366 tests: 239 red and 127 green, zero fixture errors.** Twelve waves, three lanes at a time, each file written by a Sonnet lane on its own test database (`tajwal_test_l1`…`l6` — the «one vitest at a time» rule is why), re-run and read back against PD-128…PD-164 by an Opus critic, and reworked from the critic's evidence. **47 of 62 files needed rework and the critics paid for themselves many times over**; the recurring defect was never a wrong answer but an unfalsifiable one — an assertion that could not fail. The last wave was finished from a second session (`d30650a`) after this one's workflow hit a retry storm; see the handoff
+
+## Phase 8 gate — P8-T18 (29 Sep 2026) — GREEN at `b61c23a1`
+
+Gate §5 evidence. Every figure is from synthetic fixtures (no client data yet — gate §6).
+
+- **Automated:** see the phase row (closing run from an empty DB on `ea7a5cb0`, the two reds fixed and re-run in
+  `b61c23a1`; `gate:phase 8` 43 files / 102 tests).
+- **EOS (§2 row 2 as amended by A-15/R-4):** `3602.1355` non-enrolled, `1362.7926` enrolled, both from
+  `EosService.accrual` and the written hand calculation; the template parameters assert `unconfirmed = true` (DD-6).
+- **Reconciliation, manual step 7** (r3, isolated `tajwal_qa_p8gate`, batch `01M3PWHJCY5J3XXQ1V3AJT8J6G`): all ten keys
+  `match` before the edit; A-15 re-key of plan `SYN-E09-0200-A15` (posted instalment 100.0000 → 110.0000, next
+  scheduled 100.0000 → 90.0000, total unchanged) → `advances_outstanding_total` 766.6667 / 756.6667 `mismatch −10.0000`
+  and `advances_withheld_total` 433.3333 / 443.3333 `mismatch 10.0000`; both explained (`MIG-CONTROL-EXPLAINED`); the
+  other eight `match`; post → `posted_plan_count = 5`, «مقفل», `live_value = system_value` on every key; E-6 for the
+  `=1000/3` person: advance 666.6667, held suspense 568.3300.
+- **Bidi baselines (unchanged since their wave-3 approval):** `statement.png` `abb2c1b7…`, `reconciliation.png`
+  `ebb142d0…`; both PDFs of the walk embed only IBM Plex Sans Arabic + JetBrains Mono subsets.
+- **`awaiting_customer_layout`:** `payslip_statement`, `monthly_statement` (each delivered layout becomes a
+  `P8-TPL-nn` task). `unreviewed`: `coverage_commitment`, `profitability`, `roster_variance`, `special_period_gap`.
+- **Owner question:** the app shell shows screen codes (RP-1, E-9, …) in the sidebar and header (T18-W-10) — app-wide,
+  not a phase-8 decision.
+- **tajwal_dev state:** migrated to 0853 and re-seeded (the seed now survives an owner-forked system rule set and
+  owner-added rows — it touches only rows it created); it holds the walk's synthetic posted E-9 batch
+  `01M3NZ261GGNXZCEGQPJ21RKRC`, the 40-row migrated override register and a weekly RP-2 schedule.
 
 ## Phase 6 gate — P6-T16 (19 Sep 2026) — GREEN at `e8a09b2`
 
@@ -2513,7 +2542,138 @@ network latency measures the machine: the same tree measured 17.8 s and 32 s on 
 the statement log, not the stopwatch, said why. **Measure the shape, not the clock**, and
 **walk the screen, not the route.**
 
-## Where the next session resumes (phase 8 — reporting & migration)
+## Where the next session resumes (phase 8 — the gate P8-T18)
+
+> **Phase 8 wave 3 is CLOSED (28 Sep 2026) on branch `issues/p8` (worktree
+> `~/projects/corex-customers/tajwal-p8-work/wt-p8`, head `aa8ce6de` + this STATUS commit). NOTHING is on main yet.**
+> Every task T01–T17 (+T05b, T10b) is merged there. Merge main again before the gate if it moved.
+>
+> **Read first:** `tajwal-p8-work/P8-RULINGS.md`, the wave rulings `briefs/w1-*`, `w2-*`, `w3-*` (W3-1…W3-14; later
+> override earlier), and **`briefs/w3-common.md`'s «WAVE-3 LESSONS»** — binding for every new brief (stub validates
+> bodies, no raw ids/English, server counts, red proofs, fresh OpenCode session from round 3).
+>
+> **T18 = run `docs/phases/phase-8-reporting-migration/gate.md`:** the automated table (a full api run on an EMPTY DB is
+> the owner's call at a phase gate — ask before skipping it), the manual items §3.1–§3.9 walked in the RUNNING app
+> (incl. a real paste with a deliberate typo caught by reconciliation — the E-9 flow: supply control totals from the
+> required keys, verify every edited plan BEFORE reconcile/explain, post with a reason), the perf lines (recorded
+> above), `gate.md` edits per A-15, and the `awaiting_customer_layout` list; then STATUS + handoff, and the landing on
+> main: rulings → PDs, the dev DB migrated (0801–0851) + reseeded (ask first).
+>
+> **Template DBs:** `tajwal_test_p8w3base` is STALE (pre-0851) — rebuild from empty. **Carried (not blockers):**
+> `attendance/grid/comparison.service.ts` keeps its own float `dutyHours` (the bug W3-5's round fixed in rostering);
+> main has the same `movers-registered` red since PD-579 until p8 lands (W3-14 / 0851 fixes it); `/rows` partition
+> pruning; RP-3 per-domain masking; the leave-opening audit's NULL reason_code_id.
+
+## Where an earlier session resumed (kept as history — phase 8 wave 3)
+
+(was: phase 8 wave 3 — T10b · T13 · T14 · T15 · T16 · T17, then the gate T18)
+
+> **Phase 8 wave 2 is CLOSED (27 Sep 2026) on branch `issues/p8` (worktree
+> `~/projects/corex-customers/tajwal-p8-work/wt-p8`, head `681d3b83` + this STATUS commit). NOTHING is on main yet.**
+> Main was merged in at `b59b12fd` (b8df63c7); merge main again before wave 3 if it moved.
+>
+> **Read first:** `tajwal-p8-work/P8-RULINGS.md`, the wave-1 rulings `briefs/w1-*.md`, and the wave-2 rulings W2-1…W2-23
+> in `briefs/w2-common.md` + `w2-t*-delta*.md` (later ones override). Load-bearing for wave 3: exports read rows ONLY
+> through the checked projection re-projected with the caller's ctx (W2-18); an export failure lives in
+> `report_run.export_errors`, never on status/error (W2-10); a schedule is its creator's (W2-12); every fixed runner is
+> bounded by the caller's data scope (W2-14); RP-3 amounts fail closed under `ss_registered_wage` and the ledger sums
+> nothing (W2-15/17); hours in Excel are numbers (W2-20), instants are Amman wall-clock (W2-21); print tokens are
+> stateless — consume rebuilds the context from the run's `scope_snapshot`, only the requester issues (W2-22); PDF
+> logical text is read with `pdftotext -layout`, never by joining pdf.js items (W2-23); the v1 export carries the same
+> 50,000-row cap as the run (W2-19 → a PD at landing).
+>
+> **Model policy (owner):** implementation → Codex `gpt-6-luna` effort max (codex-delegate, `--sandbox
+> danger-full-access`, nohup … & disown, deltas by `--session`); the orchestrator (Opus) rules, reviews every diff with
+> an Opus pass AND verifies every fix round with a second Opus pass, fixes wave-0 test defects itself, commits and
+> merges. Owner, 27 Sep: close a wave with targeted spec sets, not the whole suite from an empty DB.
+>
+> **Wave 3 (tasks.md):** first **P8-T10b** (new, carried from wave 2): the calendar-strip print layout the gate's bidi
+> row demands («the day axis of a calendar strip reads day 1 leftmost», spec §6.0(3)) — `roster_variance` is a
+> department × month aggregate, so it needs a per-day variance read (T11's runner over `operations/rostering/variance.ts`)
+> plus a strip component in `app/src/print/`; bidi-pdf's day-axis assertion must move to poppler word boxes (W2-23 —
+> pdftotext -bbox words are per-word VISUAL order for Arabic, digits are fine). Then T13–T16 (screens RP-1, RP-2, RP-3 +
+> RP-4, E-9) and T17 (bidi baselines, perf budgets, records, runbook). Template DB `tajwal_test_p8w2b3` (empty →
+> 0850, merged tree) — clone per lane. The api global-setup builds `app/dist-print` once when absent.
+>
+> **Carried (not blockers):** `/rows` partition pruning (rows are stored with a ms-precision `created_at`, `queued_at`
+> keeps µs — a join on them never matches); a lane once connected to `tajwal_dev` and ran `seedRoles()` +
+> `seedFieldVisibility()` (ON CONFLICT DO NOTHING; no role created — field_visibility unprovable, no timestamps);
+> RP-3 per-domain masking (W2-17 fails closed on one field for now); the leave-opening audit's NULL reason_code_id,
+> the dedicated opening-balance transfer path and E-6's per-person total from wave 1.
+
+## Where an earlier session resumed (kept as history — phase 8 wave 2)
+
+
+> **Phase 8 wave 1 is CLOSED (27 Sep 2026) on branch `issues/p8` (worktree
+> `~/projects/corex-customers/tajwal-p8-work/wt-p8`, head `e79f384e` + this STATUS commit). NOTHING is on main yet.**
+> Main was merged in at `032e7fbb` (6652eae4); merge main again before wave 2 if it moved.
+>
+> **Read first:** `tajwal-p8-work/P8-RULINGS.md` (R-1…R-19, A-1…A-25) and the wave-1 rulings W1-1…W1-41 in
+> `tajwal-p8-work/briefs/w1-common.md` + `w1-t0*-delta*.md` (the later ones override: W1-19 reversed —
+> `person.ss_registered_wage` stays summable; W1-16's "4 dp" withdrawn — an hours value is the exact seconds ÷ 3600,
+> totals sum seconds). Load-bearing for wave 2: the builder IGNORES undeclared params (W1-36) — T08 stores them on the
+> run as given; `ReportQueryBuilder.totals(root, …)` takes the root explicitly; the builder serves only
+> `roots.ts`'s allowlist — service-backed fixed reports have semantic_field rows but NO view (T11 maps service fields
+> onto `fixed:<key>` rows, A-11); every audit event now carries its real entity (W1-4) — T08's run-read and export
+> audits must pass `legalEntityId` when the actor is 'system'; a monthly statement is a SETTLED settlement (W1-37).
+>
+> **Model policy (owner, 27 Sep):** implementation → Codex `gpt-6-luna` effort max (codex-delegate,
+> `--sandbox danger-full-access`, nohup … & disown, deltas by `--session`); the orchestrator (Opus) rules, reviews
+> every diff with an Opus pass AND verifies every fix round with a second Opus pass (every wave-1 lane needed 2–4
+> rounds; "all green" never meant correct), fixes wave-0 test defects itself, commits and merges.
+>
+> **Wave 2 (tasks.md + A-9):** T08 runs + drain + schedules + `/report-runs` routes + close hook (the 404s in
+> report-access-no-widening, report-read-audited, migration-report-reads); T09 Excel; T10 PDF + print bundle +
+> `/print/data/{token}`; T11 fixed catalogue + `/reports/*` sync routes (exceptions-ledger,
+> opening-balance-reconciliation, eos-accrual, hire-date-coverage); T12 standing-override migration — NOTE
+> `migration-http-tenancy.spec.ts` calls `/api/overrides/{migrationId}/approve` while R-16 says
+> `/overrides/migrate/{migration_id}/approve`: rule it before briefing T12. Migration blocks per A-1. Lane DBs:
+> `CREATE DATABASE tajwal_test_p8<lane> TEMPLATE tajwal_test_p8w1base` is STALE (it predates 0802) — build a new
+> template from an empty DB migrated on the merged tree.
+>
+> **Carried (not blockers):** the leave-opening audit event's reason_code_id stays NULL (platform Repository
+> hardcodes it); `createOpeningBalanceDraft` is a dedicated transfer path (phase-5 create needs existing slips); the
+> phase-5 advances list now honours site/department scope (a PD); E-6's approved total is per person; merging two
+> lanes that both touch `identity/index.ts` or `app.module.ts` needs a manual look (git merged a duplicate export
+> silently once).
+
+## Where the previous session resumed (kept as history — phase 8 wave 1 — T03 · T04 · T05 (+T05b) · T06 · T07)
+
+> **Phase 8 wave 0 is CLOSED (25 Sep 2026) on branch `issues/p8` (worktree
+> `~/projects/corex-customers/tajwal-p8-work/wt-p8`, head `11e6db3` + this STATUS commit). NOTHING is on main yet** —
+> main still lacks the three pre-phase fixes (`864e3bc` T-4 coverage spec + lint, `7118090` migration 0715); land them
+> with the phase or cherry-pick them earlier if another session needs a green main.
+>
+> **Read first:** `~/projects/corex-customers/tajwal-p8-work/P8-RULINGS.md` — R-1…R-19 and the Amendments A-1…A-25
+> (they OVERRIDE spec.md/gate.md; A-15 lists every reworded gate row; A-9 names every cross-phase file owner and adds
+> **P8-T05b**, the E-6 financial-account wiring). The rulings become DECISIONS PDs when the phase lands (re-grep the
+> last PD number first — concurrent sessions take numbers). Recon: `tajwal-p8-work/lanes/recon-{a,b}/final.txt`.
+> Briefs to reuse: `tajwal-p8-work/briefs/common.md` + `verify.md` (implementation lanes), `tests-common.md`.
+>
+> **Owner's model policy (25 Sep):** implementation → Codex `gpt-6-luna` effort max via
+> `~/.codex/skills/codex-delegate/scripts/relay.mjs --sandbox danger-full-access` (nohup … & disown; deltas by
+> `--session <threadId>` from `result.json`); the orchestrator (Opus) rules, reviews every diff with an Opus pass, and
+> commits. Owner context: **no client data to migrate yet** — every migration fixture is synthetic.
+>
+> **Wave 1 (tasks.md + A-9):** T03 read models `0802` + semantic registry (the view column contract is
+> `P8_READ_MODEL_COLUMNS` in `api/db/seed/p8/semantic-fields.ts`; T03 is the ONLY lane that creates views); T04 filter
+> compiler (A-21) + query builder + template service; T05 opening-balance services + the R-6 posted-predicate sites +
+> **a merge Mover for `opening_balance_plan`** (`gates/p1/movers-registered` is red for it — decide: move unposted plans
+> to the survivor, and what an A-16 unique clash does) + T05b; T06 paste + L01–L10; T07 audit explorer (A-22).
+> Migration number blocks per A-1. Each lane: worktree off `issues/p8`, copy the root `.env`,
+> `pnpm install --prefer-offline --frozen-lockfile && pnpm exec tsc -b`, DB `CREATE DATABASE tajwal_test_p8<lane>
+> TEMPLATE tajwal_test_p8base` (migrated through 0803), migrate with the EXPLICIT `DATABASE_URL=<lane db>`.
+>
+> **The red set (closing run on an EMPTY DB, `11e6db3`):** api 82 failed = 80 new p8 tests (gates/p8 + cases/l/l01…l10,
+> each naming its owing task via `owedBy(…,'P8-Tnn')` or an unregistered route) + 2 `gates/p1/movers-registered` (T05);
+> app 18 = 17 new page specs (e09, p06-migration-posted, rp1…rp4 — T13…T16) + 1 r04 load flake. Green guards: the EOS
+> hand calculation (PD-369: 3602.1355 / 1362.7926) and two sabotage-proven greps.
+>
+> **Traps seen this wave:** a lane's «app typecheck clean» from `tsc -p` under app/ is meaningless — run
+> `pnpm -C app typecheck`; `pnpm lint` flakes exit 1 on a first run (re-run and read the exit); the Bash background
+> wait loops die at the time cap (exit 144) — use a Monitor; poppler (`pdftoppm`, `pdffonts`) is needed by bidi-pdf.
+
+## Where the previous session resumed (kept as history — phase 8 start)
 
 > **Phase 7 is DONE (24 Sep 2026, main at the merge of `issues/p7-w3`).** Read first: DECISIONS PD-528…PD-541;
 > `tajwal-p7-work/P7-RULINGS.md` R-31…R-44 (+ R-41's amendments and the withdrawn second one);

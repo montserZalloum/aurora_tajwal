@@ -23,6 +23,7 @@ import {
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { scoped } from '../../../kernel/iam/index.js'
+import { personInScopeClause, personScopeColumns } from '../../../kernel/identity/index.js'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
@@ -610,7 +611,7 @@ export function createAdvanceService(): AdvanceService {
           // an ORDER BY here would swallow the scope clause into its expression. The outer
           // paged query applies the deterministic sequence order after the scope predicate.
           text: `SELECT ai.advance_id, ai.legal_entity_id, ai.sequence, ai.due_period,
-                        ai.amount::text AS amount, ai.posted_payslip_line_id
+                        ai.amount::text AS amount, ai.posted_payslip_line_id, ai.migration_posted
                    FROM advance_installment ai
                   WHERE ai.advance_id = $1 AND ai.cancelled_at IS NULL`,
           values: [advanceId],
@@ -632,6 +633,7 @@ export function createAdvanceService(): AdvanceService {
             due_period: string
             amount: string
             posted_payslip_line_id: string | null
+            migration_posted: boolean
           }),
           mapTotals: () => ({}),
           page: pageOf(query),
@@ -648,6 +650,8 @@ export function createAdvanceService(): AdvanceService {
     async list(ctx: ScopeContext, query: AdvanceListQuery): Promise<AdvanceListResponse> {
       const conditions: string[] = []
       const values: unknown[] = []
+      values.push(ctx.principal.legalEntityId)
+      conditions.push(`a.legal_entity_id = $${values.length}`)
       if (query.cycle !== undefined) {
         values.push(query.cycle)
         conditions.push(`a.pay_cycle_id = $${values.length}`)
@@ -656,6 +660,8 @@ export function createAdvanceService(): AdvanceService {
         values.push(query.person)
         conditions.push(`a.person_id = $${values.length}`)
       }
+      const personScope = personInScopeClause(ctx, values)
+      if (personScope) conditions.push(personScope)
       const scopedQuery = scoped(
         {
           text: `SELECT ${ADVANCE_READ_COLUMNS}
@@ -668,7 +674,7 @@ export function createAdvanceService(): AdvanceService {
           values,
         },
         ctx,
-        { legal_entity: 'a.legal_entity_id' },
+        personScopeColumns(ctx),
       )
       const result = await pagedList<AdvanceListResponse['rows'][number], AdvanceListTotals>(appPool(), {
         select: 'advances.*',
@@ -677,7 +683,7 @@ export function createAdvanceService(): AdvanceService {
         orderBy: ['created_at DESC', 'id ASC'],
         aggregates: {
           by_status: "COALESCE((SELECT jsonb_object_agg(status, status_count) FROM (SELECT status, count(*)::int AS status_count FROM filtered GROUP BY status) status_totals), '{}'::jsonb)",
-          outstanding_total: "to_char(COALESCE(sum(CASE WHEN status = 'disbursed' AND recovery_status NOT IN ('written_off', 'recovered') THEN COALESCE(approved_amount::numeric, requested_amount::numeric) - COALESCE((SELECT sum(ai.amount) FROM advance_installment ai WHERE ai.advance_id = filtered.id AND ai.posted_payslip_line_id IS NOT NULL), 0) ELSE 0 END), 0)::numeric(18,4), 'FM99999999999990.0000')",
+          outstanding_total: "to_char(COALESCE(sum(CASE WHEN status = 'disbursed' AND recovery_status NOT IN ('written_off', 'recovered') THEN COALESCE(approved_amount::numeric, requested_amount::numeric) - COALESCE((SELECT sum(ai.amount) FROM advance_installment ai WHERE ai.advance_id = filtered.id AND ai.legal_entity_id = filtered.legal_entity_id AND (ai.posted_payslip_line_id IS NOT NULL OR ai.migration_posted)), 0) ELSE 0 END), 0)::numeric(18,4), 'FM99999999999990.0000')",
         },
         mapRow: (raw) => mapAdvanceRow(raw as AdvanceDbRow),
         mapTotals: (raw) => ({
@@ -695,6 +701,8 @@ export function createAdvanceService(): AdvanceService {
       input: PersonLevelPassInput,
       ctx: WriteContext,
     ): Promise<Array<EvaluatedLine & { advanceInstallmentIds: string[] }>> {
+      const legalEntityId = (ctx as WriteContext & { legalEntityId?: string }).legalEntityId
+      if (!legalEntityId) throw new Error('repaymentLines requires the payroll run legal entity')
       return inTransaction(async (tx) => {
         const { rows: due } = await tx.query<{
           advance_id: string
@@ -709,12 +717,15 @@ export function createAdvanceService(): AdvanceService {
              FROM advance_installment ai
              JOIN advance a ON a.id = ai.advance_id
             WHERE a.person_id = $1
+              AND a.legal_entity_id = $3
+              AND ai.legal_entity_id = $3
               AND a.status = 'disbursed'
               AND ai.posted_payslip_line_id IS NULL
+              AND NOT ai.migration_posted
               AND ai.cancelled_at IS NULL
               AND ai.due_period <= $2
             ORDER BY ai.due_period, ai.advance_id, ai.sequence`,
-          [input.personId, input.yearMonth],
+          [input.personId, input.yearMonth, legalEntityId],
         )
         if (due.length === 0) return []
 
@@ -741,7 +752,7 @@ export function createAdvanceService(): AdvanceService {
         // primary's run posts it. When it is, the row is this run's (a later version of the
         // primary's period re-owns and re-posts) and the line may post.
         if (selected.length === 0) return []
-        await reserveAdvanceRepayment(tx, input, entityIdOf(ctx))
+        await reserveAdvanceRepayment(tx, input, legalEntityId)
         if (input.primaryPayslipId === null) return []
 
         if (due.some((instalment) => instalment.recovery_status === 'in_recovery')) {
@@ -756,7 +767,7 @@ export function createAdvanceService(): AdvanceService {
             value: String(due.length),
             from:
               `advance_installment with due_period <= ${input.yearMonth} and ` +
-              'posted_payslip_line_id IS NULL, in due order (BR-12)',
+              'posted_payslip_line_id IS NULL AND NOT migration_posted, in due order (BR-12)',
             unit: 'count',
           },
           {
@@ -824,9 +835,11 @@ export function createAdvanceService(): AdvanceService {
 
     async markPosted(
       rows: Array<{ advanceInstallmentIds: string[]; payslipLineId: string }>,
-      _ctx: WriteContext,
+      ctx: WriteContext,
     ): Promise<void> {
       if (rows.length === 0) return
+      const legalEntityId = (ctx as WriteContext & { legalEntityId?: string }).legalEntityId
+      if (!legalEntityId) throw new Error('markPosted requires the payroll run legal entity')
       await inTransaction(async (tx) => {
         const advanceIds = new Set<string>()
         for (const row of rows) {
@@ -836,8 +849,10 @@ export function createAdvanceService(): AdvanceService {
             await tx.query(
               `UPDATE advance_installment
                   SET posted_payslip_line_id = $3
-                WHERE advance_id = $1 AND sequence = $2 AND posted_payslip_line_id IS NULL`,
-              [advanceId, sequence, row.payslipLineId],
+                WHERE advance_id = $1 AND sequence = $2
+                  AND legal_entity_id = $4
+                  AND posted_payslip_line_id IS NULL AND NOT migration_posted`,
+              [advanceId, sequence, row.payslipLineId, legalEntityId],
             )
           }
         }
@@ -845,13 +860,15 @@ export function createAdvanceService(): AdvanceService {
         for (const advanceId of advanceIds) {
           await tx.query(
             `UPDATE advance a
-                SET status = 'completed'
+              SET status = 'completed'
               WHERE a.id = $1 AND a.status = 'disbursed'
+                AND a.legal_entity_id = $2
                 AND NOT EXISTS (
                   SELECT 1 FROM advance_installment ai
-                   WHERE ai.advance_id = a.id AND ai.posted_payslip_line_id IS NULL
+                   WHERE ai.advance_id = a.id AND ai.legal_entity_id = a.legal_entity_id
+                     AND ai.posted_payslip_line_id IS NULL AND NOT ai.migration_posted
                      AND ai.cancelled_at IS NULL)`,
-            [advanceId],
+            [advanceId, legalEntityId],
           )
         }
       })
@@ -863,13 +880,13 @@ export function createAdvanceService(): AdvanceService {
 async function reserveAdvanceRepayment(
   tx: Pick<Tx, 'query'>,
   input: PersonLevelPassInput,
-  legalEntityId: string | null,
+  legalEntityId: string,
 ): Promise<boolean> {
   if (input.primaryPayslipId !== null) {
     await tx.query(
       `INSERT INTO person_month_deduction
          (id, legal_entity_id, person_id, year_month, line_type, payroll_run_id, status, reserved_at)
-       VALUES ($1, COALESCE($2::text, default_legal_entity_id()), $3, $4, 'advance_repayment', $5,
+       VALUES ($1, $2, $3, $4, 'advance_repayment', $5,
                'reserved', now())
        ON CONFLICT ON CONSTRAINT person_month_deduction_one_per_person_month_type DO UPDATE
          SET payroll_run_id = EXCLUDED.payroll_run_id,
@@ -882,7 +899,7 @@ async function reserveAdvanceRepayment(
   await tx.query(
     `INSERT INTO person_month_deduction
        (id, legal_entity_id, person_id, year_month, line_type, payroll_run_id, status, reserved_at)
-     VALUES ($1, COALESCE($2::text, default_legal_entity_id()), $3, $4, 'advance_repayment', $5,
+     VALUES ($1, $2, $3, $4, 'advance_repayment', $5,
              'reserved', now())
      ON CONFLICT ON CONSTRAINT person_month_deduction_one_per_person_month_type DO NOTHING`,
     [ulid(), legalEntityId, input.personId, input.yearMonth, input.payrollRunId],

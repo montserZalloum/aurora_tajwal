@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  background: #fff;
+  color: #0f172a;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+}
+
+.num {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-document {
+  direction: rtl;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+}
+
+.print-loading,
+.print-error {
+  padding: 2rem;
+  font-size: 12px;
+  direction: rtl;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+}
+
+.print-table {
+  overflow: visible !important;
+}
+
+.print-table table {
+  width: 100%;
+}
+
+@page {
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    width: auto;
+    min-height: 0;
+    background: #fff !important;
+  }
+
+  .print-document {
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  /* The ERP table's totals row is `sticky bottom-0` for the on-screen scroll
+     viewport. Chromium's print layout honours that stickiness against the PAGE
+     box, floating each table's totals over its last row (or ahead of it) and
+     detaching the row from its own table. Printing is not a scroll viewport:
+     put the totals back in normal flow so a person's rows always sit above
+     their own totals (P8-T17 bidi baselines, A-25). */
+  tfoot {
+    display: table-footer-group;
+    position: static !important;
+  }
+
+  tr,
+  article,
+  section {
+    break-inside: avoid;
+  }
+
+  .print-table {
+    overflow: visible !important;
+  }
+}

@@ -840,6 +840,7 @@ async function readLeave(
 async function readAdvanceInstalments(
   personId: string,
   periodRef: string,
+  legalEntityId: string,
 ): Promise<PayrollAdvanceInstalment[]> {
   const { rows } = await queryable().query<{
     advance_id: string
@@ -850,12 +851,15 @@ async function readAdvanceInstalments(
     `SELECT ai.advance_id, ai.sequence, ai.due_period, ai.amount::text AS amount
        FROM advance_installment ai
        JOIN advance a ON a.id = ai.advance_id
+       JOIN person p ON p.id = a.person_id
       WHERE a.person_id = $1
+        AND a.legal_entity_id = $3 AND ai.legal_entity_id = $3 AND p.legal_entity_id = $3
         AND a.status = 'disbursed'
         AND ai.due_period = $2
         AND ai.posted_payslip_line_id IS NULL
+        AND NOT ai.migration_posted
       ORDER BY ai.advance_id, ai.sequence`,
-    [personId, periodRef],
+    [personId, periodRef, legalEntityId],
   )
   return rows.map((row) => ({
     advanceId: row.advance_id,
@@ -1139,7 +1143,7 @@ async function readContractInputs(
     requiredSeconds,
     rosterSeconds,
     leaveRequests,
-    advanceInstalments: await readAdvanceInstalments(contract.person_id, window.periodRef),
+    advanceInstalments: await readAdvanceInstalments(contract.person_id, window.periodRef, window.legalEntityId),
     appliedOverrides: [],
     negativeNetDecisions: [],
     carriedNegativeNets: [],

@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Put, Query, Req } from '@nestjs/common'
 import {
   createLeaveBalanceOpeningSchema,
+  OpeningBatchPosted,
   createLeaveRequestSchema,
   createLeaveTypeSchema,
   decideLeaveRequestSchema,
@@ -28,6 +29,7 @@ import type { HttpRequest } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
+import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { createLeaveBalanceService, createLeaveRequestService, createLeaveTypeService } from './index.js'
 
@@ -126,9 +128,17 @@ export class LeaveBalanceController {
     @Body(zodBody(createLeaveBalanceOpeningSchema)) body: CreateLeaveBalanceOpeningInput,
     @Req() req: HttpRequest,
   ): Promise<LeaveBalanceOpeningResponse> {
-    return await notFoundOn404(() =>
-      createLeaveBalanceService().opening(body, writeContextFrom(req)),
+    const scope = requestScope(req)
+    const entityId = scope.principal.legalEntityId
+    const postedBatch = await appPool().query<{ id: string }>(
+      `SELECT b.id FROM opening_balance_batch b
+        WHERE b.legal_entity_id = $1 AND b.status = 'posted'
+        ORDER BY b.id LIMIT 1`,
+      [entityId],
     )
+    const row = postedBatch.rows[0]
+    if (row) throw new OpeningBatchPosted(row.id)
+    return await notFoundOn404(() => createLeaveBalanceService().opening(body, writeContextFrom(req)))
   }
 }
 

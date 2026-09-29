@@ -53,18 +53,24 @@ export async function notFoundOn404<T>(attempt: () => Promise<T>): Promise<T> {
 }
 
 /**
- * `"12*2"` → 12. Duty strings are the client's own notation, `<hours>*<shifts>`
+ * `"12*2"` → 43,200 s. Duty strings are the client's own notation, `<hours>*<shifts>`
  * (`packages/contracts/src/rostering/declaration.ts`'s `dutyString`): the hours are the
  * first number and the shift count is coverage, never a multiplier on one head's own day
  * (BR-24) — reading `"12*2"` as 24 hours doubles the margin phase 7 prices off this number.
  * `null` or an unparseable string contributes zero, which only matters for a row nobody
  * could translate at all.
+ *
+ * The hours are read in TENTHS (`"8.3*1"` → 83) and multiplied by 360 (`tenths × (3600 ÷ 10)`),
+ * so the result is an EXACT integer number of seconds. `8.3 * 3600` is `29880.000000000004`,
+ * which makes `declared_seconds` a non-integer and `Hours.fromSeconds` refuses the whole reported
+ * run (INV-5, W3-5).
  */
-export function dutyHours(dutyString: string | null): number {
+export function dutySeconds(dutyString: string | null): number {
   if (!dutyString) return 0
-  const match = /^(\d{1,2}(?:\.\d)?)\*\d{1,2}$/.exec(dutyString)
+  const match = /^(\d{1,2})(?:\.(\d))?\*\d{1,2}$/.exec(dutyString)
   if (!match?.[1]) return 0
-  return Number(match[1])
+  const tenths = Number(match[1]) * 10 + Number(match[2] ?? 0)
+  return tenths * 360
 }
 
 /**

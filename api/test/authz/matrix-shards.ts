@@ -26,6 +26,9 @@ export const MATRIX_SHARDS = [
   { name: 'classification', permissionModules: ['classification'], fieldEntities: [] },
   { name: 'payroll', permissionModules: ['payroll', 'disbursement'], fieldEntities: [] },
   { name: 'workflow', permissionModules: ['workflow'], fieldEntities: [] },
+  // Phase 8: the report designer/runner/exception ledger codes (R-14). Its field rows live on
+  // `person`/`payslip`-side entities already homed above.
+  { name: 'reporting', permissionModules: ['reporting'], fieldEntities: [] },
   {
     name: 'billing',
     permissionModules: ['billing'],

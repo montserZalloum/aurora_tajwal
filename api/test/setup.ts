@@ -35,6 +35,8 @@ loadEnv()
 // automatic setImmediate/timer drain disabled in Vitest workers, whose per-file pools close
 // at teardown; queue/drainer specs invoke the exported awaitable drain and sweep explicitly.
 process.env.CLASSIFICATION_REQUEST_AUTO_DRAIN_DISABLED ??= '1'
+// P8-T08: queue drains and interval recovery are exercised explicitly in their specs.
+process.env.REPORT_RUN_AUTO_DRAIN_DISABLED ??= '1'
 // PD-546: the same for the roster-mismatch detector's post-import runs and hourly sweep; its
 // specs call `detectRosterMismatchesForPeriods` / `sweepRosterMismatches` directly.
 process.env.ROSTER_MISMATCH_AUTO_DETECT_DISABLED ??= '1'
@@ -291,6 +293,9 @@ export async function ensureReferenceData(): Promise<void> {
   // get right when nothing crashed. DUPLICATED rather than imported: this file cannot import
   // from `support/app.ts`, which already imports `ownerPool` FROM here — that would be a
   // cycle. Keep the two in sync if either changes.
+  await ownerPool().query(
+    'DELETE FROM audit_event WHERE legal_entity_id IN (SELECT id FROM legal_entity WHERE NOT is_default)',
+  )
   await ownerPool().query(
     `DELETE FROM session WHERE user_account_id IN
        (SELECT id FROM user_account WHERE legal_entity_id IN

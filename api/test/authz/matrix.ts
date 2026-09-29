@@ -486,6 +486,18 @@ export const PERMISSIONS = [
   'billing.coverage.read',
   'billing.billing_sheet.read',
   'billing.reconciliation.classify',
+  // phase 8 — reporting, opening balance migration and migrated override provenance.
+  'reporting.semantic_field.read',
+  'reporting.report_definition.manage',
+  'reporting.report.run',
+  'reporting.report_schedule.manage',
+  'reporting.exception.read',
+  'payroll.opening_balance.manage',
+  'payroll.opening_balance.verify',
+  'payroll.opening_balance.explain',
+  'payroll.opening_balance.post',
+  'payroll.opening_balance.internal_close',
+  'audit.override.migrate',
 ] as const
 
 export type PermissionCode = (typeof PERMISSIONS)[number]
@@ -594,6 +606,12 @@ export const SENSITIVE_PERMISSIONS = [
   'billing.invoice.issue_without_client_approval',
   'billing.invoice.supersede',
   'billing.quotation.accept',
+  // Phase 8: verify, explain, post, internal close and override migration require reasons.
+  'payroll.opening_balance.verify',
+  'payroll.opening_balance.explain',
+  'payroll.opening_balance.post',
+  'payroll.opening_balance.internal_close',
+  'audit.override.migrate',
 ] as const satisfies readonly PermissionCode[]
 
 export type PermissionExpectation = 'allow' | 'deny'
@@ -2594,6 +2612,73 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   'billing.quotation.accept': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  // Phase 8 reads and report runs retain the root's own read permission and scope.
+  'reporting.semantic_field.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'reporting.report_definition.manage': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'reporting.report.run': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'reporting.report_schedule.manage': {
+    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'reporting.exception.read': {
+    super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
+    department_head: A, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: A, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'payroll.opening_balance.manage': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'payroll.opening_balance.verify': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: A, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'payroll.opening_balance.explain': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'payroll.opening_balance.post': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'payroll.opening_balance.internal_close': {
+    super_admin: A, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
+    internal_auditor: D, data_entry: D,
+    external_client_admin: D, employee_self_service: D,
+  },
+  'audit.override.migrate': {
+    super_admin: D, project_manager: D, site_manager: D, site_supervisor: D,
+    department_head: D, hr: D, payroll_accountant: A, external_client_rep: D,
     internal_auditor: D, data_entry: D,
     external_client_admin: D, employee_self_service: D,
   },

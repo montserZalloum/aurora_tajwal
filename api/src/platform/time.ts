@@ -27,9 +27,27 @@ const dayFormatter = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 })
 
+const businessDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: BUSINESS_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+})
+
 /** The business date an instant falls on, in Asia/Amman. */
 export function toBusinessDate(at: Date): BusinessDate {
   return dayFormatter.format(at)
+}
+
+/** An instant represented as its Asia/Amman wall-clock date and time. */
+export function toBusinessDateTime(at: Date): string {
+  if (Number.isNaN(at.getTime())) throw new TypeError('not a valid instant')
+  const parts = new Map(businessDateTimeFormatter.formatToParts(at).map(({ type, value }) => [type, value]))
+  return `${parts.get('year')}-${parts.get('month')}-${parts.get('day')}T${parts.get('hour')}:${parts.get('minute')}:${parts.get('second')}`
 }
 
 /** Today's business date. The only place the clock is read for a date. */
@@ -51,6 +69,40 @@ export function assertBusinessDate(value: string): BusinessDate {
     throw new TypeError(`not a business date (expected yyyy-MM-dd): ${value}`)
   }
   return value
+}
+
+/** The UTC instant at which an Amman business date begins, for half-open reads. */
+export function businessDateStart(value: BusinessDate): string {
+  assertBusinessDate(value)
+  const day = new Date(`${value}T00:00:00.000Z`)
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value) {
+    throw new TypeError(`not a real business date: ${value}`)
+  }
+
+  // Find the first instant whose formatted business date is this day. Searching the
+  // timezone formatter avoids baking a UTC offset into the audit API.
+  const span = 48 * 60 * 60 * 1000
+  let low = day.getTime() - span
+  let high = day.getTime() + span
+  while (toBusinessDate(new Date(low)) >= value) low -= span
+  while (toBusinessDate(new Date(high)) < value) high += span
+  while (high - low > 1) {
+    const middle = low + Math.floor((high - low) / 2)
+    if (toBusinessDate(new Date(middle)) < value) low = middle
+    else high = middle
+  }
+  return new Date(high).toISOString()
+}
+
+/** Next calendar business date; used to turn an inclusive date filter into `[from,to)`. */
+export function nextBusinessDate(value: BusinessDate): BusinessDate {
+  assertBusinessDate(value)
+  const day = new Date(`${value}T00:00:00.000Z`)
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value) {
+    throw new TypeError(`not a real business date: ${value}`)
+  }
+  day.setUTCDate(day.getUTCDate() + 1)
+  return day.toISOString().slice(0, 10)
 }
 
 /**

@@ -9,6 +9,9 @@ import { appPool } from '../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 
+export { registerAuditEntityScope } from './entity-scope.js'
+export type { AuditEntityScopeResolver } from './entity-scope.js'
+
 /**
  * kernel/audit — the audit spine, reason codes, and the override / exceptions-ledger
  * split (PRD §3.2.8, third meeting §5.2; spec §2.7).
@@ -73,6 +76,8 @@ export type AuditEvent = {
   id: string
   at: string
   actorId: string | null
+  /** Known entity context; otherwise the writer derives the actor's entity. */
+  legalEntityId?: string
   /** Expose the actor's display name beside the immutable actor id in the audit read model. */
   actorDisplayName?: string | null
   actorRole: string | null
@@ -106,6 +111,7 @@ export interface AuditWriter {
    */
   writeMany(events: readonly Omit<AuditEvent, 'id' | 'at'>[]): Promise<string[]>
   query(filter: {
+    legalEntityId?: string
     entityType?: string
     entityId?: string
     actorId?: string
@@ -156,12 +162,16 @@ export interface OverrideService {
     reasonCodeId: string
     note?: string
     proposedBy: string
+    /** Provenance carried by a standing-register import (Phase 8 spec §2.8, R-16). */
+    sourceRef?: string | null
+    /** Groups rows proposed by one standing-register migration (R-16, W2-4). */
+    migrationId?: string | null
     /** Billing supplies this so the override and its ledger entry stay tenant-local. */
     legalEntityId?: string | null
   }): Promise<Override>
-  approve(id: string, by: string, reason: string): Promise<Override>
+  approve(id: string, by: string, reason: string, legalEntityId?: string): Promise<Override>
   reject(id: string, by: string, reason: string): Promise<Override>
-  apply(id: string, by: string): Promise<Override>
+  apply(id: string, by: string, legalEntityId?: string): Promise<Override>
   void(id: string, by: string, reasonCodeId: string): Promise<Override>
 }
 
@@ -223,6 +233,7 @@ function mapAuditRow(row: AuditRow): AuditEvent {
 
 /** Builds the WHERE clause for `query()` — every clause is optional and additive. */
 function buildAuditFilter(filter: {
+  legalEntityId?: string
   entityType?: string
   entityId?: string
   actorId?: string
@@ -231,6 +242,10 @@ function buildAuditFilter(filter: {
 }): { where: string; values: unknown[] } {
   const conditions: string[] = []
   const values: unknown[] = []
+  if (filter.legalEntityId) {
+    values.push(filter.legalEntityId)
+    conditions.push(`a.legal_entity_id = $${values.length}`)
+  }
   if (filter.entityType) {
     values.push(filter.entityType)
     conditions.push(`a.entity_type = $${values.length}`)
@@ -329,6 +344,7 @@ export function createAuditWriter(): AuditWriter {
       const payload = normalized.map((event) => ({
         id: ulid(),
         actor_id: event.actorId,
+        legal_entity_id: event.legalEntityId ?? null,
         actor_role: event.actorRole,
         realm: event.realm,
         entity_type: event.entityType,
@@ -345,13 +361,17 @@ export function createAuditWriter(): AuditWriter {
 
       await tx.query(
         `INSERT INTO audit_event
-           (id, actor_id, actor_role, realm, entity_type, entity_id, action,
+           (id, actor_id, legal_entity_id, actor_role, realm, entity_type, entity_id, action,
             before, after, reason, reason_code_id, ip, station, request_id)
-         SELECT m.id, m.actor_id, m.actor_role, m.realm, m.entity_type, m.entity_id, m.action,
+         SELECT m.id, m.actor_id,
+                COALESCE(m.legal_entity_id,
+                         (SELECT u.legal_entity_id FROM user_account u WHERE u.id = m.actor_id),
+                         default_legal_entity_id()),
+                m.actor_role, m.realm, m.entity_type, m.entity_id, m.action,
                 m.before::jsonb, m.after::jsonb, m.reason, m.reason_code_id, m.ip::inet,
                 m.station, m.request_id
            FROM jsonb_to_recordset($1::jsonb) AS m(
-             id text, actor_id text, actor_role text, realm text, entity_type text,
+             id text, actor_id text, legal_entity_id text, actor_role text, realm text, entity_type text,
              entity_id text, action text, before jsonb, after jsonb, reason text,
              reason_code_id text, ip text, station text, request_id text)`,
         [JSON.stringify(payload)],
@@ -450,7 +470,8 @@ async function transition(
   id: string,
   by: string,
   reason: string,
-  step: { action: 'approve' | 'reject'; from: string; sql: string },
+  step: { action: 'approve' | 'reject'; from: string; sql: string; tenantSql?: string },
+  legalEntityId?: string,
 ): Promise<Override> {
   if (!reason || !reason.trim()) {
     throw new DomainError({
@@ -462,7 +483,10 @@ async function transition(
     })
   }
   return inTransaction(async (tx) => {
-    const { rows } = await tx.query<OverrideDbRow>(step.sql, [id, by])
+    const { rows } = await tx.query<OverrideDbRow>(
+      legalEntityId && step.tenantSql ? step.tenantSql : step.sql,
+      legalEntityId && step.tenantSql ? [id, by, legalEntityId] : [id, by],
+    )
     const row = rows[0]
     if (!row) {
       throw new Error(`override ${id} cannot be ${step.action}d: not found, or not ${step.from}`)
@@ -470,6 +494,7 @@ async function transition(
     const before = { status: step.from }
     await createAuditWriter().write({
       actorId: by,
+      legalEntityId: row.legal_entity_id,
       actorRole: null,
       realm: 'staff',
       entityType: 'override',
@@ -495,9 +520,9 @@ export function createOverrideService(): OverrideService {
         const { rows } = await tx.query<OverrideDbRow>(
           `INSERT INTO "override"
              (id, legal_entity_id, subject_ref, computed_value, applied_value, money_effect,
-              reason_code_id, note, proposed_by)
+              reason_code_id, note, proposed_by, source_ref, migration_id)
            VALUES ($1, COALESCE($9::text, default_legal_entity_id()), $2::jsonb, $3::jsonb,
-                   $4::jsonb, $5, $6, $7, $8)
+                   $4::jsonb, $5, $6, $7, $8, $10, $11)
            RETURNING ${OVERRIDE_COLUMNS}`,
           [
             id,
@@ -509,6 +534,8 @@ export function createOverrideService(): OverrideService {
             input.note ?? null,
             input.proposedBy,
             input.legalEntityId ?? null,
+            input.sourceRef ?? null,
+            input.migrationId ?? null,
           ],
         )
         const row = rows[0]
@@ -517,7 +544,7 @@ export function createOverrideService(): OverrideService {
       })
     },
 
-    async approve(id, by, reason) {
+    async approve(id, by, reason, legalEntityId) {
       return transition(id, by, reason, {
         action: 'approve',
         from: 'proposed',
@@ -525,7 +552,11 @@ export function createOverrideService(): OverrideService {
                  SET status = 'approved', approved_by = $2, approved_at = now()
                WHERE id = $1 AND status = 'proposed'
                RETURNING ${OVERRIDE_COLUMNS}`,
-      })
+        tenantSql: `UPDATE "override"
+                       SET status = 'approved', approved_by = $2, approved_at = now()
+                     WHERE id = $1 AND legal_entity_id = $3 AND status = 'proposed'
+                     RETURNING ${OVERRIDE_COLUMNS}`,
+      }, legalEntityId)
     },
 
     async reject(id, by, reason) {
@@ -539,7 +570,7 @@ export function createOverrideService(): OverrideService {
       })
     },
 
-    async apply(id, by) {
+    async apply(id, by, legalEntityId) {
       return inTransaction(async (tx) => {
         // The override row has no `applied_by` column — BR-16 only asks it to
         // remember who APPROVED, forever (even voided). Who actually ran apply()
@@ -549,11 +580,16 @@ export function createOverrideService(): OverrideService {
         // which is what a direct SQL transition (bypassing this service) does.
         await tx.query('SELECT set_config($1, $2, true)', ['tajwal.ledger_actor_id', by])
         const { rows } = await tx.query<OverrideDbRow>(
-          `UPDATE "override"
-              SET status = 'applied', applied_at = now()
-            WHERE id = $1 AND status = 'approved'
-            RETURNING ${OVERRIDE_COLUMNS}`,
-          [id],
+          legalEntityId
+            ? `UPDATE "override"
+                  SET status = 'applied', applied_at = now()
+                WHERE id = $1 AND legal_entity_id = $2 AND status = 'approved'
+                RETURNING ${OVERRIDE_COLUMNS}`
+            : `UPDATE "override"
+                  SET status = 'applied', applied_at = now()
+                WHERE id = $1 AND status = 'approved'
+                RETURNING ${OVERRIDE_COLUMNS}`,
+          legalEntityId ? [id, legalEntityId] : [id],
         )
         const row = rows[0]
         if (!row) throw new Error(`override ${id} cannot be applied: not found, or not approved`)

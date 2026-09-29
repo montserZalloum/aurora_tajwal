@@ -485,6 +485,120 @@ export function createInternalTransferService(): InternalTransferService {
       })
     },
 
+    /**
+     * R-7/A-13 — opening migration records the person separately because 0511 refs
+     * intentionally contain only a payslip or department-period key. The referenced
+     * slips and department are checked inside this entity before the phase-5 writer
+     * creates its auditable draft.
+     */
+    async createOpeningBalanceDraft(
+      input: CreateInternalTransferInput,
+      personId: string,
+      ctx: WriteContext & { legalEntityId: string; reasonCodeId?: string | null },
+    ): Promise<InternalTransferResponse> {
+      const legalEntityId = ctx.legalEntityId
+      return inTransaction(async (tx) => {
+        const person = await tx.query<{ id: string }>(
+          `SELECT p.id FROM person p WHERE p.id = $1 AND p.legal_entity_id = $2`,
+          [personId, legalEntityId],
+        )
+        if (!person.rows[0]) {
+          throw validationError(
+            'الشخص غير موجود في الجهة القانونية',
+            'the transfer person does not exist in this legal entity',
+            { person_id: personId },
+          )
+        }
+
+        for (const [side, ref] of [['from_ref', input.from_ref], ['to_ref', input.to_ref]] as const) {
+          const keys = Object.keys(ref).toSorted()
+          const payslipId = ref['payslip_id']
+          const departmentId = ref['department_id']
+          const period = ref['period']
+          if (keys.length === 1 && keys[0] === 'payslip_id' && typeof payslipId === 'string') {
+            const slip = await tx.query<{ id: string }>(
+              `SELECT ps.id FROM payslip ps
+                 JOIN person p ON p.id = ps.person_id
+                WHERE ps.id = $1 AND ps.person_id = $2
+                  AND ps.legal_entity_id = $3 AND p.legal_entity_id = $3`,
+              [payslipId, personId, legalEntityId],
+            )
+            if (!slip.rows[0]) {
+              throw validationError(
+                'كشف الرواتب لا يخص الشخص في هذه الجهة القانونية',
+                'the referenced payslip does not belong to the transfer person in this legal entity',
+                { side, payslip_id: payslipId, person_id: personId },
+              )
+            }
+            continue
+          }
+          if (
+            keys.length === 2 && keys[0] === 'department_id' && keys[1] === 'period' &&
+            typeof departmentId === 'string' && typeof period === 'string'
+          ) {
+            const department = await tx.query<{ id: string }>(
+              `SELECT d.id FROM department d WHERE d.id = $1 AND d.legal_entity_id = $2`,
+              [departmentId, legalEntityId],
+            )
+            if (!department.rows[0]) {
+              throw validationError(
+                'القسم غير موجود في الجهة القانونية',
+                'the referenced department does not exist in this legal entity',
+                { side, department_id: departmentId },
+              )
+            }
+            continue
+          }
+          throw validationError(
+            'مرجع النقل لا يطابق شكل 0511',
+            'the transfer ref must be {payslip_id} or {department_id, period} (0511, A-13)',
+            { side, ref },
+          )
+        }
+
+        await ensureActor(tx, ctx.actorId, ctx.realm)
+        const id = ulid()
+        await tx.query<TransferDbRow>(
+          `INSERT INTO internal_transfer
+             (id, legal_entity_id, person_id, from_ref, to_ref, kind, hours_seconds, amount,
+              source_attendance_record_ids, decided_by, reason, status)
+           VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7::int, $8::numeric, $9::text[], $10, $11, 'draft')
+           RETURNING ${TRANSFER_COLUMNS}`,
+          [
+            id,
+            legalEntityId,
+            personId,
+            JSON.stringify(input.from_ref),
+            JSON.stringify(input.to_ref),
+            input.kind,
+            input.hours_seconds ?? null,
+            input.amount ?? null,
+            [...input.source_attendance_record_ids],
+            ctx.actorId,
+            input.reason,
+          ],
+        )
+        await createAuditWriter().write({
+          actorId: ctx.actorId,
+          actorRole: ctx.actorRole,
+          realm: ctx.realm,
+          entityType: 'internal_transfer',
+          entityId: id,
+          action: 'create',
+          before: null,
+          after: { id, person_id: personId, kind: input.kind, reason: input.reason },
+          reason: input.reason,
+          reasonCodeId: ctx.reasonCodeId ?? null,
+          ip: ctx.ip ?? null,
+          station: ctx.station ?? null,
+          requestId: ctx.requestId,
+        })
+        const insertedRow = await loadTransfer(tx, id, legalEntityId, ctx)
+        if (!insertedRow) throw new Error(`internal_transfer ${id} does not exist`)
+        return { transfer: mapTransferRow(insertedRow) }
+      })
+    },
+
     async apply(id: string, ctx: WriteContext): Promise<InternalTransferResponse> {
       const legalEntityId = entityIdOf(ctx)
       return inTransaction(async (tx) => {

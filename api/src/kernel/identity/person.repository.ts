@@ -391,7 +391,7 @@ export type PersonPatch = Partial<{
 const DATE_COLUMNS = new Set(['hire_date', 'birth_date', 'ss_enrolled_from'])
 const NUMERIC_COLUMNS = new Set(['ss_registered_wage'])
 
-export async function updatePerson(tx: Tx, id: string, patch: PersonPatch): Promise<void> {
+export async function updatePerson(tx: Tx, id: string, patch: PersonPatch, legalEntityId: string): Promise<void> {
   const entries = Object.entries(patch).filter(([, value]) => value !== undefined)
   if (entries.length === 0) return
 
@@ -402,8 +402,11 @@ export async function updatePerson(tx: Tx, id: string, patch: PersonPatch): Prom
     const cast = DATE_COLUMNS.has(column) ? '::date' : NUMERIC_COLUMNS.has(column) ? '::numeric' : ''
     setClauses.push(`${column} = $${values.length}${cast}`)
   }
-  values.push(id)
-  await tx.query(`UPDATE person SET ${setClauses.join(', ')} WHERE id = $${values.length}`, values)
+  values.push(id, legalEntityId)
+  await tx.query(
+    `UPDATE person SET ${setClauses.join(', ')} WHERE id = $${values.length - 1} AND legal_entity_id = $${values.length}`,
+    values,
+  )
 }
 
 export async function archivePerson(tx: Tx, id: string): Promise<void> {

@@ -101,14 +101,29 @@ export {
   ContinuityViolation,
   DOMAIN_ERROR_CODES,
   DomainError,
+  ExportGenerationFailed,
+  ExportRowsChanged,
+  ExportTooLarge,
+  ExportVisibilityNarrower,
+  FieldNotFilterable,
   HeldLines,
+  InFlightSourceBeforeCutover,
+  InstallmentsDoNotSum,
   InvoiceImmutable,
   NegativeNet,
   NegativeNetDecisionLocked,
   NoBillingRate,
   NoRuleResolves,
+  OpeningBalanceAfterClose,
+  OpeningBatchNotFound,
+  OpeningBatchPosted,
+  OpeningLeaveDoesNotCarry,
   OpenQueueItems,
+  PasteDiffAlreadyApplied,
   PeriodClosed,
+  PrintBundleMissing,
+  ReportExportUnavailable,
+  ReconciliationIncomplete,
   RosterExceedsNominal,
   SameActor,
   SecondApproverRequired,
@@ -540,6 +555,8 @@ export {
   createIdentifierSchema,
   createPersonSchema,
   endContractAllowanceSchema,
+  financialAccountResponseSchema,
+  financialAccountSuspenseSchema,
   mergeExecuteSchema,
   mergePreviewSchema,
   mergeCandidateListQuerySchema,
@@ -569,6 +586,7 @@ export type {
   CreatePersonInput,
   EmploymentContractRow,
   EndContractAllowanceInput,
+  FinancialAccountResponse,
   IdentifierKind,
   Maskable,
   MaskableContractField,
@@ -867,3 +885,10 @@ export * from './workflow/index.js'
 // existed.
 
 export * from './billing/index.js'
+
+// ------------------------------------------------------------------ phase 8
+//
+// Reporting definitions and migration plans are public contract surfaces: table rows,
+// validation schemas and request/response shapes stay shared by API and app.
+export * from './reporting/index.js'
+export * from './migration/index.js'

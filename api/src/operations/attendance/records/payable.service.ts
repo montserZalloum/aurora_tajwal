@@ -366,6 +366,7 @@ export function createPayableService(): PayableService {
         // `travel-matrix.service.ts`). No actor: this is a machine recompute, not a request.
         await createAuditWriter().write({
           actorId: null,
+          legalEntityId: record.legalEntityId,
           actorRole: null,
           realm: null,
           entityType: 'attendance_record',

@@ -1,16 +1,7 @@
 import { z } from 'zod'
 import { pageQuerySchema } from './pagination.js'
-
-/** Query keys accepted by the audit and override list endpoints. */
-export const auditListQuerySchema = z.strictObject({
-  entity_type: z.string().min(1).optional(),
-  entity_id: z.string().min(1).optional(),
-  actor_id: z.string().min(1).optional(),
-  from: z.string().min(1).optional(),
-  to: z.string().min(1).optional(),
-  ...pageQuerySchema.shape,
-})
-export type AuditListQuery = z.infer<typeof auditListQuerySchema>
+import { instantString } from './attendance/enums.js'
+import { dateString, id } from './common.js'
 
 export const overrideAuditListQuerySchema = z.strictObject({
   subject: z.string().min(1).optional(),
@@ -60,6 +51,20 @@ export const AUDIT_ACTIONS = [
   'rebase',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
+
+/** Query keys accepted by the audit timeline. Dates are Amman business dates. */
+export const auditListQuerySchema = z.strictObject({
+  entity_type: z.string().min(1).optional(),
+  entity_id: z.string().min(1).optional(),
+  actor_id: z.string().min(1).optional(),
+  action: z.enum(AUDIT_ACTIONS).optional(),
+  include_reads: z.enum(['true', 'false']).optional().default('false').transform((value) => value === 'true'),
+  from: dateString.optional(),
+  to: dateString.optional(),
+  order: z.enum(['asc', 'desc']).optional().default('desc'),
+  ...pageQuerySchema.shape,
+})
+export type AuditListQuery = z.infer<typeof auditListQuerySchema>
 export const AUDIT_ACTION_LABEL_AR = {
   create: 'إنشاء',
   update: 'تعديل',
@@ -69,7 +74,7 @@ export const AUDIT_ACTION_LABEL_AR = {
   logout: 'تسجيل الخروج',
   login_failed: 'فشل تسجيل الدخول',
   activate: 'تفعيل',
-  fork: 'نسخ',
+  fork: 'تفريع',
   approve: 'اعتماد',
   reject: 'رفض',
   apply: 'تطبيق',
@@ -87,6 +92,94 @@ export const AUDIT_ACTION_LABEL_AR = {
   retire: 'سحب',
   rebase: 'إعادة بناء',
 } as const satisfies Record<AuditAction, string>
+
+/** The report explorer's seven searchable entity kinds (A-22). */
+export const AUDIT_EXPLORER_KINDS = [
+  'person',
+  'employment_contract',
+  'attendance_record',
+  'payslip',
+  'invoice',
+  'user_account',
+  'rule_set',
+] as const
+export type AuditExplorerKind = (typeof AUDIT_EXPLORER_KINDS)[number]
+
+export const auditExplorerEntitiesQuerySchema = z.strictObject({
+  type: z.enum(AUDIT_EXPLORER_KINDS),
+  q: z.string().trim().min(1).optional(),
+  ...pageQuerySchema.shape,
+})
+export type AuditExplorerEntitiesQuery = z.infer<typeof auditExplorerEntitiesQuerySchema>
+
+export const auditExplorerEntitySchema = z.strictObject({
+  type: z.enum(AUDIT_EXPLORER_KINDS),
+  id,
+  label_ar: z.string().min(1),
+})
+export type AuditExplorerEntity = z.infer<typeof auditExplorerEntitySchema>
+
+export const auditExplorerEntitiesResponseSchema = z.strictObject({
+  rows: z.array(auditExplorerEntitySchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type AuditExplorerEntitiesResponse = z.infer<typeof auditExplorerEntitiesResponseSchema>
+
+/** Actors who have audit events in the caller's legal entity; ids are picker values only. */
+export const auditExplorerActorSchema = z.strictObject({
+  id,
+  display_name: z.string().min(1),
+})
+export type AuditExplorerActor = z.infer<typeof auditExplorerActorSchema>
+
+export const auditExplorerActorsResponseSchema = z.strictObject({
+  rows: z.array(auditExplorerActorSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type AuditExplorerActorsResponse = z.infer<typeof auditExplorerActorsResponseSchema>
+
+export const auditExplorerEventSchema = z.strictObject({
+  id,
+  at: instantString,
+  actor_id: id.nullable(),
+  actor_display_name: z.string().nullable().optional(),
+  actor_role: z.string().nullable(),
+  realm: z.enum(['staff', 'external']).nullable(),
+  ip: z.string().nullable().optional(),
+  station: z.string().nullable().optional(),
+  request_id: z.string().nullable().optional(),
+  entity_type: z.string().min(1),
+  entity_type_label_ar: z.string().min(1),
+  entity_id: z.string().nullable(),
+  action: z.enum(AUDIT_ACTIONS),
+  before: z.record(z.string(), z.unknown()).nullable(),
+  after: z.record(z.string(), z.unknown()).nullable(),
+  reason: z.string().nullable(),
+  reason_code_id: id.nullable(),
+  /** W3-8: the reason code's Arabic label, resolved by the server, so RP-4 names the act. */
+  reason_name_ar: z.string().nullable().optional(),
+})
+export type AuditExplorerEvent = z.infer<typeof auditExplorerEventSchema>
+
+/**
+ * The §4 list envelope: the explorer timeline carries the same (empty) `totals`
+ * block every list response does, so a strict read of the wire is the contract.
+ */
+export const auditExplorerTimelineResponseSchema = z.strictObject({
+  rows: z.array(auditExplorerEventSchema),
+  total_row_count: z.int().nonnegative(),
+  totals: z.record(z.string(), z.unknown()).default({}),
+})
+export type AuditExplorerTimelineResponse = z.infer<typeof auditExplorerTimelineResponseSchema>
+
+/** Diff values are already projected for the caller; changed_fields names only visible changes. */
+export const auditExplorerDiffResponseSchema = z.strictObject({
+  event_id: id,
+  changed_fields: z.array(z.string().min(1)),
+  before: z.record(z.string(), z.unknown()),
+  after: z.record(z.string(), z.unknown()),
+})
+export type AuditExplorerDiffResponse = z.infer<typeof auditExplorerDiffResponseSchema>
 
 /** Entity values currently emitted by the API audit writers. */
 export const AUDIT_ENTITY_TYPES = [
@@ -117,6 +210,7 @@ export const AUDIT_ENTITY_TYPES = [
   'pay_cycle_participation',
   'payment_file',
   'payment_instruction',
+  'report_run',
   'payroll_setting',
   'payslip_line',
   'person',
@@ -167,6 +261,7 @@ export const AUDIT_ENTITY_TYPE_LABEL_AR = {
   pay_cycle_participation: 'مشاركة دورة الأجر',
   payment_file: 'ملف الدفع',
   payment_instruction: 'تعليمة الدفع',
+  report_run: 'تشغيل تقرير',
   payroll_setting: 'إعداد الرواتب',
   payslip_line: 'بند قسيمة الراتب',
   person: 'الشخص',

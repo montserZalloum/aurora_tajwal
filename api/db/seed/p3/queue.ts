@@ -340,9 +340,11 @@ async function loadRealPunchPairs(limit: number): Promise<RealPunchPair[]> {
   }>(
     `SELECT id, employment_contract_id, entry_date::text AS entry_date, duration_seconds
        FROM punch_pair
+      WHERE employment_contract_id = ANY($2::text[])
       ORDER BY duration_seconds DESC, id
       LIMIT $1`,
-    [limit],
+    // P8-T18 found owner-added punch rows whose contracts are outside the deterministic seed corpus.
+    [limit, [...CONTRACT_BY_ID.keys()]],
   )
   return rows.map((r) => ({
     id: r.id,
@@ -1269,12 +1271,16 @@ function makeExtraEscalated(
  * disagree without either side failing loudly.
  */
 async function systemQueueSlaRule(): Promise<{ id: string; parameters: QueueSlaParameters }> {
+  // INV-15 keeps the superseded v1 frozen; this walk found the owner-forked active v3 has
+  // several queue_sla rules, so use the resolver's scope/priority/id winner ordering.
   const { rows } = await appPool().query<{ id: string; parameters: unknown }>(
     `SELECT r.id, r.parameters
        FROM rule r
        JOIN rule_set s ON s.id = r.rule_set_id
       WHERE s.kind = 'system' AND s.status = 'active'
-        AND r.kind = 'queue_sla' AND r.archived_at IS NULL`,
+        AND r.kind = 'queue_sla' AND r.archived_at IS NULL
+      ORDER BY r.scope_level DESC, r.priority DESC, r.id ASC
+      LIMIT 1`,
   )
   if (rows.length !== 1) {
     throw new Error(

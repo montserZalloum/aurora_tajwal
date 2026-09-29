@@ -41,7 +41,7 @@ const PAYROLL_REASON_CODES: readonly SeedReasonCode[] = [
   // §6.4: the corpus harness's own code for a hand-typed cell applied as an override.
   {
     code: CORPUS_MANUAL_CELL_REASON,
-    nameAr: 'خلية يدوية من ملف العميل — corpus_manual_cell',
+    nameAr: 'خلية يدوية من ملف العميل',
     requiresNote: false,
     requiresApproval: false,
   },
