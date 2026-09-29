@@ -51,7 +51,7 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *     on its own; `matrix.ts:1247-1263` is the segregation this defends. Needs an account
  *     holding a SUBSET of the codes — `asStaffWith()` in `support/app.ts`, added for this.
  *   · **-05, PD-270 / PD-275** — the adjustment KIND is derived per cell: a numeric cell
- *     above the record's own `device_seconds` is a `discretion` (BR-16, `record.ts:68-84`)
+ *     above a device-evidenced record's own `device_seconds` is a `discretion` (BR-16, `record.ts:68-84`)
  *     under the resolved `grace_policy` ceiling, with the note mandatory; at or below it, a
  *     `correction`. The ceiling world is the legal-entity rounding + grace pair
  *     `grace-vs-discretion.spec.ts:205-226` activates (PD-275: no rule → 409, never a default).
@@ -101,8 +101,8 @@ const DATE_BLANK = '2026-04-12'
 
 /** 8 h — the seeded «before» for the two-record cases. */
 const EIGHT_H = 28_800
-/** 8.5 h — what the between-preview-and-apply `PUT` moves day A to (-02a). */
-const EIGHT_AND_HALF_H = 30_600
+/** 7.5 h — the below-device correction that makes a preview stale in -02a. */
+const SEVEN_AND_HALF_H = 27_000
 /** `'9'` — 9 h, above an 8 h device day by exactly the shipped 1.0 h ceiling: a discretion
  *  the default ceiling ADMITS (`excess > ceiling` is the refusal, `manual-entry.service.ts`). */
 const NINE_PASTED = '9'
@@ -174,6 +174,7 @@ type OneContractWorld = {
 async function seedOneContractWorld(options: {
   deviceSeconds: number
   withDayB: boolean
+  sourceFlag?: 'يدوي'
 }): Promise<OneContractWorld> {
   const contract = await seedContractFixture({ n: 1 })
   const departmentId = departmentOf(contract)
@@ -185,6 +186,7 @@ async function seedOneContractWorld(options: {
     entryDate: DATE_A,
     deviceSeconds: options.deviceSeconds,
     payableSeconds: options.deviceSeconds,
+    sourceFlag: options.sourceFlag,
   })
   expect(recordA.outOfRoster, 'day A must be IN roster (PD-137)').toBe(false)
   let recordB: AttendanceRecordFixture | null = null
@@ -195,6 +197,7 @@ async function seedOneContractWorld(options: {
       entryDate: DATE_B,
       deviceSeconds: options.deviceSeconds,
       payableSeconds: options.deviceSeconds,
+      sourceFlag: options.sourceFlag,
     })
     expect(recordB.outOfRoster, 'day B must be IN roster (PD-137)').toBe(false)
   }
@@ -414,7 +417,9 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
 
       const put: AdjustRecordInput = {
         kind: 'correction',
-        to_seconds: { seconds: EIGHT_AND_HALF_H },
+        // This case isolates stale preview detection; a numeric grant above device
+        // evidence would be a governed discretion (PD-270/BD-B13).
+        to_seconds: { seconds: SEVEN_AND_HALF_H },
         reason_code_id: world.reasonCodeId,
         note: null,
         override_id: null,
@@ -432,7 +437,7 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
       const envelope = applyResponse.body as ErrorEnvelope
       expect(envelope.code).toBe('PreviewStale')
       expect(await countAllAdjustments(), 'the stale apply must write NOTHING').toBe(adjustmentsBefore)
-      expect(await payableOf(world.recordA.id)).toBe(EIGHT_AND_HALF_H)
+      expect(await payableOf(world.recordA.id)).toBe(SEVEN_AND_HALF_H)
       expect(await payableOf(world.recordB?.id ?? '')).toBe(EIGHT_H)
     })
 
@@ -478,6 +483,22 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
       // real reason code into the trail.
       expect(await countAdjustments(world.recordA.id), 'a spent diff must not write a second adjustment').toBe(1)
     })
+  })
+
+  it('BD-B13 Delta 1: a pasted raise on a manual record remains a note-free correction', async () => {
+    const world = await seedOneContractWorld({ deviceSeconds: EIGHT_H, withDayB: false, sourceFlag: 'يدوي' })
+    const diff = await previewOk(agent, pasteOf(world, [['9.5']], D_A, null))
+    expect(diff.totals.change).toBe(1)
+    expect(diff.rows[0]?.note).toBe('قيمة جديدة من اللصق')
+    const response = await agent.post(`/api/attendance/paste/${diff.diff_id}/apply`).send(
+      applyBodyFor(diff, world.reasonCodeId, null),
+    )
+    expect(response.status, response.text).toBe(200)
+    const stored = await ownerPool().query<{ kind: string; to_seconds: number; note: string | null }>(
+      'SELECT kind, to_seconds, note FROM attendance_adjustment WHERE attendance_record_id = $1',
+      [world.recordA.id],
+    )
+    expect(stored.rows).toEqual([{ kind: 'correction', to_seconds: 34_200, note: null }])
   })
 
   describe('FAL-C3b-04 (PD-266) — a mixed diff needs BOTH codes, each checked on its own', () => {
