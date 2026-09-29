@@ -35,6 +35,7 @@ import {
   clearOtherPrimaries,
   closeContractAllowance,
   closeContractRow,
+  moveDaysToSuccessor,
   findOverlappingAllowance,
   findOverlappingContracts,
   findOverlapsForContracts,
@@ -790,6 +791,15 @@ export class PgContractService implements ContractService {
           }),
         )
       }
+
+      // E2E-R02-016: the days from `effective_from` follow the successor (a rate change on
+      // the 1st of an open month would otherwise leave it with none and pay it nothing).
+      await moveDaysToSuccessor(tx, {
+        predecessorId: contractId,
+        successorId,
+        successorDepartmentId: fields.departmentId,
+        from: input.effective_from,
+      })
 
       if (fields.isPrimary) await setPersonPrimaryContract(tx, fields.personId, successorId)
 

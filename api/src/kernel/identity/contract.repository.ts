@@ -595,6 +595,72 @@ export async function closeContractRow(
   )
 }
 
+/**
+ * E2E-R02-016 — an amendment's successor takes over the person's DAYS from `effective_from`.
+ *
+ * `attendance_record`, `punch_pair`, `day_classification` and the roster (`pattern_assignment`) are all keyed by `employment_contract_id` (`billing_classification` is too, but it is the billing
+ * module's own derived table — the app role holds no UPDATE on it and billing re-derives it
+ * from the attendance record). `amend()` used to
+ * close the predecessor and insert the successor and touch none of them, so an amendment
+ * effective on the 1st of a month with attendance already captured left the successor with
+ * zero days: payroll priced basic = 0 (and still charged social security → negative net).
+ * `[from, to)` is the split: a day on or after `effective_from` belongs to the successor,
+ * an earlier one stays with the predecessor. The caller has already refused a closed
+ * month over that span (`assertNoClosedPeriodOver`), so no frozen row moves.
+ *
+ * The roster is split, not moved: an assignment straddling the boundary keeps its earlier
+ * part on the predecessor (`valid_to = effective_from`) and a copy from the boundary goes to
+ * the successor; one that starts on/after the boundary moves whole. The assignment's
+ * `department_id` must equal its contract's (0200's guard), hence the successor's.
+ */
+export async function moveDaysToSuccessor(
+  tx: Tx,
+  input: {
+    predecessorId: string
+    successorId: string
+    successorDepartmentId: string | null
+    from: string
+  },
+): Promise<void> {
+  const { predecessorId, successorId, from } = input
+  for (const table of [
+    'attendance_record',
+    'punch_pair',
+    'day_classification',
+  ]) {
+    await tx.query(
+      `UPDATE ${table} SET employment_contract_id = $2
+        WHERE employment_contract_id = $1 AND entry_date >= $3::date`,
+      [predecessorId, successorId, from],
+    )
+  }
+  // Assignments that start on/after the boundary move whole.
+  await tx.query(
+    `UPDATE pattern_assignment
+        SET employment_contract_id = $2, department_id = $4
+      WHERE employment_contract_id = $1 AND valid_from >= $3::date`,
+    [predecessorId, successorId, from, input.successorDepartmentId],
+  )
+  // A straddling assignment: copy the tail to the successor, then cut the original.
+  await tx.query(
+    `INSERT INTO pattern_assignment
+       (id, person_id, employment_contract_id, department_id, roster_pattern_id,
+        valid_from, valid_to, reason, flip_event_id, created_by)
+     SELECT 'PA' || substr(md5(pa.id || $2), 1, 24), pa.person_id, $2, $4, pa.roster_pattern_id,
+            $3::date, pa.valid_to, pa.reason, pa.flip_event_id, pa.created_by
+       FROM pattern_assignment pa
+      WHERE pa.employment_contract_id = $1 AND pa.valid_from < $3::date
+        AND (pa.valid_to IS NULL OR pa.valid_to > $3::date)`,
+    [predecessorId, successorId, from, input.successorDepartmentId],
+  )
+  await tx.query(
+    `UPDATE pattern_assignment SET valid_to = $2::date
+      WHERE employment_contract_id = $1 AND valid_from < $2::date
+        AND (valid_to IS NULL OR valid_to > $2::date)`,
+    [predecessorId, from],
+  )
+}
+
 /** Clears every OTHER live primary of the person, so the 0106 partial index has one row. */
 export async function clearOtherPrimaries(
   tx: Tx,
