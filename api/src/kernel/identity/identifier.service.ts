@@ -23,6 +23,21 @@ import {
   updateIdentifierValidity,
 } from './identifier.repository.js'
 import { readPersonRowOrThrow } from './person.repository.js'
+import { assertNoClosedPeriodOver } from './closed-period-guard.js'
+
+type ValidityWindow = { from: string; to: string | null }
+
+/** The exact days in `window` absent from `other`, preserving half-open boundaries. */
+function subtractWindow(window: ValidityWindow, other: ValidityWindow): ValidityWindow[] {
+  if ((window.to !== null && window.to <= other.from) ||
+      (other.to !== null && other.to <= window.from)) return [window]
+  const pieces: ValidityWindow[] = []
+  if (window.from < other.from) pieces.push({ from: window.from, to: other.from })
+  if (other.to !== null && (window.to === null || other.to < window.to)) {
+    pieces.push({ from: other.to > window.from ? other.to : window.from, to: window.to })
+  }
+  return pieces
+}
 
 /**
  * `IdentifierService` — the four parallel chains (P1-T05, spec §1.2, migration 0103).
@@ -127,6 +142,37 @@ export class PgIdentifierService implements IdentifierService {
   ): Promise<PersonIdentifierRow> {
     return inTransaction(async (tx) => {
       const before = await readIdentifierRowOrThrow(tx, id)
+      // A changed badge window can reassign punches on replay. Guard only dates whose
+      // resolver answer changes, intersected with the person's dated contracts.
+      // A closed month after a contract ended cannot be affected by that contract.
+      const oldWindow = { from: before.valid_from, to: before.valid_to }
+      const newWindow = { from: input.valid_from, to: input.valid_to }
+      const changed = [
+        ...subtractWindow(oldWindow, newWindow),
+        ...subtractWindow(newWindow, oldWindow),
+      ]
+      for (const window of changed) {
+        const { rows } = await tx.query<{
+          department_id: string
+          effective_from: string
+          effective_to: string | null
+        }>(
+          `SELECT DISTINCT department_id, effective_from::text AS effective_from,
+                  effective_to::text AS effective_to
+             FROM employment_contract
+            WHERE person_id = $1 AND department_id IS NOT NULL
+              AND ($3::date IS NULL OR effective_from < $3::date)
+              AND (effective_to IS NULL OR effective_to > $2::date)`,
+          [before.person_id, window.from, window.to],
+        )
+        for (const contract of rows) {
+          const from = contract.effective_from > window.from ? contract.effective_from : window.from
+          const to = contract.effective_to !== null &&
+            (window.to === null || contract.effective_to < window.to)
+            ? contract.effective_to : window.to
+          await assertNoClosedPeriodOver(tx, [contract.department_id], from, to)
+        }
+      }
       await assertIdentifierWriteAllowed(tx, {
         personId: before.person_id,
         kind: before.kind,
