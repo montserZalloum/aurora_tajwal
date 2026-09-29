@@ -351,7 +351,7 @@ export type PairingSummary = {
 export type BatchStreamScope = { rawBadges: ReadonlySet<string> }
 
 export interface PairingService {
-  pair(batchId: string, rule: PairingRule, scope?: BatchStreamScope): Promise<PairingSummary>
+  pair(batchId: string, rule: PairingRule, scope?: BatchStreamScope, runNo?: number): Promise<PairingSummary>
 }
 
 /* ─────────────────────────────────────── T08 · attribution, payable, alerts */
