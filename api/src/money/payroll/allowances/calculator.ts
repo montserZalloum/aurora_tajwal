@@ -83,35 +83,37 @@ export function createAllowanceCalculator(): AllowanceCalculator {
       if (parameters.enabled === false) return []
 
       const capRatio = new Dec(parameters.cap_percent).div(100)
-      const { rows } = await q.query<{
-        id: string
-        scope: 'general' | 'personal' | 'purpose' | 'bonus'
-        amount: string
-        window_from: string
-        window_to: string
-      }>(
-        `SELECT id, scope, amount::text AS amount,
-                GREATEST(valid_from, $2::date)::text AS window_from,
-                LEAST(COALESCE(valid_to - 1, $3::date), $3::date)::text AS window_to
-           FROM contract_allowance
-          WHERE employment_contract_id = $1
-            AND valid_from <= $3::date
-            AND (valid_to IS NULL OR valid_to > $2::date)
-          ORDER BY valid_from, id`,
-        [contract.id, from, to],
-      )
+      const { own: rows, all } = await liveWindows(q, contract.id, contract.personId, from, to)
 
       const lines: EvaluatedLine[] = []
       for (const row of rows) {
         const amount = new Dec(row.amount)
+        // E2E-R02-021: a window the amendment (contract or allowance) SPLIT is one figure
+        // priced in parts. `segments` is this row plus every contiguous same-scope window of
+        // the chain that touches the month; a lone window is its own group and prices as
+        // it always did.
+        const segments = segmentsOf(row, all)
+        const split = segments.length > 1
         if (row.scope === 'general') {
-          const { patternDays, workedDays } = await countPatternAndWorked(
-            q,
-            contract.id,
-            row.window_from,
-            row.window_to,
-          )
-          const ratioExact = patternDays === 0 ? new Dec(0) : new Dec(workedDays).div(patternDays)
+          const own = await countPatternAndWorked(q, row.contractId, row.windowFrom, row.windowTo)
+          let patternDays = own.patternDays
+          if (split) {
+            patternDays = 0
+            for (const segment of segments) {
+              patternDays +=
+                segment.id === row.id
+                  ? own.patternDays
+                  : (
+                      await countPatternAndWorked(
+                        q,
+                        segment.contractId,
+                        segment.windowFrom,
+                        segment.windowTo,
+                      )
+                    ).patternDays
+            }
+          }
+          const ratioExact = patternDays === 0 ? new Dec(0) : new Dec(own.workedDays).div(patternDays)
           const ratio = ratioExact.greaterThan(capRatio) ? capRatio : ratioExact
           lines.push({
             lineType: 'allowance_general',
@@ -133,13 +135,21 @@ export function createAllowanceCalculator(): AllowanceCalculator {
             : row.scope === 'purpose'
               ? 'allowance_purpose'
               : 'bonus'
+        // A flat allowance is never prorated by attendance — but the ONE figure a split
+        // window carries is shared between its parts by the calendar days each covers.
+        const share = split
+          ? new Dec(calendarDays(row)).div(segments.reduce((sum, segment) => sum + calendarDays(segment), 0))
+          : null
         lines.push({
           lineType,
           hourClass: null,
           quantitySeconds: null,
-          quantity: null,
+          quantity:
+            share === null
+              ? null
+              : share.toDecimalPlaces(parameters.rounding_dp, Decimal.ROUND_DOWN).toString(),
           unitRate: amount.toString(),
-          exactAmount: amount.toString(),
+          exactAmount: share === null ? amount.toString() : amount.mul(share).toString(),
           ruleId: resolution.rule.id,
           sequence: lines.length + 1,
         })
@@ -147,4 +157,103 @@ export function createAllowanceCalculator(): AllowanceCalculator {
       return lines
     },
   }
+}
+
+type AllowanceWindow = {
+  id: string
+  contractId: string
+  supersedesContractId: string | null
+  scope: 'general' | 'personal' | 'purpose' | 'bonus'
+  amount: string
+  validFrom: string
+  validTo: string | null
+  /** The window clipped to the month AND to the days its contract is live. */
+  windowFrom: string
+  windowTo: string
+}
+
+/**
+ * The allowance windows that touch `[from, to]`, each clipped to the month and to the days
+ * its contract is live. `own` is the priced contract's; `all` is every window of the same
+ * PERSON, which `segmentsOf` walks to find the parts of a split window.
+ */
+async function liveWindows(
+  q: ReturnType<typeof queryable>,
+  contractId: string,
+  personId: string,
+  from: string,
+  to: string,
+): Promise<{ own: AllowanceWindow[]; all: AllowanceWindow[] }> {
+  const { rows } = await q.query<{
+    id: string
+    contract_id: string
+    supersedes_contract_id: string | null
+    scope: AllowanceWindow['scope']
+    amount: string
+    valid_from: string
+    valid_to: string | null
+    window_from: string
+    window_to: string
+  }>(
+    `SELECT a.id, a.employment_contract_id AS contract_id, c.supersedes_contract_id, a.scope,
+            a.amount::text AS amount, a.valid_from::text AS valid_from, a.valid_to::text AS valid_to,
+            GREATEST(a.valid_from, c.effective_from, $2::date)::text AS window_from,
+            LEAST(COALESCE(a.valid_to - 1, $3::date),
+                  COALESCE(c.effective_to - 1, $3::date), $3::date)::text AS window_to
+       FROM contract_allowance a
+       JOIN employment_contract c ON c.id = a.employment_contract_id
+      WHERE c.person_id = $1
+        AND a.valid_from <= $3::date
+        AND (a.valid_to IS NULL OR a.valid_to > $2::date)
+      ORDER BY a.valid_from, a.id`,
+    [personId, from, to],
+  )
+  const all = rows
+    .map((row) => ({
+      id: row.id,
+      contractId: row.contract_id,
+      supersedesContractId: row.supersedes_contract_id,
+      scope: row.scope,
+      amount: row.amount,
+      validFrom: row.valid_from,
+      validTo: row.valid_to,
+      windowFrom: row.window_from,
+      windowTo: row.window_to,
+    }))
+    .filter((row) => row.windowFrom <= row.windowTo)
+  return { own: all.filter((row) => row.contractId === contractId), all }
+}
+
+function calendarDays(window: Pick<AllowanceWindow, 'windowFrom' | 'windowTo'>): number {
+  const ms = Date.parse(`${window.windowTo}T00:00:00Z`) - Date.parse(`${window.windowFrom}T00:00:00Z`)
+  return Math.round(ms / 86_400_000) + 1
+}
+
+/**
+ * The segments of one split allowance: `row` plus every window that is contiguous with it
+ * (`valid_to` of one = `valid_from` of the next — the shape both `amend()` and E-3's
+ * allowance amendment write), of the SAME scope, on the same contract or on one linked by
+ * `supersedes_contract_id`. Transitive, so a month with two amendments groups all three
+ * parts. Two concurrent contracts (no supersedes link) never merge: each keeps its own
+ * allowance in full.
+ */
+function segmentsOf(row: AllowanceWindow, all: readonly AllowanceWindow[]): AllowanceWindow[] {
+  const linked = (a: AllowanceWindow, b: AllowanceWindow): boolean =>
+    a.scope === b.scope &&
+    (a.contractId === b.contractId ||
+      a.supersedesContractId === b.contractId ||
+      b.supersedesContractId === a.contractId) &&
+    ((a.validTo !== null && a.validTo === b.validFrom) || (b.validTo !== null && b.validTo === a.validFrom))
+  const group = new Map<string, AllowanceWindow>([[row.id, row]])
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const candidate of all) {
+      if (group.has(candidate.id)) continue
+      if ([...group.values()].some((member) => linked(member, candidate))) {
+        group.set(candidate.id, candidate)
+        grew = true
+      }
+    }
+  }
+  return [...group.values()]
 }

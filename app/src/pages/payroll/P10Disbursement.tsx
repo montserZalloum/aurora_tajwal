@@ -182,6 +182,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       && row.amount !== row.settlement_net_payable,
   )
   const fileIsStale = staleFiledRows.length > 0
+  // E2E-R02-017: the file card and stale callout must survive a reload — `generated` only
+  // exists in the session that built the file, so the live generated file is ALSO read from
+  // the instruction rows (`payment_file_id` + `payment_file_status`, both server truth).
+  const liveFileId =
+    generated?.id
+    ?? currentRows.find((row) => row.payment_file_status === 'generated' && row.payment_file_id)?.payment_file_id
+    ?? null
 
   const tabs: TabDef[] = PAYMENT_CHANNELS.map((channel) => ({
     id: channel,
@@ -672,7 +679,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <DataTable rowTestId={TESTIDS.p10.row} cols={instructionCols} rows={currentRows} rowKey={(row) => row.id} totals={instructionsQuery.data?.totals} totalRowCount={totalRowCount} />
         )}
 
-        {generated && fileIsStale && (
+        {liveFileId && fileIsStale && (
           <Callout
             data-testid={TESTIDS.p10.staleFile}
             tone="red"
@@ -683,7 +690,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             أعاد احتساب الرواتب تجميع تسوية ضمن هذا الملف بعد توليده — ألغِ الملف وأعد التوليد لتصدير الصافي الحالي.
           </Callout>
         )}
-        {generated && (
+        {liveFileId && (
           <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
             <Button
               variant="secondary"
@@ -691,14 +698,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               disabled={exportFile.isPending}
               data-testid={TESTIDS.p10.exportFile}
               onClick={() =>
-                exportFile.mutate(generated.id, {
-                  onSuccess: (file) => saveFile(file.blob, file.fileName ?? `payment-file-${generated.id}.csv`),
+                exportFile.mutate(liveFileId, {
+                  onSuccess: (file) => saveFile(file.blob, file.fileName ?? `payment-file-${liveFileId}.csv`),
                 })
               }
             >
               تصدير (تنزيل)
             </Button>
-            <Button data-testid={TESTIDS.p10.transmitFile} variant="secondary" icon={<Send className="w-3.5 h-3.5" />} disabled={transmitFile.isPending || fileIsStale} onClick={() => transmitFile.mutate(generated.id)}>
+            <Button data-testid={TESTIDS.p10.transmitFile} variant="secondary" icon={<Send className="w-3.5 h-3.5" />} disabled={transmitFile.isPending || fileIsStale} onClick={() => transmitFile.mutate(liveFileId)}>
               إرسال
             </Button>
             <Select data-testid={TESTIDS.p10.recallReason} className="!py-1 !text-[11px]" value={recallReason} onChange={(e) => setRecallReason(e.target.value)}>
@@ -710,7 +717,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               variant="danger"
               className="!text-[11px]"
               disabled={recallFile.isPending || !recallReason}
-              onClick={() => recallFile.mutate({ id: generated.id, body: { reason_code_id: recallReason } })}
+              onClick={() => recallFile.mutate({ id: liveFileId, body: { reason_code_id: recallReason } })}
             >
               استدعاء
             </Button>
@@ -719,7 +726,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               className="!text-[11px]"
               disabled={voidFile.isPending}
               data-testid={TESTIDS.p10.voidFile}
-              onClick={() => openVoid(generated.id)}
+              onClick={() => openVoid(liveFileId)}
             >
               <Ban className="w-3 h-3" /> إلغاء الملف
             </Button>

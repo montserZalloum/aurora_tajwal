@@ -270,8 +270,7 @@ export async function readClassificationCoverageForScope(
     {
       text: `SELECT ec.id
                FROM employment_contract ec
-              WHERE ec.status = 'active'
-                AND ec.effective_from <= $1::date
+              WHERE ec.effective_from <= $1::date
                 AND (ec.effective_to IS NULL OR ec.effective_to > $2::date)
                 AND ($3::text IS NULL OR ec.department_id = $3)
                 AND ($4::text IS NULL OR ec.id = $4)

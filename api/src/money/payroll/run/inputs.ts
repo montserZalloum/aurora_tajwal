@@ -421,6 +421,17 @@ type ContractRow = {
   client_id: string | null
 }
 
+/**
+ * E2E-R02-020: liveness is the half-open RANGE `[effective_from, effective_to)` and NEVER the
+ * `status` column (contract.repository.ts's first rule; cohort-source.ts says the same). A
+ * contract closed mid-month — by an E-3 amendment or by a plain close — carries
+ * `status = 'ended'` and is still the contract that owns, and must pay, the days before its
+ * `effective_to`. The old `status = 'active'` filter dropped them: a mid-month amendment left
+ * the predecessor's days in no payslip. A person with two contracts in a month gets one slip
+ * per contract (PD-391): the pre-boundary contract prices its own days at its own rate, the
+ * successor prices the rest, and the person-level lines (SS, tax, advances) post once on the
+ * primary slip.
+ */
 async function loadContracts(
   legalEntityId: string,
   window: PeriodWindow,
@@ -437,7 +448,6 @@ async function loadContracts(
       JOIN legal_entity le ON le.id = ec.legal_entity_id
       LEFT JOIN site s ON s.id = ec.site_id
      WHERE ec.legal_entity_id = $1
-       AND ec.status = 'active'
        AND ec.effective_from <= $2::date
        AND (ec.effective_to IS NULL OR ec.effective_to > $3::date)`
   if (run.pay_cycle_id) {
