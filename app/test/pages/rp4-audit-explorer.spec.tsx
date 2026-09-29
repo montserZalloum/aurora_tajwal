@@ -58,6 +58,7 @@ function auditRow(overrides: Partial<{ id: string; at: string; action: string; a
     actor_role: 'hr',
     realm: 'staff',
     entity_type: 'rule_set',
+    entity_type_label_ar: 'قاعدة',
     entity_id: REAL_RULE_SET.id,
     action: overrides.action ?? 'create',
     before: null,
@@ -102,6 +103,7 @@ beforeEach(() => {
   })
   vi.stubGlobal('fetch', fetchMock)
   serve('GET', /^\/api\/audit\/entities(\?|$)/, { body: ruleSetEntitiesBody })
+  serve('GET', /^\/api\/audit\/actors$/, { body: { rows: [], total_row_count: 0 } })
   serve('GET', /^\/api\/audit(\?|$)/, { body: { rows: [], total_row_count: 0, totals: {} } })
 })
 
@@ -173,7 +175,7 @@ describe('R2-002 · ACTION_LABELS names every real verb, not a generic «تعد�
     await waitFor(() => screen.getByText(REAL_RULE_SET.name))
     fireEvent.click(screen.getByText(REAL_RULE_SET.name))
 
-    expect(await waitFor(() => screen.getByRole('button', { name: labelAr }))).toBeTruthy()
+    expect(await waitFor(() => screen.getByRole('button', { name: new RegExp(labelAr) }))).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'تعديل' })).toBeNull()
   })
 })

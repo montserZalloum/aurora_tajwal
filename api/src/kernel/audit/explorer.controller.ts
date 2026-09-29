@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query, Req } from '@nestjs/common'
 import {
+  type AuditExplorerActorsResponse,
   auditExplorerEntitiesQuerySchema,
   type AuditExplorerEntitiesQuery,
   type AuditExplorerEntitiesResponse,
@@ -15,6 +16,12 @@ import type { HttpRequest } from '../../platform/http/http-request.js'
 /** Entity picker and server-projected event detail for RP-4 (spec §2.7, R-12/A-20/A-22). */
 @Controller('audit')
 export class AuditExplorerController {
+  @RequirePermission('audit.audit_event.read')
+  @Get('actors')
+  async actors(@Req() request: HttpRequest): Promise<AuditExplorerActorsResponse> {
+    return createAuditExplorerService().actors(requestScope(request))
+  }
+
   @RequirePermission('audit.audit_event.read')
   @Get('entities')
   async entities(

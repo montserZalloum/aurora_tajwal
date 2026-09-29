@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import {
-  AUDIT_EXPLORER_KINDS, auditExplorerDiffResponseSchema,
+  AUDIT_EXPLORER_KINDS, auditExplorerActorsResponseSchema, auditExplorerDiffResponseSchema,
   auditExplorerEntitiesResponseSchema, auditExplorerTimelineResponseSchema, auditListQuerySchema,
 } from '@tajwal/contracts'
 import RP4AuditExplorer from '../../src/pages/portal/RP4AuditExplorer'
@@ -42,7 +42,7 @@ const entities = auditExplorerEntitiesResponseSchema.parse({
 const timeline = auditExplorerTimelineResponseSchema.parse({
   rows: [{ id: EVENT_ID, at: '2026-09-01T00:01:00.000Z', actor_id: ACTOR_ID,
     actor_display_name: 'محاسب الرواتب', actor_role: 'payroll_accountant', realm: 'staff',
-    entity_type: 'person', entity_id: entityIds[0], action: 'update',
+    entity_type: 'person', entity_type_label_ar: 'موظف', entity_id: entityIds[0], action: 'update',
     before: { name_ar: 'عمر السكري' }, after: { name_ar: 'عمر السكري — 82308' },
     reason: null, reason_code_id: null }],
   total_row_count: 1,
@@ -53,7 +53,9 @@ const diff = auditExplorerDiffResponseSchema.parse({
   before: { name_ar: 'عمر السكري', national_id: '8800000001' },
   after: { name_ar: 'عمر السكري — 82308', national_id: '8899999999' },
 })
-const actors = { rows: [{ id: ACTOR_ID, display_name: 'محاسب الرواتب' }], total_row_count: 1 }
+const actors = auditExplorerActorsResponseSchema.parse({
+  rows: [{ id: ACTOR_ID, display_name: 'محاسب الرواتب' }], total_row_count: 1,
+})
 
 function reply(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -75,7 +77,7 @@ describe('RP-4 audit explorer', () => {
       const url = String(input)
       if (url.includes('/audit/entities')) return reply(entities)
       if (url.includes('/diff')) return reply(diff)
-      if (url.includes('/audit/actors') || url.includes('/users')) return reply(actors)
+      if (url.includes('/audit/actors')) return reply(actors)
       return reply(timeline)
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -102,7 +104,7 @@ describe('RP-4 audit explorer', () => {
       const url = String(input)
       if (url.includes('/audit/entities')) { entityCalls.push(url); return reply(entities) }
       if (url.includes('/diff')) return reply(diff)
-      if (url.includes('/users')) return reply(actors)
+      if (url.includes('/audit/actors')) return reply(actors)
       return reply(timeline)
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -122,7 +124,7 @@ describe('RP-4 audit explorer', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url.includes('/audit/entities')) return reply(auditExplorerEntitiesResponseSchema.parse({ rows: [], total_row_count: 0 }))
-      if (url.includes('/users')) return reply(actors)
+      if (url.includes('/audit/actors')) return reply(actors)
       return reply(timeline)
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -132,18 +134,20 @@ describe('RP-4 audit explorer', () => {
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/audit?'))).toBe(false)
   })
 
-  it('hides the actor filter when /users is not readable (403)', async () => {
+  it('uses the audit-scoped actor read when /users is not readable', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url.includes('/audit/entities')) return reply(entities)
       if (url.includes('/diff')) return reply(diff)
       if (url.includes('/users')) return new Response(JSON.stringify({ code: 'Forbidden', message_ar: 'لا صلاحية' }), { status: 403, headers: { 'content-type': 'application/json' } })
+      if (url.includes('/audit/actors')) return reply(auditExplorerActorsResponseSchema.parse(actors))
       return reply(timeline)
     })
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
-    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/users'))).toBe(true))
-    await waitFor(() => expect(screen.queryByLabelText('الفاعل')).toBeNull())
+    fireEvent.change(screen.getByLabelText('طريقة العرض'), { target: { value: 'actor' } })
+    expect(await screen.findByRole('option', { name: 'محاسب الرواتب' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/users'))).toBe(false)
     expect(screen.getByLabelText('نوع الإجراء')).toBeInTheDocument()
   })
 
@@ -158,7 +162,7 @@ describe('RP-4 audit explorer', () => {
       const url = String(input)
       if (url.includes('/audit/entities')) return reply(entities)
       if (url.includes('/diff')) return reply(idDiff)
-      if (url.includes('/users')) return reply(actors)
+      if (url.includes('/audit/actors')) return reply(actors)
       return reply(timeline)
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -175,7 +179,7 @@ describe('RP-4 audit explorer', () => {
       const url = String(input)
       if (url.includes('/audit/entities')) return reply(entities)
       if (url.includes('/diff')) return reply(diff)
-      if (url.includes('/users')) return reply(actors)
+      if (url.includes('/audit/actors')) return reply(actors)
       return reply(pagedTimeline)
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -195,7 +199,7 @@ describe('RP-4 audit explorer', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url.includes('/audit/entities')) return reply(entities)
-      if (url.includes('/audit/actors') || url.includes('/users')) {
+      if (url.includes('/audit/actors')) {
         actorSourceCalls.push(url)
         return reply(actors)
       }
@@ -205,7 +209,6 @@ describe('RP-4 audit explorer', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    await waitFor(() => expect(actorSourceCalls.length).toBeGreaterThan(0))
     const initialAudit = fetchMock.mock.calls
       .map(([input]) => String(input)).filter((url) => url.includes('/audit?')).at(-1)
     const initialQuery = new URL(initialAudit ?? 'http://app.test/audit', 'http://app.test')
@@ -213,9 +216,11 @@ describe('RP-4 audit explorer', () => {
       include_reads: initialQuery.searchParams.get('include_reads') ?? undefined,
     })
     expect(defaultReadQuery.include_reads).toBe(false)
+    fireEvent.change(screen.getByLabelText('طريقة العرض'), { target: { value: 'actor' } })
+    await waitFor(() => expect(actorSourceCalls.length).toBeGreaterThan(0))
 
     const actor = screen.getByLabelText('الفاعل') as HTMLSelectElement
-    expect(screen.getByRole('option', { name: 'محاسب الرواتب' })).toHaveValue(ACTOR_ID)
+    expect(await screen.findByRole('option', { name: 'محاسب الرواتب' })).toHaveValue(ACTOR_ID)
     fireEvent.change(actor, { target: { value: ACTOR_ID } })
     const action = screen.getByLabelText('نوع الإجراء')
     fireEvent.change(action, { target: { value: 'read' } })
@@ -234,6 +239,52 @@ describe('RP-4 audit explorer', () => {
       expect(filters.action).toBe('read')
       expect(filters.include_reads).toBe(true)
     })
+  })
+
+  it('lists entity-free report reads by actor and action with the server Arabic entity label', async () => {
+    const queryCalls: URL[] = []
+    const reportRunTimeline = auditExplorerTimelineResponseSchema.parse({
+      rows: [{ id: EVENT_ID, at: '2026-09-02T08:00:00.000Z', actor_id: ACTOR_ID,
+        actor_display_name: 'محاسب الرواتب', actor_role: 'payroll_accountant', realm: 'staff',
+        entity_type: 'report_run', entity_type_label_ar: 'تشغيل تقرير', entity_id: '01RUN000000000000000000001',
+        action: 'read', before: null, after: null, reason: null, reason_code_id: null }],
+      total_row_count: 1,
+    })
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://app.test')
+      if (url.pathname.endsWith('/audit/entities')) return reply(entities)
+      if (url.pathname.endsWith('/audit/actors')) return reply(auditExplorerActorsResponseSchema.parse(actors))
+      if (url.pathname.endsWith('/audit')) {
+        queryCalls.push(url)
+        auditListQuerySchema.parse(Object.fromEntries(url.searchParams.entries()))
+        return reply(reportRunTimeline)
+      }
+      if (url.pathname.endsWith('/diff')) return reply(diff)
+      return reply({ rows: [], total_row_count: 0, totals: {} })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    fireEvent.change(screen.getByLabelText('طريقة العرض'), { target: { value: 'actor' } })
+    await screen.findByRole('option', { name: 'محاسب الرواتب' })
+    fireEvent.change(screen.getByLabelText('الفاعل'), { target: { value: ACTOR_ID } })
+    fireEvent.change(screen.getByLabelText('نوع الإجراء'), { target: { value: 'read' } })
+    fireEvent.click(screen.getByTestId('rp4-include-reads'))
+
+    expect((await screen.findAllByText('تشغيل تقرير')).length).toBeGreaterThan(0)
+    await waitFor(() => {
+      const found = queryCalls.some((url) => url.searchParams.get('actor_id') === ACTOR_ID
+        && url.searchParams.get('action') === 'read' && url.searchParams.get('include_reads') === 'true')
+      if (!found) {
+        throw new Error(`actor + action + include_reads query has not reached the API: ${queryCalls.map((url) => url.search).join(' | ')}`)
+      }
+    })
+    const query = queryCalls.findLast((url) => url.searchParams.get('actor_id') === ACTOR_ID
+      && url.searchParams.get('action') === 'read' && url.searchParams.get('include_reads') === 'true')!
+    const parsed = auditListQuerySchema.parse(Object.fromEntries(query.searchParams.entries()))
+    expect(parsed).toMatchObject({ actor_id: ACTOR_ID, action: 'read', include_reads: true })
+    expect(query.searchParams.has('entity_type')).toBe(false)
+    expect(query.searchParams.has('entity_id')).toBe(false)
+    expect(document.body.textContent ?? '').not.toContain('01RUN000000000000000000001')
   })
 
   it('keeps the no-client-reduce gate in the page source', () => {

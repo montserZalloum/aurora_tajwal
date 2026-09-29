@@ -20,8 +20,7 @@ import { cn } from '../../lib/utils'
 import { messageOf } from '../../lib/api-errors'
 import type { ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
-import { useAuditDiff, useAuditEntities, useAuditTimeline } from '../../api/audit'
-import { useUsers } from '../../api/users'
+import { useAuditActors, useAuditDiff, useAuditEntities, useAuditTimeline } from '../../api/audit'
 import { auditFieldLabel } from './audit-field-labels'
 
 // ── RP-4 · the audit explorer (spec §2.7, R-12/A-22) ────────────────────────
@@ -116,6 +115,7 @@ function useDebouncedValue<T>(value: T, delay: number): T {
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const auditPage = usePage('audit')
+  const [viewMode, setViewMode] = useState<'entity' | 'actor'>('entity')
   const [entityType, setEntityType] = useState<AuditExplorerKind>('person')
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 300)
@@ -128,18 +128,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
 
   // A-22 wins over R2-002: all seven kinds use the entity instance search.
-  const entityQuery = useAuditEntities(entityType, debouncedSearch)
-  const usersQuery = useUsers()
+  const entityQuery = useAuditEntities(entityType, debouncedSearch, viewMode === 'entity')
+  const actorsQuery = useAuditActors(viewMode === 'actor')
 
   const instances = entityQuery.data?.rows ?? []
   const selectedInstance = instances.find((entry) => entry.id === selectedKey) ?? instances[0]
   const entityTotal = entityQuery.data?.total_row_count ?? 0
   const entityTruncated = entityQuery.data ? entityTotal > instances.length : false
+  const actorModeReady = actorFilter !== ALL && actionFilter !== ALL
 
-  // Finding 7: no `/audit?entity_type=` without an entity_id.
+  // Entity mode is instance-bound. Actor mode uses the API's actor + action path and needs no entity.
   const timelineQuery = useAuditTimeline({
-    entity_type: entityType,
-    entity_id: selectedInstance?.id,
+    entity_type: viewMode === 'entity' ? entityType : undefined,
+    entity_id: viewMode === 'entity' ? selectedInstance?.id : undefined,
     actor_id: actorFilter === ALL ? undefined : actorFilter,
     action: actionFilter === ALL ? undefined : actionFilter,
     from: dateFrom || undefined,
@@ -147,7 +148,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     include_reads: includeReads,
     page: auditPage.page,
     limit: auditPage.limit,
-    enabled: selectedInstance !== undefined,
+    enabled: viewMode === 'entity' ? selectedInstance !== undefined : actorModeReady,
   })
 
   const events = timelineQuery.data?.rows ?? []
@@ -161,13 +162,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     after: idValue(field, diff?.after[field], diff?.after),
   }))
 
-  // Reset the selection and the pager when the kind changes.
+  // Reset selections and paging when switching the entity source or view mode.
   useEffect(() => {
     setSelectedKey('')
     setSelectedEventId(null)
     auditPage.resetPage()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entityType])
+  }, [entityType, viewMode])
 
   const changeType = (kind: AuditExplorerKind) => setEntityType(kind)
   const selectInstance = (id: string) => { setSelectedKey(id); setSelectedEventId(null); auditPage.resetPage() }
@@ -182,7 +183,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         className={cn('text-xs font-bold bg-transparent border-0 p-0 cursor-pointer transition hover:text-blue-600 hover:underline underline-offset-2',
           selectedEvent?.id === event.id ? 'text-blue-700 underline' : 'text-slate-800')}
       >
-        {actionLabel(event.action)}
+        <span>{event.entity_type_label_ar}</span><span className="mx-1 text-slate-400">·</span><span>{actionLabel(event.action)}</span>
       </button>
     ),
     actor: event.actor_display_name ?? '—',
@@ -198,28 +199,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<History className="w-4 h-4" />}
       toolbar={
         <>
-          <Control label="النوع">
-            <div className="flex flex-wrap gap-1">
-              {AUDIT_EXPLORER_KINDS.map((kind) => (
-                <button
-                  key={kind} data-testid={`rp4-kind-${kind.replaceAll('_', '-')}`} onClick={() => changeType(kind)}
-                  className={cn('flex items-center gap-1 rounded border px-1.5 py-1 text-[10px] font-bold transition',
-                    entityType === kind ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50')}
-                >
-                  {KIND_LABELS[kind].icon}{KIND_LABELS[kind].label}
-                </button>
-              ))}
-            </div>
-          </Control>
-          <Control label="بحث">
-            <span className="flex items-center gap-1.5">
-              <Search className="w-3.5 h-3.5 text-slate-400" />
-            <input data-testid="rp4-search" aria-label="بحث" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="بحث بالاسم أو الرقم…" className="text-xs w-40 outline-none bg-transparent" />
-            </span>
-          </Control>
-          {usersQuery.error?.status !== 403 && (
-            <Control label="الفاعل"><ControlSelect aria-label="الفاعل" value={actorFilter} onChange={(e) => { setActorFilter(e.target.value); auditPage.resetPage() }}><option value={ALL}>الكل</option>{(usersQuery.data?.rows ?? []).map((user) => <option key={user.id} value={user.id}>{user.display_name}</option>)}</ControlSelect></Control>
+          <Control label="طريقة العرض"><ControlSelect aria-label="طريقة العرض" value={viewMode} onChange={(e) => { setViewMode(e.target.value as 'entity' | 'actor'); auditPage.resetPage() }}><option value="entity">حسب السجل</option><option value="actor">حسب الفاعل</option></ControlSelect></Control>
+          {viewMode === 'entity' && (
+            <>
+              <Control label="النوع">
+                <div className="flex flex-wrap gap-1">
+                  {AUDIT_EXPLORER_KINDS.map((kind) => (
+                    <button
+                      key={kind} data-testid={`rp4-kind-${kind.replaceAll('_', '-')}`} onClick={() => changeType(kind)}
+                      className={cn('flex items-center gap-1 rounded border px-1.5 py-1 text-[10px] font-bold transition',
+                        entityType === kind ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50')}
+                    >
+                      {KIND_LABELS[kind].icon}{KIND_LABELS[kind].label}
+                    </button>
+                  ))}
+                </div>
+              </Control>
+              <Control label="بحث">
+                <span className="flex items-center gap-1.5">
+                  <Search className="w-3.5 h-3.5 text-slate-400" />
+                  <input data-testid="rp4-search" aria-label="بحث" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="بحث بالاسم أو الرقم…" className="text-xs w-40 outline-none bg-transparent" />
+                </span>
+              </Control>
+            </>
           )}
+          <Control label="الفاعل"><ControlSelect aria-label="الفاعل" value={actorFilter} onChange={(e) => { setActorFilter(e.target.value); auditPage.resetPage() }}><option value={ALL}>الكل</option>{(actorsQuery.data?.rows ?? []).map((actor) => <option key={actor.id} value={actor.id}>{actor.display_name}</option>)}</ControlSelect></Control>
           <Control label="نوع الإجراء"><ControlSelect aria-label="نوع الإجراء" value={actionFilter} onChange={(e) => { setActionFilter(e.target.value); auditPage.resetPage() }}><option value={ALL}>كل الإجراءات</option>{AUDIT_ACTIONS.map((action) => <option key={action} value={action}>{actionLabel(action)}</option>)}</ControlSelect></Control>
           <Control label="من"><input aria-label="من" type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); auditPage.resetPage() }} className="text-xs bg-transparent border-0 focus:ring-0 p-0 num" /></Control>
           <Control label="إلى"><input aria-label="إلى" type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); auditPage.resetPage() }} className="text-xs bg-transparent border-0 focus:ring-0 p-0 num" /></Control>
@@ -229,7 +233,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     >
       <div className="flex-1 flex gap-3 min-h-0">
         {/* Entity instances for the picked kind */}
-        <div className="w-[300px] shrink-0 flex flex-col gap-2 min-h-0">
+        {viewMode === 'entity' && <div className="w-[300px] shrink-0 flex flex-col gap-2 min-h-0">
           <Card title={`سجلات — ${KIND_LABELS[entityType].label}`} bodyClass="p-0 flex-1 min-h-0" className="flex-1 min-h-0 flex flex-col" footer={(
             <div className="flex items-center justify-between gap-2">
               <RowCount n={entityTotal} label="سجل" />
@@ -248,12 +252,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ))}
             </div>
           </Card>
-        </div>
+        </div>}
 
         {/* Timeline rail */}
         <div className="w-[380px] shrink-0 flex flex-col gap-2 min-h-0">
           <Card
-            title={selectedInstance ? `الخط الزمني — ${selectedInstance.label_ar}` : 'الخط الزمني'}
+            title={viewMode === 'entity' && selectedInstance ? `الخط الزمني — ${selectedInstance.label_ar}` : viewMode === 'actor' ? 'أحداث الفاعل' : 'الخط الزمني'}
             icon={<History className="w-3.5 h-3.5" />}
             className="flex-1 min-h-0 flex flex-col" bodyClass="flex-1 min-h-0 overflow-y-auto"
             footer={(
@@ -270,8 +274,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           >
             {timelineQuery.isError ? (
               <Callout tone="red" title="تعذّر جلب الأحداث">{messageOf(timelineQuery.error)}</Callout>
-            ) : !selectedInstance ? (
+            ) : (viewMode === 'entity' && !selectedInstance) ? (
               <div className="text-[11px] text-slate-400 text-center py-8">اختر سجلاً لعرض خطه الزمني</div>
+            ) : (viewMode === 'actor' && !actorModeReady) ? (
+              <div className="text-[11px] text-slate-400 text-center py-8">اختر الفاعل ونوع الإجراء لعرض الأحداث</div>
             ) : events.length === 0 ? (
               <div className="text-[11px] text-slate-400 text-center py-8">لا أحداث ضمن نطاق التصفية الحالي</div>
             ) : (
@@ -292,6 +298,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           ) : (
             <Card title="تفاصيل الحدث" icon={<GitCompare className="w-3.5 h-3.5" />} className="flex-1 min-h-0 flex flex-col overflow-y-auto">
               <div className="grid grid-cols-4 gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded p-2 shrink-0">
+                <Stat label="نوع السجل" value={selectedEvent.entity_type_label_ar} />
                 <Stat label="الإجراء" value={<Badge tone={TONE_BY_ACTION[selectedEvent.action] ?? 'slate'}>{actionLabel(selectedEvent.action)}</Badge>} />
                 <Stat label="الفاعل" value={selectedEvent.actor_display_name ?? '—'} />
                 <Stat label="التاريخ والوقت" value={<span className="num">{fmtDateTime(selectedEvent.at)}</span>} />

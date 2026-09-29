@@ -145,14 +145,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
     >
       <Callout className="shrink-0" tone="blue" icon={<MailX className="w-3.5 h-3.5" />} title="القناة الوحيدة داخل النظام">
-        الإشعارات هنا هي القناة الوحيدة لتبليغ المستخدمين — لا يعتمد النظام على البريد الإلكتروني بأي شكل (§4.11). ما لم يظهر هنا لم يصل، وما وصل هنا وصل مرة واحدة فقط.
+        الإشعارات هنا هي القناة الوحيدة لتبليغ المستخدمين — لا يعتمد النظام على البريد الإلكتروني بأي شكل. ما لم يظهر هنا لم يصل، وما وصل هنا وصل مرة واحدة فقط.
       </Callout>
 
       {listQuery.isError ? (
         <Callout tone="red">{listQuery.error.messageAr || listQuery.error.messageEn}</Callout>
       ) : (
         <Card
-          title="مركز الإشعارات" icon={<Bell className="w-3.5 h-3.5" />} refId="§4.11"
+          title="مركز الإشعارات" icon={<Bell className="w-3.5 h-3.5" />}
           bodyClass="p-0" className="min-h-0 flex-1"
           footer={(
             <div className="flex items-center justify-between gap-3">

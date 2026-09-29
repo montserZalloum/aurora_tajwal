@@ -98,6 +98,21 @@ describe('P8 audit explorer', () => {
       }))
       expect(byActor.rows.map((row) => row.entity_id)).toEqual([world.personIds[0]])
 
+      const reportReadId = fixtureId('P8REPORTREAD', 1)
+      await ownerPool().query(
+        `INSERT INTO audit_event (id, actor_id, actor_role, realm, entity_type, entity_id,
+                                 action, before, after, legal_entity_id)
+         VALUES ($1, $2, 'payroll_accountant', 'staff', 'report_run', $3, 'read', NULL,
+                 '{"template_name_ar":"الربحية"}'::jsonb, $4)`,
+        [reportReadId, world.actorId, fixtureId('P8REPORTRUN', 1), world.org.legalEntityId],
+      )
+      const reportReads = auditExplorerTimelineResponseSchema.parse(await explorer.timeline({
+        actorId: world.actorId, action: 'read', includeReads: true, ctx: masked,
+      }))
+      expect(reportReads.rows.find((row) => row.id === reportReadId)).toMatchObject({
+        entity_type: 'report_run', entity_type_label_ar: 'تشغيل تقرير',
+      })
+
       const maskedDiff = auditExplorerDiffResponseSchema.parse(await explorer.diff(
         fixtureId('P8AUDIT', 2), masked,
       ))
@@ -125,6 +140,7 @@ describe('P8 audit explorer', () => {
         status: 404,
       })
     } finally {
+      await ownerPool().query('DELETE FROM audit_event WHERE id = $1', [fixtureId('P8REPORTREAD', 1)])
       await world.cleanup()
     }
   })

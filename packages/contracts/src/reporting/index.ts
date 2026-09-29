@@ -7,6 +7,8 @@ export * from './template.js'
 // report contracts so API and app consumers can import them from @tajwal/contracts.
 export {
   AUDIT_EXPLORER_KINDS,
+  auditExplorerActorsResponseSchema,
+  auditExplorerActorSchema,
   auditExplorerDiffResponseSchema,
   auditExplorerEntitiesQuerySchema,
   auditExplorerEntitiesResponseSchema,
@@ -15,6 +17,8 @@ export {
   auditExplorerTimelineResponseSchema,
 } from '../audit.js'
 export type {
+  AuditExplorerActor,
+  AuditExplorerActorsResponse,
   AuditExplorerDiffResponse,
   AuditExplorerEntitiesQuery,
   AuditExplorerEntitiesResponse,

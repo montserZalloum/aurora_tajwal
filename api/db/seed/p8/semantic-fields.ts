@@ -224,6 +224,7 @@ const fields: FieldSpec[] = [
   money('fixed:exceptions_ledger','delta','الفرق','delta','person','ss_registered_wage',false),
   identity('fixed:exceptions_ledger','reason_code_id','معرّف السبب','reason_code_id'),
   identity('fixed:exceptions_ledger','reason_code','رمز السبب','reason_code'),
+  f('fixed:exceptions_ledger','chase_current','مستمر في قائمة المتابعة','bool',{ source: 'chase_current' }),
   identity('fixed:exceptions_ledger','note','التفسير','note'),
   // W3-6: the runner resolves these; an out-of-scope person's name comes back masked
   // from the runner itself, so the field stays UNBOUND like every other Arabic name (A-17).

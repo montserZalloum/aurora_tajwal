@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { extname, isAbsolute, relative, resolve } from 'node:path'
+import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { NotFoundException, UnauthorizedException } from '@nestjs/common'
 import {
@@ -23,7 +23,30 @@ import { semanticFieldsForRoot } from '../semantic.service.js'
 import { scopeFromSnapshot } from '../run-drain.js'
 import type { PdfExporter, PrintDataService, ReportQueryBuilder, ReportRunService } from '../index.js'
 
-const PRINT_BUNDLE = fileURLToPath(new URL('../../../../../app/dist-print', import.meta.url))
+/**
+ * Nest moves this module from `api/src` to `api/dist/src`; a fixed number of `..`
+ * segments therefore points at a different parent in production. Walk to the nearest
+ * workspace root that actually contains the built print bundle instead.
+ */
+export function resolvePrintBundleDirectory(
+  moduleUrl: string = import.meta.url,
+  override: string | undefined = process.env.PRINT_BUNDLE_DIR,
+): string {
+  if (override?.trim()) return resolve(override)
+
+  let directory = dirname(fileURLToPath(moduleUrl))
+  let fallback = resolve(directory, 'app/dist-print')
+  while (true) {
+    const candidate = resolve(directory, 'app/dist-print')
+    if (existsSync(join(candidate, 'print.html'))) return candidate
+    const parent = dirname(directory)
+    if (parent === directory) return fallback
+    fallback = candidate
+    directory = parent
+  }
+}
+
+const PRINT_BUNDLE = resolvePrintBundleDirectory()
 const ROWS_PER_PAGE = 500
 
 type PrintTemplate = {

@@ -231,6 +231,7 @@ describe('N-1 reads GET /api/notifications?unread=&kind=, not buildNotifications
       document.body.textContent ?? '',
       'a demo notification id (NTF-####, buildNotifications()\'s own scheme) is still on screen',
     ).not.toMatch(/NTF-\d{4}/)
+    expect(document.body.textContent ?? '').not.toContain('§4.11')
   })
 })
 

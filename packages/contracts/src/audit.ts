@@ -125,6 +125,19 @@ export const auditExplorerEntitiesResponseSchema = z.strictObject({
 })
 export type AuditExplorerEntitiesResponse = z.infer<typeof auditExplorerEntitiesResponseSchema>
 
+/** Actors who have audit events in the caller's legal entity; ids are picker values only. */
+export const auditExplorerActorSchema = z.strictObject({
+  id,
+  display_name: z.string().min(1),
+})
+export type AuditExplorerActor = z.infer<typeof auditExplorerActorSchema>
+
+export const auditExplorerActorsResponseSchema = z.strictObject({
+  rows: z.array(auditExplorerActorSchema),
+  total_row_count: z.int().nonnegative(),
+})
+export type AuditExplorerActorsResponse = z.infer<typeof auditExplorerActorsResponseSchema>
+
 export const auditExplorerEventSchema = z.strictObject({
   id,
   at: instantString,
@@ -136,6 +149,7 @@ export const auditExplorerEventSchema = z.strictObject({
   station: z.string().nullable().optional(),
   request_id: z.string().nullable().optional(),
   entity_type: z.string().min(1),
+  entity_type_label_ar: z.string().min(1),
   entity_id: z.string().nullable(),
   action: z.enum(AUDIT_ACTIONS),
   before: z.record(z.string(), z.unknown()).nullable(),
@@ -196,6 +210,7 @@ export const AUDIT_ENTITY_TYPES = [
   'pay_cycle_participation',
   'payment_file',
   'payment_instruction',
+  'report_run',
   'payroll_setting',
   'payslip_line',
   'person',
@@ -246,6 +261,7 @@ export const AUDIT_ENTITY_TYPE_LABEL_AR = {
   pay_cycle_participation: 'مشاركة دورة الأجر',
   payment_file: 'ملف الدفع',
   payment_instruction: 'تعليمة الدفع',
+  report_run: 'تشغيل تقرير',
   payroll_setting: 'إعداد الرواتب',
   payslip_line: 'بند قسيمة الراتب',
   person: 'الشخص',

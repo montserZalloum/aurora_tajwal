@@ -1,10 +1,12 @@
 import { isDeepStrictEqual } from 'node:util'
 import { NotFoundException } from '@nestjs/common'
 import {
+  auditEntityLabelAr,
   AUDIT_EXPLORER_KINDS,
   DOMAIN_ERROR_CODES,
   DomainError,
   type AuditAction,
+  type AuditExplorerActorsResponse,
   type AuditExplorerDiffResponse,
   type AuditExplorerEntitiesResponse,
   type AuditExplorerEntity,
@@ -20,6 +22,7 @@ import { businessDateStart, nextBusinessDate } from '../../platform/time.js'
 import { resolveAuditEntityScope } from './entity-scope.js'
 
 export interface AuditExplorerService {
+  actors(ctx: ScopeContext): Promise<AuditExplorerActorsResponse>
   entities(input: {
     type: AuditExplorerKind
     q?: string
@@ -466,6 +469,7 @@ function mapTimelineRow(row: TimelineDbRow, ctx: ScopeContext): AuditExplorerEve
     station: row.station,
     request_id: row.request_id,
     entity_type: entityType,
+    entity_type_label_ar: auditEntityLabelAr(entityType),
     entity_id: row.entity_id,
     action: row.action as AuditExplorerEvent['action'],
     before: projectAuditDocument(entityType, row.before, ctx),
@@ -491,6 +495,22 @@ function nestedPayslipId(document: Record<string, unknown> | null): string | und
 
 export function createAuditExplorerService(): AuditExplorerService {
   return {
+    async actors(ctx) {
+      requireEntityFilter({}, ctx)
+      const result = await appPool().query<{ id: string; display_name: string }>(
+        // Driven from the (few) accounts, probing audit_event_actor per account: a DISTINCT over
+        // audit_event would scan every partition of three years of events (gate §4's timeline budget).
+        `SELECT actor.id, actor.display_name
+           FROM user_account actor
+          WHERE actor.legal_entity_id = $1
+            AND EXISTS (SELECT 1 FROM audit_event event
+                         WHERE event.actor_id = actor.id AND event.legal_entity_id = actor.legal_entity_id)
+          ORDER BY actor.display_name ASC, actor.id ASC`,
+        [ctx.principal.legalEntityId],
+      )
+      return { rows: result.rows, total_row_count: result.rows.length }
+    },
+
     async entities(input) {
       const values: unknown[] = [input.ctx.principal.legalEntityId, searchTerm(input.q)]
       const from = scopedPickerQuery(input.type, ENTITY_SEARCH_SQL[input.type], values, input.ctx)

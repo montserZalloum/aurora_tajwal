@@ -48,7 +48,7 @@ type ScheduleForSweep = {
   created_by: string
   created_at: Date | string
   paused_by: string | null
-  template_key: string
+  template_name_ar: string
   template_version: number
   root: string
 }
@@ -316,7 +316,7 @@ function progress(runId: string, recipientId: string, status: 'queued' | 'failed
 async function notifyScheduleFailure(
   tx: Tx,
   runId: string,
-  schedule: Pick<ScheduleForSweep, 'created_by' | 'legal_entity_id' | 'template_key'>,
+  schedule: Pick<ScheduleForSweep, 'created_by' | 'legal_entity_id' | 'template_name_ar' | 'template_version'>,
 ): Promise<void> {
   const { rows } = await tx.query<{ display_name: string }>(
     `SELECT display_name FROM user_account
@@ -330,7 +330,7 @@ async function notifyScheduleFailure(
     entity: { type: 'report_run', id: runId },
     recipients: { userIds: [schedule.created_by] },
     titleAr: 'تعذر تشغيل التقرير المجدول',
-    bodyAr: `تعذر تشغيل التقرير ${schedule.template_key} ضمن نطاق ${creatorName} بعد تغيّر صلاحيات منشئ الجدول.`,
+    bodyAr: `تعذر تشغيل التقرير «${schedule.template_name_ar}»، الإصدار ${schedule.template_version}، ضمن نطاق ${creatorName} بعد تغيّر صلاحيات منشئ الجدول.`,
     link: `/reports/runner?run=${runId}`,
     dedupeKey: `report_ready:${runId}`,
   }, tx)
@@ -339,7 +339,7 @@ async function notifyScheduleFailure(
 async function notifyScheduleFailureBestEffort(
   tx: Tx,
   runId: string,
-  schedule: Pick<ScheduleForSweep, 'created_by' | 'legal_entity_id' | 'template_key'>,
+  schedule: Pick<ScheduleForSweep, 'created_by' | 'legal_entity_id' | 'template_name_ar' | 'template_version'>,
 ): Promise<void> {
   await tx.query('SAVEPOINT report_schedule_warning')
   try {
@@ -418,7 +418,7 @@ async function lockDueSchedules(tx: Tx, now: Date): Promise<ScheduleForSweep[]> 
   const { rows } = await tx.query<ScheduleForSweep>(
     `SELECT s.id, s.template_id, s.legal_entity_id, s.cadence, s.anchor_time::text AS anchor_time,
             s.anchor_day, s.params, s.recipients, s.active, s.next_run_at, s.last_run_id,
-            s.created_by, s.created_at, s.paused_by, t.key AS template_key,
+            s.created_by, s.created_at, s.paused_by, t.name_ar AS template_name_ar,
             t.version AS template_version, t.root
        FROM report_schedule s
        JOIN report_template t ON t.id = s.template_id AND t.legal_entity_id = s.legal_entity_id
@@ -650,7 +650,7 @@ async function schedulesForClosedPeriod(period: PeriodRow, tx: Tx): Promise<Sche
   const { rows } = await tx.query<ScheduleForSweep>(
     `SELECT s.id, s.template_id, s.legal_entity_id, s.cadence, s.anchor_time::text AS anchor_time,
             s.anchor_day, s.params, s.recipients, s.active, s.next_run_at, s.last_run_id,
-            s.created_by, s.created_at, s.paused_by, t.key AS template_key,
+            s.created_by, s.created_at, s.paused_by, t.name_ar AS template_name_ar,
             t.version AS template_version, t.root
        FROM report_schedule s
        JOIN report_template t ON t.id = s.template_id AND t.legal_entity_id = s.legal_entity_id

@@ -6,6 +6,7 @@ import { ownerPool } from '../../setup.js'
 import { businessDateStart, nextBusinessDate, today } from '../../../src/platform/time.js'
 import { createAuditWriter } from '../../../src/kernel/audit/index.js'
 import { createAuthService } from '../../../src/kernel/iam/index.js'
+import { auditExplorerActorsResponseSchema } from '@tajwal/contracts'
 
 /** RP-4 HTTP tenancy, nested projection and legacy query contract (W1-4…W1-9). */
 describe('P8 audit explorer HTTP', () => {
@@ -40,6 +41,17 @@ describe('P8 audit explorer HTTP', () => {
         [loginAccount.id],
       )
       expect(loginAudit.rows[0]?.legal_entity_id).toBe(world.secondLegalEntityId)
+
+      const actorsAResponse = await entityA.agent.get('/api/audit/actors')
+      expect(actorsAResponse.status).toBe(200)
+      const actorsA = auditExplorerActorsResponseSchema.parse(actorsAResponse.body)
+      expect(actorsA.rows).toContainEqual({ id: world.actorId, display_name: 'P8 Reporting Fixture' })
+      expect(actorsA.rows.some((actor) => actor.id === loginAccount.id)).toBe(false)
+
+      const actorsBResponse = await entityB.agent.get('/api/audit/actors')
+      expect(actorsBResponse.status).toBe(200)
+      const actorsB = auditExplorerActorsResponseSchema.parse(actorsBResponse.body)
+      expect(actorsB.rows.some((actor) => actor.id === loginAccount.id)).toBe(true)
 
       // A real person-service update creates the entity-B event through the normal
       // controller/service/writer path; the writer must stamp B's tenant at source.

@@ -174,6 +174,16 @@ it('migrates the standing register by two hands, preserves ledger entries, and b
     const replacementMigrationId = replacement.body.migration_id as string
     const approved = await replacementApprover.agent.post(`/api/overrides/migrate/${replacementMigrationId}/approve`).send({ reason: 'Second reviewer approved corrected synthetic source.' })
     expect(approved.status).toBe(200)
+
+    const chaseAfterReapply = await proposer.agent.get('/api/reports/exceptions-ledger?unexplained=true')
+    expect(chaseAfterReapply.status).toBe(200)
+    expect(chaseAfterReapply.body.rows).toHaveLength(5)
+    expect(chaseAfterReapply.body.kpis).toMatchObject({ unreasoned_count: '5' })
+    expect(chaseAfterReapply.body.rows.every((row: Record<string, unknown>) => row.reason_code === 'MIG-UNEXPLAINED')).toBe(true)
+
+    const fullLedger = await proposer.agent.get('/api/reports/exceptions-ledger?limit=100')
+    expect(fullLedger.status).toBe(200)
+    expect(fullLedger.body.total_row_count).toBe(42)
   } finally {
     await app.close()
   }

@@ -45,6 +45,11 @@ describe('P8 report schedules and notifications', () => {
         'SELECT display_name FROM user_account WHERE id = $1', [creator.userAccountId],
       )
       const creatorName = creatorRows[0]?.display_name ?? ''
+      const { rows: templateRows } = await ownerPool().query<{ name_ar: string; key: string }>(
+        'SELECT name_ar, key FROM report_template WHERE id = $1', [templateId],
+      )
+      const templateName = templateRows[0]?.name_ar ?? ''
+      const templateKey = templateRows[0]?.key ?? ''
       const scheduleInput = reportScheduleRequestSchema.parse({
         template_id: templateId, cadence: 'daily', anchor_time: '09:00', params: {},
         recipients: [recipientA.userAccountId, recipientB.userAccountId],
@@ -54,8 +59,8 @@ describe('P8 report schedules and notifications', () => {
       await ownerPool().query("UPDATE report_schedule SET next_run_at = now() - interval '1 day' WHERE id = $1", [schedule.id])
       await sweepReportSchedules(new Date())
       await sweepReportSchedules(new Date())
-      const { rows: runs } = await ownerPool().query<{ id: string; requested_by: string; scope_snapshot: Record<string, unknown> }>(
-        `SELECT id, requested_by, scope_snapshot FROM report_run WHERE schedule_id = $1`, [schedule.id],
+      const { rows: runs } = await ownerPool().query<{ id: string; requested_by: string; scope_snapshot: Record<string, unknown>; template_version: number }>(
+        `SELECT id, requested_by, scope_snapshot, template_version FROM report_run WHERE schedule_id = $1`, [schedule.id],
       )
       expect(runs).toHaveLength(1)
       expect(runs[0]?.requested_by).toBe(creator.userAccountId)
@@ -73,6 +78,10 @@ describe('P8 report schedules and notifications', () => {
       expect(notifications.every((row) => row.kind === 'report_ready' && row.severity === 'info')).toBe(true)
       expect(notifications.every((row) => row.body_ar.includes('نطاق'))).toBe(true)
       expect(notifications.every((row) => row.body_ar.includes(creatorName))).toBe(true)
+      expect(notifications.every((row) => row.body_ar.includes(templateName))).toBe(true)
+      expect(notifications.every((row) => row.body_ar.includes(`الإصدار ${runs[0]?.template_version}`))).toBe(true)
+      expect(notifications.every((row) => !row.body_ar.includes('rpt_'))).toBe(true)
+      expect(notifications.every((row) => !row.body_ar.includes(templateKey))).toBe(true)
     } finally {
       await app.close()
       await world.cleanup()
@@ -100,21 +109,29 @@ describe('P8 report schedules and notifications', () => {
       )
       await ownerPool().query("UPDATE report_schedule SET next_run_at = now() - interval '1 day' WHERE id = $1", [schedule.id])
       await sweepReportSchedules(new Date())
-      const { rows } = await ownerPool().query<{ id: string; status: string; error: string | null; requested_by: string }>(
-        `SELECT id, status, error, requested_by FROM report_run WHERE schedule_id = $1`, [schedule.id],
+      const { rows } = await ownerPool().query<{ id: string; status: string; error: string | null; requested_by: string; template_version: number }>(
+        `SELECT id, status, error, requested_by, template_version FROM report_run WHERE schedule_id = $1`, [schedule.id],
       )
       expect(rows).toHaveLength(1)
       expect(rows[0]).toMatchObject({ status: 'failed', error: 'ScheduleCreatorLacksAccess', requested_by: creator.userAccountId })
       const { rows: warnings } = await ownerPool().query<{
-        entity_type: string; entity_id: string; recipient_user_id: string; kind: string; severity: string
+        entity_type: string; entity_id: string; recipient_user_id: string; kind: string; severity: string; body_ar: string
       }>(
-        `SELECT entity_type, entity_id, recipient_user_id, kind, severity FROM notification
+        `SELECT entity_type, entity_id, recipient_user_id, kind, severity, body_ar FROM notification
           WHERE entity_type = 'report_run' AND entity_id = $1`, [rows[0]?.id],
       )
-      expect(warnings).toEqual([{
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0]).toMatchObject({
         entity_type: 'report_run', entity_id: rows[0]?.id, recipient_user_id: creator.userAccountId,
         kind: 'report_ready', severity: 'warning',
-      }])
+      })
+      const { rows: templateRows } = await ownerPool().query<{ name_ar: string; key: string }>(
+        'SELECT name_ar, key FROM report_template WHERE id = $1', [templateId],
+      )
+      expect(warnings[0]?.body_ar).toContain(templateRows[0]?.name_ar)
+      expect(warnings[0]?.body_ar).toContain(`الإصدار ${rows[0]?.template_version}`)
+      expect(warnings[0]?.body_ar).not.toContain('rpt_')
+      expect(warnings[0]?.body_ar).not.toContain(templateRows[0]?.key)
     } finally {
       await app.close()
       await world.cleanup()

@@ -23,6 +23,11 @@ function entityScoped(query: { text: string; values: unknown[] }, ctx: ScopeCont
   return fixedScoped(query, entityBoundContext(ctx), { legal_entity: 'rc.legal_entity_id' })
 }
 
+/** The chase list counts only unexplained applications whose override remains applied. */
+function chaseCurrentFilter(): NonNullable<ReportDefinition['filters']> {
+  return { field: 'chase_current', op: 'eq', value: true }
+}
+
 async function exceptionReasonCodes(rows: readonly ReportRow[], ctx: ScopeContext): Promise<Map<string, string>> {
   const ids = [...new Set(rows.map((row) => row['reason_code_id']).filter((id): id is string => typeof id === 'string'))]
   if (ids.length === 0) return new Map()
@@ -146,6 +151,8 @@ export async function runExceptionsLedger(params: Record<string, unknown>, ctx: 
       ? equalFilter('reason_code_id', '__unknown_reason_code__')
       : { any: selected.map((row) => equalFilter('reason_code_id', row.id)) })
   }
+  // This same server-side predicate reaches rows and KPI counts through `filters`.
+  if (unexplained === true) filters.push(chaseCurrentFilter())
   const domain = optionalParam(params, 'domain')
   if (domain) {
     const reasonCodes = await allExceptionReasonCodes(ctx)

@@ -316,11 +316,18 @@ async function notificationRecipients(run: ReportRunRow, ctx: ScopeContext, tx: 
 async function notifyReady(
   run: ReportRunRow,
   ctx: ScopeContext,
-  templateKey: string,
   severity: 'info' | 'warning',
   tx: Tx,
   recipients?: string[],
 ): Promise<void> {
+  const templateQuery = scoped({
+    text: `SELECT t.name_ar FROM report_template t
+            WHERE t.id = $1 AND t.legal_entity_id = $2`,
+    values: [run.template_id, run.legal_entity_id],
+  }, tenantContext(ctx), { legal_entity: 't.legal_entity_id' })
+  const { rows: templates } = await tx.query<{ name_ar: string }>(templateQuery.text, templateQuery.values)
+  const templateName = templates[0]?.name_ar ?? 'التقرير'
+
   const userQuery = scoped({
     text: `SELECT u.display_name FROM user_account u
             WHERE u.id = $1 AND u.legal_entity_id = $2`,
@@ -335,8 +342,8 @@ async function notifyReady(
     recipients: { userIds: recipients ?? await notificationRecipients(run, ctx, tx) },
     titleAr: severity === 'warning' ? 'تعذر تشغيل التقرير' : 'التقرير جاهز',
     bodyAr: severity === 'warning'
-      ? `تعذر تشغيل التقرير ${templateKey} باستخدام نطاق ${creatorName}، صاحب النطاق الذي استُخدم في التشغيل.`
-      : `أُنتج التقرير ${templateKey} ضمن نطاق ${creatorName}، صاحب النطاق الذي استُخدم في التشغيل.`,
+      ? `تعذر تشغيل التقرير «${templateName}»، الإصدار ${run.template_version}، باستخدام نطاق ${creatorName}، صاحب النطاق الذي استُخدم في التشغيل.`
+      : `أُنتج التقرير «${templateName}»، الإصدار ${run.template_version}، ضمن نطاق ${creatorName}، صاحب النطاق الذي استُخدم في التشغيل.`,
     link: `/reports/runner?run=${run.id}`,
     dedupeKey: `report_ready:${run.id}`,
   }, tx)
@@ -381,13 +388,7 @@ async function finishFailure(run: ReportRunRow, attempts: number, error: unknown
     try {
       const ctx = scopeFromSnapshot(run.scope_snapshot)
       await withTransaction(async (tx) => {
-        const query = scoped({
-          text: `SELECT t.key FROM report_template t
-                  WHERE t.id = $1 AND t.legal_entity_id = $2`,
-          values: [run.template_id, run.legal_entity_id],
-        }, tenantContext(ctx), { legal_entity: 't.legal_entity_id' })
-        const { rows: templates } = await tx.query<{ key: string }>(query.text, query.values)
-        await notifyReady(run, ctx, templates[0]?.key ?? 'report', 'warning', tx, [run.requested_by])
+        await notifyReady(run, ctx, 'warning', tx, [run.requested_by])
       })
     } catch (notifyError) {
       // Failure notification must not undo the committed terminal status or abort a drain.
@@ -535,7 +536,7 @@ async function markSucceeded(
         requestId,
       })
     }
-    await notifyReady(run, result.ctx, result.template.key, 'info', tx)
+    await notifyReady(run, result.ctx, 'info', tx)
     return true
   })
   if (!marked) {
@@ -748,13 +749,7 @@ export function createReportRunDrainer(deps: ReportRunDrainDependencies): Report
         try {
           const ctx = scopeFromSnapshot(run.scope_snapshot)
           await withTransaction(async (tx) => {
-            const query = scoped({
-              text: `SELECT t.key FROM report_template t
-                      WHERE t.id = $1 AND t.legal_entity_id = $2`,
-              values: [run.template_id, run.legal_entity_id],
-            }, tenantContext(ctx), { legal_entity: 't.legal_entity_id' })
-            const { rows: templates } = await tx.query<{ key: string }>(query.text, query.values)
-            await notifyReady(run, ctx, templates[0]?.key ?? 'report', 'warning', tx, [run.requested_by])
+            await notifyReady(run, ctx, 'warning', tx, [run.requested_by])
           })
         } catch (error) {
           // Stale terminal notification is best effort after the failure commit.

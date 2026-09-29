@@ -1,9 +1,11 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import {
+  auditExplorerActorsResponseSchema,
   auditExplorerDiffResponseSchema,
   auditExplorerEntitiesResponseSchema,
   auditExplorerTimelineResponseSchema,
   fixedReportResultSchema,
+  type AuditExplorerActorsResponse,
   type AuditExplorerDiffResponse,
   type AuditExplorerEntitiesResponse,
   type AuditExplorerKind,
@@ -129,6 +131,19 @@ export function useAudit(
 
 // ── RP-4 explorer (spec §2.7, A-22) ─────────────────────────────────────────
 
+/** `GET /audit/actors` — names actors with events in the caller's legal entity. */
+export function useAuditActors(enabled = true): UseQueryResult<AuditExplorerActorsResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery<AuditExplorerActorsResponse, ApiError>(
+    {
+      queryKey: ['audit', 'actors'],
+      queryFn: async () => auditExplorerActorsResponseSchema.parse(await api.get<unknown>('/audit/actors')),
+      enabled: hasProvider && enabled,
+    },
+    client,
+  )
+}
+
 /**
  * `GET /audit/entities?type=&q=` — the picker's instance search over the seven
  * A-22 kinds, `rule_set` included (A-22 wins over the old `/rule-sets` catalogue
@@ -164,7 +179,7 @@ export type AuditTimelineParams = {
   include_reads?: boolean
   page?: number
   limit?: number
-  /** RP-4 keeps the timeline off until an instance is picked (no entity_id-less read). */
+  /** RP-4 enables entity-free reads only after actor and action are selected. */
   enabled?: boolean
 }
 
