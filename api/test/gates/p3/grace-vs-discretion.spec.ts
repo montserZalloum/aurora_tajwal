@@ -1,5 +1,6 @@
 import {
   adjustRecordSchema,
+  attendanceRecordDetailSchema,
   gracePolicyParameters,
   roundingParameters,
   Hours,
@@ -28,7 +29,7 @@ import {
   supersedeActiveSystemRuleSetFixture,
 } from '../../fixtures/p3/index.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
-import { createTestApp, type TestApp } from '../../support/app.js'
+import { createTestApp, seedSecondLegalEntity, type TestApp } from '../../support/app.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -718,5 +719,147 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
         expect(allowedBody.payable?.payable_seconds).toEqual({ seconds: requestedTo })
       })
     })
+  })
+
+  it('BD-B13: numeric correction above device seconds is governed as discretion', async () => {
+    await activateGraceAndRounding()
+    const { contractId, departmentId } = await seedCoveredContract()
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contractId,
+      departmentId,
+      entryDate: ENTRY_DATE,
+      deviceSeconds: NOMINAL_SHIFT_SECONDS,
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'NUMERIC_CEILING' })
+    const agent: Agent = (await app.asStaff()).agent
+    const requestedTo = NOMINAL_SHIFT_SECONDS + GATE_ROW_REQUESTED_DISCRETION_SECONDS
+    const body = {
+      kind: 'correction',
+      to_seconds: { seconds: requestedTo },
+      reason_code_id: reasonCodeId,
+      override_id: null,
+      expected_version: record.version,
+    }
+
+    const missingNote = await agent.put(`/api/attendance/${record.id}`).send({ ...body, note: null })
+    expect(missingNote.status).toBe(422)
+    expect(missingNote.body.code).toBe('ValidationFailed')
+
+    const aboveCeiling = await agent.put(`/api/attendance/${record.id}`).send({
+      ...body,
+      note: 'طلب منح ساعة ونصف فوق وقت الجهاز المسجل',
+    })
+    expect(aboveCeiling.status).toBe(422)
+    expect(aboveCeiling.body.code).toBe('DiscretionCeilingExceeded')
+    expect(aboveCeiling.body.details).toMatchObject({
+      kind: 'discretion',
+      device_seconds: { seconds: NOMINAL_SHIFT_SECONDS },
+      requested_to_seconds: { seconds: requestedTo },
+    })
+    const persisted = await ownerPool().query(
+      'SELECT id FROM attendance_adjustment WHERE attendance_record_id = $1',
+      [record.id],
+    )
+    expect(persisted.rows).toHaveLength(0)
+
+    const governed = await agent.put(`/api/attendance/${record.id}`).send({
+      ...body,
+      to_seconds: { seconds: NOMINAL_SHIFT_SECONDS + DISCRETION_SECONDS },
+      note: 'نصف ساعة إضافية مبررة ضمن سقف التقدير المعتمد',
+    })
+    expect(governed.status, governed.text).toBe(200)
+    expect(governed.body.adjustment.kind).toBe('discretion')
+    const storedKind = await ownerPool().query<{ kind: string }>(
+      'SELECT kind FROM attendance_adjustment WHERE attendance_record_id = $1',
+      [record.id],
+    )
+    expect(storedKind.rows).toEqual([{ kind: 'discretion' }])
+  })
+
+  it('BD-B13 Delta 1: raising a manual record remains a note-free correction', async () => {
+    await activateGraceAndRounding()
+    const { contractId, departmentId } = await seedCoveredContract()
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contractId,
+      departmentId,
+      entryDate: ENTRY_DATE,
+      deviceSeconds: NOMINAL_SHIFT_SECONDS,
+      sourceFlag: 'يدوي',
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MANUAL_RAISE' })
+    const requestedTo = NOMINAL_SHIFT_SECONDS + GATE_ROW_REQUESTED_DISCRETION_SECONDS
+    const response = await (await app.asStaff()).agent.put(`/api/attendance/${record.id}`).send({
+      kind: 'correction',
+      to_seconds: { seconds: requestedTo },
+      reason_code_id: reasonCodeId,
+      note: null,
+      override_id: null,
+      expected_version: record.version,
+    })
+    expect(response.status, response.text).toBe(200)
+    expect(response.body.adjustment.kind).toBe('correction')
+    const stored = await ownerPool().query<{ kind: string; to_seconds: number }>(
+      'SELECT kind, to_seconds FROM attendance_adjustment WHERE attendance_record_id = $1',
+      [record.id],
+    )
+    expect(stored.rows).toEqual([{ kind: 'correction', to_seconds: requestedTo }])
+  })
+
+  it('BD-A29: record detail reads every persisted adjustment and audits the read', async () => {
+    const { contractId, departmentId } = await seedCoveredContract()
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contractId,
+      departmentId,
+      entryDate: ENTRY_DATE,
+      deviceSeconds: NOMINAL_SHIFT_SECONDS,
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'HISTORY_READ' })
+    const firstId = fixtureId('ADJHISTORY', 1)
+    const secondId = fixtureId('ADJHISTORY', 2)
+    await ownerPool().query(
+      `INSERT INTO attendance_adjustment
+         (id, attendance_record_id, kind, from_seconds, to_seconds, reason_code_id, note, seq, at)
+       VALUES ($1, $3, 'correction', 28800, 27000, $4, 'تصحيح أول موثّق', 1, '2026-07-06T08:00:00Z'),
+              ($2, $3, 'correction', 27000, 26000, $4, 'تصحيح ثان موثّق', 2, '2026-07-06T09:00:00Z')`,
+      [firstId, secondId, record.id, reasonCodeId],
+    )
+
+    const updatesBefore = await ownerPool().query(
+      `SELECT id FROM audit_event WHERE entity_type = 'attendance_record' AND entity_id = $1 AND action = 'update'`,
+      [record.id],
+    )
+    const response = await (await app.asStaff()).agent.get(`/api/attendance/${record.id}`)
+    expect(response.status).toBe(200)
+    expect(attendanceRecordDetailSchema.safeParse(response.body).success).toBe(true)
+    expect(response.body.record.id).toBe(record.id)
+    expect(response.body.adjustments.map((step: { attendance_adjustment_id: string }) => step.attendance_adjustment_id))
+      .toEqual([firstId, secondId])
+    expect(response.body.adjustments[0]).toMatchObject({
+      note: 'تصحيح أول موثّق',
+      at: '2026-07-06T08:00:00.000Z',
+    })
+    const audits = await ownerPool().query(
+      `SELECT id FROM audit_event WHERE entity_type = 'attendance_record' AND entity_id = $1 AND action = 'read'`,
+      [record.id],
+    )
+    expect(audits.rows).toHaveLength(1)
+    const updatesAfter = await ownerPool().query(
+      `SELECT id FROM audit_event WHERE entity_type = 'attendance_record' AND entity_id = $1 AND action = 'update'`,
+      [record.id],
+    )
+    expect(updatesAfter.rows).toHaveLength(updatesBefore.rows.length)
+    const secondEntity = await seedSecondLegalEntity()
+    try {
+      const foreign = await (await app.asStaffOf(secondEntity.id)).agent.get(`/api/attendance/${record.id}`)
+      expect(foreign.status).toBe(404)
+      expect(foreign.body.message_en).toContain('does not exist')
+      const servedReads = await ownerPool().query(
+        `SELECT id FROM audit_event WHERE entity_type = 'attendance_record' AND entity_id = $1 AND action = 'read'`,
+        [record.id],
+      )
+      expect(servedReads.rows).toHaveLength(1)
+    } finally {
+      await secondEntity.cleanup()
+    }
   })
 })

@@ -1,9 +1,10 @@
-import { Controller, Get, Query, Req } from '@nestjs/common'
+import { Controller, Get, Param, Query, Req } from '@nestjs/common'
 import {
   gridQuerySchema,
   personMonthQuerySchema,
   type GridQuery,
   type GridResponse,
+  type AttendanceRecordDetailResponse,
   type PersonMonthQuery,
   type PersonMonthResponse,
 } from '@tajwal/contracts'
@@ -13,6 +14,7 @@ import { requestScope } from '../../../platform/http/session.guard.js'
 import { zodBody } from '../../../platform/http/validation.pipe.js'
 import { createGridService } from '../index.js'
 import { notFoundOn404 } from './grid-support.js'
+import { readAttendanceRecordDetail } from './record-detail.service.js'
 
 /**
  * `/api/attendance/grid` · `/api/attendance/person-month` (spec §2.12, §4; P3-T11a).
@@ -64,5 +66,16 @@ export class GridController {
     @Req() request: HttpRequest,
   ): Promise<PersonMonthResponse> {
     return await notFoundOn404(() => createGridService().personMonth(requestScope(request), query))
+  }
+
+  /** PD-145: a scoped, read-audited ledger for T-8. Literal GET routes above are
+   * registered first, so their path names cannot be mistaken for a record id. */
+  @RequirePermission('attendance.attendance_record.read', 'attendance.adjustment.create')
+  @Get(':id')
+  async recordDetail(
+    @Param('id') id: string,
+    @Req() request: HttpRequest,
+  ): Promise<AttendanceRecordDetailResponse> {
+    return await notFoundOn404(() => readAttendanceRecordDetail(id, requestScope(request)))
   }
 }

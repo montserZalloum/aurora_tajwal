@@ -992,6 +992,26 @@ describe('a committed edit writes through the server, never client state alone (
 // reverts» — the clause a rewrite most often loses ─────────────────────────────────
 
 describe('the keyboard model — Tab walks the DAY axis, Enter walks the CONTRACT-ROW axis, Esc reverts (gate.md:136)', () => {
+  it('lets native Tab leave the hours field for the next editor control without committing', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    let putCount = 0
+    serve('PUT', /^\/api\/attendance\/RECORD-DAY-12$/, () => {
+      putCount += 1
+      return { body: buildGridResponse() }
+    })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    fireEvent.keyDown(dayCellEl(row, 12), { key: 'F2' })
+    const hours = await waitFor(() => screen.getByTestId(TESTIDS.t1.editHours), { timeout: 500 })
+
+    // jsdom does not perform browser Tab focus movement. A non-cancelled key event is
+    // the browser's precondition for moving to the next focusable editor control.
+    expect(fireEvent.keyDown(hours, { key: 'Tab', cancelable: true })).toBe(true)
+    expect(screen.getByTestId(TESTIDS.t1.editReason)).toBeTruthy()
+    expect(putCount).toBe(0)
+  })
+
   it('Tab from day 12 focuses day 13 (not day 11), and Enter from day 12 focuses day 12 of the NEXT contract row', async () => {
     // A SECOND row, distinct from the shared CONTRACT_ID/PERSON_ID fixture, exists only so
     // "down" (the row axis) is distinguishable from "right" (the day axis) at all — with one

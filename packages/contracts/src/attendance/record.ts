@@ -213,6 +213,34 @@ export type AttendanceAdjustmentRow = {
   at: string
 }
 
+/** GET /attendance/{id}: the persisted adjustment ledger, in database order.
+ * Historical ceilings are deliberately absent: 0301 does not store their snapshot,
+ * so a read must not re-judge an old decision against today's grace_policy. */
+export const attendanceRecordDetailSchema = z.strictObject({
+  record: z.strictObject({
+    id,
+    version: z.int().min(1),
+    entry_date: dateString,
+    device_seconds: z.union([secondsObject, z.literal('•••')]).optional(),
+    payable_seconds: z.union([secondsObject, z.literal('•••')]).optional(),
+    _masked: z.record(z.string(), z.literal(true)).optional(),
+  }),
+  adjustments: z.array(z.strictObject({
+    attendance_adjustment_id: id,
+    ordinal: z.int().min(1),
+    kind: adjustmentKind,
+    from_seconds: secondsObject,
+    to_seconds: secondsObject,
+    reason_code_ar: z.string().nullable().optional(),
+    note: z.string().nullable().optional(),
+    actor_name_ar: z.string().nullable().optional(),
+    _masked: z.record(z.string(), z.literal(true)).optional(),
+    at: z.iso.datetime({ offset: true }),
+  })),
+  trace_id: id,
+})
+export type AttendanceRecordDetailResponse = z.infer<typeof attendanceRecordDetailSchema>
+
 // ───────────────────────────────────────────────────────────── manual entry
 
 /**
@@ -435,6 +463,11 @@ export type AttendanceRecordExistsDetails = {
  */
 export const adjustRecordSchema = z
   .strictObject({
+    /** An intent label, not authority to grant hours: for a numeric `to_seconds`
+     * above stored `device_seconds` on a device-evidenced source (آلي/مصلح/مرحّل),
+     * the service persists `discretion` and applies BR-16 even when the caller
+     * submits `correction` (PD-270/BD-B13). A from-to
+     * capture correction keeps its requested kind. */
     kind: adjustmentKind.exclude(['grace']),
     /**
      * The payable target, as `{ seconds }` — the same shape as every other duration in this
@@ -452,8 +485,9 @@ export const adjustRecordSchema = z
     out_at: timeString.optional(),
     reason_code_id: id,
     /**
-     * Mandatory for `discretion` (the CHECK, and the refinement below so React Hook Form
-     * shows it on the field). `reasonText`'s 3-character floor is the same floor merges and
+     * Mandatory for submitted or server-derived `discretion` (the CHECK, the refinement
+     * below for explicit discretion, and the service for device-evidenced numeric targets).
+     * `reasonText`'s 3-character floor is the same floor merges and
      * offboarding use: «mandatory» has to mean more than a non-empty string or it becomes «.».
      */
     note: reasonText.nullable().default(null),
