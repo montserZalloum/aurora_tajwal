@@ -64,7 +64,7 @@ async function contributionsFor(
          SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
            FROM punch_pair p
           WHERE p.person_id = ar.person_id AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date
+            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
        ) pp ON TRUE
       WHERE ar.person_id = $1 AND ar.entry_date = $2::date AND ar.legal_entity_id = $3
       ORDER BY ar.employment_contract_id`,
@@ -229,7 +229,7 @@ async function geographicCandidates(
          SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
            FROM punch_pair p
           WHERE p.person_id = ar.person_id AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date
+            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
        ) pp ON TRUE
       WHERE ar.person_id = $1 AND ar.entry_date = $2::date AND ar.legal_entity_id = $3
       ORDER BY COALESCE(pp.in_at, ar.manual_in_at) ASC NULLS LAST, ar.employment_contract_id`,

@@ -391,7 +391,7 @@ async function loadCurrentDayRows(
            FROM punch_pair p
           WHERE p.person_id = ar.person_id
             AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date
+            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
        ) pp ON TRUE
       WHERE dc.person_id = $1
         AND dc.entry_date = $2::date
@@ -584,7 +584,7 @@ async function loadDayRowsForGroups(
            FROM punch_pair p
           WHERE p.person_id = ar.person_id
             AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date
+            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
        ) pp ON TRUE
       WHERE dc.person_id = ANY($1::text[])
         AND dc.entry_date = ANY($2::date[])
