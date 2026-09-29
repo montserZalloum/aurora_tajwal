@@ -57,14 +57,9 @@ import {
  *     period_start); this pair differs from the generated `A1`/`A3` yearly plans in
  *     department AND period_kind AND period_start, so the unique index does not collide.
  *
- * NOT SEEDED, AND WHY (REPORTED, not silently skipped): spec §6 also names GAS1/GAS2
- * (mirrored 13×12/12×12) and Golden S1/S2 (16-hour guards). Both need a shift type this
- * task's brief does not authorise adding to `packages/seed-data/src/roster.ts`
- * `SHIFT_TYPES` — a 12h shift scoped to `GAS` and a 16h shift anywhere — so `cycles.ts`
- * does not declare their cycles and this file seeds no pattern for them either. Seeding a
- * pattern on a borrowed shift type (JPMC's `SH-D12` at `GAS`, say) would be exactly the
- * "cycle that satisfies the constraint but not the corpus" the brief says to report
- * instead of inventing.
+ * GAS and Golden now have site-usable shift types and cycle definitions in the seed.
+ * This loader still does not generate their named GAS1/GAS2 or S1/S2 patterns; the
+ * catalogue addition is distinct from assigning a new roster to an employee.
  */
 
 // -------------------------------------------------------------------- date helpers

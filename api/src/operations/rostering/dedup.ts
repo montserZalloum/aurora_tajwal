@@ -18,11 +18,21 @@ import { PATTERN_SCOPE_COLUMNS, monthWindow } from './pattern-support.js'
  */
 
 type CandidatePattern = { id: string; code: string; name_ar: string; period_start: string }
-type StoredDay = { roster_pattern_id: string; date: string; day_kind: string; seconds: number }
+type StoredDay = {
+  roster_pattern_id: string
+  date: string
+  day_kind: string
+  seconds: number
+  shift_type_id: string | null
+  boundary_split: boolean
+  boundary_role: string | null
+}
 
-/** `date|day_kind|seconds` joined for every day, in date order — the cell-for-cell test itself. */
+/** Compare all stored day semantics: equal hours can describe different work windows. */
 function daySignature(days: readonly StoredDay[]): string {
-  return days.map((day) => `${day.date}|${day.day_kind}|${day.seconds}`).join(';')
+  return JSON.stringify(days.map((day) => [
+    day.date, day.day_kind, day.seconds, day.shift_type_id, day.boundary_split, day.boundary_role,
+  ]))
 }
 
 export async function findDuplicateCandidates(
@@ -64,7 +74,8 @@ export async function findDuplicateCandidates(
 
   const ids = patterns.map((pattern) => pattern.id)
   const { rows: dayRows } = await appPool().query<StoredDay>(
-    `SELECT roster_pattern_id, date::text AS date, day_kind, seconds
+    `SELECT roster_pattern_id, date::text AS date, day_kind, seconds,
+            shift_type_id, boundary_split, boundary_role
        FROM pattern_day
       WHERE roster_pattern_id = ANY($1::text[])
       ORDER BY roster_pattern_id, date`,

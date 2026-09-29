@@ -187,6 +187,8 @@ export const HOLIDAYS_2026: Holiday[] = [
   { date: '2026-03-20', name: 'عيد الفطر',  block: 'بلوك الفطر', days: 4, recognisedBy: ['CL-01', 'CL-02', 'CL-04', 'CL-05', 'CL-06', 'CL-07'] },
   { date: '2026-05-01', name: 'عيد العمال',            days: 1, recognisedBy: ['CL-01', 'CL-02', 'CL-05'] },
   { date: '2026-05-25', name: 'عيد الاستقلال',         days: 1, recognisedBy: ['CL-01', 'CL-02', 'CL-04', 'CL-05', 'CL-07'] },
+  // B7's six PH-marked days include Arafah before the four Eid days; all remain unconfirmed.
+  { date: '2026-05-26', name: 'يوم عرفة',              days: 1, recognisedBy: ['CL-01', 'CL-02', 'CL-04', 'CL-05', 'CL-06', 'CL-07'] },
   { date: '2026-05-27', name: 'عيد الأضحى', block: 'بلوك الأضحى', days: 4, recognisedBy: ['CL-01', 'CL-02', 'CL-04', 'CL-05', 'CL-06', 'CL-07'] },
   { date: '2026-06-17', name: 'رأس السنة الهجرية',     days: 1, recognisedBy: ['CL-01', 'CL-02', 'CL-05'] },
   { date: '2026-08-26', name: 'المولد النبوي',         days: 1, recognisedBy: ['CL-01', 'CL-02', 'CL-04', 'CL-05', 'CL-07'] },
