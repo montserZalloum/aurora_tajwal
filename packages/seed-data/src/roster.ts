@@ -17,6 +17,9 @@ export const SHIFT_TYPES: ShiftType[] = [
   { code: 'SH-D8',  name: 'نهاري 8 ساعات',   start: '07:00', end: '15:00', crossesMidnight: false, nominalHours: 8,  handover: '07:00', siteId: null },
   { code: 'SH-D12', name: 'صباحي 12 ساعة',   start: '06:00', end: '18:00', crossesMidnight: false, nominalHours: 12, handover: '12:00', siteId: 'JPMC' },
   { code: 'SH-N12', name: 'ليلي 12 ساعة',    start: '18:00', end: '06:00', crossesMidnight: true,  nominalHours: 12, handover: '18:00', siteId: 'JPMC' },
+  // B5/B9 demo cycles need shifts their own sites can select (PD-58–60).
+  { code: 'SH-GAS12', name: 'الغاز — 12 ساعة', start: '06:00', end: '18:00', crossesMidnight: false, nominalHours: 12, handover: '06:00', siteId: 'GAS' },
+  { code: 'SH-GLD16', name: 'الجولدن — حراسة 16 ساعة', start: '06:00', end: '22:00', crossesMidnight: false, nominalHours: 16, handover: '06:00', siteId: 'GLD' },
   { code: 'SH-A8',  name: 'مسائي 8 ساعات',   start: '15:00', end: '23:00', crossesMidnight: false, nominalHours: 8,  handover: '15:00', siteId: 'CEM' },
   { code: 'SH-N8',  name: 'ليلي 8 ساعات',    start: '23:00', end: '07:00', crossesMidnight: true,  nominalHours: 8,  handover: '23:00', siteId: 'CEM' },
   { code: 'SH-D10', name: 'يوميات 10 ساعات', start: '06:30', end: '16:30', crossesMidnight: false, nominalHours: 10, handover: '06:30', siteId: 'SHD' },

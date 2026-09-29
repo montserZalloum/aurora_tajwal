@@ -630,6 +630,29 @@ describe('phase-2 gate · GET /api/patterns/duplicates over Maint, May 2026', ()
     ).not.toContain(world.mhd4x.id)
   })
 
+  it('does not propose equal hours with a different shift window or boundary role', async () => {
+    const shifts = await seedShiftTypesFixture()
+    await ownerPool().query(
+      `UPDATE pattern_day SET shift_type_id = $1
+        WHERE roster_pattern_id = $2 AND date = $3::date`,
+      [shifts.morningId, world.mhd4.id, NEAR_MISS_DATE],
+    )
+    let body = await duplicates(agent, { site: world.siteId, period: MAY })
+    expect(body.rows.map(rowPair), 'a different shift window is a different roster').not.toContain(
+      pairKey(world.m.id, world.mhd4.id),
+    )
+
+    await ownerPool().query(
+      `UPDATE pattern_day SET boundary_split = true, boundary_role = 'incoming'
+        WHERE roster_pattern_id = $1 AND date = $2::date`,
+      [world.mhd12.id, NEAR_MISS_DATE],
+    )
+    body = await duplicates(agent, { site: world.siteId, period: MAY })
+    expect(body.rows.map(rowPair), 'a boundary role changes the roster').not.toContain(
+      pairKey(world.mhd1.id, world.mhd12.id),
+    )
+  })
+
   it('does not list two patterns that agree on the month total and disagree on the days', async () => {
     const seven = await storedDays(world.mhd7.id)
     const thirteen = await storedDays(world.mhd13.id)

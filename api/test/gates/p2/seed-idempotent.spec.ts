@@ -188,6 +188,42 @@ async function count(sql: string, values: readonly unknown[] = []): Promise<numb
 }
 
 describe('phase-2 gate · pnpm db:seed is idempotent over the rostering tables', () => {
+  it('seeds unconfirmed 26 May Arafah with explicit contract recognition', async () => {
+    await runSeed()
+    const { rows: days } = await ownerPool().query<{
+      date: string
+      name_ar: string
+      confirmed_at: string | null
+    }>(
+      `SELECT date::text AS date, name_ar, confirmed_at::text AS confirmed_at
+         FROM holiday WHERE date BETWEEN '2026-05-25' AND '2026-05-30' ORDER BY date`,
+    )
+    expect(days.map((day) => day.date)).toEqual([
+      '2026-05-25', '2026-05-26', '2026-05-27',
+      '2026-05-28', '2026-05-29', '2026-05-30',
+    ])
+    expect(days[1]?.name_ar).toBe('يوم عرفة')
+    expect(days.every((day) => day.confirmed_at === null)).toBe(true)
+
+    const { rows: recognition } = await ownerPool().query<{
+      date: string
+      commercial_contract_id: string
+      recognised: boolean
+      billing_treatment: string
+    }>(
+      `SELECT h.date::text AS date, r.commercial_contract_id, r.recognised, r.billing_treatment
+         FROM client_holiday_recognition r JOIN holiday h ON h.id = r.holiday_id
+        WHERE h.date IN ('2026-05-26', '2026-05-27') ORDER BY h.date, r.commercial_contract_id`,
+    )
+    const treatment = (date: string) => recognition.filter((row) => row.date === date).map(
+      ({ commercial_contract_id, recognised, billing_treatment }) =>
+        ({ commercial_contract_id, recognised, billing_treatment }),
+    )
+    expect(treatment('2026-05-27').length).toBeGreaterThan(0)
+    expect(treatment('2026-05-26')).toEqual(treatment('2026-05-27'))
+    expect(treatment('2026-05-26').some((row) => !row.recognised && row.billing_treatment === 'as_worked')).toBe(true)
+  }, 120_000)
+
   it(
     'leaves identical row counts when it runs twice, and fills all twelve tables',
     async () => {
