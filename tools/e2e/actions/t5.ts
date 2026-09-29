@@ -1,0 +1,360 @@
+import {
+  clickAndWaitForApi,
+  gotoScreen,
+  HarnessError,
+  loadConfig,
+  ProductError,
+  step,
+  tid,
+} from '../index.js'
+import type { ActionOptions, ActionPage } from './types.js'
+
+const SCREEN = 'T-5'
+const TERMINAL = new Set(['completed', 'completed_with_warnings', 'failed', 'superseded'])
+
+export interface ImportFileInput {
+  /** Absolute path to the pseudonymised BioTime workbook. */
+  filePath: string
+  /** A-15 device serial, a business key displayed in the upload form. */
+  deviceSerial: string
+  templateName?: string
+}
+
+export interface ImportPreviewResult {
+  fileName: string
+  templateName: string
+  deviceSerial: string
+  httpStatus: number
+  previewId: string | null
+  summary: {
+    rows: number | null
+    valid: number | null
+    invalid: number | null
+    canConfirm: boolean
+    errors: Array<{ code: string; message: string; sourceRow: number | null }>
+  }
+  visiblePreviewRows: number
+  duplicateWarning: boolean
+  duplicateOfBatchId: string | null
+}
+
+export interface ImportConfirmationResult {
+  httpStatus: number
+  result: string | null
+  batchId: string | null
+  batchStatus: string | null
+  sourceFileName: string | null
+  rowCount: number | null
+  insertedCount: number | null
+  quarantinedCount: number | null
+  visibleAfterConfirm: boolean
+}
+
+export interface CleaningReportResult {
+  sourceFileName: string
+  batchId: string | null
+  status: string
+  totals: Record<string, number>
+  ruleGroups: Array<{ rule: string; action: string; actionCount: number; punchCount: number }>
+  visibleTiles: Record<string, string>
+  quarantineRowsVisible: number
+  downloadControlVisible: boolean
+  classificationStatusText: string | null
+}
+
+export async function readImportList(
+  page: ActionPage,
+  input: { sourceFileName: string },
+  opts: ActionOptions = {},
+): Promise<{ sourceFileName: string; matchingVisibleRows: number; visibleRowTexts: string[]; importTotalText: string | null }> {
+  return withEvidence(page, opts, 'Read import batches', 'The batch list shows matching files and statuses.', async () => {
+    await gotoScreen(page, SCREEN, {}, { config: opts.config })
+    const toggle = page.getByRole('button', { name: 'دفعات الاستيراد', exact: false }).first()
+    await toggle.waitFor({ state: 'visible' })
+    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+    const rows = page.locator('main table tbody tr').filter({ hasText: input.sourceFileName })
+    const visibleRowTexts = (await rows.allInnerTexts()).map((value) => value.replace(/\s+/g, ' ').trim())
+    const total = page.getByText('دفعات الاستيراد', { exact: true }).first().locator('xpath=..')
+    return {
+      sourceFileName: input.sourceFileName,
+      matchingVisibleRows: visibleRowTexts.length,
+      visibleRowTexts,
+      importTotalText: await total.isVisible().catch(() => false) ? (await total.innerText()).trim() : null,
+    }
+  })
+}
+
+function numberOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function object(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {}
+}
+
+function stringOrNull(value: unknown): string | null {
+  return typeof value === 'string' ? value : null
+}
+
+async function withEvidence<T>(
+  page: ActionPage,
+  opts: ActionOptions,
+  action: string,
+  expected: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const evidence = opts.evidence ?? 'none'
+  if (evidence === 'none') return fn()
+  if (!opts.evidenceKey) throw new HarnessError('CONFIGURATION', 'T-5 evidenceKey is required for shot or full evidence.')
+  const config = opts.config ?? loadConfig()
+  if (evidence === 'full') {
+    return step(page, { name: action, actor: 'U-140', screen: SCREEN, action, expected }, fn,
+      config, { evidence: 'full', evidenceKey: opts.evidenceKey })
+  }
+  const result = await fn()
+  await page.locator('main').screenshot({
+    path: `${config.runDir}/screenshots/${opts.evidenceKey}.png`,
+    animations: 'disabled',
+  })
+  return result
+}
+
+async function selectOptionContaining(select: ReturnType<ActionPage['locator']>, text: string): Promise<string> {
+  const option = select.locator('option').filter({ hasText: text }).first()
+  try {
+    await option.waitFor({ state: 'attached', timeout: 15_000 })
+    const value = await option.getAttribute('value')
+    if (!value) throw new HarnessError('SELECTOR_NOT_FOUND', `T-5 option ${text} has no value.`)
+    await select.selectOption(value)
+    return (await option.innerText()).trim()
+  } catch (cause) {
+    if (cause instanceof HarnessError) throw cause
+    throw new HarnessError('SELECTOR_NOT_FOUND', `T-5 did not offer option ${text}.`, { cause })
+  }
+}
+
+function previewDialog(page: ActionPage) {
+  // The build under test predates dialog-import-preview and does not set role=dialog.
+  return page.getByTestId('dialog-import-preview')
+    .or(page.locator('.fixed.inset-0.z-50').filter({ hasText: 'معاينة استيراد البصمة' })).first()
+}
+
+export async function uploadPreview(page: ActionPage, input: ImportFileInput, opts: ActionOptions = {}): Promise<ImportPreviewResult> {
+  return withEvidence(page, opts, 'Upload and preview a BioTime file', 'The selected file previews without writing punches.', async () => {
+    await gotoScreen(page, SCREEN, {}, { config: opts.config })
+    const opener = page.getByTestId(tid(SCREEN, 'import-upload'))
+      .or(page.getByRole('button', { name: 'رفع ملف', exact: true })).first()
+    await opener.click()
+    // The current build has no upload-dialog test id or role=dialog.
+    const modal = page.getByTestId('dialog-import-upload')
+      .or(page.locator('.fixed.inset-0.z-50').filter({ hasText: 'رفع ملف بصمة جديد' })).first()
+    await modal.waitFor({ state: 'visible' })
+    const selects = modal.locator('select')
+    const templateName = await selectOptionContaining(selects.nth(0), input.templateName ?? 'BioTime export')
+    await selectOptionContaining(selects.nth(1), input.deviceSerial)
+    const file = modal.locator('input[type="file"]')
+    if (await file.count() !== 1) throw new HarnessError('SELECTOR_NOT_FOUND', 'T-5 upload dialog must contain one file input.')
+    await file.setInputFiles(input.filePath)
+    const action = modal.getByTestId('dialog-preview')
+      .or(modal.getByRole('button', { name: /^معاينة/ })).first()
+    const api = await clickAndWaitForApi<Record<string, unknown>>(action, {
+      page, method: 'POST', urlPattern: /\/api\/import-previews$/,
+      timeoutMs: 45_000,
+    })
+    const preview = previewDialog(page)
+    await preview.waitFor({ state: 'visible', timeout: 30_000 })
+    const body = object(api.json)
+    const summary = object(body.summary)
+    const confirm = preview.getByRole('button', { name: 'تأكيد وبدء الاستيراد', exact: true })
+    const duplicateWarning = await preview.getByText('تنبيه تكرار', { exact: true }).isVisible().catch(() => false)
+    return {
+      fileName: input.filePath.split('/').at(-1) ?? input.filePath,
+      templateName,
+      deviceSerial: input.deviceSerial,
+      httpStatus: api.status,
+      previewId: stringOrNull(body.id),
+      summary: {
+        rows: numberOrNull(summary.rows),
+        valid: numberOrNull(summary.valid),
+        invalid: numberOrNull(summary.invalid),
+        canConfirm: await confirm.isEnabled(),
+        errors: (Array.isArray(summary.errors) ? summary.errors : []).map((value) => {
+          const error = object(value)
+          return {
+            code: String(error.code ?? ''),
+            message: String(error.message_ar ?? error.message_en ?? ''),
+            sourceRow: numberOrNull(error.source_row_no),
+          }
+        }),
+      },
+      visiblePreviewRows: await preview.locator('table tbody tr').count(),
+      duplicateWarning,
+      duplicateOfBatchId: stringOrNull(body.duplicate_of_batch_id),
+    }
+  })
+}
+
+export async function confirmImport(page: ActionPage, opts: ActionOptions = {}): Promise<ImportConfirmationResult> {
+  return withEvidence(page, opts, 'Confirm the BioTime import preview', 'One import batch is created or an existing duplicate is selected.', async () => {
+    const modal = previewDialog(page)
+    await modal.waitFor({ state: 'visible' })
+    const confirm = modal.getByRole('button', { name: 'تأكيد وبدء الاستيراد', exact: true })
+    if (!await confirm.isEnabled()) throw new ProductError('VISIBLE_ERROR', 'T-5 preview does not allow confirmation.')
+    const api = await clickAndWaitForApi<Record<string, unknown>>(confirm, {
+      page, method: 'POST', urlPattern: /\/api\/import-previews\/[^/]+\/confirm$/,
+      timeoutMs: 45_000,
+    })
+    await modal.waitFor({ state: 'hidden', timeout: 20_000 })
+    const body = object(api.json)
+    const batch = object(body.batch)
+    const sourceFileName = stringOrNull(batch.source_file_name)
+    const visibleAfterConfirm = sourceFileName
+      ? await page.locator('main').getByText(sourceFileName, { exact: false }).first().isVisible().catch(() => false)
+      : false
+    return {
+      httpStatus: api.status,
+      result: stringOrNull(body.result),
+      batchId: stringOrNull(batch.id),
+      batchStatus: stringOrNull(batch.status),
+      sourceFileName,
+      rowCount: numberOrNull(batch.row_count),
+      insertedCount: numberOrNull(batch.inserted_count),
+      quarantinedCount: numberOrNull(batch.quarantined_count),
+      visibleAfterConfirm,
+    }
+  })
+}
+
+export async function probeDuplicateRefusal(
+  page: ActionPage,
+  input: ImportFileInput,
+  opts: ActionOptions = {},
+): Promise<{ preview: ImportPreviewResult; refusedAtPreview: boolean; confirmation: ImportConfirmationResult | null }> {
+  return withEvidence(page, opts, 'Probe duplicate BioTime file', 'The same file cannot create a second batch.', async () => {
+    const preview = await uploadPreview(page, input)
+    if (preview.duplicateWarning || !preview.summary.canConfirm) {
+      return { preview, refusedAtPreview: true, confirmation: null }
+    }
+    const confirmation = await confirmImport(page)
+    return { preview, refusedAtPreview: false, confirmation }
+  })
+}
+
+export async function readCleaningReport(
+  page: ActionPage,
+  input: { sourceFileName: string; batchId?: string },
+  opts: ActionOptions = {},
+): Promise<CleaningReportResult> {
+  return withEvidence(page, opts, 'Read the cleaning report', 'The selected batch exposes terminal cleaning counts.', async () => {
+    const responsePromise = page.waitForResponse((response) =>
+      response.request().method() === 'GET' && /\/api\/imports\/[^/]+\/cleaning-report$/.test(new URL(response.url()).pathname),
+    { timeout: 25_000 })
+    await gotoScreen(page, SCREEN, input.batchId ? { batch: input.batchId } : {}, { config: opts.config })
+    let response = await responsePromise
+    let payload = object(await response.json())
+    const deadline = Date.now() + 90_000
+    while (!TERMINAL.has(String(payload.status)) && Date.now() < deadline) {
+      response = await page.waitForResponse((next) => next.request().method() === 'GET'
+        && /\/api\/imports\/[^/]+\/cleaning-report$/.test(new URL(next.url()).pathname),
+      { timeout: 10_000 })
+      payload = object(await response.json())
+    }
+    if (!TERMINAL.has(String(payload.status))) throw new HarnessError('TIMEOUT', 'T-5 cleaning report did not reach a terminal state.')
+    const reportHeading = page.locator('main').getByText(input.sourceFileName, { exact: false }).first()
+    await reportHeading.waitFor({ state: 'visible', timeout: 15_000 })
+    const labels = [
+      'تكرارات مطوية', 'أزواج ضوضاء مستبعدة', 'بصمات موجودة مسبقاً',
+      'أزواج مكوَّنة', 'بصمات غير مقترنة (طابور)', 'خروج يتيم (طابور)',
+      'بصمات محجوزة', 'شفتات ليلية أُعيد اقترانها (FILO)',
+    ]
+    const visibleTiles: Record<string, string> = {}
+    for (const label of labels) {
+      const tile = page.getByText(label, { exact: true }).locator('xpath=..')
+      if (await tile.isVisible().catch(() => false)) visibleTiles[label] = (await tile.innerText()).trim()
+    }
+    const totals = Object.fromEntries(Object.entries(object(payload.totals))
+      .filter((entry): entry is [string, number] => typeof entry[1] === 'number'))
+    const groups = Array.isArray(payload.rows) ? payload.rows : []
+    const ruleGroups = groups.map((value) => {
+      const row = object(value)
+      return {
+        rule: String(row.rule ?? ''), action: String(row.action ?? ''),
+        actionCount: numberOrNull(row.action_count) ?? 0,
+        punchCount: numberOrNull(row.punch_count) ?? 0,
+      }
+    })
+    const download = page.getByRole('button', { name: 'تنزيل تقرير التنظيف', exact: true })
+    const classification = page.locator('main').getByText(/^التصنيف:/).first()
+    return {
+      sourceFileName: input.sourceFileName,
+      batchId: input.batchId ?? null,
+      status: String(payload.status), totals, ruleGroups, visibleTiles,
+      quarantineRowsVisible: await page.locator('main table tbody tr').count(),
+      downloadControlVisible: await download.isVisible().catch(() => false),
+      classificationStatusText: await classification.isVisible().catch(() => false) ? (await classification.innerText()).trim() : null,
+    }
+  })
+}
+
+export async function downloadCleaningReport(
+  page: ActionPage,
+  input: { sourceFileName: string; batchId?: string },
+  opts: ActionOptions = {},
+): Promise<{ offered: boolean; downloaded: boolean; suggestedFilename: string | null; visibleMessage: string | null }> {
+  return withEvidence(page, opts, 'Download the cleaning report', 'The displayed download action yields a report file.', async () => {
+    await readCleaningReport(page, input)
+    const button = page.getByRole('button', { name: 'تنزيل تقرير التنظيف', exact: true })
+    const offered = await button.isVisible().catch(() => false)
+    if (!offered) return { offered: false, downloaded: false, suggestedFilename: null, visibleMessage: null }
+    const downloadPromise = page.waitForEvent('download', { timeout: 3_000 }).catch(() => null)
+    await button.click()
+    const download = await downloadPromise
+    if (download) {
+      const filename = download.suggestedFilename()
+      const config = opts.config ?? loadConfig()
+      await download.saveAs(`${config.runDir}/data/${opts.evidenceKey ?? 't5-cleaning-report'}-${filename}`)
+      return { offered: true, downloaded: true, suggestedFilename: filename, visibleMessage: null }
+    }
+    const message = page.getByText(/تم تجهيز تقرير التنظيف/).first()
+    return {
+      offered: true, downloaded: false, suggestedFilename: null,
+      visibleMessage: await message.isVisible().catch(() => false) ? (await message.innerText()).trim() : null,
+    }
+  })
+}
+
+/** Diagnostic of the offered download: browser event, network, blob/anchor activity and console errors. */
+export async function inspectCleaningDownload(
+  page: ActionPage,
+  input: { sourceFileName: string; batchId?: string },
+  opts: ActionOptions = {},
+): Promise<{ offered: boolean; downloaded: boolean; filename: string | null; requests: Array<{ method: string; path: string; status: number }>; blobUrls: number; anchorClicks: number; consoleErrors: string[]; visibleMessage: string | null }> {
+  return withEvidence(page, opts, 'Inspect cleaning report download', 'The offered download creates a browser file.', async () => {
+    await readCleaningReport(page, input)
+    const button=page.getByRole('button',{name:'تنزيل تقرير التنظيف',exact:true})
+    const offered=await button.isVisible().catch(()=>false)
+    if(!offered)return{offered:false,downloaded:false,filename:null,requests:[],blobUrls:0,anchorClicks:0,consoleErrors:[],visibleMessage:null}
+    const requests:Array<{method:string;path:string;status:number}>=[]
+    const consoleErrors:string[]=[]
+    const onResponse=(r:any)=>{const u=new URL(r.url());requests.push({method:r.request().method(),path:u.pathname+u.search,status:r.status()})}
+    const onConsole=(m:any)=>{if(m.type()==='error')consoleErrors.push(m.text().slice(0,500))}
+    page.on('response',onResponse);page.on('console',onConsole)
+    await page.evaluate(()=>{
+      const marker={blobUrls:0,anchorClicks:0}
+      ;(window as any).__qp1CleaningDownloadMarker=marker
+      const originalBlob=URL.createObjectURL.bind(URL)
+      URL.createObjectURL=(blob:Blob|MediaSource)=>{marker.blobUrls++;return originalBlob(blob)}
+      const originalClick=HTMLAnchorElement.prototype.click
+      HTMLAnchorElement.prototype.click=function(){marker.anchorClicks++;return originalClick.call(this)}
+    })
+    const promise=page.waitForEvent('download',{timeout:12_000}).catch(()=>null)
+    await button.click()
+    const download=await promise
+    const marker=await page.evaluate(()=>(window as any).__qp1CleaningDownloadMarker as {blobUrls:number;anchorClicks:number})
+    const message=page.getByText(/تم تجهيز تقرير التنظيف/).first()
+    page.off('response',onResponse);page.off('console',onConsole)
+    return{offered,downloaded:!!download,filename:download?.suggestedFilename()??null,requests,blobUrls:marker.blobUrls,anchorClicks:marker.anchorClicks,consoleErrors,visibleMessage:await message.isVisible().catch(()=>false)?(await message.innerText()).trim():null}
+  })
+}

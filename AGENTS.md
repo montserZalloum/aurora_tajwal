@@ -42,3 +42,12 @@ This project is indexed by GitNexus as **aurora_tajwal** (62283 symbols, 142290 
 | Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->
+
+# QA / Playwright work — standing rules for every agent
+
+Full rules: `.claude/skills/tajwal-qa-orchestration/SKILL.md`. In short, when you drive the Tajwal UI:
+- **Use the business actions in `tools/e2e/actions/`** (contract + catalogue: `tools/e2e/ACTIONS.md`). Search them, then earlier `qa/*-runs/*/scripts/`, before writing any Playwright code. Generalise an existing action instead of writing a second one.
+- **A missing reusable action goes into the library** (per the contract, with a smoke case and a catalogue row), not into a run folder as a one-off script. Missing `data-testid`s are added in the app (no permission needed) with a text fallback kept in the action.
+- **Evidence proportional to what it proves:** screenshot/SQL read-back/JSON at setup checkpoints, important transitions, business outcomes compared with the oracle, refusals, suspected defects and final verification; full traces only for defect repros and the highest-risk cases. No before/after pairs for navigation, no SQL after every click, one journey row per case. Never drop a business case to save time.
+- **Classify every non-PASS:** product | harness | environment | uncertain. Repeated selector/timing failures mean "fix the shared action", not "patch the scenario again" — and never file a harness failure as a product defect.
+- Report the actions you added or changed.

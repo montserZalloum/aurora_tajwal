@@ -378,6 +378,7 @@ export const TESTIDS = {
     exportFile: 'p10-download', transmitFile: 'p10-transmit-file', recall: 'p10-recall',
     voidFile: 'p10-void-file', voidFileEditor: 'p10-void-file-editor',
     noEligible: 'p10-no-eligible', staleFile: 'p10-stale-file',
+    voidDialog: 'dialog-p10-void-file', voidReason: 'p10-void-reason', confirmVoid: 'p10-confirm-void',
   },
   p11: {
     period: 'p11-period', site: 'p11-site', department: 'p11-department', row: 'p11-row', status: 'p11-status',
@@ -391,6 +392,10 @@ export const TESTIDS = {
     payrollRunLink: 'p11-payroll-run-link', classificationLink: 'p11-classification-link', auditPager: 'p11-audit-pager', periodsPager: 'p11-periods-pager',
     blockerRunLink: 'p11-blocker-run-link', blockerLink: 'p11-blocker-link',
   },
+  p12: {
+    person: 'p12-person', month: 'p12-month', assemble: 'p12-assemble',
+    settle: 'p12-settle', slipRow: 'p12-slip-row', error: 'p12-error',
+  },
   s1: {
     tabs: 's1-tabs', requestLeave: 's1-request-leave', leaveType: 's1-leave-type', leaveStart: 's1-leave-start',
     leaveEnd: 's1-leave-end', leaveReason: 's1-leave-reason', submitLeave: 's1-submit-leave', row: 's1-row',
@@ -399,7 +404,7 @@ export const TESTIDS = {
     identityTab: 's1-identity-tab', attendanceTab: 's1-attendance-tab', slipTab: 's1-slip-tab', advanceTab: 's1-advance-tab', leaveTab: 's1-leave-tab',
   },
   b1: { billingClassificationRefusal: 'b1-billing-classification-refusal' },
-  r7: { dayCard: 'r7-day-card', dayDetail: 'r7-day-detail' },
+  r7: { dayCard: 'r7-day-card', dayDetail: 'r7-day-detail', month: 'r7-month', person: 'r7-person', row: 'r7-row' },
   r9: { previewKeptCodes: 'r9-preview-kept-codes', dialogKeptCodes: 'r9-dialog-kept-codes' },
 } as const
 

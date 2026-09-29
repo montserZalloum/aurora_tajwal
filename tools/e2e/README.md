@@ -26,6 +26,29 @@ try {
 
 `createContext` sets locale `ar`, timezone `Asia/Amman`, tracing screenshots/snapshots, and loads an existing per-user storage state when `userId` is supplied. `step` saves before/after screenshots, a sanitized Playwright trace chunk, and one row in `<runDir>/journey-log.md`.
 
+## Actions
+
+Import screen actions from `@tajwal/e2e/actions`. Each action accepts an already authenticated page, business-key input, and optional `{ config, evidence, evidenceKey }`. The default evidence level is `none`; `shot` writes one after screenshot and a journey row, while `full` keeps the existing before/after screenshots and trace behavior. The [contract and catalogue](ACTIONS.md) list the available actions and roles.
+
+```ts
+import { launchBrowser, createContext, closeContext, loadConfig, loginAs } from '@tajwal/e2e'
+import { p4 } from '@tajwal/e2e/actions'
+
+const config = { ...loadConfig(), worktree: '/absolute/path/to/build-under-test' }
+const browser = await launchBrowser(config)
+const context = await createContext(browser, { config, userId: 'U-104' })
+try {
+  const page = await loginAs(context, 'U-104', config)
+  const slip = await p4.readPayslip(page, { person: 'employee job number', month: '2026-08' }, { config, evidence: 'shot', evidenceKey: 'p4-august-slip' })
+  console.log(slip.net, slip.lines)
+} finally {
+  await closeContext(context)
+  await browser.close()
+}
+```
+
+Run scenario scripts with `pnpm -C tools/e2e exec tsx /absolute/path/to/scenario.ts`. Load the target stack's `.env` first, set `QA_EXPECTED_DB` to its isolated QA database, and set `TAJWAL_E2E_API_PORT`, `TAJWAL_E2E_APP_PORT`, and `TAJWAL_E2E_WORKTREE` to the API port, app port, and build under test. Run a module smoke with `pnpm -C tools/e2e actions:smoke -- --only p4` against the dedicated guarded QA clone.
+
 ## Test id convention
 
 - Screen token is the ScreenDef id lower-cased with dashes removed: `P-11` → `p11`, `T-1` → `t1`, `A-8` → `a8`.
@@ -34,7 +57,7 @@ try {
 - Dialogs use `dialog-<name>`; scoped dialog actions use `dialog-confirm` / `dialog-cancel`; shared toast region uses `toast`.
 - IDs are stable API: English, meaningful, and independent of Arabic labels or row position.
 
-`tid`, `row`, `cell`, and `dialog` implement that convention in `ids.ts` for now. Lane E1 is adding `app/src/testids.ts` with `TESTIDS`; once it lands, switch this generator to those constants. `gotoScreen` parses only the id/path data lines in `app/src/nav/screens.ts`, so it does not import React or lazy page components. It waits for `screen-<token>` first and temporarily accepts a visible `<main>` on stacks that predate E1.
+`tid`, `row`, `cell`, and `dialog` implement that convention in `ids.ts`; `app/src/testids.ts` registers the app's stable IDs. `gotoScreen` parses only the id/path data lines in `app/src/nav/screens.ts`, so it does not import React or lazy page components. It waits for `screen-<token>` first and temporarily accepts a visible `<main>` on stacks that predate those screen IDs.
 
 ## Error classification
 

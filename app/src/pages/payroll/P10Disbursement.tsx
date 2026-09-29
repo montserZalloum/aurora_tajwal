@@ -542,6 +542,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
+        data-testid={TESTIDS.p10.voidDialog}
         open={voidOpen}
         onClose={() => { setVoidOpen(false); setVoidFileId(null); setVoidReason('') }}
         title="إلغاء ملف الدفع المُولَّد"
@@ -550,7 +551,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={
           <>
             <Button variant="secondary" onClick={() => { setVoidOpen(false); setVoidFileId(null); setVoidReason('') }}>إلغاء</Button>
-            <Button variant="danger" disabled={voidFile.isPending || !voidReason} onClick={confirmVoid}>تأكيد الإلغاء</Button>
+            <Button data-testid={TESTIDS.p10.confirmVoid} variant="danger" disabled={voidFile.isPending || !voidReason} onClick={confirmVoid}>تأكيد الإلغاء</Button>
           </>
         }
       >
@@ -559,7 +560,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
         <label className="flex flex-col gap-1">
           <span className="text-[11px] font-bold text-slate-700">سبب الإلغاء <span className="text-red-500">*</span></span>
-          <Select value={voidReason} onChange={(e) => setVoidReason(e.target.value)}>
+          <Select data-testid={TESTIDS.p10.voidReason} value={voidReason} onChange={(e) => setVoidReason(e.target.value)}>
             <option value="">— اختر سببًا —</option>
             {reasonCodes.map((rc) => <option key={rc.id} value={rc.id}>{rc.name_ar}</option>)}
           </Select>

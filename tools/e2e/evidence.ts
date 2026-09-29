@@ -25,6 +25,13 @@ export interface StepEvidence {
   verdict: Verdict
 }
 
+export interface StepOptions {
+  /** Default full. Shot writes the journey row and only an after screenshot. */
+  evidence?: 'full' | 'shot'
+  /** Exact screenshot stem for an action's shot evidence. */
+  evidenceKey?: string
+}
+
 const PYTHON_TRACE_SANITIZER = String.raw`
 import json, os, sys, zipfile
 archive=sys.argv[1]
@@ -147,11 +154,15 @@ export async function step<T>(
   spec: StepSpec<T>,
   fn: () => Promise<T> | T,
   config: E2EConfig = loadConfig(),
+  options: StepOptions = {},
 ): Promise<T> {
+  const shot = options.evidence === 'shot'
   const startedAt = ammanTimestamp()
-  const stem = `${Date.now()}-${++stepSequence}-${safeSegment(spec.name)}`
+  const stem = options.evidenceKey ? safeSegment(options.evidenceKey) : `${Date.now()}-${++stepSequence}-${safeSegment(spec.name)}`
   const beforeScreenshot = screenshotPath(config, 'before', stem)
-  const afterScreenshot = screenshotPath(config, 'after', stem)
+  const afterScreenshot = shot && options.evidenceKey
+    ? path.join(config.runDir, 'screenshots', `${stem}.png`)
+    : screenshotPath(config, 'after', stem)
   const traceChunk = path.join(config.runDir, 'traces', `${stem}.zip`)
   let hasBefore = false
   let hasAfter = false
@@ -160,13 +171,15 @@ export async function step<T>(
   let actionError: unknown
   let evidenceError: unknown
 
-  try {
-    mkdirSync(path.dirname(traceChunk), { recursive: true, mode: 0o700 })
-    await page.context().tracing.startChunk({ title: spec.name })
-    await capture(page, beforeScreenshot)
-    hasBefore = true
-  } catch (cause) {
-    actionError = asHarnessError(cause, 'EVIDENCE', 'Could not start step tracing or capture its before screenshot.')
+  if (!shot) {
+    try {
+      mkdirSync(path.dirname(traceChunk), { recursive: true, mode: 0o700 })
+      await page.context().tracing.startChunk({ title: spec.name })
+      await capture(page, beforeScreenshot)
+      hasBefore = true
+    } catch (cause) {
+      actionError = asHarnessError(cause, 'EVIDENCE', 'Could not start step tracing or capture its before screenshot.')
+    }
   }
 
   if (actionError === undefined) {
@@ -184,12 +197,14 @@ export async function step<T>(
     evidenceError = cause
   }
 
-  try {
-    await page.context().tracing.stopChunk({ path: traceChunk })
-    sanitizeTraceArchive(traceChunk)
-    hasTrace = true
-  } catch (cause) {
-    evidenceError ??= cause
+  if (!shot) {
+    try {
+      await page.context().tracing.stopChunk({ path: traceChunk })
+      sanitizeTraceArchive(traceChunk)
+      hasTrace = true
+    } catch (cause) {
+      evidenceError ??= cause
+    }
   }
 
   const finalError = actionError ?? evidenceError

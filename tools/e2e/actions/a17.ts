@@ -1,0 +1,36 @@
+import{clickAndWaitForApi,gotoScreen,HarnessError,loadConfig,step}from'../index.js'
+import type{ActionOptions,ActionPage}from'./types.js'
+
+async function selectText(page:ActionPage,testId:string,text:string){
+ const select=page.getByTestId(testId)
+ await page.waitForFunction(({testId,text})=>[...document.querySelectorAll(`[data-testid="${testId}"] option`)].some(o=>o.textContent?.includes(text)),{testId,text})
+ const value=await select.locator('option').evaluateAll((xs,key)=>xs.find(x=>x.textContent?.includes(key as string))?.getAttribute('value')??null,text)
+ if(!value)throw new HarnessError('SELECTOR_NOT_FOUND',`${testId} ${text} absent`)
+ await select.selectOption(value)
+ return value
+}
+
+export async function createPersonDayAuthorization(page:ActionPage,input:{siteName:string;departmentName:string;personAlias:string;date:string;hoursCeiling:string;reasonText:string;requesterId:string;note:string;attachmentPath:string},opts:ActionOptions={}):Promise<{status:number;id:string;scopeKind:string;fromDate:string;toDate:string;hoursCeiling:string;requestedBy:string;authorisedBy:string}> {
+ const run=async()=>{
+  await gotoScreen(page,'A-17',{}, {config:opts.config})
+  await page.getByTestId('a17-create-authorization').click()
+  const modal=page.getByTestId('dialog-create-authorization')
+  await modal.getByTestId('a17-target-mode').getByRole('button',{name:'شخص-يوم'}).click()
+  await selectText(page,'a17-target-site',input.siteName)
+  await selectText(page,'a17-target-department',input.departmentName)
+  await selectText(page,'a17-target-person',input.personAlias)
+  await modal.getByTestId('a17-valid-from').fill(input.date)
+  await modal.getByTestId('a17-hour-ceiling').fill(input.hoursCeiling)
+  await selectText(page,'a17-reason',input.reasonText)
+  await modal.getByTestId('a17-requester').selectOption(input.requesterId)
+  await modal.getByTestId('a17-note').fill(input.note)
+  await modal.getByTestId('a17-attachment').setInputFiles(input.attachmentPath)
+  const result=await clickAndWaitForApi(modal.getByTestId('a17-submit'),{page,method:'POST',urlPattern:'/api/overtime-authorizations',timeoutMs:60000})
+  const body=result.json as any;const created=body.authorization??body.item??body
+  return{status:result.status,id:String(created.id??''),scopeKind:String(created.scope_kind??''),fromDate:String(created.from_date??''),toDate:String(created.to_date??''),hoursCeiling:String(created.hours_ceiling??''),requestedBy:String(created.requested_by??''),authorisedBy:String(created.authorised_by??'')}
+ }
+ if(!opts.evidence||opts.evidence==='none')return run()
+ if(!opts.evidenceKey)throw new HarnessError('CONFIGURATION','evidenceKey required')
+ if(opts.evidence==='full')return step(page,{name:'A-17 person-day authorization',actor:'current',screen:'A-17',action:'create with distinct requester',expected:'authorized OT coverage'},run,opts.config??loadConfig(),{evidence:'full',evidenceKey:opts.evidenceKey})
+ const value=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return value
+}

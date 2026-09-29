@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import {
   useQuery,
@@ -198,13 +199,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {/* P5-FIX-14 follow-up: the server-backed picker (PD-423) — a select of the first
                 page could not reach a cycle's 456 participants. */}
             <PersonPicker
+              data-testid={TESTIDS.p12.person}
               value={effectivePerson}
               selected={picked ?? persons.find((p) => p.id === effectivePerson) ?? null}
               onChange={(next) => { setPicked(next); setPersonId(next?.id ?? '') }}
             />
           </Control>
           <Control label="الفترة">
-            <MonthPicker value={period} onChange={setPeriod} />
+            <MonthPicker data-testid={TESTIDS.p12.month} value={period} onChange={setPeriod} />
           </Control>
           <Control label="الدورة">
             <ControlSelect value={cycleId} onChange={(e) => setCycleId(e.target.value)} aria-label="الدورة">
@@ -220,6 +222,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
       actions={
         <Button
+          data-testid={TESTIDS.p12.assemble}
           variant="primary"
           icon={<Combine className="w-3.5 h-3.5" />}
           disabled={!period || assemble.isPending}
@@ -235,7 +238,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       </Callout>
 
       {error && (
-        <Callout tone="red" className="shrink-0" title="تعذّر تنفيذ العملية" icon={<AlertTriangle className="w-4 h-4" />}>
+        <Callout data-testid={TESTIDS.p12.error} tone="red" className="shrink-0" title="تعذّر تنفيذ العملية" icon={<AlertTriangle className="w-4 h-4" />}>
           {error.messageAr}
         </Callout>
       )}
@@ -272,7 +275,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         bodyClass="p-0"
         footer={<RowCount n={assembledSlips.length} label="قسيمة مكوِّنة" />}
       >
-        <DataTable cols={slipCols} rows={assembledSlips} rowKey={(s) => s.id} />
+        <DataTable rowTestId={TESTIDS.p12.slipRow} cols={slipCols} rows={assembledSlips} rowKey={(s) => s.id} />
       </Card>
 
       <Card title="القطع الواحد" icon={<Scale className="w-3.5 h-3.5" />} refId="BR-13 · PRD-INV-6" dense bodyClass="p-3">
@@ -312,7 +315,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         bodyClass="p-3"
         actions={
           settlement && settlement.status !== 'settled' ? (
-            <Button variant="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={settle.isPending} onClick={submitSettle}>
+            <Button data-testid={TESTIDS.p12.settle} variant="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={settle.isPending} onClick={submitSettle}>
               اعتماد تعليمة الصرف
             </Button>
           ) : undefined

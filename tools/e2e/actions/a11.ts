@@ -1,0 +1,35 @@
+import { clickAndWaitForApi } from '../index.js'
+import { businessRow, onScreen } from './_ui.js'
+import type { ActionOptions, ActionPage } from './types.js'
+
+export async function cloneProfile(page: ActionPage, input: { profile: string; name: string; note?: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-11', 'cloneProfile', opts, async () => {
+    const row = await businessRow(page, 'a11-row', input.profile)
+    await row.getByTestId('a11-clone').click()
+    const dialog = page.getByTestId('dialog-clone-profile')
+    await dialog.waitFor({ state: 'visible' })
+    await dialog.getByTestId('a11-clone-name').fill(input.name)
+    if (input.note) await dialog.getByTestId('a11-clone-reason').fill(input.note)
+    return clickAndWaitForApi(dialog.getByTestId('a11-confirm-clone'), { page, method: 'POST', urlPattern: /\/api\/site-profiles\/[^/]+\/clone$/ })
+  })
+}
+
+export async function readProfiles(page: ActionPage, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-11', 'readProfiles', opts, async () => {
+    await page.getByTestId('a11-row').first().waitFor({ state: 'visible' })
+    return page.getByTestId('a11-row').evaluateAll(cards => cards.map(card => ({ code: card.getAttribute('data-row-key') ?? '', text: (card.textContent ?? '').trim() })))
+  })
+}
+
+export async function applyProfileToSite(page: ActionPage, input: { profile: string; site: string; reason: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-11', 'applyProfileToSite', opts, async () => {
+    const row = await businessRow(page, 'a11-row', input.profile)
+    await row.getByTestId('a11-apply-to-site').click()
+    const dialog = page.getByTestId('dialog-apply-profile')
+    await dialog.waitFor({ state: 'visible' })
+    const site = dialog.getByTestId('a11-apply-site')
+    await site.selectOption({ label: input.site }).catch(() => site.selectOption(input.site))
+    await dialog.getByTestId('a11-apply-reason').fill(input.reason)
+    return clickAndWaitForApi(dialog.getByTestId('a11-confirm-apply'), { page, method: 'POST', urlPattern: /\/api\/site-profiles\/[^/]+\/apply$/ })
+  })
+}

@@ -42,3 +42,10 @@ This project is indexed by GitNexus as **aurora_tajwal** (62283 symbols, 142290 
 | Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->
+
+# QA orchestration — standing rules (owner, 29 Sep 2026)
+
+When you plan, delegate or review Tajwal QA (lifecycle runs, QP-n programmes, fix retests), load `.claude/skills/tajwal-qa-orchestration/SKILL.md` first. Core rules:
+- **Choose the worker model per delegated task yourself:** `gpt-6-luna/high` for routine execution with existing actions, porting, evidence, simple fixes; `gpt-6-sol/medium` for new flows/actions, unfamiliar UI/code, product-vs-harness or oracle investigation; `gpt-6-luna/max` only when deeper reasoning is genuinely required. Escalate a luna/high lane that fails the same step 3× for reasoning reasons to sol/medium (same thread). State the choice and reason per lane.
+- **QA lanes use `@tajwal/e2e/actions`** (`tools/e2e/ACTIONS.md`); reuse before rewrite; missing reusable actions are added to the library and merged to main after review.
+- **Evidence proportionality**, **harness vs product classification**, and **no loss of business coverage** — as in the skill.

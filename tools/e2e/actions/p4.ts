@@ -1,0 +1,81 @@
+import { clickAndWaitForApi } from '../act.js'
+import { HarnessError } from '../errors.js'
+import { businessRow, chooseMonth, choosePerson, onScreen, readLineTrace as trace } from './_ui.js'
+import type { ActionOptions, ActionPage } from './types.js'
+
+type SlipKey = { person: string; month: string; version?: string; slip?: 'primary' | 'sibling' }
+async function enter(page: ActionPage, input: SlipKey) {
+  await page.getByTestId('p4-person-search-input').or(page.getByTestId('person-picker-input')).first().waitFor({ state: 'visible' })
+  await choosePerson(page, input.person, 'p4-person-search-input', 'p4-person-search-option')
+  await chooseMonth(page.getByTestId('p4-period'), input.month)
+  if (input.version) await page.getByTestId('p4-version').selectOption(input.version)
+  await page.getByTestId('p4-tabs').or(page.getByTestId('p4-status')).first().waitFor({ state: 'visible' })
+  await page.getByTestId('p4-row').first().waitFor({ state: 'visible' })
+}
+export async function openPayslip(page: ActionPage, input: SlipKey, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-4', 'openPayslip', opts, async () => {
+    await enter(page, input)
+    return { person: input.person, month: input.month, version: input.version ?? 'current', tabs: await page.getByTestId('p4-tab').allInnerTexts() }
+  })
+}
+export async function readPayslip(page: ActionPage, input: SlipKey, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-4', 'readPayslip', opts, async () => {
+    await enter(page, input)
+    if (input.slip) {
+      const contractTabs = page.locator('[data-testid="p4-tab"][data-row-key]:not([data-row-key="assembled"])')
+      const tab = input.slip === 'primary'
+        ? contractTabs.filter({ hasText: 'رئيسي' }).first()
+        : contractTabs.filter({ hasNotText: 'رئيسي' }).first()
+      if (!await tab.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `P-4 ${input.slip} slip tab is not available for ${input.person} ${input.month}.`)
+      await tab.click()
+      await page.getByTestId('p4-row').first().waitFor({ state: 'visible' })
+    }
+    const lines = await page.getByTestId('p4-row').evaluateAll((items) => items.filter((item) => item.querySelector('button[title="لماذا هذا الرقم؟"]')).map((item) => {
+      const text = (item.textContent ?? '').replace(/\s+/g, ' ').trim()
+      const amount = item.querySelector('button[title="لماذا هذا الرقم؟"]')?.previousElementSibling?.textContent?.trim() ?? ''
+      return { id: item.getAttribute('data-row-key') ?? '', type: text.split(' · ')[0] ?? '', quantity: text.match(/عدد:\s*([\d.,]+)/)?.[1] ?? null, rate: text.match(/السعر:\s*([\d.,]+)/)?.[1] ?? null, amount, text }
+    }))
+    const net = (await page.getByText('صافي الشخص (المُجمَّع)').locator('xpath=..').innerText().catch(() => '')).replace(/\s+/g, ' ').trim()
+    return { person: input.person, month: input.month, slip: input.slip ?? 'current', version: await page.getByTestId('p4-version').inputValue().catch(() => ''), status: (await page.getByTestId('p4-status').innerText().catch(() => '')).trim(), net, lines }
+  })
+}
+export async function readLineTrace(page: ActionPage, input: SlipKey & { line: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-4', 'readLineTrace', opts, async () => {
+    await enter(page, input)
+    const line = await businessRow(page, 'p4-row', input.line)
+    return { line: input.line, trace: await trace(page, line) }
+  })
+}
+export async function proposeOverride(page: ActionPage, input: SlipKey & { line: string; appliedValue: string; reason: string; note?: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-4', 'proposeOverride', opts, async () => {
+    await enter(page, input)
+    const line = await businessRow(page, 'p4-row', input.line)
+    await line.getByTestId('p4-override').click()
+    const dialog = page.getByTestId('dialog-p4-override')
+    await dialog.getByTestId('p4-applied-value').fill(input.appliedValue)
+    await dialog.getByTestId('p4-override-reason').selectOption({ label: input.reason })
+    if (input.note) await dialog.getByTestId('p4-override-note').fill(input.note)
+    return clickAndWaitForApi(dialog.getByTestId('p4-submit-override'), { page, method: 'POST', urlPattern: '/api/overrides' })
+  })
+}
+export async function approveOverride(page: ActionPage, input: SlipKey & { override: string; line: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-4', 'approveOverride', opts, async () => {
+    await enter(page, input)
+    const line = await businessRow(page, 'p4-row', input.line)
+    await page.locator(`[data-testid="p4-row"][data-row-key="${input.override}"]`).first().waitFor({ state: 'visible' })
+    const override = await businessRow(page, 'p4-row', input.override)
+    void line
+    return clickAndWaitForApi(override.getByTestId('p4-approve-override'), { page, method: 'POST', urlPattern: '/approve' })
+  })
+}
+export async function applyOverride(page: ActionPage, input: SlipKey & { override: string; line: string; reason: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-4', 'applyOverride', opts, async () => {
+    await enter(page, input)
+    const line = await businessRow(page, 'p4-row', input.line)
+    await page.locator(`[data-testid="p4-row"][data-row-key="${input.override}"]`).first().waitFor({ state: 'visible' })
+    const override = await businessRow(page, 'p4-row', input.override)
+    void line
+    await override.getByTestId('p4-apply-reason').fill(input.reason)
+    return clickAndWaitForApi(override.getByTestId('p4-apply-override'), { page, method: 'POST', urlPattern: '/apply' })
+  })
+}

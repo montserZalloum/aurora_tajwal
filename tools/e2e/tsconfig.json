@@ -7,6 +7,6 @@
     "types": ["node"],
     "lib": ["ES2023", "DOM"]
   },
-  "include": ["*.ts"],
+  "include": ["*.ts", "actions/**/*.ts"],
   "exclude": ["dist"]
 }

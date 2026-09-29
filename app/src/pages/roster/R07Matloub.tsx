@@ -376,7 +376,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="الشهر">
-            <MonthPicker value={period} onChange={(p) => { setSelectedContractId(undefined); setPeriod(p) }} />
+            <MonthPicker data-testid={TESTIDS.r7.month} value={period} onChange={(p) => { setSelectedContractId(undefined); setPeriod(p) }} />
           </Control>
           <Control label="العميل">
             <ControlSelect
@@ -411,6 +411,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </ControlSelect>
           </Control>
           <PersonPicker
+            data-testid={TESTIDS.r7.person}
             value={person?.id ?? null}
             selected={person}
             onChange={(next) => { setSelectedContractId(undefined); setPerson(next) }}
@@ -460,6 +461,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         footer={<span className="text-[10px] text-slate-500">محسوب عن <span className="num font-bold text-slate-700">{totalRowCount}</span> موظف</span>}
       >
         <DataTable
+          rowTestId={TESTIDS.r7.row}
           cols={cols}
           rows={population}
           rowKey={(p) => p.contractId}

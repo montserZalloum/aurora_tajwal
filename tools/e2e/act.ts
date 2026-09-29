@@ -122,7 +122,9 @@ export async function clickAndWaitForApi<T = unknown>(
 }
 
 export async function visibleError(page: Page): Promise<string | undefined> {
-  const errors = page.locator('[role="alert"], [data-testid$="-error"], .text-red-700, .text-red-600')
+  // Red text also marks valid business states (a rejected draft, halted slip,
+  // or destructive button). Treat explicit alert/error regions as failures.
+  const errors = page.locator('[role="alert"], [data-testid$="-error"]')
   const count = await errors.count()
   for (let index = 0; index < count; index += 1) {
     const item = errors.nth(index)

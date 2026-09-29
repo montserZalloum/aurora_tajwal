@@ -10,6 +10,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./actions": {
+      "types": "./dist/actions/index.d.ts",
+      "import": "./dist/actions/index.js"
+    },
     "./*": {
       "types": "./dist/*.d.ts",
       "import": "./dist/*.js"
@@ -17,7 +21,10 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "smoke": "tsx smoke.ts"
+    "smoke": "tsx smoke.ts",
+    "actions:smoke": "tsx actions/smoke.ts",
+    "actions:smoke:admin-roster": "tsx actions/smoke-admin-roster.ts",
+    "actions:smoke:attendance": "tsx actions/smoke-attendance.ts"
   },
   "dependencies": {
     "playwright-core": "^1.63.0"

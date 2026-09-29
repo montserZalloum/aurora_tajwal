@@ -1,0 +1,112 @@
+import { clickAndWaitForApi } from '../act.js'
+import { gotoScreen } from '../nav.js'
+import { businessRow, choose, openPersonScreen, readTable, withEvidence } from './_ui.js'
+import type { ActionOptions, ActionPage } from './types.js'
+
+type PersonKey = { person: string; personId?: string }
+async function enter(page: ActionPage, input: PersonKey, opts: ActionOptions) {
+  const id = input.personId ?? await openPersonScreen(page, input.person, 'E-3', opts)
+  await gotoScreen(page, 'E-3', { person: id }, { config: opts.config })
+  return id
+}
+function action<T>(page: ActionPage, name: string, opts: ActionOptions, fn: () => Promise<T>) {
+  return withEvidence(page, opts, { name, screen: 'E-3', expected: `${name} completed` }, fn)
+}
+export async function readContracts(page: ActionPage, input: PersonKey & { asOf?: string }, opts: ActionOptions = {}) {
+  return action(page, 'readContracts', opts, async () => {
+    await enter(page, input, opts)
+    if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
+    const table = page.locator('table').first()
+    const [contracts, ids] = await Promise.all([
+      readTable(table),
+      table.locator('tbody tr').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-row-key') ?? '')),
+    ])
+    return { person: input.person, asOf: await page.getByTestId('e3-as-of').inputValue(), contracts: contracts.map((contract, index) => ({ ...contract, id: ids[index] ?? '' })) }
+  })
+}
+export async function createContract(page: ActionPage, input: PersonKey & { site: string; department: string; jobTitle: string; attendanceType: string; payRate: string; effectiveFrom: string; effectiveTo?: string; payRateKind?: string }, opts: ActionOptions = {}) {
+  return action(page, 'createContract', opts, async () => {
+    await enter(page, input, opts)
+    await page.getByTestId('e3-add-contract').click()
+    const form = page.getByTestId('dialog-add-contract')
+    await choose(form.getByTestId('e3-site'), input.site)
+    await choose(form.getByTestId('e3-department'), input.department)
+    await choose(form.getByTestId('e3-job-title'), input.jobTitle)
+    await form.getByTestId('e3-attendance-type').selectOption({ label: input.attendanceType })
+    await form.getByTestId('e3-pay-rate').fill(input.payRate)
+    if (input.payRateKind) await form.getByTestId('e3-pay-rate-kind').selectOption(input.payRateKind)
+    await form.getByTestId('e3-effective-from').fill(input.effectiveFrom)
+    if (input.effectiveTo) await form.getByTestId('e3-effective-to').fill(input.effectiveTo)
+    return clickAndWaitForApi(form.getByTestId('e3-submit-add'), { page, method: 'POST', urlPattern: '/api/persons/' })
+  })
+}
+export async function amendContract(page: ActionPage, input: PersonKey & { contract: string; newRate: string; effectiveFrom: string; reason: string; memoDate?: string; asOf?: string }, opts: ActionOptions = {}) {
+  return action(page, 'amendContract', opts, async () => {
+    await enter(page, input, opts)
+    if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
+    await page.getByTestId('e3-amend').and(page.locator(`[data-row-key="${input.contract}"]`)).click()
+    const form = page.getByTestId('dialog-amend-contract')
+    if (input.memoDate) await form.getByTestId('e3-amend-memo-date').fill(input.memoDate)
+    await form.getByTestId('e3-amend-effective-from').fill(input.effectiveFrom)
+    await form.getByTestId('e3-amend-pay-rate').fill(input.newRate)
+    await form.getByTestId('e3-amend-reason').fill(input.reason)
+    return clickAndWaitForApi(form.getByTestId('e3-submit-amend'), { page, method: 'POST', urlPattern: '/amend' })
+  })
+}
+export async function endContract(page: ActionPage, input: PersonKey & { contract: string; effectiveTo: string; reason: string; note?: string; asOf?: string }, opts: ActionOptions = {}) {
+  return action(page, 'endContract', opts, async () => {
+    await enter(page, input, opts)
+    if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
+    await page.getByTestId('e3-close').and(page.locator(`[data-row-key="${input.contract}"]`)).click()
+    const form = page.getByTestId('dialog-close-contract')
+    await form.getByTestId('e3-close-date').fill(input.effectiveTo)
+    await form.getByTestId('e3-close-reason').selectOption({ label: input.reason })
+    if (input.note) await form.getByTestId('e3-close-note').fill(input.note)
+    return clickAndWaitForApi(form.getByTestId('e3-confirm-close'), { page, method: 'POST', urlPattern: '/close' })
+  })
+}
+async function allowances(page: ActionPage, input: PersonKey & { contract: string; asOf?: string }, opts: ActionOptions) {
+  await enter(page, input, opts)
+  if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
+  await page.getByTestId('e3-allowances').and(page.locator(`[data-row-key="${input.contract}"]`)).click()
+  const dialog = page.getByTestId('dialog-e3-allowances')
+  await dialog.waitFor({ state: 'visible' })
+  return dialog
+}
+export async function addAllowance(page: ActionPage, input: PersonKey & { contract: string; scope: string; amount: string; validFrom: string; validTo?: string; reason: string; note?: string }, opts: ActionOptions = {}) {
+  return action(page, 'addAllowance', opts, async () => {
+    const form = await allowances(page, input, opts)
+    await form.getByTestId('e3-add-allowance').click()
+    await form.getByTestId('e3-allowance-scope').selectOption(input.scope)
+    await form.getByTestId('e3-allowance-amount').fill(input.amount)
+    await form.getByTestId('e3-allowance-from').fill(input.validFrom)
+    if (input.validTo) await form.getByTestId('e3-allowance-to').fill(input.validTo)
+    if (input.note) await form.getByTestId('e3-allowance-note').fill(input.note)
+    await form.getByTestId('e3-allowance-reason').fill(input.reason)
+    return clickAndWaitForApi(form.getByTestId('e3-submit-allowance'), { page, method: 'POST', urlPattern: '/allowances' })
+  })
+}
+export async function amendAllowance(page: ActionPage, input: PersonKey & { contract: string; allowance: string; amount: string; effectiveFrom: string; reason: string; memoDate?: string; asOf?: string }, opts: ActionOptions = {}) {
+  return action(page, 'amendAllowance', opts, async () => {
+    await allowances(page, input, opts)
+    const row = await businessRow(page, 'e3-allowance-row', input.allowance)
+    await row.getByTestId('e3-allowance-amend').click()
+    const form = page.getByTestId('dialog-e3-allowance-amend')
+    if (input.memoDate) await form.getByTestId('e3-allowance-amend-memo-date').fill(input.memoDate)
+    await form.getByTestId('e3-allowance-amend-effective-from').fill(input.effectiveFrom)
+    await form.getByTestId('e3-allowance-amend-amount').fill(input.amount)
+    await form.getByTestId('e3-allowance-amend-reason').fill(input.reason)
+    return clickAndWaitForApi(form.getByTestId('e3-submit-allowance-amend'), { page, method: 'POST', urlPattern: '/amend' })
+  })
+}
+export async function endAllowance(page: ActionPage, input: PersonKey & { contract: string; allowance: string; effectiveTo: string; reason: string; asOf?: string }, opts: ActionOptions = {}) {
+  return action(page, 'endAllowance', opts, async () => {
+    await allowances(page, input, opts)
+    const row = await businessRow(page, 'e3-allowance-row', input.allowance)
+    await row.getByTestId('e3-allowance-end').click()
+    const form = page.getByTestId('dialog-e3-allowance-end')
+    await form.getByTestId('e3-allowance-end-date').fill(input.effectiveTo)
+    await form.getByTestId('e3-allowance-end-reason').fill(input.reason)
+    return clickAndWaitForApi(form.getByTestId('e3-confirm-allowance-end'), { page, method: 'POST', urlPattern: '/end' })
+  })
+}
