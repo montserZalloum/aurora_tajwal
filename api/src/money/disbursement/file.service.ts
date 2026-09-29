@@ -342,6 +342,13 @@ export function createPaymentFileService(): PaymentFileService {
         const instructions = await fileInstructions(tx, fileId, scope)
         for (const row of instructions) {
           const current = mapInstructionRow(row)
+          // E2E-R02-018: a zero-amount row (a file generated before zero-net instructions
+          // were excluded) has no money to park — `suspense_balance.amount > 0`. It simply
+          // leaves the file and stays a normal instruction.
+          if (Money.of(String(current.amount), 2).isZero()) {
+            await tx.query('UPDATE payment_instruction SET payment_file_id = NULL WHERE id = $1', [current.id])
+            continue
+          }
           const suspenseId = ulid()
           await tx.query(
             `INSERT INTO suspense_balance
@@ -408,9 +415,17 @@ export function createPaymentFileService(): PaymentFileService {
         // Free the instructions so an edited one can be filed again. `payment_file_id IS
         // NULL` is exactly what `normalInstructions` reads, and clearing it cannot trip
         // `payment_instruction_filed_is_normal` (it holds for a NULL file id).
-        await tx.query('UPDATE payment_instruction SET payment_file_id = NULL WHERE payment_file_id = $1', [
-          fileId,
-        ])
+        // E2E-R02-017: a STALE filed instruction (amount frozen while its settlement was
+        // refreshed, PD-575) re-syncs to `settlement.net_payable` in the SAME statement —
+        // the P5003 trigger compares NEW.amount, so freeing it at the old amount is refused.
+        // Voiding is the way out of a stale file: the instruction leaves it at the latest net.
+        await tx.query(
+          `UPDATE payment_instruction pi
+              SET payment_file_id = NULL, amount = s.net_payable
+             FROM settlement s
+            WHERE pi.payment_file_id = $1 AND s.id = pi.settlement_id`,
+          [fileId],
+        )
         const voided = mapFileRow(await lockFile(tx, fileId, scope))
         await auditFile(writeCtx, 'update', voided)
         return { file: voided }
@@ -435,7 +450,10 @@ async function normalInstructions(
                 -- unfiled instruction's amount in lock-step with its settlement, so this
                 -- should never exclude anything in practice — but generation itself must
                 -- never file a mismatched amount even if that refresh has not run.
-                AND pi.amount = s.net_payable`,
+                AND pi.amount = s.net_payable
+                -- E2E-R02-018: a zero-net person has nothing to pay — a 0.00 row in a bank
+                -- file is noise and a 0.00 recall cannot open a suspense balance (amount > 0).
+                AND pi.amount > 0`,
       values: [channel, periodRef],
     },
     scope,

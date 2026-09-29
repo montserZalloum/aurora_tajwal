@@ -463,11 +463,18 @@ async function refreshIfStale(
     // make the record claim an amount the bank never received. A later difference is a
     // payroll correction (فروقات, spec §2.13), never a silent rewrite (orchestrator review of
     // E2E-R02-014).
+    // E2E-R02-019: the test is the instruction's state, NOT its `payment_file_id` — recall
+    // clears that id, so a join through it can never see a recalled file. Money went out when
+    // (a) the instruction is in a TRANSMITTED file, or (b) it was recalled: a `suspense_
+    // balance` of source 'recall' is linked (`suspense_balance_id`, set by recall) — whether
+    // open or since cleared by a فروقات line, the figure that was sent stands.
     const { rows: sent } = await tx.query<{ n: string }>(
       `SELECT count(*)::text AS n
          FROM payment_instruction pi
-         JOIN payment_file pf ON pf.id = pi.payment_file_id
-        WHERE pi.settlement_id = $1 AND pf.status IN ('transmitted', 'recalled')`,
+         LEFT JOIN payment_file pf ON pf.id = pi.payment_file_id
+         LEFT JOIN suspense_balance sb ON sb.id = pi.suspense_balance_id
+        WHERE pi.settlement_id = $1
+          AND (pf.status = 'transmitted' OR sb.source = 'recall')`,
       [settlementId],
     )
     if (Number(sent[0]?.n ?? '0') > 0) return live

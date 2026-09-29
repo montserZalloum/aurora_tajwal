@@ -241,7 +241,7 @@ export function createPaymentInstructionService(): PaymentInstructionService {
           // E2E-R02-015: what `generate()` would actually file for this scope+channel —
           // over the WHOLE filtered set, never the page — so P-10 can disable "تصدير ملف
           // الدفع" before an empty-file request ever reaches the server.
-          eligible_count: "count(*) FILTER (WHERE status = 'normal' AND payment_file_id IS NULL)::int",
+          eligible_count: "count(*) FILTER (WHERE status = 'normal' AND payment_file_id IS NULL AND amount > 0)::int",
         },
         mapRow: (raw) => mapInstructionRow(raw),
         mapTotals: (raw) => ({
