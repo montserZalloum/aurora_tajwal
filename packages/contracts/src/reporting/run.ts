@@ -124,6 +124,17 @@ export const reportSchedulesResponseSchema = z.strictObject({
 })
 export type ReportSchedulesResponse = z.infer<typeof reportSchedulesResponseSchema>
 
+export const reportScheduleRecipientOptionSchema = z.strictObject({
+  user_account_id: id,
+  display_name_ar: z.string().min(1),
+})
+export type ReportScheduleRecipientOption = z.infer<typeof reportScheduleRecipientOptionSchema>
+
+export const reportScheduleRecipientsResponseSchema = z.strictObject({
+  items: z.array(reportScheduleRecipientOptionSchema),
+})
+export type ReportScheduleRecipientsResponse = z.infer<typeof reportScheduleRecipientsResponseSchema>
+
 export const reportScheduleRequestSchema = z.strictObject({
   template_id: id,
   cadence: z.enum(REPORT_CADENCES),

@@ -17,7 +17,6 @@ import { cn } from '../../lib/utils'
 import { fmtDate, fmtDateTime } from '../../lib/format'
 import { useFlash } from '../../lib/use-flash'
 import { TESTIDS } from '../../testids'
-import { useUsers } from '../../api/users'
 import {
   arabicEnumValue,
   reportExportUrl,
@@ -30,6 +29,7 @@ import {
   useReportRunRows,
   useReportRuns,
   useReportSchedules,
+  useReportScheduleRecipients,
   useReportTemplates,
   useResumeReportSchedule,
   useSemanticFields,
@@ -223,7 +223,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
 
             <div className="flex-1 min-w-0 flex flex-col gap-2 min-h-0">
-              <Card title={selected?.name_ar ?? 'اختر تقريراً'} refId="§5.9(2) · FR-BIL-7" icon={<PlayCircle className="w-3.5 h-3.5" />} className="shrink-0">
+              <Card title={selected?.name_ar ?? 'اختر تقريراً'} icon={<PlayCircle className="w-3.5 h-3.5" />} className="shrink-0">
                 <div className="flex items-end flex-wrap gap-2">
                   <Field label="الفترة" className="w-40">
                     <Input type="month" value={period} onChange={(event) => setPeriod(event.target.value)} numeric data-testid={TESTIDS.rp2.period} />
@@ -262,7 +262,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 )}
               </Card>
 
-              <Card title="نتائج التشغيل" icon={<Download className="w-3.5 h-3.5" />} refId="§5.9(3)" className="flex-1 min-h-[120px] flex flex-col" bodyClass="p-0 flex-1 min-h-0 overflow-hidden">
+              <Card title="نتائج التشغيل" icon={<Download className="w-3.5 h-3.5" />} className="flex-1 min-h-[120px] flex flex-col" bodyClass="p-0 flex-1 min-h-0 overflow-hidden">
                 {!runId && (
                   <div className="flex flex-col items-center justify-center h-full text-slate-400 gap-1.5 py-10">
                     <PlayCircle className="w-6 h-6" />
@@ -337,7 +337,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <KpiCard label="موقوفة" value={<Num value={schedules.filter((schedule) => !schedule.active).length} kind="int" />} icon={<PauseCircle className="w-4 h-4" />} tone="amber" />
             <KpiCard label="إجمالي المستلمين" value={<Num value={new Set(schedules.flatMap((schedule) => schedule.recipients)).size} kind="int" />} icon={<UsersIcon className="w-4 h-4" />} tone="purple" />
           </div>
-          <Card title="الجدولات المتكررة" icon={<CalendarClock className="w-3.5 h-3.5" />} refId="§4.11" bodyClass="p-0" className="flex-1 min-h-0 flex flex-col" footer={<RowCount n={schedulesQuery.data?.total_row_count ?? schedules.length} label="جدولة" />}>
+          <Card title="الجدولات المتكررة" icon={<CalendarClock className="w-3.5 h-3.5" />} bodyClass="p-0" className="flex-1 min-h-0 flex flex-col" footer={<RowCount n={schedulesQuery.data?.total_row_count ?? schedules.length} label="جدولة" />}>
             <div className="overflow-y-auto flex-1">
               <DataTable
                 stickyHead
@@ -395,23 +395,21 @@ function NewScheduleModal({ onClose, templates, onCreated }: {
   const [anchorDay, setAnchorDay] = useState(1)
   const [recipients, setRecipients] = useState<string[]>([])
   const create = useCreateReportSchedule()
-  const usersQuery = useUsers({ realm: 'staff', status: 'active', limit: 200 })
-  const users = usersQuery.data?.rows ?? []
-
-  const effectiveTemplate = templateId || templates[0]?.id || ''
+  const recipientsQuery = useReportScheduleRecipients(templateId || null)
+  const recipientOptions = recipientsQuery.data?.items ?? []
 
   const submit = () => {
-    if (!effectiveTemplate || recipients.length === 0) return
+    if (!templateId || recipients.length === 0) return
     create.mutate(
       {
-        template_id: effectiveTemplate,
+        template_id: templateId,
         cadence,
         anchor_time: anchorTime,
         anchor_day: cadence === 'monthly_on_day' ? anchorDay : undefined,
         params: {},
         recipients,
       },
-      { onSuccess: () => { onCreated(templates.find((template) => template.id === effectiveTemplate)?.name_ar ?? ''); onClose(); setRecipients([]) } },
+      { onSuccess: () => { onCreated(templates.find((template) => template.id === templateId)?.name_ar ?? ''); onClose(); setRecipients([]) } },
     )
   }
 
@@ -422,10 +420,11 @@ function NewScheduleModal({ onClose, templates, onCreated }: {
       title="جدولة تشغيل متكرر"
       icon={<CalendarClock className="w-4 h-4" />}
       data-testid="dialog-new-schedule"
-      footer={<><Button variant="secondary" onClick={onClose}>إلغاء</Button><Button data-testid="rp2-schedule-create" variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submit} disabled={!effectiveTemplate || recipients.length === 0 || create.isPending}>إنشاء الجدولة</Button></>}
+      footer={<><Button variant="secondary" onClick={onClose}>إلغاء</Button><Button data-testid="rp2-schedule-create" variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={submit} disabled={!templateId || recipients.length === 0 || create.isPending}>إنشاء الجدولة</Button></>}
     >
       <Field label="التقرير" required>
-        <Select data-testid="rp2-schedule-template" value={effectiveTemplate} onChange={(event) => setTemplateId(event.target.value)}>
+        <Select data-testid="rp2-schedule-template" value={templateId} onChange={(event) => { setTemplateId(event.target.value); setRecipients([]) }}>
+          <option value="">اختر التقرير</option>
           {templates.map((template) => <option key={template.id} value={template.id}>{template.name_ar}</option>)}
         </Select>
       </Field>
@@ -449,16 +448,17 @@ function NewScheduleModal({ onClose, templates, onCreated }: {
       )}
       <Field label="المستلمون (إشعار داخل النظام)" required>
         <div className="grid grid-cols-2 gap-1 max-h-40 overflow-y-auto border border-slate-200 rounded p-2">
-          {users.map((user) => (
+          {recipientOptions.map((user) => (
             <Checkbox
-              key={user.id}
-              data-testid={`rp2-schedule-recipient-${user.id}`}
-              checked={recipients.includes(user.id)}
-              onChange={() => setRecipients((previous) => (previous.includes(user.id) ? previous.filter((value) => value !== user.id) : [...previous, user.id]))}
-              label={<span className="text-[11px]">{user.display_name}</span>}
+              key={user.user_account_id}
+              data-testid={`rp2-schedule-recipient-${user.user_account_id}`}
+              checked={recipients.includes(user.user_account_id)}
+              onChange={() => setRecipients((previous) => (previous.includes(user.user_account_id) ? previous.filter((value) => value !== user.user_account_id) : [...previous, user.user_account_id]))}
+              label={<span className="text-[11px]">{user.display_name_ar}</span>}
             />
           ))}
-          {users.length === 0 && <div className="text-[10px] text-slate-400 col-span-2">لا مستخدمون متاحون</div>}
+          {templateId && recipientOptions.length === 0 && !recipientsQuery.isLoading && <div className="text-[10px] text-slate-400 col-span-2">لا مستخدمون متاحون</div>}
+          {!templateId && <div className="text-[10px] text-slate-400 col-span-2">اختر التقرير لعرض المستلمين</div>}
         </div>
       </Field>
       {!recipients.length && <div className="text-[10px] text-red-500 flex items-center gap-1"><X className="w-3 h-3" />اختر مستلماً واحداً على الأقل</div>}

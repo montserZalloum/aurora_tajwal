@@ -139,6 +139,7 @@ export const PASTE_FIELDS: { field: string; labelAr: string; units: string[] }[]
 export const PASTE_UNIT_AR: Record<string, string> = {
   identifier: 'معرّف',
   text: 'نص',
+  money: 'دينار',
   JOD: 'دينار',
   days: 'أيام',
   date: 'تاريخ',

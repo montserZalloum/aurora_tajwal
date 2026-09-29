@@ -7,6 +7,7 @@ import {
   reportRowsPageResponseSchema,
   reportRunRowSchema,
   reportSchedulesResponseSchema,
+  reportScheduleRecipientsResponseSchema,
   reportScheduleRowSchema,
   reportTemplatesResponseSchema,
   reportTemplateRowSchema,
@@ -21,6 +22,7 @@ import {
   type ReportRunHistoryResponse,
   type ReportRunRow,
   type ReportScheduleRequest,
+  type ReportScheduleRecipientsResponse,
   type ReportScheduleRow,
   type ReportSchedulesResponse,
   type ReportTemplateRow,
@@ -54,6 +56,7 @@ const KEYS = {
   runs: (params: ReportRunsQuery) =>
     ['reporting', 'runs', params.template ?? null, params.status ?? null, params.from ?? null, params.page ?? null, params.size ?? null] as const,
   schedules: () => ['reporting', 'schedules'] as const,
+  scheduleRecipients: (templateId: string | null) => ['reporting', 'schedule-recipients', templateId] as const,
   all: () => ['reporting'] as const,
 }
 
@@ -276,6 +279,20 @@ export function useReportSchedules(): UseQueryResult<ReportSchedulesResponse, Ap
       queryKey: KEYS.schedules(),
       queryFn: async () => reportSchedulesResponseSchema.parse(await api.get<unknown>('/report-schedules')),
       enabled: hasProvider,
+    },
+    client,
+  )
+}
+
+export function useReportScheduleRecipients(templateId: string | null): UseQueryResult<ReportScheduleRecipientsResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery<ReportScheduleRecipientsResponse, ApiError>(
+    {
+      queryKey: KEYS.scheduleRecipients(templateId),
+      queryFn: async () => reportScheduleRecipientsResponseSchema.parse(
+        await api.get<unknown>(`/report-schedules/${templateId}/recipients`),
+      ),
+      enabled: hasProvider && templateId !== null && templateId !== '',
     },
     client,
   )

@@ -90,9 +90,21 @@ describe('P8 audit explorer HTTP', () => {
       })
       const siteReader = await app.asStaffWith(['audit.audit_event.read'])
       await setReportingSiteScope(siteReader.userAccountId, world.org.siteId)
+      await ownerPool().query(
+        `UPDATE person SET name_ar = 'عمر السكري — ' || master_job_number WHERE id = $1`,
+        [world.personIds[0]],
+      )
       const inScopePicker = await siteReader.agent.get('/api/audit/entities?type=person&q=82308')
       expect(inScopePicker.status).toBe(200)
       expect(inScopePicker.body.rows.map((row: { id: string }) => row.id)).toEqual([world.personIds[0]])
+      const personLabel = inScopePicker.body.rows[0]?.label_ar as string
+      expect(personLabel).toBe('عمر السكري — 82308 · 82308')
+      expect(personLabel).not.toContain(world.personIds[0])
+      const accountPicker = await entityA.agent.get(`/api/audit/entities?type=user_account&q=${entityA.userAccountId}`)
+      expect(accountPicker.status).toBe(200)
+      const accountLabel = accountPicker.body.rows.find((row: { id: string }) => row.id === entityA.userAccountId)?.label_ar as string
+      expect(accountLabel).toBeTruthy()
+      expect(accountLabel).not.toContain(entityA.userAccountId)
       const outOfScopePicker = await siteReader.agent.get('/api/audit/entities?type=person&q=82309')
       expect(outOfScopePicker.status).toBe(200)
       expect(outOfScopePicker.body.rows).toEqual([])

@@ -129,7 +129,7 @@ export interface FinancialAccountMigrationState {
     total_row_count: number
     totals: { approved_amount: string; outstanding_balance: string }
   }
-  suspense: { balance: string; opened_at: string | null; reason: string | null; held: boolean }
+  suspense: { balance: string; opened_at: string | null; reason_name_ar: string | null; held: boolean }
 }
 /** Adds migrated balances to the existing person financial-account response (A-9). */
 export interface FinancialAccountMigrationService {

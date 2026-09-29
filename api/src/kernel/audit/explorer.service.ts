@@ -86,10 +86,12 @@ function hasLegalEntityWideGrant(ctx: ScopeContext): boolean {
 }
 
 /** The entity table and searchable instance fields are fixed by A-22. */
+const PERSON_LABEL_SQL = `concat_ws(' · ', p.name_ar, p.master_job_number)`
+
 const ENTITY_SEARCH_SQL: Record<AuditExplorerKind, string> = {
   person: `
     SELECT 'person'::text AS type, p.id,
-           concat_ws(' · ', p.name_ar, p.master_job_number, p.id) AS label_ar
+           ${PERSON_LABEL_SQL} AS label_ar
       FROM person p
      WHERE p.legal_entity_id = $1
        AND ($2::text IS NULL OR strpos(lower(concat_ws(' ', p.id, p.name_ar, p.name_en,
@@ -97,7 +99,7 @@ const ENTITY_SEARCH_SQL: Record<AuditExplorerKind, string> = {
   `,
   employment_contract: `
     SELECT 'employment_contract'::text AS type, c.id,
-           concat_ws(' · ', p.name_ar, p.master_job_number, c.id) AS label_ar
+           ${PERSON_LABEL_SQL} AS label_ar
       FROM employment_contract c
       JOIN person p ON p.id = c.person_id AND p.legal_entity_id = c.legal_entity_id
      WHERE c.legal_entity_id = $1
@@ -106,7 +108,7 @@ const ENTITY_SEARCH_SQL: Record<AuditExplorerKind, string> = {
   `,
   attendance_record: `
     SELECT 'attendance_record'::text AS type, a.id,
-           concat_ws(' · ', p.name_ar, p.master_job_number, a.entry_date::text, a.id) AS label_ar
+           concat_ws(' · ', ${PERSON_LABEL_SQL}, a.entry_date::text) AS label_ar
       FROM attendance_record a
       JOIN person p ON p.id = a.person_id AND p.legal_entity_id = a.legal_entity_id
      WHERE a.legal_entity_id = $1
@@ -115,7 +117,7 @@ const ENTITY_SEARCH_SQL: Record<AuditExplorerKind, string> = {
   `,
   payslip: `
     SELECT 'payslip'::text AS type, s.id,
-           concat_ws(' · ', p.name_ar, p.master_job_number, s.period_ref, s.id) AS label_ar
+           concat_ws(' · ', ${PERSON_LABEL_SQL}, s.period_ref) AS label_ar
       FROM payslip s
       JOIN person p ON p.id = s.person_id AND p.legal_entity_id = s.legal_entity_id
      WHERE s.legal_entity_id = $1
@@ -124,7 +126,7 @@ const ENTITY_SEARCH_SQL: Record<AuditExplorerKind, string> = {
   `,
   invoice: `
     SELECT 'invoice'::text AS type, i.id,
-           concat_ws(' · ', i.number, c.name_ar, i.period, i.id) AS label_ar
+           concat_ws(' · ', i.number, c.name_ar, i.period) AS label_ar
       FROM invoice i
       JOIN client c ON c.id = i.client_id AND c.legal_entity_id = i.legal_entity_id
      WHERE i.legal_entity_id = $1
@@ -133,14 +135,14 @@ const ENTITY_SEARCH_SQL: Record<AuditExplorerKind, string> = {
   `,
   user_account: `
     SELECT 'user_account'::text AS type, u.id,
-           concat_ws(' · ', u.display_name, u.id) AS label_ar
+           u.display_name AS label_ar
       FROM user_account u
      WHERE u.legal_entity_id = $1
        AND ($2::text IS NULL OR strpos(lower(concat_ws(' ', u.id, u.display_name, u.login)), lower($2)) > 0)
   `,
   rule_set: `
     SELECT 'rule_set'::text AS type, r.id,
-           concat_ws(' · ', r.name, r.version::text, r.id) AS label_ar
+           concat_ws(' · ', r.name, r.version::text) AS label_ar
       FROM rule_set r
      WHERE r.legal_entity_id = $1
        AND ($2::text IS NULL OR strpos(lower(concat_ws(' ', r.id, r.name, r.version::text,

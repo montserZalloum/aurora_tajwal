@@ -9,6 +9,7 @@ import '@testing-library/jest-dom/vitest'
 import {
   reportRowsPageResponseSchema, reportRunEnqueueResponseSchema, reportRunHistoryResponseSchema,
   reportRunRowSchema, reportScheduleRowSchema, reportTemplatesResponseSchema, reportTemplateRowSchema,
+  reportScheduleRecipientsResponseSchema, reportScheduleRequestSchema,
 } from '@tajwal/contracts'
 import RP2ReportRunner from '../../src/pages/portal/RP2ReportRunner'
 import { TESTIDS, optionTestId } from '../../src/testids'
@@ -95,6 +96,7 @@ describe('RP-2 report runner', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(document.body.textContent).not.toMatch(/Crystal Reports|§\s*5\.9|§\s*4\.11|FR-BIL-7|تشغيل، جدولة، تصدير Excel و PDF/)
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/report-templates'))).toBe(true)
     expect(screen.queryByText('unreviewed')).not.toBeInTheDocument()
     expect(await screen.findByTestId(TESTIDS.rp2.review(ID))).toHaveTextContent('غير مراجَع')
@@ -166,6 +168,47 @@ describe('RP-2 report runner', () => {
     fireEvent.click(screen.getByTestId(optionTestId(TESTIDS.rp2.tabs, 'schedules')))
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/report-schedules'))).toBe(true))
     expect(screen.getByTestId(TESTIDS.rp2.noEmail)).toHaveTextContent(/البريد/)
+    expect(document.body.textContent).not.toMatch(/§\s*5\.9|§\s*4\.11|FR-BIL-7/)
+  })
+
+  it('loads only schedule-eligible recipients after a template is selected and validates the saved request', async () => {
+    const recipientId = '01ARZ3NDEKTSV4RRFFQ69G5FBB'
+    const postBodies: unknown[] = []
+    const recipientOptions = reportScheduleRecipientsResponseSchema.parse({
+      items: [{ user_account_id: recipientId, display_name_ar: 'محاسب التقارير' }],
+    })
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = (init?.method ?? 'GET').toUpperCase()
+      if (method === 'POST' && url.endsWith('/report-schedules')) {
+        const body = JSON.parse(String(init?.body)) as unknown
+        if (!reportScheduleRequestSchema.safeParse(body).success) {
+          return new Response(JSON.stringify({ code: 'ValidationFailed', message_ar: 'بيانات الطلب غير صالحة' }), { status: 422 })
+        }
+        postBodies.push(body)
+        return reply(schedule)
+      }
+      if (url.endsWith(`/report-schedules/${ID}/recipients`)) return reply(recipientOptions)
+      if (url.endsWith('/report-schedules')) return reply(scheduleResponse)
+      if (url.includes('/report-templates')) return reply(templatesResponse)
+      return reply({ rows: [], total_row_count: 0 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    fireEvent.click(screen.getByTestId(optionTestId(TESTIDS.rp2.tabs, 'schedules')))
+    fireEvent.click(await screen.findByTestId(TESTIDS.rp2.newSchedule))
+    const dialog = await screen.findByTestId('dialog-new-schedule')
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/recipients'))).toBe(false)
+    fireEvent.change(within(dialog).getByTestId('rp2-schedule-template'), { target: { value: ID } })
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith(`/report-schedules/${ID}/recipients`))).toBe(true))
+    const recipient = await within(dialog).findByTestId(`rp2-schedule-recipient-${recipientId}`)
+    expect(within(dialog).getByText('محاسب التقارير')).toBeInTheDocument()
+    fireEvent.click(recipient)
+    fireEvent.click(within(dialog).getByTestId('rp2-schedule-create'))
+    await waitFor(() => expect(postBodies).toHaveLength(1))
+    expect(postBodies[0]).toMatchObject({ template_id: ID, recipients: [recipientId] })
+    expect(reportScheduleRequestSchema.safeParse(postBodies[0]).success).toBe(true)
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/users'))).toBe(false)
   })
 
   it('keeps the no-client-reduce gate in the page source', () => {

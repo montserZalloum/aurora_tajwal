@@ -57,6 +57,16 @@ it('enforces BR-12 installment totals and due periods, reads 666.6667, and price
 
   const entered = [] as Awaited<ReturnType<typeof plans.create>>[]
   for (const input of world.planInputs) entered.push(await plans.create(batch.id, input, migrationWriteContext(actors.entererId)))
+  const listedPlans = await plans.list(batch.id, await migrationReadContext(actors.entererId))
+  const listedAdvance = listedPlans.find((plan) => plan.kind === 'advance_plan' && plan.person_id === subject.person.id)
+  expect(listedAdvance?.installments?.map((row) => row.sequence)).toEqual([1, 2, 3])
+  expect(listedAdvance?.installments?.map((row) => row.amount)).toEqual(['333.3333', '333.3333', '333.3334'])
+  expect(listedAdvance?.installments?.every((row) => typeof row.amount === 'string')).toBe(true)
+  expect(listedAdvance?.installments?.map((row) => row.state)).toEqual(['posted_before_cutover', 'scheduled', 'scheduled'])
+  expect(listedAdvance?.installments?.[0]?.posted_reference).toBe(advance.installments?.[0]?.posted_reference)
+  if (!listedAdvance) throw new Error('synthetic BR-12 advance missing from plan read')
+  const fetchedAdvance = await plans.get(listedAdvance.id, await migrationReadContext(actors.entererId))
+  expect(fetchedAdvance.installments).toEqual(listedAdvance.installments)
   await verifyPlans(entered, actors.verifierId)
   await createMigrationControlTotalService().supply(batch.id, world.controlTotals, migrationWriteContext(actors.entererId))
   await createOpeningBalanceReconciliationService().reconcile(batch.id, await migrationReadContext(actors.entererId))

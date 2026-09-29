@@ -201,6 +201,64 @@ async function classifyContract(target: TargetContract): Promise<void> {
   )
 }
 
+async function hasNonSeedStationGrant(
+  error: unknown,
+  target: TargetContract,
+  legalEntityId: string,
+): Promise<boolean> {
+  if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'StationRoleMismatch') return false
+  if (!('details' in error) || typeof error.details !== 'object' || error.details === null) return false
+  const details = error.details as Record<string, unknown>
+  if (typeof details.actor_id !== 'string' || typeof details.role_id !== 'string') return false
+  const { rows } = await ownerPool().query<{ owner_maintained: boolean }>(
+    `SELECT (
+       EXISTS (
+         SELECT 1 FROM user_role ur
+          WHERE ur.user_account_id = $1 AND ur.role_id = $2 AND ur.granted_by <> 'seed'
+            AND ur.withdrawn_at IS NULL AND ur.valid_from <= CURRENT_DATE
+            AND (ur.valid_to IS NULL OR CURRENT_DATE < ur.valid_to)
+       ) OR (
+         EXISTS (
+           SELECT 1 FROM user_role ur
+            WHERE ur.user_account_id = $1 AND ur.role_id = $2
+              AND ur.withdrawn_at IS NULL AND ur.valid_from <= CURRENT_DATE
+              AND (ur.valid_to IS NULL OR CURRENT_DATE < ur.valid_to)
+         ) AND EXISTS (
+           SELECT 1 FROM data_scope ds
+            WHERE ds.user_account_id = $1 AND ds.granted_by <> 'seed'
+              AND ds.withdrawn_at IS NULL AND ds.valid_from <= CURRENT_DATE
+              AND (ds.valid_to IS NULL OR CURRENT_DATE < ds.valid_to)
+              AND (
+                (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $6)
+                OR (ds.scope_kind = 'client' AND EXISTS (
+                  SELECT 1 FROM client c WHERE c.id = ds.scope_ref AND c.legal_entity_id = $6
+                ))
+                OR (ds.scope_kind = 'site' AND EXISTS (
+                  SELECT 1 FROM site s WHERE s.id = ds.scope_ref AND s.legal_entity_id = $6
+                ))
+                OR (ds.scope_kind = 'department' AND EXISTS (
+                  SELECT 1 FROM department d WHERE d.id = ds.scope_ref AND d.legal_entity_id = $6
+                ))
+              )
+         ) AND NOT EXISTS (
+           SELECT 1 FROM data_scope ds
+            WHERE ds.user_account_id = $1 AND ds.withdrawn_at IS NULL
+              AND ds.valid_from <= CURRENT_DATE
+              AND (ds.valid_to IS NULL OR CURRENT_DATE < ds.valid_to)
+              AND (
+                (ds.scope_kind = 'department' AND ds.scope_ref = $3)
+                OR (ds.scope_kind = 'site' AND ds.scope_ref = $4)
+                OR (ds.scope_kind = 'client' AND ds.scope_ref = $5)
+                OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $6)
+              )
+         )
+       )
+     ) AS owner_maintained`,
+    [details.actor_id, details.role_id, target.department_id, target.site_id, target.client_id, legalEntityId],
+  )
+  return rows[0]?.owner_maintained === true
+}
+
 async function approveContractWalk(target: TargetContract, legalEntityId: string): Promise<void> {
   const records = await recordsForContract(target.id)
   const pending = records.filter((record) => record.status === 'captured' || record.status === 'reopened')
@@ -219,12 +277,14 @@ async function approveContractWalk(target: TargetContract, legalEntityId: string
       }
     }
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === 'StationRoleMismatch'
-    ) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'StationRoleMismatch') {
+      let ownerMaintainedGrantDrift = false
+      try {
+        ownerMaintainedGrantDrift = await hasNonSeedStationGrant(error, target, legalEntityId)
+      } catch {
+        throw error
+      }
+      if (!ownerMaintainedGrantDrift) throw error
       // P8-T18 found owner-maintained grants can stop covering a historical billing target.
       // Do not widen live access just to finish this fixture walk; leave it at its real station.
       console.warn(`p7 walk: skipped approvals for contract ${target.id}; the assigned seed actor is out of scope`)

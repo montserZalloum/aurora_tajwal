@@ -26,6 +26,8 @@ const ACTOR_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAW'
 const SITE_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAX'
 const REASON_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAY'
 const MIG_REASON_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAZ'
+const CORPUS_REASON_ID = '01ARZ3NDEKTSV4RRFFQ69G5FBE'
+const CORPUS_REASON_NAME = 'خلية يدوية من ملف العميل'
 const ULID = /[0-9A-HJKMNP-TV-Z]{26}/
 
 const LEDGER_ROWS = [
@@ -44,7 +46,8 @@ const chaseResponse = fixedReportResultSchema.parse({
 const reasonCodes = { rows: [
   { id: REASON_ID, domain: 'payroll', code: 'RC-07', name_ar: 'استقطاع إداري' },
   { id: MIG_REASON_ID, domain: 'migration', code: 'MIG-UNEXPLAINED', name_ar: 'تجاوز بلا تفسير' },
-], total_row_count: 2, totals: {} }
+  { id: CORPUS_REASON_ID, domain: 'payroll', code: 'corpus_manual_cell', name_ar: CORPUS_REASON_NAME },
+], total_row_count: 3, totals: {} }
 const sites = { rows: [{ id: SITE_ID, name_ar: 'موقع الرياض' }], total_row_count: 1, totals: {} }
 const me = { user: { id: '01ARZ3NDEKTSV4RRFFQ69G5FBD', login: 'auditor', display_name: 'مدقق' }, realm: 'staff', roles: [], permissions: ['payroll.opening_balance.manage'], scopes: [], field_visibility: {} }
 
@@ -73,6 +76,14 @@ function param(call: string, key: string): string | null {
 }
 
 describe('RP-3 exceptions ledger', () => {
+  it('renders the server-provided manual-cell reason name without a key', async () => {
+    vi.stubGlobal('fetch', baseFetch([]))
+    renderPage()
+    expect(await screen.findByRole('option', { name: CORPUS_REASON_NAME })).toHaveTextContent(CORPUS_REASON_NAME)
+    expect(screen.queryByRole('option', { name: /corpus_manual_cell/ })).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('corpus_manual_cell')
+  })
+
   it('sends every filter to the ledger endpoint and renders the server reasoned share', async () => {
     const ledgerCalls: string[] = []
     vi.stubGlobal('fetch', baseFetch(ledgerCalls))

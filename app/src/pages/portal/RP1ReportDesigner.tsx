@@ -420,7 +420,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <div className="flex-1 flex gap-3 min-h-0">
         <div className="w-[380px] shrink-0 flex flex-col gap-3 min-h-0">
-          <Card title="بناء التقرير" icon={<Layers className="w-3.5 h-3.5" />} refId="§5.9 · FR-BIL-7" bodyClass="p-0 flex-1 min-h-0 flex flex-col" className="min-h-0 flex-1 flex flex-col">
+          <Card title="بناء التقرير" icon={<Layers className="w-3.5 h-3.5" />} bodyClass="p-0 flex-1 min-h-0 flex flex-col" className="min-h-0 flex-1 flex flex-col">
             <Tabs
               tabs={[
                 { id: 'fields', label: 'الحقول الدلالية', icon: <ListTree className="w-3.5 h-3.5" /> },
@@ -645,7 +645,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         onClose={() => setSaveOpen(false)}
         title="حفظ التقرير كقالب"
         icon={<Save className="w-4 h-4" />}
-        refId="§5.9(2)"
         data-testid="dialog-save-report-template"
         footer={<><Button variant="secondary" onClick={() => setSaveOpen(false)}>إلغاء</Button><Button variant="primary" icon={<Save className="w-3.5 h-3.5" />} onClick={confirmSave} disabled={!templateName.trim() || createTemplate.isPending} data-testid={TESTIDS.rp1.confirmSave}>حفظ</Button></>}
       >

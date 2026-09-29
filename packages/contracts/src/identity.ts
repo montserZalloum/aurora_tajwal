@@ -139,6 +139,36 @@ export const personListQuerySchema = z.strictObject({
 })
 export type PersonListQueryInput = z.infer<typeof personListQuerySchema>
 
+/** `GET /persons/{id}/financial-account` — the scoped E-6 read envelope. */
+const financialAccountListEnvelopeSchema = z.strictObject({
+  rows: z.array(z.unknown()),
+  total_row_count: z.int().nonnegative(),
+  totals: z.record(z.string(), z.string()),
+})
+
+export const financialAccountSuspenseSchema = z.strictObject({
+  balance: z.string(),
+  opened_at: z.string().nullable(),
+  /** Resolved by the server from the entity's reason-code catalogue. */
+  reason_name_ar: nameAr.nullable(),
+  held: z.boolean(),
+})
+
+export const financialAccountResponseSchema = z.strictObject({
+  person_id: id,
+  person_name_ar: nameAr,
+  master_job_number: z.string().nullable(),
+  as_of: dateString,
+  current_advance: z.unknown().nullable(),
+  advances: financialAccountListEnvelopeSchema,
+  ledger: financialAccountListEnvelopeSchema,
+  leave: financialAccountListEnvelopeSchema,
+  suspense: financialAccountSuspenseSchema,
+  _masked: z.strictObject({ suspense_balance: z.literal(true).optional() }).optional(),
+  trace_id: z.string().min(1),
+})
+export type FinancialAccountResponse = z.infer<typeof financialAccountResponseSchema>
+
 /** `GET /persons/{id}/identifiers`. */
 export const personIdentifierListQuerySchema = z.strictObject({
   ...pageQuerySchema.shape,

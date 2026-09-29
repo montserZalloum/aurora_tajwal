@@ -12,6 +12,7 @@ import type {
   ReportRowsPageResponse,
   ReportRunRow,
   ReportScheduleRequest,
+  ReportScheduleRecipientsResponse,
   ReportScheduleRow,
   ReportSchedulesResponse,
   ReportTemplateRow,
@@ -132,6 +133,7 @@ export function whenReportDrainIdle(): Promise<void> {
 
 export interface ReportScheduleService {
   list(ctx: ScopeContext): Promise<ReportSchedulesResponse>
+  recipients(templateId: string, ctx: ScopeContext): Promise<ReportScheduleRecipientsResponse>
   get(id: string, ctx: ScopeContext): Promise<ReportScheduleRow>
   create(input: ReportScheduleRequest, ctx: ScopeContext, request?: ReportScheduleAuditRequest): Promise<ReportScheduleRow>
   update(id: string, input: ReportScheduleRequest, ctx: ScopeContext, request?: ReportScheduleAuditRequest): Promise<ReportScheduleRow>

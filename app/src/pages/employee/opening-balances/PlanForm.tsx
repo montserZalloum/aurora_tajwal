@@ -12,6 +12,8 @@ import { useLeaveTypes } from '../../../api/leave'
 import { useDepartments, useSites } from '../../../api/org'
 import { KIND_AR, KIND_ORDER } from './vocab'
 
+type InstallmentDraft = NonNullable<OpeningBalancePlanRow['installments']>[number]
+
 /**
  * Enter/edit one plan (spec §2.5, §5). Every reference is chosen, never typed: the
  * person through `SearchSelect` over `GET /persons`, the contract through the person's
@@ -71,6 +73,7 @@ export function PlanForm({
   const [channel, setChannel] = useState(plan?.disbursed_channel ?? 'bank')
   const [installmentsTotal, setInstallmentsTotal] = useState(plan?.installments_total != null ? String(plan.installments_total) : '1')
   const [installmentsPosted, setInstallmentsPosted] = useState(plan?.installments_posted != null ? String(plan.installments_posted) : '0')
+  const [installments, setInstallments] = useState<InstallmentDraft[]>(() => plan?.installments?.map((row) => ({ ...row })) ?? [])
   const [holdReasonId, setHoldReasonId] = useState(plan?.hold_reason_code_id ?? '')
   const [heldSince, setHeldSince] = useState(plan?.held_since ?? '')
   const [ssEnrolled, setSsEnrolled] = useState(plan?.ss_enrolled == null ? 'true' : String(plan.ss_enrolled))
@@ -173,7 +176,13 @@ export function PlanForm({
     const payload: OpeningBalancePlanCreate = (() => {
       switch (kind) {
         case 'advance_plan':
-          return { ...provenance, kind, amount, voucher_no: voucherNo.trim(), voucher_date: voucherDate || undefined, disbursed_channel: channel as never, installments_total: installmentsTotal.trim() === '' ? (undefined as never) : Number(installmentsTotal), installments_posted: installmentsPosted.trim() === '' ? (undefined as never) : Number(installmentsPosted) }
+          return {
+            ...provenance, kind, amount, voucher_no: voucherNo.trim(), voucher_date: voucherDate || undefined,
+            disbursed_channel: channel as never,
+            installments_total: installmentsTotal.trim() === '' ? (undefined as never) : Number(installmentsTotal),
+            installments_posted: installmentsPosted.trim() === '' ? (undefined as never) : Number(installmentsPosted),
+            ...(plan?.kind === 'advance_plan' ? { installments } : {}),
+          }
         case 'withheld_unvouchered':
           return { ...provenance, kind, amount }
         case 'suspense':
@@ -265,6 +274,32 @@ export function PlanForm({
           )}
           {kind === 'advance_plan' && <Field label="عدد الأقساط"><Input data-testid="e9-plan-installments-total" numeric value={installmentsTotal} onChange={(event) => setInstallmentsTotal(event.target.value)} /></Field>}
           {kind === 'advance_plan' && <Field label="الأقساط المرحّلة قبل القطع"><Input data-testid="e9-plan-installments-posted" numeric value={installmentsPosted} onChange={(event) => setInstallmentsPosted(event.target.value)} /></Field>}
+          {plan?.kind === 'advance_plan' && (
+            <section className="col-span-2 space-y-2" aria-label="أقساط السلفة">
+              <h3 className="text-sm font-semibold text-slate-700">أقساط السلفة</h3>
+              {installments.map((installment) => (
+                <div key={installment.sequence} className="grid grid-cols-[1fr_1fr_1fr] items-end gap-3 rounded border border-slate-200 p-3">
+                  <div className="text-sm text-slate-600">
+                    <span className="block">القسط {installment.sequence}</span>
+                    <span className="text-xs">{installment.due_period}</span>
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    {installment.state === 'posted_before_cutover' ? 'مُرحَّل قبل القطع' : 'مجدول'}
+                  </div>
+                  <Field label="المبلغ (دينار)">
+                    <Input
+                      data-testid={`e9-installment-amount-${installment.sequence}`}
+                      aria-label={`مبلغ القسط ${installment.sequence}`}
+                      numeric
+                      dir="ltr"
+                      value={installment.amount}
+                      onChange={(event) => setInstallments((current) => current.map((row) => row.sequence === installment.sequence ? { ...row, amount: event.target.value } : row))}
+                    />
+                  </Field>
+                </div>
+              ))}
+            </section>
+          )}
 
           {kind === 'suspense' && (
             <Field label="رمز سبب الإيقاف" required>

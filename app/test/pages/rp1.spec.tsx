@@ -78,6 +78,7 @@ describe('RP-1 report designer', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(document.body.textContent).not.toMatch(/Crystal Reports|§\s*5\.9|FR-BIL-7/)
     const urls = (): string[] => fetchMock.mock.calls.map(([input]) => String(input))
     expect(urls().some((url) => url.includes('/semantic-fields'))).toBe(true)
     await waitFor(() => expect(urls().some((url) => url.includes('/preview'))).toBe(true))
@@ -164,6 +165,8 @@ describe('RP-1 report designer', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
 
     fireEvent.click(screen.getByTestId(TESTIDS.rp1.save))
+    const saveDialog = await screen.findByTestId('dialog-save-report-template')
+    expect(saveDialog.textContent).not.toMatch(/§\s*5\.9|FR-BIL-7/)
     fireEvent.change(screen.getByTestId(TESTIDS.rp1.templateName), { target: { value: 'تقرير جديد' } })
     fireEvent.click(screen.getByTestId(TESTIDS.rp1.confirmSave))
     await waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.url.endsWith('/report-templates'))).toBe(true))

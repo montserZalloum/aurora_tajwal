@@ -147,6 +147,13 @@ function contractPayloads() {
     disbursed_channel: kind === 'advance_plan' ? 'bank' : null,
     installments_total: kind === 'advance_plan' ? 3 : null,
     installments_posted: kind === 'advance_plan' ? 1 : null,
+    ...(kind === 'advance_plan' ? {
+      installments: [
+        { sequence: 1, due_period: '2026-08', amount: '333.3334', state: 'posted_before_cutover' as const, posted_reference: 'SYNTHETIC-P8-E09-POSTED-1' },
+        { sequence: 2, due_period: '2026-09', amount: '333.3333', state: 'scheduled' as const, posted_reference: null },
+        { sequence: 3, due_period: '2026-10', amount: '333.3333', state: 'scheduled' as const, posted_reference: null },
+      ],
+    } : {}),
     hold_reason_code_id: kind === 'suspense' ? 'SYNTHETIC-MIG-HOLD' : null,
     held_since: kind === 'suspense' ? '2026-08-01' : null,
     ss_enrolled: kind === 'ss_registered_wage' ? true : null,
@@ -201,7 +208,7 @@ function contractPayloads() {
       C: { field: 'voucher_no', unit: 'text' },
     },
     rows: [
-      { row_number: 2, person: { person_id: PERSON_ID, job_number: 'SYN-82001', name_ar: 'موظف اصطناعي' }, values: { amount: { value: '1000.0000', unit: 'JOD' }, voucher_no: { value: 'SYN-E09-1000', unit: 'text' } }, warnings: [], errors: [] },
+      { row_number: 2, person: { person_id: PERSON_ID, job_number: 'SYN-82001', name_ar: 'موظف اصطناعي' }, values: { amount: { value: '1000.0000', unit: 'JOD' }, voucher_no: { value: 'SYN-E09-1000', unit: 'text' }, disbursed_channel: { value: 'bank', unit: 'money' } }, warnings: [], errors: [] },
       {
         row_number: 3,
         person: { person_id: PERSON_ID, job_number: 'SYN-82002', name_ar: 'موظف اصطناعي ثانٍ' },
@@ -388,7 +395,12 @@ function installFetchStub(options: StubOptions = {}) {
       body = openingBalancePlanRowSchema.parse({ ...payload.plans[0], status: 'entered' })
     }
     else if (path.includes('/plans/') && method === 'PUT') {
-      if (!openingBalancePlanCreateSchema.safeParse(sentBody).success) return unprocessable('/plans/{id}')
+      const parsed = openingBalancePlanCreateSchema.safeParse(sentBody)
+      if (!parsed.success) {
+        const sumIssue = parsed.error.issues.some((issue) => issue.path[0] === 'installments' && issue.message.includes('sum'))
+        if (sumIssue) return errorResponse(422, 'InstallmentsDoNotSum', 'تم رفض مجموع الأقساط من الخادم')
+        return unprocessable('/plans/{id}')
+      }
       body = openingBalancePlanRowSchema.parse({ ...payload.plans[0], status: 'entered' })
     }
     else if (path.includes('/plans/') && path.endsWith('/void') && method === 'POST') {
@@ -536,9 +548,12 @@ describe('E-9 opening balances (P8-T16)', () => {
     // The person column shows the server's name + job number (item 4), not a raw id.
     expect(within(diffDialog).getByText('موظف اصطناعي ثانٍ')).toBeInTheDocument()
     expect(within(diffDialog).getByText('SYN-82002')).toBeInTheDocument()
+    expect(within(diffDialog).getByText('حوالة بنكية')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\bbank\b|\bmoney\b/)
     const valueRow = within(diffDialog).getByText(/1000\.0000/).closest('tr')
     expect(valueRow).not.toBeNull()
-    expect(within(valueRow as HTMLElement).getByText(/JOD|دينار/)).toBeInTheDocument()
+    expect((valueRow as HTMLElement).textContent).toContain('دينار')
+    expect((valueRow as HTMLElement).textContent).not.toMatch(/\bJOD\b/)
     // Nothing is verifiable from an unapplied diff: the dialog offers apply, never verify.
     expect(within(diffDialog).queryByRole('button', { name: /تحقق|verify/i })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /تطبيق|apply/i }))
@@ -759,9 +774,22 @@ describe('E-9 opening balances (P8-T16)', () => {
     if (!advanceRow) throw new Error('synthetic advance plan row is missing')
     fireEvent.click(within(advanceRow).getByRole('button', { name: /تعديل|edit/i }))
     const form = await screen.findByRole('dialog', { name: /تعديل خطة/ })
+    expect(within(form).getByLabelText('مبلغ القسط 1')).toHaveValue('333.3334')
+    expect(within(form).getByLabelText('مبلغ القسط 2')).toHaveValue('333.3333')
+    fireEvent.change(within(form).getByLabelText('مبلغ القسط 1'), { target: { value: '343.3334' } })
+    fireEvent.change(within(form).getByLabelText('مبلغ القسط 2'), { target: { value: '323.3333' } })
     fireEvent.click(within(form).getByRole('button', { name: /حفظ التعديل/ }))
     await waitFor(() => expect(requests.some((request) => request.method === 'PUT' && request.path.includes('/plans/'))).toBe(true))
-    expect(openingBalancePlanCreateSchema.safeParse(requests.find((request) => request.method === 'PUT')?.body).success).toBe(true)
+    const updateBody = requests.find((request) => request.method === 'PUT')?.body
+    expect(openingBalancePlanCreateSchema.safeParse(updateBody).success).toBe(true)
+    expect(updateBody).toMatchObject({
+      amount: '1000.0000',
+      installments: [
+        { sequence: 1, due_period: '2026-08', amount: '343.3334', state: 'posted_before_cutover', posted_reference: 'SYNTHETIC-P8-E09-POSTED-1' },
+        { sequence: 2, due_period: '2026-09', amount: '323.3333', state: 'scheduled', posted_reference: null },
+        { sequence: 3, due_period: '2026-10', amount: '333.3333', state: 'scheduled', posted_reference: null },
+      ],
+    })
 
     const suspenseRow = (await screen.findAllByRole('row')).find((row) => row.textContent?.includes('الأمانات') && row.querySelector('button'))
     if (!suspenseRow) throw new Error('synthetic suspense plan row is missing')
@@ -773,6 +801,23 @@ describe('E-9 opening balances (P8-T16)', () => {
     await waitFor(() => expect(requests.some((request) => request.method === 'POST' && request.path.includes('/plans/') && request.path.endsWith('/void'))).toBe(true))
     const voidCall = requests.find((request) => request.method === 'POST' && request.path.includes('/plans/') && request.path.endsWith('/void'))
     expect(voidOpeningBalancePlanRequestSchema.safeParse(voidCall?.body).success).toBe(true)
+  })
+
+  it('sends installment edits to the server and shows its sum rejection in Arabic', async () => {
+    const { fetchStub, requests } = installFetchStub()
+    renderPage()
+    await waitFor(() => expect(fetchStub.mock.calls.some(([url]) => String(url).includes('/opening-balances/batches'))).toBe(true))
+    const advanceRow = (await screen.findAllByRole('row')).find((row) => row.textContent?.includes('خطط السلف') && row.querySelector('button'))
+    if (!advanceRow) throw new Error('synthetic advance plan row is missing')
+    fireEvent.click(within(advanceRow).getByRole('button', { name: /تعديل|edit/i }))
+    const form = await screen.findByRole('dialog', { name: /تعديل خطة/ })
+    fireEvent.change(within(form).getByLabelText('مبلغ القسط 1'), { target: { value: '350.0000' } })
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ التعديل/ }))
+    await waitFor(() => expect(requests.some((request) => request.method === 'PUT' && request.path.includes('/plans/'))).toBe(true))
+    const update = requests.find((request) => request.method === 'PUT' && request.path.includes('/plans/'))
+    expect(openingBalancePlanCreateSchema.safeParse(update?.body).success).toBe(false)
+    expect((update?.body as { installments: Array<{ amount: string }> }).installments[0]?.amount).toBe('350.0000')
+    expect(await screen.findByText('مجموع الأقساط لا يساوي مبلغ السلفة تماماً.')).toBeInTheDocument()
   })
 
   it('opens the entity\'s first batch, validating the open body (item 12)', async () => {

@@ -17,6 +17,12 @@ export class ReportSchedulesController {
   }
 
   @RequirePermission('reporting.report_schedule.manage')
+  @Get(':templateId/recipients')
+  recipients(@Param('templateId') templateId: string, @Req() request: HttpRequest) {
+    return this.services.schedules.recipients(templateId, requestScope(request))
+  }
+
+  @RequirePermission('reporting.report_schedule.manage')
   @Get(':id')
   get(@Param('id') id: string, @Req() request: HttpRequest) {
     return this.services.schedules.get(id, requestScope(request))

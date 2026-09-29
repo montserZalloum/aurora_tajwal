@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Maskable } from '@tajwal/contracts'
+import { financialAccountResponseSchema, type Maskable } from '@tajwal/contracts'
 import E06FinancialAccount from '../../src/pages/employee/E06FinancialAccount'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -231,7 +231,7 @@ type ApiFinancialAccount = {
     /** FR-PAY-17(b) — the withheld net, parked where somebody can see it. */
     balance: Maskable<string>
     opened_at: string | null
-    reason: string | null
+    reason_name_ar: string | null
     held: boolean
   }
   /** PD-26's sibling marker; present only when something was masked for this caller. */
@@ -264,7 +264,7 @@ const EMPTY_ACCOUNT: ApiFinancialAccount = {
   advances: emptyList({ approved_amount: '0.0000', outstanding_balance: '0.0000' }),
   ledger: emptyList({ debit: '0.0000', credit: '0.0000', closing_balance: '0.0000' }),
   leave: emptyList({ available_days: '0.0' }),
-  suspense: { balance: '0.0000', opened_at: null, reason: null, held: false },
+  suspense: { balance: '0.0000', opened_at: null, reason_name_ar: null, held: false },
   trace_id: '01TRACE00000000000000E060',
 }
 
@@ -440,7 +440,7 @@ const FILLED_ACCOUNT: ApiFinancialAccount = {
   suspense: {
     balance: '568.3300',
     opened_at: '2026-06-30',
-    reason: 'موقف — بانتظار تحديث بيانات الحساب',
+    reason_name_ar: 'تعليق صرف قائم وقت القطع',
     held: true,
   },
   trace_id: '01TRACE00000000000000E063',
@@ -551,7 +551,8 @@ function serveAccount(byPerson: Record<string, Reply>) {
         },
       }
     }
-    return reply
+    if ((reply.status ?? 200) >= 400) return reply
+    return { ...reply, body: financialAccountResponseSchema.parse(reply.body) }
   })
 }
 
@@ -1101,6 +1102,9 @@ describe('when phase 5 starts filling the ledger', () => {
       }
       return card
     })
+
+    expect(pageText()).toContain('تعليق صرف قائم وقت القطع')
+    expect(pageText()).not.toMatch(/FR-PAY|BR-12|PRD-INV-9|MIG-HOLD|INV-5/)
 
     // BR-12, and Tadamon's 2,650 «متبقّي» mirage (case H6): the balance is the
     // principal less the POSTED installments, never the scheduled ones. Five of the

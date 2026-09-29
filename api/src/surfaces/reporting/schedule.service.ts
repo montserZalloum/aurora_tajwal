@@ -4,6 +4,8 @@ import {
   DomainError,
   reportScheduleRowSchema,
   type ReportScheduleRequest,
+  type ReportScheduleRecipientOption,
+  type ReportScheduleRecipientsResponse,
   type ReportScheduleRow,
   type ReportSchedulesResponse,
 } from '@tajwal/contracts'
@@ -107,39 +109,69 @@ function contextCovers(creator: ScopeContext, reader: ScopeContext): boolean {
     candidate.kind === scope.kind && candidate.ref === scope.ref))
 }
 
+type ScheduleRecipientCandidate = { id: string; display_name_ar: string }
+type RecipientEligibility =
+  | { eligible: true }
+  | { eligible: false; reason: 'permission' | 'scope' | 'context' }
+
+async function activeScheduleRecipients(
+  userIds: readonly string[] | null,
+  creator: ScopeContext,
+): Promise<ScheduleRecipientCandidate[]> {
+  const idFilter = userIds === null ? '' : 'AND u.id = ANY($1::text[])'
+  const entityParameter = userIds === null ? '$1' : '$2'
+  const values = userIds === null ? [creator.principal.legalEntityId] : [userIds, creator.principal.legalEntityId]
+  const query = scoped({
+    text: `SELECT u.id, u.display_name AS display_name_ar FROM user_account u
+            WHERE u.legal_entity_id = ${entityParameter} AND u.realm = 'staff' AND u.status = 'active'
+              ${idFilter}`,
+    values,
+  }, scheduleScope(creator), { legal_entity: 'u.legal_entity_id' })
+  const { rows } = await appPool().query<ScheduleRecipientCandidate>(
+    `${query.text} ORDER BY u.id`,
+    query.values,
+  )
+  return rows
+}
+
+async function scheduleRecipientEligibility(
+  userId: string,
+  creator: ScopeContext,
+  root: string,
+): Promise<RecipientEligibility> {
+  let recipient: ScopeContext
+  try {
+    recipient = await buildScopeContextForUser(userId, creator.asOf)
+    requireCanRun(recipient, root)
+  } catch (error) {
+    return {
+      eligible: false,
+      reason: error instanceof DomainError && error.status === 403 ? 'permission' : 'context',
+    }
+  }
+  return contextCovers(creator, recipient)
+    ? { eligible: true }
+    : { eligible: false, reason: 'scope' }
+}
+
 async function validateRecipients(
   userIds: readonly string[],
   creator: ScopeContext,
   root: string,
 ): Promise<string[]> {
   const uniqueIds = [...new Set(userIds)]
-  const query = scoped({
-    text: `SELECT u.id FROM user_account u
-            WHERE u.id = ANY($1::text[]) AND u.legal_entity_id = $2
-              AND u.realm = 'staff' AND u.status = 'active'`,
-    values: [uniqueIds, creator.principal.legalEntityId],
-  }, scheduleScope(creator), { legal_entity: 'u.legal_entity_id' })
-  const { rows } = await appPool().query<{ id: string }>(
-    `${query.text} ORDER BY u.id`,
-    query.values,
-  )
+  const rows = await activeScheduleRecipients(uniqueIds, creator)
   if (rows.length !== uniqueIds.length) {
     throw validation('every recipient must be an active staff account in the same legal entity', { recipients: uniqueIds })
   }
   for (const { id } of rows) {
-    let recipient: ScopeContext
-    try {
-      recipient = await buildScopeContextForUser(id, creator.asOf)
-      requireCanRun(recipient, root)
-    } catch (error) {
-      if (error instanceof DomainError && error.status === 403) {
-        throw validation('every recipient must hold reporting.report.run and the report root read permission', { recipient: id })
-      }
-      throw validation('every recipient must be active and have a current scope context', { recipient: id })
+    const eligibility = await scheduleRecipientEligibility(id, creator, root)
+    if (eligibility.eligible) continue
+    if (eligibility.reason === 'permission') {
+      throw validation('every recipient must hold reporting.report.run and the report root read permission', { recipient: id })
     }
-    if (!contextCovers(creator, recipient)) {
-      throw validation('recipient scopes must cover the schedule creator scope', { recipient: id })
-    }
+    if (eligibility.reason === 'scope') throw validation('recipient scopes must cover the schedule creator scope', { recipient: id })
+    throw validation('every recipient must be active and have a current scope context', { recipient: id })
   }
   return uniqueIds
 }
@@ -475,6 +507,19 @@ export function createReportScheduleService() {
   }
 
   return {
+    async recipients(templateId: string, ctx: ScopeContext): Promise<ReportScheduleRecipientsResponse> {
+      const template = await scheduleTemplate(templateId, ctx)
+      const candidates = await activeScheduleRecipients(null, ctx)
+      const items: ReportScheduleRecipientOption[] = []
+      for (const candidate of candidates) {
+        const eligibility = await scheduleRecipientEligibility(candidate.id, ctx, template.root)
+        if (eligibility.eligible) {
+          items.push({ user_account_id: candidate.id, display_name_ar: candidate.display_name_ar })
+        }
+      }
+      return { items }
+    },
+
     async list(ctx: ScopeContext): Promise<ReportSchedulesResponse> {
       const query = scoped({
         text: `SELECT s.id, s.template_id, s.legal_entity_id, s.cadence, s.anchor_time::text AS anchor_time,

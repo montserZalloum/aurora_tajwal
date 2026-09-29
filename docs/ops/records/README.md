@@ -19,7 +19,7 @@
 | [REC-03](REC-03-migration-signoff.md) | محضر اعتماد الترحيل | توقيع مدخل البيانات والمدقّق الثاني قبل الترحيل | E-9 · `/employee/opening-balances` | `payroll.opening_balance.verify` |
 | [REC-04](REC-04-reconciliation-signoff.md) | محضر اعتماد المطابقة | إثبات أن كل بند مطابق أو مُفسَّر (تسامح صفر) | E-9 · `/employee/opening-balances` | `payroll.opening_balance.post` |
 | [REC-05](REC-05-report-template-request.md) | نموذج طلب قالب تقرير | طلب قالب كشف/تقرير من العميل ومتابعة حالته | RP-1 · `/reports/designer` | `reporting.report_definition.manage` |
-| — | [دليل الترحيل](../migration-runbook.md) | تعليمات التشغيل: دفعة ← إدخال ← تدقيق ← مطابقة ← ترحيل ← اعتماد | E-9 · `/employee/opening-balances` | `payroll.opening_balance.manage` |
+| — | [دليل الترحيل](../migration-runbook.md) | تعليمات فتح الدفعة وإدخالها وتدقيقها ومطابقتها وترحيلها، مع مسار تعديل أقساط السلف | E-9 · `/employee/opening-balances` | `payroll.opening_balance.manage` |
 
 ## ملاحظات عامة
 

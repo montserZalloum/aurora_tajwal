@@ -337,7 +337,7 @@ async function loadRealPunchPairs(limit: number): Promise<RealPunchPair[]> {
     employment_contract_id: string
     entry_date: string
     duration_seconds: number
-    }>(
+  }>(
     `SELECT id, employment_contract_id, entry_date::text AS entry_date, duration_seconds
        FROM punch_pair
       WHERE employment_contract_id = ANY($2::text[])

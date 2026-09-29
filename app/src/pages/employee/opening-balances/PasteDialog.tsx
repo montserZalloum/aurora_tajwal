@@ -12,7 +12,7 @@ import { Button } from '../../../ui/Button'
 import { Field, Select, Textarea } from '../../../ui/Field'
 import { Callout } from '../../../ui/Card'
 import { Code } from '../../../ui/Num'
-import { KIND_AR, KIND_ORDER, PASTE_FIELDS, PASTE_UNIT_AR, migrationErrorAr, pasteFindingAr } from './vocab'
+import { CHANNEL_AR, KIND_AR, KIND_ORDER, PASTE_FIELDS, PASTE_UNIT_AR, migrationErrorAr, pasteFindingAr } from './vocab'
 
 /**
  * The paste workbench (spec §5): a mapping step, then the SERVER's stored diff (A-7).
@@ -69,8 +69,14 @@ export function PasteDialog({
 
   const rows = useMemo(() => parseRows(text), [text])
 
-  const fieldLabel = (field: string) => fieldSpec(field)?.labelAr ?? field
-  const unitLabel = (unit: string) => PASTE_UNIT_AR[unit] ?? unit
+  const fieldLabel = (field: string) => fieldSpec(field)?.labelAr ?? 'حقل آخر'
+  const unitLabel = (unit: string) => PASTE_UNIT_AR[unit] ?? 'وحدة أخرى'
+  const valueLabel = (field: string, value: unknown) => {
+    if (field === 'disbursed_channel' && typeof value === 'string') {
+      return CHANNEL_AR[value as keyof typeof CHANNEL_AR] ?? 'قناة صرف أخرى'
+    }
+    return String(value)
+  }
 
   /** Choose a field: its first accepted unit; an empty choice REMOVES the column (never ''). */
   const setColumn = (column: string, field: string) => {
@@ -290,7 +296,7 @@ export function PasteDialog({
                             {Object.entries(row.values).map(([field, entry]) => (
                               <span key={field} className="flex items-center gap-1.5">
                                 <span className="text-[10px] text-slate-500">{fieldLabel(field)}</span>
-                                <span className="num">{String(entry.value)}</span>
+                                <span className="num">{valueLabel(field, entry.value)}</span>
                                 <span className="text-[10px] text-slate-400">{unitLabel(entry.unit)}</span>
                               </span>
                             ))}

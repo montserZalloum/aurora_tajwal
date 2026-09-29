@@ -344,7 +344,7 @@ export function createExcelJsXlsxExporter() {
 
         const info = workbook.addWorksheet('معلومات', { views: [{ rightToLeft: true }] })
         info.columns = [{ width: 32 }, { width: 88 }, { width: 48 }]
-        info.addRow(['القالب', source.template.key])
+        info.addRow(['القالب', source.template.name_ar])
         info.addRow(['إصدار القالب', source.template.version])
         info.addRow(['معرّف التشغيل', run.id])
         info.addRow(['معرّف الجهة', source.runLegalEntityId])

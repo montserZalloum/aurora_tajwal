@@ -116,6 +116,7 @@ export const openingBalancePlanRowSchema = z.strictObject({
   disbursed_channel: z.enum(['bank','cash','exchange_house','wallet']).nullable(),
   installments_total: z.int().nullable(),
   installments_posted: z.int().nullable(),
+  installments: z.array(openingBalanceInstallmentInputSchema).min(1).optional(),
   hold_reason_code_id: id.nullable(),
   held_since: dateString.nullable(),
   ss_enrolled: z.boolean().nullable(),

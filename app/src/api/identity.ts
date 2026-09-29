@@ -251,7 +251,7 @@ export type FinancialAccount = {
   suspense: {
     balance: string
     opened_at: string | null
-    reason: string | null
+    reason_name_ar: string | null
     held: boolean
   }
   _masked?: { suspense_balance?: true }

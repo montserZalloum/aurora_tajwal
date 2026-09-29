@@ -101,7 +101,8 @@ describe('P8 bidi Excel export', () => {
       expect(info).toBeDefined()
       const infoValues: string[] = []
       info!.eachRow((row) => row.eachCell((cell) => infoValues.push(String(cell.value))))
-      expect(infoValues.join(' ')).toContain(personTemplate.key)
+      expect(infoValues.join(' ')).toContain(personTemplate.name_ar)
+      expect(infoValues.join(' ')).not.toContain(personTemplate.key)
       expect(infoValues.join(' ')).toContain(String(personTemplate.version))
       expect(infoValues.join(' ')).toContain(personRun.id)
       expect(infoValues.join(' ')).toContain(String(personRun.row_count))

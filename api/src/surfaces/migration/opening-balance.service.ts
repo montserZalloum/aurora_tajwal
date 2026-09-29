@@ -309,9 +309,8 @@ async function loadPlanWithInstallments(
 }
 
 function planRow(plan: PlanWithInstallments): OpeningBalancePlanRow {
-  const response = { ...plan }
-  delete (response as Partial<PlanWithInstallments>).installments
-  return response
+  const { installments, ...row } = plan
+  return plan.kind === 'advance_plan' ? { ...row, installments } : row
 }
 
 async function listControls(
@@ -823,7 +822,30 @@ async function listPlanRows(
     values: visiblePeople.values,
   }, scope, {})
   const { rows } = await queryable.query<PlanDbRow>(`${query.text} ORDER BY plan.entered_at, plan.id`, query.values)
-  return rows.map(mapPlan)
+  const plans = rows.map(mapPlan)
+  const advancePlanIds = plans.filter((plan) => plan.kind === 'advance_plan').map((plan) => plan.id)
+  if (advancePlanIds.length === 0) return plans
+
+  const installmentsQuery = scoped({
+    text: `SELECT oi.plan_id, oi.sequence, oi.due_period, oi.amount::text AS amount, oi.state, oi.posted_reference
+      FROM opening_balance_installment oi
+       JOIN opening_balance_plan p ON p.id = oi.plan_id
+      WHERE oi.plan_id = ANY($1::text[]) AND p.legal_entity_id = $2
+        AND oi.sequence <= p.installments_total`,
+    values: [advancePlanIds, entityId],
+  }, scope, {})
+  const { rows: installmentRows } = await queryable.query<InstallmentDbRow & { plan_id: string }>(
+    `${installmentsQuery.text} ORDER BY oi.plan_id, oi.sequence`, installmentsQuery.values,
+  )
+  const installmentsByPlan = new Map<string, InstallmentDbRow[]>()
+  for (const { plan_id, ...installment } of installmentRows) {
+    const current = installmentsByPlan.get(plan_id) ?? []
+    current.push(installment)
+    installmentsByPlan.set(plan_id, current)
+  }
+  return plans.map((plan) => plan.kind === 'advance_plan'
+    ? { ...plan, installments: installmentsByPlan.get(plan.id) ?? [] }
+    : plan)
 }
 
 async function writeInstallmentRows(
@@ -999,7 +1021,7 @@ export function createPlanService(): OpeningBalancePlanService {
     },
 
     async get(id: string, ctx: ScopeContext): Promise<OpeningBalancePlanRow> {
-      return mapPlan(await loadPlan(appPool(), id, ctx.principal.legalEntityId, ctx))
+      return planRow(await loadPlanWithInstallments(appPool(), id, ctx.principal.legalEntityId, ctx))
     },
 
     async validate(batchId: string, inputValue: OpeningBalancePlanCreate, ctx: MigrationWriteContext): Promise<void> {

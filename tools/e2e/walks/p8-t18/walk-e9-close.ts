@@ -13,7 +13,6 @@ const BATCH_LABEL = 'دفعة ترحيل تجريبية — كشف السلف ا
 const ACTOR = 'U-104'
 
 type ApiRead = { status: number; body: unknown }
-type Row = Record<string, unknown>
 
 function browserConfig() {
   return loadConfig({
