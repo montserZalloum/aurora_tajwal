@@ -1,0 +1,16 @@
+.git
+.gitnexus
+**/node_modules
+**/dist
+**/dist-print
+**/*.tsbuildinfo
+.env
+.env.*
+!/.env.example
+app
+docs
+qa
+runs
+**/test
+**/tests
+**/coverage

@@ -13,6 +13,7 @@ import {
 } from '../../kernel/iam/index.js'
 import { today } from '../time.js'
 import type { HttpRequest } from './http-request.js'
+import { enforceExternalSessionRate } from './external-session-rate.js'
 
 /**
  * The signed cookie carrying `session.id` (PD-3). The row is the truth: a
@@ -102,6 +103,11 @@ export class SessionGuard implements CanActivate {
 
     // Throws SessionInvalid itself when the row is revoked or expired.
     req.scopeContext = await buildScopeContext(sessionId, today())
+    // The stream stays open and reconnects; each reconnect must not consume the
+    // portal's ordinary HTTP budget (BD-B06). The edge exempts the same path.
+    if (req.scopeContext.principal.realm === 'external' && req.originalUrl.split('?')[0] !== '/api/events') {
+      await enforceExternalSessionRate(sessionId, context.switchToHttp().getResponse())
+    }
     return true
   }
 }

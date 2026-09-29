@@ -167,6 +167,24 @@ describe('phase-0 gate · login, logout, me', () => {
     expect(rows[0]?.ip).toBe('10.0.0.7')
   })
 
+  it('caps an external session at eight hours while retaining the staff default', async () => {
+    // Phase-6 spec §7 and pentest-scope §4.1: the portal window is eight hours.
+    const auth = createAuthService()
+    for (const [realm, account, maxHours] of [
+      ['external', world.external, 8],
+      ['staff', world.staff, 12],
+    ] as const) {
+      const session = await auth.login({ realm, login: account.login, password: PASSWORD }, {})
+      const { rows } = await ownerPool().query<{ created_at: Date; expires_at: Date }>(
+        'SELECT created_at, expires_at FROM session WHERE id = $1', [session.id],
+      )
+      expect(rows).toHaveLength(1)
+      const lifetimeMs = rows[0]!.expires_at.getTime() - rows[0]!.created_at.getTime()
+      expect(lifetimeMs, `${realm} session lifetime`).toBeGreaterThan(0)
+      expect(lifetimeMs, `${realm} session lifetime`).toBeLessThanOrEqual(maxHours * 3_600_000)
+    }
+  })
+
   it('me() answers with the realm, roles, permissions and scopes the session actually has', async () => {
     // The shell bootstraps from this: the sidebar, the status bar and every disabled
     // control are drawn from it. If it over-reports, the user sees screens they cannot
