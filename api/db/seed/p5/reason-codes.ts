@@ -68,7 +68,7 @@ export async function loadPayrollReasonCodes(): Promise<void> {
       `INSERT INTO reason_code
          (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval)
        VALUES ($1, default_legal_entity_id(), 'payroll', $2, $3, $4, $5)
-       ON CONFLICT (domain, code) DO NOTHING`,
+       ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
       [
         payrollReasonCodeId(reason.code),
         reason.code,

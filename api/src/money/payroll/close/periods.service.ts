@@ -414,22 +414,24 @@ export type OverrideBlockerResponse = {
  * test/dev tooling), and a fresh environment where nobody ran the seed still needs this
  * row to exist the first time somebody overrides a blocker without picking a code.
  */
-async function ensureOverrideBlockerReasonCode(): Promise<string> {
+async function ensureOverrideBlockerReasonCode(legalEntityId: string): Promise<string> {
   const pool = appPool()
   const existing = await pool.query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE domain = 'close' AND code = 'RC-CL1'`,
+    `SELECT id FROM reason_code WHERE legal_entity_id = $1 AND domain = 'close' AND code = 'RC-CL1'`,
+    [legalEntityId],
   )
   const found = existing.rows[0]
   if (found) return found.id
   const id = ulid()
   await pool.query(
-    `INSERT INTO reason_code (id, domain, code, name_ar, requires_note, requires_approval)
-     VALUES ($1, 'close', 'RC-CL1', 'إقفال الشهر رغم وجود بنود معلّقة', true, true)
-     ON CONFLICT (domain, code) DO NOTHING`,
-    [id],
+    `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval)
+     VALUES ($1, $2, 'close', 'RC-CL1', 'إقفال الشهر رغم وجود بنود معلّقة', true, true)
+     ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
+    [id, legalEntityId],
   )
   const after = await pool.query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE domain = 'close' AND code = 'RC-CL1'`,
+    `SELECT id FROM reason_code WHERE legal_entity_id = $1 AND domain = 'close' AND code = 'RC-CL1'`,
+    [legalEntityId],
   )
   const row = after.rows[0]
   if (!row) throw new Error('override-blocker: could not resolve or create the default reason code RC-CL1')
@@ -474,7 +476,7 @@ export async function overrideBlocker(
     })
   }
 
-  const reasonCodeId = input.reason_code_id ?? (await ensureOverrideBlockerReasonCode())
+  const reasonCodeId = input.reason_code_id ?? (await ensureOverrideBlockerReasonCode(period.legal_entity_id))
   const reasonText = input.note ?? 'تجاوز بند حاجب للإقفال'
 
   const overrideId = ulid()

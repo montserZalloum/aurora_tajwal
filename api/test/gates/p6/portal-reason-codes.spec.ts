@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedOrgFixture, type OrgFixture } from '../../fixtures/p1/index.js'
 import { seedExternalRepOf } from '../../fixtures/p6/index.js'
+import { loadCloseReasonCodes, loadWorkflowReasonCodes } from '../../../db/seed/p6/reason-codes.js'
 import { ownerPool } from '../../setup.js'
-import { createTestApp, type TestApp } from '../../support/app.js'
+import { createTestApp, seedSecondLegalEntity, type TestApp } from '../../support/app.js'
 
 /**
  * `gates/p6/portal-reason-codes.spec.ts` — P6-FIX-06.
@@ -63,6 +64,39 @@ async function seedWorld(n: number): Promise<World> {
 }
 
 describe('P6-FIX-06 — GET /reason-codes opens on portals.client.act, narrowed to the reject vocabulary (PD-481)', () => {
+  it('B03 — phase-6 seed gives a second-entity rep workflow choices and that entity close reasons', async () => {
+    const second = await seedSecondLegalEntity()
+    let repId: string | undefined
+    try {
+      const org = await seedOrgFixture({ n: 654, clientCode: 'CST-B03' })
+      const rep = await seedExternalRepOf(app, { clientId: org.clientId, n: 654 })
+      repId = rep.userAccountId
+      await ownerPool().query('UPDATE user_account SET legal_entity_id = $2 WHERE id = $1', [rep.userAccountId, second.id])
+      await ownerPool().query(
+        `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar)
+         VALUES ('BD-B03-CUSTOM', $1, 'workflow', 'RC-W1', 'صياغة العميل')`,
+        [second.id],
+      )
+      await loadWorkflowReasonCodes()
+      await loadCloseReasonCodes()
+
+      const response = listOf(await rep.agent.get('/api/reason-codes').query({ domain: 'workflow' }))
+      expect(response.rows.map((row) => row.code)).toContain('RC-W1')
+      expect(response.rows.map((row) => row.code)).toContain('RC-W2')
+      const { rows } = await ownerPool().query<{ domain: string; code: string; name_ar: string; created_by: string | null }>(
+        `SELECT domain, code, name_ar, created_by FROM reason_code WHERE legal_entity_id = $1 AND
+          ((domain = 'workflow' AND code IN ('RC-W1', 'RC-W2')) OR (domain = 'close' AND code = 'RC-CL1'))`,
+        [second.id],
+      )
+      expect(rows.map((row) => `${row.domain}:${row.code}`).sort()).toEqual(['close:RC-CL1', 'workflow:RC-W1', 'workflow:RC-W2'])
+      expect(rows.find((row) => row.code === 'RC-W1')).toMatchObject({ name_ar: 'صياغة العميل', created_by: null })
+      expect(rows.find((row) => row.code === 'RC-W2')?.created_by).toBe('seed:p6')
+    } finally {
+      if (repId) await ownerPool().query('DELETE FROM external_user_link WHERE user_account_id = $1', [repId])
+      await second.cleanup()
+    }
+  })
+
   it('a — an external rep session GET ?domain=workflow → 200, every row domain=workflow, no retired row', async () => {
     const { org, activeWorkflowId, retiredWorkflowId, payrollId } = await seedWorld(651)
     const rep = await seedExternalRepOf(app, { clientId: org.clientId, n: 651 })

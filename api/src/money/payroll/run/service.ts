@@ -320,7 +320,7 @@ async function ensureClassificationOverrideReasonCode(
       `INSERT INTO reason_code
          (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval)
        VALUES ($1, $2, 'payroll', $3, 'احتساب الرواتب رغم نقص تصنيف أيام الدوام', true, true)
-       ON CONFLICT (domain, code) DO NOTHING`,
+       ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
       [ulid(), legalEntityId, code],
     )
     const after = await tx.query<{ id: string }>(
