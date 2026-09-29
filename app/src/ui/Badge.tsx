@@ -45,7 +45,8 @@ export function Badge({
 /** Square-cornered variant used for rule/requirement IDs (FR-EMP-1, BR-9b …). */
 export function RefTag({ children, className, 'data-testid': testId, 'data-row-key': rowKey, 'data-col-key': colKey }: { children: React.ReactNode; className?: string } & TestIdProps) {
   return (
-    <span data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className={cn('num text-[9px] font-semibold text-slate-400 bg-slate-50 border border-slate-200 rounded px-1 py-0.5', className)}>
+    // a11y-tokens §1: slate-400 on slate-50 was 2.45:1; this text needs 4.5:1.
+    <span data-testid={testId} data-row-key={rowKey} data-col-key={colKey} className={cn('num text-[9px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 rounded px-1 py-0.5', className)}>
       {children}
     </span>
   )

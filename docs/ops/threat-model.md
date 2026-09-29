@@ -111,8 +111,9 @@ builds, not assumed still correct three phases later.
 
 **Design** (PD-3): signed cookie (`tajwal_session`, `api/src/platform/http/session.guard.ts`)
 carrying a session id; the Postgres row is the source of truth — a revoked or
-expired row invalidates a still-cryptographically-valid signature. 12-hour TTL
-(`SESSION_TTL_HOURS`), login lockout after 5 failures for 15 minutes (`PD-27`,
+expired row invalidates a still-cryptographically-valid signature. Staff default to
+12 hours (`SESSION_TTL_HOURS`), external sessions to 8 hours
+(`EXTERNAL_SESSION_TTL_HOURS`, BD-B05); login lockout after 5 failures for 15 minutes (`PD-27`,
 `LOGIN_MAX_FAILURES` / `LOGIN_LOCK_MINUTES`), both overridable, in
 `api/src/kernel/iam/index.ts`. Sessions live in Postgres, not Redis — PD-2's
 consequence of the single-VPS decision.
@@ -221,17 +222,11 @@ implementation decision closes both documents' open point.
 
 ## 10. Rate limiting, and what "rate limiting on login" does not cover
 
-Spec §7 promises "rate limiting on login" — delivered (`PD-27`, §6 above),
-scoped to the login endpoint specifically. `ops/nginx.conf`, as authored by this
-task, adds **no general request rate limiting, no WAF, and no IP reputation
-filtering** at the perimeter. Every other authenticated endpoint is protected only
-by the session/permission/scope layers, not by request volume. On a 16 GB VPS
-this also has a resource-exhaustion angle: a burst of expensive requests (a large
-paginated export, a profitability report over three years of history — PRD §7.1's
-own < 60 s budget) from a small number of authenticated accounts has no perimeter
-throttle to fall back on if application-layer limits are ever bypassed or absent
-for a given endpoint. Not mitigated; not scoped to this task either — named so it
-is a decision, not a gap nobody chose.
+PD-27's login lockout is complemented by BD-B06: nginx applies a configurable
+per-IP budget to `/api/*`, using a client IP supplied only by a configured trusted
+proxy, and the API applies a configurable Postgres-backed per-session budget to
+external principals. SSE `/api/events` is exempt. These controls address request
+volume; the perimeter still has no WAF or IP reputation filtering.
 
 ## 11. Data residency — the open question this document cannot close
 
@@ -259,5 +254,6 @@ and moves on.
 | TLS at the perimeter | **Not mitigated** — plain HTTP in `ops/nginx.conf` | §6.3, `ops/nginx.conf` header |
 | RPO ≤ 15 min (PRD §7.6) | **Not achievable as specified** on this hardware | §8 |
 | Payment-file segregation of duties | **Not yet built** (phase 5) | §5 |
-| General rate limiting / WAF | **Not mitigated** | §10 |
+| General rate limiting | **Mitigated at the edge; external sessions also limited in API** | §10, BD-B06 |
+| WAF / IP reputation | **Not mitigated** | §10 |
 | Data-residency legal question | **Open, addressed to counsel** | §11, DD-2 |

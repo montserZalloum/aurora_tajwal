@@ -10,10 +10,8 @@
 # otherwise):
 #   - No TLS. `ops/nginx.conf` terminates plain HTTP; certificates are an operator
 #     step (Let's Encrypt / Hostinger) not scripted here.
-#   - No `api/Dockerfile` exists in this tree yet (no phase-0 task creates one —
-#     see docs/phases/phase-0-foundation/tasks.md). `build: ./api` below WILL FAIL
-#     until one lands; this file documents the target topology, including the
-#     image tag operations will build and push, and it is not yet a turnkey deploy.
+#   - The API image is built from the workspace root by `api/Dockerfile`, so
+#     workspace contracts and seed data compile before the runtime image.
 #   - The `tajwal-pgdata` and `tajwal-attachments` volumes below are two Docker
 #     named volumes, which — unless the operator points each at its OWN partition
 #     or LVM volume via `docker volume create --opt device=...` — live on the SAME
@@ -103,9 +101,9 @@ services:
       retries: 20
 
   api:
-    # api/Dockerfile does not exist yet in this tree — see the header comment.
     build:
-      context: ./api
+      context: .
+      dockerfile: api/Dockerfile
     image: ${TAJWAL_API_IMAGE:-tajwal-api:latest}
     container_name: tajwal-api
     restart: unless-stopped
@@ -141,8 +139,16 @@ services:
       - '80:80'
       # TLS is not configured (see header comment); 443 is not published until
       # certificates exist and this file is updated alongside them.
+    environment:
+      # Non-secret edge knobs; Compose reads these from the shell or its .env.
+      # The template filter leaves nginx's own $remote_addr/$uri variables intact.
+      NGINX_ENVSUBST_FILTER: '^TAJWAL_EDGE_'
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+      TAJWAL_EDGE_RATE: ${TAJWAL_EDGE_RATE:-20r/s}
+      TAJWAL_EDGE_BURST: ${TAJWAL_EDGE_BURST:-40}
+      TAJWAL_EDGE_TRUSTED_PROXY_CIDR: ${TAJWAL_EDGE_TRUSTED_PROXY_CIDR:-127.0.0.1/32}
     volumes:
-      - ./ops/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ops/nginx.conf:/etc/nginx/templates/nginx.conf.template:ro
       # The app's Vite build output, built by CI and dropped here before
       # `docker compose up` — this file does not build app/ itself.
       - ./app/dist:/usr/share/nginx/html:ro
