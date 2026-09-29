@@ -319,26 +319,29 @@ export function creditNoteResponse(
 export async function ensureCorrectionReason(tx: Tx, legalEntityId: string): Promise<string> {
   const existing = await tx.query<{ id: string }>(
     `SELECT id FROM reason_code
-      WHERE domain = 'billing' AND code = 'CORRECTION_DETECTED'
+      WHERE legal_entity_id = $1 AND domain = 'billing' AND code = 'CORRECTION_DETECTED'
       LIMIT 1`,
-    [],
+    [legalEntityId],
   )
   if (existing.rows[0]) return existing.rows[0].id
 
   await tx.query(
     `INSERT INTO reason_code
        (id, legal_entity_id, domain, code, name_ar, name_en, requires_note, requires_approval)
-     VALUES (md5('tajwal-seed:reason_code:billing:CORRECTION_DETECTED'), $1, 'billing',
+     VALUES (CASE WHEN $1 = default_legal_entity_id()
+                  THEN md5('tajwal-seed:reason_code:billing:CORRECTION_DETECTED')
+                  ELSE md5('tajwal-seed:reason_code:billing:CORRECTION_DETECTED:' || $1)
+             END, $1, 'billing',
              'CORRECTION_DETECTED', 'اكتشاف تصحيح بعد الإصدار',
              'correction detected after issuance', false, false)
-     ON CONFLICT (domain, code) DO NOTHING`,
+     ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
     [legalEntityId],
   )
   const { rows } = await tx.query<{ id: string }>(
     `SELECT id FROM reason_code
-      WHERE domain = 'billing' AND code = 'CORRECTION_DETECTED'
+      WHERE legal_entity_id = $1 AND domain = 'billing' AND code = 'CORRECTION_DETECTED'
       LIMIT 1`,
-    [],
+    [legalEntityId],
   )
   const row = rows[0]
   if (!row) throw new Error(`billing reason CORRECTION_DETECTED is unavailable for ${legalEntityId}`)

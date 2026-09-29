@@ -61,6 +61,28 @@ async function seedForeignReasonCode(entityId: string, id: string, code: string)
 }
 
 describe('P6-FIX-07 — GET /api/reason-codes is scoped to the caller\'s legal entity', () => {
+  it('B01 — a second-entity POST creates in that entity and permits the same code in both entities', async () => {
+    const second = await seedSecondLegalEntity()
+    try {
+      const { agent: firstStaff } = await app.asStaff()
+      const { agent: secondStaff } = await app.asStaffOf(second.id)
+      const body = { domain: 'workflow', code: 'BD-B01-SAME', name_ar: 'سبب تجريبي' }
+      const first = await firstStaff.post('/api/reason-codes').send(body)
+      expect(first.status, first.text).toBe(201)
+      const created = await secondStaff.post('/api/reason-codes').send(body)
+      expect(created.status, created.text).toBe(201)
+      const { rows } = await ownerPool().query<{ legal_entity_id: string }>(
+        'SELECT legal_entity_id FROM reason_code WHERE id = $1',
+        [(created.body as { id: string }).id],
+      )
+      expect(rows[0]?.legal_entity_id).toBe(second.id)
+      const own = listOf(await secondStaff.get('/api/reason-codes').query({ domain: 'workflow' }))
+      expect(own.rows.map((row) => row.id)).toContain((created.body as { id: string }).id)
+      expect(own.rows.map((row) => row.id)).not.toContain((first.body as { id: string }).id)
+    } finally {
+      await second.cleanup()
+    }
+  })
   it('case 1 — a session of the FIRST entity never reads a second entity\'s reason code, and total_row_count excludes it', async () => {
     const ownId = await seedReasonCode({ domain: 'payroll', code: 'P6FIX07OWN' })
     const second: SecondLegalEntity = await seedSecondLegalEntity()

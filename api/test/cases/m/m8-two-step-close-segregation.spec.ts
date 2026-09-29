@@ -107,6 +107,42 @@ async function seedClosePolicy(options: {
 }
 
 describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ONLY (PD-450, spec §2.7)', () => {
+  it('B08 — note-only blocker override uses the period entity reason, even when A already has RC-CL1', async () => {
+    const secondEntity = second
+    let periodId: string | undefined
+    let firstEntityId: string | undefined
+    try {
+      const org = await seedOrgFixture()
+      const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: P5_PERIOD_MAY })
+      periodId = period.id
+      firstEntityId = org.legalEntityId
+      await ownerPool().query('UPDATE accounting_period SET legal_entity_id = $2 WHERE id = $1', [period.id, secondEntity.id])
+      await ownerPool().query(
+        `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar)
+         VALUES ('BD-B08-A-REASON', $1, 'close', 'RC-CL1', 'سبب الكيان الأول')`,
+        [org.legalEntityId],
+      )
+      const { agent } = await app.asStaffOf(secondEntity.id)
+      const response = await agent.post(`/api/payroll/periods/${period.id}/override-blocker`)
+        .send({ queue_item_id: 'BD-B08-BLOCKER', reason_code_id: null, note: 'تجاوز مبرر' })
+      expect(response.status, response.text).toBe(200)
+      const { rows } = await ownerPool().query<{ legal_entity_id: string }>(
+        `SELECT rc.legal_entity_id FROM "override" o JOIN reason_code rc ON rc.id = o.reason_code_id
+          WHERE o.id = $1`,
+        [(response.body as { override_id: string }).override_id],
+      )
+      expect(rows[0]?.legal_entity_id).toBe(secondEntity.id)
+    } finally {
+      if (periodId) {
+        await ownerPool().query(`DELETE FROM exception_ledger_entry WHERE override_id IN
+          (SELECT id FROM "override" WHERE accounting_period_ref = $1)`, [periodId])
+        await ownerPool().query('DELETE FROM "override" WHERE accounting_period_ref = $1', [periodId])
+        await ownerPool().query('UPDATE accounting_period SET legal_entity_id = $2 WHERE id = $1', [periodId, firstEntityId])
+      }
+      await ownerPool().query('DELETE FROM audit_event WHERE reason_code_id IN (SELECT id FROM reason_code WHERE legal_entity_id = $1)', [secondEntity.id])
+    }
+  })
+
   it('case 1 — propose then approve by different actors writes accounting_period approval_action rows and close_state_change notifications (RED: P6-T11 unimplemented)', async () => {
     await seedPayrollRuleLayer()
     const org = await seedOrgFixture()
@@ -369,7 +405,7 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
     const reasonCodeId = 'P6T02CREASONREOPEN0000001'
     await ownerPool().query(
       `INSERT INTO reason_code (id, domain, code, name_ar) VALUES ($1, 'payroll', 'p6t02c-reopen', 'إعادة فتح اختبار')
-       ON CONFLICT (domain, code) DO NOTHING`,
+       ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
       [reasonCodeId],
     )
     const reopened = await admin.agent

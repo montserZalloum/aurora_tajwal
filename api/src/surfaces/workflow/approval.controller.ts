@@ -128,8 +128,11 @@ export class ApprovalController {
 
   @RequirePermission('workflow.approval_chain.read')
   @Get('approval-chains')
-  async list(@Query(zodBody(chainsQuerySchema)) query: ChainsQuery): Promise<ApprovalChainsResponse> {
-    return createChainService().list(query)
+  async list(
+    @Query(zodBody(chainsQuerySchema)) query: ChainsQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalChainsResponse> {
+    return createChainService().list(query, requestScope(req).principal.legalEntityId)
   }
 
   @RequirePermission('workflow.approval_chain.update')

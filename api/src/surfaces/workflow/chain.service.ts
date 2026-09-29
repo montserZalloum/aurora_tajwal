@@ -358,9 +358,9 @@ export function createPgChainService(): ChainService {
       return { chain: mapChainRow(chainRow), stations }
     },
 
-    async list(query: ChainsQuery): Promise<ApprovalChainsResponse> {
-      const filters: string[] = []
-      const values: unknown[] = []
+    async list(query: ChainsQuery, legalEntityId: string): Promise<ApprovalChainsResponse> {
+      const filters: string[] = ['legal_entity_id = $1']
+      const values: unknown[] = [legalEntityId]
       if (query.scope_kind !== undefined) {
         values.push(query.scope_kind)
         filters.push(`scope_kind = $${values.length}`)

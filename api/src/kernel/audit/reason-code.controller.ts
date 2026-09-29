@@ -104,7 +104,10 @@ export class ReasonCodeController {
    */
   @RequirePermission('audit.reason_code.create')
   @Post()
-  async create(@Body(zodBody(createReasonCodeSchema)) body: CreateReasonCodeInput): Promise<ReasonCodeRow> {
+  async create(
+    @Body(zodBody(createReasonCodeSchema)) body: CreateReasonCodeInput,
+    @Req() req: HttpRequest,
+  ): Promise<ReasonCodeRow> {
     const lookupKind = Object.entries(LOOKUP_REASON_DOMAIN_BY_KIND).find(([, domain]) => domain === body.domain)?.[0]
     if (lookupKind) {
       throw new DomainError({
@@ -116,11 +119,15 @@ export class ReasonCodeController {
       })
     }
     const id = ulid()
+    const legalEntityId = requestScope(req).principal.legalEntityId
     const { rows } = await appPool().query<ReasonCodeRow>(
-      `INSERT INTO reason_code (id, domain, code, name_ar, name_en, requires_note, requires_approval)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO reason_code (id, legal_entity_id, domain, code, name_ar, name_en, requires_note, requires_approval)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING ${COLUMNS}`,
-      [id, body.domain, body.code, body.name_ar, body.name_en ?? null, body.requires_note, body.requires_approval],
+      [
+        id, legalEntityId, body.domain, body.code, body.name_ar,
+        body.name_en ?? null, body.requires_note, body.requires_approval,
+      ],
     )
     const row = rows[0]
     if (!row) throw new Error(`reason code ${id} was not created`)

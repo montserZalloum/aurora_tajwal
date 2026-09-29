@@ -114,8 +114,8 @@ export interface ChainService {
     tx?: Tx,
   ): Promise<{ chain: ApprovalChainRow; stations: ApprovalStationRow[] }>
 
-  /** `GET /approval-chains?scope_kind=&scope_ref=` (spec §4). Unfiltered = A-14's own list. */
-  list(query: ChainsQuery): Promise<ApprovalChainsResponse>
+  /** `GET /approval-chains?scope_kind=&scope_ref=` (spec §4), scoped by the trusted caller entity. */
+  list(query: ChainsQuery, legalEntityId: string): Promise<ApprovalChainsResponse>
 
   /** One chain with its stations, ordered by `sequence` — the order §2.1's engine walks. */
   get(id: string): Promise<ApprovalChainWithStations>
