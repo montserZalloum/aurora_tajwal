@@ -419,7 +419,7 @@ export const TESTIDS = {
     previous: 'rp2-previous', next: 'rp2-next', rowCount: 'rp2-row-count',
     exportXlsx: 'rp2-export-xlsx', exportPdf: 'rp2-export-pdf',
     exportErrorXlsx: 'rp2-export-error-xlsx', exportErrorPdf: 'rp2-export-error-pdf',
-    history: 'rp2-history', schedules: 'rp2-schedules', newSchedule: 'rp2-new-schedule', noEmail: 'rp2-no-email',
+    history: 'rp2-history', historyRow: 'rp2-history-row', schedules: 'rp2-schedules', newSchedule: 'rp2-new-schedule', noEmail: 'rp2-no-email',
     error: 'rp2-error',
   },
 } as const

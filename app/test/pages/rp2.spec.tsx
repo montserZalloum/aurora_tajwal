@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import {
   reportRowsPageResponseSchema, reportRunEnqueueResponseSchema, reportRunHistoryResponseSchema,
-  reportRunRowSchema, reportScheduleRowSchema, reportTemplatesResponseSchema, reportTemplateRowSchema,
+  reportRunRowSchema, reportRunRowsQuerySchema, reportScheduleRowSchema, reportTemplatesResponseSchema, reportTemplateRowSchema,
   reportScheduleRecipientsResponseSchema, reportScheduleRequestSchema,
 } from '@tajwal/contracts'
 import RP2ReportRunner from '../../src/pages/portal/RP2ReportRunner'
@@ -54,6 +54,10 @@ const succeededRun = reportRunRowSchema.parse({
   totals: { margin: { value: '1714.5200', row_count: 51 } },
   export_keys: { xlsx: 'report-runs/row.xlsx', pdf: 'report-runs/row.pdf' },
 })
+const SCHEDULED_RUN_ID = '01ARZ3NDEKTSV4RRFFQ69G5FBY'
+const scheduledRun = reportRunRowSchema.parse({
+  ...succeededRun, id: SCHEDULED_RUN_ID, trigger: 'scheduled', schedule_id: '01ARZ3NDEKTSV4RRFFQ69G5FBC',
+})
 const history = reportRunHistoryResponseSchema.parse({ rows: [], page: 1, size: 20, total_row_count: 0 })
 const rowTotals = { margin: { value: '1714.5200', row_count: 51 } }
 const rowsPage1 = reportRowsPageResponseSchema.parse({
@@ -61,6 +65,9 @@ const rowsPage1 = reportRowsPageResponseSchema.parse({
 })
 const rowsPage2 = reportRowsPageResponseSchema.parse({
   rows: [{ person_name_ar: 'موظف آخر', margin: '1000.0000' }], page: 2, size: 1, total_row_count: 51, totals: rowTotals,
+})
+const scheduledRowsPage = reportRowsPageResponseSchema.parse({
+  rows: [{ person_name_ar: 'موظف مجدول', margin: '810.0000' }], page: 1, size: 50, total_row_count: 1, totals: rowTotals,
 })
 const schedule = reportScheduleRowSchema.parse({
   id: '01ARZ3NDEKTSV4RRFFQ69G5FBA', template_id: ID, legal_entity_id: template.legal_entity_id,
@@ -153,6 +160,46 @@ describe('RP-2 report runner', () => {
     expect(within(screen.getByTestId(TESTIDS.rp2.exportErrorPdf)).getByText(/تعذّر تصدير PDF/)).toBeInTheDocument()
     // The run is still succeeded — a failed export never un-succeeds it (W2-10).
     expect(screen.getByText('نجح')).toBeInTheDocument()
+  })
+
+  it('opens a scheduled history run in the results panel and links its rows and exports', async () => {
+    const scheduledHistory = reportRunHistoryResponseSchema.parse({ rows: [scheduledRun], page: 1, size: 20, total_row_count: 1 })
+    const rowQueries: Array<{ page: number; size: number }> = []
+    const runDetails: string[] = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/report-templates')) return reply(templatesResponse)
+      if (url.includes('/report-schedules')) return reply(scheduleResponse)
+      if (url.includes('/semantic-fields')) return reply({ rows: [], total_row_count: 0 })
+      if (url.includes(`/report-runs/${SCHEDULED_RUN_ID}/rows`)) {
+        const search = new URL(url, 'http://app.test').searchParams
+        rowQueries.push(reportRunRowsQuerySchema.parse({ page: search.get('page'), size: search.get('size') }))
+        return reply(scheduledRowsPage)
+      }
+      if (url.includes(`/report-runs/${SCHEDULED_RUN_ID}`)) {
+        runDetails.push(SCHEDULED_RUN_ID)
+        return reply(scheduledRun)
+      }
+      if (url.includes('/report-runs')) return reply(scheduledHistory)
+      return reply({ rows: [], total_row_count: 0 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+
+    const historyRow = await screen.findByTestId(TESTIDS.rp2.historyRow)
+    expect(historyRow).toHaveAttribute('data-row-key', SCHEDULED_RUN_ID)
+    expect(within(historyRow).getByRole('button', { name: 'فتح نتائج التقرير تحليل الربحية' })).toBeInTheDocument()
+    fireEvent.click(historyRow)
+
+    const rowsTable = await screen.findByTestId(TESTIDS.rp2.rows)
+    await waitFor(() => expect(rowQueries).toEqual([{ page: 1, size: 50 }]))
+    expect(runDetails).toEqual([SCHEDULED_RUN_ID])
+    expect(await within(rowsTable).findByText('810.0000')).toBeInTheDocument()
+    expect(within(rowsTable).getByText('1,714.5200')).toBeInTheDocument()
+    expect(screen.getAllByText('نجح').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByTestId(TESTIDS.rp2.rowCount)).toHaveTextContent(/1/)
+    expect(screen.getByTestId(TESTIDS.rp2.exportXlsx)).toHaveAttribute('href', `/api/report-runs/${SCHEDULED_RUN_ID}/export/xlsx`)
+    expect(screen.getByTestId(TESTIDS.rp2.exportPdf)).toHaveAttribute('href', `/api/report-runs/${SCHEDULED_RUN_ID}/export/pdf`)
   })
 
   it('loads schedules and keeps the in-system no-email callout visible', async () => {

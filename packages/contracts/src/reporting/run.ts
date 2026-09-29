@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { instantString } from '../attendance/enums.js'
 import { id, periodString } from '../common.js'
+import { PAGE_LIMIT_DEFAULT, PAGE_LIMIT_MAX } from '../pagination.js'
 import { reportDefinitionSchema } from './definition.js'
 
 export const REPORT_RUN_STATUSES = ['queued','running','succeeded','failed','partial'] as const
@@ -58,6 +59,19 @@ export const reportRowsPageResponseSchema = z.strictObject({
   totals: z.record(z.string(), z.object({ value: z.string(), row_count: z.int().nonnegative() })),
 })
 export type ReportRowsPageResponse = z.infer<typeof reportRowsPageResponseSchema>
+
+const intFromQuery = (value: unknown) =>
+  typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
+
+/** `GET /report-runs/{id}/rows` paging parameters. */
+export const reportRunRowsQuerySchema = z.strictObject({
+  page: z.preprocess(intFromQuery, z.int().min(1).default(1)),
+  size: z.preprocess(
+    intFromQuery,
+    z.int().min(1).max(PAGE_LIMIT_MAX).default(PAGE_LIMIT_DEFAULT),
+  ),
+})
+export type ReportRunRowsQuery = z.infer<typeof reportRunRowsQuerySchema>
 
 export const reportPreviewRequestSchema = z.strictObject({
   root: z.string().min(1),

@@ -147,6 +147,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   }
 
+  const openHistoryRun = (historyRun: ReportRunRow) => {
+    setMainTab('run')
+    setSelectedId(historyRun.template_id)
+    setPage(1)
+    setRunId(historyRun.id)
+  }
+
   const columnKeys = useMemo(() => {
     if (selected && selected.definition.columns.length) return selected.definition.columns.filter((key) => !key.startsWith('_'))
     const first = (rowsQuery.data?.rows ?? [])[0]
@@ -308,7 +315,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <DataTable
                 stickyHead
                 cols={[
-                  { key: 'template', header: 'التقرير', render: (row) => templateName(row.template_id) },
+                  {
+                    key: 'template', header: 'التقرير', render: (row) => (
+                      <button
+                        type="button"
+                        aria-label={`فتح نتائج التقرير ${templateName(row.template_id)}`}
+                        onClick={(event) => { event.stopPropagation(); openHistoryRun(row) }}
+                        className="text-right font-semibold text-blue-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 rounded-sm"
+                      >
+                        {templateName(row.template_id)}
+                      </button>
+                    ),
+                  },
                   { key: 'runAt', header: 'وقت التشغيل', numeric: true, render: (row) => fmtDateTime(row.finished_at ?? row.started_at ?? row.queued_at) },
                   { key: 'trigger', header: 'الطريقة', align: 'center', render: (row) => <Badge tone={row.trigger === 'scheduled' ? 'cyan' : 'slate'}>{TRIGGER[row.trigger]}</Badge> },
                   { key: 'rows', header: 'عدد الصفوف', numeric: true, render: (row) => (row.row_count === null ? '—' : <Num value={row.row_count} kind="int" />) },
@@ -316,6 +334,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 ] as Col<ReportRunRow>[]}
                 rows={history}
                 rowKey={(row) => row.id}
+                rowTestId={TESTIDS.rp2.historyRow}
+                onRowClick={openHistoryRun}
+                selectedKey={runId ?? undefined}
                 data-testid={TESTIDS.rp2.history}
               />
             </div>
