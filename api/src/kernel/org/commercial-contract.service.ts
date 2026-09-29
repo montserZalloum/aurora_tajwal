@@ -74,10 +74,11 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
           const id = ulid()
           const { rows } = await tx.query<CommercialContractRow>(
             `INSERT INTO commercial_contract
-               (id, client_id, code, valid_from, valid_to, price_list_id, invoice_template_id,
+               (id, legal_entity_id, client_id, code, valid_from, valid_to, price_list_id, invoice_template_id,
                 special_month_billing_face, billable_default, client_approval_enabled,
                 external_reverify_days, correction_policy, status, created_by)
-             VALUES ($1, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+             SELECT $1, c.legal_entity_id, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14
+               FROM client c WHERE c.id = $2 AND c.legal_entity_id = COALESCE($15::text, default_legal_entity_id())
              RETURNING ${COLUMNS}`,
             [
               id,
@@ -94,6 +95,7 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
               input.correction_policy,
               input.status,
               ctx.actorId,
+              ctx.legalEntityId ?? null,
             ],
           )
           return onlyRow(rows, 'commercial contract', id)
@@ -125,7 +127,7 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
                     invoice_template_id = $6, special_month_billing_face = $7, billable_default = $8,
                     client_approval_enabled = $9, external_reverify_days = $10,
                     correction_policy = $11, status = $12
-              WHERE id = $1
+              WHERE id = $1 AND legal_entity_id = COALESCE($13::text, default_legal_entity_id())
               RETURNING ${COLUMNS}`,
             [
               id,
@@ -140,6 +142,7 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
               input.external_reverify_days,
               input.correction_policy,
               input.status,
+              ctx.legalEntityId ?? null,
             ],
           )
           return onlyRow(rows, 'commercial contract', id)
@@ -172,8 +175,8 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
       { ...ctx, action: 'update', before: predecessor },
       async (tx) => {
         const { rows } = await tx.query<CommercialContractRow>(
-          `UPDATE commercial_contract SET valid_to = $2::date WHERE id = $1 RETURNING ${COLUMNS}`,
-          [predecessor.id, input.effective_from],
+          `UPDATE commercial_contract SET valid_to = $2::date WHERE id = $1 AND legal_entity_id = COALESCE($3::text, default_legal_entity_id()) RETURNING ${COLUMNS}`,
+          [predecessor.id, input.effective_from, ctx.legalEntityId ?? null],
         )
         return onlyRow(rows, 'commercial contract', predecessor.id)
       },
@@ -202,13 +205,13 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
           const id = ulid()
           const { rows } = await tx.query<CommercialContractRow>(
             `INSERT INTO commercial_contract
-               (id, client_id, code, valid_from, valid_to, price_list_id, invoice_template_id,
+               (id, legal_entity_id, client_id, code, valid_from, valid_to, price_list_id, invoice_template_id,
                 special_month_billing_face, billable_default, client_approval_enabled,
                 external_reverify_days, correction_policy, status,
                 supersedes_commercial_contract_id, created_by,
                 bills_rest_pay, billing_class_multipliers, cost_basis, tax_rate, currency,
                 billing_invoice_basis, billing_terms_unconfirmed)
-             VALUES ($1, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+             VALUES ($1, COALESCE($23::text, default_legal_entity_id()), $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14,
                      $15, $16, $17::jsonb, $18, $19::numeric, $20, $21, $22)
              RETURNING ${COLUMNS}`,
             [
@@ -234,6 +237,7 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
               terms.currency,
               terms.billing_invoice_basis,
               terms.billing_terms_unconfirmed,
+              ctx.legalEntityId ?? null,
             ],
           )
           return onlyRow(rows, 'commercial contract', id)
@@ -292,22 +296,22 @@ export class PgCommercialContractService implements CommercialContractService {
     return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
   }
 
-  async get(id: string): Promise<CommercialContractRow> {
+  async get(id: string, legalEntityId?: string): Promise<CommercialContractRow> {
     const { rows } = await appPool().query<CommercialContractRow>(
-      `SELECT ${COLUMNS} FROM commercial_contract WHERE id = $1`,
-      [id],
+      `SELECT ${COLUMNS} FROM commercial_contract WHERE id = $1 AND ($2::text IS NULL OR legal_entity_id = $2)`,
+      [id, legalEntityId ?? null],
     )
     return onlyRow(rows, 'commercial contract', id)
   }
 
   /** Every row sharing this row's `(client_id, code)`, oldest first (A-1's timeline). */
-  async versions(id: string): Promise<CommercialContractRow[]> {
-    const anchor = await this.get(id)
+  async versions(id: string, legalEntityId?: string): Promise<CommercialContractRow[]> {
+    const anchor = await this.get(id, legalEntityId)
     const { rows } = await appPool().query<CommercialContractRow>(
       `SELECT ${COLUMNS} FROM commercial_contract
-        WHERE client_id = $1 AND code = $2
+        WHERE client_id = $1 AND code = $2 AND ($3::text IS NULL OR legal_entity_id = $3)
         ORDER BY valid_from`,
-      [anchor.client_id, anchor.code],
+      [anchor.client_id, anchor.code, legalEntityId ?? null],
     )
     return rows
   }
@@ -315,17 +319,18 @@ export class PgCommercialContractService implements CommercialContractService {
   async versionsPage(
     id: string,
     page: PageWindow,
+    legalEntityId?: string,
   ): Promise<{
     rows: CommercialContractRow[]
     total_row_count: number
     totals: Record<string, never>
   }> {
-    const anchor = await this.get(id)
+    const anchor = await this.get(id, legalEntityId)
     const response = await pagedList<CommercialContractRow>(appPool(), {
       select: COLUMNS,
       from: 'commercial_contract c',
-      where: 'c.client_id = $1 AND c.code = $2',
-      values: [anchor.client_id, anchor.code],
+      where: 'c.client_id = $1 AND c.code = $2 AND ($3::text IS NULL OR c.legal_entity_id = $3)',
+      values: [anchor.client_id, anchor.code, legalEntityId ?? null],
       orderBy: ['valid_from ASC', 'id ASC'],
       page,
     })
@@ -341,7 +346,7 @@ export class PgCommercialContractService implements CommercialContractService {
     input: UpdateCommercialContractInput,
     ctx: WriteContext,
   ): Promise<CommercialContractRow> {
-    const before = await this.get(id)
+    const before = await this.get(id, ctx.legalEntityId)
     if (before.valid_from <= today()) {
       throw new DomainError({
         code: DOMAIN_ERROR_CODES.DatedRowStarted,
@@ -372,7 +377,7 @@ export class PgCommercialContractService implements CommercialContractService {
     input: CommercialContractSuccessorInput,
     ctx: WriteContext,
   ): Promise<ContractSuccession> {
-    const predecessor = await this.get(id)
+    const predecessor = await this.get(id, ctx.legalEntityId)
     if (input.effective_from <= predecessor.valid_from) {
       throw new DomainError({
         code: DOMAIN_ERROR_CODES.ValidationFailed,

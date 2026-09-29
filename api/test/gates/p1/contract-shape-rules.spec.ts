@@ -13,6 +13,7 @@ import {
   type LookupsFixture,
   type OrgFixture,
 } from '../../fixtures/p1/index.js'
+import { createTestApp, seedSecondLegalEntity } from '../../support/app.js'
 
 /**
  * The two cross-field rules the client settled in the call of 21 Sep 2026, asserted at
@@ -110,6 +111,44 @@ beforeEach(async () => {
   const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
   world = { org, lookups }
   hr = await hrContext()
+})
+
+it('BD-B16: an entity-B staff contract carries B after creating its client, site and person', async () => {
+  const app = await createTestApp()
+  try {
+    const second = await seedSecondLegalEntity()
+    const { agent } = await app.asStaffOf(second.id)
+    const client = await agent.post('/api/clients').send({
+      code: 'BD-B16-CONTRACT-CLIENT', name_ar: 'عميل العقد الثاني',
+      name_en: null, tags: [], status: 'active',
+    })
+    expect(client.status, client.text).toBe(201)
+    const site = await agent.post('/api/sites').send({
+      client_id: client.body.id, code: 'BD-B16-CONTRACT-SITE',
+      name_ar: 'موقع الشركة الثانية', name_en: null,
+    })
+    expect(site.status, site.text).toBe(201)
+    const person = await agent.post('/api/persons').send({
+      name_ar: 'عامل الشركة الثانية للعقد', hire_date: '2026-05-01',
+    })
+    expect(person.status, person.text).toBe(201)
+    const contract = await agent.post(`/api/persons/${person.body.id}/contracts`).send(
+      bodyFor({ site_id: site.body.id, department_id: null }),
+    )
+    expect(contract.status, contract.text).toBe(201)
+    expect(contract.body.contract.legal_entity_id).toBe(second.id)
+    const firstPerson = await seedPersonFixture({ n: 3 })
+    const foreignPerson = await agent.post(`/api/persons/${firstPerson.id}/contracts`).send(
+      bodyFor({ site_id: site.body.id, department_id: null }),
+    )
+    expect(foreignPerson.status, foreignPerson.text).toBe(404)
+    const foreignSite = await agent.post(`/api/persons/${person.body.id}/contracts`).send(
+      bodyFor({ site_id: world.org.siteId, department_id: null }),
+    )
+    expect(foreignSite.status, foreignSite.text).toBe(404)
+  } finally {
+    await app.close()
+  }
 })
 
 describe('the rate unit follows the attendance type — the validation pipe', () => {

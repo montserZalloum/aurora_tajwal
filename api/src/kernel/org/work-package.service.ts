@@ -9,8 +9,9 @@ import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
 import { pagedList, type ListResponse, type PageWindow } from '../../platform/http/pagination.js'
+import type { ScopeContext } from '../iam/index.js'
 import type { WorkPackageListQuery, WorkPackageService } from './index.js'
-import { onlyRow } from './support.js'
+import { appendOrgEntityScope, onlyRow } from './support.js'
 
 /**
  * `work_package` (FR-BIL-9, migration 0101). No `gist EXCLUDE` on this table — a
@@ -37,9 +38,13 @@ class WorkPackageRepository extends Repository<WorkPackageRow> {
       const id = ulid()
       const { rows } = await tx.query<WorkPackageRow>(
         `INSERT INTO work_package
-           (id, client_id, commercial_contract_id, po_number, name, valid_from, valid_to,
+           (id, legal_entity_id, client_id, commercial_contract_id, po_number, name, valid_from, valid_to,
             status, budget, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6::date, $7::date, $8, $9, $10)
+         SELECT $1, c.legal_entity_id, $2, $3, $4, $5, $6::date, $7::date, $8, $9, $10
+           FROM client c WHERE c.id = $2 AND c.legal_entity_id = COALESCE($11::text, default_legal_entity_id())
+             AND ($3::text IS NULL OR EXISTS (
+               SELECT 1 FROM commercial_contract cc WHERE cc.id = $3 AND cc.client_id = c.id
+                 AND cc.legal_entity_id = c.legal_entity_id))
          RETURNING ${COLUMNS}`,
         [
           id,
@@ -52,6 +57,7 @@ class WorkPackageRepository extends Repository<WorkPackageRow> {
           input.status,
           input.budget,
           ctx.actorId,
+          ctx.legalEntityId ?? null,
         ],
       )
       return onlyRow(rows, 'work package', id)
@@ -69,7 +75,10 @@ class WorkPackageRepository extends Repository<WorkPackageRow> {
         `UPDATE work_package
             SET client_id = $2, commercial_contract_id = $3, po_number = $4, name = $5,
                 valid_from = $6::date, valid_to = $7::date, status = $8, budget = $9
-          WHERE id = $1
+          WHERE id = $1 AND legal_entity_id = COALESCE($10::text, default_legal_entity_id())
+            AND EXISTS (SELECT 1 FROM client c WHERE c.id = $2 AND c.legal_entity_id = work_package.legal_entity_id)
+            AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM commercial_contract cc
+              WHERE cc.id = $3 AND cc.client_id = $2 AND cc.legal_entity_id = work_package.legal_entity_id))
           RETURNING ${COLUMNS}`,
         [
           id,
@@ -81,6 +90,7 @@ class WorkPackageRepository extends Repository<WorkPackageRow> {
           input.valid_to,
           input.status,
           input.budget,
+          ctx.legalEntityId ?? null,
         ],
       )
       return onlyRow(rows, 'work package', id)
@@ -94,6 +104,7 @@ export class PgWorkPackageService implements WorkPackageService {
   async list(
     query: WorkPackageListQuery,
     page: PageWindow,
+    scope?: ScopeContext,
   ): Promise<ListResponse<WorkPackageRow, WorkPackageListTotals>> {
     const conditions: string[] = []
     const values: unknown[] = []
@@ -115,6 +126,7 @@ export class PgWorkPackageService implements WorkPackageService {
         `(wp.name ILIKE $${values.length} OR wp.po_number ILIKE $${values.length} OR cc.code ILIKE $${values.length})`,
       )
     }
+    appendOrgEntityScope(conditions, values, scope, 'wp.legal_entity_id')
 
     const where = conditions.length > 0 ? conditions.join(' AND ') : undefined
 
@@ -157,10 +169,13 @@ export class PgWorkPackageService implements WorkPackageService {
     })
   }
 
-  async get(id: string): Promise<WorkPackageRow> {
+  async get(id: string, scope?: ScopeContext): Promise<WorkPackageRow> {
+    const values: unknown[] = [id]
+    const conditions = ['id = $1']
+    appendOrgEntityScope(conditions, values, scope, 'legal_entity_id')
     const { rows } = await appPool().query<WorkPackageRow>(
-      `SELECT ${COLUMNS} FROM work_package WHERE id = $1`,
-      [id],
+      `SELECT ${COLUMNS} FROM work_package WHERE ${conditions.join(' AND ')}`,
+      values,
     )
     return onlyRow(rows, 'work package', id)
   }
@@ -171,6 +186,7 @@ export class PgWorkPackageService implements WorkPackageService {
 
   async update(id: string, input: UpdateWorkPackageInput, ctx: WriteContext): Promise<WorkPackageRow> {
     const before = await this.get(id)
+    if (ctx.legalEntityId && before.legal_entity_id !== ctx.legalEntityId) throw new Error(`work package ${id} does not exist`)
     return inTransaction(() => this.repo.update(id, input, ctx, before))
   }
 }

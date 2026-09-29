@@ -1,8 +1,9 @@
 import type { ClientRow } from '@tajwal/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { seedUser } from '../../fixtures/p0/index.js'
 import { seedOrgFixture, type OrgFixture } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
-import { createTestApp, type TestApp } from '../../support/app.js'
+import { createTestApp, seedSecondLegalEntity, type TestApp } from '../../support/app.js'
 
 /**
  * `POST /clients/{id}/archive` and `/unarchive`, and `GET /clients?include_archived=` —
@@ -97,5 +98,43 @@ describe('P1 gate · clients archive and unarchive over HTTP (INV-10)', () => {
     const archiver = await app.asStaffWith(['org.client.read', 'org.client.archive'])
     expect((await archiver.agent.post(`/api/clients/${org.clientId}/archive`).send({})).status).toBe(201)
     expect((await archiver.agent.post(`/api/clients/${org.clientId}/unarchive`).send({})).status).toBe(201)
+  })
+
+  it('BD-B16: entity B creates its own client and cannot list or get entity A clients', async () => {
+    const second = await seedSecondLegalEntity()
+    const { agent } = await app.asStaffOf(second.id)
+    const created = await agent.post('/api/clients').send({
+      code: 'BD-B16-B', name_ar: 'عميل الشركة الثانية', name_en: null, tags: [], status: 'active',
+    })
+    expect(created.status, created.text).toBe(201)
+    expect((created.body as ClientRow).legal_entity_id).toBe(second.id)
+
+    const listed = await agent.get('/api/clients')
+    expect(listed.status, listed.text).toBe(200)
+    expect((listed.body.rows as ClientRow[]).map((row) => row.id)).toContain(created.body.id)
+    expect((listed.body.rows as ClientRow[]).map((row) => row.id)).not.toContain(org.clientId)
+    expect((await agent.get(`/api/clients/${org.clientId}`)).status).toBe(404)
+  })
+
+  it('BD-B16 delta: a site-only grant still reads its own entity org rows', async () => {
+    const siteReader = await seedUser({
+      login: 'bd-b16-site-reader',
+      roles: [{ code: 'bd_b16_site_reader', permissions: ['org.client.read', 'org.site.read'] }],
+      scopes: [{ kind: 'site', ref: org.siteId }],
+    })
+    const agent = await app.as(siteReader.id)
+
+    const clients = await agent.get('/api/clients')
+    expect(clients.status, clients.text).toBe(200)
+    expect((clients.body.rows as ClientRow[]).map((row) => row.id)).toContain(org.clientId)
+
+    const sites = await agent.get('/api/sites')
+    expect(sites.status, sites.text).toBe(200)
+    expect((sites.body.rows as Array<{ id: string }>).map((row) => row.id)).toContain(org.siteId)
+    expect((await agent.get(`/api/clients/${org.clientId}`)).status).toBe(200)
+
+    const second = await seedSecondLegalEntity()
+    const { agent: otherEntity } = await app.asStaffOf(second.id)
+    expect((await otherEntity.get(`/api/clients/${org.clientId}`)).status).toBe(404)
   })
 })

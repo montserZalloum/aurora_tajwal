@@ -60,8 +60,8 @@ export class CommercialContractController {
 
   @RequirePermission('org.commercial_contract.read')
   @Get(':id')
-  async get(@Param('id') id: string): Promise<CommercialContractRow> {
-    return await notFoundOn404(() => createCommercialContractService().get(id))
+  async get(@Param('id') id: string, @Req() request: HttpRequest): Promise<CommercialContractRow> {
+    return await notFoundOn404(() => createCommercialContractService().get(id, requestScope(request).principal.legalEntityId))
   }
 
   @RequirePermission('org.commercial_contract.read')
@@ -69,10 +69,11 @@ export class CommercialContractController {
   async versions(
     @Param('id') id: string,
     @Query() query: Record<string, string>,
+    @Req() request: HttpRequest,
   ): Promise<ListResponse<CommercialContractRow>> {
     const parsed = zodBody(commercialContractVersionListQuerySchema).transform(query, { type: 'query' })
     return await notFoundOn404(() =>
-      createCommercialContractService().versionsPage(id, pageOf(parsed)),
+      createCommercialContractService().versionsPage(id, pageOf(parsed), requestScope(request).principal.legalEntityId),
     )
   }
 
@@ -82,7 +83,7 @@ export class CommercialContractController {
     @Body(zodBody(createCommercialContractSchema)) body: CreateCommercialContractInput,
     @Req() req: HttpRequest,
   ): Promise<CommercialContractRow> {
-    return await createCommercialContractService().create(body, writeContextFrom(req))
+    return await notFoundOn404(() => createCommercialContractService().create(body, writeContextFrom(req)))
   }
 
   /** In-place, legal ONLY while `valid_from` is still in the future — 409 `DatedRowStarted` otherwise. */

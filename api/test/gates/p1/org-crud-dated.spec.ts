@@ -2,13 +2,22 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   commercialContractSuccessorSchema,
+  createClientSchema,
   createDepartmentSchema,
+  createCommercialContractSchema,
+  createPriceListSchema,
+  createSiteSchema,
+  createWorkPackageSchema,
   updateCommercialContractSchema,
 } from '@tajwal/contracts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  createClientService,
   createCommercialContractService,
   createDepartmentService,
+  createPriceListService,
+  createSiteService,
+  createWorkPackageService,
 } from '../../../src/kernel/org/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { fixtureId } from '../../fixtures/p0/index.js'
@@ -17,9 +26,11 @@ import {
   ORG_VALID_FROM,
   type OrgFixture,
   seedContractFixture,
+  seedLookupsFixture,
   seedOrgFixture,
 } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
+import { createTestApp, seedSecondLegalEntity } from '../../support/app.js'
 
 /**
  * Phase-1 exit gate — gate.md §2, row `gates/p1/org-crud-dated.spec.ts` (PRD §3.2.1):
@@ -166,6 +177,72 @@ async function contractsLiveOn(clientId: string, code: string, on: string): Prom
   )
   return rows.map((row) => row.id)
 }
+
+it('BD-B16: entity-B org creates keep B and its lists and by-id reads exclude A', async () => {
+  const first = await seedOrgFixture({ n: 1 })
+  const firstLookups = await seedLookupsFixture({ commercialContractId: first.commercialContractId })
+  const second = await seedSecondLegalEntity()
+  const app = await createTestApp()
+  try {
+    const { agent, userAccountId } = await app.asStaffOf(second.id)
+    const ctx: WriteContext = { ...CTX, actorId: userAccountId, legalEntityId: second.id }
+    const client = await createClientService().create(createClientSchema.parse({
+      code: 'BD-B16-B-ORG', name_ar: 'عميل الشركة الثانية',
+    }), ctx)
+    const site = await createSiteService().create(createSiteSchema.parse({
+      client_id: client.id, code: 'BD-B16-B-SITE', name_ar: 'موقع الشركة الثانية',
+    }), ctx)
+    const department = await createDepartmentService().create(createDepartmentSchema.parse({
+      site_id: site.id, code: 'BD-B16-B-DEPT', name_ar: 'قسم الشركة الثانية', opened_on: '2026-05-01',
+    }), ctx)
+    const commercial = await createCommercialContractService().create(createCommercialContractSchema.parse({
+      client_id: client.id, code: 'BD-B16-B-CONTRACT', valid_from: '2026-05-01',
+    }), ctx)
+    const workPackage = await createWorkPackageService().create(createWorkPackageSchema.parse({
+      client_id: client.id, code: 'BD-B16-B-WP', name: 'حزمة الشركة الثانية', valid_from: '2026-05-01',
+    }), ctx)
+    const priceList = await createPriceListService().create(createPriceListSchema.parse({
+      commercial_contract_id: commercial.id, code: 'BD-B16-B-PRICE', valid_from: '2026-05-01',
+    }), ctx)
+    for (const row of [client, site, department, commercial, workPackage, priceList]) {
+      expect.soft(row.legal_entity_id, row.id).toBe(second.id)
+    }
+    expect((await agent.get(`/api/sites/${first.siteId}`)).status).toBe(404)
+    expect((await agent.get(`/api/departments/${first.openDepartmentId}`)).status).toBe(404)
+    expect((await agent.get(`/api/work-packages/${first.workPackageId}`)).status).toBe(404)
+    expect((await agent.get(`/api/commercial-contracts/${first.commercialContractId}`)).status).toBe(404)
+    expect((await agent.get(`/api/price-lists/${firstLookups.priceListId}`)).status).toBe(404)
+    expect((await agent.get(`/api/price-lists/${firstLookups.priceListId}/items`)).status).toBe(404)
+    const foreignPriceList = await agent.get(`/api/price-lists?contract=${first.commercialContractId}`)
+    expect(foreignPriceList.status, foreignPriceList.text).toBe(200)
+    expect(foreignPriceList.body.rows).toEqual([])
+    for (const [path, ownId, foreignId] of [
+      ['/api/sites', site.id, first.siteId],
+      ['/api/departments', department.id, first.openDepartmentId],
+      ['/api/work-packages', workPackage.id, first.workPackageId],
+      ['/api/commercial-contracts', commercial.id, first.commercialContractId],
+      [`/api/price-lists?contract=${commercial.id}`, priceList.id, firstLookups.priceListId],
+    ]) {
+      const response = await agent.get(path)
+      expect(response.status, response.text).toBe(200)
+      const ids = (response.body.rows as Array<{ id: string }>).map((row) => row.id)
+      expect(ids).toContain(ownId)
+      expect(ids).not.toContain(foreignId)
+    }
+    for (const [path, body] of [
+      ['/api/sites', { client_id: first.clientId, code: 'BD-B16-FOREIGN-SITE', name_ar: 'موقع خارجي' }],
+      ['/api/departments', { site_id: first.siteId, code: 'BD-B16-FOREIGN-DEPT', name_ar: 'قسم خارجي', opened_on: '2026-05-01' }],
+      ['/api/commercial-contracts', { client_id: first.clientId, code: 'BD-B16-FOREIGN-CC', valid_from: '2026-05-01' }],
+      ['/api/work-packages', { client_id: first.clientId, name: 'حزمة خارجية', valid_from: '2026-05-01' }],
+      ['/api/price-lists', { commercial_contract_id: first.commercialContractId, code: 'BD-B16-FOREIGN-PL', valid_from: '2026-05-01' }],
+    ] as const) {
+      const refused = await agent.post(path).send(body)
+      expect.soft(refused.status, `${path}: ${refused.text}`).toBe(404)
+    }
+  } finally {
+    await app.close()
+  }
+})
 
 describe('A-2 · closing a department sets closed_on and KEEPS the row (§3.2.1)', () => {
   let org: OrgFixture

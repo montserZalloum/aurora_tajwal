@@ -5,18 +5,16 @@ import { requireTx, type Tx } from './tx.js'
 /**
  * The repository base — the single write path (spec §2.7).
  *
- * Every business write goes through here so that three things are impossible to
- * forget rather than merely required:
+ * Audited repository writes go through here so that their transaction and audit
+ * event are joined:
  *
  *   - the write joins the request's transaction (tx.ts);
  *   - an `audit_event` with `before`/`after`, actor, role, realm, reason, station,
  *     ip and request id is written in the same transaction (P0-T06);
- *   - the query carries its `ScopeContext` predicate, and a call without one throws
- *     `MissingScopeContext` (P0-T07).
- *
- * This file is the seam those three tasks fill. It is deliberately small: the audit
- * capture belongs to kernel/audit and the scope predicate to kernel/iam, and the
- * base only guarantees they are both on the path.
+ * The callback receives the bare transaction. This base does NOT add a data-scope
+ * predicate or require a `ScopeContext`; each concrete writer must bind its own
+ * entity and related-row predicates. P0-T07's repository-wide scope promise remains
+ * an open invariant (CONVENTIONS §4, carried-forward item 41).
  */
 
 export type EntityRow = Record<string, unknown>
@@ -31,7 +29,7 @@ export type WriteContext = {
   reason?: string
   ip?: string
   station?: string
-  /** Known entity for in-process/system writes whose actor has no user_account row. */
+  /** Caller entity when supplied by a route or an in-process/system writer. */
   legalEntityId?: string
   /**
    * The rest of what kernel/audit needs to write a complete `audit_event`
@@ -61,7 +59,7 @@ export abstract class Repository<Row extends EntityRow> {
 
   /**
    * P0-T06 implements: capture `before`, apply the change, capture `after`, insert
-   * the audit_event, return the row. P0-T07 wraps the query in `scoped()`.
+   * the audit_event, return the row. `apply` owns its query scope.
    *
    * `apply` runs on the transaction already in scope (`this.tx()` throws if there
    * is none — the write joins the request's transaction, it does not open its

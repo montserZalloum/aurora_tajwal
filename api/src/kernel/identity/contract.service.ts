@@ -608,10 +608,32 @@ export class PgContractService implements ContractService {
       // BEFORE anything is written. 0106's trigger would refuse the INSERT anyway; what
       // this buys is a refusal E-3 and E-8 can read, and a transaction that never touched
       // `person` at all.
-      const status = await readPersonStatus(tx, personId)
+      const status = await readPersonStatus(tx, personId, ctx.principal.legalEntityId)
       if (status === undefined) throw new Error(`person ${personId} does not exist`)
       if (status === 'draft') throw draftPersonRefusal(personId)
       assertContractShape(input)
+
+      // A contract may only link org rows in its person's legal entity. Otherwise
+      // a B-owned contract can point at A's site and leak it through projections.
+      const { rows: sites } = await tx.query<{ id: string }>(
+        'SELECT id FROM site WHERE id = $1 AND legal_entity_id = $2',
+        [input.site_id, ctx.principal.legalEntityId],
+      )
+      if (!sites[0]) throw new Error(`site ${input.site_id} does not exist`)
+      if (input.department_id) {
+        const { rows } = await tx.query<{ id: string }>(
+          'SELECT id FROM department WHERE id = $1 AND site_id = $2 AND legal_entity_id = $3',
+          [input.department_id, input.site_id, ctx.principal.legalEntityId],
+        )
+        if (!rows[0]) throw new Error(`department ${input.department_id} does not exist`)
+      }
+      if (input.work_package_id) {
+        const { rows } = await tx.query<{ id: string }>(
+          'SELECT id FROM work_package WHERE id = $1 AND legal_entity_id = $2',
+          [input.work_package_id, ctx.principal.legalEntityId],
+        )
+        if (!rows[0]) throw new Error(`work package ${input.work_package_id} does not exist`)
+      }
 
       const id = ulid()
       if (input.is_primary) await clearOtherPrimaries(tx, personId, null)
@@ -619,6 +641,7 @@ export class PgContractService implements ContractService {
       try {
         await insertContract(tx, {
           id,
+          legalEntityId: ctx.principal.legalEntityId,
           personId,
           siteId: input.site_id,
           departmentId: input.department_id,
@@ -774,6 +797,7 @@ export class PgContractService implements ContractService {
       const successorId = ulid()
       try {
         await insertContract(tx, {
+          legalEntityId: ctx.principal.legalEntityId,
           ...fields,
           id: successorId,
           effectiveFrom: input.effective_from,

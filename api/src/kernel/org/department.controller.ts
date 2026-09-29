@@ -12,6 +12,7 @@ import {
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createDepartmentService } from './index.js'
 import { notFoundOn404, writeContextFrom } from './support.js'
@@ -27,7 +28,7 @@ import { notFoundOn404, writeContextFrom } from './support.js'
 export class DepartmentController {
   @RequirePermission('org.department.read')
   @Get()
-  async list(@Query() query: Record<string, string>): Promise<ListResponse<DepartmentRow>> {
+  async list(@Query() query: Record<string, string>, @Req() req: HttpRequest): Promise<ListResponse<DepartmentRow>> {
     const parsed = zodBody(departmentListQuerySchema).transform(query, { type: 'query' })
     return createDepartmentService().listPage(
       {
@@ -36,13 +37,14 @@ export class DepartmentController {
         includeClosed: parsed.include_closed === 'true',
       },
       pageOf(parsed),
+      requestScope(req),
     )
   }
 
   @RequirePermission('org.department.read')
   @Get(':id')
-  async get(@Param('id') id: string): Promise<DepartmentRow> {
-    return await notFoundOn404(() => createDepartmentService().get(id))
+  async get(@Param('id') id: string, @Req() req: HttpRequest): Promise<DepartmentRow> {
+    return await notFoundOn404(() => createDepartmentService().get(id, requestScope(req)))
   }
 
   /** Also the way a department REOPENS: same `site_id` and `code`, a later `opened_on`. */
@@ -52,7 +54,7 @@ export class DepartmentController {
     @Body(zodBody(createDepartmentSchema)) body: CreateDepartmentInput,
     @Req() req: HttpRequest,
   ): Promise<DepartmentRow> {
-    return await createDepartmentService().create(body, writeContextFrom(req))
+    return await notFoundOn404(() => createDepartmentService().create(body, writeContextFrom(req)))
   }
 
   @RequirePermission('org.department.update')
