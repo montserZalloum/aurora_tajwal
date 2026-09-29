@@ -17,6 +17,7 @@ import {
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createPriceListService, type PriceListWriteMode } from './index.js'
 import { boolParam, notFoundOn404, writeContextFrom } from './support.js'
@@ -59,18 +60,19 @@ export class PriceListController {
    */
   @RequirePermission('org.price_list.read')
   @Get()
-  async list(@Query() query: Record<string, string>): Promise<ListResponse<PriceListRow>> {
+  async list(@Query() query: Record<string, string>, @Req() req: HttpRequest): Promise<ListResponse<PriceListRow>> {
     const parsed = zodBody(priceListListQuerySchema).transform(query, { type: 'query' })
     return createPriceListService().listPage(
       { commercialContractId: parsed.contract, asOf: parsed.as_of },
       pageOf(parsed),
+      requestScope(req),
     )
   }
 
   @RequirePermission('org.price_list.read')
   @Get(':id')
-  async get(@Param('id') id: string): Promise<PriceListRow> {
-    return await notFoundOn404(() => createPriceListService().get(id))
+  async get(@Param('id') id: string, @Req() req: HttpRequest): Promise<PriceListRow> {
+    return await notFoundOn404(() => createPriceListService().get(id, requestScope(req)))
   }
 
   /** The A-4 matrix: billing title × grade × hour class → rate. Archived cells are gone from it. */
@@ -79,9 +81,10 @@ export class PriceListController {
   async items(
     @Param('id') id: string,
     @Query() query: Record<string, string>,
+    @Req() req: HttpRequest,
   ): Promise<ListResponse<PriceListItemRow>> {
     const parsed = zodBody(priceListItemListQuerySchema).transform(query, { type: 'query' })
-    return await notFoundOn404(() => createPriceListService().itemsPage(id, pageOf(parsed)))
+    return await notFoundOn404(() => createPriceListService().itemsPage(id, pageOf(parsed), requestScope(req)))
   }
 
   @RequirePermission('org.price_list.create')
@@ -90,7 +93,7 @@ export class PriceListController {
     @Body(zodBody(createPriceListSchema)) body: CreatePriceListInput,
     @Req() req: HttpRequest,
   ): Promise<PriceListRow> {
-    return await createPriceListService().create(body, writeContextFrom(req))
+    return await notFoundOn404(() => createPriceListService().create(body, writeContextFrom(req)))
   }
 
   /** Draft lists only, and the only way to set `status = 'active'`. 409 on anything later. */

@@ -4,8 +4,9 @@ import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
 import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
+import type { ScopeContext } from '../iam/index.js'
 import type { SiteListQuery, SiteService } from './index.js'
-import { isUniqueViolation, onlyRow } from './support.js'
+import { appendOrgEntityScope, isUniqueViolation, onlyRow } from './support.js'
 
 /**
  * `POST /sites` and `PUT /sites/{id}`: `site.code` is UNIQUE across every client
@@ -44,9 +45,10 @@ class SiteRepository extends Repository<SiteRow> {
       const id = ulid()
       const { rows } = await tx.query<SiteRow>(
         `INSERT INTO site
-           (id, client_id, code, name_ar, name_en, geo_label, geo_lat, geo_lng, timezone,
+           (id, legal_entity_id, client_id, code, name_ar, name_en, geo_label, geo_lat, geo_lng, timezone,
             profile_id, tone, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         SELECT $1, c.legal_entity_id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+           FROM client c WHERE c.id = $2 AND c.legal_entity_id = COALESCE($13::text, default_legal_entity_id())
          RETURNING ${COLUMNS}`,
         [
           id,
@@ -61,6 +63,7 @@ class SiteRepository extends Repository<SiteRow> {
           input.profile_id,
           input.tone,
           ctx.actorId,
+          ctx.legalEntityId ?? null,
         ],
       )
       return onlyRow(rows, 'site', id)
@@ -73,7 +76,8 @@ class SiteRepository extends Repository<SiteRow> {
         `UPDATE site
             SET code = $2, name_ar = $3, name_en = $4, geo_label = $5, geo_lat = $6,
                 geo_lng = $7, timezone = $8, profile_id = $9, tone = $10
-          WHERE id = $1
+          WHERE id = $1 AND legal_entity_id = COALESCE($11::text, default_legal_entity_id())
+            AND EXISTS (SELECT 1 FROM client c WHERE c.id = site.client_id AND c.legal_entity_id = site.legal_entity_id)
           RETURNING ${COLUMNS}`,
         [
           id,
@@ -86,6 +90,7 @@ class SiteRepository extends Repository<SiteRow> {
           input.timezone,
           input.profile_id,
           input.tone,
+          ctx.legalEntityId ?? null,
         ],
       )
       return onlyRow(rows, 'site', id)
@@ -95,8 +100,8 @@ class SiteRepository extends Repository<SiteRow> {
   async archive(id: string, ctx: WriteContext, before: SiteRow): Promise<SiteRow> {
     return this.writeAudited({ ...ctx, action: 'archive', before }, async (tx) => {
       const { rows } = await tx.query<SiteRow>(
-        `UPDATE site SET archived_at = now() WHERE id = $1 RETURNING ${COLUMNS}`,
-        [id],
+        `UPDATE site SET archived_at = now() WHERE id = $1 AND legal_entity_id = COALESCE($2::text, default_legal_entity_id()) RETURNING ${COLUMNS}`,
+        [id, ctx.legalEntityId ?? null],
       )
       return onlyRow(rows, 'site', id)
     })
@@ -109,6 +114,7 @@ export class PgSiteService implements SiteService {
   async listPage(
     query: SiteListQuery,
     page: PageWindow,
+    scope?: ScopeContext,
   ): Promise<{
     rows: SiteRow[]
     total_row_count: number
@@ -121,6 +127,7 @@ export class PgSiteService implements SiteService {
       conditions.push(`s.client_id = $${values.length}`)
     }
     if (!query.includeArchived) conditions.push('s.archived_at IS NULL')
+    appendOrgEntityScope(conditions, values, scope, 's.legal_entity_id')
     const response = await pagedList<SiteRow>(appPool(), {
       select: COLUMNS,
       from: 'site s',
@@ -132,8 +139,11 @@ export class PgSiteService implements SiteService {
     return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
   }
 
-  async get(id: string): Promise<SiteRow> {
-    const { rows } = await appPool().query<SiteRow>(`SELECT ${COLUMNS} FROM site WHERE id = $1`, [id])
+  async get(id: string, scope?: ScopeContext): Promise<SiteRow> {
+    const values: unknown[] = [id]
+    const conditions = ['id = $1']
+    appendOrgEntityScope(conditions, values, scope, 'legal_entity_id')
+    const { rows } = await appPool().query<SiteRow>(`SELECT ${COLUMNS} FROM site WHERE ${conditions.join(' AND ')}`, values)
     return onlyRow(rows, 'site', id)
   }
 
@@ -152,6 +162,7 @@ export class PgSiteService implements SiteService {
 
   async update(id: string, input: UpdateSiteInput, ctx: WriteContext): Promise<SiteRow> {
     const before = await this.get(id)
+    if (ctx.legalEntityId && before.legal_entity_id !== ctx.legalEntityId) throw new Error(`site ${id} does not exist`)
     try {
       return await inTransaction(() => this.repo.update(id, input, ctx, before))
     } catch (error) {
@@ -162,6 +173,7 @@ export class PgSiteService implements SiteService {
 
   async archive(id: string, ctx: WriteContext): Promise<SiteRow> {
     const before = await this.get(id)
+    if (ctx.legalEntityId && before.legal_entity_id !== ctx.legalEntityId) throw new Error(`site ${id} does not exist`)
     return inTransaction(() => this.repo.archive(id, ctx, before))
   }
 }

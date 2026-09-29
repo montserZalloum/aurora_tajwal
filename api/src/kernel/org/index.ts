@@ -30,6 +30,7 @@ import type {
   WorkPackageStatus,
 } from '@tajwal/contracts'
 import type { WriteContext } from '../../platform/db/repository.js'
+import type { ScopeContext } from '../iam/index.js'
 import type { ListResponse, PageWindow } from '../../platform/http/pagination.js'
 import { PgPriceListService } from './price-list.service.js'
 
@@ -40,9 +41,9 @@ import { PgPriceListService } from './price-list.service.js'
  *
  * Signatures fixed in P1-T02 so the gate specs can import this module today; the bodies
  * land in P1-T03 (the five entities) and P1-T04 (price lists). `legal_entity` (0003)
- * belongs to this module too and has no service: it is one seeded row every table
- * defaults to through `default_legal_entity_id()`, and no screen offers a choice yet
- * (third meeting §2.4).
+ * belongs to this module too and has no service. HTTP writes use the staff caller's
+ * legal entity; in-process writes without one retain the seeded default. No screen
+ * offers an entity choice (third meeting §2.4).
  *
  * Nothing here is a lookup list. All five entities are DATED, in one of the two
  * conventions 0101 puts side by side, both half-open `[from, to)`:
@@ -143,12 +144,12 @@ export type PriceListListQuery = AsOfQuery & {
 // ------------------------------------------------------------------ P1-T03
 
 export interface ClientService {
-  listPage(query: ClientListQuery, page: PageWindow): Promise<{
+  listPage(query: ClientListQuery, page: PageWindow, scope?: ScopeContext): Promise<{
     rows: ClientRow[]
     total_row_count: number
     totals: Record<string, never>
   }>
-  get(id: string): Promise<ClientRow>
+  get(id: string, scope?: ScopeContext): Promise<ClientRow>
   create(input: CreateClientInput, ctx: WriteContext): Promise<ClientRow>
   /** A full-body replacement, not a patch — see the note on `PUT` in contracts/org.ts. */
   update(id: string, input: UpdateClientInput, ctx: WriteContext): Promise<ClientRow>
@@ -185,13 +186,13 @@ export interface CommercialContractService {
     total_row_count: number
     totals: Record<string, never>
   }>
-  get(id: string): Promise<CommercialContractRow>
+  get(id: string, legalEntityId?: string): Promise<CommercialContractRow>
   /**
    * A-1's version timeline: every row sharing this row's `(client_id, code)`, oldest
    * first, walked through `supersedes_commercial_contract_id`.
    */
-  versions(id: string): Promise<CommercialContractRow[]>
-  versionsPage(id: string, page: PageWindow): Promise<{
+  versions(id: string, legalEntityId?: string): Promise<CommercialContractRow[]>
+  versionsPage(id: string, page: PageWindow, legalEntityId?: string): Promise<{
     rows: CommercialContractRow[]
     total_row_count: number
     totals: Record<string, never>
@@ -223,12 +224,12 @@ export interface CommercialContractService {
 }
 
 export interface SiteService {
-  listPage(query: SiteListQuery, page: PageWindow): Promise<{
+  listPage(query: SiteListQuery, page: PageWindow, scope?: ScopeContext): Promise<{
     rows: SiteRow[]
     total_row_count: number
     totals: Record<string, never>
   }>
-  get(id: string): Promise<SiteRow>
+  get(id: string, scope?: ScopeContext): Promise<SiteRow>
   create(input: CreateSiteInput, ctx: WriteContext): Promise<SiteRow>
   update(id: string, input: UpdateSiteInput, ctx: WriteContext): Promise<SiteRow>
   /**
@@ -243,12 +244,12 @@ export interface SiteService {
 
 export interface DepartmentService {
   /** Rows carry the as-of `headcount` A-2 shows; it is computed, never stored. */
-  listPage(query: DepartmentListQuery, page: PageWindow): Promise<{
+  listPage(query: DepartmentListQuery, page: PageWindow, scope?: ScopeContext): Promise<{
     rows: DepartmentRow[]
     total_row_count: number
     totals: DepartmentListTotals
   }>
-  get(id: string): Promise<DepartmentRow>
+  get(id: string, scope?: ScopeContext): Promise<DepartmentRow>
   /**
    * Also the way a department REOPENS: same `site_id` and `code`, a later `opened_on`.
    * The exclusion constraint accepts it precisely because the earlier row is closed, and
@@ -265,8 +266,8 @@ export interface DepartmentService {
 }
 
 export interface WorkPackageService {
-  list(query: WorkPackageListQuery, page: PageWindow): Promise<ListResponse<WorkPackageRow, WorkPackageListTotals>>
-  get(id: string): Promise<WorkPackageRow>
+  list(query: WorkPackageListQuery, page: PageWindow, scope?: ScopeContext): Promise<ListResponse<WorkPackageRow, WorkPackageListTotals>>
+  get(id: string, scope?: ScopeContext): Promise<WorkPackageRow>
   /**
    * `commercial_contract_id` is optional (FR-BIL-9): the shutdown's settlement spanned
    * two client entities (OMCO 866 / AMCO 66), so a package does not always hang off
@@ -336,15 +337,15 @@ export type PriceListAcceptanceInput = {
 }
 
 export interface PriceListService {
-  listPage(query: PriceListListQuery, page: PageWindow): Promise<{
+  listPage(query: PriceListListQuery, page: PageWindow, scope?: ScopeContext): Promise<{
     rows: PriceListRow[]
     total_row_count: number
     totals: Record<string, never>
   }>
-  get(id: string): Promise<PriceListRow>
+  get(id: string, scope?: ScopeContext): Promise<PriceListRow>
   /** The A-4 matrix as rows: billing title × grade × hour class → rate. */
   items(id: string): Promise<PriceListItemRow[]>
-  itemsPage(id: string, page: PageWindow): Promise<{
+  itemsPage(id: string, page: PageWindow, scope?: ScopeContext): Promise<{
     rows: PriceListItemRow[]
     total_row_count: number
     totals: PriceListItemListTotals

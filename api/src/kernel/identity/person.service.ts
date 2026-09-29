@@ -214,6 +214,7 @@ export class PgPersonService implements PersonService {
 
       await insertPerson(tx, {
         id,
+        legalEntityId: ctx.principal.legalEntityId,
         nameAr: input.name_ar,
         nameEn: input.name_en,
         nationalId: input.national_id,

@@ -502,15 +502,17 @@ export async function findSamePostOverlap(
 export async function readPersonStatus(
   queryable: Queryable,
   personId: string,
+  legalEntityId: string,
 ): Promise<string | undefined> {
   const { rows } = await queryable.query<{ status: string }>(
-    'SELECT status FROM person WHERE id = $1',
-    [personId],
+    'SELECT status FROM person WHERE id = $1 AND legal_entity_id = $2',
+    [personId, legalEntityId],
   )
   return rows[0]?.status
 }
 
 export type InsertContractInput = {
+  legalEntityId: string
   id: string
   personId: string
   siteId: string
@@ -538,11 +540,11 @@ export type InsertContractInput = {
 export async function insertContract(tx: Tx, input: InsertContractInput): Promise<void> {
   await tx.query(
     `INSERT INTO employment_contract
-       (id, person_id, site_id, department_id, work_package_id, job_title_id, grade_id,
+       (id, legal_entity_id, person_id, site_id, department_id, work_package_id, job_title_id, grade_id,
         contract_type_id, attendance_type, effective_from, effective_to, pay_rate_kind,
         pay_rate, billing_title_id, billing_rate, overtime_eligible, is_primary,
         pay_model_override_id, device_work_code, supersedes_contract_id, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11::date, $12, $13::numeric,
+     VALUES ($1, $22, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11::date, $12, $13::numeric,
              $14, $15::numeric, $16, $17, $18, $19, $20, $21)`,
     [
       input.id,
@@ -566,6 +568,7 @@ export async function insertContract(tx: Tx, input: InsertContractInput): Promis
       input.deviceWorkCode,
       input.supersedesContractId,
       input.createdBy,
+      input.legalEntityId,
     ],
   )
 }

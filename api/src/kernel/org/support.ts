@@ -4,6 +4,7 @@ import { appPool } from '../../platform/db/pool.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import type { WriteContext } from '../../platform/db/repository.js'
+import type { ScopeContext } from '../iam/index.js'
 
 type OverlapEntity = 'department' | 'commercial_contract'
 
@@ -60,9 +61,23 @@ export function writeContextFrom(req: HttpRequest, reason?: string): WriteContex
     actorRole: scope.principal.roles[0] ?? '',
     realm: scope.principal.realm,
     requestId: req.requestId,
+    legalEntityId: scope.principal.legalEntityId,
     reason,
     ip: req.ip,
   }
+}
+
+/** Org tenancy follows the principal's entity; data-scope grants describe visibility, not ownership. */
+export function appendOrgEntityScope(
+  conditions: string[], values: unknown[], scope: ScopeContext | undefined, column: string,
+): void {
+  if (!scope) return // Internal callers predating the HTTP scope contract.
+  if (!scope.principal.legalEntityId) {
+    conditions.push('FALSE')
+    return
+  }
+  values.push(scope.principal.legalEntityId)
+  conditions.push(`${column} = $${values.length}`)
 }
 
 /** True when `error` carries SQLSTATE 23P01 — a `gist EXCLUDE` violation. */

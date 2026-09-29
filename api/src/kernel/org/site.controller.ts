@@ -12,6 +12,7 @@ import {
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createDepartmentService, createSiteService } from './index.js'
 import { notFoundOn404, writeContextFrom } from './support.js'
@@ -29,18 +30,19 @@ import { notFoundOn404, writeContextFrom } from './support.js'
 export class SiteController {
   @RequirePermission('org.site.read')
   @Get()
-  async list(@Query() query: Record<string, string>): Promise<ListResponse<SiteRow>> {
+  async list(@Query() query: Record<string, string>, @Req() req: HttpRequest): Promise<ListResponse<SiteRow>> {
     const parsed = zodBody(siteListQuerySchema).transform(query, { type: 'query' })
     return createSiteService().listPage(
       { clientId: parsed.client, includeArchived: parsed.include_archived === 'true' },
       pageOf(parsed),
+      requestScope(req),
     )
   }
 
   @RequirePermission('org.site.read')
   @Get(':id')
-  async get(@Param('id') id: string): Promise<SiteRow> {
-    return await notFoundOn404(() => createSiteService().get(id))
+  async get(@Param('id') id: string, @Req() req: HttpRequest): Promise<SiteRow> {
+    return await notFoundOn404(() => createSiteService().get(id, requestScope(req)))
   }
 
   @RequirePermission('org.department.read')
@@ -48,6 +50,7 @@ export class SiteController {
   async departments(
     @Param('id') id: string,
     @Query() query: Record<string, string>,
+    @Req() req: HttpRequest,
   ): Promise<ListResponse<DepartmentRow>> {
     const parsed = zodBody(departmentListQuerySchema).transform(query, { type: 'query' })
     return createDepartmentService().listPage(
@@ -57,6 +60,7 @@ export class SiteController {
         includeClosed: parsed.include_closed === 'true',
       },
       pageOf(parsed),
+      requestScope(req),
     )
   }
 
@@ -66,7 +70,7 @@ export class SiteController {
     @Body(zodBody(createSiteSchema)) body: CreateSiteInput,
     @Req() req: HttpRequest,
   ): Promise<SiteRow> {
-    return await createSiteService().create(body, writeContextFrom(req))
+    return await notFoundOn404(() => createSiteService().create(body, writeContextFrom(req)))
   }
 
   @RequirePermission('org.site.update')
