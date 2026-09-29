@@ -122,5 +122,6 @@ describe('seeded declaration import round-trip', () => {
     } finally {
       await app.close()
     }
-  })
+    // seedThrough('p2') alone takes ~19 s; the seed gates give it the same headroom.
+  }, 120_000)
 })
