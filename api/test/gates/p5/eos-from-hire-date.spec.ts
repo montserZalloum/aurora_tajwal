@@ -4,6 +4,7 @@ import { createEosService } from '../../../src/money/payroll/index.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import { seedEosSubjectFixture } from '../../fixtures/p5/index.js'
 import { defaultLegalEntityId } from '../../fixtures/p1/index.js'
+import { ownerPool } from '../../setup.js'
 
 /**
  * `gates/p5/eos-from-hire-date.spec.ts` — `gate.md:102` (§2.3):
@@ -65,6 +66,20 @@ async function readerContext(asOf: string): Promise<ScopeContext> {
 }
 
 describe('gate p5 · eos-from-hire-date: hired 2023-06-01, as_of 2026-08-01 on 600 (DD-6)', () => {
+  it('uses the last wage of an ended contract live on the as-of date', async () => {
+    const subject = await seedEosSubjectFixture({ hireDate: '2023-06-01', payRate: '600.0000' })
+    await ownerPool().query(
+      `UPDATE employment_contract SET status = 'ended', effective_to = '2026-08-01'::date
+        WHERE id = $1`,
+      [subject.contract.id],
+    )
+
+    const accrual = await createEosService().accrual(
+      await readerContext(AS_OF), subject.person.id, { as_of: AS_OF },
+    )
+    expect(accrual.accrued).toBe('1900.6160')
+  })
+
   it('accrues 1157 service days / 3.167693 years / 1900.6160 — the hand figure', async () => {
     const subject = await seedEosSubjectFixture({ hireDate: '2023-06-01', payRate: '600.0000' })
     const query: EosQuery = { as_of: AS_OF }

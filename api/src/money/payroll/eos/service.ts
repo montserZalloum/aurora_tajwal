@@ -153,16 +153,21 @@ async function computeAccrual(
     const person = people[0]
     if (!person) throw new Error(`person ${personId} does not exist`)
 
+    // `as_of` is the exclusive service-day boundary in daysBetween(). The last
+    // service day is therefore as_of - 1, still inside a contract ending at as_of.
+    // Current `status` cannot select a historical wage after an amendment or close.
     const { rows: contracts } = await tx.query<ContractRow>(
       `SELECT pay_rate::text AS pay_rate, pay_rate_kind
          FROM employment_contract
-        WHERE person_id = $1 AND legal_entity_id = $2 AND status = 'active'
+        WHERE person_id = $1 AND legal_entity_id = $2
+          AND effective_from < $3::date
+          AND (effective_to IS NULL OR effective_to >= $3::date)
         ORDER BY is_primary DESC, effective_from DESC
         LIMIT 1`,
-      [personId, person.legal_entity_id],
+      [personId, person.legal_entity_id, asOfDate],
     )
     const contract = contracts[0]
-    if (!contract) throw new Error(`person ${personId} has no active contract`)
+    if (!contract) throw new Error(`person ${personId} has no contract on the last service day`)
     if (contract.pay_rate_kind !== 'monthly') throw wageBaseUnsupported(contract.pay_rate_kind)
 
     const { parameters, ruleSetId, ruleSetVersion } = await resolveEosParameters(

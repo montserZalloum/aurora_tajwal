@@ -1,7 +1,7 @@
 import type { Agent } from 'supertest'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
-import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
+import { seedContractFixture, seedIdentifierFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedReviewQueueItemFixture } from '../../fixtures/p3/attendance-records.js'
 import {
   P5_PERIOD_MAY,
@@ -11,6 +11,7 @@ import {
   seedPayslipFixture,
 } from '../../fixtures/p5/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { ownerPool } from '../../setup.js'
 
 /**
  * E2E-013…016: the post-close controls. After a month closes the path is فروقات, never an
@@ -119,6 +120,68 @@ describe('closed-month controls (E2E-013…016)', () => {
       const { contract } = await seedMay('closed', 936)
       const res = await close(contract.id, '2026-06-01')
       expect(res.status, res.text).toBeLessThan(300)
+    })
+  })
+
+  describe('BD-B20 · identifier validity after close', () => {
+    it('refuses shortening a badge across a closed month and preserves its original range', async () => {
+      const { person } = await seedMay('closed', 937)
+      const identifier = await seedIdentifierFixture({
+        n: 937,
+        personId: person.id,
+        validFrom: '2026-04-01',
+        validTo: '2026-06-01',
+      })
+      const res = await agent.put(`/api/identifiers/${identifier.id}`).send({
+        valid_from: '2026-04-01',
+        valid_to: `${P5_PERIOD_MAY}-15`,
+      })
+      expect(res.status, res.text).toBe(409)
+      expect(res.body.code).toBe('PeriodClosed')
+      expect(res.body.details?.year_month).toBe(P5_PERIOD_MAY)
+      const { rows } = await ownerPool().query<{ valid_from: string; valid_to: string }>(
+        `SELECT valid_from::text AS valid_from, valid_to::text AS valid_to
+           FROM person_identifier WHERE id = $1`,
+        [identifier.id],
+      )
+      expect(rows).toEqual([{ valid_from: '2026-04-01', valid_to: '2026-06-01' }])
+    })
+
+    it('allows a validity edit whose changed days are wholly after the closed month', async () => {
+      const { person } = await seedMay('closed', 938)
+      const identifier = await seedIdentifierFixture({
+        n: 938,
+        personId: person.id,
+        validFrom: '2026-04-01',
+        validTo: '2026-07-01',
+      })
+      const res = await agent.put(`/api/identifiers/${identifier.id}`).send({
+        valid_from: '2026-04-01',
+        valid_to: '2026-08-01',
+      })
+      expect(res.status, res.text).toBe(200)
+      expect(res.body.valid_to).toBe('2026-08-01')
+    })
+
+    it('allows an edit when this person had no contract days in the closed month', async () => {
+      const { person, contract } = await seedMay('closed', 939)
+      await ownerPool().query(
+        `UPDATE employment_contract SET status = 'ended', effective_to = '2026-05-01'::date
+          WHERE id = $1`,
+        [contract.id],
+      )
+      const identifier = await seedIdentifierFixture({
+        n: 939,
+        personId: person.id,
+        validFrom: '2026-04-01',
+        validTo: '2026-06-01',
+      })
+      const res = await agent.put(`/api/identifiers/${identifier.id}`).send({
+        valid_from: '2026-04-01',
+        valid_to: '2026-04-15',
+      })
+      expect(res.status, res.text).toBe(200)
+      expect(res.body.valid_to).toBe('2026-04-15')
     })
   })
 

@@ -463,6 +463,19 @@ describe('STEP 1 · a work code names a contract a later step would have named d
     }
   })
 
+  it('honours a historical work code on an ended contract before its effective_to', async () => {
+    await ownerPool().query(
+      `UPDATE employment_contract SET status = 'ended', effective_to = '2026-08-11'::date
+        WHERE id = $1`,
+      [world.codedContractId],
+    )
+    const outcome = await createAttributionService().attribute(world.pairId)
+    expect(outcome.outcome).toBe('attributed')
+    if (outcome.outcome !== 'attributed') throw new Error('expected an attributed outcome')
+    expect(outcome.step).toBe('work_code')
+    expect(outcome.employment_contract_id).toBe(world.codedContractId)
+  })
+
   it("the fixture itself: the in-punch carries the work code, only the CODED contract answers to it, and only the OTHER one's window holds 07:00 — GREEN, no service involved", async () => {
     // The WORK-CODE half of step 1's own disagreement, proven first: the in-punch really
     // does carry the code, and it is the CODED contract — never the OTHER one — that answers
@@ -776,6 +789,19 @@ describe('STEP 3 · a sole active contract, with no roster to consult at all', (
     // contract on this date, so step 2's own predicate has no row to answer with — it is not
     // that the window fails to contain `in_at`, there IS no window.
     expect(await rosterWindowOn(world.soleContractId, ENTRY_DATE)).toBeUndefined()
+  })
+
+  it('attributes a historical pair to its ended contract while the entry date is in its range', async () => {
+    await ownerPool().query(
+      `UPDATE employment_contract SET status = 'ended', effective_to = '2026-08-13'::date
+        WHERE id = $1`,
+      [world.soleContractId],
+    )
+    const outcome = await createAttributionService().attribute(world.pairId)
+    expect(outcome.outcome).toBe('attributed')
+    if (outcome.outcome !== 'attributed') throw new Error('expected an attributed outcome')
+    expect(outcome.employment_contract_id).toBe(world.soleContractId)
+    expect(await pairEmploymentContractId(world.pairId)).toBe(world.soleContractId)
   })
 
   it('AttributionService would attribute the pair to the sole contract by elimination, never by a window that does not exist — RED, P3-T08 owes AttributionService', async () => {
