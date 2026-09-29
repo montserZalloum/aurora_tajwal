@@ -193,6 +193,7 @@ export const TESTIDS = {
     addAllowanceReason: 'e3-add-allowance-reason',
   },
   e7: {
+    candidates: 'e7-candidates', candidateRow: 'e7-candidate-row', continueNewPerson: 'e7-continue-new-person',
     row: 'e7-row', search: 'e7-search', draftName: 'e7-draft-name', jobTitle: 'e7-job-title',
     site: 'e7-site', department: 'e7-department', supervisor: 'e7-supervisor', submit: 'e7-submit',
     resubmit: 'e7-resubmit', approve: 'e7-approve', reject: 'e7-reject', error: 'e7-error',

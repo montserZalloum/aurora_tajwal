@@ -16,12 +16,18 @@ import {
 import { fixtureId } from '../../fixtures/p0/index.js'
 import {
   seedLookupsFixture,
+  seedContractFixture,
   seedOrgFixture,
   seedPersonFixture,
   type LookupsFixture,
   type OrgFixture,
 } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
+import { createTestApp, seedSecondLegalEntity } from '../../support/app.js'
+import { onboardingCandidates } from '../../../src/kernel/identity/onboarding/candidates.js'
+import { buildScopeContext } from '../../../src/kernel/iam/index.js'
+import { seedSession, seedUser } from '../../fixtures/p0/index.js'
+import { allowedPermissions } from '../../authz/matrix.js'
 
 /**
  * Phase-1 exit gate — gate.md §2, row `gates/p1/onboarding.spec.ts`, `FR-EMP-8`:
@@ -574,5 +580,67 @@ describe('reject requires a reason', () => {
         [draftId, REJECTION_REASON, HR],
       ),
     ).resolves.toBeDefined()
+  })
+})
+
+describe('BD-B09 · scoped same-name evidence before field onboarding', () => {
+  it('normalizes Arabic marks, stays in the caller entity, and keeps the merge queue permission separate', async () => {
+    const home = await seedOrgFixture()
+    const first = await seedPersonFixture({ n: 41, nameAr: 'محمود الشوبكي', masterJobNumber: '82402' })
+    const second = await seedPersonFixture({ n: 42, nameAr: 'محمود الشوبكي', masterJobNumber: '82403' })
+    const otherEntity = await seedSecondLegalEntity()
+    await ownerPool().query('UPDATE person SET legal_entity_id = $2 WHERE id = $1', [second.id, otherEntity.id])
+    const app = await createTestApp()
+    try {
+      const { agent } = await app.asStaffWith(['identity.onboarding.create'])
+      const response = await agent.get('/api/onboarding/candidates').query({ name_ar: 'مَحمود   الشوبكي' })
+      expect(response.status).toBe(200)
+      expect(response.body.rows).toEqual([{
+        id: first.id,
+        name_ar: 'محمود الشوبكي',
+        master_job_number: '82402',
+        status: 'active',
+      }])
+      expect(response.body.total_row_count).toBe(1)
+
+      const mergeOnly = await app.asStaffWith(['identity.merge.read'])
+      expect((await mergeOnly.agent.get('/api/onboarding/candidates').query({ name_ar: 'محمود الشوبكي' })).status).toBe(403)
+    } finally {
+      await app.close()
+      await ownerPool().query('UPDATE person SET legal_entity_id = $2 WHERE id = $1', [second.id, home.legalEntityId])
+      await otherEntity.cleanup()
+    }
+  })
+
+  it('does not expose even a name-match count when name visibility is hidden', async () => {
+    const legalEntityId = (await seedOrgFixture()).legalEntityId
+    await seedPersonFixture({ n: 43, nameAr: 'محمود الشوبكي' })
+    const user = await seedUser({
+      login: 'onboarding-candidate-hidden',
+      roles: [{ code: 'site_manager', permissions: [...allowedPermissions('site_manager')] }],
+      scopes: [{ kind: 'legal_entity', ref: legalEntityId }],
+    })
+    const ctx = await buildScopeContext(await seedSession(user.id, { realm: 'staff' }), '2026-05-15')
+    ctx.fieldVisibility = { ...ctx.fieldVisibility, person: { ...ctx.fieldVisibility?.person, name_ar: 'hidden' } }
+    expect(await onboardingCandidates('محمود الشوبكي', ctx)).toEqual({ rows: [], total_row_count: 0 })
+  })
+
+  it('limits same-name evidence to contracts in the caller site scope', async () => {
+    const site = await seedOrgFixture({ n: 1 })
+    const elsewhere = await seedOrgFixture({ n: 2 })
+    const lookups = await seedLookupsFixture({ commercialContractId: site.commercialContractId })
+    const visible = await seedPersonFixture({ n: 44, nameAr: 'محمود الشوبكي' })
+    const hidden = await seedPersonFixture({ n: 45, nameAr: 'محمود الشوبكي' })
+    await seedContractFixture({ n: 44, personId: visible.id, siteId: site.siteId, departmentId: site.openDepartmentId, jobTitleId: lookups.jobTitleIds[0] })
+    await seedContractFixture({ n: 45, personId: hidden.id, siteId: elsewhere.siteId, departmentId: elsewhere.openDepartmentId, jobTitleId: lookups.jobTitleIds[0] })
+    const user = await seedUser({
+      login: 'onboarding-candidate-site',
+      roles: [{ code: 'site_manager', permissions: [...allowedPermissions('site_manager')] }],
+      scopes: [{ kind: 'site', ref: site.siteId }],
+    })
+    const ctx = await buildScopeContext(await seedSession(user.id, { realm: 'staff' }), '2026-05-15')
+    const result = await onboardingCandidates('محمود الشوبكي', ctx)
+    expect(result.rows.map((row) => row.id)).toEqual([visible.id])
+    expect(result.total_row_count).toBe(1)
   })
 })

@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import E07FieldOnboarding from '../../src/pages/employee/E07FieldOnboarding'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { createOnboardingSchema } from '@tajwal/contracts'
 
 /**
  * E-7 «التسجيل الميداني» against the real API (spec §5, `FR-EMP-8`).
@@ -464,6 +465,7 @@ function serveTheWholeFlow() {
   // The engineer's own session: no `identity.onboarding.approve`, so the capture flow
   // opens (and stays open after a submission) rather than HR's queue.
   serve('GET', /^\/api\/auth\/me$/, { body: ME_ENGINEER })
+  serve('GET', /^\/api\/onboarding\/candidates\?/, { body: listOf([]) })
   serve('POST', /^\/api\/onboarding$/, { body: draftInProgress })
   serve('GET', new RegExp(`^/api/onboarding/${DRAFT}$`), { body: draftInProgress })
   serve('POST', new RegExp(`^/api/onboarding/${DRAFT}/documents$`), (_match, init) => ({
@@ -869,6 +871,28 @@ function tooSmallToTapOn(): string[] {
 // ── step 1: the draft is a row on the server before anything is photographed ─
 
 describe('the draft is created on the server, not in the wizard', () => {
+  it('BD-B09 · shows same-name candidates and requires an explicit new-person decision', async () => {
+    serveTheWholeFlow()
+    serve('GET', /^\/api\/onboarding\/candidates\?/, {
+      body: listOf([{
+        id: '01EXISTINGPERSON00000001',
+        name_ar: NAME_AS_HEARD,
+        master_job_number: '82402',
+        status: 'active',
+      }]),
+    })
+    mount()
+    await fillWhatCreateNeeds()
+    beginRegistration()
+
+    expect(await screen.findByText('82402')).toBeTruthy()
+    expect(callsTo('POST', /^\/api\/onboarding$/)).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'متابعة كشخص جديد' }))
+    await waitFor(() => expect(callsTo('POST', /^\/api\/onboarding$/)).toHaveLength(1))
+    const [create] = callsTo('POST', /^\/api\/onboarding$/)
+    expect(createOnboardingSchema.parse(jsonBody(create!.init)).name_ar).toBe(NAME_AS_HEARD)
+  })
+
   it('posts the three fields createOnboardingSchema cannot do without', async () => {
     serveTheWholeFlow()
     mount()

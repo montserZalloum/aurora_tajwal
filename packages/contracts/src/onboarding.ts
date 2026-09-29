@@ -44,6 +44,7 @@
  */
 
 import { z } from 'zod'
+import { PERSON_STATUSES } from './identity.js'
 import { pageQuerySchema } from './pagination.js'
 import {
   ATTENDANCE_TYPES,
@@ -425,6 +426,23 @@ export const onboardingDraftSchema = z.object({
   ocr_suggestions: ocrSuggestionsSchema.nullable().default(null),
 })
 export type OnboardingDraft = z.infer<typeof onboardingDraftSchema>
+
+/** E-7's same-name warning is evidence only; the id is never an automatic merge key. */
+export const onboardingCandidateSchema = z.strictObject({
+  id,
+  name_ar: nameAr,
+  master_job_number: z.string().nullable().optional(),
+  status: z.enum(PERSON_STATUSES).optional(),
+})
+export type OnboardingCandidate = z.infer<typeof onboardingCandidateSchema>
+
+export const onboardingCandidatesQuerySchema = z.strictObject({ name_ar: nameAr })
+
+export const onboardingCandidatesResponseSchema = z.strictObject({
+  rows: z.array(onboardingCandidateSchema),
+  total_row_count: z.number().int().nonnegative(),
+  totals: z.record(z.string(), z.unknown()),
+})
 
 /* ------------------------------------------------------------------ mobilization */
 

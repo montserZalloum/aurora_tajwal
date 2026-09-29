@@ -28,7 +28,9 @@ import type {
   Readiness,
   SiteRow,
   UpdateOnboardingInput,
+  OnboardingCandidate,
 } from '@tajwal/contracts'
+import { onboardingCandidatesResponseSchema } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
 import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
@@ -113,6 +115,12 @@ const KEYS = {
   draft: (id: string | undefined) => ['onboarding', 'detail', id] as const,
   batch: (id: string | undefined) => ['mobilization', 'batch', id] as const,
   sites: () => ['sites', 'list'] as const,
+}
+
+/** E-7 checks the scoped, server-normalised name immediately before draft creation. */
+export async function findOnboardingCandidates(nameAr: string): Promise<OnboardingCandidate[]> {
+  const response = await api.get<unknown>(`/onboarding/candidates?name_ar=${encodeURIComponent(nameAr)}`)
+  return onboardingCandidatesResponseSchema.parse(response).rows
 }
 
 // ── reads ─────────────────────────────────────────────────────────────────
