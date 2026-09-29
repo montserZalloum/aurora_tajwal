@@ -273,7 +273,7 @@ async function seedReasonCode(): Promise<{ id: string }> {
   const id = 'P6T02CREOPEN0000000000001'
   await ownerPool().query(
     `INSERT INTO reason_code (id, domain, code, name_ar) VALUES ($1, 'attendance_correction', 'p6t02c-reopen', 'تصحيح اختبار')
-     ON CONFLICT (domain, code) DO NOTHING`,
+     ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
     [id],
   )
   const { rows } = await ownerPool().query<{ id: string }>(

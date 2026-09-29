@@ -11,9 +11,10 @@ import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
 import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
+import type { ScopeContext } from '../iam/index.js'
 import { today } from '../../platform/time.js'
 import type { DepartmentListQuery, DepartmentService } from './index.js'
-import { findOverlappingDepartment, onlyRow, withOverlapMapped } from './support.js'
+import { appendOrgEntityScope, findOverlappingDepartment, onlyRow, withOverlapMapped } from './support.js'
 
 /**
  * `department` (PRD §3.2.1, migration 0101). Dated IN PLACE — `opened_on`/`closed_on`
@@ -60,9 +61,10 @@ class DepartmentRepository extends Repository<DepartmentRow> {
           const asOf = headcountAsOf()
           const { rows } = await tx.query<DepartmentRow>(
             `INSERT INTO department
-               (id, site_id, code, name_ar, name_en, opened_on, outside_base_contract,
+               (id, legal_entity_id, site_id, code, name_ar, name_en, opened_on, outside_base_contract,
                 price_list_override_id, cost_centre, created_by)
-             VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9, $10)
+             SELECT $1, s.legal_entity_id, $2, $3, $4, $5, $6::date, $7, $8, $9, $10
+               FROM site s WHERE s.id = $2 AND s.legal_entity_id = COALESCE($12::text, default_legal_entity_id())
              RETURNING ${columnsWithHeadcount(11)}`,
             [
               id,
@@ -76,6 +78,7 @@ class DepartmentRepository extends Repository<DepartmentRow> {
               input.cost_centre,
               ctx.actorId,
               asOf,
+              ctx.legalEntityId ?? null,
             ],
           )
           return onlyRow(rows, 'department', id)
@@ -106,7 +109,8 @@ class DepartmentRepository extends Repository<DepartmentRow> {
             `UPDATE department
                 SET site_id = $2, code = $3, name_ar = $4, name_en = $5, opened_on = $6::date,
                     outside_base_contract = $7, price_list_override_id = $8, cost_centre = $9
-              WHERE id = $1
+              WHERE id = $1 AND legal_entity_id = COALESCE($11::text, default_legal_entity_id())
+                AND EXISTS (SELECT 1 FROM site s WHERE s.id = $2 AND s.legal_entity_id = department.legal_entity_id)
               RETURNING ${columnsWithHeadcount(10)}`,
             [
               id,
@@ -119,6 +123,7 @@ class DepartmentRepository extends Repository<DepartmentRow> {
               input.price_list_override_id,
               input.cost_centre,
               asOf,
+              ctx.legalEntityId ?? null,
             ],
           )
           return onlyRow(rows, 'department', id)
@@ -143,8 +148,8 @@ class DepartmentRepository extends Repository<DepartmentRow> {
     return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) => {
       const asOf = headcountAsOf()
       const { rows } = await tx.query<DepartmentRow>(
-        `UPDATE department SET closed_on = $2::date WHERE id = $1 RETURNING ${columnsWithHeadcount(3)}`,
-        [id, input.closed_on, asOf],
+        `UPDATE department SET closed_on = $2::date WHERE id = $1 AND legal_entity_id = COALESCE($4::text, default_legal_entity_id()) RETURNING ${columnsWithHeadcount(3)}`,
+        [id, input.closed_on, asOf, ctx.legalEntityId ?? null],
       )
       return onlyRow(rows, 'department', id)
     })
@@ -157,6 +162,7 @@ export class PgDepartmentService implements DepartmentService {
   async listPage(
     query: DepartmentListQuery,
     page: PageWindow,
+    scope?: ScopeContext,
   ): Promise<{
     rows: DepartmentRow[]
     total_row_count: number
@@ -172,6 +178,7 @@ export class PgDepartmentService implements DepartmentService {
         `opened_on <= $${asOfIdx}::date AND (closed_on IS NULL OR $${asOfIdx}::date < closed_on)`,
       )
     }
+    appendOrgEntityScope(conditions, values, scope, 'legal_entity_id')
     const response = await pagedList<DepartmentRow, { outside_base_contract_count: number }>(appPool(), {
       select: columnsWithHeadcount(asOfIdx),
       from: 'department',
@@ -188,11 +195,14 @@ export class PgDepartmentService implements DepartmentService {
     return response
   }
 
-  async get(id: string): Promise<DepartmentRow> {
+  async get(id: string, scope?: ScopeContext): Promise<DepartmentRow> {
     const asOf = headcountAsOf()
+    const values: unknown[] = [id, asOf]
+    const conditions = ['id = $1']
+    appendOrgEntityScope(conditions, values, scope, 'legal_entity_id')
     const { rows } = await appPool().query<DepartmentRow>(
-      `SELECT ${columnsWithHeadcount(2)} FROM department WHERE id = $1`,
-      [id, asOf],
+      `SELECT ${columnsWithHeadcount(2)} FROM department WHERE ${conditions.join(' AND ')}`,
+      values,
     )
     return onlyRow(rows, 'department', id)
   }
@@ -203,6 +213,7 @@ export class PgDepartmentService implements DepartmentService {
 
   async update(id: string, input: UpdateDepartmentInput, ctx: WriteContext): Promise<DepartmentRow> {
     const before = await this.get(id)
+    if (ctx.legalEntityId && before.legal_entity_id !== ctx.legalEntityId) throw new Error(`department ${id} does not exist`)
     return inTransaction(() => this.repo.update(id, input, ctx, before))
   }
 
@@ -217,6 +228,7 @@ export class PgDepartmentService implements DepartmentService {
       })
     }
     const before = await this.get(id)
+    if (ctx.legalEntityId && before.legal_entity_id !== ctx.legalEntityId) throw new Error(`department ${id} does not exist`)
     if (before.closed_on !== null) {
       throw new DomainError({
         code: DOMAIN_ERROR_CODES.DatedRowStarted,

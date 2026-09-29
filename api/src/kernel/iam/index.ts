@@ -232,6 +232,8 @@ export abstract class AuthService {
 const LOGIN_MAX_FAILURES = Number(process.env.LOGIN_MAX_FAILURES ?? 5)
 const LOGIN_LOCK_MINUTES = Number(process.env.LOGIN_LOCK_MINUTES ?? 15)
 const SESSION_TTL_HOURS = Number(process.env.SESSION_TTL_HOURS ?? 12)
+// Phase-6 spec §7: portal sessions have their own shorter exposure window.
+const EXTERNAL_SESSION_TTL_HOURS = Number(process.env.EXTERNAL_SESSION_TTL_HOURS ?? 8)
 
 /**
  * The modules the external realm may touch. Its whole surface is the portals
@@ -482,16 +484,18 @@ class PgAuthService extends AuthService {
     // (AD-7): a login without its audit event is not a smaller problem.
     return inTransaction(async (tx) => {
       const id = ulid()
-      const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 3_600_000)
+      const ttlHours = account.realm === 'external' ? EXTERNAL_SESSION_TTL_HOURS : SESSION_TTL_HOURS
+      const createdAt = new Date()
+      const expiresAt = new Date(createdAt.getTime() + ttlHours * 3_600_000)
       await tx.query(
         'UPDATE user_account ' +
           'SET failed_login_count = 0, locked_until = NULL, last_login_at = now() WHERE id = $1',
         [account.id],
       )
       await tx.query(
-        'INSERT INTO session (id, user_account_id, realm, expires_at, ip, user_agent) ' +
-          'VALUES ($1, $2, $3, $4, $5, $6)',
-        [id, account.id, account.realm, expiresAt, meta.ip ?? null, meta.userAgent ?? null],
+        'INSERT INTO session (id, user_account_id, realm, created_at, expires_at, ip, user_agent) ' +
+          'VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [id, account.id, account.realm, createdAt, expiresAt, meta.ip ?? null, meta.userAgent ?? null],
       )
       await tx.query(
         AUTH_AUDIT_SQL,

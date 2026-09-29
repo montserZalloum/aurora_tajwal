@@ -16,6 +16,8 @@ import {
 } from '../../fixtures/p3/index.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { ownerPool } from '../../setup.js'
+import { upsertAttributedRecord } from '../../../src/operations/attendance/records/record-upsert.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 import { seedRoles } from '../../../db/seed/access-control.js'
 
 /**
@@ -463,6 +465,19 @@ describe('STEP 1 · a work code names a contract a later step would have named d
     }
   })
 
+  it('honours a historical work code on an ended contract before its effective_to', async () => {
+    await ownerPool().query(
+      `UPDATE employment_contract SET status = 'ended', effective_to = '2026-08-11'::date
+        WHERE id = $1`,
+      [world.codedContractId],
+    )
+    const outcome = await createAttributionService().attribute(world.pairId)
+    expect(outcome.outcome).toBe('attributed')
+    if (outcome.outcome !== 'attributed') throw new Error('expected an attributed outcome')
+    expect(outcome.step).toBe('work_code')
+    expect(outcome.employment_contract_id).toBe(world.codedContractId)
+  })
+
   it("the fixture itself: the in-punch carries the work code, only the CODED contract answers to it, and only the OTHER one's window holds 07:00 — GREEN, no service involved", async () => {
     // The WORK-CODE half of step 1's own disagreement, proven first: the in-punch really
     // does carry the code, and it is the CODED contract — never the OTHER one — that answers
@@ -517,6 +532,37 @@ describe('STEP 1 · a work code names a contract a later step would have named d
     expect(record.site_id, "spec.md:328: site_id/department_id from the CONTRACT").toBe(world.siteId)
     expect(record.department_id).toBe(world.codedDepartmentId)
     expect(record.out_of_roster, 'the coded contract IS covered by a roster').toBe(false)
+  })
+})
+
+describe('BD-B18 changed pair attribution', () => {
+  const ENTRY_DATE = '2026-08-14'
+  // PD-204 leaves the emptied old record's lifecycle unresolved. Keep the red witness
+  // reviewable without making this gate fail until its representation is ruled.
+  it.skip('recomputes the old contract-day when its only pair moves to another contract', async () => {
+    const org = await seedOrgFixture({ n: 9891 })
+    const otherOrg = await seedOrgFixture({ n: 9892 })
+    const person = await seedPersonFixture({ n: 9891 })
+    const first = await seedContractFixture({ n: 9891, personId: person.id, siteId: org.siteId, departmentId: org.openDepartmentId })
+    const second = await seedContractFixture({ n: 9892, personId: person.id, siteId: otherOrg.siteId, departmentId: otherOrg.openDepartmentId })
+    const pair = await seedPunchPairFixture({
+      inAt: ammanInstant(ENTRY_DATE, '08:00'), outAt: ammanInstant(ENTRY_DATE, '16:00'),
+      entryDate: ENTRY_DATE, personId: person.id, pairingMethod: 'manual',
+    })
+    const legalEntityId = await defaultLegalEntityId()
+    const input = (contractId: string, siteId: string, departmentId: string) => ({
+      personId: person.id, employmentContractId: contractId, entryDate: ENTRY_DATE,
+      siteId, departmentId, legalEntityId, actorId: null,
+    })
+    await withTransaction((tx) => upsertAttributedRecord(tx, pair.id, input(first.id, org.siteId, org.openDepartmentId)))
+    await withTransaction((tx) => upsertAttributedRecord(tx, pair.id, input(second.id, otherOrg.siteId, otherOrg.openDepartmentId)))
+    const { rows } = await ownerPool().query<{ employment_contract_id: string; device_seconds: number }>(
+      `SELECT employment_contract_id, device_seconds FROM attendance_record
+        WHERE person_id = $1 AND entry_date = $2::date ORDER BY employment_contract_id`,
+      [person.id, ENTRY_DATE],
+    )
+    expect(rows.find((row) => row.employment_contract_id === first.id)?.device_seconds).toBe(0)
+    expect(rows.find((row) => row.employment_contract_id === second.id)?.device_seconds).toBe(28800)
   })
 })
 
@@ -776,6 +822,19 @@ describe('STEP 3 · a sole active contract, with no roster to consult at all', (
     // contract on this date, so step 2's own predicate has no row to answer with — it is not
     // that the window fails to contain `in_at`, there IS no window.
     expect(await rosterWindowOn(world.soleContractId, ENTRY_DATE)).toBeUndefined()
+  })
+
+  it('attributes a historical pair to its ended contract while the entry date is in its range', async () => {
+    await ownerPool().query(
+      `UPDATE employment_contract SET status = 'ended', effective_to = '2026-08-13'::date
+        WHERE id = $1`,
+      [world.soleContractId],
+    )
+    const outcome = await createAttributionService().attribute(world.pairId)
+    expect(outcome.outcome).toBe('attributed')
+    if (outcome.outcome !== 'attributed') throw new Error('expected an attributed outcome')
+    expect(outcome.employment_contract_id).toBe(world.soleContractId)
+    expect(await pairEmploymentContractId(world.pairId)).toBe(world.soleContractId)
   })
 
   it('AttributionService would attribute the pair to the sole contract by elimination, never by a window that does not exist — RED, P3-T08 owes AttributionService', async () => {

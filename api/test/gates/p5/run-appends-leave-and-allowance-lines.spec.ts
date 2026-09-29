@@ -44,6 +44,45 @@ const CTX: WriteContext = {
 }
 
 describe('p5 gate · the run carries the leave-pay and allowance lines (PD-363)', () => {
+  // BD-B14 needs an owner ruling for allocating the month-rounding delta among hour
+  // classes and for effective-date changes within the month. Keep the red witness
+  // executable as an expected failure until that rule is defined.
+  it.fails('BD-B14: prices the month sum once under per_month_total while daily evidence stays exact', async () => {
+    await seedPayrollRuleLayer({ parameters: { rounding: {
+      enabled: true, granularity: 'nearest_quarter', applied_at: 'per_month_total',
+    } } })
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 12,
+      workedDays: [2, 3],
+      secondsByDay: { 2: 28_980, 3: 29_100 },
+    })
+    const { rows: days } = await ownerPool().query<{ payable_seconds: number }>(
+      `SELECT payable_seconds FROM attendance_record WHERE employment_contract_id = $1 ORDER BY entry_date`,
+      [month.contract.id],
+    )
+    expect(days.map((day) => day.payable_seconds)).toEqual([28_980, 29_100])
+
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
+    const run = await createPayrollRunService().start(
+      { accounting_period_id: period.id, version_kind: 'payment' }, CTX,
+    )
+    const { rows: basic } = await ownerPool().query<{ quantity_seconds: number; steps: unknown }>(
+      `SELECT l.quantity_seconds, t.steps
+         FROM payslip_line l
+         JOIN payslip p ON p.id = l.payslip_id
+         JOIN resolution_trace t ON t.id = l.trace_id
+        WHERE p.payroll_run_id = $1 AND p.employment_contract_id = $2 AND l.line_type = 'basic'`,
+      [run.run_id, month.contract.id],
+    )
+    // 28,980 + 29,100 = 58,080 exact; nearest quarter once is 58,500.
+    expect(basic[0]?.quantity_seconds).toBe(58_500)
+    expect(JSON.stringify(basic[0]?.steps)).toContain('per_month_total')
+  })
+
   it('a monthly slip with one approved leave day and a personal allowance carries both lines', async () => {
     await seedPayrollRuleLayer()
     await seedTaxBracketsFixture()

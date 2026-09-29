@@ -318,7 +318,7 @@ export class PgLookupService implements LookupService {
       })
     } catch (error) {
       // `code` is each list's only natural key: `<table>_code_key` on the A-6 tables (0102,
-      // 0611), `reason_code_domain_code_key` for the reason kinds (0004).
+      // 0611), `reason_code_domain_code_key` for the reason kinds (0004; per legal entity since 0910).
       const constraint = scope ? `${table}_${scope.column}_code_key` : `${table}_code_key`
       if (isUniqueViolation(error, constraint)) {
         const code = String((input as Record<string, unknown>)['code'])

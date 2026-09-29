@@ -193,6 +193,7 @@ export const TESTIDS = {
     addAllowanceReason: 'e3-add-allowance-reason',
   },
   e7: {
+    candidates: 'e7-candidates', candidateRow: 'e7-candidate-row', continueNewPerson: 'e7-continue-new-person',
     row: 'e7-row', search: 'e7-search', draftName: 'e7-draft-name', jobTitle: 'e7-job-title',
     site: 'e7-site', department: 'e7-department', supervisor: 'e7-supervisor', submit: 'e7-submit',
     resubmit: 'e7-resubmit', approve: 'e7-approve', reject: 'e7-reject', error: 'e7-error',
@@ -269,6 +270,7 @@ export const TESTIDS = {
     monthTotals: 't4-month-totals', personDayClassification: 't4-person-day-classification', dayLateness: 't4-day-lateness', dayDetail: 't4-day-detail',
     correctedBadge: 't4-corrected-badge',
   },
+  t5: { downloadReport: 't5-download-report' },
   t3: {
     reason: 't3-edit-reason', note: 't3-edit-note', error: 't3-edit-error',
   },

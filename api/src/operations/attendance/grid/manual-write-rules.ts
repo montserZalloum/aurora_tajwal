@@ -245,6 +245,7 @@ export async function checkManualWrite(
                    AND writing.punch_pair_id = pp.id
               ))
               AND pp.entry_date BETWEEN ($4::date - 1) AND ($4::date + 1)
+              AND pp.superseded_by_pair_id IS NULL
               AND pp.in_at IS NOT NULL AND pp.out_at IS NOT NULL
          )
          SELECT record_id, contract_id, in_at, out_at

@@ -43,6 +43,40 @@ const CTX: WriteContext = {
 }
 
 describe('I3 · موقف actually holds the funds — 568.33 held, in suspense, out of the file', () => {
+  it('refuses a zero-net instruction with a named Arabic business error before creating suspense (BD-B12, PD-591)', async () => {
+    const person = await seedPersonFixture({ n: 9303, nameAr: 'عامل بصافي صفري' })
+    const { id: settlementId } = await seedSettlementFixture({
+      personId: person.id,
+      periodRef: P5_PERIOD_MAY,
+      payslipIds: ['I3-ZERO-SLIP'],
+      gross: '0.0000',
+      deductions: '0.0000',
+      net: '0.0000',
+      settled: true,
+    })
+    const { id: instructionId } = await seedPaymentInstructionFixture({
+      settlementId,
+      personId: person.id,
+      channel: 'bank',
+      channelData: { bank_id: 'I3-ZERO-BANK', iban: 'JO94CBJO0010000000000131000302', account_name: 'WORKER' },
+      status: 'normal',
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'payroll', code: 'I3ZERO' })
+
+    await expect(
+      createPaymentInstructionService().hold(instructionId, { reason_code_id: reasonCodeId }, CTX),
+    ).rejects.toMatchObject({
+      code: 'ZeroAmountInstruction',
+      status: 409,
+      messageAr: expect.stringContaining('صافي'),
+    })
+    const { rows } = await ownerPool().query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM suspense_balance WHERE source = 'hold' AND source_ref = $1`,
+      [instructionId],
+    )
+    expect(rows[0]?.count).toBe('0')
+  })
+
   it('holding a normal instruction flips it to موقف, opens a suspense row, and removes it from the file', async () => {
     const person = await seedPersonFixture({ n: 9301, nameAr: 'عمر ابو هويدي' })
     const { id: settlementId } = await seedSettlementFixture({

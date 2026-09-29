@@ -4,6 +4,7 @@ import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
+import { createPayableService } from '../records.factories.js'
 
 /**
  * P3-T13 owns this file, and it lives HERE rather than in `surfaces/sync` for one reason:
@@ -308,8 +309,8 @@ async function assertPeriodOpenForContractDay(tx: Tx, contractId: string, entryD
  * PAYABLE_SECONDS IS ALWAYS INSERTED AS THE LITERAL `0` (PD-13/constraint 13):
  * `attendance_payable_only_by_layer()` (0301) raises `restrict_violation` on any INSERT
  * outside the payable layer with a non-zero value, and 0 is explicitly allowed by that
- * trigger's own comment. `version` is never set — 0301's DEFAULT starts it at 1, and this
- * function never issues a second UPDATE on top of the INSERT that would move it.
+ * trigger's own comment. `version` is never set — 0301's DEFAULT starts it at 1, and the
+ * payable-layer UPDATE does not move it.
  *
  * Writes ONE `audit_event` (`action: 'create'`) in the SAME transaction as the record and
  * its `punch_pair`, right after both — item 5.
@@ -422,6 +423,12 @@ export async function applyOfflineManualEntry(
       ],
     )
 
+    // PD-110 allows a zero capture INSERT. Offline replay computes its payable amount in
+    // this transaction before the audit image and classification read the new record.
+    const offlinePayable = offline.channel === 'offline'
+      ? await createPayableService().payable(recordId)
+      : null
+
     // Item 5: one audit event, INSIDE this transaction, so it commits atomically with the
     // record and its punch_pair. `before: null` — a CREATE has no prior state.
     await createAuditWriter().write({
@@ -442,7 +449,7 @@ export async function applyOfflineManualEntry(
         work_package_id: contract.workPackageId,
         entry_date: input.entry_date,
         device_seconds: deviceSeconds,
-        payable_seconds: 0,
+        payable_seconds: offlinePayable?.payable_seconds.seconds ?? 0,
         source_flag: sourceFlag,
         suggested_seconds: suggestedSecondsValue,
         punch_pair_id: punchPairId,
@@ -465,11 +472,8 @@ export async function applyOfflineManualEntry(
       requestId: ctx.requestId,
     })
 
-    // P4-FIX-12a: the record, its punch_pair and its audit event are written. Only the
-    // OFFLINE channel hooks here — the online caller (`grid/manual-entry.service.ts`) hooks
-    // itself after it has computed the payable trace, so hooking both would classify twice
-    // and the first pass would classify against a record whose payable seconds did not exist
-    // yet (spec §2.9).
+    // The online caller recomputes payable before its hook. Replay must do the same inside
+    // this transaction or classification sees the zero allowed by PD-110 on INSERT.
     if (offline.channel === 'offline') {
       await attendanceRecordWriteHooks.run({
         tx,
@@ -538,9 +542,9 @@ type AdjustmentBeforeRow = {
  * and `attendance_adjustment` have that revoked) so `attendance_record.punch_pair_id` keeps
  * pointing at the same row; non-NULL (a DEVICE pair — real punch evidence) is never mutated
  * or deleted (INV-10) and a fresh manual pair is minted beside it, exactly as before. A
- * device pair left behind this way is still visible to `record-upsert.ts`'s Σ and to
- * `payable.service.ts`'s day-grain reads — that residual double-counting risk is PD-256's own
- * carried-forward item, not resolved here. The same UPDATE clears `times_unknown` (D5b): a
+ * device pair left behind this way is marked superseded by the replacement, so day-grain
+ * payable and classification readers retain the evidence without double-counting it. The
+ * same UPDATE clears `times_unknown` (D5b): a
  * from-to correction over a totals-only record (reachable since PD-207) would otherwise trip
  * `attendance_record_times_unknown_has_no_times` (`0301:105-106`) the instant `manual_in_at`
  * lands — neither column is in `attendance_record_touch`'s watch list beyond the three PD-156
@@ -635,6 +639,16 @@ export async function applyOfflineAdjustment(
           ctx.actorId,
         ],
       )
+      // A from-to correction replaces the effective day span. Keep its earlier pairs and
+      // their immutable punch events as evidence, but remove them from payable day reads.
+      // The record's punch_pair_id can be NULL for an imported device day, so key by day.
+      await tx.query(
+        `UPDATE punch_pair
+            SET superseded_by_pair_id = $1
+          WHERE person_id = $2 AND employment_contract_id = $3 AND entry_date = $4::date
+            AND id <> $1 AND superseded_by_pair_id IS NULL`,
+        [punchPairId, before.person_id, before.employment_contract_id, before.entry_date],
+      )
     }
 
     // Only manual_in_at, manual_out_at and device_seconds move among PD-156's seven watched
@@ -643,9 +657,7 @@ export async function applyOfflineAdjustment(
     // correction over a totals-only record now has a clock, and leaving the flag set would
     // trip `attendance_record_times_unknown_has_no_times` (0301:105-106) the instant
     // `manual_in_at` lands; the column is not in the touch trigger's watch list, so this adds
-    // no second version bump. `payable_seconds` is untouched: it stays whatever the payable
-    // layer last computed, pending P3-T08's own recompute of it from the corrected
-    // device_seconds.
+    // no second version bump. The payable layer recomputes its column after this UPDATE.
     await tx.query(
       `UPDATE attendance_record
           SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz,
@@ -691,10 +703,10 @@ export async function applyOfflineAdjustment(
       requestId: ctx.requestId,
     })
 
-    // P4-FIX-12a: the corrected record and its audit event are written. The OFFLINE channel
-    // hooks here; the online `PUT /attendance/{id}` from-to path hooks after its own payable
-    // recompute (see the manual-entry note above), so a recurrence is never double-classified.
+    // A from-to correction changes device_seconds. Recompute payable before the hook,
+    // exactly as the online PUT does, while the replay transaction is still ambient.
     if (offline.channel === 'offline') {
+      await createPayableService().payable(recordId)
       await attendanceRecordWriteHooks.run({
         tx,
         legalEntityId: offline.legalEntityId,

@@ -418,7 +418,7 @@ export async function seedReasonCode(
     : fixtureId(`RSN${digest32(`${domain}|${options.code ?? 'ADJ'}`, 19)}`, 1)
   await ownerPool().query(
     `INSERT INTO reason_code (id, domain, code, name_ar, requires_note)
-     VALUES ($1, $2, $3, $3, $4) ON CONFLICT (domain, code) DO NOTHING`,
+     VALUES ($1, $2, $3, $3, $4) ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
     [id, domain, options.code ?? 'ADJ', options.requiresNote ?? false],
   )
   const { rows } = await ownerPool().query<{ id: string }>(

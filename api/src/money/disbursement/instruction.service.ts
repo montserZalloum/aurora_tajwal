@@ -2,6 +2,7 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  Money,
   SameActor,
   validateChannelData,
   type DisbursementProfile,
@@ -278,6 +279,17 @@ export function createPaymentInstructionService(): PaymentInstructionService {
               payment_file_id: current.payment_file_id,
               payment_file_status: current.payment_file_status ?? null,
             },
+          })
+        }
+
+        // PD-591: zero net cannot be parked; fail before suspense_balance's amount > 0 CHECK.
+        if (Money.of(String(current.amount), 2).isZero()) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ZeroAmountInstruction,
+            status: 409,
+            messageAr: 'لا يمكن حجز تعليمة دفع بصافي صفري؛ لا يوجد مبلغ يُرحَّل إلى الأمانات',
+            messageEn: `payment instruction ${id} has zero net and cannot be held in suspense`,
+            details: { instruction_id: id, amount: current.amount },
           })
         }
 

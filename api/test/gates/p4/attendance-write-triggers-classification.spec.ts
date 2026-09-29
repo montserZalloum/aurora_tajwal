@@ -5,6 +5,7 @@ import { seedRuleTemplates, templateId } from '../../../db/seed/templates.js'
 import {
   applyOfflineAdjustment,
   applyOfflineManualEntry,
+  createAttributionService,
 } from '../../../src/operations/attendance/index.js'
 import {
   setPeriodLock,
@@ -28,9 +29,13 @@ import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import {
   seedAttendanceRecordFixture,
   seedAttendanceRuleLayer,
+  seedImportBatchFixture,
+  seedPunchEventsFixture,
+  seedPunchPairFixture,
   seedReferenceSliceFixture,
 } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
+import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
@@ -446,6 +451,58 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       runs[1]?.scope_ref,
       'the adjustment run must name the record it reclassified',
     ).toBe(created.recordId)
+  })
+
+  it('BD-A12: a repaired device pair stays as evidence but re-import counts only its replacement', async () => {
+    const world = await seedWorld()
+    const batch = await seedImportBatchFixture({ siteId: world.siteId })
+    const { events } = await seedPunchEventsFixture(batch.id, [
+      { deviceSerial: 'BD-A12-DEVICE', rawBadge: 'BD-A12-BADGE', punchedAt: ammanInstant(MANUAL_DATE, '07:00'), punchState: 'check_in', entryDateProvisional: MANUAL_DATE, personId: world.personId, resolutionStatus: 'resolved', resolutionReason: 'matched_identifier', cleaningState: 'kept' },
+      { deviceSerial: 'BD-A12-DEVICE', rawBadge: 'BD-A12-BADGE', punchedAt: ammanInstant(MANUAL_DATE, '15:00'), punchState: 'check_out', entryDateProvisional: MANUAL_DATE, personId: world.personId, resolutionStatus: 'resolved', resolutionReason: 'matched_identifier', cleaningState: 'kept' },
+    ], { deviceSiteId: world.siteId })
+    const [inEvent, outEvent] = events
+    if (!inEvent || !outEvent) throw new Error('device evidence requires two punches')
+    const devicePair = await seedPunchPairFixture({
+      inEventId: inEvent.id, inEventPunchedAt: inEvent.punchedAt,
+      outEventId: outEvent.id, outEventPunchedAt: outEvent.punchedAt,
+      inAt: ammanInstant(MANUAL_DATE, '07:00'), outAt: ammanInstant(MANUAL_DATE, '15:00'),
+      entryDate: MANUAL_DATE, personId: world.personId, importBatchId: batch.id,
+    })
+    const first = await createAttributionService().attribute(devicePair.id)
+    expect(first.outcome).toBe('attributed')
+    if (first.outcome !== 'attributed') return
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'BDA12REPAIR' })
+    const slice = await seedReferenceSliceFixture({
+      siteId: world.siteId, departmentId: world.departmentId, issuedTo: 'BD-A12-TABLET',
+      coversFrom: `${PERIOD}-01`, coversTo: `${PERIOD}-31`, employeeCount: 1,
+    })
+    await withTransaction(() => applyOfflineAdjustment(first.record_id, {
+      kind: 'correction', in_at: '08:00', out_at: '14:00', reason_code_id: reasonCodeId,
+      note: 'تصحيح فترة الجهاز', override_id: null, expected_version: 1,
+    }, {
+      channel: 'offline', deviceClientId: slice.issuedTo ?? 'BD-A12-TABLET',
+      legalEntityId: world.legalEntityId, referenceSliceId: slice.id,
+      capturedAt: `${MANUAL_DATE}T18:00:00+03:00`, staleReference: false,
+    }, READ_CTX))
+
+    const replayed = await createAttributionService().attribute(devicePair.id)
+    expect(replayed.outcome).toBe('attributed')
+    const { rows } = await ownerPool().query<{ device_seconds: number; payable_seconds: number; basic_seconds: number; punch_pair_id: string; pairs: string; effective_pairs: string; replacement: string }>(
+      `SELECT ar.device_seconds, ar.payable_seconds, ar.punch_pair_id, dc.basic_seconds,
+              (SELECT count(*)::text FROM punch_pair pp WHERE pp.person_id = ar.person_id AND pp.entry_date = ar.entry_date) AS pairs,
+              (SELECT count(*)::text FROM punch_pair pp WHERE pp.person_id = ar.person_id AND pp.entry_date = ar.entry_date AND pp.superseded_by_pair_id IS NULL) AS effective_pairs,
+              (SELECT superseded_by_pair_id FROM punch_pair pp WHERE pp.id = $2) AS replacement
+         FROM attendance_record ar JOIN day_classification dc ON dc.attendance_record_id = ar.id
+        WHERE ar.id = $1`,
+      [first.record_id, devicePair.id],
+    )
+    expect(rows[0]).toMatchObject({ device_seconds: 6 * HOUR, payable_seconds: 6 * HOUR, basic_seconds: 6 * HOUR, pairs: '2', effective_pairs: '1' })
+    expect(rows[0]?.replacement).toBe(rows[0]?.punch_pair_id)
+    const { agent } = await app.asStaff()
+    const evidence = await agent.get(`/api/punches?person=${world.personId}&date=${MANUAL_DATE}&include_cleaned=true`)
+    expect(evidence.status, evidence.text).toBe(200)
+    expect(evidence.body.pairs).toHaveLength(2)
+    expect(evidence.body.totals.device_time).toEqual({ seconds: 6 * HOUR })
   })
 
   it('a second identical adjustment opens a run reporting unchanged_count = 1 and writes no new resolution_trace', async () => {

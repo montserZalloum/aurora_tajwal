@@ -38,13 +38,13 @@ const CALENDAR_YEAR = 2026
 
 /**
  * Golden (`CL-03`) is absent from EVERY `recognisedBy` list in `HOLIDAYS_2026` — it never
- * recognises a single one of the nine entries, which is B7's own convention («Golden treats
+ * recognises a single entry, which is B7's own convention («Golden treats
  * Eid as plain rest»). A missing row already carries that meaning (it resolves through the
  * billing_recognition rule kind, phase 7, DD-8 default) — but B7 needs a SEEDED example of
  * the OTHER path too: an explicit `recognised = false` row, not merely an absent one, so
- * A-8's toggle has something to render already set. The Eid blocks are where the corpus
- * names the convention, so that is where the explicit refusal is written; every other
- * holiday is left as a genuinely missing row for CL-03, which is the "leave some clients
+ * A-8's toggle has something to render already set. The Eid blocks and adjacent Arafah
+ * day are where the corpus names the convention, so the explicit refusal is written there.
+ * Every other holiday is left as a genuinely missing row for CL-03, which is the "leave some clients
  * with no row at all" half of the same requirement.
  */
 const EXPLICIT_REFUSAL_CLIENT = 'CL-03'
@@ -123,7 +123,7 @@ async function insertHolidayDays(expanded: readonly ExpandedHoliday[]): Promise<
 /**
  * `client_holiday_recognition`, from `recognisedBy` — one row per (commercial_contract,
  * holiday DAY) for every client named on that entry, `recognised = true`. PLUS the explicit
- * `recognised = false` rows for `EXPLICIT_REFUSAL_CLIENT` on the two Eid blocks (B7). Every
+ * `recognised = false` rows for `EXPLICIT_REFUSAL_CLIENT` on the Eid blocks and Arafah (B7). Every
  * other (client, holiday) pair absent from `recognisedBy` gets NO row at all — a missing
  * row is not the same fact as a `recognised = false` row, and both paths need an example.
  */
@@ -147,9 +147,9 @@ async function insertRecognitions(expanded: readonly ExpandedHoliday[]): Promise
       }
     }
 
-    // B7: Golden's explicit refusal, on the Eid blocks only (the multi-day entries) — a
-    // single-day holiday left off `recognisedBy` stays a genuinely missing row instead.
-    if (entry.days > 1 && !entry.recognisedBy.includes(EXPLICIT_REFUSAL_CLIENT)) {
+    // B7: Arafah shares its neighbours' recognition, including Golden's explicit refusal.
+    // Other single-day holidays left off `recognisedBy` remain genuinely missing rows.
+    if ((entry.days > 1 || entry.date === '2026-05-26') && !entry.recognisedBy.includes(EXPLICIT_REFUSAL_CLIENT)) {
       const contractNo = contractNoByClient.get(EXPLICIT_REFUSAL_CLIENT)
       if (!contractNo) throw new Error(`seed-data CLIENTS: unknown client ${EXPLICIT_REFUSAL_CLIENT}`)
       const contractId = commercialContractId(contractNo)

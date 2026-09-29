@@ -98,11 +98,33 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  await ownerPool().query('DELETE FROM approval_station WHERE chain_id IN (SELECT id FROM approval_chain WHERE legal_entity_id = $1)', [second?.id])
+  await ownerPool().query('DELETE FROM approval_chain WHERE legal_entity_id = $1', [second?.id])
   await second?.cleanup()
   await app?.close()
 })
 
 describe('M11 (authored) — chain shape and dating (spec §1.1, §2.1; PD-39, PD-461)', () => {
+  it('B02 — list rows and total are limited to the caller entity', async () => {
+    const org = await seedOrgFixture()
+    const own = await seedChainFixture({ n: 81, scopeKind: 'legal_entity', scopeRef: org.legalEntityId, clientApprovalEnabled: false })
+    const foreign = await seedChainFixture({ n: 82, scopeKind: 'legal_entity', scopeRef: second.id, clientApprovalEnabled: false })
+    await ownerPool().query('UPDATE approval_chain SET legal_entity_id = $2 WHERE id = $1', [foreign.chainId, second.id])
+
+    const { agent: firstStaff } = await app.asStaff()
+    const { agent: secondStaff } = await app.asStaffOf(second.id)
+    const first = await firstStaff.get('/api/approval-chains')
+    const other = await secondStaff.get('/api/approval-chains')
+    expect(first.status, first.text).toBe(200)
+    expect(other.status, other.text).toBe(200)
+    const firstPage = first.body as { rows: Array<{ id: string }>; total_row_count: number }
+    const otherPage = other.body as { rows: Array<{ id: string }>; total_row_count: number }
+    expect(firstPage.rows.map((row) => row.id)).toEqual([own.chainId])
+    expect(firstPage.total_row_count).toBe(1)
+    expect(otherPage.rows.map((row) => row.id)).toEqual([foreign.chainId])
+    expect(otherPage.total_row_count).toBe(1)
+  })
+
   it('case 1 — resolution picks department > site > client > legal_entity, falling back as each narrower chain ends (spec §2.1; RED)', async () => {
     const org = await seedOrgFixture()
     const leChain = await seedChainFixture({

@@ -751,4 +751,64 @@ describe('sync-replay-idempotent.spec.ts — gate.md:69; CONVENTIONS §4:73,76; 
       )
     },
   )
+
+  it('refuses a new command from a retired tablet while reconciling its existing receipt', async () => {
+    const app = await createTestApp()
+    try {
+      const contract = await seedCoveredContract(JULY, 8)
+      const device = await ensureSyncDeviceClientFixture({
+        siteId: contract.siteId,
+        departmentId: contract.departmentId,
+      })
+      const slice = await seedReferenceSliceFixture({
+        siteId: contract.siteId,
+        departmentId: contract.departmentId,
+        issuedTo: device.id,
+        coversFrom: dateOf(JULY, 1),
+        coversTo: dateOf(JULY, 31),
+      })
+      const entryDate = dateOf(JULY, 24)
+      const command: SyncCommandInput = {
+        idempotency_key: 'p3-sync-retired-existing',
+        kind: 'manual_entry',
+        captured_at: ammanInstant(entryDate, '17:00'),
+        reference_slice_id: slice.id,
+        payload: {
+          contract_id: contract.contractId,
+          entry_date: entryDate,
+          in_at: '08:00',
+          out_at: '16:00',
+          accepted_suggestion: false,
+          suggested_seconds: null,
+          reason_code_id: reasonCodeId,
+          note: null,
+        },
+      }
+      const agent = (await app.asStaff()).agent
+      const first = await agent.post('/api/sync/outbox').send({ device_client_id: device.id, commands: [command] })
+      expect(first.status, first.text).toBe(201)
+      const recordId = (first.body as SyncOutboxReplayResponse).rows[0]?.record_id
+      expect(recordId).toBeTruthy()
+      const before = await readAttendanceRecord(recordId!)
+
+      await ownerPool().query('UPDATE sync_device_client SET retired_at = now() WHERE id = $1', [device.id])
+      const fresh = { ...command, idempotency_key: 'p3-sync-retired-new' }
+      const replay = await agent.post('/api/sync/outbox').send({ device_client_id: device.id, commands: [command, fresh] })
+      expect(replay.status, replay.text).toBe(201)
+      const rows = (replay.body as SyncOutboxReplayResponse).rows
+      expect(rows[0]?.result).toBe('duplicate')
+      expect(rows[0]?.record_id).toBe(recordId)
+      expect(rows[1]?.result).toBe('rejected')
+      expect(rows[1]?.rejection_reason).toContain('DeviceRetired')
+      expect((await readOutboxReceipt(fresh.idempotency_key))?.['result']).toBe('rejected')
+      expect(await readAttendanceRecord(recordId!)).toEqual(before)
+      const { rows: countRows } = await ownerPool().query<{ n: string }>(
+        'SELECT count(*)::text AS n FROM attendance_record WHERE employment_contract_id = $1',
+        [contract.contractId],
+      )
+      expect(countRows[0]?.n).toBe('1')
+    } finally {
+      await app.close()
+    }
+  })
 })

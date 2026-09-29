@@ -11,14 +11,14 @@ import type { ScreenDef } from '../../nav/screens'
 import {
   ADJUSTMENT_KINDS,
   Hours,
-  type AttendanceWriteResult,
+  type AttendanceRecordDetailResponse,
   type GridContractRow,
   type GridPersonGroup,
-  type PayableAdjustmentStep,
   type SecondsObject,
 } from '@tajwal/contracts'
 import {
   useAdjust,
+  useAttendanceRecordDetail,
   useGrid,
   ADJUSTMENT_KIND_AR,
   ADJUSTMENT_WRITE_KINDS,
@@ -53,15 +53,10 @@ import { manualWriteErrorMessage } from './manual-write-messages'
  * back as `DiscretionCeilingExceededDetails` and its `messageAr` renders under the
  * form.
  *
- * The log («سجل التعديلات») renders the LAST WRITE RESULT's `payable.adjustments` —
- * the FULL ordered trace for the record (record.ts:605-643: "Step 3, in `at` order"),
- * prior steps included, with `reason_code_ar` / `actor_name_ar` denormalised onto
- * every step precisely so no lookup round-trip exists. `GET /api/attendance/{id}`
- * (the "recent adjustments" read) has NO contract (PD-145 — `spec.md` §4's row says
- * so itself), so none is called and none is invented: a muted line says where the
- * full history will come from. The session's earlier write results are kept in a
- * local map keyed by record id, so returning to a record already saved this session
- * re-shows its trace without a fetch.
+ * The log reads GET /attendance/{id} (PD-145) for the selected grid cell. Its
+ * adjustment rows are persisted evidence in (at, seq) order, including changes
+ * made before this browser session or by another operator. A successful write
+ * refetches that record's ledger.
  */
 
 /** The trace can carry a rule-driven `grace` step — label it too. */
@@ -97,9 +92,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [note, setNote] = useState('')
   const [saveError, setSaveError] = useState<string | null>(null)
   const [confirmed, setConfirmed] = useState(false)
-  /** This session's write results, keyed by record id — the log's only source. */
-  const [writes, setWrites] = useState<Record<string, AttendanceWriteResult>>({})
-  const [lastWriteId, setLastWriteId] = useState<string | null>(null)
 
   // ── the wired toolbar catalogues (PD-286): first site / first department ──
   const {
@@ -130,6 +122,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const fromText = cell?.hours ?? null
 
   const adjust = useAdjust()
+  const detail = useAttendanceRecordDetail(cell?.record_id ?? undefined)
 
   const noteTrimmed = note.trim()
   /** `discretion` carries a note by CHECK (record.ts:510-518); a `requires_note`
@@ -195,9 +188,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         },
       },
       {
-        onSuccess: (result) => {
-          setWrites((prev) => ({ ...prev, [result.record.id]: result }))
-          setLastWriteId(result.record.id)
+        onSuccess: () => {
+          void detail.refetch()
           setConfirmed(true)
         },
         // BR-16's ceiling is the server's 422 (`DiscretionCeilingExceededDetails`) —
@@ -210,12 +202,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   }
 
-  /** The log shows the trace of the record the form is on when this session already
-   *  saved it — otherwise the latest save's. The full ordered trace, never a delta. */
-  const shownWrite = (cell?.record_id && writes[cell.record_id]) || (lastWriteId ? writes[lastWriteId] : null) || null
-  const steps = shownWrite?.payable.adjustments ?? []
+  const steps = detail.data?.adjustments ?? []
 
-  const logCols: Col<PayableAdjustmentStep>[] = [
+  type HistoryStep = AttendanceRecordDetailResponse['adjustments'][number]
+  const logCols: Col<HistoryStep>[] = [
     { key: 'ordinal', header: '#', width: '36px', align: 'center', render: (s) => <Num kind="int" value={s.ordinal} tone="muted" /> },
     { key: 'kind', header: 'النوع', width: '96px', render: (s) => <Badge tone={s.kind === 'grace' ? 'slate' : s.kind === 'discretion' ? 'purple' : 'blue'}>{STEP_KIND_LABEL[s.kind]}</Badge> },
     {
@@ -231,7 +221,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'actor', header: 'الفاعل', render: (s) => s.actor_name_ar ? <span className="text-[11px] font-semibold text-slate-700">{s.actor_name_ar}</span> : <span className="text-slate-300">—</span> },
     { key: 'at', header: 'الوقت', width: '110px', render: (s) => <span className="num text-[10px] text-slate-400">{fmtDateTime(s.at)}</span> },
     { key: 'note', header: 'الملاحظة', render: (s) => <span className="text-[11px] text-slate-600 line-clamp-2">{s.note || '—'}</span> },
-    { key: 'ceiling', header: 'السقف', width: '88px', align: 'center', render: (s) => s.above_ceiling ? <Badge tone="red" dot>فوق السقف</Badge> : <Badge tone="slate">ضمن السقف</Badge> },
   ]
 
   return (
@@ -362,7 +351,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             )}
             {confirmed && !saveError && (
               <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
-                تم حفظ التعديل وربطه بسجل التدقيق — التتبّع الكامل في الجدول.
+                تم حفظ التعديل وربطه بسجل التدقيق — سجل التعديلات في الجدول.
               </Callout>
             )}
           </div>
@@ -374,26 +363,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           refId="G2"
           bodyClass="p-0"
           className="flex-1 min-h-0"
-          footer={
-            <span className="text-slate-400">
-              السجل الكامل يظهر بعد إنشاء واجهة GET /attendance/{'{id}'} (PD-145) — ما يظهر هنا هو تتبّع آخر كتابة ناجحة في هذه الجلسة، بخطواته السابقة كاملةً.
-            </span>
-          }
         >
-          {steps.length === 0 ? (
+          {cell?.record_id && detail.isPending ? (
+            <div className="p-4 text-[11px] text-slate-500">جارٍ تحميل سجل التعديلات…</div>
+          ) : detail.isError ? (
+            <div className="p-4 text-[11px] text-red-600">{detail.error.messageAr || detail.error.messageEn || 'تعذّر تحميل سجل التعديلات'}</div>
+          ) : steps.length === 0 ? (
             <div className="p-4 text-[11px] text-slate-500">
-              لا تعديلات موثّقة في هذه الجلسة بعد — أول حفظ ناجح يعرض تتبّع السجل الكامل (payable.adjustments) هنا.
+              لا تعديلات موثّقة لهذا السجل.
             </div>
           ) : (
             <DataTable
               touch
               cols={logCols}
-              rows={steps as PayableAdjustmentStep[]}
+              rows={steps}
               rowKey={(s) => s.attendance_adjustment_id}
               footer
               countLabel="خطوة"
               empty="لا خطوات"
-              rowTone={(s) => (s.above_ceiling ? 'danger' : undefined)}
             />
           )}
         </Card>

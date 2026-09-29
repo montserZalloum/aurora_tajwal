@@ -1,5 +1,6 @@
 import type { ImportDeclarationInput } from '@tajwal/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { seedThrough } from '../../db/seed/index.js'
 import { seedOrgFixture } from '../fixtures/p1/index.js'
 import { ownerPool } from '../setup.js'
 import { createTestApp, type TestApp } from '../support/app.js'
@@ -80,4 +81,47 @@ describe('POST /api/client-roster-declarations/import · one row per code in a b
     expect(response.body.written).toBe(true)
     expect(await storedRows()).toBe(3)
   })
+})
+
+describe('seeded declaration import round-trip', () => {
+  it('previews a seeded 12*2 duty declaration as the existing key', async () => {
+    await seedThrough('p2')
+    const app = await createTestApp()
+    try {
+      const agent = (await app.asStaff()).agent
+      const { rows } = await ownerPool().query<{
+        commercial_contract_id: string
+        department_id: string
+        period: string
+        declared_shift_code: string
+        duty_string: string
+        declared_headcount: number
+        raw_source: Record<string, unknown>
+      }>(
+        `SELECT commercial_contract_id, department_id, period, declared_shift_code,
+                duty_string, declared_headcount, raw_source
+           FROM client_roster_declaration WHERE duty_string = '12*2'`,
+      )
+      expect(rows).toHaveLength(1)
+      const seeded = rows[0]!
+      expect(seeded.declared_shift_code).toBe('12X2')
+      const response = await agent.post('/api/client-roster-declarations/import').send({
+        commercial_contract_id: seeded.commercial_contract_id,
+        department_id: seeded.department_id,
+        period: seeded.period,
+        rows: [{
+          declared_shift_code: seeded.declared_shift_code,
+          duty_string: seeded.duty_string,
+          declared_headcount: seeded.declared_headcount,
+          raw_source: seeded.raw_source,
+        }],
+        import_batch_ref: null,
+      })
+      expect(response.status, JSON.stringify(response.body)).toBe(201)
+      expect(response.body.rows[0]?.change).toBe('unchanged')
+    } finally {
+      await app.close()
+    }
+    // seedThrough('p2') alone takes ~19 s; the seed gates give it the same headroom.
+  }, 120_000)
 })

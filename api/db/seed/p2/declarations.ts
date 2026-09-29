@@ -16,10 +16,11 @@ import { SEED_ACTOR, authoredPatternId, declarationId } from './keys.js'
  * variance.ts`/R-10 is what compares the two later; this loader's only job is to record what
  * the client said, which is what `raw_source` keeps verbatim.
  *
- * `12*2` MAPS to `mapped_pattern_id`; `N` (there is no Cementra night-shift pattern in this
- * seed at all — `CEM-D8-A` is the site's only authored pattern) is left UNMAPPED on purpose,
+ * `12X2` is the stable code for duty `12*2` and MAPS to `mapped_pattern_id`.
+ * `N` (there is no Cementra night-shift pattern in this seed at all — `CEM-D8-A` is
+ * the site's only authored pattern) is left UNMAPPED on purpose,
  * so R-9's "unmapped codes listed before writing" preview has something to show. Mapping
- * `12*2` to `CEM-D8-A` is itself BR-24's own point made concrete: the client's declared
+ * `12X2` to `CEM-D8-A` is itself BR-24's own point made concrete: the client's declared
  * 12-hour coverage commitment corresponds, in what this system actually employs people
  * against, to the ordinary 8-hour Cementra pattern — the same gap the corpus describes
  * (24 on 12×2 declared, all of them monthly 8 h + OT employed).
@@ -33,6 +34,8 @@ const IMPORTED_AT = '2026-08-01T00:00:00Z' // fixed, never `now()` — idempoten
 
 type DeclarationSpec = {
   code: string
+  /** Preserve the deterministic id of the formerly seeded invalid code on re-seed. */
+  legacyIdCode?: string
   dutyString: string | null
   headcount: number
   /** `null` = deliberately unmapped (R-9's own preview needs at least one). */
@@ -63,13 +66,14 @@ const DECLARATIONS: readonly DeclarationSpec[] = [
     raw: { department: 'الإنتاج', code: 'OFF', period: 'آب 2026', headcount: 6, source: 'كشف العميل — سمنترا' },
   },
   {
-    code: '12*2',
+    code: '12X2',
+    legacyIdCode: '12*2',
     dutyString: '12*2',
     headcount: 24,
     mappedPatternCode: 'CEM-D8-A',
     raw: {
       department: 'الإنتاج',
-      code: '12*2',
+      code: '12X2',
       duty: '12*2',
       period: 'آب 2026',
       headcount: 24,
@@ -92,6 +96,18 @@ export async function loadDeclarations(): Promise<void> {
       ? authoredPatternId(CEMENTRA_SITE, deptCode, spec.mappedPatternCode, '2026-01-01')
       : null
 
+    const rowId = declarationId(contractId, deptCode, DECLARATION_PERIOD, spec.legacyIdCode ?? spec.code)
+    if (spec.legacyIdCode) {
+      // Re-seeding upgrades the old demo row in place, preserving its mapping and id.
+      await appPool().query(
+        `UPDATE client_roster_declaration
+            SET declared_shift_code = $2, raw_source = $3::jsonb
+          WHERE id = $1 AND declared_shift_code = $4 AND duty_string = $5
+            AND import_batch_ref = 'SEED-DECL-2026-08'`,
+        [rowId, spec.code, JSON.stringify(spec.raw), spec.legacyIdCode, spec.dutyString],
+      )
+    }
+
     await appPool().query(
       `INSERT INTO client_roster_declaration
          (id, legal_entity_id, commercial_contract_id, department_id, period,
@@ -101,7 +117,7 @@ export async function loadDeclarations(): Promise<void> {
                $11::timestamptz, $12)
        ON CONFLICT (id) DO NOTHING`,
       [
-        declarationId(contractId, deptCode, DECLARATION_PERIOD, spec.code),
+        rowId,
         contractId,
         deptRowId,
         DECLARATION_PERIOD,

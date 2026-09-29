@@ -83,16 +83,16 @@ import { identifierCollisions, registry } from './movers.js'
 /** How the hash is derived. Bumping it invalidates every outstanding preview, deliberately. */
 const PREVIEW_HASH_VERSION = 'merge-preview-v1'
 
-/** SQLSTATE 23P01 — a GiST exclusion violation, which is what an unmergeable pair raises. */
-const EXCLUSION_VIOLATION = '23P01'
+/** SQLSTATE class 23 covers exclusion, unique, FK and check conflicts during a mover. */
+const INTEGRITY_CONSTRAINT_CLASS = '23'
 
 /**
  * The refusal an unmergeable pair deserves (P1-FIX-15).
  *
- * Repointing every row at the survivor can collide with an exclusion constraint that was
- * written about one person: both men holding a contract at the same (site, department,
- * title) over overlapping dates, two open disbursement profiles, one tag over overlapping
- * periods. The database refuses, correctly — the collision is a real question a merge
+ * Repointing every row at the survivor can collide with an integrity constraint written
+ * about one person: an exclusion constraint on overlapping posts, a unique active primary
+ * contract, two open disbursement profiles, or a keyed FK/check on related history.
+ * The database refuses, correctly — the collision is a real question a merge
  * cannot answer. Without this the operator got the raw failure as a 500 on the most
  * dangerous write in the module; with it he gets a 409 naming the constraint that stopped
  * it, which is what E-5's `conflicts` list was already telling him before he pressed the
@@ -102,13 +102,10 @@ function mergeConflict(error: { constraint?: string; detail?: string }, pair: Pa
   return new DomainError({
     code: DOMAIN_ERROR_CODES.MergeConflict,
     status: 409,
-    messageAr:
-      'لا يمكن دمج الملفّين: الرجلان يحملان صفّاً لا يمكن أن يوجد مرّتين لشخص واحد — ' +
-      'أغلق أحدهما أوّلاً ثم أعد الدمج',
+    messageAr: 'لا يمكن دمج الملفّين بسبب تعارض في السجلات المرتبطة — راجع القيد ثم أعد الدمج',
     messageEn:
-      'these two files cannot be merged: both men hold a row that cannot exist twice for ' +
-      `one person (${error.constraint ?? 'an exclusion constraint'}). Close one of them ` +
-      'first, then merge',
+      `these two files cannot be merged: related records conflict with ` +
+      `${error.constraint ?? 'an integrity constraint'}. Review the conflict before retrying`,
     details: {
       survivor: pair.survivor,
       merged: pair.merged,
@@ -118,11 +115,12 @@ function mergeConflict(error: { constraint?: string; detail?: string }, pair: Pa
   })
 }
 
-function isExclusionViolation(error: unknown): error is { constraint?: string; detail?: string } {
+function isMergeConstraintViolation(error: unknown): error is { constraint?: string; detail?: string } {
   return (
     typeof error === 'object' &&
     error !== null &&
-    (error as { code?: unknown }).code === EXCLUSION_VIOLATION
+    typeof (error as { code?: unknown }).code === 'string' &&
+    (error as { code: string }).code.startsWith(INTEGRITY_CONSTRAINT_CLASS)
   )
 }
 
@@ -352,7 +350,7 @@ export class PgMergeService implements MergeService {
         try {
           moved[mover.entity] = await mover.move(pair.merged, pair.survivor, tx)
         } catch (error) {
-          if (!isExclusionViolation(error)) throw error
+          if (!isMergeConstraintViolation(error)) throw error
           throw mergeConflict(error, pair)
         }
       }

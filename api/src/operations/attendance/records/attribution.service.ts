@@ -65,9 +65,9 @@ type ContractRow = {
 }
 
 /**
- * Step 3's own predicate, and step 4's candidate pool: exactly two facts named by
- * `spec.md:322` — `status = 'active'` and the half-open `[effective_from, effective_to)`
- * range — never a guessed implementation's extra filter. Scoped by the PAIR's own legal
+ * Step 3's own predicate, and step 4's candidate pool: PD-592's date liveness is
+ * the half-open `[effective_from, effective_to)` range, independent of current status.
+ * A later amendment must not erase an earlier punch's contract. Scoped by the PAIR's legal
  * entity (M7/F6): `employment_contract.legal_entity_id` (`0103:145-146`) is an INDEPENDENT
  * column with no composite FK to `person_id`, so one person can hold contracts in two
  * entities, and an entity-1 pair must never attribute to an entity-2 contract.
@@ -86,7 +86,7 @@ async function activeContractsOn(
   }>(
     `SELECT id, site_id, department_id, legal_entity_id
        FROM employment_contract
-      WHERE person_id = $1 AND legal_entity_id = $2 AND status = 'active'
+      WHERE person_id = $1 AND legal_entity_id = $2
         AND effective_from <= $3::date
         AND (effective_to IS NULL OR $3::date < effective_to)
       ORDER BY id`,
@@ -100,15 +100,14 @@ async function activeContractsOn(
   }))
 }
 
-/** Step 1's own predicate, read back exactly as `attribution-chain.spec.ts`'s
- *  `workCodeContractIdsFor` does: which ACTIVE contracts (status only — no date range,
- *  matching the test's own golden read-back) carry this exact `device_work_code` — scoped
- *  by the pair's own entity, the same reason `activeContractsOn` is (M7/F6). */
+/** Step 1 uses the pair's entry-date range, including contracts ended since that day.
+ * It is scoped by the pair's entity for the same reason as `activeContractsOn` (M7/F6). */
 async function workCodeContracts(
   tx: Tx,
   personId: string,
   workCode: string,
   legalEntityId: string,
+  entryDate: string,
 ): Promise<ContractRow[]> {
   const { rows } = await tx.query<{
     id: string
@@ -118,9 +117,11 @@ async function workCodeContracts(
   }>(
     `SELECT id, site_id, department_id, legal_entity_id
        FROM employment_contract
-      WHERE person_id = $1 AND device_work_code = $2 AND legal_entity_id = $3 AND status = 'active'
+      WHERE person_id = $1 AND device_work_code = $2 AND legal_entity_id = $3
+        AND effective_from <= $4::date
+        AND (effective_to IS NULL OR $4::date < effective_to)
       ORDER BY id`,
-    [personId, workCode, legalEntityId],
+    [personId, workCode, legalEntityId, entryDate],
   )
   return rows.map((r) => ({
     id: r.id,
@@ -182,7 +183,7 @@ export function createAttributionService(): AttributionService {
 
         // Step 1.
         if (pair.workCode !== null) {
-          const matches = await workCodeContracts(tx, pair.personId, pair.workCode, pair.legalEntityId)
+          const matches = await workCodeContracts(tx, pair.personId, pair.workCode, pair.legalEntityId, pair.entryDate)
           if (matches.length === 1) {
             return attribute(tx, pairId, pair, matches[0]!, 'work_code')
           }

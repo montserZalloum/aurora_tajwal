@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ADJUSTMENT_KINDS,
   adjustRecordSchema,
+  attendanceRecordDetailSchema,
   type AttendanceWriteResult,
   type DepartmentRow,
   type GridCell,
@@ -21,27 +22,15 @@ import type { ReasonCodeRow } from '../../src/api/identity'
 
 /**
  * T-8 «إدخال التعديلات والتجاوزات» (`screens.ts:108`, permission
- * `attendance.adjustment.create`, path `/attendance/adjustments`) — prototype-only today
- * (`T08Adjustments.tsx`, LANDED, owned by **P3-T15**, `tasks.md:95`, wave 2: "Wire T-2,
- * T-3, T-8, T-9 … `t02,t03,t08,t09.spec.tsx`"). This task (P3-T03b, wave 11) writes the
- * file; T15 makes it green. `screens.md:106`'s row: "From → to, reason code, note,
- * ceiling check, actor".
+ * `attendance.adjustment.create`, path `/attendance/adjustments`). `screens.md:106`'s
+ * row: "From → to, reason code, note, ceiling check, actor".
  *
- * ## R-25 / PD-145 — the ruling that shapes everything below, and why this file is narrow
+ * ## R-25 / PD-145 — the gap closed by BD-A29
  *
- * `GET /api/attendance/{id}` — the record's own read, which `spec.md:469` (§5's T-8 row)
- * says T-8's "recent adjustments" hang off — **appears nowhere in `packages/contracts`**.
- * `spec.md:446` (§4's table) adds the row under PD-145 and says so in its own remark
- * column: "the shape is still open … no query schema, no response type, no history
- * type … so `t08` names the missing endpoint in its own header rather than inventing a
- * shape a wiring lane must then guess at." `DECISIONS.md:338` (PD-145) rules the same
- * thing, and the handoff's own R-25 (`docs/handoffs/2026-09-04-p3-t03a-shared-surface.md:
- * 1083-1088`) recommends exactly this. **So, per that ruling, stated once here: `GET
- * /api/attendance/{id}` has no contract. This file does not call it, does not mock a
- * response for it, and asserts nothing about its shape** — the way `queue.ts:670-676`
- * (`useQueueKinds`, re-verified at this range — the handoff's own `queue.ts:663-665`
- * has itself drifted by seven lines since it was written) already names its own missing
- * endpoint rather than inventing one.
+ * The original test deliberately used only the write response while
+ * `GET /api/attendance/{id}` lacked a contract. The record-detail contract now lives
+ * in `record.ts`, and the BD-A29 case below proves a fresh browser session reads two
+ * persisted steps before any PUT.
  *
  * **CITATION DRIFT, reported rather than silently used.** R-25 cites `record.ts:239,
  * :286, :596-597` as the ledger's wrong evidence that a GET exists (PD-145 says those
@@ -67,26 +56,21 @@ import type { ReasonCodeRow } from '../../src/api/identity'
  * (`record.ts:427`, never optional — every one of the three kinds this schema admits
  * carries a reason by CHECK), and `expected_version` (`record.ts:435-449`) for §2.15's
  * optimistic-concurrency check. And `AttendanceWriteResult` (`record.ts:696-711`) — what
- * `PUT /attendance/{id}` itself RETURNS, not the missing GET — is *also* fully typed:
+ * `PUT /attendance/{id}` itself returns — is also fully typed:
  * `payable.adjustments` (`record.ts:679`, of `PayableAdjustmentStep`, `record.ts:610-628`)
  * carries `reason_code_ar` and `actor_name_ar` **denormalised onto every step "so the
  * trace renders without a lookup round-trip per row"** (`record.ts:620`) — which is
  * exactly PD-145's second honest assertion ("every adjustment carries a REASON … the
- * reason is shown, per row, with its actor"), sourced from the WRITE response the
- * contract already types, never from the history endpoint that does not exist.
+ * reason is shown, per row, with its actor"). BD-A29 now reads those labels from
+ * the persisted record-detail response after the write.
  *
  * `attendance_adjustment` is documented "Append-only for the application role: an
  * adjustment that was wrong is corrected by ANOTHER adjustment, which is also the only
  * thing that leaves the first one visible" (`record.ts:180-183`) — PD-145's third honest
  * assertion. `payable.adjustments` (`record.ts:679`) is already typed as the FULL ordered
  * trace for the record — "Step 3, in `at` order" (doc at `record.ts:610-628`), never a
- * delta of only what this one write changed — so the property is tested below by mocking
- * TWO steps on the one PUT response and asserting a wired screen renders both: an earlier
- * step it did not just write, and the one it did. That is the one append-only fact a
- * CONTRACT can prove without the missing GET. The prototype's own mechanism (a local
- * `setState` prepend, `T08Adjustments.tsx:177-181`) is deliberately NOT what is tested —
- * CONVENTIONS §6 (`CONVENTIONS.md:95`, the "Wiring a screen" bullet) requires exactly that fallback deleted once
- * P3-T15 wires this screen, so pinning it here would go red the day he does his job.
+ * delta of only what this one write changed. The history GET fixture carries TWO
+ * steps after a save so the screen must show the earlier row beside the new one.
  *
  * `kind` excludes `'grace'` by construction (`record.ts:397-398`, `enums.ts:169-173`
  * FR-ATT-14: "grace is AUTOMATIC, rule-based and adds no hours … discretion is a human
@@ -95,25 +79,17 @@ import type { ReasonCodeRow } from '../../src/api/identity'
  * 719 lines, already imports `adjustRecordSchema`) owns WHY the split exists and is not
  * re-proved here.
  *
- * ## A gap this file REPORTS and does not paper over
+ * ## Record selection
  *
  * `expected_version` is not optional (`record.ts:449`, `z.int().min(1)`), and its own doc
- * says every caller "already holds the number" from `GridCell.version` (T-1's grid) or
- * `AttendanceRecordExistsDetails` (a 409 on `POST /attendance/manual`). T-8 is neither: it
- * is a standalone entry screen with no grid underneath it and no record-exists 409 to
- * read one off, and the record's own `id` is equally absent — the prototype's `Adjustment`
- * / `FormState` types (`T08Adjustments.tsx:38-55, 100-109`) carry `contractId` and `day`,
- * never an `attendance_record.id` or a `version`. So P3-T15 needs a source for both that
- * neither this file nor any landed contract names — plausibly the very `GET
- * /api/attendance/{id}` this ruling declines to invent. Reported, not solved: the tests
- * below therefore check that `expected_version` is *a positive integer*, never a specific
- * value, and never assume how the wiring lane will obtain the target id.
+ * says every caller "already holds the number" from `GridCell.version` (T-1's grid).
+ * T-8 now selects a contract/day from that grid; its cell supplies both record id
+ * and version. The body assertion below pins the version to the grid's own `2`.
  *
  * ## The fetch stub (PD-164 / A.6 — no msw, no shared support file)
  *
  * `vi.stubGlobal('fetch', …)`, built fresh per test, exactly as `a09.spec.tsx:27-29` and
- * `t06.spec.tsx:98-106` already do. `T08Adjustments.tsx` is imported directly; `app/src/
- * api/attendance.ts` does not exist and is never imported (`a08.spec.tsx:77-79`).
+ * `t06.spec.tsx:98-106` already do. `T08Adjustments.tsx` is imported directly.
  *
  * The mocked `PUT` response is typed as the real `AttendanceWriteResult` — the shape the
  * server will actually send back — never a shape this file invented (R-24). Every path
@@ -227,6 +203,9 @@ beforeEach(() => {
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
+    if (method === 'PUT' && ATTENDANCE_ID_PATH.test(url)) {
+      adjustRecordSchema.parse(JSON.parse(String(init.body ?? '{}')))
+    }
     calls.push({ method, url, init })
 
     for (const route of routes) {
@@ -256,6 +235,7 @@ beforeEach(() => {
   // Registered globally and harmlessly: it is never reached unless something actually
   // calls PUT /api/attendance/{id}, which today nothing does (that is this file's red).
   serve('PUT', ATTENDANCE_ID_PATH, () => ({ body: ADJUST_RESULT }))
+  serve('GET', ATTENDANCE_ID_PATH, () => ({ body: detailResponse(callsTo('PUT', ATTENDANCE_ID_PATH).length > 0) }))
 })
 
 afterEach(() => {
@@ -478,6 +458,30 @@ const ADJUST_RESULT: AttendanceWriteResult = {
     trace_id: 'TRACE-T8-0001',
   },
   trace_id: 'TRACE-T8-0001',
+}
+
+function detailResponse(withHistory: boolean) {
+  return attendanceRecordDetailSchema.parse({
+    record: {
+      id: RECORD_ID,
+      version: 2,
+      entry_date: ENTRY_DATE,
+      device_seconds: { seconds: 28_800 },
+      payable_seconds: { seconds: 32_400 },
+    },
+    adjustments: withHistory ? ADJUST_RESULT.payable.adjustments.map((step) => ({
+      attendance_adjustment_id: step.attendance_adjustment_id,
+      ordinal: step.ordinal,
+      kind: step.kind,
+      from_seconds: step.from_seconds,
+      to_seconds: step.to_seconds,
+      reason_code_ar: step.reason_code_ar,
+      note: step.note,
+      actor_name_ar: step.actor_name_ar,
+      at: step.at,
+    })) : [],
+    trace_id: ADJUST_RESULT.trace_id,
+  })
 }
 
 // ── the wired toolbar's + grid's catalogue (P3-T15 — PD-286's pattern; see the header note) ──
@@ -724,16 +728,13 @@ describe('T-8 saves through PUT /api/attendance/{id} — never only into local c
 // ── the reason and the actor: PD-145's second honest assertion ──────────────
 
 describe('every adjustment names its reason and its actor — never a bare hours change with nobody attached to it (FR-ATT-11)', () => {
-  it("renders the reason and the actor the server named for the adjustment just saved, from payable.adjustments (record.ts:610-628, :679) — never from the missing GET history", async () => {
+  it('renders the reason and actor from the record-detail read after a save', async () => {
     mount()
     await fillAndSubmit()
     await waitForAdjustmentPut()
 
-    // `ADJUST_RESULT.payable.adjustments[1]` (the NEW step — `[0]` is the PRIOR step the
-    // append-only test below uses) is the only place these two constants are assigned as
-    // response data — `reason_code_ar` and `actor_name_ar` are denormalised onto the
-    // WRITE response precisely so a screen never has to look them up, let alone invent
-    // a second endpoint to fetch them from (record.ts:620, quoted in the header).
+    // The GET fixture derives its labels from the typed write result, then the
+    // screen refetches it after PUT. No local reason/actor lookup can supply these names.
     await waitFor(() =>
       expect(
         screen.queryAllByText(REASON_CODE_AR).length,
@@ -750,19 +751,27 @@ describe('every adjustment names its reason and its actor — never a bare hours
 // ── append-only in spirit: an earlier adjustment is superseded, never erased ──
 
 describe('the log is append-only — an earlier documented adjustment stays visible after a new one is filed (record.ts:180-183, :610-628, :679)', () => {
-  it('renders the PRIOR step of payable.adjustments alongside the just-saved NEW one — never only the latest (record.ts:180-183)', async () => {
-    // `payable.adjustments` (record.ts:679, doc at :610-628) is typed as the FULL ordered
-    // trace for the record, not a delta of only what this write changed — the mocked
-    // response above (`ADJUST_RESULT.payable.adjustments`) carries TWO steps for exactly
-    // this reason: `PRIOR_*` (an adjustment the record already had) and the NEW one this
-    // save produces (`REASON_CODE_AR` / `ACTOR_NAME_AR`, asserted in the previous
-    // `describe`). A wired screen that renders this array is append-only for free; one
-    // that renders only "the adjustment I just sent" would show the new step and
-    // silently drop the prior one — the one failure mode this test exists to catch. This
-    // is checked behind `waitForAdjustmentPut()`, not read synchronously off local state:
-    // the prototype's own `setAdjustments` prepend (`T08Adjustments.tsx:177-181`) is the
-    // fallback CONVENTIONS §6 (`CONVENTIONS.md:95`) orders deleted once wired, so pinning
-    // it would go red the day P3-T15 does his job (see the header's "Rework" note).
+  it('BD-A29: reloads two persisted history steps from record detail before any write in this browser session', async () => {
+    serve('GET', ATTENDANCE_ID_PATH, { body: detailResponse(true) })
+    mount()
+    const employeeSelect = await waitFor(() => {
+      const select = selectNear('الموظف')
+      if (!Array.from(select.options).some((option) => option.value === CONTRACT_ID)) {
+        throw new Error('contract option has not loaded')
+      }
+      return select
+    })
+    fireEvent.change(employeeSelect, { target: { value: CONTRACT_ID } })
+
+    await waitFor(() => expect(callsTo('GET', ATTENDANCE_ID_PATH)).toHaveLength(1))
+    expect(callsTo('PUT', ATTENDANCE_ID_PATH)).toHaveLength(0)
+    expect(await screen.findByText(PRIOR_REASON_CODE_AR)).toBeTruthy()
+    expect(screen.getByText(REASON_CODE_AR)).toBeTruthy()
+  })
+
+  it('renders the prior persisted step alongside the new one after refetch', async () => {
+    // The GET fixture carries both steps once the PUT has landed. The earlier
+    // reason/actor pair must survive beside the newly written step.
     mount()
     await fillAndSubmit()
     await waitForAdjustmentPut()

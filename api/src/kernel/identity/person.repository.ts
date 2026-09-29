@@ -284,9 +284,12 @@ export async function findLiveNationalIdHolder(
 /**
  * The next master job number, `MAX + 1` over the numeric ones — 90000 is where the
  * fixtures start, so the estate's own witnesses (82xxx) never collide with a freshly
- * created person. Called inside the SAME transaction as the insert it feeds.
+ * created person. Called inside the SAME transaction as the insert it feeds. The
+ * transaction advisory lock serializes both HR creation and onboarding approval over
+ * the global unique number, so neither can observe the other's old MAX.
  */
 export async function nextMasterJobNumber(tx: Tx): Promise<string> {
+  await tx.query('SELECT pg_advisory_xact_lock(1000000009)')
   const { rows } = await tx.query<{ next: string }>(
     `SELECT (COALESCE(MAX(master_job_number::bigint), 89999) + 1)::text AS next
        FROM person
@@ -297,6 +300,7 @@ export async function nextMasterJobNumber(tx: Tx): Promise<string> {
 
 export type InsertPersonInput = {
   id: string
+  legalEntityId: string
   nameAr: string
   nameEn: string | null
   nationalId: string | null
@@ -320,10 +324,10 @@ export type InsertPersonInput = {
 export async function insertPerson(tx: Tx, input: InsertPersonInput): Promise<void> {
   await tx.query(
     `INSERT INTO person
-       (id, master_job_number, name_ar, name_en, national_id, passport_no, nationality_id,
+       (id, legal_entity_id, master_job_number, name_ar, name_en, national_id, passport_no, nationality_id,
         hire_date, birth_date, gender, status, ss_registered_wage, ss_enrolled, ss_number,
         fingerprint_exempt, phone, notes, created_by, ss_enrolled_from)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9::date, $10, $11, $12::numeric, $13,
+     VALUES ($1, $20, $2, $3, $4, $5, $6, $7, $8::date, $9::date, $10, $11, $12::numeric, $13,
              $14, $15, $16, $17, $18, $19::date)`,
     [
       input.id,
@@ -345,6 +349,7 @@ export async function insertPerson(tx: Tx, input: InsertPersonInput): Promise<vo
       input.notes,
       input.createdBy,
       input.ssEnrolledFrom,
+      input.legalEntityId,
     ],
   )
 }

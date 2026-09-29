@@ -99,8 +99,9 @@ export function DataTable<T>({
                 {c.header}
                 {c.sub && (
                   isArabic(c.sub)
-                    ? <span className="block text-[9px] text-slate-400 font-normal">{c.sub}</span>
-                    : <span className="block num text-[9px] text-slate-400 font-normal tracking-wider">{c.sub}</span>
+                    // a11y-tokens §1: slate-600 on the slate-50 head exceeds 4.5:1.
+                    ? <span className="block text-[9px] text-slate-600 font-normal">{c.sub}</span>
+                    : <span className="block num text-[9px] text-slate-600 font-normal tracking-wider">{c.sub}</span>
                 )}
               </th>
             ))}

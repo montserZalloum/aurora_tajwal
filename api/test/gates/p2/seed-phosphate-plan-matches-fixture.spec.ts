@@ -725,3 +725,43 @@ describe('phase-2 gate · the seeded Phosphate yearly plan equals the fixture ce
     })
   })
 })
+
+describe('site-usable GAS and Golden demo cycles', () => {
+  it('seeds 12-hour GAS and 16-hour Golden cycles on shift types their sites can use', async () => {
+    await seedThrough('p2')
+    const { rows } = await ownerPool().query<{
+      cycle_code: string
+      site_code: string
+      site_id: string
+      anchor_date: string
+      cycle_length_days: number
+      sequence: { shift_type_id: string | null; days: number }[]
+      shift_type_id: string
+      shift_site_id: string | null
+      nominal_seconds: number
+    }>(
+      `SELECT c.code AS cycle_code, s.code AS site_code, c.scope_site_id AS site_id,
+              c.anchor_date::text AS anchor_date, c.cycle_length_days, c.shift_sequence AS sequence,
+              segment.value->>'shift_type_id' AS shift_type_id,
+              st.site_id AS shift_site_id, st.nominal_seconds
+         FROM cycle_definition c
+         JOIN site s ON s.id = c.scope_site_id
+         CROSS JOIN LATERAL jsonb_array_elements(c.shift_sequence) AS segment(value)
+         JOIN shift_type st ON st.id = segment.value->>'shift_type_id'
+        WHERE c.code IN ('GAS-ALT12', 'GLD-GUARD16')`,
+    )
+    expect(rows.map((row) => row.cycle_code).toSorted()).toEqual(['GAS-ALT12', 'GLD-GUARD16'])
+    const hours = new Map([['GAS-ALT12', 12 * 3600], ['GLD-GUARD16', 16 * 3600]])
+    const sites = new Map([['GAS-ALT12', 'GAS'], ['GLD-GUARD16', 'GLD']])
+    for (const row of rows) {
+      expect(row.site_code).toBe(sites.get(row.cycle_code))
+      expect(row.shift_site_id === null || row.shift_site_id === row.site_id).toBe(true)
+      expect(row.nominal_seconds).toBe(hours.get(row.cycle_code))
+    }
+    const gas = rows.find((row) => row.cycle_code === 'GAS-ALT12')!
+    expect(gas.cycle_length_days).toBe(8)
+    expect(gas.anchor_date).toBe('2026-04-28')
+    expect(gas.sequence.map((segment) => segment.days)).toEqual([4, 4])
+    expect(gas.sequence[1]?.shift_type_id).toBeNull()
+  }, 120_000)
+})

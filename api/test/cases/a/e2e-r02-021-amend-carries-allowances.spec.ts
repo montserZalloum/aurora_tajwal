@@ -3,6 +3,7 @@ import { createContractService } from '../../../src/kernel/identity/index.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import { createAllowanceCalculator } from '../../../src/money/payroll/allowances.factories.js'
 import { createPayrollRunService } from '../../../src/money/payroll/index.js'
+import { createPayrollSlipReadService } from '../../../src/money/payroll/run/reads.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { PERMISSIONS } from '../../authz/matrix.js'
 import {
@@ -30,7 +31,7 @@ import { ownerPool } from '../../setup.js'
  *   · personal 30  → 30 × 15/31 = 14.5161 (predecessor) + 30 × 16/31 = 15.4838 (successor)
  *   · general 50   → 50 × 12/26 = 23.0769 + 50 × 14/26 = 26.9230
  */
-type Line = { line_type: string; amount: string; quantity_seconds: string | null }
+type Line = { id: string; line_type: string; amount: string; quantity_seconds: string | null; trace_id: string | null }
 const payslipLines = async (id: string): Promise<Line[]> => (await rawPayslipLines(id)) as unknown as Line[]
 
 const CTX: WriteContext = {
@@ -171,6 +172,32 @@ describe('E2E-R02-021 · an amendment carries the recurring allowances (and date
     expect(near(amount(newLines, 'allowance_personal'), 15.4838), 'new personal ' + amount(newLines, 'allowance_personal')).toBe(true)
     expect(near(amount(oldLines, 'allowance_general'), 23.0769), 'old general ' + amount(oldLines, 'allowance_general')).toBe(true)
     expect(near(amount(newLines, 'allowance_general'), 26.923), 'new general ' + amount(newLines, 'allowance_general')).toBe(true)
+
+    // BD-B10 / PD-594 / PRD §4.5: P-4 follows the LINE trace. The old personal
+    // segment must explain its own 15 calendar days out of 31 and the amount the
+    // line builder truncated, instead of opening the salary pricer's trace.
+    const oldSlip = (await ownerPool().query<{ id: string }>(
+      `SELECT id FROM payslip WHERE payroll_run_id = $1 AND employment_contract_id = $2`,
+      [started.run_id, month.contract.id],
+    )).rows[0]!
+    const trace = await createPayrollSlipReadService().trace(actor(month.org), oldSlip.id)
+    const personal = oldLines.find((line) => line.line_type === 'allowance_personal')!
+    const basic = oldLines.find((line) => line.line_type === 'basic')!
+    const personalTrace = trace.lines.find((line) => line.line_id === personal.id)!
+    expect(personal.trace_id).not.toBe(basic.trace_id)
+    expect(personalTrace.trace_id).toBe(personal.trace_id)
+    expect(JSON.stringify(personalTrace.steps)).toContain('2026-05-01')
+    expect(JSON.stringify(personalTrace.steps)).toContain('2026-05-15')
+    expect(JSON.stringify(personalTrace.steps)).toContain('15/31')
+    expect(JSON.stringify(personalTrace.steps)).toContain('14.5161')
+    expect(JSON.stringify(personalTrace.steps)).not.toContain('basic_hours')
+    const general = oldLines.find((line) => line.line_type === 'allowance_general')!
+    const generalTrace = trace.lines.find((line) => line.line_id === general.id)!
+    expect(general.trace_id).not.toBe(basic.trace_id)
+    expect(generalTrace.trace_id).toBe(general.trace_id)
+    expect(JSON.stringify(generalTrace.steps)).toContain('worked_days')
+    expect(JSON.stringify(generalTrace.steps)).toContain('pattern_days')
+    expect(JSON.stringify(generalTrace.steps)).toContain('23.0769')
   })
 
   it('leave requests dated wholly on/after the boundary follow the successor; earlier ones stay', async () => {

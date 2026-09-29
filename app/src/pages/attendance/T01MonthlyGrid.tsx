@@ -703,7 +703,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function onEditorKeyDown(e: RKeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Enter') { e.preventDefault(); closeEditor(true, 'down') }
-    else if (e.key === 'Tab') { e.preventDefault(); closeEditor(true, 'right') }
+    // Tab belongs to the browser's focus order inside the editor. The grid's
+    // day-axis Tab shortcut applies only while a grid cell itself has focus.
     // A pending write is not closable — Escape is ignored until the server answers.
     else if (e.key === 'Escape') { e.preventDefault(); if (!writePending) closeEditor(false) }
   }
@@ -1244,7 +1245,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Field>
           </div>
           <div className="px-2.5 py-1.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between rounded-b">
-            <span className="text-[9px] text-slate-400 num">{writePending ? 'جارٍ الحفظ…' : 'Enter↓ · Tab→ · Esc'}</span>
+            <span className="text-[9px] text-slate-400">{writePending ? 'جارٍ الحفظ…' : 'Enter↓ · Tab بين الحقول · Esc'}</span>
             <div className="flex items-center gap-1.5">
               <Button data-testid={TESTIDS.t1.cancelEdit} variant="ghost" disabled={writePending} onClick={() => closeEditor(false)}>إلغاء</Button>
               <Button data-testid={TESTIDS.t1.saveEdit} variant="primary" disabled={writePending || (reasonCodesError !== null && editor.recordId !== null)} onClick={() => closeEditor(true, 'down')}>حفظ</Button>

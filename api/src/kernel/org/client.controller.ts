@@ -10,6 +10,7 @@ import {
   type UpdateClientInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
+import { requestScope } from '../../platform/http/session.guard.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
@@ -29,7 +30,7 @@ import { notFoundOn404, writeContextFrom } from './support.js'
 export class ClientController {
   @RequirePermission('org.client.read')
   @Get()
-  async list(@Query() query: Record<string, string>): Promise<ListResponse<ClientRow>> {
+  async list(@Query() query: Record<string, string>, @Req() req: HttpRequest): Promise<ListResponse<ClientRow>> {
     const parsed = zodBody(clientListQuerySchema).transform(query, { type: 'query' })
     return createClientService().listPage(
       {
@@ -38,13 +39,14 @@ export class ClientController {
         includeArchived: parsed.include_archived === 'true',
       },
       pageOf(parsed),
+      requestScope(req),
     )
   }
 
   @RequirePermission('org.client.read')
   @Get(':id')
-  async get(@Param('id') id: string): Promise<ClientRow> {
-    return await notFoundOn404(() => createClientService().get(id))
+  async get(@Param('id') id: string, @Req() req: HttpRequest): Promise<ClientRow> {
+    return await notFoundOn404(() => createClientService().get(id, requestScope(req)))
   }
 
   @RequirePermission('org.client.read')
@@ -52,11 +54,13 @@ export class ClientController {
   async commercialContracts(
     @Param('id') id: string,
     @Query() query: Record<string, string>,
+    @Req() req: HttpRequest,
   ): Promise<ListResponse<CommercialContractRow>> {
     const parsed = zodBody(commercialContractListQuerySchema).transform(query, { type: 'query' })
     return createCommercialContractService().listPage(
       { clientId: id, asOf: parsed.as_of },
       pageOf(parsed),
+      requestScope(req).principal.legalEntityId,
     )
   }
 

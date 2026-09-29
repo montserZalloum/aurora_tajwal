@@ -21,7 +21,7 @@ import { ownerPool } from '../../setup.js'
  * escalation job FOREVER, not merely untested. `gate.md:63` asks for two cases; R-35 requires
  * a third, and it is the reason this file earns its place: a POSITIVE assertion that all three
  * columns come back non-null on a created item (`docs/handoffs/2026-09-04-p3-t03a-shared-
- * surface.md` §R-35). So this file carries four `it()`s, not two:
+ * surface.md` §R-35). The original four cases are:
  *
  *   1. an item created at T resolves `due_at = T + queue_sla.due_after_hours` and the
  *      escalation role from the RESOLVED rule, and the hourly job escalates it once overdue;
@@ -30,6 +30,7 @@ import { ownerPool } from '../../setup.js'
  *   3. `blocks_close` reads true for `unauthorised_overtime` and false for `unpaired_punch`,
  *      gate.md's own two examples and no others (boundary below);
  *   4. a DEFERRED item is excluded from escalation and its `due_at` never moves (PD-155).
+ * BD-A14/B31 adds a fifth: the scheduled pass resumes a deferral at its until time.
  *
  * ## Golden numbers, and where they come from
  *
@@ -277,5 +278,38 @@ describe('queue-sla-escalation · the clock on a review item, and the job that r
       after.due_at?.toISOString(),
       "a deferral does not move due_at, and neither does the job's own run (PD-155's second half)",
     ).toBe(expectedDueAt)
+  })
+
+  it('reopens a due deferral in the scheduled pass and escalates from its original due_at exactly once (BD-A14/B31, PD-155)', async () => {
+    const item = await seedReviewQueueItemFixture({
+      kind: 'unpaired_punch',
+      subjectRef: { punch_event_id: 'PUNCH-QSE-RESUME-1' },
+      status: 'deferred',
+      deferredUntil: addHours(QUEUE_FIXTURE_DETECTED_AT, 50),
+    })
+    const notYetOverdue = await seedReviewQueueItemFixture({
+      kind: 'unpaired_punch',
+      subjectRef: { punch_event_id: 'PUNCH-QSE-RESUME-2' },
+      status: 'deferred',
+      dueAt: addHours(QUEUE_FIXTURE_DETECTED_AT, 80),
+      deferredUntil: addHours(QUEUE_FIXTURE_DETECTED_AT, 50),
+    })
+    const originalDueAt = item.dueAt
+    const insideWindow = addHours(QUEUE_FIXTURE_DETECTED_AT, 49)
+    expect(await withTransaction((tx) => escalateOverdueQueueItems(tx, insideWindow))).toBe(0)
+    expect((await readQueueItem(item.id)).status).toBe('deferred')
+    expect((await readQueueItem(notYetOverdue.id)).status).toBe('deferred')
+
+    const whenDue = addHours(QUEUE_FIXTURE_DETECTED_AT, 50)
+    expect(await withTransaction((tx) => escalateOverdueQueueItems(tx, whenDue))).toBe(1)
+    const resumed = await readQueueItem(item.id)
+    expect(resumed.status).toBe('escalated')
+    expect(resumed.escalated_at?.toISOString()).toBe(whenDue)
+    expect(resumed.due_at?.toISOString()).toBe(originalDueAt)
+    const reopened = await readQueueItem(notYetOverdue.id)
+    expect(reopened.status).toBe('open')
+    expect(reopened.escalated_at).toBeNull()
+    expect(reopened.due_at?.toISOString()).toBe(addHours(QUEUE_FIXTURE_DETECTED_AT, 80))
+    expect(await withTransaction((tx) => escalateOverdueQueueItems(tx, whenDue))).toBe(0)
   })
 })

@@ -5,12 +5,13 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
-import { ADJUSTMENT_KINDS } from '@tajwal/contracts'
+import { ADJUSTMENT_KINDS, attendanceRecordDetailSchema } from '@tajwal/contracts'
 import type {
   AcceptOutOfRosterInput,
   AdjustRecordInput,
   ApplyPasteInput,
   AttendanceWriteResult,
+  AttendanceRecordDetailResponse,
   GridPersonAlert,
   GridResponse,
   ManualEntryInput,
@@ -61,6 +62,7 @@ export type {
   AdjustRecordInput,
   ApplyPasteInput,
   AttendanceWriteResult,
+  AttendanceRecordDetailResponse,
   GridCell,
   GridColumnTotal,
   GridContractRow,
@@ -129,6 +131,7 @@ const KEYS = {
   grid: (params: GridParams) =>
     ['attendance', 'grid', params.department ?? null, params.period, params.exceptionsOnly] as const,
   gridsAll: () => ['attendance', 'grid'] as const,
+  recordDetail: (id: string | undefined) => ['attendance', 'record-detail', id ?? null] as const,
   personMonth: (person: string | undefined, period: string) =>
     ['attendance', 'person-month', person ?? null, period] as const,
   mismatch: (params: MismatchParams) =>
@@ -175,6 +178,20 @@ export function useGrid(params: GridParams): UseQueryResult<GridResponse, ApiErr
       queryKey: KEYS.grid(params),
       queryFn: () => api.get<GridResponse>(`/attendance/grid?${search.toString()}`),
       enabled: hasProvider && !!params.department,
+    },
+    client,
+  )
+}
+
+/** PD-145: fetch the stored ledger only after a selected grid cell names a record.
+ * The contracts schema parses the response at the wire boundary before T-8 renders it. */
+export function useAttendanceRecordDetail(id: string | undefined): UseQueryResult<AttendanceRecordDetailResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.recordDetail(id),
+      queryFn: async () => attendanceRecordDetailSchema.parse(await api.get<unknown>(`/attendance/${id}`)),
+      enabled: hasProvider && !!id,
     },
     client,
   )

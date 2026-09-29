@@ -20,6 +20,7 @@ import {
   useImports,
   useInvalidateImports,
   useRerunImport,
+  type CleaningReportResponse,
   type CleaningRuleGroup,
   type ImportBatchClassificationSummary,
   type ImportBatchRow,
@@ -37,6 +38,8 @@ import { ApiError } from '../../api/client'
 import { fmtDateTime } from '../../lib/format'
 import { useFlash } from '../../lib/use-flash'
 import { usePage } from '../../api/query-plumbing'
+import { saveFile } from '../../lib/save-file'
+import { TESTIDS } from '../../testids'
 import { Name } from '../../ui/Name'
 import T05TimesheetImport from './T05/TimesheetImport'
 
@@ -138,6 +141,49 @@ function batchLabel(batch: ImportBatchRow): string {
   return batch.label ?? batch.source_file_name ?? `دفعة استيراد · ${fmtDateTime(batch.imported_at)}`
 }
 
+function spreadsheetCell(value: string | number): string {
+  const text = String(value)
+  // Excel treats operator-prefixed text as a formula; source filenames and rule values are
+  // supplied by uploads/rules, so force those cells to remain text in the downloaded CSV.
+  const safe = /^\s*[=+\-@]/.test(text) ? `'${text}` : text
+  return `"${safe.replaceAll('"', '""')}"`
+}
+
+function cleaningReportSpreadsheet(batch: ImportBatchRow, report: CleaningReportResponse): Blob {
+  const totals = report.totals
+  const rows: Array<Array<string | number>> = [
+    ['تقرير التنظيف'],
+    ['الملف المصدر', batch.source_file_name ?? 'غير متوفر'],
+    ['وقت الاستيراد', fmtDateTime(batch.imported_at)],
+    ['حالة الاستيراد', STATUS_LABEL[report.status]],
+    ['تكرارات مطوية', totals.duplicates_collapsed],
+    ['أزواج ضوضاء مستبعدة', totals.noise_pairs_discarded],
+    ['بصمات موجودة مسبقاً', totals.punch_events_already_present],
+    ['أزواج مكوَّنة', totals.pairs_created],
+    ['بصمات غير مقترنة (طابور)', totals.unpaired_punches_queued],
+    ['خروج يتيم (طابور)', totals.orphan_outs_queued],
+    ['بصمات محجوزة', totals.punches_quarantined],
+    ['شفتات ليلية أُعيد اقترانها (FILO)', totals.filo_night_repairs],
+    [],
+    ['القاعدة', 'الإجراء', 'قيمة المعلمة', 'عدد البصمات', 'وقت الإجراء', 'رقم الصف المصدر'],
+  ]
+  for (const group of report.rows) {
+    for (const action of group.actions) {
+      const sourceRow = action.detail.source_row_no
+      rows.push([
+        CLEANING_RULE_LABEL[action.rule],
+        CLEANING_ACTION_LABEL[action.action],
+        action.parameter_value ?? '',
+        action.punch_event_ids.length,
+        fmtDateTime(action.at),
+        typeof sourceRow === 'number' || typeof sourceRow === 'string' ? sourceRow : '',
+      ])
+    }
+  }
+  const csv = `\uFEFF${rows.map((row) => row.map(spreadsheetCell).join(',')).join('\r\n')}\r\n`
+  return new Blob([csv], { type: 'text/csv;charset=utf-8' })
+}
+
 const CLASSIFICATION_STATUS_LABEL: Record<ImportBatchClassificationSummary['status'], string> = {
   none: 'لم يُطلب بعد',
   pending: 'بانتظار الدور',
@@ -193,6 +239,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the selected batch's cleaning report — PD-292's poll ────────────────────
   const reportQuery = useCleaningReport(selectedId ?? undefined, { poll: !!selectedId })
   const report = reportQuery.data ?? null
+  const reportDownloadReady = !!selected && !!report && report.import_batch_id === selected.id &&
+    (report.status === 'completed' || report.status === 'completed_with_warnings')
+  const downloadReport = () => {
+    if (!reportDownloadReady || !selected || !report) return
+    // The polled, scoped server report supplies both the displayed totals and every action.
+    const sourceName = selected.source_file_name?.replace(/\.[^.]+$/, '') ?? 'دفعة-استيراد'
+    const safeName = sourceName.replace(/[\\/:*?"<>|]/g, '-').trim() || 'دفعة-استيراد'
+    saveFile(cleaningReportSpreadsheet(selected, report), `تقرير-التنظيف-${safeName}.csv`)
+  }
   const activeQuarantine = report?.quarantined ?? []
   // The tabs/tiles render immediately once a batch is selected — the report's own
   // catalogue read races the same click `selectBatch` only waits on the REQUEST for,
@@ -521,7 +576,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         bodyClass="min-h-0 flex flex-col gap-3"
         actions={selected ? (
           <>
-            <Button variant="secondary" icon={<Download className="w-3 h-3" />} onClick={() => showToast(`تم تجهيز تقرير التنظيف لـ ${batchLabel(selected)} للتنزيل`)}>تنزيل تقرير التنظيف</Button>
+            <Button data-testid={TESTIDS.t5.downloadReport} variant="secondary" icon={<Download className="w-3 h-3" />} disabled={!reportDownloadReady} onClick={downloadReport}>تنزيل تقرير التنظيف</Button>
             <Button variant="secondary" icon={<RotateCcw className="w-3 h-3" />} onClick={openRerun}>إعادة تشغيل الدفعة</Button>
           </>
         ) : undefined}

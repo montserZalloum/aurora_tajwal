@@ -228,6 +228,7 @@ async function loadFullRecordRow(tx: Tx, recordId: string, legalEntityId: string
 type RecordForAdjust = {
   version: number
   deviceSeconds: number
+  sourceFlag: SourceFlag
   entryDate: string
   siteId: string
   departmentId: string | null
@@ -256,6 +257,7 @@ async function loadRecordForAdjust(
   const { rows } = await tx.query<{
     version: number
     device_seconds: number
+    source_flag: SourceFlag
     entry_date: string
     site_id: string
     department_id: string | null
@@ -266,7 +268,7 @@ async function loadRecordForAdjust(
     person_id: string
     employment_contract_id: string
   }>(
-    `SELECT ar.version, ar.device_seconds, ar.entry_date::text AS entry_date,
+    `SELECT ar.version, ar.device_seconds, ar.source_flag, ar.entry_date::text AS entry_date,
             ec.site_id, ec.department_id, ec.job_title_id, ec.grade_id, ec.contract_type_id,
             ec.attendance_type, ar.person_id, ar.employment_contract_id
        FROM attendance_record ar
@@ -280,6 +282,7 @@ async function loadRecordForAdjust(
   return {
     version: row.version,
     deviceSeconds: row.device_seconds,
+    sourceFlag: row.source_flag,
     entryDate: row.entry_date,
     siteId: row.site_id,
     departmentId: row.department_id,
@@ -678,8 +681,24 @@ async function adjust(
 
     if (input.to_seconds !== undefined) {
       const requestedTo = input.to_seconds.seconds
+      // PD-270/BD-B13: only device-evidenced sources turn a numeric target above
+      // device_seconds into discretion. On يدوي/مقترح, that column holds typed or
+      // suggested hours, so a raise remains a correction (PD-588). From-to capture
+      // fixes run through the separate branch below.
+      const hasDeviceEvidence = before.sourceFlag === 'آلي' ||
+        before.sourceFlag === 'مصلح' || before.sourceFlag === 'مرحّل'
+      const effectiveKind = hasDeviceEvidence && requestedTo > before.deviceSeconds ? 'discretion' : input.kind
 
-      if (input.kind === 'discretion') {
+      if (effectiveKind === 'discretion') {
+        if (input.note === null) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 422,
+            messageAr: 'الساعات التي تتجاوز ما سجّله الجهاز تحتاج ملاحظة تبرّر التقدير',
+            messageEn: `attendance_record ${recordId}: numeric discretion requires a note under BR-16`,
+            details: { attendance_record_id: recordId, field: 'note' },
+          })
+        }
         // The SAME subject the payable layer resolves `grace_policy` against — the shared
         // runtime builder, so the ceiling checked here and the one station D applies agree.
         const subject = await recordSubject(tx, recordId)
@@ -702,7 +721,7 @@ async function adjust(
               `resolved ceiling of ${ceilingSeconds}s with no approved override attached`,
             details: {
               attendance_record_id: recordId,
-              kind: input.kind,
+              kind: effectiveKind,
               device_seconds: { seconds: before.deviceSeconds },
               requested_to_seconds: { seconds: requestedTo },
               excess_seconds: { seconds: excessSeconds },
@@ -731,7 +750,7 @@ async function adjust(
         [
           adjustmentId,
           recordId,
-          input.kind,
+          effectiveKind,
           fromSeconds,
           requestedTo,
           input.reason_code_id,
@@ -741,8 +760,8 @@ async function adjust(
         ],
       )
       const at = rows[0]?.at ?? new Date()
-      adjustment = mapAdjustmentRow(adjustmentId, recordId, input, fromSeconds, requestedTo, at, ctx.actorId)
-      pendingAudit = { adjustmentId, base: fromSeconds, kind: input.kind }
+      adjustment = mapAdjustmentRow(adjustmentId, recordId, { ...input, kind: effectiveKind }, fromSeconds, requestedTo, at, ctx.actorId)
+      pendingAudit = { adjustmentId, base: fromSeconds, kind: effectiveKind }
     } else {
       const offline: OfflineCaptureContext = {
         channel: 'online',

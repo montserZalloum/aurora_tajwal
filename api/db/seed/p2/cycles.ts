@@ -14,18 +14,11 @@ import { PHOSPHATE_ANCHOR, PHOSPHATE_BOUNDARY_DAY, SEED_ACTOR, cycleId, shiftTyp
  * names two work shifts, and `patterns.ts`'s three `generateFromCycle()` calls read these
  * ids back through `cycleId()`, never by re-deriving them.
  *
- * EVERY OTHER CYCLE below is best-effort against spec §6 and case group B, and is NOT
- * gated by either test file this task answers to. Two of the six named there could not be
- * built at all: GAS1/GAS2 (mirrored 13×12/12×12) and Golden S1/S2 (16-hour guards) need a
- * 12-hour shift type scoped to GAS and a 16-hour shift type respectively, and
- * `packages/seed-data/src/roster.ts` SHIFT_TYPES carries neither — this task's brief
- * permits changing exactly `SH-D12`'s and `SH-N12`'s `handover`, nothing else in that
- * array, so inventing one here would be exactly the "cycle that satisfies the constraint
- * but not the corpus" the brief says to report instead of seeding. REPORTED, not built:
- * a GAS-scoped 12h shift type and a 16h shift type (any site) are P2-T11-2's or a later
- * task's to add to the catalogue before these two can be seeded for real.
+ * GAS1/GAS2's mirrored May 13×12/12×12 comes from a 4-on/4-off wheel anchored
+ * 2026-04-28 (B5's dated grid); the six PH days reduce each crew's required hours.
+ * Golden S1/S2 share a 7-on/7-off 16-hour guard cycle (B9).
  *
- * What COULD be built from the existing seven `SHIFT_TYPES`:
+ * The remaining cycles:
  *   - Cementra 6×1 on the catalogue `SH-D8` (8h, site_id NULL — "usable by every site").
  *   - Shutdown 7×0 on `SH-D10` (10h). Spec §6 calls this "a declared 12-hour day" (BR-20);
  *     `cycle_definition` has no column for a DECLARED length distinct from the shift it
@@ -62,6 +55,8 @@ const D8: [string, string | null] = ['SH-D8', null]
 const D10_SHD: [string, string | null] = ['SH-D10', 'SHD']
 const D12_JPMC: [string, string | null] = ['SH-D12', 'JPMC']
 const N12_JPMC: [string, string | null] = ['SH-N12', 'JPMC']
+const D12_GAS: [string, string | null] = ['SH-GAS12', 'GAS']
+const G16_GLD: [string, string | null] = ['SH-GLD16', 'GLD']
 
 function rest(days: number): Segment {
   return { shift: null, days }
@@ -104,6 +99,24 @@ const CYCLES: readonly CycleSpec[] = [
   },
 
   // ------------------------------------------------------------- everybody else
+  {
+    site: 'GAS',
+    code: 'GAS-ALT12',
+    nameAr: 'الغاز — تناوب 12 ساعة',
+    cycleLengthDays: 8,
+    boundaryDay: null, // a four-day block cannot keep one weekday boundary
+    anchorDate: '2026-04-28', // GAS1 works 1 May and 6–9 May (B5's corpus grid).
+    sequence: [work(D12_GAS, 4), rest(4)],
+  },
+  {
+    site: 'GLD',
+    code: 'GLD-GUARD16',
+    nameAr: 'الجولدن — حراسة 16 ساعة',
+    cycleLengthDays: 14,
+    boundaryDay: 7,
+    anchorDate: '2026-04-26', // B9: S1/S2 use offsets 0 and 7 around this Sunday.
+    sequence: [work(G16_GLD, 7), rest(7)],
+  },
   {
     site: 'CEM',
     code: 'CEM-6X1',

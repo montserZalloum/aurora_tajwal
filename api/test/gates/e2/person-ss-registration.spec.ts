@@ -10,7 +10,7 @@ import {
 import { seedUser } from '../../fixtures/p0/index.js'
 import { seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
-import { createTestApp, type TestApp } from '../../support/app.js'
+import { createTestApp, seedSecondLegalEntity, type TestApp } from '../../support/app.js'
 
 /**
  * E2E-007 and QA-157: the two person fields SS payroll keys on, written through the
@@ -76,6 +76,20 @@ describe('E-2 · the SS registration on a person’s file (E2E-007, QA-157)', ()
     const get = await hr.get(`/api/persons/${personId}`)
     expect(get.status, get.text).toBe(200)
     expect(get.body.ss_enrolled_from).toBe('2026-05-01')
+  })
+
+  it('BD-B16: direct HR creation stores the caller legal entity', async () => {
+    const second = await seedSecondLegalEntity()
+    const { agent } = await app.asStaffOf(second.id)
+    const post = await agent.post('/api/persons').send({
+      name_ar: 'موظف الشركة الثانية', hire_date: '2026-05-01',
+    })
+    expect(post.status, post.text).toBe(201)
+    expect(post.body.legal_entity_id).toBe(second.id)
+    const { rows } = await ownerPool().query<{ legal_entity_id: string }>(
+      'SELECT legal_entity_id FROM person WHERE id = $1', [post.body.id],
+    )
+    expect(rows[0]?.legal_entity_id).toBe(second.id)
   })
 
   it('clears the enrolment date with null and leaves unnamed fields alone', async () => {

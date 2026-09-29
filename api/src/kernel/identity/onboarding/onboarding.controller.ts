@@ -13,6 +13,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express'
 import {
   createOnboardingSchema,
+  onboardingCandidatesQuerySchema,
   onboardingListQuerySchema,
   rejectOnboardingSchema,
   updateOnboardingSchema,
@@ -20,6 +21,7 @@ import {
   type CreateOnboardingInput,
   type OcrSuggestions,
   type OnboardingDraft,
+  type OnboardingCandidate,
   type PersonDocument,
   type RejectOnboardingInput,
   type UpdateOnboardingInput,
@@ -34,6 +36,7 @@ import { createLocalVolumeObjectStore } from '../../../platform/object-store/ind
 import { createOnboardingService, createStubOcrAssist, type OnboardingApproval } from './index.js'
 import { MAX_DOCUMENT_BYTES } from './document.service.js'
 import { multipartPart, notFound, type MultipartPart } from './onboarding.http.js'
+import { onboardingCandidates } from './candidates.js'
 
 /**
  * `/api/onboarding` — E-7, field onboarding (spec §4, `FR-EMP-8`).
@@ -57,6 +60,18 @@ function onboarding() {
 
 @Controller('onboarding')
 export class OnboardingController {
+  /** The field operator may inspect name evidence, not the HR merge queue or a verdict. */
+  @RequirePermission('identity.onboarding.create')
+  @Get('candidates')
+  async candidates(
+    @Query() query: Record<string, string>,
+    @Req() request: HttpRequest,
+  ): Promise<ListResponse<OnboardingCandidate>> {
+    const parsed = zodBody(onboardingCandidatesQuerySchema).transform(query, { type: 'query' })
+    const result = await onboardingCandidates(parsed.name_ar, requestScope(request))
+    return { ...result, totals: {} }
+  }
+
   /** HR's review queue. `total_row_count` spans the whole filtered set (INV-9). */
   @RequirePermission('identity.onboarding.read')
   @Get()

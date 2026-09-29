@@ -14,6 +14,7 @@ import {
   type PasteDiffRow,
   type PasteInput,
   type PasteRowStatus,
+  type SourceFlag,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
@@ -58,6 +59,7 @@ type RecordRow = {
   id: string
   payable_seconds: number
   device_seconds: number
+  source_flag: SourceFlag
   version: number
   manual_in_at: Date | null
   manual_out_at: Date | null
@@ -159,6 +161,10 @@ type Classified = {
 
 const DISCRETION_NOTE = 'يتجاوز ما سجّله الجهاز — يتطلّب تعليلًا ضمن سقف BR-16'
 
+function hasDeviceEvidence(sourceFlag: SourceFlag): boolean {
+  return sourceFlag === 'آلي' || sourceFlag === 'مصلح' || sourceFlag === 'مرحّل'
+}
+
 /**
  * PRECEDENCE, `grid.ts:474-477`: `locked_conflict > invalid > change > same`, with a blank
  * cell inserted between `locked` and everything else (PD-274): a pasted empty string asserts
@@ -168,8 +174,8 @@ const DISCRETION_NOTE = 'يتجاوز ما سجّله الجهاز — يتطل�
  * never as text (`price-list-preview-diff.spec.ts`'s landed precedent for this exact defect
  * shape).
  *
- * `deviceSeconds` and the record's own clock ends are read-only inputs used to decide the
- * NOTE (a numeric change beyond the device's own seconds warns that BR-16 applies) and, for a
+ * `sourceFlag`, `deviceSeconds` and the record's own clock ends are read-only inputs used
+ * to decide the NOTE (a numeric change beyond device evidence warns that BR-16 applies) and, for a
  * from-to cell, whether the pasted clock ends actually differ from what is stored — never to
  * decide the WRITE here; that split (`correction` vs `discretion`) is `apply`'s own, made
  * against a FRESH read (PD-273), not this classification's.
@@ -179,6 +185,7 @@ function classifyCell(
   entryDate: string,
   beforeSeconds: number | null,
   deviceSeconds: number | null,
+  sourceFlag: SourceFlag | null,
   recordManualInAt: Date | null,
   recordManualOutAt: Date | null,
   locked: boolean,
@@ -250,7 +257,8 @@ function classifyCell(
   if (parsedSeconds === beforeSeconds) {
     return { status: 'same', after: null, afterSeconds: null, note: null, parsedInAt: null, parsedOutAt: null }
   }
-  const wouldBeDiscretion = deviceSeconds !== null && parsedSeconds > deviceSeconds
+  const wouldBeDiscretion = deviceSeconds !== null && sourceFlag !== null &&
+    hasDeviceEvidence(sourceFlag) && parsedSeconds > deviceSeconds
   return {
     status: 'change',
     after: hoursOf(parsedSeconds),
@@ -283,7 +291,7 @@ async function readRecordsAndSheets(
     {
       text: `
         SELECT employment_contract_id, entry_date::text AS entry_date, id, payable_seconds,
-               device_seconds, version, manual_in_at, manual_out_at
+               device_seconds, source_flag, version, manual_in_at, manual_out_at
           FROM attendance_record
          WHERE employment_contract_id = ANY($1) AND entry_date = ANY($2::date[])
       `,
@@ -376,6 +384,7 @@ async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeCont
         cell.date,
         beforeSeconds,
         deviceSeconds,
+        record?.source_flag ?? null,
         record?.manual_in_at ?? null,
         record?.manual_out_at ?? null,
         locked,
@@ -572,6 +581,7 @@ async function apply(
         row.date,
         beforeSeconds,
         deviceSeconds,
+        record?.source_flag ?? null,
         record?.manual_in_at ?? null,
         record?.manual_out_at ?? null,
         locked,
@@ -631,7 +641,7 @@ async function apply(
 
     const changeRows = reclassified.filter(({ row }) => row.status === 'change')
 
-    // BR-16: a numeric change that exceeds the record's OWN device seconds is a discretion,
+    // BR-16: a numeric change that exceeds the record's device evidence is a discretion,
     // and a discretion needs a note to defend it. Refused BEFORE any write, naming the
     // offending (contract, date) pairs — never a 500 from `adjustRecordSchema`'s own refine
     // three calls deeper, and never a partially-applied paste.
@@ -639,6 +649,7 @@ async function apply(
       ({ row, record }) =>
         row.parsedInAt === null &&
         record !== null &&
+        hasDeviceEvidence(record.source_flag) &&
         row.afterSeconds !== null &&
         row.afterSeconds > record.device_seconds,
     )
@@ -671,11 +682,12 @@ async function apply(
       if (record !== null) {
         // The apply ADJUST path (`grid.ts:581`'s "created: false"). `kind` is derived per
         // cell (PD-276): a from-to correction is always `correction` (it corrects a CLOCK,
-        // never grants discretionary hours); a numeric one is `discretion` exactly when it
-        // asks for more than the device itself recorded, `correction` otherwise. `override_id`
+        // never grants discretionary hours); a numeric one is `discretion` only when it
+        // exceeds device evidence, `correction` otherwise. `override_id`
         // stays `null` — the ceiling refusal is `GridService.adjust`'s own
         // (`manual-entry.service.ts:425-465`); this file writes none of it.
-        const isDiscretion = row.parsedInAt === null && row.afterSeconds > record.device_seconds
+        const isDiscretion = row.parsedInAt === null &&
+          hasDeviceEvidence(record.source_flag) && row.afterSeconds > record.device_seconds
         const adjustInput: AdjustRecordInput =
           row.parsedInAt !== null && row.parsedOutAt !== null
             ? {

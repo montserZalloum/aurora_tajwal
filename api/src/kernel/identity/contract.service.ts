@@ -2,7 +2,6 @@ import {
   CONTRACT_ALLOWANCE_SCOPE_LABEL_AR,
   DOMAIN_ERROR_CODES,
   DomainError,
-  PeriodClosed,
   contractShapeIssues,
   type AmendContractAllowanceInput,
   type AmendContractInput,
@@ -31,6 +30,7 @@ import type {
   ContractWriteResult,
   ListResult,
 } from './index.js'
+import { assertNoClosedPeriodOver } from './closed-period-guard.js'
 import {
   clearOtherPrimaries,
   closeContractAllowance,
@@ -168,40 +168,6 @@ function isExclusionViolation(error: unknown): boolean {
  * closed union — it is the code for a dated row whose validity conflicts with the write —
  * and `details.overlapping_contract_id` is the answer to «مع أي عقد؟».
  */
-/**
- * E2E-013: a contract write that changes its terms over days a CLOSED month already paid
- * would make the contract history stop matching the frozen payslip, and any later
- * date-keyed read (coverage, EOS/leave `last_basic`, a reopen) would see terms nobody
- * paid. After close the path is فروقات, never an edit. The changed days are
- * `[from, to)` — an amendment's new terms, or the days a close stops covering — and the
- * earliest closed month of the given departments overlapping them refuses with the same
- * 409 `PeriodClosed` P-2's run start returns. `to` null is open-ended.
- */
-async function assertNoClosedPeriodOver(
-  tx: Tx,
-  departmentIds: readonly (string | null)[],
-  from: string,
-  to: string | null,
-): Promise<void> {
-  const ids = [...new Set(departmentIds.filter((id): id is string => id !== null))]
-  if (ids.length === 0) return
-  const { rows } = await tx.query<{ id: string; year_month: string; status: string }>(
-    `SELECT id, trim(year_month) AS year_month, status
-       FROM accounting_period
-      WHERE department_id = ANY($1::text[])
-        AND status = 'closed'
-        AND year_month >= to_char($2::date, 'YYYY-MM')
-        AND ($3::date IS NULL OR to_date(year_month, 'YYYY-MM') < $3::date)
-      ORDER BY year_month
-      LIMIT 1`,
-    [ids, from, to],
-  )
-  const closed = rows[0]
-  if (closed) {
-    throw new PeriodClosed({ periodId: closed.id, yearMonth: closed.year_month, status: closed.status })
-  }
-}
-
 function samePostOverlap(overlappingId: string | undefined): DomainError {
   return new DomainError({
     code: DOMAIN_ERROR_CODES.DatedRowStarted,
@@ -608,10 +574,32 @@ export class PgContractService implements ContractService {
       // BEFORE anything is written. 0106's trigger would refuse the INSERT anyway; what
       // this buys is a refusal E-3 and E-8 can read, and a transaction that never touched
       // `person` at all.
-      const status = await readPersonStatus(tx, personId)
+      const status = await readPersonStatus(tx, personId, ctx.principal.legalEntityId)
       if (status === undefined) throw new Error(`person ${personId} does not exist`)
       if (status === 'draft') throw draftPersonRefusal(personId)
       assertContractShape(input)
+
+      // A contract may only link org rows in its person's legal entity. Otherwise
+      // a B-owned contract can point at A's site and leak it through projections.
+      const { rows: sites } = await tx.query<{ id: string }>(
+        'SELECT id FROM site WHERE id = $1 AND legal_entity_id = $2',
+        [input.site_id, ctx.principal.legalEntityId],
+      )
+      if (!sites[0]) throw new Error(`site ${input.site_id} does not exist`)
+      if (input.department_id) {
+        const { rows } = await tx.query<{ id: string }>(
+          'SELECT id FROM department WHERE id = $1 AND site_id = $2 AND legal_entity_id = $3',
+          [input.department_id, input.site_id, ctx.principal.legalEntityId],
+        )
+        if (!rows[0]) throw new Error(`department ${input.department_id} does not exist`)
+      }
+      if (input.work_package_id) {
+        const { rows } = await tx.query<{ id: string }>(
+          'SELECT id FROM work_package WHERE id = $1 AND legal_entity_id = $2',
+          [input.work_package_id, ctx.principal.legalEntityId],
+        )
+        if (!rows[0]) throw new Error(`work package ${input.work_package_id} does not exist`)
+      }
 
       const id = ulid()
       if (input.is_primary) await clearOtherPrimaries(tx, personId, null)
@@ -619,6 +607,7 @@ export class PgContractService implements ContractService {
       try {
         await insertContract(tx, {
           id,
+          legalEntityId: ctx.principal.legalEntityId,
           personId,
           siteId: input.site_id,
           departmentId: input.department_id,
@@ -774,6 +763,7 @@ export class PgContractService implements ContractService {
       const successorId = ulid()
       try {
         await insertContract(tx, {
+          legalEntityId: ctx.principal.legalEntityId,
           ...fields,
           id: successorId,
           effectiveFrom: input.effective_from,

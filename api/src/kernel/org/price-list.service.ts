@@ -15,7 +15,8 @@ import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import { createAuditWriter } from '../audit/index.js'
-import { onlyRow } from './support.js'
+import type { ScopeContext } from '../iam/index.js'
+import { appendOrgEntityScope, onlyRow } from './support.js'
 import type {
   PriceListAcceptanceInput,
   PriceListItemsDiff,
@@ -278,6 +279,7 @@ export class PgPriceListService implements PriceListService {
   async listPage(
     query: PriceListListQuery,
     page: PageWindow,
+    scope?: ScopeContext,
   ): Promise<{
     rows: PriceListRow[]
     total_row_count: number
@@ -289,6 +291,7 @@ export class PgPriceListService implements PriceListService {
       values.push(query.asOf)
       conditions.push('p.valid_from <= $2::date AND (p.valid_to IS NULL OR $2::date < p.valid_to)')
     }
+    appendOrgEntityScope(conditions, values, scope, 'p.legal_entity_id')
     const response = await pagedList<PriceListRow>(appPool(), {
       select: PRICE_LIST_COLUMNS,
       from: 'price_list p',
@@ -300,10 +303,13 @@ export class PgPriceListService implements PriceListService {
     return { rows: response.rows, total_row_count: response.total_row_count, totals: {} }
   }
 
-  async get(id: string): Promise<PriceListRow> {
+  async get(id: string, scope?: ScopeContext): Promise<PriceListRow> {
+    const values: unknown[] = [id]
+    const conditions = ['id = $1']
+    appendOrgEntityScope(conditions, values, scope, 'legal_entity_id')
     const { rows } = await appPool().query<PriceListRow>(
-      `SELECT ${PRICE_LIST_COLUMNS} FROM price_list WHERE id = $1`,
-      [id],
+      `SELECT ${PRICE_LIST_COLUMNS} FROM price_list WHERE ${conditions.join(' AND ')}`,
+      values,
     )
     // "does not exist" is the phrase `notFoundOn404` (support.ts) turns into a 404 —
     // the same contract every other service in this module keeps with its controller.
@@ -327,11 +333,13 @@ export class PgPriceListService implements PriceListService {
   async itemsPage(
     id: string,
     page: PageWindow,
+    scope?: ScopeContext,
   ): Promise<{
     rows: PriceListItemRow[]
     total_row_count: number
     totals: PriceListItemListTotals
   }> {
+    if (scope) await this.get(id, scope)
     const response = await pagedList<PriceListItemRow, PriceListItemListTotals>(appPool(), {
       select: `i.id, i.price_list_id, i.billing_title_id, i.grade_id, i.hour_class,
         i.unit_rate::text AS unit_rate, i.uom`,
@@ -370,13 +378,15 @@ export class PgPriceListService implements PriceListService {
       const writer = new PriceListWriter()
       const raw = await writer.write({ ...ctx, action: 'create', entityId: id }, async () => {
         const { rows } = await tx.query(
-          `INSERT INTO price_list (id, commercial_contract_id, code, name_ar, valid_from, valid_to, status, created_by)
-           VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8)
+          `INSERT INTO price_list (id, legal_entity_id, commercial_contract_id, code, name_ar, valid_from, valid_to, status, created_by)
+           SELECT $1, cc.legal_entity_id, $2, $3, $4, $5::date, $6::date, $7, $8
+             FROM commercial_contract cc WHERE cc.id = $2
+               AND cc.legal_entity_id = COALESCE($9::text, default_legal_entity_id())
            RETURNING ${PRICE_LIST_COLUMNS}`,
-          [id, input.commercial_contract_id, input.code, input.name_ar ?? input.code, input.valid_from, input.valid_to, input.status, ctx.actorId],
+          [id, input.commercial_contract_id, input.code, input.name_ar ?? input.code, input.valid_from, input.valid_to, input.status, ctx.actorId, ctx.legalEntityId ?? null],
         )
         const row = rows[0]
-        if (!row) throw new Error('price_list insert returned no row')
+        if (!row) throw new Error(`commercial contract ${input.commercial_contract_id} does not exist`)
         return row
       })
       return raw as unknown as PriceListRow
@@ -386,6 +396,7 @@ export class PgPriceListService implements PriceListService {
   /** Draft lists only — a full-body replacement, refused with `DatedRowStarted` otherwise. */
   async update(id: string, input: UpdatePriceListInput, ctx: WriteContext): Promise<PriceListRow> {
     const current = await this.get(id)
+    if (ctx.legalEntityId && current.legal_entity_id !== ctx.legalEntityId) throw priceListNotFound(id)
     assertDraft(current)
 
     return inTransaction(async (tx) => {
@@ -400,8 +411,11 @@ export class PgPriceListService implements PriceListService {
                 SET commercial_contract_id = $2, code = $3, name_ar = $4, valid_from = $5::date,
                     valid_to = $6::date, status = $7
               WHERE id = $1 AND status = 'draft'
+                AND legal_entity_id = COALESCE($8::text, default_legal_entity_id())
+                AND EXISTS (SELECT 1 FROM commercial_contract cc WHERE cc.id = $2
+                  AND cc.legal_entity_id = price_list.legal_entity_id)
               RETURNING ${PRICE_LIST_COLUMNS}`,
-            [id, input.commercial_contract_id, input.code, input.name_ar ?? current.name_ar, input.valid_from, input.valid_to, input.status],
+            [id, input.commercial_contract_id, input.code, input.name_ar ?? current.name_ar, input.valid_from, input.valid_to, input.status, ctx.legalEntityId ?? null],
           )
           const row = rows[0]
           if (!row) {
@@ -431,6 +445,7 @@ export class PgPriceListService implements PriceListService {
   /** The only way to change an ACTIVE list: a new draft, at the requested `valid_from`. */
   async clone(id: string, input: ClonePriceListInput, ctx: WriteContext): Promise<PriceListRow> {
     const source = await this.get(id)
+    if (ctx.legalEntityId && source.legal_entity_id !== ctx.legalEntityId) throw priceListNotFound(id)
     const newId = ulid()
 
     return inTransaction(async (tx) => {
@@ -438,10 +453,10 @@ export class PgPriceListService implements PriceListService {
       const created = await writer.write({ ...ctx, action: 'create', entityId: newId }, async () => {
         const { rows } = await tx.query(
           `INSERT INTO price_list
-             (id, commercial_contract_id, code, name_ar, valid_from, valid_to, status, cloned_from_id, created_by)
-           VALUES ($1, $2, $3, $4, $5::date, NULL, 'draft', $6, $7)
+             (id, legal_entity_id, commercial_contract_id, code, name_ar, valid_from, valid_to, status, cloned_from_id, created_by)
+           VALUES ($1, $8, $2, $3, $4, $5::date, NULL, 'draft', $6, $7)
            RETURNING ${PRICE_LIST_COLUMNS}`,
-          [newId, source.commercial_contract_id, input.code ?? source.code, input.name_ar ?? source.name_ar, input.valid_from, id, ctx.actorId],
+          [newId, source.commercial_contract_id, input.code ?? source.code, input.name_ar ?? source.name_ar, input.valid_from, id, ctx.actorId, source.legal_entity_id],
         )
         const row = rows[0]
         if (!row) throw new Error('price_list clone insert returned no row')
@@ -612,6 +627,7 @@ export class PgPriceListService implements PriceListService {
     ctx: WriteContext,
   ): Promise<PriceListItemsDiff> {
     const current = await this.get(id)
+    if (ctx.legalEntityId && current.legal_entity_id !== ctx.legalEntityId) throw priceListNotFound(id)
     assertDraft(current)
 
     const existing = await this.items(id)
@@ -623,8 +639,8 @@ export class PgPriceListService implements PriceListService {
       // Re-checked and locked inside the transaction: the upfront `assertDraft` closes
       // the ordinary case, `FOR UPDATE` closes the race against a concurrent activate().
       const { rows } = await tx.query<{ status: string }>(
-        'SELECT status FROM price_list WHERE id = $1 FOR UPDATE',
-        [id],
+        'SELECT status FROM price_list WHERE id = $1 AND legal_entity_id = COALESCE($2::text, default_legal_entity_id()) FOR UPDATE',
+        [id, ctx.legalEntityId ?? null],
       )
       const status = rows[0]?.status
       if (status !== 'draft') {
