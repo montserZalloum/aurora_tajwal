@@ -262,7 +262,7 @@ export async function collectBlockers(
     `SELECT ec.id
        FROM employment_contract ec
       WHERE ec.legal_entity_id = $1 AND ec.department_id = $2
-        AND ec.status = 'active' AND ec.effective_from <= $3::date
+        AND ec.effective_from <= $3::date
         AND (ec.effective_to IS NULL OR ec.effective_to > $4::date)
       ORDER BY ec.id`,
     [period.legal_entity_id, period.department_id, to, from],

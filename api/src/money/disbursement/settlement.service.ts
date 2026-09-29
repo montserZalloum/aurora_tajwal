@@ -463,11 +463,18 @@ async function refreshIfStale(
     // make the record claim an amount the bank never received. A later difference is a
     // payroll correction (فروقات, spec §2.13), never a silent rewrite (orchestrator review of
     // E2E-R02-014).
+    // E2E-R02-019: the test is the instruction's state, NOT its `payment_file_id` — recall
+    // clears that id, so a join through it can never see a recalled file. Money went out when
+    // (a) the instruction is in a TRANSMITTED file, or (b) it was recalled: a `suspense_
+    // balance` of source 'recall' is linked (`suspense_balance_id`, set by recall) — whether
+    // open or since cleared by a فروقات line, the figure that was sent stands.
     const { rows: sent } = await tx.query<{ n: string }>(
       `SELECT count(*)::text AS n
          FROM payment_instruction pi
-         JOIN payment_file pf ON pf.id = pi.payment_file_id
-        WHERE pi.settlement_id = $1 AND pf.status IN ('transmitted', 'recalled')`,
+         LEFT JOIN payment_file pf ON pf.id = pi.payment_file_id
+         LEFT JOIN suspense_balance sb ON sb.id = pi.suspense_balance_id
+        WHERE pi.settlement_id = $1
+          AND (pf.status = 'transmitted' OR sb.source = 'recall')`,
       [settlementId],
     )
     if (Number(sent[0]?.n ?? '0') > 0) return live
@@ -490,6 +497,17 @@ async function refreshIfStale(
     await tx.query(
       `UPDATE payment_instruction SET amount = $2::numeric
         WHERE settlement_id = $1 AND payment_file_id IS NULL`,
+      [settlementId, payable.toString()],
+    )
+    // PD-590 ruling: a plain HOLD (`source = 'hold'`) sent nothing, so it is not protected
+    // above — the held instruction follows the corrected net and release pays it. Its OPEN
+    // suspense balance follows too, so P-10's parked figure is what release will pay. A zero
+    // net cannot be parked (`amount > 0`): that balance keeps its prior figure.
+    await tx.query(
+      `UPDATE suspense_balance sb SET amount = $2::numeric
+         FROM payment_instruction pi
+        WHERE pi.settlement_id = $1 AND sb.id = pi.suspense_balance_id
+          AND sb.source = 'hold' AND sb.cleared_at IS NULL AND $2::numeric > 0`,
       [settlementId, payable.toString()],
     )
   }

@@ -718,3 +718,37 @@ describe('P-10 surfaces a payment file that no longer matches its latest calcula
     expect(transmitButton?.disabled, 'a stale file must not be sendable from the UI either').toBe(true)
   })
 })
+
+describe('P-10 keeps a stale generated file visible after a reload (E2E-R02-017)', () => {
+  it('shows the stale callout and the file actions from the rows alone, with no generate click in this session', async () => {
+    serveBase()
+    serve('GET', /^\/api\/payments(\?.*)?$/, {
+      body: {
+        rows: [
+          instruction({
+            payment_file_id: FILE_ID,
+            payment_file_status: 'generated',
+            amount: '500.00',
+            settlement_net_payable: '540.00',
+          }),
+        ],
+        total_row_count: 1,
+        totals: { eligible_count: 0 },
+      },
+    })
+    mount()
+    await settle()
+
+    await waitFor(() =>
+      expect(document.body.textContent, 'the stale-file explanation vanished on reload').toContain(
+        'ملف الدفع لا يطابق آخر احتساب',
+      ),
+    )
+    expect(document.querySelector('[data-testid="p10-transmit-file"]'), 'the file actions vanished on reload').toBeTruthy()
+    const voidButton = document.querySelector('[data-testid="p10-void-file"]') as HTMLButtonElement | null
+    expect(voidButton, 'the void control vanished on reload').toBeTruthy()
+    expect(
+      (document.querySelector('[data-testid="p10-transmit-file"]') as HTMLButtonElement).disabled,
+    ).toBe(true)
+  })
+})
