@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { createPaymentFileService, createSettlementService } from '../../../src/money/disbursement/index.js'
+import {
+  createPaymentFileService,
+  createPaymentInstructionService,
+  createSettlementService,
+} from '../../../src/money/disbursement/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
@@ -135,6 +139,28 @@ describe('E2E-R02-019 — money already sent is never refreshed', () => {
       [file.id],
     )
     expect(rows.map((r) => r.amount)).toEqual(['500.00'])
+  })
+
+  // PD-590 ruling (29 Sep): a plain HOLD sent nothing, so it is NOT protected — the held
+  // settlement tracks the payslip (release pays the corrected net), and the hold's open
+  // suspense balance follows it so P-10 never shows a parked figure release will not pay.
+  it('a plain HOLD (no money sent) refreshes, stays موقف, and its open suspense balance follows', async () => {
+    const s = await fileScenario('500.0000', 'R02-019-HOLD')
+    const reason = await seedReasonCode({ domain: 'payroll', code: 'HOLD19' })
+    await createPaymentInstructionService().hold(s.instructionId, { reason_code_id: reason }, CTX)
+
+    await newerRun(s, '540.0000')
+
+    const after = await row(s.instructionId)
+    expect(after.net_payable, 'a held settlement follows the newer run').toBe('540.00')
+    expect(after.amount).toBe('540.00')
+    const { rows } = await ownerPool().query<{ status: string; amount: string; cleared_at: string | null }>(
+      `SELECT pi.status, sb.amount::text AS amount, sb.cleared_at::text AS cleared_at
+         FROM payment_instruction pi JOIN suspense_balance sb ON sb.id = pi.suspense_balance_id
+        WHERE pi.id = $1 AND sb.source = 'hold'`,
+      [s.instructionId],
+    )
+    expect(rows).toEqual([{ status: 'موقف', amount: '540.00', cleared_at: null }])
   })
 })
 
