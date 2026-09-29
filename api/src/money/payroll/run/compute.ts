@@ -510,8 +510,14 @@ async function evaluateAndPersist(
   const leaveLines = await leavePayLines(input, templateCode, ctx)
   const allowanceExtras = await allowanceLines(input, ctx)
   let nextSequence = evaluated.lines.length + 1
-  for (const extra of [...leaveLines, ...allowanceExtras]) {
+  const allowanceSequences = new Set<number>()
+  for (const extra of leaveLines) {
     evaluated.lines.push(toPayslipLine({ ...extra, sequence: nextSequence }))
+    nextSequence += 1
+  }
+  for (const extra of allowanceExtras) {
+    evaluated.lines.push(toPayslipLine({ ...extra, sequence: nextSequence }))
+    allowanceSequences.add(nextSequence)
     nextSequence += 1
   }
 
@@ -553,6 +559,27 @@ async function evaluateAndPersist(
   )
 
   for (const line of evaluated.lines) {
+    const lineId = ulid()
+    // BD-B10 / PRD §4.5: P-4 follows the line's trace_id. A split allowance has its
+    // own calendar-day share; the contract salary trace cannot explain that amount.
+    const lineTraceId = allowanceSequences.has(line.sequence)
+      ? await createTraceStore().record({
+          subject: {
+            entity: 'payslip_line',
+            payslip_line_id: lineId,
+            employment_contract_id: input.contract.id,
+            person_id: input.person.id,
+            period_ref: input.periodRef,
+          },
+          producedValue: { line_type: line.lineType, exact_amount: line.exactAmount, amount: line.amount },
+          steps: [
+            ...(line.trace ?? []),
+            { kind: 'rounding', label: 'line_amount', value: line.amount, unit: 'money', from: 'INV-6: exact allowance amount truncated toward zero to 4 dp by the line builder' },
+          ],
+          ruleSetId: input.ruleSnapshotId,
+          ruleSetVersion: input.ruleSetVersion,
+        })
+      : traceId
     await tx.query(
       `INSERT INTO payslip_line
          (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
@@ -561,7 +588,7 @@ async function evaluateAndPersist(
        VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10::numeric,
                $11, $12, $13, $14, $15, true, $16)`,
       [
-        ulid(),
+        lineId,
         legalEntityId,
         slipId,
         line.lineType,
@@ -577,7 +604,7 @@ async function evaluateAndPersist(
         // decision-date snapshot, unchanged.
         line.ruleSetId ?? input.ruleSnapshotId,
         line.ruleSetVersion ?? input.ruleSetVersion,
-        traceId,
+        lineTraceId,
         line.sequence,
         line.leaveTypeId ?? null,
       ],

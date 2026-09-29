@@ -126,6 +126,13 @@ export function createAllowanceCalculator(): AllowanceCalculator {
             exactAmount: amount.mul(ratio).toString(),
             ruleId: resolution.rule.id,
             sequence: lines.length + 1,
+            trace: [
+              { kind: 'input', label: 'allowance_window', value: `${row.windowFrom}..${row.windowTo}`, from: `contract_allowance#${row.id}` },
+              { kind: 'input', label: 'worked_days', value: String(own.workedDays), from: `day_classification for ${row.windowFrom}..${row.windowTo}` },
+              { kind: 'parameter', label: 'pattern_days', value: String(patternDays), from: 'allowance_proration: contiguous allowance windows' },
+              { kind: 'parameter', label: 'cap_percent', value: parameters.cap_percent, from: `allowance_proration#${resolution.rule.id}` },
+              { kind: 'formula', label: 'allowance_share', expr: patternDays === 0 ? `${amount} * 0 (no pattern days)` : `${amount} * min(${own.workedDays}/${patternDays}, ${parameters.cap_percent}/100)`, value: amount.mul(ratio).toString(), from: 'PD-594: general allowance uses worked days over combined pattern days with the resolved cap', unit: 'money' },
+            ],
           })
           continue
         }
@@ -152,6 +159,15 @@ export function createAllowanceCalculator(): AllowanceCalculator {
           exactAmount: share === null ? amount.toString() : amount.mul(share).toString(),
           ruleId: resolution.rule.id,
           sequence: lines.length + 1,
+          trace: [
+            { kind: 'input', label: 'allowance_window', value: `${row.windowFrom}..${row.windowTo}`, from: `contract_allowance#${row.id}` },
+            { kind: 'input', label: 'allowance_amount', value: amount.toString(), from: `contract_allowance#${row.id}`, unit: 'money' },
+            ...(share === null ? [] : [
+              { kind: 'parameter' as const, label: 'calendar_days', value: String(calendarDays(row)), from: 'PD-594: days covered by this allowance segment' },
+              { kind: 'parameter' as const, label: 'segment_days', value: String(segments.reduce((sum, segment) => sum + calendarDays(segment), 0)), from: 'PD-594: calendar days across contiguous allowance segments' },
+            ]),
+            { kind: 'formula', label: 'allowance_share', expr: share === null ? `${amount}` : `${amount} * ${calendarDays(row)}/${segments.reduce((sum, segment) => sum + calendarDays(segment), 0)}`, value: share === null ? amount.toString() : amount.mul(share).toString(), from: 'PD-594: flat allowance or calendar-day share', unit: 'money' },
+          ],
         })
       }
       return lines
