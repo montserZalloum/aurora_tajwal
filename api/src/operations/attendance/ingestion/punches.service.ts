@@ -27,7 +27,7 @@ import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
 import { queueItemSlaFor, legalEntityCodeById } from '../records/records-support.js'
 import { instantWithinWindow, shiftWindowFor } from '../records/shift-window.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
-import { createAlertsService, createAttributionService, createPayableService } from '../records.factories.js'
+import { createAlertsService, createAttributionService } from '../records.factories.js'
 import { createQueueService } from '../queues.factories.js'
 import { scheduleRosterMismatchDetectionAfterImport } from '../grid/roster-mismatch-trigger.js'
 import { checkManualReason, manualWriteRefusalError } from '../grid/manual-write-rules.js'
@@ -606,9 +606,10 @@ export async function manualPair(
       )
       if (rows[0] && ['يدوي', 'مقترح', 'مرحّل'].includes(rows[0].source_flag)) throw manualRecordExists()
 
-      await createPayableService().payable(attribution.record_id)
       await attendanceRecordWriteHooks.run({
-        tx, legalEntityId: anchor.legal_entity_id, attendanceRecordIds: [attribution.record_id], ctx: writeCtx,
+        tx, legalEntityId: anchor.legal_entity_id,
+        attendanceRecordIds: [attribution.record_id, attribution.previous_record_id].filter((id): id is string => id !== null),
+        ctx: writeCtx,
       })
     }
 

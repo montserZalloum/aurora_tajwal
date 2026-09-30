@@ -44,9 +44,9 @@ const CTX: WriteContext = {
 }
 
 describe('p5 gate · the run carries the leave-pay and allowance lines (PD-363)', () => {
-  // BD-B14 needs an owner ruling for allocating the month-rounding delta among hour
-  // classes and for effective-date changes within the month. Keep the red witness
-  // executable as an expected failure until that rule is defined.
+  // PD-619 settles per-class totals, but PD-562 makes rounding date-attributable.
+  // A mid-month rule/rate change needs an owner ruling for distributing one class's
+  // monthly rounding delta across its differently priced rule-set windows.
   it.fails('BD-B14: prices the month sum once under per_month_total while daily evidence stays exact', async () => {
     await seedPayrollRuleLayer({ parameters: { rounding: {
       enabled: true, granularity: 'nearest_quarter', applied_at: 'per_month_total',

@@ -1,6 +1,8 @@
 import { RESOLUTION_KINDS_BY_QUEUE_KIND, RESOLUTION_REF_FIELD } from '@tajwal/contracts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createAttributionService } from '../../../src/operations/attendance/index.js'
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
+import type { WriteContext } from '../../../src/platform/db/repository.js'
 import {
   defaultLegalEntityId,
   seedContractFixture,
@@ -533,13 +535,77 @@ describe('STEP 1 · a work code names a contract a later step would have named d
     expect(record.department_id).toBe(world.codedDepartmentId)
     expect(record.out_of_roster, 'the coded contract IS covered by a roster').toBe(false)
   })
+
+  it('PD-619 moves a paid pair from A to B and refreshes both contract-day payables', async () => {
+    await seedAttendanceRuleLayer()
+    // Both contracts cover the same hours; work-code step 1 selects the key, so a
+    // changed code is the only reason the pair moves. A must lose real payable time.
+    await ownerPool().query(
+      `UPDATE pattern_day SET shift_type_id = (SELECT id FROM shift_type WHERE code = 'SH-D12' LIMIT 1)
+        WHERE roster_pattern_id IN (
+          SELECT roster_pattern_id FROM pattern_assignment WHERE employment_contract_id = $1
+        ) AND date = $2::date`,
+      [world.codedContractId, ENTRY_DATE],
+    )
+    const service = createAttributionService()
+    const first = await service.attribute(world.pairId)
+    expect(first.outcome).toBe('attributed')
+    if (first.outcome !== 'attributed') throw new Error('expected A attribution')
+    const { rows: before } = await ownerPool().query<{ device_seconds: number; payable_seconds: number }>(
+      'SELECT device_seconds, payable_seconds FROM attendance_record WHERE id = $1', [first.record_id],
+    )
+    expect(before[0]).toMatchObject({ device_seconds: 28_800, payable_seconds: 28_800 })
+    const ctx: WriteContext = { actorId: 'bd-b18', actorRole: 'system', realm: 'staff', requestId: 'bd-b18' }
+    const runner = createClassificationRunner()
+    await runner.reclassify(first.record_id, ctx)
+
+    await ownerPool().query('UPDATE employment_contract SET device_work_code = NULL WHERE id = $1', [world.codedContractId])
+    await ownerPool().query('UPDATE employment_contract SET device_work_code = $1 WHERE id = $2', [WORK_CODE, world.otherContractId])
+    const second = await service.attribute(world.pairId)
+    expect(second.outcome).toBe('attributed')
+    if (second.outcome !== 'attributed') throw new Error('expected B attribution')
+    expect(second.previous_record_id).toBe(first.record_id)
+    const { rows } = await ownerPool().query<{
+      id: string; employment_contract_id: string; device_seconds: number; payable_seconds: number; pair_seconds: number
+    }>(
+      `SELECT ar.id, ar.employment_contract_id, ar.device_seconds, ar.payable_seconds,
+              COALESCE(SUM(pp.duration_seconds), 0)::integer AS pair_seconds
+         FROM attendance_record ar
+         LEFT JOIN punch_pair pp ON pp.person_id = ar.person_id
+          AND pp.employment_contract_id = ar.employment_contract_id AND pp.entry_date = ar.entry_date
+          AND pp.superseded_by_pair_id IS NULL
+        WHERE ar.person_id = $1 AND ar.entry_date = $2::date
+        GROUP BY ar.id ORDER BY ar.employment_contract_id`,
+      [world.personId, ENTRY_DATE],
+    )
+    expect(rows).toHaveLength(2)
+    for (const row of rows) expect(row.device_seconds).toBe(row.pair_seconds)
+    expect(rows.find((row) => row.id === first.record_id)).toMatchObject({ pair_seconds: 0, payable_seconds: 0 })
+    expect(rows.find((row) => row.id === second.record_id)).toMatchObject({ pair_seconds: 28_800, payable_seconds: 28_800 })
+    // Both classification keys are refreshed after the pair move. Their day rows
+    // remain separate, and the emptied A contributes no priced bucket seconds.
+    await runner.reclassify(first.record_id, ctx)
+    await runner.reclassify(second.record_id, ctx)
+    const { rows: classified } = await ownerPool().query<{
+      attendance_record_id: string; actual_seconds: number; basic_seconds: number;
+      overtime_seconds: number; rest_day_seconds: number; holiday_seconds: number
+    }>(
+      `SELECT attendance_record_id, actual_seconds, basic_seconds, overtime_seconds,
+              rest_day_seconds, holiday_seconds
+         FROM day_classification WHERE attendance_record_id = ANY($1::text[])`,
+      [[first.record_id, second.record_id]],
+    )
+    expect(classified.find((day) => day.attendance_record_id === first.record_id)).toMatchObject({
+      actual_seconds: 0, basic_seconds: 0, overtime_seconds: 0, rest_day_seconds: 0, holiday_seconds: 0,
+    })
+    expect(classified.find((day) => day.attendance_record_id === second.record_id)?.actual_seconds).toBe(28_800)
+  })
 })
 
 describe('BD-B18 changed pair attribution', () => {
   const ENTRY_DATE = '2026-08-14'
-  // PD-204 leaves the emptied old record's lifecycle unresolved. Keep the red witness
-  // reviewable without making this gate fail until its representation is ruled.
-  it.skip('recomputes the old contract-day when its only pair moves to another contract', async () => {
+  // PD-619 resolves PD-204's deferred lifecycle: retain the emptied row at zero.
+  it('recomputes the old contract-day when its only pair moves to another contract', async () => {
     const org = await seedOrgFixture({ n: 9891 })
     const otherOrg = await seedOrgFixture({ n: 9892 })
     const person = await seedPersonFixture({ n: 9891 })

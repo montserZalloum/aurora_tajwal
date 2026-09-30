@@ -380,6 +380,7 @@ export type AttributionOutcome =
   | {
       outcome: 'attributed'
       record_id: string
+      previous_record_id: string | null
       employment_contract_id: string
       entry_date: string
       step: AttributionStep

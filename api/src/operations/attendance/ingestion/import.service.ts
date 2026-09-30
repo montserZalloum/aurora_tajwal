@@ -44,7 +44,7 @@ import { resolveCleaningParameters, resolveQueueSlaFor, resolveQueueSlaForEntity
 import { rosterShiftWindowsFor } from '../cleaning/roster-window.js'
 import { runPairingMachine } from '../cleaning/state-machine.js'
 import { loadBatchStreams, type StreamPunch } from '../cleaning/streams.js'
-import { createAlertsService, createAttributionService, createPayableService } from '../records.factories.js'
+import { createAlertsService, createAttributionService } from '../records.factories.js'
 import { importWorkerLimit, runImportGroups } from './import-work.js'
 import { scopedByLegalEntity } from './import-support.js'
 import { parseCsvUpload } from './csv-upload.parser.js'
@@ -1374,7 +1374,6 @@ async function attributeAndPay(
     [batchId, legalEntityId, scope ? [...scope.rawBadges] : null],
   )
   const attribution = createAttributionService()
-  const payable = createPayableService()
   const pairsByPerson = new Map<string, string[]>()
   for (const pair of pairRows) {
     const pairs = pairsByPerson.get(pair.person_id)
@@ -1394,8 +1393,8 @@ async function attributeAndPay(
         // correct, not an error (spec.md §2.7 step 4's fallback is OFFERED, never applied).
         // Station D has nothing to compute on it.
         if (outcome.outcome === 'attributed') {
-          await payable.payable(outcome.record_id)
           paidRecordIds.push(outcome.record_id)
+          if (outcome.previous_record_id !== null) paidRecordIds.push(outcome.previous_record_id)
         } else if (outcome.outcome === 'period_closed') {
           // RE-012/PD-565: `attribution.service.ts` already refused to write anything for
           // this pair — no attendance_record, no device_seconds, nothing for `payable()` to
