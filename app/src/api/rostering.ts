@@ -13,6 +13,8 @@ import {
   DAY_KINDS,
   FLIP_SCOPE_KINDS,
   PERIOD_KINDS,
+  patternDaysResponseSchema,
+  patternRowSchema,
   SPECIAL_PERIOD_SCOPE_KINDS,
   TRANSITION_DAY_RULES,
   type AdjustKind,
@@ -694,7 +696,7 @@ export function usePattern(id: string | undefined): UseQueryResult<PatternRow, A
   return useQuery(
     {
       queryKey: KEYS.pattern(id),
-      queryFn: () => api.get<PatternRow>(`/patterns/${id}`),
+      queryFn: async () => patternRowSchema.parse(await api.get<unknown>(`/patterns/${id}`)),
       enabled: hasProvider && !!id,
     },
     client,
@@ -711,7 +713,7 @@ export function usePatternDays(
   return useQuery(
     {
       queryKey: KEYS.patternDays(id, params),
-      queryFn: () => api.get<ListResponse<PatternDayRow>>(`/patterns/${id}/days${query}`),
+      queryFn: async () => patternDaysResponseSchema.parse(await api.get<unknown>(`/patterns/${id}/days${query}`)),
       enabled: hasProvider && !!id,
     },
     client,
@@ -722,7 +724,7 @@ export function useCreatePattern(): UseMutationResult<PatternRow, ApiError, Crea
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: (body: CreatePatternInput) => api.post<PatternRow>('/patterns', body),
+      mutationFn: async (body: CreatePatternInput) => patternRowSchema.parse(await api.post<unknown>('/patterns', body)),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
       },
@@ -739,8 +741,8 @@ export function useUpdatePattern(): UseMutationResult<
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ id, body }: { id: string; body: UpdatePatternInput }) =>
-        api.put<PatternRow>(`/patterns/${id}`, body),
+      mutationFn: async ({ id, body }: { id: string; body: UpdatePatternInput }) =>
+        patternRowSchema.parse(await api.put<unknown>(`/patterns/${id}`, body)),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
       },
@@ -760,11 +762,12 @@ export function usePutPatternDays(): UseMutationResult<
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ id, body }: { id: string; body: PutPatternDaysInput }) =>
-        api.put<ListResponse<PatternDayRow>>(`/patterns/${id}/days`, body),
+      mutationFn: async ({ id, body }: { id: string; body: PutPatternDaysInput }) =>
+        patternDaysResponseSchema.parse(await api.put<unknown>(`/patterns/${id}/days`, body)),
       onSuccess: (_data, { id }) => {
         void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
-        void client.invalidateQueries({ queryKey: KEYS.patternDays(id) })
+        // R-3 details requests a bounded month; invalidate every range for this pattern.
+        void client.invalidateQueries({ queryKey: ['rostering', 'patterns', 'days', id] })
         void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
         void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
       },

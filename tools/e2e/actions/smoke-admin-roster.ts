@@ -81,6 +81,19 @@ const cases: Record<string, () => Promise<void>> = {
     const result = await r3.readPatternDays(await pageFor('U-133'), { pattern: patternId, period: patternPeriod }, { config })
     if (!Array.isArray(result.days)) throw new Error('R-3 pattern days are not structured')
   },
+  'r3-write': async () => {
+    const scope = selectSql("SELECT s.name_ar || '|' || st.name_ar FROM site s JOIN shift_type st ON (st.site_id=s.id OR st.site_id IS NULL) WHERE s.archived_at IS NULL AND st.retired_at IS NULL ORDER BY s.code LIMIT 1", 'smoke-r3-shift')
+    const [siteName, shiftName] = scope.split('|')
+    if (!siteName || !shiftName) throw new HarnessError('CONFIGURATION', 'R-3 write smoke needs a site and live shift')
+    const code = `QA${Date.now()}`
+    const page = await pageFor('U-133')
+    const created = await r3.createPattern(page, { period: '2026-10', site: siteName, code, name: 'نمط فحص', from: '2026-10-01', to: '2026-10-31' }, { config })
+    if (created.status !== 201 && created.status !== 200) throw new Error('R-3 create failed')
+    const edited = await r3.editPattern(page, { period: '2026-10', site: siteName, pattern: code, name: 'نمط فحص محدّث' }, { config })
+    if (edited.status !== 200) throw new Error('R-3 header edit failed')
+    const day = await r3.editPatternDay(page, { period: '2026-10', site: siteName, pattern: code, date: '2026-10-01', shift: shiftName }, { config })
+    if (day.status !== 200) throw new Error('R-3 day edit failed')
+  },
   r5: async () => {
     const rows = await r5.readAssignments(await pageFor('U-133'), { config })
     if (!rows.length) throw new Error('R-5 has no assignments in the seeded QA clone')
