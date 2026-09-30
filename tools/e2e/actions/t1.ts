@@ -104,7 +104,11 @@ export async function correctManualEntry(page:ActionPage,input:{alias:string;dat
     const p=page.waitForResponse(r=>r.request().method()==='PUT'&&new URL(r.url()).pathname.endsWith(`/attendance/${opened.recordId}`),{timeout:30000})
     await editor.getByTestId('t1-edit-clock-out').press('Enter')
     const response=await p
-    if(response.status()<200||response.status()>=300)throw new ProductError('API_NON_2XX',`T-1 correction HTTP ${response.status()}`)
+    if(response.status()<200||response.status()>=300){
+      const body=await response.json().catch(()=>null)
+      const error=body?.error??body
+      throw new ProductError('API_NON_2XX',`T-1 correction HTTP ${response.status()}: ${error?.code??'unknown'} ${error?.message_en??error?.messageEn??error?.message??''}`)
+    }
     await editor.waitFor({state:'hidden'})
     return{status:response.status(),json:await response.json(),cellText:(await cell.innerText()).trim()}
   }
