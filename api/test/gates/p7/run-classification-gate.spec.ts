@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBillingRunService } from '../../../src/money/billing/index.js'
-import { seedDraftRuleSet } from '../../fixtures/p0/index.js'
+import { activateSeededRuleSet, seedDraftRuleSet } from '../../fixtures/p0/index.js'
 import {
   seedAttendanceDays,
   seedDayClassificationRows,
@@ -28,6 +28,7 @@ type Day = { date: string; classified: boolean }
 async function world(n: number, days: readonly Day[]) {
   const subject = await seedEngineSubject({ n })
   const rules = await seedDraftRuleSet({})
+  await activateSeededRuleSet(rules.id, { effectiveFrom: '2026-01-01' })
   const records = await seedAttendanceDays({
     contract: subject.contract,
     days: days.map((day) => ({ date: day.date, payableSeconds: 8 * HOUR })),

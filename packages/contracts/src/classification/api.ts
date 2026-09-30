@@ -122,6 +122,7 @@ export const dayClassificationRowSchema = z.strictObject({
   midnight_split_source: midnightSplitSource.nullable(),
   rule_set_id: id,
   rule_set_version: z.int(),
+  classifier_version: z.int().nonnegative().nullable(),
   trace_id: id.nullable(),
   classification_source: classificationSourceKey,
   standard_day_applied: z.boolean(),

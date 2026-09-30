@@ -15,23 +15,22 @@ import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { today } from '../../../src/platform/time.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { drainClassificationRequests } from '../../../src/operations/classification/request-drain.js'
 
 /**
  * PD-563 (26 Sep 2026, RE-011/UX-003) — an activation must recompute the payable layer
  * (`payable.service.ts`'s rounding/grace, resolved per record by its OWN `entry_date`) for
- * every OPEN-period attendance record `entry_date >= effective_from` reaches, in the SAME
- * transaction as the activation — not leave the system partially updated (activation
- * re-stamps `day_classification.rule_set_id` but never re-rounds `payable_seconds`, so a
- * `rounding` change had NO effect on already-imported attendance until a separate,
- * undocumented T-5 batch rerun).
+ * every OPEN-period attendance record `entry_date >= effective_from` reaches, in the
+ * background request drain after activation commits. A live month is stale between those
+ * transactions and is repaired by the request's pay-then-classify sequence.
  *
  * This falsifier: a `rounding` rule changes from `nearest_quarter` (900 s step) to
  * `nearest_half` (1800 s step) for one department. `device_seconds = 40920` rounds to
  * 40500 under the OLD rule (round(40920/900)=45 → 40500) and to 41400 under the NEW one
  * (round(40920/1800)=23 → 41400) — the exact figures `fal-c3-manual-writes.spec.ts`'s own
  * doc comment cites for this step. An OPEN-period record must show 41400 the moment
- * activation completes (no rerun); a CLOSED-period record must stay at 40500 (untouched)
- * and be counted as skipped.
+ * activation queues it; after an explicit drain it becomes 41400. A CLOSED-period record
+ * must stay at 40500 (untouched) and be counted as skipped.
  */
 
 const AUTHOR = fixtureId('RF563WHO', 1)
@@ -252,16 +251,26 @@ describe('PD-563 · rule-set activation re-pays rounding on open records, skips 
 
     const activated = await createActivationService().activate(draft.id, ACTIVATOR, REASON)
     expect(activated.status).toBe('active')
+    expect(activated.reprocessing?.departmentMonthsQueued).toBeGreaterThanOrEqual(1)
+    expect(activated.reprocessing?.closedPeriodsSkipped).toBeGreaterThanOrEqual(1)
 
-    // OPEN record: re-paid to nearest_half, in the SAME transaction — no rerun.
+    // Activation commits first. The request drainer owns PD-563's pay-then-classify work.
     const { rows: openRows } = await ownerPool().query<{ payable_seconds: number }>(
       'SELECT payable_seconds FROM attendance_record WHERE id = $1',
       [openRecord.id],
     )
     expect(
       openRows[0]?.payable_seconds,
-      'activation alone must re-round an open record — RE-011',
-    ).toBe(NEW_HALF_SECONDS)
+      'the activation transaction only queues work; payable seconds change in the drain',
+    ).toBe(OLD_QUARTER_SECONDS)
+
+    await drainClassificationRequests()
+
+    const { rows: repairedRows } = await ownerPool().query<{ payable_seconds: number }>(
+      'SELECT payable_seconds FROM attendance_record WHERE id = $1',
+      [openRecord.id],
+    )
+    expect(repairedRows[0]?.payable_seconds, 'the rule_activation drain re-pays before classifying').toBe(NEW_HALF_SECONDS)
 
     // CLOSED record outside the window entirely: untouched.
     const { rows: closedRows } = await ownerPool().query<{ payable_seconds: number }>(
@@ -282,21 +291,22 @@ describe('PD-563 · rule-set activation re-pays rounding on open records, skips 
       'a CLOSED period inside the window must be skipped, never re-rounded (RE-012’s guarantee, applied here)',
     ).toBe(OLD_QUARTER_SECONDS)
 
-    // The reprocessing summary: at least the open record repaid, and the closed-today period
-    // counted as skipped.
-    expect(activated.reprocessing, 'PD-563: the activation response reports what it touched').toBeDefined()
-    expect(activated.reprocessing?.recordsRepaid).toBeGreaterThanOrEqual(1)
-    expect(activated.reprocessing?.closedPeriodsSkipped).toBeGreaterThanOrEqual(1)
+    // Queue metadata is reported at activation; run records carry the eventual work result.
+    expect(activated.queuedClassificationScopes?.length).toBeGreaterThanOrEqual(1)
 
     const { rows: auditRows } = await ownerPool().query<{ after: Record<string, unknown> }>(
       `SELECT after FROM audit_event WHERE entity_type = 'rule_set' AND entity_id = $1 AND action = 'activate'
         ORDER BY at DESC LIMIT 1`,
       [draft.id],
     )
-    const after = auditRows[0]?.after as { reprocessing?: { recordsRepaid: number } } | undefined
+    const after = auditRows[0]?.after as {
+      reprocessing?: { departmentMonthsQueued: number }
+      queued_classification_scopes?: unknown[]
+    } | undefined
     expect(
-      after?.reprocessing?.recordsRepaid,
-      'the audit_event.after also carries the reprocessing summary',
+      after?.reprocessing?.departmentMonthsQueued,
+      'the audit_event.after reports queued work; the drain records eventual pay/classification effects',
     ).toBeGreaterThanOrEqual(1)
+    expect(after?.queued_classification_scopes?.length).toBeGreaterThanOrEqual(1)
   })
 })

@@ -34,6 +34,10 @@ type CoverageMetadataRow = {
   in_flight_error: string | null
   failure_requested_at: Date | string | null
   last_run_at: Date | string | null
+  has_open_missing: boolean
+  refresh_reason: string | null
+  period_frozen: boolean
+  period_closed: boolean
 }
 
 function queryable() {
@@ -51,6 +55,16 @@ function iso(value: Date | string | null): string | null {
 }
 
 function toCoverage(row: CoverageRow, metadata?: CoverageMetadataRow): ClassificationCoverage {
+  const gap = row.missing + row.stale > 0
+  const refreshState = metadata?.period_frozen
+    ? 'frozen'
+    : metadata?.in_flight === 'pending' || metadata?.in_flight === 'running'
+      ? 'refreshing'
+      : metadata?.has_open_missing || metadata?.in_flight === 'failed'
+      ? 'attention'
+      : gap
+        ? 'refreshing'
+        : 'current'
   return {
     status: deriveClassificationCoverageStatus(row),
     records: row.records,
@@ -61,6 +75,12 @@ function toCoverage(row: CoverageRow, metadata?: CoverageMetadataRow): Classific
     in_flight: metadata?.in_flight ?? null,
     in_flight_error: metadata?.in_flight === 'failed' ? metadata.in_flight_error : null,
     last_run_at: iso(metadata?.last_run_at ?? null),
+    refresh_state: refreshState,
+    refresh_reason: refreshState === 'attention'
+      ? metadata?.refresh_reason ?? metadata?.in_flight_error ?? 'يرجى التواصل مع محاسب الرواتب.'
+      : null,
+    period_closed: metadata?.period_closed ?? false,
+    period_frozen: metadata?.period_frozen ?? false,
   }
 }
 
@@ -138,7 +158,7 @@ export async function readClassificationCoverage(input: {
               WHERE status = 'failed'
                 AND last_error_code IS DISTINCT FROM 'merged_into_pending'
               ORDER BY employment_contract_id, requested_at DESC, id DESC
-           ), latest_runs AS (
+             ), latest_runs AS (
              SELECT ar.employment_contract_id, MAX(cr.finished_at) AS last_run_at
                FROM attendance_record ar
                JOIN employment_contract ec ON ec.id = ar.employment_contract_id
@@ -158,6 +178,29 @@ export async function readClassificationCoverage(input: {
                 AND ec.effective_from <= ar.entry_date
                 AND (ec.effective_to IS NULL OR ar.entry_date < ec.effective_to)
               GROUP BY ar.employment_contract_id
+           ), queue_attention AS (
+             SELECT rc.employment_contract_id,
+                    (array_agg(qi.evidence ORDER BY qi.detected_at DESC, qi.id DESC))[1] AS evidence
+               FROM requested_contracts rc
+               JOIN review_queue_item qi
+                 ON qi.legal_entity_id = rc.legal_entity_id
+                AND qi.kind = 'classification_missing'
+                AND qi.period = to_char($2::date, 'YYYY-MM')
+                AND qi.status <> 'resolved'
+                AND (
+                  (rc.department_id IS NOT NULL AND qi.department_id = rc.department_id)
+                  OR qi.subject_ref ->> 'contract_id' = rc.employment_contract_id
+                )
+              GROUP BY rc.employment_contract_id
+           ), period_state AS (
+             SELECT rc.employment_contract_id,
+                    COALESCE(ap.status IN ('proposed', 'closed'), false) AS period_frozen,
+                    COALESCE(ap.status = 'closed', false) AS period_closed
+               FROM requested_contracts rc
+               LEFT JOIN accounting_period ap
+                 ON ap.legal_entity_id = rc.legal_entity_id
+                AND ap.department_id IS NOT DISTINCT FROM rc.department_id
+                AND ap.year_month = to_char($2::date, 'YYYY-MM')
            )
            SELECT rc.employment_contract_id, rs.in_flight,
                   CASE WHEN rs.in_flight = 'failed' AND rf.last_error_code = 'no_active_rule_set'
@@ -167,11 +210,26 @@ export async function readClassificationCoverage(input: {
                        ELSE NULL
                   END AS in_flight_error,
                   CASE WHEN rs.in_flight = 'failed' THEN rf.requested_at ELSE NULL END AS failure_requested_at,
-                  lr.last_run_at
+                  lr.last_run_at, qa.evidence IS NOT NULL AS has_open_missing,
+                  CASE
+                    WHEN rf.last_error_code = 'no_active_rule_set'
+                      THEN 'لا توجد مجموعة قواعد فعّالة لهذا الشهر'
+                    WHEN qa.evidence ->> 'why_auto_recovery_stopped' = 'all_remaining_gaps_are_halts_after_last_record_change'
+                      THEN 'توقّف التحديث بسبب تعارض في القواعد. راجع تفاصيل التعارض أو محاسب الرواتب.'
+                    WHEN qa.evidence ->> 'why_auto_recovery_stopped' = 'sweep_request_budget_exhausted'
+                      THEN 'استنفدت محاولات التحديث التلقائية. أعد المحاولة يدوياً أو تواصل مع محاسب الرواتب.'
+                    WHEN rs.in_flight = 'failed'
+                      THEN 'تعذّر التصنيف بعد محاولات تلقائية. أعد المحاولة يدوياً أو تواصل مع محاسب الرواتب.'
+                    ELSE NULL
+                  END AS refresh_reason,
+                  COALESCE(ps.period_frozen, false) AS period_frozen,
+                  COALESCE(ps.period_closed, false) AS period_closed
              FROM requested_contracts rc
              LEFT JOIN request_state rs USING (employment_contract_id)
              LEFT JOIN request_failure rf USING (employment_contract_id)
              LEFT JOIN latest_runs lr USING (employment_contract_id)
+             LEFT JOIN queue_attention qa USING (employment_contract_id)
+             LEFT JOIN period_state ps USING (employment_contract_id)
             ORDER BY rc.employment_contract_id`,
       [contractIds, input.from, input.to],
     ),
@@ -205,6 +263,16 @@ export async function readClassificationCoverage(input: {
     .filter((value): value is string => value !== null)
     .toSorted()
     .at(-1) ?? null
+  const allFrozen = contracts.length > 0 && contracts.every((contract) => contract.period_frozen === true)
+  const anyAttention = contracts.some((contract) => contract.refresh_state === 'attention')
+  const anyRefreshing = contracts.some((contract) => contract.refresh_state === 'refreshing')
+  const refreshState = allFrozen
+    ? 'frozen'
+    : anyAttention
+      ? 'attention'
+      : anyRefreshing
+        ? 'refreshing'
+        : 'current'
   const flights = contracts.map((contract) => contract.in_flight)
   const inFlight = flights.includes('running')
     ? 'running'
@@ -227,6 +295,12 @@ export async function readClassificationCoverage(input: {
       in_flight: inFlight,
       in_flight_error: inFlight === 'failed' ? newestFailure?.in_flight_error ?? 'تعذّر التصنيف. أعد المحاولة أو أبلغ محاسب الرواتب.' : null,
       last_run_at: aggregateLastRun,
+      refresh_state: refreshState,
+      refresh_reason: refreshState === 'attention'
+        ? contracts.find((contract) => contract.refresh_state === 'attention')?.refresh_reason ?? null
+        : null,
+      period_closed: contracts.length > 0 && contracts.every((contract) => contract.period_closed === true),
+      period_frozen: allFrozen,
     },
     contracts,
   }

@@ -29,12 +29,18 @@ export const classificationCoverageSchema = z.strictObject({
   in_flight: z.enum(['pending', 'running', 'failed']).nullable(),
   in_flight_error: z.string().nullable(),
   last_run_at: z.string().datetime().nullable(),
+  /** Server-side operational state for the attendance classification callout. */
+  refresh_state: z.enum(['current', 'refreshing', 'attention', 'frozen']).optional(),
+  /** Plain Arabic recovery reason, supplied by the coverage reader. */
+  refresh_reason: z.string().nullable().optional(),
   /**
    * E2E-012: true when EVERY contract in scope sits in a closed accounting period for the
    * month, so the runner would skip them all (`locked_skipped`) and a re-classify request
    * would do nothing. T-1/T-4's reader sets it; absent means the reader did not say.
    */
   period_closed: z.boolean().optional(),
+  /** True when every requested department-month is proposed or closed. */
+  period_frozen: z.boolean().optional(),
 })
 export type ClassificationCoverage = z.infer<typeof classificationCoverageSchema>
 

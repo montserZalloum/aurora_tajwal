@@ -26,6 +26,7 @@ import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture } from '../../fixtures/p3/attendance-records.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { drainClassificationRequests } from '../../../src/operations/classification/request-drain.js'
 
 /**
  * PD-582 (owner decision 28 Sep 2026) — the revision of PD-572's backdating bound.
@@ -481,8 +482,17 @@ describe('PD-582 · the activation hook reprocesses from the backdate', () => {
       'the whole affected window is open, so no period can be skipped as closed',
     ).toBe(0)
     expect(
-      activated.reprocessing?.openPeriodsAffected,
-      'the backdated open month is reprocessed',
+      activated.reprocessing?.departmentMonthsQueued,
+      'the backdated open month is durably queued in its department scope',
     ).toBeGreaterThanOrEqual(1)
+    await drainClassificationRequests()
+    const { rows: requests } = await ownerPool().query<{ status: string; source_kind: string }>(
+      `SELECT status, source_kind FROM classification_request
+        WHERE scope_kind = 'department' AND scope_ref = $1 AND period = $2
+        ORDER BY requested_at DESC LIMIT 1`,
+      [org.openDepartmentId, OPEN_MONTH],
+    )
+    expect(requests[0]?.status).toBe('complete')
+    expect(requests[0]?.source_kind).toBe('rule_activation')
   })
 })

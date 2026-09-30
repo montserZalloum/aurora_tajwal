@@ -37,6 +37,7 @@ export const classificationRequestRowSchema = z
     period: periodSchema,
     status: classificationRequestStatus,
     source_kind: classificationRequestSourceKind,
+    source_kinds: z.array(classificationRequestSourceKind),
     source_ref: z.string().nullable(),
     attempts: z.number().int().nonnegative(),
     not_before: z.string().nullable(),

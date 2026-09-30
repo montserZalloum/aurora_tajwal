@@ -1161,7 +1161,7 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
     expect(screen.getAllByText(/يلزم تشغيل رواتب جديد/).length).toBeGreaterThan(0)
   })
 
-  it('reports the real reprocessing numbers after a successful activation', async () => {
+  it('reports queued department/contract months and skipped frozen periods after activation', async () => {
     serveReadyV2()
     serve('POST', new RegExp(`^/api/rule-sets/${V2}/activate$`), {
       body: {
@@ -1170,11 +1170,14 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
           completenessReportId: COMPLETENESS_REPORT,
         }),
         reprocessing: {
-          recordsRepaid: 42,
-          recordsReclassified: 17,
-          openPeriodsAffected: 2,
+          departmentMonthsQueued: 3,
+          contractMonthsQueued: 2,
+          proposedPeriodsSkipped: 1,
           closedPeriodsSkipped: 1,
         },
+        queuedClassificationScopes: [
+          { requestId: 'REQ-A09-1', scopeKind: 'department', scopeRef: 'DEPT-A09', period: '2026-09' },
+        ],
       },
     })
 
@@ -1186,17 +1189,18 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
 
     await waitFor(() =>
       expect(
-        screen.getAllByText(/أُعيدت حسبة/).length,
-        'the success callout does not report what activation actually reprocessed',
+        screen.getAllByText(/جُدول تحديث التصنيف تلقائياً/).length,
+        'the success callout does not report the durable background work',
       ).toBeGreaterThan(0),
     )
     const pageText = (document.body.textContent ?? '').replace(/\s+/g, ' ')
-    expect(pageText).toMatch(/42/)
-    expect(pageText).toMatch(/17/)
+    expect(pageText).toMatch(/3 شهر قسم/)
+    expect(pageText).toMatch(/2 شهر عقد/)
+    expect(pageText).toMatch(/شهر مقترح دون تغيير/)
     expect(pageText).toMatch(/تُرك.*1.*شهر مقفل/)
   })
 
-  it('reads as a real, expected zero rather than an empty or broken sentence when nothing was reprocessed', async () => {
+  it('reads as a real, expected zero when no month needed queued work', async () => {
     serveReadyV2()
     serve('POST', new RegExp(`^/api/rule-sets/${V2}/activate$`), {
       body: {
@@ -1205,9 +1209,9 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
           completenessReportId: COMPLETENESS_REPORT,
         }),
         reprocessing: {
-          recordsRepaid: 0,
-          recordsReclassified: 0,
-          openPeriodsAffected: 0,
+          departmentMonthsQueued: 0,
+          contractMonthsQueued: 0,
+          proposedPeriodsSkipped: 0,
           closedPeriodsSkipped: 0,
         },
       },
@@ -1221,7 +1225,7 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
 
     await waitFor(() =>
       expect(
-        screen.getAllByText(/لم يتأثر أي سجل حضور في الأشهر المفتوحة/).length,
+        screen.getAllByText(/لم يُجدول تحديث لأي شهر بهذا التفعيل/).length,
         'a genuine zero must read as a real answer, not a blank or malformed sentence',
       ).toBeGreaterThan(0),
     )

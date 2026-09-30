@@ -589,20 +589,20 @@ export function createPgActivationService(): ActivationService {
           effectiveFrom,
           activatedBy: by,
           realm,
+          mode: 'enqueue',
         })
-        const runIds = hookResults.flatMap((result) => result.runIds)
-        // PD-563 (RE-011/UX-003) — summed across every consumer (today, exactly one:
-        // classification). Reported on BOTH the audit event's `after` and this method's
-        // own return value, so the activation's HTTP response can say what it actually
-        // reprocessed instead of reading as an ordinary, silent success.
-        const reprocessing = hookResults.reduce(
+        const queuedHookResults = hookResults.filter((result) => result.mode === 'enqueue')
+        const queuedScopes = queuedHookResults.flatMap((result) => result.queuedScopes)
+        // Classification freshness (30 Sep 2026): activation commits rule windows and the
+        // durable work together; run ids and reclassified counts arrive later from the drainer.
+        const reprocessing = queuedHookResults.reduce(
           (total, result) => ({
-            recordsRepaid: total.recordsRepaid + result.reprocessing.recordsRepaid,
-            recordsReclassified: total.recordsReclassified + result.reprocessing.recordsReclassified,
-            openPeriodsAffected: total.openPeriodsAffected + result.reprocessing.openPeriodsAffected,
+            departmentMonthsQueued: total.departmentMonthsQueued + result.reprocessing.departmentMonthsQueued,
+            contractMonthsQueued: total.contractMonthsQueued + result.reprocessing.contractMonthsQueued,
+            proposedPeriodsSkipped: total.proposedPeriodsSkipped + result.reprocessing.proposedPeriodsSkipped,
             closedPeriodsSkipped: total.closedPeriodsSkipped + result.reprocessing.closedPeriodsSkipped,
           }),
-          { recordsRepaid: 0, recordsReclassified: 0, openPeriodsAffected: 0, closedPeriodsSkipped: 0 },
+          { departmentMonthsQueued: 0, contractMonthsQueued: 0, proposedPeriodsSkipped: 0, closedPeriodsSkipped: 0 },
         )
 
         // PD-582 — by construction. A backdate is accepted only when every month from the
@@ -639,7 +639,7 @@ export function createPgActivationService(): ActivationService {
             // PD-582: the predecessors this activation cut or emptied, with their ORIGINAL
             // ranges (before the cut), so the audit records history it did not delete.
             superseded_ranges: supersededRanges,
-            classification_run_ids: runIds,
+            queued_classification_scopes: queuedScopes,
             reprocessing,
           },
           reason,
@@ -655,7 +655,7 @@ export function createPgActivationService(): ActivationService {
         )
         const activated = activatedRows[0]
         if (!activated) throw new Error(`rule set ${ruleSetId} vanished during activation`)
-        return { ...mapRuleSet(activated), reprocessing }
+        return { ...mapRuleSet(activated), reprocessing, queuedClassificationScopes: queuedScopes }
       })
     },
 

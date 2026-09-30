@@ -147,24 +147,21 @@ function kindOutcomeText(o: DryRunKindOutcome): string {
   return String(out.note ?? 'قاعدة هذا النوع تغيّرت')
 }
 
-/**
- * UX-003 (PD-563): the activation success callout's numbers — recomputed here
- * rather than hard-coded, because a same-day activation that touches nothing (a
- * kind that is not date-attributable, or an empty open-period window) is a real,
- * expected zero and must read as one, not as an empty sentence with «0» in it.
- */
+/** Classification freshness (30 Sep 2026): report the durable background scopes. */
 function reprocessingSummary(r: NonNullable<RuleSetDetail['reprocessing']>): React.ReactNode {
-  const touchedAnything = r.recordsRepaid > 0 || r.recordsReclassified > 0
+  const queuedAnything = r.departmentMonthsQueued > 0 || r.contractMonthsQueued > 0
   return (
     <>
-      {touchedAnything ? (
+      {queuedAnything ? (
         <>
-          أُعيدت حسبة <Num value={r.recordsRepaid} kind="int" bold /> سجل حضور وأُعيد تصنيف{' '}
-          <Num value={r.recordsReclassified} kind="int" bold /> يوماً في{' '}
-          <Num value={r.openPeriodsAffected} kind="int" bold /> شهر مفتوح
+          جُدول تحديث التصنيف تلقائياً لـ <Num value={r.departmentMonthsQueued} kind="int" bold /> شهر قسم و{' '}
+          <Num value={r.contractMonthsQueued} kind="int" bold /> شهر عقد
         </>
       ) : (
-        'لم يتأثر أي سجل حضور في الأشهر المفتوحة بهذا التفعيل'
+        'لم يُجدول تحديث لأي شهر بهذا التفعيل'
+      )}
+      {r.proposedPeriodsSkipped > 0 && (
+        <>؛ تُرك <Num value={r.proposedPeriodsSkipped} kind="int" bold /> شهر مقترح دون تغيير</>
       )}
       {r.closedPeriodsSkipped > 0 && (
         <>؛ تُرك <Num value={r.closedPeriodsSkipped} kind="int" bold /> شهر مقفل دون تغيير</>

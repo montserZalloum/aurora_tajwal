@@ -654,7 +654,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   />
                   {classificationCoverage.status === 'complete' && (
                     <div className="flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[11px] font-bold text-emerald-700">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> التصنيف مكتمل
+                      <CheckCircle2 className="w-3.5 h-3.5" /> التصنيف محدَّث
                     </div>
                   )}
                   {classificationCoverage.status === 'empty' && (

@@ -1,9 +1,17 @@
 import { ulid } from 'ulid'
-import type { ClassificationRequestRow } from '@tajwal/contracts'
+import type { ClassificationRequestRow, ClassificationRunTriggerKind } from '@tajwal/contracts'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
-import { createClassificationRunnerPort } from './index.js'
+import { createPayableService } from '../attendance/index.js'
+import type { ScopeContext } from '../../kernel/iam/index.js'
+import {
+  capturePayrollClassificationRefreshPairs,
+  createClassificationRunsQueryService,
+  createClassificationRunnerPort,
+  markPayrollClassificationRefreshPairsConsumed,
+} from './index.js'
+import { publishClassificationRunEvent } from './run-events.js'
 import { NoActiveRuleSetError } from './runner.js'
 import {
   reconcileClassificationCoverage,
@@ -26,7 +34,7 @@ import {
  */
 
 const REQUEST_COLUMNS = `id, legal_entity_id, scope_kind, scope_ref, period::text AS period,
-  status, source_kind, source_ref, attempts, not_before,
+  status, source_kind, source_kinds, source_ref, attempts, not_before,
   last_error_code, last_error, run_id, requested_by, requested_at,
   started_at, finished_at`
 
@@ -40,7 +48,12 @@ type DbClassificationRequestRow = Omit<
   finished_at: Date | null
 }
 
-type RequestSourceRefs = { source_ref: string | null; source_refs: string[] }
+type RequestSources = {
+  source_kind: ClassificationRequestRow['source_kind']
+  source_kinds: ClassificationRequestRow['source_kinds']
+  source_ref: string | null
+  source_refs: string[]
+}
 
 function iso(value: Date | null): string | null {
   return value?.toISOString() ?? null
@@ -64,7 +77,7 @@ async function lockRequestScope(tx: Tx, row: Pick<ClassificationRequestRow, 'leg
   await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [requestScopeLockKey(row)])
 }
 
-function mergedSourceRefs(current: RequestSourceRefs, retiring: RequestSourceRefs): string[] {
+function mergedSourceRefs(current: RequestSources, retiring: RequestSources): string[] {
   return [...new Set([
     ...(current.source_ref ? [current.source_ref] : []),
     ...current.source_refs,
@@ -73,19 +86,30 @@ function mergedSourceRefs(current: RequestSourceRefs, retiring: RequestSourceRef
   ])]
 }
 
-async function mergeIntoPending(tx: Tx, pendingId: string, current: RequestSourceRefs): Promise<void> {
-  const { rows } = await tx.query<RequestSourceRefs>(
-    `SELECT source_ref, source_refs FROM classification_request WHERE id = $1 FOR UPDATE`,
+function mergedSourceKinds(current: RequestSources, retiring: RequestSources): ClassificationRequestRow['source_kinds'] {
+  return [...new Set([
+    current.source_kind,
+    ...current.source_kinds,
+    retiring.source_kind,
+    ...retiring.source_kinds,
+  ])]
+}
+
+async function mergeIntoPending(tx: Tx, pendingId: string, current: RequestSources): Promise<void> {
+  const { rows } = await tx.query<RequestSources>(
+    `SELECT source_kind, source_kinds, source_ref, source_refs
+       FROM classification_request WHERE id = $1 FOR UPDATE`,
     [pendingId],
   )
   const sibling = rows[0]
   if (!sibling) throw new Error(`pending classification request ${pendingId} disappeared during merge`)
   const sourceRefs = mergedSourceRefs(sibling, current)
+  const sourceKinds = mergedSourceKinds(sibling, current)
   await tx.query(
     `UPDATE classification_request
-        SET source_ref = $2, source_refs = $3::text[]
+        SET source_ref = $2, source_refs = $3::text[], source_kinds = $4::text[]
       WHERE id = $1 AND status = 'pending'`,
-    [pendingId, sibling.source_ref ?? sourceRefs[0] ?? null, sourceRefs],
+    [pendingId, sibling.source_ref ?? sourceRefs[0] ?? null, sourceRefs, sourceKinds],
   )
 }
 
@@ -165,7 +189,7 @@ export function createClassificationRequestDrainer(
     return rows[0] ? requestRowFromDb(rows[0]) : null
   }
 
-  async function finishSuccess(row: ClassificationRequestRow, runId: string): Promise<void> {
+  async function finishSuccess(row: ClassificationRequestRow, runId: string | null): Promise<void> {
     await appPool().query(
       `UPDATE classification_request
           SET status = 'complete', finished_at = now(), run_id = $2,
@@ -196,8 +220,9 @@ export function createClassificationRequestDrainer(
       if (!terminal) {
         const pendingId = await findPendingSibling(tx, row)
         if (pendingId) {
-          const { rows } = await tx.query<RequestSourceRefs>(
-            `SELECT source_ref, source_refs FROM classification_request WHERE id = $1 FOR UPDATE`,
+          const { rows } = await tx.query<RequestSources>(
+            `SELECT source_kind, source_kinds, source_ref, source_refs
+               FROM classification_request WHERE id = $1 FOR UPDATE`,
             [row.id],
           )
           const current = rows[0]
@@ -223,21 +248,69 @@ export function createClassificationRequestDrainer(
   }
 
   async function runOne(row: ClassificationRequestRow): Promise<void> {
+    const sourceKinds = new Set([row.source_kind, ...row.source_kinds])
     const ctx: WriteContext & { legalEntityId: string } = {
-      actorId: 'system',
+      actorId: sourceKinds.has('rule_activation') ? row.requested_by ?? 'system' : 'system',
       actorRole: '',
       realm: 'staff',
       requestId: ulid(),
       legalEntityId: row.legal_entity_id,
     }
+    const scope: ScopeContext = {
+      principal: {
+        userAccountId: ctx.actorId,
+        realm: 'staff',
+        roles: [],
+        permissions: [],
+        legalEntityId: row.legal_entity_id,
+      },
+      scopes: [{ kind: 'legal_entity', ref: row.legal_entity_id }],
+      asOf: `${row.period}-01`,
+    }
 
     try {
-      const { run_id } = await runnerFactory().runWithTrigger(
-        'import',
-        { scopeKind: row.scope_kind, scopeRef: row.scope_ref, period: row.period },
-        ctx,
-      )
-      await finishSuccess(row, run_id)
+      const triggerKind: ClassificationRunTriggerKind = sourceKinds.has('rule_activation')
+        ? 'rule_activation'
+        : sourceKinds.has('sweep')
+          ? 'sweep'
+          : 'import'
+      const result = await withTransaction(async (tx) => {
+        if (await requestScopeIsFrozen(tx, row)) return null
+        publishClassificationRunEvent({
+          phase: 'started',
+          scopeKind: row.scope_kind,
+          scopeRef: row.scope_ref,
+          period: row.period,
+        })
+        const { rows: contractRows } = await tx.query<{ id: string }>(
+          `SELECT DISTINCT ar.employment_contract_id AS id
+             FROM attendance_record ar
+             JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+            WHERE ec.legal_entity_id = $1
+              AND to_char(ar.entry_date, 'YYYY-MM') = $2
+              AND (($3::text = 'department' AND ar.department_id = $4)
+                OR ($3::text = 'contract' AND ar.employment_contract_id = $4))
+            ORDER BY ar.employment_contract_id`,
+          [row.legal_entity_id, row.period, row.scope_kind, row.scope_ref],
+        )
+        const refreshPairs = await capturePayrollClassificationRefreshPairs(
+          contractRows.map(({ id }) => id),
+          [row.period],
+        )
+        if (sourceKinds.has('rule_activation')) await repayActivationScope(tx, row)
+        const run = await runnerFactory().runWithTrigger(
+          triggerKind,
+          { scopeKind: row.scope_kind, scopeRef: row.scope_ref, period: row.period },
+          ctx,
+        )
+        await markPayrollClassificationRefreshPairsConsumed(refreshPairs)
+        return run
+      })
+      await finishSuccess(row, result?.run_id ?? null)
+      if (result?.run_id) {
+        const summary = await createClassificationRunsQueryService().get(scope, result.run_id)
+        publishClassificationRunEvent({ phase: 'completed', runId: result.run_id, summary })
+      }
     } catch (error) {
       if (error instanceof NoActiveRuleSetError) {
         await finishNoRuleSet(row, error)
@@ -354,8 +427,9 @@ export function sweepClassificationRequests(): Promise<void> {
 
         const pendingId = await findPendingSibling(tx, row)
         if (pendingId) {
-          const { rows: sourceRows } = await tx.query<RequestSourceRefs>(
-            `SELECT source_ref, source_refs FROM classification_request WHERE id = $1 FOR UPDATE`,
+          const { rows: sourceRows } = await tx.query<RequestSources>(
+            `SELECT source_kind, source_kinds, source_ref, source_refs
+               FROM classification_request WHERE id = $1 FOR UPDATE`,
             [row.id],
           )
           const current = sourceRows[0]
@@ -438,20 +512,14 @@ function positiveEnvNumber(name: string, fallback: number): number {
  * department without turning this one-row callback into a population scan.
  */
 async function afterClassificationRequestFinished(row: ClassificationRequestRow): Promise<void> {
-  let departmentId: string | null = null
-  if (row.scope_kind === 'department') {
-    departmentId = row.scope_ref
-  } else {
-    const { rows } = await appPool().query<{ department_id: string | null }>(
-      `SELECT department_id FROM employment_contract
-        WHERE id = $1 AND legal_entity_id = $2`,
-      [row.scope_ref, row.legal_entity_id],
-    )
-    departmentId = rows[0]?.department_id ?? null
-  }
-  if (!departmentId) return
   await reconcileClassificationCoverage(
-    { legalEntityId: row.legal_entity_id, departmentId, period: row.period },
+    {
+      legalEntityId: row.legal_entity_id,
+      ...(row.scope_kind === 'department'
+        ? { departmentId: row.scope_ref }
+        : { contractId: row.scope_ref }),
+      period: row.period,
+    },
     {
       actorId: 'system',
       actorRole: '',
@@ -460,4 +528,49 @@ async function afterClassificationRequestFinished(row: ClassificationRequestRow)
       legalEntityId: row.legal_entity_id,
     },
   )
+}
+
+/** A queued scope may become proposed or closed before its background worker claims it. */
+async function requestScopeIsFrozen(tx: Tx, row: ClassificationRequestRow): Promise<boolean> {
+  const departmentId = row.scope_kind === 'department'
+    ? row.scope_ref
+    : (await tx.query<{ department_id: string | null }>(
+        `SELECT department_id FROM employment_contract
+          WHERE id = $1 AND legal_entity_id = $2`,
+        [row.scope_ref, row.legal_entity_id],
+      )).rows[0]?.department_id ?? null
+  if (departmentId === null) return false
+  const { rows } = await tx.query<{ frozen: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM accounting_period ap
+        WHERE ap.legal_entity_id = $1 AND ap.department_id = $2
+          AND ap.year_month = $3 AND ap.status IN ('proposed', 'closed')
+     ) AS frozen`,
+    [row.legal_entity_id, departmentId, row.period],
+  )
+  return rows[0]?.frozen ?? false
+}
+
+/** PD-563, now in the request transaction: repay this scope before its rule-activation run. */
+async function repayActivationScope(tx: Tx, row: ClassificationRequestRow): Promise<void> {
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT ar.id
+       FROM attendance_record ar
+       JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+      WHERE ar.legal_entity_id = $1
+        AND to_char(ar.entry_date, 'YYYY-MM') = $2
+        AND (($3::text = 'department' AND ar.department_id = $4)
+          OR ($3::text = 'contract' AND ec.id = $4))
+        AND NOT EXISTS (
+          SELECT 1 FROM accounting_period ap
+           WHERE ap.legal_entity_id = ec.legal_entity_id
+             AND ap.department_id IS NOT DISTINCT FROM ec.department_id
+             AND ap.year_month = to_char(ar.entry_date, 'YYYY-MM')
+             AND ap.status IN ('proposed', 'closed')
+        )
+      ORDER BY ar.entry_date, ar.id`,
+    [row.legal_entity_id, row.period, row.scope_kind, row.scope_ref],
+  )
+  const payable = createPayableService()
+  for (const record of rows) await payable.payable(record.id)
 }

@@ -4,7 +4,13 @@ import type { Tx } from '../../platform/db/tx.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
-import { raiseQueueItems } from '../attendance/index.js'
+import type { SubjectRefByQueueKind } from '@tajwal/contracts'
+import {
+  classificationRequestHooks,
+  enqueueClassificationRequestScopes,
+  raiseQueueItems,
+  type ClassificationRequestScope,
+} from '../attendance/index.js'
 import {
   legalEntityCodeById,
   openQueueItemId,
@@ -98,7 +104,22 @@ async function classificationMissingSla(
  * announce a ticket that does not exist (PD-542).
  */
 export async function reconcileClassificationCoverage(
-  input: { legalEntityId: string; departmentId: string; period: string },
+  input: {
+    legalEntityId: string
+    departmentId?: string
+    contractId?: string
+    period: string
+    recovery?: {
+      stopReason: string | null
+      attempts: number
+      requestsInLast24Hours: number
+      maxRequestsPer24Hours: number
+      lastErrorCode?: string | null
+      lastError?: string | null
+      haltCode?: string | null
+      haltMessage?: string | null
+    }
+  },
   ctx: WriteContext & { legalEntityId?: string },
 ): Promise<{ opened: boolean; resolved: boolean; inFlight: boolean; itemId: string | null }> {
   if (ctx.legalEntityId && ctx.legalEntityId !== input.legalEntityId) {
@@ -106,6 +127,11 @@ export async function reconcileClassificationCoverage(
   }
   const [year, month] = input.period.split('-').map(Number)
   if (!year || !month || month > 12) throw new Error(`classification coverage reconcile: invalid period ${input.period}`)
+  if (!input.departmentId && !input.contractId) {
+    throw new Error('classification coverage reconcile: departmentId or contractId is required')
+  }
+  const departmentId = input.departmentId ?? null
+  const contractId = input.contractId ?? null
   const from = `${input.period}-01`
   const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
 
@@ -114,11 +140,12 @@ export async function reconcileClassificationCoverage(
       `SELECT ec.id
          FROM employment_contract ec
         WHERE ec.legal_entity_id = $1
-          AND ec.department_id = $2
-          AND ec.effective_from <= $3::date
-          AND (ec.effective_to IS NULL OR ec.effective_to > $4::date)
+          AND (($2::text IS NOT NULL AND ec.department_id = $2)
+            OR ($2::text IS NULL AND ec.id = $3))
+          AND ec.effective_from <= $4::date
+          AND (ec.effective_to IS NULL OR ec.effective_to > $5::date)
         ORDER BY ec.id`,
-      [input.legalEntityId, input.departmentId, to, from],
+      [input.legalEntityId, departmentId, contractId, to, from],
     )
     const contractIds = contractRows.map((row) => row.id)
     const [{ coverage }, { rows: requestRows }] = await Promise.all([
@@ -129,9 +156,12 @@ export async function reconcileClassificationCoverage(
         status: 'pending' | 'running' | 'complete' | 'failed'
         last_error_code: string | null
         last_error: string | null
+        attempts: number
+        requested_at: Date
+        id: string
       }>(
         `WITH scoped_requests AS (
-           SELECT scope_kind, scope_ref, status, last_error_code, last_error,
+           SELECT scope_kind, scope_ref, status, last_error_code, last_error, attempts,
                   requested_at, id,
                   ROW_NUMBER() OVER (
                     PARTITION BY scope_kind, scope_ref
@@ -142,14 +172,16 @@ export async function reconcileClassificationCoverage(
               AND ((scope_kind = 'department' AND scope_ref = $3)
                 OR (scope_kind = 'contract' AND scope_ref = ANY($4::text[])))
          )
-         SELECT scope_kind, scope_ref, status, last_error_code, last_error
+         SELECT scope_kind, scope_ref, status, last_error_code, last_error, attempts, requested_at, id
            FROM scoped_requests
           WHERE scope_rank = 1
           ORDER BY requested_at DESC, id DESC`,
-        [input.legalEntityId, input.period, input.departmentId, contractIds],
+        [input.legalEntityId, input.period, departmentId, contractIds],
       ),
     ])
-    const subjectRef = { department_id: input.departmentId, period: input.period }
+    const subjectRef: SubjectRefByQueueKind['classification_missing'] = departmentId === null
+      ? { contract_id: contractId!, period: input.period }
+      : { department_id: departmentId, period: input.period }
     const gap = coverage.missing + coverage.stale > 0
     const latestRequestsByScope = new Map<string, (typeof requestRows)[number]>()
     for (const row of requestRows) {
@@ -185,17 +217,31 @@ export async function reconcileClassificationCoverage(
     }
     const graceInFlight = gap && allGapRecordsYoung && !latestFailedRequest
     const inFlight = requestInFlight || graceInFlight
+    const evidenceRequest = latestFailedRequest ?? latestRequest
+    const evidence = {
+      missing: coverage.missing,
+      stale: coverage.stale,
+      halted: coverage.halted,
+      last_error_code: evidenceRequest?.last_error_code ?? input.recovery?.lastErrorCode ?? null,
+      last_error: evidenceRequest?.last_error ?? input.recovery?.lastError ?? input.recovery?.haltMessage ?? null,
+      attempts: input.recovery?.attempts ?? evidenceRequest?.attempts ?? 0,
+      why_auto_recovery_stopped: input.recovery?.stopReason ?? null,
+      sweep_requests_in_last_24_hours: input.recovery?.requestsInLast24Hours ?? 0,
+      sweep_request_budget: input.recovery?.maxRequestsPer24Hours ?? 0,
+      halt_code: input.recovery?.haltCode ?? null,
+    }
 
     if (gap) {
       const { rows: existingRows } = await tx.query<{ id: string }>(
         `SELECT id
            FROM review_queue_item
           WHERE legal_entity_id = $1 AND kind = 'classification_missing'
-            AND department_id = $2 AND period = $3 AND status <> 'resolved'
+            AND department_id IS NOT DISTINCT FROM $2
+            AND period = $3 AND subject_ref = $4::jsonb AND status <> 'resolved'
           ORDER BY detected_at, id
           LIMIT 1
           FOR UPDATE`,
-        [input.legalEntityId, input.departmentId, input.period],
+        [input.legalEntityId, departmentId, input.period, JSON.stringify(subjectRef)],
       )
       const existingItemId = existingRows[0]?.id ?? null
       if (!existingItemId && inFlight) {
@@ -209,9 +255,10 @@ export async function reconcileClassificationCoverage(
         // non-blocking. Repair both durable invariants the next time reconciliation sees it.
         await tx.query(
           `UPDATE review_queue_item
-              SET escalates_to_role_id = $2, blocks_close = $3, updated_at = now()
+              SET escalates_to_role_id = $2, blocks_close = $3,
+                  evidence = $4::jsonb, updated_at = now()
             WHERE id = $1 AND status <> 'resolved'`,
-          [existingItemId, sla.escalatesToRoleId, sla.blocksClose],
+          [existingItemId, sla.escalatesToRoleId, sla.blocksClose, JSON.stringify(evidence)],
         )
         return {
           opened: false,
@@ -224,18 +271,11 @@ export async function reconcileClassificationCoverage(
       if (inFlight) {
         return { opened: false, resolved: false, inFlight: true, itemId: null }
       }
-      const evidenceRequest = latestFailedRequest ?? latestRequest
       const item = {
         kind: 'classification_missing' as const,
         subjectRef,
-        evidence: {
-          missing: coverage.missing,
-          stale: coverage.stale,
-          halted: coverage.halted,
-          last_error_code: evidenceRequest?.last_error_code ?? null,
-          last_error: evidenceRequest?.last_error ?? null,
-        },
-        departmentId: input.departmentId,
+        evidence,
+        departmentId,
         period: input.period,
         legalEntityId: input.legalEntityId,
       }
@@ -244,15 +284,16 @@ export async function reconcileClassificationCoverage(
         const itemId = await openQueueItemId(
           tx,
           'classification_missing',
-          subjectRef,
+          subjectRef as Record<string, string>,
           input.legalEntityId,
         )
         if (itemId) {
           await tx.query(
             `UPDATE review_queue_item
-                SET escalates_to_role_id = $2, blocks_close = $3, updated_at = now()
+                SET escalates_to_role_id = $2, blocks_close = $3,
+                    evidence = $4::jsonb, updated_at = now()
               WHERE id = $1 AND status <> 'resolved'`,
-            [itemId, sla.escalatesToRoleId, sla.blocksClose],
+            [itemId, sla.escalatesToRoleId, sla.blocksClose, JSON.stringify(evidence)],
           )
         }
         return { opened: false, resolved: false, inFlight: false, itemId }
@@ -261,17 +302,19 @@ export async function reconcileClassificationCoverage(
       const itemId = await openQueueItemId(
         tx,
         'classification_missing',
-        subjectRef,
+        subjectRef as Record<string, string>,
         input.legalEntityId,
       )
       if (!itemId) throw new Error('classification coverage reconcile: inserted item could not be read back')
-      await classificationCoverageHooks.run({
-        tx,
-        legalEntityId: input.legalEntityId,
-        departmentId: input.departmentId,
-        period: input.period,
-        itemId,
-      })
+      if (departmentId !== null) {
+        await classificationCoverageHooks.run({
+          tx,
+          legalEntityId: input.legalEntityId,
+          departmentId,
+          period: input.period,
+          itemId,
+        })
+      }
       return { opened: true, resolved: false, inFlight: false, itemId }
     }
 
@@ -281,9 +324,10 @@ export async function reconcileClassificationCoverage(
               resolution_note = 'اكتمل التصنيف تلقائياً', resolved_by = 'system',
               resolved_at = now(), updated_at = now()
         WHERE legal_entity_id = $1 AND kind = 'classification_missing'
-          AND department_id = $2 AND period = $3 AND status <> 'resolved'
+          AND department_id IS NOT DISTINCT FROM $2
+          AND period = $3 AND subject_ref = $4::jsonb AND status <> 'resolved'
         RETURNING id`,
-      [input.legalEntityId, input.departmentId, input.period],
+      [input.legalEntityId, departmentId, input.period, JSON.stringify(subjectRef)],
     )
     return {
       opened: false,
@@ -305,59 +349,202 @@ export async function sweepClassificationCoverageGaps(): Promise<number> {
     1,
     Math.min(1000, Number(process.env.CLASSIFICATION_COVERAGE_SWEEP_LIMIT) || 500),
   )
+  const requestBudget = Math.max(
+    1,
+    Math.min(20, Number(process.env.CLASSIFICATION_COVERAGE_SWEEP_MAX_REQUESTS_PER_SCOPE_24H) || 3),
+  )
   const currentPeriod = today().slice(0, 7)
   const { rows } = await appPool().query<{
     legal_entity_id: string
-    department_id: string
+    scope_kind: 'department' | 'contract'
+    scope_ref: string
     period: string
   }>(
-    `SELECT ec.legal_entity_id, ec.department_id,
-            to_char(ar.entry_date, 'YYYY-MM') AS period
-       FROM attendance_record ar
-       JOIN employment_contract ec ON ec.id = ar.employment_contract_id
-       LEFT JOIN day_classification dc ON dc.attendance_record_id = ar.id
-      WHERE ec.department_id IS NOT NULL
-        AND ec.effective_from <= ar.entry_date
-        AND (ec.effective_to IS NULL OR ar.entry_date < ec.effective_to)
-        AND (dc.id IS NULL OR dc.actual_seconds IS DISTINCT FROM ar.payable_seconds OR EXISTS (
-          SELECT 1 FROM rostering_projection_refresh_queue q
-           WHERE q.employment_contract_id = ar.employment_contract_id
-             AND q.period = to_char(ar.entry_date, 'YYYY-MM')
-             AND q.generation > COALESCE(
-               (SELECT c.consumed_generation
-                  FROM rostering_refresh_consumption c
-                 WHERE c.employment_contract_id = q.employment_contract_id
-                   AND c.period = q.period AND c.consumer = 'classification'), 0)
-        ))
-        AND (
-          to_char(ar.entry_date, 'YYYY-MM') = $1
-          OR EXISTS (
+    `WITH live_records AS MATERIALIZED (
+       SELECT ec.legal_entity_id,
+              ar.employment_contract_id,
+              CASE WHEN ar.department_id IS NULL THEN 'contract'::text ELSE 'department'::text END AS scope_kind,
+              COALESCE(ar.department_id, ar.employment_contract_id) AS scope_ref,
+              to_char(ar.entry_date, 'YYYY-MM') AS period,
+              ar.entry_date
+         FROM attendance_record ar
+         JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+        WHERE ar.entry_date <= CURRENT_DATE
+          AND to_char(ar.entry_date, 'YYYY-MM') <= $1
+          AND ec.effective_from <= ar.entry_date
+          AND (ec.effective_to IS NULL OR ar.entry_date < ec.effective_to)
+          AND NOT EXISTS (
             SELECT 1 FROM accounting_period ap
              WHERE ap.legal_entity_id = ec.legal_entity_id
-               AND ap.department_id = ec.department_id
+               AND ap.department_id IS NOT DISTINCT FROM ec.department_id
                AND ap.year_month = to_char(ar.entry_date, 'YYYY-MM')
-               AND ap.status IN ('open', 'reopened')
+               AND ap.status NOT IN ('open', 'reopened')
           )
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM review_queue_item q
-           WHERE q.legal_entity_id = ec.legal_entity_id
-             AND q.kind = 'classification_missing'
-             AND q.department_id = ec.department_id
-             AND q.period = to_char(ar.entry_date, 'YYYY-MM')
-             AND q.status <> 'resolved'
-        )
-      GROUP BY ec.legal_entity_id, ec.department_id, to_char(ar.entry_date, 'YYYY-MM')
-      ORDER BY period, ec.legal_entity_id, ec.department_id
+     ), period_contracts AS MATERIALIZED (
+       SELECT legal_entity_id, period,
+              array_agg(DISTINCT employment_contract_id ORDER BY employment_contract_id) AS contract_ids,
+              MIN(to_date(period || '-01', 'YYYY-MM-DD')) AS period_from,
+              (date_trunc('month', MIN(to_date(period || '-01', 'YYYY-MM-DD')))
+                + interval '1 month - 1 day')::date AS period_to
+         FROM live_records
+        GROUP BY legal_entity_id, period
+     ), gaps AS MATERIALIZED (
+       SELECT pc.legal_entity_id, pc.period, g.attendance_record_id,
+              g.employment_contract_id, g.halt
+         FROM period_contracts pc
+         CROSS JOIN LATERAL public.classification_coverage_gaps(
+           pc.contract_ids, pc.period_from, pc.period_to
+         ) g
+     ), gap_scopes AS MATERIALIZED (
+       SELECT lr.legal_entity_id, lr.scope_kind, lr.scope_ref, lr.period
+         FROM gaps g
+         JOIN attendance_record ar ON ar.id = g.attendance_record_id
+         JOIN live_records lr
+           ON lr.legal_entity_id = g.legal_entity_id
+          AND lr.employment_contract_id = g.employment_contract_id
+          AND lr.entry_date = ar.entry_date
+        GROUP BY lr.legal_entity_id, lr.scope_kind, lr.scope_ref, lr.period
+     )
+     SELECT legal_entity_id, scope_kind, scope_ref, period
+       FROM gap_scopes
+      -- Newest month first: the current month must never starve behind older scopes
+      -- whose automatic recovery has stopped and are only re-reported.
+      ORDER BY period DESC, legal_entity_id, scope_kind, scope_ref
       LIMIT $2::int`,
     [currentPeriod, candidateLimit],
   )
 
+  let scheduledAny = false
   for (const candidate of rows) {
+    const { rows: gapRows } = await appPool().query<{
+      gap_count: number
+      fresh_halt_count: number
+      halt: Record<string, unknown> | null
+    }>(
+      `WITH scope_contracts AS (
+         SELECT DISTINCT ar.employment_contract_id AS id
+           FROM attendance_record ar
+           JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+          WHERE ec.legal_entity_id = $1
+            AND ar.entry_date >= to_date($4 || '-01', 'YYYY-MM-DD')
+            AND ar.entry_date < (date_trunc('month', to_date($4 || '-01', 'YYYY-MM-DD'))
+              + interval '1 month')::date
+            AND ec.effective_from <= ar.entry_date
+            AND (ec.effective_to IS NULL OR ar.entry_date < ec.effective_to)
+            AND (($2::text = 'department' AND ar.department_id = $3)
+              OR ($2::text = 'contract' AND ar.employment_contract_id = $3))
+       ), period_bounds AS (
+         SELECT to_date($4 || '-01', 'YYYY-MM-DD') AS period_from,
+                (date_trunc('month', to_date($4 || '-01', 'YYYY-MM-DD'))
+                  + interval '1 month - 1 day')::date AS period_to
+       ), gaps AS (
+         SELECT g.*
+           FROM period_bounds pb
+           CROSS JOIN LATERAL public.classification_coverage_gaps(
+             (SELECT array_agg(id ORDER BY id) FROM scope_contracts),
+             pb.period_from, pb.period_to
+           ) g
+       ), gap_facts AS (
+         SELECT g.halt,
+                (g.halt IS NOT NULL AND latest_run.finished_at > ar.updated_at) AS fresh_halt
+           FROM gaps g
+           JOIN attendance_record ar ON ar.id = g.attendance_record_id
+           LEFT JOIN LATERAL (
+             SELECT cr.finished_at
+               FROM classification_run cr
+              WHERE cr.legal_entity_id = $1
+                AND cr.period = $4
+                AND (
+                  (cr.scope_kind = 'legal_entity' AND cr.scope_ref = $1)
+                  OR (cr.scope_kind = 'department' AND cr.scope_ref = ar.department_id)
+                  OR (cr.scope_kind = 'site' AND cr.scope_ref = ar.site_id)
+                  OR (cr.scope_kind = 'person' AND cr.scope_ref = ar.person_id)
+                  OR (cr.scope_kind = 'contract' AND cr.scope_ref = ar.employment_contract_id)
+                  OR (cr.scope_kind = 'record' AND cr.scope_ref = ar.id)
+                )
+              ORDER BY cr.started_at DESC, cr.id DESC
+              LIMIT 1
+           ) latest_run ON TRUE
+       )
+       SELECT COUNT(*)::int AS gap_count,
+              COUNT(*) FILTER (WHERE fresh_halt)::int AS fresh_halt_count,
+              (array_agg(halt) FILTER (WHERE halt IS NOT NULL))[1] AS halt
+         FROM gap_facts`,
+      [candidate.legal_entity_id, candidate.scope_kind, candidate.scope_ref, candidate.period],
+    )
+    const gapFacts = gapRows[0] ?? { gap_count: 0, fresh_halt_count: 0, halt: null }
+    if (gapFacts.gap_count === 0) continue
+
+    const { rows: requestRows } = await appPool().query<{
+      id: string
+      status: 'pending' | 'running' | 'complete' | 'failed'
+      source_kind: 'import' | 'import_rerun' | 'badge_reprocess' | 'backfill' | 'manual' | 'sweep' | 'rule_activation'
+      source_kinds: string[]
+      attempts: number
+      last_error_code: string | null
+      last_error: string | null
+      requests_in_last_24h: number
+    }>(
+      `SELECT cr.id, cr.status, cr.source_kind, cr.source_kinds, cr.attempts,
+              cr.last_error_code, cr.last_error,
+              (SELECT COUNT(*)::int
+                 FROM classification_request recent
+                WHERE recent.legal_entity_id = cr.legal_entity_id
+                  AND recent.scope_kind = cr.scope_kind
+                  AND recent.scope_ref = cr.scope_ref
+                  AND recent.period = cr.period
+                  AND recent.requested_at >= now() - interval '24 hours'
+                  AND ('sweep' = recent.source_kind OR 'sweep' = ANY(recent.source_kinds))) AS requests_in_last_24h
+         FROM classification_request cr
+        WHERE cr.legal_entity_id = $1 AND cr.scope_kind = $2
+          AND cr.scope_ref = $3 AND cr.period = $4
+        ORDER BY cr.requested_at DESC, cr.id DESC`,
+      [candidate.legal_entity_id, candidate.scope_kind, candidate.scope_ref, candidate.period],
+    )
+    const latest = requestRows[0]
+    const inFlight = requestRows.some((row) => row.status === 'pending' || row.status === 'running')
+    const sweepRequests = latest?.requests_in_last_24h ?? 0
+    const latestNoRuleSet = latest?.status === 'failed' && latest.last_error_code === 'no_active_rule_set'
+    const allGapsHalted = gapFacts.gap_count === gapFacts.fresh_halt_count
+    const stopReason = latestNoRuleSet
+      ? 'no_active_rule_set_requires_human_rule_activation'
+      : allGapsHalted
+        ? 'all_remaining_gaps_are_halts_after_last_record_change'
+        : sweepRequests >= requestBudget
+          ? 'sweep_request_budget_exhausted'
+          : null
+
+    if (!inFlight && stopReason === null) {
+      const scope: ClassificationRequestScope = {
+        scopeKind: candidate.scope_kind,
+        scopeRef: candidate.scope_ref,
+        period: candidate.period,
+      }
+      await inTransaction((tx) => enqueueClassificationRequestScopes(tx, [scope], {
+        sourceKind: 'sweep',
+        sourceRef: `coverage-sweep:${candidate.period}`,
+        actorId: null,
+        legalEntityId: candidate.legal_entity_id,
+      }))
+      scheduledAny = true
+    }
+
     await reconcileClassificationCoverage({
       legalEntityId: candidate.legal_entity_id,
-      departmentId: candidate.department_id,
+      ...(candidate.scope_kind === 'department'
+        ? { departmentId: candidate.scope_ref }
+        : { contractId: candidate.scope_ref }),
       period: candidate.period,
+      recovery: {
+        stopReason: stopReason ?? (inFlight ? 'request_already_pending_or_running' : null),
+        attempts: latest?.attempts ?? 0,
+        requestsInLast24Hours: sweepRequests,
+        maxRequestsPer24Hours: requestBudget,
+        lastErrorCode: latest?.last_error_code ?? null,
+        lastError: latest?.last_error ?? null,
+        haltCode: typeof gapFacts.halt?.['code'] === 'string' ? gapFacts.halt['code'] as string : null,
+        haltMessage: typeof gapFacts.halt?.['message'] === 'string' ? gapFacts.halt['message'] as string : null,
+      },
     }, {
       actorId: 'system',
       actorRole: '',
@@ -365,6 +552,10 @@ export async function sweepClassificationCoverageGaps(): Promise<number> {
       requestId: ulid(),
       legalEntityId: candidate.legal_entity_id,
     })
+  }
+  if (scheduledAny) {
+    const entityIds = [...new Set(rows.map((row) => row.legal_entity_id))]
+    for (const legalEntityId of entityIds) await classificationRequestHooks.run({ legalEntityId })
   }
   return rows.length
 }

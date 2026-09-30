@@ -267,6 +267,7 @@ type DayRow = {
   midnight_split_source: MidnightSplitSource | null
   rule_set_id: string
   rule_set_version: number
+  classifier_version: number | null
   trace_id: string | null
   classification_source: string
   standard_day_applied: boolean
@@ -283,7 +284,7 @@ const DAY_COLUMNS = `
   roster_seconds, roster_day_kind, actual_seconds, basic_seconds, overtime_seconds,
   rest_day_seconds, holiday_seconds, ph_allowance_seconds, authorised_overtime_seconds,
   unauthorised_overtime_seconds, midnight_split_applied, midnight_split_source, rule_set_id,
-  rule_set_version, trace_id, classification_source, standard_day_applied,
+  rule_set_version, classifier_version, trace_id, classification_source, standard_day_applied,
   qualifies_as_worked_day, resolved_multipliers, midnight_decision_id, input_hash, computed_at,
   computed_by_run_id
 `
@@ -387,7 +388,7 @@ class DayClassificationRepository extends Repository<DayClassificationRow> {
             roster_seconds, roster_day_kind, actual_seconds, basic_seconds, overtime_seconds,
             rest_day_seconds, holiday_seconds, ph_allowance_seconds, authorised_overtime_seconds,
             unauthorised_overtime_seconds, midnight_split_applied, midnight_split_source, rule_set_id,
-            rule_set_version, trace_id, classification_source, standard_day_applied,
+            rule_set_version, classifier_version, trace_id, classification_source, standard_day_applied,
             qualifies_as_worked_day, resolved_multipliers, midnight_decision_id, input_hash,
             computed_by_run_id)
          SELECT m.id, m.legal_entity_id, m.attendance_record_id, m.employment_contract_id,
@@ -395,7 +396,7 @@ class DayClassificationRepository extends Repository<DayClassificationRow> {
                 m.actual_seconds, m.basic_seconds, m.overtime_seconds, m.rest_day_seconds,
                 m.holiday_seconds, m.ph_allowance_seconds, m.authorised_overtime_seconds,
                 m.unauthorised_overtime_seconds, m.midnight_split_applied, m.midnight_split_source,
-                m.rule_set_id, m.rule_set_version, m.trace_id, m.classification_source,
+                m.rule_set_id, m.rule_set_version, m.classifier_version, m.trace_id, m.classification_source,
                 m.standard_day_applied, m.qualifies_as_worked_day, m.resolved_multipliers::jsonb,
                 m.midnight_decision_id, m.input_hash, m.computed_by_run_id
            FROM jsonb_to_recordset($1::jsonb) AS m(
@@ -404,7 +405,8 @@ class DayClassificationRepository extends Repository<DayClassificationRow> {
              actual_seconds int, basic_seconds int, overtime_seconds int, rest_day_seconds int,
              holiday_seconds int, ph_allowance_seconds int, authorised_overtime_seconds int,
              unauthorised_overtime_seconds int, midnight_split_applied boolean,
-             midnight_split_source text, rule_set_id text, rule_set_version int, trace_id text,
+             midnight_split_source text, rule_set_id text, rule_set_version int,
+             classifier_version int, trace_id text,
              classification_source text, standard_day_applied boolean, qualifies_as_worked_day boolean,
              resolved_multipliers jsonb, midnight_decision_id text, input_hash text,
              computed_by_run_id text)`,
@@ -435,7 +437,8 @@ class DayClassificationRepository extends Repository<DayClassificationRow> {
                 unauthorised_overtime_seconds = m.unauthorised_overtime_seconds,
                 midnight_split_applied = m.midnight_split_applied,
                 midnight_split_source = m.midnight_split_source, rule_set_id = m.rule_set_id,
-                rule_set_version = m.rule_set_version, trace_id = m.trace_id,
+                rule_set_version = m.rule_set_version, classifier_version = m.classifier_version,
+                trace_id = m.trace_id,
                 classification_source = m.classification_source,
                 standard_day_applied = m.standard_day_applied,
                 qualifies_as_worked_day = m.qualifies_as_worked_day,
@@ -447,7 +450,8 @@ class DayClassificationRepository extends Repository<DayClassificationRow> {
              actual_seconds int, basic_seconds int, overtime_seconds int, rest_day_seconds int,
              holiday_seconds int, ph_allowance_seconds int, authorised_overtime_seconds int,
              unauthorised_overtime_seconds int, midnight_split_applied boolean,
-             midnight_split_source text, rule_set_id text, rule_set_version int, trace_id text,
+             midnight_split_source text, rule_set_id text, rule_set_version int,
+             classifier_version int, trace_id text,
              classification_source text, standard_day_applied boolean, qualifies_as_worked_day boolean,
              resolved_multipliers jsonb, midnight_decision_id text, input_hash text,
              computed_by_run_id text)
@@ -504,6 +508,7 @@ export function buildClassificationRunner(
         const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
         const records = await loadScopeRecords(tx, legalEntityId, selection)
         const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, ruleSetDate(selection))
+        const classifierVersion = await readClassifierVersion(tx)
         const runId = ulid()
         await insertRun(tx, {
           runId,
@@ -522,6 +527,7 @@ export function buildClassificationRunner(
           runId,
           ctx,
           createSerializedResolver(createCachedLiveResolver()),
+          classifierVersion,
         )
         await finishRun(tx, runId, counters, halts)
         return { run_id: runId }
@@ -532,6 +538,7 @@ export function buildClassificationRunner(
       const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
       const records = await loadScopeRecords(tx, legalEntityId, selection)
       const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, ruleSetDate(selection))
+      const classifierVersion = await readClassifierVersion(tx)
       const runId = ulid()
       await insertRun(tx, {
         runId,
@@ -543,7 +550,7 @@ export function buildClassificationRunner(
         ruleSetId: ruleSet.id,
         actorId: ctx.actorId,
       })
-      return { legalEntityId, records, runId }
+      return { legalEntityId, records, runId, classifierVersion }
     })
 
     try {
@@ -555,6 +562,7 @@ export function buildClassificationRunner(
           prep.runId,
           ctx,
           createSerializedResolver(createCachedLiveResolver()),
+          prep.classifierVersion,
         ),
       )
       await withTransaction((tx) => finishRun(tx, prep.runId, counters, halts))
@@ -612,6 +620,7 @@ export function buildClassificationRunner(
         period: query.period,
       }
       const records = await loadScopeRecords(tx, legalEntityId, selection)
+      const classifierVersion = await readClassifierVersion(tx)
       const runId = ulid()
       await insertRun(tx, {
         runId,
@@ -632,6 +641,7 @@ export function buildClassificationRunner(
         runId,
         ctx,
         createSerializedResolver(createCachedLiveResolver()),
+        classifierVersion,
       )
       await finishRun(tx, runId, counters, halts)
       return { run_id: runId }
@@ -648,6 +658,7 @@ export function buildClassificationRunner(
         const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
         const record = await loadOneRecord(tx, legalEntityId, attendanceRecordId)
         const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, record.entry_date)
+        const classifierVersion = await readClassifierVersion(tx)
         const runId = ulid()
         await insertRun(tx, {
           runId,
@@ -672,7 +683,7 @@ export function buildClassificationRunner(
         await tx.query('SAVEPOINT classification_subject')
         let outcome: ClassifyOutcome
         try {
-          outcome = await classifySingleRecord(tx, legalEntityId, record, runId, ctx)
+          outcome = await classifySingleRecord(tx, legalEntityId, record, runId, classifierVersion, ctx)
         } catch (error) {
           if (isSubjectHalt(error)) {
             await tx.query('ROLLBACK TO SAVEPOINT classification_subject')
@@ -703,6 +714,7 @@ export function buildClassificationRunner(
       const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
       const record = await loadOneRecord(tx, legalEntityId, attendanceRecordId)
       const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, record.entry_date)
+      const classifierVersion = await readClassifierVersion(tx)
       const runId = ulid()
       await insertRun(tx, {
         runId,
@@ -714,7 +726,7 @@ export function buildClassificationRunner(
         ruleSetId: ruleSet.id,
         actorId: ctx.actorId,
       })
-      return { legalEntityId, record, runId }
+      return { legalEntityId, record, runId, classifierVersion }
     })
 
     try {
@@ -723,7 +735,7 @@ export function buildClassificationRunner(
         throw lockedPeriodError(prep.record)
       }
       const outcome = await withTransaction((tx) =>
-        classifySingleRecord(tx, prep.legalEntityId, prep.record, prep.runId, ctx),
+        classifySingleRecord(tx, prep.legalEntityId, prep.record, prep.runId, prep.classifierVersion, ctx),
       )
       await withTransaction((tx) => finishRun(tx, prep.runId, countersOf(outcome), []))
       return { day_classification: outcome.row, trace_id: outcome.traceId }
@@ -752,6 +764,7 @@ export function buildClassificationRunner(
     legalEntityId: string,
     record: AttendanceRow,
     runId: string,
+    classifierVersion: number,
     ctx: WriteContext,
   ): Promise<ClassifyOutcome> {
     // P4-FIX-15: the SAME plan + batched writer the multi-record run uses, with a chunk of
@@ -762,7 +775,9 @@ export function buildClassificationRunner(
     const coverageReader: OvertimeCoverageReader = createOvertimeCoverageReader(resolver)
     const prepared = await prepareRecord(tx, resolver, record)
     const existing = await lockDayRow(tx, legalEntityId, record.id)
-    const plan = await planPrepared(legalEntityId, prepared, runId, split, coverageReader, existing)
+    const plan = await planPrepared(
+      legalEntityId, prepared, runId, classifierVersion, split, coverageReader, existing,
+    )
     const legalEntityCode = await legalEntityCodeById(tx, legalEntityId)
     const slaByKind = await resolveQueueSlaByKind(
       tx,
@@ -791,6 +806,7 @@ export function buildClassificationRunner(
     runId: string,
     ctx: WriteContext,
     resolver: ExplainableResolver,
+    classifierVersion: number,
   ): Promise<{ counters: RunCounters; halts: unknown[] }> {
     const counters: RunCounters = {
       recordCount: 0,
@@ -892,6 +908,7 @@ export function buildClassificationRunner(
         legalEntityId,
         recordToPersist,
         runId,
+        classifierVersion,
         split,
         coverageReader,
         existingByRecord.get(record.id) ?? null,
@@ -1061,6 +1078,7 @@ export function buildClassificationRunner(
     legalEntityId: string,
     prepared: PreparedRecord,
     runId: string,
+    classifierVersion: number,
     split: ReturnType<typeof buildAuthorisationSplitService>,
     coverageReader: OvertimeCoverageReader,
     existing: DayRow | null,
@@ -1111,6 +1129,7 @@ export function buildClassificationRunner(
       },
       ruleSetId: prepared.ruleSetId,
       ruleSetVersion: prepared.ruleSetVersion,
+      classifierVersion,
       authorisedSeconds: authorisation.authorisedSeconds,
       unauthorisedSeconds: authorisation.unauthorisedSeconds,
       authorisationId: authorisation.authorisationId,
@@ -1147,6 +1166,7 @@ export function buildClassificationRunner(
       midnight,
       ruleSetId: prepared.ruleSetId,
       ruleSetVersion: prepared.ruleSetVersion,
+      classifierVersion,
       multipliers: prepared.multipliers,
       qualifiesAsWorkedDay: prepared.qualifiesAsWorkedDay,
       inputHash,
@@ -1883,6 +1903,18 @@ export class NoActiveRuleSetError extends Error {
   }
 }
 
+/** Read once in the run's setup transaction; the same value is hashed and persisted. */
+async function readClassifierVersion(tx: Tx): Promise<number> {
+  const { rows } = await tx.query<{ version: number }>(
+    'SELECT public.classifier_version() AS version',
+  )
+  const version = rows[0]?.version
+  if (version === undefined || !Number.isSafeInteger(version) || version < 0) {
+    throw new Error(`classification runner: invalid classifier version ${String(version)}`)
+  }
+  return version
+}
+
 /**
  * The date a run resolves its rule set as of (P4-FIX-12b). A trigger that names an exact
  * window resolves against the set EFFECTIVE ON THE WINDOW'S START, not the period's first
@@ -2306,6 +2338,7 @@ type BuildDayRowInput = {
   midnight: { applied: boolean; source: MidnightSplitSource; decisionId: string | null }
   ruleSetId: string
   ruleSetVersion: number
+  classifierVersion: number
   multipliers: ResolvedMultipliers
   qualifiesAsWorkedDay: boolean
   inputHash: string
@@ -2336,6 +2369,7 @@ function buildDayRow(input: BuildDayRowInput): DayClassificationRow {
     midnight_split_source: midnight.applied ? midnight.source : null,
     rule_set_id: input.ruleSetId,
     rule_set_version: input.ruleSetVersion,
+    classifier_version: input.classifierVersion,
     trace_id: input.traceId,
     classification_source: input.sourceParams.source,
     standard_day_applied: input.standardDayApplied,
@@ -2371,6 +2405,7 @@ function dayRowPayload(row: DayClassificationRow): Record<string, unknown> {
     midnight_split_source: row.midnight_split_source,
     rule_set_id: row.rule_set_id,
     rule_set_version: row.rule_set_version,
+    classifier_version: row.classifier_version,
     trace_id: row.trace_id,
     classification_source: row.classification_source,
     standard_day_applied: row.standard_day_applied,
@@ -2404,6 +2439,7 @@ function mapDayRow(row: DayRow): DayClassificationRow {
     midnight_split_source: row.midnight_split_source,
     rule_set_id: row.rule_set_id,
     rule_set_version: row.rule_set_version,
+    classifier_version: row.classifier_version,
     trace_id: row.trace_id,
     classification_source: row.classification_source,
     standard_day_applied: row.standard_day_applied,
