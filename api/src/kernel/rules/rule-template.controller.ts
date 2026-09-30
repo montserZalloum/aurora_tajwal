@@ -9,9 +9,9 @@ import { zodBody } from '../../platform/http/validation.pipe.js'
 /**
  * `GET /api/rule-templates?kind=` (spec §4) — the editor renders A-10's
  * parameter forms from `parameter_schema`. Thin HTTP wrapper over the LANDED
- * `TemplateRegistry` (kernel/rules/index.ts, P0-T08); read-only by privilege at
- * the database layer already (migration 0006), not merely by this controller
- * offering no write route.
+ * `TemplateRegistry` (kernel/rules/index.ts, P0-T08); no template authoring
+ * route exists. The app role can stamp only `retired_at` (1060), never change
+ * the evaluator, parameter schema, or version this catalogue describes.
  */
 @Controller('rule-templates')
 export class RuleTemplateController {
@@ -20,7 +20,7 @@ export class RuleTemplateController {
   async list(@Query() query: Record<string, string>): Promise<ListResponse<TemplateRow>> {
     const parsed = zodBody(ruleTemplateListQuerySchema).transform(query, { type: 'query' })
     const values: unknown[] = []
-    const conditions: string[] = []
+    const conditions: string[] = ['rt.retired_at IS NULL']
     if (parsed.kind) {
       values.push(parsed.kind as RuleKind)
       conditions.push(`rt.kind = $${values.length}`)

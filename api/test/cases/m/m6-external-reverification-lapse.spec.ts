@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runExternalReverifyLapse, type Clock } from '../../../src/kernel/iam/phase1.js'
 import { seedOrgFixture } from '../../fixtures/p1/index.js'
+import { seedExternalRepFixture } from '../../fixtures/p1/index.js'
 import { seedCommercialOwner, seedExternalRepOf } from '../../fixtures/p6/index.js'
+import { recipientsForRoleWithinScope } from '../../../src/surfaces/workflow/approval.service.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -72,6 +75,41 @@ class FakeClock implements Clock {
 }
 
 describe('M6 (authored) — the external re-verification lapse, phase 6’s half only (PD-450/PD-451, spec §2.9)', () => {
+  it('excludes a past-due rep from approval recipients before the daily suspension job runs', async () => {
+    const org = await seedOrgFixture({ n: 1 })
+    const due = await seedExternalRepFixture({ n: 71, clientId: org.clientId })
+    const current = await seedExternalRepFixture({ n: 72, clientId: org.clientId })
+    await ownerPool().query(
+      `UPDATE external_user_link SET reverify_due_at = CASE user_account_id
+         WHEN $1 THEN now() - interval '2 days' ELSE now() + interval '2 days' END
+       WHERE user_account_id IN ($1, $2)`,
+      [due.userAccountId, current.userAccountId],
+    )
+    const { rows: accounts } = await ownerPool().query<{ id: string; status: string }>(
+      'SELECT id, status FROM user_account WHERE id IN ($1, $2)',
+      [due.userAccountId, current.userAccountId],
+    )
+    expect(accounts).toHaveLength(2)
+    expect(accounts.every((row) => row.status === 'active')).toBe(true)
+
+    const recipients = await withTransaction((tx) => recipientsForRoleWithinScope(tx, due.roleId, {
+      departmentId: null,
+      siteId: org.openSiteId,
+      clientId: org.clientId,
+      legalEntityId: org.legalEntityId,
+    }))
+    expect(recipients).toContain(current.userAccountId)
+    expect(recipients).not.toContain(due.userAccountId)
+
+    const staff = await seedCommercialOwner(app, { clientId: org.clientId, login: 'reverify-staff-control' })
+    const staffRecipients = await withTransaction((tx) => recipientsForRoleWithinScope(tx, staff.roleId, {
+      departmentId: null,
+      siteId: org.openSiteId,
+      clientId: org.clientId,
+      legalEntityId: org.legalEntityId,
+    }))
+    expect(staffRecipients).toContain(staff.userAccountId)
+  })
   it('case 1 — invite writes notification(kind=invitation) to sponsor_user_id; the field is a phase-6 addition to inviteUserSchema (RED); the 72h TTL already holds (green anchor, PD-451)', async () => {
     const org = await seedOrgFixture({ n: 171 })
     const sponsor = await seedCommercialOwner(app, { clientId: org.clientId, login: 'm6-1-sponsor' })
