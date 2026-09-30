@@ -26,7 +26,7 @@ import { SITES } from '@tajwal/seed-data'
 import { fmtDate, MONTHS_AR } from '../../lib/format'
 import { businessToday, currentPeriod } from '../../lib/business-date'
 import {
-  useActivate, useActivationPreview, useDryRun, useDryRunReport, useForkRuleSet, useRebaseRuleSet, useRetireRuleSet,
+  useActivate, useActivationPreview, useDryRun, useDryRunJob, useDryRunReport, useForkRuleSet, useRebaseRuleSet, useRetireRuleSet,
   useRuleSet, useRuleSetDiff, useRuleSets, useRuleTemplates, RULE_SET_STATUS_AR,
 } from '../../api/rules'
 import type {
@@ -319,7 +319,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // `activeRow` off the current PAGE of `GET /rule-sets`, which could miss the
   // active row entirely and either show or hide this section wrongly.
   const currentDiffQuery = useRuleSetDiff(detail?.staleAgainst?.activeId, detail?.id)
-  const dryRunQuery = useDryRunReport(detail?.dryRunReportId ?? undefined)
+  const [dryRunJob, setDryRunJob] = useState<{ ruleSetId: string; jobId: string } | null>(null)
+  const dryRunJobQuery = useDryRunJob(dryRunJob?.ruleSetId, dryRunJob?.jobId)
+  const jobForCurrentSet = dryRunJob?.ruleSetId === effectiveId
+  const currentJob = jobForCurrentSet ? dryRunJobQuery.data : undefined
+  const reportId = jobForCurrentSet
+    ? currentJob?.status === 'complete' ? currentJob.report_id ?? undefined : undefined
+    : detail?.dryRunReportId ?? undefined
+  const dryRunQuery = useDryRunReport(reportId)
 
   // RE-008/PD-568 — the headline must never read as a bare 0 for a reason other than
   // "genuinely nothing changed". `summary` carries the real preview's own numbers
@@ -365,6 +372,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // a denied author viewing a ready, non-stale draft would see it enabled.
   const canActivateRuleSet = meQuery.data?.permissions?.includes('rules.rule_set.activate') ?? false
   const dryRun = useDryRun(effectiveId)
+  const dryRunBusy = dryRun.isPending || (jobForCurrentSet && !dryRunJobQuery.isError && currentJob?.status !== 'complete' && currentJob?.status !== 'failed')
   const [dryRunPeriod, setDryRunPeriod] = useState(currentPeriod)
 
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -483,8 +491,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function runDryRun() {
-    if (!effectiveId || dryRun.isPending) return
-    dryRun.mutate({ period: dryRunPeriod }, { onSuccess: () => setTab('dryrun') })
+    if (!effectiveId || dryRunBusy) return
+    const ruleSetId = effectiveId
+    dryRun.mutate({ period: dryRunPeriod }, { onSuccess: (accepted) => {
+      setDryRunJob({ ruleSetId, jobId: accepted.job_id })
+      setTab('dryrun')
+    } })
   }
 
   function confirmActivate() {
@@ -706,15 +718,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="flex items-center gap-2">
                 {canRunDryRun && (
                   <span className="flex items-center gap-1.5">
-                    <MonthPicker data-testid={TESTIDS.a9.dryRunPeriod} value={dryRunPeriod} onChange={setDryRunPeriod} disabled={dryRun.isPending} />
+                    <MonthPicker data-testid={TESTIDS.a9.dryRunPeriod} value={dryRunPeriod} onChange={setDryRunPeriod} disabled={dryRunBusy} />
                     <Button
                       data-testid={TESTIDS.a9.dryRun}
                       variant="secondary"
                       icon={<TestTube className="w-3.5 h-3.5" />}
                       onClick={runDryRun}
-                      disabled={dryRun.isPending}
+                      disabled={dryRunBusy}
                     >
-                      {dryRun.isPending ? 'جارٍ التشغيل الجاف…' : 'تشغيل جاف'}
+                      {dryRunBusy ? 'جارٍ التشغيل الجاف…' : 'تشغيل جاف'}
                     </Button>
                   </span>
                 )}
@@ -859,7 +871,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )}
 
               {tab === 'dryrun' && (
-                !detail.dryRunReportId ? (
+                jobForCurrentSet && dryRunJobQuery.isError ? (
+                  <Callout tone="red" title="تعذّر متابعة التشغيل الجاف">
+                    {dryRunJobQuery.error.messageAr || 'تعذّر تحميل حالة التشغيل الجاف. حاول مرة أخرى.'}
+                  </Callout>
+                ) : jobForCurrentSet && currentJob?.status === 'failed' ? (
+                  <Callout tone="red" title="تعذّر التشغيل الجاف">
+                    {typeof currentJob.error?.message_ar === 'string' ? currentJob.error.message_ar : 'تعذّر إكمال التشغيل الجاف. حاول مرة أخرى.'}
+                  </Callout>
+                ) : jobForCurrentSet && currentJob?.status !== 'complete' ? (
+                  <div data-testid={TESTIDS.a9.dryRunProgress} role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800">
+                    {currentJob?.status === 'running' ? 'جارٍ حساب تقرير التشغيل الجاف…' : 'في انتظار بدء التشغيل الجاف…'}
+                  </div>
+                ) : !reportId ? (
                   <Callout tone="slate" title="لا يوجد تقرير تشغيل جاف مرفق بهذه النسخة">
                     {canRunDryRun
                       ? 'استخدم زر «تشغيل جاف» أعلى البطاقة لعرض فرق المبلغ لكل موظف قبل التفعيل.'
@@ -868,7 +892,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 ) : dryRunQuery.isPending ? (
                   <Callout tone="slate" title="جارٍ تحميل تقرير التشغيل الجاف…">—</Callout>
                 ) : dryRunQuery.isError ? (
-                  <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل تقرير التشغيل الجاف">{dryRunQuery.error.messageAr || dryRunQuery.error.messageEn}</Callout>
+                  <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل تقرير التشغيل الجاف">{dryRunQuery.error.messageAr || dryRunQuery.error.messageEn || 'تعذّر التحقق من تقرير التشغيل الجاف.'}</Callout>
                 ) : dryRunQuery.data ? (
                   <div className="space-y-3">
                     {dryRunStale && (

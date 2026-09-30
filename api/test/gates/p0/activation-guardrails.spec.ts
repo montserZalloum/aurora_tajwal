@@ -267,6 +267,22 @@ describe('phase-0 gate · activation guardrails', () => {
     expect((await stateOf(draft.id)).status).toBe('draft')
   })
 
+  it('refuses a completed report from a different rule set even when its hash matches', async () => {
+    await seedTwoStaffAccounts()
+    const draft = await seedDraft({ version: 2, createdBy: AUTHOR })
+    const other = await seedDraft({ version: 3, createdBy: AUTHOR, hash: draft.hash })
+    const foreignReportId = fixtureId('DRYRUNFOREIGN', 3)
+    await seedDryRunReport({ id: foreignReportId, ruleSetId: other.id, versionHash: draft.hash })
+    await ownerPool().query('UPDATE rule_set SET dry_run_report_id = $2 WHERE id = $1', [draft.id, foreignReportId])
+    await seedCleanCompletenessReport({
+      id: fixtureId('COMPFOREIGN', 2), ruleSetId: draft.id, versionHash: draft.hash,
+    })
+
+    const error = await refused(() => createActivationService().activate(draft.id, ACTIVATOR, REASON))
+    expect(error.code).toBe(DOMAIN_ERROR_CODES.DryRunRequired)
+    expect((await stateOf(draft.id)).status).toBe('draft')
+  })
+
   it('refuses an activation by the author while a second staff account exists', async () => {
     await seedTwoStaffAccounts()
     const draft = await seedDraftReadyToActivate({ version: 2, createdBy: AUTHOR })
