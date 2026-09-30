@@ -43,7 +43,7 @@ export function TopBar() {
   const [q, setQ] = useState('')
 
   const hits = q.trim()
-    ? SCREENS.filter((s) => s.titleAr.includes(q.trim()) || s.id.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8)
+    ? SCREENS.filter((s) => s.titleAr.includes(q.trim())).slice(0, 8)
     : []
 
   return (
@@ -81,7 +81,6 @@ export function TopBar() {
                     className="w-full text-right px-2.5 py-1.5 hover:bg-blue-50 flex items-center justify-between gap-2 border-b border-slate-100 last:border-0"
                   >
                     <span className="text-[11px] font-semibold truncate">{s.titleAr}</span>
-                    <span className="num text-[9px] text-blue-600 font-bold shrink-0">{s.id}</span>
                   </button>
                 ))}
               </div>
