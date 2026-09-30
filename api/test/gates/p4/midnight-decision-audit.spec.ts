@@ -10,7 +10,7 @@ import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, seedReviewQueueItemFixture } from '../../fixtures/p3/index.js'
 import { createMidnightPhDecisionService } from '../../../src/operations/classification/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
-import { appRolePool, ownerPool } from '../../setup.js'
+import { appRolePool, ownerPool, truncateAll } from '../../setup.js'
 import { seedSecondLegalEntity } from '../../support/app.js'
 
 /**
@@ -235,28 +235,36 @@ describe('P4 · midnight_ph_decision append-only supersession and the decide wri
     const actor = await seedUser({ login: 'p4-mda-default-actor' })
     const second = await seedSecondLegalEntity()
 
-    // Existing P4 fixtures resolve default_legal_entity_id() while seeding. Make
-    // their entire subject chain in B, then restore A before the decision write.
-    let world: World
     try {
-      await pool.query('UPDATE legal_entity SET is_default = false WHERE id = $1', [defaultEntityId])
-      await pool.query('UPDATE legal_entity SET is_default = true WHERE id = $1', [second.id])
-      world = await seedDecisionWorld(false)
-    } finally {
-      await pool.query('UPDATE legal_entity SET is_default = false WHERE id = $1', [second.id])
-      await pool.query('UPDATE legal_entity SET is_default = true WHERE id = $1', [defaultEntityId])
-    }
+      // Existing P4 fixtures resolve default_legal_entity_id() while seeding. Make
+      // their entire subject chain in B, then restore A before the decision write.
+      let world: World
+      try {
+        await pool.query('UPDATE legal_entity SET is_default = false WHERE id = $1', [defaultEntityId])
+        await pool.query('UPDATE legal_entity SET is_default = true WHERE id = $1', [second.id])
+        world = await seedDecisionWorld(false)
+      } finally {
+        await pool.query('UPDATE legal_entity SET is_default = false WHERE id = $1', [second.id])
+        await pool.query('UPDATE legal_entity SET is_default = true WHERE id = $1', [defaultEntityId])
+      }
 
-    const response = await createMidnightPhDecisionService().decide(
-      world.secondItemId,
-      { chosen_source: 'basic_first', reason_code_id: world.reasonCodeId, note: 'قرار في الكيان الثاني' },
-      { ...CTX, actorId: actor.id, legalEntityId: second.id },
-    )
-    const { rows } = await pool.query<{ legal_entity_id: string }>(
-      `SELECT legal_entity_id FROM audit_event
-        WHERE entity_type = 'midnight_ph_decision' AND entity_id = $1 AND action = 'update'`,
-      [response.decision.id],
-    )
-    expect(rows).toEqual([{ legal_entity_id: second.id }])
+      const response = await createMidnightPhDecisionService().decide(
+        world.secondItemId,
+        { chosen_source: 'basic_first', reason_code_id: world.reasonCodeId, note: 'قرار في الكيان الثاني' },
+        { ...CTX, actorId: actor.id, legalEntityId: second.id },
+      )
+      const { rows } = await pool.query<{ legal_entity_id: string }>(
+        `SELECT legal_entity_id FROM audit_event
+          WHERE entity_type = 'midnight_ph_decision' AND entity_id = $1 AND action = 'update'`,
+        [response.decision.id],
+      )
+      expect(rows).toEqual([{ legal_entity_id: second.id }])
+    } finally {
+      // As in the cross-entity ingestion spec: clear the whole business world
+      // (including owner-only audit rows and person identifiers) before cleanup
+      // removes the preserved legal_entity row. This also runs when an assertion fails.
+      await truncateAll()
+      await second.cleanup()
+    }
   })
 })
