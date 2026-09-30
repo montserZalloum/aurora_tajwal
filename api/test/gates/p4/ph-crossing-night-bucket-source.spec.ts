@@ -94,6 +94,25 @@ function secondsOf(dist: { basic_hours: number; overtime_hours: number; rest_day
 }
 
 describe('ph-crossing-night-bucket-source · the midnight/PH second pass (BR-5a)', () => {
+  it.each([
+    ['crossing out', 23940, 23760],
+    ['crossing in', 23460, 24240],
+  ] as const)('PD-619 rest-day %s moves only physical PH seconds from rest', (_name, phSeconds, nonPhSeconds) => {
+    const pass = createMidnightPhSecondPass()
+    const result = pass.compute({
+      firstPass: { actualSeconds: 47700, buckets: { basic: 0, overtime: 0, restDay: 47700, holiday: 0, phAllowance: 0 } },
+      roster: { kind: 'rest', seconds: 0 },
+      phSeconds,
+      nonPhSeconds,
+      defaultSource: 'overtime_first',
+      multipliers: { ...MULTIPLIERS, rest_day: { ...MULTIPLIERS.rest_day!, value: '1.25' }, ph: { ...MULTIPLIERS.ph!, value: '2.00' } },
+    })
+    const expected = { basic: 0, overtime: 0, restDay: nonPhSeconds, holiday: phSeconds, phAllowance: 0 }
+    expect(result.overtimeFirst).toEqual(expected)
+    expect(result.basicFirst).toEqual(expected)
+    expect(result.weightedHoursDelta).toEqual({ overtime_first: '0', basic_first: '0' })
+    expect(expected.restDay + expected.holiday).toBe(47700)
+  })
   it('forward (a work day crossing INTO the PH) yields 8/0/6 and 6/2/6 for the two candidates', () => {
     // RED: the factory throws `owedBy('MidnightPhSecondPass', 'P4-T05')`.
     const pass = createMidnightPhSecondPass()

@@ -319,6 +319,10 @@ class HolidayRepository extends Repository<HolidayRow> {
       // it, so it dirties the same queue rows and owes the same drain. `ctx` reaches the
       // classification consumer (P4-FIX-12c).
       await drainRefreshQueue(tx, ctx)
+      // A PH on a rest cover changed no pattern day, so the refresh queue has no
+      // pair for it. PD-619 still requires both midnight orientations to reclassify.
+      await holidayRecognitionHooks.run({ tx, legalEntityId, holidayId: id,
+        date: before.date, ctx })
       return await readHolidayRow(tx, id)
     })
   }
@@ -341,6 +345,8 @@ class HolidayRepository extends Repository<HolidayRow> {
       await tx.query('UPDATE holiday SET archived_at = NULL WHERE id = $1 AND archived_at IS NOT NULL', [id])
       await convertPatternDaysToHoliday(tx, legalEntityId, before.date)
       await drainRefreshQueue(tx, ctx)
+      await holidayRecognitionHooks.run({ tx, legalEntityId, holidayId: id,
+        date: before.date, ctx })
       return await readHolidayRow(tx, id)
     })
   }
@@ -375,6 +381,13 @@ class HolidayRepository extends Repository<HolidayRow> {
           written.push({
             row: await readHolidayRow(tx, previous.id),
             before: previous as unknown as Record<string, unknown>,
+          })
+          await holidayRecognitionHooks.run({
+            tx,
+            legalEntityId: await readCalendarLegalEntityId(tx, previous.calendar_id),
+            holidayId: previous.id,
+            date: previous.date,
+            ctx,
           })
         }
         return written

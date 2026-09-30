@@ -195,21 +195,21 @@ export class ClassificationModule {
     registerRefreshDrainHook(REFRESH_CONSUMERS.classification, drainClassificationRefresh)
 
     // P4-FIX-12c — the holiday recognition subscription (spec §2.9, PD-349). A recognition
-    // edit writes no `pattern_day`, so it never reaches the queue; `setRecognition()` runs
-    // this registry inside its own transaction. One `holiday_change` per commercial contract,
-    // whose selection `triggers.ts` restricts to that contract's contracts on that date. By
-    // PD-349 the run reports the affected records unchanged — a run that says so rather than
-    // a writer that stays silent — so nothing here feeds `client_holiday_recognition` into
-    // the day input.
+    // edit writes no `pattern_day`, so it never reaches the queue. PD-619 also needs
+    // confirmation/archive to reclassify rest covers: they leave `pattern_day` untouched.
+    // A named commercial contract narrows recognition; absent ids mean the whole date.
     holidayRecognitionHooks.register('classification', async (event) => {
       const dispatcher = createClassificationTriggerDispatcher()
       const ctx = { ...event.ctx, legalEntityId: event.legalEntityId }
-      for (const commercialContractId of event.commercialContractIds) {
+      const triggers = event.commercialContractIds === undefined
+        ? [{ kind: 'holiday_change' as const, scope: 'date' as const, dates: [event.date] }]
+        : event.commercialContractIds.map((commercialContractId) => ({
+            kind: 'holiday_change' as const, scope: 'recognition' as const,
+            commercialContractId, date: event.date,
+          }))
+      for (const trigger of triggers) {
         try {
-          await dispatcher.dispatch(
-            { kind: 'holiday_change', scope: 'recognition', commercialContractId, date: event.date },
-            ctx,
-          )
+          await dispatcher.dispatch(trigger, ctx)
         } catch (error) {
           if (isClassificationSkip(error)) continue
           throw error

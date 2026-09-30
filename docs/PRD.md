@@ -1582,6 +1582,8 @@ rest_day := 0
 
 Both `bucket_source` candidates therefore equal **basic 8 · overtime 0 · rest 0 · holiday 6**, and the mandatory per-occurrence choice is still queued recording both identical distributions. `bucket_source` orders the draw **only** when a work day's first pass crosses *into* a PH; it never invents a next-day roster attribution.
 
+**PH on a roster rest day (PD-619, QP1-091).** The roster stays `rest` with zero scheduled seconds. In either crossing direction, the physically in-PH seconds are `holiday_work`; the other seconds remain `rest_day_work` from the entry day's rest cover. No second rest premium is added to the holiday seconds. Both source orders coincide, but the choice still opens. A confirmed holiday must be recognised for the contract's client.
+
 **A choice is mandatory at every occurrence.** The system detects each crossing touching a holiday, queues it (`midnight_ph_choice`), and presents **both computations, priced** to an authorized user before close. The choice is recorded with a reason and enters the audit log. A site/contract default exists, **and the case is still surfaced for confirmation even when the default applies.**
 
 *Why this was decided rather than discovered:* the corpus contains no instance, so no further analysis would have produced it. But the case is guaranteed to recur — at any 24/7 site with mirrored A/B crews it happens every public holiday, and under a literal entry-day reading the evening crew working the PH eve earns **zero** holiday premium for 6 real holiday hours while the crew starting on the holiday earns 12 hours at ×1.5 for the same 6.
@@ -2801,5 +2803,3 @@ The v1.1 edits were then re-verified adversarially, and **six of them were wrong
 **v1.1 — plan and record**
 
 Critical path re-derived: **685 days ⇒ 17 July 2028**, because P9's own gate needed ≥90 days before its other four deliverables even began; `DD-1`/`DD-2` moved to a new **PM** mobilisation phase (they were inputs sitting in P0's exit gate, and on-premise hosting carries 8–12 weeks of procurement); P8b hardening and P10 hypercare added; P0's gate strengthened from "a trivial rule resolves"; P6 given case group **M**; FE and QA capacity corrected; customer effort named. Editorial: architectural drivers renamed `AD-1`…`AD-9` (they collided with case IDs `D1`–`D7`); `H1–H10` → `H1–H7`; §8.2's finding table given per-line measurement and its two missing deltas; `64 h × 8` → `64 h total`; `150 ÷ 26 × 25 = 144` corrected to 144.23 and raised as `DD-14`; `~3.3 %` → `3.23 %`; `1.22` → `1.226`; §4.5's trace rebuilt on May 2026's real week structure; §11.1 reframed as one requirements question **plus eighteen scheduled business decisions**.
-
-

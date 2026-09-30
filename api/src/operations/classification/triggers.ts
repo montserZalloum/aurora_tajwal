@@ -140,8 +140,8 @@ export function buildClassificationTriggerDispatcher(
 /**
  * The holiday trigger's exact selections, one per period it touches:
  *
- *   - `date`         every named date, grouped by its own period;
- *   - `recognition`  the one commercial contract's recognition date;
+ *   - `date`         every named date and its preceding crossing entry date;
+ *   - `recognition`  the one commercial contract's recognition date and preceding entry date;
  *   - `calendar`     the calendar's own holiday dates inside the range, via the
  *                    `holiday.calendar_id` filter the runner applies.
  *
@@ -163,16 +163,24 @@ function holidaySelections(
     }))
   }
 
-  const byScope: ReadonlyArray<{ date: string; commercialContractId?: string }> =
+  const holidayDates: ReadonlyArray<{ date: string; commercialContractId?: string }> =
     trigger.scope === 'recognition'
       ? [{ date: trigger.date, commercialContractId: trigger.commercialContractId }]
       : trigger.dates.map((date) => ({ date }))
+  // BR-5a / PD-619: a crossing INTO a holiday is attributed to the preceding entry
+  // date. Include it even across a month boundary; the runner still checks whether
+  // the record actually touches a recognised PH before changing any bucket.
+  const byScope = holidayDates.flatMap((item) => [
+    item,
+    { ...item, date: previousDate(item.date) },
+  ])
 
   const selections: RunSelection[] = []
   for (const period of [...new Set(byScope.map((entry) => monthOf(entry.date)))].toSorted()) {
     const dates = byScope
       .filter((entry) => monthOf(entry.date) === period)
       .map((entry) => entry.date)
+      .filter((date, index, all) => all.indexOf(date) === index)
       .toSorted()
     const commercialContractId = byScope.find((entry) => entry.commercialContractId)?.commercialContractId
     selections.push({
@@ -247,4 +255,11 @@ function monthOf(date: string): string {
     throw new Error(`classification triggers: ${date} is not a yyyy-MM-dd date`)
   }
   return date.slice(0, 7)
+}
+
+function previousDate(date: string): string {
+  monthOf(date)
+  const day = new Date(`${date}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() - 1)
+  return day.toISOString().slice(0, 10)
 }
