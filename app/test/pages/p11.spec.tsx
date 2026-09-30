@@ -291,6 +291,34 @@ describe('P-11 approve-close is a different actor; reopen needs a reason (spec �
     expect(typeof body.reason_code_id, 'the reopen body carries no reason_code_id').toBe('string')
     expect(Object.keys(body).sort(), 'the reopen body is not `reopenPeriodSchema`').toEqual(['note', 'reason_code_id'])
   })
+
+  it('shows the 409 CycleSettlementSpansPeriod message verbatim (PD-625)', async () => {
+    const refusal = {
+      code: 'CycleSettlementSpansPeriod',
+      message_ar: 'لا يمكن إعادة فتح شهر 2026-04: فيه نصف أول من دورة تمتد إلى شهر لاحق، وتسوية الدورة مسجّلة في شهر نهايتها (2026-05).',
+      message_en: 'period 2026-04 cannot be reopened (PD-625)',
+      details: { period_id: PERIOD_ID, year_month: '2026-04', settlements: [] },
+      trace_id: '01TRACE0000000000000000625',
+    }
+    serveBase()
+    serve('POST', /^\/api\/payroll\/periods\/[^/]+\/reopen$/, { status: 409, body: refusal })
+    mount()
+    await settle()
+
+    if (!clickIf(/إعادة الفتح|إعادة فتح/)) throw new Error('P-11 exposes no «إعادة الفتح» control')
+    const confirm = Array.from(document.querySelectorAll('button')).find((b) => /تأكيد إعادة الفتح/.test(b.textContent ?? '')) as HTMLButtonElement | undefined
+    if (!confirm) throw new Error('the reopen dialog offers no confirm control')
+    const reason = document.querySelector('.fixed.inset-0.z-50 select') as HTMLSelectElement | null
+    if (!reason) throw new Error('the reopen dialog exposes no reason-code control')
+    fireEvent.change(reason, { target: { value: reason.options[0]?.value ?? '' } })
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(refusal.message_ar).length,
+        'the PD-625 refusal was swallowed',
+      ).toBeGreaterThan(0),
+    )
+  })
 })
 
 describe('P-11 the snapshot run and the audit timeline (spec §6.5 P-11)', () => {
