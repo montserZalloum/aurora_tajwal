@@ -2,6 +2,7 @@ import {
   DEFAULT_STALENESS_WINDOW_DAYS,
   SYNC_RESULTS,
   type SourceFlag,
+  type GridResponse,
   type SyncCommandInput,
   type SyncOutboxInput,
   type SyncOutboxReplayResponse,
@@ -487,6 +488,35 @@ describe('offline-week.spec.ts — gate.md:69; PRD.md:2500 §7.2; PD-148/PD-156/
                 centralRow.record_id,
                 "an applied adjustment names the record it moved (sync.ts:598-604)",
               ).toBe(day6Record.id)
+
+              // PD-619: the from-to repair is visible in T-1 and history, while the
+              // arithmetic was already changed by the corrected effective pair.
+              const { rows: repairAdjustments } = await ownerPool().query<{
+                kind: string; from_seconds: number; to_seconds: number; reason_code_id: string
+              }>(
+                'SELECT kind, from_seconds, to_seconds, reason_code_id FROM attendance_adjustment WHERE attendance_record_id = $1',
+                [day6Record.id],
+              )
+              expect(repairAdjustments).toHaveLength(1)
+              expect(repairAdjustments[0]).toMatchObject({ kind: 'correction', reason_code_id: reasonCodeId })
+              const detailAfterRepair = await centralAgent.get(`/api/attendance/${day6Record.id}`)
+              expect(detailAfterRepair.status, detailAfterRepair.text).toBe(200)
+              expect(detailAfterRepair.body.adjustments).toHaveLength(1)
+              expect(detailAfterRepair.body.adjustments[0]).toMatchObject({
+                kind: 'correction', from_seconds: { seconds: repairAdjustments[0]?.from_seconds },
+                to_seconds: { seconds: repairAdjustments[0]?.to_seconds },
+              })
+              const gridAfterRepair = await centralAgent.get('/api/attendance/grid')
+                .query({ department: contract.departmentId, period: JULY })
+              expect(gridAfterRepair.status, gridAfterRepair.text).toBe(200)
+              const gridCell = (gridAfterRepair.body as GridResponse).groups.flatMap((group) => group.rows)
+                .find((row) => row.employment_contract_id === contract.contractId)?.cells[10]
+              expect(gridCell?.adjusted).toBe(true)
+              const { rows: payableAfterRepair } = await ownerPool().query<{
+                device_seconds: number; payable_seconds: number
+              }>('SELECT device_seconds, payable_seconds FROM attendance_record WHERE id = $1', [day6Record.id])
+              expect(payableAfterRepair[0]?.device_seconds).toBe(8 * 3600 + 5 * 60)
+              expect(payableAfterRepair[0]?.payable_seconds).toBe(8 * 3600 + 5 * 60)
 
               // ---- THE WEEK'S OWN CAPTURE, all seven days, ONE ordered array — "then the
               // whole week syncs" (gate.md:69), no second delivery pretending to model the

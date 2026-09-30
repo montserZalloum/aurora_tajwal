@@ -131,6 +131,8 @@ export const DOMAIN_ERROR_CODES = {
    * the last invoice was raised under.
    */
   DatedRowStarted: 'DatedRowStarted',
+  /** PD-619: an active overtime grant already covers this person or scope and dates. 409. */
+  OvertimeGrantOverlap: 'OvertimeGrantOverlap',
   /**
    * `POST /sites` with a code another site already carries. 409, `details` = `{ code }`.
    * `site.code` is UNIQUE across every client (0101:108), so the refusal names the code and
