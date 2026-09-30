@@ -282,9 +282,12 @@ describe('A-2 · closing a department sets closed_on and KEEPS the row (§3.2.1)
     // Why the row is kept, stated as the thing that would break: phase 2 assigns roster
     // patterns at department level and phase 7 charges cost centres by it, so a contract
     // written against «التعبئة» in January must still be able to say so in September.
+    // PD-626: a department does not close under a LIVE contract, so the contract here is
+    // one that ended on the close day — history that must still resolve, not a dependent.
     const contract = await seedContractFixture({
       siteId: org.siteId,
       departmentId: org.openDepartmentId,
+      effectiveTo: CLOSED_ON,
     })
 
     const service = createDepartmentService()

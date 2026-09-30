@@ -1124,6 +1124,28 @@ describe('closing a department', () => {
     expect(headerOf(close?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
   })
 
+  it('shows the 409 DepartmentHasDependents message verbatim (PD-626)', async () => {
+    await openProduction()
+    const refusal = {
+      code: 'DepartmentHasDependents',
+      message_ar: 'لا يمكن إغلاق القسم «الإنتاج» بتاريخ 2026-05-31: ما زال مرتبطاً به 3 عقد عمل ساري',
+      message_en: `department ${PROD} cannot close on 2026-05-31`,
+      details: { department_id: PROD, closed_on: '2026-05-31', contracts: 3, assignments: 0, attendance: 0 },
+      trace_id: '01TRACE0000000000000000626',
+    }
+    serve('POST', new RegExp(`^/api/departments/${PROD}/close$`), { status: 409, body: refusal })
+    fireEvent.click(closeControl())
+    await waitFor(() => expect(dialogueTextboxes().length).toBeGreaterThan(0))
+    confirmClose({ reason: 'انتهاء عقد التشغيل مع العميل', closedOn: '2026-05-31' })
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(refusal.message_ar).length,
+        'the server’s dependents refusal was swallowed',
+      ).toBeGreaterThan(0),
+    )
+  })
+
   it('keeps the row afterwards, badged «مغلق»', async () => {
     await openProduction()
     fireEvent.click(closeControl())

@@ -323,6 +323,44 @@ export function createAccountingPeriodService(
             details: { period_id: period.id },
           })
         }
+        // PD-625: a free-date cycle's settlement is booked in the cycle's END month
+        // (PD-441) and carries every half's slip in `payslip_ids`. Reopening a month that
+        // holds only a NON-FINAL half would leave that settlement live over a reopened
+        // month (the per-month supersede below never matches it) — so it is REFUSED. No
+        // partial reopen, no implicit whole-cycle reopen: the operator reopens the month
+        // where the settlement is booked.
+        const { rows: spanning } = await tx.query<{
+          settlement_id: string
+          person_id: string
+          period_ref: string
+        }>(
+          `SELECT DISTINCT s.id AS settlement_id, s.person_id, s.period_ref::text AS period_ref
+             FROM settlement s
+             JOIN payslip p ON p.id = ANY (s.payslip_ids)
+             JOIN employment_contract ec ON ec.id = p.employment_contract_id
+            WHERE s.legal_entity_id = $1
+              AND s.status IN ('assembled', 'settled')
+              AND s.period_ref <> $2
+              AND p.period_ref = $2
+              AND ec.department_id = $3
+            ORDER BY period_ref, settlement_id`,
+          [period.legal_entity_id, period.year_month, period.department_id],
+        )
+        if (spanning.length > 0) {
+          const months = [...new Set(spanning.map((row) => row.period_ref))].join('، ')
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.CycleSettlementSpansPeriod,
+            status: 409,
+            messageAr:
+              `لا يمكن إعادة فتح شهر ${period.year_month}: فيه نصف أول من دورة تمتد إلى شهر لاحق، ` +
+              `وتسوية الدورة مسجّلة في شهر نهايتها (${months}). ` +
+              `أعد فتح فترة شهر ${months} بدلاً من ذلك (${spanning.length} تسوية).`,
+            messageEn:
+              `period ${period.year_month} cannot be reopened: it holds a non-final half of ` +
+              `${spanning.length} cross-month cycle settlement(s) booked in ${months} (PD-625)`,
+            details: { period_id: period.id, year_month: period.year_month, settlements: spanning },
+          })
+        }
         await tx.query(
           `UPDATE accounting_period
               SET status = 'reopened', reopened_by = $2, reopened_at = now(),

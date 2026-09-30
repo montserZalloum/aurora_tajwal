@@ -460,6 +460,20 @@ export const DOMAIN_ERROR_CODES = {
   PaymentFileUnavailable: 'PaymentFileUnavailable',
   /** PD-591: a zero-net instruction pays nobody and cannot open a positive suspense balance. */
   ZeroAmountInstruction: 'ZeroAmountInstruction',
+  /**
+   * PD-625: `reopen` of a closed period whose month holds only a NON-FINAL half of a
+   * free-date cross-month cycle settlement (the settlement is booked in the cycle's END
+   * month, PD-441). 409, `details` = `{ period_id, year_month, settlements: [{ settlement_id,
+   * person_id, period_ref }] }`. No partial reopen and no implicit whole-cycle reopen.
+   */
+  CycleSettlementSpansPeriod: 'CycleSettlementSpansPeriod',
+  /**
+   * PD-626 (QA-163): `POST /departments/{id}/close` while live contracts or pattern
+   * assignments depend on the department, or with a `closed_on` that predates dependent
+   * records (contracts / assignments / attendance on or after it). 409, `details` =
+   * `{ department_id, closed_on, contracts, assignments, attendance }` (counts). No cascade.
+   */
+  DepartmentHasDependents: 'DepartmentHasDependents',
 
   // ---------------------------------------------------------------- phase 6
   //
