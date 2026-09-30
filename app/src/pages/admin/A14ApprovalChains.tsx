@@ -52,9 +52,10 @@ function modeOf(station: Pick<ApprovalStationRow, 'allows_dual' | 'rotating'>): 
 const MODE_TONE: Record<ApproverMode, Tone> = { 'فرد': 'slate', 'مزدوج': 'purple', 'دوّار': 'cyan' }
 
 const STATION_KIND_TONE: Record<StationKind, Tone> = {
-  supervisor: 'blue', client_rep: 'cyan', hr: 'amber', payroll_intake: 'emerald', custom: 'purple',
+  preparer: 'slate', supervisor: 'blue', client_rep: 'cyan', hr: 'amber', payroll_intake: 'emerald', custom: 'purple',
 }
 const STATION_KIND_ICON: Record<StationKind, React.ReactNode> = {
+  preparer: <Users2 className="w-3.5 h-3.5" />,
   supervisor: <ShieldCheck className="w-3.5 h-3.5" />,
   client_rep: <UserCheck className="w-3.5 h-3.5" />,
   hr: <Users2 className="w-3.5 h-3.5" />,
@@ -183,7 +184,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function confirmFork() {
     if (!selectedChain || forkTarget === null || !forkDate || forkChain.isPending) return
     forkChain.mutate(
-      { id: selectedChain.id, body: { client_approval_enabled: forkTarget, valid_from: forkDate } },
+      {
+        id: selectedChain.id,
+        body: {
+          client_approval_enabled: forkTarget,
+          valid_from: forkDate,
+          stations: selectedChain.stations.map((station) => ({
+            sequence: station.sequence,
+            role_id: station.role_id,
+            station_kind: station.station_kind,
+            required: station.required,
+            allows_dual: station.allows_dual,
+            rotating: station.rotating,
+            turnaround_sla_hours: station.turnaround_sla_hours,
+            escalates_to_role_id: station.escalates_to_role_id,
+          })),
+        },
+      },
       {
         onSuccess: () => {
           notify(forkTarget ? 'تم تفعيل اعتماد العميل عبر سلسلة جديدة مؤرَّخة' : 'تم تعطيل اعتماد العميل عبر سلسلة جديدة مؤرَّخة')

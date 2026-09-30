@@ -97,6 +97,7 @@ const CLIENT_DEPARTMENTS_RESPONSE: ClientDepartmentsResponse = {
 
 function dayRow(over: Partial<ClientSheetRow>): ClientSheetRow {
   return {
+    daily_sheet_id: '01DAILYSHEET000000000C02',
     attendance_record_id: `${over.person_id ?? PERSON1}-${over.entry_date ?? '2026-08-01'}`,
     person_id: PERSON1,
     person_display_name: PERSON1_NAME,
@@ -133,6 +134,7 @@ const ROWS: ClientSheetRow[] = [
 ]
 
 const SHEET_RESPONSE: ClientSheetResponse = {
+  sheets: [],
   rows: ROWS,
   total_row_count: 62, // a PERSON-DAY count over the whole period, not rows.length (4)
   // Distinct from total_row_count on purpose — the button must read PENDING_COUNT, not

@@ -36,6 +36,8 @@ export type DailySheetSignedEvent = {
   departmentId: string
   entryDate: string
   attendanceRecordIds: readonly string[]
+  /** Selected destinations after the preparer origin. */
+  route: readonly string[]
   /** The signer's own `WriteContext` — a consumer that calls `submit(ids, actor, tx)`
    *  hands this straight through; `submit` does nothing with it today (its own `_by`
    *  parameter name says so) but the shape is carried for whichever consumer needs it

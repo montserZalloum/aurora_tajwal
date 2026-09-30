@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { dateString, id, periodString } from '../common.js'
+import { instantString } from '../attendance/enums.js'
+import { approvalPathStepSchema } from './action.js'
 import { pageQuerySchema } from '../pagination.js'
 import { advanceRowSchema, leaveBalanceRowSchema } from '../payroll/rows.js'
 import { createAdvanceSchema } from '../payroll/advance.js'
@@ -40,6 +42,7 @@ export type ClientSheetMonthlyQuery = z.infer<typeof clientSheetMonthlyQuerySche
  * outside the company.
  */
 export const clientSheetRowSchema = z.strictObject({
+  daily_sheet_id: id,
   attendance_record_id: id,
   person_id: id,
   person_display_name: z.string().min(1),
@@ -66,10 +69,33 @@ export const clientSheetRowSchema = z.strictObject({
 })
 export type ClientSheetRow = z.infer<typeof clientSheetRowSchema>
 
+/** One dated sheet visible to C-1/C-2. Actions target this id, never a worker row. */
+export const clientPortalSheetSchema = z.strictObject({
+  daily_sheet_id: id,
+  sheet_date: dateString,
+  instance_id: id.nullable(),
+  cycle: nonNegativeInt.nullable(),
+  state: z.enum(['unsigned', 'no_chain', 'at_station', 'returned', 'completed']),
+  current_station_id: id.nullable(),
+  current_station_since: instantString.nullable(),
+  client_station_id: id.nullable(),
+  at_client_station: z.boolean(),
+  worker_count: nonNegativeInt,
+  payable_seconds: nonNegativeInt,
+  path: z.array(approvalPathStepSchema),
+  latest_rejection: z.strictObject({
+    reason_code_id: id,
+    note: z.string().nullable(),
+    at: instantString,
+  }).nullable(),
+})
+export type ClientPortalSheet = z.infer<typeof clientPortalSheetSchema>
+
 /** Both sheet responses share this shape (spec §2.10). `station_id` is the CLIENT
  *  station this rep/admin acts at within the resolved chain — the id `.act`/`.batch`
  *  target, so C-1/C-2 never have to resolve it client-side. */
 export const clientSheetResponseSchema = z.strictObject({
+  sheets: z.array(clientPortalSheetSchema),
   rows: z.array(clientSheetRowSchema),
   /** Every row of the day/period, whether or not it carries a client item yet — unchanged
    *  by this task. */

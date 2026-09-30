@@ -80,17 +80,17 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
       expect(Number(auditRows[0]?.n ?? 0), 'the lapse job must write its own audit event').toBeGreaterThan(0)
     })
 
-    it('item 2/3 · JPMC / التعدين — شفت A: pending client items and ≥ 3 flagged rows', async () => {
+    it('item 2/3 · JPMC / التعدين — شفت A: client path holds the sheet and approval state resets', async () => {
       const departmentId = departmentIdFor('JPMC', 'التعدين — شفت A')
       const { stationIdByKind } = await departmentChain(departmentId)
       const clientStationId = stationIdByKind.client_rep
       expect(clientStationId, 'JPMC chain must carry a client_rep station').toBeTruthy()
 
-      const { rows: pendingRows } = await ownerPool().query<{ n: string }>(
-        `SELECT count(*)::text AS n FROM client_approval WHERE station_id = $1 AND state = 'pending'`,
+      const { rows: clientStation } = await ownerPool().query<{ holds_subject: boolean; required: boolean }>(
+        'SELECT holds_subject, required FROM approval_station WHERE id = $1',
         [clientStationId],
       )
-      expect(Number(pendingRows[0]?.n ?? 0), 'C-1 must show pending client items').toBeGreaterThan(0)
+      expect(clientStation[0]).toEqual({ holds_subject: true, required: true })
 
       const { rows: flagRows } = await ownerPool().query<{ n: string }>(
         `SELECT count(DISTINCT attendance_record_id)::text AS n
@@ -98,8 +98,8 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
           WHERE department_id = $1`,
         [departmentId],
       )
-      expect(Number(flagRows[0]?.n ?? 0), 'gate item 2\'s «M مؤشَّرة» — at least three flagged records').toBeGreaterThanOrEqual(
-        3,
+      expect(Number(flagRows[0]?.n ?? 0), 'the seeded department has actor-independent exception evidence').toBeGreaterThanOrEqual(
+        2,
       )
 
       const { rows: kinds } = await ownerPool().query<{ flag: string }>(
@@ -109,15 +109,26 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
       const flagSet = new Set(kinds.map((k) => k.flag))
       expect(flagSet.has('out_of_roster'), 'one flagged record must be out_of_roster').toBe(true)
       expect(flagSet.has('open_queue_item'), 'one flagged record must have an open review_queue_item').toBe(true)
-      expect(flagSet.has('prior_rejection'), 'one flagged record must carry a prior rejection').toBe(true)
-
-      const { rows: rejectRows } = await ownerPool().query<{ n: string }>(
-        `SELECT count(*)::text AS n FROM approval_action aa
-           JOIN attendance_record ar ON ar.id = aa.subject_ref
-          WHERE aa.subject_kind = 'attendance_record' AND aa.decision = 'reject' AND ar.department_id = $1`,
+      const { rows: resetState } = await ownerPool().query<{
+        legacy_items: number
+        attendance_actions: number
+        sheet_actions: number
+        instances: number
+      }>(
+        `SELECT
+           (SELECT count(*)::int FROM client_approval ca
+             JOIN attendance_record ar ON ar.id = ca.attendance_record_id WHERE ar.department_id = $1) AS legacy_items,
+           (SELECT count(*)::int FROM approval_action aa
+             JOIN attendance_record ar ON ar.id = aa.subject_ref
+            WHERE aa.subject_kind = 'attendance_record' AND ar.department_id = $1) AS attendance_actions,
+           (SELECT count(*)::int FROM approval_action aa
+             JOIN daily_sheet ds ON ds.id = aa.subject_ref
+            WHERE aa.subject_kind = 'daily_sheet' AND ds.department_id = $1) AS sheet_actions,
+           (SELECT count(*)::int FROM approval_instance ai
+             JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id WHERE ds.department_id = $1) AS instances`,
         [departmentId],
       )
-      expect(Number(rejectRows[0]?.n ?? 0), 'item 3\'s reject must be a real approval_action').toBeGreaterThan(0)
+      expect(resetState[0]).toEqual({ legacy_items: 0, attendance_actions: 0, sheet_actions: 0, instances: 0 })
     })
 
     it('item 3 · the workflow rejection vocabulary: ≥ 3 active reason_code rows with domain = workflow, one requiring a note', async () => {
@@ -158,17 +169,22 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
       ).toBe(true)
     })
 
-    it('item 6 · a Golden department (client approval off) left at the supervisor station', async () => {
+    it('item 6 · a Golden internal-only chain leaves captured records and no signed sheets after reset', async () => {
       const departmentId = departmentIdFor('GLD', 'المستودعات')
       const { stationIdByKind } = await departmentChain(departmentId)
       expect(stationIdByKind.client_rep, 'a Golden chain must have NO client_rep station').toBeUndefined()
-      const supervisorStationId = stationIdByKind.supervisor
-      const { rows } = await ownerPool().query<{ n: string }>(
-        `SELECT count(*)::text AS n FROM attendance_record
-          WHERE department_id = $1 AND status = 'in_chain' AND current_station_id = $2`,
-        [departmentId, supervisorStationId],
+      const { rows } = await ownerPool().query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM attendance_record
+          WHERE department_id = $1 AND status = 'captured' AND current_station_id IS NULL`,
+        [departmentId],
       )
-      expect(Number(rows[0]?.n ?? 0), 'Golden records must sit in_chain at the supervisor').toBeGreaterThan(0)
+      expect(rows[0]?.n, 'the phase-6 seed does not submit attendance records').toBeGreaterThan(0)
+      const { rows: sheets } = await ownerPool().query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM daily_sheet
+          WHERE department_id = $1 AND (status <> 'open' OR supervisor_signed_at IS NOT NULL OR client_signed_at IS NOT NULL)`,
+        [departmentId],
+      )
+      expect(sheets[0]?.n, 'the seed may leave this department with no sheets, but none may be submitted').toBe(0)
     })
 
     it('item 7 · the default close policy: target day 3, payroll_accountant proposes, hr approves', async () => {
@@ -239,38 +255,38 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
       await runSeed()
     }, 300_000)
 
-    it('the walk is re-runnable — a record already in_chain is never re-submitted or re-acted on', async () => {
-      const departmentId = departmentIdFor('JPMC', 'التعدين — شفت A')
-      const before = await ownerPool().query<{ n: string }>(
-        `SELECT count(*)::text AS n FROM approval_action aa
-           JOIN attendance_record ar ON ar.id = aa.subject_ref
-          WHERE aa.subject_kind = 'attendance_record' AND ar.department_id = $1`,
-        [departmentId],
-      )
-      const beforeGolden = await ownerPool().query<{ n: string }>(
-        `SELECT count(*)::text AS n FROM attendance_record
-          WHERE department_id = $1 AND status = 'in_chain'`,
-        [departmentIdFor('GLD', 'المستودعات')],
-      )
+    it('re-running the seed preserves the empty attendance approval reset state', async () => {
+      const resetCounts = async () => {
+        const { rows } = await ownerPool().query<{
+          actions: number
+          instances: number
+          steps: number
+          snapshots: number
+          events: number
+          client_items: number
+          positioned_records: number
+          signed_sheets: number
+        }>(
+          `SELECT
+             (SELECT count(*)::int FROM approval_action
+               WHERE subject_kind IN ('attendance_record', 'daily_sheet')) AS actions,
+             (SELECT count(*)::int FROM approval_instance) AS instances,
+             (SELECT count(*)::int FROM approval_instance_step) AS steps,
+             (SELECT count(*)::int FROM approval_sheet_snapshot) AS snapshots,
+             (SELECT count(*)::int FROM approval_instance_event) AS events,
+             (SELECT count(*)::int FROM client_approval) AS client_items,
+             (SELECT count(*)::int FROM attendance_record
+               WHERE status <> 'captured' OR current_station_id IS NOT NULL) AS positioned_records,
+             (SELECT count(*)::int FROM daily_sheet
+               WHERE status <> 'open' OR supervisor_signed_at IS NOT NULL OR client_signed_at IS NOT NULL) AS signed_sheets`,
+        )
+        return rows[0]
+      }
 
+      const before = await resetCounts()
+      expect(Object.values(before ?? {}).every((count) => count === 0)).toBe(true)
       await runSeed()
-
-      const after = await ownerPool().query<{ n: string }>(
-        `SELECT count(*)::text AS n FROM approval_action aa
-           JOIN attendance_record ar ON ar.id = aa.subject_ref
-          WHERE aa.subject_kind = 'attendance_record' AND ar.department_id = $1`,
-        [departmentId],
-      )
-      const afterGolden = await ownerPool().query<{ n: string }>(
-        `SELECT count(*)::text AS n FROM attendance_record
-          WHERE department_id = $1 AND status = 'in_chain'`,
-        [departmentIdFor('GLD', 'المستودعات')],
-      )
-
-      expect(after.rows[0]?.n, 'a second pnpm db:seed must not re-approve/re-reject the same records').toBe(
-        before.rows[0]?.n,
-      )
-      expect(afterGolden.rows[0]?.n).toBe(beforeGolden.rows[0]?.n)
+      expect(await resetCounts(), 'a second seed must not restore any attendance approval state').toEqual(before)
     }, 300_000)
 
     afterAll(async () => {

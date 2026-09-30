@@ -69,30 +69,30 @@ const STATIONS: ApprovalChainWithStations['stations'] = [
   {
     id: 'ST-1', legal_entity_id: 'TAJWAL', chain_id: CHAIN_ID, sequence: 1, role_id: ROLE_SUP_ID,
     is_external: false, allows_dual: false, rotating: true, turnaround_sla_hours: 16,
-    escalates_to_role_id: ROLE_ENG_ID, station_kind: 'supervisor', holds_subject: true, gates: ['payroll'],
+    escalates_to_role_id: ROLE_ENG_ID, station_kind: 'preparer', required: true, holds_subject: true, gates: ['payroll', 'invoice'],
   },
   {
     id: 'ST-2', legal_entity_id: 'TAJWAL', chain_id: CHAIN_ID, sequence: 2, role_id: ROLE_ENG_ID,
     is_external: false, allows_dual: true, rotating: false, turnaround_sla_hours: 20,
-    escalates_to_role_id: null, station_kind: 'custom', holds_subject: true, gates: ['payroll'],
+    escalates_to_role_id: null, station_kind: 'custom', required: false, holds_subject: true, gates: ['payroll', 'invoice'],
   },
   {
     id: 'ST-3', legal_entity_id: 'TAJWAL', chain_id: CHAIN_ID, sequence: 3, role_id: ROLE_REP_ID,
     is_external: true, allows_dual: false, rotating: false, turnaround_sla_hours: 24,
-    escalates_to_role_id: null, station_kind: 'client_rep', holds_subject: false, gates: ['invoice'],
+    escalates_to_role_id: null, station_kind: 'client_rep', required: true, holds_subject: true, gates: ['payroll', 'invoice'],
   },
 ]
 
 const CHAIN: ApprovalChainWithStations = {
-  id: CHAIN_ID, legal_entity_id: 'TAJWAL', scope_kind: 'department', scope_ref: DEPT_ID,
+  id: CHAIN_ID, legal_entity_id: 'TAJWAL', scope_kind: 'client', scope_ref: DEPT_ID,
   name_ar: 'سلسلة اختبار A14', client_approval_enabled: true, valid_from: '2026-01-01',
-  valid_to: null, created_by: null, created_at: LEDGER, stations: STATIONS,
+  valid_to: null, created_by: null, created_at: LEDGER, stations: STATIONS, warnings: [],
 }
 
 // Distinctly larger than the 3 fixture stations / 1 fixture chain — proves the KPI is
 // the served aggregate, never `INFLIGHT.length` / a client-side count.
 const STATS: ApprovalStatsResponse = {
-  stations: [{ station_id: 'ST-1', station_kind: 'supervisor', chain_id: CHAIN_ID, in_flight: 137, past_sla: 29 }],
+  stations: [{ station_id: 'ST-1', station_kind: 'preparer', chain_id: CHAIN_ID, in_flight: 137, past_sla: 29 }],
   departments: [{ department_id: DEPT_ID, sla_breaches: 41, blocking_queue_items: 58 }],
 }
 
@@ -107,10 +107,18 @@ const ROLES: { rows: RoleRow[]; total_row_count: number; totals: Record<string, 
 }
 
 const CHAIN_OVERLAP = {
-  code: 'ChainOverlap',
-  message_ar: 'يوجد سلسلة نشطة بنفس النطاق تتقاطع تاريخياً — لا يمكن الحفظ',
-  message_en: 'a standing chain already covers this scope in an overlapping date range',
-  details: { standing_chain_id: CHAIN_ID },
+  code: 'ValidationFailed',
+  message_ar: 'فشل التحقق من صحة الطلب',
+  message_en: 'the client already has an approval chain for part of this validity period',
+  details: {
+    fields: [{
+      path: 'valid_from',
+      code: 'overlap',
+      message_ar: 'تتداخل فترة السريان مع سلسلة اعتماد قائمة لهذا العميل',
+      message_en: 'the requested validity period overlaps an existing chain for this client',
+    }],
+    standing_chain_id: CHAIN_ID,
+  },
   trace_id: '01TRACE00000000000000A14X',
 }
 
@@ -270,7 +278,7 @@ describe('A-14 reads GET /api/approval-chains and renders the served stations in
 
 // ── the KPIs (spec §4, §5 — GET /approvals/stats) ───────────────────────────
 
-describe('A-14 in-flight KPIs come from GET /api/approvals/stats?department_id=, never counted from rows', () => {
+describe('A-14 in-flight KPIs come from the served approvals/stats aggregate, never counted from rows', () => {
   it('shows the served in_flight/past_sla/sla_breaches numbers, not INFLIGHT.length or stations.length', async () => {
     serveBase()
     mount()
@@ -279,7 +287,7 @@ describe('A-14 in-flight KPIs come from GET /api/approvals/stats?department_id=,
       const reads = callsTo('GET', /^\/api\/approvals\/stats(\?.*)?$/)
       if (reads.length === 0) throw new Error('A-14 never called GET /approvals/stats — the KPI row still counts local INFLIGHT/CHAINS arrays')
       const url = new URL(reads[0].url, 'http://a14.test')
-      expect(url.searchParams.has('department_id'), 'the stats read carries no department_id filter').toBe(true)
+      expect(url.searchParams.has('department_id'), 'a client-scoped attendance chain has no department id to filter by').toBe(false)
     })
     const text = document.body.textContent ?? ''
     expect(text, 'the served in_flight (137) never renders').toContain('137')
@@ -296,7 +304,7 @@ describe('A-14 toggling client approval explains and forks a dated chain — nev
     return label.querySelector('span') ?? label
   }
 
-  it('explains the fork («سلسلة جديدة مؤرَّخة») and PUTs {client_approval_enabled, valid_from} — never PATCH', async () => {
+  it('explains the fork («سلسلة جديدة مؤرَّخة») and PUTs the dated chain with its stations — never PATCH', async () => {
     serveBase()
     serve('PUT', /^\/api\/approval-chains\/[^/]+$/, { body: { ...CHAIN, client_approval_enabled: false } })
     mount()
@@ -321,14 +329,14 @@ describe('A-14 toggling client approval explains and forks a dated chain — nev
     })
     expect(callsTo('PATCH', /^\/api\/approval-chains\//).length, 'client approval must FORK via PUT, never PATCH in place').toBe(0)
     const body = bodyOf(callsTo('PUT', /^\/api\/approval-chains\/[^/]+$/)[0])
-    expect(Object.keys(body).sort(), 'the fork body is not updateApprovalChainSchema {client_approval_enabled, valid_from}').toEqual(
-      ['client_approval_enabled', 'valid_from'],
+    expect(Object.keys(body).sort(), 'the fork body is not updateApprovalChainSchema with stations').toEqual(
+      ['client_approval_enabled', 'stations', 'valid_from'],
     )
   })
 
-  it('shows a 409 ChainOverlap verbatim (message_ar) instead of a generic failure', async () => {
+  it('shows a field-level 422 validation message for an overlapping chain', async () => {
     serveBase()
-    serve('PUT', /^\/api\/approval-chains\/[^/]+$/, { status: 409, body: CHAIN_OVERLAP })
+    serve('PUT', /^\/api\/approval-chains\/[^/]+$/, { status: 422, body: CHAIN_OVERLAP })
     mount()
     await settle()
 
@@ -341,7 +349,7 @@ describe('A-14 toggling client approval explains and forks a dated chain — nev
       if (callsTo('PUT', /^\/api\/approval-chains\/[^/]+$/).length === 0) throw new Error('no PUT reached the server')
     })
     await waitFor(() =>
-      expect(document.body.textContent ?? '', 'the 409 ChainOverlap message_ar was swallowed').toContain(CHAIN_OVERLAP.message_ar),
+      expect(document.body.textContent ?? '', 'the 422 ValidationFailed message_ar was swallowed').toContain(CHAIN_OVERLAP.message_ar),
     )
   })
 })

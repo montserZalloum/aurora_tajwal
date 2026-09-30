@@ -4,6 +4,7 @@ import {
   actSchema,
   batchSchema,
   chainsQuerySchema,
+  clientChainCoverageQuerySchema,
   clientPendingQuerySchema,
   historyQuerySchema,
   createApprovalChainSchema,
@@ -13,16 +14,21 @@ import {
   updateApprovalChainSchema,
   updateStationSchema,
   approvalQueueQuerySchema,
+  approvalInboxQuerySchema,
   type ActInput,
   type ActResponse,
   type ApprovalChainWithStations,
   type ApprovalQueueQuery,
   type ApprovalQueueResponse,
+  type ApprovalInboxQuery,
+  type ApprovalInboxResponse,
   type ApprovalStationRow,
   type ApprovalSubjectKind,
   type BatchInput,
   type BatchResponse,
   type ChainsQuery,
+  type ClientChainCoverageQuery,
+  type ClientChainCoverageResponse,
   type ClientPendingQuery,
   type ClientPendingResponse,
   type CreateApprovalChainInput,
@@ -35,6 +41,7 @@ import {
   type SubmitResponse,
   type UpdateApprovalChainInput,
   type UpdateStationInput,
+  type DailySheetApprovalResponse,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -89,6 +96,7 @@ function writeContextFrom(req: HttpRequest, reason?: string) {
     actorRole: scope.principal.roles[0] ?? '',
     realm: scope.principal.realm,
     requestId: req.requestId,
+    legalEntityId: scope.principal.legalEntityId,
     reason,
     ip: req.ip,
   }
@@ -135,6 +143,33 @@ export class ApprovalController {
     return createChainService().list(query, requestScope(req).principal.legalEntityId)
   }
 
+  @RequirePermission('workflow.approval_chain.read')
+  @Get('approval-chains/coverage')
+  async clientCoverage(
+    @Query(zodBody(clientChainCoverageQuerySchema)) query: ClientChainCoverageQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ClientChainCoverageResponse> {
+    return createChainService().clientCoverage(query, requestScope(req).principal.legalEntityId)
+  }
+
+  @RequirePermission('workflow.approval.read', 'portals.client.view')
+  @Get('approvals/inbox')
+  async inbox(
+    @Query(zodBody(approvalInboxQuerySchema)) query: ApprovalInboxQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalInboxResponse> {
+    return createApprovalService().inbox(query, actorContextFrom(req))
+  }
+
+  @RequirePermission('workflow.approval.read', 'attendance.attendance_record.manage', 'portals.client.view')
+  @Get('daily-sheets/:id/approval')
+  async dailySheetApproval(
+    @Param('id') id: string,
+    @Req() req: HttpRequest,
+  ): Promise<DailySheetApprovalResponse> {
+    return notFoundOn404(() => createApprovalService().dailySheetApproval(id, actorContextFrom(req)))
+  }
+
   @RequirePermission('workflow.approval_chain.update')
   @Post('approval-chains')
   async create(
@@ -149,15 +184,15 @@ export class ApprovalController {
   async resolve(@Query(zodBody(resolveChainQuerySchema)) query: ResolveChainQuery): Promise<ApprovalChainWithStations> {
     const context = await loadDepartmentSubjectContext(query.department_id)
     if (!context) throw new NotFoundException(`department ${query.department_id} does not exist`)
-    const { chain, stations } = await createChainService().resolve({
+    const { chain } = await createChainService().resolve({
       legalEntityId: context.legalEntityId,
       departmentId: query.department_id,
       siteId: context.siteId,
       clientId: context.clientId,
       workPackageId: null,
       entryDate: query.date,
-    })
-    return { ...chain, stations }
+    }, undefined, true)
+    return createChainService().get(chain.id)
   }
 
   @RequirePermission('workflow.approval_chain.read')

@@ -96,6 +96,15 @@ async function sweepStationBreaches(tx: Tx, asOf: string, day: string): Promise<
         AND s.id = ar.site_id
         AND ar.status = 'in_chain'
         AND ar.escalated_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1
+            FROM daily_sheet ds
+            JOIN approval_instance ai ON ai.daily_sheet_id = ds.id
+           WHERE ds.legal_entity_id = ar.legal_entity_id
+             AND ds.department_id = ar.department_id
+             AND ds.sheet_date = ar.entry_date
+             AND ai.state IN ('at_station', 'returned')
+        )
         AND st.turnaround_sla_hours IS NOT NULL
         AND $1::timestamptz - ar.current_station_since > make_interval(hours => st.turnaround_sla_hours)
       RETURNING ar.id AS record_id, ar.department_id, ar.site_id, s.client_id, ar.legal_entity_id,
@@ -167,6 +176,83 @@ async function sweepStationBreaches(tx: Tx, asOf: string, day: string): Promise<
     }
   }
 
+  return rows.length
+}
+
+type DailySheetEscalationRow = {
+  instance_id: string
+  cycle: number
+  daily_sheet_id: string
+  sheet_date: string
+  department_id: string
+  department_name_ar: string
+  site_id: string
+  client_id: string
+  legal_entity_id: string
+  escalates_to_role_id: string | null
+}
+
+/** PD-640: the sheet instance owns SLA entry time and idempotency for attendance. */
+async function sweepDailySheetInstanceBreaches(tx: Tx, asOf: string, day: string): Promise<number> {
+  const { rows } = await tx.query<DailySheetEscalationRow>(
+    `UPDATE approval_instance ai
+        SET escalated_at = $1::timestamptz
+       FROM daily_sheet ds, site s, department d, approval_station st
+      WHERE ai.daily_sheet_id = ds.id
+        AND ds.site_id = s.id AND ds.department_id = d.id
+        AND ai.current_station_id = st.id
+        AND ai.state IN ('at_station', 'returned')
+        AND ai.escalated_at IS NULL
+        AND st.turnaround_sla_hours IS NOT NULL
+        AND $1::timestamptz - ai.current_station_since > make_interval(hours => st.turnaround_sla_hours)
+      RETURNING ai.id AS instance_id, ai.cycle, ds.id AS daily_sheet_id,
+                ds.sheet_date::text AS sheet_date, ds.department_id,
+                d.name_ar AS department_name_ar, ds.site_id, s.client_id,
+                ai.legal_entity_id, st.escalates_to_role_id`,
+    [asOf],
+  )
+  if (rows.length === 0) return 0
+
+  type Group = Omit<DailySheetEscalationRow, 'instance_id' | 'cycle' | 'daily_sheet_id' | 'sheet_date' | 'department_name_ar'> & {
+    sheets: DailySheetEscalationRow[]
+  }
+  const groups = new Map<string, Group>()
+  for (const row of rows) {
+    if (!row.escalates_to_role_id) continue
+    const key = `${row.escalates_to_role_id}|${row.department_id}|${row.site_id}|${row.client_id}|${row.legal_entity_id}`
+    let group = groups.get(key)
+    if (!group) {
+      group = { ...row, sheets: [] }
+      groups.set(key, group)
+    }
+    group.sheets.push(row)
+  }
+
+  const router = createNotificationRouter()
+  for (const group of groups.values()) {
+    const recipients = await recipientsForRoleWithinScope(tx, group.escalates_to_role_id!, {
+      departmentId: group.department_id,
+      siteId: group.site_id,
+      clientId: group.client_id,
+      legalEntityId: group.legal_entity_id,
+    })
+    if (recipients.length === 0) continue
+    for (const row of group.sheets) {
+      await router.notify(
+        {
+          kind: 'sla_breach',
+          severity: 'warning',
+          entity: { type: 'daily_sheet', id: row.daily_sheet_id },
+          recipients: { userIds: recipients },
+          titleAr: 'تجاوز كشف الاعتماد المهلة الزمنية',
+          bodyAr: `تجاوز كشف ${row.department_name_ar} بتاريخ ${row.sheet_date} مهلة المحطة المحددة`,
+          dedupeKey: `daily-sheet-sla:${row.instance_id}:${row.cycle}:${day}`,
+          sourceRef: { instance_id: row.instance_id, cycle: row.cycle, daily_sheet_id: row.daily_sheet_id },
+        },
+        tx,
+      )
+    }
+  }
   return rows.length
 }
 
@@ -551,7 +637,7 @@ export function createPgEscalationJob(): EscalationJob {
   return {
     async runStationEscalation(tx: Tx, asOf: string): Promise<number> {
       const day = asOf.slice(0, 10)
-      const count = await sweepStationBreaches(tx, asOf, day)
+      const count = await sweepStationBreaches(tx, asOf, day) + await sweepDailySheetInstanceBreaches(tx, asOf, day)
       await sweepQueueKindBreaches(tx, asOf, day)
       return count
     },

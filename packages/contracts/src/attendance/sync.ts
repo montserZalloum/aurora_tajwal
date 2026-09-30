@@ -434,9 +434,11 @@ export const signSheetSchema = z.strictObject({
    * device and three shifts, and the reason this is a field rather than an inference.
    */
   signed_by: id.nullable().default(null),
+  /** PD-633/636: destinations selected for the sheet's preparer-origin hand-over. */
+  route: z.array(id).default([]),
   note: noteText,
 })
-export type SignSheetInput = z.infer<typeof signSheetSchema>
+export type SignSheetInput = z.input<typeof signSheetSchema>
 
 /**
  * Which payload schema each command kind carries — a TABLE, for the same reason

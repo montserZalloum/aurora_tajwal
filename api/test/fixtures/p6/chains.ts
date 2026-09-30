@@ -44,15 +44,14 @@ async function ensureRoleId(code: RoleCode): Promise<string> {
 
 /**
  * `approval_station.station_kind` decides `is_external`/`holds_subject`/
- * `gates` (spec §1.1, §2.4; `approval_station_client_rep_no_hold`, 0601): a
- * `client_rep` station never holds the subject and gates the invoice only;
- * every other kind holds the subject and gates payroll and the invoice.
+ * `gates` (PD-631 / PD-634): every attendance station, including an external
+ * `client_rep`, holds the daily sheet and gates payroll and the invoice.
  */
 function deriveFromStationKind(
   stationKind: StationKind,
 ): { isExternal: boolean; holdsSubject: boolean; gates: StationGate[] } {
   if (stationKind === 'client_rep') {
-    return { isExternal: true, holdsSubject: false, gates: ['invoice'] }
+    return { isExternal: true, holdsSubject: true, gates: ['payroll', 'invoice'] }
   }
   return { isExternal: false, holdsSubject: true, gates: ['payroll', 'invoice'] }
 }
@@ -61,6 +60,7 @@ export type SeedChainStationOption = {
   sequence: number
   stationKind: StationKind
   roleCode: RoleCode
+  required?: boolean
   allowsDual?: boolean
   rotating?: boolean
   turnaroundSlaHours?: number | null
@@ -112,6 +112,7 @@ export type ChainFixtureStation = {
   roleCode: RoleCode
   isExternal: boolean
   holdsSubject: boolean
+  required: boolean
   gates: StationGate[]
 }
 
@@ -140,7 +141,9 @@ export type SeedChainFixtureOptions = {
  * to `department_head`) → [client_rep (`external_client_rep`, 48 h, escalates
  * to `project_manager`) when `clientApprovalEnabled`] → hr (`hr`, 24 h,
  * escalates to `hr`) → payroll_intake (`payroll_accountant`, 24 h, terminal —
- * no escalation target).
+ * no escalation target). This builder remains for phase-2/3 regression cases;
+ * P1 routing specs use the client-scoped preparer fixture in
+ * `workflow/approval-routing/fixtures.ts`.
  */
 export async function seedChainFixture(options: SeedChainFixtureOptions): Promise<ChainFixture> {
   const n = options.n ?? 1
@@ -174,8 +177,8 @@ export async function seedChainFixture(options: SeedChainFixtureOptions): Promis
     await ownerPool().query(
       `INSERT INTO approval_station
          (id, chain_id, sequence, role_id, is_external, allows_dual, rotating,
-          turnaround_sla_hours, escalates_to_role_id, station_kind, holds_subject, gates)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::text[])`,
+          turnaround_sla_hours, escalates_to_role_id, station_kind, holds_subject, required, gates)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::text[])`,
       [
         stationId,
         chainId,
@@ -188,6 +191,7 @@ export async function seedChainFixture(options: SeedChainFixtureOptions): Promis
         escalatesToRoleId,
         station.stationKind,
         derived.holdsSubject,
+        station.required ?? true,
         derived.gates,
       ],
     )
@@ -200,6 +204,7 @@ export async function seedChainFixture(options: SeedChainFixtureOptions): Promis
       roleCode: station.roleCode,
       isExternal: derived.isExternal,
       holdsSubject: derived.holdsSubject,
+      required: station.required ?? true,
       gates: derived.gates,
     })
   }
@@ -214,6 +219,9 @@ export type SeedSubjectAtStationOptions = {
 } & ({ recordId: string } | { record: SeedAttendanceRecordOptions })
 
 /**
+ * Legacy phase-2/3 fixture only. P1 approval cases submit a daily sheet through
+ * the engine and must not use this projection write as approval evidence.
+ *
  * Places an EXISTING (or, given `record`, a freshly seeded) `attendance_record`
  * at a station by a plain UPDATE of `status = 'in_chain'`,
  * `current_station_id`, `current_station_since` — the CHECK
@@ -250,6 +258,9 @@ export async function seedSubjectAtStation(
 }
 
 /**
+ * Legacy phase-2/3 fixture only. Daily-sheet client approvals use
+ * `approval_instance_step` and must not create `client_approval` evidence.
+ *
  * P6-T02A ADDITIVE (named in the task's report — ORCHESTRATION §2.5 A "reaches the
  * writer"). A `client_approval` row is spec §2.4's PARALLEL client-track item, opened
  * today only by the (nonexistent) `ApprovalService.act`. A case whose PRECONDITION is

@@ -554,15 +554,19 @@ export const DOMAIN_ERROR_CODES = {
    */
   StationRoleMismatch: 'StationRoleMismatch',
   /**
-   * `POST /approval-chains` for a scope already covered by a live chain at the SAME
-   * specificity, on an overlapping date range. 409, `details.standing_chain_id` names
-   * the chain already there (PD-461). Postgres raises `23P01` on
-   * `approval_chain_no_overlap` (0601's EXCLUDE); the chain service catches the
-   * SQLSTATE and answers this domain code instead of the 500 a raw constraint error
-   * renders everywhere else (spec §2.1: "configuration error at save time"). Added by
-   * P6-T02a (M11) — the one lane this wave allowed to touch this file.
+   * Legacy overlap response retained for older callers. P1 attendance chain create/fork
+   * translates the same exclusion constraint into field-level `ValidationFailed` (422),
+   * including `details.standing_chain_id`, so A-14 can bind the refusal to `valid_from`.
    */
   ChainOverlap: 'ChainOverlap',
+  /** T-2 refuses to sign a daily sheet when its client's dated chain is absent or invalid. 409 (PD-632). */
+  ApprovalChainMissing: 'ApprovalChainMissing',
+  /** A chosen destination is not in allowedNext for the current station. 422 (PD-633). */
+  InvalidNextStation: 'InvalidNextStation',
+  /** Carry-through route claims an ineligible hop or stops while the actor can continue. 422 (PD-636). */
+  InvalidRoute: 'InvalidRoute',
+  /** The preparer origin corrects and sends again; it cannot reject the sheet. 409 (PD-634). */
+  OriginCannotReject: 'OriginCannotReject',
 
   // ---------------------------------------------------------------- A-8 confirmation
   /**

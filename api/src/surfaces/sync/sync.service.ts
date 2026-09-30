@@ -49,6 +49,7 @@ import {
   UnknownSignerRefusal,
   type DailySheetDbRow,
 } from './daily-sheet.service.js'
+import { dailySheetSignedHooks } from './sign-hooks.js'
 import type { SyncService } from './index.js'
 import { deriveDayKind, hoursOf, scopedByLegalEntity, sliceStaleness } from './sync-support.js'
 
@@ -849,6 +850,21 @@ async function processSheetSign(
 
     try {
       const after = await signDailySheetRow(tx, sheet, command.payload, command.captured_at, device.legalEntityId, ctx)
+      const { rows: recordRows } = await tx.query<{ id: string }>(
+        `SELECT id FROM attendance_record
+          WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
+        [after.legal_entity_id, after.department_id, after.sheet_date],
+      )
+      await dailySheetSignedHooks.run({
+        legalEntityId: after.legal_entity_id,
+        dailySheetId: after.id,
+        departmentId: after.department_id,
+        entryDate: after.sheet_date,
+        attendanceRecordIds: recordRows.map((row) => row.id),
+        route: command.payload.route ?? [],
+        actor: ctx,
+        tx,
+      })
       const receipt = await insertReceipt(tx, {
         idempotencyKey: command.idempotency_key,
         deviceClientId: device.id,

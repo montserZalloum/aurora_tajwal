@@ -5,6 +5,10 @@ import { seedChainFixture, seedSubjectAtStation } from './chains.js'
 import { seedChainWorld } from './subjects.js'
 
 /**
+ * Re-pinned by PD-631/PD-634: a client station holds the approval subject.
+ * This smoke spec covers legacy helpers used by phase-2/3 regression cases;
+ * engine cases use the daily-sheet fixture.
+ *
  * The P6-T02a fixture smoke spec — the proof that the phase-6 shared fixtures
  * compose with the landed migrations (0601–0607, `a1d4345`) before any wave-1
  * lane depends on them.
@@ -71,7 +75,7 @@ describe('p6 fixtures · seedChainWorld composes with the landed 06xx migrations
   })
 })
 
-describe('p6 fixtures · seedChainFixture derives the flags spec §1.1/§2.4 name', () => {
+describe('p6 fixtures · PD-631/PD-634: every attendance station holds the daily sheet', () => {
   it('client approval OFF: supervisor → hr → payroll_intake, in order, holding the subject throughout', async () => {
     const chain = await seedChainFixture({
       n: 901,
@@ -87,7 +91,7 @@ describe('p6 fixtures · seedChainFixture derives the flags spec §1.1/§2.4 nam
     }
   })
 
-  it('client approval ON: the client_rep station never holds the subject and gates the invoice only', async () => {
+  it('client station: external client_rep holds the sheet and gates payroll and invoice', async () => {
     const chain = await seedChainFixture({
       n: 902,
       scopeRef: 'DEPT-FLAGS-ON',
@@ -100,9 +104,9 @@ describe('p6 fixtures · seedChainFixture derives the flags spec §1.1/§2.4 nam
       'payroll_intake',
     ])
     const clientRep = chain.stations[1]!
-    expect(clientRep.holdsSubject).toBe(false)
+    expect(clientRep.holdsSubject).toBe(true)
     expect(clientRep.isExternal).toBe(true)
-    expect(clientRep.gates).toEqual(['invoice'])
+    expect(clientRep.gates).toEqual(['payroll', 'invoice'])
     const others = [chain.stations[0]!, chain.stations[2]!, chain.stations[3]!]
     for (const station of others) {
       expect(station.holdsSubject).toBe(true)

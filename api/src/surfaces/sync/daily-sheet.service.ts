@@ -130,7 +130,7 @@ export async function signDailySheetRow(
     })
   }
 
-  let signedBy = input.signed_by
+  let signedBy: string | null = input.signed_by ?? null
   if (signedBy === null) {
     signedBy = audit.actorId
   } else {
@@ -722,6 +722,7 @@ export class PgDailySheetService implements DailySheetService {
           departmentId: after.department_id,
           entryDate: after.sheet_date,
           attendanceRecordIds: sheetRecordRows.map((row) => row.id),
+          route: input.route ?? [],
           actor: ctx,
           tx,
         })

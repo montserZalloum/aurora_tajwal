@@ -148,7 +148,7 @@ async function actIfAtStation(
   if (state.current_station_id !== stationId) return
   await createApprovalService().act(
     stationId,
-    { subject_kind: 'attendance_record', subject_ref: recordId, decision: 'approve', note: null },
+    { subject_kind: 'attendance_record', subject_ref: recordId, decision: 'approve', route: [], note: null },
     actorContext(actorId, realm, legalEntityId),
   )
 }
@@ -162,7 +162,7 @@ async function approveClientTrack(recordId: string, stationId: string | undefine
   if (rows[0]?.state !== 'pending' && rows[0]?.state !== 'reopened') return
   await createApprovalService().act(
     stationId,
-    { subject_kind: 'attendance_record', subject_ref: recordId, decision: 'approve', note: null },
+    { subject_kind: 'attendance_record', subject_ref: recordId, decision: 'approve', route: [], note: null },
     actorContext(CLIENT_APPROVER, 'external', legalEntityId),
   )
 }

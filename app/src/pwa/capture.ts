@@ -107,7 +107,7 @@ export function buildCaptureCommands(input: BuildCaptureInput): SyncCommandInput
     reference_slice_id: input.slice.reference_slice_id,
     department_id: input.department_id,
     sheet_date: input.sheet_date,
-    payload: { signed_by: input.signed_by, note: input.note },
+    payload: { signed_by: input.signed_by, route: [], note: input.note },
   })
   // Every command through the contract before it may be enqueued. Parsing applies the
   // schema's defaults too, so what is stored is byte-for-byte what the server will parse.

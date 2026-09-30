@@ -40,6 +40,7 @@ export const approvalStationRowSchema = z.strictObject({
   turnaround_sla_hours: z.int().positive().nullable(),
   escalates_to_role_id: id.nullable(),
   station_kind: stationKind,
+  required: z.boolean(),
   holds_subject: z.boolean(),
   /** ⊆ `STATION_GATES` — the DB's `gates <@ ARRAY['payroll','invoice']` CHECK. */
   gates: z.array(stationGate),
@@ -51,6 +52,7 @@ export type ApprovalStationRow = z.infer<typeof approvalStationRowSchema>
 export const approvalChainWithStationsSchema = z.strictObject({
   ...approvalChainRowSchema.shape,
   stations: z.array(approvalStationRowSchema),
+  warnings: z.array(z.enum(['single_person_chain'])),
 })
 export type ApprovalChainWithStations = z.infer<typeof approvalChainWithStationsSchema>
 
@@ -64,17 +66,15 @@ export type ApprovalChainsResponse = z.infer<typeof approvalChainsResponseSchema
 
 /**
  * One station in a `POST /approval-chains` payload. `is_external`, `holds_subject` and
- * `gates` are DERIVED server-side from `station_kind` (spec §1.1's own rule —
- * `holds_subject = false` only for `client_rep`, `is_external` follows the role's realm,
- * `gates` follows the kind) and are never accepted from the client: a caller that could
- * set them directly could open a `client_rep` station that holds the subject, which
- * `approval_station_client_rep_no_hold` (0601) would then refuse at the database with no
- * field to point the 422 at.
+ * `gates` are derived server-side and are never accepted from the client. For attendance,
+ * all stations hold the daily sheet, including `client_rep` (PD-631/634); the role realm
+ * determines `is_external`, while `gates` remains a legacy downstream projection.
  */
 const newStationInputSchema = z.strictObject({
   sequence: z.int().min(1),
   role_id: id,
   station_kind: stationKind,
+  required: z.boolean().default(true),
   allows_dual: z.boolean().default(false),
   rotating: z.boolean().default(false),
   turnaround_sla_hours: z.int().positive().nullable().default(null),
@@ -90,9 +90,12 @@ export const createApprovalChainSchema = z
     name_ar: nameAr,
     client_approval_enabled: z.boolean(),
     valid_from: dateString,
-    stations: z.array(newStationInputSchema).min(1),
+    stations: z.array(newStationInputSchema).min(2),
   })
   .superRefine((chain, ctx) => {
+    if (chain.scope_kind !== 'client') {
+      ctx.addIssue({ code: 'custom', message: 'attendance approval chains must be client-scoped', path: ['scope_kind'] })
+    }
     chain.stations.forEach((station, index) => {
       if (station.allows_dual && station.rotating) {
         ctx.addIssue({
@@ -106,6 +109,25 @@ export const createApprovalChainSchema = z
     if (new Set(sequences).size !== sequences.length) {
       ctx.addIssue({ code: 'custom', message: 'station sequences must be unique', path: ['stations'] })
     }
+    const ordered = [...chain.stations].sort((a, b) => a.sequence - b.sequence)
+    if (ordered[0]?.station_kind !== 'preparer') {
+      ctx.addIssue({ code: 'custom', message: 'the first station must be the required preparer', path: ['stations', 0, 'station_kind'] })
+    }
+    if (ordered[0] && !ordered[0].required) {
+      ctx.addIssue({ code: 'custom', message: 'the preparer station must be required', path: ['stations', 0, 'required'] })
+    }
+    const lastIndex = chain.stations.findIndex((station) => station.sequence === Math.max(...sequences))
+    if (lastIndex >= 0 && !chain.stations[lastIndex]?.required) {
+      ctx.addIssue({ code: 'custom', message: 'the final station must be required', path: ['stations', lastIndex, 'required'] })
+    }
+    ordered.forEach((station, index) => {
+      if (station.sequence !== index + 1) {
+        ctx.addIssue({ code: 'custom', message: 'station sequences must be contiguous from 1', path: ['stations', chain.stations.indexOf(station), 'sequence'] })
+      }
+      if (station.station_kind === 'preparer' && index !== 0) {
+        ctx.addIssue({ code: 'custom', message: 'preparer is only valid as the first station', path: ['stations', chain.stations.indexOf(station), 'station_kind'] })
+      }
+    })
   })
 export type CreateApprovalChainInput = z.infer<typeof createApprovalChainSchema>
 
@@ -118,6 +140,7 @@ export type CreateApprovalChainInput = z.infer<typeof createApprovalChainSchema>
 export const updateApprovalChainSchema = z.strictObject({
   client_approval_enabled: z.boolean(),
   valid_from: dateString,
+  stations: z.array(newStationInputSchema).min(2),
 })
 export type UpdateApprovalChainInput = z.infer<typeof updateApprovalChainSchema>
 
@@ -162,6 +185,22 @@ export const resolveChainQuerySchema = z.strictObject({
   date: dateString,
 })
 export type ResolveChainQuery = z.infer<typeof resolveChainQuerySchema>
+
+/** A-14's client configuration blocker panel (PD-632). */
+export const clientChainCoverageQuerySchema = z.strictObject({
+  ending_within_days: z.preprocess((value) => value === undefined ? 30 : Number(value), z.int().min(0).max(365)),
+})
+export type ClientChainCoverageQuery = z.infer<typeof clientChainCoverageQuerySchema>
+
+export const clientChainCoverageRowSchema = z.strictObject({
+  client_id: id,
+  client_name_ar: z.string().min(1),
+  reason: z.enum(['missing', 'ending_soon']),
+  chain_id: id.nullable(),
+  valid_to: dateString.nullable(),
+})
+export const clientChainCoverageResponseSchema = z.strictObject({ rows: z.array(clientChainCoverageRowSchema) })
+export type ClientChainCoverageResponse = z.infer<typeof clientChainCoverageResponseSchema>
 
 /** One station's KPI row in `GET /approvals/stats` (A-14's in-flight/stuck counts). */
 const stationStatSchema = z.strictObject({

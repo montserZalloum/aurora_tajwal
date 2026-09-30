@@ -6,6 +6,8 @@ import { createTestApp, type TestApp } from '../../support/app.js'
 import { expectPagedList } from '../../support/paging.js'
 
 /**
+ * Re-pinned by PD-632: attendance portal reads identify the client through
+ * department → site → client; `data_scope` cannot make another client's sheet visible.
  * `gates/p6/portal-scope-predicate.spec.ts` — P6-T10's own gate (the brief's "Change"
  * section, item 4): the hard predicate `portal-scope.ts` implements (`externalClientOf`/
  * `assertDepartmentInClient`/`employeePersonOf`) beats a `data_scope` row that says
@@ -36,9 +38,13 @@ describe('portal-scope-predicate (gates/p6, authored) — the hard client_id/per
     clientA = await seedOrgFixture({ n: 601, clientCode: 'CST-A-P6SCOPE' })
     clientB = await seedOrgFixture({ n: 602, clientCode: 'CST-B-P6SCOPE' })
     await seedChainFixture({
-      scopeKind: 'department',
-      scopeRef: clientB.openDepartmentId,
+      scopeKind: 'client',
+      scopeRef: clientB.clientId,
       clientApprovalEnabled: true,
+      stations: [
+        { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor', required: true },
+        { sequence: 2, stationKind: 'client_rep', roleCode: 'external_client_rep', required: true },
+      ],
     })
   })
 

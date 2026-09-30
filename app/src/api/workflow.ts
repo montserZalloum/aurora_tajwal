@@ -86,6 +86,7 @@ export type ChainsListParams = Omit<ChainsQuery, 'page' | 'limit'> & { page?: nu
 /** Approval-station kind → Arabic label — A-14/A-19's one shared map (tones and icons
  *  stay page-local). */
 export const STATION_KIND_AR: Record<StationKind, string> = {
+  preparer: 'مُعِدّ',
   supervisor: 'مشرف',
   client_rep: 'ممثل العميل',
   hr: 'موارد بشرية',

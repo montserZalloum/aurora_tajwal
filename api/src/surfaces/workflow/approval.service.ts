@@ -5,6 +5,9 @@ import {
   type ActInput,
   type ActResponse,
   type ApprovalActionHistoryRow,
+  type ApprovalInboxQuery,
+  type ApprovalInboxResponse,
+  type ApprovalPathStep,
   type ApprovalQueueQuery,
   type ApprovalQueueResponse,
   type ApprovalStationRow,
@@ -20,6 +23,8 @@ import {
   type RejectInput,
   type RejectResponse,
   type SubmitResponse,
+  type DailySheetApprovalResponse,
+  type DailySheetWorkerApprovalRow,
 } from '@tajwal/contracts'
 import { resolveActiveDelegations, scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
@@ -30,9 +35,11 @@ import { businessDateStart, today } from '../../platform/time.js'
 import { queueItemSubject } from '../../operations/attendance/index.js'
 import { loadStationById, loadStationsForChain, mapStationRow } from './chain.service.js'
 import type { ActorContext, ApprovalService } from './index.js'
-import { nextHoldingStation, previousHoldingStation, previousStation } from './state-machine.js'
+import { allowedNext, nextHoldingStation, previousHoldingStation, previousStation } from './state-machine.js'
 import { createNotificationRouter } from './notifications.factories.js'
 import { createBatchService } from './batch.factories.js'
+import { createChainService } from './chain.factories.js'
+import { loadDailySheetSnapshot, type SheetSnapshotRow } from './sheet-fingerprint.js'
 
 /**
  * `PgApprovalService` — the one-subject act/reject path, the queue, the
@@ -72,6 +79,16 @@ function sameApproverTwice(stationId: string, effectiveActorId: string): DomainE
     messageAr: 'هذا الشخص وافق على هذه المحطة مسبقاً في هذه الزيارة',
     messageEn: `${effectiveActorId} has already approved this subject at station ${stationId} in its current visit`,
     details: { station_id: stationId, actor_id: effectiveActorId },
+  })
+}
+
+function dailySheetBatchDualNotSupported(stationId: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.SameApproverTwice,
+    status: 409,
+    messageAr: 'الاعتماد الجماعي غير مدعوم لمحطة تتطلب موافقتين مستقلتين',
+    messageEn: `daily-sheet batch cannot act at dual station ${stationId}`,
+    details: { station_id: stationId },
   })
 }
 
@@ -536,6 +553,794 @@ async function insertApprovalAction(
   )
 }
 
+type DailySheetContext = {
+  id: string
+  legal_entity_id: string
+  site_id: string
+  department_id: string
+  department_name_ar: string
+  sheet_date: string
+  status: string
+  client_id: string
+  client_name_ar: string
+}
+
+async function loadDailySheetForUpdate(
+  tx: Tx,
+  dailySheetId: string,
+  legalEntityId: string,
+): Promise<DailySheetContext | undefined> {
+  const { rows } = await tx.query<DailySheetContext>(
+    `SELECT ds.id, ds.legal_entity_id, ds.site_id, ds.department_id,
+            d.name_ar AS department_name_ar, ds.sheet_date::text AS sheet_date,
+            ds.status, c.id AS client_id, c.name_ar AS client_name_ar
+       FROM daily_sheet ds
+       JOIN department d ON d.id = ds.department_id AND d.legal_entity_id = ds.legal_entity_id
+       JOIN site s ON s.id = ds.site_id AND s.legal_entity_id = ds.legal_entity_id
+       JOIN client c ON c.id = s.client_id AND c.legal_entity_id = ds.legal_entity_id
+      WHERE ds.id = $1 AND ds.legal_entity_id = $2
+      FOR UPDATE OF ds`,
+    [dailySheetId, legalEntityId],
+  )
+  return rows[0]
+}
+
+function stationScopeForSheet(sheet: DailySheetContext): StationScope {
+  return {
+    departmentId: sheet.department_id,
+    siteId: sheet.site_id,
+    clientId: sheet.client_id,
+    legalEntityId: sheet.legal_entity_id,
+    entryDate: sheet.sheet_date,
+  }
+}
+
+function approvalChainMissing(sheet: DailySheetContext): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ApprovalChainMissing,
+    status: 409,
+    messageAr: `لا توجد سلسلة اعتماد سارية لعميل «${sheet.client_name_ar}» بتاريخ هذا الكشف — تُضبط من «سلاسل الاعتماد» (A-14)`,
+    messageEn: `no valid approval chain for client ${sheet.client_id} on ${sheet.sheet_date}`,
+    details: { client_id: sheet.client_id, daily_sheet_id: sheet.id, sheet_date: sheet.sheet_date },
+  })
+}
+
+/** PD-632: an external account is hard-scoped by its external_user_link client. */
+async function assertDailySheetActorClient(
+  tx: Tx,
+  sheet: DailySheetContext,
+  actor: ActorContext,
+  station?: ApprovalStationRow,
+): Promise<void> {
+  if (actor.realm !== 'external') return
+  if (station && station.station_kind !== 'client_rep') {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.PermissionDenied,
+      status: 403,
+      messageAr: 'ليست لديك صلاحية لهذا الإجراء',
+      messageEn: 'an external actor may only act at a client station',
+      details: { daily_sheet_id: sheet.id },
+    })
+  }
+  const { rows } = await tx.query<{ client_id: string }>(
+    `SELECT link.client_id
+       FROM external_user_link link
+       JOIN user_account account ON account.id = link.user_account_id
+      WHERE link.user_account_id = $1 AND account.legal_entity_id = $2
+        AND link.offboarded_at IS NULL
+        AND (link.reverify_due_at IS NULL OR link.reverify_due_at >= $3::timestamptz)`,
+    [actor.actorId, sheet.legal_entity_id, businessDateStart(today())],
+  )
+  if (rows[0]?.client_id !== sheet.client_id) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.PermissionDenied,
+      status: 403,
+      messageAr: 'ليست لديك صلاحية لهذا الإجراء',
+      messageEn: 'daily sheet is outside the external actor client scope',
+      details: { daily_sheet_id: sheet.id },
+    })
+  }
+}
+
+function invalidNextStation(
+  current: ApprovalStationRow,
+  requested: string | null,
+  allowed: readonly ApprovalStationRow[],
+): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.InvalidNextStation,
+    status: 422,
+    messageAr: 'المحطة التالية غير مسموحة حسب ترتيب السلسلة',
+    messageEn: `station ${requested ?? '—'} is not allowed after ${current.id}`,
+    details: { current_station_id: current.id, requested_station_id: requested, allowed_next_station_ids: allowed.map((s) => s.id) },
+  })
+}
+
+function invalidRoute(reason: string, index: number, stationId: string | null): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.InvalidRoute,
+    status: 422,
+    messageAr: 'مسار الاعتماد غير صالح',
+    messageEn: reason,
+    details: { reason, route_index: index, station_id: stationId },
+  })
+}
+
+function dailySheetNotAtStation(stationId: string, dailySheetId: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.NotAtStation,
+    status: 409,
+    messageAr: 'الكشف ليس في هذه المحطة حالياً',
+    messageEn: `daily_sheet ${dailySheetId} is not currently at station ${stationId}`,
+    details: { station_id: stationId, daily_sheet_id: dailySheetId },
+  })
+}
+
+function attendanceRequiresDailySheet(subjectRef: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.InvalidRoute,
+    status: 422,
+    messageAr: 'يجب اعتماد الحضور على مستوى الكشف اليومي',
+    messageEn: `attendance decisions must use subject_kind daily_sheet; ${subjectRef} is an attendance_record`,
+    details: { subject_kind: 'daily_sheet', subject_ref: subjectRef },
+  })
+}
+
+async function eligibilityAtStation(
+  tx: Tx,
+  actor: ActorContext,
+  station: ApprovalStationRow,
+  scope: StationScope,
+): Promise<{ actingForUserId: string | null; delegationId: string | null } | null> {
+  try {
+    return await assertStationAuthorization(tx, actor, station.role_id, station.id, scope)
+  } catch (error) {
+    if (
+      error instanceof DomainError &&
+      (error.code === DOMAIN_ERROR_CODES.StationRoleMismatch || error.code === DOMAIN_ERROR_CODES.DelegationOutOfScope)
+    ) return null
+    throw error
+  }
+}
+
+type ValidatedRouteEntry = {
+  station: ApprovalStationRow
+  groupId: string
+  carried: boolean
+  authorization: { actingForUserId: string | null; delegationId: string | null } | null
+}
+
+type ValidatedRoute = {
+  entries: ValidatedRouteEntry[]
+  pendingStation: ApprovalStationRow | null
+  completed: boolean
+}
+
+async function validateDailySheetRoute(
+  tx: Tx,
+  actor: ActorContext,
+  stations: readonly ApprovalStationRow[],
+  current: ApprovalStationRow,
+  currentGroupId: string,
+  route: readonly string[],
+  scope: StationScope,
+): Promise<ValidatedRoute> {
+  const last = [...stations].sort((a, b) => a.sequence - b.sequence).at(-1)
+  if (!last) throw new Error('approval chain has no stations')
+  if (route.length === 0) {
+    if (current.id === last.id) return { entries: [], pendingStation: null, completed: true }
+    throw invalidNextStation(current, null, allowedNext(stations, current))
+  }
+
+  const entries: ValidatedRouteEntry[] = []
+  let from = current
+  let activeGroupId = currentGroupId
+  for (let index = 0; index < route.length; index += 1) {
+    const requestedId = route[index]!
+    const destination = stations.find((station) => station.id === requestedId)
+    const allowed = allowedNext(stations, from)
+    if (!destination || !allowed.some((station) => station.id === requestedId)) {
+      throw invalidNextStation(from, requestedId, allowed)
+    }
+    const authorization = await eligibilityAtStation(tx, actor, destination, scope)
+    if (index < route.length - 1 && !authorization) {
+      throw invalidRoute('the actor cannot carry through a station they are not eligible to approve', index, requestedId)
+    }
+    if (destination.allows_dual && authorization && index < route.length - 1) {
+      throw invalidRoute('carry-through stops at a dual station until a second approver acts', index, requestedId)
+    }
+
+    const carried = authorization !== null
+    const groupId = carried ? activeGroupId : ulid()
+    entries.push({ station: destination, groupId, carried, authorization })
+
+    if (!carried || destination.allows_dual) {
+      if (index !== route.length - 1) {
+        throw invalidRoute('route continues after a station where the sheet must wait', index, requestedId)
+      }
+      return { entries, pendingStation: destination, completed: false }
+    }
+    if (destination.id === last.id) {
+      if (index !== route.length - 1) {
+        throw invalidRoute('route continues after the final station', index, requestedId)
+      }
+      return { entries, pendingStation: null, completed: true }
+    }
+    from = destination
+    activeGroupId = groupId
+  }
+
+  throw invalidRoute('the actor is eligible at the chosen destination and must continue the route', route.length - 1, route.at(-1) ?? null)
+}
+
+async function insertDailySheetAction(
+  tx: Tx,
+  params: {
+    id?: string
+    sheet: DailySheetContext
+    instanceId: string
+    groupId: string
+    stationId: string
+    actor: ActorContext
+    decision: 'submit' | 'approve' | 'reject'
+    fromStationId: string | null
+    toStationId: string | null
+    subjectHoursSnapshot: number
+    carried?: boolean
+    batchId?: string | null
+    reasonCodeId?: string | null
+    note?: string | null
+  },
+): Promise<string> {
+  const id = params.id ?? ulid()
+  await tx.query(
+    `INSERT INTO approval_action
+       (id, legal_entity_id, subject_kind, subject_ref, station_id, actor_id,
+        acting_for_user_id, delegation_id, decision, reason_code_id, note,
+        from_station_id, to_station_id, subject_hours_snapshot, instance_id, group_id, carried, batch_id)
+     VALUES ($1, $2, 'daily_sheet', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+    [
+      id,
+      params.sheet.legal_entity_id,
+      params.sheet.id,
+      params.stationId,
+      params.actor.actorId,
+      params.actor.actingForUserId,
+      params.actor.delegationId,
+      params.decision,
+      params.reasonCodeId ?? null,
+      params.note ?? null,
+      params.fromStationId,
+      params.toStationId,
+      params.subjectHoursSnapshot,
+      params.instanceId,
+      params.groupId,
+      params.carried ?? false,
+      params.batchId ?? null,
+    ],
+  )
+  return id
+}
+
+async function appendInstanceStep(
+  tx: Tx,
+  params: { instanceId: string; stationId: string; groupId: string; enteredByActionId: string },
+): Promise<number> {
+  const { rows } = await tx.query<{ ordinal: number }>(
+    `INSERT INTO approval_instance_step
+       (instance_id, ordinal, station_id, group_id, entered_by_action_id)
+     SELECT $1, COALESCE(MAX(ordinal), 0) + 1, $2, $3, $4
+       FROM approval_instance_step WHERE instance_id = $1
+     RETURNING ordinal`,
+    [params.instanceId, params.stationId, params.groupId, params.enteredByActionId],
+  )
+  const ordinal = rows[0]?.ordinal
+  if (ordinal === undefined) throw new Error(`could not append approval path step for ${params.instanceId}`)
+  return ordinal
+}
+
+async function sheetHours(tx: Tx, sheet: DailySheetContext): Promise<number> {
+  const { rows } = await tx.query<{ seconds: number }>(
+    `SELECT COALESCE(sum(payable_seconds), 0)::int AS seconds
+      FROM attendance_record
+      WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
+    [sheet.legal_entity_id, sheet.department_id, sheet.sheet_date],
+  )
+  return Number(rows[0]?.seconds ?? 0)
+}
+
+async function saveSheetSnapshot(
+  tx: Tx,
+  instanceId: string,
+  actionId: string,
+  sheet: DailySheetContext,
+  snapshot: { rows: SheetSnapshotRow[]; fingerprint: string },
+): Promise<void> {
+  await tx.query(
+    `INSERT INTO approval_sheet_snapshot (instance_id, action_id, legal_entity_id, fingerprint, rows)
+     VALUES ($1, $2, $3, $4, $5::jsonb)`,
+    [instanceId, actionId, sheet.legal_entity_id, snapshot.fingerprint, JSON.stringify(snapshot.rows)],
+  )
+}
+
+async function projectDailySheetState(
+  tx: Tx,
+  sheet: DailySheetContext,
+  state: 'in_chain' | 'approved',
+  stationId: string | null,
+): Promise<void> {
+  await tx.query(
+    `UPDATE attendance_record
+        SET status = $4,
+            current_station_id = $5,
+            current_station_since = CASE WHEN $4 = 'in_chain' THEN now() ELSE NULL END,
+            escalated_at = NULL
+      WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
+    [sheet.legal_entity_id, sheet.department_id, sheet.sheet_date, state, stationId],
+  )
+}
+
+async function loadApprovalPath(tx: Tx, instanceId: string): Promise<ApprovalPathStep[]> {
+  const { rows } = await tx.query<{
+    ordinal: number
+    station_id: string
+    station_kind: ApprovalPathStep['station_kind']
+    role_id: string
+    group_id: string
+    required: boolean
+    entered_at: Date
+    popped_at: Date | null
+    carried: boolean
+  }>(
+    `SELECT step.ordinal, step.station_id, station.station_kind, station.role_id,
+            step.group_id, station.required, step.entered_at, step.popped_at,
+            EXISTS (
+              SELECT 1 FROM approval_action action
+               WHERE action.instance_id = step.instance_id
+                 AND action.station_id = step.station_id
+                 AND action.group_id = step.group_id AND action.carried
+            ) AS carried
+       FROM approval_instance_step step
+       JOIN approval_station station ON station.id = step.station_id
+      WHERE step.instance_id = $1
+      ORDER BY step.ordinal`,
+    [instanceId],
+  )
+  return rows.map((row) => ({
+    ordinal: row.ordinal,
+    station_id: row.station_id,
+    station_kind: row.station_kind,
+    role_id: row.role_id,
+    group_id: row.group_id,
+    required: row.required,
+    entered_at: row.entered_at.toISOString(),
+    popped_at: row.popped_at?.toISOString() ?? null,
+    carried: row.carried,
+  }))
+}
+
+async function dailySheetPreparerContext(
+  sheet: DailySheetContext,
+  by: WriteContext,
+): Promise<ActorContext> {
+  return {
+    actorId: by.actorId,
+    actingForUserId: null,
+    delegationId: null,
+    realm: by.realm,
+    legalEntityId: sheet.legal_entity_id,
+  }
+}
+
+async function applyDailySheetRoute(
+  tx: Tx,
+  params: {
+    sheet: DailySheetContext
+    instanceId: string
+    route: readonly string[]
+    plan: ValidatedRoute
+    sourceStation: ApprovalStationRow
+    sourceActionId: string
+    snapshot: { rows: SheetSnapshotRow[]; fingerprint: string }
+    totalSeconds: number
+    actor: ActorContext
+    batchId?: string | null
+  },
+): Promise<void> {
+  let senderActionId = params.sourceActionId
+  let previousStation = params.sourceStation
+  for (let index = 0; index < params.plan.entries.length; index += 1) {
+    const entry = params.plan.entries[index]!
+    await appendInstanceStep(tx, {
+      instanceId: params.instanceId,
+      stationId: entry.station.id,
+      groupId: entry.groupId,
+      enteredByActionId: senderActionId,
+    })
+    if (entry.carried && entry.authorization) {
+      const carriedActor: ActorContext = entry.authorization.actingForUserId
+        ? {
+            ...params.actor,
+            actingForUserId: entry.authorization.actingForUserId,
+            delegationId: entry.authorization.delegationId,
+          }
+        : params.actor
+      senderActionId = await insertDailySheetAction(tx, {
+        sheet: params.sheet,
+        instanceId: params.instanceId,
+        groupId: entry.groupId,
+        stationId: entry.station.id,
+        actor: carriedActor,
+        decision: 'approve',
+        fromStationId: previousStation.id,
+        toStationId: params.route[index + 1] ?? null,
+        subjectHoursSnapshot: params.totalSeconds,
+        carried: true,
+        batchId: params.batchId,
+      })
+      await saveSheetSnapshot(tx, params.instanceId, senderActionId, params.sheet, params.snapshot)
+      previousStation = entry.station
+    }
+  }
+
+  await saveSheetSnapshot(tx, params.instanceId, params.sourceActionId, params.sheet, params.snapshot)
+  await tx.query(
+    `UPDATE approval_instance
+        SET state = $2,
+            current_station_id = $3,
+            current_station_since = CASE WHEN $2 = 'completed' THEN NULL ELSE now() END,
+            escalated_at = NULL,
+            submitted_fingerprint = $4,
+            approved_fingerprint = CASE WHEN $2 = 'completed' THEN $4 ELSE NULL END,
+            completed_at = CASE WHEN $2 = 'completed' THEN now() ELSE NULL END
+      WHERE id = $1`,
+    [
+      params.instanceId,
+      params.plan.completed ? 'completed' : 'at_station',
+      params.plan.pendingStation?.id ?? null,
+      params.snapshot.fingerprint,
+    ],
+  )
+  await projectDailySheetState(
+    tx,
+    params.sheet,
+    params.plan.completed ? 'approved' : 'in_chain',
+    params.plan.pendingStation?.id ?? null,
+  )
+}
+
+/** PD-633/636: one atomic member of the common-route daily-sheet batch. */
+export async function approveDailySheetBatchMember(
+  tx: Tx,
+  stationId: string,
+  dailySheetId: string,
+  route: string[],
+  actor: ActorContext,
+  batchId: string,
+): Promise<string> {
+  const station = await loadStationById(tx, stationId, actor.legalEntityId)
+  if (!station) throw new Error(`approval_station ${stationId} does not exist`)
+  if (station.allows_dual) throw dailySheetBatchDualNotSupported(stationId)
+  const sheet = await loadDailySheetForUpdate(tx, dailySheetId, actor.legalEntityId)
+  if (!sheet) throw new Error(`daily_sheet ${dailySheetId} does not exist`)
+  await assertDailySheetActorClient(tx, sheet, actor, station)
+  const { rows: instanceRows } = await tx.query<{
+    id: string
+    chain_id: string
+    state: 'at_station' | 'returned' | 'completed' | 'superseded'
+    current_station_id: string | null
+  }>(
+    `SELECT id, chain_id, state, current_station_id
+       FROM approval_instance
+      WHERE daily_sheet_id = $1 AND legal_entity_id = $2 AND state <> 'superseded'
+      FOR UPDATE`,
+    [sheet.id, sheet.legal_entity_id],
+  )
+  const instance = instanceRows[0]
+  if (!instance || (instance.state !== 'at_station' && instance.state !== 'returned') || instance.current_station_id !== station.id) {
+    throw dailySheetNotAtStation(station.id, sheet.id)
+  }
+  const { rows: headRows } = await tx.query<{ station_id: string; group_id: string }>(
+    `SELECT station_id, group_id FROM approval_instance_step
+      WHERE instance_id = $1 AND popped_at IS NULL
+      ORDER BY ordinal DESC LIMIT 1`,
+    [instance.id],
+  )
+  const head = headRows[0]
+  if (!head || head.station_id !== station.id) throw dailySheetNotAtStation(station.id, sheet.id)
+  const authorization = await assertStationAuthorization(tx, actor, station.role_id, station.id, stationScopeForSheet(sheet))
+  const effectiveActor: ActorContext = authorization.actingForUserId
+    ? { ...actor, actingForUserId: authorization.actingForUserId, delegationId: authorization.delegationId }
+    : actor
+  const chainStations = await loadStationsForChain(tx, instance.chain_id)
+  const plan = await validateDailySheetRoute(
+    tx,
+    actor,
+    chainStations,
+    station,
+    head.group_id,
+    route,
+    stationScopeForSheet(sheet),
+  )
+  const pathSignature = JSON.stringify({
+    source_authorization: {
+      acting_for_user_id: authorization.actingForUserId,
+      delegation_id: authorization.delegationId,
+    },
+    entries: plan.entries.map((entry) => ({
+      station_id: entry.station.id,
+      carried: entry.carried,
+      acting_for_user_id: entry.authorization?.actingForUserId ?? null,
+      delegation_id: entry.authorization?.delegationId ?? null,
+    })),
+    pending_station_id: plan.pendingStation?.id ?? null,
+    completed: plan.completed,
+  })
+  const snapshot = await loadDailySheetSnapshot(tx, sheet.id)
+  const totalSeconds = await sheetHours(tx, sheet)
+  const decision = station.station_kind === 'preparer' && instance.state === 'returned' ? 'submit' : 'approve'
+  const actionId = await insertDailySheetAction(tx, {
+    sheet,
+    instanceId: instance.id,
+    groupId: head.group_id,
+    stationId: station.id,
+    actor: effectiveActor,
+    decision,
+    fromStationId: station.id,
+    toStationId: route[0] ?? null,
+    subjectHoursSnapshot: totalSeconds,
+    batchId,
+  })
+  await applyDailySheetRoute(tx, {
+    sheet,
+    instanceId: instance.id,
+    route,
+    plan,
+    sourceStation: station,
+    sourceActionId: actionId,
+    snapshot,
+    totalSeconds,
+    actor: effectiveActor,
+    batchId,
+  })
+  return pathSignature
+}
+
+async function actAtDailySheet(
+  tx: Tx,
+  station: ApprovalStationRow,
+  input: ActInput,
+  actor: ActorContext,
+): Promise<import('@tajwal/contracts').ActResponse> {
+  const route = input.route ?? []
+  const sheet = await loadDailySheetForUpdate(tx, input.subject_ref, actor.legalEntityId)
+  if (!sheet) throw new Error(`daily_sheet ${input.subject_ref} does not exist`)
+  // PD-632: external identities are tied to exactly one client, even if a stale
+  // data_scope or role assignment would otherwise make another client visible.
+  await assertDailySheetActorClient(tx, sheet, actor, station)
+  const { rows: instanceRows } = await tx.query<{
+    id: string
+    chain_id: string
+    cycle: number
+    state: 'at_station' | 'returned' | 'completed' | 'superseded'
+    current_station_id: string | null
+  }>(
+    `SELECT id, chain_id, cycle, state, current_station_id
+       FROM approval_instance
+      WHERE daily_sheet_id = $1 AND legal_entity_id = $2 AND state <> 'superseded'
+      FOR UPDATE`,
+    [sheet.id, sheet.legal_entity_id],
+  )
+  const instance = instanceRows[0]
+  if (!instance || (instance.state !== 'at_station' && instance.state !== 'returned') || instance.current_station_id !== station.id) {
+    throw dailySheetNotAtStation(station.id, sheet.id)
+  }
+  const { rows: headRows } = await tx.query<{ station_id: string; group_id: string }>(
+    `SELECT station_id, group_id FROM approval_instance_step
+      WHERE instance_id = $1 AND popped_at IS NULL
+      ORDER BY ordinal DESC LIMIT 1`,
+    [instance.id],
+  )
+  const head = headRows[0]
+  if (!head || head.station_id !== station.id) throw dailySheetNotAtStation(station.id, sheet.id)
+
+  const authorization = await assertStationAuthorization(tx, actor, station.role_id, station.id, stationScopeForSheet(sheet))
+  const effectiveActor: ActorContext = authorization.actingForUserId
+    ? { ...actor, actingForUserId: authorization.actingForUserId, delegationId: authorization.delegationId }
+    : actor
+  const effectiveActorId = effectiveActor.actingForUserId ?? effectiveActor.actorId
+  let dualReceived = 0
+  let dualCompletes = true
+  if (station.allows_dual) {
+    const { rows } = await tx.query<{ effective: string }>(
+      `SELECT DISTINCT coalesce(acting_for_user_id, actor_id) AS effective
+         FROM approval_action
+        WHERE instance_id = $1 AND station_id = $2 AND group_id = $3 AND decision = 'approve'`,
+      [instance.id, station.id, head.group_id],
+    )
+    const effectiveIds = rows.map((row) => row.effective)
+    if (effectiveIds.includes(effectiveActorId)) throw sameApproverTwice(station.id, effectiveActorId)
+    dualReceived = effectiveIds.length + 1
+    dualCompletes = dualReceived >= 2
+    if (!dualCompletes && route.length > 0) {
+      throw invalidRoute('a dual station can only route after its second distinct approval', 0, route[0] ?? null)
+    }
+  }
+
+  const chainStations = await loadStationsForChain(tx, instance.chain_id)
+  const plan = station.allows_dual && !dualCompletes
+    ? { entries: [], pendingStation: station, completed: false }
+    : await validateDailySheetRoute(
+        tx,
+        actor,
+        chainStations,
+        station,
+        head.group_id,
+        route,
+        stationScopeForSheet(sheet),
+      )
+  const snapshot = await loadDailySheetSnapshot(tx, sheet.id)
+  const totalSeconds = await sheetHours(tx, sheet)
+  const decision = station.station_kind === 'preparer' && instance.state === 'returned' ? 'submit' : 'approve'
+  const sourceActionId = await insertDailySheetAction(tx, {
+    sheet,
+    instanceId: instance.id,
+    groupId: head.group_id,
+    stationId: station.id,
+    actor: effectiveActor,
+    decision,
+    fromStationId: station.id,
+    toStationId: route[0] ?? null,
+    subjectHoursSnapshot: totalSeconds,
+    note: input.note,
+  })
+
+  if (station.allows_dual && !dualCompletes) {
+    return {
+      subject: { kind: 'daily_sheet', ref: sheet.id, status: instance.state, current_station_id: station.id },
+      moved_to_station: null,
+      client_approval: null,
+      dual_progress: { required: 2, received: dualReceived },
+    }
+  }
+
+  await applyDailySheetRoute(tx, {
+    sheet,
+    instanceId: instance.id,
+    route,
+    plan,
+    sourceStation: station,
+    sourceActionId,
+    snapshot,
+    totalSeconds,
+    actor: effectiveActor,
+  })
+  const nextState = plan.completed ? 'completed' : 'at_station'
+  return {
+    subject: { kind: 'daily_sheet', ref: sheet.id, status: nextState, current_station_id: plan.pendingStation?.id ?? null },
+    moved_to_station: plan.pendingStation ?? null,
+    client_approval: null,
+    dual_progress: station.allows_dual ? { required: 2, received: 2 } : null,
+  }
+}
+
+async function rejectAtDailySheet(
+  tx: Tx,
+  station: ApprovalStationRow,
+  dailySheetId: string,
+  input: RejectInput,
+  actor: ActorContext,
+): Promise<import('@tajwal/contracts').RejectResponse> {
+  const sheet = await loadDailySheetForUpdate(tx, dailySheetId, actor.legalEntityId)
+  if (!sheet) throw new Error(`daily_sheet ${dailySheetId} does not exist`)
+  await assertDailySheetActorClient(tx, sheet, actor, station)
+  await assertReasonCodeResolves(tx, input.reason_code_id, actor.legalEntityId, input.note)
+  const authorization = await assertStationAuthorization(tx, actor, station.role_id, station.id, stationScopeForSheet(sheet))
+  const effectiveActor: ActorContext = authorization.actingForUserId
+    ? { ...actor, actingForUserId: authorization.actingForUserId, delegationId: authorization.delegationId }
+    : actor
+  const { rows: instanceRows } = await tx.query<{
+    id: string
+    chain_id: string
+    cycle: number
+    state: 'at_station' | 'returned' | 'completed' | 'superseded'
+    current_station_id: string | null
+  }>(
+    `SELECT id, chain_id, cycle, state, current_station_id
+       FROM approval_instance
+      WHERE daily_sheet_id = $1 AND legal_entity_id = $2 AND state <> 'superseded'
+      FOR UPDATE`,
+    [sheet.id, sheet.legal_entity_id],
+  )
+  const instance = instanceRows[0]
+  if (!instance || (instance.state !== 'at_station' && instance.state !== 'returned') || instance.current_station_id !== station.id) {
+    throw dailySheetNotAtStation(station.id, sheet.id)
+  }
+  const { rows: pathRows } = await tx.query<Array<{ station_id: string; group_id: string; ordinal: number }>[number]>(
+    `SELECT station_id, group_id, ordinal
+       FROM approval_instance_step
+      WHERE instance_id = $1 AND popped_at IS NULL
+      ORDER BY ordinal DESC`,
+    [instance.id],
+  )
+  const head = pathRows[0]
+  if (!head || head.station_id !== station.id) throw dailySheetNotAtStation(station.id, sheet.id)
+  const previousGroupHead = pathRows.find((step) => step.group_id !== head.group_id)
+  if (!previousGroupHead) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.OriginCannotReject,
+      status: 409,
+      messageAr: 'محطة المُعِدّ تصحح الكشف ثم تعيد إرساله ولا ترفضه',
+      messageEn: `the preparer origin cannot reject daily_sheet ${sheet.id}`,
+      details: { daily_sheet_id: sheet.id, station_id: station.id },
+    })
+  }
+  const previousStation = await loadStationById(tx, previousGroupHead.station_id, sheet.legal_entity_id)
+  if (!previousStation) throw new Error(`previous approval station ${previousGroupHead.station_id} does not exist`)
+
+  const snapshot = await loadDailySheetSnapshot(tx, sheet.id)
+  const totalSeconds = await sheetHours(tx, sheet)
+  const actionId = await insertDailySheetAction(tx, {
+    sheet,
+    instanceId: instance.id,
+    groupId: head.group_id,
+    stationId: station.id,
+    actor: effectiveActor,
+    decision: 'reject',
+    fromStationId: station.id,
+    toStationId: previousStation.id,
+    subjectHoursSnapshot: totalSeconds,
+    reasonCodeId: input.reason_code_id,
+    note: input.note,
+  })
+  // PD-636/639: rejection hands the same immutable sheet back to the prior group;
+  // preserve the exact contents alongside the rejection evidence.
+  await saveSheetSnapshot(tx, instance.id, actionId, sheet, snapshot)
+  await tx.query(
+    `UPDATE approval_instance_step
+        SET popped_at = now(), popped_by_action_id = $3
+      WHERE instance_id = $1 AND group_id = $2 AND popped_at IS NULL`,
+    [instance.id, head.group_id, actionId],
+  )
+  await tx.query(
+    `UPDATE approval_instance
+        SET state = 'returned', current_station_id = $2,
+            current_station_since = now(), escalated_at = NULL
+      WHERE id = $1`,
+    [instance.id, previousStation.id],
+  )
+  await projectDailySheetState(tx, sheet, 'in_chain', previousStation.id)
+
+  const { rows: reasonRows } = await tx.query<{ name_ar: string }>(
+    'SELECT name_ar FROM reason_code WHERE id = $1 AND legal_entity_id = $2',
+    [input.reason_code_id, sheet.legal_entity_id],
+  )
+  const reasonName = reasonRows[0]?.name_ar ?? input.reason_code_id
+  const recipients = await recipientsForRoleWithinScope(tx, previousStation.role_id, {
+    departmentId: sheet.department_id,
+    siteId: sheet.site_id,
+    clientId: sheet.client_id,
+    legalEntityId: sheet.legal_entity_id,
+  })
+  if (recipients.length > 0) {
+    await createNotificationRouter().notify(
+      {
+        kind: 'rejection',
+        severity: 'warning',
+        entity: { type: 'daily_sheet', id: sheet.id },
+        recipients: { userIds: recipients },
+        titleAr: 'أُعيد كشف يومي إلى محطتكم',
+        bodyAr: `أُعيد كشف ${sheet.department_name_ar} بتاريخ ${sheet.sheet_date} بسبب «${reasonName}»${input.note?.trim() ? ` — ${input.note.trim()}` : ''}`,
+        link: `/daily-sheets/${sheet.id}/approval`,
+        dedupeKey: `daily-sheet-rejection:${instance.id}:${instance.cycle}:${actionId}`,
+        sourceRef: { instance_id: instance.id, cycle: instance.cycle, action_id: actionId, reason_code_id: input.reason_code_id },
+      },
+      tx,
+    )
+  }
+  return { moved_to_station: previousStation, client_approval_state: null }
+}
+
 async function actAtHoldingStation(
   tx: Tx,
   station: ApprovalStationRow,
@@ -893,6 +1698,11 @@ async function rejectAtClientStation(
   return { moved_to_station: null, client_approval_state: rows[0]?.state ?? null }
 }
 
+// Kept temporarily for the phase-2 edit/reopen transition code; new approval
+// requests are dispatched only through the daily-sheet instance engine.
+void rejectAtHoldingStation
+void rejectAtClientStation
+
 // --------------------------------------------------------------------- queue
 
 type QueueDbRow = {
@@ -926,6 +1736,9 @@ type HistoryDbRow = {
   note: string | null
   at: Date
   batch_id: string | null
+  instance_id: string | null
+  group_id: string | null
+  carried: boolean
   from_station_id: string | null
   to_station_id: string | null
   subject_hours_snapshot: number | null
@@ -948,6 +1761,9 @@ function mapHistoryRow(row: HistoryDbRow): ApprovalActionHistoryRow {
     note: row.note,
     at: row.at.toISOString(),
     batch_id: row.batch_id,
+    instance_id: row.instance_id,
+    group_id: row.group_id,
+    carried: row.carried,
     from_station_id: row.from_station_id,
     to_station_id: row.to_station_id,
     subject_hours_snapshot: row.subject_hours_snapshot,
@@ -1041,10 +1857,117 @@ export function createPgApprovalService(): ApprovalService {
       return withTransaction(run)
     },
 
+    async startDailySheet(
+      dailySheetId: string,
+      route: string[],
+      legalEntityId: string,
+      by: WriteContext,
+      tx?: Tx,
+    ): Promise<void> {
+      const run = async (t: Tx): Promise<void> => {
+        const sheet = await loadDailySheetForUpdate(t, dailySheetId, legalEntityId)
+        if (!sheet) throw new Error(`daily_sheet ${dailySheetId} does not exist`)
+
+        let resolved: { chain: { id: string }; stations: ApprovalStationRow[] }
+        try {
+          resolved = await createChainService().resolve(
+            {
+              legalEntityId: sheet.legal_entity_id,
+              departmentId: sheet.department_id,
+              siteId: sheet.site_id,
+              clientId: sheet.client_id,
+              entryDate: sheet.sheet_date,
+            },
+            t,
+            true,
+          )
+        } catch (error) {
+          if (error instanceof DomainError && error.code === DOMAIN_ERROR_CODES.ChainNotResolved) {
+            throw approvalChainMissing(sheet)
+          }
+          throw error
+        }
+
+        const stations = [...resolved.stations].sort((a, b) => a.sequence - b.sequence)
+        const preparer = stations[0]
+        const final = stations.at(-1)
+        if (!preparer || preparer.station_kind !== 'preparer' || !preparer.required || !final?.required) {
+          throw approvalChainMissing(sheet)
+        }
+        const actor = await dailySheetPreparerContext(sheet, by)
+        await assertStationAuthorization(t, actor, preparer.role_id, preparer.id, stationScopeForSheet(sheet))
+        const snapshot = await loadDailySheetSnapshot(t, sheet.id)
+        const totalSeconds = await sheetHours(t, sheet)
+        const originGroupId = ulid()
+        const plan = await validateDailySheetRoute(
+          t,
+          actor,
+          stations,
+          preparer,
+          originGroupId,
+          route,
+          stationScopeForSheet(sheet),
+        )
+        const instanceId = ulid()
+        await t.query(
+          `INSERT INTO approval_instance
+             (id, legal_entity_id, daily_sheet_id, chain_id, cycle, state,
+              current_station_id, current_station_since, submitted_fingerprint,
+              approved_fingerprint, started_by, completed_at)
+           VALUES ($1, $2, $3, $4, 1, $5, $6,
+                   CASE WHEN $5 = 'completed' THEN NULL ELSE now() END,
+                   $7, CASE WHEN $5 = 'completed' THEN $7 ELSE NULL END,
+                   $8, CASE WHEN $5 = 'completed' THEN now() ELSE NULL END)`,
+          [
+            instanceId,
+            sheet.legal_entity_id,
+            sheet.id,
+            resolved.chain.id,
+            plan.completed ? 'completed' : 'at_station',
+            plan.pendingStation?.id ?? null,
+            snapshot.fingerprint,
+            actor.actorId,
+          ],
+        )
+        const actionId = await insertDailySheetAction(t, {
+          sheet,
+          instanceId,
+          groupId: originGroupId,
+          stationId: preparer.id,
+          actor,
+          decision: 'submit',
+          fromStationId: null,
+          toStationId: route[0] ?? null,
+          subjectHoursSnapshot: totalSeconds,
+        })
+        await appendInstanceStep(t, {
+          instanceId,
+          stationId: preparer.id,
+          groupId: originGroupId,
+          enteredByActionId: actionId,
+        })
+        await applyDailySheetRoute(t, {
+          sheet,
+          instanceId,
+          route,
+          plan,
+          sourceStation: preparer,
+          sourceActionId: actionId,
+          snapshot,
+          totalSeconds,
+          actor,
+        })
+      }
+      if (tx) await run(tx)
+      else await withTransaction(run)
+    },
+
     async act(stationId: string, input: ActInput, actor: ActorContext): Promise<ActResponse> {
+      if (input.subject_kind === 'attendance_record') throw attendanceRequiresDailySheet(input.subject_ref)
       return withTransaction(async (tx) => {
         const station = await loadStationById(tx, stationId, actor.legalEntityId)
         if (!station) throw new Error(`approval_station ${stationId} does not exist`)
+        if (input.subject_kind === 'daily_sheet') return actAtDailySheet(tx, station, input, actor)
         return station.station_kind === 'client_rep'
           ? actAtClientStation(tx, station, input, actor)
           : actAtHoldingStation(tx, station, input, actor)
@@ -1057,21 +1980,321 @@ export function createPgApprovalService(): ApprovalService {
       input: RejectInput,
       actor: ActorContext,
     ): Promise<RejectResponse> {
+      if (subjectKind === 'daily_sheet') {
+        return withTransaction(async (tx) => {
+          const station = await loadStationById(tx, input.station_id, actor.legalEntityId)
+          if (!station) throw new Error(`approval_station ${input.station_id} does not exist`)
+          return rejectAtDailySheet(tx, station, subjectRef, input, actor)
+        })
+      }
       if (subjectKind !== 'attendance_record') {
         // accounting_period/leave_request/advance rejection is a different
-        // phase's own route (spec §2.3, §2.7) — not wired by P6-T03.
+        // workflow's own route (spec §2.3, §2.7).
         throw new Error(`ApprovalService.reject: subject_kind ${subjectKind} is not implemented by P6-T03`)
       }
+      throw attendanceRequiresDailySheet(subjectRef)
+    },
+
+    async dailySheetApproval(dailySheetId: string, actor: ActorContext): Promise<DailySheetApprovalResponse> {
       return withTransaction(async (tx) => {
-        const station = await loadStationById(tx, input.station_id, actor.legalEntityId)
-        if (!station) throw new Error(`approval_station ${input.station_id} does not exist`)
-        const record = await loadRecordForUpdate(tx, subjectRef, actor.legalEntityId)
-        if (!record) throw new Error(`attendance_record ${subjectRef} does not exist`)
-        // PD-344, before either branch writes anything.
-        await assertReasonCodeResolves(tx, input.reason_code_id, actor.legalEntityId, input.note)
-        return station.holds_subject
-          ? rejectAtHoldingStation(tx, station, record, input, actor)
-          : rejectAtClientStation(tx, station, record, input, actor)
+        const sheet = await loadDailySheetForUpdate(tx, dailySheetId, actor.legalEntityId)
+        if (!sheet) throw new Error(`daily_sheet ${dailySheetId} does not exist`)
+        // Verify client ownership before reading worker rows or exposing the path.
+        await assertDailySheetActorClient(tx, sheet, actor)
+        const snapshot = await loadDailySheetSnapshot(tx, sheet.id)
+        const { rows: instanceRows } = await tx.query<{
+          id: string
+          chain_id: string
+          cycle: number
+          state: 'at_station' | 'returned' | 'completed' | 'superseded'
+          current_station_id: string | null
+          current_station_since: Date | null
+        }>(
+          `SELECT id, chain_id, cycle, state, current_station_id, current_station_since
+             FROM approval_instance
+            WHERE daily_sheet_id = $1 AND legal_entity_id = $2 AND state <> 'superseded'
+            ORDER BY cycle DESC LIMIT 1`,
+          [sheet.id, sheet.legal_entity_id],
+        )
+        const instance = instanceRows[0]
+        if (actor.realm === 'external' && (!instance || instance.current_station_id === null)) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.PermissionDenied,
+            status: 403,
+            messageAr: 'ليست لديك صلاحية لعرض هذا الكشف',
+            messageEn: `external actor cannot read daily_sheet ${sheet.id} outside its active client station`,
+          })
+        }
+
+        let path: ApprovalPathStep[] = []
+        let allowed: ApprovalStationRow[] = []
+        let latestRejection: DailySheetApprovalResponse['latest_rejection'] = null
+        let submittedBy: string | null = null
+        if (instance) {
+          path = await loadApprovalPath(tx, instance.id)
+          const { rows: senderRows } = await tx.query<{ actor_id: string }>(
+            `SELECT action.actor_id
+               FROM approval_instance_step step
+               JOIN approval_action action ON action.id = step.entered_by_action_id
+              WHERE step.instance_id = $1 AND step.popped_at IS NULL
+              ORDER BY step.ordinal DESC LIMIT 1`,
+            [instance.id],
+          )
+          submittedBy = senderRows[0]?.actor_id ?? null
+          if (instance.current_station_id) {
+            const stationRows = await loadStationsForChain(tx, instance.chain_id)
+            const current = stationRows.find((station) => station.id === instance.current_station_id)
+            if (current) {
+              if (actor.realm === 'external') {
+                if (current.station_kind !== 'client_rep') {
+                  throw new DomainError({
+                    code: DOMAIN_ERROR_CODES.PermissionDenied,
+                    status: 403,
+                    messageAr: 'ليست لديك صلاحية لعرض هذا الكشف',
+                    messageEn: `external actor cannot read station ${current.id}`,
+                    details: { station_id: current.id },
+                  })
+                }
+                const eligibility = await eligibilityAtStation(tx, actor, current, stationScopeForSheet(sheet))
+                if (!eligibility) throw stationRoleMismatch(current.role_id, actor.actorId)
+              }
+              allowed = allowedNext(stationRows, current)
+            }
+          }
+          const { rows: rejectionRows } = await tx.query<{
+            reason_code_id: string
+            note: string | null
+            at: Date
+          }>(
+            `SELECT reason_code_id, note, at FROM approval_action
+              WHERE instance_id = $1 AND decision = 'reject'
+              ORDER BY at DESC, id DESC LIMIT 1`,
+            [instance.id],
+          )
+          const rejection = rejectionRows[0]
+          if (rejection) {
+            latestRejection = {
+              reason_code_id: rejection.reason_code_id,
+              note: rejection.note,
+              at: rejection.at.toISOString(),
+            }
+          }
+        }
+        const state: DailySheetApprovalResponse['state'] = instance
+          ? instance.state === 'superseded' ? 'no_chain' : instance.state
+          : sheet.status === 'open' ? 'unsigned' : 'no_chain'
+        const workers: DailySheetWorkerApprovalRow[] = snapshot.rows.map((row) => ({
+          attendance_record_id: row.attendance_record_id,
+          person_id: row.person_id,
+          person_name_ar: row.person_name_ar,
+          employment_contract_id: row.employment_contract_id,
+          payable_seconds: row.payable_seconds,
+          manual_in_at: row.manual_in_at ? new Date(row.manual_in_at).toISOString() : null,
+          manual_out_at: row.manual_out_at ? new Date(row.manual_out_at).toISOString() : null,
+          first_in_at: row.first_in_at ? new Date(row.first_in_at).toISOString() : null,
+          last_out_at: row.last_out_at ? new Date(row.last_out_at).toISOString() : null,
+          times_unknown: row.times_unknown,
+          out_of_roster: row.out_of_roster,
+          out_of_roster_accepted: row.out_of_roster_accepted_by !== null,
+          day_kind: row.day_kind,
+          basic_seconds: row.basic_seconds,
+          overtime_seconds: row.overtime_seconds,
+          rest_day_seconds: row.rest_day_seconds,
+          holiday_seconds: row.holiday_seconds,
+          authorised_overtime_seconds: row.authorised_overtime_seconds,
+          unauthorised_overtime_seconds: row.unauthorised_overtime_seconds,
+          source_flag: row.source_flag,
+        }))
+        return {
+          daily_sheet_id: sheet.id,
+          legal_entity_id: sheet.legal_entity_id,
+          client_id: sheet.client_id,
+          site_id: sheet.site_id,
+          department_id: sheet.department_id,
+          department_name_ar: sheet.department_name_ar,
+          sheet_date: sheet.sheet_date,
+          sheet_status: sheet.status,
+          instance_id: instance?.id ?? null,
+          cycle: instance?.cycle ?? null,
+          state,
+          chain_id: instance?.chain_id ?? null,
+          current_station_id: instance?.current_station_id ?? null,
+          current_station_since: instance?.current_station_since?.toISOString() ?? null,
+          submitted_by: submittedBy,
+          path,
+          allowed_next: allowed,
+          latest_rejection: latestRejection,
+          workers,
+        }
+      })
+    },
+
+    async inbox(query: ApprovalInboxQuery, actor: ActorContext): Promise<ApprovalInboxResponse> {
+      return withTransaction(async (tx) => {
+        const { rows } = await tx.query<{
+          daily_sheet_id: string
+          instance_id: string
+          cycle: number
+          state: 'at_station' | 'returned'
+          chain_id: string
+          client_id: string
+          client_name_ar: string
+          site_id: string
+          site_name_ar: string
+          department_id: string
+          department_name_ar: string
+          sheet_date: string
+          submitted_by: string | null
+          submitted_by_name_ar: string | null
+          current_station_id: string
+          current_station_kind: ApprovalStationRow['station_kind']
+          current_station_since: Date
+          rejection_reason_code_id: string | null
+          rejection_note: string | null
+          rejection_at: Date | null
+          worker_count: number
+          payable_seconds: number
+        }>(
+          `SELECT ds.id AS daily_sheet_id, ai.id AS instance_id, ai.cycle, ai.state,
+                  ai.chain_id, c.id AS client_id, c.name_ar AS client_name_ar,
+                  s.id AS site_id, s.name_ar AS site_name_ar,
+                  d.id AS department_id, d.name_ar AS department_name_ar,
+                  ds.sheet_date::text AS sheet_date, sender.actor_id AS submitted_by,
+                  submitter.display_name AS submitted_by_name_ar,
+                  station.id AS current_station_id, station.station_kind AS current_station_kind,
+                  ai.current_station_since, rejection.reason_code_id,
+                  rejection.note AS rejection_note, rejection.at AS rejection_at,
+                  worker_stats.worker_count, worker_stats.payable_seconds
+             FROM approval_instance ai
+             JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id
+             JOIN department d ON d.id = ds.department_id
+             JOIN site s ON s.id = ds.site_id
+             JOIN client c ON c.id = s.client_id
+             JOIN approval_station station ON station.id = ai.current_station_id
+             LEFT JOIN LATERAL (
+               SELECT action.actor_id
+                 FROM approval_instance_step step
+                 JOIN approval_action action ON action.id = step.entered_by_action_id
+                WHERE step.instance_id = ai.id AND step.popped_at IS NULL
+                ORDER BY step.ordinal DESC LIMIT 1
+             ) sender ON true
+             LEFT JOIN user_account submitter ON submitter.id = sender.actor_id
+             LEFT JOIN LATERAL (
+               SELECT action.reason_code_id, action.note, action.at
+                 FROM approval_action action
+                WHERE action.instance_id = ai.id AND action.decision = 'reject'
+                ORDER BY action.at DESC, action.id DESC LIMIT 1
+             ) rejection ON true
+             JOIN LATERAL (
+               SELECT count(*)::int AS worker_count, COALESCE(sum(ar.payable_seconds), 0)::int AS payable_seconds
+                 FROM attendance_record ar
+                WHERE ar.legal_entity_id = ai.legal_entity_id
+                  AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
+             ) worker_stats ON true
+            WHERE ai.legal_entity_id = $1 AND ai.state IN ('at_station', 'returned')
+              AND ($2::text IS NULL OR c.id = $2)
+              AND ($3::text IS NULL OR s.id = $3)
+              AND ($4::text IS NULL OR d.id = $4)
+              AND ($5::date IS NULL OR ds.sheet_date >= $5::date)
+              AND ($6::date IS NULL OR ds.sheet_date <= $6::date)
+              AND ($7::text IS NULL OR station.id = $7)
+              AND ($8::text <> 'external' OR (
+                station.station_kind = 'client_rep' AND EXISTS (
+                  SELECT 1 FROM external_user_link link
+                  JOIN user_account external_account ON external_account.id = link.user_account_id
+                  WHERE link.user_account_id = $9 AND link.client_id = c.id
+                    AND external_account.legal_entity_id = ai.legal_entity_id
+                    AND link.offboarded_at IS NULL
+                    AND (link.reverify_due_at IS NULL OR link.reverify_due_at >= $10::timestamptz)
+                )
+              ))`,
+          [
+            actor.legalEntityId,
+            query.client_id ?? null,
+            query.site_id ?? null,
+            query.department_id ?? null,
+            query.date_from ?? null,
+            query.date_to ?? null,
+            query.station_id ?? null,
+            actor.realm,
+            actor.actorId,
+            businessDateStart(today()),
+          ],
+        )
+        const visible: ApprovalInboxResponse['rows'] = []
+        for (const row of rows) {
+          const station = await loadStationById(tx, row.current_station_id, actor.legalEntityId)
+          if (!station) continue
+          const authorization = await eligibilityAtStation(tx, actor, station, {
+            departmentId: row.department_id,
+            siteId: row.site_id,
+            clientId: row.client_id,
+            legalEntityId: actor.legalEntityId,
+            entryDate: row.sheet_date,
+          })
+          if (!authorization) continue
+          visible.push({
+            daily_sheet_id: row.daily_sheet_id,
+            instance_id: row.instance_id,
+            cycle: row.cycle,
+            state: row.state,
+            client_id: row.client_id,
+            client_name_ar: row.client_name_ar,
+            site_id: row.site_id,
+            site_name_ar: row.site_name_ar,
+            department_id: row.department_id,
+            department_name_ar: row.department_name_ar,
+            sheet_date: row.sheet_date,
+            submitted_by: row.submitted_by ?? '',
+            submitted_by_name_ar: row.submitted_by_name_ar ?? 'غير معروف',
+            current_station_id: row.current_station_id,
+            current_station_kind: row.current_station_kind,
+            current_station_since: row.current_station_since.toISOString(),
+            acting_for_user_id: authorization.actingForUserId,
+            latest_rejection: row.rejection_reason_code_id && row.rejection_at
+              ? {
+                  reason_code_id: row.rejection_reason_code_id,
+                  note: row.rejection_note,
+                  at: row.rejection_at.toISOString(),
+                }
+              : null,
+            worker_count: row.worker_count,
+            payable_seconds: row.payable_seconds,
+            path: await loadApprovalPath(tx, row.instance_id),
+            workers: (await loadDailySheetSnapshot(tx, row.daily_sheet_id)).rows.map((worker) => ({
+              attendance_record_id: worker.attendance_record_id,
+              person_id: worker.person_id,
+              person_name_ar: worker.person_name_ar,
+              employment_contract_id: worker.employment_contract_id,
+              payable_seconds: worker.payable_seconds,
+              manual_in_at: worker.manual_in_at ? new Date(worker.manual_in_at).toISOString() : null,
+              manual_out_at: worker.manual_out_at ? new Date(worker.manual_out_at).toISOString() : null,
+              first_in_at: worker.first_in_at ? new Date(worker.first_in_at).toISOString() : null,
+              last_out_at: worker.last_out_at ? new Date(worker.last_out_at).toISOString() : null,
+              times_unknown: worker.times_unknown,
+              out_of_roster: worker.out_of_roster,
+              out_of_roster_accepted: worker.out_of_roster_accepted_by !== null,
+              day_kind: worker.day_kind,
+              basic_seconds: worker.basic_seconds,
+              overtime_seconds: worker.overtime_seconds,
+              rest_day_seconds: worker.rest_day_seconds,
+              holiday_seconds: worker.holiday_seconds,
+              authorised_overtime_seconds: worker.authorised_overtime_seconds,
+              unauthorised_overtime_seconds: worker.unauthorised_overtime_seconds,
+              source_flag: worker.source_flag,
+            })),
+          })
+        }
+        visible.sort((a, b) => {
+          if (a.state !== b.state) return a.state === 'returned' ? -1 : 1
+          return a.current_station_since.localeCompare(b.current_station_since) || a.sheet_date.localeCompare(b.sheet_date)
+        })
+        const offset = (query.page - 1) * query.limit
+        return {
+          rows: visible.slice(offset, offset + query.limit),
+          total_row_count: visible.length,
+          totals: {},
+        }
       })
     },
 
@@ -1084,7 +2307,7 @@ export function createPgApprovalService(): ApprovalService {
       return pagedList<ApprovalActionHistoryRow, Record<string, never>>(pool, {
         select: 'aa.id, aa.legal_entity_id, aa.subject_kind, aa.subject_ref, aa.station_id, aa.actor_id, ' +
           'aa.acting_for_user_id, aa.delegation_id, aa.decision, aa.reason_code_id, aa.note, aa.at, ' +
-          'aa.batch_id, aa.from_station_id, aa.to_station_id, aa.subject_hours_snapshot, ' +
+          'aa.batch_id, aa.instance_id, aa.group_id, aa.carried, aa.from_station_id, aa.to_station_id, aa.subject_hours_snapshot, ' +
           'actor.display_name AS actor_display_name, acting_for.display_name AS acting_for_display_name',
         from: 'approval_action aa JOIN user_account actor ON actor.id = aa.actor_id ' +
           'LEFT JOIN user_account acting_for ON acting_for.id = aa.acting_for_user_id',
@@ -1304,6 +2527,13 @@ export async function subjectLegalEntityId(
   subjectKind: ApprovalSubjectKind,
   subjectRef: string,
 ): Promise<string | undefined> {
+  if (subjectKind === 'daily_sheet') {
+    const { rows } = await appPool().query<{ legal_entity_id: string }>(
+      'SELECT legal_entity_id FROM daily_sheet WHERE id = $1',
+      [subjectRef],
+    )
+    return rows[0]?.legal_entity_id
+  }
   if (subjectKind !== 'attendance_record') return undefined
   const { rows } = await appPool().query<{ legal_entity_id: string }>(
     'SELECT legal_entity_id FROM attendance_record WHERE id = $1',

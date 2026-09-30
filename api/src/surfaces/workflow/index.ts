@@ -1,6 +1,8 @@
 import type {
   ActInput,
   ApprovalChainsResponse,
+  ClientChainCoverageQuery,
+  ClientChainCoverageResponse,
   ClosePoliciesResponse,
   ActResponse,
   ApprovalChainWithStations,
@@ -29,6 +31,9 @@ import type {
   RejectResponse,
   SubjectFlag,
   SubmitResponse,
+  DailySheetApprovalResponse,
+  ApprovalInboxQuery,
+  ApprovalInboxResponse,
   UpdateApprovalChainInput,
   UpdateClosePolicyInput,
   UpdateStationInput,
@@ -112,10 +117,14 @@ export interface ChainService {
       entryDate: string
     },
     tx?: Tx,
+    attendanceOnly?: boolean,
   ): Promise<{ chain: ApprovalChainRow; stations: ApprovalStationRow[] }>
 
   /** `GET /approval-chains?scope_kind=&scope_ref=` (spec §4), scoped by the trusted caller entity. */
   list(query: ChainsQuery, legalEntityId: string): Promise<ApprovalChainsResponse>
+
+  /** A-14 configuration blocker panel: clients with a missing or near-expiry chain. */
+  clientCoverage(query: ClientChainCoverageQuery, legalEntityId: string): Promise<ClientChainCoverageResponse>
 
   /** One chain with its stations, ordered by `sequence` — the order §2.1's engine walks. */
   get(id: string): Promise<ApprovalChainWithStations>
@@ -181,6 +190,15 @@ export interface ApprovalService {
    * that call this directly ignore it.
    */
   submit(recordIds: string[], by: WriteContext, tx?: Tx): Promise<SubmitResponse>
+
+  /** PD-631…PD-638: daily-sheet sign is the origin submit, in the sign transaction. */
+  startDailySheet(dailySheetId: string, route: string[], legalEntityId: string, by: WriteContext, tx?: Tx): Promise<void>
+
+  /** Sheet approval read model used by T-2, C-1/C-2 and the approval inbox. */
+  dailySheetApproval(dailySheetId: string, actor: ActorContext): Promise<DailySheetApprovalResponse>
+
+  /** Phase-5 inbox data, with queue visibility constrained by station eligibility. */
+  inbox(query: ApprovalInboxQuery, actor: ActorContext): Promise<ApprovalInboxResponse>
 
   /**
    * `POST /approvals/{station}/act` (spec §2.2, §4). One subject; `decision`

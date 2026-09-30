@@ -12,6 +12,9 @@ import { seedChainWorld } from './subjects.js'
 import type { ChainWorldActors } from './subjects.js'
 
 /**
+ * Legacy worker-day benchmark fixture retained for the phase-2/3 performance case.
+ * P1 batch tests use signed daily sheets in `workflow/approval-routing`.
+ *
  * Task P6-T02-C — the 456 × 31 shutdown batch fixture (spec §2.5, §6; gate.md M3,
  * `perf/batch-14136.perf.ts`). The shutdown department's population from
  * `packages/seed-data` (`SHD`, `packages/seed-data/src/core.ts:43` — 456 headcount),

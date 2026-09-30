@@ -2,38 +2,22 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { clientSheetResponseSchema } from '@tajwal/contracts'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture, type OrgFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
-import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
+import { seedAttendanceRecordFixture, seedDailySheetFixture } from '../../fixtures/p3/index.js'
 import {
   seedChainFixture,
   seedExternalAdminFixture,
   seedExternalRepOf,
+  seedStationActor,
   type ChainFixture,
 } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
- * M5 (authored) — the authorisation matrix generated at portal scope, plus the realm-
- * first and field-hiding behaviours the matrix predicts. `gate.md` §2 row `m5-
- * authorisation-matrix-portal-scope.spec.ts`; PD-454 (roles, codes, realm-by-module);
- * PD-459 (the audited-read shape); spec §2.9 last paragraph (realm before roles).
- *
- * RED (today):
- *   - The generated suite (§1) is `can()` in isolation — matrix.ts/kernel/iam/index.ts
- *     are BOTH landed, so every row here is GREEN already (reported in the structured
- *     output, per the brief: "say how many"). It is authored anyway because gate.md
- *     needs this file's row count to exist, and a portal-scope filter of a landed
- *     matrix is not itself a phase-6 implementation gap.
- *   - §2's three routes: `GET /api/approval-chains` and `GET /api/approvals/{station}/
- *     queue` 404 (`WorkflowModule` empty); `GET /api/users` is phase 0's own landed
- *     route and is realm-blocked already (cited, `scoped-external-rep.spec.ts:605`).
- *   - §3/§4 (`GET /portal/client/sheets/daily|monthly`): 404 (`PortalsModule` empty,
- *     `ClientPortalService` is P6-T10's `owedBy`).
- *   - §5: `POST /users/invite|{/reverify|/offboard}` are guarded by staff-only codes
- *     with no `portals.external_admin.*` OR'ed in (`users-admin.controller.ts`,
- *     checked) — an `external_client_admin` session is realm-blocked before the
- *     service's own same-client logic runs.
- *   - §6: `POST /approvals/{station}/act` 404s for the same reason as §2/§3.
+ * Re-pinned by PD-631/PD-634. M5 keeps the portal authorization invariants and now
+ * reads/acts on signed daily sheets at the client's configured holding station.
+ * It covers realm-first refusals, cross-client scope, hidden fields, admin-vs-rep
+ * permissions, and the phase-1 daily-sheet route shape.
  */
 
 async function seedDeptRecord(org: OrgFixture, n: number, entryDate: string): Promise<{ recordId: string }> {
@@ -54,6 +38,26 @@ async function seedDeptRecord(org: OrgFixture, n: number, entryDate: string): Pr
     status: 'captured',
   })
   return { recordId: record.id }
+}
+
+async function submitClientSheet(org: OrgFixture, chain: ChainFixture, date: string, app: TestApp): Promise<void> {
+  const sheet = await seedDailySheetFixture({ departmentId: org.openDepartmentId, siteId: org.siteId, sheetDate: date })
+  const preparer = await seedStationActor(app, {
+    roleCode: 'site_supervisor',
+    scopes: [
+      { kind: 'department', ref: org.openDepartmentId },
+      { kind: 'legal_entity', ref: org.legalEntityId },
+    ],
+    permissions: ['attendance.attendance_record.manage', 'workflow.approval.act'],
+  })
+  const clientStation = chain.stations.find((station) => station.stationKind === 'client_rep')
+  if (!clientStation) throw new Error('M5: expected a client station')
+  const signed = await preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+    signed_by: null,
+    note: null,
+    route: [clientStation.id],
+  })
+  expect(signed.status, signed.text).toBe(200)
 }
 
 /** Walks every key, including nested objects/arrays, for one of the forbidden fields. */
@@ -102,9 +106,14 @@ describe('M5 §2–§6 (authored) — realm-first, audited denial, hidden fields
     jpmc = await seedOrgFixture({ n: 501, clientCode: 'CST-JPMC-M5' })
     cementra = await seedOrgFixture({ n: 502, clientCode: 'CST-CMT-M5' })
     jpmcChain = await seedChainFixture({
-      scopeKind: 'department',
-      scopeRef: jpmc.openDepartmentId,
+      scopeKind: 'client',
+      scopeRef: jpmc.clientId,
       clientApprovalEnabled: true,
+      stations: [
+        { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor', required: true },
+        { sequence: 2, stationKind: 'hr', roleCode: 'hr', required: false },
+        { sequence: 3, stationKind: 'client_rep', roleCode: 'external_client_rep', required: true },
+      ],
     })
     // A second and third department for the JPMC rep's "three departments" scope
     // (spec §2.9's own JPMC rep — three mining/maintenance departments).
@@ -197,6 +206,7 @@ describe('M5 §2–§6 (authored) — realm-first, audited denial, hidden fields
       (await seedDeptRecord(jpmc, 1, TODAY)).recordId,
       (await seedDeptRecord(jpmc, 2, TODAY)).recordId,
     ]
+    await submitClientSheet(jpmc, jpmcChain, TODAY, app)
 
     const response = await rep.agent.get(
       `/api/portal/client/sheets/daily?department_id=${jpmc.openDepartmentId}&date=${TODAY}`,
@@ -269,12 +279,17 @@ describe('M5 §2–§6 (authored) — realm-first, audited denial, hidden fields
   it('§6 — portals.client.act/.batch are the rep\'s and NOT the admin\'s', async () => {
     const admin = await seedExternalAdminFixture(app, { clientId: jpmc.clientId, n: 53 })
     const clientStationId = jpmcChain.stations.find((s) => s.stationKind === 'client_rep')!.id
-    const { recordId } = await seedDeptRecord(jpmc, 3, TODAY)
+    await seedDeptRecord(jpmc, 3, TODAY)
+    await submitClientSheet(jpmc, jpmcChain, TODAY, app)
 
     const response = await admin.agent.post(`/api/approvals/${clientStationId}/act`).send({
-      subject_kind: 'attendance_record',
-      subject_ref: recordId,
+      subject_kind: 'daily_sheet',
+      subject_ref: (await ownerPool().query<{ id: string }>(
+        'SELECT id FROM daily_sheet WHERE department_id = $1 AND sheet_date = $2::date',
+        [jpmc.openDepartmentId, TODAY],
+      )).rows[0]?.id,
       decision: 'approve',
+      route: [],
     })
     expect(response.status, `the admin acting at the client station answered ${response.status}`).toBe(403)
   })

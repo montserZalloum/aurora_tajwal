@@ -1,33 +1,11 @@
 import type { CreateApprovalChainInput, StationKind } from '@tajwal/contracts'
-import { CLIENTS, SITES } from '@tajwal/seed-data'
+import { CLIENTS } from '@tajwal/seed-data'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { createChainService } from '../../../src/surfaces/workflow/index.js'
 import type { RoleCode } from '../../../test/authz/matrix.js'
 import { ROLE_ID } from '../access-control.js'
+import { clientId as seededClientId } from '../p1/keys.js'
 import { ownerPool } from '../owner-pool.js'
-import { departmentIdFor } from '../p1/org.js'
-
-/**
- * `approval_chain` + `approval_station` for every seed-data department (spec §6, §2.1;
- * gate.md §3 items 2/3/6). One chain per `SITES[].departments[]` entry — the CEM
- * hand-added extras (`org.ts`'s التشدير/الغسيل/التعبئة/الشافطة) are phase-1-only rows
- * with no `clientApproval` fact behind them and are left out, same reasoning `p1/org.ts`
- * gives for keeping them out of the positional department-code derivation.
- *
- * `client_approval_enabled` comes straight from `CLIENTS[].clientApproval` (Cementra,
- * JPMC, Tadamon, AMCO, Attarat = true; Golden, GAS = false — spec §6, confirmed against
- * `packages/seed-data/src/core.ts`).
- *
- * Driven through `createChainService().create()` — realm-mismatch validation
- * (`realmMismatchErrors`, `chain.service.ts`) genuinely checks something a direct
- * INSERT would have to reimplement (a `client_rep` station's `role_id` must resolve to
- * an EXTERNAL-realm role) — rather than direct rows. `create()` mints its own `ulid()`
- * for the chain and every station (no id-injection seam), so idempotency is a
- * NATURAL-KEY detection query first: `(scope_kind, scope_ref, valid_from)` is unique in
- * practice (one chain per department, one `valid_from`), and `approval_chain_no_overlap`
- * (0601) would refuse a second insert anyway — the detection query is what turns that
- * refusal into a silent no-op on a second `pnpm db:seed`.
- */
 
 const CHAIN_VALID_FROM = '2026-01-01'
 
@@ -38,118 +16,169 @@ const WRITE_CTX: WriteContext = {
   requestId: 'p6-seed-chains',
 }
 
-/** Spec §2.1's seeded minimum, the prototype's roles: site_supervisor → [external_client_rep]
- *  → hr → payroll_accountant. `turnaround_sla_hours` 24/48/24/24; `escalates_to_role_id`
- *  department_head / project_manager / hr / NULL — the same shape
- *  `api/test/fixtures/p6/chains.ts`'s `defaultStations()` already exercises. */
-function stationsFor(clientApprovalEnabled: boolean): Array<{
+type SeedStation = {
   sequence: number
   stationKind: StationKind
   roleCode: RoleCode
+  required: boolean
   turnaroundSlaHours: number
   escalatesToRoleCode: RoleCode | null
-}> {
-  const stations: Array<{
-    sequence: number
-    stationKind: StationKind
-    roleCode: RoleCode
-    turnaroundSlaHours: number
-    escalatesToRoleCode: RoleCode | null
-  }> = [
+}
+
+/** PD-632: every seeded client gets one date-versioned chain. */
+function stationsFor(clientApproval: boolean): SeedStation[] {
+  const stations: SeedStation[] = [
     {
       sequence: 1,
-      stationKind: 'supervisor',
+      stationKind: 'preparer',
       roleCode: 'site_supervisor',
+      required: true,
       turnaroundSlaHours: 24,
       escalatesToRoleCode: 'department_head',
     },
   ]
-  if (clientApprovalEnabled) {
-    stations.push({
-      sequence: stations.length + 1,
-      stationKind: 'client_rep',
-      roleCode: 'external_client_rep',
-      turnaroundSlaHours: 48,
-      escalatesToRoleCode: 'project_manager',
-    })
+  if (clientApproval) {
+    stations.push(
+      {
+        sequence: 2,
+        stationKind: 'supervisor',
+        roleCode: 'site_manager',
+        required: false,
+        turnaroundSlaHours: 24,
+        escalatesToRoleCode: 'project_manager',
+      },
+      {
+        sequence: 3,
+        stationKind: 'custom',
+        roleCode: 'project_manager',
+        required: false,
+        turnaroundSlaHours: 24,
+        escalatesToRoleCode: 'hr',
+      },
+      {
+        sequence: 4,
+        stationKind: 'client_rep',
+        roleCode: 'external_client_rep',
+        required: true,
+        turnaroundSlaHours: 48,
+        escalatesToRoleCode: null,
+      },
+    )
+  } else {
+    stations.push(
+      {
+        sequence: 2,
+        stationKind: 'supervisor',
+        roleCode: 'site_manager',
+        required: true,
+        turnaroundSlaHours: 24,
+        escalatesToRoleCode: 'project_manager',
+      },
+      {
+        sequence: 3,
+        stationKind: 'custom',
+        roleCode: 'project_manager',
+        required: true,
+        turnaroundSlaHours: 24,
+        escalatesToRoleCode: null,
+      },
+    )
   }
-  stations.push({
-    sequence: stations.length + 1,
-    stationKind: 'hr',
-    roleCode: 'hr',
-    turnaroundSlaHours: 24,
-    escalatesToRoleCode: 'hr',
-  })
-  stations.push({
-    sequence: stations.length + 1,
-    stationKind: 'payroll_intake',
-    roleCode: 'payroll_accountant',
-    turnaroundSlaHours: 24,
-    escalatesToRoleCode: null,
-  })
   return stations
 }
 
-async function existingChainId(departmentId: string): Promise<string | null> {
+async function existingClientChainId(clientId: string): Promise<string | null> {
   const { rows } = await ownerPool().query<{ id: string }>(
     `SELECT id FROM approval_chain
-      WHERE scope_kind = 'department' AND scope_ref = $1 AND valid_from = $2::date
+      WHERE scope_kind = 'client' AND scope_ref = $1 AND valid_from = $2::date
       LIMIT 1`,
-    [departmentId, CHAIN_VALID_FROM],
+    [clientId, CHAIN_VALID_FROM],
   )
   return rows[0]?.id ?? null
 }
 
-async function ensureDepartmentChain(
-  departmentId: string,
-  nameAr: string,
-  clientApprovalEnabled: boolean,
-): Promise<void> {
-  if (await existingChainId(departmentId)) return
+async function ensureClientChain(clientId: string, clientName: string, clientApproval: boolean): Promise<void> {
+  if (await existingClientChainId(clientId)) return
   const input: CreateApprovalChainInput = {
-    scope_kind: 'department',
-    scope_ref: departmentId,
-    name_ar: nameAr,
-    client_approval_enabled: clientApprovalEnabled,
+    scope_kind: 'client',
+    scope_ref: clientId,
+    name_ar: `سلسلة اعتماد ${clientName}`,
+    client_approval_enabled: clientApproval,
     valid_from: CHAIN_VALID_FROM,
-    stations: stationsFor(clientApprovalEnabled).map((s) => ({
-      sequence: s.sequence,
-      role_id: ROLE_ID(s.roleCode),
-      station_kind: s.stationKind,
+    stations: stationsFor(clientApproval).map((station) => ({
+      sequence: station.sequence,
+      role_id: ROLE_ID(station.roleCode),
+      station_kind: station.stationKind,
+      required: station.required,
       allows_dual: false,
       rotating: false,
-      turnaround_sla_hours: s.turnaroundSlaHours,
-      escalates_to_role_id: s.escalatesToRoleCode ? ROLE_ID(s.escalatesToRoleCode) : null,
+      turnaround_sla_hours: station.turnaroundSlaHours,
+      escalates_to_role_id: station.escalatesToRoleCode ? ROLE_ID(station.escalatesToRoleCode) : null,
     })),
   }
   await createChainService().create(input, WRITE_CTX)
 }
 
 export async function loadChains(): Promise<void> {
-  for (const site of SITES) {
-    const client = CLIENTS.find((c) => c.id === site.client)
-    if (!client) throw new Error(`seed-data SITES: unknown client ${site.client} for site ${site.id}`)
-    for (const name of site.departments) {
-      const departmentId = departmentIdFor(site.id, name)
-      await ensureDepartmentChain(departmentId, `سلسلة اعتماد ${name} — ${site.name}`, client.clientApproval)
-    }
+  for (const client of CLIENTS) {
+    await ensureClientChain(seededClientId(client.id), client.name, client.clientApproval)
   }
 }
 
-/** The chain and its stations for one department, read back after `loadChains()` —
- *  the walk layer and the delegation both need a station id by `station_kind`. */
+/** PD-631/634: dev and QA seeds always start attendance with unsigned sheets and no old-model actions. */
+export async function resetAttendanceApprovalState(): Promise<void> {
+  const pool = ownerPool()
+  await pool.query(`DELETE FROM approval_sheet_snapshot`)
+  await pool.query(`DELETE FROM approval_instance_event`)
+  await pool.query(`DELETE FROM approval_instance_step`)
+  await pool.query(
+    `DELETE FROM approval_batch
+      WHERE id IN (
+        SELECT batch_id FROM approval_action
+         WHERE subject_kind IN ('attendance_record', 'daily_sheet') AND batch_id IS NOT NULL
+      )`,
+  )
+  await pool.query(`DELETE FROM approval_action WHERE subject_kind IN ('attendance_record', 'daily_sheet')`)
+  await pool.query(`DELETE FROM client_approval`)
+  await pool.query(`DELETE FROM approval_instance`)
+  await pool.query(
+    `UPDATE attendance_record
+        SET status = 'captured', current_station_id = NULL,
+            current_station_since = NULL, escalated_at = NULL
+      WHERE status <> 'captured' OR current_station_id IS NOT NULL
+         OR current_station_since IS NOT NULL OR escalated_at IS NOT NULL`,
+  )
+  await pool.query(
+    `UPDATE daily_sheet
+        SET status = 'open', supervisor_signed_by = NULL, supervisor_signed_at = NULL,
+            supervisor_signed_title_ar = NULL, client_signed_by = NULL,
+            client_signed_at = NULL, client_signed_title_ar = NULL
+      WHERE status <> 'open' OR supervisor_signed_by IS NOT NULL
+         OR supervisor_signed_at IS NOT NULL OR supervisor_signed_title_ar IS NOT NULL
+         OR client_signed_by IS NOT NULL OR client_signed_at IS NOT NULL
+         OR client_signed_title_ar IS NOT NULL`,
+  )
+}
+
+/** The client chain for one department, used by seed delegations and examples. */
 export type DepartmentChain = {
   chainId: string
   stationIdByKind: Partial<Record<StationKind, string>>
 }
 
 export async function departmentChain(departmentId: string): Promise<DepartmentChain> {
-  const chainId = await existingChainId(departmentId)
-  if (!chainId) {
-    throw new Error(`departmentChain: no chain for department ${departmentId} — did loadChains() run?`)
-  }
+  const { rows: departmentRows } = await ownerPool().query<{ client_id: string }>(
+    `SELECT s.client_id
+       FROM department d JOIN site s ON s.id = d.site_id
+      WHERE d.id = $1`,
+    [departmentId],
+  )
+  const clientId = departmentRows[0]?.client_id
+  if (!clientId) throw new Error(`departmentChain: department ${departmentId} has no site/client`)
+  const chainId = await existingClientChainId(clientId)
+  if (!chainId) throw new Error(`departmentChain: no client chain for ${clientId} — did loadChains() run?`)
   const { rows } = await ownerPool().query<{ id: string; station_kind: StationKind }>(
-    `SELECT id, station_kind FROM approval_station WHERE chain_id = $1`,
+    `SELECT id, station_kind FROM approval_station WHERE chain_id = $1 ORDER BY sequence`,
     [chainId],
   )
   const stationIdByKind: Partial<Record<StationKind, string>> = {}

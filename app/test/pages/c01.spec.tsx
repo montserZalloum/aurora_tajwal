@@ -142,6 +142,7 @@ const CLIENT_DEPARTMENTS_RESPONSE: ClientDepartmentsResponse = {
 
 function sheetRow(over: Partial<ClientSheetRow> = {}): ClientSheetRow {
   return {
+    daily_sheet_id: '01DAILYSHEET000000000C01',
     attendance_record_id: ROW1_ID,
     person_id: PERSON1,
     person_display_name: 'عامل اختبار واحد',
@@ -181,6 +182,7 @@ const ROW_NOT_YET_ARRIVED = sheetRow({
 })
 
 const SHEET_RESPONSE: ClientSheetResponse = {
+  sheets: [],
   rows: [ROW_PLAIN, ROW_FLAGGED, ROW_DUAL_PENDING, ROW_NOT_YET_ARRIVED],
   total_row_count: 456,
   // Distinct from total_row_count on purpose — the button must read PENDING_COUNT, not
@@ -255,6 +257,9 @@ const HISTORY_ROW: ApprovalActionHistoryRow = {
   note: null,
   at: '2026-08-23T14:20:00Z',
   batch_id: null,
+  instance_id: null,
+  group_id: null,
+  carried: false,
   from_station_id: null,
   to_station_id: null,
   subject_hours_snapshot: 28800,

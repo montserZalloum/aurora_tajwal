@@ -1,15 +1,16 @@
 import {
   type ClientDepartmentsResponse,
   type ClientDepartmentsQuery,
-  type ClientApprovalState,
   type ClientSheetDailyQuery,
   type ClientSheetMonthlyQuery,
   type ClientSheetResponse,
   type ClientSheetRow,
+  type ClientPortalSheet,
+  type ApprovalPathStep,
 } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
-import { createBatchService, createChainService, type ActorContext } from '../workflow/index.js'
+import { createBatchService, type ActorContext } from '../workflow/index.js'
 import type { ClientPortalService } from './index.js'
 import { assertDepartmentInClient, externalClientOf, monthEnd } from './portal-scope.js'
 
@@ -32,6 +33,7 @@ import { assertDepartmentInClient, externalClientOf, monthEnd } from './portal-s
  */
 
 type SheetRowDb = {
+  daily_sheet_id: string
   attendance_record_id: string
   person_id: string
   person_display_name: string
@@ -40,9 +42,6 @@ type SheetRowDb = {
   device_seconds: number
   status: string
   current_station_id: string | null
-  ca_state: ClientApprovalState | null
-  ca_required: number | null
-  ca_first_action_at: Date | null
 }
 
 async function loadSheetRows(
@@ -52,13 +51,21 @@ async function loadSheetRows(
   dateTo: string,
 ): Promise<SheetRowDb[]> {
   const { rows } = await appPool().query<SheetRowDb>(
-    `SELECT ar.id AS attendance_record_id, ar.person_id, p.name_ar AS person_display_name,
+    `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id, ar.person_id, p.name_ar AS person_display_name,
             ar.entry_date::text AS entry_date, ar.payable_seconds, ar.device_seconds, ar.status,
-            ar.current_station_id,
-            ca.state AS ca_state, ca.required_approvals AS ca_required, ca.first_action_at AS ca_first_action_at
+            ai.current_station_id
        FROM attendance_record ar
+       JOIN daily_sheet ds
+         ON ds.legal_entity_id = ar.legal_entity_id
+        AND ds.department_id = ar.department_id
+        AND ds.sheet_date = ar.entry_date
        JOIN person p ON p.id = ar.person_id
-       LEFT JOIN client_approval ca ON ca.attendance_record_id = ar.id
+       LEFT JOIN LATERAL (
+         SELECT instance.current_station_id
+           FROM approval_instance instance
+          WHERE instance.daily_sheet_id = ds.id AND instance.state <> 'superseded'
+          ORDER BY instance.cycle DESC LIMIT 1
+       ) ai ON true
       WHERE ar.legal_entity_id = $1
         AND ar.department_id = $2
         AND ar.entry_date >= $3::date
@@ -69,7 +76,127 @@ async function loadSheetRows(
   return rows
 }
 
-type DepartmentContext = { legalEntityId: string; siteId: string; clientId: string }
+type PortalSheetDb = {
+  daily_sheet_id: string
+  sheet_date: string
+  sheet_status: string
+  instance_id: string | null
+  cycle: number | null
+  instance_state: 'at_station' | 'returned' | 'completed' | 'superseded' | null
+  current_station_id: string | null
+  current_station_kind: string | null
+  current_station_since: Date | null
+  client_station_id: string | null
+  worker_count: number
+  payable_seconds: number
+  path: ApprovalPathStep[] | null
+  rejection_reason_code_id: string | null
+  rejection_note: string | null
+  rejection_at: Date | null
+}
+
+async function loadPortalSheets(
+  legalEntityId: string,
+  departmentId: string,
+  dateFrom: string,
+  dateTo: string,
+): Promise<ClientPortalSheet[]> {
+  const { rows } = await appPool().query<PortalSheetDb>(
+    `SELECT ds.id AS daily_sheet_id, ds.sheet_date::text AS sheet_date, ds.status AS sheet_status,
+            ai.id AS instance_id, ai.cycle, ai.state AS instance_state,
+            ai.current_station_id, current_station.station_kind AS current_station_kind,
+            ai.current_station_since,
+            client_station.id AS client_station_id,
+            worker_totals.worker_count, worker_totals.payable_seconds,
+            COALESCE(path.steps, '[]'::jsonb) AS path,
+            rejection.reason_code_id AS rejection_reason_code_id,
+            rejection.note AS rejection_note, rejection.at AS rejection_at
+       FROM daily_sheet ds
+       LEFT JOIN LATERAL (
+         SELECT instance.*
+           FROM approval_instance instance
+          WHERE instance.daily_sheet_id = ds.id AND instance.state <> 'superseded'
+          ORDER BY instance.cycle DESC LIMIT 1
+       ) ai ON true
+       LEFT JOIN approval_station current_station ON current_station.id = ai.current_station_id
+       LEFT JOIN LATERAL (
+         SELECT station.id
+           FROM approval_station station
+          WHERE station.chain_id = ai.chain_id AND station.station_kind = 'client_rep'
+          ORDER BY station.sequence LIMIT 1
+       ) client_station ON true
+       LEFT JOIN LATERAL (
+         SELECT count(ar.id)::int AS worker_count,
+                COALESCE(sum(ar.payable_seconds), 0)::int AS payable_seconds
+           FROM attendance_record ar
+          WHERE ar.legal_entity_id = ds.legal_entity_id
+            AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
+       ) worker_totals ON true
+       LEFT JOIN LATERAL (
+         SELECT jsonb_agg(
+                  jsonb_build_object(
+                    'ordinal', step.ordinal,
+                    'station_id', step.station_id,
+                    'station_kind', station.station_kind,
+                    'role_id', station.role_id,
+                    'group_id', step.group_id,
+                    'required', station.required,
+                    'entered_at', to_char(step.entered_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+                    'popped_at', CASE WHEN step.popped_at IS NULL THEN NULL ELSE to_char(step.popped_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
+                    'carried', EXISTS (
+                      SELECT 1 FROM approval_action action
+                       WHERE action.instance_id = step.instance_id
+                         AND action.station_id = step.station_id
+                         AND action.group_id = step.group_id AND action.carried
+                    )
+                  ) ORDER BY step.ordinal
+                ) AS steps
+           FROM approval_instance_step step
+           JOIN approval_station station ON station.id = step.station_id
+          WHERE step.instance_id = ai.id
+       ) path ON true
+       LEFT JOIN LATERAL (
+         SELECT action.reason_code_id, action.note, action.at
+           FROM approval_action action
+          WHERE action.instance_id = ai.id AND action.decision = 'reject'
+          ORDER BY action.at DESC, action.id DESC LIMIT 1
+       ) rejection ON true
+      WHERE ds.legal_entity_id = $1 AND ds.department_id = $2
+        AND ds.sheet_date >= $3::date AND ds.sheet_date <= $4::date
+      ORDER BY ds.sheet_date, ds.id`,
+    [legalEntityId, departmentId, dateFrom, dateTo],
+  )
+  return rows.map((row) => {
+    const state: ClientPortalSheet['state'] = row.instance_id
+      ? row.instance_state === 'superseded' ? 'no_chain' : row.instance_state ?? 'no_chain'
+      : row.sheet_status === 'open' ? 'unsigned' : 'no_chain'
+    const atClientStation =
+      (state === 'at_station' || state === 'returned') && row.current_station_kind === 'client_rep'
+    return {
+      daily_sheet_id: row.daily_sheet_id,
+      sheet_date: row.sheet_date,
+      instance_id: row.instance_id,
+      cycle: row.cycle,
+      state,
+      current_station_id: row.current_station_id,
+      current_station_since: row.current_station_since?.toISOString() ?? null,
+      client_station_id: row.client_station_id,
+      at_client_station: atClientStation,
+      worker_count: row.worker_count,
+      payable_seconds: row.payable_seconds,
+      path: row.path ?? [],
+      latest_rejection: row.rejection_reason_code_id
+        ? {
+            reason_code_id: row.rejection_reason_code_id,
+            note: row.rejection_note,
+            at: row.rejection_at!.toISOString(),
+          }
+        : null,
+    }
+  })
+}
+
+type DepartmentContext = { legalEntityId: string }
 
 /** `department -> site -> client` — a plain org-table join, owned locally rather
  *  than reaching into `surfaces/workflow/chain.service.ts`'s own (unexported from
@@ -77,15 +204,12 @@ type DepartmentContext = { legalEntityId: string; siteId: string; clientId: stri
  *  reach for an internal helper; `approval.controller.ts`'s own `notFoundOn404`
  *  is the same idiom, copied rather than imported). */
 async function loadDepartmentContext(departmentId: string): Promise<DepartmentContext | undefined> {
-  const { rows } = await appPool().query<{ legal_entity_id: string; site_id: string; client_id: string }>(
-    `SELECT d.legal_entity_id, d.site_id, s.client_id
-       FROM department d
-       JOIN site s ON s.id = d.site_id
-      WHERE d.id = $1`,
+  const { rows } = await appPool().query<{ legal_entity_id: string }>(
+    `SELECT d.legal_entity_id FROM department d WHERE d.id = $1`,
     [departmentId],
   )
   const row = rows[0]
-  return row ? { legalEntityId: row.legal_entity_id, siteId: row.site_id, clientId: row.client_id } : undefined
+  return row ? { legalEntityId: row.legal_entity_id } : undefined
 }
 
 /**
@@ -97,7 +221,6 @@ async function readSheet(
   departmentId: string,
   dateFrom: string,
   dateTo: string,
-  resolutionEntryDate: string,
 ): Promise<ClientSheetResponse> {
   const pool = appPool()
   const clientId = await externalClientOf(actor.actorId, pool)
@@ -107,18 +230,10 @@ async function readSheet(
   const deptContext = await loadDepartmentContext(departmentId)
   if (!deptContext) throw new Error(`department ${departmentId} does not exist`)
 
-  const { stations } = await createChainService().resolve({
-    legalEntityId: deptContext.legalEntityId,
-    departmentId,
-    siteId: deptContext.siteId,
-    clientId: deptContext.clientId,
-    workPackageId: null,
-    entryDate: resolutionEntryDate,
-  })
-  // PD-472: a department whose chain has no client_rep station (client approval off for
-  // that client) still shows its sheet to the rep — read-only, `station_id: null`.
-  const clientStation = stations.find((s) => s.station_kind === 'client_rep') ?? null
-
+  // The portal reads the pinned instance on each dated sheet. Monthly ranges can cross
+  // a chain-version boundary, so one resolution for the first day would mislabel later
+  // sheets.
+  const sheets = await loadPortalSheets(deptContext.legalEntityId, departmentId, dateFrom, dateTo)
   const rows = await loadSheetRows(deptContext.legalEntityId, departmentId, dateFrom, dateTo)
   const allIds = rows.map((r) => r.attendance_record_id)
   const flagsMap = await createBatchService().flagsFor(allIds, actor.actorId, {
@@ -132,16 +247,12 @@ async function readSheet(
   // synthesised as `pending` and counted by the button. `pending_count`/`flagged_count`
   // are now both keyed on the item's actual state — `pending`/`reopened` — never on
   // "every row of the day" (`total_row_count`, unchanged, stays every row).
-  let pendingCount = 0
-  let flaggedAmongPendingCount = 0
+  const flaggedSheetIds = new Set<string>()
   const mappedRows: ClientSheetRow[] = rows.map((row) => {
-    const isPendingItem = row.ca_state === 'pending' || row.ca_state === 'reopened'
     const flags = flagsMap[row.attendance_record_id] ?? []
-    if (isPendingItem) {
-      pendingCount += 1
-      if (flags.length > 0) flaggedAmongPendingCount += 1
-    }
+    if (flags.length > 0) flaggedSheetIds.add(row.daily_sheet_id)
     return {
+      daily_sheet_id: row.daily_sheet_id,
       attendance_record_id: row.attendance_record_id,
       person_id: row.person_id,
       person_display_name: row.person_display_name,
@@ -149,28 +260,23 @@ async function readSheet(
       payable_seconds: row.payable_seconds,
       device_seconds: row.device_seconds,
       flags,
-      // NULL when the record carries no client_approval item yet — regardless of WHY
-      // (not yet at the client station, or the chain has no client_rep station at all,
-      // PD-472): either way there is no item to show, never a synthesised state.
-      client_approval:
-        row.ca_state !== null
-          ? {
-              state: row.ca_state,
-              required_approvals: row.ca_required ?? 1,
-              received: row.ca_first_action_at ? 1 : 0,
-            }
-          : null,
+      // Attendance client_approval rows are retired by the sheet engine.
+      client_approval: null,
       status: row.status,
       current_station_id: row.current_station_id,
     }
   })
 
+  const pendingSheets = sheets.filter((sheet) => sheet.at_client_station)
+  const stationId = pendingSheets[0]?.client_station_id ?? sheets.find((sheet) => sheet.client_station_id)?.client_station_id ?? null
+
   return {
+    sheets,
     rows: mappedRows,
     total_row_count: mappedRows.length,
-    pending_count: pendingCount,
-    flagged_count: flaggedAmongPendingCount,
-    station_id: clientStation?.id ?? null,
+    pending_count: pendingSheets.length,
+    flagged_count: pendingSheets.filter((sheet) => flaggedSheetIds.has(sheet.daily_sheet_id)).length,
+    station_id: stationId,
     // Neither `clientSheetDailyQuerySchema` nor `clientSheetMonthlyQuerySchema`
     // carries a `with_receipt` field (packages/contracts/src/workflow/portal.ts,
     // checked) — a sheet view never writes a `station_view_receipt`.
@@ -191,10 +297,14 @@ async function scopedDepartments(
   const clientId = await externalClientOf(actor.actorId, pool)
   const baseQuery = {
     text: `SELECT d.id, d.name_ar, d.site_id, s.name_ar AS site_name_ar,
-            (SELECT c.client_approval_enabled FROM approval_chain c
-              WHERE c.scope_kind = 'department' AND c.scope_ref = d.id
-                AND c.valid_from <= CURRENT_DATE AND (c.valid_to IS NULL OR CURRENT_DATE < c.valid_to)
-              LIMIT 1) AS client_approval_enabled
+            EXISTS (
+              SELECT 1 FROM approval_chain c
+              JOIN approval_station station ON station.chain_id = c.id
+               WHERE c.scope_kind = 'client' AND c.scope_ref = s.client_id
+                 AND c.legal_entity_id = d.legal_entity_id
+                 AND c.valid_from <= CURRENT_DATE AND (c.valid_to IS NULL OR CURRENT_DATE < c.valid_to)
+                 AND station.station_kind = 'client_rep'
+            ) AS client_approval_enabled
        FROM department d
        JOIN site s ON s.id = d.site_id
       WHERE d.legal_entity_id = $1 AND s.client_id = $2
@@ -232,13 +342,13 @@ export function createPgClientPortalService(): ClientPortalService {
     },
 
     async dailySheet(query: ClientSheetDailyQuery, actor: ActorContext): Promise<ClientSheetResponse> {
-      return readSheet(actor, query.department_id, query.date, query.date, query.date)
+      return readSheet(actor, query.department_id, query.date, query.date)
     },
 
     async monthlySheet(query: ClientSheetMonthlyQuery, actor: ActorContext): Promise<ClientSheetResponse> {
       const from = `${query.period}-01`
       const to = monthEnd(query.period)
-      return readSheet(actor, query.department_id, from, to, from)
+      return readSheet(actor, query.department_id, from, to)
     },
   }
 }
