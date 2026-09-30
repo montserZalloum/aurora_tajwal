@@ -158,6 +158,7 @@ const TRACE_DAY: DayClassificationRow = {
   midnight_split_source: null,
   rule_set_id: 'RS-P4-FIX04',
   rule_set_version: 1,
+  classifier_version: 1,
   trace_id: 'TR-P4-FIX04',
   classification_source: 'roster_comparison',
   standard_day_applied: false,

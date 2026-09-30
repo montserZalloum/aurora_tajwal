@@ -3,11 +3,12 @@ import { ulid } from 'ulid'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import { ruleSetActivationHooks } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
-import type { Tx } from '../../platform/db/tx.js'
+import { onCommit, type Tx } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
 import {
   attendanceRecordWriteHooks,
   classificationRequestHooks,
+  enqueueClassificationRequestScopes,
   createPayableService,
   overtimeAuthorisationHooks,
 } from '../attendance/index.js'
@@ -51,14 +52,12 @@ import { NoActiveRuleSetError, isLockedPeriodError, isSubjectHalt } from './runn
  * interval sweep also recover pending or crashed work. No classification function is called
  * synchronously from `operations/attendance`.
  *
- * P4-FIX-12b — the SAME boot hook, on the other side of the same transaction. The kernel
- * declares `ruleSetActivationHooks` (`kernel/rules/activation-hooks.ts`) and `activate()`
- * runs it inside the activation's transaction; the consumer registered here opens one
- * `legal_entity` whole-population `rule_activation` run per period that has records, so the
- * supersede, the activation, the runs and the `activate` audit event commit together
- * (spec §2.9, gate §3 item 8, 0402's `legal_entity` scope comment). The consumer returns the
- * run ids so `activate()` can REPORT them on the audit event rather than leaving the run
- * silent. The direction stays operations → kernel: the kernel never imports this module.
+ * F3 — the SAME boot hook, on the other side of the activation transaction. The kernel
+ * declares `ruleSetActivationHooks` and the consumer here enqueues one request per affected
+ * live department-month (or department-less contract-month). The active rule change and its
+ * durable work commit together; the request drainer later re-pays and classifies that scope.
+ * Proposed and closed months are reported as skipped. The direction stays operations →
+ * kernel: the kernel never imports this module.
  *
  * `AttendanceGridModule`'s registration of the out-of-roster drain is the precedent
  * (PD-335): the registry is keyed by consumer name, so the second `AppModule` construction
@@ -104,12 +103,73 @@ export class ClassificationModule {
       }
     })
 
-    // P4-FIX-12b — the rule-activation whole-population run (spec §2.9, gate §3 item 8).
-    // `activate()` calls this ON ITS OWN TRANSACTION (`event.tx`), so `runWithTrigger` joins
-    // it and the runs commit with the activation. A subject halt is recorded on the run row
-    // by `processRecords` and never thrown, so nothing here catches it; a `NoActiveRuleSetError`
-    // cannot occur either — the run window starts at the new set's own `effective_from`.
+    // F3 — real activation only queues durable department-month work. The explicit preview
+    // branch below retains the older synchronous behaviour inside its rolled-back tx.
     ruleSetActivationHooks.register('classification', async (event) => {
+      if (event.mode === 'enqueue') {
+        const { rows: candidateScopes } = await event.tx.query<{
+          scope_kind: 'department' | 'contract'
+          scope_ref: string
+          period: string
+          period_status: 'open' | 'reopened' | 'proposed' | 'closed' | null
+        }>(
+          `SELECT DISTINCT
+                  CASE WHEN ar.department_id IS NULL THEN 'contract' ELSE 'department' END AS scope_kind,
+                  COALESCE(ar.department_id, ar.employment_contract_id) AS scope_ref,
+                  to_char(ar.entry_date, 'YYYY-MM') AS period,
+                  ap.status AS period_status
+             FROM attendance_record ar
+             JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+             LEFT JOIN accounting_period ap
+              ON ap.legal_entity_id = ec.legal_entity_id
+              AND ap.department_id IS NOT DISTINCT FROM ec.department_id
+              AND ap.year_month = to_char(ar.entry_date, 'YYYY-MM')
+            WHERE ar.legal_entity_id = $1
+              AND ar.entry_date >= $2::date
+              AND to_char(ar.entry_date, 'YYYY-MM') <= $3
+            ORDER BY period, scope_kind, scope_ref`,
+          [event.legalEntityId, event.effectiveFrom, today().slice(0, 7)],
+        )
+        const proposedPeriodsSkipped = candidateScopes.filter(
+          (scope) => scope.period_status === 'proposed',
+        ).length
+        const closedPeriodsSkipped = candidateScopes.filter(
+          (scope) => scope.period_status === 'closed',
+        ).length
+        const liveScopes = candidateScopes
+          .filter((scope) => scope.period_status !== 'proposed' && scope.period_status !== 'closed')
+          .map(({ scope_kind, scope_ref, period }) => ({ scopeKind: scope_kind, scopeRef: scope_ref, period }))
+        const { rows: activatorRows } = await event.tx.query<{ id: string }>(
+          'SELECT id FROM user_account WHERE id = $1',
+          [event.activatedBy],
+        )
+        const enqueued = await enqueueClassificationRequestScopes(event.tx, liveScopes, {
+          sourceKind: 'rule_activation',
+          sourceRef: event.ruleSetId,
+          // Production activation always names an account. Seed/bootstrap callers can
+          // use a system label without a user row; keep those durable requests unattributed
+          // rather than violating the request's actor FK.
+          actorId: activatorRows[0]?.id ?? null,
+          legalEntityId: event.legalEntityId,
+        })
+        if (enqueued.length > 0) onCommit(event.tx, scheduleClassificationRequestDrain)
+        return {
+          mode: 'enqueue',
+          queuedScopes: enqueued.map(({ scope, requestId }) => ({
+            requestId,
+            scopeKind: scope.scopeKind,
+            scopeRef: scope.scopeRef,
+            period: scope.period,
+          })),
+          reprocessing: {
+            departmentMonthsQueued: enqueued.filter(({ scope }) => scope.scopeKind === 'department').length,
+            contractMonthsQueued: enqueued.filter(({ scope }) => scope.scopeKind === 'contract').length,
+            proposedPeriodsSkipped,
+            closedPeriodsSkipped,
+          },
+        }
+      }
+
       const realm = event.realm ?? 'staff'
       // The same shape `run.job.ts` builds from a payload: the hook has no session, so the
       // activator named on the event is the accountable actor (`triggered_by`, audit actor).
@@ -176,6 +236,7 @@ export class ClassificationModule {
         runIds.push(run_id)
       }
       return {
+        mode: 'preview',
         runIds,
         reprocessing: {
           recordsRepaid,
@@ -258,7 +319,7 @@ function isClassificationSkip(error: unknown): boolean {
 }
 
 /**
- * The `YYYY-MM` periods a whole-population activation must run (spec §2.9, gate §3 item 8):
+ * The `YYYY-MM` periods a preview activation must run (spec §2.9, gate §3 item 8):
  * every month from the newly activated set's `effective_from` month through the CURRENT
  * business month (`today()`, Asia/Amman) that has at least one `attendance_record` in the
  * entity. The `entry_date >= effective_from` floor both starts the range and excludes an

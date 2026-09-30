@@ -564,8 +564,10 @@ async function simulate(
     effectiveFrom,
     activatedBy: by,
     realm: 'staff',
+    mode: 'preview',
   })
-  const reprocessing = hookResults.reduce<DryRunReprocessingSummary>(
+  const previewHookResults = hookResults.filter((result) => result.mode === 'preview')
+  const reprocessing = previewHookResults.reduce<DryRunReprocessingSummary>(
     (sum, result) => ({
       recordsRepaid: sum.recordsRepaid + result.reprocessing.recordsRepaid,
       recordsReclassified: sum.recordsReclassified + result.reprocessing.recordsReclassified,

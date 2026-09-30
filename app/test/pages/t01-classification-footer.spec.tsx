@@ -89,6 +89,9 @@ function coverageState(
     in_flight: null,
     in_flight_error: null,
     last_run_at: null,
+    refresh_state: status === 'empty' || status === 'complete' ? 'current' : 'refreshing',
+    refresh_reason: null,
+    period_frozen: false,
   }
 }
 
@@ -335,7 +338,7 @@ function mount({
     body: {
       id: '01REQUEST000000000P4FIX09', legal_entity_id: LEGAL_ENTITY_ID,
       scope_kind: 'department', scope_ref: DEPARTMENT_ID, period: PERIOD,
-      status: 'pending', source_kind: 'manual', source_ref: null, attempts: 0,
+      status: 'pending', source_kind: 'manual', source_kinds: ['manual'], source_ref: null, attempts: 0,
       not_before: null, last_error_code: null, last_error: null, run_id: null,
       requested_by: null, requested_at: '2026-08-31T09:00:00.000Z',
       started_at: null, finished_at: null,
@@ -456,17 +459,23 @@ describe('P4-FIX-09 · the classification footer names classified day rows, neve
     await chooseDepartment(DEPARTMENT_NAME)
 
     const coverage = await waitFor(() => screen.getByTestId(TESTIDS.t1.classificationCoverage), { timeout: 500 })
-    expect(within(coverage).getByText('التصنيف ناقص: صُنِّف 2 من 3 يوم.')).toBeTruthy()
+    expect(within(coverage).getByText('جارٍ تحديث التصنيف تلقائياً…')).toBeTruthy()
     expect(within(screen.getByTestId(TESTIDS.t1.classificationTotals)).getByText('ناقص')).toBeTruthy()
   })
 
   it('queues a manual classification with the selected department and month when permitted', async () => {
     mount({
-      coverage: coverageState('none'),
+      coverage: {
+        ...coverageState('none'),
+        refresh_state: 'attention',
+        refresh_reason: 'تعذّر التحديث بعد ثلاث محاولات.',
+        in_flight: 'failed',
+        in_flight_error: 'تعذّر التحديث بعد ثلاث محاولات.',
+      },
       permissions: ['classification.run.execute'],
     })
     await chooseDepartment(DEPARTMENT_NAME)
-    fireEvent.click(await screen.findByRole('button', { name: 'صنِّف الآن' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'إعادة المحاولة يدوياً' }))
 
     await waitFor(() => expect(callsTo('POST', /^\/api\/classification\/requests\?/)).toHaveLength(1), {
       timeout: 500,
@@ -482,7 +491,7 @@ describe('P4-FIX-09 · the classification footer names classified day rows, neve
     await chooseDepartment(DEPARTMENT_NAME)
 
     const callouts = await waitFor(() => screen.getByTestId(TESTIDS.t1.classificationCoverage), { timeout: 500 })
-    expect(within(callouts).getByText('التصنيف ناقص: صُنِّف 2 من 3 يوم.')).toBeTruthy()
+    expect(within(callouts).getByText('جارٍ تحديث التصنيف تلقائياً…')).toBeTruthy()
     expect(within(callouts).getByText('لا تملك صلاحية عرض تفاصيل التصنيف.')).toBeTruthy()
   })
 })

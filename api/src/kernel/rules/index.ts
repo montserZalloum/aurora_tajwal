@@ -11,6 +11,7 @@ import type {
   TargetingSubject,
 } from '@tajwal/contracts'
 import type { Tx } from '../../platform/db/tx.js'
+import type { RuleActivationQueuedScope } from './activation-hooks.js'
 
 /**
  * kernel/rules — the engine every later phase resolves against (PRD §4).
@@ -57,18 +58,15 @@ export type RuleSetRow = {
   activatedByDisplayName?: string | null
   dryRunReportId: string | null
   completenessReportId: string | null
-  /**
-   * PD-563 (26 Sep 2026, RE-011/UX-003) — populated ONLY on `activate()`'s own return
-   * value (never on a plain GET/list read): what this activation actually reprocessed,
-   * summed across every `ruleSetActivationHooks` consumer. See
-   * `RuleActivationReprocessingSummary` (`kernel/rules/activation-hooks.ts`).
-   */
+  /** Classification freshness (30 Sep 2026): queue totals, only on activate()'s return. */
   reprocessing?: {
-    recordsRepaid: number
-    recordsReclassified: number
-    openPeriodsAffected: number
+    departmentMonthsQueued: number
+    contractMonthsQueued: number
+    proposedPeriodsSkipped: number
     closedPeriodsSkipped: number
   }
+  /** Durable department/contract-month work committed with this activation. */
+  queuedClassificationScopes?: readonly RuleActivationQueuedScope[]
   /**
    * RE-013 follow-up (coordinator, 26 Sep 2026) — populated on `get()` (never on
    * `activate()`'s own return, where it is meaningless — an activated set just

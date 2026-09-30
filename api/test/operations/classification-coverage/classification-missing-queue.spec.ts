@@ -25,6 +25,7 @@ import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { seedStationActor } from '../../fixtures/p6/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { drainClassificationRequests } from '../../../src/operations/classification/request-drain.js'
 
 /**
  * PD-542 — queue ownership, reconciliation, recovery, notification, and escalation for
@@ -164,6 +165,24 @@ async function addRequest(
              CASE WHEN $6 = 'failed' THEN 'No classification rule matched' ELSE NULL END)`,
     [ulid(), world.org.legalEntityId, scope.kind, scope.ref, period, status, Number(status === 'failed')],
   )
+}
+
+async function insertFailedRequest(
+  world: GapWorld,
+  sourceKind: 'manual' | 'import' | 'sweep',
+  errorCode: string,
+  attempts: number,
+): Promise<string> {
+  const id = ulid()
+  await ownerPool().query(
+    `INSERT INTO classification_request
+       (id, legal_entity_id, scope_kind, scope_ref, period, status, source_kind, source_kinds,
+        attempts, started_at, finished_at, last_error_code, last_error)
+     VALUES ($1, $2, 'department', $3, $4, 'failed', $5, ARRAY[$5]::text[], $6,
+             now() - interval '1 minute', now(), $7, $8)`,
+    [id, world.org.legalEntityId, world.org.openDepartmentId, PERIOD, sourceKind, attempts, errorCode, `failure ${errorCode}`],
+  )
+  return id
 }
 
 async function ageGapRecord(recordId: string): Promise<void> {
@@ -360,20 +379,12 @@ describe('classification_missing queue item (PD-542)', () => {
     })
   })
 
-  it('the scheduled set-based sweep opens a forgotten gap for an open accounting period', async () => {
+  it('the sweep discovers a gap with no import request, coalesces repeated sweeps, then repairs it', async () => {
     await seedRoles()
     await seedAttendanceRuleLayer()
     const period = '2026-07'
     const world = await seedGapWorld(54206, period)
     await seedAccountingPeriodFixture({ departmentId: world.org.openDepartmentId, yearMonth: period })
-    const payroll = await seedStationActor(app, {
-      roleCode: 'payroll_accountant',
-      scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
-    })
-    const manager = await seedStationActor(app, {
-      roleCode: 'project_manager',
-      scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
-    })
     const target = {
       legalEntityId: world.org.legalEntityId,
       departmentId: world.org.openDepartmentId,
@@ -389,22 +400,144 @@ describe('classification_missing queue item (PD-542)', () => {
 
     await ageGapRecord(world.record.id)
     const swept = await sweepClassificationCoverageGaps()
-    const rows = await classificationItem(world.org.legalEntityId, world.org.openDepartmentId, period)
+    await sweepClassificationCoverageGaps()
     expect(swept).toBeGreaterThanOrEqual(1)
-    expect(rows).toHaveLength(1)
-    expect(rows[0]?.role_code).toBe('payroll_accountant')
-    const { rows: agedNotifications } = await ownerPool().query<{
-      recipient_user_id: string
-      severity: string
+    const { rows: queued } = await ownerPool().query<{
+      count: number
+      status: string
+      source_kind: string
+      attempts: number
     }>(
-      `SELECT recipient_user_id, severity FROM notification
-        WHERE kind = 'classification_missing' ORDER BY recipient_user_id`,
+      `SELECT count(*) OVER ()::int AS count, status, source_kind, attempts
+         FROM classification_request
+        WHERE legal_entity_id = $1 AND scope_kind = 'department' AND scope_ref = $2 AND period = $3
+        ORDER BY requested_at DESC LIMIT 1`,
+      [world.org.legalEntityId, world.org.openDepartmentId, period],
     )
-    expect(agedNotifications).toHaveLength(2)
-    expect(agedNotifications).toEqual(expect.arrayContaining([
-      expect.objectContaining({ recipient_user_id: payroll.userAccountId, severity: 'warning' }),
-      expect.objectContaining({ recipient_user_id: manager.userAccountId, severity: 'info' }),
-    ]))
+    expect(queued[0]).toMatchObject({ count: 1, status: 'pending', source_kind: 'sweep', attempts: 0 })
+    expect(await classificationItem(world.org.legalEntityId, world.org.openDepartmentId, period)).toEqual([])
+
+    await drainClassificationRequests()
+    const { rows: coverage } = await ownerPool().query<{ missing: number; stale: number }>(
+      `SELECT missing, stale FROM classification_coverage($1::text[], $2::date, $3::date)`,
+      [[world.contract.id], `${period}-01`, `${period}-31`],
+    )
+    expect(coverage[0]).toMatchObject({ missing: 0, stale: 0 })
+    expect(await classificationItem(world.org.legalEntityId, world.org.openDepartmentId, period)).toEqual([])
+  })
+
+  it('recovers an import request after its third drain attempt with one sweep request', async () => {
+    await seedRoles()
+    await seedAttendanceRuleLayer()
+    const world = await seedGapWorld(54208)
+    const failedId = await insertFailedRequest(world, 'import', 'error', 3)
+
+    await sweepClassificationCoverageGaps()
+    const { rows: queued } = await ownerPool().query<{
+      status: string
+      source_kind: string
+      attempts: number
+    }>(
+      `SELECT status, source_kind, attempts FROM classification_request
+        WHERE legal_entity_id = $1 AND scope_kind = 'department' AND scope_ref = $2 AND period = $3
+          AND id <> $4 ORDER BY requested_at DESC LIMIT 1`,
+      [world.org.legalEntityId, world.org.openDepartmentId, PERIOD, failedId],
+    )
+    expect(queued[0]).toMatchObject({ status: 'pending', source_kind: 'sweep', attempts: 0 })
+
+    await drainClassificationRequests()
+    const { rows: recovered } = await ownerPool().query<{ status: string; run_id: string | null }>(
+      'SELECT status, run_id FROM classification_request WHERE id <> $1 AND scope_ref = $2 ORDER BY requested_at DESC LIMIT 1',
+      [failedId, world.org.openDepartmentId],
+    )
+    expect(recovered[0]?.status).toBe('complete')
+    const { rows: trigger } = await ownerPool().query<{ trigger_kind: string }>(
+      'SELECT trigger_kind FROM classification_run WHERE id = $1',
+      [recovered[0]?.run_id],
+    )
+    expect(trigger[0]?.trigger_kind).toBe('sweep')
+  })
+
+  it('opens a durable recovery item after three sweep requests in 24 hours and stops enqueueing', async () => {
+    await seedRoles()
+    await seedAttendanceRuleLayer()
+    const world = await seedGapWorld(54209)
+    await insertFailedRequest(world, 'sweep', 'error', 3)
+    await insertFailedRequest(world, 'sweep', 'error', 3)
+    await insertFailedRequest(world, 'sweep', 'error', 3)
+
+    await sweepClassificationCoverageGaps()
+    await sweepClassificationCoverageGaps()
+    const { rows: requests } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM classification_request
+        WHERE legal_entity_id = $1 AND scope_kind = 'department' AND scope_ref = $2 AND period = $3`,
+      [world.org.legalEntityId, world.org.openDepartmentId, PERIOD],
+    )
+    expect(requests[0]?.count).toBe(3)
+    const items = await classificationItem(world.org.legalEntityId, world.org.openDepartmentId, PERIOD)
+    expect(items).toHaveLength(1)
+    expect(items[0]?.evidence).toMatchObject({
+      last_error_code: 'error',
+      attempts: 3,
+      why_auto_recovery_stopped: 'sweep_request_budget_exhausted',
+      sweep_requests_in_last_24_hours: 3,
+      sweep_request_budget: 3,
+    })
+  })
+
+  it('does not auto-enqueue after no_active_rule_set and stores the human-decision reason', async () => {
+    await seedRoles()
+    await seedAttendanceRuleLayer()
+    const world = await seedGapWorld(54210)
+    await insertFailedRequest(world, 'import', 'no_active_rule_set', 1)
+
+    await sweepClassificationCoverageGaps()
+    const { rows: requests } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM classification_request
+        WHERE legal_entity_id = $1 AND scope_kind = 'department' AND scope_ref = $2 AND period = $3`,
+      [world.org.legalEntityId, world.org.openDepartmentId, PERIOD],
+    )
+    expect(requests[0]?.count).toBe(1)
+    const items = await classificationItem(world.org.legalEntityId, world.org.openDepartmentId, PERIOD)
+    expect(items[0]?.evidence).toMatchObject({
+      last_error_code: 'no_active_rule_set',
+      why_auto_recovery_stopped: 'no_active_rule_set_requires_human_rule_activation',
+    })
+  })
+
+  it('stops on fresh subject halts and records the halt evidence instead of retrying', async () => {
+    await seedRoles()
+    await seedAttendanceRuleLayer()
+    const world = await seedGapWorld(54211)
+    await ageGapRecord(world.record.id)
+    const { rows: rules } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM rule_set WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active' LIMIT 1`,
+      [world.org.legalEntityId],
+    )
+    const runId = `CRUN-SWEEP-HALT-${world.contract.id}`
+    await ownerPool().query(
+      `INSERT INTO classification_run
+         (id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, status,
+          rule_set_id, started_at, finished_at, record_count, halted_count, halts)
+       VALUES ($1, $2, 'person', $3, $4, 'manual', 'complete', $5,
+               now(), now(), 1, 1, $6::jsonb)`,
+      [runId, world.org.legalEntityId, world.person.id, PERIOD, rules[0]!.id,
+        JSON.stringify([{ subject: world.person.id, code: 'NoRuleResolves', rules: ['RULE-MISSING'] }])],
+    )
+
+    await sweepClassificationCoverageGaps()
+    const { rows: requests } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM classification_request
+        WHERE legal_entity_id = $1 AND scope_kind = 'department' AND scope_ref = $2 AND period = $3`,
+      [world.org.legalEntityId, world.org.openDepartmentId, PERIOD],
+    )
+    expect(requests[0]?.count).toBe(0)
+    const items = await classificationItem(world.org.legalEntityId, world.org.openDepartmentId, PERIOD)
+    expect(items[0]?.evidence).toMatchObject({
+      halted: 1,
+      halt_code: 'NoRuleResolves',
+      why_auto_recovery_stopped: 'all_remaining_gaps_are_halts_after_last_record_change',
+    })
   })
 
   it('notifies both roles once on open and escalates to notify_role with the close link', async () => {

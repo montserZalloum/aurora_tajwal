@@ -619,8 +619,16 @@ export type { OfflineCaptureContext } from './offline/offline-capture.js'
  */
 export { attendanceRecordWriteHooks } from './records/write-hooks.js'
 export type { AttendanceRecordWriteEvent } from './records/write-hooks.js'
-export { classificationRequestHooks } from './ingestion/classification-requests.js'
-export type { ClassificationRequestHookEvent } from './ingestion/classification-requests.js'
+export {
+  classificationRequestHooks,
+  enqueueClassificationRequestScopes,
+} from './ingestion/classification-requests.js'
+export type {
+  ClassificationRequestHookEvent,
+  ClassificationRequestScope,
+  EnqueuedClassificationRequestScope,
+  EnqueueClassificationRequestsOptions,
+} from './ingestion/classification-requests.js'
 
 /**
  * The overtime authorisation hook point (P4-FIX-12c, spec §2.9).

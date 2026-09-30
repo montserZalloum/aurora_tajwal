@@ -212,6 +212,7 @@ function dayRow(world: World): DayClassificationRow {
     midnight_split_source: 'basic_first',
     rule_set_id: 'RS-P4-TRACE',
     rule_set_version: 1,
+    classifier_version: 1,
     trace_id: 'TR-P4-TRACE',
     classification_source: 'roster_comparison',
     standard_day_applied: false,

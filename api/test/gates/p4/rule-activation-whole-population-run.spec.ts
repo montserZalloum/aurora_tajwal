@@ -1,13 +1,18 @@
-import { SCOPE_LEVELS } from '@tajwal/contracts'
+import { SCOPE_LEVELS, type BillingRunScope } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { seedRuleTemplates, templateId } from '../../../db/seed/templates.js'
+import { templateId } from '../../../db/seed/templates.js'
 import {
   createActivationService,
   createRuleSetService,
   type RuleSetRow,
 } from '../../../src/kernel/rules/index.js'
 import { EventsController } from '../../../src/platform/sse.js'
+import {
+  billingClassificationIncomplete,
+  readBillingClassificationGaps,
+} from '../../../src/money/billing/run/classification-gate.js'
 import { today } from '../../../src/platform/time.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 import {
   fixtureId,
   seedDraftRuleSet,
@@ -22,70 +27,23 @@ import {
   seedPersonFixture,
 } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
-import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
+import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
+import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { drainClassificationRequests } from '../../../src/operations/classification/request-drain.js'
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 
 /**
- * P4-FIX-12b — rule-set activation is a whole-population classification run.
+ * F3 — rule activation commits the active set with queued live department-month work. Tests
+ * assert that activation itself opens no run, the request names the scope and activator, and
+ * an explicit drain produces a `rule_activation` run with the same counters, traces, halts,
+ * and SSE lifecycle expected from the former synchronous path. Proposed and closed months are
+ * excluded from queued work; the audit and RuleSetRow report the queued scopes and skips.
  *
- * ## What the gate demands
- *
- * `spec.md` §2.9 lists rule-set activation among the classification triggers and adds the
- * reason: «a whole-population run so the next payroll finds nothing stale — **reported, not
- * silent**», with `trigger_kind = 'rule_activation'`. `gate.md` §3 item 8 asserts the manual
- * behaviour: «Change a rounding parameter in a draft and activate it: a whole-population run
- * starts (`trigger_kind = rule_activation`) and the summary reports changed vs unchanged
- * records.» `0402_midnight_ph_decision_and_runs.sql` documents `scope_kind = 'legal_entity'`
- * as «a rule_activation whole-population run» and its `trigger_kind` CHECK already carries
- * `rule_activation`.
- *
- * Today `createActivationService().activate()` supersedes, activates, writes the `activate`
- * audit event and returns — and never opens a `classification_run` row. The 15 Sep 2026 gate
- * review (`docs/handoffs/2026-09-15-p4-t14-gate.md`, checklist item 8 and repair scope 6)
- * records exactly that gap: «the classification runner entry point is not proof that the rule
- * activation writer invokes it».
- *
- * ## What this file pins (the contract the implementation pass will meet)
- *
- *   1. **One `classification_run` per period with records.** In the SAME transaction as the
- *      activation: every `YYYY-MM` from the new set's `effective_from` month through the
- *      current month with at least one `attendance_record` in the entity gets exactly one
- *      row — `scope_kind = 'legal_entity'`, `scope_ref = <the set's legal_entity_id>`,
- *      `trigger_kind = 'rule_activation'`, `triggered_by = <the activator>`,
- *      `status = 'complete'`, `rule_set_id = <the newly activated set>`. A period with no
- *      records, and every period before `effective_from`, gets no run.
- *   2. **Honest counters.** `record_count` = that period's records in the entity; a first
- *      classification of unclassified records is `changed_count = record_count`,
- *      `unchanged_count = 0`. Spec §2.9 is authoritative: `input_hash` carries the resolved
- *      rule ids (`input-hash.ts` includes `ruleSetId` and the seven winners), and a fork
- *      mints NEW rule ids — so a byte-faithful fork is a change for every record
- *      (`changed_count = record_count`, `unchanged_count = 0`) and appends exactly one new
- *      `resolution_trace` per changed record (the old row retained, append-only). There is
- *      deliberately NO version-hash short-circuit expectation.
- *   3. **Reported, not silent.** (a) the `activate` `audit_event` carries
- *      `after.classification_run_ids` listing exactly the runs opened; (b) a
- *      `classification.run.started` and a `classification.run.completed` event are
- *      published per run on the real in-process bus (`platform/sse.ts`); (c) the HTTP
- *      response of the activation route is unchanged — the same `RuleSetRow` it returns
- *      today.
- *   4. **A subject halt does not fail the activation.** `NoRuleResolves` /
- *      `AmbiguousRuleResolution` halt the subject, the run finishes `complete` with the
- *      halt in `halts`, the set is `active`, and the audit event is still written (spec
- *      §2.9).
- *
- * ## Sources for every pin
- *
- * `spec.md` §1.3 (`classification_run`), §2.9 (triggers, idempotency, halts), §4 (SSE);
- * `gate.md` §3 item 8; migration `0402` (the table's own CHECKs and column comments);
- * `contracts/src/classification/source.ts:91-105` (the real status vocabulary is
- * `running | complete | failed`, NOT `completed` — see the note on `RUN_STATUS_COMPLETE`);
- * `api/test/gates/p4/run-halts.spec.ts` (the authored ambiguity) and
- * `api/test/gates/p4/reclassify-triggers-idempotent.spec.ts` (the counter/trace shape).
- *
- * A RED note on purpose: the pins fail today because the writer never invokes the runner,
- * never names the runs in the audit event and publishes nothing — never because a fixture,
- * import or schema is wrong.
+ * A predecessor system set is seeded before each activation so a monthly request can resolve
+ * historical records by their own entry dates while the newly activated set governs later
+ * dates in the same month. A halt remains a completed run fact and never refuses activation.
  */
 
 const HOUR = 3600
@@ -110,11 +68,11 @@ const TIE_OT_B = 'RULE-P4-FIX12B-OT-B'
 /**
  * The `RuleSetRow` shape the activate route returns (`kernel/rules/index.ts:34-55`).
  *
- * PD-563 (26 Sep 2026, RE-011/UX-003) deliberately widened this ONLY on `activate()`'s own
- * return value (never on a plain GET/list read): `reprocessing` reports what this
- * activation actually touched (records repaid, reclassified, open/closed periods) instead
- * of an ordinary, silent success. `reprocessing` is added here for that reason — every
- * other key, and their values' shape, is exactly what the route returned before PD-563.
+ * Classification freshness (30 Sep 2026) widened this ONLY on `activate()`'s own return
+ * value (never on a plain GET/list read): `reprocessing` reports department-months queued
+ * and proposed/closed periods skipped. The records repaid and classified are later drain
+ * outcomes; every other key and value shape stays the same as the activation route's
+ * RuleSetRow contract.
  */
 type RuleSetRowKey = keyof RuleSetRow
 const RULE_SET_ROW_KEYS: readonly RuleSetRowKey[] = [
@@ -135,6 +93,7 @@ const RULE_SET_ROW_KEYS: readonly RuleSetRowKey[] = [
   'dryRunReportId',
   'completenessReportId',
   'reprocessing',
+  'queuedClassificationScopes',
 ]
 
 // ------------------------------------------------------------------ the clock, never hard-coded
@@ -259,6 +218,8 @@ type ActivationWorld = {
   currentPeriod: string
   earlierPeriod: string
   currentRecordCount: number
+  departmentId: string
+  contractIds: string[]
   authorId: string
   activatorId: string
   /** The tied subject and its contract, only when the world was seeded with an ambiguity. */
@@ -281,7 +242,9 @@ async function seedActivationWorld(options: {
   version: number
   withTie?: boolean
 }): Promise<ActivationWorld> {
-  await seedRuleTemplates()
+  // A monthly request classifies each record by its own entry_date. Seed the predecessor
+  // ruleset that governs dates before today's activation so the full month window is valid.
+  await seedAttendanceRuleLayer()
 
   const org = await seedOrgFixture()
   const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
@@ -371,6 +334,8 @@ async function seedActivationWorld(options: {
     currentPeriod: period,
     earlierPeriod: earlier,
     currentRecordCount: 2,
+    departmentId: org.openDepartmentId,
+    contractIds: [contractOne.id, contractTwo.id],
     authorId: author.id,
     activatorId: activator.id,
     tiedPersonId: options.withTie === true ? personOne.id : null,
@@ -440,11 +405,14 @@ type RunRow = {
 
 async function runsFor(ruleSetId: string): Promise<RunRow[]> {
   const { rows } = await ownerPool().query<RunRow>(
-    `SELECT id, scope_kind, scope_ref, period, trigger_kind, triggered_by, status, rule_set_id,
-            record_count, changed_count, unchanged_count, halted_count, halts
-       FROM classification_run
-      WHERE rule_set_id = $1
-      ORDER BY period, id`,
+    `SELECT cr.id, cr.scope_kind, cr.scope_ref, cr.period, cr.trigger_kind, cr.triggered_by,
+            cr.status, cr.rule_set_id, cr.record_count, cr.changed_count, cr.unchanged_count,
+            cr.halted_count, cr.halts
+       FROM classification_run cr
+       JOIN classification_request req ON req.run_id = cr.id
+      WHERE (req.source_kind = 'rule_activation' OR 'rule_activation' = ANY(req.source_kinds))
+        AND (req.source_ref = $1 OR $1 = ANY(req.source_refs))
+      ORDER BY cr.period, cr.id`,
     [ruleSetId],
   )
   return rows
@@ -471,7 +439,7 @@ async function activationAudit(
   return rows[0]?.after ?? undefined
 }
 
-describe('P4-FIX-12b · rule activation opens a legal_entity whole-population run', () => {
+describe('P4-FIX-12b · rule activation queues live department-month classification', () => {
   let app: TestApp
 
   beforeAll(async () => {
@@ -482,8 +450,17 @@ describe('P4-FIX-12b · rule activation opens a legal_entity whole-population ru
     await app?.close()
   })
 
-  it('opens one rule_activation legal_entity run per period with records, and none before effective_from', async () => {
+  it('queues the live scope on activation, then drains one rule_activation run for its record month', async () => {
     const world = await seedActivationWorld({ setId: fixtureId('SETF12B', 1), version: 4 })
+    await createClassificationRunner().run(
+      { scope: 'department', ref: world.departmentId, period: world.currentPeriod },
+      {
+        actorId: world.activatorId,
+        actorRole: 'payroll_accountant',
+        realm: 'staff',
+        requestId: fixtureId('F12BPRE', 1),
+      },
+    )
 
     const activated = await createActivationService().activate(
       world.setId,
@@ -494,19 +471,82 @@ describe('P4-FIX-12b · rule activation opens a legal_entity whole-population ru
     expect(activated.createdByDisplayName).toBe('fix12b-author')
     expect(activated.activatedByDisplayName).toBe('fix12b-activator')
 
-    const runs = await runsFor(world.setId)
+    const runsBeforeDrain = await runsFor(world.setId)
     expect(
-      runs,
-      'no classification_run row was opened for the activated set — POST /rule-sets/{id}/activate ' +
-        'must invoke the classification runner (spec §2.9, gate §3 item 8, P4-FIX-12b)',
-    ).toHaveLength(1)
+      runsBeforeDrain,
+      'activation commits queued work before any classification run starts',
+    ).toHaveLength(0)
+    const { rows: requests } = await ownerPool().query<{
+      status: string
+      source_kind: string
+      scope_kind: string
+      scope_ref: string
+      period: string
+    }>(
+      `SELECT status, source_kind, scope_kind, scope_ref, period::text AS period
+         FROM classification_request
+        WHERE legal_entity_id = $1 AND scope_kind = 'department' AND scope_ref = $2
+          AND period = $3`,
+      [world.legalEntityId, world.departmentId, world.currentPeriod],
+    )
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({ status: 'pending', source_kind: 'rule_activation' })
+    const { rows: coverageBeforeDrain } = await ownerPool().query<{ missing: number; stale: number }>(
+      `SELECT missing, stale FROM classification_coverage($1::text[], $2::date,
+         (date_trunc('month', $2::date) + interval '1 month - 1 day')::date)`,
+      [world.contractIds, `${world.currentPeriod}-01`],
+    )
+    expect(coverageBeforeDrain[0]!.missing + coverageBeforeDrain[0]!.stale).toBeGreaterThan(0)
+    const { rows: billingCandidates } = await ownerPool().query<{
+      id: string
+      employment_contract_id: string
+    }>(
+      `SELECT id, employment_contract_id FROM attendance_record
+        WHERE employment_contract_id = ANY($1::text[])
+          AND to_char(entry_date, 'YYYY-MM') = $2`,
+      [world.contractIds, world.currentPeriod],
+    )
+    const billingScope: BillingRunScope = {
+      department_id: world.departmentId,
+    }
+    const billingGaps = await withTransaction((tx) =>
+      readBillingClassificationGaps(
+        tx,
+        world.legalEntityId,
+        billingScope,
+        world.currentPeriod,
+        billingCandidates,
+      ),
+    )
+    expect(billingGaps, 'billing reads the new rule-set drift before the drain').toMatchObject({
+      status: 'stale',
+      records: world.currentRecordCount,
+      missing: 0,
+      stale: world.currentRecordCount,
+    })
+    expect(() => {
+      if (billingGaps) throw billingClassificationIncomplete(billingGaps)
+    }).toThrowError(
+      expect.objectContaining({ code: 'ClassificationIncomplete', status: 409 }),
+    )
+
+    await drainClassificationRequests()
+    const runs = await runsFor(world.setId)
+    const { rows: postDrainRequests } = await ownerPool().query(
+      `SELECT source_kind, source_kinds, source_ref, source_refs, status, run_id,
+              last_error_code, last_error
+         FROM classification_request
+        WHERE legal_entity_id = $1 AND period = $2`,
+      [world.legalEntityId, world.currentPeriod],
+    )
+    expect(runs, JSON.stringify(postDrainRequests)).toHaveLength(1)
 
     const run = runs[0]!
     expect(
       run.scope_kind,
-      'scope_kind must be legal_entity — 0402 documents it as «a rule_activation whole-population run»',
-    ).toBe('legal_entity')
-    expect(run.scope_ref, 'scope_ref must be the set’s legal entity').toBe(world.legalEntityId)
+      'the queued run is scoped to the affected department-month',
+    ).toBe('department')
+    expect(run.scope_ref).toBe(world.departmentId)
     expect(run.period, 'the run must cover the activation month (effective_from = today)').toBe(
       world.currentPeriod,
     )
@@ -519,20 +559,25 @@ describe('P4-FIX-12b · rule activation opens a legal_entity whole-population ru
       run.status,
       `the run must be '${RUN_STATUS_COMPLETE}' (0402:145-146 — the CHECK is running|complete|failed)`,
     ).toBe(RUN_STATUS_COMPLETE)
-    expect(run.rule_set_id, 'rule_set_id must be the newly activated set').toBe(world.setId)
+    const classifiedWithActivatedSet = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM day_classification
+        WHERE employment_contract_id = ANY($1::text[])
+          AND to_char(entry_date, 'YYYY-MM') = $2 AND rule_set_id = $3`,
+      [world.contractIds, world.currentPeriod, world.setId],
+    )
+    expect(
+      classifiedWithActivatedSet.rows[0]?.count,
+      'each record resolves the activated set for its own entry_date',
+    ).toBe(world.currentRecordCount)
     expect(
       run.record_count,
       'record_count must be that period’s records in the entity',
     ).toBe(world.currentRecordCount)
 
-    const earlierRuns = await ownerPool().query<{ n: string }>(
-      'SELECT count(*)::text AS n FROM classification_run WHERE rule_set_id = $1 AND period = $2',
-      [world.setId, world.earlierPeriod],
-    )
     expect(
-      earlierRuns.rows[0]?.n,
+      (await runsFor(world.setId)).filter((candidate) => candidate.period === world.earlierPeriod),
       `a period before effective_from must not be run (${world.earlierPeriod})`,
-    ).toBe('0')
+    ).toHaveLength(0)
 
     const earlierDays = await ownerPool().query<{ n: string }>(
       `SELECT count(*)::text AS n FROM day_classification
@@ -545,10 +590,102 @@ describe('P4-FIX-12b · rule activation opens a legal_entity whole-population ru
     ).toBe('0')
   })
 
+  it('counts proposed and closed scopes as skipped and queues only the live scope', async () => {
+    const world = await seedActivationWorld({ setId: fixtureId('SETF12B', 5), version: 8 })
+    const period = world.currentPeriod
+    const todayDate = today()
+
+    const proposedOrg = await seedOrgFixture({ n: 21 })
+    const proposedLookups = await seedLookupsFixture({
+      commercialContractId: proposedOrg.commercialContractId,
+    })
+    const proposedPerson = await seedPersonFixture({ n: 21, nameAr: 'فترة مقترحة' })
+    const proposedContract = await seedContractFixture({
+      n: 21,
+      personId: proposedPerson.id,
+      siteId: proposedOrg.siteId,
+      departmentId: proposedOrg.openDepartmentId,
+      jobTitleId: proposedLookups.jobTitleIds[0],
+      gradeId: proposedLookups.gradeIds[0],
+      effectiveFrom: '2025-01-01',
+    })
+    await seedAttendanceRecordFixture({
+      employmentContractId: proposedContract.id,
+      departmentId: proposedOrg.openDepartmentId,
+      entryDate: todayDate,
+      payableSeconds: 8 * HOUR,
+    })
+    await seedAccountingPeriodFixture({
+      departmentId: proposedOrg.openDepartmentId,
+      yearMonth: period,
+      status: 'proposed',
+    })
+
+    const closedOrg = await seedOrgFixture({ n: 22 })
+    const closedLookups = await seedLookupsFixture({
+      commercialContractId: closedOrg.commercialContractId,
+    })
+    const closedPerson = await seedPersonFixture({ n: 22, nameAr: 'فترة مغلقة' })
+    const closedContract = await seedContractFixture({
+      n: 22,
+      personId: closedPerson.id,
+      siteId: closedOrg.siteId,
+      departmentId: closedOrg.openDepartmentId,
+      jobTitleId: closedLookups.jobTitleIds[0],
+      gradeId: closedLookups.gradeIds[0],
+      effectiveFrom: '2025-01-01',
+    })
+    await seedAttendanceRecordFixture({
+      employmentContractId: closedContract.id,
+      departmentId: closedOrg.openDepartmentId,
+      entryDate: todayDate,
+      payableSeconds: 8 * HOUR,
+    })
+    await seedAccountingPeriodFixture({
+      departmentId: closedOrg.openDepartmentId,
+      yearMonth: period,
+      status: 'closed',
+    })
+
+    const activated = await createActivationService().activate(
+      world.setId,
+      world.activatorId,
+      REASON,
+    )
+    expect(activated.status).toBe('active')
+    expect(activated.reprocessing).toMatchObject({
+      departmentMonthsQueued: 1,
+      proposedPeriodsSkipped: 1,
+      closedPeriodsSkipped: 1,
+    })
+    expect(activated.queuedClassificationScopes).toEqual([
+      expect.objectContaining({
+        scopeKind: 'department',
+        scopeRef: world.departmentId,
+        period,
+      }),
+    ])
+
+    const { rows: requests } = await ownerPool().query<{
+      scope_ref: string
+      source_kind: string
+      period: string
+    }>(
+      `SELECT scope_ref, source_kind, period::text AS period
+         FROM classification_request
+        WHERE legal_entity_id = $1 AND period = $2`,
+      [world.legalEntityId, period],
+    )
+    expect(requests).toEqual([
+      expect.objectContaining({ scope_ref: world.departmentId, source_kind: 'rule_activation' }),
+    ])
+  })
+
   it('counts changed vs unchanged honestly: a fork re-derives every record against its own rule ids and appends one trace each', async () => {
     const world = await seedActivationWorld({ setId: fixtureId('SETF12B', 2), version: 5 })
 
     await createActivationService().activate(world.setId, world.activatorId, REASON)
+    await drainClassificationRequests()
 
     const firstRuns = await runsFor(world.setId)
     expect(firstRuns, 'the first activation must open a run').toHaveLength(1)
@@ -574,6 +711,7 @@ describe('P4-FIX-12b · rule activation opens a legal_entity whole-population ru
     await seedCleanCompletenessReport({ ruleSetId: forked.id, versionHash: forkedHash, nonce: 55 })
 
     await createActivationService().activate(forked.id, world.activatorId, REASON)
+    await drainClassificationRequests()
 
     const secondRuns = await runsFor(forked.id)
     expect(secondRuns, 'the second activation must open its own run').toHaveLength(1)
@@ -590,7 +728,7 @@ describe('P4-FIX-12b · rule activation opens a legal_entity whole-population ru
     ).toBe(tracesAfterFirst + world.currentRecordCount)
   })
 
-  it('reports the activation: the audit event names the runs, SSE names each run, and the HTTP response shape is unchanged', async () => {
+  it('reports queued scopes in the activation result and audit, then publishes run events after the drain', async () => {
     const world = await seedActivationWorld({ setId: fixtureId('SETF12B', 3), version: 6 })
 
     // Subscribe to the REAL in-process bus BEFORE activating (a hot event must not be
@@ -611,6 +749,7 @@ describe('P4-FIX-12b · rule activation opens a legal_entity whole-population ru
         .post(`/api/rule-sets/${world.setId}/activate`)
         .set('Idempotency-Key', 'p4-fix12b-activation-http')
         .send({ reason: REASON })
+      await drainClassificationRequests()
     } finally {
       subscription.unsubscribe()
     }
@@ -630,19 +769,22 @@ describe('P4-FIX-12b · rule activation opens a legal_entity whole-population ru
 
     const audited = await activationAudit(world.setId)
     expect(audited, 'the activation audit_event is missing').toBeDefined()
-    const listed = audited?.['classification_run_ids']
+    const listed = audited?.['queued_classification_scopes']
     expect(
       Array.isArray(listed),
-      'audit_event.after.classification_run_ids must list the run ids opened ' +
-        '(empty array when no period had records) — the run must be REPORTED, not silent',
+      'audit_event.after.queued_classification_scopes must identify durable background work',
     ).toBe(true)
+    expect(body.queuedClassificationScopes).toHaveLength(1)
 
     expect(
       runs,
       'the HTTP activation must open the whole-population run',
     ).toHaveLength(1)
     const runId = runs[0]!.id
-    expect((listed as string[]).toSorted()).toEqual(runs.map((run) => run.id).toSorted())
+    expect((listed as Array<{ scopeRef: string; period: string }>)[0]).toMatchObject({
+      scopeRef: world.departmentId,
+      period: world.currentPeriod,
+    })
 
     const started = received.filter((event) => event['type'] === 'classification.run.started')
     const completed = received.filter((event) => event['type'] === 'classification.run.completed')
@@ -676,6 +818,8 @@ describe('P4-FIX-12b · rule activation opens a legal_entity whole-population ru
       activated.status,
       'a subject halt must not fail the activation — the set stays active (spec §2.9)',
     ).toBe('active')
+
+    await drainClassificationRequests()
 
     const runs = await runsFor(world.setId)
     expect(runs, 'the whole-population run must be opened').toHaveLength(1)

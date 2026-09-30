@@ -50,6 +50,8 @@ export type ClassificationInputHashMaterial = {
   resolvedRuleIds: Readonly<Record<string, string>>
   ruleSetId: string
   ruleSetVersion: number
+  /** Version of the classifier implementation that produced these buckets. */
+  classifierVersion: number
   /** The third pass's split, so a changed cover rewrites the day. */
   authorisedSeconds: number
   unauthorisedSeconds: number
@@ -111,6 +113,7 @@ export function classificationInputHash(material: ClassificationInputHashMateria
     rules: Object.fromEntries(rules),
     rule_set_id: material.ruleSetId,
     rule_set_version: integer(material.ruleSetVersion, 'ruleSetVersion'),
+    classifier_version: integer(material.classifierVersion, 'classifierVersion'),
     authorised_seconds: integer(material.authorisedSeconds, 'authorisedSeconds'),
     unauthorised_seconds: integer(material.unauthorisedSeconds, 'unauthorisedSeconds'),
     authorisation_id: material.authorisationId,
