@@ -816,6 +816,33 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
     )
   })
 
+  it('offers an unpaired next-day OUT for a real overnight repair while keeping the inspector on the IN day', async () => {
+    const overnightIn = punch('EVT-NIGHT-IN', '2026-08-18T17:40:00+03:00', 'check_in', 'kept', UNPAIRED_DATE, UNPAIRED_PERSON_ID)
+    const nextDate = '2026-08-19'
+    const overnightOut = punch('EVT-NIGHT-OUT', '2026-08-19T06:36:00+03:00', 'check_out', 'kept', nextDate, UNPAIRED_PERSON_ID)
+    serve('GET', PUNCHES_PATH, () => ({ body: {
+      rows: new URL(calls.at(-1)!.url, 'http://localhost').searchParams.get('date') === nextDate ? [overnightOut] : [overnightIn],
+      total_row_count: 1,
+      totals: { kept: 1, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 1, device_time: { seconds: 0 } },
+      pairs: [],
+    } satisfies PunchListResponse }))
+    serve('POST', PAIR_PATH, () => ({ body: MANUAL_PAIR_RESULT }))
+    mount()
+    await waitForPunchesRequest(UNPAIRED_DATE)
+    await waitForPunchesRequest(nextDate)
+    fireEvent.change(await selectNear('بصمة الدخول'), { target: { value: overnightIn.id } })
+    fireEvent.change(await selectNear('بصمة الخروج'), { target: { value: overnightOut.id } })
+    fireEvent.change(screen.getByTestId('t6-reason'), { target: { value: 'RC-01' } })
+    fireEvent.click(screen.getByTestId('t6-submit'))
+    const [post] = await waitFor(() => {
+      const calls = callsTo('POST', PAIR_PATH)
+      if (!calls.length) throw new Error('overnight pair was not posted')
+      return calls
+    })
+    expect(JSON.parse(String(post!.init.body))).toMatchObject({ in_event_id: overnightIn.id, out_event_id: overnightOut.id })
+    expect((document.querySelector('input[type="date"]') as HTMLInputElement).value).toBe(UNPAIRED_DATE)
+  })
+
   it('writes manual_pair, not manual — out_at stays absent because both punches are real events', async () => {
     serve('GET', PUNCHES_PATH, () => ({ body: unpairedResponse() }))
     serve('POST', PAIR_PATH, () => ({ body: MANUAL_PAIR_RESULT }))
