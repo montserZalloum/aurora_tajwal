@@ -335,6 +335,14 @@ const UNDATED_AMENDMENT = {
   trace_id: '01TRACE000000000000000E32',
 }
 
+const PROPOSED_PERIOD_AMENDMENT = {
+  code: 'PeriodProposed',
+  message_ar: 'الشهر 2026-08 مقترح للإقفال — اسحب اقتراح الإقفال أولاً',
+  message_en: 'the 2026-08 period is proposed for close — withdraw the proposal first',
+  details: { year_month: '2026-08', department_id: PACKING },
+  trace_id: '01TRACE000000000000000E33',
+}
+
 /** `GET /api/reason-codes` (`kernel/audit/reason-code.controller.ts`). */
 const REASON_CODES = [
   {
@@ -1390,6 +1398,34 @@ describe('amending a rate', () => {
     ).toBeGreaterThan(0)
     // Not a silent split at today's date, and not an in-place edit: the daily row is
     // still on screen at the rate it was.
+    expect(within(row(C_DAILY)).getAllByText(DAILY_RATE).length).toBeGreaterThan(0)
+  })
+
+  it('binds a proposed-period refusal to the effective-date field', async () => {
+    serveSeededState()
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {
+      status: 409,
+      body: PROPOSED_PERIOD_AMENDMENT,
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAmend(C_DAILY)
+    setControl(/تاريخ المذكرة/, MEMO_DATE)
+    setControl(/ريت أجر الموظف/, AMENDED_DAILY_RATE)
+    setControl(/السبب/, 'تعديل داخل شهر مقترح للإقفال')
+    clickButton(/اعتماد التعديل|حفظ التعديل|تثبيت التعديل/)
+
+    const effectiveDate = await waitFor(() => {
+      const field = control(/أول يوم|تاريخ السريان/)
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      return field
+    })
+    const describedBy = effectiveDate.getAttribute('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    expect(document.getElementById(describedBy ?? '')?.textContent).toContain('اسحب اقتراح الإقفال أولاً')
+    expect(screen.getAllByText(PROPOSED_PERIOD_AMENDMENT.message_ar).length).toBeGreaterThan(0)
     expect(within(row(C_DAILY)).getAllByText(DAILY_RATE).length).toBeGreaterThan(0)
   })
 

@@ -12,6 +12,8 @@ import {
   type PayRateKind,
 } from '@tajwal/contracts'
 import { fmtDate } from '../../../lib/format'
+import type { ApiError } from '../../../api/client'
+import { fieldErrorFor, type FieldError } from '../../../lib/api-errors'
 
 /**
  * E-3's pure logic, lifted out of `../E03ContractLinking.tsx` so the month-axis
@@ -56,6 +58,18 @@ export function payRateKindIsLocked(attendanceType: string): boolean {
 /** `مقطوع` is never eligible for overtime; the other three are the operator's choice. */
 export function overtimeAllowedFor(attendanceType: string): boolean {
   return overtimeEligibilityAllowed(attendanceType as AttendanceType)
+}
+
+/** A proposed month freezes a contract amendment at its first changed date (30 Sep 2026). */
+export function contractAmendDateError(error: ApiError | null | undefined): FieldError | undefined {
+  const fieldError = fieldErrorFor(error, 'effective_from')
+  if (fieldError || error?.code !== 'PeriodProposed') return fieldError
+  return {
+    path: 'effective_from',
+    code: error.code,
+    message_ar: error.messageAr || 'الشهر مقترح للإقفال — اسحب اقتراح الإقفال أولاً',
+    message_en: error.messageEn,
+  }
 }
 
 /** Clip a contract's `[from, to)` to the page's `year` month axis; open-ended runs to year end. */

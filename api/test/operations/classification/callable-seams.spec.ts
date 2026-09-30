@@ -242,6 +242,7 @@ function scopeRef(trigger: ClassificationTrigger): string {
     case 'attendance_change':
       return trigger.attendanceRecordId
     case 'roster_change':
+    case 'contract_change':
       return `${trigger.employmentContractId}:${trigger.fromDate}..${trigger.toDate}`
     case 'holiday_change':
       return trigger.scope

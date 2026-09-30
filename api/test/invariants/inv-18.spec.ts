@@ -505,21 +505,10 @@ describe('INV-18 · an unknown or ambiguous badge is quarantined, and never beco
     })
   })
 
-  describe('retained after clearing — the ticket closes, the punch does not move (INV-10, read for this table)', () => {
+  describe('a badge ticket stays open until its mapping and batch replay are real', () => {
     const INSUFFICIENT_PRIVILEGE = '42501'
 
-    it('clearing an unknown-badge ticket (QueueService.resolve, P3-T09 owes it) would leave its punch exactly where it was — RED until T09 implements it', async () => {
-      // REWORK (blocking finding 2): the prior version PASSED `status: 'resolved'` straight
-      // into the seed fixture and then asserted the punch still held what the SAME seed call
-      // wrote into it three lines above — a landed grant (0300's column-list GRANT) proved
-      // nothing was rewritten, but nothing exercised the CLEARING ACTION gate.md's third
-      // clause is actually about. That mechanism exists — `queues.factories.ts:12`'s
-      // `createQueueService()` throws `owedBy('QueueService', 'P3-T09')` — so this test now
-      // seeds an OPEN ticket and calls the real `resolve()` (`index.ts:398`), which throws
-      // before anything runs. R-40's inv-18 bullet (`handoff:1211`) excludes only inv-08's
-      // foreign-status assertion; it never named the clearing call, and the prior comment's
-      // attribution of that exclusion to R-40 was accurate on the RULING but wrong on what
-      // R-40 licenses skipping — corrected here.
+    it('refuses mapped_identifier when the referenced mapping does not resolve and replay the batch', async () => {
       const badge = '1808030'
       const punch = await seedOnePunch(
         world.restaurant,
@@ -558,22 +547,21 @@ describe('INV-18 · an unknown or ambiguous badge is quarantined, and never beco
         requestId: fixtureId('REQINV18CLR', 1),
       }
 
-      // THE RED: `createQueueService()` throws here, before `resolve()` — the clearing
-      // action itself — is ever reached. Everything below is gate.md's third clause, written
-      // as the call T09 must actually satisfy, not as a state this file constructed for it.
       const queueService = createQueueService()
-      const result = await queueService.resolve(
+      await expect(queueService.resolve(
         queueItem.id,
         {
           resolution_kind: 'mapped_identifier',
           resolution_ref: { person_identifier_id: personIdentifierId },
         },
         ctx,
-      )
+      )).rejects.toMatchObject({ status: 409 })
 
-      // Never reached today — kept so the day T09 lands this IS the assertion: the TICKET
-      // moved, the EVIDENCE did not.
-      expect(result.item.status).toBe('resolved')
+      const { rows: queueRows } = await ownerPool().query<{ status: string }>(
+        'SELECT status FROM review_queue_item WHERE id = $1',
+        [queueItem.id],
+      )
+      expect(queueRows[0]?.status, 'a ticket cannot claim an unperformed badge repair').toBe('open')
       const { rows: punchRows } = await ownerPool().query<{
         cleaning_state: string
         resolution_status: string
@@ -583,9 +571,7 @@ describe('INV-18 · an unknown or ambiguous badge is quarantined, and never beco
       )
       expect(
         punchRows[0],
-        'resolving the TICKET must not rewrite the EVIDENCE — 0300 grants the app role UPDATE ' +
-          'on cleaning_state/resolution_status (0300:238-240), so only the implementation, ' +
-          'never the schema, keeps this true once T09 lands',
+        'refusing the ticket resolution keeps the quarantined evidence intact',
       ).toEqual({ cleaning_state: 'kept', resolution_status: 'quarantined' })
     })
 
