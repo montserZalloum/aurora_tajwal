@@ -400,6 +400,12 @@ export const DOMAIN_ERROR_CODES = {
    * never an edit (spec §1.8, §2.18).
    */
   PeriodClosed: 'PeriodClosed',
+  /**
+   * A write that would change a PROPOSED month's attendance or classification inputs. 409.
+   * A proposed month is frozen until its close proposal is withdrawn — the operator
+   * withdraws first; nothing withdraws it for them (classification freshness, 30 Sep 2026).
+   */
+  PeriodProposed: 'PeriodProposed',
   /** T-6 cannot replace an existing manual, suggested, or posted attendance source. */
   ManualRecordExists: 'ManualRecordExists',
   /**
@@ -849,6 +855,23 @@ export class PeriodClosed extends DomainError {
         `accounting period ${args.yearMonth} is ${args.status}; after close the path is ` +
         'settlement components (فروقات), never an edit',
       details: { period_id: args.periodId, year_month: args.yearMonth, status: args.status },
+    })
+  }
+}
+
+/**
+ * A write that would change a PROPOSED month's attendance/classification inputs. 409 — the
+ * month is frozen until the close proposal is withdrawn; the refusal never withdraws it.
+ */
+export class PeriodProposed extends DomainError {
+  constructor(args: { periodId: string; yearMonth: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.PeriodProposed,
+      status: 409,
+      messageAr: `الفترة المحاسبية ${args.yearMonth} مقترحة للإقفال — اسحب اقتراح الإقفال أولاً ثم أعد المحاولة`,
+      messageEn:
+        `accounting period ${args.yearMonth} is proposed for close; withdraw the close proposal first`,
+      details: { period_id: args.periodId, year_month: args.yearMonth, status: 'proposed' },
     })
   }
 }
