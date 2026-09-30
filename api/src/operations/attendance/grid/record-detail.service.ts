@@ -3,7 +3,7 @@ import {
   type AdjustmentKind,
   type AttendanceRecordDetailResponse,
 } from '@tajwal/contracts'
-import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { ulid } from 'ulid'
 import { project, type ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { scopedByLegalEntity } from './grid-support.js'
@@ -77,23 +77,6 @@ export async function readAttendanceRecordDetail(
     at: row.at.toISOString(),
   }))
 
-  const auditId = await createAuditWriter().write({
-    actorId: ctx.principal.userAccountId,
-    legalEntityId: ctx.principal.legalEntityId,
-    actorRole: ctx.principal.roles[0] ?? null,
-    realm: ctx.principal.realm,
-    entityType: 'attendance_record',
-    entityId: recordId,
-    action: 'read',
-    before: null,
-    after: { adjustment_ids: rows.map((row) => row.id) },
-    reason: null,
-    reasonCodeId: null,
-    ip: null,
-    station: null,
-    requestId: null,
-  })
-
   return attendanceRecordDetailSchema.parse({
     record: {
       id: record.id,
@@ -105,6 +88,7 @@ export async function readAttendanceRecordDetail(
       }, ctx),
     },
     adjustments,
-    trace_id: auditId,
+    // PD-620 removes the read event; the response still carries its own trace id.
+    trace_id: ulid(),
   })
 }

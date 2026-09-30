@@ -164,14 +164,10 @@ export function documentFileName(
 export class PgDocumentService implements DocumentService {
   constructor(private readonly deps: { objects: ObjectStore }) {}
 
-  /**
-   * §7.3: reads of a person's documents are audited like every other person read — the
-   * list of what a man's file CONTAINS is itself information about him, whatever the
-   * bytes say.
-   */
+  /** PD-620: document listing remains scoped and does not write a read audit. */
   async listPage(
     personId: string,
-    by: string,
+    _by: string,
     page: { page: number; limit: number; offset: number },
   ): Promise<{
     rows: PersonDocument[]
@@ -179,13 +175,6 @@ export class PgDocumentService implements DocumentService {
     totals: Record<string, never>
   }> {
     const result = await listDocumentRowsPage(appPool(), personId, page)
-    await auditAs(appPool(), by, {
-      entityType: 'person',
-      entityId: personId,
-      action: 'read',
-      before: null,
-      after: { documents: result.rows.map((row) => row.id) },
-    })
     return {
       rows: result.rows.map(mapPersonDocument),
       total_row_count: result.total_row_count,
@@ -206,32 +195,10 @@ export class PgDocumentService implements DocumentService {
     return readDocumentPersonIdOrThrow(appPool(), documentId)
   }
 
-  /**
-   * The bytes, and the audit event that says who took them.
-   *
-   * The ORDER is the whole method. The row is read first, so a document that does not
-   * exist is a 404 before anything touches the volume; the audit is written BEFORE the
-   * bytes are returned, so a read that succeeded cannot be one the trail missed. The
-   * file name is decided here from the two candidates the server can see — the title a
-   * human typed, then the name the browser sent, then the id, which is never pretty and
-   * is never wrong.
-   *
-   * The content type comes off the `stored_object` ledger through the store's own
-   * `get()`, not off `person_document.content_type`: they are written from the same part
-   * header in one transaction, and when they ever disagree the ledger is the fact — it is
-   * what the bytes on the volume were recorded as.
-   */
-  async content(documentId: string, by: string): Promise<DocumentContent> {
+  /** The stored object supplies bytes and content type; PD-620 leaves the read unaudited. */
+  async content(documentId: string, _by: string): Promise<DocumentContent> {
     const row = await readDocumentContentRowOrThrow(appPool(), documentId)
     const stored = await this.deps.objects.get(row.object_key)
-
-    await auditAs(appPool(), by, {
-      entityType: 'person',
-      entityId: row.person_id,
-      action: 'read',
-      before: null,
-      after: { document_id: documentId, object_key: row.object_key },
-    })
 
     return {
       bytes: stored.bytes,

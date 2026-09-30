@@ -11,14 +11,30 @@ import { ownerPool } from '../../setup.js'
 
 /**
  * Gate `docs/phases/phase-8-reporting-migration/gate.md:24–25`; spec §§2.1/2.8
- * (169 and preview/run/export routes); P8-RULINGS R-12/A-15. R-12 requires one audit
- * event per request with the exact run/export payloads, no person fan-out, and no
- * run-read event for a profitability root without person_id. Owed by P8-T08/T04.
- * HTTP 404 is an acceptable red while the routes are unregistered (ORCHESTRATION §2.5 A).
+ * (169 and preview/run/export routes). PD-620 supersedes R-12's read-audit rule:
+ * preview, run rows and export do not write audit events, whatever the root grain.
  */
 
-describe('P8 report reads are audited once per request', () => {
-  it('audits preview once as a report_template read, without one event per person', async () => {
+describe('PD-620 · report reads do not write audit events', () => {
+  it('synchronous fixed reports and the legacy exceptions URL write no read audit', async () => {
+    const world = await seedReportingWorld()
+    const app = await createTestApp()
+    try {
+      const { agent, userAccountId } = await app.asStaff()
+      await agent.get('/api/reports/exceptions-ledger/run').expect(200)
+      await agent.get('/api/reports/exceptions-ledger').expect(200)
+      const { rows } = await ownerPool().query<{ id: string }>(
+        `SELECT id FROM audit_event WHERE actor_id = $1 AND action = 'read' AND entity_type = 'report_run'`,
+        [userAccountId],
+      )
+      expect(rows).toHaveLength(0)
+    } finally {
+      await app.close()
+      await world.cleanup()
+    }
+  })
+
+  it('preview returns rows without a report_template or person read event', async () => {
     const world = await seedReportingWorld()
     const app = await createTestApp()
     try {
@@ -33,8 +49,7 @@ describe('P8 report reads are audited once per request', () => {
         `SELECT after FROM audit_event
           WHERE actor_id = $1 AND action = 'read' AND entity_type = 'report_template'`, [userAccountId],
       )
-      expect(auditRows).toHaveLength(1)
-      expect(auditRows[0]?.after).toMatchObject({ row_count: preview.total_row_count, trigger: 'preview' })
+      expect(auditRows).toHaveLength(0)
       const { rows: fanout } = await ownerPool().query<{ n: string }>(
         `SELECT count(*)::text AS n FROM audit_event
           WHERE actor_id = $1 AND action = 'read' AND entity_type = 'person'`, [userAccountId],
@@ -47,7 +62,7 @@ describe('P8 report reads are audited once per request', () => {
     }
   })
 
-  it('audits a drained authored payslip run, a rows-by-other read, and one export with exact after payloads', async () => {
+  it('drained authored run, rows-by-other and export write no read or export audit', async () => {
     const world = await seedReportingWorld()
     const app = await createTestApp()
     try {
@@ -70,18 +85,7 @@ describe('P8 report reads are audited once per request', () => {
         `SELECT action, actor_id, after FROM audit_event
           WHERE entity_type = 'report_run' AND entity_id = $1 ORDER BY action, actor_id`, [runId],
       )
-      expect(auditRows).toEqual(expect.arrayContaining([
-        { action: 'export', actor_id: requester.userAccountId, after: { format: 'xlsx' } },
-        { action: 'read', actor_id: reader.userAccountId, after: expect.any(Object) },
-        { action: 'read', actor_id: requester.userAccountId, after: {
-          template_key: 'p8_authored_payslip', template_version: 1, row_count: 4,
-          trigger: 'manual', schedule_id: null,
-        } },
-      ]))
-      expect(auditRows).toHaveLength(3)
-      expect(auditRows.filter((row) => row.actor_id === requester.userAccountId && row.action === 'read')).toHaveLength(1)
-      expect(auditRows.filter((row) => row.actor_id === requester.userAccountId && row.action === 'export')).toHaveLength(1)
-      expect(auditRows.filter((row) => row.actor_id === reader.userAccountId && row.action === 'read')).toHaveLength(1)
+      expect(auditRows.filter((row) => row.action === 'read' || row.action === 'export')).toHaveLength(0)
       expect(world.personIds.length).toBeGreaterThan(1)
     } finally {
       await app.close()
@@ -89,7 +93,7 @@ describe('P8 report reads are audited once per request', () => {
     }
   })
 
-  it('does not write a report_run read event for profitability, whose root exposes no person_id', async () => {
+  it('does not write a report_run read event for profitability', async () => {
     const world = await seedReportingWorld()
     const app = await createTestApp()
     try {

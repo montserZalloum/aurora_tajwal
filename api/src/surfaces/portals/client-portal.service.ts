@@ -7,7 +7,6 @@ import {
   type ClientSheetResponse,
   type ClientSheetRow,
 } from '@tajwal/contracts'
-import { createAuditWriter } from '../../kernel/audit/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { createBatchService, createChainService, type ActorContext } from '../workflow/index.js'
@@ -24,10 +23,7 @@ import { assertDepartmentInClient, externalClientOf, monthEnd } from './portal-s
  *   - a SINGLE query for the rows (department + date/period, with the person and
  *     `client_approval` joins) plus ONE `flagsFor()` call — no per-row read, which
  *     is what the 456-row/1.5 s budget (spec §7) needs;
- *   - AUDITED as exactly one `audit_event` per view, served or denied (PD-459) —
- *     written with `createAuditWriter().write()` OUTSIDE any wrapping transaction
- *     (this file opens none), so the denied write commits on its own and the 403
- *     thrown right after it can never roll it back.
+ *   - PD-620: sheet views, including denied attempts, do not write read audits.
  *
  * `clientSheetRowSchema` is `.strictObject()` and never carries `national_id`/
  * `pay_rate`/`ss_registered_wage`/a bank field (packages/contracts/src/workflow/
@@ -92,35 +88,8 @@ async function loadDepartmentContext(departmentId: string): Promise<DepartmentCo
   return row ? { legalEntityId: row.legal_entity_id, siteId: row.site_id, clientId: row.client_id } : undefined
 }
 
-type DateOrPeriod = { date: string } | { period: string }
-
-async function auditRead(
-  actor: ActorContext,
-  departmentId: string,
-  outcome: 'served' | 'denied',
-  after: Record<string, unknown>,
-): Promise<void> {
-  await createAuditWriter().write({
-    actorId: actor.actorId,
-    actorRole: null,
-    realm: 'external',
-    entityType: 'attendance_sheet',
-    entityId: departmentId,
-    action: 'read',
-    before: null,
-    after: { outcome, ...after },
-    reason: null,
-    reasonCodeId: null,
-    ip: null,
-    station: null,
-    requestId: null,
-  })
-}
-
 /**
- * The one path both `dailySheet`/`monthlySheet` share. `dateOrPeriod` is what
- * PD-459's `after` payload names (`date` for the daily sheet, `period` for the
- * monthly one); `dateFrom`/`dateTo` is the same window as an inclusive
+ * The one path both `dailySheet`/`monthlySheet` share. `dateFrom`/`dateTo` is an inclusive
  * `entry_date` range (a single day for the daily sheet).
  */
 async function readSheet(
@@ -129,20 +98,11 @@ async function readSheet(
   dateFrom: string,
   dateTo: string,
   resolutionEntryDate: string,
-  dateOrPeriod: DateOrPeriod,
 ): Promise<ClientSheetResponse> {
   const pool = appPool()
   const clientId = await externalClientOf(actor.actorId, pool)
 
-  try {
-    await assertDepartmentInClient(departmentId, clientId, pool)
-  } catch (error) {
-    // PD-459: the denied attempt is audited BEFORE the 403 is thrown, in its own
-    // write (this function opens no transaction of its own, so there is nothing
-    // for the throw right after to roll back).
-    await auditRead(actor, departmentId, 'denied', { reason: 'out_of_scope', department_id: departmentId, ...dateOrPeriod })
-    throw error
-  }
+  await assertDepartmentInClient(departmentId, clientId, pool)
 
   const deptContext = await loadDepartmentContext(departmentId)
   if (!deptContext) throw new Error(`department ${departmentId} does not exist`)
@@ -204,8 +164,6 @@ async function readSheet(
       current_station_id: row.current_station_id,
     }
   })
-
-  await auditRead(actor, departmentId, 'served', { record_ids: allIds, ...dateOrPeriod })
 
   return {
     rows: mappedRows,
@@ -274,13 +232,13 @@ export function createPgClientPortalService(): ClientPortalService {
     },
 
     async dailySheet(query: ClientSheetDailyQuery, actor: ActorContext): Promise<ClientSheetResponse> {
-      return readSheet(actor, query.department_id, query.date, query.date, query.date, { date: query.date })
+      return readSheet(actor, query.department_id, query.date, query.date, query.date)
     },
 
     async monthlySheet(query: ClientSheetMonthlyQuery, actor: ActorContext): Promise<ClientSheetResponse> {
       const from = `${query.period}-01`
       const to = monthEnd(query.period)
-      return readSheet(actor, query.department_id, from, to, from, { period: query.period })
+      return readSheet(actor, query.department_id, from, to, from)
     },
   }
 }

@@ -67,7 +67,7 @@ async function documentRow(id: string): Promise<DocumentRow | undefined> {
   return rows[0]
 }
 
-/** Every `read` of this person, newest last — the list writes one too, so they are counted. */
+/** Historical read events remain queryable, but PD-620 forbids new ones. */
 async function personReads(personId: string): Promise<Array<Record<string, unknown>>> {
   const { rows } = await ownerPool().query<{ after: Record<string, unknown> | null }>(
     `SELECT after FROM audit_event
@@ -221,25 +221,24 @@ describe('E-2 · the documents on a man’s file', () => {
     expect(response.headers['content-disposition']).toContain('filename="scan0007.pdf"')
   })
 
-  it('records the download as a read of the PERSON, not only of the row', async () => {
+  it('lists and downloads a document without writing a person-read audit', async () => {
     const uploaded = await upload(
       hr,
       { bytes: PDF_BYTES, name: 'passport.pdf', type: 'application/pdf' },
       { kind: 'id_passport', title: 'جواز' },
     )
     const before = await personReads(personId)
+    const listed = await hr.get(`/api/persons/${personId}/documents`)
+    expect(listed.status, listed.text).toBe(200)
+    expect(listed.body.rows.map((row: { id: string }) => row.id)).toContain(uploaded.body.id)
 
     const response = await hr
       .get(`/api/documents/${uploaded.body.id}/content`)
       .responseType('blob')
     expect(response.status, response.text).toBe(200)
 
-    // §7.3 audits the LIST because knowing which documents a man's file holds is
-    // information about him. Holding his passport scan is more of it, not less — the
-    // heavier of the two reads must not be the unrecorded one.
     const after = await personReads(personId)
-    expect(after.length, 'the download left no trail').toBe(before.length + 1)
-    expect(after.at(-1)?.['document_id']).toBe(uploaded.body.id)
+    expect(after).toEqual(before)
   })
 
   it('answers 404 for a document that does not exist', async () => {

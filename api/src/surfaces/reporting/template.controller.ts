@@ -6,7 +6,6 @@ import {
   type ReportTemplateRow,
   type ReportTemplatesResponse,
 } from '@tajwal/contracts'
-import { createAuditWriter } from '../../kernel/audit/index.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
@@ -94,21 +93,7 @@ export class ReportTemplatesController {
   ) {
     const ctx = requestScope(request)
     const result = await this.services.queryBuilder.preview(body, ctx)
-    await createAuditWriter().write({
-      actorId: ctx.principal.userAccountId,
-      actorRole: ctx.principal.roles[0] ?? null,
-      realm: ctx.principal.realm,
-      entityType: 'report_template',
-      entityId: null,
-      action: 'read',
-      before: null,
-      after: { row_count: result.total_row_count, trigger: 'preview' },
-      reason: null,
-      reasonCodeId: null,
-      ip: request.ip ?? null,
-      station: null,
-      requestId: request.requestId,
-    })
+    // PD-620: preview is a read, even though this endpoint uses POST.
     return result
   }
 }

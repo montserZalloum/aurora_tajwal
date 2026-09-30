@@ -36,8 +36,7 @@ import type { ActorContext } from '../workflow/index.js'
  * machine. Every read here is SCOPED (the external `ScopeContext` carries
  * `client_id` as a hard predicate on top of `data_scope`, spec §2.9; the
  * employee portal's `person_id = session.user.person_id`, spec §2.10) and
- * AUDITED (one `audit_event(action = read)` per sheet VIEW, not per cell,
- * spec §2.10) — both api/src's to write, not this barrel's to declare.
+ * unaudited under PD-620; approval writes retain their own audits.
  */
 
 /**

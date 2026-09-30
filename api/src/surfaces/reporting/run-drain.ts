@@ -6,9 +6,7 @@ import {
   type ReportDefinition,
   type ReportRunRow,
 } from '@tajwal/contracts'
-import { ulid } from 'ulid'
 import pg from 'pg'
-import { createAuditWriter } from '../../kernel/audit/index.js'
 import { MASKED_VALUE, scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import type { ObjectStore } from '../../kernel/identity/onboarding/index.js'
 import { appPool } from '../../platform/db/pool.js'
@@ -280,28 +278,6 @@ function progress(run: ReportRunRow, phase: string, rowsDone: number, status: Re
   }
 }
 
-// R-12 audits a run over person-level data. Some person-grain roots (rm_payslip,
-// rm_attendance_day, rm_classified_day) carry the job number, not person_id — both count.
-async function hasPersonIdColumn(root: string): Promise<boolean> {
-  const { rows } = await appPool().query<{ exposes_person_id: boolean }>(
-    `SELECT (
-       EXISTS (
-         SELECT 1
-           FROM pg_attribute a
-          WHERE a.attrelid = to_regclass($1)
-            AND a.attname IN ('person_id', 'master_job_number')
-            AND a.attnum > 0
-            AND NOT a.attisdropped
-       ) OR EXISTS (
-         SELECT 1 FROM semantic_field
-          WHERE root = $2 AND source_expr IN ('person_id', 'master_job_number') AND deprecated_at IS NULL
-       )
-     ) AS exposes_person_id`,
-    [`public.rm_${root.replace(/^fixed:/, 'fixed_')}`, root],
-  )
-  return rows[0]?.exposes_person_id ?? false
-}
-
 async function notificationRecipients(run: ReportRunRow, ctx: ScopeContext, tx: Tx): Promise<string[]> {
   if (run.trigger !== 'scheduled' || !run.schedule_id) return [run.requested_by]
   const query = scoped({
@@ -502,7 +478,6 @@ async function markSucceeded(
   attempts: number,
   result: Awaited<ReturnType<typeof executeRun>>,
 ): Promise<boolean> {
-  const requestId = run.trace_id ?? ulid()
   const marked = await withTransaction(async (tx) => {
     const { rows } = await tx.query<{ id: string }>(
       `UPDATE report_run
@@ -512,30 +487,7 @@ async function markSucceeded(
       [run.id, run.legal_entity_id, attempts],
     )
     if (rows.length === 0) return false
-    if (await hasPersonIdColumn(result.template.root)) {
-      await createAuditWriter().write({
-        actorId: result.ctx.principal.userAccountId,
-        legalEntityId: run.legal_entity_id,
-        actorRole: result.ctx.principal.roles[0] ?? null,
-        realm: result.ctx.principal.realm,
-        entityType: 'report_run',
-        entityId: run.id,
-        action: 'read',
-        before: null,
-        after: {
-          template_key: result.template.key,
-          template_version: run.template_version,
-          row_count: result.row_count,
-          trigger: run.trigger,
-          schedule_id: run.schedule_id,
-        },
-        reason: null,
-        reasonCodeId: null,
-        ip: null,
-        station: null,
-        requestId,
-      })
-    }
+    // PD-620: completing a report must not create a person-read audit event.
     await notifyReady(run, result.ctx, 'info', tx)
     return true
   })

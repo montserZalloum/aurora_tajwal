@@ -68,7 +68,7 @@ export class GridController {
     return await notFoundOn404(() => createGridService().personMonth(requestScope(request), query))
   }
 
-  /** PD-145: a scoped, read-audited ledger for T-8. Literal GET routes above are
+  /** PD-620: a scoped, unaudited ledger read for T-8. Literal GET routes above are
    * registered first, so their path names cannot be mistaken for a record id. */
   @RequirePermission('attendance.attendance_record.read', 'attendance.adjustment.create')
   @Get(':id')

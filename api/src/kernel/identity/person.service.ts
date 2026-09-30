@@ -40,38 +40,6 @@ import { searchPersons } from './search.js'
  * together (AD-7).
  */
 
-/** `super_admin` and the subject himself are the only §2.7 read exemptions. */
-async function isSelfRead(ctx: ScopeContext, personId: string): Promise<boolean> {
-  const { rows } = await appPool().query<{ person_id: string | null }>(
-    'SELECT person_id FROM user_account WHERE id = $1',
-    [ctx.principal.userAccountId],
-  )
-  return rows[0]?.person_id === personId
-}
-
-async function shouldAuditPersonRead(ctx: ScopeContext, personId: string): Promise<boolean> {
-  if (ctx.principal.roles.includes('super_admin')) return false
-  return !(await isSelfRead(ctx, personId))
-}
-
-async function auditPersonRead(ctx: ScopeContext, personId: string): Promise<void> {
-  await createAuditWriter().write({
-    actorId: ctx.principal.userAccountId,
-    actorRole: ctx.principal.roles[0] ?? null,
-    realm: ctx.principal.realm,
-    entityType: 'person',
-    entityId: personId,
-    action: 'read',
-    before: null,
-    after: null,
-    reason: null,
-    reasonCodeId: null,
-    ip: null,
-    station: null,
-    requestId: null,
-  })
-}
-
 const UPDATABLE_FIELDS: ReadonlyArray<keyof PersonPatch> = [
   'name_ar',
   'name_en',
@@ -154,7 +122,6 @@ export class PgPersonService implements PersonService {
 
   async get(id: string, ctx: ScopeContext): Promise<PersonRow> {
     const row = await readScopedPersonRowOrThrow(appPool(), id, ctx)
-    if (await shouldAuditPersonRead(ctx, id)) await auditPersonRead(ctx, id)
     return project('person', mapPersonRow(row, false), ctx) as PersonRow
   }
 
@@ -183,7 +150,6 @@ export class PgPersonService implements PersonService {
       const row = await readPersonRowOrThrow(appPool(), id)
       if (!row.merged_into_person_id) {
         const visible = await readScopedPersonRowOrThrow(appPool(), id, ctx)
-        if (await shouldAuditPersonRead(ctx, id)) await auditPersonRead(ctx, id)
         return project('person', mapPersonRow(visible, followed), ctx) as PersonRow
       }
       id = row.merged_into_person_id

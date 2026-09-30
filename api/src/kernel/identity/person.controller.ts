@@ -67,9 +67,8 @@ function notFound(error: unknown): never {
 export class PersonController {
   /**
    * E-1. `q` matches the job number by PREFIX, the national id EXACTLY and the
-   * name by CONTAINS — never a join key (INV-8, case A5). One
-   * `audit_event(action = read)` per request, written inside the service so the
-   * ids it names are exactly the ids this response returns.
+   * name by CONTAINS — never a join key (INV-8, case A5). PD-620 leaves this
+   * scoped list read unaudited.
    */
   @RequirePermission('identity.person.read', 'portals.person.read')
   @Get()
@@ -186,8 +185,8 @@ export class PersonController {
 
   /**
    * `GET /persons/{id}/financial-account` — E-6's envelope, with phase-5 advances and
-   * opening suspense now supplied by P8-T05b (A-9). The audit read and identity labels
-   * stay here; the migration service owns the financial tables.
+   * opening suspense now supplied by P8-T05b (A-9). Identity labels stay here;
+   * the migration service owns the financial tables.
    *
    * Note what this is NOT. It is not a 404, not a 501 and not an empty body: it is a
    * complete account with its requested as-of date. The E-6 endpoint keeps the original
@@ -196,7 +195,7 @@ export class PersonController {
    * The response is validated against `financialAccountResponseSchema` and in `e06.spec.tsx`
    * together. Phase 5 fills the rows; it does not get to change the envelope underneath a wired screen. Every
    * decimal — days included — is a STRING, because INV-5 does not stop at the network
-   * boundary. The read is audited like every other read of a person's file (§2.7).
+   * boundary. PD-620 leaves this person-detail read unaudited.
    */
   @RequirePermission('identity.person.read')
   @Get(':id/financial-account')

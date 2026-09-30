@@ -74,7 +74,7 @@ import { PgPersonService } from './person.service.js'
  * from '@tajwal/contracts' rather than restated, so the DDL, the schema and the service
  * cannot drift apart field by field.
  *
- * Signatures fixed here; bodies land in P1-T05 (persons, identifiers, audited reads,
+ * Signatures fixed here; bodies land in P1-T05 (persons, identifiers, scoped reads,
  * search), P1-T06 (employment contracts), P1-T07 (resolution and `ContractCohortSource`)
  * and P1-T08 (merge). Field onboarding and bulk mobilization are the same module's
  * `onboarding/` and `mobilization/` subtrees (P1-T10) and are declared there.
@@ -138,15 +138,11 @@ export type DuplicateNationalIdDetails = {
 
 export interface PersonService {
   /**
-   * E-1. One `audit_event(action = read, entity_type = person)` per REQUEST with the
-   * returned ids in `after` (§2.7) — a list of people is a read of person data however
-   * many rows it happens to return, and one event per row would make the log unreadable
-   * exactly where it matters.
+   * E-1. A scoped list of people, returned without a read-audit write (PD-620).
    */
   list(query: PersonListQuery, ctx: ScopeContext): Promise<ListResult<PersonListRow>>
   /**
-   * Audited for every actor who is not the person himself and not `super_admin` (§2.7,
-   * `audited-reads.spec.ts`), and projected through `ctx.fieldVisibility` BEFORE the row
+   * Unaudited for every reader (PD-620), and projected through `ctx.fieldVisibility` BEFORE the row
    * leaves the service: a national id a supervisor may not see never reaches the
    * serialiser, let alone the client (PD-26).
    */
@@ -374,7 +370,7 @@ export interface ContractService {
   /**
    * E2E-R02-003 — the recurring allowances a contract carries (0513/0736). Every window,
    * ended ones included, so E-3 can show the allowance timeline as it shows the contract
-   * timeline. This is a read of pay data, scoped and audited like the contract read.
+   * timeline. This pay-data read remains scoped and unaudited (PD-620).
    */
   listAllowances(contractId: string, ctx: ScopeContext): Promise<ContractAllowanceReadRow[]>
   /**

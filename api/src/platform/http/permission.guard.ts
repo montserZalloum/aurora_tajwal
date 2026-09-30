@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
-import { createAuditWriter } from '../../kernel/audit/index.js'
 import { createAuthService } from '../../kernel/iam/index.js'
 import type { HttpRequest } from './http-request.js'
 import { IS_PUBLIC_KEY, requestScope } from './session.guard.js'
@@ -137,27 +136,7 @@ export class PermissionGuard implements CanActivate {
     const auth = createAuthService()
     if (codes.some((code) => auth.can(principal, code))) return true
 
-    // PD-474: a refused route is an audited attempt — one `read` event with
-    // `outcome: denied` naming the route and the codes it wanted, so gate.md §3's
-    // «the attempt appears in the audit endpoint» is true of every 403, not only the
-    // portal sheets (PD-459). Written before the throw, outside any transaction (the
-    // guard runs before the handler opens one), so the refusal cannot roll it back.
-    await createAuditWriter().write({
-      actorId: principal.userAccountId,
-      actorRole: principal.roles[0] ?? null,
-      realm: principal.realm,
-      entityType: 'route',
-      entityId: `${request.method} ${request.originalUrl.split("?")[0]}`,
-      action: 'read',
-      before: null,
-      after: { outcome: 'denied', required: [...codes] },
-      reason: null,
-      reasonCodeId: null,
-      ip: request.ip ?? null,
-      station: null,
-      requestId: request.requestId,
-    })
-
+    // PD-620: denied reads are not audit events; permission enforcement remains here.
     throw new PermissionDenied(codes)
   }
 }
