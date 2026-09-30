@@ -16,6 +16,7 @@ import { Modal } from '../../../ui/Modal'
 import { Num } from '../../../ui/Num'
 import { useConfirmTimesheetImport, usePreviewTimesheetImport, useUploadTimesheetImport } from '../../../api/timesheet-imports'
 import { useReasonCatalogue } from '../useReasonCatalogue'
+import { timesheetImportResultReason } from './timesheet-import-messages'
 
 const FIELD_OPTIONS: Array<{ field: TimesheetImportField; label: string }> = [
   { field: 'employee_number', label: 'رقم الموظف' },
@@ -294,7 +295,7 @@ export default function T05TimesheetImport() {
             <tbody>{result.rows.map((row) => <tr key={row.row_no} data-testid={`t5-timesheet-result-row-${row.row_no}`} data-row-key={String(row.row_no)} className="border-t border-slate-100">
               <td className="p-2 num">{row.row_no}</td><td className="p-2 num" dir="ltr">{row.entry_date ?? '—'}</td>
               <td className="p-2"><Badge tone={OUTCOME_TONE[row.outcome]}>{OUTCOME_LABEL[row.outcome]}</Badge></td>
-              <td className="p-2">{row.code ?? '—'}</td>
+              <td className="p-2">{timesheetImportResultReason(row.code)}</td>
               <td className="p-2">{row.entry_date && <Link className="text-blue-700 hover:underline" to={`/attendance/monthly-grid?month=${monthFromDate(row.entry_date)}`}>فتح شهر الدوام</Link>}</td>
             </tr>)}</tbody>
           </table>

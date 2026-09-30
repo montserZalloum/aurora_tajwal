@@ -105,16 +105,11 @@ export type RuleSetDetail = {
   dryRunReportId: string | null
   completenessReportId: string | null
   rules: RuleRow[]
-  /**
-   * PD-563 (26 Sep 2026) — present ONLY on `POST /rule-sets/{id}/activate`'s response
-   * (undefined on a plain GET): what this activation actually reprocessed. See A-9's
-   * activation callout — «التطبيق سيبدأ من اليوم؛ السجلات من اليوم في الأشهر المفتوحة
-   * تُعاد حسبتها تلقائياً؛ الأشهر المقفلة لا تُلمس».
-   */
+  /** Classification freshness (30 Sep 2026): durable work committed by activation. */
   reprocessing?: {
-    recordsRepaid: number
-    recordsReclassified: number
-    openPeriodsAffected: number
+    departmentMonthsQueued: number
+    contractMonthsQueued: number
+    proposedPeriodsSkipped: number
     closedPeriodsSkipped: number
   }
   /**

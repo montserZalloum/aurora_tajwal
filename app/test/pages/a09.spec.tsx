@@ -332,7 +332,7 @@ const DRY_RUN_REPORT_BODY = {
     unaffected_contracts: 9,
     net_payroll_delta: '4206.9060',
     period_before_effective: false,
-    reprocessing: { recordsRepaid: 8, recordsReclassified: 8, openPeriodsAffected: 1, closedPeriodsSkipped: 0 },
+    reprocessing: { recordsRepaid: 8, recordsReclassified: 8, openPeriodsAffected: 1, proposedPeriodsSkipped: 2, closedPeriodsSkipped: 0 },
     not_previewable: [
       { kind: 'queue_sla', reason: 'money/payroll لم يسجّل معاينة الرواتب (payrollPreviewRegistry) في هذه العملية' },
     ],
@@ -670,6 +670,18 @@ describe('the active set shows the reports attached to it', () => {
         screen.getAllByText(new RegExp(KIND_LABEL_AR.rest_day_multiplier)).length,
         'rest_day_multiplier is priced through the real payroll evaluator now, not skipped',
       ).toBeGreaterThan(0),
+    )
+  })
+
+  it('reports proposed months skipped in the dry-run reprocessing summary', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(1, V1)
+    openDryRun()
+
+    await waitFor(() =>
+      expect((document.body.textContent ?? '').replace(/\s+/g, ' ')).toContain('و2 فترة مقترحة لن تُلمس'),
     )
   })
 
@@ -1140,7 +1152,7 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
     })
   }
 
-  it('states, before confirming, that open-period attendance is reprocessed automatically and closed months are untouched — and never claims activation itself re-prices a payslip', async () => {
+  it('states, before confirming, that open-period attendance is reprocessed automatically and proposed/closed months are untouched — and never claims activation itself re-prices a payslip', async () => {
     serveReadyV2()
     mount()
     await waitFor(() => versionRow(1))
@@ -1153,7 +1165,7 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
         'the confirm modal never states the PD-563 automatic-reprocessing effect',
       ).toBeGreaterThan(0),
     )
-    expect(screen.getAllByText(/لا تُمسّ الأشهر المقفلة/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/لا تُمسّ الأشهر المقترحة أو المقفلة/).length).toBeGreaterThan(0)
     // The stale claim RE-fix review found: activation does not itself re-price a payslip.
     expect(screen.queryByText(/يعيد تسعير كشف رواتب فعلي/)).toBeNull()
     // But since A-9 mentions payroll at all here, it must say plainly a new run is
@@ -1161,7 +1173,7 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
     expect(screen.getAllByText(/يلزم تشغيل رواتب جديد/).length).toBeGreaterThan(0)
   })
 
-  it('reports the real reprocessing numbers after a successful activation', async () => {
+  it('reports queued department/contract months and skipped frozen periods after activation', async () => {
     serveReadyV2()
     serve('POST', new RegExp(`^/api/rule-sets/${V2}/activate$`), {
       body: {
@@ -1170,11 +1182,14 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
           completenessReportId: COMPLETENESS_REPORT,
         }),
         reprocessing: {
-          recordsRepaid: 42,
-          recordsReclassified: 17,
-          openPeriodsAffected: 2,
+          departmentMonthsQueued: 3,
+          contractMonthsQueued: 2,
+          proposedPeriodsSkipped: 1,
           closedPeriodsSkipped: 1,
         },
+        queuedClassificationScopes: [
+          { requestId: 'REQ-A09-1', scopeKind: 'department', scopeRef: 'DEPT-A09', period: '2026-09' },
+        ],
       },
     })
 
@@ -1186,17 +1201,18 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
 
     await waitFor(() =>
       expect(
-        screen.getAllByText(/أُعيدت حسبة/).length,
-        'the success callout does not report what activation actually reprocessed',
+        screen.getAllByText(/جُدول تحديث التصنيف تلقائياً/).length,
+        'the success callout does not report the durable background work',
       ).toBeGreaterThan(0),
     )
     const pageText = (document.body.textContent ?? '').replace(/\s+/g, ' ')
-    expect(pageText).toMatch(/42/)
-    expect(pageText).toMatch(/17/)
+    expect(pageText).toMatch(/3 شهر قسم/)
+    expect(pageText).toMatch(/2 شهر عقد/)
+    expect(pageText).toMatch(/شهر مقترح دون تغيير/)
     expect(pageText).toMatch(/تُرك.*1.*شهر مقفل/)
   })
 
-  it('reads as a real, expected zero rather than an empty or broken sentence when nothing was reprocessed', async () => {
+  it('reads as a real, expected zero when no month needed queued work', async () => {
     serveReadyV2()
     serve('POST', new RegExp(`^/api/rule-sets/${V2}/activate$`), {
       body: {
@@ -1205,9 +1221,9 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
           completenessReportId: COMPLETENESS_REPORT,
         }),
         reprocessing: {
-          recordsRepaid: 0,
-          recordsReclassified: 0,
-          openPeriodsAffected: 0,
+          departmentMonthsQueued: 0,
+          contractMonthsQueued: 0,
+          proposedPeriodsSkipped: 0,
           closedPeriodsSkipped: 0,
         },
       },
@@ -1221,7 +1237,7 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
 
     await waitFor(() =>
       expect(
-        screen.getAllByText(/لم يتأثر أي سجل حضور في الأشهر المفتوحة/).length,
+        screen.getAllByText(/لم يُجدول تحديث لأي شهر بهذا التفعيل/).length,
         'a genuine zero must read as a real answer, not a blank or malformed sentence',
       ).toBeGreaterThan(0),
     )

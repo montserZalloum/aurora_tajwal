@@ -35,6 +35,7 @@ const DAYS = 31
 function coverage(
   status: ClassificationCoverage['status'],
   inFlight: ClassificationCoverage['in_flight'] = null,
+  reasonCode: ClassificationCoverage['refresh_reason_code'] = inFlight === 'failed' ? 'request_failed' : null,
 ): ClassificationCoverage {
   const records = status === 'empty' ? 0 : 3
   const missing = status === 'none' ? records : status === 'partial' ? 1 : 0
@@ -46,8 +47,19 @@ function coverage(
     stale: status === 'stale' ? 1 : 0,
     halted: status === 'partial' ? 1 : 0,
     in_flight: inFlight,
-    in_flight_error: inFlight === 'failed' ? 'لا توجد مجموعة قواعد فعّالة لهذا الشهر' : null,
+    in_flight_error: inFlight === 'failed'
+      ? reasonCode === 'no_active_rule_set' ? 'لا توجد مجموعة قواعد فعّالة لهذا الشهر' : 'تعذّر التصنيف بعد محاولات تلقائية.'
+      : null,
     last_run_at: null,
+    refresh_state: inFlight === 'failed'
+      ? 'attention'
+      : inFlight === 'pending' || inFlight === 'running' || missing > 0 || status === 'stale'
+        ? 'refreshing'
+        : 'current',
+    refresh_reason: inFlight === 'failed'
+      ? reasonCode === 'no_active_rule_set' ? 'لا توجد مجموعة قواعد فعّالة لهذا الشهر' : 'تعذّر التصنيف بعد محاولات تلقائية.'
+      : null,
+    refresh_reason_code: reasonCode,
   }
 }
 
@@ -230,7 +242,7 @@ async function mount(options: {
       body: {
         id: `01REQUEST000000000T4COV0${postedRequests}`, legal_entity_id: 'TAJWAL',
         scope_kind: 'department', scope_ref: DEPARTMENT_ID, period: PERIOD,
-        status: 'pending', source_kind: 'manual', source_ref: null, attempts: 0,
+        status: 'pending', source_kind: 'manual', source_kinds: ['manual'], source_ref: null, attempts: 0,
         not_before: null, last_error_code: null, last_error: null, run_id: null,
         requested_by: null, requested_at: '2026-08-31T09:00:00.000Z', started_at: null, finished_at: null,
       },
@@ -265,17 +277,17 @@ describe('T-4 classification coverage callout (PD-542)', () => {
     await mount({ coverage: coverage('none') })
     await loadedMonth()
 
-    expect(screen.getByText('لم يُصنَّف هذا الشهر بعد — الأساسي والإضافي والراحة والعطلة تظهر بعد التصنيف.')).toBeTruthy()
+    expect(screen.getByText('جارٍ تحديث التصنيف تلقائياً…')).toBeTruthy()
     expect(screen.getAllByText('—').length).toBeGreaterThan(0)
-    expect(screen.getByText('المسؤول عن التصنيف: محاسب الرواتب.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'صنِّف الآن' })).toBeNull()
+    expect(screen.queryByText('المسؤول عن التصنيف: محاسب الرواتب.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'إعادة المحاولة يدوياً' })).toBeNull()
   })
 
   it('explains partial coverage, halted days and marks bucket totals as incomplete', async () => {
     await mount({ coverage: coverage('partial') })
     await loadedMonth()
 
-    expect(screen.getByText('التصنيف ناقص: صُنِّف 2 من 3 يوم. 1 يوم متوقف بسبب تعارض في القواعد.')).toBeTruthy()
+    expect(screen.getByText('جارٍ تحديث التصنيف تلقائياً…')).toBeTruthy()
     expect(screen.getAllByText('ناقص').length).toBeGreaterThan(0)
   })
 
@@ -283,7 +295,7 @@ describe('T-4 classification coverage callout (PD-542)', () => {
     await mount({ coverage: coverage('stale') })
     await loadedMonth()
 
-    expect(screen.getByText('تغيّرت بيانات دوام بعد آخر تصنيف — الإجماليات قد لا تكون محدَّثة.')).toBeTruthy()
+    expect(screen.getByText('جارٍ تحديث التصنيف تلقائياً…')).toBeTruthy()
     expect(screen.getAllByText('قد لا يكون محدَّثاً').length).toBeGreaterThan(0)
   })
 
@@ -296,8 +308,8 @@ describe('T-4 classification coverage callout (PD-542)', () => {
   it.each(['pending', 'running'] as const)('shows the blue in-flight state for %s and refreshes the month every five seconds', async (state) => {
     await mount({ coverage: coverage('partial', state) })
     await loadedMonth()
-    expect(screen.getByText('التصنيف قيد التنفيذ…')).toBeTruthy()
-    expect(screen.getByLabelText('قيد التنفيذ')).toBeTruthy()
+    expect(screen.getByText('جارٍ تحديث التصنيف تلقائياً…')).toBeTruthy()
+    expect(screen.getByLabelText('جارٍ التحديث')).toBeTruthy()
 
     const before = monthRequests
     await act(async () => {
@@ -306,14 +318,15 @@ describe('T-4 classification coverage callout (PD-542)', () => {
     await waitFor(() => expect(monthRequests).toBeGreaterThan(before))
   })
 
-  it('shows the Arabic failure and lets an authorised user retry each department/contract scope', async () => {
+  it('shows a retryable request failure and lets an authorised user retry each department/contract scope', async () => {
     await mount({
       coverage: coverage('none', 'failed'),
       permissions: ['classification.run.execute'],
     })
     await loadedMonth()
-    expect(screen.getByText('تعذّر التصنيف: لا توجد مجموعة قواعد فعّالة لهذا الشهر')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'صنِّف الآن' }))
+    expect(screen.getByText('تعذّر تحديث التصنيف تلقائياً')).toBeTruthy()
+    expect(screen.getByText('تعذّر التصنيف بعد محاولات تلقائية.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'إعادة المحاولة يدوياً' }))
 
     await waitFor(() => expect(callsTo('POST', /^\/api\/classification\/requests\?/)).toHaveLength(2))
     const requests = callsTo('POST', /^\/api\/classification\/requests\?/).map((call) => new URL(call.url, window.location.origin))
@@ -323,58 +336,72 @@ describe('T-4 classification coverage callout (PD-542)', () => {
     ])
   })
 
-  // E2E-012 — a complete month may still show an older classifier's buckets; an authorised
-  // user can re-queue it, except when the month is closed (the runner would skip it).
-  it('offers «أعد التصنيف» on a complete month and queues every department/contract scope', async () => {
+  it('does not offer retry for missing active rules and directs the rules owner', async () => {
     await mount({
-      coverage: { ...coverage('complete'), period_closed: false },
+      coverage: coverage('none', 'failed', 'no_active_rule_set'),
       permissions: ['classification.run.execute'],
     })
     await loadedMonth()
-    expect(screen.queryByTestId(TESTIDS.t4.classificationCoverage)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'أعد التصنيف' }))
-
-    await waitFor(() => expect(callsTo('POST', /^\/api\/classification\/requests\?/)).toHaveLength(2))
-    const requests = callsTo('POST', /^\/api\/classification\/requests\?/).map((call) => new URL(call.url, window.location.origin))
-    expect(requests.map((request) => [request.searchParams.get('scope'), request.searchParams.get('ref')])).toEqual([
-      ['department', DEPARTMENT_ID],
-      ['contract', CONTRACT_WITHOUT_DEPARTMENT],
-    ])
+    expect(screen.getByText('لا توجد مجموعة قواعد فعّالة لهذا الشهر')).toBeTruthy()
+    expect(screen.getByText('المسؤول عن تفعيل القواعد أو مراجعتها: مالك القواعد.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'إعادة المحاولة يدوياً' })).toBeNull()
   })
 
-  it('hides «أعد التصنيف» on a closed month and without the run permission', async () => {
+  it('shows halted-day attention without polling or retry and includes the halted count', async () => {
     await mount({
-      coverage: { ...coverage('complete'), period_closed: true },
+      coverage: {
+        ...coverage('partial'),
+        refresh_state: 'attention',
+        refresh_reason: 'أيام متوقفة بسبب تعارض في قواعد الاحتساب — راجع القواعد.',
+        refresh_reason_code: 'halted',
+        halted: 1,
+      },
       permissions: ['classification.run.execute'],
     })
     await loadedMonth()
-    expect(screen.queryByRole('button', { name: 'أعد التصنيف' })).toBeNull()
+    expect(screen.getByText('أيام متوقفة بسبب تعارض في قواعد الاحتساب — راجع القواعد.')).toBeTruthy()
+    expect(screen.getByText('عدد الأيام المتوقفة: 1')).toBeTruthy()
+    expect(screen.queryByLabelText('جارٍ التحديث')).toBeNull()
+    expect(screen.getByText('المسؤول عن تفعيل القواعد أو مراجعتها: مالك القواعد.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'إعادة المحاولة يدوياً' })).toBeNull()
+  })
+
+  it('renders current quietly and keeps frozen months free of stale wording or actions', async () => {
+    await mount({ coverage: { ...coverage('complete'), refresh_state: 'current' }, permissions: ['classification.run.execute'] })
+    await loadedMonth()
+    expect(screen.queryByTestId(TESTIDS.t4.classificationCoverage)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'إعادة المحاولة يدوياً' })).toBeNull()
     cleanup()
 
-    await mount({ coverage: { ...coverage('complete'), period_closed: false } })
+    await mount({
+      coverage: { ...coverage('stale'), period_closed: true, period_frozen: true, refresh_state: 'frozen' },
+      permissions: ['classification.run.execute'],
+    })
     await loadedMonth()
-    expect(screen.queryByRole('button', { name: 'أعد التصنيف' })).toBeNull()
+    expect(screen.queryByText('قد لا يكون محدَّثاً')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'إعادة المحاولة يدوياً' })).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t4.classificationCoverage)).toBeNull()
   })
 
   it('shows a not-permitted details callout alongside attendance coverage and inside the person-day card', async () => {
     await mount({ coverage: coverage('none'), personDayStatus: 403 })
     await loadedMonth()
 
-    expect(screen.getByText('لم يُصنَّف هذا الشهر بعد — الأساسي والإضافي والراحة والعطلة تظهر بعد التصنيف.')).toBeTruthy()
+    expect(screen.getByText('جارٍ تحديث التصنيف تلقائياً…')).toBeTruthy()
     expect(screen.getAllByText('لا تملك صلاحية عرض تفاصيل التصنيف.').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('تصنيف ساعات العمل لأغراض الامتثال')).toBeTruthy()
   })
 
   it('switches to the in-flight callout after enqueue invalidates attendance', async () => {
     await mount({
-      coverage: coverage('none'),
+      coverage: coverage('none', 'failed'),
       permissions: ['classification.run.execute'],
       pendingAfterEnqueue: true,
     })
     await loadedMonth()
-    fireEvent.click(screen.getByRole('button', { name: 'صنِّف الآن' }))
+    fireEvent.click(screen.getByRole('button', { name: 'إعادة المحاولة يدوياً' }))
 
-    await screen.findByText('التصنيف قيد التنفيذ…')
+    await screen.findByText('جارٍ تحديث التصنيف تلقائياً…')
     expect(postedRequests).toBe(2)
     expect(monthRequests).toBeGreaterThan(1)
   })

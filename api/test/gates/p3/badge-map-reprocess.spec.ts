@@ -9,6 +9,7 @@ import {
 } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { buildCsvUploadFixture, ensureDeviceFixture } from '../../fixtures/p3/index.js'
+import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -122,7 +123,7 @@ async function seedWorld() {
   const contractB = await seedContractFixture({ n: 2, personId: b.id, siteId: org.siteId, departmentId: org.openDepartmentId })
   await seedRosterCoverFixture({ contractIds: [contractA.id, contractB.id], period: PERIOD, hours: 8 })
   const device = await ensureDeviceFixture(DEVICE_SERIAL, { siteId: org.siteId })
-  return { org, a, b, device }
+  return { org, a, b, contractA, device }
 }
 
 describe('mapping a badge re-resolves only its own quarantined punches, at once', () => {
@@ -253,6 +254,45 @@ describe('mapping a badge re-resolves only its own quarantined punches, at once'
       'quarantined',
     ])
     expect(await batchStatus(second)).toMatchObject({ status: 'failed', error: 'test' })
+  })
+
+  it('badge reprocess keeps a proposed-month pair unpaid and exposes the distinct import warning', async () => {
+    const world = await seedWorld()
+    if (world.contractA.departmentId === null) throw new Error('badge reprocess fixture needs a department')
+    await seedAccountingPeriodFixture({
+      departmentId: world.contractA.departmentId,
+      yearMonth: PERIOD,
+      status: 'proposed',
+    })
+    const { agent: importer } = await app.asStaff()
+    const { agent: mapper } = await app.asStaffWith(E4_CODES)
+    const batchId = await upload(importer, world.device.id, DAY_1, [BADGE_A])
+
+    const response = await mapper
+      .post(`/api/identity/unresolved-badges/${await sightingId(BADGE_A)}/map`)
+      .send({ person_id: world.a.id, valid_from: DAY_1 })
+    expect([200, 201], response.text).toContain(response.status)
+    expect((response.body as MapBadgeSightingResult).reprocess).toEqual({
+      punches_resolved: 2,
+      batches_reprocessed: [batchId],
+      batches_pending: [],
+    })
+
+    expect(await pairsOf(batchId, BADGE_A)).toMatchObject([
+      { person_id: world.a.id, employment_contract_id: null },
+    ])
+    expect(await recordsOf(world.a.id)).toEqual([])
+    const { rows } = await ownerPool().query<{
+      status: string
+      warnings: Array<{ code: string; message_ar: string }>
+    }>('SELECT status, warnings FROM import_batch WHERE id = $1', [batchId])
+    expect(rows[0]?.status).toBe('completed_with_warnings')
+    expect(rows[0]?.warnings).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        code: 'proposed_period_skipped',
+        message_ar: expect.stringContaining('المقترح للإقفال'),
+      }),
+    ]))
   })
 
   it('a mapping whose valid_from does not reach the punches resolves none of them', async () => {

@@ -27,10 +27,14 @@ import {
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { resolveQueueSlaForEntity } from '../cleaning/parameters.js'
+import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
+import { upsertAttributedRecord } from '../records/record-upsert.js'
+import { createPayableService } from '../records.factories.js'
 import type { QueueService } from '../index.js'
 import {
   QUEUE_ITEM_DETAIL_SELECT,
@@ -147,10 +151,14 @@ export class PgQueueService implements QueueService {
     )
     const { rows } = await appPool().query<QueueItemDbRow>(itemQuery.text, itemQuery.values)
     const row = requireQueueItemRow(rows[0] ?? null, id)
+    const contractCandidates = await activeAttributionContractCandidates(row)
     return {
       ...mapQueueItemRow(row, new Date()),
-      admissible_resolutions: admissibleResolutionKinds(row.kind),
+      admissible_resolutions: admissibleResolutionKinds(row.kind).filter((kind) =>
+        kind !== 'corrected' || row.kind === 'tax_brackets_missing' || hasAttendanceAdjustmentDay(row),
+      ),
       resolution_ref_field: RESOLUTION_REF_FIELD,
+      ...(contractCandidates === undefined ? {} : { contract_candidates: contractCandidates }),
     }
   }
 
@@ -249,6 +257,18 @@ export class PgQueueService implements QueueService {
       // (reading RESOLUTION_KINDS_BY_QUEUE_KIND, PD-116) is the ONE table this checks
       // against; nothing here hand-types the list a second time.
       const admissible = admissibleResolutionKinds(before.kind)
+      if (
+        input.resolution_kind === 'corrected' &&
+        before.kind !== 'tax_brackets_missing' &&
+        !hasAttendanceAdjustmentDay(before)
+      ) {
+        throw repairConflict(
+          before,
+          'corrected',
+          'صحّح مصدر هذا البند ثم أقرّ به؛ لا يُسجّل كتعديل حضور',
+          'fix this item at its source, then acknowledge it; it is not an attendance adjustment',
+        )
+      }
       if (!admissible.includes(input.resolution_kind)) {
         const details: InadmissibleResolutionDetails = {
           queue_item_id: id,
@@ -269,8 +289,13 @@ export class PgQueueService implements QueueService {
         })
       }
 
-      // Never touches punch_event (see the class comment): only review_queue_item's own
-      // columns move.
+      const verifiedAdjustmentId = await performClaimedResolutionRepair(tx, before, input, ctx)
+      const resolutionRef = verifiedAdjustmentId
+        ? { attendance_adjustment_id: verifiedAdjustmentId }
+        : input.resolution_ref
+
+      // The ticket closes only after a claimed repair has happened or its repaired fact has
+      // been verified. A decision-only resolution still changes only review_queue_item.
       await tx.query(
         `UPDATE review_queue_item
             SET status = 'resolved',
@@ -284,7 +309,7 @@ export class PgQueueService implements QueueService {
         [
           id,
           input.resolution_kind,
-          input.resolution_ref ? JSON.stringify(input.resolution_ref) : null,
+          resolutionRef ? JSON.stringify(resolutionRef) : null,
           input.note ?? null,
           ctx.actorId,
           input.reason_code_id ?? null,
@@ -293,6 +318,433 @@ export class PgQueueService implements QueueService {
       return requireQueueItemRow(await readQueueItemDetailRow(tx, id), id)
     })
   }
+}
+
+type AttributionContractCandidate = {
+  employment_contract_id: string
+  label_ar: string
+}
+
+/** Only phase-3 attribution findings carry this evidence shape; person-day overlap findings
+ *  carry `contributions` and keep their existing decision-only behaviour. */
+function phase3CandidateIds(evidence: Record<string, unknown>): string[] | undefined {
+  const value = evidence['candidate_contract_ids']
+  if (!Array.isArray(value)) return undefined
+  // The evidence key identifies phase 3 even when corrupted; an empty safe set makes the
+  // UI offer nothing and keeps resolve from falling through to decision-only semantics.
+  if (!value.every((id) => typeof id === 'string')) return []
+  return value
+}
+
+async function activeAttributionContractCandidates(
+  item: QueueItemDbRow,
+): Promise<readonly AttributionContractCandidate[] | undefined> {
+  const ids = phase3CandidateIds(item.evidence)
+  if (item.kind !== 'attribution_ambiguous' || ids === undefined) return undefined
+  const personId = typeof item.subject_ref['person_id'] === 'string'
+    ? item.subject_ref['person_id']
+    : item.person_id
+  const entryDate = item.subject_ref['entry_date']
+  if (!personId || typeof entryDate !== 'string' || ids.length === 0) return []
+
+  const { rows } = await appPool().query<{
+    id: string
+    start_date: string
+    job_title_name_ar: string | null
+    department_name_ar: string | null
+    site_name_ar: string | null
+  }>(
+    `SELECT ec.id, to_char(ec.effective_from, 'DD/MM/YYYY') AS start_date,
+            jt.name_ar AS job_title_name_ar,
+            department.name_ar AS department_name_ar, site.name_ar AS site_name_ar
+       FROM employment_contract ec
+       LEFT JOIN job_title jt ON jt.id = ec.job_title_id
+       LEFT JOIN department ON department.id = ec.department_id
+       LEFT JOIN site ON site.id = ec.site_id
+      WHERE ec.id = ANY($1::text[])
+        AND ec.legal_entity_id = $2 AND ec.person_id = $3
+        AND ec.effective_from <= $4::date
+        AND (ec.effective_to IS NULL OR $4::date < ec.effective_to)
+      ORDER BY jt.name_ar, department.name_ar, site.name_ar, ec.id`,
+    [ids, item.legal_entity_id, personId, entryDate],
+  )
+  return rows.map((row) => ({
+    employment_contract_id: row.id,
+    label_ar: [row.job_title_name_ar, row.department_name_ar, row.site_name_ar]
+      .filter((part): part is string => Boolean(part))
+      .join(' — ') + ` — من ${row.start_date}`,
+  }))
+}
+
+async function performClaimedResolutionRepair(
+  tx: Tx,
+  item: QueueItemDbRow,
+  input: ResolveQueueItemInput,
+  ctx: QueueWriteContext,
+): Promise<string | null> {
+  if (
+    item.kind === 'attribution_ambiguous' &&
+    input.resolution_kind === 'assigned_contract' &&
+    phase3CandidateIds(item.evidence) !== undefined
+  ) {
+    await assignAttributionContracts(tx, item, input, ctx)
+    return null
+  }
+
+  switch (input.resolution_kind) {
+    case 'paired':
+      await verifyPairExistsForQueuePunch(tx, item, input.resolution_ref?.punch_pair_id)
+      return null
+    case 'mapped_identifier':
+      await verifyBadgeReprocessed(tx, item, input.resolution_ref?.person_identifier_id)
+      return null
+    case 'corrected':
+      if (item.kind === 'tax_brackets_missing') {
+        await verifyTaxBracketsCoverPeriod(tx, item)
+        return null
+      } else {
+        return await verifyAttendanceCorrection(tx, item, input.resolution_ref?.attendance_adjustment_id)
+      }
+    case 'candidate_chosen':
+      await verifyMidnightDecision(tx, item, input.resolution_ref?.candidate_key)
+      return null
+    case 'authorisation_attached':
+      await verifyOvertimeAuthorisation(tx, item, input.resolution_ref?.overtime_authorization_id)
+      return null
+    case 'override_applied':
+      await verifyPayrollOverride(tx, item, input.resolution_ref?.payroll_override_id)
+      return null
+    default:
+      // Acknowledgements and decisions deliberately settle only the ticket.
+      return null
+  }
+}
+
+/** Corrected is an attendance action only when this item identifies the affected day. */
+function hasAttendanceAdjustmentDay(item: QueueItemDbRow): boolean {
+  const attendanceRecordId = stringField(item.subject_ref, 'attendance_record_id') ??
+    stringField(item.evidence, 'attendance_record_id')
+  if (item.kind === 'stale_reference_disagreement') return attendanceRecordId !== null
+  if (
+    item.kind === 'geographic_implausibility' &&
+    stringField(item.subject_ref, 'punch_event_id') !== null
+  ) return false
+  if (
+    item.kind !== 'over_20h_span' &&
+    item.kind !== 'over_16h_person_day' &&
+    item.kind !== 'over_24h_person_day' &&
+    item.kind !== 'geographic_implausibility' &&
+    item.kind !== 'negative_rest_gap'
+  ) return false
+  const personId = item.person_id ?? stringField(item.subject_ref, 'person_id')
+  const entryDate = stringField(item.subject_ref, 'entry_date') ?? stringField(item.evidence, 'entry_date')
+  return attendanceRecordId !== null || (personId !== null && entryDate !== null)
+}
+
+async function assignAttributionContracts(
+  tx: Tx,
+  item: QueueItemDbRow,
+  input: ResolveQueueItemInput,
+  ctx: QueueWriteContext,
+): Promise<void> {
+  const candidateIds = phase3CandidateIds(item.evidence) ?? []
+  const personId = stringField(item.subject_ref, 'person_id')
+  const entryDate = stringField(item.subject_ref, 'entry_date')
+  const contractId = input.resolution_ref?.employment_contract_id
+  if (!personId || !entryDate || !contractId) {
+    throw repairValidation(item, 'assigned_contract', 'بيانات الإسناد غير مكتملة', 'assigned_contract requires the item date, person, and a contract id')
+  }
+  if (!candidateIds.includes(contractId)) {
+    throw repairValidation(item, 'assigned_contract', 'العقد المختار ليس من مرشّحي هذا البند', 'the selected contract is not one of this item’s offered candidates')
+  }
+
+  const { rows: contracts } = await tx.query<{
+    id: string
+    site_id: string
+    department_id: string | null
+    legal_entity_id: string
+  }>(
+    `SELECT id, site_id, department_id, legal_entity_id
+       FROM employment_contract
+      WHERE id = $1 AND person_id = $2 AND legal_entity_id = $3
+        AND effective_from <= $4::date
+        AND (effective_to IS NULL OR $4::date < effective_to)
+      FOR SHARE`,
+    [contractId, personId, item.legal_entity_id, entryDate],
+  )
+  const contract = contracts[0]
+  if (!contract) {
+    throw repairValidation(item, 'assigned_contract', 'العقد المختار غير سارٍ في تاريخ البصمة', 'the selected candidate contract is not active for this person on the punch date')
+  }
+
+  await assertNoFrozenPeriod(tx, { contractIds: [contract.id], from: entryDate, to: entryDate })
+
+  const { rows: pairs } = await tx.query<{ id: string }>(
+    `SELECT id FROM punch_pair
+      WHERE legal_entity_id = $1 AND person_id = $2 AND entry_date = $3::date
+        AND employment_contract_id IS NULL AND superseded_by_pair_id IS NULL
+      ORDER BY id
+      FOR UPDATE`,
+    [item.legal_entity_id, personId, entryDate],
+  )
+  if (pairs.length === 0) {
+    throw repairConflict(
+      item,
+      'assigned_contract',
+      'لا توجد بصمة حالية غير منسوبة لهذا اليوم؛ لم يُسجَّل الحل',
+      'there is no current unattributed punch pair left on this person-day, so no resolution was recorded',
+    )
+  }
+
+  const recordIds = new Set<string>()
+  for (const pair of pairs) {
+    const upserted = await upsertAttributedRecord(tx, pair.id, {
+      personId,
+      employmentContractId: contract.id,
+      entryDate,
+      siteId: contract.site_id,
+      departmentId: contract.department_id,
+      legalEntityId: contract.legal_entity_id,
+      actorId: ctx.actorId,
+    })
+    recordIds.add(upserted.recordId)
+    if (upserted.previousRecordId !== null) recordIds.add(upserted.previousRecordId)
+  }
+
+  const payable = createPayableService()
+  for (const recordId of recordIds) await payable.payable(recordId)
+
+  await attendanceRecordWriteHooks.run({
+    tx,
+    legalEntityId: item.legal_entity_id,
+    attendanceRecordIds: [...recordIds],
+    ctx: { ...ctx, legalEntityId: item.legal_entity_id },
+  })
+}
+
+async function verifyPairExistsForQueuePunch(
+  tx: Tx,
+  item: QueueItemDbRow,
+  pairId: string | undefined,
+): Promise<void> {
+  const punchEventId = stringField(item.subject_ref, 'punch_event_id')
+  if (!pairId || !punchEventId) {
+    throw repairConflict(item, 'paired', 'لا يوجد اقتران فعلي لهذه البصمة', 'the referenced punch pair does not prove this punch was paired')
+  }
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id FROM punch_pair
+      WHERE id = $1 AND superseded_by_pair_id IS NULL
+        AND (in_event_id = $2 OR out_event_id = $2)
+      LIMIT 1`,
+    [pairId, punchEventId],
+  )
+  if (!rows[0]) {
+    throw repairConflict(item, 'paired', 'لا يوجد اقتران فعلي لهذه البصمة', 'the referenced punch pair does not prove this punch was paired')
+  }
+}
+
+async function verifyBadgeReprocessed(
+  tx: Tx,
+  item: QueueItemDbRow,
+  identifierId: string | undefined,
+): Promise<void> {
+  const badge = stringField(item.subject_ref, 'raw_badge')
+  const device = stringField(item.subject_ref, 'device_serial')
+  const period = stringField(item.subject_ref, 'period')
+  if (!identifierId || !badge || !device || !period || !item.import_batch_id) {
+    throw repairConflict(item, 'mapped_identifier', 'اربط البطاقة وأعد تشغيل الدفعة من شاشة ربط المعرّفات', 'the badge mapping and batch replay have not been verified')
+  }
+  const { rows: mappings } = await tx.query<{ id: string }>(
+    `SELECT id FROM person_identifier
+      WHERE id = $1 AND value = $2
+        AND (scope_device_serial IS NULL OR scope_device_serial = $3)
+        AND (scope_site_id IS NULL OR $4::text IS NULL OR scope_site_id = $4)
+        AND valid_from <= (to_date($5 || '-01', 'YYYY-MM-DD') + INTERVAL '1 month - 1 day')::date
+        AND (valid_to IS NULL OR valid_to > to_date($5 || '-01', 'YYYY-MM-DD'))
+      LIMIT 1`,
+    [identifierId, badge, device, item.site_id, period],
+  )
+  const { rows: unresolved } = await tx.query<{ exists: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM punch_event
+        WHERE import_batch_id = $1 AND raw_badge = $2 AND device_serial = $3
+          AND to_char(punched_at AT TIME ZONE 'Asia/Amman', 'YYYY-MM') = $4
+          AND resolution_status = 'quarantined'
+          AND resolution_reason IN ('unknown_badge', 'ambiguous_badge')
+     ) AS exists`,
+    [item.import_batch_id, badge, device, period],
+  )
+  if (!mappings[0] || unresolved[0]?.exists) {
+    throw repairConflict(item, 'mapped_identifier', 'لم تُحل بصمات هذه البطاقة بعد؛ اربطها وأعد تشغيل الدفعة من شاشة ربط المعرّفات', 'the badge has not been mapped and reprocessed for this batch')
+  }
+}
+
+async function verifyAttendanceCorrection(
+  tx: Tx,
+  item: QueueItemDbRow,
+  adjustmentId: string | undefined,
+): Promise<string> {
+  const attendanceRecordId = stringField(item.subject_ref, 'attendance_record_id') ??
+    stringField(item.evidence, 'attendance_record_id')
+  const personId = item.person_id ?? stringField(item.subject_ref, 'person_id')
+  const entryDate = stringField(item.subject_ref, 'entry_date') ?? stringField(item.evidence, 'entry_date')
+  if (!attendanceRecordId && (!personId || !entryDate)) {
+    throw repairConflict(item, 'corrected', 'لا توجد بيانات تربط التعديل بهذا البند', 'the item does not identify the attendance day this adjustment must repair')
+  }
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT aa.id FROM attendance_adjustment aa
+       JOIN attendance_record ar ON ar.id = aa.attendance_record_id
+      WHERE ($1::text IS NULL OR aa.id = $1)
+        AND aa.kind IN ('correction', 'repair', 'discretion')
+        AND ($2::text IS NULL OR ar.id = $2)
+        AND ($3::text IS NULL OR ar.person_id = $3)
+        AND ($4::date IS NULL OR ar.entry_date = $4::date)
+        AND aa.at > $5::timestamptz
+      ORDER BY aa.at DESC, aa.seq DESC
+      LIMIT 1`,
+    [adjustmentId ?? null, attendanceRecordId ?? null, personId, entryDate ?? null, item.detected_at],
+  )
+  if (!rows[0]) {
+    throw repairConflict(item, 'corrected', 'لا يوجد تعديل حضور أحدث من تاريخ رصد هذا البند ويثبت تصحيحه', 'no attendance adjustment created after detection proves this item was repaired')
+  }
+  return rows[0].id
+}
+
+async function verifyTaxBracketsCoverPeriod(tx: Tx, item: QueueItemDbRow): Promise<void> {
+  const period = item.period ?? stringField(item.subject_ref, 'period')
+  if (!period || !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
+    throw repairConflict(
+      item,
+      'corrected',
+      'لا توجد فترة صالحة للتحقق من شرائح الضريبة',
+      'the item does not identify a valid tax period to verify',
+    )
+  }
+  const { rows } = await tx.query<{ exists: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM income_tax_bracket
+        WHERE legal_entity_id = $1
+          AND valid_from <= (to_date($2 || '-01', 'YYYY-MM-DD') + INTERVAL '1 month - 1 day')::date
+          AND (valid_to IS NULL OR (to_date($2 || '-01', 'YYYY-MM-DD') + INTERVAL '1 month - 1 day')::date < valid_to)
+     ) AS exists`,
+    [item.legal_entity_id, period],
+  )
+  if (!rows[0]?.exists) {
+    throw repairConflict(
+      item,
+      'corrected',
+      'لا توجد شرائح ضريبة دخل سارية في آخر يوم من الفترة',
+      'no income-tax bracket is effective on the final day of this period',
+    )
+  }
+}
+
+async function verifyMidnightDecision(
+  tx: Tx,
+  item: QueueItemDbRow,
+  chosenSource: string | undefined,
+): Promise<void> {
+  const attendanceRecordId = stringField(item.subject_ref, 'attendance_record_id')
+  if (!chosenSource || !attendanceRecordId) {
+    throw repairConflict(item, 'candidate_chosen', 'اعتمد الاختيار من بطاقة الاحتساب أولاً', 'the classification decision has not been applied')
+  }
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT md.id FROM midnight_ph_decision md
+       JOIN day_classification dc ON dc.id = md.day_classification_id
+      WHERE md.review_item_id = $1 AND md.chosen_source = $2
+        AND md.superseded_at IS NULL AND dc.attendance_record_id = $3
+        AND dc.midnight_decision_id = md.id
+      LIMIT 1`,
+    [item.id, chosenSource, attendanceRecordId],
+  )
+  if (!rows[0]) {
+    throw repairConflict(item, 'candidate_chosen', 'اعتمد الاختيار من بطاقة الاحتساب أولاً', 'the classification decision has not been applied')
+  }
+}
+
+async function verifyOvertimeAuthorisation(
+  tx: Tx,
+  item: QueueItemDbRow,
+  authorisationId: string | undefined,
+): Promise<void> {
+  const contractId = stringField(item.subject_ref, 'employment_contract_id')
+  const entryDate = stringField(item.subject_ref, 'entry_date')
+  if (!authorisationId || !contractId || !entryDate) {
+    throw repairConflict(item, 'authorisation_attached', 'أرفق التفويض من شاشة تفويضات العمل الإضافي أولاً', 'the overtime authorisation does not cover this item')
+  }
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT oa.id FROM overtime_authorization oa
+       JOIN employment_contract ec ON ec.id = $2 AND ec.legal_entity_id = oa.legal_entity_id
+      WHERE oa.id = $1 AND oa.legal_entity_id = $3 AND oa.status = 'authorised'
+        AND oa.from_date <= $4::date AND $4::date <= oa.to_date
+        AND (
+          (oa.scope_kind IN ('person_day', 'person_period') AND oa.scope_ref = ec.person_id)
+          OR (oa.scope_kind = 'contract_period' AND oa.scope_ref = ec.id)
+          OR (oa.scope_kind = 'department_period' AND oa.scope_ref = ec.department_id)
+          OR (oa.scope_kind = 'work_package' AND oa.scope_ref = ec.work_package_id)
+        )
+      LIMIT 1`,
+    [authorisationId, contractId, item.legal_entity_id, entryDate],
+  )
+  if (!rows[0]) {
+    throw repairConflict(item, 'authorisation_attached', 'أرفق تفويضاً يغطي هذا العقد واليوم أولاً', 'the referenced overtime authorisation does not cover this contract-day')
+  }
+}
+
+async function verifyPayrollOverride(
+  tx: Tx,
+  item: QueueItemDbRow,
+  overrideId: string | undefined,
+): Promise<void> {
+  const personId = item.person_id ?? stringField(item.evidence, 'person_id')
+  const period = item.period ?? stringField(item.evidence, 'period')
+  if (!overrideId || !personId || !period) {
+    throw repairConflict(item, 'override_applied', 'لا يوجد قرار رواتب مطبّق لهذا البند', 'the referenced payroll override does not exist')
+  }
+  const { rows } = await tx.query<{ override_id: string }>(
+    `SELECT override_id FROM payroll_negative_net_decision
+      WHERE override_id = $1 AND legal_entity_id = $2 AND source_queue_item_id = $3
+        AND person_id = $4 AND trim(period_ref::text) = $5 AND status = 'applied'`,
+    [overrideId, item.legal_entity_id, item.id, personId, period],
+  )
+  if (!rows[0]) {
+    throw repairConflict(item, 'override_applied', 'لا يوجد قرار رواتب مطبّق لهذا البند', 'the referenced payroll override does not exist')
+  }
+}
+
+function stringField(value: Record<string, unknown>, key: string): string | null {
+  const found = value[key]
+  return typeof found === 'string' ? found : null
+}
+
+function repairConflict(
+  item: QueueItemDbRow,
+  resolutionKind: ResolveQueueItemInput['resolution_kind'],
+  messageAr: string,
+  messageEn: string,
+): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.DatedRowStarted,
+    status: 409,
+    messageAr,
+    messageEn,
+    details: { queue_item_id: item.id, kind: item.kind, resolution_kind: resolutionKind },
+  })
+}
+
+function repairValidation(
+  item: QueueItemDbRow,
+  resolutionKind: ResolveQueueItemInput['resolution_kind'],
+  messageAr: string,
+  messageEn: string,
+): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 422,
+    messageAr,
+    messageEn,
+    details: { queue_item_id: item.id, kind: item.kind, resolution_kind: resolutionKind },
+  })
 }
 
 /**

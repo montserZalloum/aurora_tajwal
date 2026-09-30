@@ -4,7 +4,6 @@ import {
   DomainError,
   Hours,
   OT_SCOPE_REF_TARGET,
-  PeriodClosed,
   type AuthorizationDocumentPart,
   type CreateAuthorizationInput,
   type FieldError,
@@ -17,6 +16,7 @@ import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { scoped } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import type { Tx } from '../../../platform/db/tx.js'
+import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { HttpRequest } from '../../../platform/http/http-request.js'
 import { requestScope } from '../../../platform/http/session.guard.js'
@@ -340,23 +340,15 @@ export async function assertCreateReferencesResolve(
 }
 
 /**
- * R2-010/PD-565 — an overtime authorisation is a payroll/classification INPUT (spec §2.14:
+ * R2-010/PD-565 + classification freshness (30 Sep 2026) — an overtime authorisation is a payroll/classification INPUT (spec §2.14:
  * it changes what a record's overtime MEANS, authorised vs unauthorised), so the owner's rule
  * for a closed month ("protected from … any other action that could mutate its
- * attendance/payroll inputs") reaches it too. Before this fix, `create()` accepted and stored
- * a `from_date`/`to_date` dated inside an already-`closed` `accounting_period` with no error —
- * the classification runner's `periodLock.isLocked` gate (and 0724's DB trigger behind it)
- * silently skip re-classifying the covered records, so the month's numbers never move, but
- * nothing told the person who clicked «حفظ التفويض» that their new, «نشط» row would never
- * actually do anything (R2-010).
+ * attendance/payroll inputs") reaches it too. A proposed month is frozen until withdrawal;
+ * closed-period refusal remains PeriodClosed with the same details.
  *
- * The SAME `PeriodClosed` `contract.service.ts`'s `assertNoClosedPeriodOver` and
- * `grid/manual-entry.service.ts`'s `assertPeriodOpenForContractDay` already throw — reused,
- * never a parallel error. The query is `assertNoClosedPeriodOver`'s own half-open-range shape
- * (`[from, to)`), with `to_date` here always given and INCLUSIVE (0303's own column), so the
- * exclusive bound passed in is `to_date + 1 day`. A range straddling two closed months names
- * the EARLIEST one — `ORDER BY year_month LIMIT 1`, the same choice made everywhere else this
- * pattern appears.
+ * The shared frozen-period helper preserves this writer's old `PeriodClosed` details while
+ * adding the proposed-month refusal. `to_date` is inclusive (0303's own column), matching
+ * the helper's inclusive date range; a range straddling months names the earliest frozen one.
  */
 export async function assertAuthorisationPeriodOpen(
   tx: Tx,
@@ -364,21 +356,7 @@ export async function assertAuthorisationPeriodOpen(
   fromDate: string,
   toDate: string,
 ): Promise<void> {
-  const { rows } = await tx.query<{ id: string; year_month: string }>(
-    `SELECT id, trim(year_month) AS year_month
-       FROM accounting_period
-      WHERE department_id = $1
-        AND status = 'closed'
-        AND year_month >= to_char($2::date, 'YYYY-MM')
-        AND to_date(year_month, 'YYYY-MM') < ($3::date + INTERVAL '1 day')
-      ORDER BY year_month
-      LIMIT 1`,
-    [departmentId, fromDate, toDate],
-  )
-  const closed = rows[0]
-  if (closed) {
-    throw new PeriodClosed({ periodId: closed.id, yearMonth: closed.year_month, status: 'closed' })
-  }
+  await assertNoFrozenPeriod(tx, { departmentIds: [departmentId], from: fromDate, to: toDate })
 }
 
 /** Everything this lane puts in the object store goes in one bucket, named for what it is —

@@ -225,11 +225,12 @@ describe('E2E-R02-006 · a rule set’s activation may be backdated inside an op
     ruleSetActivationHooks.register('backdate-spec-capture', async (event) => {
       seen.push(event.effectiveFrom)
       return {
-        runIds: [],
+        mode: 'enqueue',
+        queuedScopes: [],
         reprocessing: {
-          recordsRepaid: 0,
-          recordsReclassified: 0,
-          openPeriodsAffected: 0,
+          departmentMonthsQueued: 0,
+          contractMonthsQueued: 0,
+          proposedPeriodsSkipped: 0,
           closedPeriodsSkipped: 0,
         },
       }

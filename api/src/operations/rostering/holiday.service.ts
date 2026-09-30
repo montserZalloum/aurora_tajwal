@@ -22,6 +22,7 @@ import { inTransaction } from '../../platform/db/tx.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import {
   convertPatternDaysToHoliday,
+  assertHolidayDatesNotProposed,
   onlyRow,
   revertPatternDaysFromHoliday,
   withUniqueMapped,
@@ -216,12 +217,14 @@ class HolidayRepository extends Repository<HolidayRow> {
         'holiday',
         async () => {
           const legalEntityId = await readCalendarLegalEntityId(tx, input.calendar_id)
+          let previousLegalEntityId: string | null = null
           // The date (or the calendar) may move. Reverting the OLD date's conversion
           // before applying the NEW one keeps the invariant `create()` establishes true
           // after an edit too: exactly the live patterns whose `pattern_day` covers the
           // CURRENT date carry `public_holiday` for this row.
           if (before.date !== input.date || before.calendar_id !== input.calendar_id) {
             const beforeLegalEntityId = await readCalendarLegalEntityId(tx, before.calendar_id)
+            previousLegalEntityId = beforeLegalEntityId
             await revertPatternDaysFromHoliday(tx, beforeLegalEntityId, before.date)
           }
           // D7: an edit keeps the block's confirmation exactly as it is. `confirmed_at`/
@@ -248,6 +251,29 @@ class HolidayRepository extends Repository<HolidayRow> {
           // (or both) actually moved a day's kind. `ctx` reaches the classification
           // consumer (P4-FIX-12c).
           await drainRefreshQueue(tx, ctx)
+          if (previousLegalEntityId !== null) {
+            // A PH on a rest cover changes no pattern_day, so the refresh drain alone
+            // cannot reclassify the old/new midnight orientations (PD-621). Cover both
+            // entity/date pairs after the roster drain; identical scopes collapse to one
+            // event when only a same-entity calendar reference changed.
+            const scopes = [
+              { legalEntityId: previousLegalEntityId, date: before.date },
+              { legalEntityId, date: input.date },
+            ]
+            const seen = new Set<string>()
+            for (const scope of scopes) {
+              const key = `${scope.legalEntityId}\u0000${scope.date}`
+              if (seen.has(key)) continue
+              seen.add(key)
+              await holidayRecognitionHooks.run({
+                tx,
+                legalEntityId: scope.legalEntityId,
+                holidayId: id,
+                date: scope.date,
+                ctx,
+              })
+            }
+          }
           return await readHolidayRow(tx, id)
         },
         async () => findExistingHoliday(input.calendar_id, input.date),
@@ -567,11 +593,12 @@ export class PgHolidayService implements HolidayService {
 
   async create(input: CreateHolidayInput, ctx: WriteContext): Promise<HolidayRow> {
     return await inTransaction(async (tx) => {
+      const legalEntityId = await readCalendarLegalEntityId(tx, input.calendar_id)
+      await assertHolidayDatesNotProposed(tx, [{ legalEntityId, date: input.date }])
       // D6 applies to a NEW date too: a holiday created inside a month somebody was already
       // paid for would convert that month's `pattern_day` rows and re-classify days the
       // money was computed from. Same lock, same remedy (فروقات / a reopen) — the calendar
       // is not where a paid month gets corrected.
-      const legalEntityId = await readCalendarLegalEntityId(tx, input.calendar_id)
       const impact = await holidayDateImpact(tx, legalEntityId, [input.date])
       if (impact.locked) throw new HolidayInPaidPayroll(impact)
       return await this.holidays.create(input, ctx)
@@ -594,13 +621,18 @@ export class PgHolidayService implements HolidayService {
   async update(id: string, input: CreateHolidayInput, ctx: WriteContext): Promise<HolidayRow> {
     const before = await this.getOrThrow(id)
     return await inTransaction(async (tx) => {
+      const beforeLegalEntityId = await readCalendarLegalEntityId(tx, before.calendar_id)
+      const targetLegalEntityId = await readCalendarLegalEntityId(tx, input.calendar_id)
+      await assertHolidayDatesNotProposed(tx, [
+        { legalEntityId: beforeLegalEntityId, date: before.date },
+        { legalEntityId: targetLegalEntityId, date: input.date },
+      ])
       // D6: the CURRENT block, and — when the date or the calendar moves — the NEW date as
       // if it were a one-day block. The money question is about the month the holiday lands
       // in, which may be a different one from the month it is leaving.
       await this.assertBlockUnlocked(tx, before.id)
       if (before.date !== input.date || before.calendar_id !== input.calendar_id) {
-        const targetEntity = await readCalendarLegalEntityId(tx, input.calendar_id)
-        const impact = await holidayDateImpact(tx, targetEntity, [input.date])
+        const impact = await holidayDateImpact(tx, targetLegalEntityId, [input.date])
         if (impact.locked) throw new HolidayInPaidPayroll(impact)
       }
       return await this.holidays.update(id, input, ctx, before)
@@ -613,7 +645,12 @@ export class PgHolidayService implements HolidayService {
     ctx: WriteContext,
   ): Promise<HolidayRow> {
     const before = await this.getOrThrow(id)
-    return inTransaction(() => this.holidays.setRecognition(id, input, ctx, before))
+    return inTransaction(async (tx) => {
+      await assertHolidayDatesNotProposed(tx, [
+        { legalEntityId: await readCalendarLegalEntityId(tx, before.calendar_id), date: before.date },
+      ])
+      return this.holidays.setRecognition(id, input, ctx, before)
+    })
   }
 
   async archive(id: string, ctx: WriteContext): Promise<HolidayRow> {
@@ -625,6 +662,8 @@ export class PgHolidayService implements HolidayService {
         // not become un-archivable (D6).
         return await this.holidays.archive(id, ctx, before)
       }
+      const legalEntityId = await readCalendarLegalEntityId(tx, before.calendar_id)
+      await assertHolidayDatesNotProposed(tx, [{ legalEntityId, date: before.date }])
       await this.assertBlockUnlocked(tx, before.id)
       return await this.holidays.archive(id, ctx, before)
     })
@@ -638,6 +677,7 @@ export class PgHolidayService implements HolidayService {
         // date inside a PAID month is refused exactly as creating one there would be. The
         // row is archived, so the check is by DATE (its block carries no live conversion).
         const legalEntityId = await readCalendarLegalEntityId(tx, before.calendar_id)
+        await assertHolidayDatesNotProposed(tx, [{ legalEntityId, date: before.date }])
         const impact = await holidayDateImpact(tx, legalEntityId, [before.date])
         if (impact.locked) throw new HolidayInPaidPayroll(impact)
       }
@@ -742,6 +782,14 @@ export class PgHolidayService implements HolidayService {
           if (row) before.push(row)
         }
       }
+      const affectedDates = []
+      for (const row of before) {
+        affectedDates.push({
+          legalEntityId: await readCalendarLegalEntityId(tx, row.calendar_id),
+          date: row.date,
+        })
+      }
+      await assertHolidayDatesNotProposed(tx, affectedDates)
       await this.holidays.setConfirmed(before, confirmed, ctx)
 
       const after = new Map(current)

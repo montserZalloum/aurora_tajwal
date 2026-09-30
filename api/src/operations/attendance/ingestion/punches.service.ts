@@ -3,7 +3,6 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   HUMAN_RESOLUTION_STATUSES,
-  PeriodClosed,
   type ListPunchesQuery,
   type ManualPairInput,
   type ManualPairResult,
@@ -20,6 +19,7 @@ import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { scopedByLegalEntity } from './import-support.js'
 import { assertContractInWriteScope } from '../write-scope.js'
@@ -342,7 +342,7 @@ function repairValidationError(path: string, code: string, messageAr: string, me
 
 type RepairContract = { id: string; site_id: string; department_id: string | null; legal_entity_id: string }
 
-/** Mirrors the attribution chain's read-only steps so scope and a closed month are checked
+/** Mirrors the attribution chain's read-only steps so scope and frozen-month state are checked
  * before T-6 creates a pair, cleaning action, record, or audit event. */
 async function repairContractCandidate(
   tx: Tx,
@@ -405,13 +405,11 @@ function manualRecordExists(): DomainError {
 
 async function assertContractMonthOpen(tx: Tx, contract: RepairContract, entryDate: string): Promise<void> {
   if (contract.department_id === null) return
-  const yearMonth = entryDate.slice(0, 7)
-  const { rows } = await tx.query<{ id: string; status: string }>(
-    `SELECT id, status FROM accounting_period
-      WHERE department_id = $1 AND year_month = $2 AND status = 'closed'`,
-    [contract.department_id, yearMonth],
-  )
-  if (rows[0]) throw new PeriodClosed({ periodId: rows[0].id, yearMonth, status: 'closed' })
+  await assertNoFrozenPeriod(tx, {
+    departmentIds: [contract.department_id],
+    from: entryDate,
+    to: entryDate,
+  })
 }
 
 /** The ambiguous attribution queue lists this entry-date contract set as possible owners.
@@ -513,7 +511,7 @@ export async function manualPair(
         )
       }
 
-      // Scope is deliberately checked before closed-period state so an out-of-scope
+      // Scope is deliberately checked before frozen-period state so an out-of-scope
       // caller receives the same not-found refusal as a named, inaccessible contract.
       let lastOutOfScope: Error | null = null
       for (const contract of possibleContracts) {
@@ -594,7 +592,7 @@ export async function manualPair(
     if (!cleaningAction) throw new Error('punches.service: cleaning_action insert returned no row')
 
     const attribution = await createAttributionService().attribute(pairId)
-    if (attribution.outcome === 'period_closed') {
+    if (attribution.outcome === 'period_closed' || attribution.outcome === 'period_proposed') {
       await assertContractMonthOpen(tx, {
         id: attribution.employment_contract_id,
         site_id: candidate?.site_id ?? '',

@@ -30,6 +30,8 @@ import {
   weekdayMonth,
   type ShiftTypesFixture,
 } from '../../fixtures/p2/index.js'
+import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
+import { seedPersonFixture } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -1229,6 +1231,128 @@ describe('phase-2 gate · a special period is a dated WINDOW (FR-ROS-5a, BR-17, 
         untouched.required.seconds,
         'the override reached ONE window over ONE site — the other client\'s month did not move',
       ).toBe(MARCH_ADJUSTED)
+    })
+  })
+
+  describe('proposed-month governance (classification freshness, 30 Sep 2026)', () => {
+    it('refuses create and update over an affected proposed month without writes, then allows both after withdrawal', async () => {
+      const period = await seedAccountingPeriodFixture({
+        departmentId: world.accepting.departmentId,
+        yearMonth: MARCH,
+        status: 'proposed',
+      })
+      const createBody = windowBody(world, {
+        scope_ref: world.accepting.siteId,
+        roster_pattern_id: world.explicit.patternId,
+        valid_from: '2026-03-23',
+        valid_to: '2026-03-25',
+        name_ar: 'نافذة مفتوحة بعد اقتراح الإقفال',
+      })
+      const updateBody = { ...createBody, valid_from: '2026-03-26', valid_to: '2026-03-28' }
+      const beforeCount = await windowCount(world.accepting.siteId)
+      const beforeWindow = await agent.get(`/api/special-periods/${world.explicit.windowId}`)
+      expect(beforeWindow.status, beforeWindow.text).toBe(200)
+
+      const createRefusal = await agent.post('/api/special-periods').send(createBody)
+      expect(createRefusal.status, createRefusal.text).toBe(409)
+      expect((createRefusal.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.PeriodProposed)
+
+      const updateRefusal = await agent.put(`/api/special-periods/${world.explicit.windowId}`).send(updateBody)
+      expect(updateRefusal.status, updateRefusal.text).toBe(409)
+      expect((updateRefusal.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.PeriodProposed)
+      expect(await windowCount(world.accepting.siteId), 'neither refused write inserted a window').toBe(beforeCount)
+      const unchanged = await agent.get(`/api/special-periods/${world.explicit.windowId}`)
+      expect(unchanged.body).toMatchObject({
+        valid_from: (beforeWindow.body as SpecialPeriodRow).valid_from,
+        valid_to: (beforeWindow.body as SpecialPeriodRow).valid_to,
+        name_ar: (beforeWindow.body as SpecialPeriodRow).name_ar,
+      })
+
+      const withdrawn = await agent
+        .post(`/api/payroll/periods/${period.id}/withdraw-close`)
+        .set('Idempotency-Key', 'special-period-proposed-withdraw')
+        .send({ note: 'سحب الاقتراح قبل تعديل نافذة الفترة الخاصة' })
+      expect(withdrawn.status, withdrawn.text).toBe(200)
+
+      const created = await agent.post('/api/special-periods').send(createBody)
+      expect(created.status, created.text).toBe(201)
+      const updated = await agent.put(`/api/special-periods/${world.explicit.windowId}`).send(updateBody)
+      expect(updated.status, updated.text).toBe(200)
+      expect(await windowCount(world.accepting.siteId)).toBe(beforeCount + 1)
+      expect(updated.body).toMatchObject({
+        valid_from: updateBody.valid_from,
+        valid_to: updateBody.valid_to,
+        name_ar: updateBody.name_ar,
+      })
+    })
+
+    async function seedCrossSiteLegacyRosterWindow() {
+      const rosterSite = await seedOrgFixture({ n: 12016 })
+      const person = await seedPersonFixture({ n: 12016, nameAr: 'عامل موقع النمط' })
+      const contract = await seedContractFixture({
+        n: 12016,
+        personId: person.id,
+        siteId: world.accepting.siteId,
+        departmentId: world.accepting.departmentId,
+        effectiveFrom: '2026-01-01',
+      })
+      const rosterPattern = await seedPatternFixture({ n: 12016, siteId: rosterSite.siteId })
+      const assignment = await seedAssignmentFixture({
+        n: 12016,
+        employmentContractId: contract.id,
+        departmentId: world.accepting.departmentId,
+        rosterPatternId: world.accepting.patternId,
+        validFrom: '2026-03-01',
+        validTo: null,
+      })
+      // PD-503 now prevents authoring a cross-site assignment. Keep this legacy-row witness
+      // by re-pointing an existing assignment under the owner role; the guard being tested
+      // must still freeze rows that predate that constraint or came from older data.
+      await ownerPool().query('ALTER TABLE pattern_assignment DISABLE TRIGGER pattern_assignment_contract_guard')
+      try {
+        await ownerPool().query(
+          'UPDATE pattern_assignment SET roster_pattern_id = $2 WHERE id = $1',
+          [assignment.id, rosterPattern.id],
+        )
+      } finally {
+        await ownerPool().query('ALTER TABLE pattern_assignment ENABLE TRIGGER pattern_assignment_contract_guard')
+      }
+      const existing = await seedSpecialPeriodFixture({
+        n: 12016,
+        scopeKind: 'site',
+        scopeRef: rosterSite.siteId,
+        validFrom: '2026-02-01',
+        validTo: '2026-02-05',
+        rosterPatternId: rosterPattern.id,
+        nameAr: 'نافذة قائمة قبل الاقتراح',
+      })
+      await seedAccountingPeriodFixture({
+        departmentId: world.accepting.departmentId,
+        yearMonth: MARCH,
+        status: 'proposed',
+      })
+      const createBody = windowBody(world, {
+        scope_ref: rosterSite.siteId,
+        roster_pattern_id: rosterPattern.id,
+        valid_from: '2026-03-23',
+        valid_to: '2026-03-25',
+        name_ar: 'نافذة على موقع النمط',
+      })
+      return { rosterSite, rosterPattern, existing, createBody }
+    }
+
+    it('refuses creating a window for the rostered pattern site across a proposed month', async () => {
+      const { createBody } = await seedCrossSiteLegacyRosterWindow()
+      const createRefusal = await agent.post('/api/special-periods').send(createBody)
+      expect(createRefusal.status, createRefusal.text).toBe(409)
+      expect((createRefusal.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.PeriodProposed)
+    })
+
+    it('refuses updating a window for the rostered pattern site across a proposed month', async () => {
+      const { createBody, existing } = await seedCrossSiteLegacyRosterWindow()
+      const updateRefusal = await agent.put(`/api/special-periods/${existing.id}`).send(createBody)
+      expect(updateRefusal.status, updateRefusal.text).toBe(409)
+      expect((updateRefusal.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.PeriodProposed)
     })
   })
 })

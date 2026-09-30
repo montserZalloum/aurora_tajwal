@@ -301,6 +301,7 @@ export const TESTIDS = {
     blocksKind: 't7-blocks-kind', kind: 't7-kind', siteFilter: 't7-site-filter', assigneeFilter: 't7-assignee-filter',
     overdueOnly: 't7-overdue-only', pager: 't7-pager', backToList: 't7-back-to-list', candidateChoice: 't7-candidate-choice',
     identifierMappingLink: 't7-identifier-mapping-link', importBatchLink: 't7-import-batch-link', error: 't7-error',
+    contractCandidate: 't7-contract-candidate', assignedContractConfirm: 't7-assigned-contract-confirm', repairRoute: 't7-repair-route',
     negativeNetPayslipLink: 't7-negative-net-payslip-link',
     geographicRecordSubject: 't7-geographic-record-subject',
     assignee: 't7-assignee', resolve: 't7-resolve', defer: 't7-defer', escalate: 't7-escalate',

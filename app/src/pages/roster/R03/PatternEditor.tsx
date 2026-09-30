@@ -6,6 +6,7 @@ import {
   type PatternDayRow, type PatternRow, type PeriodKind, type SiteRow,
 } from '@tajwal/contracts'
 import { useCreatePattern, usePutPatternDays, useShiftTypes, useUpdatePattern, DAY_KIND_AR } from '../../../api/rostering'
+import { rosterWriteErrorMessage } from '../roster-write-messages'
 import { useDepartments } from '../../../api/org'
 import { usePersonNames } from '../../../api/name-resolvers'
 import { PersonPicker, type PersonRef } from '../../../ui/PersonPicker'
@@ -169,7 +170,7 @@ export function PatternDayEditor({ open, pattern, period, days, onClose }: {
     footer={<><Button data-testid={TESTIDS.dialog.cancel} variant="ghost" onClick={onClose}>إلغاء</Button>
       <Button data-testid={TESTIDS.r3.saveDay} variant="primary" disabled={putDays.isPending} onClick={save}>حفظ اليوم</Button></>}
   >
-    {(clientError || putDays.error) && <Callout data-testid={TESTIDS.r3.error} tone="red" title="تعذّر حفظ اليوم">{clientError || putDays.error?.messageAr || 'تعذّر حفظ اليوم'}</Callout>}
+    {(clientError || putDays.error) && <Callout data-testid={TESTIDS.r3.error} tone="red" title="تعذّر حفظ اليوم">{clientError || (putDays.error ? rosterWriteErrorMessage(putDays.error, 'تعذّر حفظ اليوم') : 'تعذّر حفظ اليوم')}</Callout>}
     <div className="grid grid-cols-3 gap-3">
       <Field label="اليوم" required><Input data-testid={TESTIDS.r3.dayDate} type="date" min={pattern?.period_start} max={pattern?.period_end} value={date} onChange={e => chooseDate(e.target.value)} /></Field>
       <Field label="نوع اليوم" required><Select data-testid={TESTIDS.r3.dayKind} value={kind} onChange={e => { setKind(e.target.value as typeof kind); if (e.target.value !== 'work') setShiftId('') }}>

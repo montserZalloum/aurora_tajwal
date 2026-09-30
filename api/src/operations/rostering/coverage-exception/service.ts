@@ -3,6 +3,7 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   PeriodClosed,
+  PeriodProposed,
   type CoverageExceptionDayInput,
   type CoverageExceptionDraft,
   type CoverageExceptionPreview,
@@ -144,6 +145,9 @@ function segregation(requestedBy: string): DomainError {
 function refusalFor(preview: CoverageExceptionPreview, locked: { yearMonth: string; periodId: string; status: string }[]): DomainError {
   const codes = new Set(preview.issues.map((i) => i.code))
   if (codes.has('period_closed') && locked[0]) {
+    if (locked[0].status === 'proposed') {
+      return new PeriodProposed({ periodId: locked[0].periodId, yearMonth: locked[0].yearMonth })
+    }
     return new PeriodClosed({ periodId: locked[0].periodId, yearMonth: locked[0].yearMonth, status: locked[0].status })
   }
   if (codes.has('overlap')) {
@@ -577,7 +581,12 @@ export function createCoverageExceptionService(): CoverageExceptionService {
           header['from_date'] as string,
           header['to_date'] as string,
         )
-        if (locked[0]) throw new PeriodClosed({ periodId: locked[0].periodId, yearMonth: locked[0].yearMonth, status: locked[0].status })
+        if (locked[0]) {
+          if (locked[0].status === 'proposed') {
+            throw new PeriodProposed({ periodId: locked[0].periodId, yearMonth: locked[0].yearMonth })
+          }
+          throw new PeriodClosed({ periodId: locked[0].periodId, yearMonth: locked[0].yearMonth, status: locked[0].status })
+        }
         const after = await repo.transition(
           id,
           header,

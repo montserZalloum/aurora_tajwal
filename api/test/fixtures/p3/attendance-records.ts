@@ -711,6 +711,8 @@ export type SeedAttendanceAdjustmentOptions = {
   ruleId?: string | null
   /** `0301:172-176`. Defaults to `max(seq) + 1` for this record. */
   seq?: number
+  /** Lets verification specs prove the adjustment postdates detection. */
+  at?: string
   actorId?: string
   approvedBy?: string
 }
@@ -810,12 +812,12 @@ export async function seedAttendanceAdjustmentFixture(
   const { rows } = await ownerPool().query<{ id: string; seq: number }>(
     `INSERT INTO attendance_adjustment
        (id, attendance_record_id, kind, from_seconds, to_seconds, seq, reason_code_id, note,
-        rule_id, actor_id, approved_by)
+        rule_id, actor_id, approved_by, at)
      VALUES ($1, $2, $3, $4, $5,
              COALESCE($6::int, (SELECT COALESCE(max(a.seq), -1) + 1
                                   FROM attendance_adjustment a
                                  WHERE a.attendance_record_id = $2)),
-             $7, $8, $9, $10, $11)
+             $7, $8, $9, $10, $11, COALESCE($12::timestamptz, now()))
      ON CONFLICT (id) DO NOTHING
      RETURNING id, seq`,
     [
@@ -830,6 +832,7 @@ export async function seedAttendanceAdjustmentFixture(
       options.ruleId ?? null,
       options.actorId ?? ATTENDANCE_FIXTURE_ACTOR,
       options.approvedBy ?? null,
+      options.at ?? null,
     ],
   )
   const inserted = rows[0]

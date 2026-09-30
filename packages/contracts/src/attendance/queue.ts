@@ -192,8 +192,11 @@ export type SubjectRefByQueueKind = {
     commercial_contract_id: string
     period_of_work: string
   }
-  /** PD-542 — the incomplete department × payroll month. */
-  classification_missing: { department_id: string; period: string }
+  /** PD-542 — the incomplete department × payroll month, or contract × month where an
+   *  attendance record has no department attribution. */
+  classification_missing:
+    | { department_id: string; period: string }
+    | { contract_id: string; period: string }
 }
 
 /** Any subject, for the one place that holds all twenty-nine at once — the row type, which
@@ -264,6 +267,9 @@ export function subjectRefKeysFor<K extends QueueKind>(
 ): readonly KeysOfUnion<SubjectRefByQueueKind[K]>[] {
   if (kind === 'geographic_implausibility' && subjectRef && 'attendance_record_id' in subjectRef) {
     return ['attendance_record_id'] as unknown as readonly KeysOfUnion<SubjectRefByQueueKind[K]>[]
+  }
+  if (kind === 'classification_missing' && subjectRef && 'contract_id' in subjectRef) {
+    return ['contract_id', 'period'] as unknown as readonly KeysOfUnion<SubjectRefByQueueKind[K]>[]
   }
   return SUBJECT_REF_KEYS[kind] as unknown as readonly KeysOfUnion<SubjectRefByQueueKind[K]>[]
 }
@@ -824,6 +830,8 @@ export type ReviewQueueListResponse = {
  */
 export type ReviewQueueItemDetail = ReviewQueueItemRow & {
   admissible_resolutions: readonly ResolutionKind[]
+  /** Named active contracts for a phase-3 attribution ambiguity; ids are only form values. */
+  contract_candidates?: readonly { employment_contract_id: string; label_ar: string }[]
   /** `RESOLUTION_REF_FIELD` itself: which key of `resolution_ref` each resolution requires,
    *  `null` for a judgement. The detail pane uses it to decide whether the button opens a
    *  picker or resolves outright.

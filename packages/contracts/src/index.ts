@@ -121,6 +121,7 @@ export {
   OpenQueueItems,
   PasteDiffAlreadyApplied,
   PeriodClosed,
+  PeriodProposed,
   PrintBundleMissing,
   ReportExportUnavailable,
   ReconciliationIncomplete,

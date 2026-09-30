@@ -393,6 +393,13 @@ export type AttributionOutcome =
       department_id: string
       year_month: string
     }
+  | {
+      outcome: 'period_proposed'
+      employment_contract_id: string
+      entry_date: string
+      department_id: string
+      year_month: string
+    }
 
 /** FR-EMP-15 — one pair to one (person, contract, entry day), or to a supervisor. */
 export interface AttributionService {
@@ -619,8 +626,16 @@ export type { OfflineCaptureContext } from './offline/offline-capture.js'
  */
 export { attendanceRecordWriteHooks } from './records/write-hooks.js'
 export type { AttendanceRecordWriteEvent } from './records/write-hooks.js'
-export { classificationRequestHooks } from './ingestion/classification-requests.js'
-export type { ClassificationRequestHookEvent } from './ingestion/classification-requests.js'
+export {
+  classificationRequestHooks,
+  enqueueClassificationRequestScopes,
+} from './ingestion/classification-requests.js'
+export type {
+  ClassificationRequestHookEvent,
+  ClassificationRequestScope,
+  EnqueuedClassificationRequestScope,
+  EnqueueClassificationRequestsOptions,
+} from './ingestion/classification-requests.js'
 
 /**
  * The overtime authorisation hook point (P4-FIX-12c, spec §2.9).

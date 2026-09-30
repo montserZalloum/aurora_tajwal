@@ -5,11 +5,11 @@ import type {
   ClassificationRequestRow,
   EnqueueClassificationRequestQuery,
 } from '@tajwal/contracts'
-import { ulid } from 'ulid'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import { scoped } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { withTransaction } from '../../platform/db/tx.js'
+import { enqueueClassificationRequestScopes } from '../attendance/index.js'
 import { scheduleClassificationRequestDrain } from './request-drain.js'
 
 /**
@@ -19,7 +19,7 @@ import { scheduleClassificationRequestDrain } from './request-drain.js'
  */
 
 const REQUEST_COLUMNS = `id, legal_entity_id, scope_kind, scope_ref, period::text AS period,
-  status, source_kind, source_ref, attempts, not_before,
+  status, source_kind, source_kinds, source_ref, attempts, not_before,
   last_error_code, last_error, run_id, requested_by, requested_at,
   started_at, finished_at`
 
@@ -116,34 +116,27 @@ export function createClassificationRequestService(): ClassificationRequestServi
       if (!found.rows[0]) throw new NotFoundException(`classification request scope ${query.ref} does not exist`)
 
       const row = await withTransaction(async (tx) => {
-        const lockKey = JSON.stringify([legalEntityId, query.scope, query.ref, query.period])
-        await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [lockKey])
-        const { rows } = await tx.query<DbClassificationRequestRow>(
-          `INSERT INTO classification_request
-             (id, legal_entity_id, scope_kind, scope_ref, period, source_kind,
-              source_ref, source_refs, requested_by)
-           VALUES ($1, $2, $3, $4, $5, 'manual', NULL, '{}', $6)
-           ON CONFLICT (legal_entity_id, scope_kind, scope_ref, period)
-             WHERE status = 'pending'
-           DO UPDATE SET
-             source_ref = COALESCE(classification_request.source_ref, EXCLUDED.source_ref),
-             source_refs = classification_request.source_refs
-           RETURNING ${REQUEST_COLUMNS}`,
-          [
-            ulid(),
+        const [request] = await enqueueClassificationRequestScopes(
+          tx,
+          [{ scopeKind: query.scope, scopeRef: query.ref, period: query.period }],
+          {
+            sourceKind: 'manual',
+            sourceRef: null,
+            actorId: scope.principal.userAccountId,
             legalEntityId,
-            query.scope,
-            query.ref,
-            query.period,
-            scope.principal.userAccountId,
-          ],
+          },
         )
-        const dbRow = rows[0]
-        return dbRow ? requestRowFromDb(dbRow) : null
+        return request?.requestId ?? null
       })
       if (!row) throw new Error('classification request manual enqueue returned no row')
+      const { rows: requestRows } = await appPool().query<DbClassificationRequestRow>(
+        `SELECT ${REQUEST_COLUMNS} FROM classification_request WHERE id = $1`,
+        [row],
+      )
+      const request = requestRows[0]
+      if (!request) throw new Error('classification request manual enqueue disappeared after commit')
       scheduleClassificationRequestDrain()
-      return row
+      return requestRowFromDb(request)
     },
   }
 }

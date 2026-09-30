@@ -8,6 +8,7 @@ import {
   seedPersonFixture,
 } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { buildCsvUploadFixture, ensureDeviceFixture, seedImportBatchFixture } from '../../fixtures/p3/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 import { createLocalVolumeObjectStore } from '../../../src/platform/object-store/index.js'
@@ -414,6 +415,32 @@ describe('POST /api/imports/{id}/rerun — P3-T32 (PD-179; PD-316, PD-318; punch
     ).toBe(1)
     expect((await recordFor(world.contract.id, ENTRY_DATE))?.device_seconds).toBe(DEVICE_SECONDS)
     expect(await actionCountForBatch(batchId, 3), 'the third cleaning pass is itemised as run_no = 3 — exactly once').toBe(1)
+  })
+
+  it('a proposed-month punch is quarantined with a distinct visible import warning and no paid record', async () => {
+    const world = await seedWorld()
+    await claimBadge(world)
+    if (world.contract.departmentId === null) throw new Error('precondition: contract has a department')
+    await seedAccountingPeriodFixture({
+      departmentId: world.contract.departmentId,
+      yearMonth: PERIOD,
+      status: 'proposed',
+    })
+    const { agent } = await app.asStaff()
+    const { response, body } = await postImport(agent, world.device.id, csvFor(BADGE))
+    expect(response.status, response.text).toBe(201)
+    const batchId = body.batch?.id
+    if (!batchId) throw new Error('upload named no batch')
+
+    expect(await pairCountForBatch(batchId), 'raw punch evidence remains available for review').toBe(1)
+    expect(await recordFor(world.contract.id, ENTRY_DATE), 'the proposed-month day is not attributed or paid').toBeUndefined()
+    const batch = await batchRow(batchId)
+    expect(batch?.status).toBe('completed_with_warnings')
+    expect(batch?.warnings).toContainEqual(expect.objectContaining({
+      code: 'proposed_period_skipped',
+      message_ar: expect.stringContaining('مقترح للإقفال'),
+      detail: expect.objectContaining({ period_status: 'proposed', year_month: PERIOD }),
+    }))
   })
 
   it('CASE 2 pairing action — rerun itemises a roster-assisted pair under its own run number and report', async () => {

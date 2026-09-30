@@ -619,6 +619,8 @@ export function createIdentifierService(): IdentifierService {
 // tree never edit one block. This file changes by exactly one re-export line per lane.
 
 export { createContractService } from './contract.factories.js'
+export { contractChangeHooks } from './contract-change-hooks.js'
+export type { ContractChangeEvent } from './contract-change-hooks.js'
 export { createContractCohortSource, createIdentityResolver } from './resolve.factories.js'
 export { createMergeService, moverRegistry } from './merge.factories.js'
 

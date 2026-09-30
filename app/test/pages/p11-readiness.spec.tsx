@@ -41,6 +41,7 @@ function requestRow(status: ClassificationRequestRow['status']): ClassificationR
     period: PERIOD,
     status,
     source_kind: 'manual',
+    source_kinds: ['manual'],
     source_ref: null,
     attempts: status === 'failed' ? 2 : 1,
     not_before: null,
@@ -69,8 +70,12 @@ function coverage(
       stale: status === 'stale' ? 1 : 0,
       halted: status === 'partial' || inFlight === 'failed' ? 1 : 0,
       in_flight: inFlight,
-      in_flight_error: inFlight === 'failed' ? 'لا توجد مجموعة قواعد تصنيف نشطة' : null,
+      in_flight_error: inFlight === 'failed' ? 'تعذّر التصنيف بعد محاولات تلقائية.' : null,
       last_run_at: complete ? LEDGER : null,
+      refresh_state: complete || empty ? 'current' : inFlight === 'failed' ? 'attention' : 'refreshing',
+      refresh_reason: inFlight === 'failed' ? 'تعذّر التصنيف بعد محاولات تلقائية.' : null,
+      refresh_reason_code: inFlight === 'failed' ? 'request_failed' : null,
+      period_frozen: false,
     },
     contracts: [],
     gaps: status === 'partial' ? [{
@@ -225,11 +230,11 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
   })
 
   it.each([
-    ['none', null, 'لم يُصنَّف هذا الشهر بعد'],
-    ['partial', null, 'التصنيف ناقص:'],
-    ['partial', 'running', 'التصنيف قيد التنفيذ…'],
-    ['partial', 'failed', 'تعذّر التصنيف: لا توجد مجموعة قواعد تصنيف نشطة'],
-    ['complete', null, 'التصنيف مكتمل'],
+    ['none', null, 'جارٍ تحديث التصنيف تلقائياً…'],
+    ['partial', null, 'جارٍ تحديث التصنيف تلقائياً…'],
+    ['partial', 'running', 'جارٍ تحديث التصنيف تلقائياً…'],
+    ['partial', 'failed', 'تعذّر تحديث التصنيف تلقائياً'],
+    ['complete', null, 'التصنيف محدَّث'],
   ] as const)('renders the %s/%s readiness state', async (status, inFlight, expected) => {
     serveBase({ coverage: coverage(status, inFlight) })
     mount()
@@ -238,7 +243,7 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
 
   it('shows counts, the latest request error/time, halt evidence, and a run action only with permission', async () => {
     serveBase({
-      coverage: coverage('partial'),
+      coverage: coverage('partial', 'failed'),
       requests: [requestRow('failed')],
       permissions: ['classification.run.execute', 'payroll.period.read'],
     })
@@ -249,18 +254,18 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
     expect(document.body.textContent).toContain('ناقصة')
     expect(document.body.textContent).toContain('قديمة')
     expect(document.body.textContent).toContain('متوقفة')
-    expect(document.body.textContent).toContain('لا توجد مجموعة قواعد تصنيف نشطة')
+    expect(document.body.textContent).toContain('تعذّر التصنيف بعد محاولات تلقائية.')
     expect(document.body.textContent).toContain('25/09/2026')
     expect(document.body.textContent).toContain('فشل')
-    expect(screen.getByRole('button', { name: 'صنِّف الآن' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'إعادة المحاولة يدوياً' })).toBeTruthy()
 
     cleanup()
     routes = []
     calls = []
     serveBase({ coverage: coverage('partial'), permissions: ['payroll.period.read'] })
     mount()
-    await waitFor(() => expect(document.body.textContent).toContain('التصنيف ناقص:'))
-    expect(screen.queryByRole('button', { name: 'صنِّف الآن' })).toBeNull()
+    await waitFor(() => expect(document.body.textContent).toContain('جارٍ تحديث التصنيف تلقائياً…'))
+    expect(screen.queryByRole('button', { name: 'إعادة المحاولة يدوياً' })).toBeNull()
   })
 
   it('shows the slate permission line on a 403 and routes classification blockers back to P-11', async () => {

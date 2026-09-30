@@ -8,7 +8,8 @@ import type {
 import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
-import { inTransaction } from '../../platform/db/tx.js'
+import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { assertNoFrozenPeriod } from '../../platform/periods/frozen-periods.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { onlyRow, withSpecialPeriodOverlapMapped, type Queryable } from './calendar-support.js'
 import type { ListResult, SpecialPeriodService } from './index.js'
@@ -53,6 +54,51 @@ const SPECIAL_PERIOD_COLUMNS = `
   ) AS periods_touched,
   spa.created_by, spa.created_at::text AS created_at, spa.archived_at::text AS archived_at`
 
+type SpecialPeriodImpactScope = Pick<
+  CreateSpecialPeriodInput,
+  'scope_kind' | 'scope_ref' | 'roster_pattern_id' | 'valid_from' | 'valid_to'
+>
+
+/**
+ * Classification freshness (30 Sep 2026): special-period windows change required hours
+ * for rostered contract-days in their scope. Resolve the affected contracts from the same
+ * scope dimensions as the projection (legal entity, client, site or assignment department),
+ * then refuse if any day in the half-open window touches a frozen department-month.
+ */
+async function assertSpecialPeriodWindowWritable(tx: Tx, scope: SpecialPeriodImpactScope): Promise<void> {
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT DISTINCT ec.id
+       FROM employment_contract ec
+       JOIN pattern_assignment pa ON pa.employment_contract_id = ec.id
+       LEFT JOIN site s ON s.id = ec.site_id
+       -- The projection applies a window by the ROSTERED site (the pattern's scope site),
+       -- not only the contract's own; match either, so a worker rostered on another site's
+       -- pattern is never missed. Over-matching can only refuse more, never unfreeze.
+       LEFT JOIN roster_pattern rp ON rp.id = pa.roster_pattern_id
+       LEFT JOIN site ps ON ps.id = rp.scope_site_id
+      WHERE pa.valid_from < $5::date
+        AND (pa.valid_to IS NULL OR pa.valid_to > $4::date)
+        AND ($3::text IS NULL OR pa.roster_pattern_id = $3)
+        AND (
+             ($1 = 'legal_entity' AND ec.legal_entity_id = $2)
+          OR ($1 = 'client' AND (s.client_id = $2 OR ps.client_id = $2))
+          OR ($1 = 'site' AND (ec.site_id = $2 OR rp.scope_site_id = $2))
+          OR ($1 = 'department' AND pa.department_id = $2)
+        )`,
+    [scope.scope_kind, scope.scope_ref, scope.roster_pattern_id, scope.valid_from, scope.valid_to],
+  )
+  if (rows.length === 0) return
+
+  const exclusiveEnd = new Date(`${scope.valid_to}T00:00:00.000Z`)
+  exclusiveEnd.setUTCDate(exclusiveEnd.getUTCDate() - 1)
+  const inclusiveEnd = exclusiveEnd.toISOString().slice(0, 10)
+  await assertNoFrozenPeriod(tx, {
+    contractIds: rows.map((row) => row.id),
+    from: scope.valid_from,
+    to: inclusiveEnd,
+  })
+}
+
 async function readSpecialPeriodRow(queryable: Queryable, id: string): Promise<SpecialPeriodRow> {
   const { rows } = await queryable.query<SpecialPeriodRow>(
     `SELECT ${SPECIAL_PERIOD_COLUMNS}
@@ -71,6 +117,7 @@ class SpecialPeriodRepository extends Repository<SpecialPeriodRow> {
     return this.writeAudited({ ...ctx, action: 'create' }, async (tx) =>
       withSpecialPeriodOverlapMapped(
         async () => {
+          await assertSpecialPeriodWindowWritable(tx, input)
           const id = ulid()
           await tx.query(
             `INSERT INTO special_period_adjustment
@@ -123,6 +170,16 @@ class SpecialPeriodRepository extends Repository<SpecialPeriodRow> {
     return this.writeAudited({ ...ctx, action: 'update', before }, async (tx) =>
       withSpecialPeriodOverlapMapped(
         async () => {
+          // Removing or narrowing a window changes the old scope too, so both its existing
+          // and replacement contract/date pictures must be open before either is written.
+          await assertSpecialPeriodWindowWritable(tx, {
+            scope_kind: before.scope_kind,
+            scope_ref: before.scope_ref,
+            roster_pattern_id: before.roster_pattern_id,
+            valid_from: before.valid_from,
+            valid_to: before.valid_to,
+          })
+          await assertSpecialPeriodWindowWritable(tx, input)
           await tx.query(
             `UPDATE special_period_adjustment
                 SET scope_kind = $2, scope_ref = $3, valid_from = $4::date, valid_to = $5::date,

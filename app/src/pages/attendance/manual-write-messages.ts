@@ -9,6 +9,7 @@ export function manualWriteErrorMessage(error: ApiError, fallback: string): stri
     case 'PersonDayOver24h': return 'إجمالي دوام الموظف في هذا اليوم يتجاوز 24 ساعة'
     case 'ReasonRequired': return 'اختر سبب إدخال الدوام'
     case 'PeriodClosed': return 'الفترة مقفلة، لا يمكن تعديل الدوام بعد إقفال الشهر'
+    case 'PeriodProposed': return error.messageAr || 'الشهر مقترح للإقفال — اسحب اقتراح الإقفال أولاً'
     case 'AttendanceRecordExists': return 'يوجد سجل حضور لهذا اليوم، افتح السجل لتعديله'
     default: return error.messageAr || error.messageEn || fallback
   }

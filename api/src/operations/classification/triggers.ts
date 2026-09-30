@@ -42,6 +42,7 @@ type HolidayChangeScopeShape =
 type ClassificationTriggerShape =
   | { kind: 'attendance_change'; attendanceRecordId: string }
   | { kind: 'roster_change'; employmentContractId: string; fromDate: string; toDate: string }
+  | { kind: 'contract_change'; employmentContractId: string; fromDate: string; toDate: string }
   | ({ kind: 'holiday_change' } & HolidayChangeScopeShape)
   | {
       kind: 'authorisation_change'
@@ -92,6 +93,26 @@ export function buildClassificationTriggerDispatcher(
             runs.push(
               await runner.runWithTrigger(
                 'roster_change',
+                {
+                  scopeKind: 'contract',
+                  scopeRef: trigger.employmentContractId,
+                  period,
+                  fromDate: trigger.fromDate,
+                  toDate: trigger.toDate,
+                },
+                ctx,
+              ),
+            )
+          }
+          return { runs, reclassified: [] }
+        }
+
+        case 'contract_change': {
+          const runs: RunClassificationResponse[] = []
+          for (const period of periodsSpanned(trigger.fromDate, trigger.toDate)) {
+            runs.push(
+              await runner.runWithTrigger(
+                'contract_change',
                 {
                   scopeKind: 'contract',
                   scopeRef: trigger.employmentContractId,

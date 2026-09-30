@@ -572,6 +572,7 @@ export type ClassificationRunnerDependencies = {
 export type ClassificationTrigger =
   | AttendanceChangeTrigger
   | RosterChangeTrigger
+  | ContractChangeTrigger
   | HolidayChangeTrigger
   | AuthorisationChangeTrigger
   | MidnightDecisionTrigger
@@ -585,6 +586,14 @@ export type AttendanceChangeTrigger = {
 /** Pattern assignment / transition day / flip, over a contract × date range. */
 export type RosterChangeTrigger = {
   kind: 'roster_change'
+  employmentContractId: string
+  fromDate: string
+  toDate: string
+}
+
+/** Contract field amendment, over the live contract-days affected by the dated change. */
+export type ContractChangeTrigger = {
+  kind: 'contract_change'
   employmentContractId: string
   fromDate: string
   toDate: string

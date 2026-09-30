@@ -637,6 +637,16 @@ export async function moveDaysToSuccessor(
       [predecessorId, successorId, from],
     )
   }
+  // A re-keyed record takes the successor's department (record-upsert's own rule: a record's
+  // department is its contract's). Left behind, the record and its contract would name two
+  // departments, and the frozen-month checks — some keyed on the record's department, some on
+  // the contract's — would disagree about which accounting period the day belongs to.
+  await tx.query(
+    `UPDATE attendance_record SET department_id = $2
+      WHERE employment_contract_id = $1 AND entry_date >= $3::date
+        AND department_id IS DISTINCT FROM $2`,
+    [successorId, input.successorDepartmentId, from],
+  )
   // Assignments that start on/after the boundary move whole.
   await tx.query(
     `UPDATE pattern_assignment

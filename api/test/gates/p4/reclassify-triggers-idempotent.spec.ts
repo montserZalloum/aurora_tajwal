@@ -24,7 +24,9 @@ import {
   seedOvertimeAuthorizationFixture,
   seedReviewQueueItemFixture,
 } from '../../fixtures/p3/index.js'
+import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
+import { createAccountingPeriodLock } from '../../../src/money/payroll/close/lock.js'
 
 /**
  * `gate.md` §2, `gates/p4/reclassify-triggers-idempotent.spec.ts`:
@@ -349,5 +351,26 @@ describe('reclassify-triggers-idempotent · the §2.9 triggers, idempotency and 
       [world.contractId],
     )
     expect(days[0]?.n, 'a locked contract-day is not reclassified').toBe('0')
+  })
+
+  it('the production period lock skips a proposed month and writes no day_classification', async () => {
+    const world = await seedWorld()
+    await seedAccountingPeriodFixture({ departmentId: world.departmentId, yearMonth: PERIOD, status: 'proposed' })
+
+    const { run_id } = await createClassificationRunner({ periodLock: createAccountingPeriodLock() }).run(
+      { scope: 'contract', ref: world.contractId, period: PERIOD },
+      CTX,
+    )
+    const { rows: runs } = await ownerPool().query<{ locked_skipped: number }>(
+      `SELECT locked_skipped FROM classification_run WHERE id = $1`,
+      [run_id],
+    )
+    expect(runs[0]?.locked_skipped, 'the proposed department-month is reported as locked').toBe(1)
+
+    const { rows: days } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM day_classification WHERE employment_contract_id = $1`,
+      [world.contractId],
+    )
+    expect(days[0]?.n, 'a proposed contract-day is not reclassified').toBe('0')
   })
 })

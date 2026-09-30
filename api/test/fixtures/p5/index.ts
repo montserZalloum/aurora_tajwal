@@ -168,6 +168,20 @@ export async function seedPayrollRuleLayer(
   )
   const ruleSetId = incumbents[0]?.id
   if (!ruleSetId) throw new Error('seedPayrollRuleLayer: no active system rule set after the rule layer')
+  // Backdating the active set declares that it governed those days all along. A fixture day
+  // row seeded earlier with a DRAFT fallback (no system set governed its date yet) is re-pointed
+  // at it — the set the runner would have stamped — so coverage does not read fixture-only
+  // rule-set drift (classification freshness, 1102). Rows stamped with a system set are left.
+  await ownerPool().query(
+    `UPDATE day_classification dc
+        SET rule_set_id = rs.id, rule_set_version = rs.version
+       FROM rule_set rs
+      WHERE rs.id = $1 AND dc.entry_date >= $2::date
+        AND dc.rule_set_id IN (
+          SELECT d.id FROM rule_set d
+           WHERE d.kind <> 'system' OR d.status NOT IN ('active', 'superseded'))`,
+    [ruleSetId, effectiveFrom],
+  )
 
   if (!options.parameters && (options.extraRules?.length ?? 0) === 0) {
     // PD-384: `ruleIds[kind]` is the GENERIC rule of each kind (lowest priority wins).

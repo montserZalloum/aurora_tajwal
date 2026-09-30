@@ -147,24 +147,21 @@ function kindOutcomeText(o: DryRunKindOutcome): string {
   return String(out.note ?? 'قاعدة هذا النوع تغيّرت')
 }
 
-/**
- * UX-003 (PD-563): the activation success callout's numbers — recomputed here
- * rather than hard-coded, because a same-day activation that touches nothing (a
- * kind that is not date-attributable, or an empty open-period window) is a real,
- * expected zero and must read as one, not as an empty sentence with «0» in it.
- */
+/** Classification freshness (30 Sep 2026): report the durable background scopes. */
 function reprocessingSummary(r: NonNullable<RuleSetDetail['reprocessing']>): React.ReactNode {
-  const touchedAnything = r.recordsRepaid > 0 || r.recordsReclassified > 0
+  const queuedAnything = r.departmentMonthsQueued > 0 || r.contractMonthsQueued > 0
   return (
     <>
-      {touchedAnything ? (
+      {queuedAnything ? (
         <>
-          أُعيدت حسبة <Num value={r.recordsRepaid} kind="int" bold /> سجل حضور وأُعيد تصنيف{' '}
-          <Num value={r.recordsReclassified} kind="int" bold /> يوماً في{' '}
-          <Num value={r.openPeriodsAffected} kind="int" bold /> شهر مفتوح
+          جُدول تحديث التصنيف تلقائياً لـ <Num value={r.departmentMonthsQueued} kind="int" bold /> شهر قسم و{' '}
+          <Num value={r.contractMonthsQueued} kind="int" bold /> شهر عقد
         </>
       ) : (
-        'لم يتأثر أي سجل حضور في الأشهر المفتوحة بهذا التفعيل'
+        'لم يُجدول تحديث لأي شهر بهذا التفعيل'
+      )}
+      {r.proposedPeriodsSkipped > 0 && (
+        <>؛ تُرك <Num value={r.proposedPeriodsSkipped} kind="int" bold /> شهر مقترح دون تغيير</>
       )}
       {r.closedPeriodsSkipped > 0 && (
         <>؛ تُرك <Num value={r.closedPeriodsSkipped} kind="int" bold /> شهر مقفل دون تغيير</>
@@ -930,7 +927,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         transaction rather than merely promised). */}
                     {(() => {
                       const reprocessing = dryRunQuery.data?.summary?.reprocessing as
-                        | { recordsRepaid?: number; recordsReclassified?: number; openPeriodsAffected?: number; closedPeriodsSkipped?: number }
+                        | { recordsRepaid?: number; recordsReclassified?: number; openPeriodsAffected?: number; proposedPeriodsSkipped?: number; closedPeriodsSkipped?: number }
                         | undefined
                       if (!reprocessing) return null
                       return (
@@ -938,6 +935,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           <span>سيُعاد حساب <b>{reprocessing.recordsRepaid ?? 0}</b> سجل حضور (تقريب/سماحية)</span>
                           <span>وإعادة تصنيف <b>{reprocessing.recordsReclassified ?? 0}</b> يوم عمل</span>
                           <span>عبر <b>{reprocessing.openPeriodsAffected ?? 0}</b> فترة مفتوحة</span>
+                          {(reprocessing.proposedPeriodsSkipped ?? 0) > 0 && (
+                            <span className="text-amber-700">و<b>{reprocessing.proposedPeriodsSkipped}</b> فترة مقترحة لن تُلمس</span>
+                          )}
                           {(reprocessing.closedPeriodsSkipped ?? 0) > 0 && (
                             <span className="text-amber-700">و<b>{reprocessing.closedPeriodsSkipped}</b> فترة مقفلة لن تُلمس</span>
                           )}
@@ -1044,14 +1044,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {isPastEffectiveFrom ? (
             <>
               تسري القواعد الجديدة اعتباراً من <Code>{fmtDate(effectiveFrom)}</Code>. تُعاد حسبة سجلات الحضور من ذلك
-              التاريخ فصاعداً في الأشهر المفتوحة تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقفلة.
+              التاريخ فصاعداً في الأشهر المفتوحة تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقترحة أو المقفلة.
               لإظهار الأثر في كشف رواتب فعلي، يلزم تشغيل رواتب جديد يُصدر كشوفاً جديدة — التفعيل نفسه لا يُصدر أو
               يُعدّل أي كشف.
             </>
           ) : (
             <>
               تسري القواعد الجديدة اعتباراً من اليوم. تُعاد حسبة سجلات الحضور من اليوم فصاعداً في الأشهر المفتوحة
-              تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقفلة. لإظهار الأثر في كشف رواتب فعلي، يلزم
+              تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقترحة أو المقفلة. لإظهار الأثر في كشف رواتب فعلي، يلزم
               تشغيل رواتب جديد يُصدر كشوفاً جديدة — التفعيل نفسه لا يُصدر أو يُعدّل أي كشف.
             </>
           )}
