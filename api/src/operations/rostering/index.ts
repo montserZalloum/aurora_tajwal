@@ -381,6 +381,7 @@ export type { VarianceMonthRow, VarianceReadQuery } from './variance.js'
  */
 export {
   REFRESH_CONSUMERS,
+  drainRefreshQueue,
   markRefreshConsumed,
   outstandingRefreshPairs,
   registerRefreshDrainHook,

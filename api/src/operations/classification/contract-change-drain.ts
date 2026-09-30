@@ -1,7 +1,7 @@
-import type { ContractChangeEvent } from '../../kernel/identity/contract-change-hooks.js'
-import { drainRefreshQueue } from '../rostering/projections/drain.js'
+import type { ContractChangeEvent } from '../../kernel/identity/index.js'
+import { drainRefreshQueue } from '../rostering/index.js'
 import { createClassificationTriggerDispatcher } from './index.js'
-import { NoActiveRuleSetError } from './runner.js'
+import { NoActiveRuleSetError, isLockedPeriodError, isSubjectHalt } from './runner.js'
 
 /**
  * Classification freshness (30 Sep 2026) — consume roster generations before comparing the
@@ -26,9 +26,16 @@ export async function drainContractChange(event: ContractChangeEvent): Promise<v
         ctx,
       )
     } catch (error) {
-      // Match the synchronous attendance and roster writers: a missing active rule set is a
-      // configured classification gap, not a reason to lose the contract amendment.
-      if (error instanceof NoActiveRuleSetError) continue
+      // Match the synchronous attendance, holiday and authorisation writers: a missing rule
+      // set, a subject halt or a frozen day is a classification gap the coverage sweep
+      // surfaces and heals — never a reason to lose the contract amendment.
+      if (
+        error instanceof NoActiveRuleSetError ||
+        isSubjectHalt(error) ||
+        isLockedPeriodError(error)
+      ) {
+        continue
+      }
       throw error
     }
   }

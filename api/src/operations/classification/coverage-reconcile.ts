@@ -353,6 +353,13 @@ export async function sweepClassificationCoverageGaps(): Promise<number> {
     1,
     Math.min(20, Number(process.env.CLASSIFICATION_COVERAGE_SWEEP_MAX_REQUESTS_PER_SCOPE_24H) || 3),
   )
+  // Pacing: a classifier-version bump makes every live month stale at once; the sweep queues
+  // at most this many NEW repairs per tick so the backlog drains steadily behind real work.
+  const enqueueCap = Math.max(
+    1,
+    Math.min(200, Number(process.env.CLASSIFICATION_COVERAGE_SWEEP_MAX_ENQUEUE_PER_TICK) || 25),
+  )
+  let enqueuedThisTick = 0
   const currentPeriod = today().slice(0, 7)
   const { rows } = await appPool().query<{
     legal_entity_id: string
@@ -373,6 +380,15 @@ export async function sweepClassificationCoverageGaps(): Promise<number> {
           AND to_char(ar.entry_date, 'YYYY-MM') <= $1
           AND ec.effective_from <= ar.entry_date
           AND (ec.effective_to IS NULL OR ar.entry_date < ec.effective_to)
+          -- Only days a system rule set governs: before an entity's first set nothing can be
+          -- classified, so a gap there would be a permanent, unhealable blocker.
+          AND EXISTS (
+            SELECT 1 FROM rule_set rs
+             WHERE rs.legal_entity_id = ec.legal_entity_id AND rs.kind = 'system'
+               AND rs.status IN ('active', 'superseded')
+               AND rs.effective_from <= ar.entry_date
+               AND (rs.effective_to IS NULL OR ar.entry_date < rs.effective_to)
+          )
           AND NOT EXISTS (
             SELECT 1 FROM accounting_period ap
              WHERE ap.legal_entity_id = ec.legal_entity_id
@@ -514,7 +530,13 @@ export async function sweepClassificationCoverageGaps(): Promise<number> {
           ? 'sweep_request_budget_exhausted'
           : null
 
+    if (!inFlight && stopReason === null && enqueuedThisTick >= enqueueCap) {
+      // Paced out this tick: neither queue it nor report it — the next tick picks it up, and
+      // reconciling now would open a «not recovering» item for a scope that simply waits.
+      continue
+    }
     if (!inFlight && stopReason === null) {
+      enqueuedThisTick += 1
       const scope: ClassificationRequestScope = {
         scopeKind: candidate.scope_kind,
         scopeRef: candidate.scope_ref,

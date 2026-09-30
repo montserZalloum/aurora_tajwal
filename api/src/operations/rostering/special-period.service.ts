@@ -71,13 +71,18 @@ async function assertSpecialPeriodWindowWritable(tx: Tx, scope: SpecialPeriodImp
        FROM employment_contract ec
        JOIN pattern_assignment pa ON pa.employment_contract_id = ec.id
        LEFT JOIN site s ON s.id = ec.site_id
+       -- The projection applies a window by the ROSTERED site (the pattern's scope site),
+       -- not only the contract's own; match either, so a worker rostered on another site's
+       -- pattern is never missed. Over-matching can only refuse more, never unfreeze.
+       LEFT JOIN roster_pattern rp ON rp.id = pa.roster_pattern_id
+       LEFT JOIN site ps ON ps.id = rp.scope_site_id
       WHERE pa.valid_from < $5::date
         AND (pa.valid_to IS NULL OR pa.valid_to > $4::date)
         AND ($3::text IS NULL OR pa.roster_pattern_id = $3)
         AND (
              ($1 = 'legal_entity' AND ec.legal_entity_id = $2)
-          OR ($1 = 'client' AND s.client_id = $2)
-          OR ($1 = 'site' AND ec.site_id = $2)
+          OR ($1 = 'client' AND (s.client_id = $2 OR ps.client_id = $2))
+          OR ($1 = 'site' AND (ec.site_id = $2 OR rp.scope_site_id = $2))
           OR ($1 = 'department' AND pa.department_id = $2)
         )`,
     [scope.scope_kind, scope.scope_ref, scope.roster_pattern_id, scope.valid_from, scope.valid_to],

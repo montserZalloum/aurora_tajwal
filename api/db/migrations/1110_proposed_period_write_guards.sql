@@ -8,8 +8,11 @@
 --
 -- PROPOSED-ONLY EXCEPTIONS on attendance_record:
 --   * workflow/approval bookkeeping — `status`, `current_station_id`, `current_station_since`,
---     `escalated_at` (approval.service / batch.service / escalation.job): a proposed month
---     still has its approval chain move; none of these is a classification input;
+--     `escalated_at` (approval.service / batch.service / escalation.job) and the row's own
+--     `updated_at`/`version`: a proposed month still has its approval chain move. `status`
+--     is part of the classification input hash, but approval transitions never re-trigger
+--     classification (they do not run attendanceRecordWriteHooks, before or after this
+--     change), so the frozen result is not moved by them;
 --   * 0301's own derived out-of-roster refresh (`tajwal.out_of_roster_refresh` = on);
 --   * PD-110's zero-payable capture (both frozen states, as in 0724).
 -- An UPDATE is checked against BOTH its old and new month, so a row cannot be moved out of
@@ -47,18 +50,18 @@ BEGIN
      LIMIT 1;
 
     IF frozen_id IS NOT NULL AND frozen_status = 'proposed' THEN
-      IF (to_jsonb(NEW) - ARRAY['status', 'current_station_id', 'current_station_since', 'escalated_at', 'payroll_eligible']::text[])
+      IF (to_jsonb(NEW) - ARRAY['status', 'current_station_id', 'current_station_since', 'escalated_at', 'payroll_eligible', 'updated_at', 'version']::text[])
           IS NOT DISTINCT FROM
-         (to_jsonb(OLD) - ARRAY['status', 'current_station_id', 'current_station_since', 'escalated_at', 'payroll_eligible']::text[])
+         (to_jsonb(OLD) - ARRAY['status', 'current_station_id', 'current_station_since', 'escalated_at', 'payroll_eligible', 'updated_at', 'version']::text[])
       THEN
         -- Approval/escalation transitions do not change attendance or classification inputs.
         RETURN NEW;
       END IF;
 
       IF COALESCE(current_setting('tajwal.out_of_roster_refresh', true), 'off') = 'on'
-         AND (to_jsonb(NEW) - ARRAY['out_of_roster', 'out_of_roster_accepted_by', 'out_of_roster_accepted_at', 'payroll_eligible']::text[])
+         AND (to_jsonb(NEW) - ARRAY['out_of_roster', 'out_of_roster_accepted_by', 'out_of_roster_accepted_at', 'payroll_eligible', 'updated_at', 'version']::text[])
              IS NOT DISTINCT FROM
-             (to_jsonb(OLD) - ARRAY['out_of_roster', 'out_of_roster_accepted_by', 'out_of_roster_accepted_at', 'payroll_eligible']::text[])
+             (to_jsonb(OLD) - ARRAY['out_of_roster', 'out_of_roster_accepted_by', 'out_of_roster_accepted_at', 'payroll_eligible', 'updated_at', 'version']::text[])
       THEN
         -- 0301 derives these values after an attendance INSERT/UPDATE; it is not a second
         -- caller changing captured or classified attendance facts. payroll_eligible is
@@ -73,7 +76,7 @@ BEGIN
     END IF;
   END IF;
 
-  IF NEW.department_id IS NULL THEN
+  IF NEW.department_id IS NULL AND (TG_OP = 'INSERT' OR OLD.department_id IS NULL) THEN
     RETURN NEW;
   END IF;
 
@@ -94,6 +97,7 @@ BEGIN
      AND NEW.out_of_roster_accepted_by   IS NOT DISTINCT FROM OLD.out_of_roster_accepted_by
      AND NEW.out_of_roster_accepted_at   IS NOT DISTINCT FROM OLD.out_of_roster_accepted_at
      AND NEW.suggested_seconds           IS NOT DISTINCT FROM OLD.suggested_seconds
+     AND NEW.department_id               IS NOT DISTINCT FROM OLD.department_id
   THEN
     RETURN NEW;
   END IF;
@@ -101,15 +105,19 @@ BEGIN
   SELECT ap.id, trim(ap.year_month), ap.status
     INTO frozen_id, frozen_ym, frozen_status
     FROM public.accounting_period ap
-   WHERE ap.department_id = NEW.department_id
-     AND ap.status IN ('closed', 'proposed')
-     AND ap.year_month = to_char(NEW.entry_date, 'YYYY-MM')
+   WHERE ap.status IN ('closed', 'proposed')
+     AND ((ap.department_id = NEW.department_id
+           AND ap.year_month = to_char(NEW.entry_date, 'YYYY-MM'))
+       OR (TG_OP = 'UPDATE' AND ap.department_id = OLD.department_id
+           AND ap.year_month = to_char(OLD.entry_date, 'YYYY-MM')))
+   -- closed before proposed: a move out of a closed month keeps 0724's wording.
+   ORDER BY CASE ap.status WHEN 'closed' THEN 0 ELSE 1 END
    LIMIT 1;
 
   IF frozen_id IS NOT NULL AND frozen_status = 'proposed' AND TG_OP = 'UPDATE'
-     AND (to_jsonb(NEW) - ARRAY['status', 'current_station_id', 'current_station_since', 'escalated_at', 'payroll_eligible']::text[])
+     AND (to_jsonb(NEW) - ARRAY['status', 'current_station_id', 'current_station_since', 'escalated_at', 'payroll_eligible', 'updated_at', 'version']::text[])
          IS NOT DISTINCT FROM
-         (to_jsonb(OLD) - ARRAY['status', 'current_station_id', 'current_station_since', 'escalated_at', 'payroll_eligible']::text[])
+         (to_jsonb(OLD) - ARRAY['status', 'current_station_id', 'current_station_since', 'escalated_at', 'payroll_eligible', 'updated_at', 'version']::text[])
   THEN
     RETURN NEW;
   END IF;
@@ -181,9 +189,13 @@ BEGIN
     INTO frozen_id, frozen_ym, frozen_status
     FROM public.employment_contract ec
     JOIN public.accounting_period ap ON ap.department_id = ec.department_id
-   WHERE ec.id = NEW.employment_contract_id
-     AND ap.status IN ('closed', 'proposed')
-     AND ap.year_month = to_char(NEW.entry_date, 'YYYY-MM')
+   WHERE ap.status IN ('closed', 'proposed')
+     AND ((ec.id = NEW.employment_contract_id
+           AND ap.year_month = to_char(NEW.entry_date, 'YYYY-MM'))
+       OR (TG_OP = 'UPDATE' AND ec.id = OLD.employment_contract_id
+           AND ap.year_month = to_char(OLD.entry_date, 'YYYY-MM')))
+   -- closed before proposed; the OLD side stops a closed month losing a row by a move.
+   ORDER BY CASE ap.status WHEN 'closed' THEN 0 ELSE 1 END
    LIMIT 1;
 
   IF frozen_id IS NOT NULL AND frozen_status = 'proposed' THEN

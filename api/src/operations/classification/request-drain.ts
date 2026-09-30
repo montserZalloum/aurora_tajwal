@@ -180,7 +180,10 @@ export function createClassificationRequestDrainer(
             FROM classification_request
            WHERE status = 'pending'
              AND (not_before IS NULL OR not_before <= now())
-           ORDER BY requested_at, id
+           -- Work someone is waiting for (an import, a manual retry, an activation) before the
+           -- sweep's background repairs, so a large self-healing backlog never delays it.
+           ORDER BY CASE WHEN source_kinds <@ ARRAY['sweep']::text[] THEN 1 ELSE 0 END,
+                    requested_at, id
            FOR UPDATE SKIP LOCKED
            LIMIT 1
         )
@@ -297,10 +300,22 @@ export function createClassificationRequestDrainer(
           contractRows.map(({ id }) => id),
           [row.period],
         )
-        if (sourceKinds.has('rule_activation')) await repayActivationScope(tx, row)
+        // PD-563: rounding/grace are re-paid before classification whenever the rules may have
+        // moved — an activation, or a sweep repair (which also heals an activation whose
+        // request met a frozen month and was withdrawn later). Re-paying is idempotent: each
+        // record resolves its rules by its own entry_date.
+        if (sourceKinds.has('rule_activation') || sourceKinds.has('sweep')) {
+          await repayActivationScope(tx, row)
+        }
+        const fromDate = await governedFromDate(tx, row)
         const run = await runnerFactory().runWithTrigger(
           triggerKind,
-          { scopeKind: row.scope_kind, scopeRef: row.scope_ref, period: row.period },
+          {
+            scopeKind: row.scope_kind,
+            scopeRef: row.scope_ref,
+            period: row.period,
+            ...(fromDate === null ? {} : { fromDate }),
+          },
           ctx,
         )
         await markPayrollClassificationRefreshPairsConsumed(refreshPairs)
@@ -549,6 +564,29 @@ async function requestScopeIsFrozen(tx: Tx, row: ClassificationRequestRow): Prom
     [row.legal_entity_id, departmentId, row.period],
   )
   return rows[0]?.frozen ?? false
+}
+
+/**
+ * The first date of the request's month that a system rule set governs. The runner resolves the
+ * run's rule set at its window start (`ruleSetDate`); a month whose first set starts mid-month
+ * (an entity's first activation on the 16th) must start there, or the whole month fails with
+ * NoActiveRuleSet although the days after the 16th are classifiable. `null` = the 1st is
+ * governed (or nothing is — the runner then reports the real NoActiveRuleSet).
+ */
+async function governedFromDate(tx: Tx, row: ClassificationRequestRow): Promise<string | null> {
+  const { rows } = await tx.query<{ from_date: string | null }>(
+    `SELECT to_char(GREATEST(MIN(rs.effective_from), to_date($2 || '-01', 'YYYY-MM-DD')),
+                    'YYYY-MM-DD') AS from_date
+       FROM rule_set rs
+      WHERE rs.legal_entity_id = $1 AND rs.kind = 'system'
+        AND rs.status IN ('active', 'superseded')
+        AND rs.effective_from <= (date_trunc('month', to_date($2 || '-01', 'YYYY-MM-DD'))
+                                  + interval '1 month - 1 day')::date
+        AND (rs.effective_to IS NULL OR rs.effective_to > to_date($2 || '-01', 'YYYY-MM-DD'))`,
+    [row.legal_entity_id, row.period],
+  )
+  const fromDate = rows[0]?.from_date ?? null
+  return fromDate === null || fromDate === `${row.period}-01` ? null : fromDate
 }
 
 /** PD-563, now in the request transaction: repay this scope before its rule-activation run. */

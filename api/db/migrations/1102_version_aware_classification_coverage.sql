@@ -108,10 +108,13 @@ WITH requested AS MATERIALIZED (
            ) THEN 'stale'
            -- Classifier/rule-set drift only makes a LIVE month stale: proposed and closed
            -- months keep the results they were proposed/closed with.
+           -- Rule-set drift counts only when a system rule set governs the date: with none,
+           -- the runner cannot reclassify (NoActiveRuleSet), so «stale» would never heal.
            WHEN e.frozen_status IS NULL AND (
              e.classifier_version IS DISTINCT FROM e.current_classifier_version
-             OR e.rule_set_id IS DISTINCT FROM e.effective_rule_set_id
-             OR e.rule_set_version IS DISTINCT FROM e.effective_rule_set_version
+             OR (e.effective_rule_set_id IS NOT NULL AND (
+                   e.rule_set_id IS DISTINCT FROM e.effective_rule_set_id
+                   OR e.rule_set_version IS DISTINCT FROM e.effective_rule_set_version))
            ) THEN 'stale'
            ELSE NULL
          END AS gap_kind
