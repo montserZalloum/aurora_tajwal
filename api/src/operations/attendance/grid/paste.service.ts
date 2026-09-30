@@ -21,6 +21,7 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { checkManualWrite, composeFromTo, createGridService, orderedGridContracts, type PasteService } from '../index.js'
 import { hoursOf, hoursOrNull, isLockedStatus, periodBounds, scopedByLegalEntity, type DailySheetStatus } from './grid-support.js'
+import { manualWriteRefusalError } from './manual-write-rules.js'
 import type { ManualEntryWriteContext } from './manual-entry.service.js'
 
 /**
@@ -560,6 +561,8 @@ async function apply(
       if (verdicts[0]?.code === 'OutOfScope') {
         throw new Error(`employment contract ${row.employmentContractId} does not exist`)
       }
+      const proposedRefusal = verdicts.find((verdict) => verdict.code === DOMAIN_ERROR_CODES.PeriodProposed)
+      if (proposedRefusal) throw manualWriteRefusalError(proposedRefusal)
     }
 
     const contractIds = [...new Set(diff.rows.map((row) => row.employmentContractId))]

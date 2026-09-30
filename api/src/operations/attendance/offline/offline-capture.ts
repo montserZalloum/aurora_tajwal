@@ -1,8 +1,9 @@
 import { ulid } from 'ulid'
-import { PeriodClosed, type AdjustRecordInput, type ManualEntryInput, type SourceFlag } from '@tajwal/contracts'
+import { type AdjustRecordInput, type ManualEntryInput, type SourceFlag } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { createPayableService } from '../records.factories.js'
 
@@ -246,13 +247,10 @@ async function selectContract(tx: Tx, contractId: string, legalEntityId: string)
 }
 
 /**
- * RE-012/PD-565 — the SAME `accounting_period` fact `money/payroll/close/lock.ts`'s
- * `createAccountingPeriodLock` answers for the classifier, checked up front here, before any
- * write, for the OFFLINE arm of manual entry/adjustment (§5.3, `surfaces/sync/sync.service.ts`'s
- * replay). The online arm (`grid/manual-entry.service.ts`) carries its own copy of the same
- * check keyed by contract — `CONVENTIONS §4`'s already-tolerated per-module duplication —
- * because this file may not import from `grid/` (P3-T13's own boundary, above) and `grid/`
- * may not import from here for anything but the two `applyOffline*` entry points.
+ * RE-012/PD-565 + classification freshness (30 Sep 2026) — the offline replay arm refuses
+ * attendance inputs in either frozen status before writing. The online arm keeps its own
+ * contract-keyed call to the same shared helper because module boundaries forbid importing
+ * the grid implementation here.
  */
 async function assertPeriodOpenForDepartmentDay(
   tx: Tx,
@@ -260,35 +258,14 @@ async function assertPeriodOpenForDepartmentDay(
   entryDate: string,
 ): Promise<void> {
   if (departmentId === null) return
-  const { rows } = await tx.query<{ id: string; year_month: string }>(
-    `SELECT id, trim(year_month) AS year_month
-       FROM accounting_period
-      WHERE department_id = $1 AND status = 'closed' AND year_month = to_char($2::date, 'YYYY-MM')
-      LIMIT 1`,
-    [departmentId, entryDate],
-  )
-  const closed = rows[0]
-  if (closed) {
-    throw new PeriodClosed({ periodId: closed.id, yearMonth: closed.year_month, status: 'closed' })
-  }
+  await assertNoFrozenPeriod(tx, { departmentIds: [departmentId], from: entryDate, to: entryDate })
 }
 
 /** The same check, keyed by contract rather than department — `applyOfflineAdjustment`
  *  loads an EXISTING record and already has `employment_contract_id` on hand, not a
  *  department id, so it joins the one hop `money/payroll/close/lock.ts`'s own lock does. */
 async function assertPeriodOpenForContractDay(tx: Tx, contractId: string, entryDate: string): Promise<void> {
-  const { rows } = await tx.query<{ id: string; year_month: string }>(
-    `SELECT ap.id, trim(ap.year_month) AS year_month
-       FROM employment_contract ec
-       JOIN accounting_period ap ON ap.department_id = ec.department_id
-      WHERE ec.id = $1 AND ap.status = 'closed' AND ap.year_month = to_char($2::date, 'YYYY-MM')
-      LIMIT 1`,
-    [contractId, entryDate],
-  )
-  const closed = rows[0]
-  if (closed) {
-    throw new PeriodClosed({ periodId: closed.id, yearMonth: closed.year_month, status: 'closed' })
-  }
+  await assertNoFrozenPeriod(tx, { contractIds: [contractId], from: entryDate, to: entryDate })
 }
 
 /**

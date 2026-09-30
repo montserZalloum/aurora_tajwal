@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
-import { ensureSyncDeviceClientFixture, seedAttendanceRuleLayer, seedReferenceSliceFixture } from '../../fixtures/p3/index.js'
+import { ensureSyncDeviceClientFixture, seedAttendanceRecordFixture, seedAttendanceRuleLayer, seedReferenceSliceFixture } from '../../fixtures/p3/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { P5_PERIOD_MAY, seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
@@ -25,7 +25,7 @@ const CLOSED_DATE = `${CLOSED_MONTH}-12`
 const OPEN_MONTH = '2026-06'
 const OPEN_DATE = `${OPEN_MONTH}-12`
 
-async function seedWorld(n: number, monthStatus: 'closed' | 'open') {
+async function seedWorld(n: number, monthStatus: 'closed' | 'open' | 'proposed') {
   const org = await seedOrgFixture()
   const person = await seedPersonFixture({ n })
   const contract = await seedContractFixture({
@@ -34,12 +34,20 @@ async function seedWorld(n: number, monthStatus: 'closed' | 'open') {
     siteId: org.siteId,
     departmentId: org.openDepartmentId,
   })
-  await seedAccountingPeriodFixture({
+  const period = await seedAccountingPeriodFixture({
     departmentId: org.openDepartmentId,
-    yearMonth: monthStatus === 'closed' ? CLOSED_MONTH : OPEN_MONTH,
+    yearMonth: monthStatus === 'open' ? OPEN_MONTH : CLOSED_MONTH,
     status: monthStatus,
   })
-  return { org, person, contract }
+  return { org, person, contract, periodId: period.id }
+}
+
+async function withdrawProposal(agent: Agent, periodId: string, key: string): Promise<void> {
+  const response = await agent
+    .post(`/api/payroll/periods/${periodId}/withdraw-close`)
+    .set('Idempotency-Key', key)
+    .send({ note: 'سحب الاقتراح لإعادة تشغيل المزامنة' })
+  expect(response.status, response.text).toBe(200)
 }
 
 describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month over the real wire', () => {
@@ -111,6 +119,112 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
     const res = await agent.post('/api/sync/outbox').send(body)
     expect(res.status, res.text).toBeLessThan(300)
     expect(res.body.rows?.[0]?.result).toBe('applied')
+  })
+
+  it('a proposed-month manual_entry replay is rejected without a record; retry succeeds after withdrawClose', async () => {
+    const { org, contract, periodId } = await seedWorld(950, 'proposed')
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'RE012PROP' })
+    const device = await ensureSyncDeviceClientFixture({ siteId: org.siteId, departmentId: contract.departmentId! })
+    const slice = await seedReferenceSliceFixture({
+      siteId: org.siteId,
+      departmentId: contract.departmentId!,
+      issuedTo: device.id,
+      coversFrom: `${CLOSED_MONTH}-01`,
+      coversTo: `${CLOSED_MONTH}-28`,
+    })
+    const payload = {
+      contract_id: contract.id,
+      entry_date: CLOSED_DATE,
+      seconds: { seconds: 8 * 3600 },
+      accepted_suggestion: false,
+      suggested_seconds: null,
+      reason_code_id: reasonCodeId,
+      note: null,
+    }
+    const command = (key: string): SyncCommandInput => ({
+      idempotency_key: key,
+      kind: 'manual_entry',
+      captured_at: ammanInstant(CLOSED_DATE, '19:00'),
+      reference_slice_id: slice.id,
+      payload,
+    })
+    const refused = await agent.post('/api/sync/outbox').send({
+      device_client_id: device.id,
+      commands: [command('re012-proposed-create-1')],
+    } satisfies SyncOutboxInput)
+    expect(refused.status, refused.text).toBe(201)
+    expect(refused.body.rows?.[0]?.result).toBe('rejected')
+    expect(refused.body.rows?.[0]?.rejection_reason).toContain('PeriodProposed')
+    const absent = await ownerPool().query(
+      'SELECT id FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date',
+      [contract.id, CLOSED_DATE],
+    )
+    expect(absent.rows).toHaveLength(0)
+
+    await withdrawProposal(agent, periodId, 're012-offline-create-withdraw')
+    const retried = await agent.post('/api/sync/outbox').send({
+      device_client_id: device.id,
+      commands: [command('re012-proposed-create-2')],
+    } satisfies SyncOutboxInput)
+    expect(retried.body.rows?.[0]?.result).toBe('applied')
+  })
+
+  it('a proposed-month offline adjustment is rejected without changing the record; retry succeeds after withdrawClose', async () => {
+    const { org, contract, periodId } = await seedWorld(951, 'open')
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'RE012ADJPROP' })
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId!,
+      entryDate: CLOSED_DATE,
+      deviceSeconds: 28800,
+      payableSeconds: 28800,
+      status: 'approved',
+    })
+    await ownerPool().query(
+      `UPDATE accounting_period SET year_month = $2, status = 'proposed', proposed_at = now() WHERE id = $1`,
+      [periodId, CLOSED_MONTH],
+    )
+    const device = await ensureSyncDeviceClientFixture({ siteId: org.siteId, departmentId: contract.departmentId! })
+    const slice = await seedReferenceSliceFixture({
+      siteId: org.siteId,
+      departmentId: contract.departmentId!,
+      issuedTo: device.id,
+      coversFrom: `${CLOSED_MONTH}-01`,
+      coversTo: `${CLOSED_MONTH}-28`,
+    })
+    const command = (key: string): SyncCommandInput => ({
+      idempotency_key: key,
+      kind: 'adjustment',
+      captured_at: ammanInstant(CLOSED_DATE, '19:00'),
+      reference_slice_id: slice.id,
+      attendance_record_id: record.id,
+      payload: {
+        kind: 'correction',
+        in_at: '08:00',
+        out_at: '15:00',
+        reason_code_id: reasonCodeId,
+        note: null,
+        override_id: null,
+        expected_version: record.version,
+      },
+    })
+    const refused = await agent.post('/api/sync/outbox').send({
+      device_client_id: device.id,
+      commands: [command('re012-proposed-adjust-1')],
+    } satisfies SyncOutboxInput)
+    expect(refused.body.rows?.[0]?.result).toBe('rejected')
+    expect(refused.body.rows?.[0]?.rejection_reason).toContain('PeriodProposed')
+    const unchanged = await ownerPool().query<{ device_seconds: number; version: number }>(
+      'SELECT device_seconds, version FROM attendance_record WHERE id = $1', [record.id],
+    )
+    expect(unchanged.rows[0]).toEqual({ device_seconds: 28800, version: record.version })
+
+    await withdrawProposal(agent, periodId, 're012-offline-adjust-withdraw')
+    const retried = await agent.post('/api/sync/outbox').send({
+      device_client_id: device.id,
+      commands: [command('re012-proposed-adjust-2')],
+    } satisfies SyncOutboxInput)
+    expect(retried.body.rows?.[0]?.result).toBe('applied')
   })
 
   it('BD-A11: an offline from-to create and correction recompute payable before classification', async () => {

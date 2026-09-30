@@ -25,6 +25,7 @@ import { createAuditWriter } from '../../kernel/audit/index.js'
 import { queueItemSubject } from '../attendance/queues/subject-label.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { findFrozenPeriods, frozenPeriodError } from '../../platform/periods/frozen-periods.js'
 
 /**
  * P4-T05 — the midnight/PH decision writer (`POST
@@ -257,6 +258,16 @@ export function buildMidnightPhDecisionService(
               `legal_entity ${legalEntityId}`,
           )
         }
+
+        // Classification freshness (30 Sep 2026): a proposed month answers with the
+        // actionable PeriodProposed refusal. Closed months retain this route's existing
+        // DatedRowStarted response below.
+        const [frozen] = await findFrozenPeriods(tx, {
+          contractIds: [day.employment_contract_id],
+          from: day.entry_date,
+          to: day.entry_date,
+        })
+        if (frozen?.status === 'proposed') throw frozenPeriodError(frozen)
 
         // The documented precondition (spec §4): a LOCKED contract-day cannot take a decision.
         // Phase 4 ships `NeverLocked`; phase 5 replaces it over `accounting_period`. Checked

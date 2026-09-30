@@ -378,7 +378,7 @@ export function computePreview(args: {
 
 /**
  * The months of `[from, to]` whose accounting period for this department is `closed` or
- * `proposed` — the payroll lock (`money/payroll/close/lock.ts` reads `closed`), widened to
+ * `proposed` — the payroll lock (`money/payroll/close/lock.ts` reads both), widened to
  * `proposed` because a month proposed for close already has a completed payment run
  * (E2E-009) that a roster change would silently disagree with. `reopened` is open again.
  */

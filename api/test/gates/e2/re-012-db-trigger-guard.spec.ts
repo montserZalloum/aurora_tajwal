@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defaultLegalEntityId, seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
 import { P5_PERIOD_MAY, seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
+import { seedChainFixture, seedSubjectAtStation } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -15,10 +16,15 @@ import { ownerPool } from '../../setup.js'
  */
 
 const CLOSED_ENTRY_DATE = `${P5_PERIOD_MAY}-10`
+const CLOSED_CONTROL_DATE = '2026-04-10'
 const OPEN_PERIOD = '2026-06'
 const OPEN_ENTRY_DATE = `${OPEN_PERIOD}-10`
 
-async function seedWorld(n: number, monthStatus: 'closed' | 'open') {
+async function seedWorld(
+  n: number,
+  monthStatus: 'closed' | 'open' | 'proposed',
+  yearMonth = P5_PERIOD_MAY,
+) {
   const org = await seedOrgFixture()
   const worker = await seedPersonFixture({ n, nameAr: 'عامل قيد الفحص' })
   const contract = await seedContractFixture({
@@ -27,11 +33,11 @@ async function seedWorld(n: number, monthStatus: 'closed' | 'open') {
     siteId: org.siteId,
     departmentId: org.openDepartmentId,
   })
-  if (monthStatus === 'closed') {
+  if (monthStatus !== 'open') {
     await seedAccountingPeriodFixture({
       departmentId: org.openDepartmentId,
-      yearMonth: P5_PERIOD_MAY,
-      status: 'closed',
+      yearMonth,
+      status: monthStatus,
     })
   }
   return { org, worker, contract }
@@ -129,6 +135,97 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
       ownerPool().query('UPDATE attendance_record SET device_seconds = 30000 WHERE id = $1', [record.id]),
     ).resolves.toBeDefined()
   })
+
+  it('refuses a classification-affecting UPDATE in a proposed month with a withdraw-first message', async () => {
+    const { contract } = await seedWorld(109, 'proposed')
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId!,
+      entryDate: CLOSED_ENTRY_DATE,
+      deviceSeconds: 0,
+      payableSeconds: 0,
+    })
+    await expect(
+      ownerPool().query('UPDATE attendance_record SET device_seconds = 30000 WHERE id = $1', [record.id]),
+    ).rejects.toThrow(/proposed.*withdraw the close proposal first/s)
+  })
+
+  it('does not let an UPDATE move attendance inputs out of a proposed month', async () => {
+    const { contract } = await seedWorld(114, 'proposed')
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId!,
+      entryDate: CLOSED_ENTRY_DATE,
+      deviceSeconds: 28800,
+      payableSeconds: 0,
+    })
+
+    await expect(ownerPool().query(
+      'UPDATE attendance_record SET entry_date = $2::date WHERE id = $1',
+      [record.id, OPEN_ENTRY_DATE],
+    )).rejects.toThrow(/proposed.*withdraw the close proposal first/s)
+    await expect(ownerPool().query(
+      'UPDATE attendance_record SET department_id = NULL WHERE id = $1',
+      [record.id],
+    )).rejects.toThrow(/proposed.*withdraw the close proposal first/s)
+    const { rows } = await ownerPool().query<{ entry_date: string; department_id: string }>(
+      'SELECT entry_date::text AS entry_date, department_id FROM attendance_record WHERE id = $1',
+      [record.id],
+    )
+    expect(rows[0]).toEqual({ entry_date: CLOSED_ENTRY_DATE, department_id: contract.departmentId })
+  })
+
+  it('keeps PD-110 zero-payable capture available in a proposed month', async () => {
+    const { contract } = await seedWorld(110, 'proposed')
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId!,
+      entryDate: CLOSED_ENTRY_DATE,
+      deviceSeconds: 28800,
+      payableSeconds: 0,
+    })
+    const { rows } = await ownerPool().query('SELECT id FROM attendance_record WHERE id = $1', [record.id])
+    expect(rows).toHaveLength(1)
+  })
+
+  it('allows proposed-period workflow status/sign transitions but still blocks the same status change when closed', async () => {
+    const proposed = await seedWorld(111, 'proposed')
+    const proposedRecord = await seedAttendanceRecordFixture({
+      employmentContractId: proposed.contract.id,
+      departmentId: proposed.contract.departmentId!,
+      entryDate: CLOSED_ENTRY_DATE,
+      deviceSeconds: 28800,
+      payableSeconds: 0,
+      status: 'captured',
+    })
+    const chain = await seedChainFixture({
+      n: 111,
+      scopeKind: 'department',
+      scopeRef: proposed.org.openDepartmentId,
+      clientApprovalEnabled: false,
+    })
+    const station = chain.stations[0]
+    if (!station) throw new Error('workflow trigger fixture must have a first station')
+    await expect(seedSubjectAtStation({ recordId: proposedRecord.id, stationId: station.id })).resolves.toMatchObject({
+      recordId: proposedRecord.id,
+    })
+    await expect(ownerPool().query(
+      `UPDATE attendance_record SET escalated_at = now() WHERE id = $1`, [proposedRecord.id],
+    )).resolves.toBeDefined()
+
+    const closed = await seedWorld(112, 'closed', '2026-04')
+    const closedRecord = await seedAttendanceRecordFixture({
+      employmentContractId: closed.contract.id,
+      departmentId: closed.contract.departmentId!,
+      entryDate: CLOSED_CONTROL_DATE,
+      deviceSeconds: 28800,
+      payableSeconds: 0,
+      status: 'captured',
+    })
+    await expect(ownerPool().query(
+      "UPDATE attendance_record SET status = 'approved' WHERE id = $1", [closedRecord.id],
+    )).rejects.toThrow(/closed.*inputs are frozen after close/s)
+  })
 })
 
 describe('day_classification_closed_period_guard (RE-012/PD-565, migration 0724)', () => {
@@ -208,5 +305,48 @@ describe('day_classification_closed_period_guard (RE-012/PD-565, migration 0724)
     await expect(
       insertClassification(record.id, contract.id, worker.id, OPEN_ENTRY_DATE, ruleSetId, runId),
     ).resolves.toBeUndefined()
+  })
+
+  it('refuses a direct day_classification INSERT into a proposed month', async () => {
+    const { contract, worker } = await seedWorld(113, 'proposed')
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId!,
+      entryDate: CLOSED_ENTRY_DATE,
+      deviceSeconds: 28800,
+      payableSeconds: 0,
+    })
+    const { ruleSetId, runId } = await seedRuleSetAndRun('PROPOSED', P5_PERIOD_MAY, worker.id)
+    await expect(
+      insertClassification(record.id, contract.id, worker.id, CLOSED_ENTRY_DATE, ruleSetId, runId),
+    ).rejects.toThrow(/proposed.*withdraw the close proposal first/s)
+  })
+
+  it('does not let a day_classification UPDATE move a computed row out of a proposed month', async () => {
+    const { contract, worker } = await seedWorld(115, 'open', P5_PERIOD_MAY)
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: contract.departmentId!,
+      entryDate: CLOSED_ENTRY_DATE,
+      deviceSeconds: 28800,
+      payableSeconds: 0,
+    })
+    const { ruleSetId, runId } = await seedRuleSetAndRun('PROPOSED-MOVE', P5_PERIOD_MAY, worker.id)
+    await insertClassification(record.id, contract.id, worker.id, CLOSED_ENTRY_DATE, ruleSetId, runId)
+    await seedAccountingPeriodFixture({
+      departmentId: contract.departmentId!,
+      yearMonth: P5_PERIOD_MAY,
+      status: 'proposed',
+    })
+
+    await expect(ownerPool().query(
+      'UPDATE day_classification SET entry_date = $2::date WHERE attendance_record_id = $1',
+      [record.id, OPEN_ENTRY_DATE],
+    )).rejects.toThrow(/proposed.*withdraw the close proposal first/s)
+    const { rows } = await ownerPool().query<{ entry_date: string }>(
+      'SELECT entry_date::text AS entry_date FROM day_classification WHERE attendance_record_id = $1',
+      [record.id],
+    )
+    expect(rows[0]?.entry_date).toBe(CLOSED_ENTRY_DATE)
   })
 })

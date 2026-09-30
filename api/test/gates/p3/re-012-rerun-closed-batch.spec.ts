@@ -106,6 +106,46 @@ describe('RE-012/PD-565 — rerun() refuses the WHOLE batch once its own footpri
     expect(rows[0]?.status, 'a refused rerun never leaves the batch mid-flight').toBe('completed')
   })
 
+  it('a completed batch in a proposed month refuses rerun before writes; retry succeeds after withdrawClose', async () => {
+    const world = await seedWorld(9703)
+    const { agent } = await app.asStaff()
+    const file = buildCsvUploadFixture([
+      { biotime_id: BADGE, date: ENTRY_DATE, time: '07:00', punch_state: 'Check In', serial: DEVICE_SERIAL },
+      { biotime_id: BADGE, date: ENTRY_DATE, time: '15:00', punch_state: 'Check Out', serial: DEVICE_SERIAL },
+    ])
+    const uploaded = await agent
+      .post('/api/imports')
+      .field('source_kind', 'csv_upload')
+      .field('device_id', world.device.id)
+      .attach('file', file.buffer, file.filename)
+    expect(uploaded.status, uploaded.text).toBe(201)
+    const batchId = uploaded.body?.batch?.id as string | undefined
+    if (!batchId) throw new Error('precondition: the upload named no batch')
+
+    const period = await seedAccountingPeriodFixture({
+      departmentId: world.contract.departmentId!, yearMonth: PERIOD, status: 'proposed',
+    })
+    const before = await ownerPool().query<{ job_id: string | null; status: string }>(
+      'SELECT job_id, status FROM import_batch WHERE id = $1', [batchId],
+    )
+    const refused = await agent.post(`/api/imports/${batchId}/rerun`).send({ reason: 'إعادة تشغيل بعد اقتراح الإقفال' })
+    expect(refused.status, refused.text).toBe(409)
+    expect(refused.body.code).toBe('PeriodProposed')
+    expect(refused.body.details?.year_month).toBe(PERIOD)
+    const after = await ownerPool().query<{ job_id: string | null; status: string }>(
+      'SELECT job_id, status FROM import_batch WHERE id = $1', [batchId],
+    )
+    expect(after.rows[0]).toEqual(before.rows[0])
+
+    const withdrawn = await agent
+      .post(`/api/payroll/periods/${period.id}/withdraw-close`)
+      .set('Idempotency-Key', 're012-rerun-proposed-withdraw')
+      .send({ note: 'سحب الاقتراح لإعادة المعالجة' })
+    expect(withdrawn.status, withdrawn.text).toBe(200)
+    const retried = await agent.post(`/api/imports/${batchId}/rerun`).send({ reason: 'إعادة تشغيل بعد السحب' })
+    expect(retried.status, retried.text).toBe(200)
+  })
+
   it('control: the SAME rerun over a batch whose month is still open succeeds', async () => {
     const world = await seedWorld(9702)
     const { agent } = await app.asStaff()

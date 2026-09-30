@@ -30,6 +30,7 @@ import {
   weekdayMonth,
   type ShiftTypesFixture,
 } from '../../fixtures/p2/index.js'
+import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -1229,6 +1230,59 @@ describe('phase-2 gate · a special period is a dated WINDOW (FR-ROS-5a, BR-17, 
         untouched.required.seconds,
         'the override reached ONE window over ONE site — the other client\'s month did not move',
       ).toBe(MARCH_ADJUSTED)
+    })
+  })
+
+  describe('proposed-month governance (classification freshness, 30 Sep 2026)', () => {
+    it('refuses create and update over an affected proposed month without writes, then allows both after withdrawal', async () => {
+      const period = await seedAccountingPeriodFixture({
+        departmentId: world.accepting.departmentId,
+        yearMonth: MARCH,
+        status: 'proposed',
+      })
+      const createBody = windowBody(world, {
+        scope_ref: world.accepting.siteId,
+        roster_pattern_id: world.explicit.patternId,
+        valid_from: '2026-03-23',
+        valid_to: '2026-03-25',
+        name_ar: 'نافذة مفتوحة بعد اقتراح الإقفال',
+      })
+      const updateBody = { ...createBody, valid_from: '2026-03-26', valid_to: '2026-03-28' }
+      const beforeCount = await windowCount(world.accepting.siteId)
+      const beforeWindow = await agent.get(`/api/special-periods/${world.explicit.windowId}`)
+      expect(beforeWindow.status, beforeWindow.text).toBe(200)
+
+      const createRefusal = await agent.post('/api/special-periods').send(createBody)
+      expect(createRefusal.status, createRefusal.text).toBe(409)
+      expect((createRefusal.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.PeriodProposed)
+
+      const updateRefusal = await agent.put(`/api/special-periods/${world.explicit.windowId}`).send(updateBody)
+      expect(updateRefusal.status, updateRefusal.text).toBe(409)
+      expect((updateRefusal.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.PeriodProposed)
+      expect(await windowCount(world.accepting.siteId), 'neither refused write inserted a window').toBe(beforeCount)
+      const unchanged = await agent.get(`/api/special-periods/${world.explicit.windowId}`)
+      expect(unchanged.body).toMatchObject({
+        valid_from: (beforeWindow.body as SpecialPeriodRow).valid_from,
+        valid_to: (beforeWindow.body as SpecialPeriodRow).valid_to,
+        name_ar: (beforeWindow.body as SpecialPeriodRow).name_ar,
+      })
+
+      const withdrawn = await agent
+        .post(`/api/payroll/periods/${period.id}/withdraw-close`)
+        .set('Idempotency-Key', 'special-period-proposed-withdraw')
+        .send({ note: 'سحب الاقتراح قبل تعديل نافذة الفترة الخاصة' })
+      expect(withdrawn.status, withdrawn.text).toBe(200)
+
+      const created = await agent.post('/api/special-periods').send(createBody)
+      expect(created.status, created.text).toBe(201)
+      const updated = await agent.put(`/api/special-periods/${world.explicit.windowId}`).send(updateBody)
+      expect(updated.status, updated.text).toBe(200)
+      expect(await windowCount(world.accepting.siteId)).toBe(beforeCount + 1)
+      expect(updated.body).toMatchObject({
+        valid_from: updateBody.valid_from,
+        valid_to: updateBody.valid_to,
+        name_ar: updateBody.name_ar,
+      })
     })
   })
 })

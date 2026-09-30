@@ -310,6 +310,50 @@ describe('PD-582 · a backdated activation replaces a predecessor activated late
 })
 
 describe('PD-582 · the affected window must be entirely open', () => {
+  it('today-effective activation scans the current proposed month and refuses with inside_proposed', async () => {
+    await seedAccounts()
+    const org = await seedOrgFixture()
+    await seedPeriod(org.openDepartmentId, CURRENT, 'proposed', 20)
+    await seedActivePredecessor({
+      nonce: 20,
+      version: 1,
+      multiplier: '1.5000',
+      effectiveFrom: `${EARLIER_MONTH}-01`,
+    })
+    const draft = await seedReadyDraft(2, '2.5000', { nonce: 20 })
+    const service = createActivationService()
+    const todayDate = today()
+
+    const preview = await service.preview(draft.id, todayDate)
+    expect(preview.allowed).toBe(false)
+    expect(preview.refusalCondition).toBe('inside_proposed')
+    expect(preview.blockingMonth).toBe(CURRENT)
+    const error = await refused(() => service.activate(draft.id, ACTIVATOR, REASON, { effectiveFrom: todayDate }))
+    expect((error.details as { condition?: string }).condition).toBe('inside_proposed')
+  })
+
+  it('today-effective activation scans the current closed month and refuses with inside_closed', async () => {
+    await seedAccounts()
+    const org = await seedOrgFixture()
+    await seedPeriod(org.openDepartmentId, CURRENT, 'closed', 21)
+    await seedActivePredecessor({
+      nonce: 21,
+      version: 1,
+      multiplier: '1.5000',
+      effectiveFrom: `${EARLIER_MONTH}-01`,
+    })
+    const draft = await seedReadyDraft(2, '2.5000', { nonce: 21 })
+    const service = createActivationService()
+    const todayDate = today()
+
+    const preview = await service.preview(draft.id, todayDate)
+    expect(preview.allowed).toBe(false)
+    expect(preview.refusalCondition).toBe('inside_closed')
+    expect(preview.blockingMonth).toBe(CURRENT)
+    const error = await refused(() => service.activate(draft.id, ACTIVATOR, REASON, { effectiveFrom: todayDate }))
+    expect((error.details as { condition?: string }).condition).toBe('inside_closed')
+  })
+
   it('refuses when a LATER affected month is closed, naming the blocking month', async () => {
     await seedAccounts()
     const org = await seedOrgFixture()

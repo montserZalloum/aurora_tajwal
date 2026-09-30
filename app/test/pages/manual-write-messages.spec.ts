@@ -8,13 +8,14 @@ const MESSAGES = {
   PersonDayOver24h: 'إجمالي دوام الموظف في هذا اليوم يتجاوز 24 ساعة',
   ReasonRequired: 'اختر سبب إدخال الدوام',
   PeriodClosed: 'الفترة مقفلة، لا يمكن تعديل الدوام بعد إقفال الشهر',
+  PeriodProposed: 'الشهر مقترح للإقفال — اسحب اقتراح الإقفال أولاً',
   AttendanceRecordExists: 'يوجد سجل حضور لهذا اليوم، افتح السجل لتعديله',
 } as const
 
 describe('manual attendance refusal messages', () => {
   it.each(Object.entries(MESSAGES))('maps %s to the Arabic operator message', (code, expected) => {
     const error = new ApiError({
-      status: code === 'PeriodClosed' || code === 'AttendanceRecordExists' || code === 'AttendanceOverlap' ? 409 : 422,
+      status: code === 'PeriodClosed' || code === 'PeriodProposed' || code === 'AttendanceRecordExists' || code === 'AttendanceOverlap' ? 409 : 422,
       code,
       messageAr: 'server wording',
       messageEn: 'server wording',

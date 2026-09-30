@@ -26,6 +26,7 @@ import {
   type ImportBatchRow,
   type ImportSourceKind,
   type ImportStatus,
+  type ImportWarning,
   type QuarantinedPunch,
   type ResolutionStatus,
 } from '../../api/imports'
@@ -41,6 +42,7 @@ import { usePage } from '../../api/query-plumbing'
 import { saveFile } from '../../lib/save-file'
 import { TESTIDS } from '../../testids'
 import { Name } from '../../ui/Name'
+import { importWarningMessage } from './T05/import-warning-messages'
 import T05TimesheetImport from './T05/TimesheetImport'
 
 /**
@@ -239,6 +241,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the selected batch's cleaning report — PD-292's poll ────────────────────
   const reportQuery = useCleaningReport(selectedId ?? undefined, { poll: !!selectedId })
   const report = reportQuery.data ?? null
+  const importWarnings: readonly ImportWarning[] = report?.warnings ?? selected?.warnings ?? []
+  const proposedPeriodWarnings = importWarnings.filter((warning) => warning.code === 'proposed_period_skipped')
   const reportDownloadReady = !!selected && !!report && report.import_batch_id === selected.id &&
     (report.status === 'completed' || report.status === 'completed_with_warnings')
   const downloadReport = () => {
@@ -582,6 +586,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ) : undefined}
       >
         {selected && <p className="text-[11px] text-slate-600">{classificationStatusLine(selected)}</p>}
+        {proposedPeriodWarnings.length > 0 && (
+          <Callout tone="amber" title="تعذّر احتساب سجلات من شهر مقترح للإقفال">
+            <ul className="list-disc pr-5 space-y-0.5">
+              {proposedPeriodWarnings.map((warning, index) => (
+                <li key={`${warning.code}-${typeof warning.detail.entry_date === 'string' ? warning.detail.entry_date : index}`}>
+                  {importWarningMessage(warning)}
+                </li>
+              ))}
+            </ul>
+          </Callout>
+        )}
         {!selected ? (
           <p className="text-[11px] text-slate-400 text-center py-6">
             اختر دفعة من{' '}
