@@ -6,7 +6,7 @@ import { personId } from '../p1/keys.js'
 import { ESS_DEMO_LOGIN, p6Id } from './keys.js'
 
 /**
- * Attendance approval is deliberately not walked by the seed anymore. PD-650/634
+ * Attendance approval is deliberately not walked by the seed anymore. PD-650/653
  * reset keeps seeded records unsubmitted so QA can exercise the dated sheet engine
  * from its real sign boundary. This retained non-approval fixture is the demo ESS
  * account used by phase 6's employee portal.

@@ -57,7 +57,7 @@ function exceptionsNotViewed(subjectCount: number, threshold: number): DomainErr
   })
 }
 
-/** PD-652/636: a shared destination is insufficient if sheet-specific authorization
+/** PD-652/655: a shared destination is insufficient if sheet-specific authorization
  * makes the actor carry through differently (including a different delegation).
  */
 export function assertCommonDailySheetRouteSignature(
@@ -217,59 +217,59 @@ async function batchDailySheets(
   input: BatchInput,
   actor: ActorContext,
 ): Promise<BatchResponse> {
-  const pool = appPool()
-  const { rows: candidateRows } = await pool.query<DailySheetBatchRow>(
-    `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id, ar.person_id,
-            ar.entry_date::text AS entry_date
-       FROM approval_instance ai
-       JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
-       JOIN attendance_record ar ON ar.legal_entity_id = ds.legal_entity_id
-        AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
-      WHERE ai.legal_entity_id = $1 AND ai.current_station_id = $2
-        AND ai.state IN ('at_station', 'returned') AND ds.department_id = $3
-        AND ds.sheet_date >= $4::date AND ds.sheet_date <= $5::date
-      ORDER BY ds.sheet_date, ds.id, ar.id`,
-    [actor.legalEntityId, stationId, input.scope.department_id, input.scope.date_from, input.scope.date_to],
-  )
-  const sheetIds = [...new Set(candidateRows.map((row) => row.daily_sheet_id))]
-  const recordIds = candidateRows.map((row) => row.attendance_record_id)
-  const flagsMap = await flagsForImpl(pool, recordIds, actor.actorId, {
-    departmentId: input.scope.department_id,
-    dateFrom: input.scope.date_from,
-    dateTo: input.scope.date_to,
-  })
-  const kindsFilter = input.filter.kinds?.length ? new Set(input.filter.kinds) : null
-  const matchingFlags = (recordId: string) => {
-    const all = flagsMap[recordId] ?? []
-    return kindsFilter ? all.filter((flag) => kindsFilter.has(flag.flag)) : all
-  }
-  const flaggedSheetIds = new Set<string>()
-  for (const row of candidateRows) {
-    if (matchingFlags(row.attendance_record_id).length > 0) flaggedSheetIds.add(row.daily_sheet_id)
-  }
-  const unflaggedSheetIds = sheetIds.filter((id) => !flaggedSheetIds.has(id))
-  if (unflaggedSheetIds.length !== input.expected_count) {
-    throw countMismatch(unflaggedSheetIds.length, flaggedSheetIds.size, input.expected_count)
-  }
+  return withTransaction(async (tx) => {
+    const { rows: candidateRows } = await tx.query<DailySheetBatchRow>(
+      `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id, ar.person_id,
+              ar.entry_date::text AS entry_date
+         FROM approval_instance ai
+         JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
+         JOIN attendance_record ar ON ar.legal_entity_id = ds.legal_entity_id
+          AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
+        WHERE ai.legal_entity_id = $1 AND ai.current_station_id = $2
+          AND ai.state IN ('at_station', 'returned') AND ds.department_id = $3
+          AND ds.sheet_date >= $4::date AND ds.sheet_date <= $5::date
+        ORDER BY ds.sheet_date, ds.id, ar.id
+        FOR UPDATE OF ai, ds, ar`,
+      [actor.legalEntityId, stationId, input.scope.department_id, input.scope.date_from, input.scope.date_to],
+    )
+    const sheetIds = [...new Set(candidateRows.map((row) => row.daily_sheet_id))]
+    const recordIds = candidateRows.map((row) => row.attendance_record_id)
+    const flagsMap = await flagsForImpl(tx, recordIds, actor.actorId, {
+      departmentId: input.scope.department_id,
+      dateFrom: input.scope.date_from,
+      dateTo: input.scope.date_to,
+    })
+    const kindsFilter = input.filter.kinds?.length ? new Set(input.filter.kinds) : null
+    const matchingFlags = (recordId: string) => {
+      const all = flagsMap[recordId] ?? []
+      return kindsFilter ? all.filter((flag) => kindsFilter.has(flag.flag)) : all
+    }
+    const flaggedSheetIds = new Set<string>()
+    for (const row of candidateRows) {
+      if (matchingFlags(row.attendance_record_id).length > 0) flaggedSheetIds.add(row.daily_sheet_id)
+    }
+    const unflaggedSheetIds = sheetIds.filter((id) => !flaggedSheetIds.has(id))
+    if (unflaggedSheetIds.length !== input.expected_count) {
+      throw countMismatch(unflaggedSheetIds.length, flaggedSheetIds.size, input.expected_count)
+    }
 
-  const setting = await loadWorkflowSetting(pool, actor.legalEntityId)
-  if (sheetIds.length > setting.threshold) {
-    const valid = input.view_receipt_id
-      ? await hasValidReceipt(
-          pool,
-          input.view_receipt_id,
-          actor.actorId,
-          stationId,
-          input.scope,
-          setting.ttlMinutes,
-        )
-      : false
-    if (!valid) throw exceptionsNotViewed(sheetIds.length, setting.threshold)
-  }
+    const setting = await loadWorkflowSetting(tx, actor.legalEntityId)
+    if (sheetIds.length > setting.threshold) {
+      const valid = input.view_receipt_id
+        ? await hasValidReceipt(
+            tx,
+            input.view_receipt_id,
+            actor.actorId,
+            stationId,
+            input.scope,
+            setting.ttlMinutes,
+          )
+        : false
+      if (!valid) throw exceptionsNotViewed(sheetIds.length, setting.threshold)
+    }
 
-  const batchId = ulid()
-  const startedAt = performance.now()
-  await withTransaction(async (tx) => {
+    const batchId = ulid()
+    const startedAt = performance.now()
     await tx.query(
       `INSERT INTO approval_batch
          (id, legal_entity_id, station_id, actor_id, acting_for_user_id, scope_ref,
@@ -313,25 +313,24 @@ async function batchDailySheets(
       },
       tx,
     )
+    const excluded = candidateRows.flatMap((row) => {
+      if (!flaggedSheetIds.has(row.daily_sheet_id)) return []
+      const flags = matchingFlags(row.attendance_record_id)
+      if (flags.length === 0) return []
+      return [{
+        attendance_record_id: row.attendance_record_id,
+        person_id: row.person_id,
+        entry_date: row.entry_date,
+        flags,
+      }]
+    })
+    return {
+      batch_id: batchId,
+      approved_count: unflaggedSheetIds.length,
+      excluded,
+      duration_ms: Math.round(performance.now() - startedAt),
+    }
   })
-
-  const excluded = candidateRows.flatMap((row) => {
-    if (!flaggedSheetIds.has(row.daily_sheet_id)) return []
-    const flags = matchingFlags(row.attendance_record_id)
-    if (flags.length === 0) return []
-    return [{
-      attendance_record_id: row.attendance_record_id,
-      person_id: row.person_id,
-      entry_date: row.entry_date,
-      flags,
-    }]
-  })
-  return {
-    batch_id: batchId,
-    approved_count: unflaggedSheetIds.length,
-    excluded,
-    duration_ms: Math.round(performance.now() - startedAt),
-  }
 }
 
 // ---------------------------------------------------------------------------- batch
@@ -361,6 +360,9 @@ export function createPgBatchService(): BatchService {
 
       const deptContext = await loadDepartmentSubjectContext(input.scope.department_id)
       if (!deptContext) throw new Error(`department ${input.scope.department_id} does not exist`)
+      if (deptContext.legalEntityId !== actor.legalEntityId) {
+        throw new Error(`department ${input.scope.department_id} does not exist`)
+      }
       // The same authorisation the single act uses (PD-466): the actor's own right, else
       // a live delegation — whose delegator is then recorded on every action of the batch.
       const resolution = await withTransaction((tx) =>

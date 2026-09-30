@@ -332,7 +332,8 @@ describe('S · same-user carry-through and delegated eligibility', () => {
     expect(rows[0]).toEqual({ state: 'at_station', current_station_id: final.id })
   })
 
-  it('S7 · rejecting from a carried group pops the entire group and returns to the previous group once', async () => {
+  // Re-pinned by PD-653: each return pops the prior visit and appends one fresh active copy.
+  it('S7 · rejecting from a carried group unwinds to the preceding active group', async () => {
     const world = await seedRoutingWorld(app)
     const chain = await configureRoutingChain(world, 8303, [
       { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor', required: true },
@@ -399,7 +400,7 @@ describe('S · same-user carry-through and delegated eligibility', () => {
       station_id: carriedStation.id, reason_code_id: reasonCodeId, note: null,
     })
     expect(carriedReject.status, carriedReject.text).toBe(200)
-    expect(carriedReject.body.moved_to_station?.id).toBe(carriedStation.id)
+    expect(carriedReject.body.moved_to_station?.id).toBe(chain.stations[0]!.id)
     const { rows: path } = await ownerPool().query<{ station_id: string; group_id: string; popped_by_action_id: string | null }>(
       `SELECT station_id, group_id, popped_by_action_id FROM approval_instance_step
         WHERE instance_id = (SELECT id FROM approval_instance WHERE daily_sheet_id = $1)
@@ -408,23 +409,23 @@ describe('S · same-user carry-through and delegated eligibility', () => {
     )
     expect(path.map((step) => step.station_id)).toEqual([
       chain.stations[0]!.id, supervisorStation.id, carriedStation.id, finalStation.id,
-      supervisorStation.id, carriedStation.id, supervisorStation.id, carriedStation.id,
+      supervisorStation.id, carriedStation.id, chain.stations[0]!.id,
     ])
     expect(path[1]?.group_id).toBe(path[2]?.group_id)
     expect(path[1]?.popped_by_action_id).toBe(path[2]?.popped_by_action_id)
-    expect(path[1]?.popped_by_action_id).toBeNull()
-    expect(path[2]?.popped_by_action_id).toBeNull()
+    expect(path[1]?.popped_by_action_id).not.toBeNull()
+    expect(path[2]?.popped_by_action_id).not.toBeNull()
     expect(path[4]?.group_id).toBe(path[5]?.group_id)
     expect(path[4]?.popped_by_action_id).not.toBeNull()
     expect(path[5]?.popped_by_action_id).toBe(path[4]?.popped_by_action_id)
-    expect(path[6]?.group_id).toBe(path[7]?.group_id)
+    expect(path[0]?.popped_by_action_id).not.toBeNull()
     expect(path[6]?.popped_by_action_id).toBeNull()
-    expect(path[7]?.popped_by_action_id).toBeNull()
-    expect(path[0]?.popped_by_action_id).toBeNull()
+    expect(path[6]?.group_id).not.toBe(path[0]?.group_id)
     expect(delegation.id).toBeTruthy()
   })
 
-  it('history shows each carried station in one group; a later reject returns to the group once', async () => {
+  // Re-pinned by PD-653: the old carried visit remains popped in history; the return is a new group.
+  it('history shows each carried station in one group and a later reject appends a fresh return group', async () => {
     const world = await seedRoutingWorld(app)
     const sheet = world.sheets[0]!
     const middleId = ulid()
@@ -474,12 +475,14 @@ describe('S · same-user carry-through and delegated eligibility', () => {
       [sheet.id],
     )
     expect(instance[0]).toEqual({ state: 'returned', current_station_id: middleId })
-    const { rows: active } = await ownerPool().query<{ station_id: string }>(
-      `SELECT station_id FROM approval_instance_step
+    const { rows: active } = await ownerPool().query<{ station_id: string; group_id: string }>(
+      `SELECT station_id, group_id FROM approval_instance_step
         WHERE instance_id = (SELECT id FROM approval_instance WHERE daily_sheet_id = $1)
-          AND popped_at IS NULL AND group_id = $2 ORDER BY ordinal`,
-      [sheet.id, carried.group_id],
+          AND popped_at IS NULL ORDER BY ordinal`,
+      [sheet.id],
     )
     expect(active.map((row) => row.station_id)).toEqual([world.origin.id, middleId])
+    expect(new Set(active.map((row) => row.group_id)).size).toBe(1)
+    expect(active[0]?.group_id).not.toBe(carried.group_id)
   })
 })

@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { fixtureId, seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
 import { seedStationActor } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { configureRoutingChain, seedRoutingWorld } from './fixtures.js'
-import { seedUser } from '../../fixtures/p0/index.js'
 
 describe('I · daily-sheet inbox and station queue', () => {
   let app: TestApp
@@ -78,6 +77,73 @@ describe('I · daily-sheet inbox and station queue', () => {
     expect(flagged.status, flagged.text).toBe(200)
     expect(flagged.body.total_row_count).toBe(1)
     expect(flagged.body.rows[0]?.daily_sheet_id).toBe(world.sheets[0]!.id)
+  })
+
+  it('filters and pages 200 eligible in-flight sheets in SQL in waiting order', async () => {
+    const world = await seedRoutingWorld(app)
+    const count = 200
+    const sheetIds = Array.from({ length: count }, (_, index) => fixtureId('IBXSHEET', index + 1))
+    const instanceIds = Array.from({ length: count }, (_, index) => fixtureId('IBXINST', index + 1))
+    const actionIds = Array.from({ length: count }, (_, index) => fixtureId('IBXACT', index + 1))
+    const originGroups = Array.from({ length: count }, (_, index) => fixtureId('IBXORG', index + 1))
+    const headGroups = Array.from({ length: count }, (_, index) => fixtureId('IBXHEAD', index + 1))
+    const dates = Array.from({ length: count }, (_, index) => {
+      const date = new Date(Date.UTC(2027, 0, 1 + index))
+      return date.toISOString().slice(0, 10)
+    })
+    await ownerPool().query(
+      `INSERT INTO daily_sheet (id, legal_entity_id, site_id, department_id, sheet_date,
+                               status, supervisor_signed_by, supervisor_signed_at)
+       SELECT sheet_id, $1, $2, $3, sheet_date, 'supervisor_signed', $4, now()
+         FROM unnest($5::text[], $6::date[]) AS generated(sheet_id, sheet_date)`,
+      [world.org.legalEntityId, world.org.siteId, world.org.openDepartmentId,
+        world.preparer.userAccountId, sheetIds, dates],
+    )
+    await ownerPool().query(
+      `INSERT INTO approval_instance
+         (id, legal_entity_id, daily_sheet_id, chain_id, cycle, state, current_station_id,
+          current_station_since, submitted_fingerprint, started_by)
+       SELECT instance_id, $1, sheet_id, $2, 1, 'at_station', $3,
+              now() - interval '1 day', 'inbox-load-test', $4
+         FROM unnest($5::text[], $6::text[]) AS generated(instance_id, sheet_id)`,
+      [world.org.legalEntityId, world.chain.chainId, world.final.id, world.preparer.userAccountId,
+        instanceIds, sheetIds],
+    )
+    await ownerPool().query(
+      `INSERT INTO approval_action
+         (id, legal_entity_id, subject_kind, subject_ref, station_id, actor_id, decision,
+          instance_id, group_id)
+       SELECT action_id, $1, 'daily_sheet', sheet_id, $2, $3, 'submit', instance_id, group_id
+         FROM unnest($4::text[], $5::text[], $6::text[], $7::text[])
+              AS generated(action_id, sheet_id, instance_id, group_id)`,
+      [world.org.legalEntityId, world.origin.id, world.preparer.userAccountId,
+        actionIds, sheetIds, instanceIds, originGroups],
+    )
+    await ownerPool().query(
+      `INSERT INTO approval_instance_step
+         (legal_entity_id, instance_id, ordinal, station_id, group_id, entered_by_action_id)
+       SELECT $1, instance_id, 1, $2, group_id, action_id
+         FROM unnest($3::text[], $4::text[], $5::text[]) AS generated(instance_id, group_id, action_id)
+       UNION ALL
+       SELECT $1, instance_id, 2, $6, group_id, action_id
+         FROM unnest($3::text[], $7::text[], $5::text[]) AS generated(instance_id, group_id, action_id)`,
+      [world.org.legalEntityId, world.origin.id, instanceIds, originGroups, actionIds,
+        world.final.id, headGroups],
+    )
+
+    const page = 2
+    const limit = 37
+    const response = await world.approver.agent.get(
+      `/api/approvals/inbox?station_id=${world.final.id}&department_id=${world.org.openDepartmentId}` +
+      `&page=${page}&limit=${limit}`,
+    )
+    expect(response.status, response.text).toBe(200)
+    expect(response.body.total_row_count).toBe(count)
+    expect(response.body.rows).toHaveLength(limit)
+    const pageDates = response.body.rows.map((row: { sheet_date: string }) => row.sheet_date)
+    expect(pageDates).toEqual([...pageDates].toSorted())
+    expect(pageDates[0]).toBe(dates[(page - 1) * limit])
+    expect(pageDates.at(-1)).toBe(dates[page * limit - 1])
   })
 
   it('shows a returned sheet to a holder of any station in its head group', async () => {
@@ -173,6 +239,87 @@ describe('I · daily-sheet inbox and station queue', () => {
       department_id: world.org.openDepartmentId,
       sla_breaches: 1,
     }))
+    expect(stats.body.stations).toContainEqual(expect.objectContaining({
+      station_id: world.origin.id,
+      in_flight: 0,
+    }))
+    expect(stats.body.stations).toContainEqual(expect.objectContaining({
+      station_id: world.final.id,
+      in_flight: 1,
+    }))
+
+    await ownerPool().query('UPDATE approval_chain SET valid_to = $2::date WHERE id = $1', [
+      world.chain.chainId,
+      '2026-02-01',
+    ])
+    const expired = await world.approver.agent.get(
+      `/api/approvals/stats?department_id=${world.org.openDepartmentId}`,
+    )
+    expect(expired.status, expired.text).toBe(200)
+    expect(expired.body.stations).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ station_id: world.origin.id }),
+      expect.objectContaining({ station_id: world.final.id }),
+    ]))
+  })
+
+  it('deduplicates prior-rejection flags and clears them when a new instance cycle becomes current', async () => {
+    const world = await seedRoutingWorld(app)
+    const sheet = world.sheets[0]!
+    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'ROUTING_FLAG_CYCLE' })
+    const signed = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+      signed_by: null, note: null, route: [world.final.id],
+    })
+    expect(signed.status, signed.text).toBe(200)
+    const rejected = await world.approver.agent.post(`/api/approvals/daily_sheet/${sheet.id}/reject`).send({
+      station_id: world.final.id, reason_code_id: reasonCodeId, note: null,
+    })
+    expect(rejected.status, rejected.text).toBe(200)
+    const resubmitted = await world.preparer.agent.post(`/api/approvals/${world.origin.id}/act`).send({
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [world.final.id],
+    })
+    expect(resubmitted.status, resubmitted.text).toBe(200)
+    const rejectedAgain = await world.approver.agent.post(`/api/approvals/daily_sheet/${sheet.id}/reject`).send({
+      station_id: world.final.id, reason_code_id: reasonCodeId, note: null,
+    })
+    expect(rejectedAgain.status, rejectedAgain.text).toBe(200)
+
+    const { rows: instanceRows } = await ownerPool().query<{
+      id: string
+      chain_id: string
+      cycle: number
+    }>(
+      `SELECT id, chain_id, cycle FROM approval_instance WHERE daily_sheet_id = $1 AND state <> 'superseded'`,
+      [sheet.id],
+    )
+    const current = instanceRows[0]
+    if (!current) throw new Error('rejected sheet has no current approval instance')
+    const { rows: flagRows } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM approval_subject_flag
+        WHERE attendance_record_id = $1 AND flag = 'prior_rejection'`,
+      [world.records[0]!.id],
+    )
+    expect(flagRows[0]?.count).toBe(1)
+
+    const nextInstanceId = fixtureId('CYCLEINST')
+    await ownerPool().query(
+      `UPDATE approval_instance SET state = 'superseded', current_station_id = NULL,
+                                    current_station_since = NULL WHERE id = $1`,
+      [current.id],
+    )
+    await ownerPool().query(
+      `INSERT INTO approval_instance
+         (id, legal_entity_id, daily_sheet_id, chain_id, cycle, state, current_station_id,
+          current_station_since, submitted_fingerprint, started_by)
+       VALUES ($1, $2, $3, $4, $5, 'at_station', $6, now(), 'cycle-two', $7)`,
+      [nextInstanceId, world.org.legalEntityId, sheet.id, current.chain_id, current.cycle + 1,
+        world.final.id, world.preparer.userAccountId],
+    )
+    const { rows: nextFlags } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM approval_subject_flag
+        WHERE attendance_record_id = $1 AND flag = 'prior_rejection'`,
+      [world.records[0]!.id],
+    )
+    expect(nextFlags[0]?.count).toBe(0)
   })
 
   it('requires a fresh exception-view receipt when the batch threshold is exceeded', async () => {

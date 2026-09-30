@@ -278,11 +278,13 @@ export class ApprovalController {
     @Query(zodBody(historyQuerySchema)) query: HistoryQuery,
     @Req() req: HttpRequest,
   ): Promise<HistoryResponse> {
-    const { principal } = requestScope(req)
-    const legalEntityId = await subjectLegalEntityId(subjectKind, subjectRef)
-    if (legalEntityId === undefined || legalEntityId !== principal.legalEntityId) {
-      throw new NotFoundException(`${subjectKind} ${subjectRef} does not exist`)
-    }
-    return createApprovalService().history(subjectKind, subjectRef, query, actorContextFrom(req))
+    return notFoundOn404(async () => {
+      const { principal } = requestScope(req)
+      const legalEntityId = await subjectLegalEntityId(subjectKind, subjectRef)
+      if (legalEntityId === undefined || legalEntityId !== principal.legalEntityId) {
+        throw new Error(`${subjectKind} ${subjectRef} does not exist`)
+      }
+      return createApprovalService().history(subjectKind, subjectRef, query, actorContextFrom(req))
+    })
   }
 }

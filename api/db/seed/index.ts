@@ -191,7 +191,7 @@ export async function seedThrough(phase: SeedPhase, options: { walk?: boolean } 
   // 16. the phase-6 workflow/portals load (P6-T16a): one dated client chain per seeded
   // client (PD-651), U-171's link and the two new external accounts, delegations, the
   // default close policy, N-1's notification fixtures and the attendance approval reset
-  // (PD-650/634). It runs last
+  // (PD-650/653). It runs last
   // because it reads phase 1's org, phase 3's generated month and phase 5's payroll
   // reference tables, and forks its own `walk` option the same way phase 5's does.
   await seedPhase6({ walk: options.walk ?? true })

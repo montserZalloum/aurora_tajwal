@@ -327,7 +327,7 @@ type DepartmentStatRow = { department_id: string; sla_breaches: string; blocking
  * month — including today. `sla_breaches` therefore counts every `escalated_at IS NOT NULL`
  * row for the department, unbounded by month, so M9 case 4 is green on every date it runs.
  */
-async function stats(query: { department_id?: string }): Promise<ApprovalStatsResponse> {
+async function stats(query: { department_id?: string }, legalEntityId: string): Promise<ApprovalStatsResponse> {
   const departmentId = query.department_id ?? null
 
   const { rows: stationRows } = await appPool().query<StationStatRow>(
@@ -341,22 +341,35 @@ async function stats(query: { department_id?: string }): Promise<ApprovalStatsRe
        JOIN approval_chain ch ON ch.id = st.chain_id
        LEFT JOIN approval_instance ai ON ai.current_station_id = st.id
          AND ai.state IN ('at_station', 'returned') AND ai.legal_entity_id = ch.legal_entity_id
-       LEFT JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id
-      WHERE ($1::text IS NULL OR ds.department_id = $1)
+         AND ($1::text IS NULL OR EXISTS (
+           SELECT 1 FROM daily_sheet scoped_sheet
+            WHERE scoped_sheet.id = ai.daily_sheet_id AND scoped_sheet.department_id = $1
+         ))
+      WHERE ch.legal_entity_id = $2
+        AND ch.valid_from <= CURRENT_DATE
+        AND (ch.valid_to IS NULL OR ch.valid_to > CURRENT_DATE)
+        AND ($1::text IS NULL OR EXISTS (
+          SELECT 1 FROM department scoped_department
+          JOIN site scoped_site ON scoped_site.id = scoped_department.site_id
+          WHERE scoped_department.id = $1 AND scoped_department.legal_entity_id = $2
+            AND ch.scope_kind = 'client' AND ch.scope_ref = scoped_site.client_id
+        ))
       GROUP BY st.id, st.station_kind, st.chain_id`,
-    [departmentId],
+    [departmentId, legalEntityId],
   )
 
   const { rows: departmentRows } = await appPool().query<DepartmentStatRow>(
     `SELECT d.id AS department_id,
             (SELECT count(*) FROM approval_instance ai
-              JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id
-              WHERE ds.department_id = d.id AND ai.escalated_at IS NOT NULL) AS sla_breaches,
+              JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
+              WHERE ds.department_id = d.id AND ai.legal_entity_id = d.legal_entity_id
+                AND ai.escalated_at IS NOT NULL) AS sla_breaches,
             (SELECT count(*) FROM review_queue_item qi
-              WHERE qi.department_id = d.id AND qi.status <> 'resolved' AND qi.blocks_close) AS blocking_queue_items
+              WHERE qi.legal_entity_id = d.legal_entity_id AND qi.department_id = d.id
+                AND qi.status <> 'resolved' AND qi.blocks_close) AS blocking_queue_items
        FROM department d
-      WHERE $1::text IS NULL OR d.id = $1`,
-    [departmentId],
+      WHERE d.legal_entity_id = $2 AND ($1::text IS NULL OR d.id = $1)`,
+    [departmentId, legalEntityId],
   )
 
   return {

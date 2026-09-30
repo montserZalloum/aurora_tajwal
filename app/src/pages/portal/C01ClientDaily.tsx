@@ -8,7 +8,7 @@ import { Page, Control, Timeline } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
 import { Num } from '../../ui/Num'
-import { Badge, type Tone } from '../../ui/Badge'
+import { Badge } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
 import { Modal, Drawer } from '../../ui/Modal'
 import { Field, Select, Textarea } from '../../ui/Field'
@@ -20,7 +20,7 @@ import {
 import { businessToday, shiftBusinessDate } from '../../lib/business-date'
 import { fmtDate, fmtDateTime } from '../../lib/format'
 import { reasonGiven } from '../../lib/reason-text'
-import type { ClientApprovalState, ClientSheetRow } from '@tajwal/contracts'
+import type { ClientSheetRow } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
 
 /**
@@ -59,20 +59,6 @@ function yesterday(): string {
   return shiftBusinessDate(businessToday(), -1)
 }
 
-const CLIENT_APPROVAL_STATE_LABEL: Record<ClientApprovalState, string> = {
-  pending: 'معلّق',
-  approved: 'معتمد',
-  rejected: 'مرفوض',
-  reopened: 'أُعيد فتحه',
-  not_required: 'غير مطلوب',
-}
-const CLIENT_APPROVAL_STATE_TONE: Record<ClientApprovalState, Tone> = {
-  pending: 'amber',
-  approved: 'emerald',
-  rejected: 'red',
-  reopened: 'purple',
-  not_required: 'slate',
-}
 /** `attendance_record.status` (spec §2.2) — a plain string on the wire, not a closed
  *  union this screen owns (§2.3: other subject kinds carry their own vocabulary). */
 const RECORD_STATUS_LABEL: Record<string, string> = {
@@ -97,13 +83,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const sheetQuery = useClientSheet('daily', departmentId, date)
   const sheet = sheetQuery.data
   const rows = sheet?.rows ?? []
-  const stationId = sheet?.station_id ?? undefined
+  const actionSheet = sheet?.sheets.find((candidate) => candidate.at_client_station)
+  const stationId = actionSheet?.current_station_id ?? undefined
 
   const reasonCodesQuery = useReasonCodes('workflow')
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
 
-  const act = useAct(stationId)
-  const batchApprove = useBatchApprove(stationId)
+  const act = useAct()
+  const batchApprove = useBatchApprove()
   const reject = useReject()
 
   const [batchOpen, setBatchOpen] = useState(false)
@@ -117,8 +104,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const rejectNoteTrimmed = rejectNote.trim()
   const rejectNoteRequired = selectedRejectReason?.requires_note === true
   const canReject =
-    !!rejectTarget && !!stationId && !!rejectReasonCodeId && !reject.isPending &&
+    !!rejectTarget && !!rejectTarget.current_station_id && !!rejectReasonCodeId && !reject.isPending &&
     (!rejectNoteRequired || reasonGiven(rejectNote))
+
+  function isAtClientStation(r: ClientSheetRow): boolean {
+    return sheet?.sheets.some((candidate) =>
+      candidate.daily_sheet_id === r.daily_sheet_id && candidate.at_client_station &&
+      candidate.current_station_id === r.current_station_id,
+    ) ?? false
+  }
 
   const historyQuery = useHistory('daily_sheet', historyTarget?.daily_sheet_id)
 
@@ -135,25 +129,32 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setBatchOpen(true)
   }
   function confirmBatch() {
-    if (!departmentId || !reasonGiven(batchReason)) return
+    if (!departmentId || !stationId || !reasonGiven(batchReason)) return
     batchApprove.mutate(
       {
+        stationId,
+        body: {
         scope: { department_id: departmentId, date_from: date, date_to: date },
         filter: { exclude_flagged: true },
         expected_count: approvableCount,
         reason: batchReason.trim(),
         view_receipt_id: sheet?.view_receipt_id ?? undefined,
+        },
       },
       { onSuccess: () => setBatchOpen(false) },
     )
   }
 
   function approveRow(r: ClientSheetRow) {
+    if (!r.current_station_id || !isAtClientStation(r)) return
     act.mutate({
-      subject_kind: 'daily_sheet',
-      subject_ref: r.daily_sheet_id,
-      decision: 'approve',
-      note: null,
+      stationId: r.current_station_id,
+      body: {
+        subject_kind: 'daily_sheet',
+        subject_ref: r.daily_sheet_id,
+        decision: 'approve',
+        note: null,
+      },
     })
   }
   function openReject(r: ClientSheetRow) {
@@ -163,12 +164,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setRejectNote('')
   }
   function confirmReject() {
-    if (!canReject || !rejectTarget || !stationId || !rejectReasonCodeId) return
+    if (!canReject || !rejectTarget || !rejectTarget.current_station_id || !rejectReasonCodeId) return
     reject.mutate(
       {
         subjectKind: 'daily_sheet',
         subjectRef: rejectTarget.daily_sheet_id,
-        body: { station_id: stationId, reason_code_id: rejectReasonCodeId, note: rejectNoteTrimmed || null },
+        body: { station_id: rejectTarget.current_station_id, reason_code_id: rejectReasonCodeId, note: rejectNoteTrimmed || null },
       },
       { onSuccess: () => setRejectTarget(null) },
     )
@@ -205,44 +206,28 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       render: (r) => (
         <div className="space-y-0.5">
           <Badge tone="blue">{RECORD_STATUS_LABEL[r.status] ?? '—'}</Badge>
-          {r.client_approval === null ? (
-            // No client_approval item yet — the record has not reached this station this
-            // visit (spec §2.4). Never a synthesised "pending"/"not required" state.
-            <Badge tone="slate">لم يصل بعد</Badge>
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <Badge tone={CLIENT_APPROVAL_STATE_TONE[r.client_approval.state]}>
-                {CLIENT_APPROVAL_STATE_LABEL[r.client_approval.state]}
-              </Badge>
-              {r.client_approval.required_approvals > 1 && (
-                // Deliberately NOT `<Num>` here (DS-11's own idiom): the ratio reads as
-                // one phrase ("1 من 2") and a nested `.num` span for each digit would
-                // split it across elements that no longer combine as one text node.
-                <span className="text-[10px] font-bold text-blue-700 num">
-                  {r.client_approval.received} من {r.client_approval.required_approvals}
-                </span>
-              )}
-            </div>
-          )}
+          <Badge tone={isAtClientStation(r) ? 'amber' : 'slate'}>
+            {isAtClientStation(r) ? 'بانتظار قرار محطة العميل' : 'لم يصل بعد'}
+          </Badge>
         </div>
       ),
     },
     {
       key: 'action', header: 'إجراء', align: 'center', width: '120px',
-      render: (r) => r.client_approval === null ? (
+      render: (r) => !isAtClientStation(r) || !r.current_station_id ? (
         // No item to act on yet (spec §2.4) — no act/reject controls at all, not merely
         // disabled ones.
         <span className="text-[10px] text-slate-400 text-center block">—</span>
       ) : (
         <div className="flex items-center justify-center gap-1.5">
           <IconButton
-            touch icon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />} title="اعتماد الصف"
-            disabled={!stationId || act.isPending}
+            touch icon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />} title="اعتماد كشف اليوم"
+            disabled={act.isPending}
             onClick={(e) => { e.stopPropagation(); approveRow(r) }}
           />
           <IconButton
             touch icon={<XCircle className="w-4 h-4 text-red-600" />} title="رفض — يتطلب سبباً"
-            disabled={!stationId}
+            disabled={!r.current_station_id}
             onClick={(e) => { e.stopPropagation(); openReject(r) }}
           />
         </div>

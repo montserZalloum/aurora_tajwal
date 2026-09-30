@@ -23,7 +23,7 @@ import { loadWalk } from './walk.js'
  *   7. close reason codes — independent (P6-FIX-08); the close-override path
  *                      (`periods.service.ts`) and P-11's override modal read
  *                      `domain = 'close'` (spec §3).
- *   8. the walk layer — LAST: creates the ESS demo account only. PD-650/634 leave all
+ *   8. the walk layer — LAST: creates the ESS demo account only. PD-650/653 leave all
  *                       attendance records captured and all sheets unsigned for QA.
  *
  * Every loader is idempotent on its own terms (a natural-key detection query before

@@ -59,7 +59,7 @@ CREATE INDEX approval_instance_entity_sheet
   ON approval_instance (legal_entity_id, daily_sheet_id, cycle DESC);
 
 COMMENT ON TABLE approval_instance IS
-  'PD-650/633/634: one pinned-chain attendance approval instance per daily sheet and cycle; the path is stored in approval_instance_step.';
+  'PD-650/652/653: one pinned-chain attendance approval instance per daily sheet and cycle; the path is stored in approval_instance_step.';
 
 ALTER TABLE approval_action
   DROP CONSTRAINT approval_action_subject_kind_check,
@@ -130,7 +130,7 @@ CREATE TABLE approval_sheet_snapshot (
 );
 
 COMMENT ON TABLE approval_sheet_snapshot IS
-  'PD-655/639: immutable sheet contents and stable fingerprint captured at every hand-over and completion.';
+  'PD-655/658: immutable sheet contents and stable fingerprint captured at every hand-over and completion.';
 
 CREATE TABLE approval_instance_event (
   id                  TEXT PRIMARY KEY,

@@ -567,6 +567,8 @@ export const DOMAIN_ERROR_CODES = {
   InvalidRoute: 'InvalidRoute',
   /** The preparer origin corrects and sends again; it cannot reject the sheet. 409 (PD-653). */
   OriginCannotReject: 'OriginCannotReject',
+  /** A daily sheet outside the caller's tenant or client scope is indistinguishable from a missing sheet. 404 (PD-651). */
+  ApprovalSubjectNotFound: 'ApprovalSubjectNotFound',
 
   // ---------------------------------------------------------------- A-8 confirmation
   /**

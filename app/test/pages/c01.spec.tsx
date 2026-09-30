@@ -8,6 +8,7 @@ import type {
   BatchResponse,
   ClientDepartmentRow,
   ClientDepartmentsResponse,
+  ClientPortalSheet,
   ClientSheetResponse,
   ClientSheetRow,
   HistoryResponse,
@@ -18,7 +19,8 @@ import C01ClientDaily from '../../src/pages/portal/C01ClientDaily'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
- * C-1 «بوابة العميل — الكشف اليومي» — RED against today's prototype (`C01ClientDaily.tsx`).
+ * C-1 «بوابة العميل — الكشف اليومي» — approval routing uses the sheet-instance wire
+ * contract; legacy `client_approval` remains only as a compatibility field in rows.
  *
  * Delta (PD-473, orchestrator review): `GET /portal/client/departments` landed —
  * `clientDepartmentsResponseSchema` (`packages/contracts/src/workflow/portal.ts:74-92`)
@@ -108,6 +110,9 @@ const DEPT_OOS_NAME = 'قسم خارج النطاق — لا يظهر'
 const DATE = '2026-08-24'
 const STATION_ID = '01STATION0000000000C01ST1'
 const SHEET_ID = '01DAILYSHEET000000000C01'
+const SHEET_ID2 = '01DAILYSHEET000000000C012'
+const SHEET_ID3 = '01DAILYSHEET000000000C013'
+const SHEET_ID4 = '01DAILYSHEET000000000C014'
 const VIEW_RECEIPT_ID = '01RECEIPT000000000C01RC1'
 
 const ROW1_ID = '01AREC00000000000C01ROW01'
@@ -176,15 +181,44 @@ const ROW_DUAL_PENDING = sheetRow({
  *  say) carries NO client_approval item — `client_approval: null`, never a synthesised
  *  `pending`. It renders «لم يصل بعد» and no act/reject buttons at all. */
 const ROW_NOT_YET_ARRIVED = sheetRow({
+  daily_sheet_id: SHEET_ID4,
   attendance_record_id: ROW4_ID,
   person_id: PERSON4,
   person_display_name: 'عامل اختبار أربعة',
   client_approval: null,
 })
 
+function portalSheet(id: string, atClientStation: boolean): ClientPortalSheet {
+  return {
+    daily_sheet_id: id,
+    sheet_date: DATE,
+    instance_id: `01INSTANCE0000000000${id.slice(-4)}`,
+    cycle: 1,
+    state: 'at_station',
+    current_station_id: atClientStation ? STATION_ID : '01STATION0000000SUP01',
+    current_station_since: '2026-08-24T08:00:00Z',
+    client_station_id: STATION_ID,
+    at_client_station: atClientStation,
+    worker_count: 1,
+    payable_seconds: 28800,
+    path: [],
+    latest_rejection: null,
+  }
+}
+
 const SHEET_RESPONSE: ClientSheetResponse = {
-  sheets: [],
-  rows: [ROW_PLAIN, ROW_FLAGGED, ROW_DUAL_PENDING, ROW_NOT_YET_ARRIVED],
+  sheets: [
+    portalSheet(SHEET_ID, true),
+    portalSheet(SHEET_ID2, true),
+    portalSheet(SHEET_ID3, true),
+    portalSheet(SHEET_ID4, false),
+  ],
+  rows: [
+    ROW_PLAIN,
+    { ...ROW_FLAGGED, daily_sheet_id: SHEET_ID2 },
+    { ...ROW_DUAL_PENDING, daily_sheet_id: SHEET_ID3 },
+    ROW_NOT_YET_ARRIVED,
+  ],
   total_row_count: 456,
   // Distinct from total_row_count on purpose — the button must read PENDING_COUNT, not
   // every row of the day (this task's own defect (a)). 452 also never appears as a
@@ -433,7 +467,7 @@ describe('C-1 reads the daily sheet and renders the served rows', () => {
     expect(url.searchParams.get('date'), 'no date on the sheet read').toBeTruthy()
   })
 
-  it('renders payable_seconds as hours through the house formatter, flag reason_ar, client item state and dual progress', async () => {
+  it('renders payable_seconds, flag reason_ar, and the sheet-level client station state', async () => {
     serveC1()
     mount()
     await awaitSheetRead()
@@ -456,14 +490,15 @@ describe('C-1 reads the daily sheet and renders the served rows', () => {
     ).toBeGreaterThan(0)
 
     expect(
-      screen.queryAllByText('معلّق').length,
-      'client_approval.state = "pending" does not render as «معلّق»',
+      screen.queryAllByText('بانتظار قرار محطة العميل').length,
+      'the sheet at the client station is not shown as awaiting its station decision',
     ).toBeGreaterThan(0)
 
+    const dualApprovalRow = document.querySelector(`[data-row-key="${ROW3_ID}"]`)
     expect(
-      screen.queryAllByText(/1\s*من\s*2/).length,
-      'the dual-approver progress (received=1, required=2) does not render as «1 من 2»',
-    ).toBeGreaterThan(0)
+      dualApprovalRow?.querySelector('[title="اعتماد كشف اليوم"]'),
+      'the sheet-level dual station is not actionable through its current station',
+    ).not.toBeNull()
   })
 
   it('a row with client_approval: null renders «لم يصل بعد» and no act/reject buttons (this task\'s own defect (a))', async () => {
@@ -485,8 +520,8 @@ describe('C-1 reads the daily sheet and renders the served rows', () => {
     // Four rows are served, one of them (ROW_NOT_YET_ARRIVED) carries no item — only the
     // other three may offer an act/reject control.
     expect(
-      screen.queryAllByTitle('اعتماد الصف').length,
-      'the not-yet-arrived row renders an "اعتماد الصف" control it must not have',
+      screen.queryAllByTitle('اعتماد كشف اليوم').length,
+      'the not-yet-arrived sheet renders an approval control it must not have',
     ).toBe(3)
     expect(
       screen.queryAllByTitle('رفض — يتطلب سبباً').length,
@@ -600,7 +635,7 @@ describe('C-1 approves one row through POST /api/approvals/{station}/act', () =>
     await awaitSheetRead()
 
     try {
-      const approveBtn = screen.getAllByTitle('اعتماد الصف')[0]
+      const approveBtn = screen.getAllByTitle('اعتماد كشف اليوم')[0]
       fireEvent.click(approveBtn)
     } catch {
       // the assertion below is the red
@@ -743,7 +778,7 @@ describe('C-1 is a touch screen (DS-54)', () => {
 
     const targets = await waitFor(() => {
       const found = [
-        ...screen.queryAllByTitle('اعتماد الصف'),
+        ...screen.queryAllByTitle('اعتماد كشف اليوم'),
         ...screen.queryAllByTitle('رفض — يتطلب سبباً'),
       ]
       if (found.length === 0) throw new Error('no row action controls found to check for DS-54')

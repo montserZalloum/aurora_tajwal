@@ -117,11 +117,11 @@ export function useClientSheet(
 
 /** `POST /approvals/{station}/act` — one subject, `decision: 'approve'`; dual/rotating
  *  completion is resolved server-side (§2.2). */
-export function useAct(stationId: string | undefined): UseMutationResult<ActResponse, ApiError, ActInput> {
+export function useAct(): UseMutationResult<ActResponse, ApiError, { stationId: string; body: ActInput }> {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: (body: ActInput) => api.post<ActResponse>(`/approvals/${stationId}/act`, body),
+      mutationFn: ({ stationId, body }) => api.post<ActResponse>(`/approvals/${stationId}/act`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },
@@ -137,13 +137,11 @@ export function useAct(stationId: string | undefined): UseMutationResult<ActResp
  * `onSettled`, not `onSuccess`: a 409 `CountMismatch` means the screen was stale, and
  * the sheet must re-read on THAT path too, not only when the batch actually lands.
  */
-export function useBatchApprove(
-  stationId: string | undefined,
-): UseMutationResult<BatchResponse, ApiError, BatchInput> {
+export function useBatchApprove(): UseMutationResult<BatchResponse, ApiError, { stationId: string; body: BatchInput }> {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: (body: BatchInput) => api.post<BatchResponse>(`/approvals/${stationId}/batch`, body),
+      mutationFn: ({ stationId, body }) => api.post<BatchResponse>(`/approvals/${stationId}/batch`, body),
       onSettled: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },

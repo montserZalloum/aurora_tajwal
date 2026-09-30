@@ -53,19 +53,10 @@ CREATE OR REPLACE VIEW approval_subject_flag AS
 
   UNION ALL
 
-  -- Preserve legacy evidence and extend the same flag across a sheet's workers.
-  SELECT DISTINCT
-         ar.id, ar.legal_entity_id, ar.person_id, ar.department_id, ar.entry_date,
-         'prior_rejection', 'رفض سابق'
-    FROM attendance_record ar
-    JOIN approval_action aa
-      ON aa.legal_entity_id = ar.legal_entity_id
-     AND aa.subject_kind = 'attendance_record'
-     AND aa.subject_ref = ar.id
-     AND aa.decision = 'reject'
-
-  UNION ALL
-
+  -- Only the currently pinned daily-sheet cycle contributes this flag. DISTINCT
+  -- collapses multiple rejection actions in the same cycle; superseded-cycle
+  -- and legacy per-record evidence remains in the append-only ledger but no
+  -- longer acts as the current sheet's flag (PD-653/658).
   SELECT DISTINCT
          ar.id, ar.legal_entity_id, ar.person_id, ar.department_id, ar.entry_date,
          'prior_rejection', 'رفض سابق'
@@ -74,10 +65,18 @@ CREATE OR REPLACE VIEW approval_subject_flag AS
       ON ds.legal_entity_id = ar.legal_entity_id
      AND ds.department_id = ar.department_id
      AND ds.sheet_date = ar.entry_date
+    JOIN LATERAL (
+      SELECT instance.id
+        FROM approval_instance instance
+       WHERE instance.daily_sheet_id = ds.id
+         AND instance.legal_entity_id = ds.legal_entity_id
+         AND instance.state <> 'superseded'
+       ORDER BY instance.cycle DESC
+       LIMIT 1
+    ) current_instance ON true
     JOIN approval_action aa
-      ON aa.legal_entity_id = ds.legal_entity_id
-     AND aa.subject_kind = 'daily_sheet'
-     AND aa.subject_ref = ds.id
+      ON aa.instance_id = current_instance.id
+     AND aa.legal_entity_id = ds.legal_entity_id
      AND aa.decision = 'reject';
 
 COMMENT ON VIEW approval_subject_flag IS

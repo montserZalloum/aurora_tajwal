@@ -6,6 +6,7 @@ import type {
   BatchResponse,
   ClientDepartmentRow,
   ClientDepartmentsResponse,
+  ClientPortalSheet,
   ClientSheetResponse,
   ClientSheetRow,
 } from '@tajwal/contracts'
@@ -14,7 +15,8 @@ import C02ClientMonthly from '../../src/pages/portal/C02ClientMonthly'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
- * C-2 «بوابة العميل — الكشف الشهري» — RED against today's prototype (`C02ClientMonthly.tsx`).
+ * C-2 «بوابة العميل — الكشف الشهري» — approval routing uses sheet instances; rows
+ * are grouped by person for display, while actions and station state belong to sheets.
  *
  * Delta (PD-473, orchestrator review): `GET /portal/client/departments` landed — see
  * c01.spec.tsx's header for the full shape. C-2's picker reads it the same way c01's
@@ -69,6 +71,10 @@ const PERIOD_FROM = `${PERIOD}-01`
 const PERIOD_TO = `${PERIOD}-30`
 const STATION_ID = '01STATION0000000000C02ST1'
 const VIEW_RECEIPT_ID = '01RECEIPT000000000C02RC1'
+const SHEET_ID1 = '01DAILYSHEET000000000C021'
+const SHEET_ID2 = '01DAILYSHEET000000000C022'
+const SHEET_ID3 = '01DAILYSHEET000000000C023'
+const SHEET_ID4 = '01DAILYSHEET000000000C024'
 
 const PERSON1 = '01PERSON000000000C02PER01'
 const PERSON1_NAME = 'عامل شهري اختبار واحد'
@@ -95,9 +101,9 @@ const CLIENT_DEPARTMENTS_RESPONSE: ClientDepartmentsResponse = {
   totals: {},
 }
 
-function dayRow(over: Partial<ClientSheetRow>): ClientSheetRow {
+function dayRow(sheetId: string, over: Partial<ClientSheetRow>): ClientSheetRow {
   return {
-    daily_sheet_id: '01DAILYSHEET000000000C02',
+    daily_sheet_id: sheetId,
     attendance_record_id: `${over.person_id ?? PERSON1}-${over.entry_date ?? '2026-08-01'}`,
     person_id: PERSON1,
     person_display_name: PERSON1_NAME,
@@ -113,9 +119,9 @@ function dayRow(over: Partial<ClientSheetRow>): ClientSheetRow {
 }
 
 const ROWS: ClientSheetRow[] = [
-  dayRow({ person_id: PERSON1, person_display_name: PERSON1_NAME, entry_date: '2026-08-01' }),
-  dayRow({ person_id: PERSON1, person_display_name: PERSON1_NAME, entry_date: '2026-08-02' }),
-  dayRow({
+  dayRow(SHEET_ID1, { person_id: PERSON1, person_display_name: PERSON1_NAME, entry_date: '2026-08-01' }),
+  dayRow(SHEET_ID2, { person_id: PERSON1, person_display_name: PERSON1_NAME, entry_date: '2026-08-02' }),
+  dayRow(SHEET_ID3, {
     person_id: PERSON2,
     person_display_name: PERSON2_NAME,
     entry_date: '2026-08-01',
@@ -125,7 +131,7 @@ const ROWS: ClientSheetRow[] = [
   // This task's own defect (a): a record not yet at the client (still at the supervisor,
   // say) carries NO client_approval item — `client_approval: null`, never a synthesised
   // `pending`. It renders «لم يصل بعد» and no act/reject buttons at all.
-  dayRow({
+  dayRow(SHEET_ID4, {
     person_id: PERSON3,
     person_display_name: PERSON3_NAME,
     entry_date: '2026-08-01',
@@ -133,8 +139,31 @@ const ROWS: ClientSheetRow[] = [
   }),
 ]
 
+function portalSheet(id: string, atClientStation: boolean): ClientPortalSheet {
+  return {
+    daily_sheet_id: id,
+    sheet_date: '2026-08-01',
+    instance_id: `01INSTANCE0000000000${id.slice(-4)}`,
+    cycle: 1,
+    state: 'at_station',
+    current_station_id: atClientStation ? STATION_ID : '01STATION0000000SUP01',
+    current_station_since: '2026-08-01T08:00:00Z',
+    client_station_id: STATION_ID,
+    at_client_station: atClientStation,
+    worker_count: 1,
+    payable_seconds: 28800,
+    path: [],
+    latest_rejection: null,
+  }
+}
+
 const SHEET_RESPONSE: ClientSheetResponse = {
-  sheets: [],
+  sheets: [
+    portalSheet(SHEET_ID1, true),
+    portalSheet(SHEET_ID2, true),
+    portalSheet(SHEET_ID3, true),
+    portalSheet(SHEET_ID4, false),
+  ],
   rows: ROWS,
   total_row_count: 62, // a PERSON-DAY count over the whole period, not rows.length (4)
   // Distinct from total_row_count on purpose — the button must read PENDING_COUNT, not
@@ -144,7 +173,9 @@ const SHEET_RESPONSE: ClientSheetResponse = {
   station_id: STATION_ID,
   view_receipt_id: VIEW_RECEIPT_ID,
 }
-const EXPECTED_APPROVE_COUNT = SHEET_RESPONSE.pending_count - SHEET_RESPONSE.flagged_count // 54
+// Batch approval counts unflagged sheets; the KPI remains the server-reported
+// person-day total. Two fixture sheets at the client station are unflagged.
+const EXPECTED_APPROVE_COUNT = 2
 
 const REASON_CODE_ROW: ReasonCodeRow = {
   id: '01REASON00000000000C02RC1',
@@ -339,15 +370,15 @@ describe('C-2 reads the monthly sheet, not buildGridRows()', () => {
       ).toBeGreaterThan(0),
     )
     expect(
-      screen.queryAllByText('لم يصل بعد').length,
+      screen.queryAllByText(/لم يصل بعد/).length,
       'client_approval: null does not render «لم يصل بعد» — it must never be shown as a synthesised «معلّق»/«غير مطلوب»',
     ).toBeGreaterThan(0)
 
     // Three employees are on screen (PERSON1, PERSON2, PERSON3); only PERSON3's earliest
     // day row carries no item, so only two act/reject controls may render.
     expect(
-      screen.queryAllByTitle('اعتماد الصف').length,
-      'the not-yet-arrived employee renders an "اعتماد الصف" control it must not have',
+      screen.queryAllByTitle('اعتماد كشف اليوم').length,
+      'the not-yet-arrived sheet renders an approval control it must not have',
     ).toBe(2)
     expect(
       screen.queryAllByTitle('رفض — يتطلب سبباً').length,

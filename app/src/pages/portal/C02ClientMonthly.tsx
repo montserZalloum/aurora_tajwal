@@ -101,14 +101,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const sheetQuery = useClientSheet('monthly', departmentId, period)
   const sheet = sheetQuery.data
   const rows = sheet?.rows ?? EMPTY_ROWS
-  const stationId = sheet?.station_id ?? undefined
   const groups = useMemo(() => groupByPerson(rows), [rows])
+  const hasClientQueue = sheet?.sheets.some((item) => item.at_client_station) ?? false
 
   const reasonCodesQuery = useReasonCodes('workflow')
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
 
-  const act = useAct(stationId)
-  const batchApprove = useBatchApprove(stationId)
+  const act = useAct()
+  const batchApprove = useBatchApprove()
   const reject = useReject()
 
   const [batchOpen, setBatchOpen] = useState(false)
@@ -121,8 +121,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const rejectNoteTrimmed = rejectNote.trim()
   const rejectNoteRequired = selectedRejectReason?.requires_note === true
   const canReject =
-    !!rejectTarget && !!stationId && !!rejectReasonCodeId && !reject.isPending &&
+    !!rejectTarget && !!rejectTarget.current_station_id && !!rejectReasonCodeId && !reject.isPending &&
     (!rejectNoteRequired || reasonGiven(rejectNote))
+
+  function isAtClientStation(r: ClientSheetRow): boolean {
+    return sheet?.sheets.some((candidate) =>
+      candidate.daily_sheet_id === r.daily_sheet_id && candidate.at_client_station &&
+      candidate.current_station_id === r.current_station_id,
+    ) ?? false
+  }
 
   // N is `pending_count − flagged_count` (this task's own defect (a) — see
   // C01ClientDaily.tsx's header comment on the same fix).
@@ -134,23 +141,41 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setBatchReason('')
     setBatchOpen(true)
   }
-  function confirmBatch() {
+  async function confirmBatch() {
     if (!departmentId || !reasonGiven(batchReason)) return
     const { date_from, date_to } = periodRange(period)
-    batchApprove.mutate(
-      {
-        scope: { department_id: departmentId, date_from, date_to },
-        filter: { exclude_flagged: true },
-        expected_count: approvableCount,
-        reason: batchReason.trim(),
-        view_receipt_id: sheet?.view_receipt_id ?? undefined,
-      },
-      { onSuccess: () => setBatchOpen(false) },
-    )
+    const flaggedSheets = new Set(rows.filter((row) => row.flags.length > 0).map((row) => row.daily_sheet_id))
+    const countByStation = new Map<string, number>()
+    for (const item of sheet?.sheets ?? []) {
+      if (!item.at_client_station || !item.current_station_id || flaggedSheets.has(item.daily_sheet_id)) continue
+      countByStation.set(item.current_station_id, (countByStation.get(item.current_station_id) ?? 0) + 1)
+    }
+    try {
+      for (const [stationId, expectedCount] of countByStation) {
+        if (expectedCount === 0) continue
+        await batchApprove.mutateAsync({
+          stationId,
+          body: {
+            scope: { department_id: departmentId, date_from, date_to },
+            filter: { exclude_flagged: true },
+            expected_count: expectedCount,
+            reason: batchReason.trim(),
+            view_receipt_id: sheet?.view_receipt_id ?? undefined,
+          },
+        })
+      }
+      setBatchOpen(false)
+    } catch {
+      // The mutation surface retains the DomainError for the existing inline refusal.
+    }
   }
 
   function approveRow(r: ClientSheetRow) {
-    act.mutate({ subject_kind: 'daily_sheet', subject_ref: r.daily_sheet_id, decision: 'approve', note: null })
+    if (!r.current_station_id || !isAtClientStation(r)) return
+    act.mutate({
+      stationId: r.current_station_id,
+      body: { subject_kind: 'daily_sheet', subject_ref: r.daily_sheet_id, decision: 'approve', note: null },
+    })
   }
   function openReject(r: ClientSheetRow) {
     reject.reset()
@@ -159,12 +184,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setRejectNote('')
   }
   function confirmReject() {
-    if (!canReject || !rejectTarget || !stationId || !rejectReasonCodeId) return
+    if (!canReject || !rejectTarget || !rejectTarget.current_station_id || !rejectReasonCodeId) return
     reject.mutate(
       {
         subjectKind: 'daily_sheet',
         subjectRef: rejectTarget.daily_sheet_id,
-        body: { station_id: stationId, reason_code_id: rejectReasonCodeId, note: rejectNoteTrimmed || null },
+        body: { station_id: rejectTarget.current_station_id, reason_code_id: rejectReasonCodeId, note: rejectNoteTrimmed || null },
       },
       { onSuccess: () => setRejectTarget(null) },
     )
@@ -203,11 +228,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ))}
             </div>
           )}
-          {g.rows[0]?.client_approval === null && (
-            // No client_approval item on this person's own row action target yet — the
-            // record has not reached this station this visit (spec §2.4). Never a
-            // synthesised "pending"/"not required" state.
-            <span className="mt-0.5 block text-[10px] font-semibold text-slate-500">لم يصل بعد</span>
+          {!g.rows.some(isAtClientStation) && (
+            <span className="mt-0.5 block text-[10px] font-semibold text-slate-500">لم يصل بعد إلى محطة العميل</span>
           )}
         </div>
       ),
@@ -215,8 +237,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'action', header: 'إجراء', align: 'center', width: '110px',
       render: (g) => {
-        const target = g.rows[0]
-        if (target && target.client_approval === null) {
+        const target = g.rows.find(isAtClientStation) ?? g.rows[0]
+        if (target && (!isAtClientStation(target) || !target.current_station_id)) {
           // No item to act on yet (spec §2.4) — no act/reject controls at all, not merely
           // disabled ones (this task's own defect (a), the same fix as C01ClientDaily.tsx).
           return <span className="text-[10px] text-slate-400 text-center block">—</span>
@@ -224,13 +246,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         return (
           <div className="flex items-center justify-center gap-1.5">
             <IconButton
-              touch icon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />} title="اعتماد الصف"
-              disabled={!stationId || !target || act.isPending}
+              touch icon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />} title="اعتماد كشف اليوم"
+              disabled={!target?.current_station_id || act.isPending}
               onClick={() => target && approveRow(target)}
             />
             <IconButton
               touch icon={<XCircle className="w-4 h-4 text-red-600" />} title="رفض — يتطلب سبباً"
-              disabled={!stationId || !target}
+              disabled={!target?.current_station_id}
               onClick={() => target && openReject(target)}
             />
           </div>
@@ -279,7 +301,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         !sheetQuery.isError && (
           <Button
             variant="primary" touch icon={<CheckCircle2 className="w-4 h-4" />}
-            disabled={!stationId || approvableCount <= 0 || sheetQuery.isPending}
+            disabled={!hasClientQueue || approvableCount <= 0 || sheetQuery.isPending}
             onClick={openBatch}
           >
             اعتماد <Num value={approvableCount} kind="int" className="text-white" /> يوم-شخص؛{' '}

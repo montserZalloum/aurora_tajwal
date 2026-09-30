@@ -339,7 +339,7 @@ describe('C · dated client chain configuration and resolution', () => {
   })
 
   it('C6 · rejects on the pinned predecessor after forking a version with a changed required station', async () => {
-    const world = await seedRoutingWorld(app, ['2026-09-01', '2026-10-02'])
+    const world = await seedRoutingWorld(app, ['2026-09-30', '2026-10-01'])
     const predecessor = await configureRoutingChain(world, 7704, [
       { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor', required: true },
       { sequence: 2, stationKind: 'supervisor', roleCode: 'department_head', required: true },

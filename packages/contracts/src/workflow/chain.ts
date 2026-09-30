@@ -66,7 +66,7 @@ export type ApprovalChainsResponse = z.infer<typeof approvalChainsResponseSchema
 /**
  * One station in a `POST /approval-chains` payload. `is_external`, `holds_subject` and
  * `gates` are derived server-side and are never accepted from the client. For attendance,
- * all stations hold the daily sheet, including `client_rep` (PD-650/634); the role realm
+ * all stations hold the daily sheet, including `client_rep` (PD-650/653); the role realm
  * determines `is_external`, while `gates` remains a legacy downstream projection.
  */
 const newStationInputSchema = z.strictObject({

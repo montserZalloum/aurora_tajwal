@@ -124,12 +124,12 @@ export async function loadChains(): Promise<void> {
   }
 }
 
-/** PD-650/634: dev and QA seeds always start attendance with unsigned sheets and no old-model actions. */
+/** PD-650/653: dev and QA seeds always start attendance with unsigned sheets and no old-model actions. */
 export async function resetAttendanceApprovalState(): Promise<void> {
   const client = await ownerPool().connect()
   try {
     await client.query('BEGIN')
-    // Sanctioned bypass for 0724/1110 write guards. This is seed-only and transaction-local.
+    // F-3/PD-660: tajwal.closed_period_write is transaction-local and is set ONLY by this dev/QA approval-state reset.
     await client.query(`SELECT set_config('tajwal.closed_period_write', 'on', true)`)
     await client.query(`DELETE FROM approval_sheet_snapshot`)
     await client.query(`DELETE FROM approval_instance_event`)

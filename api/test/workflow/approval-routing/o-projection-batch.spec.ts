@@ -13,6 +13,19 @@ describe('O · temporary payroll projection and common-route batch', () => {
   beforeAll(async () => { app = await createTestApp() })
   afterAll(async () => { await app?.close() })
 
+  it('requires workflow.approval.batch separately from workflow.approval.act', async () => {
+    const world = await seedRoutingWorld(app)
+    const actOnly = await app.asStaffWith(['workflow.approval.act'])
+    const response = await actOnly.agent.post(`/api/approvals/${world.final.id}/batch`).send({
+      scope: { department_id: world.org.openDepartmentId, date_from: '2026-09-01', date_to: '2026-09-01' },
+      filter: { exclude_flagged: true },
+      expected_count: 0,
+      reason: 'اختبار صلاحية الاعتماد الجماعي',
+      route: [],
+    })
+    expect(response.status, response.text).toBe(403)
+  })
+
   it('refuses a common route when carry-through resolves to a different effective approver', () => {
     const firstSheet = JSON.stringify({
       entries: [{ station_id: 'optional-1', carried: true, acting_for_user_id: 'manager-a', delegation_id: 'delegation-a' }],

@@ -258,7 +258,7 @@ export interface EscalationJob {
   closeBlockers(periodId: string, tx?: Tx): Promise<CloseBlockersResponse>
 
   /** `GET /approvals/stats` (spec §4, A-14/A-19's in-flight/stuck/breach counts). */
-  stats(query: { department_id?: string }): Promise<ApprovalStatsResponse>
+  stats(query: { department_id?: string }, legalEntityId: string): Promise<ApprovalStatsResponse>
 }
 
 /* ──────────────────────────────────────── T11 · close policy (needs phase 5) */

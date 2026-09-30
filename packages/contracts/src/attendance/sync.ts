@@ -434,7 +434,7 @@ export const signSheetSchema = z.strictObject({
    * device and three shifts, and the reason this is a field rather than an inference.
    */
   signed_by: id.nullable().default(null),
-  /** PD-652/636: destinations selected for the sheet's preparer-origin hand-over. */
+  /** PD-652/655: destinations selected for the sheet's preparer-origin hand-over. */
   route: z.array(id).default([]),
   note: noteText,
 })

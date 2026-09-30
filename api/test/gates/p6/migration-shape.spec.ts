@@ -16,7 +16,7 @@ async function columnsOf(table: string): Promise<Set<string>> {
   return new Set(rows.map((row) => row.column_name))
 }
 
-describe('gates/p6 · PD-650/633/634 approval routing schema', () => {
+describe('gates/p6 · PD-650/652/653 approval routing schema', () => {
   it('adds required/preparer and stops forcing client_rep to be non-holding', async () => {
     const { rows: column } = await ownerPool().query<{ is_nullable: string; column_default: string | null }>(
       `SELECT is_nullable, column_default FROM information_schema.columns

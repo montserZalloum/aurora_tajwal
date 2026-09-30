@@ -381,6 +381,16 @@ function approvalChainMissing(sheet: DailySheetContext): DomainError {
   })
 }
 
+function dailySheetNotFound(dailySheetId: string): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.ApprovalSubjectNotFound,
+    status: 404,
+    messageAr: 'لم يتم العثور على الكشف اليومي',
+    messageEn: `daily_sheet ${dailySheetId} does not exist`,
+    details: { daily_sheet_id: dailySheetId },
+  })
+}
+
 /** PD-651: an external account is hard-scoped by its external_user_link client. */
 async function assertDailySheetActorClient(
   tx: Tx,
@@ -400,7 +410,7 @@ async function assertDailySheetActorClient(
   )
   if (rows[0]?.client_id !== sheet.client_id) {
     // Keep cross-client sheet ids indistinguishable from missing ids for external actors.
-    throw new Error(`daily_sheet ${sheet.id} does not exist`)
+    throw dailySheetNotFound(sheet.id)
   }
   if (station && station.station_kind !== 'client_rep') {
     throw new DomainError({
@@ -815,6 +825,74 @@ async function loadInboxFlags(
   return result
 }
 
+type InboxEligibleGrant = {
+  role_id: string
+  scope_kind: string
+  scope_ref: string
+  acting_for_user_id: string | null
+  delegation_id: string | null
+  delegation_scope_ref: string | null
+  station_id: string | null
+}
+
+/** Build the actor's live role × scope grants once. SQL uses this set to filter and
+ * page eligible sheet heads, including a returned head group's other stations. */
+async function loadInboxEligibleGrants(tx: Tx, actor: ActorContext): Promise<InboxEligibleGrant[]> {
+  const day = today()
+  const delegations = await resolveActiveDelegations({
+    userAccountId: actor.actorId,
+    realm: actor.realm,
+    roles: [],
+    permissions: [],
+    legalEntityId: actor.legalEntityId,
+  }, day)
+  const users = [...new Set([actor.actorId, ...delegations.map((item) => item.fromUserId)])]
+  const { rows } = await tx.query<{
+    user_account_id: string
+    role_id: string
+    scope_kind: string
+    scope_ref: string
+  }>(
+    `SELECT ur.user_account_id, ur.role_id, ds.scope_kind, ds.scope_ref
+       FROM user_role ur
+       JOIN data_scope ds ON ds.user_account_id = ur.user_account_id
+      WHERE ur.user_account_id = ANY($1::text[])
+        AND ur.withdrawn_at IS NULL AND ur.valid_from <= $2::date
+        AND (ur.valid_to IS NULL OR $2::date < ur.valid_to)
+        AND ds.withdrawn_at IS NULL AND ds.valid_from <= $2::date
+        AND (ds.valid_to IS NULL OR $2::date < ds.valid_to)`,
+    [users, day],
+  )
+  const grants: InboxEligibleGrant[] = []
+  for (const row of rows) {
+    if (row.user_account_id === actor.actorId) {
+      grants.push({
+        role_id: row.role_id,
+        scope_kind: row.scope_kind,
+        scope_ref: row.scope_ref,
+        acting_for_user_id: null,
+        delegation_id: null,
+        delegation_scope_ref: null,
+        station_id: null,
+      })
+      continue
+    }
+    for (const delegation of delegations) {
+      if (delegation.fromUserId !== row.user_account_id) continue
+      grants.push({
+        role_id: row.role_id,
+        scope_kind: row.scope_kind,
+        scope_ref: row.scope_ref,
+        acting_for_user_id: row.user_account_id,
+        delegation_id: delegation.delegationId,
+        delegation_scope_ref: delegation.scopeRef,
+        station_id: delegation.stationId,
+      })
+    }
+  }
+  return grants
+}
+
 async function dailySheetPreparerContext(
   sheet: DailySheetContext,
   by: WriteContext,
@@ -903,7 +981,7 @@ async function applyDailySheetRoute(
   )
 }
 
-/** PD-652/636: one atomic member of the common-route daily-sheet batch. */
+/** PD-652/655: one atomic member of the common-route daily-sheet batch. */
 export async function approveDailySheetBatchMember(
   tx: Tx,
   stationId: string,
@@ -916,7 +994,7 @@ export async function approveDailySheetBatchMember(
   if (!station) throw new Error(`approval_station ${stationId} does not exist`)
   if (station.allows_dual) throw dailySheetBatchDualNotSupported(stationId)
   const sheet = await loadDailySheetForUpdate(tx, dailySheetId, actor.legalEntityId)
-  if (!sheet) throw new Error(`daily_sheet ${dailySheetId} does not exist`)
+  if (!sheet) throw dailySheetNotFound(dailySheetId)
   await assertDailySheetActorClient(tx, sheet, actor, station)
   const { rows: instanceRows } = await tx.query<{
     id: string
@@ -1010,7 +1088,7 @@ async function actAtDailySheet(
 ): Promise<import('@tajwal/contracts').ActResponse> {
   const route = input.route ?? []
   const sheet = await loadDailySheetForUpdate(tx, input.subject_ref, actor.legalEntityId)
-  if (!sheet) throw new Error(`daily_sheet ${input.subject_ref} does not exist`)
+  if (!sheet) throw dailySheetNotFound(input.subject_ref)
   // PD-651: external identities are tied to exactly one client, even if a stale
   // data_scope or role assignment would otherwise make another client visible.
   await assertDailySheetActorClient(tx, sheet, actor, station)
@@ -1133,7 +1211,7 @@ async function rejectAtDailySheet(
   actor: ActorContext,
 ): Promise<import('@tajwal/contracts').RejectResponse> {
   const sheet = await loadDailySheetForUpdate(tx, dailySheetId, actor.legalEntityId)
-  if (!sheet) throw new Error(`daily_sheet ${dailySheetId} does not exist`)
+  if (!sheet) throw dailySheetNotFound(dailySheetId)
   await assertDailySheetActorClient(tx, sheet, actor, station)
   await assertReasonCodeResolves(tx, input.reason_code_id, actor.legalEntityId, input.note)
   const authorization = await assertStationAuthorization(tx, actor, station.role_id, station.id, stationScopeForSheet(sheet))
@@ -1162,14 +1240,25 @@ async function rejectAtDailySheet(
        FROM approval_instance_step step
        JOIN approval_station station ON station.id = step.station_id
       WHERE step.instance_id = $1 AND step.popped_at IS NULL
-      ORDER BY step.ordinal DESC`,
+      ORDER BY step.ordinal`,
     [instance.id],
   )
-  const activeGroupId = pathRows[0]?.group_id
-  const head = activeGroupId ? pathRows.find((step) => step.group_id === activeGroupId && step.station_id === station.id) : undefined
+  // The live route is exactly the unpopped path in ordinal order. Sequence numbers
+  // describe chain configuration and cannot tell us which stations this sheet visited.
+  const activeGroupId = pathRows.at(-1)?.group_id
+  const headGroupFirstIndex = activeGroupId ? pathRows.findIndex((step) => step.group_id === activeGroupId) : -1
+  const head = headGroupFirstIndex >= 0
+    ? pathRows.slice(headGroupFirstIndex).find((step) => step.group_id === activeGroupId && step.station_id === station.id)
+    : undefined
   if (!head) throw dailySheetNotAtStation(station.id, sheet.id)
-  const previousGroupHead = pathRows.find((step) => step.group_id !== activeGroupId && step.sequence < station.sequence)
-  if (station.station_kind === 'preparer' || !previousGroupHead) {
+  const previousActiveGroup = headGroupFirstIndex > 0
+    ? pathRows.slice(0, headGroupFirstIndex).at(-1)?.group_id
+    : undefined
+  const previousGroupSteps = previousActiveGroup
+    ? pathRows.filter((step) => step.group_id === previousActiveGroup)
+    : []
+  const previousGroupHead = previousGroupSteps[0]
+  if (station.station_kind === 'preparer' || !previousActiveGroup || !previousGroupHead) {
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.OriginCannotReject,
       status: 409,
@@ -1178,9 +1267,7 @@ async function rejectAtDailySheet(
       details: { daily_sheet_id: sheet.id, station_id: station.id },
     })
   }
-  const returningSteps = pathRows
-    .filter((step) => step.group_id === previousGroupHead.group_id)
-    .toSorted((a, b) => a.ordinal - b.ordinal)
+  const returningSteps = previousGroupSteps
   const returningStations: ApprovalStationRow[] = []
   for (const step of returningSteps) {
     if (returningStations.some((candidate) => candidate.id === step.station_id)) continue
@@ -1211,9 +1298,12 @@ async function rejectAtDailySheet(
   await tx.query(
     `UPDATE approval_instance_step
         SET popped_at = now(), popped_by_action_id = $3
-      WHERE instance_id = $1 AND group_id = $2 AND popped_at IS NULL`,
-    [instance.id, activeGroupId, actionId],
+      WHERE instance_id = $1 AND group_id = ANY($2::text[]) AND popped_at IS NULL`,
+    [instance.id, [activeGroupId, previousActiveGroup], actionId],
   )
+  // Popping the previous active group before cloning it makes the unpopped path
+  // linear. A later rejection therefore unwinds to the group before this visit,
+  // instead of finding a stale copy of the same group again (PD-653).
   const returnedGroupId = ulid()
   for (const returningStation of returningStations) {
     await appendInstanceStep(tx, {
@@ -1332,7 +1422,7 @@ export function createPgApprovalService(): ApprovalService {
     ): Promise<void> {
       const run = async (t: Tx): Promise<void> => {
         const sheet = await loadDailySheetForUpdate(t, dailySheetId, legalEntityId)
-        if (!sheet) throw new Error(`daily_sheet ${dailySheetId} does not exist`)
+        if (!sheet) throw dailySheetNotFound(dailySheetId)
 
         let resolved: { chain: { id: string }; stations: ApprovalStationRow[] }
         try {
@@ -1457,7 +1547,7 @@ export function createPgApprovalService(): ApprovalService {
     async dailySheetApproval(dailySheetId: string, actor: ActorContext): Promise<DailySheetApprovalResponse> {
       return withTransaction(async (tx) => {
         const sheet = await loadDailySheetForUpdate(tx, dailySheetId, actor.legalEntityId, false)
-        if (!sheet) throw new Error(`daily_sheet ${dailySheetId} does not exist`)
+        if (!sheet) throw dailySheetNotFound(dailySheetId)
         // Verify client ownership before reading worker rows or exposing the path.
         await assertDailySheetActorClient(tx, sheet, actor)
         const snapshot = await loadDailySheetSnapshot(tx, sheet.id)
@@ -1609,6 +1699,147 @@ export function createPgApprovalService(): ApprovalService {
           })
         }
 
+        const grants = await loadInboxEligibleGrants(tx, actor)
+        const candidateSql = `WITH eligible_grants AS MATERIALIZED (
+           SELECT * FROM jsonb_to_recordset($11::jsonb) AS g(
+             role_id text, scope_kind text, scope_ref text,
+             acting_for_user_id text, delegation_id text,
+             delegation_scope_ref text, station_id text
+           )
+         )
+         SELECT ds.id AS daily_sheet_id, ai.id AS instance_id, ai.cycle, ai.state,
+                ai.chain_id, c.id AS client_id, c.name_ar AS client_name_ar,
+                s.id AS site_id, s.name_ar AS site_name_ar,
+                d.id AS department_id, d.name_ar AS department_name_ar,
+                ds.sheet_date::text AS sheet_date, sender.actor_id AS submitted_by,
+                submitter.display_name AS submitted_by_name_ar,
+                station.id AS current_station_id, station.station_kind AS current_station_kind,
+                ai.current_station_since, action_station.id AS action_station_id,
+                active_step.ordinal AS action_station_ordinal,
+                active_step.acting_for_user_id, active_step.delegation_id,
+                rejection.reason_code_id, rejection.reason_ar AS rejection_reason_ar,
+                rejection.note AS rejection_note, rejection.at AS rejection_at,
+                worker_stats.worker_count, worker_stats.payable_seconds,
+                EXISTS (
+                  SELECT 1 FROM attendance_record flag_record
+                  WHERE flag_record.legal_entity_id = ai.legal_entity_id
+                    AND flag_record.department_id = ds.department_id
+                    AND flag_record.entry_date = ds.sheet_date
+                    AND (
+                      EXISTS (SELECT 1 FROM approval_subject_flag flag
+                               WHERE flag.attendance_record_id = flag_record.id)
+                      OR EXISTS (
+                        SELECT 1 FROM audit_event edit_event
+                         WHERE edit_event.legal_entity_id = flag_record.legal_entity_id
+                           AND edit_event.entity_type = 'attendance_record'
+                           AND edit_event.entity_id = flag_record.id
+                           AND EXISTS (
+                             SELECT 1 FROM station_view_receipt receipt
+                              WHERE receipt.actor_id = $9
+                                AND receipt.scope_ref ->> 'department_id' = flag_record.department_id
+                                AND receipt.scope_ref ->> 'date_from' <= flag_record.entry_date::text
+                                AND receipt.scope_ref ->> 'date_to' >= flag_record.entry_date::text
+                                AND receipt.viewed_at < edit_event.at
+                           )
+                      )
+                    )
+                ) AS has_flags
+           FROM approval_instance ai
+           JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
+           JOIN department d ON d.id = ds.department_id
+           JOIN site s ON s.id = ds.site_id
+           JOIN client c ON c.id = s.client_id
+           JOIN approval_station station ON station.id = ai.current_station_id
+           JOIN LATERAL (
+             SELECT step.station_id, step.ordinal,
+                    g.acting_for_user_id, g.delegation_id
+               FROM approval_instance_step step
+               JOIN approval_station action_station ON action_station.id = step.station_id
+               JOIN eligible_grants g ON g.role_id = action_station.role_id
+              WHERE step.instance_id = ai.id AND step.popped_at IS NULL
+                AND (
+                  (ai.state = 'at_station' AND step.station_id = ai.current_station_id)
+                  OR (ai.state = 'returned' AND step.group_id = (
+                    SELECT current_step.group_id
+                      FROM approval_instance_step current_step
+                     WHERE current_step.instance_id = ai.id AND current_step.popped_at IS NULL
+                     ORDER BY current_step.ordinal DESC LIMIT 1
+                  ))
+                )
+                AND (g.station_id IS NULL OR g.station_id = action_station.id)
+                AND (
+                  (g.scope_kind = 'department' AND g.scope_ref = d.id)
+                  OR (g.scope_kind = 'site' AND g.scope_ref = s.id)
+                  OR (g.scope_kind = 'client' AND g.scope_ref = c.id)
+                  OR (g.scope_kind = 'legal_entity' AND g.scope_ref = ai.legal_entity_id)
+                )
+                AND (g.delegation_scope_ref IS NULL OR g.delegation_scope_ref IN (
+                  d.id, s.id, c.id, ai.legal_entity_id
+                ))
+                AND ($8::text <> 'external' OR (
+                  action_station.station_kind = 'client_rep' AND EXISTS (
+                    SELECT 1 FROM external_user_link link
+                    JOIN user_account external_account ON external_account.id = link.user_account_id
+                    WHERE link.user_account_id = $9 AND link.client_id = c.id
+                      AND external_account.legal_entity_id = ai.legal_entity_id
+                      AND link.offboarded_at IS NULL
+                      AND (link.reverify_due_at IS NULL OR link.reverify_due_at >= $10::timestamptz)
+                  )
+                ))
+              ORDER BY (g.acting_for_user_id IS NULL) DESC,
+                       step.ordinal DESC, g.delegation_id NULLS FIRST
+              LIMIT 1
+           ) active_step ON true
+           JOIN approval_station action_station ON action_station.id = active_step.station_id
+           LEFT JOIN LATERAL (
+             SELECT action.actor_id
+               FROM approval_action action
+              WHERE action.instance_id = ai.id AND action.decision = 'submit'
+              ORDER BY action.at DESC, action.id DESC LIMIT 1
+           ) sender ON true
+           LEFT JOIN user_account submitter ON submitter.id = sender.actor_id
+           LEFT JOIN LATERAL (
+             SELECT action.reason_code_id, reason.name_ar AS reason_ar, action.note, action.at
+               FROM approval_action action
+               LEFT JOIN reason_code reason
+                 ON reason.id = action.reason_code_id AND reason.legal_entity_id = ai.legal_entity_id
+              WHERE action.instance_id = ai.id AND action.decision = 'reject'
+              ORDER BY action.at DESC, action.id DESC LIMIT 1
+           ) rejection ON true
+           JOIN LATERAL (
+             SELECT count(*)::int AS worker_count, COALESCE(sum(ar.payable_seconds), 0)::int AS payable_seconds
+               FROM attendance_record ar
+              WHERE ar.legal_entity_id = ai.legal_entity_id
+                AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
+           ) worker_stats ON true
+          WHERE ai.legal_entity_id = $1 AND ai.state IN ('at_station', 'returned')
+            AND ($2::text IS NULL OR c.id = $2)
+            AND ($3::text IS NULL OR s.id = $3)
+            AND ($4::text IS NULL OR d.id = $4)
+            AND ($5::date IS NULL OR ds.sheet_date >= $5::date)
+            AND ($6::date IS NULL OR ds.sheet_date <= $6::date)
+            AND ($7::text IS NULL OR action_station.id = $7)`
+        const inboxValues = [
+          actor.legalEntityId,
+          query.client_id ?? null,
+          query.site_id ?? null,
+          query.department_id ?? null,
+          query.date_from ?? null,
+          query.date_to ?? null,
+          query.station_id ?? null,
+          actor.realm,
+          actor.actorId,
+          businessDateStart(today()),
+          JSON.stringify(grants),
+        ]
+        const { rows: countRows } = await tx.query<{ candidate_count: number; filtered_count: number; flagged_count: number }>(
+          `SELECT count(*)::int AS candidate_count,
+                  count(*) FILTER (WHERE $12::boolean IS NULL OR candidate.has_flags = $12::boolean)::int AS filtered_count,
+                  count(*) FILTER (WHERE candidate.has_flags)::int AS flagged_count
+             FROM (${candidateSql}) candidate`,
+          [...inboxValues, query.flagged ?? null],
+        )
+        const counts = countRows[0] ?? { candidate_count: 0, filtered_count: 0, flagged_count: 0 }
         const { rows: candidates } = await tx.query<{
           daily_sheet_id: string
           instance_id: string
@@ -1629,6 +1860,9 @@ export function createPgApprovalService(): ApprovalService {
           current_station_since: Date
           action_station_id: string
           action_station_ordinal: number
+          acting_for_user_id: string | null
+          delegation_id: string | null
+          has_flags: boolean
           rejection_reason_code_id: string | null
           rejection_reason_ar: string | null
           rejection_note: string | null
@@ -1636,120 +1870,16 @@ export function createPgApprovalService(): ApprovalService {
           worker_count: number
           payable_seconds: number
         }>(
-          `SELECT ds.id AS daily_sheet_id, ai.id AS instance_id, ai.cycle, ai.state,
-                  ai.chain_id, c.id AS client_id, c.name_ar AS client_name_ar,
-                  s.id AS site_id, s.name_ar AS site_name_ar,
-                  d.id AS department_id, d.name_ar AS department_name_ar,
-                  ds.sheet_date::text AS sheet_date, sender.actor_id AS submitted_by,
-                  submitter.display_name AS submitted_by_name_ar,
-                  station.id AS current_station_id, station.station_kind AS current_station_kind,
-                  ai.current_station_since, action_station.id AS action_station_id,
-                  active_step.ordinal AS action_station_ordinal, rejection.reason_code_id,
-                  rejection.reason_ar AS rejection_reason_ar,
-                  rejection.note AS rejection_note, rejection.at AS rejection_at,
-                  worker_stats.worker_count, worker_stats.payable_seconds
-             FROM approval_instance ai
-             JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
-             JOIN department d ON d.id = ds.department_id
-             JOIN site s ON s.id = ds.site_id
-             JOIN client c ON c.id = s.client_id
-             JOIN approval_station station ON station.id = ai.current_station_id
-             JOIN LATERAL (
-               SELECT step.station_id, step.ordinal
-                 FROM approval_instance_step step
-                WHERE step.instance_id = ai.id AND step.popped_at IS NULL
-                  AND (
-                    (ai.state = 'at_station' AND step.station_id = ai.current_station_id)
-                    OR (ai.state = 'returned' AND step.group_id = (
-                      SELECT current_step.group_id
-                        FROM approval_instance_step current_step
-                       WHERE current_step.instance_id = ai.id AND current_step.popped_at IS NULL
-                       ORDER BY current_step.ordinal DESC LIMIT 1
-                    ))
-                  )
-                ORDER BY step.ordinal DESC
-             ) active_step ON true
-             JOIN approval_station action_station ON action_station.id = active_step.station_id
-             LEFT JOIN LATERAL (
-               SELECT action.actor_id
-                 FROM approval_action action
-                WHERE action.instance_id = ai.id AND action.decision = 'submit'
-                ORDER BY action.at DESC, action.id DESC LIMIT 1
-             ) sender ON true
-             LEFT JOIN user_account submitter ON submitter.id = sender.actor_id
-             LEFT JOIN LATERAL (
-               SELECT action.reason_code_id, reason.name_ar AS reason_ar, action.note, action.at
-                 FROM approval_action action
-                 LEFT JOIN reason_code reason
-                   ON reason.id = action.reason_code_id AND reason.legal_entity_id = ai.legal_entity_id
-                WHERE action.instance_id = ai.id AND action.decision = 'reject'
-                ORDER BY action.at DESC, action.id DESC LIMIT 1
-             ) rejection ON true
-             JOIN LATERAL (
-               SELECT count(*)::int AS worker_count, COALESCE(sum(ar.payable_seconds), 0)::int AS payable_seconds
-                 FROM attendance_record ar
-                WHERE ar.legal_entity_id = ai.legal_entity_id
-                  AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
-             ) worker_stats ON true
-            WHERE ai.legal_entity_id = $1 AND ai.state IN ('at_station', 'returned')
-              AND ($2::text IS NULL OR c.id = $2)
-              AND ($3::text IS NULL OR s.id = $3)
-              AND ($4::text IS NULL OR d.id = $4)
-              AND ($5::date IS NULL OR ds.sheet_date >= $5::date)
-              AND ($6::date IS NULL OR ds.sheet_date <= $6::date)
-              AND ($7::text IS NULL OR action_station.id = $7)
-              AND ($8::text <> 'external' OR (
-                action_station.station_kind = 'client_rep' AND EXISTS (
-                  SELECT 1 FROM external_user_link link
-                  JOIN user_account external_account ON external_account.id = link.user_account_id
-                  WHERE link.user_account_id = $9 AND link.client_id = c.id
-                    AND external_account.legal_entity_id = ai.legal_entity_id
-                    AND link.offboarded_at IS NULL
-                    AND (link.reverify_due_at IS NULL OR link.reverify_due_at >= $10::timestamptz)
-                )
-              ))
-            ORDER BY CASE ai.state WHEN 'returned' THEN 0 ELSE 1 END,
-                     ai.current_station_since, ds.sheet_date, ds.id, active_step.ordinal DESC`,
-          [
-            actor.legalEntityId,
-            query.client_id ?? null,
-            query.site_id ?? null,
-            query.department_id ?? null,
-            query.date_from ?? null,
-            query.date_to ?? null,
-            query.station_id ?? null,
-            actor.realm,
-            actor.actorId,
-            businessDateStart(today()),
-          ],
+          `SELECT candidate.*
+             FROM (${candidateSql}) candidate
+            WHERE ($12::boolean IS NULL OR candidate.has_flags = $12::boolean)
+            ORDER BY CASE candidate.state WHEN 'returned' THEN 0 ELSE 1 END,
+                     candidate.current_station_since, candidate.sheet_date, candidate.daily_sheet_id,
+                     candidate.action_station_ordinal DESC
+            LIMIT $13 OFFSET $14`,
+          [...inboxValues, query.flagged ?? null, query.limit, (query.page - 1) * query.limit],
         )
-        const stationCache = new Map<string, ApprovalStationRow>()
-        const visible = new Map<string, {
-          row: (typeof candidates)[number]
-          actingForUserId: string | null
-        }>()
-        for (const row of candidates) {
-          if (visible.has(row.instance_id)) continue
-          let actionStation = stationCache.get(row.action_station_id)
-          if (!actionStation) {
-            const loaded = await loadStationById(tx, row.action_station_id, actor.legalEntityId)
-            if (!loaded) continue
-            actionStation = loaded
-            stationCache.set(actionStation.id, actionStation)
-          }
-          const authorization = await eligibilityAtStation(tx, actor, actionStation, {
-            departmentId: row.department_id,
-            siteId: row.site_id,
-            clientId: row.client_id,
-            legalEntityId: actor.legalEntityId,
-            entryDate: row.sheet_date,
-          })
-          if (!authorization) continue
-          visible.set(row.instance_id, { row, actingForUserId: authorization.actingForUserId })
-        }
-
-        const visibleRows = [...visible.values()].map((item) => item.row)
-        const sheetIds = visibleRows.map((row) => row.daily_sheet_id)
+        const sheetIds = candidates.map((row) => row.daily_sheet_id)
         const { rows: sheetRecords } = await tx.query<{
           daily_sheet_id: string
           attendance_record_id: string
@@ -1770,9 +1900,9 @@ export function createPgApprovalService(): ApprovalService {
             flaggedRecordsBySheet.set(record.daily_sheet_id, (flaggedRecordsBySheet.get(record.daily_sheet_id) ?? 0) + 1)
           }
         }
-        const flaggedCount = visibleRows.filter((row) => (flaggedRecordsBySheet.get(row.daily_sheet_id) ?? 0) > 0).length
+        const flaggedCount = Number(counts.flagged_count)
 
-        const actorForIds = [...new Set([...visible.values()].flatMap((item) => item.actingForUserId ? [item.actingForUserId] : []))]
+        const actorForIds = [...new Set(candidates.flatMap((item) => item.acting_for_user_id ? [item.acting_for_user_id] : []))]
         const namesByActor = new Map<string, string>()
         if (actorForIds.length > 0) {
           const { rows: names } = await tx.query<{ id: string; display_name: string }>(
@@ -1799,35 +1929,20 @@ export function createPgApprovalService(): ApprovalService {
                 date_from: query.date_from,
                 date_to: query.date_to,
               }),
-              visibleRows.length,
+              Number(counts.candidate_count),
               flaggedCount,
             ],
           )
         }
 
-        const filteredRows = visibleRows.filter((row) => {
-          if (query.flagged === undefined) return true
-          const hasFlags = (flaggedRecordsBySheet.get(row.daily_sheet_id) ?? 0) > 0
-          return query.flagged ? hasFlags : !hasFlags
-        })
-        const offset = (query.page - 1) * query.limit
-        const { rows: pageIds } = await tx.query<{ instance_id: string }>(
-          `SELECT page.instance_id
-             FROM unnest($1::text[]) WITH ORDINALITY AS page(instance_id, position)
-            ORDER BY page.position OFFSET $2 LIMIT $3`,
-          [filteredRows.map((row) => row.instance_id), offset, query.limit],
-        )
-        const pageEntries = pageIds.flatMap((page) => {
-          const entry = visible.get(page.instance_id)
-          return entry ? [entry] : []
-        })
-        const pageInstanceIds = pageEntries.map((entry) => entry.row.instance_id)
-        const pageSheetIds = pageEntries.map((entry) => entry.row.daily_sheet_id)
+        const pageEntries = candidates
+        const pageInstanceIds = pageEntries.map((entry) => entry.instance_id)
+        const pageSheetIds = pageEntries.map((entry) => entry.daily_sheet_id)
         const [paths, snapshots] = await Promise.all([
           loadApprovalPaths(tx, pageInstanceIds),
           loadDailySheetSnapshots(tx, pageSheetIds),
         ])
-        const pageRows: ApprovalInboxResponse['rows'] = pageEntries.map(({ row, actingForUserId }) => ({
+        const pageRows: ApprovalInboxResponse['rows'] = pageEntries.map((row) => ({
           daily_sheet_id: row.daily_sheet_id,
           instance_id: row.instance_id,
           cycle: row.cycle,
@@ -1845,8 +1960,8 @@ export function createPgApprovalService(): ApprovalService {
           current_station_kind: row.current_station_kind,
           current_station_since: row.current_station_since.toISOString(),
           action_station_id: row.action_station_id,
-          acting_for_user_id: actingForUserId,
-          acting_for_display_name: actingForUserId ? namesByActor.get(actingForUserId) ?? 'غير معروف' : null,
+          acting_for_user_id: row.acting_for_user_id,
+          acting_for_display_name: row.acting_for_user_id ? namesByActor.get(row.acting_for_user_id) ?? 'غير معروف' : null,
           latest_rejection: row.rejection_reason_code_id && row.rejection_at
             ? {
                 reason_code_id: row.rejection_reason_code_id,
@@ -1885,7 +2000,7 @@ export function createPgApprovalService(): ApprovalService {
         }))
         return {
           rows: pageRows,
-          total_row_count: filteredRows.length,
+          total_row_count: Number(counts.filtered_count),
           flagged_count: flaggedCount,
           view_receipt_id: viewReceiptId,
           totals: {},
@@ -1899,10 +2014,10 @@ export function createPgApprovalService(): ApprovalService {
       query: HistoryQuery,
       actor: ActorContext,
     ): Promise<HistoryResponse> {
-      if (subjectKind !== 'daily_sheet') throw new Error(`${subjectKind} ${subjectRef} does not exist`)
+      if (subjectKind !== 'daily_sheet') throw dailySheetNotFound(subjectRef)
       return withTransaction(async (tx) => {
         const sheet = await loadDailySheetForUpdate(tx, subjectRef, actor.legalEntityId, false)
-        if (!sheet) throw new Error(`daily_sheet ${subjectRef} does not exist`)
+        if (!sheet) throw dailySheetNotFound(subjectRef)
         await assertDailySheetActorClient(tx, sheet, actor)
         return pagedList<ApprovalActionHistoryRow, Record<string, never>>(tx, {
           select: 'aa.id, aa.legal_entity_id, aa.subject_kind, aa.subject_ref, aa.station_id, aa.actor_id, ' +
