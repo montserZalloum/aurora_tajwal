@@ -238,6 +238,9 @@ Notes: PH marked on the pattern flows to everyone on it; daily-wage patterns are
 
 ### 4.7 Approval workflow
 
+> **Superseded (30 Sep 2026) by PD-650** — approval is day by day on a daily sheet, not one worker record. Full rewrite follows the approval-routing build.
+> **Superseded (30 Sep 2026) by PD-656** — full-chain completion gates payment-run progression and close; audit runs and previews remain free. Full rewrite follows the approval-routing build.
+
 | ID | Requirement | Evidence | Conf. |
 |---|---|---|---|
 | FR-WFL-1 | Minimum chain: created (punch/file/attendance monitor) → supervisor → client rep → HR → payroll; extendable/shapeable per client and department; the department engineer ≠ necessarily the site manager. | v3 §7.1 | [C] |

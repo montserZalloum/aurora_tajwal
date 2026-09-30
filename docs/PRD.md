@@ -787,6 +787,8 @@ profitability_snapshot(scope_ref, period, revenue, labour_cost, non_labour_cost,
 
 #### 3.2.8 Rules & governance
 
+> **Superseded (30 Sep 2026) by PD-656** — attendance approval completion gates payment-run progression and close; audit runs and previews remain free. Full rewrite follows the approval-routing build.
+
 ```
 rule_set(id, name, status, effective_from, effective_to, version, created_by,
          superseded_by, activated_at, dry_run_report_id)

@@ -471,7 +471,7 @@ This is unchanged. The route permission (`workflow.approval.act` / `.reject` / `
 
 ### 9.4 Retired / changed codes
 
-- `billing.invoice.issue_without_client_approval` is **retired** (F-12, confirmed): no billing override around full-chain approval exists. It is removed from the matrix, seed and invoice service (§11 B5).
+- `billing.invoice.issue_without_client_approval` is **retired by PD-657** (F-12, confirmed): no billing override around full-chain approval exists. It is removed from the matrix, seed and invoice service (§11 B5).
 - `portals.client.act` / `.batch` keep their meaning, applied to sheets.
 
 ---
