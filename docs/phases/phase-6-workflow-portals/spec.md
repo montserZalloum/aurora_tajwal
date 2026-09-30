@@ -6,6 +6,8 @@ Types and naming follow `../CONVENTIONS.md` §3–§4. PRD comments are kept ins
 
 ### 1.1 Approval chains and stations (PRD §3.2.8, lines 853–868)
 
+> **Superseded (30 Sep 2026) by PD-651** — attendance uses one dated chain per client, with client-only resolution. Full rewrite follows the approval-routing build.
+
 ```
 approval_chain(id, legal_entity_id, scope_kind, scope_ref, name_ar,
                client_approval_enabled bool,
@@ -138,6 +140,8 @@ notification(id, legal_entity_id, recipient_user_id, kind, severity, title_ar, b
 
 ### 2.1 Chain resolution
 
+> **Superseded (30 Sep 2026) by PD-651** — attendance chain resolution is client-only, not by specificity across department, work package, site and legal entity. Full rewrite follows the approval-routing build.
+
 For a subject with `(legal_entity, client, site, department, work_package, entry_date)`:
 
 ```
@@ -172,6 +176,8 @@ approved  --reopen (roster flip FR-ROS-6, or a phase-3 adjustment after approval
 No new position table: `attendance_record.status/current_station_id/current_station_since` (phase 3 columns plus this phase's) are the position; `approval_action` is the history; `client_approval` is the client track. A payroll object (`accounting_period`) uses its own `status` with `proposed_by/approved_by` (phase 5) and writes `approval_action` rows with `subject_kind = accounting_period` so RP-4 shows one timeline.
 
 ### 2.4 The client station is a parallel gate — `FR-WFL-4`
+
+> **Superseded (30 Sep 2026) by PD-656** — full-chain completion gates payment-run progression; settlement uses a frozen payment-version run. Full rewrite follows the approval-routing build.
 
 PRD §5.6 draws a serial chain and, two paragraphs later, requires that *payroll is fully decoupled from client approval: it pays on schedule; a delay hits the invoice only*, and §9's gate requires *payroll proceeds with client approval outstanding*. A holding client station cannot satisfy that: HR would have to act on records it does not hold. Therefore:
 
