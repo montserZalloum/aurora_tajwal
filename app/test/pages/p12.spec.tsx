@@ -370,3 +370,24 @@ describe('P-12 assembles by a free-date cycle when one is chosen (PD-421)', () =
     expect(document.body.textContent ?? '', 'the May half ref is absent').toContain('2026-05')
   })
 })
+
+describe('P-12 shows the server\'s PD-629 refusal when the booking month is locked', () => {
+  it('a 409 BookingMonthLocked on settle renders its message_ar naming the month', async () => {
+    const LOCKED_AR = 'شهر 2026-08 مغلق — لا يمكن تسوية الدفع يُسجَّل في هذا الشهر.'
+    serveBase()
+    serve('POST', /^\/api\/settlements$/, { body: { settlement: ASSEMBLED } })
+    serve('POST', /^\/api\/settlements\/[^/]+\/settle$/, {
+      status: 409,
+      body: { code: 'BookingMonthLocked', message_ar: LOCKED_AR, message_en: 'locked', details: { year_month: PERIOD, periods: [] } },
+    })
+    mount()
+    await settle()
+    if (!clickIf(/تجميع|تسوية|اعتماد تعليمة الصرف/)) throw new Error('P-12 offers no assemble control')
+    await waitFor(() => {
+      if (callsTo('POST', /^\/api\/settlements$/).length === 0) throw new Error('no settlement to settle')
+    })
+    if (!clickIf(/تسوية|اعتماد تعليمة الصرف|settle/)) throw new Error('P-12 offers no settle control')
+    await waitFor(() => expect(callsTo('POST', /\/settle$/).length).toBeGreaterThan(0))
+    await waitFor(() => expect(document.body.textContent ?? '', 'the PD-629 refusal is not shown').toContain(LOCKED_AR))
+  })
+})

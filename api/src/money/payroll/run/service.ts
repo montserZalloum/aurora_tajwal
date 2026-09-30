@@ -43,6 +43,7 @@ import {
 } from './inputs.js'
 import { writePayrollInputSnapshot } from './snapshot.js'
 import { unapprovedDaysBlocker } from '../close/support.js'
+import { assertBookingMonthOpen, isBookingMonthLocked } from '../close/booking-month-lock.js'
 
 /**
  * P5-T05 — `PayrollRunService` (spec §2.1, §2.17; PD-374/PD-376): start (rule snapshot +
@@ -142,7 +143,9 @@ async function resolveSubjectScope(input: StartPayrollRunInput, tx: Tx): Promise
     }>(`SELECT id, legal_entity_id, year_month, status FROM accounting_period WHERE id = $1`, [periodId])
     const period = rows[0]
     if (!period) throw new Error(`start: no accounting_period ${periodId}`)
-    if (period.status !== 'open' && period.status !== 'reopened') {
+    // PD-629: a monthly run's booking month is its own period — the shared predicate; the
+    // refusal keeps spec §4's `PeriodClosed` code for this (period-scoped) start.
+    if (isBookingMonthLocked(period.status)) {
       throw new PeriodClosed({
         periodId: period.id,
         yearMonth: period.year_month,
@@ -165,6 +168,22 @@ async function resolveSubjectScope(input: StartPayrollRunInput, tx: Tx): Promise
   const cycle = rows[0]
   if (!cycle) throw new Error(`start: no pay_cycle ${input.pay_cycle_id}`)
   const end = cycle.period_end ?? cycle.period_start
+  // PD-629: a cycle's settlement is booked in its END month (PD-441) — refuse the start when
+  // that month is proposed/closed for a participant's department. The start month is
+  // irrelevant (a 13 Apr → 17 May cycle runs with April closed).
+  const { rows: departments } = await tx.query<{ department_id: string }>(
+    `SELECT DISTINCT ec.department_id
+       FROM pay_cycle_participation pcp
+       JOIN employment_contract ec ON ec.id = pcp.employment_contract_id
+      WHERE pcp.pay_cycle_id = $1 AND ec.department_id IS NOT NULL`,
+    [cycle.id],
+  )
+  await assertBookingMonthOpen(tx, {
+    legalEntityId: cycle.legal_entity_id,
+    yearMonth: end.slice(0, 7),
+    departmentIds: departments.map((row) => row.department_id),
+    action: 'start',
+  })
   return {
     legalEntityId: cycle.legal_entity_id,
     decisionDate: end,

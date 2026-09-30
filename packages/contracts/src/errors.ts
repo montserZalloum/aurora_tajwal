@@ -474,6 +474,13 @@ export const DOMAIN_ERROR_CODES = {
    * `{ department_id, closed_on, contracts, assignments, attendance }` (counts). No cascade.
    */
   DepartmentHasDependents: 'DepartmentHasDependents',
+  /**
+   * PD-629: a payment-run START (free-date cycle) or a settlement `settle` whose
+   * settlement-booking month — the settlement's `period_ref`, a cycle's END month (PD-441) —
+   * is `proposed` or `closed` for a department involved. 409, `details` = `{ year_month,
+   * periods: [{ period_id, department_id, status }] }`. `reopened` is not locked.
+   */
+  BookingMonthLocked: 'BookingMonthLocked',
 
   // ---------------------------------------------------------------- phase 6
   //

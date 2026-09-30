@@ -161,6 +161,13 @@ export {
   TaxBracketsMissing,
 } from '@tajwal/contracts'
 
+/** PD-629: the settlement-booking-month lock shared by run start and settlement settle. */
+export {
+  assertBookingMonthOpen,
+  isBookingMonthLocked,
+  BOOKING_MONTH_LOCKED_STATUSES,
+} from './close/booking-month-lock.js'
+
 /* ────────────────────────────────────────── the accounting_period lock hook (T15) */
 
 /**

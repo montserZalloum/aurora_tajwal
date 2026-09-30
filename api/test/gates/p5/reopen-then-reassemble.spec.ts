@@ -119,7 +119,12 @@ describe('p5 gate · reopen then re-assemble: a superseded settlement does not b
       { period: P5_PERIOD_MAY, person_id: month.person.id },
       CTX,
     )
+    // PD-629: money never lands in a proposed/closed month, so the settle happens while
+    // May is open and the month closes afterwards (the real order); the fixture's closed
+    // attribution is kept and only the status is toggled around the settle.
+    await ownerPool().query(`UPDATE accounting_period SET status = 'open' WHERE id = $1`, [period.id])
     await createSettlementService().settle(assembled.settlement.id, CTX)
+    await ownerPool().query(`UPDATE accounting_period SET status = 'closed' WHERE id = $1`, [period.id])
     const firstId = assembled.settlement.id
 
     const { rows: before } = await ownerPool().query<{ status: string }>(
