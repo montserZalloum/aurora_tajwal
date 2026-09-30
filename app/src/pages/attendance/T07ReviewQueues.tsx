@@ -147,6 +147,32 @@ function hasPhase3AttributionEvidence(item: ReviewQueueItemDetail): boolean {
   return item.kind === 'attribution_ambiguous' && Array.isArray(candidateIds)
 }
 
+/** Only items that identify an attendance record/day can verify an attendance adjustment. */
+function hasAttendanceDayForCorrection(item: ReviewQueueItemDetail): boolean {
+  const subject = item.subject_ref as unknown as Record<string, unknown>
+  const recordId = typeof subject['attendance_record_id'] === 'string'
+    ? subject['attendance_record_id']
+    : typeof item.evidence['attendance_record_id'] === 'string'
+      ? item.evidence['attendance_record_id']
+      : null
+  if (item.kind === 'stale_reference_disagreement') return recordId !== null
+  if (item.kind === 'geographic_implausibility' && typeof subject['punch_event_id'] === 'string') return false
+  if (
+    item.kind !== 'over_20h_span' &&
+    item.kind !== 'over_16h_person_day' &&
+    item.kind !== 'over_24h_person_day' &&
+    item.kind !== 'geographic_implausibility' &&
+    item.kind !== 'negative_rest_gap'
+  ) return false
+  const personId = typeof subject['person_id'] === 'string' ? subject['person_id'] : item.person_id
+  const entryDate = typeof subject['entry_date'] === 'string'
+    ? subject['entry_date']
+    : typeof item.evidence['entry_date'] === 'string'
+      ? item.evidence['entry_date']
+      : null
+  return recordId !== null || (personId !== null && entryDate !== null)
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   /** Null until the list answers — the rail's FIRST entry then becomes the selected kind
    *  (PD-146: the payload is in `QUEUE_KINDS` order, so that is `unpaired_punch`).
@@ -327,6 +353,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     // A payroll run raises this item when no bracket covers the month's final date.
     // The API verifies that source fact directly; it is not an attendance adjustment id.
     if (item.kind === 'tax_brackets_missing' && rk === 'corrected') {
+      postResolve(item, rk, null)
+      return
+    }
+    if (rk === 'corrected' && hasAttendanceDayForCorrection(item)) {
       postResolve(item, rk, null)
       return
     }
@@ -678,13 +708,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </Callout>
                   )}
 
+                  {detail.kind === 'attribution_ambiguous' && isPhase3Attribution && detail.contract_candidates?.length === 0 && (
+                    <Callout tone="amber" icon={<Link2 className="w-3.5 h-3.5" />} title="لا يوجد عقد مرشّح سارٍ في تاريخ البصمة">
+                      راجع عقود الموظف في{' '}
+                      <Link data-testid={TESTIDS.t7.repairRoute} to="/employee/contracts" className="font-bold underline">E-3</Link>
+                      {' '}ثم أعد تشغيل الدفعة من{' '}
+                      <Link
+                        data-testid={TESTIDS.t7.importBatchLink}
+                        to={detail.import_batch_id ? `/attendance/import?batch=${encodeURIComponent(detail.import_batch_id)}` : '/attendance/import'}
+                        className="font-bold underline"
+                      >وحدة استيراد البصمة</Link>.
+                    </Callout>
+                  )}
+
                   {detail.kind === 'tax_brackets_missing' && detail.admissible_resolutions.includes('corrected') && (
                     <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="أضف شرائح الضريبة ثم تحقّق">
                       يجب أن تغطي شريحة واحدة على الأقل آخر يوم من الشهر. يُرفض الحل حتى تصبح الشرائح سارية.
                     </Callout>
                   )}
 
-                  {detail.kind !== 'tax_brackets_missing' && detail.admissible_resolutions.includes('corrected') && (
+                  {detail.kind !== 'tax_brackets_missing' && hasAttendanceDayForCorrection(detail) && detail.admissible_resolutions.includes('corrected') && (
                     <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="التصحيح يُسجّل من شاشة الدوام">
                       أنشئ تعديل الحضور من{' '}
                       <Link data-testid={TESTIDS.t7.repairRoute} to="/attendance/adjustments" className="font-bold underline">شاشة إدخال التعديلات والتجاوزات</Link>، ثم اربط البند بالتعديل المسجّل.
@@ -797,6 +840,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       {detail.admissible_resolutions.filter((rk) => {
                         if (isPhase3Attribution && rk === 'assigned_contract') return false
                         if (rk === 'paired' || rk === 'mapped_identifier' || rk === 'authorisation_attached') return false
+                        if (rk === 'corrected' && detail.kind !== 'tax_brackets_missing' && !hasAttendanceDayForCorrection(detail)) return false
                         if (rk === 'candidate_chosen' && PayloadRenderer) return false
                         return true
                       }).map((rk) => (

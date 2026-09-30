@@ -35,6 +35,7 @@ import { useConfirmImportPreview, useCreateImportPreview, useImportTemplates } f
 import { useDevices } from '../../api/devices'
 import { useSites } from '../../api/org'
 import { useMe } from '../../api/auth'
+import { usePersonNames } from '../../api/name-resolvers'
 import { ApiError } from '../../api/client'
 import { fmtDateTime } from '../../lib/format'
 import { useFlash } from '../../lib/use-flash'
@@ -243,6 +244,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const report = reportQuery.data ?? null
   const importWarnings: readonly ImportWarning[] = report?.warnings ?? selected?.warnings ?? []
   const proposedPeriodWarnings = importWarnings.filter((warning) => warning.code === 'proposed_period_skipped')
+  const proposedWarningPersonIds = useMemo(
+    () => [...new Set(proposedPeriodWarnings.flatMap((warning) =>
+      typeof warning.detail.person_id === 'string' ? [warning.detail.person_id] : [],
+    ))],
+    [proposedPeriodWarnings],
+  )
+  const proposedWarningPeople = usePersonNames(proposedWarningPersonIds)
   const reportDownloadReady = !!selected && !!report && report.import_batch_id === selected.id &&
     (report.status === 'completed' || report.status === 'completed_with_warnings')
   const downloadReport = () => {
@@ -590,8 +598,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Callout tone="amber" title="تعذّر احتساب سجلات من شهر مقترح للإقفال">
             <ul className="list-disc pr-5 space-y-0.5">
               {proposedPeriodWarnings.map((warning, index) => (
-                <li key={`${warning.code}-${typeof warning.detail.entry_date === 'string' ? warning.detail.entry_date : index}`}>
+                <li key={`${warning.code}-${typeof warning.detail.person_id === 'string' ? warning.detail.person_id : ''}-${index}`}>
                   {importWarningMessage(warning)}
+                  {typeof warning.detail.person_id === 'string' && proposedWarningPeople.byId.get(warning.detail.person_id)
+                    ? ` — الموظف: ${proposedWarningPeople.byId.get(warning.detail.person_id)}`
+                    : ''}
                 </li>
               ))}
             </ul>

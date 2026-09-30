@@ -5,10 +5,12 @@ import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
-import { defaultLegalEntityId, seedContractFixture } from '../../fixtures/p1/index.js'
+import { defaultLegalEntityId, seedContractFixture, seedOrgFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import {
   seedAttendanceRuleLayer,
+  seedAttendanceAdjustmentFixture,
+  seedAttendanceRecordFixture,
   seedImportBatchFixture,
   seedPunchEventsFixture,
   seedPunchPairFixture,
@@ -75,6 +77,111 @@ describe('queue resolutions verify their claimed source repair (W2)', () => {
 
   afterAll(async () => {
     await app.close()
+  })
+
+  it('finds the newest attendance adjustment after detection without a raw id from T-7', async () => {
+    const org = await seedOrgFixture()
+    const contract = await seedContractFixture({
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      effectiveFrom: '2026-01-01',
+    })
+    const detectedAt = '2026-08-14T09:00:00+03:00'
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: org.openDepartmentId,
+      entryDate: ENTRY_DATE,
+      deviceSeconds: 0,
+      payableSeconds: 0,
+      timesUnknown: true,
+    })
+    const beforeDetection = await seedAttendanceAdjustmentFixture({
+      attendanceRecordId: record.id,
+      kind: 'correction',
+      fromSeconds: 0,
+      toSeconds: 3600,
+      at: '2026-08-14T08:59:00+03:00',
+    })
+    await seedAttendanceAdjustmentFixture({
+      attendanceRecordId: record.id,
+      kind: 'correction',
+      fromSeconds: 0,
+      toSeconds: 3600,
+      at: '2026-08-14T09:05:00+03:00',
+    })
+    const latest = await seedAttendanceAdjustmentFixture({
+      attendanceRecordId: record.id,
+      kind: 'repair',
+      fromSeconds: 0,
+      toSeconds: 3600,
+      at: '2026-08-14T09:06:00+03:00',
+    })
+    const item = await seedReviewQueueItemFixture({
+      kind: 'over_20h_span',
+      subjectRef: { punch_pair_id: 'W2-CORRECTION-PAIR' },
+      evidence: { attendance_record_id: record.id },
+      personId: contract.personId,
+      departmentId: org.openDepartmentId,
+      period: '2026-08',
+      detectedAt,
+    })
+    expect(beforeDetection.id).not.toBe(latest.id)
+
+    const resolved = await createQueueService().resolve(
+      item.id,
+      { resolution_kind: 'corrected', resolution_ref: null },
+      writeContext(org.legalEntityId),
+    )
+    expect(resolved.item.resolution_ref).toEqual({ attendance_adjustment_id: latest.id })
+  })
+
+  it('offers acknowledgement and returns 409 when corrected is sent for advance recovery', async () => {
+    const contract = await seedContractFixture()
+    const legalEntityId = await defaultLegalEntityId()
+    const item = await seedReviewQueueItemFixture({
+      kind: 'advance_recovery',
+      subjectRef: { person_id: contract.personId, period: '2026-08' },
+      personId: contract.personId,
+      period: '2026-08',
+    })
+    const queue = createQueueService()
+    const detail = await queue.get(item.id, readContext(legalEntityId))
+    expect(detail.admissible_resolutions).toEqual(['acknowledged'])
+
+    await expect(
+      queue.resolve(
+        item.id,
+        { resolution_kind: 'corrected', resolution_ref: { attendance_adjustment_id: 'W2-FAKE-ADJUSTMENT' } },
+        writeContext(legalEntityId),
+      ),
+    ).rejects.toMatchObject({
+      status: 409,
+      messageAr: 'صحّح مصدر هذا البند ثم أقرّ به؛ لا يُسجّل كتعديل حضور',
+    })
+    expect(await statusOf(item.id)).toBe('open')
+  })
+
+  it('offers no attendance correction for a punch-only geographic finding', async () => {
+    const contract = await seedContractFixture()
+    const legalEntityId = await defaultLegalEntityId()
+    const item = await seedReviewQueueItemFixture({
+      kind: 'geographic_implausibility',
+      subjectRef: { punch_event_id: 'W2-GEO-PUNCH-ONLY' },
+      evidence: { person_id: contract.personId, entry_date: ENTRY_DATE },
+      personId: contract.personId,
+    })
+    const queue = createQueueService()
+    const detail = await queue.get(item.id, readContext(legalEntityId))
+    expect(detail.admissible_resolutions).toEqual(['acknowledged'])
+
+    await expect(
+      queue.resolve(
+        item.id,
+        { resolution_kind: 'corrected', resolution_ref: null },
+        writeContext(legalEntityId),
+      ),
+    ).rejects.toMatchObject({ status: 409 })
+    expect(await statusOf(item.id)).toBe('open')
   })
 
   it('does not resolve phase-3 assigned_contract when no current unattributed pair remains', async () => {
@@ -240,6 +347,19 @@ describe('queue resolutions verify their claimed source repair (W2)', () => {
     expect(await statusOf(item.id)).toBe('open')
   })
 
+  it('returns no attribution candidates after every offered contract has ended', async () => {
+    const contract = await seedContractFixture({ effectiveTo: '2026-08-01' })
+    const legalEntityId = await defaultLegalEntityId()
+    const item = await seedReviewQueueItemFixture({
+      kind: 'attribution_ambiguous',
+      subjectRef: { person_id: contract.personId, entry_date: ENTRY_DATE },
+      evidence: { candidate_contract_ids: [contract.id] },
+      personId: contract.personId,
+    })
+    const detail = await createQueueService().get(item.id, readContext(legalEntityId))
+    expect(detail.contract_candidates).toEqual([])
+  })
+
   it('attributes every current pair, pays and classifies the chosen contract day before resolving', async () => {
     await seedAttendanceRuleLayer()
     await ownerPool().query(
@@ -277,6 +397,8 @@ describe('queue resolutions verify their claimed source repair (W2)', () => {
     expect(detail.contract_candidates).toHaveLength(1)
     expect(detail.contract_candidates?.[0]).toMatchObject({ employment_contract_id: contract.id })
     expect(detail.contract_candidates?.[0]?.label_ar).toContain('فني')
+    const [year, month, day] = contract.effectiveFrom.split('-')
+    expect(detail.contract_candidates?.[0]?.label_ar).toContain(`من ${day}/${month}/${year}`)
     expect(detail.contract_candidates?.[0]?.label_ar).not.toContain(contract.id)
 
     const resolved = await createQueueService().resolve(

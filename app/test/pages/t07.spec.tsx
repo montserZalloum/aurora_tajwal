@@ -911,16 +911,16 @@ describe('phase-3 attribution resolutions repair attendance from a named contrac
     }))
     detailOverrides.set(itemId, {
       contract_candidates: [
-        { employment_contract_id: firstContractId, label_ar: 'عامل إنتاج — قسم التعبئة — منجم الفوسفات' },
-        { employment_contract_id: secondContractId, label_ar: 'مشغّل معدّات — قسم الشافطة — منجم الفوسفات' },
+        { employment_contract_id: firstContractId, label_ar: 'عامل إنتاج — قسم التعبئة — منجم الفوسفات — من 01/01/2026' },
+        { employment_contract_id: secondContractId, label_ar: 'مشغّل معدّات — قسم الشافطة — منجم الفوسفات — من 01/07/2026' },
       ],
     })
     mount(`/attendance/queues?item=${itemId}`)
 
     const candidateSelect = await screen.findByTestId(TESTIDS.t7.contractCandidate) as HTMLSelectElement
     expect(screen.getByText('إسناد العقد ينشئ الحضور')).toBeTruthy()
-    expect(candidateSelect.textContent).toContain('عامل إنتاج — قسم التعبئة — منجم الفوسفات')
-    expect(candidateSelect.textContent).toContain('مشغّل معدّات — قسم الشافطة — منجم الفوسفات')
+    expect(candidateSelect.textContent).toContain('عامل إنتاج — قسم التعبئة — منجم الفوسفات — من 01/01/2026')
+    expect(candidateSelect.textContent).toContain('مشغّل معدّات — قسم الشافطة — منجم الفوسفات — من 01/07/2026')
     expect(document.body.textContent).not.toContain(firstContractId)
     expect(document.body.textContent).not.toContain(secondContractId)
 
@@ -933,6 +933,87 @@ describe('phase-3 attribution resolutions repair attendance from a named contrac
       resolution_kind: 'assigned_contract',
       resolution_ref: { employment_contract_id: firstContractId },
     })
+  })
+
+  it('explains when every attribution contract candidate is closed or amended', async () => {
+    const itemId = 'RQ-ATTRIBUTION-EMPTY-CANDIDATES'
+    const closedContractId = 'RAW-CONTRACT-CLOSED-CANDIDATE'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'attribution_ambiguous',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      import_batch_id: 'BATCH-ATTRIBUTION-EMPTY',
+      subject_ref: { person_id: 'PERSON-ATTR-EMPTY', entry_date: '2026-08-19' },
+      evidence: { candidate_contract_ids: [closedContractId] },
+    }))
+    detailOverrides.set(itemId, { contract_candidates: [] })
+    mount(`/attendance/queues?item=${itemId}`)
+
+    expect(await screen.findByText(/لا يوجد عقد مرشّح سارٍ في تاريخ البصمة/)).toBeTruthy()
+    expect((screen.getByRole('link', { name: 'E-3' }) as HTMLAnchorElement).getAttribute('href')).toBe('/employee/contracts')
+    expect((screen.getByTestId(TESTIDS.t7.importBatchLink) as HTMLAnchorElement).getAttribute('href'))
+      .toBe('/attendance/import?batch=BATCH-ATTRIBUTION-EMPTY')
+    expect(document.body.textContent).not.toContain(closedContractId)
+    expect((screen.getByTestId(TESTIDS.t7.contractCandidate) as HTMLSelectElement).disabled).toBe(true)
+  })
+
+  it('verifies attendance-day correction without asking for an adjustment id', async () => {
+    const itemId = 'RQ-OVER-20H-CORRECTION'
+    const attendanceRecordId = 'RAW-ATTENDANCE-RECORD-TO-CORRECT'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'over_20h_span',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      subject_ref: { attendance_record_id: attendanceRecordId },
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    expect(await screen.findByText('التصحيح يُسجّل من شاشة الدوام')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'تحقق من التصحيح' }))
+    await waitFor(() => expect(postedBodies.some((entry) => entry.id === itemId)).toBe(true))
+    expect(postedBodies.find((entry) => entry.id === itemId)?.body).toEqual({
+      resolution_kind: 'corrected',
+      resolution_ref: null,
+    })
+    expect(document.body.textContent).not.toContain(attendanceRecordId)
+    expect(screen.queryByTestId(TESTIDS.t7.resolutionRef)).toBeNull()
+  })
+
+  it('does not offer attendance correction for a punch-only geographic finding with person/day evidence', async () => {
+    const itemId = 'RQ-GEO-PUNCH-ONLY-CORRECTION'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'geographic_implausibility',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      subject_ref: { punch_event_id: 'PUNCH-GEO-ONLY' },
+      evidence: { person_id: 'PERSON-GEO-ONLY', entry_date: '2026-08-19' },
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    await screen.findByText('الإجراءات')
+    expect(screen.queryByRole('button', { name: 'تحقق من التصحيح' })).toBeNull()
+    expect(screen.queryByText('التصحيح يُسجّل من شاشة الدوام')).toBeNull()
+  })
+
+  it('offers acknowledgement only for advance recovery, which is fixed at its source', async () => {
+    const itemId = 'RQ-ADVANCE-RECOVERY-ACK'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'advance_recovery',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      person_id: 'PERSON-ADVANCE-RECOVERY',
+      subject_ref: { person_id: 'PERSON-ADVANCE-RECOVERY', period: '2026-08' },
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    await screen.findByText('الإجراءات')
+    expect(screen.queryByRole('button', { name: 'تحقق من التصحيح' })).toBeNull()
+    expect(screen.queryByText('التصحيح يُسجّل من شاشة الدوام')).toBeNull()
+    expect(screen.getByRole('button', { name: 'حل' })).toBeTruthy()
   })
 
   it('routes pairing to T-6 and suppresses a bare paired resolution button', async () => {

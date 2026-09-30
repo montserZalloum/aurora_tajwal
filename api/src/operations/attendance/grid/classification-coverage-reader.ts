@@ -32,6 +32,7 @@ type CoverageMetadataRow = {
   last_run_at: Date | string | null
   has_open_missing: boolean
   refresh_reason: string | null
+  refresh_reason_code: 'retry_budget_exhausted' | 'request_failed' | 'halted' | 'no_active_rule_set' | null
   period_frozen: boolean
   period_closed: boolean
 }
@@ -72,6 +73,7 @@ export async function readAttendanceClassificationCoverage(input: {
         period_frozen: false,
         refresh_state: 'current',
         refresh_reason: null,
+        refresh_reason_code: null,
       },
       contracts: new Map(),
     }
@@ -114,15 +116,18 @@ export async function readAttendanceClassificationCoverage(input: {
     const counts = rowByContract.get(contractId) ?? emptyCounts(contractId)
     const metadata = metadataByContract.get(contractId)
     const gap = counts.missing + counts.stale > 0
+    const allGapsHalted = gap && counts.halted >= counts.missing + counts.stale
     const refreshState = metadata?.period_frozen
       ? 'frozen'
-      : metadata?.in_flight === 'pending' || metadata?.in_flight === 'running'
-        ? 'refreshing'
-        : metadata?.has_open_missing || metadata?.in_flight === 'failed'
-        ? 'attention'
-        : gap
-          ? 'refreshing'
-          : 'current'
+      : !gap
+        ? 'current'
+        : allGapsHalted
+          ? 'attention'
+          : metadata?.in_flight === 'pending' || metadata?.in_flight === 'running'
+            ? 'refreshing'
+            : metadata?.has_open_missing || metadata?.in_flight === 'failed'
+              ? 'attention'
+              : 'refreshing'
     contracts.set(contractId, {
       employment_contract_id: contractId,
       status: deriveClassificationCoverageStatus(counts),
@@ -136,7 +141,12 @@ export async function readAttendanceClassificationCoverage(input: {
       last_run_at: iso(metadata?.last_run_at ?? null),
       refresh_state: refreshState,
       refresh_reason: refreshState === 'attention'
-        ? metadata?.refresh_reason ?? metadata?.in_flight_error ?? 'يرجى التواصل مع محاسب الرواتب.'
+        ? allGapsHalted
+          ? 'أيام متوقفة بسبب تعارض في قواعد الاحتساب — راجع القواعد.'
+          : metadata?.refresh_reason ?? metadata?.in_flight_error ?? 'يرجى التواصل مع محاسب الرواتب.'
+        : null,
+      refresh_reason_code: refreshState === 'attention'
+        ? allGapsHalted ? 'halted' : metadata?.refresh_reason_code ?? null
         : null,
       period_closed: metadata?.period_closed ?? false,
       period_frozen: metadata?.period_frozen ?? false,
@@ -197,6 +207,9 @@ export async function readAttendanceClassificationCoverage(input: {
       refresh_state: refreshState,
       refresh_reason: refreshState === 'attention'
         ? [...contracts.values()].find((contract) => contract.refresh_state === 'attention')?.refresh_reason ?? null
+        : null,
+      refresh_reason_code: refreshState === 'attention'
+        ? [...contracts.values()].find((contract) => contract.refresh_state === 'attention')?.refresh_reason_code ?? null
         : null,
     },
     contracts,
@@ -332,6 +345,18 @@ async function readCoverageMetadata(
                     THEN 'تعذّر التصنيف بعد محاولات تلقائية. أعد المحاولة يدوياً أو تواصل مع محاسب الرواتب.'
                   ELSE NULL
                 END AS refresh_reason,
+                CASE
+                  WHEN rf.last_error_code = 'no_active_rule_set'
+                    OR qa.evidence ->> 'why_auto_recovery_stopped' = 'no_active_rule_set_requires_human_rule_activation'
+                    THEN 'no_active_rule_set'
+                  WHEN qa.evidence ->> 'why_auto_recovery_stopped' = 'all_remaining_gaps_are_halts_after_last_record_change'
+                    THEN 'halted'
+                  WHEN qa.evidence ->> 'why_auto_recovery_stopped' = 'sweep_request_budget_exhausted'
+                    THEN 'retry_budget_exhausted'
+                  WHEN rs.in_flight = 'failed'
+                    THEN 'request_failed'
+                  ELSE NULL
+                END AS refresh_reason_code,
                 COALESCE(ps.period_frozen, false) AS period_frozen,
                 COALESCE(ps.period_closed, false) AS period_closed
            FROM selected_contracts sc

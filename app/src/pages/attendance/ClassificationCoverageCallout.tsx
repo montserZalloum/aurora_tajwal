@@ -48,14 +48,12 @@ export function ClassificationCoverageCallout({
   const [submitting, setSubmitting] = useState(false)
   const canRun = me.data?.permissions.includes('classification.run.execute') ?? false
   const isFrozen = coverage.refresh_state === 'frozen' || coverage.period_frozen === true || coverage.period_closed === true
-  const isPolling = !isFrozen && (
-    coverage.refresh_state === 'refreshing' ||
-    coverage.in_flight === 'pending' ||
-    coverage.in_flight === 'running'
-  )
-  const needsAttention = !isFrozen && (
-    coverage.refresh_state === 'attention' || coverage.in_flight === 'failed'
-  )
+  const isPolling = !isFrozen && (coverage.refresh_state !== undefined
+    ? coverage.refresh_state === 'refreshing'
+    : coverage.in_flight === 'pending' || coverage.in_flight === 'running')
+  const needsAttention = !isFrozen && (coverage.refresh_state !== undefined
+    ? coverage.refresh_state === 'attention'
+    : coverage.in_flight === 'failed')
   const isForbidden = forbidden || enqueue.error?.status === 403
 
   const uniqueTargets = useMemo(() => {
@@ -91,8 +89,10 @@ export function ClassificationCoverageCallout({
     stateIcon = <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-label="جارٍ التحديث" />
   }
 
-  const showAction = needsAttention && canRun && !isForbidden && uniqueTargets.length > 0
-  const showOwner = needsAttention && !canRun
+  const retryable = coverage.refresh_reason_code === 'retry_budget_exhausted' || coverage.refresh_reason_code === 'request_failed'
+  const rulesOwnerMustFix = coverage.refresh_reason_code === 'halted' || coverage.refresh_reason_code === 'no_active_rule_set'
+  const showAction = needsAttention && retryable && canRun && !isForbidden && uniqueTargets.length > 0
+  const showOwner = needsAttention && (rulesOwnerMustFix || !canRun)
 
   async function classifyNow() {
     if (uniqueTargets.length === 0 || submitting) return
@@ -143,8 +143,13 @@ export function ClassificationCoverageCallout({
           ) : undefined}
         >
           {message}
+          {coverage.refresh_reason_code === 'halted' && (
+            <span className="block mt-1 text-[10px]">عدد الأيام المتوقفة: {coverage.halted}</span>
+          )}
           {showOwner && (
-            <span className="block mt-1 text-[10px]">المسؤول عن التصنيف: محاسب الرواتب.</span>
+            <span className="block mt-1 text-[10px]">
+              {rulesOwnerMustFix ? 'المسؤول عن تفعيل القواعد أو مراجعتها: مالك القواعد.' : 'المسؤول عن التصنيف: محاسب الرواتب.'}
+            </span>
           )}
           {mutationError && <span className="block mt-1 text-[10px]">{mutationError}</span>}
         </Callout>

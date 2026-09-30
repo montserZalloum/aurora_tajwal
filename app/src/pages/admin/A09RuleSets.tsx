@@ -927,7 +927,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         transaction rather than merely promised). */}
                     {(() => {
                       const reprocessing = dryRunQuery.data?.summary?.reprocessing as
-                        | { recordsRepaid?: number; recordsReclassified?: number; openPeriodsAffected?: number; closedPeriodsSkipped?: number }
+                        | { recordsRepaid?: number; recordsReclassified?: number; openPeriodsAffected?: number; proposedPeriodsSkipped?: number; closedPeriodsSkipped?: number }
                         | undefined
                       if (!reprocessing) return null
                       return (
@@ -935,6 +935,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           <span>سيُعاد حساب <b>{reprocessing.recordsRepaid ?? 0}</b> سجل حضور (تقريب/سماحية)</span>
                           <span>وإعادة تصنيف <b>{reprocessing.recordsReclassified ?? 0}</b> يوم عمل</span>
                           <span>عبر <b>{reprocessing.openPeriodsAffected ?? 0}</b> فترة مفتوحة</span>
+                          {(reprocessing.proposedPeriodsSkipped ?? 0) > 0 && (
+                            <span className="text-amber-700">و<b>{reprocessing.proposedPeriodsSkipped}</b> فترة مقترحة لن تُلمس</span>
+                          )}
                           {(reprocessing.closedPeriodsSkipped ?? 0) > 0 && (
                             <span className="text-amber-700">و<b>{reprocessing.closedPeriodsSkipped}</b> فترة مقفلة لن تُلمس</span>
                           )}
@@ -1041,14 +1044,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {isPastEffectiveFrom ? (
             <>
               تسري القواعد الجديدة اعتباراً من <Code>{fmtDate(effectiveFrom)}</Code>. تُعاد حسبة سجلات الحضور من ذلك
-              التاريخ فصاعداً في الأشهر المفتوحة تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقفلة.
+              التاريخ فصاعداً في الأشهر المفتوحة تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقترحة أو المقفلة.
               لإظهار الأثر في كشف رواتب فعلي، يلزم تشغيل رواتب جديد يُصدر كشوفاً جديدة — التفعيل نفسه لا يُصدر أو
               يُعدّل أي كشف.
             </>
           ) : (
             <>
               تسري القواعد الجديدة اعتباراً من اليوم. تُعاد حسبة سجلات الحضور من اليوم فصاعداً في الأشهر المفتوحة
-              تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقفلة. لإظهار الأثر في كشف رواتب فعلي، يلزم
+              تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقترحة أو المقفلة. لإظهار الأثر في كشف رواتب فعلي، يلزم
               تشغيل رواتب جديد يُصدر كشوفاً جديدة — التفعيل نفسه لا يُصدر أو يُعدّل أي كشف.
             </>
           )}

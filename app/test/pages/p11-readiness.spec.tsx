@@ -70,10 +70,11 @@ function coverage(
       stale: status === 'stale' ? 1 : 0,
       halted: status === 'partial' || inFlight === 'failed' ? 1 : 0,
       in_flight: inFlight,
-      in_flight_error: inFlight === 'failed' ? 'لا توجد مجموعة قواعد تصنيف نشطة' : null,
+      in_flight_error: inFlight === 'failed' ? 'تعذّر التصنيف بعد محاولات تلقائية.' : null,
       last_run_at: complete ? LEDGER : null,
       refresh_state: complete || empty ? 'current' : inFlight === 'failed' ? 'attention' : 'refreshing',
-      refresh_reason: inFlight === 'failed' ? 'لا توجد مجموعة قواعد تصنيف نشطة' : null,
+      refresh_reason: inFlight === 'failed' ? 'تعذّر التصنيف بعد محاولات تلقائية.' : null,
+      refresh_reason_code: inFlight === 'failed' ? 'request_failed' : null,
       period_frozen: false,
     },
     contracts: [],
@@ -253,7 +254,7 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
     expect(document.body.textContent).toContain('ناقصة')
     expect(document.body.textContent).toContain('قديمة')
     expect(document.body.textContent).toContain('متوقفة')
-    expect(document.body.textContent).toContain('لا توجد مجموعة قواعد تصنيف نشطة')
+    expect(document.body.textContent).toContain('تعذّر التصنيف بعد محاولات تلقائية.')
     expect(document.body.textContent).toContain('25/09/2026')
     expect(document.body.textContent).toContain('فشل')
     expect(screen.getByRole('button', { name: 'إعادة المحاولة يدوياً' })).toBeTruthy()

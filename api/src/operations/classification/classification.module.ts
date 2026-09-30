@@ -207,6 +207,7 @@ export class ClassificationModule {
       let recordsReclassified = 0
       const openPeriodsTouched = new Set<string>()
       const closedPeriodsSkipped = new Set<string>()
+      const proposedPeriodsSkipped = new Set<string>()
       for (const period of await activationPeriods(
         event.tx,
         event.legalEntityId,
@@ -217,6 +218,7 @@ export class ClassificationModule {
         recordsRepaid += repay.recordsRepaid
         for (const key of repay.openPeriods) openPeriodsTouched.add(key)
         for (const key of repay.closedPeriods) closedPeriodsSkipped.add(key)
+        for (const key of repay.proposedPeriods) proposedPeriodsSkipped.add(key)
 
         publishClassificationRunEvent({
           phase: 'started',
@@ -245,6 +247,7 @@ export class ClassificationModule {
           recordsReclassified,
           openPeriodsAffected: openPeriodsTouched.size,
           closedPeriodsSkipped: closedPeriodsSkipped.size,
+          proposedPeriodsSkipped: proposedPeriodsSkipped.size,
         },
       }
     })
@@ -362,8 +365,9 @@ type RepayResult = {
   recordsRepaid: number
   /** `${department_id}|${year_month}` keys this call actually recomputed (open). */
   openPeriods: ReadonlySet<string>
-  /** `${department_id}|${year_month}` keys this call refused to touch (closed). */
+  /** `${department_id}|${year_month}` keys this call refused to touch (frozen). */
   closedPeriods: ReadonlySet<string>
+  proposedPeriods: ReadonlySet<string>
 }
 
 /**
@@ -375,11 +379,9 @@ type RepayResult = {
  * already-imported attendance (RE-011) until an operator separately reran T-5's
  * import-batch action.
  *
- * CLOSED PERIODS ARE SKIPPED, NEVER TOUCHED (same guarantee `createAccountingPeriodLock`
- * gives the classification runner's `periodLock`, reused here at the query level rather
- * than per record: a closed month's attendance is frozen — a rule activated mid-period
- * must not silently re-round or re-grace it). The activation still reports the skip
- * (`closedPeriods`) rather than staying silent about it.
+ * PROPOSED AND CLOSED PERIODS ARE SKIPPED, NEVER TOUCHED: a proposed month stays frozen
+ * until its close proposal is withdrawn, and a closed month is frozen forever. The
+ * activation preview reports each skip rather than staying silent about it.
  *
  * Bounded to exactly the same (legal-entity, period, `entry_date >= fromDate`) window
  * `activationPeriods`/`periodStartAtOrAfter` already compute for the classification run
@@ -396,14 +398,15 @@ async function repayOpenRecords(
     id: string
     department_id: string | null
     year_month: string
-    closed: boolean
+    period_status: 'open' | 'reopened' | 'proposed' | 'closed' | null
   }>(
     `SELECT ar.id, ec.department_id, to_char(ar.entry_date, 'YYYY-MM') AS year_month,
-            (ap.status = 'closed') AS closed
+            ap.status AS period_status
        FROM attendance_record ar
        JOIN employment_contract ec ON ec.id = ar.employment_contract_id
        LEFT JOIN accounting_period ap
-         ON ap.department_id = ec.department_id
+        ON ap.legal_entity_id = ec.legal_entity_id
+        AND ap.department_id IS NOT DISTINCT FROM ec.department_id
         AND ap.year_month = to_char(ar.entry_date, 'YYYY-MM')
       WHERE ar.legal_entity_id = $1
         AND ar.entry_date >= $2::date
@@ -413,16 +416,21 @@ async function repayOpenRecords(
   const payable = createPayableService()
   const openPeriods = new Set<string>()
   const closedPeriods = new Set<string>()
+  const proposedPeriods = new Set<string>()
   let recordsRepaid = 0
   for (const row of rows) {
     const periodKey = `${row.department_id ?? 'none'}|${row.year_month}`
-    if (row.closed) {
+    if (row.period_status === 'closed') {
       closedPeriods.add(periodKey)
+      continue
+    }
+    if (row.period_status === 'proposed') {
+      proposedPeriods.add(periodKey)
       continue
     }
     openPeriods.add(periodKey)
     await payable.payable(row.id)
     recordsRepaid++
   }
-  return { recordsRepaid, openPeriods, closedPeriods }
+  return { recordsRepaid, openPeriods, closedPeriods, proposedPeriods }
 }

@@ -332,7 +332,7 @@ const DRY_RUN_REPORT_BODY = {
     unaffected_contracts: 9,
     net_payroll_delta: '4206.9060',
     period_before_effective: false,
-    reprocessing: { recordsRepaid: 8, recordsReclassified: 8, openPeriodsAffected: 1, closedPeriodsSkipped: 0 },
+    reprocessing: { recordsRepaid: 8, recordsReclassified: 8, openPeriodsAffected: 1, proposedPeriodsSkipped: 2, closedPeriodsSkipped: 0 },
     not_previewable: [
       { kind: 'queue_sla', reason: 'money/payroll لم يسجّل معاينة الرواتب (payrollPreviewRegistry) في هذه العملية' },
     ],
@@ -670,6 +670,18 @@ describe('the active set shows the reports attached to it', () => {
         screen.getAllByText(new RegExp(KIND_LABEL_AR.rest_day_multiplier)).length,
         'rest_day_multiplier is priced through the real payroll evaluator now, not skipped',
       ).toBeGreaterThan(0),
+    )
+  })
+
+  it('reports proposed months skipped in the dry-run reprocessing summary', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(1, V1)
+    openDryRun()
+
+    await waitFor(() =>
+      expect((document.body.textContent ?? '').replace(/\s+/g, ' ')).toContain('و2 فترة مقترحة لن تُلمس'),
     )
   })
 
@@ -1140,7 +1152,7 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
     })
   }
 
-  it('states, before confirming, that open-period attendance is reprocessed automatically and closed months are untouched — and never claims activation itself re-prices a payslip', async () => {
+  it('states, before confirming, that open-period attendance is reprocessed automatically and proposed/closed months are untouched — and never claims activation itself re-prices a payslip', async () => {
     serveReadyV2()
     mount()
     await waitFor(() => versionRow(1))
@@ -1153,7 +1165,7 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
         'the confirm modal never states the PD-563 automatic-reprocessing effect',
       ).toBeGreaterThan(0),
     )
-    expect(screen.getAllByText(/لا تُمسّ الأشهر المقفلة/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/لا تُمسّ الأشهر المقترحة أو المقفلة/).length).toBeGreaterThan(0)
     // The stale claim RE-fix review found: activation does not itself re-price a payslip.
     expect(screen.queryByText(/يعيد تسعير كشف رواتب فعلي/)).toBeNull()
     // But since A-9 mentions payroll at all here, it must say plainly a new run is

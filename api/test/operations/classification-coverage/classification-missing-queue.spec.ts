@@ -5,6 +5,7 @@ import { seedRoles } from '../../../db/seed/access-control.js'
 import {
   capturePayrollClassificationRefreshPairs,
   createClassificationRunner,
+  readClassificationCoverage,
   markPayrollClassificationRefreshPairsConsumed,
   reconcileClassificationCoverage,
   sweepClassificationCoverageGaps,
@@ -12,6 +13,8 @@ import {
 } from '../../../src/operations/classification/index.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
+import type { ScopeContext } from '../../../src/kernel/iam/index.js'
+import { readAttendanceClassificationCoverage } from '../../../src/operations/attendance/grid/classification-coverage-reader.js'
 import type { RuleSpec } from '../../fixtures/p0/index.js'
 import { createEscalationJob } from '../../../src/surfaces/workflow/index.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
@@ -76,6 +79,20 @@ function systemContext(legalEntityId: string): WriteContext & { legalEntityId: s
     realm: 'staff',
     requestId: ulid(),
     legalEntityId,
+  }
+}
+
+function coverageReadContext(legalEntityId: string): ScopeContext {
+  return {
+    principal: {
+      userAccountId: 'W2-COVERAGE-READER',
+      realm: 'staff',
+      roles: [],
+      permissions: [],
+      legalEntityId,
+    },
+    scopes: [{ kind: 'legal_entity', ref: legalEntityId }],
+    asOf: `${PERIOD}-31`,
   }
 }
 
@@ -483,6 +500,15 @@ describe('classification_missing queue item (PD-542)', () => {
       sweep_requests_in_last_24_hours: 3,
       sweep_request_budget: 3,
     })
+    const { coverage } = await readClassificationCoverage({
+      contractIds: [world.contract.id],
+      from: `${PERIOD}-01`,
+      to: `${PERIOD}-31`,
+    })
+    expect(coverage).toMatchObject({
+      refresh_state: 'attention',
+      refresh_reason_code: 'retry_budget_exhausted',
+    })
   })
 
   it('does not auto-enqueue after no_active_rule_set and stores the human-decision reason', async () => {
@@ -502,6 +528,15 @@ describe('classification_missing queue item (PD-542)', () => {
     expect(items[0]?.evidence).toMatchObject({
       last_error_code: 'no_active_rule_set',
       why_auto_recovery_stopped: 'no_active_rule_set_requires_human_rule_activation',
+    })
+    const { coverage } = await readClassificationCoverage({
+      contractIds: [world.contract.id],
+      from: `${PERIOD}-01`,
+      to: `${PERIOD}-31`,
+    })
+    expect(coverage).toMatchObject({
+      refresh_state: 'attention',
+      refresh_reason_code: 'no_active_rule_set',
     })
   })
 
@@ -538,6 +573,66 @@ describe('classification_missing queue item (PD-542)', () => {
       halt_code: 'NoRuleResolves',
       why_auto_recovery_stopped: 'all_remaining_gaps_are_halts_after_last_record_change',
     })
+    const { coverage } = await readClassificationCoverage({
+      contractIds: [world.contract.id],
+      from: `${PERIOD}-01`,
+      to: `${PERIOD}-31`,
+    })
+    expect(coverage).toMatchObject({
+      refresh_state: 'attention',
+      refresh_reason_code: 'halted',
+      refresh_reason: 'أيام متوقفة بسبب تعارض في قواعد الاحتساب — راجع القواعد.',
+    })
+    expect(coverage.halted).toBe(1)
+  })
+
+  it('keeps a complete contract current beside a department-level missing item', async () => {
+    await seedRoles()
+    await seedAttendanceRuleLayer()
+    const org = await seedOrgFixture()
+    const gapWorld = await seedGapWorld(54214, PERIOD, org)
+    const completeWorld = await seedGapWorld(54215, PERIOD, org)
+    await ageGapRecord(gapWorld.record.id)
+    await insertFailedRequest(gapWorld, 'manual', 'rule_failed', 1)
+    await reconcileClassificationCoverage(
+      { legalEntityId: org.legalEntityId, departmentId: org.openDepartmentId, period: PERIOD },
+      systemContext(org.legalEntityId),
+    )
+
+    const refreshPairs = await withTransaction(() =>
+      capturePayrollClassificationRefreshPairs([completeWorld.contract.id], [PERIOD]),
+    )
+    const actor = await app.asStaff()
+    await createClassificationRunner().run(
+      { scope: 'contract', ref: completeWorld.contract.id, period: PERIOD },
+      {
+        actorId: actor.userAccountId,
+        actorRole: 'payroll_accountant',
+        realm: 'staff',
+        requestId: ulid(),
+        legalEntityId: org.legalEntityId,
+      },
+    )
+    await withTransaction(() => markPayrollClassificationRefreshPairsConsumed(refreshPairs))
+
+    const input = {
+      contractIds: [gapWorld.contract.id, completeWorld.contract.id],
+      from: `${PERIOD}-01`,
+      to: `${PERIOD}-31`,
+    }
+    const serviceResult = await readClassificationCoverage(input)
+    const gridResult = await readAttendanceClassificationCoverage({
+      ctx: coverageReadContext(org.legalEntityId),
+      ...input,
+    })
+    expect(serviceResult.contracts.find((row) => row.employment_contract_id === gapWorld.contract.id))
+      .toMatchObject({ refresh_state: 'attention', refresh_reason_code: 'request_failed' })
+    expect(serviceResult.contracts.find((row) => row.employment_contract_id === completeWorld.contract.id))
+      .toMatchObject({ status: 'complete', refresh_state: 'current', refresh_reason_code: null })
+    expect(gridResult.contracts.get(gapWorld.contract.id))
+      .toMatchObject({ refresh_state: 'attention', refresh_reason_code: 'request_failed' })
+    expect(gridResult.contracts.get(completeWorld.contract.id))
+      .toMatchObject({ status: 'complete', refresh_state: 'current', refresh_reason_code: null })
   })
 
   it('notifies both roles once on open and escalates to notify_role with the close link', async () => {
