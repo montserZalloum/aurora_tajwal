@@ -20,7 +20,7 @@ export default function Home() {
   const [phase, setPhase] = useState('الكل')
 
   const rows = SCREENS.filter((s) => {
-    if (q && !(s.titleAr.includes(q) || s.id.toLowerCase().includes(q.toLowerCase()) || s.summary.includes(q))) return false
+    if (q && !(s.titleAr.includes(q) || s.summary.includes(q))) return false
     if (device !== 'all' && s.device !== device) return false
     if (phase !== 'الكل' && !s.phase.includes(phase)) return false
     return true

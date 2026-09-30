@@ -141,7 +141,6 @@ export function Sidebar() {
                         </span>
                         <span className="flex items-center gap-1 shrink-0">
                           {c && <span className={cn('num text-[8px] text-white font-bold rounded-full px-1.5 leading-4', c.tone)}>{c.n}</span>}
-                          <span className="num text-[8px] opacity-40 group-hover:opacity-70">{s.id}</span>
                         </span>
                       </NavLink>
                     )
