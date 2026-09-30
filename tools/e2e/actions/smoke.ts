@@ -15,6 +15,7 @@ import * as e2 from './e2.js'
 import * as e3 from './e3.js'
 import * as e7 from './e7.js'
 import * as p12 from './p12.js'
+import * as t6 from './t6.js'
 
 const onlyAt = process.argv.indexOf('--only')
 const only = onlyAt >= 0 ? process.argv[onlyAt + 1] : undefined
@@ -221,6 +222,15 @@ FROM person WHERE id='${C1.id}'`
     try { await p12.settle(page, { month: '2026-08', aliases: [C1.job] }, { config }) }
     catch (error) { if ((error as { kind?: string }).kind === 'API_NON_2XX') return; throw error }
     throw new Error('P-12 unexpectedly settled an already settled C1 slip')
+  },
+  t6: async () => {
+    const supervisor = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const supervisorPage = await loginAs(supervisor, 'U-140', config)
+      const day = await t6.readPunchesForPersonDay(supervisorPage, { alias: C1.job, date: '2026-08-18' }, { config })
+      if (day.alias !== C1.job || day.date !== '2026-08-18') throw new Error('T-6 person/day read lost its business key')
+      process.stdout.write('SKIP t6.repairPair reason=no verified safe unmatched overnight pair in the QA snapshot\n')
+    } finally { await closeContext(supervisor) }
   },
 }
 

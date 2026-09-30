@@ -21,7 +21,7 @@ import { createTestApp, seedSecondLegalEntity, type SecondLegalEntity, type Test
 const DAY = '2026-09-25'
 const PERIOD = DAY.slice(0, 7)
 
-type PunchSeed = { state: 'check_in' | 'check_out'; time: string }
+type PunchSeed = { state: 'check_in' | 'check_out'; time: string; day?: string }
 type RepairWorld = Awaited<ReturnType<typeof seedRepairWorld>>
 type AmbiguousRepairWorld = RepairWorld & {
   secondOrg: Awaited<ReturnType<typeof seedOrgFixture>>
@@ -48,12 +48,12 @@ async function seedRepairWorld(punches: readonly PunchSeed[]) {
   const batch = await seedImportBatchFixture({ siteId: org.siteId })
   const { events } = await seedPunchEventsFixture(
     batch.id,
-    punches.map(({ state, time }) => ({
+    punches.map(({ state, time, day }) => ({
       deviceSerial: `T6-REPAIR-DEV-${n}`,
       rawBadge: `T6-REPAIR-BADGE-${n}`,
-      punchedAt: ammanInstant(DAY, time),
+      punchedAt: ammanInstant(day ?? DAY, time),
       punchState: state,
-      entryDateProvisional: DAY,
+      entryDateProvisional: day ?? DAY,
       cleaningState: 'kept' as const,
       personId: person.id,
       resolutionStatus: 'resolved' as const,
@@ -289,6 +289,28 @@ describe('T-6 manual punch repair', () => {
       'SELECT count(*)::text AS n FROM day_classification WHERE attendance_record_id = $1', [rows[0]?.id],
     )
     expect(Number(classified.rows[0]?.n)).toBe(1)
+  })
+
+  it('pairs an overnight IN with the next-day real OUT on the IN day and rejects a reversed real pair', async () => {
+    const world = await seedRepairWorld([
+      { state: 'check_in', time: '17:40' },
+      { state: 'check_out', time: '06:36', day: '2026-09-26' },
+      { state: 'check_out', time: '16:00' },
+    ])
+    const [inPunch, overnightOut, reversedOut] = world.punches
+    if (!inPunch || !overnightOut || !reversedOut) throw new Error('overnight fixture incomplete')
+    const reasonCodeId = await reason(`T6_OVERNIGHT_${fixtureN}`)
+    const reversed = await postRepair(app, { in_event_id: inPunch.id, out_event_id: reversedOut.id, reason_code_id: reasonCodeId })
+    expect(reversed.status, reversed.text).toBe(422)
+    const response = await postRepair(app, { in_event_id: inPunch.id, out_event_id: overnightOut.id, reason_code_id: reasonCodeId })
+    expect(response.status, response.text).toBe(200)
+    const result = response.body as ManualPairResult
+    expect(result.pair).toMatchObject({ entry_date: DAY, in_event_id: inPunch.id, out_event_id: overnightOut.id, crosses_midnight: true })
+    expect(result.record?.device_seconds).toBe(46_560)
+    const { rows } = await ownerPool().query<{ device_seconds: number }>(
+      `SELECT device_seconds FROM attendance_record WHERE person_id = $1 AND entry_date = $2::date`, [world.person.id, DAY],
+    )
+    expect(rows).toEqual([{ device_seconds: 46_560 }])
   })
 
   it('promotes a split-shift machine record to مصلح and keeps the summed duration', async () => {
