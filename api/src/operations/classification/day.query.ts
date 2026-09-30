@@ -63,7 +63,7 @@ const DAY_COLUMNS = `
   unauthorised_overtime_seconds, midnight_split_applied, midnight_split_source, rule_set_id,
   rule_set_version, trace_id, classification_source, standard_day_applied,
   qualifies_as_worked_day, resolved_multipliers, midnight_decision_id, input_hash,
-  computed_at::text AS computed_at, computed_by_run_id
+  computed_at::text AS computed_at, computed_by_run_id, classifier_version
 `
 
 /** Every `person_day_classification` column the contract names. */

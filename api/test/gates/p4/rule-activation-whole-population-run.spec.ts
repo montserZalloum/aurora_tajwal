@@ -93,7 +93,6 @@ const RULE_SET_ROW_KEYS: readonly RuleSetRowKey[] = [
   'dryRunReportId',
   'completenessReportId',
   'reprocessing',
-  'queuedClassificationScopes',
 ]
 
 // ------------------------------------------------------------------ the clock, never hard-coded
@@ -658,13 +657,6 @@ describe('P4-FIX-12b · rule activation queues live department-month classificat
       proposedPeriodsSkipped: 1,
       closedPeriodsSkipped: 1,
     })
-    expect(activated.queuedClassificationScopes).toEqual([
-      expect.objectContaining({
-        scopeKind: 'department',
-        scopeRef: world.departmentId,
-        period,
-      }),
-    ])
 
     const { rows: requests } = await ownerPool().query<{
       scope_ref: string
@@ -774,7 +766,7 @@ describe('P4-FIX-12b · rule activation queues live department-month classificat
       Array.isArray(listed),
       'audit_event.after.queued_classification_scopes must identify durable background work',
     ).toBe(true)
-    expect(body.queuedClassificationScopes).toHaveLength(1)
+    expect(listed as unknown[]).toHaveLength(1)
 
     expect(
       runs,

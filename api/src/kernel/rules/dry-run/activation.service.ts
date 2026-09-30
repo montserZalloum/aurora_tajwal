@@ -651,7 +651,9 @@ export function createPgActivationService(): ActivationService {
         )
         const activated = activatedRows[0]
         if (!activated) throw new Error(`rule set ${ruleSetId} vanished during activation`)
-        return { ...mapRuleSet(activated), reprocessing, queuedClassificationScopes: queuedScopes }
+        // The queued scopes are reported on the audit event; the HTTP response keeps the
+        // RuleSetRow shape plus `reprocessing` (its counts).
+        return { ...mapRuleSet(activated), reprocessing }
       })
     },
 

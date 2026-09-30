@@ -112,12 +112,6 @@ export type RuleSetDetail = {
     proposedPeriodsSkipped: number
     closedPeriodsSkipped: number
   }
-  queuedClassificationScopes?: Array<{
-    requestId: string
-    scopeKind: 'department' | 'contract'
-    scopeRef: string
-    period: string
-  }>
   /**
    * RE-013 follow-up (coordinator, 26 Sep 2026) — present on `GET /rule-sets/{id}`
    * (never on `activate()`'s own response, where it is meaningless). `null` when

@@ -291,8 +291,9 @@ describe('PD-563 · rule-set activation re-pays rounding on open records, skips 
       'a CLOSED period inside the window must be skipped, never re-rounded (RE-012’s guarantee, applied here)',
     ).toBe(OLD_QUARTER_SECONDS)
 
-    // Queue metadata is reported at activation; run records carry the eventual work result.
-    expect(activated.queuedClassificationScopes?.length).toBeGreaterThanOrEqual(1)
+    // Queue metadata is reported at activation (audit event + counts); run records carry the
+    // eventual work result.
+    expect(activated.reprocessing?.departmentMonthsQueued ?? 0).toBeGreaterThanOrEqual(1)
 
     const { rows: auditRows } = await ownerPool().query<{ after: Record<string, unknown> }>(
       `SELECT after FROM audit_event WHERE entity_type = 'rule_set' AND entity_id = $1 AND action = 'activate'

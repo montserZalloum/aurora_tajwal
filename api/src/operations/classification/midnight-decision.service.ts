@@ -149,6 +149,7 @@ type DayRow = {
   input_hash: string
   computed_at: Date
   computed_by_run_id: string
+  classifier_version: number | null
 }
 
 type DecisionRow = {
@@ -179,7 +180,7 @@ const DAY_COLUMNS = `
   dc.midnight_split_source, dc.rule_set_id, dc.rule_set_version, dc.trace_id,
   dc.classification_source, dc.standard_day_applied, dc.qualifies_as_worked_day,
   dc.resolved_multipliers, dc.midnight_decision_id, dc.input_hash, dc.computed_at,
-  dc.computed_by_run_id
+  dc.computed_by_run_id, dc.classifier_version
 `
 
 const DECISION_COLUMNS = `
@@ -722,6 +723,7 @@ function mapDay(row: DayRow): DayClassificationRow {
     input_hash: row.input_hash,
     computed_at: row.computed_at.toISOString(),
     computed_by_run_id: row.computed_by_run_id,
+    classifier_version: row.classifier_version,
   })
 }
 

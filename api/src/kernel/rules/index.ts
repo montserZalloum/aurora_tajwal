@@ -11,7 +11,6 @@ import type {
   TargetingSubject,
 } from '@tajwal/contracts'
 import type { Tx } from '../../platform/db/tx.js'
-import type { RuleActivationQueuedScope } from './activation-hooks.js'
 
 /**
  * kernel/rules — the engine every later phase resolves against (PRD §4).
@@ -66,7 +65,6 @@ export type RuleSetRow = {
     closedPeriodsSkipped: number
   }
   /** Durable department/contract-month work committed with this activation. */
-  queuedClassificationScopes?: readonly RuleActivationQueuedScope[]
   /**
    * RE-013 follow-up (coordinator, 26 Sep 2026) — populated on `get()` (never on
    * `activate()`'s own return, where it is meaningless — an activated set just
