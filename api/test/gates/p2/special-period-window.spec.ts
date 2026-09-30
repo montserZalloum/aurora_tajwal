@@ -31,6 +31,7 @@ import {
   type ShiftTypesFixture,
 } from '../../fixtures/p2/index.js'
 import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
+import { seedPersonFixture } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -1283,6 +1284,75 @@ describe('phase-2 gate · a special period is a dated WINDOW (FR-ROS-5a, BR-17, 
         valid_to: updateBody.valid_to,
         name_ar: updateBody.name_ar,
       })
+    })
+
+    async function seedCrossSiteLegacyRosterWindow() {
+      const rosterSite = await seedOrgFixture({ n: 12016 })
+      const person = await seedPersonFixture({ n: 12016, nameAr: 'عامل موقع النمط' })
+      const contract = await seedContractFixture({
+        n: 12016,
+        personId: person.id,
+        siteId: world.accepting.siteId,
+        departmentId: world.accepting.departmentId,
+        effectiveFrom: '2026-01-01',
+      })
+      const rosterPattern = await seedPatternFixture({ n: 12016, siteId: rosterSite.siteId })
+      const assignment = await seedAssignmentFixture({
+        n: 12016,
+        employmentContractId: contract.id,
+        departmentId: world.accepting.departmentId,
+        rosterPatternId: world.accepting.patternId,
+        validFrom: '2026-03-01',
+        validTo: null,
+      })
+      // PD-503 now prevents authoring a cross-site assignment. Keep this legacy-row witness
+      // by re-pointing an existing assignment under the owner role; the guard being tested
+      // must still freeze rows that predate that constraint or came from older data.
+      await ownerPool().query('ALTER TABLE pattern_assignment DISABLE TRIGGER pattern_assignment_contract_guard')
+      try {
+        await ownerPool().query(
+          'UPDATE pattern_assignment SET roster_pattern_id = $2 WHERE id = $1',
+          [assignment.id, rosterPattern.id],
+        )
+      } finally {
+        await ownerPool().query('ALTER TABLE pattern_assignment ENABLE TRIGGER pattern_assignment_contract_guard')
+      }
+      const existing = await seedSpecialPeriodFixture({
+        n: 12016,
+        scopeKind: 'site',
+        scopeRef: rosterSite.siteId,
+        validFrom: '2026-02-01',
+        validTo: '2026-02-05',
+        rosterPatternId: rosterPattern.id,
+        nameAr: 'نافذة قائمة قبل الاقتراح',
+      })
+      await seedAccountingPeriodFixture({
+        departmentId: world.accepting.departmentId,
+        yearMonth: MARCH,
+        status: 'proposed',
+      })
+      const createBody = windowBody(world, {
+        scope_ref: rosterSite.siteId,
+        roster_pattern_id: rosterPattern.id,
+        valid_from: '2026-03-23',
+        valid_to: '2026-03-25',
+        name_ar: 'نافذة على موقع النمط',
+      })
+      return { rosterSite, rosterPattern, existing, createBody }
+    }
+
+    it('refuses creating a window for the rostered pattern site across a proposed month', async () => {
+      const { createBody } = await seedCrossSiteLegacyRosterWindow()
+      const createRefusal = await agent.post('/api/special-periods').send(createBody)
+      expect(createRefusal.status, createRefusal.text).toBe(409)
+      expect((createRefusal.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.PeriodProposed)
+    })
+
+    it('refuses updating a window for the rostered pattern site across a proposed month', async () => {
+      const { createBody, existing } = await seedCrossSiteLegacyRosterWindow()
+      const updateRefusal = await agent.put(`/api/special-periods/${existing.id}`).send(createBody)
+      expect(updateRefusal.status, updateRefusal.text).toBe(409)
+      expect((updateRefusal.body as ErrorEnvelope).code).toBe(DOMAIN_ERROR_CODES.PeriodProposed)
     })
   })
 })

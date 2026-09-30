@@ -1,7 +1,9 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SCOPE_LEVELS, type RuleKind, type ScopeLevel, type Targeting } from '@tajwal/contracts'
+import { NoRuleResolves } from '@tajwal/contracts'
 import { createContractService } from '../../../src/kernel/identity/index.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
+import * as classificationOperations from '../../../src/operations/classification/index.js'
 import { createClassificationTriggerDispatcher } from '../../../src/operations/classification/index.js'
 import { drainRefreshQueue } from '../../../src/operations/rostering/projections/drain.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
@@ -39,7 +41,7 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  */
 const AMEND_ON = '2026-08-01'
 
-function actor(org: OrgFixture): ScopeContext {
+function actor(org: OrgFixture, additionalDepartmentId?: string): ScopeContext {
   return {
     principal: {
       userAccountId: 'R02016ACTOR00000000000000',
@@ -53,6 +55,7 @@ function actor(org: OrgFixture): ScopeContext {
       { kind: 'client', ref: org.clientId },
       { kind: 'site', ref: org.siteId },
       { kind: 'department', ref: org.openDepartmentId },
+      ...(additionalDepartmentId === undefined ? [] : [{ kind: 'department' as const, ref: additionalDepartmentId }]),
       { kind: 'work_package', ref: org.workPackageId },
     ],
     asOf: AMEND_ON,
@@ -379,6 +382,109 @@ describe('E2E-R02-016 · amend moves the days from effective_from onto the succe
       [scaffolder.contractId, AMEND_ON],
     )
     expect(predecessorRows.rows).toHaveLength(0)
+  })
+
+  it('moves re-keyed days to the successor department and freezes that department-month', async () => {
+    const ctx = await seedClassifierMonth(org, scaffolder.contractId)
+    const record = await seedTimedAttendanceDay(
+      scaffolder.contractId,
+      org.openDepartmentId,
+      '2026-08-14',
+      8 * 3600,
+      '2026-08-14T07:00:00+03:00',
+      '2026-08-14T15:00:00+03:00',
+    )
+    await classifyBaseline(scaffolder.contractId, ctx)
+
+    const result = await createContractService().amend(
+      scaffolder.contractId,
+      {
+        effective_from: AMEND_ON,
+        changes: { department_id: org.closedDepartmentId, pay_rate: '45.0000' },
+        reason: 'E2E-R02-016 department re-key',
+      },
+      actor(org, org.closedDepartmentId),
+    )
+    expect(result.successor.department_id).toBe(org.closedDepartmentId)
+    const { rows: rekeyed } = await ownerPool().query<{
+      employment_contract_id: string
+      department_id: string
+      classification_id: string | null
+    }>(
+      `SELECT ar.employment_contract_id, ar.department_id, dc.id AS classification_id
+         FROM attendance_record ar LEFT JOIN day_classification dc ON dc.attendance_record_id = ar.id
+        WHERE ar.id = $1`,
+      [record.id],
+    )
+    expect(rekeyed[0]).toMatchObject({
+      employment_contract_id: result.successor.id,
+      department_id: org.closedDepartmentId,
+    })
+    expect(rekeyed[0]?.classification_id).toBeTruthy()
+    expect(await coverageFor(result.successor.id)).toEqual({
+      records: 1,
+      classified: 1,
+      missing: 0,
+      stale: 0,
+      halted: 0,
+    })
+
+    await seedAccountingPeriodFixture({
+      departmentId: org.closedDepartmentId,
+      yearMonth: '2026-08',
+      status: 'proposed',
+    })
+    await expect(ownerPool().query(
+      'UPDATE attendance_record SET payable_seconds = payable_seconds - 1 WHERE id = $1',
+      [record.id],
+    )).rejects.toThrow(/proposed.*withdraw the close proposal first/s)
+  })
+
+  it('commits an amend when the contract-change dispatcher reports a subject halt and leaves the day uncovered', async () => {
+    const record = await seedTimedAttendanceDay(
+      scaffolder.contractId,
+      org.openDepartmentId,
+      '2026-08-14',
+      8 * 3600,
+      '2026-08-14T07:00:00+03:00',
+      '2026-08-14T15:00:00+03:00',
+    )
+    const halt = new NoRuleResolves({
+      kind: 'classification_source',
+      subject: { employment_contract_id: scaffolder.contractId, entry_date: '2026-08-14' },
+    })
+    const dispatch = vi.fn(async () => { throw halt })
+    const dispatcherSpy = vi
+      .spyOn(classificationOperations, 'createClassificationTriggerDispatcher')
+      .mockReturnValue({ dispatch } as unknown as ReturnType<typeof classificationOperations.createClassificationTriggerDispatcher>)
+
+    let successorId = ''
+    try {
+      const result = await createContractService().amend(
+        scaffolder.contractId,
+        { effective_from: AMEND_ON, changes: { pay_rate: '45.0000' }, reason: 'subject halt is a coverage gap' },
+        actor(org),
+      )
+      successorId = result.successor.id
+    } finally {
+      dispatcherSpy.mockRestore()
+    }
+
+    expect(successorId).not.toBe('')
+    expect(successorId).not.toBe(scaffolder.contractId)
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(await coverageFor(successorId)).toEqual({
+      records: 1,
+      classified: 0,
+      missing: 1,
+      stale: 0,
+      halted: 0,
+    })
+    const { rows } = await ownerPool().query<{ employment_contract_id: string }>(
+      'SELECT employment_contract_id FROM attendance_record WHERE id = $1',
+      [record.id],
+    )
+    expect(rows[0]?.employment_contract_id).toBe(successorId)
   })
 
   it('changes the overtime authorisation split when the successor is not overtime eligible', async () => {
