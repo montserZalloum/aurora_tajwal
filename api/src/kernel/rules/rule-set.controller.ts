@@ -1,6 +1,7 @@
-import { Body, Controller, Get, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query, Req } from '@nestjs/common'
 import {
   activationPreviewQuerySchema,
+  dryRunStartInputSchema,
   ruleSetActivationSchema,
   ruleSetListQuerySchema,
   type ActivationPreview,
@@ -20,12 +21,11 @@ import { createContractCohortSource } from '../identity/index.js'
 import {
   createActivationService,
   createCompletenessChecker,
-  createDryRunner,
-  createMonthlyEvaluator,
   createRuleSetService,
 } from './index.js'
 import type { CompletenessReport, RuleSetDiff, RuleSetRow, RuleRow } from './index.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
+import { enqueueDryRunJob, getDryRunJob } from './dry-run.job.js'
 
 /**
  * `GET /rule-sets` · `GET /rule-sets/{id}` · `POST /rule-sets/{id}/rules` ·
@@ -33,9 +33,8 @@ import { RequirePermission } from '../../platform/http/permission.guard.js'
  *
  * Every service call below goes through the LANDED factories in
  * `kernel/rules/index.ts` — `createRuleSetService()` (P0-T08),
- * `createActivationService()` / `createDryRunner()` / `createMonthlyEvaluator()`
- * (P0-T13) — called fresh PER REQUEST
- * rather than stored on the controller. That is deliberate, not a style
+ * `createActivationService()` is called fresh per request; the job worker
+ * constructs the dry runner per job. That is deliberate, not a style
  * choice: the factories this controller does not own are still being landed by
  * two lanes running in parallel with this one, and calling them at
  * CONSTRUCTION time would mean one unfinished factory crashes Nest's DI
@@ -263,28 +262,26 @@ export class RuleSetController {
 
   @RequirePermission('rules.dry_run.run')
   @Post(':id/dry-run')
+  @HttpCode(202)
   async dryRun(
     @Param('id') ruleSetId: string,
-    @Body() body: { period?: string },
+    @Body(zodBody(dryRunStartInputSchema)) body: { period: string },
     @Req() req: HttpRequest,
-  ): Promise<unknown> {
+  ): Promise<{ job_id: string; status: 'queued' }> {
     const ctx = requestScope(req)
-    const dryRunner = createDryRunner({
-      evaluator: createMonthlyEvaluator(),
-      cohorts: createContractCohortSource(),
-    })
-    const report = await dryRunner.run(ruleSetId, body?.period ?? '', ctx.principal.userAccountId)
-    // PD-30: `rowCount` (service) and `total_row_count` (HTTP) are the same
-    // number under two names — both stay, neither is "fixed" to match the
-    // other. RE-008/PD-568: `kind_outcomes`/`truncated` are added under the SAME
-    // snake_case names `GET /dry-run-reports/{id}` uses, alongside the service's own
-    // camelCase `kindOutcomes`/`truncated`, so A-9 can read either response the same way.
-    return {
-      ...report,
-      total_row_count: report.rowCount,
-      kind_outcomes: report.kindOutcomes ?? [],
-      truncated: report.truncated ?? false,
-      trace_id: req.traceId,
-    }
+    return enqueueDryRunJob(ruleSetId, body.period, ctx.principal.userAccountId)
+  }
+
+  /** Durable read covers a missed SSE message and never exposes another actor's job. */
+  @RequirePermission('rules.dry_run.run')
+  @Get(':id/dry-run-jobs/:jobId')
+  async dryRunJob(
+    @Param('id') ruleSetId: string,
+    @Param('jobId') jobId: string,
+    @Req() req: HttpRequest,
+  ): Promise<{ job_id: string; status: string; report_id: string | null; error: Record<string, unknown> | null }> {
+    const job = await getDryRunJob(jobId, ruleSetId, requestScope(req).principal.userAccountId)
+    if (!job) throw new NotFoundException(`dry-run job ${jobId} does not exist`)
+    return { job_id: job.job_id, status: job.status, report_id: job.report_id, error: job.error }
   }
 }

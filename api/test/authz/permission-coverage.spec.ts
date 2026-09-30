@@ -52,6 +52,9 @@ const QUOTED = /'([^'\\\n]*)'|"([^"\\\n]*)"|`([^`\\$\n]*)`/g
  * somebody makes in a review.
  */
 const NOT_PERMISSIONS = new Set<string>([
+  // BD-A07 (30 Sep 2026). The SSE event type `dry-run.job.ts` publishes for an A-9 dry-run
+  // job; its routes are gated by `rules.dry_run.run`.
+  'rules.dry_run.progress',
   // Phase 4 (reviewed 16 Sep 2026, P4-FIX-13). The two SSE event types
   // `classification.controller.ts` publishes on the in-process bus, and the five labels
   // `third-pass-authorisation.ts` hands `assertSeconds()` so a non-integer seconds value

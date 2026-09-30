@@ -7,7 +7,6 @@ import type {
   DryRunEvaluator,
   DryRunReport,
   DryRunRow,
-  DryRunner,
 } from '../index.js'
 import { createPgTraceStore } from '../trace.js'
 import { buildKindPreview } from './kind-preview.js'
@@ -59,10 +58,10 @@ const SKIPPED_REASON =
   'no evaluator in phase 0 — this kind was NOT computed, and "not computed" is not ' +
   '"no change"; the dry run reports it as skipped, never as a zero difference'
 
-export function createPgDryRunner(deps: ReportDeps): DryRunner {
+export function createPgDryRunner(deps: ReportDeps) {
   const traces = createPgTraceStore()
   return {
-    async run(ruleSetId: string, period: string, by: string): Promise<DryRunReport> {
+    async run(ruleSetId: string, period: string, by: string, reportId?: string, expectedHash?: string): Promise<DryRunReport> {
       // RE-008 / PD-568 — the REAL preview: a hypothetical activation, reprocessed with
       // the SAME hooks a real one runs, inside its OWN transaction that is ALWAYS rolled
       // back (kind-preview.ts). This runs BEFORE and OUTSIDE the legacy cohort loop
@@ -73,13 +72,18 @@ export function createPgDryRunner(deps: ReportDeps): DryRunner {
 
       return inTransaction(async (tx) => {
         const { rows: setRows } = await tx.query<SetRow>(
-          'SELECT id, legal_entity_id, version, version_hash FROM rule_set WHERE id = $1',
+          'SELECT id, legal_entity_id, version, version_hash FROM rule_set WHERE id = $1 FOR UPDATE',
           [ruleSetId],
         )
         const set = setRows[0]
         if (!set) throw new Error(`rule set ${ruleSetId} does not exist`)
         const versionHash =
           set.version_hash ?? (await createRuleSetService().versionHash(ruleSetId))
+        // An edit while a queued preview was running must never turn its old result
+        // into the set's latest report. Activation's hash guard remains authoritative.
+        if (expectedHash && versionHash !== expectedHash) {
+          throw new Error('rule set changed after its dry run was queued')
+        }
 
         // The "before" side: the system set active right now for the same legal
         // entity. There may be none — a first activation — in which case "before"
@@ -215,7 +219,7 @@ export function createPgDryRunner(deps: ReportDeps): DryRunner {
           employee_deltas: kindPreview.employeeDeltas,
         }
 
-        const id = ulid()
+        const id = reportId ?? ulid()
         await tx.query(
           `INSERT INTO dry_run_report
              (id, rule_set_id, version_hash, period, ran_by, status, row_count, rows, summary,

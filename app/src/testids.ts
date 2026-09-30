@@ -69,7 +69,7 @@ export const TESTIDS = {
     pager: 'a8-pager', unarchive: 'a8-unarchive', unconfirm: 'a8-unconfirm', confirmBlock: 'a8-confirm-holiday', archive: 'a8-archive',
   },
   a9: {
-    newRuleSet: 'a9-new-rule-set', row: 'a9-row', dryRunPeriod: 'a9-dry-run-period', dryRun: 'a9-dry-run',
+    newRuleSet: 'a9-new-rule-set', row: 'a9-row', dryRunPeriod: 'a9-dry-run-period', dryRun: 'a9-dry-run', dryRunProgress: 'a9-dry-run-progress',
     compare: 'a9-compare', activate: 'a9-activate', retire: 'a9-retire', versionTabs: 'a9-version-tabs',
     activationReason: 'a9-activation-reason', effectiveFrom: 'a9-effective-from', recomputePreview: 'a9-recompute-preview', activationRefusal: 'a9-activation-refusal', confirmActivation: 'a9-confirm-activation',
     retirementReason: 'a9-retirement-reason', confirmRetirement: 'a9-confirm-retirement',

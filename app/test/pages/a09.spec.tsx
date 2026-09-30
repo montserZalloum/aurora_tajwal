@@ -7,6 +7,7 @@ import A09RuleSets from '../../src/pages/admin/A09RuleSets'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { KIND_LABEL_AR } from '../../src/pages/admin/rule-editor/vocab'
 import { businessToday } from '../../src/lib/business-date'
+import { dryRunStartInputSchema } from '@tajwal/contracts'
 
 /**
  * A-9 «إصدارات مجموعات القواعد» against the real API (spec §5).
@@ -1314,9 +1315,17 @@ describe('the dry-run control', () => {
     expect(await waitFor(() => screen.getAllByText(/الإصدار/).length)).toBeGreaterThan(0)
   })
 
-  it('posts to /rule-sets/{id}/dry-run with the chosen period, and switches to «التشغيل الجاف» on success', async () => {
+  it('shows progress after a queued dry run, then loads its completed report', async () => {
     serveSeededState()
     let ranDryRun = false
+    let jobStatus: 'queued' | 'complete' = 'queued'
+    let stream: { onmessage: ((event: MessageEvent) => void) | null } | undefined
+    class FakeEventSource {
+      onmessage: ((event: MessageEvent) => void) | null = null
+      constructor() { stream = this }
+      close() { /* the page owns this stream until the job ends */ }
+    }
+    vi.stubGlobal('EventSource', FakeEventSource)
     serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
     serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), () => ({
       body: detailOf(
@@ -1326,10 +1335,14 @@ describe('the dry-run control', () => {
           : { dryRunReportId: null, completenessReportId: null },
       ),
     }))
-    serve('POST', new RegExp(`^/api/rule-sets/${V2}/dry-run$`), () => {
-      ranDryRun = true
-      return { body: DRY_RUN_REPORT_BODY }
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/dry-run$`), (_match, init) => {
+      dryRunStartInputSchema.parse(JSON.parse(String(init.body)))
+      return { status: 202, body: { job_id: '01DRYRUNJOB00000000000001', status: 'queued' } }
     })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}/dry-run-jobs/01DRYRUNJOB00000000000001$`), () => ({
+      body: { job_id: '01DRYRUNJOB00000000000001', status: jobStatus,
+        report_id: jobStatus === 'complete' ? DRY_RUN_REPORT : null, error: null },
+    }))
 
     mount()
     await waitFor(() => versionRow(1))
@@ -1349,9 +1362,20 @@ describe('the dry-run control', () => {
     expect(post?.url).toBe(`/api/rule-sets/${V2}/dry-run`)
     expect(JSON.parse(String(post?.init.body ?? '{}'))).toEqual({ period: '2026-05' })
 
-    // `activate.mutate`'s success invalidates the rule set's own detail (as fork's
-    // and activate's mutations already do), so the freshly-attached report id comes
-    // back on the next `GET /rule-sets/{id}` and the tab this switched to renders it.
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.a9.dryRunProgress).textContent).toMatch(/انتظار|تشغيل/))
+
+    jobStatus = 'complete'
+    ranDryRun = true
+    act(() => {
+      stream?.onmessage?.({ data: JSON.stringify({
+        type: 'rules.dry_run.progress', recipient_user_id: REEM,
+        job_id: '01DRYRUNJOB00000000000001', rule_set_id: V2,
+        status: 'complete', report_id: DRY_RUN_REPORT,
+      }) } as MessageEvent)
+    })
+
+    // Completion invalidates the set detail and loads the durable report by id;
+    // neither the 202 response nor the progress event contains report rows.
     await waitFor(() =>
       expect(screen.getAllByText('EMP-1042').length, 'the fresh report is not shown after the dry run succeeded').toBeGreaterThan(0),
     )
