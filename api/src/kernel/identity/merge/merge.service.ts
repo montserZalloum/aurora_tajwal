@@ -188,7 +188,7 @@ export class PgMergeService implements MergeService {
   async scan(ctx: ScopeContext): Promise<MergeScanReport> {
     // Read INSIDE the same transaction as the writes, so a candidate cannot be written for
     // a pair the scan no longer sees.
-    return withTransaction(async (tx) => {
+    const report = await withTransaction(async (tx) => {
       const scanned = await countPopulation(ctx, tx)
       const pairs = await scanPairs(ctx, tx)
 
@@ -230,6 +230,32 @@ export class PgMergeService implements MergeService {
 
       return { scanned, created, updated, rows }
     })
+
+    // PD-623: a COMPLETED scan is a write-type event (candidate rows were upserted), so it is
+    // audited as `run` — never `read` (PD-620). One event per scan, written after the scan's
+    // transaction committed: a scan that rolled back is not recorded as having completed.
+    await createAuditWriter().write({
+      actorId: ctx.principal.userAccountId,
+      actorRole: ctx.principal.roles[0] ?? null,
+      realm: ctx.principal.realm,
+      entityType: 'merge_candidate',
+      entityId: null,
+      action: 'run',
+      before: null,
+      after: {
+        scope: ctx.scopes.map((scope) => ({ kind: scope.kind, ref: scope.ref })),
+        scanned: report.scanned,
+        created: report.created,
+        updated: report.updated,
+        candidate_count: report.created + report.updated,
+      },
+      reason: null,
+      reasonCodeId: null,
+      ip: null,
+      station: null,
+      requestId: null,
+    })
+    return report
   }
 
   /**
