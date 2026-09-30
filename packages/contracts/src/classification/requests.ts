@@ -20,6 +20,8 @@ export const CLASSIFICATION_REQUEST_SOURCE_KINDS = [
   'badge_reprocess',
   'manual',
   'backfill',
+  'sweep',
+  'rule_activation',
 ] as const
 export type ClassificationRequestSourceKind = (typeof CLASSIFICATION_REQUEST_SOURCE_KINDS)[number]
 export const classificationRequestSourceKind = z.enum(CLASSIFICATION_REQUEST_SOURCE_KINDS)

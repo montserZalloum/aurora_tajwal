@@ -100,6 +100,8 @@ export const CLASSIFICATION_RUN_TRIGGER_KINDS = [
   'midnight_decision',
   'payroll_run',
   'rule_activation',
+  'contract_change',
+  'sweep',
 ] as const
 export type ClassificationRunTriggerKind = (typeof CLASSIFICATION_RUN_TRIGGER_KINDS)[number]
 export const classificationRunTriggerKind = z.enum(CLASSIFICATION_RUN_TRIGGER_KINDS)
@@ -113,6 +115,8 @@ export const CLASSIFICATION_RUN_TRIGGER_KIND_LABEL_AR = {
   midnight_decision: 'قرار منتصف الليل',
   payroll_run: 'تشغيل الرواتب',
   rule_activation: 'تفعيل القاعدة',
+  contract_change: 'تعديل العقد',
+  sweep: 'تحديث تلقائي',
 } as const satisfies Record<ClassificationRunTriggerKind, string>
 
 /** `classification_run.scope_kind` — the CHECK in 0402 lists the same six. */
