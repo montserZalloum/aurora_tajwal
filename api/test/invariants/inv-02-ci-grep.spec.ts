@@ -112,6 +112,31 @@ describe('INV-2 · mechanism 3 — lint:money rejects the stored-المطلوب 
     expect(code, 'a file with two forbidden columns must fail the lint').toBe(1)
   })
 
+  it('POSITIVE CONTROL · catches bare arithmetic in a TSX screen', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'inv-02-ci-grep-tsx-'))
+    const screen = path.join(dir, 'BadScreen.tsx')
+    try {
+      await writeFile(
+        screen,
+        "import type { Money } from '@tajwal/contracts'\n" +
+          'export function BadScreen(a: Money, b: Money) {\n' +
+          '  // @ts-expect-error deliberate violation\n' +
+          '  const total = a + b\n' +
+          '  return total\n' +
+          '}\n',
+        'utf8',
+      )
+
+      const { code, findings } = await lint([screen])
+      expect(findings.map((f) => f.rule), 'screen files are in the money-lint target').toContain(
+        'money-arithmetic',
+      )
+      expect(code, 'a Money violation in TSX must fail the lint').toBe(1)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('POSITIVE CONTROL · fails gate.md’s own example: target_hours on employment_contract', async () => {
     // The hazard in the shape it would really arrive in — a migration adding the stored
     // المطلوب to the contract row. Written outside the repository on purpose: a stray

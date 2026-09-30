@@ -30,6 +30,7 @@ import { Field, Input, Select, Checkbox, Stat, ReadOnly } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { SearchSelect, type SearchSelectOption } from '../../ui/SearchSelect'
 import { fmtDate } from '../../lib/format'
+import { parseIntegerInput } from '../../lib/integer-input'
 import { businessToday } from '../../lib/business-date'
 import {
   useArchiveClient, useClients, useCommercialContracts, useCreateClient, useUpdateClient,
@@ -487,7 +488,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       special_month_billing_face: createForm.face,
       billable_default: createForm.billable,
       client_approval_enabled: createForm.approval,
-      external_reverify_days: Number.parseInt(createForm.reverifyDays, 10),
+      external_reverify_days: parseIntegerInput(createForm.reverifyDays),
       correction_policy: createForm.correction === '' ? null : createForm.correction,
       status: createForm.status,
     })
@@ -522,7 +523,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       special_month_billing_face: editForm.face,
       billable_default: editForm.billable,
       client_approval_enabled: editForm.approval,
-      external_reverify_days: Number.parseInt(editForm.reverifyDays, 10),
+      external_reverify_days: parseIntegerInput(editForm.reverifyDays),
       correction_policy: editForm.correction === '' ? null : editForm.correction,
       status: editForm.status,
     })
@@ -569,7 +570,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (successorForm.approval !== current.client_approval_enabled) {
       changed.client_approval_enabled = successorForm.approval
     }
-    const nextDays = Number.parseInt(successorForm.reverifyDays, 10)
+    const nextDays = parseIntegerInput(successorForm.reverifyDays)
     if (Number.isFinite(nextDays) && nextDays !== current.external_reverify_days) {
       changed.external_reverify_days = nextDays
     }

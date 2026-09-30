@@ -482,6 +482,54 @@ async function fetchPersonDayAlerts(
   ]
   const enrichment = await fetchContributionEnrichment(pool, ctx, recordIds)
 
+  return buildPersonDayAlerts(rows, enrichment)
+}
+
+/** Batched variant for the department grid: one scoped queue read for all visible people. */
+export async function fetchPersonDayAlertsForPeople(
+  pool: ReturnType<typeof appPool>,
+  ctx: ScopeContext,
+  personIds: readonly string[],
+  start: string,
+  lastDay: string,
+): Promise<ReadonlyMap<string, readonly PersonDayAlert[]>> {
+  const grouped = new Map<string, PersonDayAlert[]>()
+  if (personIds.length === 0) return grouped
+
+  const itemsQuery = scopedByLegalEntity(
+    {
+      text: `
+        SELECT id, kind, severity, subject_ref, evidence, blocks_close
+          FROM review_queue_item q
+         WHERE q.kind IN ('over_16h_person_day', 'over_24h_person_day')
+           AND q.status <> 'resolved'
+           AND q.subject_ref ->> 'person_id' = ANY($1::text[])
+           AND (q.subject_ref ->> 'entry_date')::date BETWEEN $2 AND $3
+      `,
+      values: [personIds, start, lastDay],
+    },
+    ctx,
+    'q.legal_entity_id',
+  )
+  const { rows } = await pool.query<AlertRow>(itemsQuery.text, itemsQuery.values)
+  if (rows.length === 0) return grouped
+
+  const recordIds = [
+    ...new Set(rows.flatMap((row) => row.evidence.contributions.map((c) => c.attendance_record_id))),
+  ]
+  const enrichment = await fetchContributionEnrichment(pool, ctx, recordIds)
+  for (const alert of buildPersonDayAlerts(rows, enrichment)) {
+    const personAlerts = grouped.get(alert.person_id) ?? []
+    personAlerts.push(alert)
+    grouped.set(alert.person_id, personAlerts)
+  }
+  return grouped
+}
+
+function buildPersonDayAlerts(
+  rows: readonly AlertRow[],
+  enrichment: ReadonlyMap<string, ContributionEnrichment>,
+): PersonDayAlert[] {
   return rows.map((row) => ({
     person_id: row.subject_ref.person_id,
     entry_date: row.subject_ref.entry_date,

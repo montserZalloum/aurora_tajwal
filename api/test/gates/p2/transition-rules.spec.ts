@@ -675,6 +675,54 @@ describe('phase-2 gate · the three transition-day rules (FR-ROS-6b, PD-69, PD-7
     world = await buildWorld(app)
   })
 
+  it('round-trips a real allowance rule ID through flip preview and confirmation (FR-PAY-14)', async () => {
+    const { rows: patternRows } = await ownerPool().query<{ scope_site_id: string }>(
+      'SELECT scope_site_id FROM roster_pattern WHERE id = $1',
+      [world.split.outgoing.id],
+    )
+    const siteId = patternRows[0]?.scope_site_id
+    if (!siteId) throw new Error('flip allowance witness: outgoing pattern has no site scope')
+
+    const templates = await seedTemplates()
+    const allowanceTemplate = templates.get('holiday_allowance')
+    if (!allowanceTemplate) throw new Error('seedTemplates() seeded no holiday_allowance template')
+    const { ruleIds } = await seedDraftRuleSet({
+      rules: [
+        {
+          kind: 'holiday_allowance',
+          targeting: target('site', 'eq', siteId),
+          scopeLevel: SCOPE_LEVELS.site,
+          templateId: allowanceTemplate.id,
+        },
+      ],
+    })
+    const allowanceRuleId = ruleIds[0]
+    if (!allowanceRuleId) throw new Error('flip allowance witness: rule fixture is empty')
+
+    const input = {
+      ...previewBody(world.split, null),
+      compensation_allowance_rule_id: allowanceRuleId,
+    }
+    const preview = await world.agent.post('/api/flips?preview=true').send(input)
+    expect(preview.status, preview.text).toBeLessThan(300)
+
+    const { rows: previewRows } = await ownerPool().query<{ compensation_allowance_rule_id: string | null }>(
+      'SELECT compensation_allowance_rule_id FROM flip_preview WHERE id = $1',
+      [preview.body.preview_id],
+    )
+    expect(previewRows[0]?.compensation_allowance_rule_id).toBe(allowanceRuleId)
+
+    const confirmed = await confirmFlip(world.agent, preview.body.preview_id)
+    expect(confirmed.status, confirmed.text).toBeLessThan(300)
+    const { rows: eventRows } = await ownerPool().query<{ compensation_allowance_rule_id: string | null }>(
+      `SELECT compensation_allowance_rule_id FROM flip_event
+        WHERE scope_kind = 'contract' AND scope_ref = $1 AND effective_from = $2::date`,
+      [world.split.contractId, EFFECTIVE_FROM],
+    )
+    expect(eventRows).toHaveLength(1)
+    expect(eventRows[0]?.compensation_allowance_rule_id).toBe(allowanceRuleId)
+  })
+
   it('stands on two shift types, one boundary Sunday and a month the flip is allowed to reach', async () => {
     const { rows } = await ownerPool().query<{
       id: string

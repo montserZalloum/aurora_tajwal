@@ -17,6 +17,7 @@ import { SearchSelect } from '../../ui/SearchSelect'
 import { HelpHint } from '../../ui/HelpHint'
 import { cn } from '../../lib/utils'
 import { MONTHS_AR, DAYS_AR } from '../../lib/format'
+import { parseIntegerInput } from '../../lib/integer-input'
 import {
   PERIOD_KINDS,
   useCreateCycle,
@@ -97,7 +98,7 @@ const newSegment = (shiftId = '', days = ''): SegmentDraft => ({ key: `seg-${++s
 /** `''` in the picker is rest — `shift_type_id: null` on the wire. */
 const REST_OPTION = { value: '', label: 'راحة', hint: 'بدون شفت' }
 
-const segmentDays = (seg: SegmentDraft) => Number.parseInt(seg.days, 10) || 0
+const segmentDays = (seg: SegmentDraft) => parseIntegerInput(seg.days) || 0
 const toSequence = (segments: readonly SegmentDraft[]): CycleSegment[] =>
   segments.map((seg) => ({ shift_type_id: seg.shiftId || null, days: segmentDays(seg) }))
 
@@ -314,7 +315,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       code: selected.code,
       name_ar: selected.name_ar,
       cycle_length_days: selected.cycle_length_days,
-      boundary_day: draft.boundaryDay === '' ? null : Number.parseInt(draft.boundaryDay, 10),
+      boundary_day: draft.boundaryDay === '' ? null : parseIntegerInput(draft.boundaryDay),
       anchor_date: draft.anchorDate,
       shift_sequence: toSequence(draft.segments),
       transition_day_rule: draft.transitionRule,
@@ -352,7 +353,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [createOpen, setCreateOpen] = useState(false)
   const [createForm, setCreateForm] = useState<CreateForm>(emptyCreateForm)
   const [createError, setCreateError] = useState<string | null>(null)
-  const createLength = Number.parseInt(createForm.length, 10)
+  const createLength = parseIntegerInput(createForm.length)
   const createCoverageProblem = coverageProblem(createForm.segments, createLength)
   const createDepartmentsQuery = useDepartments(createForm.siteId || undefined)
   const createDepartments = createForm.siteId ? createDepartmentsQuery.data?.rows ?? [] : []
